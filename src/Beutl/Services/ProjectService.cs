@@ -234,11 +234,16 @@ public sealed partial class ProjectService
     }
 
     // Closes the session of expectedProject, active or not, unless the close is vetoed. False when the project is
-    // not loaded or the close was aborted.
+    // not loaded or the close was aborted. canClose, when given, decides once the transition is held whether the
+    // close still goes ahead, and beforeFinalizing whether it goes on once the Closing handlers have run; either one
+    // answering false leaves the session loaded. beforeFinalizing runs before ClosingFinalizing, which releases what the
+    // session cannot get back, such as its version control, so the close can still be aborted there.
     internal async Task<bool> TryCloseProjectAsync(
         Project expectedProject,
         ProjectCloseIntent closeIntent,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Func<ProjectSession, bool>? canClose = null,
+        Func<bool>? beforeFinalizing = null)
     {
         ArgumentNullException.ThrowIfNull(expectedProject);
         try
@@ -251,7 +256,8 @@ public sealed partial class ProjectService
                 this,
                 cancellationToken,
                 cancelPendingOpens: false);
-            if (Sessions.Find(expectedProject) is not { } session)
+            if (Sessions.Find(expectedProject) is not { } session
+                || (canClose is not null && !canClose(session)))
             {
                 return false;
             }
@@ -259,7 +265,12 @@ public sealed partial class ProjectService
             if (ReferenceEquals(Sessions.ActiveSession.Value, session))
                 CancelPendingOpenAttemptExcept(this, cancelPendingOpens: true);
 
-            await CloseSessionCoreAsync(session, transition.Context, cancellationToken, closeIntent);
+            await CloseSessionCoreAsync(
+                session,
+                transition.Context,
+                cancellationToken,
+                closeIntent,
+                beforeFinalizing: beforeFinalizing);
             return true;
         }
         catch (ProjectCloseAbortedException)
@@ -504,7 +515,8 @@ public sealed partial class ProjectService
         ProjectTransitionContext transition,
         CancellationToken cancellationToken,
         ProjectCloseIntent closeIntent = ProjectCloseIntent.SaveChanges,
-        Func<Task<bool>>? beforeCommit = null)
+        Func<Task<bool>>? beforeCommit = null,
+        Func<bool>? beforeFinalizing = null)
     {
         VerifyTransition(transition);
         if (session is null || !Sessions.Sessions.Contains(session))
@@ -522,6 +534,8 @@ public sealed partial class ProjectService
             cancellationToken.ThrowIfCancellationRequested();
             await InvokeCloseHandlersAsync(Closing, closeContext, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
+            if (beforeFinalizing is not null && !beforeFinalizing())
+                throw new ProjectCloseAbortedException(MessageStrings.OperationFailed);
             await NotifyClosingFinalizingAsync(closeContext);
             // Keep the project published until the updater accepts the handoff. On
             // failure, the existing aborted-close completions restore its editor tabs.

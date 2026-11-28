@@ -157,6 +157,18 @@
     <value>When elements are added, if the duration of the scene needs to be adjusted, it will automatically do so.</value>
     <comment/>
   </data>
+  <data name="AutoUnloadIdleProject" xml:space="preserve">
+    <value>Unload idle projects</value>
+  </data>
+  <data name="AutoUnloadIdleProject_Description" xml:space="preserve">
+    <value>Unloads a project that is open in the background once nothing has run for it for a while, after saving its edits. Selecting it again reads it from its file.</value>
+  </data>
+  <data name="IdleUnloadTimeoutMinutes" xml:space="preserve">
+    <value>Minutes before an idle project is unloaded</value>
+  </data>
+  <data name="IdleUnloadTimeoutMinutes_Description" xml:space="preserve">
+    <value>How long a project in the background stays loaded after its last activity ends.</value>
+  </data>
   <data name="EnablePointerLockInProperty" xml:space="preserve">
     <value>Enable pointer lock</value>
     <comment/>

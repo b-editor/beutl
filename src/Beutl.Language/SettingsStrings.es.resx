@@ -157,6 +157,18 @@
     <value>Cuando se agregan elementos, si es necesario ajustar la duración de la escena, se hará automáticamente.</value>
     <comment />
   </data>
+  <data name="AutoUnloadIdleProject" xml:space="preserve">
+    <value>Descargar proyectos inactivos</value>
+  </data>
+  <data name="AutoUnloadIdleProject_Description" xml:space="preserve">
+    <value>Descarga un proyecto abierto en segundo plano cuando no se ha ejecutado nada en él durante un tiempo, después de guardar sus cambios. Al seleccionarlo de nuevo, se vuelve a leer desde su archivo.</value>
+  </data>
+  <data name="IdleUnloadTimeoutMinutes" xml:space="preserve">
+    <value>Minutos antes de descargar un proyecto inactivo</value>
+  </data>
+  <data name="IdleUnloadTimeoutMinutes_Description" xml:space="preserve">
+    <value>Cuánto tiempo permanece cargado un proyecto en segundo plano después de que termine su última actividad.</value>
+  </data>
   <data name="EnablePointerLockInProperty" xml:space="preserve">
     <value>Habilitar bloqueo de puntero</value>
     <comment />

@@ -1,0 +1,185 @@
+﻿using Avalonia.Threading;
+using Beutl.Configuration;
+using Beutl.Logging;
+using Microsoft.Extensions.Logging;
+
+namespace Beutl.Services;
+
+// Unloads a loaded project the editor does not show once nothing has run for it for the timeout the settings give. The
+// time counts from the moment its last activity lease ended, so every job that finishes starts it again. The project
+// list is left alone: selecting an unloaded project reads it from its file again, as it reads any project.
+//
+// An unload saves the project's edits first and closes it through the ordinary close chain, so a failed save or a veto
+// leaves it loaded, and the time counts again from then. It gives up as soon as any other work starts for the project,
+// whether before its transition begins or while its Closing handlers run, up to where the close releases the
+// project's version control.
+internal sealed class ProjectIdleUnloader : IDisposable
+{
+    // How often the timer looks for projects to unload.
+    internal static readonly TimeSpan DefaultSweepInterval = TimeSpan.FromSeconds(1);
+
+    // Work the unload itself causes once it has saved the project: the media-fingerprint scan a save queues for each
+    // editor it saved, which closing the editor abandons. Any other lease is work that started for the project since
+    // it was found idle, and keeps it loaded.
+    private static readonly SessionActivityKind[] s_unloadKinds =
+    [
+        SessionActivityKind.IdleUnload,
+        SessionActivityKind.MediaFingerprints,
+    ];
+
+    // The same once the Closing handlers have run, which add the version control's close of the project. Checked
+    // before ClosingFinalizing retires the version control, after which an aborted close would leave the project
+    // loaded but untracked; work that starts later is closed with the project as on any close.
+    private static readonly SessionActivityKind[] s_closeChainKinds =
+    [
+        .. s_unloadKinds,
+        SessionActivityKind.VersionControl,
+        SessionActivityKind.Lifecycle,
+    ];
+
+    private readonly ILogger _logger = Log.CreateLogger<ProjectIdleUnloader>();
+    private readonly ProjectService _projects;
+    private readonly EditorService _editors;
+    private readonly EditorConfig _config;
+    private readonly TimeProvider _timeProvider;
+    private readonly CancellationTokenSource _disposal = new();
+    private readonly List<Task> _unloads = [];
+    private readonly DispatcherTimer? _timer;
+    private volatile bool _disposed;
+
+    // sweepInterval null runs no timer, so Sweep is called directly. The time provider defaults to the editor
+    // service's, which stamps the moments its sessions became idle.
+    internal ProjectIdleUnloader(
+        ProjectService projects,
+        EditorService editors,
+        EditorConfig config,
+        TimeProvider? timeProvider = null,
+        TimeSpan? sweepInterval = null)
+    {
+        ArgumentNullException.ThrowIfNull(projects);
+        ArgumentNullException.ThrowIfNull(editors);
+        ArgumentNullException.ThrowIfNull(config);
+        _projects = projects;
+        _editors = editors;
+        _config = config;
+        _timeProvider = timeProvider ?? editors.TimeProvider;
+        if (sweepInterval is { } interval)
+        {
+            _timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = interval };
+            _timer.Tick += OnTick;
+            _timer.Start();
+        }
+    }
+
+    // The unloads that have started and not finished, for tests.
+    internal Task WhenUnloadsCompleteAsync()
+    {
+        Dispatcher.UIThread.VerifyAccess();
+        return Task.WhenAll(_unloads.ToArray());
+    }
+
+    private TimeSpan Timeout => TimeSpan.FromMinutes(Math.Max(1, _config.IdleUnloadTimeoutMinutes.Value));
+
+    private void OnTick(object? sender, EventArgs e) => Sweep(_timeProvider.GetTimestamp());
+
+    // Starts unloading each loaded project the editor does not show that has been idle for the timeout at nowTicks, a
+    // timestamp of the time provider. Nothing starts while the setting is off or another project transition runs.
+    internal void Sweep(long nowTicks)
+    {
+        Dispatcher.UIThread.VerifyAccess();
+        _unloads.RemoveAll(unload => unload.IsCompleted);
+        if (_disposed || !_config.AutoUnloadIdleProject.Value || _projects.CurrentTransition is not null)
+            return;
+
+        TimeSpan timeout = Timeout;
+        ProjectSession? active = _projects.Sessions.ActiveSession.Value;
+        foreach (ProjectSession session in _projects.Sessions.Sessions.ToArray())
+        {
+            if (ReferenceEquals(session, active))
+                continue;
+
+            EditorWorkspace workspace = _editors.WorkspaceFor(session);
+            SessionActivityTracker activity = workspace.Activity;
+            if (activity.HasActiveLeases)
+                continue;
+
+            long idleSince = activity.LastIdleSince;
+            if (_timeProvider.GetElapsedTime(idleSince, nowTicks) < timeout)
+                continue;
+
+            Task unload = UnloadAsync(session, workspace, idleSince);
+            if (!unload.IsCompleted)
+                _unloads.Add(unload);
+        }
+    }
+
+    private async Task UnloadAsync(ProjectSession session, EditorWorkspace workspace, long idleSince)
+    {
+        SessionActivityTracker activity = workspace.Activity;
+        // Taken before the first await, so the next sweep sees the session busy and starts no second unload. Ending it
+        // on any path out makes the session idle from that moment, so a failed or vetoed unload waits a full timeout
+        // again.
+        using IDisposable lease = activity.Begin(SessionActivityKind.IdleUnload);
+        try
+        {
+            if (!CanUnload(session, activity, idleSince) || activity.CountExcept(SessionActivityKind.IdleUnload) != 0)
+                return;
+
+            if (workspace.HasUnsavedChanges)
+            {
+                // Reports its own failure to the user.
+                if (!await workspace.SaveSceneEditorsBeforeCloseAsync(workspace.TabItems))
+                {
+                    _logger.LogInformation("Kept an idle project loaded: its edits could not be saved. Project: {Project}", session.Project.Uri);
+                    return;
+                }
+            }
+
+            bool closed = await _projects.TryCloseProjectAsync(
+                session.Project,
+                ProjectService.ProjectCloseIntent.SaveChanges,
+                _disposal.Token,
+                canClose: target => ReferenceEquals(target, session) && CanUnload(session, activity, idleSince),
+                beforeFinalizing: () => !_disposed
+                                        && !ReferenceEquals(_projects.Sessions.ActiveSession.Value, session)
+                                        && activity.CountExcept(s_closeChainKinds) == 0);
+            if (closed)
+                _logger.LogInformation("Unloaded an idle project. Project: {Project}", session.Project.Uri);
+        }
+        catch (OperationCanceledException) when (_disposal.IsCancellationRequested)
+        {
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to unload an idle project. Project: {Project}", session.Project.Uri);
+        }
+    }
+
+    // Whether the unload of session still goes ahead: the setting is on, the session is loaded and not the active one,
+    // and no work has run for it since it was found idle at idleSince other than this unload's.
+    private bool CanUnload(ProjectSession session, SessionActivityTracker activity, long idleSince)
+        => !_disposed
+           && _config.AutoUnloadIdleProject.Value
+           && _projects.Sessions.Sessions.Contains(session)
+           && !ReferenceEquals(_projects.Sessions.ActiveSession.Value, session)
+           // A lease that began and ended before the unload took its own moved the idle moment on; the unload's lease
+           // keeps it in place from then.
+           && activity.LastIdleSince == idleSince
+           && activity.CountExcept(s_unloadKinds) == 0;
+
+    // Stops the timer, and makes an unload under way give up unless its close is already finalizing.
+    public void Dispose()
+    {
+        if (_disposed)
+            return;
+
+        _disposed = true;
+        if (_timer is not null)
+        {
+            _timer.Stop();
+            _timer.Tick -= OnTick;
+        }
+
+        _disposal.Cancel();
+    }
+}

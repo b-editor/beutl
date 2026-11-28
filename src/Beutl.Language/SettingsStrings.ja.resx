@@ -153,6 +153,18 @@
     <value>要素を追加したとき、シーンの長さを調整する必要がある場合、自動で調整します。</value>
     <comment/>
   </data>
+  <data name="AutoUnloadIdleProject" xml:space="preserve">
+    <value>アイドル状態のプロジェクトをアンロード</value>
+  </data>
+  <data name="AutoUnloadIdleProject_Description" xml:space="preserve">
+    <value>バックグラウンドで開いているプロジェクトで一定時間なにも実行されていないとき、編集内容を保存してからメモリから解放します。もう一度選択するとファイルから読み込みます。</value>
+  </data>
+  <data name="IdleUnloadTimeoutMinutes" xml:space="preserve">
+    <value>アイドル状態のプロジェクトをアンロードするまでの時間 (分)</value>
+  </data>
+  <data name="IdleUnloadTimeoutMinutes_Description" xml:space="preserve">
+    <value>バックグラウンドのプロジェクトが、最後の処理が終わってから読み込まれたままになる時間です。</value>
+  </data>
   <data name="EnablePointerLockInProperty" xml:space="preserve">
     <value>ポインターロックを有効化</value>
     <comment/>

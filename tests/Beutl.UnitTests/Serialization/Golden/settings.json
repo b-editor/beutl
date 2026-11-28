@@ -45,6 +45,8 @@
     "IsNodeCacheEnabled": false,
     "NodeCacheMaxPixels": 1000000,
     "NodeCacheMinPixels": 1,
+    "AutoUnloadIdleProject": true,
+    "IdleUnloadTimeoutMinutes": 10,
     "SwapTimelineScrollDirection": false,
     "SeekOnTimelineClick": false,
     "ClampResizeToOriginalLength": true,

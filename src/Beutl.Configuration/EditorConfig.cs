@@ -120,6 +120,15 @@ public sealed partial class EditorConfig : ConfigurationBase
     [Display(Name = nameof(SettingsStrings.NodeCacheMinPixels), ResourceType = typeof(SettingsStrings))]
     public IProperty<int> NodeCacheMinPixels { get; } = Property.CreateValue(1);
 
+    // Unloads a loaded project the editor does not show once nothing has run for it for IdleUnloadTimeoutMinutes,
+    // after saving its edits. Selecting it again reads it from its file.
+    [Display(Name = nameof(SettingsStrings.AutoUnloadIdleProject), ResourceType = typeof(SettingsStrings))]
+    public IProperty<bool> AutoUnloadIdleProject { get; } = Property.CreateValue(true);
+
+    [Range(1, int.MaxValue)]
+    [Display(Name = nameof(SettingsStrings.IdleUnloadTimeoutMinutes), ResourceType = typeof(SettingsStrings))]
+    public IProperty<int> IdleUnloadTimeoutMinutes { get; } = Property.CreateValue(10);
+
     public IProperty<bool> SwapTimelineScrollDirection { get; } = Property.CreateValue(false);
 
     public IProperty<bool> SeekOnTimelineClick { get; } = Property.CreateValue(true);

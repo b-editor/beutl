@@ -43,6 +43,8 @@ public sealed partial class MainViewModel : BasePageViewModel
     private readonly ProjectService _projectService;
     private readonly EditorService _editorService;
     private readonly VersionControlCoordinators _versionControl;
+    // Unloads the projects in the background that have been idle for the time the settings give.
+    private readonly ProjectIdleUnloader _idleUnloader;
     private readonly ExtensionProvider _extensionProvider;
     private readonly CaptionCatalog _captionCatalog;
     internal CaptionDocumentSerializer CaptionSerializer => _captionCatalog.Serializer;
@@ -185,6 +187,11 @@ public sealed partial class MainViewModel : BasePageViewModel
             agentWorkspaceHost.ThreadSessions.RunningCount);
 
         EditorHost = new EditorHostViewModel(_projectService, _editorService);
+        _idleUnloader = new ProjectIdleUnloader(
+            _projectService,
+            _editorService,
+            Configuration.EditorConfig,
+            sweepInterval: ProjectIdleUnloader.DefaultSweepInterval);
 
         var paletteService = new CommandPaletteService(
             ContextCommandManager,

@@ -157,6 +157,18 @@
     <value>添加元素时，如果需要调整场景的时长，将自动进行调整。</value>
     <comment />
   </data>
+  <data name="AutoUnloadIdleProject" xml:space="preserve">
+    <value>卸载空闲的项目</value>
+  </data>
+  <data name="AutoUnloadIdleProject_Description" xml:space="preserve">
+    <value>在后台打开的项目一段时间内没有任何操作时，先保存其编辑内容，再将其从内存中卸载。再次选择时将从文件重新读取。</value>
+  </data>
+  <data name="IdleUnloadTimeoutMinutes" xml:space="preserve">
+    <value>卸载空闲项目前的时间（分钟）</value>
+  </data>
+  <data name="IdleUnloadTimeoutMinutes_Description" xml:space="preserve">
+    <value>后台项目在其最后一项操作结束后保持加载的时间。</value>
+  </data>
   <data name="EnablePointerLockInProperty" xml:space="preserve">
     <value>启用指针锁定</value>
     <comment />
