@@ -658,6 +658,30 @@
   <data name="SurfaceFormNoAnswer" xml:space="preserve">
     <value>Sin respuesta</value>
   </data>
+  <data name="SurfaceToolUnavailable" xml:space="preserve">
+    <value>Esta herramienta no se puede mostrar aquí.</value>
+  </data>
+  <data name="SurfaceToolTargetUnavailable" xml:space="preserve">
+    <value>No se puede editar en vivo. El objeto se eliminó o está en otra escena o proyecto.</value>
+  </data>
+  <data name="SurfaceToolNoSelection" xml:space="preserve">
+    <value>Selecciona un elemento que tenga el efecto de esta herramienta para editarlo aquí.</value>
+  </data>
+  <data name="SurfaceToolFollowSelection" xml:space="preserve">
+    <value>Seguir la selección</value>
+  </data>
+  <data name="SurfaceToolFollowSelectionTip" xml:space="preserve">
+    <value>Editar el objeto seleccionado en lugar del que fijó el agente</value>
+  </data>
+  <data name="SurfaceToolOpenInTab" xml:space="preserve">
+    <value>Abrir en una pestaña</value>
+  </data>
+  <data name="SurfaceToolPaused" xml:space="preserve">
+    <value>En pausa</value>
+  </data>
+  <data name="SurfaceToolResume" xml:space="preserve">
+    <value>Hay otros monitores activos. Haz clic para reanudar este.</value>
+  </data>
   <data name="SurfaceUnavailableTitle" xml:space="preserve">
     <value>Tarjeta no disponible</value>
   </data>

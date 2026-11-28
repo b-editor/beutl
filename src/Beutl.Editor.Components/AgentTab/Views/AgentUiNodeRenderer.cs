@@ -136,8 +136,17 @@ internal sealed class AgentUiNodeRendererRegistry
         new AgentOptionGalleryNodeRenderer(),
         new AgentCompareNodeRenderer(),
         new AgentEasingNodeRenderer(),
-        new AgentFormNodeRenderer()
+        new AgentFormNodeRenderer(),
+        new AgentToolNodeRenderer()
     ]);
+}
+
+internal sealed class AgentToolNodeRenderer : IAgentUiNodeRenderer
+{
+    public bool CanRender(AgentUiNode node) => node is AgentUiToolNode;
+
+    public Control Render(AgentUiNode node, AgentUiRenderContext context)
+        => new AgentEmbeddedToolCard((AgentUiToolNode)node, context.InvokeAction);
 }
 
 internal sealed class AgentFormNodeRenderer : IAgentUiNodeRenderer
