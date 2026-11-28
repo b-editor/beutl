@@ -1,11 +1,15 @@
 ﻿using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 
 namespace Beutl.Agents;
 
 public static class AgentUiSurfaceLimits
 {
+    // present_ui writes only CurrentSchemaVersion. Persisted surfaces from MinSupportedSchemaVersion up to it are still
+    // read, through AgentUiSurfaceMigrations, so a schema bump does not drop the cards of existing threads.
     public const int CurrentSchemaVersion = 1;
+    public const int MinSupportedSchemaVersion = 1;
     public const int MaxDepth = 8;
     public const int MaxNodeCount = 64;
     public const int MaxActionCount = 16;
@@ -344,8 +348,35 @@ public static class AgentUiSurfaceValidator
     }
 }
 
+// Upgrades the JSON of a persisted surface to the current schema, one version at a time.
+internal static class AgentUiSurfaceMigrations
+{
+    // Steps[n] turns a version-n surface object into a version n + 1 one. A schema bump to version n + 1 adds that one
+    // step here, so threads saved by older builds keep their cards. Version 1 is current, so there are none yet.
+    internal static readonly IReadOnlyDictionary<int, Func<JsonObject, JsonObject>> Steps =
+        new Dictionary<int, Func<JsonObject, JsonObject>>();
+
+    // Returns null when a step between the two versions is missing.
+    internal static JsonObject? Upgrade(
+        JsonObject surface, int fromVersion, int toVersion, IReadOnlyDictionary<int, Func<JsonObject, JsonObject>> steps)
+    {
+        for (int version = fromVersion; version < toVersion; version++)
+        {
+            if (!steps.TryGetValue(version, out var step))
+                return null;
+            surface = step(surface);
+        }
+
+        surface["version"] = toVersion;
+        return surface;
+    }
+}
+
 public static class AgentUiSurfaceCodec
 {
+    // A surface object without a "version" property predates every schema bump.
+    private const int UnversionedSchemaVersion = 1;
+
     public static string Serialize(AgentUiSurface surface)
         => JsonSerializer.Serialize(surface, AgentJson.Options);
 
@@ -375,6 +406,38 @@ public static class AgentUiSurfaceCodec
         }
     }
 
+    /// <summary>
+    /// Reads a surface that was stored by this or an older build: any version from
+    /// <see cref="AgentUiSurfaceLimits.MinSupportedSchemaVersion"/> to <see cref="AgentUiSurfaceLimits.CurrentSchemaVersion"/>
+    /// is upgraded to the current model and then validated. <see cref="TryDeserialize(JsonElement, out AgentUiSurface?)"/>
+    /// stays strict and accepts only the current version.
+    /// </summary>
+    public static bool TryReadPersisted(JsonElement element, out AgentUiSurface? surface)
+    {
+        surface = null;
+        if (element.ValueKind != JsonValueKind.Object)
+            return false;
+
+        int? version = ReadVersion(element, "version", UnversionedSchemaVersion);
+        if (version is not { } from || !IsSupportedVersion(from))
+            return false;
+        if (from == AgentUiSurfaceLimits.CurrentSchemaVersion)
+            return TryDeserialize(element, out surface);
+
+        try
+        {
+            JsonObject? upgraded = AgentUiSurfaceMigrations.Upgrade(
+                JsonObject.Create(element.Clone())!, from, AgentUiSurfaceLimits.CurrentSchemaVersion, AgentUiSurfaceMigrations.Steps);
+            return upgraded is not null
+                && TryDeserialize(JsonSerializer.SerializeToElement(upgraded, AgentJson.Options), out surface);
+        }
+        // A step reading a value of an unexpected JSON type throws InvalidOperationException.
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
+        {
+            return false;
+        }
+    }
+
     public static bool TryDeserialize(JsonElement element, out AgentUiSurface? surface)
     {
         surface = null;
@@ -399,13 +462,23 @@ public static class AgentUiSurfaceCodec
     }
 
     /// <summary>
-    /// Extracts a validated <see cref="AgentUiSurface"/> from a tool output JSON string.
+    /// Extracts a validated <see cref="AgentUiSurface"/> from a tool output JSON string through the persisted read path
+    /// (<see cref="TryReadPersisted"/>), because the same output is parsed again whenever a thread is reloaded.
     /// Supports both Beutl <c>ToolResult</c> envelopes (<c>{ "ok": true, "data": { "surface": ... } }</c>)
     /// and direct payloads (<c>{ "surface": ... }</c> or raw <see cref="AgentUiSurface"/>).
     /// </summary>
     public static bool TryParseFromToolOutput(string? text, out AgentUiSurface? surface)
+        => TryParseFromToolOutput(text, out surface, out _);
+
+    /// <summary>
+    /// Same as <see cref="TryParseFromToolOutput(string?, out AgentUiSurface?)"/>. <paramref name="hasSurfacePayload"/>
+    /// is true when a successful output carries a <c>surface</c> or <c>uiVersion</c> envelope, even one this build cannot
+    /// read (a newer schema version, an unknown node kind, or invalid content).
+    /// </summary>
+    public static bool TryParseFromToolOutput(string? text, out AgentUiSurface? surface, out bool hasSurfacePayload)
     {
         surface = null;
+        hasSurfacePayload = false;
         if (string.IsNullOrWhiteSpace(text))
             return false;
 
@@ -426,14 +499,33 @@ public static class AgentUiSurfaceCodec
             else if (root.TryGetProperty("data", out JsonElement data) && data.ValueKind == JsonValueKind.Object)
                 root = data;
 
-            if (root.TryGetProperty("surface", out JsonElement wrapped) && wrapped.ValueKind == JsonValueKind.Object)
-                return TryDeserialize(wrapped, out surface);
+            bool hasUiVersion = root.TryGetProperty("uiVersion", out _);
+            bool hasSurface = root.TryGetProperty("surface", out JsonElement wrapped);
+            if (!hasUiVersion && !hasSurface)
+                return TryReadPersisted(root, out surface);
 
-            return TryDeserialize(root, out surface);
+            // The envelope's uiVersion must be readable too; the surface's own version picks the migration steps.
+            hasSurfacePayload = true;
+            if (hasUiVersion
+                && (ReadVersion(root, "uiVersion", UnversionedSchemaVersion) is not { } uiVersion || !IsSupportedVersion(uiVersion)))
+                return false;
+
+            return hasSurface && TryReadPersisted(wrapped, out surface);
         }
         catch (JsonException)
         {
             return false;
         }
+    }
+
+    private static bool IsSupportedVersion(int version)
+        => version is >= AgentUiSurfaceLimits.MinSupportedSchemaVersion and <= AgentUiSurfaceLimits.CurrentSchemaVersion;
+
+    // Returns the integer version, the fallback when the property is absent, or null when it is not an integer.
+    private static int? ReadVersion(JsonElement obj, string propertyName, int fallback)
+    {
+        if (!obj.TryGetProperty(propertyName, out JsonElement value))
+            return fallback;
+        return value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out int version) ? version : null;
     }
 }

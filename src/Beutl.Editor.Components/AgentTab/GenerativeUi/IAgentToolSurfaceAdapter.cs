@@ -5,6 +5,9 @@ namespace Beutl.Editor.Components.AgentTab.GenerativeUi;
 
 internal sealed record AgentToolSurfaceMatch(AgentUiSurface Surface, bool PromoteToTimeline);
 
+// Cards are not stored. Every load renders them again from the tool input and output kept in the thread's JSONL, so a
+// change to an adapter also changes the cards of past turns. Adapters therefore read outputs leniently: a field that an
+// older tool version did not write (such as sceneStartSeconds) falls back to a default instead of dropping the card.
 internal interface IAgentToolSurfaceAdapter
 {
     bool CanAdapt(string toolName, string? serverName);

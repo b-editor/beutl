@@ -568,4 +568,10 @@
   <data name="SurfaceActionDraftInUse" xml:space="preserve">
     <value>Envía o borra el borrador actual antes de usar esta acción.</value>
   </data>
+  <data name="SurfaceUnavailableTitle" xml:space="preserve">
+    <value>Tarjeta no disponible</value>
+  </data>
+  <data name="SurfaceUnavailableMessage" xml:space="preserve">
+    <value>Esta tarjeta se creó con una versión más reciente o no disponible de Beutl.</value>
+  </data>
 </root>
