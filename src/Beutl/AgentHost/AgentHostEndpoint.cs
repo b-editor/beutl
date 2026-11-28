@@ -469,6 +469,7 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
             })
             .WithTools<AgentHostInstanceTools>()
             .WithTools<AgentHostTools>()
+            .WithTools<AgentHostUiTools>()
             .WithTools<AgentHostExtensionTools>()
             .WithTools<ProxyTools>()
             .WithSharedAgentToolkitTools()

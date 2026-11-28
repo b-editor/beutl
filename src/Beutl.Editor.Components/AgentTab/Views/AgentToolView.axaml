@@ -113,6 +113,10 @@
             </ItemsControl.ItemTemplate>
         </ItemsControl>
 
+        <views:AgentSurfaceView x:Name="ToolRichSurface" Margin="23,0,0,2"
+                                IsVisible="{Binding HasRichSurface}"
+                                Surface="{Binding RichSurface}" />
+
         <Border x:Name="InlineDetailsBorder" IsVisible="False" Margin="9,0,0,2" Padding="9,6"
                 CornerRadius="{DynamicResource ControlCornerRadius}" Background="{DynamicResource ControlAltFillColorSecondaryBrush}">
             <ScrollViewer x:Name="ToolDetailsScroll" MaxHeight="260" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">

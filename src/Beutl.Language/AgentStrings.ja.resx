@@ -750,4 +750,37 @@
   <data name="LinkUnavailable" xml:space="preserve">
     <value>リンク先が見つからないか、開けませんでした。</value>
   </data>
+  <data name="SurfaceSubtitlesTitle" xml:space="preserve">
+    <value>字幕一覧</value>
+  </data>
+  <data name="SurfaceSubtitlesCount" xml:space="preserve">
+    <value>{0} 件</value>
+  </data>
+  <data name="SurfaceSubtitlesEmpty" xml:space="preserve">
+    <value>対象のレイヤーに字幕は見つかりませんでした。</value>
+  </data>
+  <data name="SurfaceGapsTitle" xml:space="preserve">
+    <value>タイムラインのギャップ</value>
+  </data>
+  <data name="SurfaceGapsCountLabel" xml:space="preserve">
+    <value>ギャップ数</value>
+  </data>
+  <data name="SurfaceGapsTotalLabel" xml:space="preserve">
+    <value>合計時間</value>
+  </data>
+  <data name="SurfaceGapsEmpty" xml:space="preserve">
+    <value>対象のレイヤーにギャップは見つかりませんでした。</value>
+  </data>
+  <data name="SurfaceLayer" xml:space="preserve">
+    <value>レイヤー {0}</value>
+  </data>
+  <data name="SurfaceJump" xml:space="preserve">
+    <value>移動</value>
+  </data>
+  <data name="SurfaceMoreItems" xml:space="preserve">
+    <value>他 {0} 件</value>
+  </data>
+  <data name="SurfaceActionUnavailable" xml:space="preserve">
+    <value>この操作は現在実行できません。</value>
+  </data>
 </root>

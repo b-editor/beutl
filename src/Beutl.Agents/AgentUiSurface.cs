@@ -1,0 +1,425 @@
+﻿using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace Beutl.Agents;
+
+public static class AgentUiSurfaceLimits
+{
+    public const int CurrentSchemaVersion = 1;
+    public const int MaxDepth = 8;
+    public const int MaxNodeCount = 64;
+    public const int MaxActionCount = 16;
+    public const int MaxListItems = 50;
+    public const int MaxTitleLength = 200;
+    public const int MaxTextLength = 4000;
+    public const int MaxPromptLength = 4000;
+}
+
+public enum AgentUiOrientation
+{
+    Vertical,
+    Horizontal
+}
+
+public enum AgentUiTextTone
+{
+    Default,
+    Secondary,
+    Caption,
+    Heading
+}
+
+public enum AgentUiSeverity
+{
+    Info,
+    Success,
+    Warning,
+    Error
+}
+
+public sealed record AgentUiSurface(
+    string SurfaceId,
+    string Title,
+    AgentUiNode Body,
+    string? Subtitle = null,
+    string? Badge = null,
+    IReadOnlyList<AgentUiAction>? Actions = null,
+    int Version = AgentUiSurfaceLimits.CurrentSchemaVersion);
+
+// Extension point for upcoming Generative UI sub-issues (#4810 propertyEditor, #4811 comparison/beforeAfter,
+// #4812 curve, #4819 toolTab). New node kinds register a JsonDerivedType here and a renderer in AgentUiNodeRenderer.
+[JsonPolymorphic(TypeDiscriminatorPropertyName = "kind")]
+[JsonDerivedType(typeof(AgentUiStackNode), "stack")]
+[JsonDerivedType(typeof(AgentUiTextNode), "text")]
+[JsonDerivedType(typeof(AgentUiMetricListNode), "metrics")]
+[JsonDerivedType(typeof(AgentUiCalloutNode), "callout")]
+[JsonDerivedType(typeof(AgentUiActionListNode), "actionList")]
+[JsonDerivedType(typeof(AgentUiDividerNode), "divider")]
+public abstract record AgentUiNode;
+
+public sealed record AgentUiStackNode(
+    IReadOnlyList<AgentUiNode> Children,
+    AgentUiOrientation Orientation = AgentUiOrientation.Vertical,
+    double Spacing = 8) : AgentUiNode;
+
+public sealed record AgentUiTextNode(
+    string Text,
+    AgentUiTextTone Tone = AgentUiTextTone.Default) : AgentUiNode;
+
+public sealed record AgentUiMetricItem(
+    string Label,
+    string Value,
+    string? Detail = null);
+
+public sealed record AgentUiMetricListNode(
+    IReadOnlyList<AgentUiMetricItem> Items) : AgentUiNode;
+
+public sealed record AgentUiCalloutNode(
+    string Message,
+    AgentUiSeverity Severity = AgentUiSeverity.Info,
+    string? Title = null) : AgentUiNode;
+
+public sealed record AgentUiActionListItem(
+    string Title,
+    string? Detail = null,
+    string? Badge = null,
+    AgentUiAction? Action = null);
+
+public sealed record AgentUiActionListNode(
+    IReadOnlyList<AgentUiActionListItem> Items) : AgentUiNode;
+
+public sealed record AgentUiDividerNode() : AgentUiNode;
+
+[JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
+[JsonDerivedType(typeof(AgentUiNavigateAction), "navigate")]
+[JsonDerivedType(typeof(AgentUiPromptAction), "sendPrompt")]
+[JsonDerivedType(typeof(AgentUiCopyAction), "copy")]
+public abstract record AgentUiAction(string Label, bool Primary = false);
+
+public sealed record AgentUiNavigateAction(string Label, string Uri, bool Primary = false)
+    : AgentUiAction(Label, Primary);
+
+public sealed record AgentUiPromptAction(string Label, string Prompt, bool Primary = false)
+    : AgentUiAction(Label, Primary);
+
+public sealed record AgentUiCopyAction(string Label, string Text, bool Primary = false)
+    : AgentUiAction(Label, Primary);
+
+public static class AgentUiSurfaceValidator
+{
+    public static IReadOnlyList<string> Validate(AgentUiSurface? surface)
+    {
+        var errors = new List<string>();
+        if (surface is null)
+        {
+            errors.Add("Surface is required.");
+            return errors;
+        }
+
+        if (surface.Version != AgentUiSurfaceLimits.CurrentSchemaVersion)
+            errors.Add($"Unsupported uiVersion '{surface.Version}'. Expected {AgentUiSurfaceLimits.CurrentSchemaVersion}.");
+
+        if (string.IsNullOrWhiteSpace(surface.SurfaceId))
+            errors.Add("surfaceId must not be empty.");
+        else if (surface.SurfaceId.Length > AgentUiSurfaceLimits.MaxTitleLength)
+            errors.Add($"surfaceId exceeds {AgentUiSurfaceLimits.MaxTitleLength} characters.");
+
+        if (string.IsNullOrWhiteSpace(surface.Title))
+            errors.Add("title must not be empty.");
+        else if (surface.Title.Length > AgentUiSurfaceLimits.MaxTitleLength)
+            errors.Add($"title exceeds {AgentUiSurfaceLimits.MaxTitleLength} characters.");
+
+        if (surface.Subtitle is { Length: > AgentUiSurfaceLimits.MaxTextLength })
+            errors.Add($"subtitle exceeds {AgentUiSurfaceLimits.MaxTextLength} characters.");
+
+        if (surface.Badge is { Length: > 64 })
+            errors.Add("badge exceeds 64 characters.");
+
+        var state = new ValidationState();
+        if (surface.Body is null)
+            errors.Add("body is required.");
+        else
+            ValidateNode(surface.Body, "body", 0, state, errors);
+
+        if (surface.Actions is { } actions)
+        {
+            if (actions.Count > AgentUiSurfaceLimits.MaxActionCount)
+                errors.Add($"actions exceeds maximum of {AgentUiSurfaceLimits.MaxActionCount} items.");
+            for (int i = 0; i < actions.Count; i++)
+                ValidateAction(actions[i], $"actions[{i}]", state, errors);
+        }
+
+        return errors;
+    }
+
+    public static bool IsSafeNavigationUri(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return false;
+        if (!Uri.TryCreate(value, UriKind.Absolute, out Uri? uri))
+            return false;
+        if (!string.Equals(uri.Scheme, "beutl", StringComparison.OrdinalIgnoreCase))
+            return false;
+        if (uri.UserInfo.Length != 0 || !uri.IsDefaultPort || uri.Fragment.Length != 0 || uri.AbsolutePath.Length < 2)
+            return false;
+        return uri.Host is "time" or "element" or "object" or "scene";
+    }
+
+    private static void ValidateNode(AgentUiNode? node, string path, int depth, ValidationState state, List<string> errors)
+    {
+        if (node is null)
+        {
+            errors.Add($"{path} must not be null.");
+            return;
+        }
+
+        if (depth > AgentUiSurfaceLimits.MaxDepth)
+        {
+            errors.Add($"{path} exceeds maximum nesting depth of {AgentUiSurfaceLimits.MaxDepth}.");
+            return;
+        }
+
+        state.NodeCount++;
+        if (state.NodeCount > AgentUiSurfaceLimits.MaxNodeCount)
+        {
+            if (!state.ReportedNodeLimit)
+            {
+                state.ReportedNodeLimit = true;
+                errors.Add($"Surface exceeds maximum of {AgentUiSurfaceLimits.MaxNodeCount} nodes.");
+            }
+            return;
+        }
+
+        switch (node)
+        {
+            case AgentUiStackNode stack:
+                if (stack.Children is null)
+                {
+                    errors.Add($"{path}.children is required.");
+                    break;
+                }
+                if (stack.Spacing < 0 || stack.Spacing > 64 || !double.IsFinite(stack.Spacing))
+                    errors.Add($"{path}.spacing must be between 0 and 64.");
+                for (int i = 0; i < stack.Children.Count; i++)
+                    ValidateNode(stack.Children[i], $"{path}.children[{i}]", depth + 1, state, errors);
+                break;
+
+            case AgentUiTextNode text:
+                if (string.IsNullOrWhiteSpace(text.Text))
+                    errors.Add($"{path}.text must not be empty.");
+                else if (text.Text.Length > AgentUiSurfaceLimits.MaxTextLength)
+                    errors.Add($"{path}.text exceeds {AgentUiSurfaceLimits.MaxTextLength} characters.");
+                break;
+
+            case AgentUiMetricListNode metrics:
+                if (metrics.Items is null || metrics.Items.Count == 0)
+                {
+                    errors.Add($"{path}.items must contain at least one metric.");
+                    break;
+                }
+                if (metrics.Items.Count > AgentUiSurfaceLimits.MaxListItems)
+                    errors.Add($"{path}.items exceeds maximum of {AgentUiSurfaceLimits.MaxListItems} items.");
+                for (int i = 0; i < metrics.Items.Count; i++)
+                {
+                    var item = metrics.Items[i];
+                    if (item is null)
+                    {
+                        errors.Add($"{path}.items[{i}] must not be null.");
+                        continue;
+                    }
+                    if (string.IsNullOrWhiteSpace(item.Label))
+                        errors.Add($"{path}.items[{i}].label must not be empty.");
+                    if (string.IsNullOrWhiteSpace(item.Value))
+                        errors.Add($"{path}.items[{i}].value must not be empty.");
+                }
+                break;
+
+            case AgentUiCalloutNode callout:
+                if (string.IsNullOrWhiteSpace(callout.Message))
+                    errors.Add($"{path}.message must not be empty.");
+                else if (callout.Message.Length > AgentUiSurfaceLimits.MaxTextLength)
+                    errors.Add($"{path}.message exceeds {AgentUiSurfaceLimits.MaxTextLength} characters.");
+                if (callout.Title is { Length: > AgentUiSurfaceLimits.MaxTitleLength })
+                    errors.Add($"{path}.title exceeds {AgentUiSurfaceLimits.MaxTitleLength} characters.");
+                break;
+
+            case AgentUiActionListNode list:
+                if (list.Items is null)
+                {
+                    errors.Add($"{path}.items is required.");
+                    break;
+                }
+                if (list.Items.Count > AgentUiSurfaceLimits.MaxListItems)
+                    errors.Add($"{path}.items exceeds maximum of {AgentUiSurfaceLimits.MaxListItems} items.");
+                for (int i = 0; i < list.Items.Count; i++)
+                {
+                    var item = list.Items[i];
+                    if (item is null)
+                    {
+                        errors.Add($"{path}.items[{i}] must not be null.");
+                        continue;
+                    }
+                    if (string.IsNullOrWhiteSpace(item.Title))
+                        errors.Add($"{path}.items[{i}].title must not be empty.");
+                    if (item.Action is { } itemAction)
+                        ValidateAction(itemAction, $"{path}.items[{i}].action", state, errors);
+                }
+                break;
+
+            case AgentUiDividerNode:
+                break;
+
+            default:
+                errors.Add($"{path} uses an unsupported node type '{node.GetType().Name}'.");
+                break;
+        }
+    }
+
+    private static void ValidateAction(AgentUiAction? action, string path, ValidationState state, List<string> errors)
+    {
+        if (action is null)
+        {
+            errors.Add($"{path} must not be null.");
+            return;
+        }
+
+        state.ActionCount++;
+        if (state.ActionCount > AgentUiSurfaceLimits.MaxActionCount + AgentUiSurfaceLimits.MaxListItems)
+        {
+            if (!state.ReportedActionLimit)
+            {
+                state.ReportedActionLimit = true;
+                errors.Add("Surface exceeds maximum total action count.");
+            }
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(action.Label))
+            errors.Add($"{path}.label must not be empty.");
+        else if (action.Label.Length > 100)
+            errors.Add($"{path}.label exceeds 100 characters.");
+
+        switch (action)
+        {
+            case AgentUiNavigateAction navigate:
+                if (!IsSafeNavigationUri(navigate.Uri))
+                    errors.Add($"{path}.uri must be a valid beutl://time, beutl://element, beutl://object, or beutl://scene URI.");
+                break;
+            case AgentUiPromptAction prompt:
+                if (string.IsNullOrWhiteSpace(prompt.Prompt))
+                    errors.Add($"{path}.prompt must not be empty.");
+                else if (prompt.Prompt.Length > AgentUiSurfaceLimits.MaxPromptLength)
+                    errors.Add($"{path}.prompt exceeds {AgentUiSurfaceLimits.MaxPromptLength} characters.");
+                break;
+            case AgentUiCopyAction copy:
+                if (string.IsNullOrEmpty(copy.Text))
+                    errors.Add($"{path}.text must not be empty.");
+                else if (copy.Text.Length > AgentUiSurfaceLimits.MaxTextLength)
+                    errors.Add($"{path}.text exceeds {AgentUiSurfaceLimits.MaxTextLength} characters.");
+                break;
+            default:
+                errors.Add($"{path} uses an unsupported action type '{action.GetType().Name}'.");
+                break;
+        }
+    }
+
+    private sealed class ValidationState
+    {
+        public int NodeCount { get; set; }
+        public int ActionCount { get; set; }
+        public bool ReportedNodeLimit { get; set; }
+        public bool ReportedActionLimit { get; set; }
+    }
+}
+
+public static class AgentUiSurfaceCodec
+{
+    public static string Serialize(AgentUiSurface surface)
+        => JsonSerializer.Serialize(surface, AgentJson.Options);
+
+    public static JsonElement ToJsonElement(AgentUiSurface surface)
+        => JsonSerializer.SerializeToElement(surface, AgentJson.Options);
+
+    public static AgentUiNode? DeserializeNode(JsonElement element)
+        => element.Deserialize<AgentUiNode>(AgentJson.Options);
+
+    public static IReadOnlyList<AgentUiAction>? DeserializeActions(JsonElement element)
+        => element.Deserialize<IReadOnlyList<AgentUiAction>>(AgentJson.Options);
+
+    public static bool TryDeserialize(string json, out AgentUiSurface? surface)
+    {
+        surface = null;
+        if (string.IsNullOrWhiteSpace(json))
+            return false;
+
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            return TryDeserialize(doc.RootElement, out surface);
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
+    public static bool TryDeserialize(JsonElement element, out AgentUiSurface? surface)
+    {
+        surface = null;
+        if (element.ValueKind != JsonValueKind.Object)
+            return false;
+
+        try
+        {
+            var candidate = element.Deserialize<AgentUiSurface>(AgentJson.Options);
+            if (candidate is null || AgentUiSurfaceValidator.Validate(candidate).Count > 0)
+                return false;
+
+            surface = candidate;
+            return true;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Extracts a validated <see cref="AgentUiSurface"/> from a tool output JSON string.
+    /// Supports both Beutl <c>ToolResult</c> envelopes (<c>{ "ok": true, "data": { "surface": ... } }</c>)
+    /// and direct payloads (<c>{ "surface": ... }</c> or raw <see cref="AgentUiSurface"/>).
+    /// </summary>
+    public static bool TryParseFromToolOutput(string? text, out AgentUiSurface? surface)
+    {
+        surface = null;
+        if (string.IsNullOrWhiteSpace(text))
+            return false;
+
+        try
+        {
+            using var doc = JsonDocument.Parse(text);
+            JsonElement root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+                return false;
+
+            if (root.TryGetProperty("isSuccess", out JsonElement isSuccess) && isSuccess.ValueKind == JsonValueKind.False)
+                return false;
+            if (root.TryGetProperty("ok", out JsonElement ok) && ok.ValueKind == JsonValueKind.False)
+                return false;
+
+            if (root.TryGetProperty("value", out JsonElement value) && value.ValueKind == JsonValueKind.Object)
+                root = value;
+            else if (root.TryGetProperty("data", out JsonElement data) && data.ValueKind == JsonValueKind.Object)
+                root = data;
+
+            if (root.TryGetProperty("surface", out JsonElement wrapped) && wrapped.ValueKind == JsonValueKind.Object)
+                return TryDeserialize(wrapped, out surface);
+
+            return TryDeserialize(root, out surface);
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+}

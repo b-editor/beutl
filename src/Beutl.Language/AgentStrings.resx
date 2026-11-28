@@ -750,4 +750,37 @@
   <data name="LinkUnavailable" xml:space="preserve">
     <value>The linked item could not be found or opened.</value>
   </data>
+  <data name="SurfaceSubtitlesTitle" xml:space="preserve">
+    <value>Subtitles</value>
+  </data>
+  <data name="SurfaceSubtitlesCount" xml:space="preserve">
+    <value>{0} cues</value>
+  </data>
+  <data name="SurfaceSubtitlesEmpty" xml:space="preserve">
+    <value>No subtitle cues were found in the inspected layers.</value>
+  </data>
+  <data name="SurfaceGapsTitle" xml:space="preserve">
+    <value>Timeline gaps</value>
+  </data>
+  <data name="SurfaceGapsCountLabel" xml:space="preserve">
+    <value>Gaps</value>
+  </data>
+  <data name="SurfaceGapsTotalLabel" xml:space="preserve">
+    <value>Total duration</value>
+  </data>
+  <data name="SurfaceGapsEmpty" xml:space="preserve">
+    <value>No gaps were found in the inspected layers.</value>
+  </data>
+  <data name="SurfaceLayer" xml:space="preserve">
+    <value>Layer {0}</value>
+  </data>
+  <data name="SurfaceJump" xml:space="preserve">
+    <value>Jump</value>
+  </data>
+  <data name="SurfaceMoreItems" xml:space="preserve">
+    <value>+{0} more items</value>
+  </data>
+  <data name="SurfaceActionUnavailable" xml:space="preserve">
+    <value>This action is not currently available.</value>
+  </data>
 </root>

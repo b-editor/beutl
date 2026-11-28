@@ -1,0 +1,259 @@
+﻿using System.Text.Json;
+using System.Text.Json.Nodes;
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Headless.NUnit;
+using Avalonia.Styling;
+using Avalonia.VisualTree;
+using Beutl.AgentHost;
+using Beutl.Agents;
+using Beutl.Editor.Components.AgentTab;
+using Beutl.Editor.Components.AgentTab.ViewModels;
+using Beutl.Editor.Components.AgentTab.Views;
+using Beutl.Testing.Headless;
+using ModelContextProtocol.Client;
+using ModelContextProtocol.Protocol;
+using static Beutl.HeadlessUITests.AgentHostTestHelpers;
+
+namespace Beutl.HeadlessUITests;
+
+[TestFixture]
+[NonParallelizable]
+public sealed class AgentTabGenerativeUiTests
+{
+    [AvaloniaTest]
+    public async Task Present_ui_mcp_tool_validates_and_returns_surface_envelope()
+    {
+        string directory = CreateDirectory("agent-ui-tool-");
+        try
+        {
+            await using AgentHostEndpoint host = CreateHost(TestShell.Editor, directory, "ui-token");
+            await host.StartAsync();
+            await using McpClient client = await ConnectAsync(host);
+
+            var tools = await client.ListToolsAsync();
+            Assert.That(tools.Select(tool => tool.Name), Does.Contain(AgentHostUiTools.PresentUiToolName));
+
+            using JsonDocument bodyDoc = JsonDocument.Parse("""
+            {
+                "kind": "stack",
+                "spacing": 6,
+                "children": [
+                    { "kind": "text", "text": "Adjusted exposure and contrast.", "tone": "default" },
+                    { "kind": "metrics", "items": [{ "label": "Exposure", "value": "+0.4 EV" }] }
+                ]
+            }
+            """);
+            using JsonDocument actionsDoc = JsonDocument.Parse("""
+            [
+                { "type": "navigate", "label": "Jump to 2s", "uri": "beutl://time/2", "primary": true },
+                { "type": "sendPrompt", "label": "Apply to all clips", "prompt": "Apply this color look to all clips." }
+            ]
+            """);
+
+            CallToolResult validCall = await client.CallToolAsync(
+                AgentHostUiTools.PresentUiToolName,
+                new Dictionary<string, object?>
+                {
+                    ["title"] = "Color adjustment summary",
+                    ["subtitle"] = "Scene 1",
+                    ["badge"] = "Applied",
+                    ["body"] = bodyDoc.RootElement,
+                    ["actions"] = actionsDoc.RootElement
+                });
+            JsonObject payload = Success(validCall);
+            Assert.That(payload["uiVersion"]!.GetValue<int>(), Is.EqualTo(AgentUiSurfaceLimits.CurrentSchemaVersion));
+
+            string rawJson = ((TextContentBlock)validCall.Content[0]).Text;
+            Assert.That(AgentUiSurfaceCodec.TryParseFromToolOutput(rawJson, out AgentUiSurface? parsed), Is.True);
+            Assert.Multiple(() =>
+            {
+                Assert.That(parsed!.Title, Is.EqualTo("Color adjustment summary"));
+                Assert.That(parsed.Badge, Is.EqualTo("Applied"));
+                Assert.That(parsed.Actions, Has.Count.EqualTo(2));
+            });
+
+            using JsonDocument unsafeActionsDoc = JsonDocument.Parse("""
+            [
+                { "type": "navigate", "label": "Bad link", "uri": "https://example.com" }
+            ]
+            """);
+            CallToolResult invalidCall = await client.CallToolAsync(
+                AgentHostUiTools.PresentUiToolName,
+                new Dictionary<string, object?>
+                {
+                    ["title"] = "Invalid",
+                    ["body"] = bodyDoc.RootElement,
+                    ["actions"] = unsafeActionsDoc.RootElement
+                });
+            AssertError(invalidCall, "validation_rejected");
+            JsonObject error = Payload(invalidCall)["error"]!.AsObject();
+            Assert.That(error["message"]!.GetValue<string>(), Does.Contain("beutl://"));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Present_ui_promotes_to_top_level_and_implicit_tool_adapters_render_rich_cards_and_actions()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        var openedLinks = new List<AgentMarkdownLink>();
+        workspace.OpenMarkdownLink = (link, _) =>
+        {
+            openedLinks.Add(link);
+            return Task.FromResult(true);
+        };
+
+        var surface = new AgentUiSurface(
+            SurfaceId: "review-card",
+            Title: "Edit summary",
+            Subtitle: "Checked 2 clips",
+            Badge: "OK",
+            Body: new AgentUiStackNode(
+            [
+                new AgentUiTextNode("Applied fade-in to the opening title."),
+                new AgentUiMetricListNode([new AgentUiMetricItem("Clips", "2")]),
+                new AgentUiCalloutNode("No clipping detected.", AgentUiSeverity.Success)
+            ]),
+            Actions:
+            [
+                new AgentUiNavigateAction("Go to 3s", "beutl://time/3", Primary: true),
+                new AgentUiPromptAction("Polish shadows", "Warm up the shadows slightly.")
+            ]);
+
+        string presentUiEnvelope = JsonSerializer.Serialize(new
+        {
+            isSuccess = true,
+            value = new { uiVersion = 1, surface = AgentUiSurfaceCodec.ToJsonElement(surface) }
+        });
+
+        Guid subtitleId = Guid.NewGuid();
+        string listSubtitlesEnvelope = JsonSerializer.Serialize(new
+        {
+            isSuccess = true,
+            value = new
+            {
+                cues = new[]
+                {
+                    new { elementId = subtitleId.ToString("D"), layer = 1, startSeconds = 1.5, endSeconds = 4.0, text = "Welcome to Beutl" }
+                }
+            }
+        });
+
+        string findGapsEnvelope = JsonSerializer.Serialize(new
+        {
+            isSuccess = true,
+            value = new
+            {
+                gaps = new[]
+                {
+                    new { layer = 0, startSeconds = 4.0, endSeconds = 5.25 }
+                }
+            }
+        });
+
+        workspace.Bridge.Script = (request, _) =>
+        {
+            var now = DateTimeOffset.UtcNow;
+            if (request.Text == "Analyze scene")
+            {
+                workspace.Bridge.Emit(new AgentToolCallStarted(request.ThreadId, request.TurnId, now, "t1", "mcp__beutl__list_subtitles", "beutl"));
+                workspace.Bridge.Emit(new AgentToolCallCompleted(request.ThreadId, request.TurnId, now, "t1", AgentToolStatus.Completed,
+                    [new AgentToolOutput("text", listSubtitlesEnvelope)]));
+
+                workspace.Bridge.Emit(new AgentToolCallStarted(request.ThreadId, request.TurnId, now, "t2", "mcp__beutl__find_gaps", "beutl"));
+                workspace.Bridge.Emit(new AgentToolCallCompleted(request.ThreadId, request.TurnId, now, "t2", AgentToolStatus.Completed,
+                    [new AgentToolOutput("text", findGapsEnvelope)]));
+
+                workspace.Bridge.Emit(new AgentToolCallStarted(request.ThreadId, request.TurnId, now, "t3", "mcp__beutl__present_ui", "beutl"));
+                workspace.Bridge.Emit(new AgentToolCallCompleted(request.ThreadId, request.TurnId, now, "t3", AgentToolStatus.Completed,
+                    [new AgentToolOutput("text", presentUiEnvelope)]));
+
+                workspace.Bridge.Emit(new AgentAssistantMessageCompleted(request.ThreadId, request.TurnId, now, "Here is the summary."));
+            }
+            return Task.CompletedTask;
+        };
+
+        using var vm = workspace.CreateWorkspace(workspace.Editor);
+        await vm.InitializeAsync();
+        vm.Prompt = "Analyze scene";
+        await vm.SendAsync();
+        await HeadlessTestHelpers.WaitUntilAsync(() => !vm.IsRunning && vm.DisplayTimeline.OfType<AgentSurfaceItem>().Any());
+
+        // Promoted present_ui card stays visible at top level even after the turn completes and folds work items.
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm.DisplayTimeline.OfType<AgentSurfaceItem>().Select(item => item.Surface.Title),
+                Is.EqualTo(new[] { "Edit summary" }));
+
+            var work = vm.DisplayTimeline.OfType<AgentTurnWorkItem>().Single();
+            var tools = work.Entries.OfType<AgentToolItem>().ToArray();
+            var subtitlesTool = tools.Single(tool => tool.ToolName == "list_subtitles");
+            var gapsTool = tools.Single(tool => tool.ToolName == "find_gaps");
+            Assert.That(subtitlesTool.HasRichSurface, Is.True);
+            Assert.That(subtitlesTool.CanGroup, Is.False);
+            Assert.That(gapsTool.HasRichSurface, Is.True);
+            Assert.That(gapsTool.CanGroup, Is.False);
+        });
+
+        // Render in a narrow dock window and verify both declarative and implicit surfaces render & invoke actions.
+        using var theme = AgentTabViewTests.UseDockTheme(ThemeVariant.Dark);
+        var view = new AgentTabView { DataContext = vm };
+        var window = AgentTabViewTests.CreateDockWindow(view, ThemeVariant.Dark, 420, 760);
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(4);
+
+            var surfaceViews = view.GetVisualDescendants().OfType<AgentSurfaceView>()
+                .Where(control => control.IsEffectivelyVisible).ToArray();
+            Assert.That(surfaceViews, Has.Length.GreaterThanOrEqualTo(1));
+            Assert.That(surfaceViews.Any(control => control.Surface?.Title == "Edit summary"), Is.True);
+            HeadlessCapture.SaveIfRequested(view, string.Empty, "generative-ui-promoted");
+
+            var work = vm.DisplayTimeline.OfType<AgentTurnWorkItem>().Single();
+            work.IsExpanded = true;
+            HeadlessTestHelpers.Render(4);
+            HeadlessCapture.SaveIfRequested(view, string.Empty, "generative-ui-tool-cards");
+            work.IsExpanded = false;
+            HeadlessTestHelpers.Render(2);
+
+            var navigateButton = surfaceViews.SelectMany(control => control.GetVisualDescendants().OfType<Button>())
+                .Single(button => AutomationProperties.GetName(button) == "Go to 3s");
+            navigateButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            HeadlessTestHelpers.Render(2);
+
+            Assert.That(openedLinks, Has.Count.EqualTo(1));
+            Assert.That(openedLinks[0].Kind, Is.EqualTo(AgentMarkdownLinkKind.Time));
+            Assert.That(openedLinks[0].Time, Is.EqualTo(MediaTime.FromSeconds(3)));
+
+            var promptButton = surfaceViews.SelectMany(control => control.GetVisualDescendants().OfType<Button>())
+                .Single(button => AutomationProperties.GetName(button) == "Polish shadows");
+            promptButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                !vm.IsRunning && vm.Timeline.OfType<AgentUserItem>().Any(item => item.Text == "Polish shadows" || item.Text == "Warm up the shadows slightly."));
+            Assert.That(vm.Timeline.OfType<AgentUserItem>().Any(item => item.Text == "Warm up the shadows slightly."), Is.True);
+        }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+
+        // Persisted JSONL reload restores both the promoted surface and implicit tool rich surfaces.
+        var thread = vm.SelectedThread!;
+        var entries = await workspace.Runtime.LoadTimelineAsync(workspace.ProjectPath, thread.Id);
+        var restored = new AgentThreadTimeline();
+        restored.Restore(entries);
+        Assert.Multiple(() =>
+        {
+            Assert.That(restored.Items.OfType<AgentSurfaceItem>().Single().Surface.Title, Is.EqualTo("Edit summary"));
+            Assert.That(restored.Items.OfType<AgentToolItem>().Single(t => t.ToolName == "list_subtitles").HasRichSurface, Is.True);
+            Assert.That(restored.Items.OfType<AgentToolItem>().Single(t => t.ToolName == "find_gaps").HasRichSurface, Is.True);
+        });
+    }
+}
