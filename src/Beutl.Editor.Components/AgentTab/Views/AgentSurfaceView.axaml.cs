@@ -84,7 +84,8 @@ internal sealed partial class AgentSurfaceView : UserControl
         var item = DataContext as AgentSurfaceItem;
         // A card inside a tool row has the tool as its DataContext; it resolves images against the same project.
         string? projectDirectory = item?.ProjectDirectory ?? (DataContext as AgentToolItem)?.ProjectDirectory;
-        var services = new AgentUiSurfaceServices(CurrentChoices, projectDirectory, ApplyOptionAsync);
+        var services = new AgentUiSurfaceServices(CurrentChoices, projectDirectory, ApplyOptionAsync,
+            CompleteFormAsync, GetFrameRate, surface.Title);
         BodyHost.Content = AgentUiNodeRendererRegistry.Default.Render(surface.Body, OnActionInvoked, services);
 
         ActionsPanel.Children.Clear();
@@ -122,6 +123,29 @@ internal sealed partial class AgentSurfaceView : UserControl
             return false;
         }
     }
+
+    private async Task<bool> CompleteFormAsync(AgentUiFormResult result, string label, string prompt, Control source)
+    {
+        try
+        {
+            if (this.FindAncestorOfType<AgentTimelineView>() is not { DataContext: AgentTabViewModel vm })
+                return false;
+
+            AgentUiSurfaceChoices choices = CurrentChoices;
+            bool sent = await vm.CompleteSurfaceFormAsync(DataContext as AgentSurfaceItem, choices, result, label, prompt);
+            if (sent)
+                this.FindAncestorOfType<AgentTabView>()?.FocusComposer();
+            return sent;
+        }
+        catch (Exception ex) when (!Beutl.Utilities.ExceptionHelpers.ContainsFatalFailure(ex))
+        {
+            s_logger.LogWarning(ex, "Could not send the answers of an agent Generative UI form.");
+            return false;
+        }
+    }
+
+    private Rational GetFrameRate()
+        => this.FindAncestorOfType<AgentTimelineView>() is { DataContext: AgentTabViewModel vm } ? vm.SurfaceFrameRate : new Rational(30, 1);
 
     private async void OnActionInvoked(AgentUiAction action, Control source)
     {

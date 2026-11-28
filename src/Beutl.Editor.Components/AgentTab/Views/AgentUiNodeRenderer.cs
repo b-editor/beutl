@@ -27,17 +27,53 @@ internal sealed class AgentUiRenderContext(
     public AgentUiSurfaceServices Services { get; } = services;
 }
 
+// Submits or skips a form: result is what the card keeps and prompt the message the agent gets. Returns false when it
+// was refused, such as while the composer holds a draft.
+internal delegate Task<bool> AgentUiCompleteForm(AgentUiFormResult result, string label, string prompt, Control source);
+
 // What node views get from the card they are on besides running plain actions: the options applied on it, where
-// relative image paths resolve, and how to apply an option.
-internal sealed class AgentUiSurfaceServices(
-    AgentUiSurfaceChoices choices, string? projectDirectory, Func<AgentUiOption, Control, Task<bool>> applyOption)
+// relative image paths resolve, how to apply an option, and for a form how to finish it and the frame rate it reads
+// timecodes at.
+internal sealed class AgentUiSurfaceServices
 {
-    public AgentUiSurfaceChoices Choices { get; } = choices;
-    public string? ProjectDirectory { get; } = projectDirectory;
+    private readonly Func<AgentUiOption, Control, Task<bool>> _applyOption;
+    private readonly AgentUiCompleteForm _completeForm;
+    private readonly Func<Rational> _frameRate;
 
-    public Task<bool> ApplyOptionAsync(AgentUiOption option, Control source) => applyOption(option, source);
+    public AgentUiSurfaceServices(
+        AgentUiSurfaceChoices choices, string? projectDirectory, Func<AgentUiOption, Control, Task<bool>> applyOption)
+        : this(choices, projectDirectory, applyOption, null, null, null)
+    {
+    }
 
-    // For a card shown on its own: applying an option only marks it.
+    // Without completeForm, finishing a form only marks it; without frameRate, timecodes are read at 30 fps.
+    public AgentUiSurfaceServices(
+        AgentUiSurfaceChoices choices, string? projectDirectory, Func<AgentUiOption, Control, Task<bool>> applyOption,
+        AgentUiCompleteForm? completeForm, Func<Rational>? frameRate, string? surfaceTitle)
+    {
+        Choices = choices;
+        ProjectDirectory = projectDirectory;
+        SurfaceTitle = surfaceTitle;
+        _applyOption = applyOption;
+        _completeForm = completeForm ?? ((result, _, _, _) =>
+        {
+            choices.CompleteForm(result);
+            return Task.FromResult(true);
+        });
+        _frameRate = frameRate ?? (() => new Rational(30, 1));
+    }
+
+    public AgentUiSurfaceChoices Choices { get; }
+    public string? ProjectDirectory { get; }
+    public string? SurfaceTitle { get; }
+    public Rational FrameRate => _frameRate();
+
+    public Task<bool> ApplyOptionAsync(AgentUiOption option, Control source) => _applyOption(option, source);
+
+    public Task<bool> CompleteFormAsync(AgentUiFormResult result, string label, string prompt, Control source)
+        => _completeForm(result, label, prompt, source);
+
+    // For a card shown on its own: applying an option or finishing a form only marks it.
     public static AgentUiSurfaceServices Standalone()
     {
         var choices = new AgentUiSurfaceChoices();
@@ -99,8 +135,17 @@ internal sealed class AgentUiNodeRendererRegistry
         new AgentPropertyEditorNodeRenderer(),
         new AgentOptionGalleryNodeRenderer(),
         new AgentCompareNodeRenderer(),
-        new AgentEasingNodeRenderer()
+        new AgentEasingNodeRenderer(),
+        new AgentFormNodeRenderer()
     ]);
+}
+
+internal sealed class AgentFormNodeRenderer : IAgentUiNodeRenderer
+{
+    public bool CanRender(AgentUiNode node) => node is AgentUiFormNode;
+
+    public Control Render(AgentUiNode node, AgentUiRenderContext context)
+        => new AgentFormCard((AgentUiFormNode)node, context.Services);
 }
 
 internal sealed class AgentEasingNodeRenderer : IAgentUiNodeRenderer

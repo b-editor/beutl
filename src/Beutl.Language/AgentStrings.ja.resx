@@ -825,6 +825,57 @@
   <data name="SurfaceEasingOpenGraphEditor" xml:space="preserve">
     <value>グラフエディタを開く</value>
   </data>
+  <data name="SurfaceFormSubmit" xml:space="preserve">
+    <value>送信</value>
+  </data>
+  <data name="SurfaceFormSkip" xml:space="preserve">
+    <value>スキップ</value>
+  </data>
+  <data name="SurfaceFormSubmitted" xml:space="preserve">
+    <value>送信済み</value>
+  </data>
+  <data name="SurfaceFormSkipped" xml:space="preserve">
+    <value>スキップ済み</value>
+  </data>
+  <data name="SurfaceFormRequiredError" xml:space="preserve">
+    <value>送信するにはこの項目に回答してください。</value>
+  </data>
+  <data name="SurfaceFormAnswersPrompt" xml:space="preserve">
+    <value>「{0}」への回答:</value>
+  </data>
+  <data name="SurfaceFormSkippedPrompt" xml:space="preserve">
+    <value>「{0}」には回答せずにスキップしました。</value>
+  </data>
+  <data name="SurfaceFormDurationInvalid" xml:space="preserve">
+    <value>00:00:02.50、00:00:02:15、75f、2.5s のような時間を入力してください。</value>
+  </data>
+  <data name="SurfaceFormOutOfRange" xml:space="preserve">
+    <value>{0} から {1} までの時間を入力してください。</value>
+  </data>
+  <data name="SurfaceFormPickColor" xml:space="preserve">
+    <value>色を選択</value>
+  </data>
+  <data name="SurfaceFormPaletteAdd" xml:space="preserve">
+    <value>色を追加</value>
+  </data>
+  <data name="SurfaceFormPaletteRemove" xml:space="preserve">
+    <value>色を削除</value>
+  </data>
+  <data name="SurfaceFormChooseFont" xml:space="preserve">
+    <value>フォントを選択</value>
+  </data>
+  <data name="SurfaceFormFontNotInstalled" xml:space="preserve">
+    <value>未インストール</value>
+  </data>
+  <data name="SurfaceFormOn" xml:space="preserve">
+    <value>オン</value>
+  </data>
+  <data name="SurfaceFormOff" xml:space="preserve">
+    <value>オフ</value>
+  </data>
+  <data name="SurfaceFormNoAnswer" xml:space="preserve">
+    <value>回答なし</value>
+  </data>
   <data name="SurfaceUnavailableTitle" xml:space="preserve">
     <value>カードを表示できません</value>
   </data>

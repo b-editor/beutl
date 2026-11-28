@@ -607,6 +607,57 @@
   <data name="SurfaceEasingOpenGraphEditor" xml:space="preserve">
     <value>그래프 편집기 열기</value>
   </data>
+  <data name="SurfaceFormSubmit" xml:space="preserve">
+    <value>제출</value>
+  </data>
+  <data name="SurfaceFormSkip" xml:space="preserve">
+    <value>건너뛰기</value>
+  </data>
+  <data name="SurfaceFormSubmitted" xml:space="preserve">
+    <value>제출됨</value>
+  </data>
+  <data name="SurfaceFormSkipped" xml:space="preserve">
+    <value>건너뜀</value>
+  </data>
+  <data name="SurfaceFormRequiredError" xml:space="preserve">
+    <value>양식을 제출하려면 이 항목에 답하세요.</value>
+  </data>
+  <data name="SurfaceFormAnswersPrompt" xml:space="preserve">
+    <value>“{0}”에 대한 답변:</value>
+  </data>
+  <data name="SurfaceFormSkippedPrompt" xml:space="preserve">
+    <value>“{0}”에 답하지 않고 건너뛰었습니다.</value>
+  </data>
+  <data name="SurfaceFormDurationInvalid" xml:space="preserve">
+    <value>00:00:02.50, 00:00:02:15, 75f, 2.5s 같은 시간을 입력하세요.</value>
+  </data>
+  <data name="SurfaceFormOutOfRange" xml:space="preserve">
+    <value>{0}에서 {1} 사이의 시간을 입력하세요.</value>
+  </data>
+  <data name="SurfaceFormPickColor" xml:space="preserve">
+    <value>색 선택</value>
+  </data>
+  <data name="SurfaceFormPaletteAdd" xml:space="preserve">
+    <value>색 추가</value>
+  </data>
+  <data name="SurfaceFormPaletteRemove" xml:space="preserve">
+    <value>색 제거</value>
+  </data>
+  <data name="SurfaceFormChooseFont" xml:space="preserve">
+    <value>글꼴 선택</value>
+  </data>
+  <data name="SurfaceFormFontNotInstalled" xml:space="preserve">
+    <value>설치되지 않음</value>
+  </data>
+  <data name="SurfaceFormOn" xml:space="preserve">
+    <value>켜짐</value>
+  </data>
+  <data name="SurfaceFormOff" xml:space="preserve">
+    <value>꺼짐</value>
+  </data>
+  <data name="SurfaceFormNoAnswer" xml:space="preserve">
+    <value>답변 없음</value>
+  </data>
   <data name="SurfaceUnavailableTitle" xml:space="preserve">
     <value>카드를 표시할 수 없음</value>
   </data>

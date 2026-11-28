@@ -825,6 +825,57 @@
   <data name="SurfaceEasingOpenGraphEditor" xml:space="preserve">
     <value>Open Graph Editor</value>
   </data>
+  <data name="SurfaceFormSubmit" xml:space="preserve">
+    <value>Submit</value>
+  </data>
+  <data name="SurfaceFormSkip" xml:space="preserve">
+    <value>Skip</value>
+  </data>
+  <data name="SurfaceFormSubmitted" xml:space="preserve">
+    <value>Submitted</value>
+  </data>
+  <data name="SurfaceFormSkipped" xml:space="preserve">
+    <value>Skipped</value>
+  </data>
+  <data name="SurfaceFormRequiredError" xml:space="preserve">
+    <value>Answer this to submit the form.</value>
+  </data>
+  <data name="SurfaceFormAnswersPrompt" xml:space="preserve">
+    <value>My answers to “{0}”:</value>
+  </data>
+  <data name="SurfaceFormSkippedPrompt" xml:space="preserve">
+    <value>I skipped “{0}” without answering.</value>
+  </data>
+  <data name="SurfaceFormDurationInvalid" xml:space="preserve">
+    <value>Enter a time such as 00:00:02.50, 00:00:02:15, 75f or 2.5s.</value>
+  </data>
+  <data name="SurfaceFormOutOfRange" xml:space="preserve">
+    <value>Enter a time from {0} to {1}.</value>
+  </data>
+  <data name="SurfaceFormPickColor" xml:space="preserve">
+    <value>Pick a color</value>
+  </data>
+  <data name="SurfaceFormPaletteAdd" xml:space="preserve">
+    <value>Add color</value>
+  </data>
+  <data name="SurfaceFormPaletteRemove" xml:space="preserve">
+    <value>Remove color</value>
+  </data>
+  <data name="SurfaceFormChooseFont" xml:space="preserve">
+    <value>Choose a font</value>
+  </data>
+  <data name="SurfaceFormFontNotInstalled" xml:space="preserve">
+    <value>Not installed</value>
+  </data>
+  <data name="SurfaceFormOn" xml:space="preserve">
+    <value>On</value>
+  </data>
+  <data name="SurfaceFormOff" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="SurfaceFormNoAnswer" xml:space="preserve">
+    <value>No answer</value>
+  </data>
   <data name="SurfaceUnavailableTitle" xml:space="preserve">
     <value>Card unavailable</value>
   </data>

@@ -5,6 +5,7 @@ using Beutl.Agents;
 using Beutl.Animation;
 using Beutl.Editor.Components.AgentTab.GenerativeUi;
 using Beutl.Editor.Components.GraphEditorTab.ViewModels;
+using Beutl.ProjectSystem;
 using Beutl.Services;
 using FluentIcons.Common;
 using Microsoft.Extensions.DependencyInjection;
@@ -196,16 +197,36 @@ internal sealed partial class AgentTabViewModel
     // Applies an option of an optionGallery card: runs its action and, once the action is accepted, marks the option as
     // chosen. A promoted card keeps the choice in the thread; a card inside a tool row keeps it while it is shown.
     // Returns once the option is marked or refused, not when a turn its prompt started ends.
-    internal async Task<bool> ApplySurfaceOptionAsync(
+    internal Task<bool> ApplySurfaceOptionAsync(
         AgentSurfaceItem? item, AgentUiSurfaceChoices choices, AgentUiOption option, AgentUiAction action)
-    {
-        var marked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        Task<bool> run = ExecuteSurfaceActionAsync(action, async () =>
+        => RunMarkedSurfaceActionAsync(action, async () =>
         {
             if (item is not null && _controller is { } controller && _timeline.Contains(item))
                 await controller.RecordSurfaceChoiceAsync(item, option.Id, _lifetime.Token);
             else
                 choices.Choose(option.Id);
+        });
+
+    // Submits or skips the form of a card: sends prompt as the user's next message, refused like any sendPrompt action
+    // while the composer holds a draft, and once it is accepted keeps result, in the thread for a promoted card.
+    internal Task<bool> CompleteSurfaceFormAsync(
+        AgentSurfaceItem? item, AgentUiSurfaceChoices choices, AgentUiFormResult result, string label, string prompt)
+        => RunMarkedSurfaceActionAsync(new AgentUiPromptAction(label, prompt), async () =>
+        {
+            if (item is not null && _controller is { } controller && _timeline.Contains(item))
+                await controller.RecordSurfaceFormAsync(item, result, _lifetime.Token);
+            else
+                choices.CompleteForm(result);
+        });
+
+    // Runs action and, once it is accepted, mark. Returns once mark ran or the action was refused, not when a turn its
+    // prompt started ends.
+    private async Task<bool> RunMarkedSurfaceActionAsync(AgentUiAction action, Func<Task> mark)
+    {
+        var marked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task<bool> run = ExecuteSurfaceActionAsync(action, async () =>
+        {
+            await mark();
             marked.TrySetResult();
         });
         if (await Task.WhenAny(marked.Task, run) == run)
@@ -222,7 +243,7 @@ internal sealed partial class AgentTabViewModel
             }
             catch (Exception ex) when (!Beutl.Utilities.ExceptionHelpers.ContainsFatalFailure(ex))
             {
-                s_logger.LogWarning(ex, "Could not run the action of an applied agent Generative UI option.");
+                s_logger.LogWarning(ex, "Could not run the action of an agent Generative UI card.");
             }
         }
     }
@@ -283,6 +304,9 @@ internal sealed partial class AgentTabViewModel
 
     // Whether a target of a propertyEditor card names an object in this tab's scene now, without building its editors.
     internal bool CanResolveLiveTarget(AgentUiPropertyTarget target) => FindLiveTarget(target) is not null;
+
+    // The frame rate a form's duration fields read timecodes at: the scene's, or 30 without one.
+    internal Rational SurfaceFrameRate => _editor.GetService<Scene>().GetFrameRate();
 
     // Binds one target of a propertyEditor card to the live object in this tab's scene, or null when it cannot be edited
     // here now. The caller disposes the result.
