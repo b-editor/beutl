@@ -1,0 +1,23 @@
+<UserControl x:Class="Beutl.Editor.Components.AgentTab.Views.AgentSurfaceView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="using:Beutl.Editor.Components.AgentTab.Views"
+             x:DataType="views:AgentSurfaceView">
+    <Border x:Name="SurfaceCard" Classes="agent-card" Padding="11,9">
+        <StackPanel Spacing="8">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <StackPanel Spacing="2" VerticalAlignment="Center">
+                    <TextBlock x:Name="TitleText" FontSize="13.5" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <TextBlock x:Name="SubtitleText" Classes="agent-caption" TextWrapping="Wrap" IsVisible="False" />
+                </StackPanel>
+                <Border x:Name="BadgeBorder" Grid.Column="1" VerticalAlignment="Top" IsVisible="False"
+                        Padding="6,2" CornerRadius="4"
+                        Background="{DynamicResource SubtleFillColorSecondaryBrush}">
+                    <TextBlock x:Name="BadgeText" Classes="agent-caption" />
+                </Border>
+            </Grid>
+            <ContentControl x:Name="BodyHost" />
+            <WrapPanel x:Name="ActionsPanel" ItemSpacing="6" LineSpacing="6" IsVisible="False" />
+        </StackPanel>
+    </Border>
+</UserControl>

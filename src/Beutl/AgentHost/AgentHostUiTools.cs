@@ -1,0 +1,108 @@
+﻿using System.ComponentModel;
+using System.Text.Json;
+using Beutl.Agents;
+using Beutl.AgentToolkit.Common;
+using Beutl.AgentToolkit.Tools;
+using ModelContextProtocol.Server;
+
+namespace Beutl.AgentHost;
+
+public sealed record PresentUiResponse(int UiVersion, JsonElement Surface);
+
+[McpServerToolType]
+public sealed class AgentHostUiTools : ToolBase
+{
+    public const string PresentUiToolName = "present_ui";
+
+    [McpServerTool(Name = PresentUiToolName, ReadOnly = true)]
+    [Description(
+        "Presents a declarative native UI card inline in Beutl's Agent tab. "
+        + "body is a JSON node discriminated by \"kind\": "
+        + "\"stack\" ({kind, orientation?: vertical|horizontal, spacing?, children}), "
+        + "\"text\" ({kind, text, tone?: default|secondary|caption|heading}), "
+        + "\"metrics\" ({kind, items: [{label, value, detail?}]}), "
+        + "\"callout\" ({kind, severity?: info|success|warning|error, title?, message}), "
+        + "\"actionList\" ({kind, items: [{title, detail?, badge?, action?}]}), or "
+        + "\"divider\" ({kind}). "
+        + "Actions are discriminated by \"type\": "
+        + "\"navigate\" ({type, label, uri: beutl://time|element|object|scene/..., primary?}), "
+        + "\"sendPrompt\" ({type, label, prompt, primary?}), or "
+        + "\"copy\" ({type, label, text, primary?}).")]
+    public ToolResult<PresentUiResponse> PresentUi(
+        [Description("Card title shown in the Agent tab.")]
+        string title,
+        [Description("Root declarative UI node object (must include \"kind\").")]
+        JsonElement body,
+        [Description("Optional short subtitle shown below the title.")]
+        string? subtitle = null,
+        [Description("Optional compact badge shown next to the title.")]
+        string? badge = null,
+        [Description("Optional footer action buttons array.")]
+        JsonElement? actions = null,
+        [Description("Optional stable identifier for this UI surface. Auto-generated when omitted.")]
+        string? surfaceId = null)
+        => Execute(() =>
+        {
+            AgentUiNode? parsedBody;
+            try
+            {
+                parsedBody = AgentUiSurfaceCodec.DeserializeNode(body);
+            }
+            // A node without "kind" throws NotSupportedException (abstract target), not JsonException.
+            catch (Exception ex) when (ex is JsonException or NotSupportedException)
+            {
+                throw Invalid($"Invalid body node JSON: {ex.Message}", nameof(body),
+                    "Provide a node object with a supported \"kind\" (stack, text, metrics, callout, actionList, divider).");
+            }
+
+            if (parsedBody is null)
+            {
+                throw Invalid("body must be a valid declarative UI node object.", nameof(body),
+                    "Provide a node object with a supported \"kind\" (stack, text, metrics, callout, actionList, divider).");
+            }
+
+            IReadOnlyList<AgentUiAction>? parsedActions = null;
+            if (actions is { ValueKind: not JsonValueKind.Null and not JsonValueKind.Undefined } actionsElement)
+            {
+                if (actionsElement.ValueKind != JsonValueKind.Array)
+                    throw Invalid("actions must be a JSON array.", nameof(actions));
+
+                try
+                {
+                    parsedActions = AgentUiSurfaceCodec.DeserializeActions(actionsElement);
+                }
+                catch (Exception ex) when (ex is JsonException or NotSupportedException)
+                {
+                    throw Invalid($"Invalid actions JSON: {ex.Message}", nameof(actions),
+                        "Provide action objects with \"type\" set to navigate, sendPrompt, or copy.");
+                }
+            }
+
+            string resolvedId = string.IsNullOrWhiteSpace(surfaceId) ? Guid.NewGuid().ToString("N") : surfaceId.Trim();
+            var surface = new AgentUiSurface(
+                SurfaceId: resolvedId,
+                Title: title,
+                Body: parsedBody,
+                Subtitle: string.IsNullOrWhiteSpace(subtitle) ? null : subtitle,
+                Badge: string.IsNullOrWhiteSpace(badge) ? null : badge,
+                Actions: parsedActions is { Count: > 0 } ? parsedActions : null,
+                Version: AgentUiSurfaceLimits.CurrentSchemaVersion);
+
+            IReadOnlyList<string> errors = AgentUiSurfaceValidator.Validate(surface);
+            if (errors.Count > 0)
+            {
+                throw Invalid(
+                    string.Join(" ", errors),
+                    nameof(body),
+                    "Fix the reported schema violations and call present_ui again.");
+            }
+
+            return new PresentUiResponse(
+                AgentUiSurfaceLimits.CurrentSchemaVersion,
+                AgentUiSurfaceCodec.ToJsonElement(surface));
+        });
+
+    private static Beutl.AgentToolkit.Reconciliation.ReconcileException Invalid(
+        string message, string? target = null, string? hint = null)
+        => new(new ToolError(ErrorCode.ValidationRejected, message, target, hint));
+}

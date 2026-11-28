@@ -532,4 +532,40 @@
   <data name="LinkUnavailable" xml:space="preserve">
     <value>링크 대상을 찾거나 열 수 없습니다.</value>
   </data>
+  <data name="SurfaceSubtitlesTitle" xml:space="preserve">
+    <value>자막</value>
+  </data>
+  <data name="SurfaceSubtitlesCount" xml:space="preserve">
+    <value>{0}개</value>
+  </data>
+  <data name="SurfaceSubtitlesEmpty" xml:space="preserve">
+    <value>검사한 레이어에서 자막을 찾지 못했습니다.</value>
+  </data>
+  <data name="SurfaceGapsTitle" xml:space="preserve">
+    <value>타임라인 간격</value>
+  </data>
+  <data name="SurfaceGapsCountLabel" xml:space="preserve">
+    <value>간격 수</value>
+  </data>
+  <data name="SurfaceGapsTotalLabel" xml:space="preserve">
+    <value>총 길이</value>
+  </data>
+  <data name="SurfaceGapsEmpty" xml:space="preserve">
+    <value>검사한 레이어에서 간격을 찾지 못했습니다.</value>
+  </data>
+  <data name="SurfaceLayer" xml:space="preserve">
+    <value>레이어 {0}</value>
+  </data>
+  <data name="SurfaceJump" xml:space="preserve">
+    <value>이동</value>
+  </data>
+  <data name="SurfaceMoreItems" xml:space="preserve">
+    <value>외 {0}개</value>
+  </data>
+  <data name="SurfaceActionUnavailable" xml:space="preserve">
+    <value>지금은 이 작업을 실행할 수 없습니다.</value>
+  </data>
+  <data name="SurfaceActionDraftInUse" xml:space="preserve">
+    <value>이 작업을 사용하기 전에 작성 중인 초안을 보내거나 지우세요.</value>
+  </data>
 </root>

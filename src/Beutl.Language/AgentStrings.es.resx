@@ -532,4 +532,40 @@
   <data name="LinkUnavailable" xml:space="preserve">
     <value>No se pudo encontrar o abrir el elemento del enlace.</value>
   </data>
+  <data name="SurfaceSubtitlesTitle" xml:space="preserve">
+    <value>Subtítulos</value>
+  </data>
+  <data name="SurfaceSubtitlesCount" xml:space="preserve">
+    <value>{0} subtítulos</value>
+  </data>
+  <data name="SurfaceSubtitlesEmpty" xml:space="preserve">
+    <value>No se encontraron subtítulos en las capas inspeccionadas.</value>
+  </data>
+  <data name="SurfaceGapsTitle" xml:space="preserve">
+    <value>Huecos de la línea de tiempo</value>
+  </data>
+  <data name="SurfaceGapsCountLabel" xml:space="preserve">
+    <value>Huecos</value>
+  </data>
+  <data name="SurfaceGapsTotalLabel" xml:space="preserve">
+    <value>Duración total</value>
+  </data>
+  <data name="SurfaceGapsEmpty" xml:space="preserve">
+    <value>No se encontraron huecos en las capas inspeccionadas.</value>
+  </data>
+  <data name="SurfaceLayer" xml:space="preserve">
+    <value>Capa {0}</value>
+  </data>
+  <data name="SurfaceJump" xml:space="preserve">
+    <value>Ir</value>
+  </data>
+  <data name="SurfaceMoreItems" xml:space="preserve">
+    <value>+{0} elementos más</value>
+  </data>
+  <data name="SurfaceActionUnavailable" xml:space="preserve">
+    <value>Esta acción no está disponible en este momento.</value>
+  </data>
+  <data name="SurfaceActionDraftInUse" xml:space="preserve">
+    <value>Envía o borra el borrador actual antes de usar esta acción.</value>
+  </data>
 </root>

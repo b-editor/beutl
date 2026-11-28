@@ -187,6 +187,41 @@ internal sealed partial class AgentTabViewModel
         }
     }
 
+    internal async Task ExecuteSurfaceActionAsync(AgentUiAction action)
+    {
+        if (_disposed) return;
+        switch (action)
+        {
+            case AgentUiNavigateAction navigate:
+                if (!AgentUiSurfaceValidator.IsSafeNavigationUri(navigate.Uri)
+                    || !Uri.TryCreate(navigate.Uri, UriKind.Absolute, out Uri? uri)
+                    || AgentMarkdownLink.Parse(uri) is not { } link)
+                {
+                    _editor.GetService<INotificationService>()?.ShowWarning(AgentStrings.Title, AgentStrings.LinkUnavailable);
+                    return;
+                }
+                await OpenMarkdownLinkAsync(link);
+                break;
+
+            case AgentUiPromptAction prompt:
+                if (!CanManage || string.IsNullOrWhiteSpace(prompt.Prompt))
+                {
+                    _editor.GetService<INotificationService>()?.ShowWarning(AgentStrings.Title, AgentStrings.SurfaceActionUnavailable);
+                    return;
+                }
+                // Never overwrite something the user is composing; they decide what happens to it.
+                if (!string.IsNullOrWhiteSpace(Prompt) || _attachments.Count > 0)
+                {
+                    _editor.GetService<INotificationService>()?.ShowWarning(AgentStrings.Title, AgentStrings.SurfaceActionDraftInUse);
+                    return;
+                }
+                Prompt = prompt.Prompt;
+                if (CanSend)
+                    await SendAsync();
+                break;
+        }
+    }
+
     private void AttachController(AgentThreadController? controller)
     {
         if (_controller is not null)
@@ -294,7 +329,9 @@ internal sealed partial class AgentTabViewModel
                 latest.Remove(userTurn);
                 display.Add(item);
             }
-            else if (item is not AgentAssistantItem { IsFinalTurnResponse: true } and not AgentTimelineDividerItem
+            else if (item is not AgentAssistantItem { IsFinalTurnResponse: true }
+                and not AgentSurfaceItem
+                and not AgentTimelineDividerItem
                 && item.TurnId is { } turnId && latest.TryGetValue(turnId, out var entries))
             {
                 entries.Add(item);
