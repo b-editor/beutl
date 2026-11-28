@@ -101,5 +101,15 @@ public sealed class LayerHeaderLayoutTests
             Assert.That(host.Model.HeaderWidth.Value, Is.EqualTo(120));
             Assert.That(grid.ColumnDefinitions[0].ActualWidth, Is.EqualTo(120));
         });
+
+        // A width saved in a wider tab leaves the timeline on screen, and comes back when the tab is wide again.
+        host.Model.HeaderWidth.Value = 2000;
+        HeadlessTestHelpers.Render(2);
+        Assert.Multiple(() =>
+        {
+            Assert.That(grid.ColumnDefinitions[0].ActualWidth,
+                Is.EqualTo(grid.Bounds.Width - TimelineTabView.TimelineMinWidth));
+            Assert.That(host.Model.HeaderWidth.Value, Is.EqualTo(2000));
+        });
     }
 }

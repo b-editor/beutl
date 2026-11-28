@@ -168,7 +168,10 @@ public sealed partial class TimelineTabView : UserControl
         vm.FrameSelection.Subscribe(Scale.SetFrameSelection).DisposeWith(_disposables);
         // The saved width can arrive after the view attaches, when the tab's state is read.
         vm.HeaderWidth
-            .Subscribe(width => grid.ColumnDefinitions[0].Width = new GridLength(Math.Max(width, HeaderMinWidth)))
+            .Subscribe(_ => ApplyHeaderWidth())
+            .DisposeWith(_disposables);
+        grid.GetObservable(BoundsProperty)
+            .Subscribe(_ => ApplyHeaderWidth())
             .DisposeWith(_disposables);
         ContentScroll.GetObservable(ScrollViewer.ViewportProperty)
             .Subscribe(viewport => vm.ViewportWidth.Value = viewport.Width)
@@ -302,6 +305,22 @@ public sealed partial class TimelineTabView : UserControl
     // The layer headers shrink down to the 14 px reorder handle; LayerHeader drops the rest by width.
     internal const double HeaderMinWidth = 14;
     internal const double ToolBarMinWidth = 200;
+    // What a saved header width leaves for the splitter and the timeline when the tab is narrower than it was.
+    internal const double TimelineMinWidth = 100;
+
+    // Shows the saved width, narrowed to leave the timeline on screen; the saved value itself stays.
+    private void ApplyHeaderWidth()
+    {
+        if (ViewModel is not { } vm) return;
+
+        double width = Math.Max(vm.HeaderWidth.Value, HeaderMinWidth);
+        if (grid.Bounds.Width > 0)
+            width = Math.Min(width, Math.Max(grid.Bounds.Width - TimelineMinWidth, HeaderMinWidth));
+
+        ColumnDefinition def = grid.ColumnDefinitions[0];
+        if (def.Width.Value != width || !def.Width.IsAbsolute)
+            def.Width = new GridLength(width);
+    }
 
     private void GridSplitter_DragDelta(object? sender, VectorEventArgs e)
     {
