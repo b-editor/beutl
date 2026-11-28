@@ -4459,4 +4459,19 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="TimelineDrag_MediaOffset" xml:space="preserve">
     <value>素材偏移 {0}</value>
   </data>
+  <data name="ProjectList_Title" xml:space="preserve">
+    <value>项目</value>
+  </data>
+  <data name="ProjectList_Collapse" xml:space="preserve">
+    <value>折叠项目列表</value>
+  </data>
+  <data name="ProjectList_Expand" xml:space="preserve">
+    <value>展开项目列表</value>
+  </data>
+  <data name="ProjectList_Remove" xml:space="preserve">
+    <value>从列表中移除</value>
+  </data>
+  <data name="ProjectList_Empty" xml:space="preserve">
+    <value>创建或打开的项目会显示在这里。</value>
+  </data>
 </root>

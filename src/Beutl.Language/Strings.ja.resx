@@ -4454,4 +4454,19 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="TimelineDrag_MediaOffset" xml:space="preserve">
     <value>素材オフセット {0}</value>
   </data>
+  <data name="ProjectList_Title" xml:space="preserve">
+    <value>プロジェクト</value>
+  </data>
+  <data name="ProjectList_Collapse" xml:space="preserve">
+    <value>プロジェクト一覧を折りたたむ</value>
+  </data>
+  <data name="ProjectList_Expand" xml:space="preserve">
+    <value>プロジェクト一覧を展開</value>
+  </data>
+  <data name="ProjectList_Remove" xml:space="preserve">
+    <value>一覧から削除</value>
+  </data>
+  <data name="ProjectList_Empty" xml:space="preserve">
+    <value>作成したり開いたりしたプロジェクトがここに表示されます。</value>
+  </data>
 </root>

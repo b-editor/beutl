@@ -4459,4 +4459,19 @@ when history recording is enabled.</value>
   <data name="TimelineDrag_MediaOffset" xml:space="preserve">
     <value>Media offset {0}</value>
   </data>
+  <data name="ProjectList_Title" xml:space="preserve">
+    <value>Projects</value>
+  </data>
+  <data name="ProjectList_Collapse" xml:space="preserve">
+    <value>Collapse project list</value>
+  </data>
+  <data name="ProjectList_Expand" xml:space="preserve">
+    <value>Expand project list</value>
+  </data>
+  <data name="ProjectList_Remove" xml:space="preserve">
+    <value>Remove from list</value>
+  </data>
+  <data name="ProjectList_Empty" xml:space="preserve">
+    <value>Projects you create or open appear here.</value>
+  </data>
 </root>

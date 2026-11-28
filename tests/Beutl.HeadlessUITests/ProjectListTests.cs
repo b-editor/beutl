@@ -1,0 +1,461 @@
+﻿using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless.NUnit;
+using Avalonia.Styling;
+using Avalonia.VisualTree;
+using Beutl.Configuration;
+using Beutl.Controls.Styling.Themes;
+using Beutl.Services;
+using Beutl.Testing.Headless;
+using Beutl.ViewModels;
+using Beutl.Views;
+using SkiaSharp;
+using Bitmap = Beutl.Media.Bitmap;
+
+namespace Beutl.HeadlessUITests;
+
+// Guards the sidebar's project list: it lists the recent projects whether or not each one is loaded, selecting an
+// entry shows its project, removing one unloads it unless the close is vetoed, and the pane's collapse is kept.
+[TestFixture, NonParallelizable]
+public class ProjectListTests
+{
+    private string[] _savedRecentProjects = [];
+    private bool _savedExpanded;
+    private bool _oldAutoCommitOnClose;
+
+    private static ProjectListViewModel List => TestShell.MainViewModel.ProjectList;
+
+    private static ProjectSessionRegistry Registry => TestShell.Project.Sessions;
+
+    private static ViewConfig ViewConfig => TestShell.Configuration.ViewConfig;
+
+    private static string[] Shown() => [.. List.Items.Select(item => item.FullName)];
+
+    [SetUp]
+    public async Task SetUp()
+    {
+        await TestReset.ResetShellAsync();
+        _savedRecentProjects = [.. ViewConfig.RecentProjects];
+        _savedExpanded = ViewConfig.IsProjectListExpanded.Value;
+        _oldAutoCommitOnClose = TestShell.Configuration.VersionControlConfig.AutoCommitOnClose.Value;
+        TestShell.Configuration.VersionControlConfig.AutoCommitOnClose.Value = false;
+        ViewConfig.RecentProjects.Clear();
+        HeadlessTestHelpers.Settle();
+    }
+
+    [TearDown]
+    public async Task TearDown()
+    {
+        await TestReset.ResetShellAsync();
+        ViewConfig.RecentProjects.Replace(_savedRecentProjects);
+        ViewConfig.IsProjectListExpanded.Value = _savedExpanded;
+        TestShell.Configuration.VersionControlConfig.AutoCommitOnClose.Value = _oldAutoCommitOnClose;
+        HeadlessTestHelpers.Settle();
+    }
+
+    // Creates a project and closes it again, so it is listed and not loaded.
+    private static async Task<string> CreateClosedProjectAsync(string name)
+    {
+        Project project = (await TestShell.Project.CreateProject(
+            320, 180, new Rational(30), 44100, name, TestShell.NewWorkspace($"project-list-{name}")))!;
+        HeadlessTestHelpers.Settle();
+        string file = project.Uri!.LocalPath;
+        Assert.That(await TestShell.Project.TryCloseProjectAsync(project, ProjectService.ProjectCloseIntent.SaveChanges), Is.True);
+        HeadlessTestHelpers.Settle();
+        return file;
+    }
+
+    private static RecentProjectItem Entry(string file) => List.Items.Single(item => item.FullName == file);
+
+    private static async Task SelectAsync(string file)
+    {
+        List.SelectedItem.Value = Entry(file);
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => Registry.ActiveSession.Value?.IsAt(file) == true && ReferenceEquals(List.SelectedItem.Value, Entry(file)),
+            TimeSpan.FromSeconds(20));
+        HeadlessTestHelpers.Settle();
+    }
+
+    [AvaloniaTest]
+    public async Task Selecting_entries_switches_projects_and_the_selection_follows_the_active_session()
+    {
+        string first = await CreateClosedProjectAsync("switch-first");
+        string second = await CreateClosedProjectAsync("switch-second");
+        Assert.That(Shown(), Is.EqualTo(new[] { second, first }));
+        Assert.That(List.SelectedItem.Value, Is.Null, "Nothing is active.");
+
+        await SelectAsync(first);
+        ProjectSession firstSession = Registry.ActiveSession.Value!;
+        Assert.That(TestShell.MainViewModel.WindowTitle.Value, Does.Contain(Path.GetFileName(first)));
+
+        await SelectAsync(second);
+        Assert.Multiple(() =>
+        {
+            Assert.That(Registry.Sessions, Has.Member(firstSession), "Switching keeps the first project loaded.");
+            Assert.That(TestShell.MainViewModel.WindowTitle.Value, Does.Contain(Path.GetFileName(second)));
+            // Activating a project makes it the most recent one, and its entry stays where it was.
+            Assert.That(ViewConfig.RecentProjects[0], Is.EqualTo(second));
+            Assert.That(Shown(), Is.EqualTo(new[] { second, first }));
+        });
+
+        // A project opened some other way is selected too.
+        await TestShell.Project.OpenProject(first);
+        HeadlessTestHelpers.Settle();
+        Assert.Multiple(() =>
+        {
+            Assert.That(List.SelectedItem.Value, Is.SameAs(Entry(first)));
+            Assert.That(Shown(), Is.EqualTo(new[] { second, first }));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task An_unloaded_project_is_listed_as_before_and_selecting_it_reads_it_again()
+    {
+        string first = await CreateClosedProjectAsync("unloaded-first");
+        string second = await CreateClosedProjectAsync("unloaded-second");
+        await SelectAsync(first);
+        Project firstProject = Registry.ActiveSession.Value!.Project;
+        await SelectAsync(second);
+        RecentProjectItem[] before = [.. List.Items];
+
+        // Unloads the background project the way the idle unloader does.
+        Assert.That(await TestShell.Project.TryCloseProjectAsync(firstProject, ProjectService.ProjectCloseIntent.SaveChanges), Is.True);
+        HeadlessTestHelpers.Settle();
+        Assert.Multiple(() =>
+        {
+            Assert.That(Registry.Find(first), Is.Null);
+            Assert.That(List.Items, Is.EqualTo(before), "Unloading changes nothing in the list.");
+            Assert.That(List.SelectedItem.Value, Is.SameAs(Entry(second)));
+        });
+
+        await SelectAsync(first);
+        Assert.Multiple(() =>
+        {
+            Assert.That(Registry.ActiveSession.Value!.Project, Is.Not.SameAs(firstProject), "The project was read again.");
+            Assert.That(List.Items, Is.EqualTo(before));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task Rapid_selections_activate_only_the_last_one_and_the_selection_ends_on_it()
+    {
+        string current = await CreateClosedProjectAsync("rapid-current");
+        string first = await CreateClosedProjectAsync("rapid-first");
+        string second = await CreateClosedProjectAsync("rapid-second");
+        await SelectAsync(current);
+        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Func<string, Task> hold = file =>
+        {
+            if (file != current) return Task.CompletedTask;
+            held.TrySetResult();
+            return release.Task;
+        };
+        var activated = new List<string?>();
+        TestShell.Project.Opening += hold;
+        try
+        {
+            // Holds a transition, so the clicks below queue up behind it like clicks during a slow switch.
+            Task running = TestShell.Project.OpenProject(current);
+            await held.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            using IDisposable subscription = Registry.ActiveSession.Subscribe(session =>
+            {
+                if (session is not null)
+                    activated.Add(session.FilePath);
+            });
+
+            List.SelectedItem.Value = Entry(first);
+            List.SelectedItem.Value = Entry(second);
+            List.SelectedItem.Value = Entry(first);
+            List.SelectedItem.Value = Entry(second);
+            // While the requests wait, the list keeps showing the last click rather than what is active.
+            Assert.That(List.SelectedItem.Value, Is.SameAs(Entry(second)));
+
+            release.TrySetResult();
+            await running.WaitAsync(TimeSpan.FromSeconds(10));
+            await HeadlessTestHelpers.WaitUntilAsync(() => Registry.ActiveSession.Value?.IsAt(second) == true, TimeSpan.FromSeconds(20));
+            HeadlessTestHelpers.Settle();
+            Assert.Multiple(() =>
+            {
+                Assert.That(List.SelectedItem.Value, Is.SameAs(Entry(second)));
+                Assert.That(activated, Has.No.Member(first), "An overtaken request does not activate its project.");
+            });
+        }
+        finally
+        {
+            release.TrySetResult();
+            TestShell.Project.Opening -= hold;
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task A_missing_project_file_leaves_the_selection_on_the_active_project()
+    {
+        string first = await CreateClosedProjectAsync("missing-first");
+        string missing = await CreateClosedProjectAsync("missing-gone");
+        await SelectAsync(first);
+        File.Delete(missing);
+
+        List.SelectedItem.Value = Entry(missing);
+        await HeadlessTestHelpers.WaitUntilAsync(() => ReferenceEquals(List.SelectedItem.Value, Entry(first)), TimeSpan.FromSeconds(20));
+
+        Assert.That(Registry.ActiveSession.Value!.IsAt(first), Is.True);
+    }
+
+    [AvaloniaTest]
+    public async Task Removing_an_entry_unloads_its_project_and_forgets_it()
+    {
+        string kept = await CreateClosedProjectAsync("remove-kept");
+        string removed = await CreateClosedProjectAsync("remove-removed");
+        string never = await CreateClosedProjectAsync("remove-never-loaded");
+        await SelectAsync(removed);
+        await SelectAsync(kept);
+
+        Assert.That(await List.RemoveAsync(Entry(removed)), Is.True);
+        HeadlessTestHelpers.Settle();
+        Assert.Multiple(() =>
+        {
+            Assert.That(Registry.Find(removed), Is.Null, "The background project was unloaded.");
+            Assert.That(ViewConfig.RecentProjects, Has.No.Member(removed));
+            Assert.That(Shown(), Has.No.Member(removed));
+            Assert.That(Registry.ActiveSession.Value!.IsAt(kept), Is.True, "The active project is left alone.");
+        });
+
+        // A project that is not loaded is only forgotten.
+        Assert.That(await List.RemoveAsync(Entry(never)), Is.True);
+        HeadlessTestHelpers.Settle();
+        Assert.That(Shown(), Is.EqualTo(new[] { kept }));
+
+        // Removing the active project closes it, and with nothing loaded the start screen comes back.
+        Assert.That(await List.RemoveAsync(Entry(kept)), Is.True);
+        HeadlessTestHelpers.Settle();
+        Assert.Multiple(() =>
+        {
+            Assert.That(Registry.Sessions, Is.Empty);
+            Assert.That(List.Items, Is.Empty);
+            Assert.That(List.SelectedItem.Value, Is.Null);
+            Assert.That(List.ShowsStartScreen.Value, Is.True);
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task A_vetoed_close_keeps_the_entry_and_the_project()
+    {
+        string first = await CreateClosedProjectAsync("veto-first");
+        string second = await CreateClosedProjectAsync("veto-second");
+        await SelectAsync(first);
+        await SelectAsync(second);
+        Func<ProjectService.ProjectCloseContext, CancellationToken, Task> veto = (context, _) =>
+            context.Kind == ProjectService.ProjectCloseKind.Close
+                ? throw new ProjectCloseAbortedException("Vetoed.")
+                : Task.CompletedTask;
+        TestShell.Project.ClosingPreparing += veto;
+        try
+        {
+            Assert.That(await List.RemoveAsync(Entry(first)), Is.False);
+            Assert.That(await List.RemoveAsync(Entry(second)), Is.False);
+            HeadlessTestHelpers.Settle();
+            Assert.Multiple(() =>
+            {
+                Assert.That(Registry.Find(first), Is.Not.Null);
+                Assert.That(Registry.ActiveSession.Value!.IsAt(second), Is.True);
+                Assert.That(ViewConfig.RecentProjects, Is.SupersetOf(new[] { first, second }));
+                Assert.That(Shown(), Is.EqualTo(new[] { second, first }));
+            });
+        }
+        finally
+        {
+            TestShell.Project.ClosingPreparing -= veto;
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task The_start_screen_shows_only_while_no_project_is_loaded_or_active()
+    {
+        Assert.That(List.ShowsStartScreen.Value, Is.True);
+        string first = await CreateClosedProjectAsync("start-first");
+        string second = await CreateClosedProjectAsync("start-second");
+        await SelectAsync(first);
+        Assert.That(List.ShowsStartScreen.Value, Is.False);
+
+        // Between deactivating the first project and activating the second, none is active; the start screen must
+        // not flash up then.
+        var seen = new List<bool>();
+        using (List.ShowsStartScreen.Subscribe(seen.Add))
+        {
+            await SelectAsync(second);
+        }
+
+        Assert.That(seen, Has.No.Member(true));
+
+        // Closing the active project leaves the first one loaded in the background and none active.
+        await TestShell.Project.CloseProjectAsync();
+        HeadlessTestHelpers.Settle();
+        Assert.Multiple(() =>
+        {
+            Assert.That(Registry.Sessions, Is.Not.Empty);
+            Assert.That(List.ShowsStartScreen.Value, Is.True);
+            Assert.That(List.SelectedItem.Value, Is.Null);
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task The_pane_collapses_and_expands_and_keeps_its_state_in_the_settings()
+    {
+        await CreateClosedProjectAsync("collapse");
+        ViewConfig.IsProjectListExpanded.Value = true;
+        var view = new MainView { DataContext = TestShell.MainViewModel };
+        var window = new Window { Width = 1200, Height = 700 };
+        try
+        {
+            window.Show();
+            window.Content = view;
+            HeadlessTestHelpers.Render();
+            ProjectListView pane = view.GetVisualDescendants().OfType<ProjectListView>().Single();
+            Control expanded = pane.FindControl<Control>("expandedPane")!;
+            Control strip = pane.FindControl<Control>("collapsedStrip")!;
+            EditorHostFallback fallback = view.GetVisualDescendants().OfType<EditorHostFallback>().Single();
+            Assert.Multiple(() =>
+            {
+                Assert.That(expanded.IsEffectivelyVisible, Is.True);
+                Assert.That(strip.IsVisible, Is.False);
+                Assert.That(pane.Bounds.Width, Is.EqualTo(257), "256 for the list and 1 for its divider.");
+                Assert.That(fallback.TranslatePoint(default, view)!.Value.X, Is.EqualTo(pane.Bounds.Width));
+                Assert.That(pane.FindControl<ListBox>("projectList")!.ItemCount, Is.EqualTo(1));
+            });
+
+            HeadlessTestHelpers.Click(pane.FindControl<Button>("collapseButton")!);
+            HeadlessTestHelpers.Render();
+            Assert.Multiple(() =>
+            {
+                Assert.That(ViewConfig.IsProjectListExpanded.Value, Is.False, "The state is kept in the settings.");
+                Assert.That(expanded.IsVisible, Is.False);
+                Assert.That(strip.IsEffectivelyVisible, Is.True);
+                Assert.That(pane.Bounds.Width, Is.EqualTo(49));
+                Assert.That(fallback.TranslatePoint(default, view)!.Value.X, Is.EqualTo(49));
+            });
+
+            HeadlessTestHelpers.Click(pane.FindControl<Button>("expandButton")!);
+            HeadlessTestHelpers.Render();
+            Assert.Multiple(() =>
+            {
+                Assert.That(ViewConfig.IsProjectListExpanded.Value, Is.True);
+                Assert.That(expanded.IsEffectivelyVisible, Is.True);
+            });
+
+            // A setting read at startup opens the pane the way it was left.
+            ViewConfig.IsProjectListExpanded.Value = false;
+            HeadlessTestHelpers.Render();
+            Assert.That(strip.IsEffectivelyVisible, Is.True);
+        }
+        finally
+        {
+            view.DataContext = null;
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Clicking_a_row_switches_to_its_project()
+    {
+        string first = await CreateClosedProjectAsync("click-first");
+        string second = await CreateClosedProjectAsync("click-second");
+        ViewConfig.IsProjectListExpanded.Value = true;
+        await SelectAsync(first);
+        var view = new MainView { DataContext = TestShell.MainViewModel };
+        var window = new Window { Width = 1200, Height = 700 };
+        try
+        {
+            window.Show();
+            window.Content = view;
+            HeadlessTestHelpers.Render();
+            ListBox list = view.GetVisualDescendants().OfType<ProjectListView>().Single().FindControl<ListBox>("projectList")!;
+            ListBoxItem secondRow = list.GetRealizedContainers().OfType<ListBoxItem>()
+                .Single(item => ((RecentProjectItem)item.DataContext!).FullName == second);
+            Assert.That(list.SelectedItem, Is.SameAs(Entry(first)));
+
+            HeadlessTestHelpers.Click(secondRow);
+            await HeadlessTestHelpers.WaitUntilAsync(() => Registry.ActiveSession.Value?.IsAt(second) == true, TimeSpan.FromSeconds(20));
+            HeadlessTestHelpers.Render();
+            Assert.Multiple(() =>
+            {
+                Assert.That(list.SelectedItem, Is.SameAs(Entry(second)));
+                Assert.That(secondRow.IsSelected, Is.True);
+            });
+        }
+        finally
+        {
+            view.DataContext = null;
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    // Produces PNG captures of the sidebar for manual design review.
+    [AvaloniaTest]
+    [Explicit("Produces PNG captures for manual design review; not a regression test.")]
+    [TestCase("dark")]
+    [TestCase("light")]
+    public async Task Capture_project_list(string theme)
+    {
+        ThemeCaptureTests.UseCaptureTheme(
+            theme == "dark" ? ThemeVariant.Dark : ThemeVariant.Light,
+            theme == "dark" ? BeutlDarkBorderTheme.AccentColor : null);
+        ViewConfig.IsProjectListExpanded.Value = true;
+        var view = new MainView { DataContext = TestShell.MainViewModel };
+        var window = new Window { Width = 1280, Height = 720 };
+        try
+        {
+            window.Show();
+            window.Content = view;
+            HeadlessTestHelpers.Render(5);
+            ThemeCaptureTests.Capture(window, $"project-list-empty-{theme}.png");
+
+            string[] files = new string[4];
+            string[] names = ["Summer trailer", "Interview cut", "Product launch", "A project with a rather long name"];
+            for (int i = 0; i < names.Length; i++)
+                files[i] = await CreateClosedProjectAsync(names[i]);
+
+            // Pictures as closing a rendered project leaves them, read when the entries are listed again.
+            (SKColor Top, SKColor Bottom, SKColor Accent)[] colors =
+            [
+                (new SKColor(0xFF, 0x8A, 0x4C), new SKColor(0x4A, 0x1B, 0x5E), new SKColor(0xFF, 0xE0, 0x8A)),
+                (new SKColor(0x26, 0x32, 0x3B), new SKColor(0x0C, 0x10, 0x14), new SKColor(0xD8, 0xB4, 0x9A)),
+                (new SKColor(0x4F, 0xB3, 0xD9), new SKColor(0x1E, 0x6A, 0x5B), new SKColor(0xF5, 0xF1, 0xD0)),
+            ];
+            for (int i = 0; i < colors.Length; i++)
+            {
+                using Bitmap frame = StartScreenCaptureTests.DrawFrame(i == 1 ? 1080 : 1920, i == 1 ? 1920 : 1080, colors[i].Top, colors[i].Bottom, colors[i].Accent);
+                ProjectThumbnailService.Save(frame, files[i]);
+            }
+
+            ViewConfig.RecentProjects.Clear();
+            HeadlessTestHelpers.Settle();
+            ViewConfig.RecentProjects.AddRange(files);
+            await HeadlessTestHelpers.WaitUntilAsync(() => List.Items.Count == files.Length && List.Items.All(item => item.Status.Value is not null));
+            HeadlessTestHelpers.Render(5);
+            ThemeCaptureTests.Capture(window, $"project-list-none-active-{theme}.png");
+
+            await SelectAsync(files[1]);
+            await SelectAsync(files[2]);
+            HeadlessTestHelpers.Render(5);
+            ThemeCaptureTests.Capture(window, $"project-list-active-{theme}.png");
+
+            ViewConfig.IsProjectListExpanded.Value = false;
+            HeadlessTestHelpers.Render(5);
+            ThemeCaptureTests.Capture(window, $"project-list-collapsed-{theme}.png");
+
+            ViewConfig.IsProjectListExpanded.Value = true;
+            window.Width = 640;
+            HeadlessTestHelpers.Render(5);
+            ThemeCaptureTests.Capture(window, $"project-list-narrow-{theme}.png");
+        }
+        finally
+        {
+            view.DataContext = null;
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+}

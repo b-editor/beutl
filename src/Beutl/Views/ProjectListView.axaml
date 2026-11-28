@@ -1,0 +1,212 @@
+<UserControl x:Class="Beutl.Views.ProjectListView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Beutl.Controls"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:icons="using:FluentIcons.Avalonia.Fluent"
+             xmlns:lang="using:Beutl.Language"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:ui="using:FluentAvalonia.UI.Controls"
+             xmlns:vm="using:Beutl.ViewModels"
+             d:DesignHeight="600"
+             d:DesignWidth="256"
+             x:CompileBindings="True"
+             x:DataType="vm:ProjectListViewModel"
+             mc:Ignorable="d">
+    <UserControl.Styles>
+        <Style Selector="Button.pane-action">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Padding" Value="10,7" />
+        </Style>
+        <Style Selector="Button.strip-action">
+            <Setter Property="Width" Value="36" />
+            <Setter Property="Height" Value="36" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="ListBox#projectList ListBoxItem">
+            <Setter Property="Padding" Value="8,0,4,0" />
+            <Setter Property="Margin" Value="4,1" />
+            <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        </Style>
+        <Style Selector="Grid.missing > Border">
+            <Setter Property="Opacity" Value="0.5" />
+        </Style>
+    </UserControl.Styles>
+
+    <Border BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" BorderThickness="0,0,1,0">
+        <Panel>
+            <DockPanel x:Name="expandedPane"
+                       Width="256"
+                       IsVisible="{CompiledBinding IsExpanded.Value}">
+                <Grid DockPanel.Dock="Top"
+                      Margin="16,8,8,4"
+                      ColumnDefinitions="*,Auto">
+                    <TextBlock VerticalAlignment="Center"
+                               Text="{x:Static lang:Strings.ProjectList_Title}"
+                               TextTrimming="CharacterEllipsis"
+                               Theme="{StaticResource BodyStrongTextBlockStyle}" />
+                    <Button x:Name="collapseButton"
+                            Grid.Column="1"
+                            Padding="6"
+                            AutomationProperties.Name="{x:Static lang:Strings.ProjectList_Collapse}"
+                            Click="Collapse_Click"
+                            Theme="{StaticResource TransparentButton}"
+                            ToolTip.Tip="{x:Static lang:Strings.ProjectList_Collapse}">
+                        <icons:FluentIcon FontSize="16" Icon="PanelLeftContract" />
+                    </Button>
+                </Grid>
+
+                <StackPanel DockPanel.Dock="Bottom"
+                            Margin="8,4,8,8"
+                            Spacing="2">
+                    <Button x:Name="createNewButton"
+                            Classes="pane-action"
+                            AutomationProperties.Name="{x:Static lang:Strings.CreateNewProject}"
+                            Click="CreateNewProject_Click"
+                            Theme="{StaticResource TransparentButton}">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                            <icons:FluentIcon FontSize="16" Icon="Add" />
+                            <TextBlock Grid.Column="1"
+                                       Text="{x:Static lang:Strings.CreateNewProject}"
+                                       TextTrimming="CharacterEllipsis" />
+                        </Grid>
+                    </Button>
+                    <Button x:Name="openButton"
+                            Classes="pane-action"
+                            AutomationProperties.Name="{x:Static lang:Strings.OpenProject}"
+                            Click="OpenProject_Click"
+                            Theme="{StaticResource TransparentButton}">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                            <icons:FluentIcon FontSize="16" Icon="FolderOpen" />
+                            <TextBlock Grid.Column="1"
+                                       Text="{x:Static lang:Strings.OpenProject}"
+                                       TextTrimming="CharacterEllipsis" />
+                        </Grid>
+                    </Button>
+                </StackPanel>
+                <Border DockPanel.Dock="Bottom"
+                        Height="1"
+                        Margin="12,0"
+                        Background="{DynamicResource DividerStrokeColorDefaultBrush}" />
+
+                <Panel>
+                    <!-- Selection is the only mark on an entry: whether its project is loaded is not shown. -->
+                    <ListBox x:Name="projectList"
+                             AutomationProperties.Name="{x:Static lang:Strings.ProjectList_Title}"
+                             ItemsSource="{CompiledBinding Items}"
+                             SelectedItem="{CompiledBinding SelectedItem.Value}"
+                             SelectionMode="Single">
+                        <ListBox.Styles>
+                            <Style Selector="ListBoxItem">
+                                <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding Name}" />
+                                <Setter Property="ContextFlyout">
+                                    <ui:FAMenuFlyout x:DataType="vm:RecentProjectItem">
+                                        <ui:FAMenuFlyoutItem Click="RemoveItem_Click" Text="{x:Static lang:Strings.ProjectList_Remove}" />
+                                    </ui:FAMenuFlyout>
+                                </Setter>
+                            </Style>
+                        </ListBox.Styles>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:RecentProjectItem">
+                                <Grid Margin="0,6"
+                                      Classes.missing="{CompiledBinding IsMissing.Value}"
+                                      ColumnDefinitions="Auto,*,Auto"
+                                      ColumnSpacing="10"
+                                      ToolTip.Tip="{CompiledBinding ToolTipText}">
+                                    <Border Width="48"
+                                            Height="27"
+                                            VerticalAlignment="Center"
+                                            Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                                            ClipToBounds="True"
+                                            CornerRadius="4">
+                                        <Panel>
+                                            <icons:FluentIcon FontSize="14"
+                                                              Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                              Icon="VideoClip"
+                                                              IsVisible="{CompiledBinding HasNoThumbnail.Value}" />
+                                            <Image RenderOptions.BitmapInterpolationMode="HighQuality"
+                                                   Source="{CompiledBinding Thumbnail.Value}"
+                                                   Stretch="UniformToFill" />
+                                        </Panel>
+                                    </Border>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock Text="{CompiledBinding Name}"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   TextWrapping="NoWrap" />
+                                        <TextBlock FontSize="12"
+                                                   Text="{CompiledBinding DirectoryName}"
+                                                   TextTrimming="PathSegmentEllipsis"
+                                                   TextWrapping="NoWrap"
+                                                   Theme="{StaticResource LabelTextBlockStyle}" />
+                                    </StackPanel>
+                                    <Button Grid.Column="2"
+                                            Padding="4"
+                                            VerticalAlignment="Center"
+                                            AutomationProperties.Name="{x:Static lang:Strings.ProjectList_Remove}"
+                                            Classes="row-action"
+                                            Click="RemoveItem_Click"
+                                            Theme="{StaticResource TransparentButton}"
+                                            ToolTip.Tip="{x:Static lang:Strings.ProjectList_Remove}">
+                                        <icons:FluentIcon FontSize="14" Icon="Dismiss" />
+                                    </Button>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <StackPanel x:Name="emptyState"
+                                Margin="20,16"
+                                VerticalAlignment="Top"
+                                controls:RevealMotion.Mode="Fade"
+                                IsVisible="{CompiledBinding !Items.Count}"
+                                Spacing="8">
+                        <icons:FluentIcon HorizontalAlignment="Left"
+                                          FontSize="24"
+                                          Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                          Icon="VideoClip" />
+                        <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                   Text="{x:Static lang:Strings.ProjectList_Empty}"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                </Panel>
+            </DockPanel>
+
+            <!-- Collapsed, the pane keeps a strip with a way back and the actions that need no list. -->
+            <StackPanel x:Name="collapsedStrip"
+                        Width="48"
+                        Margin="0,8"
+                        IsVisible="{CompiledBinding !IsExpanded.Value}"
+                        Spacing="4">
+                <Button x:Name="expandButton"
+                        HorizontalAlignment="Center"
+                        Classes="strip-action"
+                        AutomationProperties.Name="{x:Static lang:Strings.ProjectList_Expand}"
+                        Click="Expand_Click"
+                        Theme="{StaticResource TransparentButton}"
+                        ToolTip.Tip="{x:Static lang:Strings.ProjectList_Expand}">
+                    <icons:FluentIcon FontSize="16" Icon="PanelLeftExpand" />
+                </Button>
+                <Button HorizontalAlignment="Center"
+                        Classes="strip-action"
+                        AutomationProperties.Name="{x:Static lang:Strings.CreateNewProject}"
+                        Click="CreateNewProject_Click"
+                        Theme="{StaticResource TransparentButton}"
+                        ToolTip.Tip="{x:Static lang:Strings.CreateNewProject}">
+                    <icons:FluentIcon FontSize="16" Icon="Add" />
+                </Button>
+                <Button HorizontalAlignment="Center"
+                        Classes="strip-action"
+                        AutomationProperties.Name="{x:Static lang:Strings.OpenProject}"
+                        Click="OpenProject_Click"
+                        Theme="{StaticResource TransparentButton}"
+                        ToolTip.Tip="{x:Static lang:Strings.OpenProject}">
+                    <icons:FluentIcon FontSize="16" Icon="FolderOpen" />
+                </Button>
+            </StackPanel>
+        </Panel>
+    </Border>
+</UserControl>

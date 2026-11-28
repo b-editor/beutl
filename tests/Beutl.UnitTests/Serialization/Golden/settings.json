@@ -5,6 +5,7 @@
     "UseCustomAccentColor": true,
     "CustomAccentColor": "#FF112233",
     "RecentProjectsLayout": 1,
+    "IsProjectListExpanded": false,
     "UseNativeContextMenus": false,
     "LastOpenedProjectFile": "/golden/p.bproj",
     "Theme": "beutl.dark.border",
