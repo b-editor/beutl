@@ -49,6 +49,7 @@ internal sealed class SessionActivityTracker
     private TaskCompletionSource? _drained;
     private int _activeLeases;
     private long _lastIdleSince;
+    private long _leasesBegun;
     private int _publishScheduled;
 
     // idle runs, outside the tracker's lock and on the thread that disposed the last lease, each time the last
@@ -91,6 +92,19 @@ internal sealed class SessionActivityTracker
 
     internal TimeProvider TimeProvider => _timeProvider;
 
+    // How many leases have been taken since the tracker was made. It changes whenever work starts for the session, so
+    // a reader that kept it can tell whether anything has run since, even work that has already ended.
+    internal long LeasesBegun
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _leasesBegun;
+            }
+        }
+    }
+
     // The leases of kind held now.
     internal int CountOf(SessionActivityKind kind)
     {
@@ -123,6 +137,7 @@ internal sealed class SessionActivityTracker
         {
             _counts[(int)kind]++;
             _activeLeases++;
+            _leasesBegun++;
         }
 
         Publish();
