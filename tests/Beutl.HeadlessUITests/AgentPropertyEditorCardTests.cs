@@ -49,7 +49,9 @@ public sealed class AgentPropertyEditorCardTests
                 new AgentUiPropertyTarget(shape.Id.Value.ToString("N"), "height", SceneId: scene.Id.Value.ToString("D")),
                 new AgentUiPropertyTarget(Guid.NewGuid().ToString("D"), "Opacity", Label: "Removed glow"),
                 // An object of another scene is not edited from this scene's tab.
-                new AgentUiPropertyTarget(shape.Id.Value.ToString("D"), "Width", SceneId: Guid.NewGuid().ToString("D"))
+                new AgentUiPropertyTarget(shape.Id.Value.ToString("D"), "Width", SceneId: Guid.NewGuid().ToString("D")),
+                // The object is here but has no such property, so the row stays unavailable and is never retried.
+                new AgentUiPropertyTarget(shape.Id.Value.ToString("D"), "NoSuchProperty", Label: "Missing property")
             ]),
             Subtitle: "Drag to adjust");
         string envelope = JsonSerializer.Serialize(new
@@ -87,7 +89,7 @@ public sealed class AgentPropertyEditorCardTests
             {
                 Assert.That(card.LiveEditors.Select(item => item.Property), Is.EqualTo(new IProperty[] { shape.Width, shape.Height }));
                 Assert.That(Rows(card, "agent-property-unavailable").Select(AutomationName),
-                    Is.EqualTo(new[] { "Removed glow", "Width" }));
+                    Is.EqualTo(new[] { "Removed glow", "Width", "Missing property" }));
                 // Fitted to the narrow dock: nothing spills past the card.
                 Assert.That(card.GetVisualDescendants().OfType<NumberEditor<float>>()
                     .Select(control => control.TranslatePoint(new Point(control.Bounds.Width, 0), card)!.Value.X),
@@ -117,7 +119,13 @@ public sealed class AgentPropertyEditorCardTests
             Assert.That(editor.HistoryManager.Undo(), Is.True);
             Assert.That(shape.Width.Value, Is.EqualTo(410f));
             HeadlessTestHelpers.Render(2);
-            Assert.That(controls[0].Value, Is.EqualTo(410f));
+            HeadlessTestHelpers.Settle();
+            Assert.Multiple(() =>
+            {
+                Assert.That(controls[0].Value, Is.EqualTo(410f));
+                // Edits did not rebuild the live rows for the target that can never be edited here.
+                Assert.That(card.LiveEditors[0].Editors.Single(), Is.SameAs(widthEditor));
+            });
 
             // The jump selects the clip and reveals the property, like the property's Markdown link.
             var properties = editor.FindToolTab<ElementPropertyTabViewModel>()!;
@@ -138,7 +146,7 @@ public sealed class AgentPropertyEditorCardTests
             Assert.Multiple(() =>
             {
                 Assert.That(Rows(card, "agent-property-unavailable").Select(AutomationName),
-                    Is.EqualTo(new[] { "Title width", "height", "Removed glow", "Width" }));
+                    Is.EqualTo(new[] { "Title width", "height", "Removed glow", "Width", "Missing property" }));
                 Assert.That(widthEditor.PropertyAdapter, Is.Null, "The editor of a removed object was not disposed.");
                 Assert.That(card.GetVisualDescendants().OfType<NumberEditor<float>>(), Is.Empty);
             });

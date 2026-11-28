@@ -72,7 +72,9 @@ internal sealed class AgentPropertyEditorCard : Border
             {
                 if (_lastKnown[i] is { } removed)
                     Watch(removed, attached: true);
-                else
+                // An object that is there but has no editable property of that name stays unavailable; retrying it would
+                // rebuild the live rows on every edit.
+                else if (owner?.CanResolveLiveTarget(target) != true)
                     unwatched.Add(target);
                 _rows.Children.Add(CreateUnavailableRow(target));
                 continue;
