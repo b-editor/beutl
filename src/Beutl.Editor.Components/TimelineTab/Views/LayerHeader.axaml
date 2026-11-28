@@ -7,6 +7,7 @@
              xmlns:local="using:Beutl.Editor.Components.TimelineTab.Views"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:pe="using:Beutl.Controls.PropertyEditors"
+             xmlns:ui="using:FluentAvalonia.UI.Controls"
              xmlns:usage="using:Beutl.Editor.Components.Helpers"
              xmlns:vm="using:Beutl.Editor.Components.TimelineTab.ViewModels"
              Height="{Binding Height.Value}"
@@ -20,14 +21,15 @@
              PositionY="{Binding PosY.Value}"
              mc:Ignorable="d">
     <Grid RowDefinitions="Auto,*">
+        <!--
+            The handle, the toggles, the color and the name. A narrow header drops the color first, then the toggles,
+            then the name (see LayerHeader.ApplyLayout), and the handle's right-click menu offers whatever it dropped.
+        -->
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="Auto" />
-            <ColumnDefinition Width="Auto" />
-            <ColumnDefinition Width="Auto" />
-            <ColumnDefinition Width="Auto" />
-            <ColumnDefinition Width="*" MinWidth="100" />
+            <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
         <Control Height="{CompiledBinding Timeline.LayerRowHeight.Value}" IsHitTestVisible="False" />
         <Border x:Name="border"
@@ -42,92 +44,131 @@
                     <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
                 </Style>
             </Border.Styles>
+            <Border.ContextFlyout>
+                <ui:FAMenuFlyout Opening="HandleMenu_Opening">
+                    <ui:FAMenuFlyoutItem x:Name="RenameMenuItem"
+                                         usage:UsageTracking.Feature="Timeline.RenameLayer"
+                                         Click="RenameMenuItem_Click"
+                                         Text="{x:Static lang:Strings.RenameMenu}">
+                        <ui:FAMenuFlyoutItem.IconSource>
+                            <icons:FluentIconSource Icon="Rename" />
+                        </ui:FAMenuFlyoutItem.IconSource>
+                    </ui:FAMenuFlyoutItem>
+                    <ui:FAMenuFlyoutSeparator x:Name="RenameSeparator" />
+                    <ui:FAToggleMenuFlyoutItem x:Name="LockMenuItem"
+                                               usage:UsageTracking.Feature="Timeline.ToggleLockCommand"
+                                               Command="{Binding ToggleLockCommand}"
+                                               Text="{x:Static lang:Strings.Lock}" />
+                    <ui:FAToggleMenuFlyoutItem x:Name="VideoMenuItem"
+                                               usage:UsageTracking.Feature="Timeline.ToggleVideoMuteCommand"
+                                               Command="{Binding ToggleVideoMuteCommand}"
+                                               Text="{x:Static lang:Strings.Video}" />
+                    <ui:FAToggleMenuFlyoutItem x:Name="AudioMenuItem"
+                                               usage:UsageTracking.Feature="Timeline.ToggleAudioMuteCommand"
+                                               Command="{Binding ToggleAudioMuteCommand}"
+                                               Text="{x:Static lang:Strings.Audio}" />
+                    <ui:FAToggleMenuFlyoutItem x:Name="SoloMenuItem"
+                                               usage:UsageTracking.Feature="Timeline.ToggleSoloCommand"
+                                               Command="{Binding ToggleSoloCommand}"
+                                               Text="{x:Static lang:Strings.Solo}" />
+                    <ui:FAMenuFlyoutSeparator x:Name="ToggleSeparator" />
+                    <ui:FAMenuFlyoutItem x:Name="ColorMenuItem"
+                                         usage:UsageTracking.Feature="Timeline.ChangeLayerColor"
+                                         Click="ColorMenuItem_Click"
+                                         Text="{x:Static lang:Strings.ChangeColor}">
+                        <ui:FAMenuFlyoutItem.IconSource>
+                            <icons:FluentIconSource Icon="Color" />
+                        </ui:FAMenuFlyoutItem.IconSource>
+                    </ui:FAMenuFlyoutItem>
+                </ui:FAMenuFlyout>
+            </Border.ContextFlyout>
             <icons:FluentIcon VerticalAlignment="Center"
                               FontSize="14"
                               Icon="ReOrderDotsVertical" />
         </Border>
 
-        <ToggleButton Grid.Column="1"
-                      usage:UsageTracking.Feature="Timeline.ToggleLockCommand"
-                      Command="{Binding ToggleLockCommand}"
-                      IsChecked="{Binding IsLocked.Value, Mode=OneWay}"
-                      Theme="{StaticResource LayerHeaderToggleButtonStyle}"
-                      ToolTip.Tip="{x:Static lang:Strings.Lock}">
-            <ToggleButton.Styles>
-                <Style Selector="ToggleButton > icons|FluentIcon">
-                    <Setter Property="Icon" Value="LockOpen" />
-                </Style>
-                <Style Selector="ToggleButton:checked > icons|FluentIcon">
-                    <Setter Property="Icon" Value="LockClosed" />
-                </Style>
-            </ToggleButton.Styles>
-            <icons:FluentIcon FontSize="14" />
-        </ToggleButton>
+        <StackPanel x:Name="TogglePanel"
+                    Grid.Column="1"
+                    Orientation="Horizontal">
+            <ToggleButton usage:UsageTracking.Feature="Timeline.ToggleLockCommand"
+                          Command="{Binding ToggleLockCommand}"
+                          IsChecked="{Binding IsLocked.Value, Mode=OneWay}"
+                          Theme="{StaticResource LayerHeaderToggleButtonStyle}"
+                          ToolTip.Tip="{x:Static lang:Strings.Lock}">
+                <ToggleButton.Styles>
+                    <Style Selector="ToggleButton > icons|FluentIcon">
+                        <Setter Property="Icon" Value="LockOpen" />
+                    </Style>
+                    <Style Selector="ToggleButton:checked > icons|FluentIcon">
+                        <Setter Property="Icon" Value="LockClosed" />
+                    </Style>
+                </ToggleButton.Styles>
+                <icons:FluentIcon FontSize="14" />
+            </ToggleButton>
 
-        <ToggleButton Grid.Column="2"
-                      usage:UsageTracking.Feature="Timeline.ToggleVideoMuteCommand"
-                      Command="{Binding ToggleVideoMuteCommand}"
-                      IsChecked="{Binding IsVideoMuted.Value, Mode=OneWay}"
-                      Theme="{StaticResource LayerHeaderToggleButtonStyle}"
-                      ToolTip.Tip="{x:Static lang:Strings.Video}">
-            <ToggleButton.Styles>
-                <Style Selector="ToggleButton > icons|FluentIcon">
-                    <Setter Property="Icon" Value="Video" />
-                </Style>
-                <Style Selector="ToggleButton:checked > icons|FluentIcon">
-                    <Setter Property="Icon" Value="VideoOff" />
-                </Style>
-            </ToggleButton.Styles>
-            <icons:FluentIcon FontSize="14" />
-        </ToggleButton>
+            <ToggleButton usage:UsageTracking.Feature="Timeline.ToggleVideoMuteCommand"
+                          Command="{Binding ToggleVideoMuteCommand}"
+                          IsChecked="{Binding IsVideoMuted.Value, Mode=OneWay}"
+                          Theme="{StaticResource LayerHeaderToggleButtonStyle}"
+                          ToolTip.Tip="{x:Static lang:Strings.Video}">
+                <ToggleButton.Styles>
+                    <Style Selector="ToggleButton > icons|FluentIcon">
+                        <Setter Property="Icon" Value="Video" />
+                    </Style>
+                    <Style Selector="ToggleButton:checked > icons|FluentIcon">
+                        <Setter Property="Icon" Value="VideoOff" />
+                    </Style>
+                </ToggleButton.Styles>
+                <icons:FluentIcon FontSize="14" />
+            </ToggleButton>
 
-        <ToggleButton Grid.Column="3"
-                      usage:UsageTracking.Feature="Timeline.ToggleAudioMuteCommand"
-                      Command="{Binding ToggleAudioMuteCommand}"
-                      IsChecked="{Binding IsAudioMuted.Value, Mode=OneWay}"
-                      Theme="{StaticResource LayerHeaderToggleButtonStyle}"
-                      ToolTip.Tip="{x:Static lang:Strings.Audio}">
-            <ToggleButton.Styles>
-                <Style Selector="ToggleButton > icons|FluentIcon">
-                    <Setter Property="Icon" Value="Speaker1" />
-                </Style>
-                <Style Selector="ToggleButton:checked > icons|FluentIcon">
-                    <Setter Property="Icon" Value="SpeakerMute" />
-                </Style>
-            </ToggleButton.Styles>
-            <icons:FluentIcon FontSize="14" />
-        </ToggleButton>
+            <ToggleButton usage:UsageTracking.Feature="Timeline.ToggleAudioMuteCommand"
+                          Command="{Binding ToggleAudioMuteCommand}"
+                          IsChecked="{Binding IsAudioMuted.Value, Mode=OneWay}"
+                          Theme="{StaticResource LayerHeaderToggleButtonStyle}"
+                          ToolTip.Tip="{x:Static lang:Strings.Audio}">
+                <ToggleButton.Styles>
+                    <Style Selector="ToggleButton > icons|FluentIcon">
+                        <Setter Property="Icon" Value="Speaker1" />
+                    </Style>
+                    <Style Selector="ToggleButton:checked > icons|FluentIcon">
+                        <Setter Property="Icon" Value="SpeakerMute" />
+                    </Style>
+                </ToggleButton.Styles>
+                <icons:FluentIcon FontSize="14" />
+            </ToggleButton>
 
-        <ToggleButton Grid.Column="4"
-                      usage:UsageTracking.Feature="Timeline.ToggleSoloCommand"
-                      Command="{Binding ToggleSoloCommand}"
-                      IsChecked="{Binding IsSolo.Value, Mode=OneWay}"
-                      Theme="{StaticResource LayerHeaderToggleButtonStyle}"
-                      ToolTip.Tip="{x:Static lang:Strings.Solo}">
-            <ToggleButton.Styles>
-                <Style Selector="ToggleButton:checked > icons|FluentIcon">
-                    <Setter Property="IconVariant" Value="Filled" />
-                </Style>
-            </ToggleButton.Styles>
-            <icons:FluentIcon FontSize="14"
-                              Icon="Star" />
-        </ToggleButton>
+            <ToggleButton usage:UsageTracking.Feature="Timeline.ToggleSoloCommand"
+                          Command="{Binding ToggleSoloCommand}"
+                          IsChecked="{Binding IsSolo.Value, Mode=OneWay}"
+                          Theme="{StaticResource LayerHeaderToggleButtonStyle}"
+                          ToolTip.Tip="{x:Static lang:Strings.Solo}">
+                <ToggleButton.Styles>
+                    <Style Selector="ToggleButton:checked > icons|FluentIcon">
+                        <Setter Property="IconVariant" Value="Filled" />
+                    </Style>
+                </ToggleButton.Styles>
+                <icons:FluentIcon FontSize="14"
+                                  Icon="Star" />
+            </ToggleButton>
+        </StackPanel>
 
-        <pe:SimpleColorPickerButton Grid.Column="5"
+        <pe:SimpleColorPickerButton x:Name="ColorButton"
+                                    Grid.Column="2"
                                     ColorConfirmed="OnColorConfirmed"
                                     IsAlphaEnabled="False"
                                     Theme="{StaticResource LayerHeaderColorPickerButtonTheme}"
                                     Color="{Binding Color.Value, Mode=OneWay}" />
 
         <TextBox x:Name="NameTextBox"
-                 Grid.Column="6"
+                 Grid.Column="3"
                  Theme="{StaticResource LayerHeaderNameTextBoxTheme}"
                  InputMethod.IsInputMethodEnabled="True"
                  LostFocus="NameTextBox_LostFocus"
                  Text="{Binding Name.Value, Mode=OneWay}" />
 
         <ItemsControl Grid.Row="1"
-                      Grid.ColumnSpan="7"
+                      Grid.ColumnSpan="4"
                       ItemsSource="{CompiledBinding Inlines}">
             <ItemsControl.ItemTemplate>
                 <DataTemplate>

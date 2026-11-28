@@ -327,6 +327,11 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
 
     internal ReactivePropertySlim<double> ViewportWidth { get; }
 
+    // The width of the layer header column, kept with the tab's state; the view writes it when a splitter drag ends.
+    public const double DefaultHeaderWidth = 275;
+
+    public ReactivePropertySlim<double> HeaderWidth { get; } = new(DefaultHeaderWidth);
+
     public ReadOnlyReactivePropertySlim<Thickness> SeekBarMargin { get; }
 
     public ReadOnlyReactivePropertySlim<Thickness> StartingBarMargin { get; }

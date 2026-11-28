@@ -62,6 +62,15 @@ public sealed partial class TimelineTabView : UserControl
         ShowToolTip(SnapButton, Strings.TimelineSnap, Strings.TimelineSnap_Description, commandId: null);
 
         gridSplitter.DragDelta += GridSplitter_DragDelta;
+        gridSplitter.DragCompleted += (_, _) =>
+        {
+            if (ViewModel is { } vm)
+                vm.HeaderWidth.Value = grid.ColumnDefinitions[0].ActualWidth;
+        };
+        // The tool bar's six buttons need the column's old 200 px; a narrower column hides the bar rather than let it
+        // wrap and push the ruler down. The right-click menu and the keys still change the modes.
+        PaneScroll.GetObservable(BoundsProperty)
+            .Subscribe(bounds => ToolBar.IsVisible = bounds.Width >= ToolBarMinWidth);
 
         RulerBar.AddHandler(PointerWheelChangedEvent, ContentScroll_PointerWheelChanged, RoutingStrategies.Tunnel);
         ContentScroll.AddHandler(PointerWheelChangedEvent, ContentScroll_PointerWheelChanged, RoutingStrategies.Tunnel);
@@ -157,6 +166,10 @@ public sealed partial class TimelineTabView : UserControl
     {
         ViewModel = vm;
         vm.FrameSelection.Subscribe(Scale.SetFrameSelection).DisposeWith(_disposables);
+        // The saved width can arrive after the view attaches, when the tab's state is read.
+        vm.HeaderWidth
+            .Subscribe(width => grid.ColumnDefinitions[0].Width = new GridLength(Math.Max(width, HeaderMinWidth)))
+            .DisposeWith(_disposables);
         ContentScroll.GetObservable(ScrollViewer.ViewportProperty)
             .Subscribe(viewport => vm.ViewportWidth.Value = viewport.Width)
             .DisposeWith(_disposables);
@@ -286,6 +299,10 @@ public sealed partial class TimelineTabView : UserControl
 
     internal TimelineTabViewModel? ViewModel { get; private set; }
 
+    // The layer headers shrink down to the 14 px reorder handle; LayerHeader drops the rest by width.
+    internal const double HeaderMinWidth = 14;
+    internal const double ToolBarMinWidth = 200;
+
     private void GridSplitter_DragDelta(object? sender, VectorEventArgs e)
     {
         ColumnDefinition def = grid.ColumnDefinitions[0];
@@ -299,7 +316,7 @@ public sealed partial class TimelineTabView : UserControl
         else
         {
             def.MaxWidth = double.PositiveInfinity;
-            def.MinWidth = 200;
+            def.MinWidth = HeaderMinWidth;
         }
     }
 
