@@ -42,6 +42,26 @@ public sealed partial class TimelineEditToolsTests
         });
     }
 
+    [Test]
+    public async Task Find_gaps_reports_the_scene_start_beside_timeline_seconds()
+    {
+        Scene scene = TestWorkspace.CreateScene();
+        scene.Start.Value = MediaTime.FromSeconds(2);
+        AddElement(scene, 2, 1);
+        AddElement(scene, 5, 1);
+        using var session = new AgentToolkitTestSession(scene);
+        await using InProcessAgentToolkitServer server = await StartAsync(session);
+
+        var result = ToolResultReader.Read<FindGapsResponse>(await server.Client.CallToolAsync("find_gaps"));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+            Assert.That(result.Value?.Gaps, Is.EqualTo(new TimelineGap[] { new(0, 3, 5) }));
+            Assert.That(result.Value?.SceneStartSeconds, Is.EqualTo(2));
+        });
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public async Task Close_all_gaps_undoes_every_shift_together(bool filterLayers)

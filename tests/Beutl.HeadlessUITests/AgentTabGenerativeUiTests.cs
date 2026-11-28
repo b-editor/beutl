@@ -9,6 +9,7 @@ using Avalonia.VisualTree;
 using Beutl.AgentHost;
 using Beutl.Agents;
 using Beutl.Editor.Components.AgentTab;
+using Beutl.Editor.Components.AgentTab.GenerativeUi;
 using Beutl.Editor.Components.AgentTab.ViewModels;
 using Beutl.Editor.Components.AgentTab.Views;
 using Beutl.Testing.Headless;
@@ -285,6 +286,40 @@ public sealed class AgentTabGenerativeUiTests
         {
             Assert.That(timeline.Items.OfType<AgentSurfaceItem>(), Is.Empty);
             Assert.That(child.RichSurface?.Title, Is.EqualTo("Nested summary"));
+        });
+    }
+
+    [AvaloniaTest]
+    public void Tool_card_jumps_use_scene_relative_times()
+    {
+        string subtitles = JsonSerializer.Serialize(new
+        {
+            isSuccess = true,
+            value = new
+            {
+                cues = new[] { new { elementId = Guid.NewGuid().ToString("D"), layer = 0, startSeconds = 12.0, endSeconds = 13.0, text = "Cue" } },
+                sceneStartSeconds = 10.0
+            }
+        });
+        string gaps = JsonSerializer.Serialize(new
+        {
+            isSuccess = true,
+            value = new { gaps = new[] { new { layer = 0, startSeconds = 12.0, endSeconds = 13.0 } }, sceneStartSeconds = 10.0 }
+        });
+
+        static string JumpUri(AgentUiSurface? surface)
+            => Flatten(surface!.Body).OfType<AgentUiActionListNode>().Single().Items.Single().Action is AgentUiNavigateAction navigate
+                ? navigate.Uri : throw new AssertionException("No navigate action.");
+
+        static IEnumerable<AgentUiNode> Flatten(AgentUiNode node)
+            => node is AgentUiStackNode stack ? stack.Children.SelectMany(Flatten).Prepend(node) : [node];
+
+        var subtitleMatch = AgentToolSurfaceRegistry.Default.TryAdapt("list_subtitles", "beutl", null, subtitles, []);
+        var gapMatch = AgentToolSurfaceRegistry.Default.TryAdapt("find_gaps", "beutl", null, gaps, []);
+        Assert.Multiple(() =>
+        {
+            Assert.That(JumpUri(subtitleMatch?.Surface), Does.EndWith("?time=2"));
+            Assert.That(JumpUri(gapMatch?.Surface), Is.EqualTo("beutl://time/2"));
         });
     }
 }

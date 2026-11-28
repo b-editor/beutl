@@ -32,7 +32,11 @@ public sealed record TimelineEditResponse(
 
 public sealed record TimelineGap(int Layer, double StartSeconds, double EndSeconds);
 
-public sealed record FindGapsResponse(IReadOnlyList<TimelineGap> Gaps);
+public sealed record FindGapsResponse(IReadOnlyList<TimelineGap> Gaps)
+{
+    // Gap times are timeline seconds; subtract this for the scene-relative times that links and render_still use.
+    public double SceneStartSeconds { get; init; }
+}
 
 [McpServerToolType]
 public sealed partial class TimelineEditTools(
@@ -96,7 +100,7 @@ public sealed partial class TimelineEditTools(
         }, cancellationToken);
 
     [McpServerTool(Name = "find_gaps", ReadOnly = true)]
-    [Description("Lists gaps between clips per layer, in timeline seconds. Includes gaps blocked by locks. Leading and trailing space is excluded.")]
+    [Description("Lists gaps between clips per layer, in timeline seconds; sceneStartSeconds is the scene's start in the same seconds. Includes gaps blocked by locks. Leading and trailing space is excluded.")]
     public ToolResult<FindGapsResponse> FindGaps(
         [Description("Optional timeline layer indices (ZIndex). Omit to inspect all layers.")]
         int[]? layers = null)
@@ -104,11 +108,18 @@ public sealed partial class TimelineEditTools(
         {
             IEditingSession session = sessions.RequireSession();
             HashSet<int>? selectedLayers = layers?.ToHashSet();
-            return session.ReadOnSession(() => new FindGapsResponse(
-                RequireSceneRoot(session).EnumerateGaps()
-                    .Where(gap => selectedLayers == null || selectedLayers.Contains(gap.ZIndex))
-                    .Select(gap => new TimelineGap(gap.ZIndex, gap.Range.Start.ToSeconds(), gap.Range.End.ToSeconds()))
-                    .ToArray()));
+            return session.ReadOnSession(() =>
+            {
+                Scene scene = RequireSceneRoot(session);
+                return new FindGapsResponse(
+                    scene.EnumerateGaps()
+                        .Where(gap => selectedLayers == null || selectedLayers.Contains(gap.ZIndex))
+                        .Select(gap => new TimelineGap(gap.ZIndex, gap.Range.Start.ToSeconds(), gap.Range.End.ToSeconds()))
+                        .ToArray())
+                {
+                    SceneStartSeconds = scene.Start.Value.ToSeconds()
+                };
+            });
         });
 
     [McpServerTool(Name = "close_all_gaps")]

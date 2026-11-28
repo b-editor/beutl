@@ -17,7 +17,11 @@ namespace Beutl.AgentToolkit.Tools;
 
 public sealed record ImportSubtitlesResponse(IReadOnlyList<string> CreatedElementIds, int CueCount, bool HasSkippedCues);
 public sealed record SubtitleCue(string ElementId, int Layer, double StartSeconds, double EndSeconds, string Text);
-public sealed record ListSubtitlesResponse(IReadOnlyList<SubtitleCue> Cues);
+public sealed record ListSubtitlesResponse(IReadOnlyList<SubtitleCue> Cues)
+{
+    // Cue times are timeline seconds; subtract this for the scene-relative times that links and render_still use.
+    public double SceneStartSeconds { get; init; }
+}
 public sealed record ExportSubtitlesResponse(string OutputPath, string Format, int CueCount, int SkippedClipCount);
 
 [McpServerToolType]
@@ -88,7 +92,7 @@ public sealed class SubtitleTools(
         });
 
     [McpServerTool(Name = "list_subtitles", ReadOnly = true)]
-    [Description("Lists subtitle cues from scene text clips, with element IDs, layers, start and end in timeline seconds, and extracted text. Inspect a clip with read_document and use apply_edit or timeline tools to edit it.")]
+    [Description("Lists subtitle cues from scene text clips, with element IDs, layers, start and end in timeline seconds, and extracted text. sceneStartSeconds is the scene's start in the same timeline seconds. Inspect a clip with read_document and use apply_edit or timeline tools to edit it.")]
     public ToolResult<ListSubtitlesResponse> ListSubtitles(
         [Description("Optional timeline layer indices (ZIndex). Omit to inspect all layers.")]
         int[]? layers = null)
@@ -96,19 +100,26 @@ public sealed class SubtitleTools(
         {
             IEditingSession session = sessions.RequireSession();
             HashSet<int>? selectedLayers = layers?.ToHashSet();
-            return session.ReadOnSession(() => new ListSubtitlesResponse(
-                RequireSceneRoot(session).Children
-                    .Where(element => selectedLayers is null || selectedLayers.Contains(element.ZIndex.Value))
-                    .Select(element =>
-                    {
-                        TimeRange range = element.Range;
-                        return new SubtitleCue(element.Id.Value.ToString(), element.ZIndex.Value,
-                            range.Start.ToSeconds(), range.End.ToSeconds(), SceneCaptionExporter.ExtractText(element, range.Start));
-                    })
-                    .Where(cue => cue.Text.Length > 0)
-                    .OrderBy(cue => cue.StartSeconds)
-                    .ThenBy(cue => cue.EndSeconds)
-                    .ToArray()));
+            return session.ReadOnSession(() =>
+            {
+                Scene scene = RequireSceneRoot(session);
+                return new ListSubtitlesResponse(
+                    scene.Children
+                        .Where(element => selectedLayers is null || selectedLayers.Contains(element.ZIndex.Value))
+                        .Select(element =>
+                        {
+                            TimeRange range = element.Range;
+                            return new SubtitleCue(element.Id.Value.ToString(), element.ZIndex.Value,
+                                range.Start.ToSeconds(), range.End.ToSeconds(), SceneCaptionExporter.ExtractText(element, range.Start));
+                        })
+                        .Where(cue => cue.Text.Length > 0)
+                        .OrderBy(cue => cue.StartSeconds)
+                        .ThenBy(cue => cue.EndSeconds)
+                        .ToArray())
+                {
+                    SceneStartSeconds = scene.Start.Value.ToSeconds()
+                };
+            });
         });
 
     [McpServerTool(Name = "export_subtitles")]

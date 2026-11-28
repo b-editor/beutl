@@ -111,6 +111,8 @@ internal sealed class ListSubtitlesSurfaceAdapter : IAgentToolSurfaceAdapter
             return null;
 
         int total = cues.GetArrayLength();
+        // Cue times are timeline seconds, but beutl:// links are relative to the scene start.
+        double sceneStart = BuiltInToolSurfaceHelpers.ReadDouble(data, "sceneStartSeconds");
         string badge = string.Format(CultureInfo.CurrentCulture, AgentStrings.SurfaceSubtitlesCount, total);
 
         if (total == 0)
@@ -144,7 +146,7 @@ internal sealed class ListSubtitlesSurfaceAdapter : IAgentToolSurfaceAdapter
             string? elementId = BuiltInToolSurfaceHelpers.ReadString(cue, "elementId");
 
             string detail = $"{BuiltInToolSurfaceHelpers.FormatTimeRange(start, end)} · {string.Format(CultureInfo.CurrentCulture, AgentStrings.SurfaceLayer, layer)}";
-            var action = new AgentUiNavigateAction(AgentStrings.SurfaceJump, BuiltInToolSurfaceHelpers.BuildElementUri(elementId, start));
+            var action = new AgentUiNavigateAction(AgentStrings.SurfaceJump, BuiltInToolSurfaceHelpers.BuildElementUri(elementId, start - sceneStart));
             items.Add(new AgentUiActionListItem(text, detail, Action: action));
         }
 
@@ -182,6 +184,8 @@ internal sealed class FindGapsSurfaceAdapter : IAgentToolSurfaceAdapter
             return null;
 
         int total = gaps.GetArrayLength();
+        // Gap times are timeline seconds, but beutl:// links are relative to the scene start.
+        double sceneStart = BuiltInToolSurfaceHelpers.ReadDouble(data, "sceneStartSeconds");
         if (total == 0)
         {
             var empty = new AgentUiSurface(
@@ -211,7 +215,7 @@ internal sealed class FindGapsSurfaceAdapter : IAgentToolSurfaceAdapter
             int layer = BuiltInToolSurfaceHelpers.ReadInt(gap, "layer");
             string title = BuiltInToolSurfaceHelpers.FormatTimeRange(start, end);
             string detail = $"{string.Format(CultureInfo.CurrentCulture, AgentStrings.SurfaceLayer, layer)} · {duration:0.##}s";
-            var action = new AgentUiNavigateAction(AgentStrings.SurfaceJump, BuiltInToolSurfaceHelpers.BuildTimeUri(start));
+            var action = new AgentUiNavigateAction(AgentStrings.SurfaceJump, BuiltInToolSurfaceHelpers.BuildTimeUri(start - sceneStart));
             items.Add(new AgentUiActionListItem(title, detail, Action: action));
         }
 
