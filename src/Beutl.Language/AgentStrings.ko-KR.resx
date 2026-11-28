@@ -568,6 +568,9 @@
   <data name="SurfaceActionDraftInUse" xml:space="preserve">
     <value>이 작업을 사용하기 전에 작성 중인 초안을 보내거나 지우세요.</value>
   </data>
+  <data name="SurfacePropertyUnavailable" xml:space="preserve">
+    <value>여기에서는 편집할 수 없습니다. 개체가 삭제되었거나 다른 장면에 있습니다.</value>
+  </data>
   <data name="SurfaceUnavailableTitle" xml:space="preserve">
     <value>카드를 표시할 수 없음</value>
   </data>

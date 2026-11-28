@@ -2,6 +2,7 @@
 using System.Collections.Specialized;
 using System.ComponentModel;
 using Beutl.Agents;
+using Beutl.Editor.Components.AgentTab.GenerativeUi;
 using Beutl.Services;
 using FluentIcons.Common;
 using Microsoft.Extensions.DependencyInjection;
@@ -219,6 +220,43 @@ internal sealed partial class AgentTabViewModel
                 if (CanSend)
                     await SendAsync();
                 break;
+        }
+    }
+
+    // Fires after each change to this tab's scene history, so a card can retry targets it could not find, for example after
+    // the undo of a deletion it never saw. Null when the editor has no history.
+    internal IObservable<System.Reactive.Unit>? SceneHistoryChanged
+        => _editor.GetService(typeof(HistoryManager)) is HistoryManager history
+            ? System.Reactive.Linq.Observable.Select(history.StateChanged, _ => System.Reactive.Unit.Default)
+            : null;
+
+    // Whether a target of a propertyEditor card names an object in this tab's scene now, without building its editors.
+    internal bool CanResolveLiveTarget(AgentUiPropertyTarget target) => FindLiveTarget(target) is not null;
+
+    // Binds one target of a propertyEditor card to the live object in this tab's scene, or null when it cannot be edited
+    // here now. The caller disposes the result.
+    internal AgentLivePropertyEditor? CreateLivePropertyEditor(AgentUiPropertyTarget target)
+        => FindLiveTarget(target) is { } live ? AgentLivePropertyEditor.TryCreate(_editor, live, target.PropertyName) : null;
+
+    private AgentLiveObject? FindLiveTarget(AgentUiPropertyTarget target)
+    {
+        if (_disposed
+            || !Guid.TryParse(target.ObjectId, out Guid objectId)
+            || !TryParseOptionalId(target.ElementId, out Guid? elementId)
+            || !TryParseOptionalId(target.SceneId, out Guid? sceneId))
+        {
+            return null;
+        }
+
+        return _host.FindLiveObject(_editor, objectId, elementId, sceneId);
+
+        static bool TryParseOptionalId(string? value, out Guid? id)
+        {
+            id = null;
+            if (value is null) return true;
+            if (!Guid.TryParse(value, out Guid parsed)) return false;
+            id = parsed;
+            return true;
         }
     }
 

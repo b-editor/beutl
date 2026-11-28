@@ -99,6 +99,40 @@ public sealed class AgentTabGenerativeUiTests
     }
 
     [AvaloniaTest]
+    public async Task Present_ui_accepts_property_editor_cards_and_rejects_too_many_targets()
+    {
+        string directory = CreateDirectory("agent-ui-property-tool-");
+        try
+        {
+            await using AgentHostEndpoint host = CreateHost(TestShell.Editor, directory, "ui-token");
+            await host.StartAsync();
+            await using McpClient client = await ConnectAsync(host);
+
+            static JsonElement Body(int count)
+            {
+                var targets = Enumerable.Range(0, count)
+                    .Select(_ => new { objectId = Guid.NewGuid().ToString("D"), propertyName = "Opacity", label = "Glow" });
+                return JsonSerializer.SerializeToElement(new { kind = "propertyEditor", targets });
+            }
+
+            CallToolResult valid = await client.CallToolAsync(AgentHostUiTools.PresentUiToolName,
+                new Dictionary<string, object?> { ["title"] = "Fine-tune", ["body"] = Body(AgentUiSurfaceLimits.MaxPropertyEditorTargets) });
+            string rawJson = ((TextContentBlock)valid.Content[0]).Text;
+            Assert.That(AgentUiSurfaceCodec.TryParseFromToolOutput(rawJson, out AgentUiSurface? parsed), Is.True);
+            Assert.That(((AgentUiPropertyEditorNode)parsed!.Body).Targets, Has.Count.EqualTo(AgentUiSurfaceLimits.MaxPropertyEditorTargets));
+
+            CallToolResult tooMany = await client.CallToolAsync(AgentHostUiTools.PresentUiToolName,
+                new Dictionary<string, object?> { ["title"] = "Fine-tune", ["body"] = Body(AgentUiSurfaceLimits.MaxPropertyEditorTargets + 1) });
+            AssertError(tooMany, "validation_rejected");
+            Assert.That(Payload(tooMany)["error"]!["message"]!.GetValue<string>(), Does.Contain("targets"));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [AvaloniaTest]
     public async Task Present_ui_promotes_to_top_level_and_implicit_tool_adapters_render_rich_cards_and_actions()
     {
         await using var workspace = new AgentTabTestWorkspace();

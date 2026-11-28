@@ -786,6 +786,9 @@
   <data name="SurfaceActionDraftInUse" xml:space="preserve">
     <value>Send or clear your current draft before using this action.</value>
   </data>
+  <data name="SurfacePropertyUnavailable" xml:space="preserve">
+    <value>Can't be edited here. The object was deleted or is in another scene.</value>
+  </data>
   <data name="SurfaceUnavailableTitle" xml:space="preserve">
     <value>Card unavailable</value>
   </data>

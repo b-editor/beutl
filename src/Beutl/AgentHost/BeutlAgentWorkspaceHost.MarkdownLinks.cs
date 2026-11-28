@@ -33,6 +33,21 @@ internal sealed partial class BeutlAgentWorkspaceHost
         return editor is EditViewModel source && await NavigateAsync(source, link, cancellationToken);
     }
 
+    // Only the editor's own scene: its history is the one the card's edits go to, and it closes together with the card.
+    public AgentLiveObject? FindLiveObject(IEditorContext editor, Guid objectId, Guid? elementId, Guid? sceneId)
+    {
+        Dispatcher.UIThread.VerifyAccess();
+        if (editor is not EditViewModel { IsDisposingOrDisposed: false } source || !source.IsEnabled.Value)
+            return null;
+        if (source.EditorService.AppServices.GetService<ProjectService>()?.CurrentTransition is not null)
+            return null;
+
+        var link = new AgentMarkdownLink(AgentMarkdownLinkKind.Object, objectId, sceneId, elementId);
+        return FindMarkdownTarget(link, source.Scene, [source.Scene]) is { Object: { } target } found && target is not Scene
+            ? new AgentLiveObject(target, found.Element)
+            : null;
+    }
+
     private sealed record MarkdownTarget(Scene Scene, CoreObject? Object = null, Element? Element = null);
 
     private static async Task<bool> NavigateAsync(EditViewModel source, AgentMarkdownLink link, CancellationToken cancellationToken)

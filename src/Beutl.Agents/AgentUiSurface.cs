@@ -17,6 +17,7 @@ public static class AgentUiSurfaceLimits
     public const int MaxTitleLength = 200;
     public const int MaxTextLength = 4000;
     public const int MaxPromptLength = 4000;
+    public const int MaxPropertyEditorTargets = 8;
 }
 
 public enum AgentUiOrientation
@@ -50,8 +51,8 @@ public sealed record AgentUiSurface(
     IReadOnlyList<AgentUiAction>? Actions = null,
     int Version = AgentUiSurfaceLimits.CurrentSchemaVersion);
 
-// Extension point for upcoming Generative UI sub-issues (#4810 propertyEditor, #4811 comparison/beforeAfter,
-// #4812 curve, #4819 toolTab). New node kinds register a JsonDerivedType here and a renderer in AgentUiNodeRenderer.
+// Extension point for upcoming Generative UI sub-issues (#4811 comparison/beforeAfter, #4812 curve, #4819 toolTab).
+// New node kinds register a JsonDerivedType here and a renderer in AgentUiNodeRenderer.
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "kind")]
 [JsonDerivedType(typeof(AgentUiStackNode), "stack")]
 [JsonDerivedType(typeof(AgentUiTextNode), "text")]
@@ -59,6 +60,7 @@ public sealed record AgentUiSurface(
 [JsonDerivedType(typeof(AgentUiCalloutNode), "callout")]
 [JsonDerivedType(typeof(AgentUiActionListNode), "actionList")]
 [JsonDerivedType(typeof(AgentUiDividerNode), "divider")]
+[JsonDerivedType(typeof(AgentUiPropertyEditorNode), "propertyEditor")]
 public abstract record AgentUiNode;
 
 public sealed record AgentUiStackNode(
@@ -93,6 +95,19 @@ public sealed record AgentUiActionListNode(
     IReadOnlyList<AgentUiActionListItem> Items) : AgentUiNode;
 
 public sealed record AgentUiDividerNode() : AgentUiNode;
+
+// One property of a live scene object. Only these ids and names are stored; the editor binds to the object again
+// whenever the card is shown.
+public sealed record AgentUiPropertyTarget(
+    string ObjectId,
+    string PropertyName,
+    string? ElementId = null,
+    string? SceneId = null,
+    string? Label = null);
+
+// Embeds Beutl's own property editors for a few properties of objects in the open scene.
+public sealed record AgentUiPropertyEditorNode(
+    IReadOnlyList<AgentUiPropertyTarget> Targets) : AgentUiNode;
 
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
 [JsonDerivedType(typeof(AgentUiNavigateAction), "navigate")]
@@ -285,10 +300,70 @@ public static class AgentUiSurfaceValidator
             case AgentUiDividerNode:
                 break;
 
+            case AgentUiPropertyEditorNode editor:
+                ValidatePropertyEditor(editor, path, errors);
+                break;
+
             default:
                 errors.Add($"{path} uses an unsupported node type '{node.GetType().Name}'.");
                 break;
         }
+    }
+
+    private static void ValidatePropertyEditor(AgentUiPropertyEditorNode editor, string path, List<string> errors)
+    {
+        if (editor.Targets is null || editor.Targets.Count == 0)
+        {
+            errors.Add($"{path}.targets must contain at least one target.");
+            return;
+        }
+        if (editor.Targets.Count > AgentUiSurfaceLimits.MaxPropertyEditorTargets)
+            errors.Add($"{path}.targets exceeds maximum of {AgentUiSurfaceLimits.MaxPropertyEditorTargets} items.");
+
+        for (int i = 0; i < editor.Targets.Count; i++)
+        {
+            string itemPath = $"{path}.targets[{i}]";
+            AgentUiPropertyTarget? target = editor.Targets[i];
+            if (target is null)
+            {
+                errors.Add($"{itemPath} must not be null.");
+                continue;
+            }
+
+            if (!IsId(target.ObjectId))
+                errors.Add($"{itemPath}.objectId must be a non-empty GUID.");
+            if (target.ElementId is not null && !IsId(target.ElementId))
+                errors.Add($"{itemPath}.elementId must be a non-empty GUID.");
+            if (target.SceneId is not null && !IsId(target.SceneId))
+                errors.Add($"{itemPath}.sceneId must be a non-empty GUID.");
+
+            if (string.IsNullOrWhiteSpace(target.PropertyName))
+                errors.Add($"{itemPath}.propertyName must not be empty.");
+            else if (target.PropertyName.Length > AgentUiSurfaceLimits.MaxTitleLength)
+                errors.Add($"{itemPath}.propertyName exceeds {AgentUiSurfaceLimits.MaxTitleLength} characters.");
+            else if (!IsPropertyName(target.PropertyName))
+                errors.Add($"{itemPath}.propertyName must be a property name such as \"Opacity\".");
+
+            if (target.Label is not null && string.IsNullOrWhiteSpace(target.Label))
+                errors.Add($"{itemPath}.label must not be blank.");
+            else if (target.Label is { Length: > AgentUiSurfaceLimits.MaxTitleLength })
+                errors.Add($"{itemPath}.label exceeds {AgentUiSurfaceLimits.MaxTitleLength} characters.");
+        }
+    }
+
+    private static bool IsId(string? value)
+        => Guid.TryParse(value, out Guid id) && id != Guid.Empty;
+
+    private static bool IsPropertyName(string value)
+    {
+        if (!char.IsLetter(value[0]) && value[0] != '_')
+            return false;
+        foreach (char c in value)
+        {
+            if (!char.IsLetterOrDigit(c) && c != '_')
+                return false;
+        }
+        return true;
     }
 
     private static void ValidateAction(AgentUiAction? action, string path, ValidationState state, List<string> errors)

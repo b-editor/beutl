@@ -568,6 +568,9 @@
   <data name="SurfaceActionDraftInUse" xml:space="preserve">
     <value>使用此操作前，请先发送或清除当前草稿。</value>
   </data>
+  <data name="SurfacePropertyUnavailable" xml:space="preserve">
+    <value>无法在此处编辑。该对象已被删除或位于其他场景中。</value>
+  </data>
   <data name="SurfaceUnavailableTitle" xml:space="preserve">
     <value>卡片不可用</value>
   </data>

@@ -22,8 +22,12 @@ public sealed class AgentHostUiTools : ToolBase
         + "\"text\" ({kind, text, tone?: default|secondary|caption|heading}), "
         + "\"metrics\" ({kind, items: [{label, value, detail?}]}), "
         + "\"callout\" ({kind, severity?: info|success|warning|error, title?, message}), "
-        + "\"actionList\" ({kind, items: [{title, detail?, badge?, action?}]}), or "
-        + "\"divider\" ({kind}). "
+        + "\"actionList\" ({kind, items: [{title, detail?, badge?, action?}]}), "
+        + "\"divider\" ({kind}), or "
+        + "\"propertyEditor\" ({kind, targets: [{objectId, propertyName, elementId?, sceneId?, label?}]}, at most 8 targets), "
+        + "which embeds Beutl's live property editors so the user can fine-tune values the agent just set without another "
+        + "turn; objectId/elementId/sceneId are GUIDs of objects in the scene open in this editor and propertyName is the "
+        + "property's name as the document reports it (for example Opacity or Width). Edits are ordinary undoable user edits. "
         + "Actions are discriminated by \"type\": "
         + "\"navigate\" ({type, label, uri: beutl://time|element|object|scene/..., primary?}), "
         + "\"sendPrompt\" ({type, label, prompt, primary?}), or "
@@ -52,13 +56,13 @@ public sealed class AgentHostUiTools : ToolBase
             catch (Exception ex) when (ex is JsonException or NotSupportedException)
             {
                 throw Invalid($"Invalid body node JSON: {ex.Message}", nameof(body),
-                    "Provide a node object with a supported \"kind\" (stack, text, metrics, callout, actionList, divider).");
+                    "Provide a node object with a supported \"kind\" (stack, text, metrics, callout, actionList, divider, propertyEditor).");
             }
 
             if (parsedBody is null)
             {
                 throw Invalid("body must be a valid declarative UI node object.", nameof(body),
-                    "Provide a node object with a supported \"kind\" (stack, text, metrics, callout, actionList, divider).");
+                    "Provide a node object with a supported \"kind\" (stack, text, metrics, callout, actionList, divider, propertyEditor).");
             }
 
             IReadOnlyList<AgentUiAction>? parsedActions = null;
