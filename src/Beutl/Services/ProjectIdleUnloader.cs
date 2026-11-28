@@ -11,7 +11,8 @@ namespace Beutl.Services;
 //
 // An unload saves the project's edits first and closes it through the ordinary close chain, so a failed save or a veto
 // leaves it loaded, and the time counts again from then. It gives up as soon as any other work starts for the project,
-// whether before its transition begins or while the close handlers run.
+// whether before its transition begins or while its Closing handlers run, up to where the close releases the
+// project's version control.
 internal sealed class ProjectIdleUnloader : IDisposable
 {
     // How often the timer looks for projects to unload.
@@ -26,7 +27,9 @@ internal sealed class ProjectIdleUnloader : IDisposable
         SessionActivityKind.MediaFingerprints,
     ];
 
-    // The same once the close handlers have run, which add the version control's close of the project.
+    // The same once the Closing handlers have run, which add the version control's close of the project. Checked
+    // before ClosingFinalizing retires the version control, after which an aborted close would leave the project
+    // loaded but untracked; work that starts later is closed with the project as on any close.
     private static readonly SessionActivityKind[] s_closeChainKinds =
     [
         .. s_unloadKinds,
@@ -137,10 +140,9 @@ internal sealed class ProjectIdleUnloader : IDisposable
                 ProjectService.ProjectCloseIntent.SaveChanges,
                 _disposal.Token,
                 canClose: target => ReferenceEquals(target, session) && CanUnload(session, activity, idleSince),
-                beforeCommit: () => Task.FromResult(
-                    !_disposed
-                    && !ReferenceEquals(_projects.Sessions.ActiveSession.Value, session)
-                    && activity.CountExcept(s_closeChainKinds) == 0));
+                beforeFinalizing: () => !_disposed
+                                        && !ReferenceEquals(_projects.Sessions.ActiveSession.Value, session)
+                                        && activity.CountExcept(s_closeChainKinds) == 0);
             if (closed)
                 _logger.LogInformation("Unloaded an idle project. Project: {Project}", session.Project.Uri);
         }
@@ -165,7 +167,7 @@ internal sealed class ProjectIdleUnloader : IDisposable
            && activity.LastIdleSince == idleSince
            && activity.CountExcept(s_unloadKinds) == 0;
 
-    // Stops the timer, and makes an unload under way give up: it closes nothing it has not committed already.
+    // Stops the timer, and makes an unload under way give up unless its close is already finalizing.
     public void Dispose()
     {
         if (_disposed)

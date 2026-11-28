@@ -1,5 +1,6 @@
 ﻿using Avalonia.Headless.NUnit;
 using Beutl.Configuration;
+using Beutl.Editor.VersionControl;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
 using Beutl.Services;
@@ -331,6 +332,62 @@ public sealed class ProjectIdleUnloaderTests
                 TestShell.Project.ClosingPreparing -= startWork;
             work?.Dispose();
             await TestReset.ResetShellAsync();
+        }
+    }
+
+    // The unload gives up before the close retires the project's version control, so the project it leaves loaded is
+    // still tracked and its version control still works.
+    [AvaloniaTest]
+    public async Task An_unload_aborted_by_work_started_during_the_close_keeps_version_control()
+    {
+        Func<ProjectService.ProjectCloseContext, CancellationToken, Task>? startWork = null;
+        IDisposable? work = null;
+        await using RealGitScope git = await RealGitScope.StartAsync(autoCommitOnClose: false);
+        try
+        {
+            Project tracked = await git.CreateProjectAsync("idle-unload-version-control", "idle-unload-version-control");
+            string trackedFile = tracked.Uri!.LocalPath;
+            string foreground = await CreateClosedProjectAsync("version-control-foreground");
+            await TestShell.Project.OpenProject(foreground);
+            HeadlessTestHelpers.Settle();
+            ProjectSession background = Registry.Find(trackedFile)!;
+            Assert.That(background, Is.Not.Null.And.Not.SameAs(Registry.ActiveSession.Value));
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => TestShell.Project.CurrentTransition is null && Registry.Sessions.All(s => !Activity(s).HasActiveLeases),
+                message: "The loaded projects did not settle.");
+            var coordinator = (VersionControlCoordinator)TestShell.Editor.WorkspaceFor(background).VersionControl!;
+            Assert.That(coordinator.IsTracked.Value, Is.True);
+
+            SessionActivityTracker activity = Activity(background);
+            startWork = (context, _) =>
+            {
+                if (ReferenceEquals(context.Session, background))
+                    work ??= activity.Begin(SessionActivityKind.AgentAiJob);
+                return Task.CompletedTask;
+            };
+            TestShell.Project.ClosingPreparing += startWork;
+            using var unloader = CreateUnloader(new EditorConfig());
+
+            await SweepAsync(unloader, Due(activity.LastIdleSince, s_timeout));
+            work?.Dispose();
+            HeadlessTestHelpers.Settle();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(work, Is.Not.Null, "The close ran its handlers.");
+                Assert.That(Registry.Sessions, Does.Contain(background));
+                Assert.That(coordinator.TrackedProject, Is.SameAs(background.Project));
+                Assert.That(coordinator.IsTracked.Value, Is.True, "The aborted close kept version control.");
+                Assert.That(coordinator.CurrentService, Is.Not.Null);
+            });
+            IReadOnlyList<CommitInfo> history = await coordinator.CurrentService!.GetHistoryAsync(0, 10, CancellationToken.None);
+            Assert.That(history, Is.Not.Empty, "The repository still answers.");
+        }
+        finally
+        {
+            if (startWork is not null)
+                TestShell.Project.ClosingPreparing -= startWork;
+            work?.Dispose();
         }
     }
 
