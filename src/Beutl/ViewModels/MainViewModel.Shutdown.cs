@@ -308,6 +308,7 @@ public partial class MainViewModel
             CommandPalette.Dispose();
             TabSwitcher.Dispose();
             Status.Dispose();
+            ProjectList.Dispose();
         }
         catch (Exception ex)
         {

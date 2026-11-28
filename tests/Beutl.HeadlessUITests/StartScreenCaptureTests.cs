@@ -62,7 +62,7 @@ public class StartScreenCaptureTests
         return [.. files];
     }
 
-    private static Bitmap DrawFrame(int width, int height, SKColor top, SKColor bottom, SKColor accent)
+    internal static Bitmap DrawFrame(int width, int height, SKColor top, SKColor bottom, SKColor accent)
     {
         var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Premul, SKColorSpace.CreateSrgb()));
         using var canvas = new SKCanvas(bitmap);

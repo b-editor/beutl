@@ -4459,4 +4459,25 @@ cuando el registro del historial está activado.</value>
   <data name="TimelineDrag_MediaOffset" xml:space="preserve">
     <value>Desfase del medio {0}</value>
   </data>
+  <data name="ProjectList_Title" xml:space="preserve">
+    <value>Proyectos</value>
+  </data>
+  <data name="ProjectList_Collapse" xml:space="preserve">
+    <value>Contraer la lista de proyectos</value>
+  </data>
+  <data name="ProjectList_Expand" xml:space="preserve">
+    <value>Expandir la lista de proyectos</value>
+  </data>
+  <data name="ProjectList_Remove" xml:space="preserve">
+    <value>Quitar de la lista</value>
+  </data>
+  <data name="ProjectList_Empty" xml:space="preserve">
+    <value>Los proyectos que crees o abras aparecerán aquí.</value>
+  </data>
+  <data name="ProjectList_CloseProject" xml:space="preserve">
+    <value>Cerrar proyecto</value>
+  </data>
+  <data name="ProjectList_CopyPath" xml:space="preserve">
+    <value>Copiar ruta</value>
+  </data>
 </root>

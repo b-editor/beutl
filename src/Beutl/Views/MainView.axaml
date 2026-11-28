@@ -23,10 +23,11 @@
         <vm:MainViewModel />
     </Design.DataContext>
 
-    <Grid RowDefinitions="Auto,1,*">
+    <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,1,*">
         <Grid x:Name="Titlebar"
+              Grid.ColumnSpan="2"
               Background="Transparent"
-              ColumnDefinitions="Auto,Auto,*,Auto">
+              ColumnDefinitions="Auto,Auto,Auto,*,Auto">
             <Image Name="WindowIcon"
                    MaxWidth="24"
                    MaxHeight="24"
@@ -41,11 +42,37 @@
                 </Image.Clip>
             </Image>
 
+            <!-- Opens and closes the project list beside the editor area. -->
+            <Button x:Name="ProjectListToggle"
+                    Grid.Column="1"
+                    Classes.expanded="{Binding ProjectList.IsExpanded.Value}"
+                    Click="ProjectListToggle_Click"
+                    Theme="{StaticResource TitleBarButtonStyle}"
+                    WindowDecorationProperties.ElementRole="User">
+                <Button.Styles>
+                    <Style Selector="Button#ProjectListToggle">
+                        <Setter Property="ToolTip.Tip" Value="{x:Static lang:Strings.ProjectList_Expand}" />
+                        <Setter Property="AutomationProperties.Name" Value="{x:Static lang:Strings.ProjectList_Expand}" />
+                    </Style>
+                    <Style Selector="Button#ProjectListToggle.expanded">
+                        <Setter Property="ToolTip.Tip" Value="{x:Static lang:Strings.ProjectList_Collapse}" />
+                        <Setter Property="AutomationProperties.Name" Value="{x:Static lang:Strings.ProjectList_Collapse}" />
+                    </Style>
+                    <Style Selector="Button#ProjectListToggle > icons|FluentIcon">
+                        <Setter Property="Icon" Value="PanelLeftExpand" />
+                    </Style>
+                    <Style Selector="Button#ProjectListToggle.expanded > icons|FluentIcon">
+                        <Setter Property="Icon" Value="PanelLeftContract" />
+                    </Style>
+                </Button.Styles>
+                <icons:FluentIcon />
+            </Button>
+
             <Menu x:Name="MenuBar"
-                  Grid.Column="1"
+                  Grid.Column="2"
                   WindowDecorationProperties.ElementRole="User" />
 
-            <StackPanel Grid.Column="2"
+            <StackPanel Grid.Column="3"
                         Orientation="Horizontal"
                         Spacing="8">
                 <views:TitleBreadcrumbBar Name="TitleBreadcrumbBar"
@@ -60,7 +87,7 @@
             </StackPanel>
 
             <StackPanel x:Name="TitlebarActions"
-                        Grid.Column="3"
+                        Grid.Column="4"
                         Margin="0,0,4,0"
                         HorizontalAlignment="Right"
                         Orientation="Horizontal"
@@ -108,22 +135,30 @@
             </StackPanel>
         </Grid>
         <Border Grid.Row="1"
+                Grid.ColumnSpan="2"
                 HorizontalAlignment="Stretch"
                 Background="{DynamicResource TitleBarBottomBorderBrush}" />
 
+        <views:ProjectListView x:Name="ProjectListPane"
+                               Grid.Row="2"
+                               DataContext="{Binding ProjectList}" />
+
         <views:EditorHostView Name="EditorHost"
                               Grid.Row="2"
+                              Grid.Column="1"
                               DataContext="{Binding EditorHost.SelectedTabItem.Value.Context.Value}"
                               IsEnabled="{Binding !#ProjectLifecycleOverlay.IsVisible}"
                               IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}" />
 
         <views:EditorHostFallback Grid.Row="2"
+                                  Grid.Column="1"
                                   IsEnabled="{Binding !#ProjectLifecycleOverlay.IsVisible}"
-                                  IsVisible="{Binding EditorHost.SelectedTabItem.Value.Context.Value, Converter={x:Static ObjectConverters.IsNull}}" />
+                                  IsVisible="{Binding ProjectList.ShowsStartScreen.Value}" />
 
         <!-- Covers the editor area while it waits for project and version-control operations. -->
         <Border x:Name="ProjectLifecycleOverlay"
                 Grid.Row="2"
+                Grid.Column="1"
                 Background="{DynamicResource MainWindowBackground}"
                 controls:RevealMotion.Mode="Fade"
                 IsVisible="{Binding EditorHost.LifecycleProgress.Value, Converter={x:Static ObjectConverters.IsNotNull}}">
@@ -153,6 +188,7 @@
 
         <StackPanel x:Name="NotificationPanel"
                     Grid.RowSpan="3"
+                    Grid.ColumnSpan="2"
                     HorizontalAlignment="Right"
                     VerticalAlignment="Top"
                     Spacing="4">
@@ -200,12 +236,15 @@
         </StackPanel>
 
         <tutorial:TutorialOverlay x:Name="TutorialOverlayPanel"
-                                  Grid.RowSpan="3" />
+                                  Grid.RowSpan="3"
+                                  Grid.ColumnSpan="2" />
 
         <views:CommandPaletteView Grid.RowSpan="3"
+                                  Grid.ColumnSpan="2"
                                   DataContext="{Binding CommandPalette}" />
         <views:TabSwitcherView x:Name="TabSwitcherOverlay"
                                Grid.RowSpan="3"
+                               Grid.ColumnSpan="2"
                                DataContext="{Binding TabSwitcher}" />
     </Grid>
 

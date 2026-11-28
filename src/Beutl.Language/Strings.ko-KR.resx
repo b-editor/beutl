@@ -4459,4 +4459,25 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="TimelineDrag_MediaOffset" xml:space="preserve">
     <value>미디어 오프셋 {0}</value>
   </data>
+  <data name="ProjectList_Title" xml:space="preserve">
+    <value>프로젝트</value>
+  </data>
+  <data name="ProjectList_Collapse" xml:space="preserve">
+    <value>프로젝트 목록 접기</value>
+  </data>
+  <data name="ProjectList_Expand" xml:space="preserve">
+    <value>프로젝트 목록 펼치기</value>
+  </data>
+  <data name="ProjectList_Remove" xml:space="preserve">
+    <value>목록에서 제거</value>
+  </data>
+  <data name="ProjectList_Empty" xml:space="preserve">
+    <value>만들거나 연 프로젝트가 여기에 표시됩니다.</value>
+  </data>
+  <data name="ProjectList_CloseProject" xml:space="preserve">
+    <value>프로젝트 닫기</value>
+  </data>
+  <data name="ProjectList_CopyPath" xml:space="preserve">
+    <value>경로 복사</value>
+  </data>
 </root>

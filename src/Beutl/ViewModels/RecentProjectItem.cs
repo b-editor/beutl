@@ -17,6 +17,8 @@ public sealed class RecentProjectItem : IDisposable
     private const int MaxThumbnailDimension = 1024;
     private const long MaxThumbnailPixels = 1024L * 1024L;
     private readonly CancellationTokenSource _disposal = new();
+    // The width the picture is decoded to, or null to keep its own size.
+    private readonly int? _thumbnailDecodeWidth;
 
     public RecentProjectItem(string fullName)
     {
@@ -25,12 +27,22 @@ public sealed class RecentProjectItem : IDisposable
         DirectoryName = Path.GetDirectoryName(fullName);
     }
 
+    // An entry that holds its picture at thumbnailDecodeWidth, for a list that keeps its entries while it is hidden.
+    internal RecentProjectItem(string fullName, int thumbnailDecodeWidth)
+        : this(fullName)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(thumbnailDecodeWidth);
+        _thumbnailDecodeWidth = thumbnailDecodeWidth;
+    }
+
     internal RecentProjectItem(
         Guid repositoryId,
         string name,
         DateTimeOffset updatedAt,
-        DateTimeOffset? thumbnailUpdatedAt = null)
+        DateTimeOffset? thumbnailUpdatedAt = null,
+        int? thumbnailDecodeWidth = null)
     {
+        _thumbnailDecodeWidth = thumbnailDecodeWidth;
         FullName = string.Empty;
         Name = name;
         UnclonedRepositoryId = repositoryId;
@@ -73,10 +85,13 @@ public sealed class RecentProjectItem : IDisposable
 
     public ReactivePropertySlim<bool> IsMissing { get; } = new();
 
+    // Whether the project is loaded in memory now. Only the project list keeps it up to date.
+    internal ReactivePropertySlim<bool> IsLoaded { get; } = new();
+
     public async Task LoadAsync()
     {
         CancellationToken token = _disposal.Token;
-        (Bitmap? Thumbnail, DateTime? LastEdited) read = await Task.Run(() => Read(FullName));
+        (Bitmap? Thumbnail, DateTime? LastEdited) read = await Task.Run(() => Read(FullName, _thumbnailDecodeWidth));
 
         if (token.IsCancellationRequested)
         {
@@ -112,7 +127,7 @@ public sealed class RecentProjectItem : IDisposable
 
             byte[]? bytes = await service.DownloadThumbnailAsync(repositoryId, owner, token);
             Bitmap? bitmap = bytes is { Length: > 0 }
-                ? await Task.Run(() => ReadBitmap(() => new MemoryStream(bytes, writable: false)), token)
+                ? await Task.Run(() => ReadBitmap(() => new MemoryStream(bytes, writable: false), _thumbnailDecodeWidth), token)
                 : null;
 
             if (token.IsCancellationRequested)
@@ -150,7 +165,7 @@ public sealed class RecentProjectItem : IDisposable
         thumbnail?.Dispose();
     }
 
-    private static (Bitmap? Thumbnail, DateTime? LastEdited) Read(string file)
+    private static (Bitmap? Thumbnail, DateTime? LastEdited) Read(string file, int? decodeWidth)
     {
         try
         {
@@ -166,7 +181,7 @@ public sealed class RecentProjectItem : IDisposable
             DateTime lastEdited = info.LastWriteTimeUtc > thumbnail.LastWriteTimeUtc
                 ? info.LastWriteTimeUtc
                 : thumbnail.LastWriteTimeUtc;
-            return (ReadBitmap(() => File.OpenRead(thumbnail.FullName)), lastEdited);
+            return (ReadBitmap(() => File.OpenRead(thumbnail.FullName), decodeWidth), lastEdited);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
@@ -174,12 +189,12 @@ public sealed class RecentProjectItem : IDisposable
         }
     }
 
-    private static Bitmap? ReadBitmap(Func<Stream> open)
+    private static Bitmap? ReadBitmap(Func<Stream> open, int? decodeWidth = null)
     {
         try
         {
             using Stream stream = open();
-            return ReadValidatedBitmap(stream);
+            return ReadValidatedBitmap(stream, decodeWidth);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -188,7 +203,7 @@ public sealed class RecentProjectItem : IDisposable
         }
     }
 
-    private static Bitmap? ReadValidatedBitmap(Stream stream)
+    private static Bitmap? ReadValidatedBitmap(Stream stream, int? decodeWidth)
     {
         if (!stream.CanSeek || stream.Length is <= 0 or > HostedGitRepositoryService.MaxThumbnailBytes)
             return null;
@@ -210,6 +225,8 @@ public sealed class RecentProjectItem : IDisposable
         }
 
         stream.Position = 0;
-        return new Bitmap(stream);
+        return decodeWidth is { } width && width < info.Width
+            ? Bitmap.DecodeToWidth(stream, width)
+            : new Bitmap(stream);
     }
 }

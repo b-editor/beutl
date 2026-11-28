@@ -1,0 +1,346 @@
+﻿using System.Collections.ObjectModel;
+using System.Collections.Specialized;
+using Avalonia.Threading;
+using Beutl.Configuration;
+using Beutl.Logging;
+using Beutl.Services;
+using Microsoft.Extensions.Logging;
+using Reactive.Bindings;
+using Reactive.Bindings.Extensions;
+
+namespace Beutl.ViewModels;
+
+// The sidebar's list of projects: what the start screen lists, the recent projects most recent first and then the
+// hosted repositories not cloned yet. It lists a project whether or not it is loaded, dimming one that is not, and
+// selects the one the editor shows. Selecting a project asks ProjectService to show it, which
+// activates its loaded session or reads its file again; selecting a hosted repository asks to open it, as the start
+// screen does.
+public sealed class ProjectListViewModel : IDisposable
+{
+    // Each entry keeps a small picture in memory for as long as it is listed.
+    private const int ThumbnailDecodeWidth = 128;
+
+    private readonly ILogger _logger = Log.CreateLogger<ProjectListViewModel>();
+    private readonly ProjectService _projectService;
+    private readonly ViewConfig _viewConfig;
+    private readonly MenuBarViewModel _menuBar;
+    private readonly ObservableCollection<RecentProjectItem> _items = [];
+    private readonly RecentProjectsFeed _feed;
+    private readonly MainViewModel? _owner;
+    private readonly CompositeDisposable _subscriptions = [];
+    private readonly HashSet<string> _removing = new(StringComparer.Ordinal);
+    private bool _reconcileQueued;
+    private bool _syncingSelection;
+    // The newest selection made in the list, and whether its request is still under way. While it is, the list keeps
+    // showing what was clicked instead of what is active, so a second click does not flicker back.
+    private long _latestRequest;
+    private bool _latestRequestPending;
+    private bool _disposed;
+
+    // owner is the window's view model, whose account lists the hosted repositories; null lists none.
+    internal ProjectListViewModel(
+        ProjectService projectService, ViewConfig viewConfig, MenuBarViewModel menuBar, MainViewModel? owner = null)
+    {
+        _projectService = projectService;
+        _viewConfig = viewConfig;
+        _menuBar = menuBar;
+        Items = new ReadOnlyObservableCollection<RecentProjectItem>(_items);
+        _feed = new RecentProjectsFeed(_items, ThumbnailDecodeWidth);
+        _owner = owner;
+        OpenHostedRepositoryAsync = (window, repositoryId) => owner is null
+            ? Task.CompletedTask
+            : owner.RepositoryClone.OpenAsync(window, new RepositoryOpenRequest(repositoryId, null));
+
+        IsExpanded = viewConfig.IsProjectListExpanded.GetObservable()
+            .ToReactiveProperty()
+            .AddTo(_subscriptions);
+        IsExpanded.Skip(1)
+            .Subscribe(value => viewConfig.IsProjectListExpanded.Value = value)
+            .AddTo(_subscriptions);
+
+        // The start screen stands for "no project": it shows while none is loaded, and while none is active after
+        // the active one was closed. A switch also leaves none active for a moment, between deactivating one session
+        // and activating the next, and the start screen must not flash up then. Only a switch deactivates a session,
+        // and it says so before the session stops being active; whatever the switch commits last ends the wait.
+        var awaitingActivation = new ReactivePropertySlim<bool>().AddTo(_subscriptions);
+        projectService.ClosingPreparing += OnClosingPreparing;
+        projectService.TransitionCommitted += OnTransitionCommitted;
+        projectService.TransitionEnded += OnTransitionEnded;
+        _subscriptions.Add(Disposable.Create(() =>
+        {
+            projectService.ClosingPreparing -= OnClosingPreparing;
+            projectService.TransitionCommitted -= OnTransitionCommitted;
+            projectService.TransitionEnded -= OnTransitionEnded;
+        }));
+        ShowsStartScreen = projectService.Sessions.ActiveSession
+            .CombineLatest(awaitingActivation, (active, awaiting) => active is null && !awaiting)
+            .ToReadOnlyReactivePropertySlim(projectService.Sessions.ActiveSession.Value is null)
+            .AddTo(_subscriptions);
+
+        Task OnClosingPreparing(ProjectService.ProjectCloseContext context, CancellationToken _)
+        {
+            if (context.Kind == ProjectService.ProjectCloseKind.Deactivate)
+                awaitingActivation.Value = true;
+            return Task.CompletedTask;
+        }
+
+        // A switch that fails after deactivating can end with nothing active and no commit to say so.
+        void OnTransitionEnded()
+        {
+            if (Dispatcher.UIThread.CheckAccess())
+                awaitingActivation.Value = false;
+            else
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (!_disposed)
+                        awaitingActivation.Value = false;
+                });
+        }
+
+        void OnTransitionCommitted(ProjectService.ProjectTransitionCommit commit)
+        {
+            awaitingActivation.Value = commit.Change == ProjectService.ProjectSessionChange.Deactivated;
+            UpdateLoaded();
+        }
+
+        SelectedItem = new ReactivePropertySlim<RecentProjectItem?>().AddTo(_subscriptions);
+        SelectedItem.Skip(1)
+            .Subscribe(OnSelectedItemChanged)
+            .AddTo(_subscriptions);
+        projectService.Sessions.ActiveSession
+            .Subscribe(_ =>
+            {
+                if (!_latestRequestPending)
+                    SyncSelection();
+            })
+            .AddTo(_subscriptions);
+
+        viewConfig.RecentProjects.CollectionChanged += OnRecentProjectsChanged;
+        _subscriptions.Add(Disposable.Create(() => viewConfig.RecentProjects.CollectionChanged -= OnRecentProjectsChanged));
+        // An entry shows whether its project is loaded, by path: loading, closing, unloading an idle project and
+        // Save As all change it.
+        ((INotifyCollectionChanged)projectService.Sessions.Sessions).CollectionChanged += OnLoadedProjectsChanged;
+        _items.CollectionChanged += OnLoadedProjectsChanged;
+        _subscriptions.Add(Disposable.Create(() =>
+        {
+            ((INotifyCollectionChanged)projectService.Sessions.Sessions).CollectionChanged -= OnLoadedProjectsChanged;
+            _items.CollectionChanged -= OnLoadedProjectsChanged;
+        }));
+        _feed.Bind(viewConfig, owner);
+        SyncSelection();
+        UpdateLoaded();
+    }
+
+    public ReadOnlyObservableCollection<RecentProjectItem> Items { get; }
+
+    // Raised when a hosted repository that is not cloned yet is selected; the view opens it as the start screen does.
+    internal event Action<RecentProjectItem>? HostedRepositorySelected;
+
+    internal RecentProjectsFeed Feed => _feed;
+
+    // Opens a hosted repository that is not cloned yet, as the start screen does. Tests stand in for it.
+    internal Func<Avalonia.Controls.Window, Guid, Task> OpenHostedRepositoryAsync { get; set; }
+
+    // The entry of the project the editor shows, or the one just selected while it is being shown.
+    public ReactivePropertySlim<RecentProjectItem?> SelectedItem { get; }
+
+    // Whether the pane is open. Closed, it takes no room at all; the state is kept across runs.
+    public ReactiveProperty<bool> IsExpanded { get; }
+
+    public ReadOnlyReactivePropertySlim<bool> ShowsStartScreen { get; }
+
+    internal Task CreateNewProjectAsync() => _menuBar.CreateNewProject.ExecuteAsync();
+
+    internal Task OpenProjectAsync() => _menuBar.OpenProject.ExecuteAsync();
+
+    // Whether the project of the entry is loaded now; a hosted repository not cloned yet never is.
+    internal bool IsLoaded(RecentProjectItem item)
+        => !item.IsRemoteOnly && _projectService.Sessions.Find(item.FullName) is not null;
+
+    // Shows the project of the entry, as selecting it does.
+    internal void Open(RecentProjectItem item)
+    {
+        if (ReferenceEquals(SelectedItem.Value, item))
+            OnSelectedItemChanged(item);
+        else
+            SelectedItem.Value = item;
+    }
+
+    // Deletes the project of the entry from disk, as the start screen does, after asking. A loaded project is not
+    // offered for deletion; the deletion refuses one that is in use anyway.
+    internal Task DeleteFromDiskAsync(RecentProjectItem item)
+        => _owner is { } owner && !item.IsRemoteOnly && !IsLoaded(item)
+            ? owner.ProjectDiskDeletion.DeleteAsync(item.FullName)
+            : Task.CompletedTask;
+
+    // Unloads the project of the entry and keeps the entry. Returns false when the close is vetoed or fails, or the
+    // project is not loaded.
+    internal async Task<bool> CloseAsync(RecentProjectItem item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        if (_disposed || item.IsRemoteOnly || _projectService.Sessions.Find(item.FullName) is not { } session)
+            return false;
+
+        try
+        {
+            return await _projectService.TryCloseProjectAsync(session.Project, ProjectService.ProjectCloseIntent.SaveChanges);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to close a project from the project list. File: {File}", item.FullName);
+            _projectService.Notifications.ShowError(string.Empty, MessageStrings.OperationFailed);
+            return false;
+        }
+    }
+
+    // Removes the entry from the recent projects, and unloads its project when it is loaded. A close that is vetoed
+    // or fails keeps both. Returns whether the entry was removed.
+    internal async Task<bool> RemoveAsync(RecentProjectItem item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        string file = item.FullName;
+        if (_disposed || item.IsRemoteOnly || !_removing.Add(file))
+            return false;
+
+        try
+        {
+            // Looked up now, not when the entry was drawn: the project may have been loaded or unloaded since.
+            if (_projectService.Sessions.Find(file) is { } session)
+            {
+                await _projectService.TryCloseProjectAsync(session.Project, ProjectService.ProjectCloseIntent.SaveChanges);
+                // Still loaded means the close was vetoed or failed, or the project was opened again meanwhile.
+                if (_projectService.Sessions.Find(file) is not null)
+                    return false;
+            }
+
+            _viewConfig.RecentProjects.Remove(file);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to remove a project from the project list. File: {File}", file);
+            _projectService.Notifications.ShowError(string.Empty, MessageStrings.OperationFailed);
+            return false;
+        }
+        finally
+        {
+            _removing.Remove(file);
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+            return;
+
+        _disposed = true;
+        _subscriptions.Dispose();
+        _feed.Dispose();
+    }
+
+    private void OnSelectedItemChanged(RecentProjectItem? item)
+    {
+        if (_syncingSelection || _disposed)
+            return;
+
+        if (item is null || item.IsRemoteOnly)
+        {
+            // The list cannot show "nothing" on its own while a project is active, and a hosted repository becomes
+            // a project only once it is cloned. The list drops its selection when the selected entry moves to the
+            // top, and takes the selection back only once it has finished that change.
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (!_latestRequestPending)
+                    SyncSelection();
+            });
+            if (item is not null)
+                HostedRepositorySelected?.Invoke(item);
+            return;
+        }
+
+        _ = ShowAsync(item.FullName);
+    }
+
+    // Shows the project at file. The service serializes the request with every other project change and lets the
+    // newest request win, so clicking several entries quickly activates only the last one.
+    private async Task ShowAsync(string file)
+    {
+        long request = ++_latestRequest;
+        _latestRequestPending = true;
+        try
+        {
+            await _projectService.EnsureSessionAsync(file);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to show a project selected in the project list. File: {File}", file);
+            _projectService.Notifications.ShowError(string.Empty, MessageStrings.OperationFailed);
+        }
+        finally
+        {
+            if (request == _latestRequest)
+            {
+                _latestRequestPending = false;
+                // What is active now, which is not the selected project when opening it failed or was overtaken.
+                SyncSelection();
+            }
+        }
+    }
+
+    private void OnLoadedProjectsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (Dispatcher.UIThread.CheckAccess())
+            UpdateLoaded();
+        else
+            Dispatcher.UIThread.Post(UpdateLoaded);
+    }
+
+    private void UpdateLoaded()
+    {
+        if (_disposed)
+            return;
+
+        foreach (RecentProjectItem item in _items)
+            item.IsLoaded.Value = IsLoaded(item);
+    }
+
+    private void SyncSelection()
+    {
+        if (_disposed)
+            return;
+
+        ProjectSession? active = _projectService.Sessions.ActiveSession.Value;
+        RecentProjectItem? item = active is null ? null : _items.FirstOrDefault(i => !i.IsRemoteOnly && active.IsAt(i.FullName));
+        if (ReferenceEquals(SelectedItem.Value, item))
+            return;
+
+        _syncingSelection = true;
+        try
+        {
+            SelectedItem.Value = item;
+        }
+        finally
+        {
+            _syncingSelection = false;
+        }
+    }
+
+    // Saving a recent project removes and inserts it again, so the changes of one update are taken together.
+    private void OnRecentProjectsChanged(object? sender, EventArgs e)
+    {
+        if (_reconcileQueued)
+            return;
+
+        _reconcileQueued = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            _reconcileQueued = false;
+            if (_disposed)
+                return;
+
+            _feed.Refresh();
+            if (!_latestRequestPending)
+                SyncSelection();
+        });
+    }
+}

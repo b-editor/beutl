@@ -29,6 +29,7 @@ public partial class PropertyConversionGoldenTests
                 UseCustomAccentColor = { Value = true },
                 CustomAccentColor = { Value = "#FF112233" },
                 RecentProjectsLayout = { Value = RecentProjectsLayout.List },
+                IsProjectListExpanded = { Value = false },
                 UseNativeContextMenus = { Value = false },
                 RecentFiles = { "/golden/a.belm" },
                 RecentProjects = { "/golden/p.bproj" },

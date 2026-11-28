@@ -38,6 +38,9 @@ public sealed partial class MainView : UserControl
     private WindowCaptureSession? _captureSession;
     private readonly SingleFlightAsyncOperation _captureStop = new();
 
+    // Lets a test lay the title bar out as on macOS on another platform; null follows the platform.
+    internal static bool? UseMacOSTitleBarForTesting { get; set; }
+
     public MainView()
     {
         InitializeComponent();
@@ -45,14 +48,16 @@ public sealed partial class MainView : UserControl
         AddHandler(KeyUpEvent, TabSwitcherOverlay.HandleKeyUp, RoutingStrategies.Tunnel, handledEventsToo: true);
 
         ((Avalonia.Controls.Primitives.PopupFlyoutBase)OpenNotificationsButton.Flyout!).Opening += OnNotificationsFlyoutOpening;
-        if (OperatingSystem.IsMacOS())
+        if (UseMacOSTitleBarForTesting ?? OperatingSystem.IsMacOS())
         {
             WindowIcon.IsVisible = false;
             MenuBar.IsVisible = false;
             Titlebar.Height = 40;
             NotificationPanel.Margin = new(0, 40 + 8, 8, 0);
 
-            TitleBreadcrumbBar.Margin = new(80, 0, 8, 0);
+            // Clear of the traffic lights.
+            ProjectListToggle.Margin = new(80, 0, 0, 0);
+            TitleBreadcrumbBar.Margin = new(8, 0, 8, 0);
 
             Titlebar.PointerPressed += (s, e) =>
             {
@@ -241,6 +246,12 @@ public sealed partial class MainView : UserControl
             navigate(dialogViewModel);
             await dialog.ShowDialog(window);
         }
+    }
+
+    private void ProjectListToggle_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainViewModel viewModel)
+            viewModel.ProjectList.IsExpanded.Value = !viewModel.ProjectList.IsExpanded.Value;
     }
 
     private void OpenFeedbackClick(object? sender, RoutedEventArgs e)
