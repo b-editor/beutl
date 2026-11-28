@@ -19,7 +19,7 @@
              mc:Ignorable="d">
     <Grid x:Name="grid" RowDefinitions="Auto,*">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="275" MinWidth="200" />
+            <ColumnDefinition Width="275" MinWidth="14" />
             <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
@@ -114,8 +114,8 @@
 
         <!--
             The tool modes on the left and the editing toggles on the right, which the right-click menu and the keys
-            also change. Six 28 px buttons stay on one row in the column's 200 px minimum, so the row stays as tall
-            as the ruler. The tooltips are written in code, with the current key.
+            also change. Six 28 px buttons stay on one row from 200 px, so the row stays as tall as the ruler; a
+            narrower column hides the bar. The tooltips are written in code, with the current key.
         -->
         <controls:ToolTabBar x:Name="ToolBar" BorderThickness="0">
             <controls:ToolTabBarPanel>

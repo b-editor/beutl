@@ -20,6 +20,12 @@ public sealed partial class TimelineTabViewModel
             RestoreInlineAnimation(inlinesArray);
         }
 
+        if (json.TryGetPropertyValueAsJsonValue(nameof(HeaderWidth), out double headerWidth)
+            && double.IsFinite(headerWidth) && headerWidth > 0)
+        {
+            HeaderWidth.Value = headerWidth;
+        }
+
         HashSet<Guid>? elementIds = null;
         ReadElementIds(json, nameof(ThumbnailsDisabledElements), ThumbnailsDisabledElements, ref elementIds);
         ReadElementIds(json, nameof(ThumbnailsEnabledElements), ThumbnailsEnabledElements, ref elementIds);
@@ -165,6 +171,7 @@ public sealed partial class TimelineTabViewModel
         }
 
         json[nameof(Inlines)] = inlines;
+        json[nameof(HeaderWidth)] = HeaderWidth.Value;
 
         json[nameof(ThumbnailsDisabledElements)] = WriteElementIds(ThumbnailsDisabledElements);
         json[nameof(ThumbnailsEnabledElements)] = WriteElementIds(ThumbnailsEnabledElements);
