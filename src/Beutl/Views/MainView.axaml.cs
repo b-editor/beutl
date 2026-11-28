@@ -38,6 +38,9 @@ public sealed partial class MainView : UserControl
     private WindowCaptureSession? _captureSession;
     private readonly SingleFlightAsyncOperation _captureStop = new();
 
+    // Lets a test lay the title bar out as on macOS on another platform; null follows the platform.
+    internal static bool? UseMacOSTitleBarForTesting { get; set; }
+
     public MainView()
     {
         InitializeComponent();
@@ -45,7 +48,7 @@ public sealed partial class MainView : UserControl
         AddHandler(KeyUpEvent, TabSwitcherOverlay.HandleKeyUp, RoutingStrategies.Tunnel, handledEventsToo: true);
 
         ((Avalonia.Controls.Primitives.PopupFlyoutBase)OpenNotificationsButton.Flyout!).Opening += OnNotificationsFlyoutOpening;
-        if (OperatingSystem.IsMacOS())
+        if (UseMacOSTitleBarForTesting ?? OperatingSystem.IsMacOS())
         {
             WindowIcon.IsVisible = false;
             MenuBar.IsVisible = false;
@@ -54,7 +57,7 @@ public sealed partial class MainView : UserControl
 
             // Clear of the traffic lights.
             ProjectListToggle.Margin = new(80, 0, 0, 0);
-            TitleBreadcrumbBar.Margin = new(0, 0, 8, 0);
+            TitleBreadcrumbBar.Margin = new(8, 0, 8, 0);
 
             Titlebar.PointerPressed += (s, e) =>
             {

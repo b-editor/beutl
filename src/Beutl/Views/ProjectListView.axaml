@@ -14,13 +14,13 @@
              x:DataType="vm:ProjectListViewModel"
              mc:Ignorable="d">
     <UserControl.Styles>
-        <Style Selector="Button.pane-action">
-            <Setter Property="HorizontalAlignment" Value="Stretch" />
-            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-            <Setter Property="Padding" Value="10,7" />
+        <Style Selector="Button.header-action">
+            <Setter Property="Width" Value="28" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Padding" Value="0" />
         </Style>
         <Style Selector="ListBox#projectList ListBoxItem">
-            <Setter Property="Padding" Value="8,0,4,0" />
+            <Setter Property="Padding" Value="8,0" />
             <Setter Property="Margin" Value="4,1" />
             <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -31,49 +31,40 @@
     </UserControl.Styles>
 
     <!-- Closed, the pane shows nothing and takes no width; the title bar opens it again. -->
+    <!-- The same surface as the tool tabs, so the sidebar reads as one of the panels. -->
     <Border x:Name="pane"
+            Background="{DynamicResource DockSurfacePanelBrush}"
             BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
             BorderThickness="0,0,1,0"
             IsVisible="{CompiledBinding IsExpanded.Value}">
         <DockPanel Width="256">
-            <TextBlock DockPanel.Dock="Top"
-                       Margin="16,14,16,10"
-                       Text="{x:Static lang:Strings.ProjectList_Title}"
-                       TextTrimming="CharacterEllipsis"
-                       Theme="{StaticResource BodyStrongTextBlockStyle}" />
-
-            <StackPanel DockPanel.Dock="Bottom"
-                        Margin="8,4,8,8"
-                        Spacing="2">
+            <Grid DockPanel.Dock="Top"
+                  Margin="16,8,8,4"
+                  ColumnDefinitions="*,Auto,Auto"
+                  ColumnSpacing="2">
+                <TextBlock VerticalAlignment="Center"
+                           Text="{x:Static lang:Strings.ProjectList_Title}"
+                           TextTrimming="CharacterEllipsis"
+                           Theme="{StaticResource BodyStrongTextBlockStyle}" />
                 <Button x:Name="createNewButton"
-                        Classes="pane-action"
+                        Grid.Column="1"
+                        Classes="header-action"
                         AutomationProperties.Name="{x:Static lang:Strings.CreateNewProject}"
                         Click="CreateNewProject_Click"
-                        Theme="{StaticResource TransparentButton}">
-                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                        <icons:FluentIcon FontSize="16" Icon="Add" />
-                        <TextBlock Grid.Column="1"
-                                   Text="{x:Static lang:Strings.CreateNewProject}"
-                                   TextTrimming="CharacterEllipsis" />
-                    </Grid>
+                        Theme="{StaticResource TransparentButton}"
+                        ToolTip.Tip="{x:Static lang:Strings.CreateNewProject}">
+                    <icons:FluentIcon FontSize="16" Icon="Add" />
                 </Button>
                 <Button x:Name="openButton"
-                        Classes="pane-action"
+                        Grid.Column="2"
+                        Classes="header-action"
                         AutomationProperties.Name="{x:Static lang:Strings.OpenProject}"
                         Click="OpenProject_Click"
-                        Theme="{StaticResource TransparentButton}">
-                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                        <icons:FluentIcon FontSize="16" Icon="FolderOpen" />
-                        <TextBlock Grid.Column="1"
-                                   Text="{x:Static lang:Strings.OpenProject}"
-                                   TextTrimming="CharacterEllipsis" />
-                    </Grid>
+                        Theme="{StaticResource TransparentButton}"
+                        ToolTip.Tip="{x:Static lang:Strings.OpenProject}">
+                    <icons:FluentIcon FontSize="16" Icon="FolderOpen" />
                 </Button>
-            </StackPanel>
-            <Border DockPanel.Dock="Bottom"
-                    Height="1"
-                    Margin="12,0"
-                    Background="{DynamicResource DividerStrokeColorDefaultBrush}" />
+            </Grid>
 
             <Panel>
                 <!-- Selection is the only mark on an entry: whether its project is loaded is not shown. -->
@@ -83,6 +74,10 @@
                          SelectedItem="{CompiledBinding SelectedItem.Value}"
                          SelectionMode="Single">
                     <ListBox.Styles>
+                        <!-- The row's background alone marks the selection: no indicator pill. -->
+                        <Style Selector="ListBoxItem /template/ Rectangle#SelectionIndicator">
+                            <Setter Property="Opacity" Value="0" />
+                        </Style>
                         <Style Selector="ListBoxItem">
                             <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding Name}" />
                             <Setter Property="ContextFlyout">
@@ -96,7 +91,7 @@
                         <DataTemplate x:DataType="vm:RecentProjectItem">
                             <Grid Margin="0,6"
                                   Classes.missing="{CompiledBinding IsMissing.Value}"
-                                  ColumnDefinitions="Auto,*,Auto"
+                                  ColumnDefinitions="Auto,*"
                                   ColumnSpacing="10"
                                   ToolTip.Tip="{CompiledBinding ToolTipText}">
                                 <Border Width="48"
@@ -125,16 +120,6 @@
                                                TextWrapping="NoWrap"
                                                Theme="{StaticResource LabelTextBlockStyle}" />
                                 </StackPanel>
-                                <Button Grid.Column="2"
-                                        Padding="4"
-                                        VerticalAlignment="Center"
-                                        AutomationProperties.Name="{x:Static lang:Strings.ProjectList_Remove}"
-                                        Classes="row-action"
-                                        Click="RemoveItem_Click"
-                                        Theme="{StaticResource TransparentButton}"
-                                        ToolTip.Tip="{x:Static lang:Strings.ProjectList_Remove}">
-                                    <icons:FluentIcon FontSize="14" Icon="Dismiss" />
-                                </Button>
                             </Grid>
                         </DataTemplate>
                     </ListBox.ItemTemplate>

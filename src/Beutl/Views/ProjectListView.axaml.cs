@@ -1,4 +1,5 @@
 ﻿using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Services;
@@ -13,6 +14,14 @@ public partial class ProjectListView : UserControl
     public ProjectListView()
     {
         InitializeComponent();
+        projectList.AddHandler(PointerPressedEvent, OnProjectListPointerPressed, RoutingStrategies.Tunnel);
+    }
+
+    // A right click opens an entry's menu without selecting it, since selecting an entry switches projects.
+    private static void OnProjectListPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.GetCurrentPoint(null).Properties.IsRightButtonPressed)
+            e.Handled = true;
     }
 
     private INotificationService Notifications

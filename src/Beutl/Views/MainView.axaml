@@ -27,7 +27,7 @@
         <Grid x:Name="Titlebar"
               Grid.ColumnSpan="2"
               Background="Transparent"
-              ColumnDefinitions="Auto,Auto,*,Auto">
+              ColumnDefinitions="Auto,Auto,Auto,*,Auto">
             <Image Name="WindowIcon"
                    MaxWidth="24"
                    MaxHeight="24"
@@ -42,37 +42,39 @@
                 </Image.Clip>
             </Image>
 
+            <!-- Opens and closes the project list beside the editor area. -->
+            <Button x:Name="ProjectListToggle"
+                    Grid.Column="1"
+                    Classes.expanded="{Binding ProjectList.IsExpanded.Value}"
+                    Click="ProjectListToggle_Click"
+                    Theme="{StaticResource TitleBarButtonStyle}"
+                    WindowDecorationProperties.ElementRole="User">
+                <Button.Styles>
+                    <Style Selector="Button#ProjectListToggle">
+                        <Setter Property="ToolTip.Tip" Value="{x:Static lang:Strings.ProjectList_Expand}" />
+                        <Setter Property="AutomationProperties.Name" Value="{x:Static lang:Strings.ProjectList_Expand}" />
+                    </Style>
+                    <Style Selector="Button#ProjectListToggle.expanded">
+                        <Setter Property="ToolTip.Tip" Value="{x:Static lang:Strings.ProjectList_Collapse}" />
+                        <Setter Property="AutomationProperties.Name" Value="{x:Static lang:Strings.ProjectList_Collapse}" />
+                    </Style>
+                    <Style Selector="Button#ProjectListToggle > icons|FluentIcon">
+                        <Setter Property="Icon" Value="PanelLeftExpand" />
+                    </Style>
+                    <Style Selector="Button#ProjectListToggle.expanded > icons|FluentIcon">
+                        <Setter Property="Icon" Value="PanelLeftContract" />
+                    </Style>
+                </Button.Styles>
+                <icons:FluentIcon />
+            </Button>
+
             <Menu x:Name="MenuBar"
-                  Grid.Column="1"
+                  Grid.Column="2"
                   WindowDecorationProperties.ElementRole="User" />
 
-            <StackPanel Grid.Column="2"
+            <StackPanel Grid.Column="3"
                         Orientation="Horizontal"
                         Spacing="8">
-                <!-- Opens and closes the project list beside the editor area. -->
-                <Button x:Name="ProjectListToggle"
-                        Classes.expanded="{Binding ProjectList.IsExpanded.Value}"
-                        Click="ProjectListToggle_Click"
-                        Theme="{StaticResource TitleBarButtonStyle}"
-                        WindowDecorationProperties.ElementRole="User">
-                    <Button.Styles>
-                        <Style Selector="Button#ProjectListToggle">
-                            <Setter Property="ToolTip.Tip" Value="{x:Static lang:Strings.ProjectList_Expand}" />
-                            <Setter Property="AutomationProperties.Name" Value="{x:Static lang:Strings.ProjectList_Expand}" />
-                        </Style>
-                        <Style Selector="Button#ProjectListToggle.expanded">
-                            <Setter Property="ToolTip.Tip" Value="{x:Static lang:Strings.ProjectList_Collapse}" />
-                            <Setter Property="AutomationProperties.Name" Value="{x:Static lang:Strings.ProjectList_Collapse}" />
-                        </Style>
-                        <Style Selector="Button#ProjectListToggle > icons|FluentIcon">
-                            <Setter Property="Icon" Value="PanelLeftExpand" />
-                        </Style>
-                        <Style Selector="Button#ProjectListToggle.expanded > icons|FluentIcon">
-                            <Setter Property="Icon" Value="PanelLeftContract" />
-                        </Style>
-                    </Button.Styles>
-                    <icons:FluentIcon />
-                </Button>
                 <views:TitleBreadcrumbBar Name="TitleBreadcrumbBar"
                                           Margin="8,0,0,0"
                                           MinWidth="0"
@@ -85,7 +87,7 @@
             </StackPanel>
 
             <StackPanel x:Name="TitlebarActions"
-                        Grid.Column="3"
+                        Grid.Column="4"
                         Margin="0,0,4,0"
                         HorizontalAlignment="Right"
                         Orientation="Horizontal"

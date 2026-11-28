@@ -1,7 +1,10 @@
 ﻿using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Beutl.Configuration;
@@ -11,6 +14,7 @@ using Beutl.Services;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Beutl.Views;
+using FluentAvalonia.UI.Controls;
 using SkiaSharp;
 using Bitmap = Beutl.Media.Bitmap;
 
@@ -385,6 +389,135 @@ public class ProjectListTests
     }
 
     [AvaloniaTest]
+    public async Task The_context_menu_removes_an_entry_unless_the_close_is_vetoed()
+    {
+        string first = await CreateClosedProjectAsync("menu-first");
+        string second = await CreateClosedProjectAsync("menu-second");
+        ViewConfig.IsProjectListExpanded.Value = true;
+        await SelectAsync(first);
+        await SelectAsync(second);
+        var view = new ProjectListView { DataContext = List };
+        var window = new Window { Content = view, Width = 300, Height = 600 };
+        int vetoes = 0;
+        Func<ProjectService.ProjectCloseContext, CancellationToken, Task> veto = (context, _) =>
+        {
+            if (context.Kind != ProjectService.ProjectCloseKind.Close)
+                return Task.CompletedTask;
+            vetoes++;
+            throw new ProjectCloseAbortedException("Vetoed.");
+        };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render();
+            ListBox list = view.FindControl<ListBox>("projectList")!;
+            ListBoxItem Row(string file) => list.GetRealizedContainers().OfType<ListBoxItem>()
+                .Single(item => ((RecentProjectItem)item.DataContext!).FullName == file);
+            Assert.That(Row(first).GetVisualDescendants().OfType<Button>(), Is.Empty, "An entry has no inline buttons.");
+
+            // A right click opens the menu of the entry without selecting it, which would switch projects.
+            Point onFirst = HeadlessTestHelpers.Center(Row(first), window);
+            window.MouseDown(onFirst, MouseButton.Right);
+            window.MouseUp(onFirst, MouseButton.Right);
+            HeadlessTestHelpers.Render();
+            var menu = (FAMenuFlyout)Row(first).ContextFlyout!;
+            Assert.Multiple(() =>
+            {
+                Assert.That(menu.IsOpen, Is.True);
+                Assert.That(List.SelectedItem.Value, Is.SameAs(Entry(second)));
+                Assert.That(Registry.ActiveSession.Value!.IsAt(second), Is.True);
+            });
+
+            FAMenuFlyoutItem remove = menu.Items.OfType<FAMenuFlyoutItem>().Single();
+            Assert.That(remove.Text, Is.EqualTo(Strings.ProjectList_Remove));
+
+            TestShell.Project.ClosingPreparing += veto;
+            remove.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            menu.Hide();
+            await HeadlessTestHelpers.WaitUntilAsync(() => vetoes > 0);
+            HeadlessTestHelpers.Settle(5);
+            Assert.Multiple(() =>
+            {
+                Assert.That(Registry.Find(first), Is.Not.Null, "A vetoed close keeps the project loaded.");
+                Assert.That(Shown(), Is.EqualTo(new[] { second, first }));
+            });
+
+            TestShell.Project.ClosingPreparing -= veto;
+            menu.ShowAt(Row(first));
+            HeadlessTestHelpers.Render();
+            remove.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            menu.Hide();
+            await HeadlessTestHelpers.WaitUntilAsync(() => !Shown().Contains(first));
+            Assert.Multiple(() =>
+            {
+                Assert.That(Registry.Find(first), Is.Null, "The project was closed.");
+                Assert.That(ViewConfig.RecentProjects, Has.No.Member(first));
+                Assert.That(Registry.ActiveSession.Value!.IsAt(second), Is.True);
+            });
+        }
+        finally
+        {
+            TestShell.Project.ClosingPreparing -= veto;
+            window.Close();
+            view.DataContext = null;
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    [AvaloniaTest]
+    public void The_header_buttons_create_and_open_a_project()
+    {
+        ViewConfig.IsProjectListExpanded.Value = true;
+        int created = 0;
+        int opened = 0;
+        using IDisposable create = TestShell.MainViewModel.MenuBar.CreateNewProject.Subscribe(() =>
+        {
+            created++;
+            return Task.CompletedTask;
+        });
+        using IDisposable open = TestShell.MainViewModel.MenuBar.OpenProject.Subscribe(() =>
+        {
+            opened++;
+            return Task.CompletedTask;
+        });
+        var view = new ProjectListView { DataContext = List };
+        var window = new Window { Content = view, Width = 300, Height = 600 };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render();
+            Button createButton = view.FindControl<Button>("createNewButton")!;
+            Button openButton = view.FindControl<Button>("openButton")!;
+            Assert.Multiple(() =>
+            {
+                Assert.That(ToolTip.GetTip(createButton), Is.EqualTo(Strings.CreateNewProject));
+                Assert.That(AutomationProperties.GetName(createButton), Is.EqualTo(Strings.CreateNewProject));
+                Assert.That(ToolTip.GetTip(openButton), Is.EqualTo(Strings.OpenProject));
+                Assert.That(AutomationProperties.GetName(openButton), Is.EqualTo(Strings.OpenProject));
+                // In the header row, right of its title.
+                Assert.That(createButton.TranslatePoint(default, view)!.Value.Y, Is.LessThan(40));
+                Visual column = openButton.GetVisualAncestors().OfType<DockPanel>().First();
+                Assert.That(openButton.TranslatePoint(new Point(openButton.Bounds.Width, 0), column)!.Value.X, Is.LessThanOrEqualTo(column.Bounds.Width));
+                Assert.That(createButton.TranslatePoint(default, column)!.Value.X, Is.GreaterThan(column.Bounds.Width / 2));
+            });
+
+            HeadlessTestHelpers.Click(createButton);
+            HeadlessTestHelpers.Click(openButton);
+            Assert.Multiple(() =>
+            {
+                Assert.That(created, Is.EqualTo(1));
+                Assert.That(opened, Is.EqualTo(1));
+            });
+        }
+        finally
+        {
+            window.Close();
+            view.DataContext = null;
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    [AvaloniaTest]
     public async Task Clicking_a_row_switches_to_its_project()
     {
         string first = await CreateClosedProjectAsync("click-first");
@@ -470,6 +603,16 @@ public class ProjectListTests
             HeadlessTestHelpers.Render(5);
             ThemeCaptureTests.Capture(window, $"project-list-active-{theme}.png");
 
+            ProjectListView pane = view.GetVisualDescendants().OfType<ProjectListView>().Single();
+            ListBoxItem row = pane.FindControl<ListBox>("projectList")!.GetRealizedContainers().OfType<ListBoxItem>()
+                .Single(item => ((RecentProjectItem)item.DataContext!).FullName == files[1]);
+            var menu = (FAMenuFlyout)row.ContextFlyout!;
+            menu.ShowAt(row);
+            HeadlessTestHelpers.Render(5);
+            ThemeCaptureTests.Capture(window, $"project-list-context-menu-{theme}.png");
+            menu.Hide();
+            HeadlessTestHelpers.Render(5);
+
             ViewConfig.IsProjectListExpanded.Value = false;
             HeadlessTestHelpers.Render(5);
             ThemeCaptureTests.Capture(window, $"project-list-closed-{theme}.png");
@@ -482,9 +625,25 @@ public class ProjectListTests
             ViewConfig.IsProjectListExpanded.Value = false;
             HeadlessTestHelpers.Render(5);
             ThemeCaptureTests.Capture(window, $"project-list-narrow-closed-{theme}.png");
+
+            // The title bar as macOS lays it out, simulated: the menu moves into the system menu bar and the
+            // traffic lights, which the headless window does not draw, take the left corner.
+            window.Content = null;
+            view.DataContext = null;
+            MainView.UseMacOSTitleBarForTesting = true;
+            view = new MainView { DataContext = TestShell.MainViewModel };
+            window.Width = 1280;
+            window.Content = view;
+            ViewConfig.IsProjectListExpanded.Value = true;
+            HeadlessTestHelpers.Render(5);
+            ThemeCaptureTests.Capture(window, $"project-list-macos-{theme}.png");
+            ViewConfig.IsProjectListExpanded.Value = false;
+            HeadlessTestHelpers.Render(5);
+            ThemeCaptureTests.Capture(window, $"project-list-macos-closed-{theme}.png");
         }
         finally
         {
+            MainView.UseMacOSTitleBarForTesting = null;
             view.DataContext = null;
             window.Close();
             HeadlessTestHelpers.Settle();
