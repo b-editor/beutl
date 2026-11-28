@@ -20,6 +20,14 @@ internal sealed partial class AgentSurfaceView : UserControl
     // A card inside a tool row has no timeline item to keep its choices, so they last as long as this view.
     private readonly AgentUiSurfaceChoices _localChoices = new();
 
+    // A promoted card keeps its choices in the thread and a tool row's card in its tool; only a bare view keeps its own.
+    private AgentUiSurfaceChoices CurrentChoices => DataContext switch
+    {
+        AgentSurfaceItem item => item.Choices,
+        AgentToolItem tool => tool.SurfaceChoices,
+        _ => _localChoices
+    };
+
     public AgentSurfaceView()
     {
         InitializeComponent();
@@ -76,7 +84,7 @@ internal sealed partial class AgentSurfaceView : UserControl
         var item = DataContext as AgentSurfaceItem;
         // A card inside a tool row has the tool as its DataContext; it resolves images against the same project.
         string? projectDirectory = item?.ProjectDirectory ?? (DataContext as AgentToolItem)?.ProjectDirectory;
-        var services = new AgentUiSurfaceServices(item?.Choices ?? _localChoices, projectDirectory, ApplyOptionAsync);
+        var services = new AgentUiSurfaceServices(CurrentChoices, projectDirectory, ApplyOptionAsync);
         BodyHost.Content = AgentUiNodeRendererRegistry.Default.Render(surface.Body, OnActionInvoked, services);
 
         ActionsPanel.Children.Clear();
@@ -102,7 +110,7 @@ internal sealed partial class AgentSurfaceView : UserControl
             // Without its own action an option goes back to the agent as the user's selection.
             AgentUiAction action = option.Action ?? new AgentUiPromptAction(option.Title, string.Format(
                 CultureInfo.CurrentCulture, AgentStrings.SurfaceOptionPrompt, option.Title, option.Id, Surface?.Title));
-            AgentUiSurfaceChoices choices = (DataContext as AgentSurfaceItem)?.Choices ?? _localChoices;
+            AgentUiSurfaceChoices choices = CurrentChoices;
             bool applied = await vm.ApplySurfaceOptionAsync(DataContext as AgentSurfaceItem, choices, option, action);
             if (applied && action is AgentUiPromptAction)
                 this.FindAncestorOfType<AgentTabView>()?.FocusComposer();

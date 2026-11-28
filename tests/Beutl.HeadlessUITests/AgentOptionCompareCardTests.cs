@@ -341,6 +341,26 @@ public sealed class AgentOptionCompareCardTests
                     Assert.That(badge.Bounds.Width, Is.LessThanOrEqualTo(120));
                     Assert.That(title.Bounds.Width, Is.GreaterThan(20));
                 });
+
+                // The choice belongs to the tool: the same view bound to another tool shows nothing chosen, and binding it
+                // back to the first tool shows that tool's choice again.
+                tool.SurfaceChoices.Choose("warm");
+                card = await WaitForGalleryAsync(view);
+                Assert.That(TileStates(card), Is.EqualTo(new[] { "chosen", "not-chosen" }));
+                var other = new AgentToolItem(new AgentToolCallStarted(Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UtcNow, "u", "Task"))
+                {
+                    ProjectDirectory = directory
+                };
+                view.DataContext = other;
+                view.Surface = null;
+                view.Surface = surface;
+                card = await WaitForGalleryAsync(view);
+                Assert.That(TileStates(card), Is.EqualTo(new[] { "open", "open" }));
+                view.DataContext = tool;
+                view.Surface = null;
+                view.Surface = surface;
+                card = await WaitForGalleryAsync(view);
+                Assert.That(TileStates(card), Is.EqualTo(new[] { "chosen", "not-chosen" }));
             }
             finally
             {
