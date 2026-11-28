@@ -333,6 +333,69 @@ public class ProjectListTests
     }
 
     [AvaloniaTest]
+    public async Task A_failed_switch_with_nothing_else_active_shows_the_start_screen()
+    {
+        string background = await CreateClosedProjectAsync("failed-background");
+        string closed = await CreateClosedProjectAsync("failed-closed");
+        await SelectAsync(background);
+        await SelectAsync(closed);
+        await TestShell.Project.CloseProjectAsync();
+        HeadlessTestHelpers.Settle();
+        Assert.That(List.ShowsStartScreen.Value, Is.True);
+
+        // Activating the loaded background project fails; it is rolled back without a commit.
+        Func<Project, Task> reject = _ => throw new InvalidOperationException("Activation failed.");
+        TestShell.Project.Opened += reject;
+        try
+        {
+            List.SelectedItem.Value = Entry(background);
+            await HeadlessTestHelpers.WaitUntilAsync(() => TestShell.Project.CurrentTransition is null && List.SelectedItem.Value is null);
+            HeadlessTestHelpers.Settle(5);
+            Assert.Multiple(() =>
+            {
+                Assert.That(Registry.ActiveSession.Value, Is.Null);
+                Assert.That(Registry.Find(background), Is.Not.Null, "The project stays loaded in the background.");
+                Assert.That(List.ShowsStartScreen.Value, Is.True, "The editor area must not stay blank.");
+            });
+        }
+        finally
+        {
+            TestShell.Project.Opened -= reject;
+        }
+    }
+
+    [AvaloniaTest]
+    public void A_hosted_repository_deleted_through_one_list_leaves_the_other()
+    {
+        Guid kept = Guid.NewGuid();
+        Guid deleted = Guid.NewGuid();
+        GitRepositorySummary[] repositories = [HostedRepository("Kept", kept, 1), HostedRepository("Deleted", deleted, 2)];
+        // The start screen's list of the same window, while it is shown.
+        var startScreenItems = new System.Collections.ObjectModel.ObservableCollection<RecentProjectItem>();
+        var startScreen = new RecentProjectsFeed(startScreenItems);
+        try
+        {
+            startScreen.Bind(ViewConfig, TestShell.MainViewModel);
+            startScreen.ShowHostedRepositories(repositories, new Dictionary<string, Guid>(StringComparer.Ordinal));
+            List.Feed.ShowHostedRepositories(repositories, new Dictionary<string, Guid>(StringComparer.Ordinal));
+            Assert.That(List.Items.Where(item => item.IsRemoteOnly).Select(item => item.UnclonedRepositoryId), Is.EqualTo(new Guid?[] { kept, deleted }));
+
+            startScreen.PublishHostedRepositoryDeleted(deleted);
+            Assert.That(List.Items.Where(item => item.IsRemoteOnly).Select(item => item.UnclonedRepositoryId), Is.EqualTo(new Guid?[] { kept }));
+
+            // A list that is not shown any more hears nothing.
+            startScreen.Bind(null, null);
+            List.Feed.PublishHostedRepositoryDeleted(kept);
+            Assert.That(startScreenItems, Is.Empty);
+        }
+        finally
+        {
+            startScreen.Dispose();
+            List.Feed.ShowHostedRepositories([], new Dictionary<string, Guid>(StringComparer.Ordinal));
+        }
+    }
+
+    [AvaloniaTest]
     public async Task The_title_bar_toggle_opens_and_closes_the_pane_and_keeps_its_state_in_the_settings()
     {
         await CreateClosedProjectAsync("collapse");

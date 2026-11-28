@@ -21,6 +21,10 @@ public partial class ProjectService
     private (ProjectSession Session, long Sequence)? _deferredActivation;
     private ProjectTransitionContext? _currentTransition;
 
+    // Raised once a transition has ended, whether or not it committed anything; a switch that failed after
+    // deactivating the active session ends here without an activation.
+    internal event Action? TransitionEnded;
+
     internal ProjectTransitionContext? CurrentTransition
     {
         get
@@ -336,5 +340,13 @@ public partial class ProjectService
         }
 
         _transitionGate.Release();
+        try
+        {
+            TransitionEnded?.Invoke();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "A project-transition end handler failed.");
+        }
     }
 }

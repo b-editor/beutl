@@ -24,6 +24,10 @@ internal sealed class RecentProjectsFeed : IDisposable
 
     private static readonly ILogger s_logger = Log.CreateLogger<RecentProjectsFeed>();
 
+    // A hosted repository deleted through one feed, so the others of the same window stop listing it: each feed lists
+    // the repositories it fetched itself. Only a feed that lists hosted repositories listens.
+    private static event Action<RecentProjectsFeed, MainViewModel, Guid>? HostedRepositoryDeleted;
+
     private readonly ObservableCollection<RecentProjectItem> _items;
     private readonly int? _thumbnailDecodeWidth;
     private readonly SemaphoreSlim _remoteThumbnailGate = new(4, 4);
@@ -73,6 +77,8 @@ internal sealed class RecentProjectsFeed : IDisposable
         _repositoriesSubscription = null;
         _repositorySource?.Dispose();
         _repositorySource = null;
+        if (_repositoryOwner is not null)
+            HostedRepositoryDeleted -= OnHostedRepositoryDeleted;
         _repositoryOwner = owner;
         _hostedRepositories = [];
         _localRepositories.Clear();
@@ -83,6 +89,7 @@ internal sealed class RecentProjectsFeed : IDisposable
             return;
         }
 
+        HostedRepositoryDeleted += OnHostedRepositoryDeleted;
         var source = new HostedRepositoryPickerViewModel(owner._beutlClients, CancellationToken.None);
         _repositorySource = source;
         _repositoriesSubscription = source.Repositories.Subscribe(_ => RefreshHostedProjects());
@@ -171,8 +178,17 @@ internal sealed class RecentProjectsFeed : IDisposable
         _deletingHostedRepository = true;
         try
         {
-            await EditorHostFallback.ShowHostedRepositoryDeletionDialogAsync(owner, repository.Name, () =>
-                ReferenceEquals(_repositorySource, source) ? source.DeleteAsync(repositoryId, user) : Task.CompletedTask);
+            bool deleted = false;
+            await EditorHostFallback.ShowHostedRepositoryDeletionDialogAsync(owner, repository.Name, async () =>
+            {
+                if (!ReferenceEquals(_repositorySource, source))
+                    return;
+
+                await source.DeleteAsync(repositoryId, user);
+                deleted = true;
+            });
+            if (deleted)
+                PublishHostedRepositoryDeleted(repositoryId);
         }
         catch (OperationCanceledException)
         {
@@ -190,6 +206,25 @@ internal sealed class RecentProjectsFeed : IDisposable
         {
             _deletingHostedRepository = false;
         }
+    }
+
+    // Tells the other feeds of the window that repositoryId is gone.
+    internal void PublishHostedRepositoryDeleted(Guid repositoryId)
+    {
+        if (_repositoryOwner is { } owner)
+            HostedRepositoryDeleted?.Invoke(this, owner, repositoryId);
+    }
+
+    private void OnHostedRepositoryDeleted(RecentProjectsFeed sender, MainViewModel owner, Guid repositoryId)
+    {
+        if (ReferenceEquals(sender, this) || !ReferenceEquals(owner, _repositoryOwner))
+            return;
+
+        // Drops it now and fetches the list again, so a later match against the local clones does not bring it back.
+        string id = repositoryId.ToString("D");
+        _hostedRepositories = [.. _hostedRepositories.Where(repo => !string.Equals(repo.Id, id, StringComparison.OrdinalIgnoreCase))];
+        Sync();
+        _ = _repositorySource?.RefreshAsync();
     }
 
     // Holds what the recent projects list asks for, most recent first.

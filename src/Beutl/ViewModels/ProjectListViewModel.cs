@@ -65,10 +65,12 @@ public sealed class ProjectListViewModel : IDisposable
         var awaitingActivation = new ReactivePropertySlim<bool>().AddTo(_subscriptions);
         projectService.ClosingPreparing += OnClosingPreparing;
         projectService.TransitionCommitted += OnTransitionCommitted;
+        projectService.TransitionEnded += OnTransitionEnded;
         _subscriptions.Add(Disposable.Create(() =>
         {
             projectService.ClosingPreparing -= OnClosingPreparing;
             projectService.TransitionCommitted -= OnTransitionCommitted;
+            projectService.TransitionEnded -= OnTransitionEnded;
         }));
         ShowsStartScreen = projectService.Sessions.ActiveSession
             .CombineLatest(awaitingActivation, (active, awaiting) => active is null && !awaiting)
@@ -80,6 +82,19 @@ public sealed class ProjectListViewModel : IDisposable
             if (context.Kind == ProjectService.ProjectCloseKind.Deactivate)
                 awaitingActivation.Value = true;
             return Task.CompletedTask;
+        }
+
+        // A switch that fails after deactivating can end with nothing active and no commit to say so.
+        void OnTransitionEnded()
+        {
+            if (Dispatcher.UIThread.CheckAccess())
+                awaitingActivation.Value = false;
+            else
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (!_disposed)
+                        awaitingActivation.Value = false;
+                });
         }
 
         void OnTransitionCommitted(ProjectService.ProjectTransitionCommit commit)
