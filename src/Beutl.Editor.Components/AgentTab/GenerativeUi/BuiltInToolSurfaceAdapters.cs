@@ -81,6 +81,8 @@ internal static class BuiltInToolSurfaceHelpers
 
 internal sealed class PresentUiSurfaceAdapter : IAgentToolSurfaceAdapter
 {
+    internal const string UnavailableSurfaceId = "agent-ui-unavailable";
+
     public bool CanAdapt(string toolName, string? serverName)
         => BuiltInToolSurfaceHelpers.IsBeutlServer(serverName)
             && string.Equals(toolName, "present_ui", StringComparison.Ordinal);
@@ -88,10 +90,21 @@ internal sealed class PresentUiSurfaceAdapter : IAgentToolSurfaceAdapter
     public AgentToolSurfaceMatch? TryAdapt(
         string toolName, string? serverName, string? input, string? output, IReadOnlyList<AgentImagePreview> images)
     {
-        return AgentUiSurfaceCodec.TryParseFromToolOutput(output, out AgentUiSurface? surface) && surface is not null
-            ? new AgentToolSurfaceMatch(surface, PromoteToTimeline: true)
-            : null;
+        if (AgentUiSurfaceCodec.TryParseFromToolOutput(output, out AgentUiSurface? surface, out bool hasSurfacePayload)
+            && surface is not null)
+        {
+            return new AgentToolSurfaceMatch(surface, PromoteToTimeline: true);
+        }
+
+        // A surface this build cannot read (a newer schema version, an unknown node kind, or invalid content) keeps its
+        // place in the timeline as a placeholder instead of vanishing.
+        return hasSurfacePayload ? new AgentToolSurfaceMatch(CreateUnavailableSurface(), PromoteToTimeline: true) : null;
     }
+
+    internal static AgentUiSurface CreateUnavailableSurface() => new(
+        SurfaceId: UnavailableSurfaceId,
+        Title: AgentStrings.SurfaceUnavailableTitle,
+        Body: new AgentUiCalloutNode(AgentStrings.SurfaceUnavailableMessage, AgentUiSeverity.Info));
 }
 
 internal sealed class ListSubtitlesSurfaceAdapter : IAgentToolSurfaceAdapter

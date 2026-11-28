@@ -1,4 +1,5 @@
 ﻿using System.Text.Json;
+using System.Text.Json.Nodes;
 using Beutl.Agents;
 
 namespace Beutl.Agents.Tests;
@@ -166,5 +167,126 @@ public sealed class AgentUiSurfaceTests
                 new AgentUiActionListNode([new AgentUiActionListItem("Opening title")])
             ]));
         Assert.That(AgentUiSurfaceValidator.Validate(shortSurface), Is.Empty);
+    }
+
+    private static string SurfaceJson(int? version, string bodyKind = "text")
+    {
+        var surface = new JsonObject
+        {
+            ["surfaceId"] = "persisted",
+            ["title"] = "Persisted card",
+            ["body"] = new JsonObject { ["kind"] = bodyKind, ["text"] = "Saved by an earlier build." }
+        };
+        if (version is { } value)
+            surface["version"] = value;
+        return surface.ToJsonString();
+    }
+
+    [Test]
+    public void ReadPathAcceptsSupportedVersionsWhileStrictPathAcceptsOnlyTheCurrentOne()
+    {
+        using var current = JsonDocument.Parse(SurfaceJson(AgentUiSurfaceLimits.CurrentSchemaVersion));
+        using var unversioned = JsonDocument.Parse(SurfaceJson(null));
+        using var newer = JsonDocument.Parse(SurfaceJson(AgentUiSurfaceLimits.CurrentSchemaVersion + 98));
+        using var older = JsonDocument.Parse(SurfaceJson(AgentUiSurfaceLimits.MinSupportedSchemaVersion - 1));
+        using var unknownKind = JsonDocument.Parse(SurfaceJson(AgentUiSurfaceLimits.CurrentSchemaVersion, "hologram"));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(AgentUiSurfaceCodec.TryReadPersisted(current.RootElement, out AgentUiSurface? read), Is.True);
+            Assert.That(read?.Version, Is.EqualTo(AgentUiSurfaceLimits.CurrentSchemaVersion));
+            // A surface without "version" predates every bump and is read as version 1, then upgraded.
+            Assert.That(AgentUiSurfaceCodec.TryReadPersisted(unversioned.RootElement, out AgentUiSurface? legacy), Is.True);
+            Assert.That(legacy?.Version, Is.EqualTo(AgentUiSurfaceLimits.CurrentSchemaVersion));
+            Assert.That(AgentUiSurfaceCodec.TryReadPersisted(newer.RootElement, out _), Is.False);
+            Assert.That(AgentUiSurfaceCodec.TryReadPersisted(older.RootElement, out _), Is.False);
+            Assert.That(AgentUiSurfaceCodec.TryReadPersisted(unknownKind.RootElement, out _), Is.False);
+
+            Assert.That(AgentUiSurfaceCodec.TryDeserialize(current.RootElement, out _), Is.True);
+            Assert.That(AgentUiSurfaceCodec.TryDeserialize(newer.RootElement, out _), Is.False);
+            Assert.That(AgentUiSurfaceCodec.TryDeserialize(older.RootElement, out _), Is.False);
+        });
+
+        // New surfaces from an agent stay strict: only the current version validates.
+        var body = new AgentUiTextNode("Body");
+        Assert.Multiple(() =>
+        {
+            Assert.That(AgentUiSurfaceValidator.Validate(new AgentUiSurface("s", "T", body)), Is.Empty);
+            Assert.That(AgentUiSurfaceValidator.Validate(new AgentUiSurface("s", "T", body, Version: AgentUiSurfaceLimits.MinSupportedSchemaVersion - 1)),
+                Has.Some.Contains("Unsupported uiVersion"));
+            Assert.That(AgentUiSurfaceValidator.Validate(new AgentUiSurface("s", "T", body, Version: AgentUiSurfaceLimits.CurrentSchemaVersion + 1)),
+                Has.Some.Contains("Unsupported uiVersion"));
+        });
+    }
+
+    [Test]
+    public void EverySupportedOlderVersionHasAMigrationStep()
+    {
+        // Raising CurrentSchemaVersion without a step from the previous version would drop every saved card.
+        for (int version = AgentUiSurfaceLimits.MinSupportedSchemaVersion; version < AgentUiSurfaceLimits.CurrentSchemaVersion; version++)
+            Assert.That(AgentUiSurfaceMigrations.Steps.ContainsKey(version), Is.True, $"No migration step from version {version}.");
+    }
+
+    [Test]
+    public void MigrationUpgradesOlderJsonOneStepAtATime()
+    {
+        var calls = new List<int>();
+        var steps = new Dictionary<int, Func<JsonObject, JsonObject>>
+        {
+            [1] = surface =>
+            {
+                calls.Add(1);
+                surface["subtitle"] = "added by step 1";
+                return surface;
+            },
+            [2] = surface =>
+            {
+                calls.Add(2);
+                surface["badge"] = surface["subtitle"]!.GetValue<string>().Length.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                return surface;
+            }
+        };
+
+        JsonObject upgraded = AgentUiSurfaceMigrations.Upgrade(JsonNode.Parse(SurfaceJson(1))!.AsObject(), 1, 3, steps)!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(calls, Is.EqualTo(new[] { 1, 2 }));
+            Assert.That(upgraded["version"]!.GetValue<int>(), Is.EqualTo(3));
+            Assert.That(upgraded["subtitle"]!.GetValue<string>(), Is.EqualTo("added by step 1"));
+            Assert.That(upgraded["badge"]!.GetValue<string>(), Is.EqualTo("15"));
+            Assert.That(AgentUiSurfaceMigrations.Upgrade(JsonNode.Parse(SurfaceJson(1))!.AsObject(), 1, 4, steps), Is.Null);
+        });
+    }
+
+    [Test]
+    public void ToolOutputReportsAnUnreadableSurfacePayload()
+    {
+        static string Envelope(int uiVersion, string surfaceJson)
+            => $$$"""{"isSuccess":true,"value":{"uiVersion":{{{uiVersion}}},"surface":{{{surfaceJson}}}}}""";
+
+        int current = AgentUiSurfaceLimits.CurrentSchemaVersion;
+        (string Output, bool Parsed, bool HasPayload)[] cases =
+        [
+            (Envelope(current, SurfaceJson(current)), true, true),
+            (Envelope(99, SurfaceJson(99)), false, true),
+            (Envelope(99, SurfaceJson(current)), false, true),
+            (Envelope(current, SurfaceJson(current, "hologram")), false, true),
+            (Envelope(current, """{"surfaceId":"s","title":"","body":{"kind":"divider"}}"""), false, true),
+            ("""{"isSuccess":true,"value":{"uiVersion":"two"}}""", false, true),
+            ("""{"isSuccess":false,"error":{"code":"validation_rejected","message":"Bad schema"}}""", false, false),
+            ("""{"isSuccess":true,"value":{"gaps":[]}}""", false, false),
+            ("not json", false, false),
+        ];
+
+        Assert.Multiple(() =>
+        {
+            foreach (var (output, parsed, hasPayload) in cases)
+            {
+                Assert.That(AgentUiSurfaceCodec.TryParseFromToolOutput(output, out AgentUiSurface? surface, out bool payload),
+                    Is.EqualTo(parsed), output);
+                Assert.That(payload, Is.EqualTo(hasPayload), output);
+                Assert.That(surface is not null, Is.EqualTo(parsed), output);
+            }
+        });
     }
 }

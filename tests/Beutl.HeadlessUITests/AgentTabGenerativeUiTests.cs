@@ -322,4 +322,142 @@ public sealed class AgentTabGenerativeUiTests
             Assert.That(JumpUri(gapMatch?.Surface), Is.EqualTo("beutl://time/2"));
         });
     }
+
+    private static IEnumerable<AgentUiNode> FlattenNodes(AgentUiNode node)
+        => node is AgentUiStackNode stack ? stack.Children.SelectMany(FlattenNodes).Prepend(node) : [node];
+
+    private static string SingleJumpUri(AgentUiSurface? surface)
+        => FlattenNodes(surface!.Body).OfType<AgentUiActionListNode>().Single().Items.Single().Action is AgentUiNavigateAction navigate
+            ? navigate.Uri : throw new AssertionException("No navigate action.");
+
+    [AvaloniaTest]
+    public async Task Restores_a_checked_in_uiVersion_1_thread_with_its_promoted_and_inline_cards()
+    {
+        // Written by AgentThreadStore.AppendAsync with schema version 1: a find_gaps call from before sceneStartSeconds
+        // existed, then a present_ui call. Keep the file as it is; it stands for threads saved by earlier builds.
+        string fixture = Path.Combine(TestContext.CurrentContext.TestDirectory, "Fixtures", "AgentThreads", "generative-ui-v1.jsonl");
+        string home = CreateDirectory("agent-ui-fixture-");
+        try
+        {
+            string project = Path.Combine(home, "project.beutl");
+            var store = new AgentThreadStore(home);
+            var thread = await store.CreateAsync(project, "claude", "Timeline review", AgentPermissionMode.Auto);
+            string threadDirectory = Path.GetDirectoryName(
+                Directory.GetFiles(Path.Combine(home, "agent-threads"), "index.json", SearchOption.AllDirectories).Single())!;
+            File.Copy(fixture, Path.Combine(threadDirectory, $"{thread.Id:N}.jsonl"));
+
+            var entries = await store.ReadTimelineAsync(project, thread.Id);
+            var timeline = new AgentThreadTimeline();
+            timeline.Restore(entries);
+
+            AgentSurfaceItem promoted = timeline.Items.OfType<AgentSurfaceItem>().Single();
+            AgentToolItem presentUi = timeline.Items.OfType<AgentToolItem>().Single(tool => tool.ToolName == "present_ui");
+            AgentToolItem findGaps = timeline.Items.OfType<AgentToolItem>().Single(tool => tool.ToolName == "find_gaps");
+            Assert.Multiple(() =>
+            {
+                Assert.That(entries, Has.Count.EqualTo(7));
+                Assert.That(promoted.ToolCallId, Is.EqualTo("toolu_present_ui"));
+                Assert.That(promoted.Surface.SurfaceId, Is.EqualTo("timeline-review"));
+                Assert.That(promoted.Surface.Title, Is.EqualTo("Timeline review"));
+                Assert.That(promoted.Surface.Version, Is.EqualTo(AgentUiSurfaceLimits.CurrentSchemaVersion));
+                Assert.That(((AgentUiStackNode)promoted.Surface.Body).Children.Select(node => node.GetType()),
+                    Is.EqualTo(new[] { typeof(AgentUiTextNode), typeof(AgentUiMetricListNode), typeof(AgentUiCalloutNode) }));
+                Assert.That(promoted.Surface.Actions!.Select(action => action.GetType()),
+                    Is.EqualTo(new[] { typeof(AgentUiNavigateAction), typeof(AgentUiPromptAction) }));
+                Assert.That(presentUi.HasRichSurface, Is.False);
+
+                Assert.That(findGaps.RichSurface?.SurfaceId, Is.EqualTo("tool-find-gaps"));
+                // No sceneStartSeconds in the old output: links fall back to timeline seconds.
+                Assert.That(SingleJumpUri(findGaps.RichSurface), Is.EqualTo("beutl://time/4"));
+            });
+        }
+        finally
+        {
+            Directory.Delete(home, recursive: true);
+        }
+    }
+
+    [AvaloniaTest]
+    public void Unreadable_present_ui_surfaces_render_a_placeholder_card()
+    {
+        var threadId = Guid.NewGuid();
+        var turnId = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+
+        static string Envelope(int uiVersion, JsonObject surface)
+            => new JsonObject
+            {
+                ["isSuccess"] = true,
+                ["value"] = new JsonObject { ["uiVersion"] = uiVersion, ["surface"] = surface }
+            }.ToJsonString();
+
+        string newer = Envelope(99, new JsonObject
+        {
+            ["surfaceId"] = "from-the-future",
+            ["title"] = "Future card",
+            ["body"] = new JsonObject { ["kind"] = "text", ["text"] = "Hello" },
+            ["layout"] = "grid",
+            ["version"] = 99
+        });
+        string unknownKind = Envelope(AgentUiSurfaceLimits.CurrentSchemaVersion, new JsonObject
+        {
+            ["surfaceId"] = "hologram",
+            ["title"] = "Hologram card",
+            ["body"] = new JsonObject { ["kind"] = "hologram", ["depth"] = 3 },
+            ["version"] = AgentUiSurfaceLimits.CurrentSchemaVersion
+        });
+        string plain = """{"isSuccess":true,"value":{"note":"Nothing to show."}}""";
+
+        AgentTimelineEvent[] Call(string id, string output, AgentToolStatus status = AgentToolStatus.Completed) =>
+        [
+            new AgentToolCallStarted(threadId, turnId, now, id, "mcp__beutl__present_ui", "beutl"),
+            new AgentToolCallCompleted(threadId, turnId, now, id, status, [new AgentToolOutput("text", output)])
+        ];
+
+        var timeline = new AgentThreadTimeline();
+        timeline.Restore(
+        [
+            .. Call("newer", newer),
+            .. Call("unknown-kind", unknownKind),
+            .. Call("plain", plain),
+            .. Call("failed", newer, AgentToolStatus.Failed)
+        ]);
+
+        AgentSurfaceItem[] cards = timeline.Items.OfType<AgentSurfaceItem>().ToArray();
+        Assert.Multiple(() =>
+        {
+            Assert.That(cards.Select(card => card.ToolCallId), Is.EqualTo(new[] { "newer", "unknown-kind" }));
+            Assert.That(cards.Select(card => card.Surface.SurfaceId),
+                Is.All.EqualTo(PresentUiSurfaceAdapter.UnavailableSurfaceId));
+            Assert.That(cards.Select(card => card.Surface.Body),
+                Has.All.Matches<AgentUiNode>(body => body is AgentUiCalloutNode { Severity: AgentUiSeverity.Info }));
+            Assert.That(cards.Select(card => card.Surface.Actions), Has.All.Null);
+            Assert.That(timeline.Items.OfType<AgentToolItem>().Select(tool => tool.HasRichSurface), Has.All.False);
+        });
+    }
+
+    [AvaloniaTest]
+    public void Tool_cards_from_outputs_without_scene_start_use_timeline_seconds()
+    {
+        string subtitles = JsonSerializer.Serialize(new
+        {
+            isSuccess = true,
+            value = new { cues = new[] { new { elementId = Guid.NewGuid().ToString("D"), layer = 0, startSeconds = 12.0, endSeconds = 13.0, text = "Cue" } } }
+        });
+        string gaps = JsonSerializer.Serialize(new
+        {
+            isSuccess = true,
+            value = new { gaps = new[] { new { layer = 0, startSeconds = 12.0, endSeconds = 13.0 } } }
+        });
+
+        var subtitleMatch = AgentToolSurfaceRegistry.Default.TryAdapt("list_subtitles", "beutl", null, subtitles, []);
+        var gapMatch = AgentToolSurfaceRegistry.Default.TryAdapt("find_gaps", "beutl", null, gaps, []);
+        Assert.Multiple(() =>
+        {
+            Assert.That(subtitleMatch?.Surface.SurfaceId, Is.EqualTo("tool-list-subtitles"));
+            Assert.That(SingleJumpUri(subtitleMatch?.Surface), Does.EndWith("?time=12"));
+            Assert.That(gapMatch?.Surface.SurfaceId, Is.EqualTo("tool-find-gaps"));
+            Assert.That(SingleJumpUri(gapMatch?.Surface), Is.EqualTo("beutl://time/12"));
+        });
+    }
 }
