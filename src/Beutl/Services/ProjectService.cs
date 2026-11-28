@@ -234,11 +234,15 @@ public sealed partial class ProjectService
     }
 
     // Closes the session of expectedProject, active or not, unless the close is vetoed. False when the project is
-    // not loaded or the close was aborted.
+    // not loaded or the close was aborted. canClose, when given, decides once the transition is held whether the
+    // close still goes ahead, and beforeCommit whether the close commits once every close handler has run; either
+    // one answering false leaves the session loaded.
     internal async Task<bool> TryCloseProjectAsync(
         Project expectedProject,
         ProjectCloseIntent closeIntent,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Func<ProjectSession, bool>? canClose = null,
+        Func<Task<bool>>? beforeCommit = null)
     {
         ArgumentNullException.ThrowIfNull(expectedProject);
         try
@@ -251,7 +255,8 @@ public sealed partial class ProjectService
                 this,
                 cancellationToken,
                 cancelPendingOpens: false);
-            if (Sessions.Find(expectedProject) is not { } session)
+            if (Sessions.Find(expectedProject) is not { } session
+                || (canClose is not null && !canClose(session)))
             {
                 return false;
             }
@@ -259,7 +264,7 @@ public sealed partial class ProjectService
             if (ReferenceEquals(Sessions.ActiveSession.Value, session))
                 CancelPendingOpenAttemptExcept(this, cancelPendingOpens: true);
 
-            await CloseSessionCoreAsync(session, transition.Context, cancellationToken, closeIntent);
+            await CloseSessionCoreAsync(session, transition.Context, cancellationToken, closeIntent, beforeCommit);
             return true;
         }
         catch (ProjectCloseAbortedException)

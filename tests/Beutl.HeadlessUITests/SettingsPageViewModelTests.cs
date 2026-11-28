@@ -71,6 +71,48 @@ public sealed class SettingsPageViewModelTests
         Assert.That(config.TimelineAutoScrollMode.Value, Is.EqualTo(TimelineAutoScrollMode.AlwaysFollow));
     }
 
+    [AvaloniaTest]
+    public void Idle_unload_controls_write_editor_config()
+    {
+        var configuration = new GlobalConfiguration();
+        EditorConfig config = configuration.EditorConfig;
+        using var viewModel = new EditorSettingsPageViewModel(configuration);
+        var page = new EditorSettingsPage { DataContext = viewModel };
+        var window = new Window { Content = page, Width = 900, Height = 700, RequestedThemeVariant = ThemeVariant.Dark };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(3);
+            var timeout = Input<NumericUpDown>(page, SettingsStrings.IdleUnloadTimeoutMinutes);
+            timeout.BringIntoView();
+            HeadlessTestHelpers.Render(3);
+            HeadlessCapture.SaveIfRequested(window, nameof(SettingsPageViewModelTests), "idle-unload");
+            OptionsDisplayItem timeoutRow = page.GetVisualDescendants().OfType<OptionsDisplayItem>()
+                .Single(row => Equals(row.Header, SettingsStrings.IdleUnloadTimeoutMinutes));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(Input<ToggleSwitch>(page, SettingsStrings.AutoUnloadIdleProject).IsChecked, Is.True);
+                Assert.That(timeout.Value, Is.EqualTo(10m));
+                Assert.That(timeout.Minimum, Is.EqualTo(1m));
+                Assert.That(timeoutRow.IsEnabled, Is.True);
+            });
+
+            timeout.Value = 25m;
+            Assert.That(config.IdleUnloadTimeoutMinutes.Value, Is.EqualTo(25));
+            viewModel.IdleUnloadTimeoutMinutes.Value = 0;
+            Assert.That(config.IdleUnloadTimeoutMinutes.Value, Is.EqualTo(1), "The timeout is at least a minute.");
+
+            CheckToggle(page, SettingsStrings.AutoUnloadIdleProject, config.AutoUnloadIdleProject);
+            HeadlessTestHelpers.Render(1);
+            Assert.That(timeoutRow.IsEnabled, Is.False, "The timeout does nothing while unloading is off.");
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     // The tone mapping list starts with Auto, then lists the modes as before Auto existed. It shows the mode the settings
     // hold and writes the one picked, although the list's order differs from the modes' numbers.
     [AvaloniaTest]

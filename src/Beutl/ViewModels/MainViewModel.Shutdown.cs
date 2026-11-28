@@ -258,6 +258,8 @@ public partial class MainViewModel
 
     private async Task DisposeCoreAsync()
     {
+        // The projects are closed by now; nothing may unload one while the editor services go away.
+        _idleUnloader.Dispose();
         try
         {
             PackageInstaller packageInstaller = _beutlClients.GetResource<PackageInstaller>();

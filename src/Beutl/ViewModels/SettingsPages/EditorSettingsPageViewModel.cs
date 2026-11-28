@@ -16,6 +16,11 @@ public sealed class EditorSettingsPageViewModel : IDisposable
         ClampResizeToOriginalLength = SettingsPageBinding.Bind(config.ClampResizeToOriginalLength, _disposables);
         ShowTimelineThumbnailsByDefault = SettingsPageBinding.Bind(config.ShowTimelineThumbnailsByDefault, _disposables);
         EnablePointerLockInProperty = SettingsPageBinding.Bind(config.EnablePointerLockInProperty, _disposables);
+        AutoUnloadIdleProject = SettingsPageBinding.Bind(config.AutoUnloadIdleProject, _disposables);
+        IdleUnloadTimeoutMinutes = SettingsPageBinding.Bind(
+            config.IdleUnloadTimeoutMinutes.GetObservable(),
+            value => config.IdleUnloadTimeoutMinutes.Value = Math.Max(1, value),
+            _disposables);
 
         TimelineLayerSize = SettingsPageBinding.Bind(
             config.TimelineLayerSize.GetObservable().Select(EditorConfig.GetTimelineLayerSizeIndex),
@@ -55,6 +60,10 @@ public sealed class EditorSettingsPageViewModel : IDisposable
     public ReactiveProperty<int> TimelineLayerSize { get; }
 
     public ReactiveProperty<bool> EnablePointerLockInProperty { get; }
+
+    public ReactiveProperty<bool> AutoUnloadIdleProject { get; }
+
+    public ReactiveProperty<int> IdleUnloadTimeoutMinutes { get; }
 
     public void Dispose() => _disposables.Dispose();
 }

@@ -105,6 +105,33 @@
                         </ctrls:OptionsDisplayItem>
                     </ctrls:OptionsGroupPanel>
                 </Border>
+
+                <TextBlock Margin="0,16,0,0"
+                           Text="{x:Static lang:Strings.Project}"
+                           Theme="{StaticResource BodyStrongTextBlockStyle}" />
+
+                <Border Classes="options-group">
+                    <ctrls:OptionsGroupPanel>
+                        <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.AutoUnloadIdleProject_Description}" Header="{x:Static lang:SettingsStrings.AutoUnloadIdleProject}">
+                            <ctrls:OptionsDisplayItem.ActionButton>
+                                <ToggleSwitch Classes="left"
+                                              IsChecked="{CompiledBinding AutoUnloadIdleProject.Value, Mode=TwoWay}"
+                                              Theme="{StaticResource CompactToggleSwitchStyle}" />
+                            </ctrls:OptionsDisplayItem.ActionButton>
+                        </ctrls:OptionsDisplayItem>
+
+                        <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.IdleUnloadTimeoutMinutes_Description}"
+                                                  Header="{x:Static lang:SettingsStrings.IdleUnloadTimeoutMinutes}"
+                                                  IsEnabled="{CompiledBinding AutoUnloadIdleProject.Value}">
+                            <ctrls:OptionsDisplayItem.ActionButton>
+                                <NumericUpDown MinWidth="250"
+                                               FormatString="F0"
+                                               Minimum="1"
+                                               Value="{Binding IdleUnloadTimeoutMinutes.Value, Mode=TwoWay}" />
+                            </ctrls:OptionsDisplayItem.ActionButton>
+                        </ctrls:OptionsDisplayItem>
+                    </ctrls:OptionsGroupPanel>
+                </Border>
             </StackPanel>
         </ScrollViewer>
     </Grid>

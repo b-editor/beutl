@@ -29,6 +29,8 @@ internal enum SessionActivityKind
     Playback,
     // A media-fingerprint scan of a scene editor, from the moment it is queued until its file is written.
     MediaFingerprints,
+    // The idle unloader saving and closing the session, which keeps a second unload from starting meanwhile.
+    IdleUnload,
 }
 
 // The work running for one session, as leases. Each source of work takes a lease when it starts and disposes it on
@@ -95,6 +97,19 @@ internal sealed class SessionActivityTracker
         lock (_sync)
         {
             return _counts[(int)kind];
+        }
+    }
+
+    // The leases held now of every kind but those of kinds.
+    internal int CountExcept(params SessionActivityKind[] kinds)
+    {
+        lock (_sync)
+        {
+            int count = _activeLeases;
+            foreach (SessionActivityKind kind in kinds.Distinct())
+                count -= _counts[(int)kind];
+
+            return count;
         }
     }
 
