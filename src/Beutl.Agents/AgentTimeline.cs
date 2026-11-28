@@ -75,6 +75,7 @@ public sealed record AgentUserAttachment(string Path, string Label, string? Medi
 [JsonDerivedType(typeof(AgentTurnHistoryRecorded), "turnHistoryRecorded")]
 [JsonDerivedType(typeof(AgentSessionStateChanged), "sessionStateChanged")]
 [JsonDerivedType(typeof(AgentErrorNotice), "errorNotice")]
+[JsonDerivedType(typeof(AgentUiSurfaceStateChanged), "uiSurfaceStateChanged")]
 public abstract record AgentTimelineEvent(Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp);
 
 public sealed record AgentUserMessage(
@@ -194,4 +195,11 @@ public sealed record AgentSessionStateChanged(
 
 public sealed record AgentErrorNotice(Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, string Message,
     AgentDiagnosticKind? DiagnosticKind = null)
+    : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
+
+// The user applied an option of a Generative UI card. It is written when the user acts, outside any provider turn, so
+// TurnId is null; SurfaceTurnId and ToolCallId name the present_ui call whose card it belongs to.
+public sealed record AgentUiSurfaceStateChanged(
+    Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, Guid? SurfaceTurnId, string ToolCallId, string SurfaceId,
+    string SelectedOptionId)
     : AgentTimelineEvent(ThreadId, TurnId, Timestamp);

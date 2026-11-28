@@ -17,6 +17,8 @@ internal sealed partial class AgentSurfaceView : UserControl
         AvaloniaProperty.Register<AgentSurfaceView, AgentUiSurface?>(nameof(Surface));
 
     private static readonly ILogger s_logger = Log.CreateLogger<AgentSurfaceView>();
+    // A card inside a tool row has no timeline item to keep its choices, so they last as long as this view.
+    private readonly AgentUiSurfaceChoices _localChoices = new();
 
     public AgentSurfaceView()
     {
@@ -33,6 +35,14 @@ internal sealed partial class AgentSurfaceView : UserControl
     {
         base.OnPropertyChanged(change);
         if (change.Property == SurfaceProperty)
+            Rebuild();
+    }
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        // Another item can carry an equal surface record, which does not change Surface.
+        if (Surface is not null)
             Rebuild();
     }
 
@@ -63,7 +73,9 @@ internal sealed partial class AgentSurfaceView : UserControl
         BadgeText.Text = surface.Badge ?? string.Empty;
         BadgeBorder.IsVisible = hasBadge;
 
-        BodyHost.Content = AgentUiNodeRendererRegistry.Default.Render(surface.Body, OnActionInvoked);
+        var item = DataContext as AgentSurfaceItem;
+        var services = new AgentUiSurfaceServices(item?.Choices ?? _localChoices, item?.ProjectDirectory, ApplyOptionAsync);
+        BodyHost.Content = AgentUiNodeRendererRegistry.Default.Render(surface.Body, OnActionInvoked, services);
 
         ActionsPanel.Children.Clear();
         if (surface.Actions is { Count: > 0 } actions)
@@ -75,6 +87,29 @@ internal sealed partial class AgentSurfaceView : UserControl
         else
         {
             ActionsPanel.IsVisible = false;
+        }
+    }
+
+    private async Task<bool> ApplyOptionAsync(AgentUiOption option, Control source)
+    {
+        try
+        {
+            if (this.FindAncestorOfType<AgentTimelineView>() is not { DataContext: AgentTabViewModel vm })
+                return false;
+
+            // Without its own action an option goes back to the agent as the user's selection.
+            AgentUiAction action = option.Action ?? new AgentUiPromptAction(option.Title, string.Format(
+                CultureInfo.CurrentCulture, AgentStrings.SurfaceOptionPrompt, option.Title, option.Id, Surface?.Title));
+            AgentUiSurfaceChoices choices = (DataContext as AgentSurfaceItem)?.Choices ?? _localChoices;
+            bool applied = await vm.ApplySurfaceOptionAsync(DataContext as AgentSurfaceItem, choices, option, action);
+            if (applied && action is AgentUiPromptAction)
+                this.FindAncestorOfType<AgentTabView>()?.FocusComposer();
+            return applied;
+        }
+        catch (Exception ex) when (!Beutl.Utilities.ExceptionHelpers.ContainsFatalFailure(ex))
+        {
+            s_logger.LogWarning(ex, "Could not apply an option of an agent Generative UI card.");
+            return false;
         }
     }
 

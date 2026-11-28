@@ -23,11 +23,18 @@ public sealed class AgentHostUiTools : ToolBase
         + "\"metrics\" ({kind, items: [{label, value, detail?}]}), "
         + "\"callout\" ({kind, severity?: info|success|warning|error, title?, message}), "
         + "\"actionList\" ({kind, items: [{title, detail?, badge?, action?}]}), "
-        + "\"divider\" ({kind}), or "
+        + "\"divider\" ({kind}), "
         + "\"propertyEditor\" ({kind, targets: [{objectId, propertyName, elementId?, sceneId?, label?}]}, at most 8 targets), "
         + "which embeds Beutl's live property editors so the user can fine-tune values the agent just set without another "
         + "turn; objectId/elementId/sceneId are GUIDs of objects in the scene open in this editor and propertyName is the "
         + "property's name as the document reports it (for example Opacity or Width). Edits are ordinary undoable user edits. "
+        + "\"optionGallery\" ({kind, options: [{id, title, image, detail?, badge?, action?}]}, 2 to 8 options) shows visual "
+        + "candidates side by side, each with an Apply button; id is unique within the card, image is the absolute path of a "
+        + "local image file such as a PNG from render_still or render_composition_patch (no URLs or data URIs), and action is "
+        + "a navigate or sendPrompt action run on Apply. Without an action, Apply sends the user's selection back to you as a "
+        + "prompt naming the option's title and id. The applied option stays marked when the thread is reopened. "
+        + "\"compare\" ({kind, before: {image, label?}, after: {image, label?}, mode?: split|sideBySide}) shows two local "
+        + "images, such as frames before and after an edit, under a draggable split or side by side. "
         + "Actions are discriminated by \"type\": "
         + "\"navigate\" ({type, label, uri: beutl://time|element|object|scene/..., primary?}), "
         + "\"sendPrompt\" ({type, label, prompt, primary?}), or "
@@ -56,13 +63,13 @@ public sealed class AgentHostUiTools : ToolBase
             catch (Exception ex) when (ex is JsonException or NotSupportedException)
             {
                 throw Invalid($"Invalid body node JSON: {ex.Message}", nameof(body),
-                    "Provide a node object with a supported \"kind\" (stack, text, metrics, callout, actionList, divider, propertyEditor).");
+                    "Provide a node object with a supported \"kind\" (stack, text, metrics, callout, actionList, divider, propertyEditor, optionGallery, compare).");
             }
 
             if (parsedBody is null)
             {
                 throw Invalid("body must be a valid declarative UI node object.", nameof(body),
-                    "Provide a node object with a supported \"kind\" (stack, text, metrics, callout, actionList, divider, propertyEditor).");
+                    "Provide a node object with a supported \"kind\" (stack, text, metrics, callout, actionList, divider, propertyEditor, optionGallery, compare).");
             }
 
             IReadOnlyList<AgentUiAction>? parsedActions = null;

@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Beutl.Agents;
+using Beutl.Editor.Components.AgentTab.ViewModels;
 using FluentIcons.Avalonia.Fluent;
 using FluentIcons.Common;
 
@@ -16,11 +17,36 @@ internal interface IAgentUiNodeRenderer
     Control Render(AgentUiNode node, AgentUiRenderContext context);
 }
 
-internal sealed class AgentUiRenderContext(Func<AgentUiNode, Control> renderChild, Action<AgentUiAction, Control> invokeAction)
+internal sealed class AgentUiRenderContext(
+    Func<AgentUiNode, Control> renderChild, Action<AgentUiAction, Control> invokeAction, AgentUiSurfaceServices services)
 {
     public Control RenderChild(AgentUiNode node) => renderChild(node);
 
     public void InvokeAction(AgentUiAction action, Control source) => invokeAction(action, source);
+
+    public AgentUiSurfaceServices Services { get; } = services;
+}
+
+// What node views get from the card they are on besides running plain actions: the options applied on it, where
+// relative image paths resolve, and how to apply an option.
+internal sealed class AgentUiSurfaceServices(
+    AgentUiSurfaceChoices choices, string? projectDirectory, Func<AgentUiOption, Control, Task<bool>> applyOption)
+{
+    public AgentUiSurfaceChoices Choices { get; } = choices;
+    public string? ProjectDirectory { get; } = projectDirectory;
+
+    public Task<bool> ApplyOptionAsync(AgentUiOption option, Control source) => applyOption(option, source);
+
+    // For a card shown on its own: applying an option only marks it.
+    public static AgentUiSurfaceServices Standalone()
+    {
+        var choices = new AgentUiSurfaceChoices();
+        return new AgentUiSurfaceServices(choices, null, (option, _) =>
+        {
+            choices.Choose(option.Id);
+            return Task.FromResult(true);
+        });
+    }
 }
 
 internal sealed class AgentUiNodeRendererRegistry
@@ -42,9 +68,12 @@ internal sealed class AgentUiNodeRendererRegistry
     }
 
     public Control Render(AgentUiNode node, Action<AgentUiAction, Control> invokeAction)
+        => Render(node, invokeAction, AgentUiSurfaceServices.Standalone());
+
+    public Control Render(AgentUiNode node, Action<AgentUiAction, Control> invokeAction, AgentUiSurfaceServices services)
     {
         AgentUiRenderContext? context = null;
-        context = new AgentUiRenderContext(child => RenderCore(child, context!), invokeAction);
+        context = new AgentUiRenderContext(child => RenderCore(child, context!), invokeAction, services);
         return RenderCore(node, context);
     }
 
@@ -67,8 +96,26 @@ internal sealed class AgentUiNodeRendererRegistry
     private static AgentUiNodeRendererRegistry CreateDefault() => new(
     [
         new BuiltInAgentUiNodeRenderer(),
-        new AgentPropertyEditorNodeRenderer()
+        new AgentPropertyEditorNodeRenderer(),
+        new AgentOptionGalleryNodeRenderer(),
+        new AgentCompareNodeRenderer()
     ]);
+}
+
+internal sealed class AgentOptionGalleryNodeRenderer : IAgentUiNodeRenderer
+{
+    public bool CanRender(AgentUiNode node) => node is AgentUiOptionGalleryNode;
+
+    public Control Render(AgentUiNode node, AgentUiRenderContext context)
+        => new AgentOptionGalleryCard((AgentUiOptionGalleryNode)node, context.Services);
+}
+
+internal sealed class AgentCompareNodeRenderer : IAgentUiNodeRenderer
+{
+    public bool CanRender(AgentUiNode node) => node is AgentUiCompareNode;
+
+    public Control Render(AgentUiNode node, AgentUiRenderContext context)
+        => new AgentCompareCard((AgentUiCompareNode)node, context.Services);
 }
 
 internal sealed class AgentPropertyEditorNodeRenderer : IAgentUiNodeRenderer

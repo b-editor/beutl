@@ -789,6 +789,33 @@
   <data name="SurfacePropertyUnavailable" xml:space="preserve">
     <value>ここでは編集できません。オブジェクトが削除されたか、別のシーンにあります。</value>
   </data>
+  <data name="SurfaceOptionApply" xml:space="preserve">
+    <value>適用</value>
+  </data>
+  <data name="SurfaceOptionApplied" xml:space="preserve">
+    <value>適用済み</value>
+  </data>
+  <data name="SurfaceOptionChosen" xml:space="preserve">
+    <value>選択済み</value>
+  </data>
+  <data name="SurfaceOptionPrompt" xml:space="preserve">
+    <value>「{2}」の案「{0}」(id: {1}) を適用してください。</value>
+  </data>
+  <data name="SurfaceImageUnavailable" xml:space="preserve">
+    <value>プレビューを表示できません</value>
+  </data>
+  <data name="SurfaceCompareBefore" xml:space="preserve">
+    <value>変更前</value>
+  </data>
+  <data name="SurfaceCompareAfter" xml:space="preserve">
+    <value>変更後</value>
+  </data>
+  <data name="SurfaceCompareSideBySide" xml:space="preserve">
+    <value>並べて表示</value>
+  </data>
+  <data name="SurfaceCompareDivider" xml:space="preserve">
+    <value>比較の境界線。ドラッグするか矢印キーで動かします。</value>
+  </data>
   <data name="SurfaceUnavailableTitle" xml:space="preserve">
     <value>カードを表示できません</value>
   </data>
