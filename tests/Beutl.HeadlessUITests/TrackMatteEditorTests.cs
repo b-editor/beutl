@@ -375,18 +375,28 @@ public sealed class TrackMatteEditorTests
 
     private static async Task OpenSubMenuAsync(FAMenuFlyoutSubItem menu)
     {
-        Assert.That(menu.Focus(), Is.True);
-        TopLevel popup = TopLevel.GetTopLevel(menu)!;
-        popup.KeyPress(Key.Right, RawInputModifiers.None, PhysicalKey.None, null);
-        popup.KeyRelease(Key.Right, RawInputModifiers.None, PhysicalKey.None, null);
-        // The submenu lays out its items on a later dispatcher pass, which a loaded CI runner can push past a fixed
-        // number of frames (seen in the merge queue of #4821), so render until the first item has a size.
+        // The flyout opens under the pointer, so hovering a sibling item can close the submenu again before it lays out,
+        // and on a loaded runner a single key press was not enough (#4833). Press Right again until the submenu shows.
         Control first = menu.Items.OfType<Control>().First();
-        await HeadlessTestHelpers.WaitUntilAsync(() =>
+        for (int attempt = 1; ; attempt++)
         {
-            HeadlessTestHelpers.Render();
-            return first.Bounds.Height > 0;
-        }, TimeSpan.FromSeconds(5), "The track matte submenu did not lay out its items.");
+            Assert.That(menu.Focus(), Is.True);
+            TopLevel popup = TopLevel.GetTopLevel(menu)!;
+            popup.KeyPress(Key.Right, RawInputModifiers.None, PhysicalKey.None, null);
+            popup.KeyRelease(Key.Right, RawInputModifiers.None, PhysicalKey.None, null);
+            try
+            {
+                await HeadlessTestHelpers.WaitUntilAsync(() =>
+                {
+                    HeadlessTestHelpers.Render();
+                    return first.Bounds.Height > 0;
+                }, TimeSpan.FromSeconds(2), "The track matte submenu did not lay out its items.");
+                return;
+            }
+            catch (TimeoutException) when (attempt < 3)
+            {
+            }
+        }
     }
 
     private static async Task<(EditViewModel, TimelineTabViewModel, Element, Element)> Open()
