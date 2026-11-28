@@ -66,8 +66,17 @@ internal sealed class AgentUiNodeRendererRegistry
 
     private static AgentUiNodeRendererRegistry CreateDefault() => new(
     [
-        new BuiltInAgentUiNodeRenderer()
+        new BuiltInAgentUiNodeRenderer(),
+        new AgentPropertyEditorNodeRenderer()
     ]);
+}
+
+internal sealed class AgentPropertyEditorNodeRenderer : IAgentUiNodeRenderer
+{
+    public bool CanRender(AgentUiNode node) => node is AgentUiPropertyEditorNode;
+
+    public Control Render(AgentUiNode node, AgentUiRenderContext context)
+        => new AgentPropertyEditorCard((AgentUiPropertyEditorNode)node, context.InvokeAction);
 }
 
 internal sealed class BuiltInAgentUiNodeRenderer : IAgentUiNodeRenderer

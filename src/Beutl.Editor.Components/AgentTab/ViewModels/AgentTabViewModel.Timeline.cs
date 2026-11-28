@@ -2,6 +2,7 @@
 using System.Collections.Specialized;
 using System.ComponentModel;
 using Beutl.Agents;
+using Beutl.Editor.Components.AgentTab.GenerativeUi;
 using Beutl.Services;
 using FluentIcons.Common;
 using Microsoft.Extensions.DependencyInjection;
@@ -219,6 +220,31 @@ internal sealed partial class AgentTabViewModel
                 if (CanSend)
                     await SendAsync();
                 break;
+        }
+    }
+
+    // Binds one target of a propertyEditor card to the live object in this tab's scene, or null when it cannot be edited
+    // here now. The caller disposes the result.
+    internal AgentLivePropertyEditor? CreateLivePropertyEditor(AgentUiPropertyTarget target)
+    {
+        if (_disposed
+            || !Guid.TryParse(target.ObjectId, out Guid objectId)
+            || !TryParseOptionalId(target.ElementId, out Guid? elementId)
+            || !TryParseOptionalId(target.SceneId, out Guid? sceneId)
+            || _host.FindLiveObject(_editor, objectId, elementId, sceneId) is not { } live)
+        {
+            return null;
+        }
+
+        return AgentLivePropertyEditor.TryCreate(_editor, live, target.PropertyName);
+
+        static bool TryParseOptionalId(string? value, out Guid? id)
+        {
+            id = null;
+            if (value is null) return true;
+            if (!Guid.TryParse(value, out Guid parsed)) return false;
+            id = parsed;
+            return true;
         }
     }
 

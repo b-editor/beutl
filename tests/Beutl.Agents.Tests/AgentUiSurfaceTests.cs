@@ -289,4 +289,88 @@ public sealed class AgentUiSurfaceTests
             }
         });
     }
+
+    [Test]
+    public void PropertyEditorNodeRoundTripsThroughStrictAndPersistedPaths()
+    {
+        string objectId = Guid.NewGuid().ToString("D");
+        string elementId = Guid.NewGuid().ToString("D");
+        string sceneId = Guid.NewGuid().ToString("D");
+        var surface = new AgentUiSurface(
+            "tune-title",
+            "Fine-tune the title",
+            new AgentUiPropertyEditorNode(
+            [
+                new AgentUiPropertyTarget(objectId, "Opacity", elementId, sceneId, "Title opacity"),
+                new AgentUiPropertyTarget(objectId, "Width")
+            ]));
+        Assert.That(AgentUiSurfaceValidator.Validate(surface), Is.Empty);
+
+        string json = AgentUiSurfaceCodec.Serialize(surface);
+        JsonObject body = JsonNode.Parse(json)!["body"]!.AsObject();
+        Assert.Multiple(() =>
+        {
+            Assert.That(body["kind"]!.GetValue<string>(), Is.EqualTo("propertyEditor"));
+            Assert.That(body["targets"]![0]!["objectId"]!.GetValue<string>(), Is.EqualTo(objectId));
+            Assert.That(body["targets"]![0]!["propertyName"]!.GetValue<string>(), Is.EqualTo("Opacity"));
+            // Nothing but the ids, the names and the label is stored.
+            Assert.That(body["targets"]![0]!.AsObject().Select(pair => pair.Key),
+                Is.EquivalentTo(new[] { "objectId", "propertyName", "elementId", "sceneId", "label" }));
+            Assert.That(body["targets"]![1]!.AsObject().Select(pair => pair.Key),
+                Is.EquivalentTo(new[] { "objectId", "propertyName" }));
+        });
+
+        using var doc = JsonDocument.Parse(json);
+        Assert.That(AgentUiSurfaceCodec.TryDeserialize(json, out AgentUiSurface? strict), Is.True);
+        Assert.That(AgentUiSurfaceCodec.TryReadPersisted(doc.RootElement, out AgentUiSurface? persisted), Is.True);
+        string envelope = $$$"""{"isSuccess":true,"value":{"uiVersion":{{{AgentUiSurfaceLimits.CurrentSchemaVersion}}},"surface":{{{json}}}}}""";
+        Assert.That(AgentUiSurfaceCodec.TryParseFromToolOutput(envelope, out AgentUiSurface? fromTool), Is.True);
+        foreach (AgentUiSurface? restored in new[] { strict, persisted, fromTool })
+        {
+            var node = (AgentUiPropertyEditorNode)restored!.Body;
+            Assert.That(node.Targets, Is.EqualTo(((AgentUiPropertyEditorNode)surface.Body).Targets));
+        }
+    }
+
+    [Test]
+    public void ValidatorRejectsMalformedPropertyEditorTargets()
+    {
+        string id = Guid.NewGuid().ToString("D");
+        string longText = new('x', AgentUiSurfaceLimits.MaxTitleLength + 1);
+
+        IReadOnlyList<string> Errors(params AgentUiPropertyTarget[] targets)
+            => AgentUiSurfaceValidator.Validate(new AgentUiSurface("s", "T", new AgentUiPropertyEditorNode(targets)));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Errors(), Has.Some.Contains("targets must contain at least one target"));
+            Assert.That(AgentUiSurfaceValidator.Validate(new AgentUiSurface("s", "T", new AgentUiPropertyEditorNode(null!))),
+                Has.Some.Contains("targets must contain at least one target"));
+            Assert.That(Errors(Enumerable.Repeat(new AgentUiPropertyTarget(id, "Opacity"), AgentUiSurfaceLimits.MaxPropertyEditorTargets).ToArray()),
+                Is.Empty);
+            Assert.That(Errors(Enumerable.Repeat(new AgentUiPropertyTarget(id, "Opacity"), AgentUiSurfaceLimits.MaxPropertyEditorTargets + 1).ToArray()),
+                Has.Some.Contains($"exceeds maximum of {AgentUiSurfaceLimits.MaxPropertyEditorTargets}"));
+            Assert.That(Errors(new AgentUiPropertyTarget("not-a-guid", "Opacity")), Has.Some.Contains("targets[0].objectId"));
+            Assert.That(Errors(new AgentUiPropertyTarget(Guid.Empty.ToString(), "Opacity")), Has.Some.Contains("targets[0].objectId"));
+            Assert.That(Errors(new AgentUiPropertyTarget(null!, "Opacity")), Has.Some.Contains("targets[0].objectId"));
+            Assert.That(Errors(new AgentUiPropertyTarget(id, "Opacity", ElementId: "12")), Has.Some.Contains("targets[0].elementId"));
+            Assert.That(Errors(new AgentUiPropertyTarget(id, "Opacity", SceneId: "")), Has.Some.Contains("targets[0].sceneId"));
+            Assert.That(Errors(new AgentUiPropertyTarget(id, " ")), Has.Some.Contains("targets[0].propertyName must not be empty"));
+            Assert.That(Errors(new AgentUiPropertyTarget(id, longText)), Has.Some.Contains("targets[0].propertyName exceeds"));
+            Assert.That(Errors(new AgentUiPropertyTarget(id, "Fill.Color")), Has.Some.Contains("targets[0].propertyName must be a property name"));
+            Assert.That(Errors(new AgentUiPropertyTarget(id, "1Width")), Has.Some.Contains("targets[0].propertyName must be a property name"));
+            Assert.That(Errors(new AgentUiPropertyTarget(id, "Opacity", Label: " ")), Has.Some.Contains("targets[0].label must not be blank"));
+            Assert.That(Errors(new AgentUiPropertyTarget(id, "Opacity", Label: longText)), Has.Some.Contains("targets[0].label exceeds"));
+            Assert.That(Errors(new AgentUiPropertyTarget(id, "Opacity"), null!), Has.Some.Contains("targets[1] must not be null"));
+        });
+
+        // An invalid card from an agent is rejected on both read paths rather than shown half-bound.
+        string invalid = """{"surfaceId":"s","title":"T","version":1,"body":{"kind":"propertyEditor","targets":[{"objectId":"x","propertyName":"Opacity"}]}}""";
+        using var doc = JsonDocument.Parse(invalid);
+        Assert.Multiple(() =>
+        {
+            Assert.That(AgentUiSurfaceCodec.TryDeserialize(invalid, out _), Is.False);
+            Assert.That(AgentUiSurfaceCodec.TryReadPersisted(doc.RootElement, out _), Is.False);
+        });
+    }
 }

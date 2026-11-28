@@ -542,6 +542,8 @@ internal sealed class AgentTabTestWorkspace : IAgentWorkspaceHost, IAsyncDisposa
     public Task<bool> TryOpenMarkdownLinkAsync(IEditorContext editor, string projectPath, AgentMarkdownLink link,
         CancellationToken cancellationToken) => OpenMarkdownLink?.Invoke(link, cancellationToken) ?? Task.FromResult(false);
 
+    public AgentLiveObject? FindLiveObject(IEditorContext editor, Guid objectId, Guid? elementId, Guid? sceneId) => null;
+
     public Task<AgentAttachedFile> SavePastedImageAsync(Avalonia.Media.Imaging.Bitmap image, CancellationToken cancellationToken) =>
         _attachmentStore.SavePastedImageAsync(image, cancellationToken);
 

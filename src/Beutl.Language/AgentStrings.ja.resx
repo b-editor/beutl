@@ -786,6 +786,9 @@
   <data name="SurfaceActionDraftInUse" xml:space="preserve">
     <value>この操作を使う前に、入力中の下書きを送信するか消去してください。</value>
   </data>
+  <data name="SurfacePropertyUnavailable" xml:space="preserve">
+    <value>ここでは編集できません。オブジェクトが削除されたか、別のシーンにあります。</value>
+  </data>
   <data name="SurfaceUnavailableTitle" xml:space="preserve">
     <value>カードを表示できません</value>
   </data>
