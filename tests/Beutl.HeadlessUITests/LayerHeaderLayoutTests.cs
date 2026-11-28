@@ -103,6 +103,9 @@ public sealed class LayerHeaderLayoutTests
         });
 
         // A width saved in a wider tab leaves the timeline on screen, and comes back when the tab is wide again.
+        // The 390 px snap of a finished drag does not hold the column wide.
+        grid.ColumnDefinitions[0].MinWidth = 390;
+        grid.ColumnDefinitions[0].MaxWidth = 390;
         host.Model.HeaderWidth.Value = 2000;
         HeadlessTestHelpers.Render(2);
         Assert.Multiple(() =>

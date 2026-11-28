@@ -318,6 +318,9 @@ public sealed partial class TimelineTabView : UserControl
             width = Math.Min(width, Math.Max(grid.Bounds.Width - TimelineMinWidth, HeaderMinWidth));
 
         ColumnDefinition def = grid.ColumnDefinitions[0];
+        // A drag that ended in the 390 px snap leaves its Min and Max behind, which would outweigh the width here.
+        def.MinWidth = HeaderMinWidth;
+        def.MaxWidth = double.PositiveInfinity;
         if (def.Width.Value != width || !def.Width.IsAbsolute)
             def.Width = new GridLength(width);
     }
