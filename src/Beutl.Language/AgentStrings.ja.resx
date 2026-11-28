@@ -816,6 +816,15 @@
   <data name="SurfaceCompareDivider" xml:space="preserve">
     <value>比較の境界線。ドラッグするか矢印キーで動かします。</value>
   </data>
+  <data name="SurfaceEasingNotLive" xml:space="preserve">
+    <value>ライブ編集できません。キーフレームが削除されたか、別のシーンにあります。</value>
+  </data>
+  <data name="SurfaceEasingKeyFrameAt" xml:space="preserve">
+    <value>{0:0.##} 秒のキーフレーム</value>
+  </data>
+  <data name="SurfaceEasingOpenGraphEditor" xml:space="preserve">
+    <value>グラフエディタを開く</value>
+  </data>
   <data name="SurfaceUnavailableTitle" xml:space="preserve">
     <value>カードを表示できません</value>
   </data>

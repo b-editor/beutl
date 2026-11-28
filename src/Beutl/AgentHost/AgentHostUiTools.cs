@@ -35,6 +35,15 @@ public sealed class AgentHostUiTools : ToolBase
         + "prompt naming the option's title and id. The applied option stays marked when the thread is reopened. "
         + "\"compare\" ({kind, before: {image, label?}, after: {image, label?}, mode?: split|sideBySide}) shows two local "
         + "images, such as frames before and after an edit, under a draggable split or side by side. "
+        + "\"easing\" ({kind, preset? | spline?: [x1, y1, x2, y2], label?, target?: {objectId, propertyName, elementId?, sceneId?, "
+        + "keyFrameIndex? | keyTimeSeconds?}}) draws an easing curve. Give exactly one of preset, a bare easing type name such as "
+        + "LinearEasing, HoldEasing, SineEaseOut, CubicEaseInOut, BackEaseOut, ElasticEaseOut or BounceEaseOut (the names the "
+        + "keyframe shorthand takes), or spline, the control points of a cubic Bezier with x1 and x2 between 0 and 1. With a "
+        + "target naming a keyframe of an animated property (its zero-based position in the property's keyframes, or its key "
+        + "time in seconds as the keyframe shorthand gives it), the card edits that keyframe's easing live: the user can pick another "
+        + "preset or drag the spline handles as ordinary undoable edits, jump to the keyframe and open the Graph Editor. A "
+        + "keyframe's easing shapes the motion from the previous keyframe into it. Give the keyframe's current easing as the "
+        + "preset or spline: it is drawn read-only when the keyframe can no longer be edited, such as after it was deleted. "
         + "Actions are discriminated by \"type\": "
         + "\"navigate\" ({type, label, uri: beutl://time|element|object|scene/..., primary?}), "
         + "\"sendPrompt\" ({type, label, prompt, primary?}), or "
@@ -63,13 +72,13 @@ public sealed class AgentHostUiTools : ToolBase
             catch (Exception ex) when (ex is JsonException or NotSupportedException)
             {
                 throw Invalid($"Invalid body node JSON: {ex.Message}", nameof(body),
-                    "Provide a node object with a supported \"kind\" (stack, text, metrics, callout, actionList, divider, propertyEditor, optionGallery, compare).");
+                    "Provide a node object with a supported \"kind\" (stack, text, metrics, callout, actionList, divider, propertyEditor, optionGallery, compare, easing).");
             }
 
             if (parsedBody is null)
             {
                 throw Invalid("body must be a valid declarative UI node object.", nameof(body),
-                    "Provide a node object with a supported \"kind\" (stack, text, metrics, callout, actionList, divider, propertyEditor, optionGallery, compare).");
+                    "Provide a node object with a supported \"kind\" (stack, text, metrics, callout, actionList, divider, propertyEditor, optionGallery, compare, easing).");
             }
 
             IReadOnlyList<AgentUiAction>? parsedActions = null;

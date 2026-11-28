@@ -2,7 +2,9 @@
 using System.Collections.Specialized;
 using System.ComponentModel;
 using Beutl.Agents;
+using Beutl.Animation;
 using Beutl.Editor.Components.AgentTab.GenerativeUi;
+using Beutl.Editor.Components.GraphEditorTab.ViewModels;
 using Beutl.Services;
 using FluentIcons.Common;
 using Microsoft.Extensions.DependencyInjection;
@@ -288,16 +290,45 @@ internal sealed partial class AgentTabViewModel
         => FindLiveTarget(target) is { } live ? AgentLivePropertyEditor.TryCreate(_editor, live, target.PropertyName) : null;
 
     private AgentLiveObject? FindLiveTarget(AgentUiPropertyTarget target)
+        => FindLiveObject(target.ObjectId, target.ElementId, target.SceneId);
+
+    // Binds the target of an easing card to that keyframe of the live property in this tab's scene, or to pinned, the
+    // keyframe the card already edits, or null when it cannot be edited here now. The caller disposes the result.
+    internal AgentLiveKeyFrameEasing? CreateLiveKeyFrameEasing(AgentUiEasingTarget target, KeyFrame? pinned)
+        => FindLiveObject(target.ObjectId, target.ElementId, target.SceneId) is { } live
+            ? AgentLiveKeyFrameEasing.TryCreate(_editor, live, target, pinned)
+            : null;
+
+    // Whether the object an easing card targets is in this tab's scene now, whatever its keyframes.
+    internal bool CanResolveEasingObject(AgentUiEasingTarget target)
+        => FindLiveObject(target.ObjectId, target.ElementId, target.SceneId) is not null;
+
+    // Shows the keyframes of an easing card's property in a Graph Editor tab, as the property's Edit animation menu does.
+    internal bool OpenGraphEditor(AgentLiveKeyFrameEasing live)
+    {
+        if (_disposed) return false;
+
+        GraphEditorTabViewModel? reusable = GraphEditorTabViewModel.FindReusable(_editor, live.Element, live.Animation);
+        GraphEditorTabViewModel tab = reusable ?? new GraphEditorTabViewModel(_editor);
+        tab.Element.Value = live.Element;
+        tab.Select(live.Animation);
+        if (_editor.OpenToolTab(tab)) return true;
+
+        if (reusable is null) tab.Dispose();
+        return false;
+    }
+
+    private AgentLiveObject? FindLiveObject(string objectId, string? elementId, string? sceneId)
     {
         if (_disposed
-            || !Guid.TryParse(target.ObjectId, out Guid objectId)
-            || !TryParseOptionalId(target.ElementId, out Guid? elementId)
-            || !TryParseOptionalId(target.SceneId, out Guid? sceneId))
+            || !Guid.TryParse(objectId, out Guid id)
+            || !TryParseOptionalId(elementId, out Guid? element)
+            || !TryParseOptionalId(sceneId, out Guid? scene))
         {
             return null;
         }
 
-        return _host.FindLiveObject(_editor, objectId, elementId, sceneId);
+        return _host.FindLiveObject(_editor, id, element, scene);
 
         static bool TryParseOptionalId(string? value, out Guid? id)
         {

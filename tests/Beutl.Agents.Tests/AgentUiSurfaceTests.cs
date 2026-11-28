@@ -515,6 +515,120 @@ public sealed class AgentUiSurfaceTests
     }
 
     [Test]
+    public void EasingNodeRoundTripsThroughStrictAndPersistedPaths()
+    {
+        string objectId = Guid.NewGuid().ToString("D");
+        string elementId = Guid.NewGuid().ToString("D");
+        var surface = new AgentUiSurface(
+            "title-motion",
+            "Title motion",
+            new AgentUiStackNode(
+            [
+                new AgentUiEasingNode(Spline: [0.22, 1, 0.36, 1],
+                    Target: new AgentUiEasingTarget(objectId, "Width", elementId, KeyFrameIndex: 1), Label: "Title slide-in"),
+                new AgentUiEasingNode("BackEaseOut",
+                    Target: new AgentUiEasingTarget(objectId, "Height", KeyTimeSeconds: 0.4)),
+                new AgentUiEasingNode("LinearEasing")
+            ]));
+        Assert.That(AgentUiSurfaceValidator.Validate(surface), Is.Empty);
+
+        string json = AgentUiSurfaceCodec.Serialize(surface);
+        JsonArray children = JsonNode.Parse(json)!["body"]!["children"]!.AsArray();
+        Assert.Multiple(() =>
+        {
+            Assert.That(children.Select(child => child!["kind"]!.GetValue<string>()), Has.All.EqualTo("easing"));
+            Assert.That(children[0]!.AsObject().Select(pair => pair.Key), Is.EquivalentTo(new[] { "kind", "spline", "target", "label" }));
+            Assert.That(children[0]!["spline"]!.AsArray().Select(value => value!.GetValue<double>()), Is.EqualTo(new[] { 0.22, 1, 0.36, 1 }));
+            // Only the ids, the name and which keyframe are stored; nothing live.
+            Assert.That(children[0]!["target"]!.AsObject().Select(pair => pair.Key),
+                Is.EquivalentTo(new[] { "objectId", "propertyName", "elementId", "keyFrameIndex" }));
+            Assert.That(children[1]!["preset"]!.GetValue<string>(), Is.EqualTo("BackEaseOut"));
+            Assert.That(children[1]!["target"]!["keyTimeSeconds"]!.GetValue<double>(), Is.EqualTo(0.4));
+            Assert.That(children[2]!.AsObject().Select(pair => pair.Key), Is.EquivalentTo(new[] { "kind", "preset" }));
+        });
+
+        using var doc = JsonDocument.Parse(json);
+        Assert.That(AgentUiSurfaceCodec.TryDeserialize(json, out AgentUiSurface? strict), Is.True);
+        Assert.That(AgentUiSurfaceCodec.TryReadPersisted(doc.RootElement, out AgentUiSurface? persisted), Is.True);
+        string envelope = $$$"""{"isSuccess":true,"value":{"uiVersion":{{{AgentUiSurfaceLimits.CurrentSchemaVersion}}},"surface":{{{json}}}}}""";
+        Assert.That(AgentUiSurfaceCodec.TryParseFromToolOutput(envelope, out AgentUiSurface? fromTool), Is.True);
+        var expected = ((AgentUiStackNode)surface.Body).Children.Cast<AgentUiEasingNode>().ToArray();
+        foreach (AgentUiSurface? restored in new[] { strict, persisted, fromTool })
+        {
+            var nodes = ((AgentUiStackNode)restored!.Body).Children.Cast<AgentUiEasingNode>().ToArray();
+            for (int i = 0; i < expected.Length; i++)
+            {
+                Assert.That(nodes[i] with { Spline = null }, Is.EqualTo(expected[i] with { Spline = null }));
+                Assert.That(nodes[i].Spline, Is.EqualTo(expected[i].Spline));
+            }
+        }
+
+        // An unversioned surface from before uiVersion existed reads the new kind as well.
+        string unversioned = """{"surfaceId":"s","title":"T","body":{"kind":"easing","preset":"SineEaseInOut"}}""";
+        using var legacy = JsonDocument.Parse(unversioned);
+        Assert.That(AgentUiSurfaceCodec.TryReadPersisted(legacy.RootElement, out AgentUiSurface? legacySurface), Is.True);
+        Assert.That(((AgentUiEasingNode)legacySurface!.Body).Preset, Is.EqualTo("SineEaseInOut"));
+    }
+
+    [Test]
+    public void ValidatorRejectsMalformedEasingNodes()
+    {
+        string id = Guid.NewGuid().ToString("D");
+        string longText = new('x', AgentUiSurfaceLimits.MaxTitleLength + 1);
+        var target = new AgentUiEasingTarget(id, "Opacity", KeyFrameIndex: 0);
+
+        IReadOnlyList<string> Errors(AgentUiEasingNode node)
+            => AgentUiSurfaceValidator.Validate(new AgentUiSurface("s", "T", node));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Errors(new AgentUiEasingNode("CubicEaseOut", Target: target)), Is.Empty);
+            Assert.That(Errors(new AgentUiEasingNode("HoldEasing", Target: target with { KeyFrameIndex = null, KeyTimeSeconds = -1.5 })), Is.Empty);
+            Assert.That(Errors(new AgentUiEasingNode(Spline: [0, -2, 1, 3])), Is.Empty);
+
+            // The curve: exactly one of a known preset or four spline numbers.
+            Assert.That(Errors(new AgentUiEasingNode()), Has.Some.Contains("body must give the curve as a preset or a spline"));
+            Assert.That(Errors(new AgentUiEasingNode("CubicEaseOut", [0, 0, 1, 1])), Has.Some.Contains("either a preset or a spline, not both"));
+            Assert.That(Errors(new AgentUiEasingNode("EaseOutCubic")), Has.Some.Contains("body.preset 'EaseOutCubic' is not a Beutl easing"));
+            Assert.That(Errors(new AgentUiEasingNode("cubicEaseOut")), Has.Some.Contains("is not a Beutl easing"));
+            Assert.That(Errors(new AgentUiEasingNode("SplineEasing")), Has.Some.Contains("is not a Beutl easing"));
+            Assert.That(Errors(new AgentUiEasingNode("Beutl.Animation.Easings.CubicEaseOut")), Has.Some.Contains("is not a Beutl easing"));
+            Assert.That(Errors(new AgentUiEasingNode(Spline: [0.2, 0.1, 0.3])), Has.Some.Contains("body.spline must be four numbers"));
+            Assert.That(Errors(new AgentUiEasingNode(Spline: [0.2, 0.1, 0.3, 1, 0])), Has.Some.Contains("body.spline must be four numbers"));
+            Assert.That(Errors(new AgentUiEasingNode(Spline: [1.2, 0, 0.5, 1])), Has.Some.Contains("body.spline[0] is an x coordinate"));
+            Assert.That(Errors(new AgentUiEasingNode(Spline: [0.2, 0, -0.1, 1])), Has.Some.Contains("body.spline[2] is an x coordinate"));
+            Assert.That(Errors(new AgentUiEasingNode(Spline: [0.2, double.NaN, 0.5, 1])), Has.Some.Contains("body.spline[1] must be a finite number"));
+            Assert.That(Errors(new AgentUiEasingNode(Spline: [0.2, 0, 0.5, double.PositiveInfinity])), Has.Some.Contains("body.spline[3] must be a finite number"));
+            Assert.That(Errors(new AgentUiEasingNode(Spline: [0.2, 11, 0.5, 1])), Has.Some.Contains("body.spline[1] must be between"));
+            Assert.That(Errors(new AgentUiEasingNode("LinearEasing", Label: " ")), Has.Some.Contains("body.label must not be blank"));
+            Assert.That(Errors(new AgentUiEasingNode("LinearEasing", Label: longText)), Has.Some.Contains("body.label exceeds"));
+
+            // The target: ids, a property name, and exactly one way to name the keyframe.
+            Assert.That(Errors(new AgentUiEasingNode("LinearEasing", Target: target with { ObjectId = "x" })), Has.Some.Contains("body.target.objectId"));
+            Assert.That(Errors(new AgentUiEasingNode("LinearEasing", Target: target with { ObjectId = Guid.Empty.ToString() })), Has.Some.Contains("body.target.objectId"));
+            Assert.That(Errors(new AgentUiEasingNode("LinearEasing", Target: target with { ElementId = "12" })), Has.Some.Contains("body.target.elementId"));
+            Assert.That(Errors(new AgentUiEasingNode("LinearEasing", Target: target with { SceneId = "" })), Has.Some.Contains("body.target.sceneId"));
+            Assert.That(Errors(new AgentUiEasingNode("LinearEasing", Target: target with { PropertyName = " " })), Has.Some.Contains("body.target.propertyName must not be empty"));
+            Assert.That(Errors(new AgentUiEasingNode("LinearEasing", Target: target with { PropertyName = "Transform.X" })), Has.Some.Contains("body.target.propertyName must be a property name"));
+            Assert.That(Errors(new AgentUiEasingNode("LinearEasing", Target: target with { KeyFrameIndex = null })), Has.Some.Contains("with keyFrameIndex or keyTimeSeconds"));
+            Assert.That(Errors(new AgentUiEasingNode("LinearEasing", Target: target with { KeyTimeSeconds = 1 })), Has.Some.Contains("not both"));
+            Assert.That(Errors(new AgentUiEasingNode("LinearEasing", Target: target with { KeyFrameIndex = -1 })), Has.Some.Contains("body.target.keyFrameIndex must be between"));
+            Assert.That(Errors(new AgentUiEasingNode("LinearEasing", Target: target with { KeyFrameIndex = AgentUiSurfaceLimits.MaxKeyFrameIndex + 1 })), Has.Some.Contains("body.target.keyFrameIndex must be between"));
+            Assert.That(Errors(new AgentUiEasingNode("LinearEasing", Target: target with { KeyFrameIndex = null, KeyTimeSeconds = double.NaN })), Has.Some.Contains("body.target.keyTimeSeconds"));
+            Assert.That(Errors(new AgentUiEasingNode("LinearEasing", Target: target with { KeyFrameIndex = null, KeyTimeSeconds = 1e9 })), Has.Some.Contains("body.target.keyTimeSeconds"));
+        });
+
+        // An invalid card from an agent is rejected on both read paths rather than drawn with a guessed curve.
+        string invalid = """{"surfaceId":"s","title":"T","version":1,"body":{"kind":"easing","preset":"EaseOutQuint"}}""";
+        using var doc = JsonDocument.Parse(invalid);
+        Assert.Multiple(() =>
+        {
+            Assert.That(AgentUiSurfaceCodec.TryDeserialize(invalid, out _), Is.False);
+            Assert.That(AgentUiSurfaceCodec.TryReadPersisted(doc.RootElement, out _), Is.False);
+        });
+    }
+
+    [Test]
     public async Task SurfaceStateEventRoundTripsThroughTheThreadStore()
     {
         var directory = Directory.CreateTempSubdirectory("beutl-agent-ui-state-");

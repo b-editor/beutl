@@ -598,6 +598,15 @@
   <data name="SurfaceCompareDivider" xml:space="preserve">
     <value>对比分隔线。拖动它或使用方向键移动。</value>
   </data>
+  <data name="SurfaceEasingNotLive" xml:space="preserve">
+    <value>无法实时编辑。该关键帧已被删除或位于其他场景中。</value>
+  </data>
+  <data name="SurfaceEasingKeyFrameAt" xml:space="preserve">
+    <value>{0:0.##} 秒处的关键帧</value>
+  </data>
+  <data name="SurfaceEasingOpenGraphEditor" xml:space="preserve">
+    <value>打开图形编辑器</value>
+  </data>
   <data name="SurfaceUnavailableTitle" xml:space="preserve">
     <value>卡片不可用</value>
   </data>
