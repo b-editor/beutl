@@ -54,9 +54,9 @@ public sealed class TrackMatteEditorTests
                 window.Show();
                 HeadlessTestHelpers.Render(5);
                 ElementView targetView = FindElement(view, target);
-                FAMenuFlyoutSubItem menu = OpenMatteMenu(targetView);
+                FAMenuFlyoutSubItem menu = await OpenMatteMenuAsync(targetView);
                 FAMenuFlyoutSubItem sources = menu.Items.OfType<FAMenuFlyoutSubItem>().Single();
-                OpenSubMenu(sources);
+                await OpenSubMenuAsync(sources);
                 FAToggleMenuFlyoutItem[] choices = sources.Items.OfType<FAToggleMenuFlyoutItem>().ToArray();
                 Assert.That(choices.Select(item => item.Text),
                     Is.EqualTo(new[] { Strings.MatteSourceAbove, Strings.MatteSourceBelow, StatusStrings.None, "0" }));
@@ -68,16 +68,16 @@ public sealed class TrackMatteEditorTests
                 Assert.That(indicator.Text, Is.EqualTo("↑"));
                 HeadlessCapture.SaveIfRequested(view, "track-matte", $"above-indicator-{capture}");
 
-                menu = OpenMatteMenu(targetView);
+                menu = await OpenMatteMenuAsync(targetView);
                 sources = menu.Items.OfType<FAMenuFlyoutSubItem>().Single();
-                OpenSubMenu(sources);
+                await OpenSubMenuAsync(sources);
                 HeadlessTestHelpers.Click(Item(sources, Strings.MatteSourceBelow), move: true);
                 Assert.That(indicator.Text, Is.EqualTo("↓"));
                 HeadlessCapture.SaveIfRequested(view, "track-matte", $"below-indicator-{capture}");
 
-                menu = OpenMatteMenu(targetView);
+                menu = await OpenMatteMenuAsync(targetView);
                 sources = menu.Items.OfType<FAMenuFlyoutSubItem>().Single();
-                OpenSubMenu(sources);
+                await OpenSubMenuAsync(sources);
                 int before = editor.HistoryManager.UndoCount;
                 HeadlessTestHelpers.Click(Item(sources, "0"), move: true);
                 Assert.That(Flyout(targetView).IsOpen, Is.False);
@@ -85,30 +85,30 @@ public sealed class TrackMatteEditorTests
                 Assert.That(target.MatteSourceZIndex.Value, Is.EqualTo(0));
                 Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(before + 1));
 
-                menu = OpenMatteMenu(targetView);
+                menu = await OpenMatteMenuAsync(targetView);
                 Assert.That(Item(menu, Strings.MatteAlpha).IsChecked, Is.True);
                 HeadlessTestHelpers.Click(Item(menu, Strings.MatteInvertedLuma), move: true);
                 Assert.That(target.MatteMode.Value, Is.EqualTo(MatteMode.InvertedLuma));
                 Assert.That(editor.HistoryManager.Undo(), Is.True);
-                menu = OpenMatteMenu(targetView);
+                menu = await OpenMatteMenuAsync(targetView);
                 Assert.That(Item(menu, Strings.MatteAlpha).IsChecked, Is.True);
                 Assert.That(Item(menu, Strings.MatteInvertedLuma).IsChecked, Is.False);
                 Flyout(targetView).Hide();
                 Assert.That(editor.HistoryManager.Redo(), Is.True);
-                menu = OpenMatteMenu(targetView);
+                menu = await OpenMatteMenuAsync(targetView);
                 Assert.That(Item(menu, Strings.MatteInvertedLuma).IsChecked, Is.True);
                 HeadlessCapture.SaveIfRequested(Item(menu, Strings.MatteAlpha), "track-matte", $"menu-{capture}");
                 Flyout(targetView).Hide();
                 Assert.That(timeline.GetViewModelFor(target)!.MatteIndicator.Value, Is.EqualTo("↑ 0"));
 
                 ElementView sourceView = FindElement(view, source);
-                menu = OpenMatteMenu(sourceView);
+                menu = await OpenMatteMenuAsync(sourceView);
                 Assert.That(Item(menu, Strings.IsVisibleInOutput).IsChecked, Is.True);
                 HeadlessTestHelpers.Click(Item(menu, Strings.IsVisibleInOutput), move: true);
                 Assert.That(source.IsVisibleInOutput.Value, Is.False);
                 Assert.That(target.IsVisibleInOutput.Value, Is.True);
                 Assert.That(editor.HistoryManager.Undo(), Is.True);
-                menu = OpenMatteMenu(sourceView);
+                menu = await OpenMatteMenuAsync(sourceView);
                 Assert.That(Item(menu, Strings.IsVisibleInOutput).IsChecked, Is.True);
                 Flyout(sourceView).Hide();
                 source.IsLocked.Value = true;
@@ -151,20 +151,20 @@ public sealed class TrackMatteEditorTests
             ElementView element = FindElement(view, target);
             ElementViewModel model = timeline.GetViewModelFor(target)!;
             Assert.That(model.MatteIndicator.Value, Is.Null);
-            FAMenuFlyoutSubItem menu = OpenMatteMenu(element);
+            FAMenuFlyoutSubItem menu = await OpenMatteMenuAsync(element);
             HeadlessTestHelpers.Click(Item(menu, Strings.MatteAlpha), move: true);
             Assert.That(target.GetMatteSourceZIndex(editor.Scene, MediaTime.Zero), Is.EqualTo(0));
             Assert.That(model.MatteIndicator.Value, Is.EqualTo("↑"));
 
-            menu = OpenMatteMenu(element);
+            menu = await OpenMatteMenuAsync(element);
             FAMenuFlyoutSubItem sources = menu.Items.OfType<FAMenuFlyoutSubItem>().Single();
-            OpenSubMenu(sources);
+            await OpenSubMenuAsync(sources);
             Assert.That(Item(sources, Strings.MatteSourceAbove).IsChecked, Is.True);
             HeadlessTestHelpers.Click(Item(sources, Strings.MatteSourceBelow), move: true);
             Assert.That(model.MatteIndicator.Value, Is.EqualTo("↓"));
-            menu = OpenMatteMenu(element);
+            menu = await OpenMatteMenuAsync(element);
             sources = menu.Items.OfType<FAMenuFlyoutSubItem>().Single();
-            OpenSubMenu(sources);
+            await OpenSubMenuAsync(sources);
             Assert.That(Item(sources, Strings.MatteSourceBelow).IsChecked, Is.True);
             HeadlessCapture.SaveIfRequested(Item(sources, Strings.MatteSourceBelow), "track-matte", "relative-below");
             HeadlessTestHelpers.Click(Item(sources, "0"), move: true);
@@ -221,7 +221,7 @@ public sealed class TrackMatteEditorTests
             window.Show();
             HeadlessTestHelpers.Render(5);
             ElementView element = FindElement(view, target);
-            FAMenuFlyoutSubItem menu = OpenMatteMenu(element);
+            FAMenuFlyoutSubItem menu = await OpenMatteMenuAsync(element);
             Assert.That(Item(menu, Strings.MatteLuma).IsChecked, Is.True);
             HeadlessTestHelpers.Click(Item(menu, StatusStrings.None), move: true);
             Assert.That(target.MatteMode.Value, Is.EqualTo(MatteMode.None));
@@ -230,20 +230,20 @@ public sealed class TrackMatteEditorTests
             editor.GetRequiredService<ILayerAttributeService>()
                 .SetColor(editor.Scene, 0, Beutl.Media.Colors.White, "Text mask");
             editor.GetRequiredService<ILayerMoveService>().ApplyMove(editor.Scene, 0, 3, [source]);
-            menu = OpenMatteMenu(element);
+            menu = await OpenMatteMenuAsync(element);
             FAMenuFlyoutSubItem sources = menu.Items.OfType<FAMenuFlyoutSubItem>().Single();
-            OpenSubMenu(sources);
+            await OpenSubMenuAsync(sources);
             FAToggleMenuFlyoutItem selected = Item(sources, "3: Text mask");
             Assert.That(selected.IsChecked, Is.True, "the saved source remains available below the target");
             HeadlessTestHelpers.Click(selected, move: true);
             Assert.That(target.MatteMode.Value, Is.EqualTo(MatteMode.Alpha));
-            menu = OpenMatteMenu(element);
+            menu = await OpenMatteMenuAsync(element);
             HeadlessTestHelpers.Click(Item(menu, Strings.MatteInvertedAlpha), move: true);
             Assert.That(target.MatteMode.Value, Is.EqualTo(MatteMode.InvertedAlpha));
 
-            menu = OpenMatteMenu(element);
+            menu = await OpenMatteMenuAsync(element);
             sources = menu.Items.OfType<FAMenuFlyoutSubItem>().Single();
-            OpenSubMenu(sources);
+            await OpenSubMenuAsync(sources);
             int before = editor.HistoryManager.UndoCount;
             HeadlessTestHelpers.Click(Item(sources, StatusStrings.None), move: true);
             Assert.That(target.MatteSourceZIndex.Value, Is.Null);
@@ -297,9 +297,9 @@ public sealed class TrackMatteEditorTests
         {
             window.Show();
             HeadlessTestHelpers.Render(5);
-            FAMenuFlyoutSubItem menu = OpenMatteMenu(FindElement(view, target));
+            FAMenuFlyoutSubItem menu = await OpenMatteMenuAsync(FindElement(view, target));
             FAMenuFlyoutSubItem sources = menu.Items.OfType<FAMenuFlyoutSubItem>().Single();
-            OpenSubMenu(sources);
+            await OpenSubMenuAsync(sources);
             Assert.That(sources.Items.OfType<FAToggleMenuFlyoutItem>().Select(item => item.Text),
                 Is.EqualTo(new[] { Strings.MatteSourceAbove, Strings.MatteSourceBelow, StatusStrings.None, "0", "3" }));
             HeadlessCapture.SaveIfRequested(Item(sources, "3"), "track-matte", "sources-both-sides");
@@ -362,25 +362,31 @@ public sealed class TrackMatteEditorTests
     private static FAToggleMenuFlyoutItem Item(FAMenuFlyoutSubItem menu, string text)
         => menu.Items.OfType<FAToggleMenuFlyoutItem>().Single(item => item.Text == text);
 
-    private static FAMenuFlyoutSubItem OpenMatteMenu(ElementView element)
+    private static async Task<FAMenuFlyoutSubItem> OpenMatteMenuAsync(ElementView element)
     {
         HeadlessTestHelpers.Render();
         // Click near the start so the element is reachable even in a narrow timeline viewport.
         HeadlessTestHelpers.Click(element, new Point(24, element.Bounds.Height / 2), MouseButton.Right, move: true);
         Assert.That(Flyout(element).IsOpen, Is.True);
         FAMenuFlyoutSubItem menu = element.FindControl<FAMenuFlyoutSubItem>("trackMatteMenu")!;
-        OpenSubMenu(menu);
+        await OpenSubMenuAsync(menu);
         return menu;
     }
 
-    private static void OpenSubMenu(FAMenuFlyoutSubItem menu)
+    private static async Task OpenSubMenuAsync(FAMenuFlyoutSubItem menu)
     {
         Assert.That(menu.Focus(), Is.True);
         TopLevel popup = TopLevel.GetTopLevel(menu)!;
         popup.KeyPress(Key.Right, RawInputModifiers.None, PhysicalKey.None, null);
         popup.KeyRelease(Key.Right, RawInputModifiers.None, PhysicalKey.None, null);
-        HeadlessTestHelpers.Render(3);
-        Assert.That(menu.Items.OfType<Control>().First().Bounds.Height, Is.GreaterThan(0));
+        // The submenu lays out its items on a later dispatcher pass, which a loaded CI runner can push past a fixed
+        // number of frames (seen in the merge queue of #4821), so render until the first item has a size.
+        Control first = menu.Items.OfType<Control>().First();
+        await HeadlessTestHelpers.WaitUntilAsync(() =>
+        {
+            HeadlessTestHelpers.Render();
+            return first.Bounds.Height > 0;
+        }, TimeSpan.FromSeconds(5), "The track matte submenu did not lay out its items.");
     }
 
     private static async Task<(EditViewModel, TimelineTabViewModel, Element, Element)> Open()
