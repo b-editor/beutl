@@ -229,8 +229,14 @@ public static class AgentUiSurfaceValidator
                     }
                     if (string.IsNullOrWhiteSpace(item.Label))
                         errors.Add($"{path}.items[{i}].label must not be empty.");
+                    else if (item.Label.Length > AgentUiSurfaceLimits.MaxTitleLength)
+                        errors.Add($"{path}.items[{i}].label exceeds {AgentUiSurfaceLimits.MaxTitleLength} characters.");
                     if (string.IsNullOrWhiteSpace(item.Value))
                         errors.Add($"{path}.items[{i}].value must not be empty.");
+                    else if (item.Value.Length > AgentUiSurfaceLimits.MaxTextLength)
+                        errors.Add($"{path}.items[{i}].value exceeds {AgentUiSurfaceLimits.MaxTextLength} characters.");
+                    if (item.Detail is { Length: > AgentUiSurfaceLimits.MaxTextLength })
+                        errors.Add($"{path}.items[{i}].detail exceeds {AgentUiSurfaceLimits.MaxTextLength} characters.");
                 }
                 break;
 
@@ -261,6 +267,12 @@ public static class AgentUiSurfaceValidator
                     }
                     if (string.IsNullOrWhiteSpace(item.Title))
                         errors.Add($"{path}.items[{i}].title must not be empty.");
+                    else if (item.Title.Length > AgentUiSurfaceLimits.MaxTitleLength)
+                        errors.Add($"{path}.items[{i}].title exceeds {AgentUiSurfaceLimits.MaxTitleLength} characters.");
+                    if (item.Detail is { Length: > AgentUiSurfaceLimits.MaxTextLength })
+                        errors.Add($"{path}.items[{i}].detail exceeds {AgentUiSurfaceLimits.MaxTextLength} characters.");
+                    if (item.Badge is { Length: > AgentUiSurfaceLimits.MaxTitleLength })
+                        errors.Add($"{path}.items[{i}].badge exceeds {AgentUiSurfaceLimits.MaxTitleLength} characters.");
                     if (item.Action is { } itemAction)
                         ValidateAction(itemAction, $"{path}.items[{i}].action", state, errors);
                 }
@@ -378,7 +390,9 @@ public static class AgentUiSurfaceCodec
             surface = candidate;
             return true;
         }
-        catch (JsonException)
+        // A node or action without its "kind"/"type" discriminator targets an abstract record, which
+        // System.Text.Json rejects with NotSupportedException rather than JsonException.
+        catch (Exception ex) when (ex is JsonException or NotSupportedException)
         {
             return false;
         }

@@ -48,7 +48,8 @@ public sealed class AgentHostUiTools : ToolBase
             {
                 parsedBody = AgentUiSurfaceCodec.DeserializeNode(body);
             }
-            catch (JsonException ex)
+            // A node without "kind" throws NotSupportedException (abstract target), not JsonException.
+            catch (Exception ex) when (ex is JsonException or NotSupportedException)
             {
                 throw Invalid($"Invalid body node JSON: {ex.Message}", nameof(body),
                     "Provide a node object with a supported \"kind\" (stack, text, metrics, callout, actionList, divider).");
@@ -70,7 +71,7 @@ public sealed class AgentHostUiTools : ToolBase
                 {
                     parsedActions = AgentUiSurfaceCodec.DeserializeActions(actionsElement);
                 }
-                catch (JsonException ex)
+                catch (Exception ex) when (ex is JsonException or NotSupportedException)
                 {
                     throw Invalid($"Invalid actions JSON: {ex.Message}", nameof(actions),
                         "Provide action objects with \"type\" set to navigate, sendPrompt, or copy.");

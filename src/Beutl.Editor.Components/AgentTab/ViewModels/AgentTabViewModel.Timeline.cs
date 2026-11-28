@@ -209,9 +209,14 @@ internal sealed partial class AgentTabViewModel
                     _editor.GetService<INotificationService>()?.ShowWarning(AgentStrings.Title, AgentStrings.SurfaceActionUnavailable);
                     return;
                 }
-                bool draftWasEmpty = string.IsNullOrWhiteSpace(Prompt) && _attachments.Count == 0;
+                // Never overwrite something the user is composing; they decide what happens to it.
+                if (!string.IsNullOrWhiteSpace(Prompt) || _attachments.Count > 0)
+                {
+                    _editor.GetService<INotificationService>()?.ShowWarning(AgentStrings.Title, AgentStrings.SurfaceActionDraftInUse);
+                    return;
+                }
                 Prompt = prompt.Prompt;
-                if (draftWasEmpty && CanSend)
+                if (CanSend)
                     await SendAsync();
                 break;
         }

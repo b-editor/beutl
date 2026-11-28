@@ -783,4 +783,7 @@
   <data name="SurfaceActionUnavailable" xml:space="preserve">
     <value>この操作は現在実行できません。</value>
   </data>
+  <data name="SurfaceActionDraftInUse" xml:space="preserve">
+    <value>この操作を使う前に、入力中の下書きを送信するか消去してください。</value>
+  </data>
 </root>

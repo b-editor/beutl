@@ -122,4 +122,49 @@ public sealed class AgentUiSurfaceTests
         Assert.That(AgentUiSurfaceValidator.Validate(wideSurface),
             Has.Some.Contains("maximum of"));
     }
+
+    [TestCase("""{"surfaceId":"s","title":"T","body":{}}""")]
+    [TestCase("""{"surfaceId":"s","title":"T","body":{"kind":"text","text":"Body"},"actions":[{"label":"Go"}]}""")]
+    public void TryDeserializeReturnsFalseForMissingDiscriminators(string json)
+    {
+        Assert.That(AgentUiSurfaceCodec.TryDeserialize(json, out AgentUiSurface? surface), Is.False);
+        Assert.That(surface, Is.Null);
+        Assert.That(AgentUiSurfaceCodec.TryParseFromToolOutput(json, out _), Is.False);
+    }
+
+    [Test]
+    public void ValidatorLimitsMetricAndActionListText()
+    {
+        string longTitle = new('t', AgentUiSurfaceLimits.MaxTitleLength + 1);
+        string longText = new('x', AgentUiSurfaceLimits.MaxTextLength + 1);
+        var surface = new AgentUiSurface(
+            "long-text",
+            "Long text",
+            new AgentUiStackNode(
+            [
+                new AgentUiMetricListNode([new AgentUiMetricItem(longTitle, longText, longText)]),
+                new AgentUiActionListNode([new AgentUiActionListItem(longTitle, longText, longTitle)])
+            ]));
+
+        IReadOnlyList<string> errors = AgentUiSurfaceValidator.Validate(surface);
+        Assert.Multiple(() =>
+        {
+            Assert.That(errors, Has.Some.Contains("body.children[0].items[0].label exceeds"));
+            Assert.That(errors, Has.Some.Contains("body.children[0].items[0].value exceeds"));
+            Assert.That(errors, Has.Some.Contains("body.children[0].items[0].detail exceeds"));
+            Assert.That(errors, Has.Some.Contains("body.children[1].items[0].title exceeds"));
+            Assert.That(errors, Has.Some.Contains("body.children[1].items[0].detail exceeds"));
+            Assert.That(errors, Has.Some.Contains("body.children[1].items[0].badge exceeds"));
+        });
+
+        var shortSurface = new AgentUiSurface(
+            "short-text",
+            "Short text",
+            new AgentUiStackNode(
+            [
+                new AgentUiMetricListNode([new AgentUiMetricItem("Clips", "12")]),
+                new AgentUiActionListNode([new AgentUiActionListItem("Opening title")])
+            ]));
+        Assert.That(AgentUiSurfaceValidator.Validate(shortSurface), Is.Empty);
+    }
 }

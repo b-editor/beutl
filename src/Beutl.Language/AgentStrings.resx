@@ -783,4 +783,7 @@
   <data name="SurfaceActionUnavailable" xml:space="preserve">
     <value>This action is not currently available.</value>
   </data>
+  <data name="SurfaceActionDraftInUse" xml:space="preserve">
+    <value>Send or clear your current draft before using this action.</value>
+  </data>
 </root>

@@ -532,4 +532,40 @@
   <data name="LinkUnavailable" xml:space="preserve">
     <value>找不到或无法打开链接目标。</value>
   </data>
+  <data name="SurfaceSubtitlesTitle" xml:space="preserve">
+    <value>字幕</value>
+  </data>
+  <data name="SurfaceSubtitlesCount" xml:space="preserve">
+    <value>{0} 条</value>
+  </data>
+  <data name="SurfaceSubtitlesEmpty" xml:space="preserve">
+    <value>在检查的图层中未找到字幕。</value>
+  </data>
+  <data name="SurfaceGapsTitle" xml:space="preserve">
+    <value>时间线间隙</value>
+  </data>
+  <data name="SurfaceGapsCountLabel" xml:space="preserve">
+    <value>间隙数</value>
+  </data>
+  <data name="SurfaceGapsTotalLabel" xml:space="preserve">
+    <value>总时长</value>
+  </data>
+  <data name="SurfaceGapsEmpty" xml:space="preserve">
+    <value>在检查的图层中未找到间隙。</value>
+  </data>
+  <data name="SurfaceLayer" xml:space="preserve">
+    <value>图层 {0}</value>
+  </data>
+  <data name="SurfaceJump" xml:space="preserve">
+    <value>跳转</value>
+  </data>
+  <data name="SurfaceMoreItems" xml:space="preserve">
+    <value>另有 {0} 项</value>
+  </data>
+  <data name="SurfaceActionUnavailable" xml:space="preserve">
+    <value>当前无法执行此操作。</value>
+  </data>
+  <data name="SurfaceActionDraftInUse" xml:space="preserve">
+    <value>使用此操作前，请先发送或清除当前草稿。</value>
+  </data>
 </root>

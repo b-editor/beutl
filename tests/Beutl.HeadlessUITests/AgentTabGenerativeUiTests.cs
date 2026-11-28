@@ -256,4 +256,35 @@ public sealed class AgentTabGenerativeUiTests
             Assert.That(restored.Items.OfType<AgentToolItem>().Single(t => t.ToolName == "find_gaps").HasRichSurface, Is.True);
         });
     }
+
+    [AvaloniaTest]
+    public void Present_ui_inside_a_subagent_keeps_its_card_inline()
+    {
+        var threadId = Guid.NewGuid();
+        var turnId = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        var surface = new AgentUiSurface("nested", "Nested summary", new AgentUiTextNode("From a subagent."));
+        string envelope = JsonSerializer.Serialize(new
+        {
+            isSuccess = true,
+            value = new { uiVersion = 1, surface = AgentUiSurfaceCodec.ToJsonElement(surface) }
+        });
+
+        var timeline = new AgentThreadTimeline();
+        timeline.Restore(
+        [
+            new AgentToolCallStarted(threadId, turnId, now, "task", "Task"),
+            new AgentToolCallStarted(threadId, turnId, now, "child", "mcp__beutl__present_ui", "beutl", ParentToolCallId: "task"),
+            new AgentToolCallCompleted(threadId, turnId, now, "child", AgentToolStatus.Completed,
+                [new AgentToolOutput("text", envelope)], ParentToolCallId: "task")
+        ]);
+
+        AgentToolItem parent = timeline.Items.OfType<AgentToolItem>().Single(tool => tool.ToolName == "Task");
+        AgentToolItem child = parent.Children.OfType<AgentToolItem>().Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(timeline.Items.OfType<AgentSurfaceItem>(), Is.Empty);
+            Assert.That(child.RichSurface?.Title, Is.EqualTo("Nested summary"));
+        });
+    }
 }
