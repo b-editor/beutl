@@ -19,18 +19,6 @@ public partial class ProjectListView : UserControl
         => (TopLevel.GetTopLevel(this)?.DataContext as MainViewModel)?.AppServices.GetService<INotificationService>()
            ?? Beutl.Controls.ControlNotifications.GetOrDefault(this);
 
-    private void Collapse_Click(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is ProjectListViewModel viewModel)
-            viewModel.IsExpanded.Value = false;
-    }
-
-    private void Expand_Click(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is ProjectListViewModel viewModel)
-            viewModel.IsExpanded.Value = true;
-    }
-
     private async void CreateNewProject_Click(object? sender, RoutedEventArgs e)
     {
         await RunAsync(viewModel => viewModel.CreateNewProjectAsync());

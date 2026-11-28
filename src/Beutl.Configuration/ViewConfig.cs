@@ -50,7 +50,7 @@ public sealed partial class ViewConfig : ConfigurationBase
 
     public IProperty<RecentProjectsLayout> RecentProjectsLayout { get; } = Property.CreateValue(Configuration.RecentProjectsLayout.Grid);
 
-    // Whether the project list beside the editor is open rather than collapsed to a narrow strip.
+    // Whether the project list beside the editor is open; closed, the editor area takes the whole width.
     public IProperty<bool> IsProjectListExpanded { get; } = Property.CreateValue(true);
 
     // macOS only: whether context menus and context flyouts appear as native menus.

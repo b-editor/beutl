@@ -49,6 +49,30 @@
             <StackPanel Grid.Column="2"
                         Orientation="Horizontal"
                         Spacing="8">
+                <!-- Opens and closes the project list beside the editor area. -->
+                <Button x:Name="ProjectListToggle"
+                        Classes.expanded="{Binding ProjectList.IsExpanded.Value}"
+                        Click="ProjectListToggle_Click"
+                        Theme="{StaticResource TitleBarButtonStyle}"
+                        WindowDecorationProperties.ElementRole="User">
+                    <Button.Styles>
+                        <Style Selector="Button#ProjectListToggle">
+                            <Setter Property="ToolTip.Tip" Value="{x:Static lang:Strings.ProjectList_Expand}" />
+                            <Setter Property="AutomationProperties.Name" Value="{x:Static lang:Strings.ProjectList_Expand}" />
+                        </Style>
+                        <Style Selector="Button#ProjectListToggle.expanded">
+                            <Setter Property="ToolTip.Tip" Value="{x:Static lang:Strings.ProjectList_Collapse}" />
+                            <Setter Property="AutomationProperties.Name" Value="{x:Static lang:Strings.ProjectList_Collapse}" />
+                        </Style>
+                        <Style Selector="Button#ProjectListToggle > icons|FluentIcon">
+                            <Setter Property="Icon" Value="PanelLeftExpand" />
+                        </Style>
+                        <Style Selector="Button#ProjectListToggle.expanded > icons|FluentIcon">
+                            <Setter Property="Icon" Value="PanelLeftContract" />
+                        </Style>
+                    </Button.Styles>
+                    <icons:FluentIcon />
+                </Button>
                 <views:TitleBreadcrumbBar Name="TitleBreadcrumbBar"
                                           Margin="8,0,0,0"
                                           MinWidth="0"

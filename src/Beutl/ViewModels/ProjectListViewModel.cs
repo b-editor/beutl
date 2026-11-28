@@ -96,7 +96,7 @@ public sealed class ProjectListViewModel : IDisposable
     // The entry of the project the editor shows, or the one just selected while it is being shown.
     public ReactivePropertySlim<RecentProjectItem?> SelectedItem { get; }
 
-    // Whether the pane is open. Collapsing it only narrows the pane; it is kept across runs.
+    // Whether the pane is open. Closed, it takes no room at all; the state is kept across runs.
     public ReactiveProperty<bool> IsExpanded { get; }
 
     public ReadOnlyReactivePropertySlim<bool> ShowsStartScreen { get; }

@@ -1,10 +1,12 @@
 ﻿using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Beutl.Configuration;
 using Beutl.Controls.Styling.Themes;
+using Beutl.Language;
 using Beutl.Services;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
@@ -300,7 +302,7 @@ public class ProjectListTests
     }
 
     [AvaloniaTest]
-    public async Task The_pane_collapses_and_expands_and_keeps_its_state_in_the_settings()
+    public async Task The_title_bar_toggle_opens_and_closes_the_pane_and_keeps_its_state_in_the_settings()
     {
         await CreateClosedProjectAsync("collapse");
         ViewConfig.IsProjectListExpanded.Value = true;
@@ -312,41 +314,67 @@ public class ProjectListTests
             window.Content = view;
             HeadlessTestHelpers.Render();
             ProjectListView pane = view.GetVisualDescendants().OfType<ProjectListView>().Single();
-            Control expanded = pane.FindControl<Control>("expandedPane")!;
-            Control strip = pane.FindControl<Control>("collapsedStrip")!;
+            Button toggle = view.FindControl<Button>("ProjectListToggle")!;
             EditorHostFallback fallback = view.GetVisualDescendants().OfType<EditorHostFallback>().Single();
             Assert.Multiple(() =>
             {
-                Assert.That(expanded.IsEffectivelyVisible, Is.True);
-                Assert.That(strip.IsVisible, Is.False);
+                Assert.That(pane.FindControl<Control>("pane")!.IsEffectivelyVisible, Is.True);
                 Assert.That(pane.Bounds.Width, Is.EqualTo(257), "256 for the list and 1 for its divider.");
-                Assert.That(fallback.TranslatePoint(default, view)!.Value.X, Is.EqualTo(pane.Bounds.Width));
+                Assert.That(fallback.TranslatePoint(default, view)!.Value.X, Is.EqualTo(257));
                 Assert.That(pane.FindControl<ListBox>("projectList")!.ItemCount, Is.EqualTo(1));
+                Assert.That(ToolTip.GetTip(toggle), Is.EqualTo(Strings.ProjectList_Collapse));
+                Assert.That(AutomationProperties.GetName(toggle), Is.EqualTo(Strings.ProjectList_Collapse));
             });
 
-            HeadlessTestHelpers.Click(pane.FindControl<Button>("collapseButton")!);
+            HeadlessTestHelpers.Click(toggle);
             HeadlessTestHelpers.Render();
             Assert.Multiple(() =>
             {
                 Assert.That(ViewConfig.IsProjectListExpanded.Value, Is.False, "The state is kept in the settings.");
-                Assert.That(expanded.IsVisible, Is.False);
-                Assert.That(strip.IsEffectivelyVisible, Is.True);
-                Assert.That(pane.Bounds.Width, Is.EqualTo(49));
-                Assert.That(fallback.TranslatePoint(default, view)!.Value.X, Is.EqualTo(49));
+                Assert.That(pane.FindControl<Control>("pane")!.IsVisible, Is.False, "Closed, the pane shows nothing.");
+                Assert.That(pane.Bounds.Width, Is.Zero);
+                Assert.That(fallback.TranslatePoint(default, view)!.Value.X, Is.Zero, "The editor area takes the whole width.");
+                Assert.That(fallback.Bounds.Width, Is.EqualTo(1200));
+                Assert.That(ToolTip.GetTip(toggle), Is.EqualTo(Strings.ProjectList_Expand));
+                Assert.That(AutomationProperties.GetName(toggle), Is.EqualTo(Strings.ProjectList_Expand));
             });
 
-            HeadlessTestHelpers.Click(pane.FindControl<Button>("expandButton")!);
+            HeadlessTestHelpers.Click(toggle);
             HeadlessTestHelpers.Render();
             Assert.Multiple(() =>
             {
                 Assert.That(ViewConfig.IsProjectListExpanded.Value, Is.True);
-                Assert.That(expanded.IsEffectivelyVisible, Is.True);
+                Assert.That(pane.Bounds.Width, Is.EqualTo(257));
             });
+        }
+        finally
+        {
+            view.DataContext = null;
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
 
-            // A setting read at startup opens the pane the way it was left.
-            ViewConfig.IsProjectListExpanded.Value = false;
+    [AvaloniaTest]
+    public async Task A_closed_pane_stays_closed_in_a_new_window()
+    {
+        await CreateClosedProjectAsync("closed-at-start");
+        // As read from the settings at startup.
+        ViewConfig.IsProjectListExpanded.Value = false;
+        var view = new MainView { DataContext = TestShell.MainViewModel };
+        var window = new Window { Width = 1200, Height = 700 };
+        try
+        {
+            window.Show();
+            window.Content = view;
             HeadlessTestHelpers.Render();
-            Assert.That(strip.IsEffectivelyVisible, Is.True);
+            ProjectListView pane = view.GetVisualDescendants().OfType<ProjectListView>().Single();
+            EditorHostFallback fallback = view.GetVisualDescendants().OfType<EditorHostFallback>().Single();
+            Assert.Multiple(() =>
+            {
+                Assert.That(pane.Bounds.Width, Is.Zero);
+                Assert.That(fallback.Bounds.Width, Is.EqualTo(1200));
+            });
         }
         finally
         {
@@ -444,12 +472,16 @@ public class ProjectListTests
 
             ViewConfig.IsProjectListExpanded.Value = false;
             HeadlessTestHelpers.Render(5);
-            ThemeCaptureTests.Capture(window, $"project-list-collapsed-{theme}.png");
+            ThemeCaptureTests.Capture(window, $"project-list-closed-{theme}.png");
 
             ViewConfig.IsProjectListExpanded.Value = true;
             window.Width = 640;
             HeadlessTestHelpers.Render(5);
             ThemeCaptureTests.Capture(window, $"project-list-narrow-{theme}.png");
+
+            ViewConfig.IsProjectListExpanded.Value = false;
+            HeadlessTestHelpers.Render(5);
+            ThemeCaptureTests.Capture(window, $"project-list-narrow-closed-{theme}.png");
         }
         finally
         {
