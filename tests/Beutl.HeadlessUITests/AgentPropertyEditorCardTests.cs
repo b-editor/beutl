@@ -167,6 +167,25 @@ public sealed class AgentPropertyEditorCardTests
         finally
         {
             reopenedWindow.Close();
+            HeadlessTestHelpers.Settle();
+        }
+
+        // A card first shown after the clip was deleted has no object to watch; undoing the deletion still brings it back.
+        scene.RemoveChild(clip);
+        editor.HistoryManager.Commit("delete clip while hidden");
+        var late = new AgentTabView { DataContext = model };
+        var lateWindow = AgentTabViewTests.CreateDockWindow(late, ThemeVariant.Dark, 420, 900);
+        try
+        {
+            lateWindow.Show();
+            await WaitForCardAsync(late, live: 0);
+            Assert.That(editor.HistoryManager.Undo(), Is.True);
+            AgentPropertyEditorCard card = await WaitForCardAsync(late, live: 2);
+            Assert.That(card.LiveEditors[0].Object, Is.SameAs(shape));
+        }
+        finally
+        {
+            lateWindow.Close();
             editorWindow.Close();
             HeadlessTestHelpers.Settle();
         }

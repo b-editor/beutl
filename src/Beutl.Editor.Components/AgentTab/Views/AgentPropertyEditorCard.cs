@@ -26,6 +26,8 @@ internal sealed class AgentPropertyEditorCard : Border
     private readonly List<IHierarchical> _watched = [];
     // The object each target last resolved to, so that undoing its removal brings the editor back.
     private readonly IHierarchical?[] _lastKnown;
+    // Watches the scene history while a target has no object to watch, so restoring that object brings its editor back.
+    private IDisposable? _historyWatch;
     private bool _rebindPending;
 
     public AgentPropertyEditorCard(AgentUiPropertyEditorNode node, Action<AgentUiAction, Control> invokeAction)
@@ -61,6 +63,7 @@ internal sealed class AgentPropertyEditorCard : Border
     {
         Release();
         _rows.Children.Clear();
+        var unwatched = new List<AgentUiPropertyTarget>();
         for (int i = 0; i < _node.Targets.Count; i++)
         {
             AgentUiPropertyTarget target = _node.Targets[i];
@@ -69,6 +72,8 @@ internal sealed class AgentPropertyEditorCard : Border
             {
                 if (_lastKnown[i] is { } removed)
                     Watch(removed, attached: true);
+                else
+                    unwatched.Add(target);
                 _rows.Children.Add(CreateUnavailableRow(target));
                 continue;
             }
@@ -80,6 +85,17 @@ internal sealed class AgentPropertyEditorCard : Border
                 Watch(hierarchical, attached: false);
             }
             _rows.Children.Add(CreateLiveRow(target, editor));
+        }
+
+        // Rebuilding on every history change would recreate the live editors while they are being dragged, so the rows are
+        // rebuilt only once one of these targets can be found again.
+        if (unwatched.Count > 0 && owner?.SceneHistoryChanged is { } historyChanged)
+        {
+            _historyWatch = historyChanged.Subscribe(_ => Dispatcher.UIThread.Post(() =>
+            {
+                if (this.IsAttachedToVisualTree() && FindOwner() is { } current && unwatched.Any(current.CanResolveLiveTarget))
+                    ScheduleRebuild();
+            }, DispatcherPriority.Background));
         }
     }
 
@@ -94,6 +110,8 @@ internal sealed class AgentPropertyEditorCard : Border
 
     private void Release()
     {
+        _historyWatch?.Dispose();
+        _historyWatch = null;
         foreach (IHierarchical item in _watched)
         {
             item.AttachedToHierarchy -= OnHierarchyChanged;
@@ -106,7 +124,9 @@ internal sealed class AgentPropertyEditorCard : Border
     }
 
     // A removal or its undo can be part of a larger change, so the rows are built again once it has finished.
-    private void OnHierarchyChanged(object? sender, HierarchyAttachmentEventArgs e)
+    private void OnHierarchyChanged(object? sender, HierarchyAttachmentEventArgs e) => ScheduleRebuild();
+
+    private void ScheduleRebuild()
     {
         if (_rebindPending) return;
         _rebindPending = true;
