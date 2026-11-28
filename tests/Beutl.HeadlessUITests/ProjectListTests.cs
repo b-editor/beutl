@@ -45,6 +45,8 @@ public class ProjectListTests
         await TestReset.ResetShellAsync();
         _savedRecentProjects = [.. ViewConfig.RecentProjects];
         _savedExpanded = ViewConfig.IsProjectListExpanded.Value;
+        // The list starts closed by default; these tests drive it open unless they test the closed state.
+        ViewConfig.IsProjectListExpanded.Value = true;
         _oldAutoCommitOnClose = TestShell.Configuration.VersionControlConfig.AutoCommitOnClose.Value;
         TestShell.Configuration.VersionControlConfig.AutoCommitOnClose.Value = false;
         ViewConfig.RecentProjects.Clear();
