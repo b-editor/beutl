@@ -2,6 +2,7 @@
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
+using Beutl.Controls;
 using Beutl.Editor.Components.FileBrowserTab.Services;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Services;
@@ -15,6 +16,7 @@ namespace Beutl.Views;
 public partial class ProjectListView : UserControl
 {
     private ProjectListViewModel? _viewModel;
+    private IDisposable? _expandedSubscription;
 
     public ProjectListView()
     {
@@ -25,14 +27,66 @@ public partial class ProjectListView : UserControl
     // Tests stand in for the file manager here.
     internal Func<ProcessStartInfo, Task<bool>> LaunchFileManagerAsync { get; set; } = FileManagerLauncher.LaunchAsync;
 
+    // How long a full open or close takes. Tests lengthen it to look at the pane part-way.
+    internal TimeSpan ExpandDuration { get; set; } = UiMotion.Normal;
+
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
         if (_viewModel is not null)
             _viewModel.HostedRepositorySelected -= OnHostedRepositorySelected;
+        _expandedSubscription?.Dispose();
+        _expandedSubscription = null;
         _viewModel = DataContext as ProjectListViewModel;
         if (_viewModel is not null)
+        {
             _viewModel.HostedRepositorySelected += OnHostedRepositorySelected;
+            // The state the pane comes with, read from the settings, shows at once; only a toggle afterwards moves.
+            bool initial = true;
+            _expandedSubscription = _viewModel.IsExpanded.Subscribe(expanded =>
+            {
+                SetExpanded(expanded, animate: !initial);
+                initial = false;
+            });
+        }
+        else
+        {
+            SetExpanded(false, animate: false);
+        }
+    }
+
+    // Opens or closes the pane. Its width moves between none and the list's so the editor beside it follows, starting
+    // from where it is, so a toggle part-way turns it back without a jump. Settled, the width is the list's own again,
+    // and a closed pane is hidden: it takes no width, is not hit, and is out of the tab order.
+    private void SetExpanded(bool expanded, bool animate)
+    {
+        double full = paneContent.Width + pane.BorderThickness.Right;
+        bool moving = pane.IsSet(WidthProperty);
+        if (!animate || TopLevel.GetTopLevel(this) is null || (!moving && pane.IsVisible == expanded))
+        {
+            UiMotion.Cancel(pane);
+            Settle(expanded);
+            return;
+        }
+
+        double from = !pane.IsVisible ? 0 : moving ? pane.Width : full;
+        double to = expanded ? full : 0;
+        pane.Width = from;
+        pane.IsVisible = true;
+        // Closing, it no longer takes the pointer; the editor gets it back as soon as the pane starts to leave.
+        pane.IsHitTestVisible = expanded;
+        UiMotion.Run(
+            pane,
+            ExpandDuration * (Math.Abs(to - from) / full),
+            progress => pane.Width = from + ((to - from) * progress),
+            () => Settle(expanded));
+    }
+
+    private void Settle(bool expanded)
+    {
+        pane.ClearValue(WidthProperty);
+        pane.IsVisible = expanded;
+        pane.IsHitTestVisible = true;
     }
 
     // Selecting a hosted repository opens it the way the start screen does: cloning it first.
