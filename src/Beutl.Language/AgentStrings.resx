@@ -789,6 +789,33 @@
   <data name="SurfacePropertyUnavailable" xml:space="preserve">
     <value>Can't be edited here. The object was deleted or is in another scene.</value>
   </data>
+  <data name="SurfaceOptionApply" xml:space="preserve">
+    <value>Apply</value>
+  </data>
+  <data name="SurfaceOptionApplied" xml:space="preserve">
+    <value>Applied</value>
+  </data>
+  <data name="SurfaceOptionChosen" xml:space="preserve">
+    <value>Chosen</value>
+  </data>
+  <data name="SurfaceOptionPrompt" xml:space="preserve">
+    <value>Apply option “{0}” (id: {1}) from “{2}”.</value>
+  </data>
+  <data name="SurfaceImageUnavailable" xml:space="preserve">
+    <value>Preview unavailable</value>
+  </data>
+  <data name="SurfaceCompareBefore" xml:space="preserve">
+    <value>Before</value>
+  </data>
+  <data name="SurfaceCompareAfter" xml:space="preserve">
+    <value>After</value>
+  </data>
+  <data name="SurfaceCompareSideBySide" xml:space="preserve">
+    <value>Side by side</value>
+  </data>
+  <data name="SurfaceCompareDivider" xml:space="preserve">
+    <value>Comparison divider. Drag it or use the arrow keys.</value>
+  </data>
   <data name="SurfaceUnavailableTitle" xml:space="preserve">
     <value>Card unavailable</value>
   </data>

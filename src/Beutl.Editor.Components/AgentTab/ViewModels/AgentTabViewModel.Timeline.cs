@@ -6,6 +6,7 @@ using Beutl.Editor.Components.AgentTab.GenerativeUi;
 using Beutl.Services;
 using FluentIcons.Common;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Beutl.Editor.Components.AgentTab.ViewModels;
 
@@ -188,9 +189,47 @@ internal sealed partial class AgentTabViewModel
         }
     }
 
-    internal async Task ExecuteSurfaceActionAsync(AgentUiAction action)
+    internal Task ExecuteSurfaceActionAsync(AgentUiAction action) => ExecuteSurfaceActionAsync(action, accepted: null);
+
+    // Applies an option of an optionGallery card: runs its action and, once the action is accepted, marks the option as
+    // chosen. A promoted card keeps the choice in the thread; a card inside a tool row keeps it while it is shown.
+    // Returns once the option is marked or refused, not when a turn its prompt started ends.
+    internal async Task<bool> ApplySurfaceOptionAsync(
+        AgentSurfaceItem? item, AgentUiSurfaceChoices choices, AgentUiOption option, AgentUiAction action)
     {
-        if (_disposed) return;
+        var marked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task<bool> run = ExecuteSurfaceActionAsync(action, async () =>
+        {
+            if (item is not null && _controller is { } controller && _timeline.Contains(item))
+                await controller.RecordSurfaceChoiceAsync(item, option.Id, _lifetime.Token);
+            else
+                choices.Choose(option.Id);
+            marked.TrySetResult();
+        });
+        if (await Task.WhenAny(marked.Task, run) == run)
+            return await run;
+
+        _ = ObserveAsync(run);
+        return true;
+
+        static async Task ObserveAsync(Task task)
+        {
+            try
+            {
+                await task;
+            }
+            catch (Exception ex) when (!Beutl.Utilities.ExceptionHelpers.ContainsFatalFailure(ex))
+            {
+                s_logger.LogWarning(ex, "Could not run the action of an applied agent Generative UI option.");
+            }
+        }
+    }
+
+    // Returns false when the action was refused. accepted runs after the checks pass and before the action itself, so a
+    // prompt that starts a turn does not hold back what accepted records.
+    private async Task<bool> ExecuteSurfaceActionAsync(AgentUiAction action, Func<Task>? accepted)
+    {
+        if (_disposed) return false;
         switch (action)
         {
             case AgentUiNavigateAction navigate:
@@ -199,27 +238,37 @@ internal sealed partial class AgentTabViewModel
                     || AgentMarkdownLink.Parse(uri) is not { } link)
                 {
                     _editor.GetService<INotificationService>()?.ShowWarning(AgentStrings.Title, AgentStrings.LinkUnavailable);
-                    return;
+                    return false;
                 }
+                if (accepted is not null)
+                    await accepted();
                 await OpenMarkdownLinkAsync(link);
-                break;
+                return true;
 
             case AgentUiPromptAction prompt:
                 if (!CanManage || string.IsNullOrWhiteSpace(prompt.Prompt))
                 {
                     _editor.GetService<INotificationService>()?.ShowWarning(AgentStrings.Title, AgentStrings.SurfaceActionUnavailable);
-                    return;
+                    return false;
                 }
                 // Never overwrite something the user is composing; they decide what happens to it.
                 if (!string.IsNullOrWhiteSpace(Prompt) || _attachments.Count > 0)
                 {
                     _editor.GetService<INotificationService>()?.ShowWarning(AgentStrings.Title, AgentStrings.SurfaceActionDraftInUse);
-                    return;
+                    return false;
                 }
+                // The composer takes the prompt before anything awaits, so text typed while the choice is saved, or a switch
+                // to another thread, is never overwritten; the prompt is sent only if it is still what the composer holds.
+                Guid? threadId = _selectedThread?.Id;
                 Prompt = prompt.Prompt;
-                if (CanSend)
+                if (accepted is not null)
+                    await accepted();
+                if (_selectedThread?.Id == threadId && Prompt == prompt.Prompt && CanSend)
                     await SendAsync();
-                break;
+                return true;
+
+            default:
+                return false;
         }
     }
 

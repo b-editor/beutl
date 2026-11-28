@@ -28,6 +28,11 @@ internal sealed class AgentToolItem : AgentTimelineItemViewModel, IDisposable
     public ObservableCollection<AgentTimelineItemViewModel> Children { get; } = [];
     public string ToolCallId { get; }
     internal AgentToolItem? Parent { get; set; }
+    // Where relative image paths in this tool's inline card resolve, like a promoted card's.
+    internal string? ProjectDirectory { get; init; }
+    // The options chosen in this tool's inline card while the thread is shown; they belong to the tool, not to a view
+    // that may be reused for another tool.
+    internal AgentUiSurfaceChoices SurfaceChoices { get; } = new();
     internal AgentToolGroupItem? Group { get; set; }
     public int ChildToolCount => Children.Count(item => item is AgentToolItem);
     public string ChildToolCountLabel => string.Format(CultureInfo.CurrentCulture, AgentStrings.SubagentToolCount, ChildToolCount);

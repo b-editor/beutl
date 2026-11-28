@@ -571,6 +571,33 @@
   <data name="SurfacePropertyUnavailable" xml:space="preserve">
     <value>No se puede editar aquí. El objeto se eliminó o está en otra escena.</value>
   </data>
+  <data name="SurfaceOptionApply" xml:space="preserve">
+    <value>Aplicar</value>
+  </data>
+  <data name="SurfaceOptionApplied" xml:space="preserve">
+    <value>Aplicada</value>
+  </data>
+  <data name="SurfaceOptionChosen" xml:space="preserve">
+    <value>Elegida</value>
+  </data>
+  <data name="SurfaceOptionPrompt" xml:space="preserve">
+    <value>Aplica la opción «{0}» (id: {1}) de «{2}».</value>
+  </data>
+  <data name="SurfaceImageUnavailable" xml:space="preserve">
+    <value>Vista previa no disponible</value>
+  </data>
+  <data name="SurfaceCompareBefore" xml:space="preserve">
+    <value>Antes</value>
+  </data>
+  <data name="SurfaceCompareAfter" xml:space="preserve">
+    <value>Después</value>
+  </data>
+  <data name="SurfaceCompareSideBySide" xml:space="preserve">
+    <value>En paralelo</value>
+  </data>
+  <data name="SurfaceCompareDivider" xml:space="preserve">
+    <value>Divisor de comparación. Arrástralo o usa las teclas de flecha.</value>
+  </data>
   <data name="SurfaceUnavailableTitle" xml:space="preserve">
     <value>Tarjeta no disponible</value>
   </data>

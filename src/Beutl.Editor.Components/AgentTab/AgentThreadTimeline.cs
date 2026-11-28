@@ -232,6 +232,11 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
                     _timeline.Add(item);
                 }
                 break;
+            case AgentUiSurfaceStateChanged state:
+                if (_surfaces.TryGetValue((state.SurfaceTurnId, state.ToolCallId), out var card)
+                    && card.Surface.SurfaceId == state.SurfaceId)
+                    card.Choices.Choose(state.SelectedOptionId);
+                break;
             case AgentTurnHistoryRecorded { TransactionCount: > 0 } history:
                 _timeline.Add(new AgentHistoryRecordItem(history));
                 break;
@@ -309,7 +314,10 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
         if (tool is null)
         {
             tool = new AgentToolItem(description ?? new AgentToolCallStarted(
-                entry.ThreadId, entry.TurnId, entry.Timestamp, toolCallId, AgentStrings.Tool));
+                entry.ThreadId, entry.TurnId, entry.Timestamp, toolCallId, AgentStrings.Tool))
+            {
+                ProjectDirectory = _projectDirectory
+            };
             if (_stopWorkTurn.HasValue && entry.TurnId == _stopWorkTurn)
                 tool.StopAction = _stopWork;
             _tools.Add(key, tool);
@@ -401,7 +409,7 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
             return;
         }
 
-        var item = new AgentSurfaceItem(completed.TurnId, completed.ToolCallId, tool.ToolName, match.Surface);
+        var item = new AgentSurfaceItem(completed.TurnId, completed.ToolCallId, tool.ToolName, match.Surface, _projectDirectory);
         _surfaces[key] = item;
         _timeline.Add(item);
     }

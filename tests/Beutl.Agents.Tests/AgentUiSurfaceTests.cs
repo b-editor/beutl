@@ -373,4 +373,170 @@ public sealed class AgentUiSurfaceTests
             Assert.That(AgentUiSurfaceCodec.TryReadPersisted(doc.RootElement, out _), Is.False);
         });
     }
+
+    private static AgentUiOption Option(string id, string? image = "/renders/option.png", AgentUiAction? action = null)
+        => new(id, $"Option {id}", image!, Action: action);
+
+    [Test]
+    public void OptionGalleryAndCompareNodesRoundTripThroughStrictAndPersistedPaths()
+    {
+        var surface = new AgentUiSurface(
+            "title-looks",
+            "Title card looks",
+            new AgentUiStackNode(
+            [
+                new AgentUiOptionGalleryNode(
+                [
+                    new AgentUiOption("warm", "Warm", "/renders/warm.png", "Orange glow", "A",
+                        new AgentUiPromptAction("Use warm", "Apply the warm title look.")),
+                    new AgentUiOption("cool", "Cool", "file:///renders/cool.png",
+                        Action: new AgentUiNavigateAction("Show", "beutl://time/2")),
+                    new AgentUiOption("mono", "Mono", "renders/mono.png")
+                ]),
+                new AgentUiCompareNode(
+                    new AgentUiCompareImage("/renders/before.png", "Original"),
+                    new AgentUiCompareImage("/renders/after.png"),
+                    AgentUiCompareMode.SideBySide)
+            ]));
+        Assert.That(AgentUiSurfaceValidator.Validate(surface), Is.Empty);
+
+        string json = AgentUiSurfaceCodec.Serialize(surface);
+        JsonArray children = JsonNode.Parse(json)!["body"]!["children"]!.AsArray();
+        Assert.Multiple(() =>
+        {
+            Assert.That(children[0]!["kind"]!.GetValue<string>(), Is.EqualTo("optionGallery"));
+            Assert.That(children[0]!["options"]![0]!.AsObject().Select(pair => pair.Key),
+                Is.EquivalentTo(new[] { "id", "title", "image", "detail", "badge", "action" }));
+            Assert.That(children[1]!["kind"]!.GetValue<string>(), Is.EqualTo("compare"));
+            Assert.That(children[1]!["mode"]!.GetValue<string>(), Is.EqualTo("sideBySide"));
+            Assert.That(children[1]!["after"]!.AsObject().Select(pair => pair.Key), Is.EquivalentTo(new[] { "image" }));
+        });
+
+        using var doc = JsonDocument.Parse(json);
+        Assert.That(AgentUiSurfaceCodec.TryDeserialize(json, out AgentUiSurface? strict), Is.True);
+        Assert.That(AgentUiSurfaceCodec.TryReadPersisted(doc.RootElement, out AgentUiSurface? persisted), Is.True);
+        string envelope = $$$"""{"isSuccess":true,"value":{"uiVersion":{{{AgentUiSurfaceLimits.CurrentSchemaVersion}}},"surface":{{{json}}}}}""";
+        Assert.That(AgentUiSurfaceCodec.TryParseFromToolOutput(envelope, out AgentUiSurface? fromTool), Is.True);
+        var expected = (AgentUiStackNode)surface.Body;
+        foreach (AgentUiSurface? restored in new[] { strict, persisted, fromTool })
+        {
+            var stack = (AgentUiStackNode)restored!.Body;
+            Assert.That(((AgentUiOptionGalleryNode)stack.Children[0]).Options,
+                Is.EqualTo(((AgentUiOptionGalleryNode)expected.Children[0]).Options));
+            Assert.That(stack.Children[1], Is.EqualTo(expected.Children[1]));
+        }
+
+        // An unversioned surface from before uiVersion existed reads the new kinds as well.
+        string unversioned = """{"surfaceId":"s","title":"T","body":{"kind":"compare","before":{"image":"/a.png"},"after":{"image":"/b.png"}}}""";
+        using var legacy = JsonDocument.Parse(unversioned);
+        Assert.That(AgentUiSurfaceCodec.TryReadPersisted(legacy.RootElement, out AgentUiSurface? legacySurface), Is.True);
+        Assert.That(((AgentUiCompareNode)legacySurface!.Body).Mode, Is.EqualTo(AgentUiCompareMode.Split));
+    }
+
+    [Test]
+    public void ValidatorRejectsMalformedOptionGalleries()
+    {
+        string longText = new('x', AgentUiSurfaceLimits.MaxTitleLength + 1);
+
+        IReadOnlyList<string> Errors(params AgentUiOption[] options)
+            => AgentUiSurfaceValidator.Validate(new AgentUiSurface("s", "T", new AgentUiOptionGalleryNode(options)));
+
+        AgentUiOption[] Options(int count) => Enumerable.Range(0, count).Select(i => Option($"o{i}")).ToArray();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Errors(Options(AgentUiSurfaceLimits.MinGalleryOptions)), Is.Empty);
+            Assert.That(Errors(Options(AgentUiSurfaceLimits.MaxGalleryOptions)), Is.Empty);
+            Assert.That(Errors(Options(AgentUiSurfaceLimits.MinGalleryOptions - 1)),
+                Has.Some.Contains($"options must contain at least {AgentUiSurfaceLimits.MinGalleryOptions} options"));
+            Assert.That(AgentUiSurfaceValidator.Validate(new AgentUiSurface("s", "T", new AgentUiOptionGalleryNode(null!))),
+                Has.Some.Contains("options must contain at least"));
+            Assert.That(Errors(Options(AgentUiSurfaceLimits.MaxGalleryOptions + 1)),
+                Has.Some.Contains($"options exceeds maximum of {AgentUiSurfaceLimits.MaxGalleryOptions}"));
+
+            Assert.That(Errors(Option("a"), Option("a")), Has.Some.Contains("options[1].id 'a' is used by another option"));
+            Assert.That(Errors(Option(" "), Option("b")), Has.Some.Contains("options[0].id must not be empty"));
+            Assert.That(Errors(Option(longText), Option("b")), Has.Some.Contains("options[0].id exceeds"));
+            Assert.That(Errors(Option("a") with { Title = "" }, Option("b")), Has.Some.Contains("options[0].title must not be empty"));
+            Assert.That(Errors(Option("a") with { Detail = new string('x', AgentUiSurfaceLimits.MaxTextLength + 1) }, Option("b")),
+                Has.Some.Contains("options[0].detail exceeds"));
+            Assert.That(Errors(Option("a"), null!), Has.Some.Contains("options[1] must not be null"));
+
+            // Every option needs a local image; the Agent tab never fetches remote or inline images.
+            Assert.That(Errors(Option("a", image: null), Option("b")), Has.Some.Contains("options[0].image must not be empty"));
+            Assert.That(Errors(Option("a", image: ""), Option("b")), Has.Some.Contains("options[0].image must not be empty"));
+            Assert.That(Errors(Option("a", image: "https://example.com/a.png"), Option("b")),
+                Has.Some.Contains("options[0].image must be a local image file path"));
+            Assert.That(Errors(Option("a", image: "data:image/png;base64,AAAA"), Option("b")),
+                Has.Some.Contains("options[0].image must be a local image file path"));
+            Assert.That(Errors(Option("a", image: @"C:\renders\a.png"), Option("b", image: "file:///renders/b.png")), Is.Empty);
+
+            Assert.That(Errors(Option("a", action: new AgentUiCopyAction("Copy", "x")), Option("b")),
+                Has.Some.Contains("options[0].action must be a navigate or sendPrompt action"));
+            Assert.That(Errors(Option("a", action: new AgentUiNavigateAction("Go", "https://example.com")), Option("b")),
+                Has.Some.Contains("options[0].action.uri"));
+        });
+
+        // Option ids are unique across the surface, so a stored choice names one option.
+        var twoGalleries = new AgentUiSurface("s", "T", new AgentUiStackNode(
+        [
+            new AgentUiOptionGalleryNode([Option("a"), Option("b")]),
+            new AgentUiOptionGalleryNode([Option("b"), Option("c")])
+        ]));
+        Assert.That(AgentUiSurfaceValidator.Validate(twoGalleries), Has.Some.Contains("children[1].options[0].id 'b'"));
+
+        string invalid = """{"surfaceId":"s","title":"T","version":1,"body":{"kind":"optionGallery","options":[{"id":"a","title":"A","image":"/a.png"}]}}""";
+        using var doc = JsonDocument.Parse(invalid);
+        Assert.Multiple(() =>
+        {
+            Assert.That(AgentUiSurfaceCodec.TryDeserialize(invalid, out _), Is.False);
+            Assert.That(AgentUiSurfaceCodec.TryReadPersisted(doc.RootElement, out _), Is.False);
+        });
+    }
+
+    [Test]
+    public void ValidatorRejectsMalformedCompareNodes()
+    {
+        IReadOnlyList<string> Errors(AgentUiCompareImage? before, AgentUiCompareImage? after)
+            => AgentUiSurfaceValidator.Validate(new AgentUiSurface("s", "T", new AgentUiCompareNode(before!, after!)));
+
+        var valid = new AgentUiCompareImage("/renders/a.png");
+        Assert.Multiple(() =>
+        {
+            Assert.That(Errors(valid, valid with { Label = "Graded" }), Is.Empty);
+            Assert.That(Errors(null, valid), Has.Some.Contains("body.before is required"));
+            Assert.That(Errors(valid, new AgentUiCompareImage("")), Has.Some.Contains("body.after.image must not be empty"));
+            Assert.That(Errors(valid, new AgentUiCompareImage("http://example.com/b.png")),
+                Has.Some.Contains("body.after.image must be a local image file path"));
+            Assert.That(Errors(valid with { Label = " " }, valid), Has.Some.Contains("body.before.label must not be blank"));
+            Assert.That(Errors(valid with { Label = new string('x', AgentUiSurfaceLimits.MaxTitleLength + 1) }, valid),
+                Has.Some.Contains("body.before.label exceeds"));
+        });
+    }
+
+    [Test]
+    public async Task SurfaceStateEventRoundTripsThroughTheThreadStore()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-ui-state-");
+        try
+        {
+            string project = Path.Combine(directory.FullName, "project.beutl");
+            var store = new AgentThreadStore(directory.FullName);
+            var thread = await store.CreateAsync(project, "claude", "Looks", AgentPermissionMode.Auto);
+            var surfaceTurn = Guid.NewGuid();
+            var entry = new AgentUiSurfaceStateChanged(thread.Id, null, DateTimeOffset.UtcNow, surfaceTurn, "toolu_1", "title-looks", "warm");
+
+            string json = JsonSerializer.Serialize<AgentTimelineEvent>(entry, AgentJson.Options);
+            Assert.That(JsonNode.Parse(json)!["type"]!.GetValue<string>(), Is.EqualTo("uiSurfaceStateChanged"));
+            Assert.That(JsonSerializer.Deserialize<AgentTimelineEvent>(json, AgentJson.Options), Is.EqualTo(entry));
+
+            await store.AppendAsync(project, entry);
+            var read = await new AgentThreadStore(directory.FullName).ReadTimelineAsync(project, thread.Id);
+            Assert.That(read, Is.EqualTo(new AgentTimelineEvent[] { entry }));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
 }

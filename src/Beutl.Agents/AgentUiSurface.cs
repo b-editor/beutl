@@ -18,6 +18,8 @@ public static class AgentUiSurfaceLimits
     public const int MaxTextLength = 4000;
     public const int MaxPromptLength = 4000;
     public const int MaxPropertyEditorTargets = 8;
+    public const int MinGalleryOptions = 2;
+    public const int MaxGalleryOptions = 8;
 }
 
 public enum AgentUiOrientation
@@ -42,6 +44,12 @@ public enum AgentUiSeverity
     Error
 }
 
+public enum AgentUiCompareMode
+{
+    Split,
+    SideBySide
+}
+
 public sealed record AgentUiSurface(
     string SurfaceId,
     string Title,
@@ -51,7 +59,7 @@ public sealed record AgentUiSurface(
     IReadOnlyList<AgentUiAction>? Actions = null,
     int Version = AgentUiSurfaceLimits.CurrentSchemaVersion);
 
-// Extension point for upcoming Generative UI sub-issues (#4811 comparison/beforeAfter, #4812 curve, #4819 toolTab).
+// Extension point for upcoming Generative UI sub-issues (#4812 curve, #4819 toolTab).
 // New node kinds register a JsonDerivedType here and a renderer in AgentUiNodeRenderer.
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "kind")]
 [JsonDerivedType(typeof(AgentUiStackNode), "stack")]
@@ -61,6 +69,8 @@ public sealed record AgentUiSurface(
 [JsonDerivedType(typeof(AgentUiActionListNode), "actionList")]
 [JsonDerivedType(typeof(AgentUiDividerNode), "divider")]
 [JsonDerivedType(typeof(AgentUiPropertyEditorNode), "propertyEditor")]
+[JsonDerivedType(typeof(AgentUiOptionGalleryNode), "optionGallery")]
+[JsonDerivedType(typeof(AgentUiCompareNode), "compare")]
 public abstract record AgentUiNode;
 
 public sealed record AgentUiStackNode(
@@ -108,6 +118,32 @@ public sealed record AgentUiPropertyTarget(
 // Embeds Beutl's own property editors for a few properties of objects in the open scene.
 public sealed record AgentUiPropertyEditorNode(
     IReadOnlyList<AgentUiPropertyTarget> Targets) : AgentUiNode;
+
+// One candidate of an optionGallery. Image is a local image file, such as a PNG that render_still wrote: an absolute path,
+// a file:// URI, or a path relative to the project directory. Id is unique within the surface and is what the thread
+// stores once the option is applied. Action runs when the user applies the option; without one, applying sends the
+// selection back to the agent as a prompt.
+public sealed record AgentUiOption(
+    string Id,
+    string Title,
+    string Image,
+    string? Detail = null,
+    string? Badge = null,
+    AgentUiAction? Action = null);
+
+// Two to eight visual candidates side by side, each with its own Apply button. The applied option stays marked.
+public sealed record AgentUiOptionGalleryNode(
+    IReadOnlyList<AgentUiOption> Options) : AgentUiNode;
+
+public sealed record AgentUiCompareImage(
+    string Image,
+    string? Label = null);
+
+// Before/after comparison of two local images, with a draggable split or the two images side by side.
+public sealed record AgentUiCompareNode(
+    AgentUiCompareImage Before,
+    AgentUiCompareImage After,
+    AgentUiCompareMode Mode = AgentUiCompareMode.Split) : AgentUiNode;
 
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
 [JsonDerivedType(typeof(AgentUiNavigateAction), "navigate")]
@@ -304,6 +340,15 @@ public static class AgentUiSurfaceValidator
                 ValidatePropertyEditor(editor, path, errors);
                 break;
 
+            case AgentUiOptionGalleryNode gallery:
+                ValidateOptionGallery(gallery, path, state, errors);
+                break;
+
+            case AgentUiCompareNode compare:
+                ValidateCompareImage(compare.Before, $"{path}.before", errors);
+                ValidateCompareImage(compare.After, $"{path}.after", errors);
+                break;
+
             default:
                 errors.Add($"{path} uses an unsupported node type '{node.GetType().Name}'.");
                 break;
@@ -349,6 +394,88 @@ public static class AgentUiSurfaceValidator
             else if (target.Label is { Length: > AgentUiSurfaceLimits.MaxTitleLength })
                 errors.Add($"{itemPath}.label exceeds {AgentUiSurfaceLimits.MaxTitleLength} characters.");
         }
+    }
+
+    private static void ValidateOptionGallery(AgentUiOptionGalleryNode gallery, string path, ValidationState state, List<string> errors)
+    {
+        if (gallery.Options is null || gallery.Options.Count < AgentUiSurfaceLimits.MinGalleryOptions)
+        {
+            errors.Add($"{path}.options must contain at least {AgentUiSurfaceLimits.MinGalleryOptions} options.");
+            return;
+        }
+        if (gallery.Options.Count > AgentUiSurfaceLimits.MaxGalleryOptions)
+            errors.Add($"{path}.options exceeds maximum of {AgentUiSurfaceLimits.MaxGalleryOptions} items.");
+
+        for (int i = 0; i < gallery.Options.Count; i++)
+        {
+            string itemPath = $"{path}.options[{i}]";
+            AgentUiOption? option = gallery.Options[i];
+            if (option is null)
+            {
+                errors.Add($"{itemPath} must not be null.");
+                continue;
+            }
+
+            if (string.IsNullOrWhiteSpace(option.Id))
+                errors.Add($"{itemPath}.id must not be empty.");
+            else if (option.Id.Length > AgentUiSurfaceLimits.MaxTitleLength)
+                errors.Add($"{itemPath}.id exceeds {AgentUiSurfaceLimits.MaxTitleLength} characters.");
+            else if (!state.OptionIds.Add(option.Id))
+                errors.Add($"{itemPath}.id '{option.Id}' is used by another option; option ids must be unique within the surface.");
+
+            if (string.IsNullOrWhiteSpace(option.Title))
+                errors.Add($"{itemPath}.title must not be empty.");
+            else if (option.Title.Length > AgentUiSurfaceLimits.MaxTitleLength)
+                errors.Add($"{itemPath}.title exceeds {AgentUiSurfaceLimits.MaxTitleLength} characters.");
+            if (option.Detail is { Length: > AgentUiSurfaceLimits.MaxTextLength })
+                errors.Add($"{itemPath}.detail exceeds {AgentUiSurfaceLimits.MaxTextLength} characters.");
+            if (option.Badge is { Length: > 64 })
+                errors.Add($"{itemPath}.badge exceeds 64 characters.");
+
+            ValidateImage(option.Image, $"{itemPath}.image", errors);
+
+            if (option.Action is AgentUiCopyAction)
+                errors.Add($"{itemPath}.action must be a navigate or sendPrompt action.");
+            else if (option.Action is { } action)
+                ValidateAction(action, $"{itemPath}.action", state, errors);
+        }
+    }
+
+    private static void ValidateCompareImage(AgentUiCompareImage? image, string path, List<string> errors)
+    {
+        if (image is null)
+        {
+            errors.Add($"{path} is required.");
+            return;
+        }
+        ValidateImage(image.Image, $"{path}.image", errors);
+        if (image.Label is not null && string.IsNullOrWhiteSpace(image.Label))
+            errors.Add($"{path}.label must not be blank.");
+        else if (image.Label is { Length: > AgentUiSurfaceLimits.MaxTitleLength })
+            errors.Add($"{path}.label exceeds {AgentUiSurfaceLimits.MaxTitleLength} characters.");
+    }
+
+    // The Agent tab opens the file only if it passes the same local image policy as Markdown images; this only rejects
+    // values that can never be a local file.
+    private static void ValidateImage(string? image, string path, List<string> errors)
+    {
+        if (string.IsNullOrWhiteSpace(image))
+            errors.Add($"{path} must not be empty.");
+        else if (image.Length > AgentUiSurfaceLimits.MaxTextLength)
+            errors.Add($"{path} exceeds {AgentUiSurfaceLimits.MaxTextLength} characters.");
+        else if (!IsLocalImageReference(image))
+            errors.Add($"{path} must be a local image file path (absolute, file://, or relative to the project), not a URL or data URI.");
+    }
+
+    private static bool IsLocalImageReference(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value) || value.Contains('\0'))
+            return false;
+        int colon = value.IndexOf(':');
+        // A one-letter scheme is a Windows drive ("C:\..."); any other scheme but file:// is remote or inline data.
+        if (colon > 1 && Uri.CheckSchemeName(value[..colon]))
+            return value.StartsWith("file://", StringComparison.OrdinalIgnoreCase);
+        return true;
     }
 
     private static bool IsId(string? value)
@@ -420,6 +547,7 @@ public static class AgentUiSurfaceValidator
         public int ActionCount { get; set; }
         public bool ReportedNodeLimit { get; set; }
         public bool ReportedActionLimit { get; set; }
+        public HashSet<string> OptionIds { get; } = new(StringComparer.Ordinal);
     }
 }
 
