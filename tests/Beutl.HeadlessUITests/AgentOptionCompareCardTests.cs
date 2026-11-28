@@ -308,6 +308,52 @@ public sealed class AgentOptionCompareCardTests
         }
     }
 
+    [AvaloniaTest]
+    public async Task A_gallery_inside_a_tool_row_resolves_relative_images_and_keeps_long_badges_short()
+    {
+        string directory = Directory.CreateTempSubdirectory("agent-gallery-nested-").FullName;
+        try
+        {
+            WritePng(directory, "warm.png", SKColors.Orange);
+            WritePng(directory, "cool.png", SKColors.SteelBlue);
+            var surface = new AgentUiSurface("looks", "Looks", new AgentUiOptionGalleryNode(
+            [
+                new AgentUiOption("warm", "Warm", "warm.png", Badge: new string('W', 64)),
+                new AgentUiOption("cool", "Cool", "cool.png")
+            ]));
+            // A card inside a tool row has the tool, not a promoted surface item, as its DataContext.
+            var tool = new AgentToolItem(new AgentToolCallStarted(Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UtcNow, "t", "Task"))
+            {
+                ProjectDirectory = directory
+            };
+
+            var view = new AgentSurfaceView { DataContext = tool, Surface = surface };
+            var window = new Window { Width = 420, Height = 700, Content = view };
+            try
+            {
+                window.Show();
+                AgentOptionGalleryCard card = await WaitForGalleryAsync(view);
+                Border badge = Descendant<Border>(card, "OptionBadge");
+                TextBlock title = card.GetVisualDescendants().OfType<TextBlock>().First(text => text.Text == "Warm");
+                Assert.Multiple(() =>
+                {
+                    Assert.That(card.PlaceholderStates, Is.EqualTo(new[] { false, false }));
+                    Assert.That(badge.Bounds.Width, Is.LessThanOrEqualTo(120));
+                    Assert.That(title.Bounds.Width, Is.GreaterThan(20));
+                });
+            }
+            finally
+            {
+                window.Close();
+                HeadlessTestHelpers.Settle();
+            }
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
     private static void EmitPresentUi(AgentTabTestWorkspace workspace, AgentTurnRequest request, AgentUiSurface surface)
     {
         string envelope = JsonSerializer.Serialize(new

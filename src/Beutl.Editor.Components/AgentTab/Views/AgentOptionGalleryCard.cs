@@ -173,6 +173,8 @@ internal sealed class AgentOptionGalleryCard : Border
             if (!string.IsNullOrWhiteSpace(option.Badge))
             {
                 _badge = CreateBadge(option.Badge, null, "SubtleFillColorSecondaryBrush", null);
+                _badge.Name = "OptionBadge";
+                ToolTip.SetTip(_badge, option.Badge);
                 badges.Children.Add(_badge);
             }
             badges.Children.Add(_chosenBadge);
@@ -259,7 +261,15 @@ internal sealed class AgentOptionGalleryCard : Border
             var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3 };
             if (icon is { } value)
                 panel.Children.Add(new FluentIcon { Icon = value, FontSize = 11, VerticalAlignment = VerticalAlignment.Center });
-            panel.Children.Add(new TextBlock { Text = text, FontSize = 11, VerticalAlignment = VerticalAlignment.Center });
+            // A badge may be up to 64 characters; keep it to a short pill so it never pushes the title off a narrow tile.
+            panel.Children.Add(new TextBlock
+            {
+                Text = text,
+                FontSize = 11,
+                VerticalAlignment = VerticalAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                MaxWidth = 96
+            });
 
             var badge = new Border
             {

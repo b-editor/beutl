@@ -74,7 +74,9 @@ internal sealed partial class AgentSurfaceView : UserControl
         BadgeBorder.IsVisible = hasBadge;
 
         var item = DataContext as AgentSurfaceItem;
-        var services = new AgentUiSurfaceServices(item?.Choices ?? _localChoices, item?.ProjectDirectory, ApplyOptionAsync);
+        // A card inside a tool row has the tool as its DataContext; it resolves images against the same project.
+        string? projectDirectory = item?.ProjectDirectory ?? (DataContext as AgentToolItem)?.ProjectDirectory;
+        var services = new AgentUiSurfaceServices(item?.Choices ?? _localChoices, projectDirectory, ApplyOptionAsync);
         BodyHost.Content = AgentUiNodeRendererRegistry.Default.Render(surface.Body, OnActionInvoked, services);
 
         ActionsPanel.Children.Clear();

@@ -28,6 +28,8 @@ internal sealed class AgentToolItem : AgentTimelineItemViewModel, IDisposable
     public ObservableCollection<AgentTimelineItemViewModel> Children { get; } = [];
     public string ToolCallId { get; }
     internal AgentToolItem? Parent { get; set; }
+    // Where relative image paths in this tool's inline card resolve, like a promoted card's.
+    internal string? ProjectDirectory { get; init; }
     internal AgentToolGroupItem? Group { get; set; }
     public int ChildToolCount => Children.Count(item => item is AgentToolItem);
     public string ChildToolCountLabel => string.Format(CultureInfo.CurrentCulture, AgentStrings.SubagentToolCount, ChildToolCount);
