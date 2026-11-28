@@ -4469,4 +4469,10 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="ProjectList_Empty" xml:space="preserve">
     <value>作成したり開いたりしたプロジェクトがここに表示されます。</value>
   </data>
+  <data name="ProjectList_CloseProject" xml:space="preserve">
+    <value>プロジェクトを閉じる</value>
+  </data>
+  <data name="ProjectList_CopyPath" xml:space="preserve">
+    <value>パスをコピー</value>
+  </data>
 </root>

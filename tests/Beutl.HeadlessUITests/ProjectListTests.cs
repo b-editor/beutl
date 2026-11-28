@@ -4,9 +4,11 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
+using Beutl.Api.Clients;
 using Beutl.Configuration;
 using Beutl.Controls.Styling.Themes;
 using Beutl.Language;
@@ -99,27 +101,29 @@ public class ProjectListTests
         {
             Assert.That(Registry.Sessions, Has.Member(firstSession), "Switching keeps the first project loaded.");
             Assert.That(TestShell.MainViewModel.WindowTitle.Value, Does.Contain(Path.GetFileName(second)));
-            // Activating a project makes it the most recent one, and its entry stays where it was.
-            Assert.That(ViewConfig.RecentProjects[0], Is.EqualTo(second));
             Assert.That(Shown(), Is.EqualTo(new[] { second, first }));
         });
 
-        // A project opened some other way is selected too.
+        // A project opened some other way is selected too, and moves to the top as the most recently used one.
+        RecentProjectItem firstEntry = Entry(first);
         await TestShell.Project.OpenProject(first);
         HeadlessTestHelpers.Settle();
         Assert.Multiple(() =>
         {
             Assert.That(List.SelectedItem.Value, Is.SameAs(Entry(first)));
-            Assert.That(Shown(), Is.EqualTo(new[] { second, first }));
+            Assert.That(Shown(), Is.EqualTo(new[] { first, second }));
+            Assert.That(Entry(first), Is.SameAs(firstEntry), "The entry moved rather than being made again.");
         });
     }
 
     [AvaloniaTest]
-    public async Task An_unloaded_project_is_listed_as_before_and_selecting_it_reads_it_again()
+    public async Task An_unloaded_project_stays_listed_dimmed_and_selecting_it_reads_it_again()
     {
         string first = await CreateClosedProjectAsync("unloaded-first");
         string second = await CreateClosedProjectAsync("unloaded-second");
+        Assert.That(List.Items.Select(item => item.IsLoaded.Value), Is.All.False, "Nothing is loaded yet.");
         await SelectAsync(first);
+        Assert.That(Entry(first).IsLoaded.Value, Is.True);
         Project firstProject = Registry.ActiveSession.Value!.Project;
         await SelectAsync(second);
         RecentProjectItem[] before = [.. List.Items];
@@ -130,16 +134,39 @@ public class ProjectListTests
         Assert.Multiple(() =>
         {
             Assert.That(Registry.Find(first), Is.Null);
-            Assert.That(List.Items, Is.EqualTo(before), "Unloading changes nothing in the list.");
+            Assert.That(List.Items, Is.EqualTo(before), "Unloading keeps the entry where it was.");
             Assert.That(List.SelectedItem.Value, Is.SameAs(Entry(second)));
+            Assert.That(Entry(first).IsLoaded.Value, Is.False, "The unloaded project is dimmed.");
+            Assert.That(Entry(second).IsLoaded.Value, Is.True);
         });
 
         await SelectAsync(first);
         Assert.Multiple(() =>
         {
             Assert.That(Registry.ActiveSession.Value!.Project, Is.Not.SameAs(firstProject), "The project was read again.");
-            Assert.That(List.Items, Is.EqualTo(before));
+            // It moves to the top like any project that is used, loaded or not.
+            Assert.That(List.Items, Is.EquivalentTo(before));
+            Assert.That(Shown()[0], Is.EqualTo(first));
+            Assert.That(Entry(first).IsLoaded.Value, Is.True, "Read again, it is no longer dimmed.");
         });
+
+        // Closing the active project dims it too; a hosted repository that is not cloned counts as not loaded.
+        await TestShell.Project.CloseProjectAsync();
+        HeadlessTestHelpers.Settle();
+        List.Feed.ShowHostedRepositories([HostedRepository("Cloud", Guid.NewGuid(), 1)], new Dictionary<string, Guid>(StringComparer.Ordinal));
+        try
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(Entry(first).IsLoaded.Value, Is.False);
+                Assert.That(Entry(second).IsLoaded.Value, Is.True, "The background project is still loaded.");
+                Assert.That(List.Items.Single(item => item.IsRemoteOnly).IsLoaded.Value, Is.False);
+            });
+        }
+        finally
+        {
+            List.Feed.ShowHostedRepositories([], new Dictionary<string, Guid>(StringComparer.Ordinal));
+        }
     }
 
     [AvaloniaTest]
@@ -428,8 +455,7 @@ public class ProjectListTests
                 Assert.That(Registry.ActiveSession.Value!.IsAt(second), Is.True);
             });
 
-            FAMenuFlyoutItem remove = menu.Items.OfType<FAMenuFlyoutItem>().Single();
-            Assert.That(remove.Text, Is.EqualTo(Strings.ProjectList_Remove));
+            FAMenuFlyoutItem remove = menu.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Text == Strings.ProjectList_Remove);
 
             TestShell.Project.ClosingPreparing += veto;
             remove.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
@@ -511,6 +537,277 @@ public class ProjectListTests
         }
         finally
         {
+            window.Close();
+            view.DataContext = null;
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Entries_are_ordered_by_last_use()
+    {
+        string a = await CreateClosedProjectAsync("order-a");
+        string b = await CreateClosedProjectAsync("order-b");
+        string c = await CreateClosedProjectAsync("order-c");
+        Assert.That(Shown(), Is.EqualTo(new[] { c, b, a }));
+
+        await SelectAsync(a);
+        Assert.That(Shown(), Is.EqualTo(new[] { a, c, b }));
+        await SelectAsync(b);
+        Assert.That(Shown(), Is.EqualTo(new[] { b, a, c }));
+        Assert.That(List.SelectedItem.Value, Is.SameAs(Entry(b)));
+    }
+
+    private static GitRepositorySummary HostedRepository(string name, Guid id, int hoursAgo)
+        => new(id.ToString("D"), name, $"https://example.invalid/{name}", DateTimeOffset.UtcNow.AddDays(-30),
+            DateTimeOffset.UtcNow.AddHours(-hoursAgo));
+
+    [AvaloniaTest]
+    public async Task A_hosted_repository_is_listed_and_selecting_it_opens_it_as_the_start_screen_does()
+    {
+        string local = await CreateClosedProjectAsync("hosted-local");
+        await SelectAsync(local);
+        Guid older = Guid.NewGuid();
+        Guid newer = Guid.NewGuid();
+        List.Feed.ShowHostedRepositories(
+            [HostedRepository("Older cloud project", older, 5), HostedRepository("Newer cloud project", newer, 1)],
+            new Dictionary<string, Guid>(StringComparer.Ordinal));
+        var opened = new List<Guid>();
+        Func<Window, Guid, Task> saved = List.OpenHostedRepositoryAsync;
+        List.OpenHostedRepositoryAsync = (_, id) =>
+        {
+            opened.Add(id);
+            return Task.CompletedTask;
+        };
+        var view = new ProjectListView { DataContext = List };
+        var window = new Window { Content = view, Width = 300, Height = 600 };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render();
+            // After the recent projects, the newest first, as the start screen lists them.
+            Assert.Multiple(() =>
+            {
+                Assert.That(List.Items.Select(item => item.UnclonedRepositoryId), Is.EqualTo(new Guid?[] { null, newer, older }));
+                Assert.That(List.Items[1].RepositoryLabel.Value, Is.EqualTo(Strings.HostedGit_CloudProject));
+            });
+
+            List.SelectedItem.Value = List.Items[1];
+            HeadlessTestHelpers.Settle();
+            Assert.Multiple(() =>
+            {
+                Assert.That(opened, Is.EqualTo(new[] { newer }));
+                Assert.That(List.SelectedItem.Value, Is.SameAs(Entry(local)), "The active project stays selected.");
+                Assert.That(Registry.ActiveSession.Value!.IsAt(local), Is.True);
+            });
+
+            // A listed project cloned from one of them takes its place, labelled as a clone.
+            List.Feed.ShowHostedRepositories(
+                [HostedRepository("Older cloud project", older, 5), HostedRepository("Newer cloud project", newer, 1)],
+                new Dictionary<string, Guid>(StringComparer.Ordinal) { [local] = newer });
+            Assert.Multiple(() =>
+            {
+                Assert.That(List.Items.Select(item => item.UnclonedRepositoryId), Is.EqualTo(new Guid?[] { null, older }));
+                Assert.That(Entry(local).RepositoryLabel.Value, Is.EqualTo(Strings.HostedGit_ClonedProject));
+            });
+        }
+        finally
+        {
+            List.OpenHostedRepositoryAsync = saved;
+            List.Feed.ShowHostedRepositories([], new Dictionary<string, Guid>(StringComparer.Ordinal));
+            window.Close();
+            view.DataContext = null;
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    private static FAMenuFlyoutItem[] OpenMenu(ListBox list, RecentProjectItem entry, out FAMenuFlyout menu)
+    {
+        ListBoxItem row = list.GetRealizedContainers().OfType<ListBoxItem>().Single(item => ReferenceEquals(item.DataContext, entry));
+        menu = (FAMenuFlyout)row.ContextFlyout!;
+        menu.ShowAt(row);
+        HeadlessTestHelpers.Render();
+        return [.. menu.Items.OfType<FAMenuFlyoutItem>().Where(item => item.IsVisible)];
+    }
+
+    private static void Invoke(FAMenuFlyout menu, string text)
+    {
+        FAMenuFlyoutItem item = menu.Items.OfType<FAMenuFlyoutItem>().Single(x => x.Text == text);
+        Assert.That(item.IsVisible, Is.True, text);
+        item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        menu.Hide();
+    }
+
+    [AvaloniaTest]
+    public async Task The_menu_shows_what_suits_the_entry()
+    {
+        string loaded = await CreateClosedProjectAsync("menu-loaded");
+        string notLoaded = await CreateClosedProjectAsync("menu-not-loaded");
+        await SelectAsync(loaded);
+        Guid remote = Guid.NewGuid();
+        List.Feed.ShowHostedRepositories([HostedRepository("Cloud", remote, 1)], new Dictionary<string, Guid>(StringComparer.Ordinal));
+        var view = new ProjectListView { DataContext = List };
+        var window = new Window { Content = view, Width = 300, Height = 600 };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render();
+            ListBox list = view.FindControl<ListBox>("projectList")!;
+
+            string[] Texts(RecentProjectItem entry)
+            {
+                FAMenuFlyoutItem[] items = OpenMenu(list, entry, out FAMenuFlyout menu);
+                string[] texts = [.. items.Select(item => item.Text!)];
+                menu.Hide();
+                HeadlessTestHelpers.Settle();
+                return texts;
+            }
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(Texts(Entry(loaded)), Is.EqualTo(new[]
+                {
+                    Strings.Open, Strings.ProjectList_CloseProject, EditorHostFallback.FileManagerMenuHeader,
+                    Strings.ProjectList_CopyPath, Strings.ProjectList_Remove,
+                }), "A loaded project can be closed, and is not offered for deletion.");
+                Assert.That(Texts(Entry(notLoaded)), Is.EqualTo(new[]
+                {
+                    Strings.Open, EditorHostFallback.FileManagerMenuHeader, Strings.ProjectList_CopyPath,
+                    Strings.ProjectList_Remove, Strings.DeleteFromDiskMenu,
+                }));
+                Assert.That(Texts(List.Items.Single(item => item.IsRemoteOnly)), Is.EqualTo(new[]
+                {
+                    Strings.HostedGit_CloneMenu, Strings.HostedGit_DeleteRepositoryMenu,
+                }));
+            });
+        }
+        finally
+        {
+            List.Feed.ShowHostedRepositories([], new Dictionary<string, Guid>(StringComparer.Ordinal));
+            window.Close();
+            view.DataContext = null;
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Close_project_unloads_it_and_keeps_the_entry_unless_vetoed()
+    {
+        string first = await CreateClosedProjectAsync("close-first");
+        string second = await CreateClosedProjectAsync("close-second");
+        await SelectAsync(first);
+        await SelectAsync(second);
+        var view = new ProjectListView { DataContext = List };
+        var window = new Window { Content = view, Width = 300, Height = 600 };
+        int vetoes = 0;
+        Func<ProjectService.ProjectCloseContext, CancellationToken, Task> veto = (context, _) =>
+        {
+            if (context.Kind != ProjectService.ProjectCloseKind.Close)
+                return Task.CompletedTask;
+            vetoes++;
+            throw new ProjectCloseAbortedException("Vetoed.");
+        };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render();
+            ListBox list = view.FindControl<ListBox>("projectList")!;
+
+            TestShell.Project.ClosingPreparing += veto;
+            OpenMenu(list, Entry(first), out FAMenuFlyout menu);
+            Invoke(menu, Strings.ProjectList_CloseProject);
+            await HeadlessTestHelpers.WaitUntilAsync(() => vetoes > 0);
+            HeadlessTestHelpers.Settle(5);
+            Assert.That(Registry.Find(first), Is.Not.Null, "A vetoed close keeps the project loaded.");
+            TestShell.Project.ClosingPreparing -= veto;
+
+            OpenMenu(list, Entry(first), out menu);
+            Invoke(menu, Strings.ProjectList_CloseProject);
+            await HeadlessTestHelpers.WaitUntilAsync(() => Registry.Find(first) is null);
+            HeadlessTestHelpers.Settle();
+            Assert.Multiple(() =>
+            {
+                Assert.That(Shown(), Is.EqualTo(new[] { second, first }), "Closing keeps the entry.");
+                Assert.That(ViewConfig.RecentProjects, Has.Member(first));
+                Assert.That(Registry.ActiveSession.Value!.IsAt(second), Is.True);
+            });
+
+            // Closing the active project leaves the start screen; its entry stays too.
+            OpenMenu(list, Entry(second), out menu);
+            Invoke(menu, Strings.ProjectList_CloseProject);
+            await HeadlessTestHelpers.WaitUntilAsync(() => Registry.Sessions.Count == 0);
+            HeadlessTestHelpers.Settle();
+            Assert.Multiple(() =>
+            {
+                Assert.That(Shown(), Is.EqualTo(new[] { second, first }));
+                Assert.That(List.ShowsStartScreen.Value, Is.True);
+            });
+        }
+        finally
+        {
+            TestShell.Project.ClosingPreparing -= veto;
+            window.Close();
+            view.DataContext = null;
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Copy_path_puts_the_project_file_on_the_clipboard()
+    {
+        string file = await CreateClosedProjectAsync("copy-path");
+        var view = new ProjectListView { DataContext = List };
+        var window = new Window { Content = view, Width = 300, Height = 600 };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render();
+            OpenMenu(view.FindControl<ListBox>("projectList")!, Entry(file), out FAMenuFlyout menu);
+            Invoke(menu, Strings.ProjectList_CopyPath);
+            HeadlessTestHelpers.Settle(5);
+            Assert.That(await window.Clipboard!.TryGetTextAsync(), Is.EqualTo(file));
+        }
+        finally
+        {
+            window.Close();
+            view.DataContext = null;
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Delete_from_disk_deletes_a_project_that_is_not_loaded()
+    {
+        string kept = await CreateClosedProjectAsync("delete-kept");
+        string deleted = await CreateClosedProjectAsync("delete-deleted");
+        await SelectAsync(kept);
+        ProjectDiskDeletion deletion = TestShell.MainViewModel.ProjectDiskDeletion;
+        Func<FAContentDialog, Task<FAContentDialogResult>> savedConfirm = deletion.ConfirmAsync;
+        int confirmations = 0;
+        deletion.ConfirmAsync = _ =>
+        {
+            confirmations++;
+            return Task.FromResult(FAContentDialogResult.Primary);
+        };
+        var view = new ProjectListView { DataContext = List };
+        var window = new Window { Content = view, Width = 300, Height = 600 };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render();
+            OpenMenu(view.FindControl<ListBox>("projectList")!, Entry(deleted), out FAMenuFlyout menu);
+            Invoke(menu, Strings.DeleteFromDiskMenu);
+            await HeadlessTestHelpers.WaitUntilAsync(() => !File.Exists(deleted) && !Shown().Contains(deleted), TimeSpan.FromSeconds(20));
+            Assert.Multiple(() =>
+            {
+                Assert.That(confirmations, Is.EqualTo(1), "It asks first, as the start screen does.");
+                Assert.That(Shown(), Is.EqualTo(new[] { kept }));
+                Assert.That(Registry.ActiveSession.Value!.IsAt(kept), Is.True);
+            });
+        }
+        finally
+        {
+            deletion.ConfirmAsync = savedConfirm;
             window.Close();
             view.DataContext = null;
             HeadlessTestHelpers.Settle();
@@ -603,6 +900,16 @@ public class ProjectListTests
             HeadlessTestHelpers.Render(5);
             ThemeCaptureTests.Capture(window, $"project-list-active-{theme}.png");
 
+            // Interview cut loaded in the background and Product launch active; then Interview cut unloaded.
+            Assert.That(await TestShell.Project.TryCloseProjectAsync(
+                Registry.Find(files[1])!.Project, ProjectService.ProjectCloseIntent.SaveChanges), Is.True);
+            await SelectAsync(files[0]);
+            await SelectAsync(files[1]);
+            await SelectAsync(files[2]);
+            await TestShell.Project.TryCloseProjectAsync(Registry.Find(files[0])!.Project, ProjectService.ProjectCloseIntent.SaveChanges);
+            HeadlessTestHelpers.Render(5);
+            ThemeCaptureTests.Capture(window, $"project-list-loaded-mix-{theme}.png");
+
             ProjectListView pane = view.GetVisualDescendants().OfType<ProjectListView>().Single();
             ListBoxItem row = pane.FindControl<ListBox>("projectList")!.GetRealizedContainers().OfType<ListBoxItem>()
                 .Single(item => ((RecentProjectItem)item.DataContext!).FullName == files[1]);
@@ -611,6 +918,22 @@ public class ProjectListTests
             HeadlessTestHelpers.Render(5);
             ThemeCaptureTests.Capture(window, $"project-list-context-menu-{theme}.png");
             menu.Hide();
+            HeadlessTestHelpers.Render(5);
+
+            // Hosted repositories of the account that are not cloned yet follow the recent projects.
+            List.Feed.ShowHostedRepositories(
+                [HostedRepository("Cloud documentary", Guid.NewGuid(), 2), HostedRepository("Team promo", Guid.NewGuid(), 30)],
+                new Dictionary<string, Guid>(StringComparer.Ordinal));
+            HeadlessTestHelpers.Render(5);
+            ThemeCaptureTests.Capture(window, $"project-list-hosted-{theme}.png");
+
+            ListBoxItem hostedRow = pane.FindControl<ListBox>("projectList")!.GetRealizedContainers().OfType<ListBoxItem>()
+                .First(item => ((RecentProjectItem)item.DataContext!).IsRemoteOnly);
+            menu.ShowAt(hostedRow);
+            HeadlessTestHelpers.Render(5);
+            ThemeCaptureTests.Capture(window, $"project-list-hosted-context-menu-{theme}.png");
+            menu.Hide();
+            List.Feed.ShowHostedRepositories([], new Dictionary<string, Guid>(StringComparer.Ordinal));
             HeadlessTestHelpers.Render(5);
 
             ViewConfig.IsProjectListExpanded.Value = false;
@@ -644,6 +967,7 @@ public class ProjectListTests
         finally
         {
             MainView.UseMacOSTitleBarForTesting = null;
+            List.Feed.ShowHostedRepositories([], new Dictionary<string, Guid>(StringComparer.Ordinal));
             view.DataContext = null;
             window.Close();
             HeadlessTestHelpers.Settle();

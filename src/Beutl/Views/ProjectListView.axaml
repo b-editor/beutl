@@ -7,6 +7,7 @@
              xmlns:lang="using:Beutl.Language"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:ui="using:FluentAvalonia.UI.Controls"
+             xmlns:views="using:Beutl.Views"
              xmlns:vm="using:Beutl.ViewModels"
              d:DesignHeight="600"
              d:DesignWidth="256"
@@ -24,6 +25,17 @@
             <Setter Property="Margin" Value="4,1" />
             <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        </Style>
+        <!-- A project that is not loaded in memory is dimmed, thumbnail and text together. Pointed at or selected,
+             which loads it, it reads clearly again. A missing file dims its thumbnail further on top of that. -->
+        <Style Selector="Grid.unloaded">
+            <Setter Property="Opacity" Value="0.55" />
+        </Style>
+        <Style Selector="ListBoxItem:pointerover Grid.unloaded">
+            <Setter Property="Opacity" Value="0.85" />
+        </Style>
+        <Style Selector="ListBoxItem:selected Grid.unloaded">
+            <Setter Property="Opacity" Value="1" />
         </Style>
         <Style Selector="Grid.missing > Border">
             <Setter Property="Opacity" Value="0.5" />
@@ -81,8 +93,29 @@
                         <Style Selector="ListBoxItem">
                             <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding Name}" />
                             <Setter Property="ContextFlyout">
-                                <ui:FAMenuFlyout x:DataType="vm:RecentProjectItem">
-                                    <ui:FAMenuFlyoutItem Click="RemoveItem_Click" Text="{x:Static lang:Strings.ProjectList_Remove}" />
+                                <!-- The start screen's menu, with Close project and Copy path added. Opening shows the
+                                     items that depend on whether the project is loaded. -->
+                                <ui:FAMenuFlyout x:DataType="vm:RecentProjectItem" Opening="ItemMenu_Opening">
+                                    <ui:FAMenuFlyoutItem Click="OpenItem_Click" Text="{CompiledBinding OpenLabel}" />
+                                    <ui:FAMenuFlyoutItem Click="CloseItem_Click"
+                                                         Tag="close"
+                                                         Text="{x:Static lang:Strings.ProjectList_CloseProject}" />
+                                    <ui:FAMenuFlyoutItem Click="ShowInFileManager_Click"
+                                                         IsVisible="{CompiledBinding !IsRemoteOnly}"
+                                                         Text="{x:Static views:EditorHostFallback.FileManagerMenuHeader}" />
+                                    <ui:FAMenuFlyoutItem Click="CopyPath_Click"
+                                                         IsVisible="{CompiledBinding !IsRemoteOnly}"
+                                                         Text="{x:Static lang:Strings.ProjectList_CopyPath}" />
+                                    <ui:FAMenuFlyoutItem Click="RemoveItem_Click"
+                                                         IsVisible="{CompiledBinding !IsRemoteOnly}"
+                                                         Text="{x:Static lang:Strings.ProjectList_Remove}" />
+                                    <ui:FAMenuFlyoutSeparator />
+                                    <ui:FAMenuFlyoutItem Click="DeleteFromDisk_Click"
+                                                         Tag="deleteFromDisk"
+                                                         Text="{x:Static lang:Strings.DeleteFromDiskMenu}" />
+                                    <ui:FAMenuFlyoutItem Click="DeleteHostedRepository_Click"
+                                                         IsVisible="{CompiledBinding RepositoryLabel.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                                         Text="{x:Static lang:Strings.HostedGit_DeleteRepositoryMenu}" />
                                 </ui:FAMenuFlyout>
                             </Setter>
                         </Style>
@@ -91,6 +124,7 @@
                         <DataTemplate x:DataType="vm:RecentProjectItem">
                             <Grid Margin="0,6"
                                   Classes.missing="{CompiledBinding IsMissing.Value}"
+                                  Classes.unloaded="{CompiledBinding !IsLoaded.Value}"
                                   ColumnDefinitions="Auto,*"
                                   ColumnSpacing="10"
                                   ToolTip.Tip="{CompiledBinding ToolTipText}">
@@ -105,6 +139,13 @@
                                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}"
                                                           Icon="VideoClip"
                                                           IsVisible="{CompiledBinding HasNoThumbnail.Value}" />
+                                        <Border Background="{DynamicResource AccentFillColorDefaultBrush}"
+                                                IsVisible="{CompiledBinding ShowRemotePlaceholder.Value}"
+                                                Opacity="0.10" />
+                                        <icons:FluentIcon FontSize="14"
+                                                          Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                                          Icon="CloudArrowDown"
+                                                          IsVisible="{CompiledBinding ShowRemotePlaceholder.Value}" />
                                         <Image RenderOptions.BitmapInterpolationMode="HighQuality"
                                                Source="{CompiledBinding Thumbnail.Value}"
                                                Stretch="UniformToFill" />
@@ -114,11 +155,28 @@
                                     <TextBlock Text="{CompiledBinding Name}"
                                                TextTrimming="CharacterEllipsis"
                                                TextWrapping="NoWrap" />
-                                    <TextBlock FontSize="12"
-                                               Text="{CompiledBinding DirectoryName}"
-                                               TextTrimming="PathSegmentEllipsis"
-                                               TextWrapping="NoWrap"
-                                               Theme="{StaticResource LabelTextBlockStyle}" />
+                                    <!-- Where the project comes from, as the start screen's list shows it. -->
+                                    <DockPanel>
+                                        <StackPanel Margin="0,0,8,0"
+                                                    DockPanel.Dock="Left"
+                                                    IsVisible="{CompiledBinding RepositoryLabel.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                                    Orientation="Horizontal"
+                                                    Spacing="4">
+                                            <icons:FluentIcon VerticalAlignment="Center"
+                                                              FontSize="12"
+                                                              Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                              Icon="{CompiledBinding RepositoryIcon}" />
+                                            <TextBlock VerticalAlignment="Center"
+                                                       FontSize="12"
+                                                       Text="{CompiledBinding RepositoryLabel.Value}"
+                                                       Theme="{StaticResource LabelTextBlockStyle}" />
+                                        </StackPanel>
+                                        <TextBlock FontSize="12"
+                                                   Text="{CompiledBinding DirectoryName}"
+                                                   TextTrimming="PathSegmentEllipsis"
+                                                   TextWrapping="NoWrap"
+                                                   Theme="{StaticResource LabelTextBlockStyle}" />
+                                    </DockPanel>
                                 </StackPanel>
                             </Grid>
                         </DataTemplate>

@@ -39,8 +39,10 @@ public sealed class RecentProjectItem : IDisposable
         Guid repositoryId,
         string name,
         DateTimeOffset updatedAt,
-        DateTimeOffset? thumbnailUpdatedAt = null)
+        DateTimeOffset? thumbnailUpdatedAt = null,
+        int? thumbnailDecodeWidth = null)
     {
+        _thumbnailDecodeWidth = thumbnailDecodeWidth;
         FullName = string.Empty;
         Name = name;
         UnclonedRepositoryId = repositoryId;
@@ -83,6 +85,9 @@ public sealed class RecentProjectItem : IDisposable
 
     public ReactivePropertySlim<bool> IsMissing { get; } = new();
 
+    // Whether the project is loaded in memory now. Only the project list keeps it up to date.
+    internal ReactivePropertySlim<bool> IsLoaded { get; } = new();
+
     public async Task LoadAsync()
     {
         CancellationToken token = _disposal.Token;
@@ -122,7 +127,7 @@ public sealed class RecentProjectItem : IDisposable
 
             byte[]? bytes = await service.DownloadThumbnailAsync(repositoryId, owner, token);
             Bitmap? bitmap = bytes is { Length: > 0 }
-                ? await Task.Run(() => ReadBitmap(() => new MemoryStream(bytes, writable: false)), token)
+                ? await Task.Run(() => ReadBitmap(() => new MemoryStream(bytes, writable: false), _thumbnailDecodeWidth), token)
                 : null;
 
             if (token.IsCancellationRequested)

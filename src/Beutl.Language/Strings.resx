@@ -4474,4 +4474,10 @@ when history recording is enabled.</value>
   <data name="ProjectList_Empty" xml:space="preserve">
     <value>Projects you create or open appear here.</value>
   </data>
+  <data name="ProjectList_CloseProject" xml:space="preserve">
+    <value>Close project</value>
+  </data>
+  <data name="ProjectList_CopyPath" xml:space="preserve">
+    <value>Copy path</value>
+  </data>
 </root>

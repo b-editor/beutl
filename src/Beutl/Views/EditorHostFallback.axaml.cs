@@ -34,9 +34,9 @@ public partial class EditorHostFallback : UserControl
     public static readonly StyledProperty<string?> OpeningFileProperty =
         AvaloniaProperty.Register<EditorHostFallback, string?>(nameof(OpeningFile));
 
-    // Every picture stays decoded while the page shows (about 0.5 MiB each), and the recent list has no end, so the
-    // page shows the most recent ones only. The File menu still lists them all.
-    internal const int MaxShownProjects = 100;
+    // Every picture stays decoded while the page shows (about 0.5 MiB each), so the page shows the most recent ones
+    // only.
+    internal const int MaxShownProjects = RecentProjectsFeed.MaxShownProjects;
 
     private const double MinGridCellWidth = 232;
     // The margin of the grid's panel, either side.
@@ -54,6 +54,9 @@ public partial class EditorHostFallback : UserControl
     private static readonly ILogger s_logger = Log.CreateLogger<EditorHostFallback>();
 
     private readonly ObservableCollection<RecentProjectItem> _recentItems = [];
+    // Holds nothing unless the page is on screen: the pictures would only sit in memory behind the editor, and the
+    // next showing reads the ones the close just wrote.
+    private readonly RecentProjectsFeed? _feed;
     private RecentProjectItem? _pressedItem;
     private ViewConfig? _configuration;
     private bool _bindingConfiguration;
@@ -73,6 +76,7 @@ public partial class EditorHostFallback : UserControl
 
     public EditorHostFallback()
     {
+        _feed = new RecentProjectsFeed(_recentItems);
         InitializeComponent();
         recentList.ItemsSource = _recentItems;
         recentList.AddHandler(PointerPressedEvent, OnRecentListPointerPressed, RoutingStrategies.Tunnel);
@@ -99,8 +103,7 @@ public partial class EditorHostFallback : UserControl
         base.OnDetachedFromVisualTree(e);
         if (_configuration != null)
             _configuration.RecentProjects.CollectionChanged -= OnRecentProjectsChanged;
-        BindHostedProjects();
-        SyncRecentItems();
+        BindFeed();
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -128,8 +131,7 @@ public partial class EditorHostFallback : UserControl
         }
         if (_configuration != null && _projectsAttached)
             _configuration.RecentProjects.CollectionChanged += OnRecentProjectsChanged;
-        BindHostedProjects();
-        SyncRecentItems();
+        BindFeed();
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -141,8 +143,7 @@ public partial class EditorHostFallback : UserControl
         }
         else if (change.Property == IsVisibleProperty)
         {
-            BindHostedProjects();
-            SyncRecentItems();
+            BindFeed();
         }
     }
 
@@ -242,17 +243,21 @@ public partial class EditorHostFallback : UserControl
     // Selects the project file in the platform's file manager, or opens its folder where it cannot select a file.
     private async void ShowRecentItemInFileManager_Click(object? sender, RoutedEventArgs e)
     {
-        if (sender is not FAMenuFlyoutItem { DataContext: RecentProjectItem { IsRemoteOnly: false } item })
-            return;
+        if (sender is FAMenuFlyoutItem { DataContext: RecentProjectItem { IsRemoteOnly: false } item })
+            await RevealInFileManagerAsync(Notifications, item.FullName, LaunchFileManagerAsync);
+    }
 
+    internal static async Task RevealInFileManagerAsync(
+        INotificationService notifications, string projectFile, Func<ProcessStartInfo, Task<bool>> launch)
+    {
         // A project on a disconnected drive can take a while to answer.
-        if (!await Task.Run(() => File.Exists(item.FullName)))
+        if (!await Task.Run(() => File.Exists(projectFile)))
         {
-            Notifications.ShowError(FileManagerMenuHeader, MessageStrings.FileDoesNotExist);
+            notifications.ShowError(FileManagerMenuHeader, MessageStrings.FileDoesNotExist);
             return;
         }
 
-        await FileManagerLauncher.RevealAsync(Notifications, item.FullName, isDirectory: false, LaunchFileManagerAsync, s_logger);
+        await FileManagerLauncher.RevealAsync(notifications, projectFile, isDirectory: false, launch, s_logger);
     }
 
     // One click opens a project. The press and the release must land on the same entry, so moving off it before
@@ -349,101 +354,12 @@ public partial class EditorHostFallback : UserControl
 
     private void SyncAfterRecentProjectsChanged()
     {
-        SyncRecentItems();
-        RefreshHostedProjects();
+        _feed?.Refresh();
     }
 
-    // Holds what the recent projects list asks for, most recent first, and nothing unless the page is on screen: the
-    // pictures would only sit in memory behind the editor, and the next showing reads the ones the close just wrote.
-    private void SyncRecentItems()
+    private void BindFeed()
     {
-        string[] allRecentFiles = IsShowingProjects && _configuration != null
-            ? [.. _configuration.RecentProjects.Distinct(StringComparer.Ordinal)]
-            : [];
-        var clonedIds = new HashSet<Guid>();
-        var files = new List<string>();
-        for (int i = 0; i < allRecentFiles.Length; i++)
-        {
-            string path = allRecentFiles[i];
-            bool firstCopy = _localRepositories.TryGetValue(path, out Guid id) && clonedIds.Add(id);
-            if (i < MaxShownProjects || firstCopy)
-                files.Add(path);
-        }
-
-        var hosted = new Dictionary<Guid, GitRepositorySummary>();
-        foreach (GitRepositorySummary repository in _hostedRepositories.OrderByDescending(repo => repo.UpdatedAt))
-        {
-            if (Guid.TryParseExact(repository.Id, "D", out Guid id) && id != Guid.Empty && !clonedIds.Contains(id))
-                hosted.TryAdd(id, repository);
-        }
-
-        var localPaths = files.ToHashSet(StringComparer.Ordinal);
-
-        for (int i = _recentItems.Count - 1; i >= 0; i--)
-        {
-            RecentProjectItem item = _recentItems[i];
-            bool keep = item.UnclonedRepositoryId is { } id
-                ? hosted.TryGetValue(id, out GitRepositorySummary? repo)
-                    && item.Name == repo.Name
-                    && item.ThumbnailUpdatedAt == repo.ThumbnailUpdatedAt
-                : localPaths.Contains(item.FullName);
-            if (!keep)
-            {
-                _recentItems.RemoveAt(i);
-                item.Dispose();
-            }
-        }
-
-        for (int i = 0; i < files.Count; i++)
-        {
-            string path = files[i];
-            int current = IndexOfRecentItem(item => item.FullName == path && !item.IsRemoteOnly);
-            if (current < 0)
-            {
-                var item = new RecentProjectItem(path);
-                _recentItems.Insert(i, item);
-                _ = item.LoadAsync();
-            }
-            else if (current != i)
-            {
-                _recentItems.Move(current, i);
-            }
-            _recentItems[i].RepositoryLabel.Value = _localRepositories.ContainsKey(path) ? Strings.HostedGit_ClonedProject : null;
-        }
-
-        int position = files.Count;
-        foreach ((Guid id, GitRepositorySummary repository) in hosted)
-        {
-            int current = IndexOfRecentItem(item => item.UnclonedRepositoryId == id);
-            if (current < 0)
-            {
-                var item = new RecentProjectItem(id, repository.Name, repository.UpdatedAt, repository.ThumbnailUpdatedAt);
-                _recentItems.Insert(position, item);
-                if (repository.ThumbnailUpdatedAt.HasValue
-                    && _repositorySource?.Service is { } service
-                    && _repositorySource.User is { } user)
-                {
-                    _ = item.LoadRemoteThumbnailAsync(service, user, _remoteThumbnailGate);
-                }
-            }
-            else if (current != position)
-            {
-                _recentItems.Move(current, position);
-            }
-            position++;
-        }
-    }
-
-    private int IndexOfRecentItem(Func<RecentProjectItem, bool> match)
-    {
-        for (int i = 0; i < _recentItems.Count; i++)
-        {
-            if (match(_recentItems[i]))
-            {
-                return i;
-            }
-        }
-
-        return -1;
+        bool showing = IsShowingProjects;
+        _feed?.Bind(showing ? _configuration : null, showing ? DataContext as MainViewModel : null);
     }
 }

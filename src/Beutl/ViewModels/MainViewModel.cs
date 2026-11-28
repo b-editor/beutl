@@ -192,7 +192,7 @@ public sealed partial class MainViewModel : BasePageViewModel
             _editorService,
             Configuration.EditorConfig,
             sweepInterval: ProjectIdleUnloader.DefaultSweepInterval);
-        ProjectList = new ProjectListViewModel(_projectService, Configuration.ViewConfig, MenuBar);
+        ProjectList = new ProjectListViewModel(_projectService, Configuration.ViewConfig, MenuBar, this);
 
         var paletteService = new CommandPaletteService(
             ContextCommandManager,

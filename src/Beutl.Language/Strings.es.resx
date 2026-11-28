@@ -4474,4 +4474,10 @@ cuando el registro del historial está activado.</value>
   <data name="ProjectList_Empty" xml:space="preserve">
     <value>Los proyectos que crees o abras aparecerán aquí.</value>
   </data>
+  <data name="ProjectList_CloseProject" xml:space="preserve">
+    <value>Cerrar proyecto</value>
+  </data>
+  <data name="ProjectList_CopyPath" xml:space="preserve">
+    <value>Copiar ruta</value>
+  </data>
 </root>

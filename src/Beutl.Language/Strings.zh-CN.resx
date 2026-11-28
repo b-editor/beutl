@@ -4474,4 +4474,10 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="ProjectList_Empty" xml:space="preserve">
     <value>创建或打开的项目会显示在这里。</value>
   </data>
+  <data name="ProjectList_CloseProject" xml:space="preserve">
+    <value>关闭项目</value>
+  </data>
+  <data name="ProjectList_CopyPath" xml:space="preserve">
+    <value>复制路径</value>
+  </data>
 </root>
