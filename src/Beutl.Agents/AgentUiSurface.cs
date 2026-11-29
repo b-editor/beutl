@@ -20,6 +20,35 @@ public static class AgentUiSurfaceLimits
     public const int MaxPropertyEditorTargets = 8;
     public const int MinGalleryOptions = 2;
     public const int MaxGalleryOptions = 8;
+    public const int MaxKeyFrameIndex = 9999;
+    public const double MaxKeyTimeSeconds = 86400;
+    // The control points of an easing spline may overshoot, but not so far that the curve leaves any useful plot.
+    public const double MaxEasingSplineMagnitude = 10;
+}
+
+// Bare type names of the easings Beutl ships in Beutl.Animation.Easings, the same names apply_edit's keyframe shorthand
+// takes. SplineEasing is not a preset: an easing card gives its control points instead.
+public static class AgentUiEasingPresets
+{
+    private static readonly HashSet<string> s_names = new(StringComparer.Ordinal)
+    {
+        "LinearEasing",
+        "HoldEasing",
+        "SineEaseIn", "SineEaseOut", "SineEaseInOut",
+        "QuadraticEaseIn", "QuadraticEaseOut", "QuadraticEaseInOut",
+        "CubicEaseIn", "CubicEaseOut", "CubicEaseInOut",
+        "QuarticEaseIn", "QuarticEaseOut", "QuarticEaseInOut",
+        "QuinticEaseIn", "QuinticEaseOut", "QuinticEaseInOut",
+        "ExponentialEaseIn", "ExponentialEaseOut", "ExponentialEaseInOut",
+        "CircularEaseIn", "CircularEaseOut", "CircularEaseInOut",
+        "BackEaseIn", "BackEaseOut", "BackEaseInOut",
+        "ElasticEaseIn", "ElasticEaseOut", "ElasticEaseInOut",
+        "BounceEaseIn", "BounceEaseOut", "BounceEaseInOut",
+    };
+
+    public static IReadOnlyCollection<string> Names => s_names;
+
+    public static bool IsKnown(string? name) => name is not null && s_names.Contains(name);
 }
 
 public enum AgentUiOrientation
@@ -59,7 +88,7 @@ public sealed record AgentUiSurface(
     IReadOnlyList<AgentUiAction>? Actions = null,
     int Version = AgentUiSurfaceLimits.CurrentSchemaVersion);
 
-// Extension point for upcoming Generative UI sub-issues (#4812 curve, #4819 toolTab).
+// Extension point for upcoming Generative UI sub-issues (#4819 toolTab).
 // New node kinds register a JsonDerivedType here and a renderer in AgentUiNodeRenderer.
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "kind")]
 [JsonDerivedType(typeof(AgentUiStackNode), "stack")]
@@ -71,6 +100,7 @@ public sealed record AgentUiSurface(
 [JsonDerivedType(typeof(AgentUiPropertyEditorNode), "propertyEditor")]
 [JsonDerivedType(typeof(AgentUiOptionGalleryNode), "optionGallery")]
 [JsonDerivedType(typeof(AgentUiCompareNode), "compare")]
+[JsonDerivedType(typeof(AgentUiEasingNode), "easing")]
 public abstract record AgentUiNode;
 
 public sealed record AgentUiStackNode(
@@ -144,6 +174,24 @@ public sealed record AgentUiCompareNode(
     AgentUiCompareImage Before,
     AgentUiCompareImage After,
     AgentUiCompareMode Mode = AgentUiCompareMode.Split) : AgentUiNode;
+
+// The keyframe of an animated property whose easing an easing card edits, found by its position in the property's keyframes
+// or by its key time as the document reports it. Only these ids, the name and the number are stored.
+public sealed record AgentUiEasingTarget(
+    string ObjectId,
+    string PropertyName,
+    string? ElementId = null,
+    string? SceneId = null,
+    int? KeyFrameIndex = null,
+    double? KeyTimeSeconds = null);
+
+// An easing curve: a preset name or the control points [x1, y1, x2, y2] of a spline. The curve is what the card draws
+// whenever it cannot edit the target's keyframe live, so it should be the easing that keyframe had when the card was made.
+public sealed record AgentUiEasingNode(
+    string? Preset = null,
+    IReadOnlyList<double>? Spline = null,
+    AgentUiEasingTarget? Target = null,
+    string? Label = null) : AgentUiNode;
 
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
 [JsonDerivedType(typeof(AgentUiNavigateAction), "navigate")]
@@ -349,6 +397,10 @@ public static class AgentUiSurfaceValidator
                 ValidateCompareImage(compare.After, $"{path}.after", errors);
                 break;
 
+            case AgentUiEasingNode easing:
+                ValidateEasing(easing, path, errors);
+                break;
+
             default:
                 errors.Add($"{path} uses an unsupported node type '{node.GetType().Name}'.");
                 break;
@@ -438,6 +490,77 @@ public static class AgentUiSurfaceValidator
                 errors.Add($"{itemPath}.action must be a navigate or sendPrompt action.");
             else if (option.Action is { } action)
                 ValidateAction(action, $"{itemPath}.action", state, errors);
+        }
+    }
+
+    private static void ValidateEasing(AgentUiEasingNode easing, string path, List<string> errors)
+    {
+        if (easing.Preset is null && easing.Spline is null)
+            errors.Add($"{path} must give the curve as a preset or a spline.");
+        else if (easing.Preset is not null && easing.Spline is not null)
+            errors.Add($"{path} must give either a preset or a spline, not both.");
+
+        if (easing.Preset is { } preset && !AgentUiEasingPresets.IsKnown(preset))
+        {
+            errors.Add($"{path}.preset '{(preset.Length > 64 ? preset[..64] : preset)}' is not a Beutl easing. Use a bare name such as "
+                       + "LinearEasing, SineEaseOut, CubicEaseInOut, BackEaseOut, or BounceEaseOut, or give a spline.");
+        }
+
+        if (easing.Spline is { } spline)
+        {
+            if (spline.Count != 4)
+            {
+                errors.Add($"{path}.spline must be four numbers [x1, y1, x2, y2].");
+            }
+            else
+            {
+                for (int i = 0; i < 4; i++)
+                {
+                    double value = spline[i];
+                    if (!double.IsFinite(value))
+                        errors.Add($"{path}.spline[{i}] must be a finite number.");
+                    else if (i % 2 == 0 && value is < 0 or > 1)
+                        errors.Add($"{path}.spline[{i}] is an x coordinate and must be between 0 and 1.");
+                    else if (Math.Abs(value) > AgentUiSurfaceLimits.MaxEasingSplineMagnitude)
+                        errors.Add($"{path}.spline[{i}] must be between -{AgentUiSurfaceLimits.MaxEasingSplineMagnitude} and {AgentUiSurfaceLimits.MaxEasingSplineMagnitude}.");
+                }
+            }
+        }
+
+        if (easing.Label is not null && string.IsNullOrWhiteSpace(easing.Label))
+            errors.Add($"{path}.label must not be blank.");
+        else if (easing.Label is { Length: > AgentUiSurfaceLimits.MaxTitleLength })
+            errors.Add($"{path}.label exceeds {AgentUiSurfaceLimits.MaxTitleLength} characters.");
+
+        if (easing.Target is not { } target)
+            return;
+
+        string targetPath = $"{path}.target";
+        if (!IsId(target.ObjectId))
+            errors.Add($"{targetPath}.objectId must be a non-empty GUID.");
+        if (target.ElementId is not null && !IsId(target.ElementId))
+            errors.Add($"{targetPath}.elementId must be a non-empty GUID.");
+        if (target.SceneId is not null && !IsId(target.SceneId))
+            errors.Add($"{targetPath}.sceneId must be a non-empty GUID.");
+
+        if (string.IsNullOrWhiteSpace(target.PropertyName))
+            errors.Add($"{targetPath}.propertyName must not be empty.");
+        else if (target.PropertyName.Length > AgentUiSurfaceLimits.MaxTitleLength)
+            errors.Add($"{targetPath}.propertyName exceeds {AgentUiSurfaceLimits.MaxTitleLength} characters.");
+        else if (!IsPropertyName(target.PropertyName))
+            errors.Add($"{targetPath}.propertyName must be a property name such as \"Opacity\".");
+
+        if (target.KeyFrameIndex is null && target.KeyTimeSeconds is null)
+            errors.Add($"{targetPath} must name its keyframe with keyFrameIndex or keyTimeSeconds.");
+        else if (target.KeyFrameIndex is not null && target.KeyTimeSeconds is not null)
+            errors.Add($"{targetPath} must name its keyframe with either keyFrameIndex or keyTimeSeconds, not both.");
+
+        if (target.KeyFrameIndex is { } index && index is < 0 or > AgentUiSurfaceLimits.MaxKeyFrameIndex)
+            errors.Add($"{targetPath}.keyFrameIndex must be between 0 and {AgentUiSurfaceLimits.MaxKeyFrameIndex}.");
+        if (target.KeyTimeSeconds is { } seconds
+            && (!double.IsFinite(seconds) || Math.Abs(seconds) > AgentUiSurfaceLimits.MaxKeyTimeSeconds))
+        {
+            errors.Add($"{targetPath}.keyTimeSeconds must be a finite number of seconds within ±{AgentUiSurfaceLimits.MaxKeyTimeSeconds}.");
         }
     }
 

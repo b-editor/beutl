@@ -598,6 +598,15 @@
   <data name="SurfaceCompareDivider" xml:space="preserve">
     <value>비교 구분선입니다. 드래그하거나 화살표 키로 움직이세요.</value>
   </data>
+  <data name="SurfaceEasingNotLive" xml:space="preserve">
+    <value>실시간 편집할 수 없습니다. 키프레임이 삭제되었거나 다른 장면에 있습니다.</value>
+  </data>
+  <data name="SurfaceEasingKeyFrameAt" xml:space="preserve">
+    <value>{0:0.##}초의 키프레임</value>
+  </data>
+  <data name="SurfaceEasingOpenGraphEditor" xml:space="preserve">
+    <value>그래프 편집기 열기</value>
+  </data>
   <data name="SurfaceUnavailableTitle" xml:space="preserve">
     <value>카드를 표시할 수 없음</value>
   </data>

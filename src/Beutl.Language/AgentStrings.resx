@@ -816,6 +816,15 @@
   <data name="SurfaceCompareDivider" xml:space="preserve">
     <value>Comparison divider. Drag it or use the arrow keys.</value>
   </data>
+  <data name="SurfaceEasingNotLive" xml:space="preserve">
+    <value>Can't be edited live. The keyframe was deleted or is in another scene.</value>
+  </data>
+  <data name="SurfaceEasingKeyFrameAt" xml:space="preserve">
+    <value>Keyframe at {0:0.##} s</value>
+  </data>
+  <data name="SurfaceEasingOpenGraphEditor" xml:space="preserve">
+    <value>Open Graph Editor</value>
+  </data>
   <data name="SurfaceUnavailableTitle" xml:space="preserve">
     <value>Card unavailable</value>
   </data>

@@ -598,6 +598,15 @@
   <data name="SurfaceCompareDivider" xml:space="preserve">
     <value>Divisor de comparación. Arrástralo o usa las teclas de flecha.</value>
   </data>
+  <data name="SurfaceEasingNotLive" xml:space="preserve">
+    <value>No se puede editar en vivo. El fotograma clave se eliminó o está en otra escena.</value>
+  </data>
+  <data name="SurfaceEasingKeyFrameAt" xml:space="preserve">
+    <value>Fotograma clave en {0:0.##} s</value>
+  </data>
+  <data name="SurfaceEasingOpenGraphEditor" xml:space="preserve">
+    <value>Abrir el editor de gráficos</value>
+  </data>
   <data name="SurfaceUnavailableTitle" xml:space="preserve">
     <value>Tarjeta no disponible</value>
   </data>
