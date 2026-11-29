@@ -238,7 +238,18 @@ public sealed class WorkerAgentRuntimeBridge(string? workerDirectory = null, ILo
         if (method != "agent/event")
             return;
 
-        var entry = AgentJson.Read<AgentTimelineEvent>(parameters);
+        AgentTimelineEvent entry;
+        try
+        {
+            entry = AgentJson.Read<AgentTimelineEvent>(parameters);
+        }
+        catch (Exception ex) when (ex is JsonException or NotSupportedException)
+        {
+            // Every thread shares this connection, so one event from a newer provider must not end it.
+            _logger.LogWarning(ex, "Skipped an agent event of type {EventType} that could not be read.", EventType(parameters));
+            return;
+        }
+
         try
         {
             TimelineEventReceived?.Invoke(entry);
@@ -248,6 +259,9 @@ public sealed class WorkerAgentRuntimeBridge(string? workerDirectory = null, ILo
             _logger.LogError(ex, "An agent timeline consumer failed.");
         }
     }
+
+    private static string? EventType(JsonElement? parameters)
+        => parameters is { ValueKind: JsonValueKind.Object } value && value.TryGetProperty("type", out var type) ? type.ToString() : null;
 
     private async Task ObserveAsync(WorkerConnection worker)
     {

@@ -3,11 +3,15 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Beutl.IO;
+using Beutl.Logging;
+using Microsoft.Extensions.Logging;
 
 namespace Beutl.Agents;
 
 public sealed partial class AgentThreadStore
 {
+    private static readonly ILogger s_logger = Log.CreateLogger<AgentThreadStore>();
+
     internal string ProjectDirectory(string projectPath)
     {
         string canonicalPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(projectPath));
@@ -135,10 +139,21 @@ public sealed partial class AgentThreadStore
     private static async Task<List<AgentTimelineEvent>> ReadTimelineFileAsync(string path, CancellationToken cancellationToken)
     {
         var entries = new List<AgentTimelineEvent>();
+        int number = 0;
         await foreach (var line in ReadTimelineLinesAsync(path, cancellationToken).ConfigureAwait(false))
         {
-            entries.Add(JsonSerializer.Deserialize<AgentTimelineEvent>(line, AgentJson.Options)
-                ?? throw new JsonException("Expected a timeline event."));
+            number++;
+            try
+            {
+                entries.Add(JsonSerializer.Deserialize<AgentTimelineEvent>(line, AgentJson.Options)
+                    ?? throw new JsonException("Expected a timeline event."));
+            }
+            catch (Exception ex) when (ex is JsonException or NotSupportedException)
+            {
+                // A line from another version, or a damaged one, must not hide the rest of the thread.
+                s_logger.LogWarning(ex, "Skipped line {Line} of agent transcript {File} that could not be read.",
+                    number, Path.GetFileName(path));
+            }
         }
         return entries;
     }
