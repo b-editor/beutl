@@ -1284,12 +1284,6 @@ public class ProjectListTests
         }
     }
 
-    private static void CaptureIfRequested(Window window, string name)
-    {
-        if (Environment.GetEnvironmentVariable("BEUTL_THEME_CAPTURE_DIR") is not null)
-            ThemeCaptureTests.Capture(window, name);
-    }
-
     // Produces PNG captures of the sidebar for manual design review.
     [AvaloniaTest]
     [Explicit("Produces PNG captures for manual design review; not a regression test.")]
