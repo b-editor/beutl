@@ -1,4 +1,5 @@
 ﻿using System.Reactive.Linq;
+using Avalonia.Threading;
 using Beutl.Configuration;
 using Beutl.Editor;
 using Beutl.Logging;
@@ -149,7 +150,8 @@ public sealed partial class ProjectService
                 ProjectSession? session = await OpenProjectCoreAsync(
                     file,
                     transition.Context,
-                    activate: IsNewestOpenAttempt(attempt));
+                    activate: IsNewestOpenAttempt(attempt),
+                    showsOpening: true);
                 RecordOpenOutcome(attempt, session);
                 failed = session is null;
                 return session;
@@ -238,12 +240,15 @@ public sealed partial class ProjectService
     // close still goes ahead, and beforeFinalizing whether it goes on once the Closing handlers have run; either one
     // answering false leaves the session loaded. beforeFinalizing runs before ClosingFinalizing, which releases what the
     // session cannot get back, such as its version control, so the close can still be aborted there.
+    // reportAutomaticFailure marks a close no user asked for, which aborts instead of asking the user anything; it is
+    // called with what failed and answers whether to show that failure.
     internal async Task<bool> TryCloseProjectAsync(
         Project expectedProject,
         ProjectCloseIntent closeIntent,
         CancellationToken cancellationToken = default,
         Func<ProjectSession, bool>? canClose = null,
-        Func<bool>? beforeFinalizing = null)
+        Func<bool>? beforeFinalizing = null,
+        Func<string, bool>? reportAutomaticFailure = null)
     {
         ArgumentNullException.ThrowIfNull(expectedProject);
         try
@@ -270,7 +275,8 @@ public sealed partial class ProjectService
                 transition.Context,
                 cancellationToken,
                 closeIntent,
-                beforeFinalizing: beforeFinalizing);
+                beforeFinalizing: beforeFinalizing,
+                reportAutomaticFailure: reportAutomaticFailure);
             return true;
         }
         catch (ProjectCloseAbortedException)
@@ -321,11 +327,14 @@ public sealed partial class ProjectService
 
     // Loads the project at file unless a session holds it already, and activates it when activate is set. A switch
     // deactivates the active session instead of closing it. On failure the previous session is active again, with
-    // the very model, tabs and history it had, and a project read here is unloaded again.
+    // the very model, tabs and history it had, and a project read here is unloaded again. showsOpening covers the
+    // editor area while a project is read to become active; an operation that shows its own activity, as a
+    // version-control reopen does, leaves it unset.
     private async Task<ProjectSession?> OpenProjectCoreAsync(
         string file,
         ProjectTransitionContext transition,
-        bool activate = true)
+        bool activate = true,
+        bool showsOpening = false)
     {
         VerifyTransition(transition);
         await App.WaitLoadingExtensions();
@@ -334,6 +343,9 @@ public sealed partial class ProjectService
         using UsageTelemetry.Operation? usage = UsageTelemetry.Current?.Begin("project.open");
         ProjectSession? previous = null;
         ProjectSession? loaded = null;
+        // Covers the editor area while a project is read from its file to become active, which can take long for a
+        // large project and leaves no project to show once the previous one is deactivated.
+        IDisposable? openingActivity = null;
         try
         {
             if (Opening is { } opening)
@@ -380,6 +392,15 @@ public sealed partial class ProjectService
             previous = Sessions.ActiveSession.Value;
             if (target is null)
             {
+                if (showsOpening)
+                {
+                    openingActivity = _editorService?.BeginLifecycleActivity(ProjectLifecycleActivity.OpeningProject);
+                    // The file is read on this thread, so let the overlay render first; otherwise it would only
+                    // appear once the read is over.
+                    if (openingActivity is not null)
+                        await Dispatcher.UIThread.InvokeAsync(static () => { }, DispatcherPriority.Background);
+                }
+
                 if (previous is not null)
                 {
                     // Validate before deactivating so an invalid project, or one that needs a newer Beutl, leaves
@@ -435,6 +456,8 @@ public sealed partial class ProjectService
             // A restore or activation can fail after the previous session was deactivated.
             await RestorePreviousSessionAsync(previous);
 
+            // The editor area is free again before the failure is reported.
+            openingActivity?.Dispose();
             if (unsupported is not null)
             {
                 var dialog = new FAContentDialog
@@ -452,6 +475,10 @@ public sealed partial class ProjectService
             }
 
             return null;
+        }
+        finally
+        {
+            openingActivity?.Dispose();
         }
     }
 
@@ -503,7 +530,8 @@ public sealed partial class ProjectService
         CancellationToken cancellationToken,
         ProjectCloseIntent closeIntent = ProjectCloseIntent.SaveChanges,
         Func<Task<bool>>? beforeCommit = null,
-        Func<bool>? beforeFinalizing = null)
+        Func<bool>? beforeFinalizing = null,
+        Func<string, bool>? reportAutomaticFailure = null)
     {
         VerifyTransition(transition);
         if (session is null || !Sessions.Sessions.Contains(session))
@@ -519,7 +547,10 @@ public sealed partial class ProjectService
         if (_editorService is { } editors)
             await editors.WorkspaceFor(session).WaitForPackageExportsAsync(cancellationToken);
 
-        var closeContext = new ProjectCloseContext(session, ProjectCloseKind.Close, closeIntent);
+        var closeContext = new ProjectCloseContext(session, ProjectCloseKind.Close, closeIntent)
+        {
+            ReportAutomaticCloseFailure = reportAutomaticFailure,
+        };
         try
         {
             await InvokeCloseHandlersAsync(ClosingPreparing, closeContext, cancellationToken);

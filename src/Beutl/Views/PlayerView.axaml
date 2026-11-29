@@ -206,11 +206,8 @@
             </StackPanel>
         </Player.InnerRightContent>
         <Player.FooterRightContent>
-            <!--  The boxes' height keeps the row as low as the buttons: their arrow asks for 32 px, and stays centered in less.
-                  The margin takes back most of the empty 17 px a box keeps right of its arrow.  -->
-            <StackPanel Margin="0,0,-12,0"
-                        Orientation="Horizontal"
-                        Spacing="4">
+            <!--  The boxes' height keeps the row as low as the buttons: their arrow asks for 32 px, and stays centered in less.  -->
+            <StackPanel Orientation="Horizontal" Spacing="4">
                 <ComboBox Name="zoomComboBox"
                           Height="28"
                           MinHeight="0"
@@ -240,9 +237,11 @@
                         </DataTemplate>
                     </ComboBox.SelectionBoxItemTemplate>
                 </ComboBox>
+                <!--  The margin takes back most of the empty 17 px a box keeps right of its arrow.  -->
                 <ComboBox Name="resolutionComboBox"
                           Height="28"
                           MinHeight="0"
+                          Margin="0,0,-12,0"
                           Padding="0,3"
                           VerticalAlignment="Center"
                           ItemsSource="{Binding EditViewModel.PreviewScaleOptions}"
@@ -261,6 +260,17 @@
                         </DataTemplate>
                     </ComboBox.SelectionBoxItemTemplate>
                 </ComboBox>
+                <!--  Enters and leaves the frame-only view, at the end of the bar as a video player has it. PlayerView sets
+                      its icon and name for the view it would go to.  -->
+                <Button Name="frameOnlyButton"
+                        Padding="{DynamicResource ToolTabBarIconButtonPadding}"
+                        VerticalAlignment="Center"
+                        usage:UsageTracking.Feature="Preview.FrameOnly"
+                        Theme="{StaticResource TransparentButton}">
+                    <icons:FluentIcon Name="frameOnlyIcon"
+                                      FontSize="16"
+                                      Icon="FullScreenMaximize" />
+                </Button>
             </StackPanel>
         </Player.FooterRightContent>
         <Player.Content>
@@ -287,13 +297,16 @@
 
                     <!-- A BitmapView, or for an HDR preview the PreviewFrameSlot that holds the frame's place, is created in code-behind -->
 
-                    <local:PreviewGuideOverlay Name="guideOverlay" />
+                    <!--  What only editing needs, which the frame-only view hides as one.  -->
+                    <Panel Name="editingOverlays">
+                        <local:PreviewGuideOverlay Name="guideOverlay" />
 
-                    <pathEditor:PathEditorView Name="pathEditorView"
-                                               DataContext="{Binding PathEditor}" />
+                        <pathEditor:PathEditorView Name="pathEditorView"
+                                                   DataContext="{Binding PathEditor}" />
 
-                    <local:TransformHandlesOverlay Name="transformHandlesOverlay"
-                                                   IsVisible="False" />
+                        <local:TransformHandlesOverlay Name="transformHandlesOverlay"
+                                                       IsVisible="False" />
+                    </Panel>
                 </Panel>
 
                 <Panel Name="pathToolsHost" />

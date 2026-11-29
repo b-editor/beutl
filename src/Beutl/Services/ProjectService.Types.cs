@@ -64,6 +64,12 @@ public partial class ProjectService
 
         internal ProjectCloseIntent CloseIntent { get; } = closeIntent;
 
+        // Set for a close no user asked for, such as an idle unload (#4845). It never asks the user anything: where
+        // a close would prompt, it is aborted instead. Called with what failed, it answers whether to show that.
+        internal Func<string, bool>? ReportAutomaticCloseFailure { get; init; }
+
+        internal bool IsAutomatic => ReportAutomaticCloseFailure is not null;
+
         // The snapshot phase may have saved these editors or obtained permission to discard them.
         internal EditorService? PreparedEditorService { get; set; }
 

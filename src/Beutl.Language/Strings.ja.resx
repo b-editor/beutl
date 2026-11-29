@@ -3995,6 +3995,18 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="TogglePreviewCheckerboard_Description" xml:space="preserve">
     <value>プレビューの透明な部分を、黒ではなく市松模様の上に表示します。</value>
   </data>
+  <data name="PreviewFrameOnly" xml:space="preserve">
+    <value>フレームのみ表示</value>
+  </data>
+  <data name="TogglePreviewFrameOnly" xml:space="preserve">
+    <value>フレームのみ表示を切り替え</value>
+  </data>
+  <data name="TogglePreviewFrameOnly_Description" xml:space="preserve">
+    <value>プレビュータブ全体にフレームだけを表示します。ポインタを動かしている間は再生バーが表示されます。</value>
+  </data>
+  <data name="ExitPreviewFrameOnly" xml:space="preserve">
+    <value>フレームのみ表示を終了</value>
+  </data>
   <data name="CompareFilterEffect" xml:space="preserve">
     <value>フィルターエフェクトを比較</value>
   </data>

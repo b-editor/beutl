@@ -105,215 +105,222 @@
                                       VerticalAlignment="Stretch"
                                       Content="{TemplateBinding InnerRightContent}" />
 
-                    <Grid Grid.Row="1" RowDefinitions="Auto,Auto">
-                        <Grid.Styles>
-                            <Style Selector="TextBox.invalid">
-                                <Setter Property="BorderBrush" Value="{DynamicResource SystemFillColorCriticalBrush}" />
-                                <Setter Property="BorderThickness" Value="2" />
-                            </Style>
-                        </Grid.Styles>
+                    <!--  In the frame-only view it lies over the bottom of the content, on a backdrop of its own.  -->
+                    <Panel Name="PART_FooterHost" Grid.Row="1">
+                        <Border Name="PART_FooterBackdrop"
+                                Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
+                                IsVisible="False"
+                                Opacity="0.85" />
+                        <Grid Name="PART_Footer" RowDefinitions="Auto,Auto">
+                            <Grid.Styles>
+                                <Style Selector="TextBox.invalid">
+                                    <Setter Property="BorderBrush" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                                    <Setter Property="BorderThickness" Value="2" />
+                                </Style>
+                            </Grid.Styles>
 
-                        <!--  Every pixel here comes out of the frame. The bar reaches 3 px over its neighbors, which keeps it easy to grab.  -->
-                        <controls:PlayerSeekBar Name="PART_Slider"
-                                                Height="16"
-                                                Margin="0,-3"
-                                                FrameRate="{TemplateBinding FrameRate}"
-                                                Markers="{TemplateBinding Markers}"
-                                                TimeDisplayFormat="{TemplateBinding TimeDisplayFormat}"
-                                                Maximum="{TemplateBinding Maximum, Mode=TwoWay}"
-                                                Minimum="{TemplateBinding Minimum, Mode=TwoWay}"
-                                                Value="{TemplateBinding Value, Mode=TwoWay}" />
+                            <!--  Every pixel here comes out of the frame. The bar reaches 3 px over its neighbors, which keeps it easy to grab.  -->
+                            <controls:PlayerSeekBar Name="PART_Slider"
+                                                    Height="16"
+                                                    Margin="0,-3"
+                                                    FrameRate="{TemplateBinding FrameRate}"
+                                                    Markers="{TemplateBinding Markers}"
+                                                    TimeDisplayFormat="{TemplateBinding TimeDisplayFormat}"
+                                                    Maximum="{TemplateBinding Maximum, Mode=TwoWay}"
+                                                    Minimum="{TemplateBinding Minimum, Mode=TwoWay}"
+                                                    Value="{TemplateBinding Value, Mode=TwoWay}" />
 
-                        <controls:PlayerFooterPanel Name="PART_FooterPanel" Grid.Row="1">
-                            <StackPanel Name="PART_TimePanel"
-                                        VerticalAlignment="Center"
-                                        Orientation="Horizontal"
-                                        Spacing="4">
-                                <Panel VerticalAlignment="Center">
-                                    <!--  Keeps the time as wide as the total, so that a frame number does not move what follows it as
-                                          it gains a digit. The time's figures all have one width, which is why the time stays put
-                                          in the other formats.  -->
-                                    <TextBlock Name="PART_CurrentTimeSizer"
-                                               VerticalAlignment="Center"
-                                               AutomationProperties.AccessibilityView="Raw"
-                                               FontFeatures="+tnum"
-                                               FontWeight="SemiBold"
-                                               IsHitTestVisible="False"
-                                               Opacity="0"
-                                               Text="{TemplateBinding Duration}" />
-
-                                    <TextBlock Name="PART_CurrentTimeTextBlock"
-                                               VerticalAlignment="Center"
-                                               TextAlignment="Right"
-                                               Cursor="IBeam"
-                                               FontFeatures="+tnum"
-                                               FontWeight="SemiBold"
-                                               Foreground="{DynamicResource AccentFillColorDefaultBrush}"
-                                               Text="{TemplateBinding CurrentTime}"
-                                               ToolTip.Tip="{x:Static lang:Strings.GotoTimecode}">
-                                        <TextBlock.Transitions>
-                                            <Transitions>
-                                                <DoubleTransition Property="Opacity" Duration="00:00:00.083" />
-                                            </Transitions>
-                                        </TextBlock.Transitions>
-                                        <TextBlock.Styles>
-                                            <Style Selector="TextBlock:pointerover">
-                                                <Setter Property="Opacity" Value="0.8" />
-                                            </Style>
-                                        </TextBlock.Styles>
-                                    </TextBlock>
-
-                                    <!--  No taller than the buttons beside it, or the frame would jump when the edit starts.  -->
-                                    <TextBox Name="PART_CurrentTimeTextBox"
-                                             Height="26"
-                                             MinWidth="120"
-                                             MinHeight="0"
-                                             Padding="4,0"
-                                             VerticalAlignment="Center"
-                                             VerticalContentAlignment="Center"
-                                             controls:TextBoxAttachment.EnterDownBehavior="None"
-                                             FontWeight="SemiBold"
-                                             IsVisible="False"
-                                             PlaceholderText="{x:Static lang:Strings.GotoTimecode_InputHint}" />
-
-                                    <Popup Name="PART_MarkerPopup"
-                                           IsLightDismissEnabled="False"
-                                           Placement="Top"
-                                           PlacementTarget="{Binding ElementName=PART_CurrentTimeTextBox}">
-                                        <Border Padding="0"
-                                                Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
-                                                BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
-                                                BorderThickness="1"
-                                                BoxShadow="0 4 16 0 #40000000"
-                                                CornerRadius="{DynamicResource OverlayCornerRadius}">
-                                            <ListBox Name="PART_MarkerListBox"
-                                                     MinWidth="200"
-                                                     MaxHeight="240"
-                                                     Background="Transparent"
-                                                     BorderThickness="0"
-                                                     Focusable="False">
-                                                <ListBox.ItemTemplate>
-                                                    <DataTemplate x:DataType="controls:PlayerMarkerEntry">
-                                                        <Grid ColumnDefinitions="*,Auto">
-                                                            <TextBlock Grid.Column="0"
-                                                                       FontWeight="SemiBold"
-                                                                       Text="{Binding Name}"
-                                                                       VerticalAlignment="Center"
-                                                                       TextTrimming="CharacterEllipsis" />
-                                                            <TextBlock Grid.Column="1"
-                                                                       Margin="12,0,0,0"
-                                                                       FontSize="11"
-                                                                       VerticalAlignment="Center"
-                                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                                                       Text="{Binding TimeText}" />
-                                                        </Grid>
-                                                    </DataTemplate>
-                                                </ListBox.ItemTemplate>
-                                            </ListBox>
-                                        </Border>
-                                    </Popup>
-                                </Panel>
-
-                                <StackPanel Name="PART_DurationPanel"
+                            <controls:PlayerFooterPanel Name="PART_FooterPanel" Grid.Row="1">
+                                <StackPanel Name="PART_TimePanel"
                                             VerticalAlignment="Center"
                                             Orientation="Horizontal"
                                             Spacing="4">
-                                    <TextBlock Foreground="{DynamicResource TextFillColorTertiaryBrush}" Text="/" />
-                                    <TextBlock Name="PART_DurationTextBlock"
-                                               FontFeatures="+tnum"
-                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                               Text="{TemplateBinding Duration}" />
+                                    <Panel VerticalAlignment="Center">
+                                        <!--  Keeps the time as wide as the total, so that a frame number does not move what follows it as
+                                              it gains a digit. The time's figures all have one width, which is why the time stays put
+                                              in the other formats.  -->
+                                        <TextBlock Name="PART_CurrentTimeSizer"
+                                                   VerticalAlignment="Center"
+                                                   AutomationProperties.AccessibilityView="Raw"
+                                                   FontFeatures="+tnum"
+                                                   FontWeight="SemiBold"
+                                                   IsHitTestVisible="False"
+                                                   Opacity="0"
+                                                   Text="{TemplateBinding Duration}" />
+
+                                        <TextBlock Name="PART_CurrentTimeTextBlock"
+                                                   VerticalAlignment="Center"
+                                                   TextAlignment="Right"
+                                                   Cursor="IBeam"
+                                                   FontFeatures="+tnum"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource AccentFillColorDefaultBrush}"
+                                                   Text="{TemplateBinding CurrentTime}"
+                                                   ToolTip.Tip="{x:Static lang:Strings.GotoTimecode}">
+                                            <TextBlock.Transitions>
+                                                <Transitions>
+                                                    <DoubleTransition Property="Opacity" Duration="00:00:00.083" />
+                                                </Transitions>
+                                            </TextBlock.Transitions>
+                                            <TextBlock.Styles>
+                                                <Style Selector="TextBlock:pointerover">
+                                                    <Setter Property="Opacity" Value="0.8" />
+                                                </Style>
+                                            </TextBlock.Styles>
+                                        </TextBlock>
+
+                                        <!--  No taller than the buttons beside it, or the frame would jump when the edit starts.  -->
+                                        <TextBox Name="PART_CurrentTimeTextBox"
+                                                 Height="26"
+                                                 MinWidth="120"
+                                                 MinHeight="0"
+                                                 Padding="4,0"
+                                                 VerticalAlignment="Center"
+                                                 VerticalContentAlignment="Center"
+                                                 controls:TextBoxAttachment.EnterDownBehavior="None"
+                                                 FontWeight="SemiBold"
+                                                 IsVisible="False"
+                                                 PlaceholderText="{x:Static lang:Strings.GotoTimecode_InputHint}" />
+
+                                        <Popup Name="PART_MarkerPopup"
+                                               IsLightDismissEnabled="False"
+                                               Placement="Top"
+                                               PlacementTarget="{Binding ElementName=PART_CurrentTimeTextBox}">
+                                            <Border Padding="0"
+                                                    Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
+                                                    BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                                    BorderThickness="1"
+                                                    BoxShadow="0 4 16 0 #40000000"
+                                                    CornerRadius="{DynamicResource OverlayCornerRadius}">
+                                                <ListBox Name="PART_MarkerListBox"
+                                                         MinWidth="200"
+                                                         MaxHeight="240"
+                                                         Background="Transparent"
+                                                         BorderThickness="0"
+                                                         Focusable="False">
+                                                    <ListBox.ItemTemplate>
+                                                        <DataTemplate x:DataType="controls:PlayerMarkerEntry">
+                                                            <Grid ColumnDefinitions="*,Auto">
+                                                                <TextBlock Grid.Column="0"
+                                                                           FontWeight="SemiBold"
+                                                                           Text="{Binding Name}"
+                                                                           VerticalAlignment="Center"
+                                                                           TextTrimming="CharacterEllipsis" />
+                                                                <TextBlock Grid.Column="1"
+                                                                           Margin="12,0,0,0"
+                                                                           FontSize="11"
+                                                                           VerticalAlignment="Center"
+                                                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                                           Text="{Binding TimeText}" />
+                                                            </Grid>
+                                                        </DataTemplate>
+                                                    </ListBox.ItemTemplate>
+                                                </ListBox>
+                                            </Border>
+                                        </Popup>
+                                    </Panel>
+
+                                    <StackPanel Name="PART_DurationPanel"
+                                                VerticalAlignment="Center"
+                                                Orientation="Horizontal"
+                                                Spacing="4">
+                                        <TextBlock Foreground="{DynamicResource TextFillColorTertiaryBrush}" Text="/" />
+                                        <TextBlock Name="PART_DurationTextBlock"
+                                                   FontFeatures="+tnum"
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                   Text="{TemplateBinding Duration}" />
+                                    </StackPanel>
+
+                                    <Border Name="PART_PlaybackRateBadge"
+                                            Padding="6,1"
+                                            VerticalAlignment="Center"
+                                            Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                                            CornerRadius="{DynamicResource ControlCornerRadius}"
+                                            IsVisible="False"
+                                            controls:RevealMotion.Mode="Pop">
+                                        <TextBlock Name="PART_PlaybackRateTextBlock"
+                                                   FontFeatures="+tnum"
+                                                   FontWeight="SemiBold"
+                                                   Text="{TemplateBinding PlaybackRateText}" />
+                                    </Border>
                                 </StackPanel>
 
-                                <Border Name="PART_PlaybackRateBadge"
-                                        Padding="6,1"
-                                        VerticalAlignment="Center"
-                                        Background="{DynamicResource SubtleFillColorSecondaryBrush}"
-                                        CornerRadius="{DynamicResource ControlCornerRadius}"
-                                        IsVisible="False"
-                                        controls:RevealMotion.Mode="Pop">
-                                    <TextBlock Name="PART_PlaybackRateTextBlock"
-                                               FontFeatures="+tnum"
-                                               FontWeight="SemiBold"
-                                               Text="{TemplateBinding PlaybackRateText}" />
-                                </Border>
-                            </StackPanel>
-
-                            <StackPanel Name="PART_TransportPanel" Orientation="Horizontal">
-                                <StackPanel.Styles>
-                                    <Style Selector=":is(Button)">
-                                        <Setter Property="Padding" Value="{DynamicResource ToolTabBarIconButtonPadding}" />
-                                    </Style>
-                                    <Style Selector="icons|FluentIcon">
-                                        <Setter Property="FontSize" Value="16" />
-                                    </Style>
-                                </StackPanel.Styles>
-
-                                <Button Name="PART_StartButton"
-                                        AutomationProperties.Name="{x:Static lang:Strings.MoveToStart}"
-                                        Theme="{StaticResource TransparentButton}"
-                                        ToolTip.Tip="{x:Static lang:Strings.MoveToStart}">
-                                    <icons:FluentIcon Icon="Previous" />
-                                </Button>
-
-                                <RepeatButton Name="PART_PreviousButton"
-                                              AutomationProperties.Name="{x:Static lang:Strings.MoveToPrevious}"
-                                              Theme="{StaticResource TransparentButton}"
-                                              ToolTip.Tip="{x:Static lang:Strings.MoveToPrevious}">
-                                    <icons:FluentIcon Icon="PreviousFrame" />
-                                </RepeatButton>
-
-                                <ToggleButton Name="PART_PlayButton"
-                                              AutomationProperties.Name="{x:Static lang:Strings.PlayPause}"
-                                              IsChecked="{TemplateBinding IsPlaying, Mode=OneWay}"
-                                              Theme="{StaticResource TransparentToggleButton}"
-                                              ToolTip.Tip="{x:Static lang:Strings.PlayPause}">
-                                    <ToggleButton.Styles>
-                                        <Style Selector="ToggleButton">
-                                            <Setter Property="Content">
-                                                <Template>
-                                                    <icons:FluentIcon Icon="Play" />
-                                                </Template>
-                                            </Setter>
+                                <StackPanel Name="PART_TransportPanel" Orientation="Horizontal">
+                                    <StackPanel.Styles>
+                                        <Style Selector=":is(Button)">
+                                            <Setter Property="Padding" Value="{DynamicResource ToolTabBarIconButtonPadding}" />
                                         </Style>
-                                        <Style Selector="ToggleButton:checked">
-                                            <Setter Property="Content">
-                                                <Template>
-                                                    <icons:FluentIcon Icon="Pause" />
-                                                </Template>
-                                            </Setter>
+                                        <Style Selector="icons|FluentIcon">
+                                            <Setter Property="FontSize" Value="16" />
                                         </Style>
-                                    </ToggleButton.Styles>
-                                </ToggleButton>
+                                    </StackPanel.Styles>
 
-                                <RepeatButton Name="PART_NextButton"
-                                              AutomationProperties.Name="{x:Static lang:Strings.MoveToNext}"
-                                              Theme="{StaticResource TransparentButton}"
-                                              ToolTip.Tip="{x:Static lang:Strings.MoveToNext}">
-                                    <icons:FluentIcon Icon="NextFrame" />
-                                </RepeatButton>
+                                    <Button Name="PART_StartButton"
+                                            AutomationProperties.Name="{x:Static lang:Strings.MoveToStart}"
+                                            Theme="{StaticResource TransparentButton}"
+                                            ToolTip.Tip="{x:Static lang:Strings.MoveToStart}">
+                                        <icons:FluentIcon Icon="Previous" />
+                                    </Button>
 
-                                <Button Name="PART_EndButton"
-                                        AutomationProperties.Name="{x:Static lang:Strings.MoveToEnd}"
-                                        Theme="{StaticResource TransparentButton}"
-                                        ToolTip.Tip="{x:Static lang:Strings.MoveToEnd}">
-                                    <icons:FluentIcon Icon="Next" />
-                                </Button>
+                                    <RepeatButton Name="PART_PreviousButton"
+                                                  AutomationProperties.Name="{x:Static lang:Strings.MoveToPrevious}"
+                                                  Theme="{StaticResource TransparentButton}"
+                                                  ToolTip.Tip="{x:Static lang:Strings.MoveToPrevious}">
+                                        <icons:FluentIcon Icon="PreviousFrame" />
+                                    </RepeatButton>
 
-                                <ToggleButton Name="PART_LoopButton"
-                                              AutomationProperties.Name="{x:Static lang:Strings.ToggleLoop}"
-                                              IsChecked="{TemplateBinding IsLoopEnabled, Mode=TwoWay}"
-                                              Theme="{StaticResource TransparentToggleButton}"
-                                              ToolTip.Tip="{x:Static lang:Strings.ToggleLoop}">
-                                    <icons:FluentIcon Icon="ArrowRepeatAll" />
-                                </ToggleButton>
-                            </StackPanel>
+                                    <ToggleButton Name="PART_PlayButton"
+                                                  AutomationProperties.Name="{x:Static lang:Strings.PlayPause}"
+                                                  IsChecked="{TemplateBinding IsPlaying, Mode=OneWay}"
+                                                  Theme="{StaticResource TransparentToggleButton}"
+                                                  ToolTip.Tip="{x:Static lang:Strings.PlayPause}">
+                                        <ToggleButton.Styles>
+                                            <Style Selector="ToggleButton">
+                                                <Setter Property="Content">
+                                                    <Template>
+                                                        <icons:FluentIcon Icon="Play" />
+                                                    </Template>
+                                                </Setter>
+                                            </Style>
+                                            <Style Selector="ToggleButton:checked">
+                                                <Setter Property="Content">
+                                                    <Template>
+                                                        <icons:FluentIcon Icon="Pause" />
+                                                    </Template>
+                                                </Setter>
+                                            </Style>
+                                        </ToggleButton.Styles>
+                                    </ToggleButton>
 
-                            <ContentPresenter Name="PART_FooterRightPresenter"
-                                              VerticalAlignment="Center"
-                                              Content="{TemplateBinding FooterRightContent}" />
-                        </controls:PlayerFooterPanel>
-                    </Grid>
+                                    <RepeatButton Name="PART_NextButton"
+                                                  AutomationProperties.Name="{x:Static lang:Strings.MoveToNext}"
+                                                  Theme="{StaticResource TransparentButton}"
+                                                  ToolTip.Tip="{x:Static lang:Strings.MoveToNext}">
+                                        <icons:FluentIcon Icon="NextFrame" />
+                                    </RepeatButton>
+
+                                    <Button Name="PART_EndButton"
+                                            AutomationProperties.Name="{x:Static lang:Strings.MoveToEnd}"
+                                            Theme="{StaticResource TransparentButton}"
+                                            ToolTip.Tip="{x:Static lang:Strings.MoveToEnd}">
+                                        <icons:FluentIcon Icon="Next" />
+                                    </Button>
+
+                                    <ToggleButton Name="PART_LoopButton"
+                                                  AutomationProperties.Name="{x:Static lang:Strings.ToggleLoop}"
+                                                  IsChecked="{TemplateBinding IsLoopEnabled, Mode=TwoWay}"
+                                                  Theme="{StaticResource TransparentToggleButton}"
+                                                  ToolTip.Tip="{x:Static lang:Strings.ToggleLoop}">
+                                        <icons:FluentIcon Icon="ArrowRepeatAll" />
+                                    </ToggleButton>
+                                </StackPanel>
+
+                                <ContentPresenter Name="PART_FooterRightPresenter"
+                                                  VerticalAlignment="Center"
+                                                  Content="{TemplateBinding FooterRightContent}" />
+                            </controls:PlayerFooterPanel>
+                        </Grid>
+                    </Panel>
                 </Grid>
             </ControlTemplate>
         </Setter>
@@ -336,6 +343,39 @@
               row as the edit starts and shrink the frame.  -->
         <Style Selector="^:editing /template/ StackPanel#PART_DurationPanel">
             <Setter Property="IsVisible" Value="False" />
+        </Style>
+
+        <!--  The rails and the footer give the content their room. The footer comes back over the content while revealed,
+              and takes no clicks while it is gone.  -->
+        <Style Selector="^:frameonly">
+            <Style Selector="^ /template/ ContentPresenter#InnerLeftPresenter">
+                <Setter Property="IsVisible" Value="False" />
+            </Style>
+            <Style Selector="^ /template/ ContentPresenter#InnerRightPresenter">
+                <Setter Property="IsVisible" Value="False" />
+            </Style>
+            <Style Selector="^ /template/ Panel#PART_FooterHost">
+                <Setter Property="Grid.Row" Value="0" />
+                <Setter Property="VerticalAlignment" Value="Bottom" />
+                <Setter Property="Opacity" Value="0" />
+                <Setter Property="IsHitTestVisible" Value="False" />
+                <Setter Property="Transitions">
+                    <Transitions>
+                        <DoubleTransition Property="Opacity" Duration="00:00:00.150" />
+                    </Transitions>
+                </Setter>
+            </Style>
+            <Style Selector="^ /template/ Border#PART_FooterBackdrop">
+                <Setter Property="IsVisible" Value="True" />
+            </Style>
+            <!--  The seek bar reaches 3 px over the top, so the backdrop starts there too.  -->
+            <Style Selector="^ /template/ Grid#PART_Footer">
+                <Setter Property="Margin" Value="8,3,8,1" />
+            </Style>
+        </Style>
+        <Style Selector="^:frameonly:revealed /template/ Panel#PART_FooterHost">
+            <Setter Property="Opacity" Value="1" />
+            <Setter Property="IsHitTestVisible" Value="True" />
         </Style>
 
         <Style Selector="^:tiny">

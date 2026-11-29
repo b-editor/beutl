@@ -166,12 +166,22 @@ public sealed class ProjectListViewModel : IDisposable
             SelectedItem.Value = item;
     }
 
-    // Deletes the project of the entry from disk, as the start screen does, after asking. A loaded project is not
-    // offered for deletion; the deletion refuses one that is in use anyway.
+    // Deletes the project of the entry from disk, as the start screen does, after asking. A loaded project is closed
+    // first, once the deletion is confirmed, through the normal close; a close that is vetoed or fails deletes nothing.
     internal Task DeleteFromDiskAsync(RecentProjectItem item)
-        => _owner is { } owner && !item.IsRemoteOnly && !IsLoaded(item)
-            ? owner.ProjectDiskDeletion.DeleteAsync(item.FullName)
-            : Task.CompletedTask;
+    {
+        if (_owner is not { } owner || item.IsRemoteOnly)
+            return Task.CompletedTask;
+
+        return IsLoaded(item)
+            ? owner.ProjectDiskDeletion.DeleteAsync(item.FullName, () => CloseForDeletionAsync(item))
+            : owner.ProjectDiskDeletion.DeleteAsync(item.FullName);
+    }
+
+    // The session is looked up again after the confirmation: the project may have been closed meanwhile.
+    private async Task<bool> CloseForDeletionAsync(RecentProjectItem item)
+        => _projectService.Sessions.Find(item.FullName) is null
+           || (await CloseAsync(item) && _projectService.Sessions.Find(item.FullName) is null);
 
     // Unloads the project of the entry and keeps the entry. Returns false when the close is vetoed or fails, or the
     // project is not loaded.
