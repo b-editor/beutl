@@ -1,4 +1,5 @@
-﻿using Avalonia.Controls;
+﻿using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Headless.NUnit;
 using Avalonia.VisualTree;
@@ -83,6 +84,15 @@ public sealed class PropertyTabRowMotionTests
 
             // The rows the expander shows move too, once they have been drawn in place.
             await UntilEveryRowMoves(view);
+
+            // Closing it shrinks the group at once while the rows below it move up: nothing between them and the
+            // viewport may cut them off, but the viewport still clips.
+            ((FilterEffectEditorViewModel)filterEditor.DataContext!).IsExpanded.Value = false;
+            HeadlessTestHelpers.Render();
+            ContentPresenter row = Rows(view).First(r => ItemsControl.ItemsControlFromItemContainer(r) is { Name: "propertiesList" });
+            Visual[] between = row.GetVisualAncestors().TakeWhile(v => v is not ScrollContentPresenter).ToArray();
+            Assert.That(between.Where(v => v.ClipToBounds), Is.Empty);
+            Assert.That(row.FindAncestorOfType<ScrollContentPresenter>()!.ClipToBounds, Is.True);
         }
         finally
         {

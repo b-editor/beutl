@@ -47,6 +47,15 @@ public sealed class ImplicitMotionTests
             return (Top(frame, 10, IsRed), Top(frame, 50, IsBlue));
         }
 
+        // Where the red box is drawn in a new frame of the window: its top row, or -1.
+        public static int DrawRed(Window window)
+        {
+            HeadlessTestHelpers.Render();
+            using WriteableBitmap frame = window.CaptureRenderedFrame()
+                ?? throw new InvalidOperationException("The window has not rendered a frame.");
+            return Top(frame, 10, IsRed);
+        }
+
         public Task UntilMoving(Visual visual)
         {
             return HeadlessTestHelpers.WaitUntilAsync(() =>
@@ -58,7 +67,7 @@ public sealed class ImplicitMotionTests
 
         public void Dispose() => Window.Close();
 
-        private static Border Box(IBrush brush, double left) => new()
+        public static Border Box(IBrush brush, double left) => new()
         {
             Width = 20,
             Height = 20,
@@ -171,6 +180,45 @@ public sealed class ImplicitMotionTests
         await scene.UntilMoving(scene.Moving);
         scene.Spacer.Height = 100;
         Assert.That(scene.Draw().Red, Is.InRange(60, 79));
+    }
+
+    // A parent that shrinks takes its new size at once while the box inside it moves up, and every templated control
+    // clips: the box is cut off below the parent's new bottom unless the scroll viewer lets it through.
+    [AvaloniaTest]
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task A_box_moving_up_in_a_parent_that_shrank_is_drawn_only_where_the_scroll_viewer_unclips(bool unclips)
+    {
+        var spacer = new Border { Height = 60 };
+        Border moving = Scene.Box(Brushes.Red, 0);
+        ImplicitMotion.SetDuration(moving, s_slow);
+        ImplicitMotion.SetAnimatesOffset(moving, true);
+        var parent = new ContentControl { Content = new StackPanel { Children = { spacer, moving } } };
+        var scrollViewer = new ScrollViewer { Content = new StackPanel { Children = { parent } } };
+        ImplicitMotion.SetUnclipsMoves(scrollViewer, unclips);
+        var window = new Window { Content = scrollViewer, Width = 100, Height = 200, Background = Brushes.White };
+        try
+        {
+            window.Show();
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+            {
+                HeadlessTestHelpers.Render();
+                return ImplicitMotion.IsActive(moving);
+            }, message: "The box did not start moving with its layout.");
+            Assert.That(Scene.DrawRed(window), Is.EqualTo(60));
+
+            // The parent is now 40 high; the box is still drawn near 60, below it.
+            spacer.Height = 20;
+            int red = Scene.DrawRed(window);
+            if (unclips)
+                Assert.That(red, Is.InRange(41, 60));
+            else
+                Assert.That(red, Is.EqualTo(-1));
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]

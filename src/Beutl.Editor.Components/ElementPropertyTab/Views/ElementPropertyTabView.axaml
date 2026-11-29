@@ -65,7 +65,7 @@
             </ContentControl.ContentTemplate>
         </ContentControl>
 
-        <ScrollViewer x:Name="scrollViewer">
+        <ScrollViewer x:Name="scrollViewer" controls:ImplicitMotion.UnclipsMoves="True">
             <ItemsControl x:Name="itemsControl"
                           controls:ItemsMotion.RevealsAddedItems="True"
                           ItemsSource="{Binding Items}">
