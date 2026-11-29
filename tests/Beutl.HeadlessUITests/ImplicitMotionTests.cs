@@ -1,12 +1,16 @@
 ﻿using System.Reactive.Disposables;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Xaml.Interactivity;
 using Beutl.Controls;
+using Beutl.Controls.Behaviors;
 using Beutl.Testing.Headless;
 
 namespace Beutl.HeadlessUITests;
@@ -232,6 +236,48 @@ public sealed class ImplicitMotionTests
         Assert.That(ImplicitMotion.IsActive(scene.Moving), Is.False);
         scene.Spacer.Height = 60;
         Assert.That(scene.Draw().Red, Is.EqualTo(60));
+    }
+
+    // A list row's drag handle can also be its expander. A click on it must leave the rows of the list moving; only a
+    // drop that reorders them skips their move.
+    [AvaloniaTest]
+    public async Task A_click_on_a_drag_handle_leaves_the_rows_moving()
+    {
+        Border spacer = new() { Height = 20 };
+        Border box = Scene.Box(Brushes.Red, 0);
+        Interaction.GetBehaviors(box).Add(new GenericDragBehavior { DragControl = box });
+        var list = new ItemsControl
+        {
+            ItemsSource = new[] { "spacer", "box" },
+            ItemTemplate = new FuncDataTemplate<string>((item, _) => item == "spacer" ? spacer : box),
+        };
+        list.ContainerPrepared += (_, e) =>
+        {
+            ImplicitMotion.SetDuration(e.Container, s_slow);
+            ImplicitMotion.SetAnimatesOffset(e.Container, true);
+        };
+        var window = new Window { Content = list, Width = 100, Height = 200, Background = Brushes.White };
+        try
+        {
+            window.Show();
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+            {
+                HeadlessTestHelpers.Render();
+                return list.ContainerFromIndex(1) is { } container && ImplicitMotion.IsActive(container);
+            }, message: "The row did not start moving with its layout.");
+            Assert.That(Scene.DrawRed(window), Is.EqualTo(20));
+
+            // An expander opens on the release, like the toggle a handle can be: the rows below move in the next frame.
+            box.AddHandler(InputElement.PointerReleasedEvent, (_, _) => spacer.Height = 60, handledEventsToo: true);
+            HeadlessTestHelpers.Click(box, ticks: 0);
+            int red = Scene.DrawRed(window);
+            Assert.That(list.ContainerFromIndex(1)!.Bounds.Y, Is.EqualTo(60), "The release did not move the row.");
+            Assert.That(red, Is.InRange(20, 39));
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     // A box given another item while suspended has no old place to move from when the suspension ends.

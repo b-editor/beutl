@@ -41,62 +41,78 @@ public sealed class PropertyTabRowMotionTests
             // A second object, so the first one's expander has a whole group below it.
             Objects = { shape, new RectShape() }
         };
-        using var history = new HistoryManager(new OperationSequenceGenerator());
-        using var selected = new ReactivePropertySlim<CoreObject?>(null);
-        var selection = new Mock<IEditorSelection>();
-        selection.SetupGet(s => s.SelectedObject).Returns(selected);
-        selection.SetupGet(s => s.SelectedElements).Returns(new CoreList<Element>());
-        var extensions = TestShell.Extensions;
-        var factory = new PropertyEditorFactoryAdapter(extensions);
-        var host = TestShell.CreateEditorContextMock();
-        host.Setup(h => h.GetService(It.IsAny<Type>())).Returns((Type type) =>
-            type == typeof(IEditorSelection) ? selection.Object :
-            type == typeof(IPropertyEditorFactory) ? factory :
-            type == typeof(ExtensionProvider) ? extensions :
-            type == typeof(HistoryManager) ? history :
-            type == typeof(Beutl.Configuration.GlobalConfiguration) ? TestShell.Configuration :
-            type == typeof(Beutl.Media.FontManager) ? TestShell.FontManager :
-            type == typeof(Beutl.Media.Decoding.DecoderRegistry) ? TestShell.Decoders :
-            type == typeof(Beutl.Services.INotificationService) ? TestShell.Notifications : null);
-        using var model = new ElementPropertyTabViewModel(host.Object);
-        var view = new ElementPropertyTabView { DataContext = model };
-        var window = new Window { Content = view, Width = 400, Height = 1050 };
-        try
+        using var tab = new Tab(element);
+        ElementPropertyTabView view = tab.View;
+        await UntilEveryRowMoves(view);
+
+        // The scroll viewer moves the list as a whole; it must follow the scroll at once.
+        ItemsControl groups = view.GetVisualDescendants().OfType<ItemsControl>().First(c => c.Name == "itemsControl");
+        Assert.That(ImplicitMotion.GetAnimatesOffset(groups), Is.False);
+
+        FilterEffectEditor filterEditor = view.GetVisualDescendants().OfType<FilterEffectEditor>().First();
+        var below = (ContentPresenter)groups.ContainerFromIndex(1)!;
+        double before = below.Bounds.Y;
+
+        ((FilterEffectEditorViewModel)filterEditor.DataContext!).IsExpanded.Value = true;
+        HeadlessTestHelpers.Render();
+
+        // It moved with the animation on, rather than having it turned off for the move.
+        Assert.That(below.Bounds.Y, Is.GreaterThan(before));
+        Assert.That(ImplicitMotion.IsActive(below), Is.True);
+
+        // The rows the expander shows move too, once they have been drawn in place.
+        await UntilEveryRowMoves(view);
+
+        // Closing it shrinks the group at once while the rows below it move up: nothing between them and the
+        // viewport may cut them off, but the viewport still clips.
+        ((FilterEffectEditorViewModel)filterEditor.DataContext!).IsExpanded.Value = false;
+        HeadlessTestHelpers.Render();
+        ContentPresenter row = Rows(view).First(r => ItemsControl.ItemsControlFromItemContainer(r) is { Name: "propertiesList" });
+        Visual[] between = row.GetVisualAncestors().TakeWhile(v => v is not ScrollContentPresenter).ToArray();
+        Assert.That(between.Where(v => v.ClipToBounds), Is.Empty);
+        Assert.That(row.FindAncestorOfType<ScrollContentPresenter>()!.ClipToBounds, Is.True);
+    }
+
+    // The element property tab showing the element, in a window.
+    private sealed class Tab : IDisposable
+    {
+        private readonly HistoryManager _history = new(new OperationSequenceGenerator());
+        private readonly ReactivePropertySlim<CoreObject?> _selected = new(null);
+        private readonly ElementPropertyTabViewModel _model;
+        private readonly Window _window;
+
+        public Tab(Element element)
         {
-            model.Element.Value = element;
-            window.Show();
-            await UntilEveryRowMoves(view);
-
-            // The scroll viewer moves the list as a whole; it must follow the scroll at once.
-            ItemsControl groups = view.GetVisualDescendants().OfType<ItemsControl>().First(c => c.Name == "itemsControl");
-            Assert.That(ImplicitMotion.GetAnimatesOffset(groups), Is.False);
-
-            FilterEffectEditor filterEditor = view.GetVisualDescendants().OfType<FilterEffectEditor>().First();
-            var below = (ContentPresenter)groups.ContainerFromIndex(1)!;
-            double before = below.Bounds.Y;
-
-            ((FilterEffectEditorViewModel)filterEditor.DataContext!).IsExpanded.Value = true;
-            HeadlessTestHelpers.Render();
-
-            // It moved with the animation on, rather than having it turned off for the move.
-            Assert.That(below.Bounds.Y, Is.GreaterThan(before));
-            Assert.That(ImplicitMotion.IsActive(below), Is.True);
-
-            // The rows the expander shows move too, once they have been drawn in place.
-            await UntilEveryRowMoves(view);
-
-            // Closing it shrinks the group at once while the rows below it move up: nothing between them and the
-            // viewport may cut them off, but the viewport still clips.
-            ((FilterEffectEditorViewModel)filterEditor.DataContext!).IsExpanded.Value = false;
-            HeadlessTestHelpers.Render();
-            ContentPresenter row = Rows(view).First(r => ItemsControl.ItemsControlFromItemContainer(r) is { Name: "propertiesList" });
-            Visual[] between = row.GetVisualAncestors().TakeWhile(v => v is not ScrollContentPresenter).ToArray();
-            Assert.That(between.Where(v => v.ClipToBounds), Is.Empty);
-            Assert.That(row.FindAncestorOfType<ScrollContentPresenter>()!.ClipToBounds, Is.True);
+            var selection = new Mock<IEditorSelection>();
+            selection.SetupGet(s => s.SelectedObject).Returns(_selected);
+            selection.SetupGet(s => s.SelectedElements).Returns(new CoreList<Element>());
+            var extensions = TestShell.Extensions;
+            var factory = new PropertyEditorFactoryAdapter(extensions);
+            var host = TestShell.CreateEditorContextMock();
+            host.Setup(h => h.GetService(It.IsAny<Type>())).Returns((Type type) =>
+                type == typeof(IEditorSelection) ? selection.Object :
+                type == typeof(IPropertyEditorFactory) ? factory :
+                type == typeof(ExtensionProvider) ? extensions :
+                type == typeof(HistoryManager) ? _history :
+                type == typeof(Beutl.Configuration.GlobalConfiguration) ? TestShell.Configuration :
+                type == typeof(Beutl.Media.FontManager) ? TestShell.FontManager :
+                type == typeof(Beutl.Media.Decoding.DecoderRegistry) ? TestShell.Decoders :
+                type == typeof(Beutl.Services.INotificationService) ? TestShell.Notifications : null);
+            _model = new ElementPropertyTabViewModel(host.Object);
+            View = new ElementPropertyTabView { DataContext = _model };
+            _window = new Window { Content = View, Width = 400, Height = 1050 };
+            _model.Element.Value = element;
+            _window.Show();
         }
-        finally
+
+        public ElementPropertyTabView View { get; }
+
+        public void Dispose()
         {
-            window.Close();
+            _window.Close();
+            _model.Dispose();
+            _selected.Dispose();
+            _history.Dispose();
         }
     }
 

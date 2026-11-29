@@ -186,11 +186,19 @@ public partial class GenericDragBehavior : Behavior<Control>
             return;
         }
 
+        bool reorders = _dragStarted && _draggedIndex >= 0 && _targetIndex >= 0 && _draggedIndex != _targetIndex;
+        if (reorders)
+        {
+            // The rows are already drawn in their new slots; the reorder must not move them there again from the
+            // old ones. Only a reorder: a click on a handle that is also an expander must let the rows below slide.
+            SkipNextMoves(_itemsControl);
+        }
+
         ResetTransforms(_itemsControl);
 
         SetRealizedContainersDragging(_itemsControl, true);
 
-        if (_dragStarted && _draggedIndex >= 0 && _targetIndex >= 0 && _draggedIndex != _targetIndex)
+        if (reorders)
         {
             OnMoveDraggedItem(_itemsControl, _draggedIndex, _targetIndex);
         }
@@ -217,6 +225,25 @@ public partial class GenericDragBehavior : Behavior<Control>
         return CountsItems ? itemsControl?.Items : itemsControl?.ItemsSource;
     }
 
+    private void SkipNextMoves(ItemsControl? itemsControl)
+    {
+        if (itemsControl is null || GetItems(itemsControl) is not { } items)
+        {
+            return;
+        }
+
+        int i = 0;
+        foreach (object? _ in items)
+        {
+            if (itemsControl.ContainerFromIndex(i) is { } container)
+            {
+                ImplicitMotion.SkipNextMove(container);
+            }
+
+            i++;
+        }
+    }
+
     private void ResetTransforms(ItemsControl? itemsControl)
     {
         if (itemsControl is null || GetItems(itemsControl) is not { } items)
@@ -231,8 +258,6 @@ public partial class GenericDragBehavior : Behavior<Control>
             Control? container = itemsControl.ContainerFromIndex(i);
             if (container is not null)
             {
-                // The rows are already drawn in their new slots; a drop must not move them there again from the old ones.
-                ImplicitMotion.SkipNextMove(container);
                 SetTranslateTransform(container, 0, 0);
             }
 
