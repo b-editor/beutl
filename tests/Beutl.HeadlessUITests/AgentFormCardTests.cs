@@ -436,8 +436,8 @@ public sealed class AgentFormCardTests
         Assert.That(number.GetValue()!.GetValue<double>(), Is.EqualTo(5.25));
 
         // When the range is not a whole number of steps, the top stays on the grid rather than at Max.
-        var thirds = new AgentFormNumberEditor(new AgentUiNumberField("count", "Count", 0, 10, Step: 3));
-        thirds.Slider.Value = 10;
+        var thirds = new AgentFormNumberEditor(new AgentUiNumberField("count", "Count", 0, 11, Step: 3));
+        thirds.Slider.Value = 11;
         Assert.That(thirds.GetValue()!.GetValue<double>(), Is.EqualTo(9));
 
         // The box shows the default rounded to hundredths, but an untouched box answers the exact default.
