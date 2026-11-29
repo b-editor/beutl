@@ -435,6 +435,11 @@ public sealed class AgentFormCardTests
         number.Slider.Value = 5.2;
         Assert.That(number.GetValue()!.GetValue<double>(), Is.EqualTo(5.25));
 
+        // When the range is not a whole number of steps, the top stays on the grid rather than at Max.
+        var thirds = new AgentFormNumberEditor(new AgentUiNumberField("count", "Count", 0, 10, Step: 3));
+        thirds.Slider.Value = 10;
+        Assert.That(thirds.GetValue()!.GetValue<double>(), Is.EqualTo(9));
+
         // The box shows the default rounded to hundredths, but an untouched box answers the exact default.
         var duration = new AgentFormDurationEditor(new AgentUiDurationField("hold", "Hold", Default: 2.345), services);
         Assert.That(duration.GetValue()!.GetValue<double>(), Is.EqualTo(2.345));

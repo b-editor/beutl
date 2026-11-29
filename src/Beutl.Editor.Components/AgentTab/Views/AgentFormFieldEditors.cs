@@ -398,7 +398,13 @@ internal sealed class AgentFormNumberEditor : AgentFormFieldEditor
     {
         value = Math.Clamp(value, _field.Min, _field.Max);
         if (_field.Step is { } step)
-            value = Math.Clamp(_field.Min + Math.Round((value - _field.Min) / step) * step, _field.Min, _field.Max);
+        {
+            // When the range is not a whole number of steps, the last grid point lies below Max; never round up past it.
+            double steps = Math.Round((value - _field.Min) / step);
+            if (_field.Min + steps * step > _field.Max)
+                steps = Math.Floor((_field.Max - _field.Min) / step);
+            value = Math.Clamp(_field.Min + steps * step, _field.Min, _field.Max);
+        }
         return Math.Clamp(Math.Round(value, _decimals), _field.Min, _field.Max);
     }
 }
