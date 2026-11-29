@@ -915,6 +915,68 @@ public class ProjectListTests
         }
     }
 
+    [AvaloniaTest]
+    public async Task Arrow_keys_move_the_focus_without_switching_and_Enter_switches_to_the_focused_project()
+    {
+        string bottom = await CreateClosedProjectAsync("keys-bottom");
+        string middle = await CreateClosedProjectAsync("keys-middle");
+        string top = await CreateClosedProjectAsync("keys-top");
+        await SelectAsync(top);
+        Assert.That(Shown(), Is.EqualTo(new[] { top, middle, bottom }));
+        var view = new ProjectListView { DataContext = List };
+        var window = new Window { Content = view, Width = 300, Height = 400 };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render();
+            ListBox list = view.FindControl<ListBox>("projectList")!;
+            ListBoxItem Row(string file) => list.GetRealizedContainers().OfType<ListBoxItem>()
+                .Single(item => ((RecentProjectItem)item.DataContext!).FullName == file);
+            Row(top).Focus(NavigationMethod.Tab);
+            HeadlessTestHelpers.Render();
+
+            window.KeyPress(Key.Down, RawInputModifiers.None, PhysicalKey.ArrowDown, null);
+            window.KeyPress(Key.Down, RawInputModifiers.None, PhysicalKey.ArrowDown, null);
+            // At the end of the list the key goes nowhere, and still selects nothing.
+            window.KeyPress(Key.Down, RawInputModifiers.None, PhysicalKey.ArrowDown, null);
+            HeadlessTestHelpers.Settle();
+            HeadlessTestHelpers.Render(5);
+            CaptureIfRequested(window, "project-list-keyboard-focus.png");
+            Assert.Multiple(() =>
+            {
+                Assert.That(window.FocusManager?.GetFocusedElement(), Is.SameAs(Row(bottom)));
+                Assert.That(List.SelectedItem.Value, Is.SameAs(Entry(top)), "Moving the focus selects nothing.");
+                Assert.That(Registry.ActiveSession.Value?.IsAt(top), Is.True);
+                Assert.That(Registry.Find(middle), Is.Null, "A project passed over is not loaded.");
+                Assert.That(Registry.Find(bottom), Is.Null, "The focused project is not loaded before Enter.");
+            });
+
+            window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => Registry.ActiveSession.Value?.IsAt(bottom) == true, TimeSpan.FromSeconds(20));
+            HeadlessTestHelpers.Settle();
+            HeadlessTestHelpers.Render(5);
+            CaptureIfRequested(window, "project-list-keyboard-enter.png");
+            Assert.Multiple(() =>
+            {
+                Assert.That(List.SelectedItem.Value, Is.SameAs(Entry(bottom)));
+                Assert.That(Registry.Find(middle), Is.Null, "Only the project Enter was pressed on is loaded.");
+            });
+        }
+        finally
+        {
+            window.Close();
+            view.DataContext = null;
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    private static void CaptureIfRequested(Window window, string name)
+    {
+        if (Environment.GetEnvironmentVariable("BEUTL_THEME_CAPTURE_DIR") is not null)
+            ThemeCaptureTests.Capture(window, name);
+    }
+
     // Produces PNG captures of the sidebar for manual design review.
     [AvaloniaTest]
     [Explicit("Produces PNG captures for manual design review; not a regression test.")]

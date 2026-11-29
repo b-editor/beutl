@@ -20,6 +20,7 @@ public partial class ProjectListView : UserControl
     {
         InitializeComponent();
         projectList.AddHandler(PointerPressedEvent, OnProjectListPointerPressed, RoutingStrategies.Tunnel);
+        projectList.AddHandler(KeyDownEvent, OnProjectListKeyDown, RoutingStrategies.Tunnel);
     }
 
     // Tests stand in for the file manager here.
@@ -119,6 +120,42 @@ public partial class ProjectListView : UserControl
     {
         if (e.GetCurrentPoint(null).Properties.IsRightButtonPressed)
             e.Handled = true;
+    }
+
+    // The arrow keys move the focus only, as selecting an entry switches projects: passing over one must not load it.
+    // Enter or Space selects the focused entry, which switches to it as a click does.
+    private void OnProjectListKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key.ToNavigationDirection() is not { } direction
+            || !direction.IsDirectional()
+            || projectList.ItemsPanelRoot is not INavigableContainer panel)
+        {
+            return;
+        }
+
+        IInputElement? from = e.Source is ListBoxItem item && projectList.IndexFromContainer(item) >= 0 ? item : null;
+        if (from is null && !ReferenceEquals(e.Source, projectList))
+            return;
+
+        // Into the list from outside it, as the list itself does.
+        if (from is null)
+        {
+            direction = direction switch
+            {
+                NavigationDirection.Down or NavigationDirection.Right => NavigationDirection.First,
+                NavigationDirection.Up or NavigationDirection.Left => NavigationDirection.Last,
+                _ => direction,
+            };
+        }
+
+        // No entry to go to leaves the key to the list, which then selects nothing either: Page Up and Page Down
+        // scroll. At either end the list would select the focused entry, so the key is taken there too.
+        if (panel.GetControl(direction, from, projectList.WrapSelection) is not Control next)
+            return;
+
+        e.Handled = true;
+        if (!ReferenceEquals(next, from))
+            next.Focus(NavigationMethod.Directional, e.KeyModifiers);
     }
 
     private INotificationService Notifications
