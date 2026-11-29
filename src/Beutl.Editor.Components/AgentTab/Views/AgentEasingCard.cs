@@ -3,7 +3,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
-using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Beutl.Agents;
@@ -14,7 +14,6 @@ using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.AgentTab.GenerativeUi;
 using Beutl.Editor.Components.AgentTab.ViewModels;
 using Beutl.ProjectSystem;
-using FluentIcons.Avalonia.Fluent;
 using FluentIcons.Common;
 
 namespace Beutl.Editor.Components.AgentTab.Views;
@@ -29,7 +28,7 @@ internal sealed class AgentEasingCard : Border
 
     private readonly AgentUiEasingNode _node;
     private readonly Action<AgentUiAction, Control> _invokeAction;
-    private readonly StackPanel _content = new() { Spacing = 6 };
+    private readonly StackPanel _content = new() { Spacing = AgentCardChrome.SectionSpacing };
     private readonly List<IHierarchical> _watched = [];
     // What the target last resolved to, so that undoing the removal of the keyframe or its object brings the editor back.
     private IHierarchical[] _lastKnown = [];
@@ -46,12 +45,14 @@ internal sealed class AgentEasingCard : Border
     {
         _node = node;
         _invokeAction = invokeAction;
-        Padding = new Thickness(8, 6);
-        CornerRadius = new CornerRadius(6);
-        BorderThickness = new Thickness(1);
-        this.Bind(BackgroundProperty, this.GetResourceObservable("ControlAltFillColorSecondaryBrush"));
-        this.Bind(BorderBrushProperty, this.GetResourceObservable("DividerStrokeColorDefaultBrush"));
+        // Part of the card it is on, with no frame or fill of its own.
         Child = _content;
+        // Each section already names its keyframe, so the embedded editor's own "Easing" header would only repeat it.
+        // The style is scoped to this card, so the Object Property tab keeps its header.
+        Styles.Add(new Style(x => x.OfType<EasingEditor>().Template().OfType<TextBlock>().Name("PART_HeaderTextBlock"))
+        {
+            Setters = { new Setter(Visual.IsVisibleProperty, false) }
+        });
         Build(owner: null);
     }
 
@@ -170,48 +171,29 @@ internal sealed class AgentEasingCard : Border
         MediaTime sceneStart = (live.Object as IHierarchical)?.FindHierarchicalParent<Scene>()?.Start.Value ?? MediaTime.Zero;
         string keyFrame = string.Format(
             CultureInfo.CurrentCulture, AgentStrings.SurfaceEasingKeyFrameAt, (live.SceneTime - sceneStart).ToSeconds());
-        _content.Children.Add(CreateHeader(title, keyFrame));
+        Button jump = AgentCardChrome.IconButton("EasingJumpButton", Icon.ArrowForward, AgentStrings.SurfaceJump);
+        // Where the keyframe is shows on the jump to it rather than under the title.
+        ToolTip.SetTip(jump, $"{AgentStrings.SurfaceJump} · {keyFrame}");
+        string jumpUri = CreateJumpUri(_node.Target!, live);
+        jump.Click += (_, _) => _invokeAction(new AgentUiNavigateAction(AgentStrings.SurfaceJump, jumpUri), jump);
 
-        var actions = new WrapPanel { ItemSpacing = 6, LineSpacing = 6 };
-        Button jump = BuiltInAgentUiNodeRenderer.CreateActionButton(
-            new AgentUiNavigateAction(AgentStrings.SurfaceJump, CreateJumpUri(_node.Target!, live)), _invokeAction, compact: true);
-        jump.Name = "EasingJumpButton";
-        ToolTip.SetTip(jump, keyFrame);
-        actions.Children.Add(jump);
-
-        var graphEditor = new Button
-        {
-            Name = "EasingGraphEditorButton",
-            Padding = new Thickness(8, 3),
-            MinHeight = 26,
-            Content = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                Spacing = 5,
-                Children =
-                {
-                    new FluentIcon { Icon = Icon.Open, FontSize = 12, VerticalAlignment = VerticalAlignment.Center },
-                    new TextBlock
-                    {
-                        Text = AgentStrings.SurfaceEasingOpenGraphEditor, FontSize = 12, VerticalAlignment = VerticalAlignment.Center
-                    }
-                }
-            }
-        };
-        AutomationProperties.SetName(graphEditor, AgentStrings.SurfaceEasingOpenGraphEditor);
+        Button graphEditor = AgentCardChrome.IconButton(
+            "EasingGraphEditorButton", Icon.Open, AgentStrings.SurfaceEasingOpenGraphEditor);
         graphEditor.Click += (_, _) =>
         {
             if (_live is { } current)
                 FindOwner()?.OpenGraphEditor(current);
         };
-        actions.Children.Add(graphEditor);
-        _content.Children.Add(actions);
+        _content.Children.Add(AgentCardChrome.HeaderRow(AgentCardChrome.SectionHeader(title), jump, graphEditor));
 
         foreach (IPropertyEditorContext context in live.Editor.Editors)
         {
             if (PropertyEditorContextToViewConverter.HideMenu.Convert(context, typeof(Control), null, CultureInfo.CurrentCulture)
                 is Control control)
             {
+                // The preset list takes the card's width under its label, so a narrow card never squeezes the preset's name.
+                if (AgentCardChrome.FitEditor(control) is { } editor)
+                    editor.EditorStyle = PropertyEditorStyle.Compact;
                 _content.Children.Add(new ContentControl { DataContext = context, Content = control });
             }
         }
@@ -224,56 +206,25 @@ internal sealed class AgentEasingCard : Border
         Easing snapshot = CreateSnapshot(_node);
         string curve = DescribeCurve(_node);
         string title = _node.Label ?? _node.Target?.PropertyName ?? curve;
-        _content.Children.Add(CreateHeader(title, ReferenceEquals(title, curve) ? null : curve));
-        _content.Children.Add(new EasingCurveEditor
+        // A snapshot that should have been live says so beside its title; why is the note's tooltip.
+        Control header = AgentCardChrome.SectionHeader(title);
+        _content.Children.Add(_node.Target is null
+            ? header
+            : AgentCardChrome.HeaderRow(header, AgentCardChrome.Note(
+                "EasingNotLiveNote", Icon.PlugDisconnected, AgentStrings.SurfaceNotEditable, AgentStrings.SurfaceEasingNotLive)));
+        var curveEditor = new EasingCurveEditor
         {
             Name = "EasingSnapshot",
             Easing = snapshot,
             IsReadOnly = true,
             Height = SnapshotHeight,
             HorizontalAlignment = HorizontalAlignment.Stretch
-        });
-
-        if (_node.Target is not null)
-        {
-            var note = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 6 };
-            note.Children.Add(new FluentIcon
-            {
-                Icon = Icon.PlugDisconnected,
-                FontSize = 13,
-                VerticalAlignment = VerticalAlignment.Top,
-                Margin = new Thickness(0, 1, 0, 0)
-            });
-            var text = new TextBlock
-            {
-                Name = "EasingNotLiveNote",
-                Text = AgentStrings.SurfaceEasingNotLive,
-                Classes = { "agent-caption" },
-                TextWrapping = TextWrapping.Wrap
-            };
-            Grid.SetColumn(text, 1);
-            note.Children.Add(text);
-            _content.Children.Add(note);
-        }
+        };
+        // The curve's name and control points are its tooltip.
+        ToolTip.SetTip(curveEditor, curve);
+        _content.Children.Add(curveEditor);
 
         AutomationProperties.SetName(this, title);
-    }
-
-    private static Control CreateHeader(string title, string? caption)
-    {
-        var header = new StackPanel { Spacing = 1 };
-        header.Children.Add(new TextBlock
-        {
-            Text = title,
-            FontSize = 12.5,
-            FontWeight = FontWeight.SemiBold,
-            TextWrapping = TextWrapping.Wrap
-        });
-        if (caption is not null)
-        {
-            header.Children.Add(new TextBlock { Text = caption, Classes = { "agent-caption" }, TextWrapping = TextWrapping.Wrap });
-        }
-        return header;
     }
 
     // The preset's display name, or the spline's with its control points.

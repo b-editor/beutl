@@ -4000,6 +4000,18 @@ when history recording is enabled.</value>
   <data name="TogglePreviewCheckerboard_Description" xml:space="preserve">
     <value>Show the preview's transparent parts over a checkerboard instead of black.</value>
   </data>
+  <data name="PreviewFrameOnly" xml:space="preserve">
+    <value>Frame only</value>
+  </data>
+  <data name="TogglePreviewFrameOnly" xml:space="preserve">
+    <value>Toggle frame only view</value>
+  </data>
+  <data name="TogglePreviewFrameOnly_Description" xml:space="preserve">
+    <value>Show only the frame across the whole preview tab. The playback bar appears while the pointer moves over it.</value>
+  </data>
+  <data name="ExitPreviewFrameOnly" xml:space="preserve">
+    <value>Exit frame only view</value>
+  </data>
   <data name="CompareFilterEffect" xml:space="preserve">
     <value>Compare Filter Effect</value>
   </data>

@@ -57,11 +57,24 @@ public partial class MainViewModel
             return;
         }
 
-        _projectService.CloseAllProjectsOrThrow();
-        Task<bool> saveEditors = _editorService.SaveSceneEditorsBeforeCloseAsync(_editorService.TabItems.ToArray());
-        WaitOnUiThread(saveEditors);
-        if (!saveEditors.GetAwaiter().GetResult())
-            throw new ProjectCloseAbortedException(MessageStrings.FileSaveException);
+        // Unloading idle projects stops first, so the close saves every project still loaded and nothing unloads one
+        // meanwhile. It goes on if the close is refused, and ends for good in DisposeCoreAsync.
+        IDisposable idleUnloads = _idleUnloader.Suspend();
+        bool closed = false;
+        try
+        {
+            _projectService.CloseAllProjectsOrThrow();
+            Task<bool> saveEditors = _editorService.SaveSceneEditorsBeforeCloseAsync(_editorService.TabItems.ToArray());
+            WaitOnUiThread(saveEditors);
+            if (!saveEditors.GetAwaiter().GetResult())
+                throw new ProjectCloseAbortedException(MessageStrings.FileSaveException);
+            closed = true;
+        }
+        finally
+        {
+            if (!closed)
+                idleUnloads.Dispose();
+        }
 
         lock (_disposeGate)
         {
@@ -203,6 +216,10 @@ public partial class MainViewModel
 
     private async Task<bool> CloseProjectAndBeginDisposeAsync(Func<bool>? beforeDispose = null)
     {
+        // As in BeginDisposeOrThrow: no idle project unloads while every project is saved and closed, and unloading
+        // goes on if the close is refused.
+        IDisposable idleUnloads = _idleUnloader.Suspend();
+        bool closed = false;
         try
         {
             if (beforeDispose is null)
@@ -217,10 +234,17 @@ public partial class MainViewModel
                     await _editorService.SaveSceneEditorsBeforeCloseAsync(_editorService.TabItems.ToArray())
                     && beforeDispose());
             }
+
+            closed = true;
         }
         catch (ProjectCloseAbortedException)
         {
             return false;
+        }
+        finally
+        {
+            if (!closed)
+                idleUnloads.Dispose();
         }
 
         lock (_disposeGate)
@@ -258,7 +282,9 @@ public partial class MainViewModel
 
     private async Task DisposeCoreAsync()
     {
-        // The projects are closed by now; nothing may unload one while the editor services go away.
+        // Shutdown runs in this order: idle unloads are suspended, every loaded project is saved and closed (above),
+        // the unloader stops for good here, the agents and the editor services go away, and only then does
+        // CompleteShutdownAsync wait up to five seconds for the package installer to go idle before the hand-off.
         _idleUnloader.Dispose();
         try
         {

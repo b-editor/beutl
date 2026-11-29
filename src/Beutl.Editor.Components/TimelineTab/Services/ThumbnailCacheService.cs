@@ -5,6 +5,9 @@ using Beutl.Media.Source;
 
 namespace Beutl.Editor.Components.TimelineTab.Services;
 
+// One cache for the whole app, with one budget, shared by every loaded project: the entries are keyed by media path, so
+// a project switched back to finds its thumbnails while they last, and the memory does not grow with the number of
+// loaded projects.
 public sealed class ThumbnailCacheService : IThumbnailCacheService
 {
     private const long VideoBudgetBytes = 64 * 1024 * 1024;

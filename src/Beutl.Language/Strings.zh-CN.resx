@@ -3997,6 +3997,18 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="TogglePreviewCheckerboard_Description" xml:space="preserve">
     <value>在预览中将透明部分显示在棋盘格上，而不是黑色上。</value>
   </data>
+  <data name="PreviewFrameOnly" xml:space="preserve">
+    <value>仅显示画面</value>
+  </data>
+  <data name="TogglePreviewFrameOnly" xml:space="preserve">
+    <value>切换仅显示画面</value>
+  </data>
+  <data name="TogglePreviewFrameOnly_Description" xml:space="preserve">
+    <value>在整个预览标签页中仅显示画面。在其上移动指针时会显示播放栏。</value>
+  </data>
+  <data name="ExitPreviewFrameOnly" xml:space="preserve">
+    <value>退出仅显示画面</value>
+  </data>
   <data name="CompareFilterEffect" xml:space="preserve">
     <value>比较滤镜效果</value>
   </data>

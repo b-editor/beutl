@@ -57,13 +57,14 @@ internal static class AgentUiImageSource
                 },
                 new TextBlock
                 {
-                    Text = AgentStrings.SurfaceImageUnavailable,
+                    Text = AgentStrings.SurfaceNoPreview,
                     Classes = { "agent-caption" },
                     TextAlignment = TextAlignment.Center,
-                    TextWrapping = TextWrapping.Wrap
+                    TextTrimming = TextTrimming.CharacterEllipsis
                 }
             }
         };
+        ToolTip.SetTip(panel, AgentStrings.SurfaceImageUnavailable);
         return panel;
     }
 }

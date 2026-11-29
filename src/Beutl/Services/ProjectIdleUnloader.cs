@@ -18,6 +18,10 @@ namespace Beutl.Services;
 // project: work runs for it, the user activates it, or its edits are saved some other way. A retry that then fails for
 // the same reason is not shown again, one that fails for another reason is; the failures the user causes by saving or
 // closing are shown each time as before.
+//
+// Being an ordinary close that saves, an unload records the close snapshot when AutoCommitOnClose is on. That is on
+// purpose: the snapshot marks the end of an editing session, and a project unloaded in the background is no longer
+// loaded when Beutl quits, so skipping it here would leave its last edits without one.
 internal sealed class ProjectIdleUnloader : IDisposable
 {
     // How often the timer looks for projects to unload.
@@ -54,6 +58,7 @@ internal sealed class ProjectIdleUnloader : IDisposable
     private readonly IDisposable _activation;
     private readonly DispatcherTimer? _timer;
     private volatile bool _disposed;
+    private int _suspensions;
 
     // sweepInterval null runs no timer, so Sweep is called directly. The time provider defaults to the editor
     // service's, which stamps the moments its sessions became idle.
@@ -102,7 +107,7 @@ internal sealed class ProjectIdleUnloader : IDisposable
     {
         Dispatcher.UIThread.VerifyAccess();
         _unloads.RemoveAll(unload => unload.IsCompleted);
-        if (_disposed || !_config.AutoUnloadIdleProject.Value || _projects.CurrentTransition is not null)
+        if (!IsRunning || !_config.AutoUnloadIdleProject.Value || _projects.CurrentTransition is not null)
             return;
 
         TimeSpan timeout = Timeout;
@@ -176,7 +181,7 @@ internal sealed class ProjectIdleUnloader : IDisposable
                 ProjectService.ProjectCloseIntent.SaveChanges,
                 _disposal.Token,
                 canClose: target => ReferenceEquals(target, session) && CanUnload(session, activity, idleSince),
-                beforeFinalizing: () => !_disposed
+                beforeFinalizing: () => IsRunning
                                         && !ReferenceEquals(_projects.Sessions.ActiveSession.Value, session)
                                         && activity.CountExcept(s_closeChainKinds) == 0);
             if (closed)
@@ -194,7 +199,7 @@ internal sealed class ProjectIdleUnloader : IDisposable
     // Whether the unload of session still goes ahead: the setting is on, the session is loaded and not the active one,
     // and no work has run for it since it was found idle at idleSince other than this unload's.
     private bool CanUnload(ProjectSession session, SessionActivityTracker activity, long idleSince)
-        => !_disposed
+        => IsRunning
            && _config.AutoUnloadIdleProject.Value
            && _projects.Sessions.Sessions.Contains(session)
            && !ReferenceEquals(_projects.Sessions.ActiveSession.Value, session)
@@ -202,6 +207,22 @@ internal sealed class ProjectIdleUnloader : IDisposable
            // keeps it in place from then.
            && activity.LastIdleSince == idleSince
            && activity.CountExcept(s_unloadKinds) == 0;
+
+    private bool IsRunning => !_disposed && Volatile.Read(ref _suspensions) == 0;
+
+    // Holds unloads off until the returned handle is disposed, for a close of every project that can still be vetoed,
+    // as on shutdown: no unload starts, and one under way gives up unless its close is already finalizing, so that
+    // close saves and closes every project still loaded. Disposing the handle again does nothing.
+    internal IDisposable Suspend()
+    {
+        Interlocked.Increment(ref _suspensions);
+        int resumed = 0;
+        return Disposable.Create(() =>
+        {
+            if (Interlocked.Exchange(ref resumed, 1) == 0)
+                Interlocked.Decrement(ref _suspensions);
+        });
+    }
 
     // Stops the timer, and makes an unload under way give up unless its close is already finalizing.
     public void Dispose()

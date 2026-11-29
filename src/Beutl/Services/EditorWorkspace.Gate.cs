@@ -57,6 +57,16 @@ internal sealed partial class EditorWorkspace
         }
     }
 
+    // Whether a reservation of this workspace already holds off work in other: the same workspace, or one whose
+    // folder or repository overlaps, which shares its reservations.
+    internal bool SharesReservationsWith(EditorWorkspace other)
+    {
+        lock (_workspaceOperationSync)
+        {
+            return ReferenceEquals(other, this) || Overlaps(other);
+        }
+    }
+
     // Whether a mutation of one of the two workspaces can replace files the other uses. Called holding the lock.
     private bool Overlaps(EditorWorkspace other)
     {

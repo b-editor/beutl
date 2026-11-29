@@ -17,18 +17,17 @@ public sealed class EditorProjectSessionGateway(
     AgentEditFollower? follower = null)
     : IProjectSessionGateway, IProjectSceneRemovalGateway, ILiveProjectVersionControlGateway, ILiveProjectAssetGateway
 {
+    // The toolkit edits the project the editor shows. Opening another project makes it the active one, as selecting it
+    // in the project list does; the project that was active stays loaded in the background with its edits.
     public async ValueTask<ProjectSessionResult> OpenProjectAsync(string fullPath, CancellationToken cancellationToken = default)
     {
         return await Dispatcher.UIThread.InvokeAsync(async () =>
         {
-            if (projectService.CurrentProject.Value is { } current)
-            {
-                RequireSameProject(current, fullPath);
+            if (projectService.CurrentProject.Value is { } current && IsAt(current, fullPath))
                 return AttachToOpenProject(current);
-            }
 
-            await projectService.OpenProject(fullPath);
-            if (projectService.CurrentProject.Value is not { } opened)
+            ProjectSession? session = await projectService.EnsureSessionAsync(fullPath);
+            if (session is null)
             {
                 throw new ReconcileException(new ToolError(
                     ErrorCode.ValidationRejected,
@@ -37,45 +36,62 @@ public sealed class EditorProjectSessionGateway(
                     "Check the editor notification for the failure reason (unreadable file, version mismatch, ...)."));
             }
 
-            return AttachToOpenProject(opened);
+            // A newer request, from the user or another client, can take the activation while the file is read. The
+            // session is only attached while it is the one the editor shows, checked with no await before binding.
+            if (!ReferenceEquals(projectService.CurrentProject.Value, session.Project))
+            {
+                throw new ReconcileException(new ToolError(
+                    ErrorCode.ValidationRejected,
+                    $"Another project became active in the Beutl editor while '{fullPath}' was opening.",
+                    fullPath,
+                    "Call open_project again to make the project active."));
+            }
+
+            return AttachToOpenProject(session.Project);
         });
     }
 
     public async ValueTask<ProjectSessionResult> CreateProjectAsync(ProjectCreateOptions options, CancellationToken cancellationToken = default)
     {
         string fullPath = Path.GetFullPath(options.ProjectPath);
-        await Dispatcher.UIThread.InvokeAsync(() =>
-        {
-            if (projectService.CurrentProject.Value is { } current)
-            {
-                // create_project cannot overwrite the project already open in the editor: saving over
-                // it would leave the live session on the stale in-memory scene while a new file sits on
-                // disk. A different path is likewise rejected (the in-app host edits one open project).
-                string currentPath = Path.GetFullPath(current.Uri!.LocalPath);
-                if (FilePathComparison.AreSameCanonicalPath(currentPath, fullPath))
-                {
-                    throw new ReconcileException(new ToolError(
-                        ErrorCode.ValidationRejected,
-                        $"'{currentPath}' is already open in the Beutl editor; close it before recreating that project.",
-                        fullPath,
-                        "Close the open project first, or create the new project at a different path."));
-                }
+        await Dispatcher.UIThread.InvokeAsync(() => RequireNotLoaded(fullPath));
 
-                RequireSameProject(current, fullPath);
-            }
-        });
-
-        using (await editorService.BeginProjectFileWriteAsync(cancellationToken))
+        using (await BeginNewProjectFileWriteAsync(fullPath, cancellationToken))
         {
-            await Dispatcher.UIThread.InvokeAsync(() =>
-            {
-                if (projectService.CurrentProject.Value is not null)
-                    throw new SessionUnavailableException();
-            });
             Project project = ProjectOperations.CreateProject(options);
             ProjectOperations.Save(project);
         }
         return await OpenProjectAsync(fullPath, cancellationToken).ConfigureAwait(false);
+    }
+
+    // Reserves the write of a new project in the workspace of its file, not the active project's: a loaded project
+    // whose files overlap it holds the write back, and an unrelated one does not. Nothing holds that workspace while
+    // the write waits, so it can be let go meanwhile; the lease is then taken again on the one the file has now. The
+    // file is checked once more with the lease held, as a project can be opened at the path while the write waits.
+    private async Task<IProjectFileWriteLease> BeginNewProjectFileWriteAsync(string fullPath, CancellationToken cancellationToken)
+    {
+        while (true)
+        {
+            EditorWorkspace workspace = await Dispatcher.UIThread.InvokeAsync(() => editorService.WorkspaceForFile(fullPath));
+            IProjectFileWriteLease lease = await workspace.BeginProjectFileWriteAsync(cancellationToken);
+            try
+            {
+                bool held = await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    RequireNotLoaded(fullPath);
+                    return ReferenceEquals(editorService.WorkspaceForFile(fullPath), workspace);
+                });
+                if (held)
+                    return lease;
+            }
+            catch
+            {
+                lease.Dispose();
+                throw;
+            }
+
+            lease.Dispose();
+        }
     }
 
     public async ValueTask<ProjectSceneResult> AddSceneAsync(IEditingSession activeSession, SceneCreateOptions options, CancellationToken cancellationToken = default)
@@ -221,16 +237,20 @@ public sealed class EditorProjectSessionGateway(
         return project;
     }
 
-    private static void RequireSameProject(Project current, string requestedFullPath)
+    private static bool IsAt(Project project, string fullPath)
+        => project.Uri is { IsFile: true } uri && FilePathComparison.AreSameCanonicalPath(uri.LocalPath, fullPath);
+
+    // create_project cannot overwrite a project loaded in the editor, active or not: saving over it would leave the
+    // loaded session on the stale in-memory scenes while a new file sits on disk.
+    private void RequireNotLoaded(string fullPath)
     {
-        string currentPath = Path.GetFullPath(current.Uri!.LocalPath);
-        if (!FilePathComparison.AreSameCanonicalPath(currentPath, requestedFullPath))
+        if (projectService.Sessions.Find(fullPath) is { FilePath: { } loadedPath })
         {
             throw new ReconcileException(new ToolError(
                 ErrorCode.ValidationRejected,
-                $"The Beutl editor already has '{currentPath}' open, and the in-app toolkit edits that single open project.",
-                requestedFullPath,
-                "Call list_scenes and pass sceneId to edit the open project, or close it in the Beutl editor before opening or creating another project."));
+                $"'{loadedPath}' is already open in the Beutl editor; close it before recreating that project.",
+                fullPath,
+                "Close the project in the Beutl editor first, or create the new project at a different path."));
         }
     }
 
@@ -297,11 +317,28 @@ public sealed class EditorProjectSessionGateway(
         => Dispatcher.UIThread.Invoke(() =>
         {
             Scene scene = GetScenes().FirstOrDefault(scene => scene.Id.Value == sceneId)
-                ?? throw new ReconcileException(new ToolError(
-                    ErrorCode.StaleHandle,
-                    $"Scene '{sceneId}' is not available in this Beutl instance.",
-                    sceneId.ToString(),
-                    "Call list_scenes on the target instance and pass one of its sceneIds."));
+                ?? throw SceneUnavailable(sceneId);
             return BindScene(scene);
         });
+
+    // Only the active project's scenes are addressable. A scene of a project loaded in the background names that
+    // project, so the client can make it active instead of looking for the scene elsewhere.
+    private ReconcileException SceneUnavailable(Guid sceneId)
+    {
+        string? inactiveProject = projectService.Sessions.Sessions
+            .Where(session => !ReferenceEquals(session.Project, projectService.CurrentProject.Value))
+            .FirstOrDefault(session => session.Project.Items.OfType<Scene>().Any(scene => scene.Id.Value == sceneId))
+            ?.FilePath;
+        return inactiveProject is not null
+            ? new ReconcileException(new ToolError(
+                ErrorCode.StaleHandle,
+                $"Scene '{sceneId}' belongs to '{inactiveProject}', which is loaded in the Beutl editor but is not the active project.",
+                sceneId.ToString(),
+                "Call open_project with that path to make the project active, then call the tool again."))
+            : new ReconcileException(new ToolError(
+                ErrorCode.StaleHandle,
+                $"Scene '{sceneId}' is not available in this Beutl instance.",
+                sceneId.ToString(),
+                "Call list_scenes on the target instance and pass one of its sceneIds."));
+    }
 }

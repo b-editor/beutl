@@ -53,6 +53,8 @@ public partial class PlayerView
             Text = Strings.PreviewZoomFit
         };
         fitPreview.Click += OnFitPreviewClick;
+        var frameOnly = new FAMenuFlyoutItem();
+        frameOnly.Click += (_, _) => (DataContext as PlayerViewModel)?.ToggleFrameOnlyView();
 
         var menu = new FAMenuFlyout()
         {
@@ -61,20 +63,29 @@ public partial class PlayerView
                 saveFrameAsImage,
                 _saveElementAsImage,
                 _sendFrameToAgent,
-                fitPreview
+                fitPreview,
+                frameOnly
             }
         };
         menu.Opening += (sender, e) =>
         {
-            if (DataContext is PlayerViewModel viewModel && viewModel.IsCameraMode.Value)
+            bool isFrameOnly = IsFrameOnlyView;
+            // The camera tool takes the right button, but the frame-only view has no tools.
+            if (!isFrameOnly && DataContext is PlayerViewModel viewModel && viewModel.IsCameraMode.Value)
             {
                 ((System.ComponentModel.CancelEventArgs)e).Cancel = true;
                 return;
             }
 
+            // The frame-only view selects nothing and edits nothing, so only what looks at the frame stays.
+            _saveElementAsImage.IsVisible = !isFrameOnly;
+            _sendFrameToAgent.IsVisible = !isFrameOnly;
             _saveElementAsImage.IsEnabled = _lastSelected.TryGetTarget(out _);
             _sendFrameToAgent.IsEnabled = AgentComposerLauncher.IsAvailable((DataContext as PlayerViewModel)?.EditViewModel);
             fitPreview.InputGesture = GetPreviewCommandGesture(SceneEditorExtension.PreviewZoomFitCommandId);
+            frameOnly.Text = isFrameOnly ? Strings.ExitPreviewFrameOnly : Strings.PreviewFrameOnly;
+            frameOnly.IconSource = new FluentIconSource { Icon = isFrameOnly ? Icon.FullScreenMinimize : Icon.FullScreenMaximize };
+            frameOnly.InputGesture = GetPreviewCommandGesture(SceneEditorExtension.TogglePreviewFrameOnlyCommandId);
         };
         control.ContextFlyout = menu;
     }

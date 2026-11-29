@@ -8,6 +8,8 @@ using Icon = FluentIcons.Common.Icon;
 
 namespace Beutl.Services.PrimitiveImpls;
 
+// One mobile preview at a time, of the active project: the tab belongs to a scene editor, and sharing stops as soon as
+// that editor is no longer the selected one, so switching to another project ends the preview of the one left.
 public sealed class MobilePreviewTabExtension : ToolTabExtension
 {
     public static readonly MobilePreviewTabExtension Instance = new();

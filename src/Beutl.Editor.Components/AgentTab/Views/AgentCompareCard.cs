@@ -8,7 +8,6 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Beutl.Agents;
-using FluentIcons.Avalonia.Fluent;
 using FluentIcons.Common;
 
 namespace Beutl.Editor.Components.AgentTab.Views;
@@ -23,7 +22,7 @@ internal sealed class AgentCompareCard : Border
     private readonly AgentUiSurfaceServices _services;
     private readonly AgentCompareSlider _slider = new() { Name = "CompareSlider" };
     private readonly Panel _splitView;
-    private readonly Grid _sideBySideView;
+    private readonly AgentUiColumnsPanel _sideBySideView;
     private readonly Control _splitPlaceholder = AgentUiImageSource.CreatePlaceholder();
     private readonly Side _before;
     private readonly Side _after;
@@ -56,8 +55,8 @@ internal sealed class AgentCompareCard : Border
             }
         };
 
-        _sideBySideView = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*"), ColumnSpacing = 6 };
-        Grid.SetColumn(_after.Root, 1);
+        // Side by side while each image keeps a useful width; a narrow card stacks them instead.
+        _sideBySideView = new AgentUiColumnsPanel { MinColumnWidth = 180, MaxColumns = 2, Spacing = AgentCardChrome.GridGutter };
         _sideBySideView.Children.Add(_before.Root);
         _sideBySideView.Children.Add(_after.Root);
         _before.Button.Click += async (_, _) => await OpenAsync(_before);
@@ -66,25 +65,17 @@ internal sealed class AgentCompareCard : Border
         ModeToggle = new ToggleButton
         {
             Name = "CompareModeToggle",
-            Padding = new Thickness(8, 3),
-            MinHeight = 26,
+            Padding = new Thickness(8, 4),
+            MinHeight = 28,
             HorizontalAlignment = HorizontalAlignment.Left,
             IsChecked = node.Mode == AgentUiCompareMode.SideBySide,
-            Content = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                Spacing = 5,
-                Children =
-                {
-                    new FluentIcon { Icon = Icon.LayoutColumnTwo, FontSize = 12, VerticalAlignment = VerticalAlignment.Center },
-                    new TextBlock { Text = AgentStrings.SurfaceCompareSideBySide, FontSize = 12, VerticalAlignment = VerticalAlignment.Center }
-                }
-            }
+            Content = AgentCardChrome.IconLabel(Icon.LayoutColumnTwo, AgentStrings.SurfaceCompareSideBySide)
         };
+        AgentCardChrome.UseTransparentTheme(ModeToggle);
         AutomationProperties.SetName(ModeToggle, AgentStrings.SurfaceCompareSideBySide);
         ModeToggle.IsCheckedChanged += (_, _) => UpdateMode();
 
-        Child = new StackPanel { Spacing = 6, Children = { ModeToggle, _splitView, _sideBySideView } };
+        Child = new StackPanel { Spacing = AgentCardChrome.SectionSpacing, Children = { ModeToggle, _splitView, _sideBySideView } };
         UpdateMode();
     }
 

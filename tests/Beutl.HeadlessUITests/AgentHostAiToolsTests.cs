@@ -3,6 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Net.Http.Headers;
 using System.Text.Json.Nodes;
 using Avalonia.Headless.NUnit;
+using Avalonia.Threading;
 using Beutl.AgentHost;
 using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Sessions;
@@ -166,6 +167,50 @@ public sealed class AgentHostAiToolsTests
             Assert.That(request.AspectRatio, Is.EqualTo("4:3"), "the ratio nearest the 640x480 scene");
             Assert.That(backend.Scenes.Single(), Is.SameAs(scene));
         });
+    }
+
+    // The job keeps the project it saves its result for busy, by that project's file, even when the user switches
+    // to another project while it is prepared.
+    [AvaloniaTest]
+    public async Task AJobKeepsTheProjectOfItsSceneBusyWhenAnotherProjectBecomesActive()
+    {
+        await TestReset.ResetShellAsync();
+        try
+        {
+            (Project first, _, _) = await TestShell.OpenNewSceneAsync("agent-ai-own-project");
+            string second = Path.Combine(TestShell.NewWorkspace("agent-ai-other-project"), "other.bep");
+            ProjectOperations.Save(ProjectOperations.CreateProject(new ProjectCreateOptions(
+                second, 640, 360, new Rational(30), TimeSpan.FromSeconds(2))));
+            var backend = new FakeBackend
+            {
+                Result = WritePng("result.png"),
+                Gate = new TaskCompletionSource(),
+                BeforeGetModelsAsync = async _ =>
+                    await Dispatcher.UIThread.InvokeAsync(() => TestShell.Project.OpenProject(second)),
+            };
+            using var jobs = new AgentAiJobManager(AgentAiJobManager.ActivityOf(TestShell.Editor));
+            var tools = CreateTools(TestShell.Editor, jobs, backend);
+
+            ToolResult<AgentAiJobSnapshot> started = await tools.GenerateImage("a lighthouse", waitSeconds: 0);
+
+            SessionActivityTracker own = TestShell.Editor.WorkspaceFor(first).Activity;
+            SessionActivityTracker active = TestShell.Editor.ActiveWorkspace.Value.Activity;
+            Assert.Multiple(() =>
+            {
+                Assert.That(started.IsSuccess, Is.True, started.Error?.Message);
+                Assert.That(TestShell.Project.CurrentProject.Value!.Uri!.LocalPath, Is.EqualTo(second));
+                Assert.That(own.CountOf(SessionActivityKind.AgentAiJob), Is.EqualTo(1));
+                Assert.That(active.CountOf(SessionActivityKind.AgentAiJob), Is.Zero);
+            });
+
+            backend.Gate.SetResult();
+            await jobs.WaitAsync(started.Value!.JobId, TimeSpan.FromSeconds(10), CancellationToken.None);
+            await own.WaitForIdleAsync().WaitAsync(TimeSpan.FromSeconds(10));
+        }
+        finally
+        {
+            await TestReset.ResetShellAsync();
+        }
     }
 
     [AvaloniaTest]

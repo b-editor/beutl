@@ -581,6 +581,32 @@ public sealed class ProjectIdleUnloaderTests
         }
     }
 
+    // Shutdown suspends unloading while it closes every project, and a refused close lets it go on.
+    [AvaloniaTest]
+    public async Task A_suspended_unloader_unloads_nothing_until_it_is_resumed()
+    {
+        await TestReset.ResetShellAsync();
+        try
+        {
+            (ProjectSession background, ProjectSession foreground, _) = await LoadBackgroundAndForegroundAsync("suspended");
+            using var unloader = CreateUnloader(new EditorConfig());
+            long due = Due(Activity(background).LastIdleSince, s_timeout);
+            IDisposable suspension = unloader.Suspend();
+
+            await SweepAsync(unloader, due);
+            Assert.That(Registry.Sessions, Does.Contain(background));
+
+            suspension.Dispose();
+            suspension.Dispose();
+            await SweepAsync(unloader, due);
+            Assert.That(Registry.Sessions, Is.EqualTo(new[] { foreground }));
+        }
+        finally
+        {
+            await TestReset.ResetShellAsync();
+        }
+    }
+
     private static ProjectIdleUnloader CreateUnloader(EditorConfig config)
         => new(TestShell.Project, TestShell.Editor, config);
 

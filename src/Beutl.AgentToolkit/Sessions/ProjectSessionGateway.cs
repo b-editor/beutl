@@ -11,7 +11,8 @@ public sealed record ProjectSceneResult(Scene Scene, Project Project, IEditingSe
 
 /// <summary>
 /// Host seam for open_project/create_project/add_scene: stdio serves file-backed
-/// sessions; the in-app host opens the editor's single project as a live session.
+/// sessions; the in-app host makes the project the editor's active one and serves it as a live
+/// session, leaving the other projects the editor has loaded in the background.
 /// </summary>
 public interface IProjectSessionGateway
 {

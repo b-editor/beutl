@@ -221,19 +221,7 @@ public partial class ProjectService
         catch (Exception ex)
         {
             _logger.LogError(ex, "Unable to activate a project loaded in the background. Project: {Project}", session.Project.Uri);
-            if (previous is not null
-                && Sessions.ActiveSession.Value is null
-                && Sessions.Sessions.Contains(previous))
-            {
-                try
-                {
-                    await ActivateSessionCoreAsync(previous, freshlyLoaded: false);
-                }
-                catch (Exception recoveryFailure)
-                {
-                    _logger.LogError(recoveryFailure, "Unable to restore the previous project.");
-                }
-            }
+            await RestorePreviousSessionAsync(previous);
 
             _notifications.ShowInformation(Strings.Project, MessageStrings.FailedToOpenProject);
         }

@@ -5,9 +5,7 @@ using Avalonia.Headless.NUnit;
 using Avalonia.Interactivity;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
-using Beutl.AgentHost;
 using Beutl.Agents;
-using Beutl.Configuration;
 using Beutl.Editor.Components.AgentTab.ViewModels;
 using Beutl.Editor.Components.AgentTab.Views;
 using Beutl.Editor.Components.AudioVisualizerTab.ViewModels;
@@ -37,7 +35,7 @@ public sealed class AgentEmbeddedToolCardTests
     public async Task Monitors_apply_their_config_compute_only_while_shown_and_open_in_a_tab_with_the_same_settings()
     {
         var (_, scene, editor) = await TestShell.OpenNewSceneAsync("Monitors", 640, 360, duration: MediaTime.FromSeconds(10));
-        await using var workspace = new Workspace();
+        await using var workspace = new AgentEditorTestWorkspace("agent-tool-card");
         AddClip(scene, "Title", "#536DF2");
         editor.HistoryManager.Commit("test setup");
 
@@ -125,7 +123,7 @@ public sealed class AgentEmbeddedToolCardTests
     public async Task Only_the_latest_two_shown_monitors_stay_live_and_a_paused_one_resumes_on_click()
     {
         var (_, scene, editor) = await TestShell.OpenNewSceneAsync("Live cap", 640, 360, duration: MediaTime.FromSeconds(10));
-        await using var workspace = new Workspace();
+        await using var workspace = new AgentEditorTestWorkspace("agent-tool-card");
         AddClip(scene, "Title", "#E0864B");
         editor.HistoryManager.Commit("test setup");
 
@@ -175,7 +173,7 @@ public sealed class AgentEmbeddedToolCardTests
     public async Task A_pinned_color_grading_card_edits_its_effect_ignores_the_selection_and_survives_undo_of_a_delete()
     {
         var (_, scene, editor) = await TestShell.OpenNewSceneAsync("Workbench", 640, 360, duration: MediaTime.FromSeconds(10));
-        await using var workspace = new Workspace();
+        await using var workspace = new AgentEditorTestWorkspace("agent-tool-card");
         var (clipA, gradingA) = AddClip(scene, "Interview", "#C86B4B");
         var (clipB, gradingB) = AddClip(scene, "B-roll", "#4B8BC8", layer: 1);
         gradingA.Exposure.Value = 0.5f;
@@ -201,6 +199,21 @@ public sealed class AgentEmbeddedToolCardTests
             window.Show();
             AgentEmbeddedToolCard card = await WaitForGradingAsync(view, gradingA);
             var grading = (ColorGradingTabViewModel)card.Context!;
+
+            // Showing the adjustment sliders or switching the wheel mode changes how tall the wheels need the card to be.
+            double baseHeight = card.Bounds.Height;
+            grading.IsNumberEditorsVisible.Value = true;
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+            {
+                HeadlessTestHelpers.Render();
+                return card.Bounds.Height > baseHeight + 1;
+            }, message: "The grading card did not grow when its sliders were shown.");
+            grading.IsNumberEditorsVisible.Value = false;
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+            {
+                HeadlessTestHelpers.Render();
+                return Math.Abs(card.Bounds.Height - baseHeight) <= 1;
+            }, message: "The grading card did not shrink back when its sliders were hidden.");
             Assert.Multiple(() =>
             {
                 Assert.That(grading.WheelMode.Value, Is.EqualTo(ColorGradingWheelMode.LiftGammaGainOffset));
@@ -389,7 +402,7 @@ public sealed class AgentEmbeddedToolCardTests
         return found!;
     }
 
-    private static async Task<AgentTabViewModel> PresentAsync(Workspace workspace, EditViewModel editor, params AgentUiSurface[] surfaces)
+    private static async Task<AgentTabViewModel> PresentAsync(AgentEditorTestWorkspace workspace, EditViewModel editor, params AgentUiSurface[] surfaces)
     {
         AgentTabViewModel model = workspace.Host.CreateWorkspace(editor)!;
         await model.InitializeAsync();
@@ -438,41 +451,5 @@ public sealed class AgentEmbeddedToolCardTests
         element.AddObject(shape);
         scene.Children.Add(element);
         return (element, grading);
-    }
-
-    private sealed class Workspace : IAsyncDisposable
-    {
-        private readonly Beutl.Editor.Components.AgentTab.IAgentWorkspaceHost? _previous;
-        private readonly AgentHostEndpoint _endpoint;
-        private readonly AgentRuntimeManager _runtime;
-
-        public Workspace()
-        {
-            string home = TestShell.NewWorkspace($"agent-tool-card-{Guid.NewGuid():N}");
-            var config = new AiAgentConfig
-            {
-                StdioCommand = { Value = "test-mcp" },
-                CodexExecutablePath = { Value = Environment.ProcessPath! },
-                DefaultRuntimeProviderId = { Value = "codex" }
-            };
-            _endpoint = new AgentHostEndpoint(TestShell.Project, TestShell.Editor, UnavailableAgentAiBackend.Instance, config, home);
-            _runtime = new AgentRuntimeManager(Bridge, new AgentThreadStore(home), new AgentBinaryLocator(probeVersions: false));
-            Host = new BeutlAgentWorkspaceHost(_runtime, _endpoint, config, home);
-            _previous = TestShell.Editor.AgentWorkspaceHost;
-            TestShell.Editor.AgentWorkspaceHost = Host;
-        }
-
-        public BeutlAgentWorkspaceHost Host { get; }
-
-        public AgentTabTestBridge Bridge { get; } = new();
-
-        public async ValueTask DisposeAsync()
-        {
-            TestShell.Editor.AgentWorkspaceHost = _previous;
-            await TestReset.ResetShellAsync();
-            await Host.ThreadSessions.DisposeAsync();
-            await _runtime.DisposeAsync();
-            await _endpoint.DisposeAsync();
-        }
     }
 }
