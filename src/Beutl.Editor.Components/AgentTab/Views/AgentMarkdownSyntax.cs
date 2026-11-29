@@ -50,11 +50,25 @@ internal enum AgentMarkdownBlockKind
     Image,
 }
 
+internal enum AgentMarkdownTableAlignment
+{
+    Left,
+    Center,
+    Right,
+}
+
 internal sealed class AgentMarkdownTable
 {
-    public AgentMarkdownTable(IReadOnlyList<AgentMarkdownTableRow> rows) => Rows = rows;
+    public AgentMarkdownTable(
+        IReadOnlyList<AgentMarkdownTableRow> rows,
+        IReadOnlyList<AgentMarkdownTableAlignment> columns)
+    {
+        Rows = rows;
+        Columns = columns;
+    }
 
     public IReadOnlyList<AgentMarkdownTableRow> Rows { get; }
+    public IReadOnlyList<AgentMarkdownTableAlignment> Columns { get; }
 }
 
 internal sealed class AgentMarkdownTableRow
@@ -314,6 +328,8 @@ internal static class AgentMarkdownSyntax
         if (headerCells is null || headerCells.Count != separatorCells.Count)
             return false;
 
+        var alignments = separatorCells.Select(ParseTableAlignment).ToArray();
+
         var rows = new List<AgentMarkdownTableRow>
         {
             new(headerStart, headerCells, isHeader: true, isSeparator: false),
@@ -348,7 +364,7 @@ internal static class AgentMarkdownSyntax
             Math.Min(lastEnd, text.Length),
             headerStart,
             headerEnd,
-            Table: new AgentMarkdownTable(rows)));
+            Table: new AgentMarkdownTable(rows, alignments)));
         tableEnd = position;
         return true;
     }
@@ -384,6 +400,18 @@ internal static class AgentMarkdownSyntax
         }
 
         return cells.Count == 0 ? null : cells;
+    }
+
+    private static AgentMarkdownTableAlignment ParseTableAlignment(string cell)
+    {
+        bool left = cell.Length > 0 && cell[0] == ':';
+        bool right = cell.Length > 0 && cell[^1] == ':';
+        return (left, right) switch
+        {
+            (true, true) => AgentMarkdownTableAlignment.Center,
+            (false, true) => AgentMarkdownTableAlignment.Right,
+            _ => AgentMarkdownTableAlignment.Left,
+        };
     }
 
     private static bool IsTableSeparator(string cell)

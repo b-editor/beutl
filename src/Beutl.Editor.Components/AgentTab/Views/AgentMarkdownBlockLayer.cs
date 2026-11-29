@@ -241,9 +241,17 @@ internal sealed class AgentMarkdownBlockLayer : Control
         if (bottom <= top)
             return;
 
-        int columns = Math.Max(1, table.Rows.Max(row => row.Cells.Count));
-        double tableWidth = width;
-        double columnWidth = tableWidth / columns;
+        int columns = Math.Max(1, Math.Max(table.Columns.Count, table.Rows.Max(row => row.Cells.Count)));
+        double[] widths = MeasureColumns(presenter, table, columns, Math.Max(1, width - 2));
+        double tableWidth = widths.Sum();
+        var columnLefts = new double[columns];
+        double running = 0;
+        for (int i = 0; i < columns; i++)
+        {
+            columnLefts[i] = running;
+            running += widths[i];
+        }
+
         var tableRect = new Rect(origin.X, top, tableWidth, bottom - top);
         context.DrawRectangle(fill, new Pen(stroke, 1), tableRect, 4, 4, default);
 
@@ -270,15 +278,26 @@ internal sealed class AgentMarkdownBlockLayer : Control
                 if (cell.Length == 0)
                     continue;
 
+                double available = Math.Max(0, widths[column] - 8);
                 var cellLayout = new TextLayout(
                     cell,
                     typeface,
                     12,
                     presenter.Foreground,
-                    maxWidth: Math.Max(0, columnWidth - 8),
+                    maxWidth: available,
                     textWrapping: TextWrapping.NoWrap,
                     textTrimming: TextTrimming.CharacterEllipsis);
-                cellLayout.Draw(context, new Point(origin.X + column * columnWidth + 4, rowTop + 1));
+                double textWidth = Math.Min(available, cellLayout.WidthIncludingTrailingWhitespace);
+                double offset = column < table.Columns.Count
+                    ? table.Columns[column] switch
+                    {
+                        AgentMarkdownTableAlignment.Right => available - textWidth,
+                        AgentMarkdownTableAlignment.Center => (available - textWidth) / 2,
+                        _ => 0,
+                    }
+                    : 0;
+                cellLayout.Draw(context, new Point(
+                    origin.X + columnLefts[column] + 4 + Math.Max(0, offset), rowTop + 1));
             }
 
             if (rowIndex + 1 < table.Rows.Count)
@@ -290,9 +309,71 @@ internal sealed class AgentMarkdownBlockLayer : Control
 
         for (int column = 1; column < columns; column++)
         {
-            double x = origin.X + column * columnWidth;
+            double x = origin.X + columnLefts[column];
             context.DrawLine(dividerPen, new Point(x, top + 1), new Point(x, bottom - 1));
         }
+    }
+
+    private static double[] MeasureColumns(
+        AgentMarkdownTextPresenter presenter, AgentMarkdownTable table, int columns, double available)
+    {
+        var minimums = new double[columns];
+        var desired = new double[columns];
+        foreach (AgentMarkdownTableRow row in table.Rows)
+        {
+            if (row.IsSeparator)
+                continue;
+
+            var typeface = new Typeface(
+                presenter.FontFamily, FontStyle.Normal,
+                row.IsHeader ? FontWeight.SemiBold : FontWeight.Normal);
+            for (int column = 0; column < row.Cells.Count && column < columns; column++)
+            {
+                string cell = row.Cells[column];
+                if (cell.Length == 0)
+                    continue;
+
+                var cellLayout = new TextLayout(cell, typeface, 12, presenter.Foreground);
+                double width = cellLayout.WidthIncludingTrailingWhitespace + 8;
+                desired[column] = Math.Max(desired[column], width);
+                if (row.IsHeader)
+                    minimums[column] = Math.Max(minimums[column], width);
+            }
+        }
+
+        for (int i = 0; i < columns; i++)
+        {
+            minimums[i] = Math.Max(24, minimums[i]);
+            desired[i] = Math.Max(desired[i], minimums[i]);
+        }
+
+        double minimumTotal = minimums.Sum();
+        double desiredTotal = desired.Sum();
+        if (desiredTotal <= available)
+            return desired;
+
+        if (minimumTotal >= available)
+        {
+            double scale = available / minimumTotal;
+            for (int i = 0; i < columns; i++)
+                minimums[i] *= scale;
+            return minimums;
+        }
+
+        // Headers stay readable; the remaining width is shared by how much longer the body cells
+        // want to be. A very long cell therefore truncates instead of squeezing every header.
+        double extra = available - minimumTotal;
+        double weightTotal = 0;
+        var weights = new double[columns];
+        for (int i = 0; i < columns; i++)
+        {
+            weights[i] = Math.Sqrt(Math.Max(0, desired[i] - minimums[i]));
+            weightTotal += weights[i];
+        }
+
+        for (int i = 0; i < columns; i++)
+            minimums[i] += weightTotal > 0 ? extra * weights[i] / weightTotal : extra / columns;
+        return minimums;
     }
 
     private static void DrawRule(

@@ -84,6 +84,16 @@ public sealed class AgentComposerMarkdownTests
         AgentMarkdownDocument definition = AgentMarkdownSyntax.ParseDocument("[ref]: https://example.com\n");
         Assert.That(definition.Styles[0] & AgentMarkdownStyle.ReferenceDefinition,
             Is.Not.EqualTo(AgentMarkdownStyle.None));
+
+        AgentMarkdownDocument aligned = AgentMarkdownSyntax.ParseDocument(
+            "| A | B | C |\n| :-- | :-: | --: |\n| 1 | 2 | 3 |\n");
+        AgentMarkdownTable table = aligned.Blocks.Single(block => block.Kind == AgentMarkdownBlockKind.Table).Table!;
+        Assert.That(table.Columns, Is.EqualTo(new[]
+        {
+            AgentMarkdownTableAlignment.Left,
+            AgentMarkdownTableAlignment.Center,
+            AgentMarkdownTableAlignment.Right,
+        }));
     }
 
     [Test]
@@ -469,9 +479,9 @@ public sealed class AgentComposerMarkdownTests
                 "\n" +
                 "> quoted **note**\n" +
                 "\n" +
-                "| Setting | Value |\n" +
-                "| --- | --- |\n" +
-                "| Fade in | 2 seconds |\n" +
+                "| Setting | Value | Notes |\n" +
+                "| :--- | :---: | :--- |\n" +
+                "| Fade in | 2 seconds | The title fades in over the wide shot |\n" +
                 "\n" +
                 "![Opening frame](assets/opening.png)\n" +
                 "\n" +
@@ -537,7 +547,7 @@ public sealed class AgentComposerMarkdownTests
             var composer = Composer(view);
             var prompt = composer.FindControl<TextBox>("PromptBox")!;
             prompt.MaxHeight = 300;
-            model.Prompt = "| Setting | Value |\n| --- | --- |\n| Fade in | 2 seconds |\n";
+            model.Prompt = "| Setting | Value | Notes |\n| :--- | :---: | :--- |\n| Fade in | 2 seconds | The title fades in over the wide shot |\n";
             HeadlessTestHelpers.Render(2);
             composer.FocusPrompt();
             prompt.CaretIndex = prompt.Text!.Length;
@@ -546,6 +556,12 @@ public sealed class AgentComposerMarkdownTests
             var presenter = Presenter(prompt);
             AgentMarkdownBlock table = presenter.Blocks.Single(block => block.Kind == AgentMarkdownBlockKind.Table);
             Assert.That(table.Table!.Rows, Has.Count.EqualTo(3));
+            Assert.That(table.Table.Columns, Is.EqualTo(new[]
+            {
+                AgentMarkdownTableAlignment.Left,
+                AgentMarkdownTableAlignment.Center,
+                AgentMarkdownTableAlignment.Left,
+            }));
             Assert.That(presenter.TextLayout.TextLines[0].TextRuns
                 .First(run => run.Text.Span.IndexOf("Setting".AsSpan()) >= 0).Properties!.FontRenderingEmSize,
                 Is.LessThan(1), "the raw table is hidden while the caret is outside it");

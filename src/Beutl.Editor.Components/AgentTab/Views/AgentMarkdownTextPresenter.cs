@@ -412,10 +412,12 @@ internal sealed class AgentMarkdownTextPresenter : TextPresenter
             }
 
             AgentMarkdownTable? table = block.Table is { } sourceTable
-                ? new AgentMarkdownTable(sourceTable.Rows
-                    .Select(row => new AgentMarkdownTableRow(
-                        ShiftStart(row.Start), row.Cells, row.IsHeader, row.IsSeparator))
-                    .ToArray())
+                ? new AgentMarkdownTable(
+                    sourceTable.Rows
+                        .Select(row => new AgentMarkdownTableRow(
+                            ShiftStart(row.Start), row.Cells, row.IsHeader, row.IsSeparator))
+                        .ToArray(),
+                    sourceTable.Columns)
                 : null;
 
             mapped[i] = block with
