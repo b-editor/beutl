@@ -260,6 +260,15 @@ internal sealed partial class AgentThreadController : AgentBindable
         UpdateQueue();
     }
 
+    internal void ReplaceQueuedEditors(Func<IEditorContext, bool> isStale, IEditorContext replacement)
+    {
+        foreach (var message in _queue)
+        {
+            if (isStale(message.Editor))
+                message.Editor = replacement;
+        }
+    }
+
     public async Task SteerAsync(AgentQueuedMessage message)
     {
         if (!CanManageQueue || IsStopping)
@@ -280,6 +289,7 @@ internal sealed partial class AgentThreadController : AgentBindable
         try
         {
             var request = message.CreateRequest(ThreadId, turn.Id);
+            message.Editor = _project.ResolveEditor(message.Editor);
             if (await _host.SteerTurnAsync(message.Editor, _project.ProjectPath, request, message.IncludeSceneContext,
                 message.Attachments, message.Mentions, _project.Lifetime))
             {
@@ -345,6 +355,7 @@ internal sealed partial class AgentThreadController : AgentBindable
         for (AgentQueuedMessage? next = first; next is not null;)
         {
             var message = next;
+            message.Editor = _project.ResolveEditor(message.Editor);
             using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(_project.Lifetime);
             using var liveStatusTick = DispatcherTimer.Run(() =>
             {
@@ -416,6 +427,7 @@ internal sealed partial class AgentThreadController : AgentBindable
 
         if (!turn.PromptPublished)
         {
+            turn.Message.Editor = _project.ResolveEditor(turn.Message.Editor);
             _queue.Insert(0, turn.Message);
             UpdateQueue();
         }

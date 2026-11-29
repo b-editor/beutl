@@ -6,7 +6,8 @@ internal sealed class AgentQueuedMessage(
     IEditorContext editor, AgentProviderDescriptor provider, string text, bool includeSceneContext,
     IReadOnlyList<AgentUserAttachment> attachments, string[] providerSkills, IReadOnlyList<AgentContextMention>? mentions)
 {
-    public IEditorContext Editor { get; } = editor;
+    // The project's thread sessions move it to an open tab's editor when its own tab closes.
+    public IEditorContext Editor { get; set; } = editor;
     private string[] _providerSkills = providerSkills;
     public AgentProviderDescriptor Provider { get; private set; } = provider;
     public string Text { get; } = text;

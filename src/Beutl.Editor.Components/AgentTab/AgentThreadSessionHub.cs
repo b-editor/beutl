@@ -102,6 +102,8 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
     private readonly Dictionary<Guid, int> _viewers = [];
     private readonly Dictionary<string, AgentDraft?> _liveDrafts = [];
     private readonly Dictionary<string, object> _draftSlotOwners = [];
+    // The editors of the project's open Agent tabs, oldest first. Queued messages run in one of them.
+    private readonly List<IEditorContext> _editors = [];
     private Task _draftWrites = Task.CompletedTask;
     private Task _metadataWork = Task.CompletedTask;
 
@@ -124,6 +126,29 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
     }
 
     public AgentThreadController? Find(Guid threadId) => _controllers.GetValueOrDefault(threadId);
+
+    public void AttachEditor(IEditorContext editor)
+    {
+        _editors.Add(editor);
+        ReplaceEditors(stale => !_editors.Contains(stale), editor);
+    }
+
+    public void DetachEditor(IEditorContext editor)
+    {
+        _editors.Remove(editor);
+        if (!_editors.Contains(editor) && _editors.LastOrDefault() is { } replacement)
+            ReplaceEditors(stale => stale == editor, replacement);
+    }
+
+    // A message keeps its own editor while that tab is open; otherwise it takes the newest open tab's.
+    public IEditorContext ResolveEditor(IEditorContext editor)
+        => _editors.Contains(editor) ? editor : _editors.LastOrDefault() ?? editor;
+
+    private void ReplaceEditors(Func<IEditorContext, bool> isStale, IEditorContext replacement)
+    {
+        foreach (var controller in _controllers.Values)
+            controller.ReplaceQueuedEditors(isStale, replacement);
+    }
 
     public void PublishState(Guid threadId)
     {
