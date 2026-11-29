@@ -166,6 +166,49 @@ public class ProjectPackageExportTests
         Assert.That((await ImportAsync(output)).Items.OfType<Scene>().Count(), Is.EqualTo(1));
     }
 
+    // A close waits for the export of its project without holding the transition, so another project can be shown
+    // meanwhile, and the project closes once the export ends (#4936).
+    [AvaloniaTest]
+    public async Task Closing_the_exported_project_does_not_hold_off_showing_another_one()
+    {
+        (Project project, _, string output) = await OpenProjectAsync();
+        string projectFile = project.Uri!.LocalPath;
+        Project other = (await TestShell.Project.CreateProject(
+            64, 64, new Rational(30), 44100, "Other", TestShell.NewWorkspace("package-export-other-" + Guid.NewGuid().ToString("N"))))!;
+        HeadlessTestHelpers.Settle();
+        string otherFile = other.Uri!.LocalPath;
+        await TestShell.Project.EnsureSessionAsync(projectFile);
+        HeadlessTestHelpers.Settle();
+        Assert.That(TestShell.Project.CurrentProject.Value, Is.SameAs(project));
+
+        bool switched = false;
+        bool closeWaited = false;
+        Task<bool>? close = null;
+        var progress = new InlineProgress(value =>
+        {
+            if (value.Progress != 0.1) return;
+            close = TestShell.Project.TryCloseProjectAsync(project, ProjectService.ProjectCloseIntent.DiscardChanges);
+            Task<ProjectSession?> activation = TestShell.Project.EnsureSessionAsync(otherFile);
+            switched = PumpUntil(() => activation.IsCompleted, TimeSpan.FromSeconds(10))
+                       && ReferenceEquals(TestShell.Project.CurrentProject.Value, other);
+            closeWaited = !close.IsCompleted && TestShell.Project.Sessions.Find(project) is not null;
+        });
+
+        ExportResult result = await TestShell.MainViewModel.ExportProjectAsync(project, output, progress);
+        Assert.That(close, Is.Not.Null);
+        bool closed = await close!.WaitAsync(TimeSpan.FromSeconds(15));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(switched, Is.True, "The close held the transition while the export ran.");
+            Assert.That(closeWaited, Is.True);
+            Assert.That(result.Success, Is.True);
+            Assert.That(closed, Is.True);
+            Assert.That(TestShell.Project.Sessions.Find(project), Is.Null);
+            Assert.That(TestShell.Project.CurrentProject.Value, Is.SameAs(other));
+        });
+    }
+
     [AvaloniaTest]
     public async Task A_guard_that_fails_to_release_still_lets_the_export_guard_go_and_the_project_close()
     {

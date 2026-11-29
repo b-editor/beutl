@@ -200,6 +200,7 @@ public sealed partial class ProjectService
         Func<Task<bool>>? beforeCommit = null,
         CancellationToken cancellationToken = default)
     {
+        await WaitForPackageExportsOutsideTransitionAsync(Sessions.Sessions.ToArray(), cancellationToken);
         await using ProjectTransitionScope transition = await BeginTransitionAsync(
             ProjectTransitionPurpose.Normal,
             this,
@@ -224,6 +225,8 @@ public sealed partial class ProjectService
 
     private async Task CloseProjectWithCallbackAsync(Func<Task<bool>>? beforeCommit, CancellationToken cancellationToken)
     {
+        if (Sessions.ActiveSession.Value is { } active)
+            await WaitForPackageExportsOutsideTransitionAsync([active], cancellationToken);
         await using ProjectTransitionScope transition = await BeginTransitionAsync(
             ProjectTransitionPurpose.Normal,
             this,
@@ -253,6 +256,9 @@ public sealed partial class ProjectService
         ArgumentNullException.ThrowIfNull(expectedProject);
         try
         {
+            if (Sessions.Find(expectedProject) is { } target)
+                await WaitForPackageExportsOutsideTransitionAsync([target], cancellationToken);
+
             // Unloading a session the editor does not show must not cancel a request to open another project. Which
             // one it is can change while the close waits, as a switch running meanwhile deactivates the active
             // session, so that is decided once the transition is held.
@@ -571,6 +577,28 @@ public sealed partial class ProjectService
         {
             bool projectClosed = !Sessions.Sessions.Contains(session);
             await closeContext.CompleteAsync(projectClosed, _logger);
+        }
+    }
+
+    // A close waits for the package exports of its sessions before it takes the transition, so other projects can be
+    // shown meanwhile; once it holds the transition no export starts, and CloseSessionCoreAsync only checks again.
+    private async Task WaitForPackageExportsOutsideTransitionAsync(ProjectSession[] sessions, CancellationToken cancellationToken)
+    {
+        if (_editorService is not { } editors)
+            return;
+
+        foreach (ProjectSession session in sessions)
+        {
+            EditorWorkspace workspace = editors.WorkspaceFor(session);
+            Task exports = workspace.WaitForPackageExportsAsync(cancellationToken);
+            if (exports.IsCompleted)
+            {
+                await exports;
+                continue;
+            }
+
+            using IDisposable closing = workspace.BeginLifecycleActivity(ProjectLifecycleActivity.ClosingProject);
+            await exports;
         }
     }
 
