@@ -114,9 +114,14 @@ public partial class Player
     private void AttachFooterHost(Control? host)
     {
         _footerHost?.RemoveHandler(PointerPressedEvent, OnFooterPointerPressed);
+        _footerHost?.RemoveHandler(GotFocusEvent, OnFooterGotFocus);
         _footerHost = host;
         _footerHost?.AddHandler(PointerPressedEvent, OnFooterPointerPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
+        _footerHost?.AddHandler(GotFocusEvent, OnFooterGotFocus, handledEventsToo: true);
     }
+
+    // Tab can move into the footer from outside while it is hidden, and the focus there must be in sight.
+    private void OnFooterGotFocus(object? sender, FocusChangedEventArgs e) => RevealFooter();
 
     private void OnFooterPointerPressed(object? sender, PointerPressedEventArgs e)
     {

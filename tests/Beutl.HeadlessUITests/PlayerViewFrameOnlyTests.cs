@@ -191,9 +191,12 @@ public sealed class PlayerViewFrameOnlyTests
             HeadlessTestHelpers.Render(2);
             Player player = view.Player;
             var loop = Part<ToggleButton>(player, "PART_LoopButton");
+            await HeadlessTestHelpers.WaitUntilAsync(() => !player.IsFooterRevealed, TimeSpan.FromSeconds(5));
 
+            // Tab from outside the view reaches the hidden bar without a key passing through the view.
             loop.Focus(NavigationMethod.Tab);
-            player.RevealFooter();
+            HeadlessTestHelpers.Settle();
+            Assert.That(player.IsFooterRevealed, Is.True, "Focus entering the hidden bar should show it.");
             await Task.Delay(800);
             HeadlessTestHelpers.Settle();
             Assert.That(player.IsFooterRevealed, Is.True, "A control tabbed to should keep the bar in sight.");
@@ -273,6 +276,36 @@ public sealed class PlayerViewFrameOnlyTests
         {
             await player.Pause();
             player.SetFrameOnlyView(false);
+            window.Close();
+        }
+    }
+
+    // With the hand tool chosen, the pan gives back the tool it took, and no tool change resets the pointer.
+    [AvaloniaTest]
+    public async Task A_pan_with_the_hand_tool_chosen_leaves_the_plain_pointer()
+    {
+        EditViewModel editor = await OpenEditor();
+        (PlayerView view, Window window) = Show(editor);
+        PlayerViewModel player = editor.Player;
+        try
+        {
+            player.SelectPreviewTool(PreviewTool.Hand);
+            player.SetFrameOnlyView(true);
+            HeadlessTestHelpers.Render(2);
+            AvaPoint center = FrameCenter(view, window);
+            TimelineTestHost.WaitForHitTest(window, view.framePanel, center);
+
+            window.MouseDown(center, MouseButton.Middle);
+            window.MouseMove(center + new AvaPoint(30, 0), RawInputModifiers.MiddleMouseButton);
+            window.MouseUp(center + new AvaPoint(30, 0), MouseButton.Middle);
+            HeadlessTestHelpers.Settle();
+
+            Assert.That(view.framePanel.Cursor, Is.Null);
+        }
+        finally
+        {
+            player.SetFrameOnlyView(false);
+            player.SelectPreviewTool(PreviewTool.Move);
             window.Close();
         }
     }

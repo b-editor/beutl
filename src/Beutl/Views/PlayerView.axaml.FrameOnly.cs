@@ -184,6 +184,8 @@ public partial class PlayerView
         _mouseState = null;
         if (_temporaryHandPlayer is not null && !e.GetCurrentPoint(null).Properties.IsMiddleButtonPressed)
             EndTemporaryHand();
+        // The pan leaves the hand, and the tool it gives back may be the hand already, which changes nothing to undo it.
+        framePanel.Cursor = null;
 
         bool clicked = e.InitialPressMouseButton == MouseButton.Left && _frameOnlyPressPosition is not null;
         _frameOnlyPressPosition = null;
