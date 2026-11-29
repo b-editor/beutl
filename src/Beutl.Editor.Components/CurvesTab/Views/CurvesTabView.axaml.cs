@@ -34,9 +34,9 @@ public partial class CurvesTabView : UserControl
             (vm, value) => vm.ConfirmRangeValue(value));
     }
 
-    // A box confirms a scrub or its typing only when the value ends away from where it started, yet each step has
-    // already shaped the curve, which can lose hand-made points inside the range on the way. So a scrub's release, or
-    // the box's loss of the focus, confirms what was previewed when the box did not, making it an undo step of its own.
+    // A box confirms its typing only when the value ends away from where it started, yet each step has already shaped
+    // the curve, so the loss of the focus confirms what was previewed. A scrub holds an edit session, as other number
+    // scrubs do: its release, a lost capture or playback keeps it as one undo step, and Escape or Undo reverts it.
     private void WireRangeBox(
         NumberEditor<float> box,
         Func<CurvesTabViewModel, float> shown,
@@ -44,11 +44,34 @@ public partial class CurvesTabView : UserControl
         Action<CurvesTabViewModel, float> confirm)
     {
         bool previewed = false;
-        box.ValueChanged += (_, e) => previewed |= WithFloat(e, preview);
+        DragSession? scrub = null;
+        box.OpenDragSession = (owner, stop) =>
+        {
+            if (DataContext is not CurvesTabViewModel viewModel)
+                return null;
+
+            Action restore = viewModel.RememberRange();
+            void End(bool cancelled)
+            {
+                scrub = null;
+                previewed = false;
+                stop();
+                if (cancelled)
+                    restore();
+            }
+
+            return scrub = DragSession.Begin(viewModel, owner, CommandNames.EditProperty, () => End(false), () => End(true));
+        };
+        box.ValueChanged += (_, e) =>
+        {
+            using (scrub?.Enter())
+                previewed |= WithFloat(e, preview);
+        };
         box.ValueConfirmed += (_, e) =>
         {
             previewed = false;
-            WithFloat(e, confirm);
+            using (scrub?.Enter())
+                WithFloat(e, scrub is null ? confirm : preview);
         };
         box.AddHandler(PointerReleasedEvent, (_, _) => EndUnconfirmed(), RoutingStrategies.Bubble, handledEventsToo: true);
         box.LostFocus += (_, _) =>

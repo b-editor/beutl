@@ -15,6 +15,7 @@ using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Shapes;
 using Beutl.Media;
 using Beutl.Media.Pixel;
+using Beutl.ProjectSystem;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Beutl.Views;
@@ -248,6 +249,92 @@ public sealed class CurvesColorRangeTests
             Assert.That(await editor.UndoAsync(), Is.True);
             HeadlessTestHelpers.Settle();
             Assert.That(curves.HueVsSaturation.Value, Is.EqualTo(handMade));
+        }
+        finally
+        {
+            curvesView.DataContext = null;
+            window.Close();
+        }
+    }
+
+    public enum ScrubEnd { CaptureLoss, Playback, Escape, Undo }
+
+    // A scrub of a range box ends as other number scrubs do (#4166): a lost capture or playback keeps what it shaped as
+    // one undo step, and Escape or Undo takes it back without touching earlier history.
+    [AvaloniaTest]
+    [TestCase(ScrubEnd.CaptureLoss)]
+    [TestCase(ScrubEnd.Playback)]
+    [TestCase(ScrubEnd.Escape)]
+    [TestCase(ScrubEnd.Undo)]
+    public async Task A_range_box_scrub_ends_as_other_scrubs_do(ScrubEnd end)
+    {
+        TestGpu.RequireAnyDevice();
+        using PointerLockScope pointerLock = PointerLockScope.Off(TestShell.Configuration.EditorConfig);
+        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            $"curves-color-range-scrub-{end}", FrameWidth, FrameHeight);
+        var curves = new Curves();
+        await TestShell.AddElementAsync(editor, () => CreateShape(curves), MediaTime.Zero, MediaTime.FromSeconds(2));
+        Element element = scene.Children.Single();
+        var handMade = new CurveMap(
+            [new CurveControlPoint(0, 0.5f), new CurveControlPoint(0.08f, 0.7f), new CurveControlPoint(1, 0.5f)]);
+        editor.HistoryManager.ExecuteInTransaction(() => curves.HueVsSaturation.Value = handMade, "Hand edit");
+        editor.HistoryManager.ExecuteInTransaction(() => element.Name.Value = "earlier", "Earlier");
+
+        using var model = new CurvesTabViewModel(editor);
+        model.Effect.Value = curves;
+        model.SelectedGroup.Value = CurveGroup.HueVsSaturation;
+        (Window window, CurvesTabView curvesView) = await ShowAndPickAsync(editor, model);
+        try
+        {
+            int undoCount = editor.HistoryManager.UndoCount;
+            var box = curvesView.FindControl<NumberEditor<float>>("RangeValueEditor")!;
+            Avalonia.Controls.TextBlock header = box.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().Single(x => x.Name == "PART_HeaderTextBlock");
+            IPointer? pointer = null;
+            header.AddHandler(InputElement.PointerPressedEvent, (_, e) => pointer = e.Pointer,
+                Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
+            AvaPoint start = header.TranslatePoint(new AvaPoint(header.Bounds.Width / 2, header.Bounds.Height / 2), window)!.Value;
+            float before = box.Value;
+
+            window.MouseDown(start, MouseButton.Left);
+            window.MouseMove(start + new AvaVector(10, 0), RawInputModifiers.LeftMouseButton);
+            CurveMap shaped = curves.HueVsSaturation.Value;
+            float scrubbed = box.Value;
+            Assert.That(shaped, Is.Not.EqualTo(handMade), "The scrub shaped the curve.");
+            Assert.That(editor.HistoryManager.IsEditing, Is.True, "The scrub must hold an edit session.");
+
+            switch (end)
+            {
+                case ScrubEnd.CaptureLoss:
+                    pointer!.Capture(null);
+                    break;
+                case ScrubEnd.Playback:
+                    editor.Player.IsPlaying.Value = true;
+                    HeadlessTestHelpers.Settle();
+                    editor.Player.IsPlaying.Value = false;
+                    break;
+                case ScrubEnd.Escape:
+                    window.KeyPress(Key.Escape, RawInputModifiers.LeftMouseButton, PhysicalKey.Escape, null);
+                    window.KeyRelease(Key.Escape, RawInputModifiers.LeftMouseButton, PhysicalKey.Escape, null);
+                    break;
+                case ScrubEnd.Undo:
+                    Assert.That(await editor.UndoAsync(), Is.True);
+                    break;
+            }
+
+            HeadlessTestHelpers.Settle(4);
+            Assert.That(editor.HistoryManager.IsEditing, Is.False, "The end closes the session before any release.");
+            window.MouseMove(start + new AvaVector(30, 0), RawInputModifiers.LeftMouseButton);
+            window.MouseUp(start + new AvaVector(30, 0), MouseButton.Left);
+            HeadlessTestHelpers.Settle(4);
+
+            bool kept = end is ScrubEnd.CaptureLoss or ScrubEnd.Playback;
+            Assert.Multiple(() =>
+            {
+                Assert.That(curves.HueVsSaturation.Value, Is.EqualTo(kept ? shaped : handMade));
+                Assert.That(box.Value, Is.EqualTo(kept ? scrubbed : before));
+                Assert.That(element.Name.Value, Is.EqualTo("earlier"), "Undo during the scrub leaves earlier history alone.");
+                Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(undoCount + (kept ? 1 : 0)));
+            });
         }
         finally
         {
