@@ -711,14 +711,15 @@ public class ProjectListTests
                 Assert.That(ViewConfig.IsProjectListExpanded.Value, Is.True);
             });
 
-            // Closed while a project is open, it stays closed when the next one opens.
+            // Closed while a project is open, it stays closed when the project opens again from the start screen.
             await SelectAsync(file);
             await SettlePaneAsync(list);
             HeadlessTestHelpers.Click(toggle);
             await SettlePaneAsync(list);
             Assert.That(await TestShell.Project.TryCloseProjectAsync(
                 Registry.Find(file)!.Project, ProjectService.ProjectCloseIntent.SaveChanges), Is.True);
-            await SelectAsync(file);
+            await TestShell.Project.OpenProject(file);
+            HeadlessTestHelpers.Settle();
             await SettlePaneAsync(list);
             Assert.Multiple(() =>
             {
@@ -734,6 +735,93 @@ public class ProjectListTests
             window.Close();
             HeadlessTestHelpers.Settle();
         }
+    }
+
+    // Opens the project at file from outside the list, as the start screen, the File menu or the command line do.
+    private static async Task OpenElsewhereAsync(string file)
+    {
+        await TestShell.Project.OpenProject(file);
+        HeadlessTestHelpers.Settle();
+        Assert.That(Registry.ActiveSession.Value?.IsAt(file), Is.True);
+    }
+
+    // Each project remembers whether the pane was open with it, in its view state beside the project file rather than
+    // in the project file, and opened from anywhere but the list it comes back that way. Opened from the list, the
+    // pane is open by definition and stays so.
+    [AvaloniaTest]
+    public async Task Each_project_opens_with_the_pane_as_it_left_it_unless_opened_from_the_list()
+    {
+        string closedOne = await CreateClosedProjectAsync("pane-closed");
+        string openOne = await CreateClosedProjectAsync("pane-open");
+        string fresh = await CreateClosedProjectAsync("pane-fresh");
+        string closedOneFormat = await File.ReadAllTextAsync(closedOne);
+        // As projects kept before they remembered the pane, or never shown: no record yet. (Creating them showed them.)
+        foreach (string file in new[] { closedOne, openOne, fresh })
+            ProjectViewState.Delete(file);
+
+        ViewConfig.IsProjectListExpanded.Value = true;
+        await OpenElsewhereAsync(closedOne);
+        Assert.That(List.IsExpanded.Value, Is.True, "With no record, a project opens with the pane as last used.");
+        List.IsExpanded.Value = false;
+        await OpenElsewhereAsync(openOne);
+        Assert.That(List.IsExpanded.Value, Is.False, "With no record, a project opens with the pane as last used.");
+        List.IsExpanded.Value = true;
+
+        await OpenElsewhereAsync(closedOne);
+        Assert.Multiple(() =>
+        {
+            Assert.That(List.IsExpanded.Value, Is.False);
+            Assert.That(List.ShowsPane.Value, Is.False);
+            Assert.That(ViewConfig.IsProjectListExpanded.Value, Is.False, "The setting keeps the state last used.");
+        });
+        await OpenElsewhereAsync(openOne);
+        Assert.That(List.ShowsPane.Value, Is.True);
+
+        // A project never toggled records the state it leaves the pane in.
+        await OpenElsewhereAsync(fresh);
+        Assert.That(ProjectViewState.FindProjectListExpanded(fresh), Is.Null);
+        await OpenElsewhereAsync(closedOne);
+        Assert.That(ProjectViewState.FindProjectListExpanded(fresh), Is.True);
+
+        // Unloaded in the background, as an idle project is, and read again from its file: still closed. The
+        // record is on disk, so it also outlasts the app.
+        await OpenElsewhereAsync(openOne);
+        Assert.That(await TestShell.Project.TryCloseProjectAsync(
+            Registry.Find(closedOne)!.Project, ProjectService.ProjectCloseIntent.SaveChanges), Is.True);
+        Assert.That(Registry.Find(closedOne), Is.Null);
+        Assert.That(ProjectViewState.FindProjectListExpanded(closedOne), Is.False);
+        await OpenElsewhereAsync(closedOne);
+        Assert.That(List.ShowsPane.Value, Is.False);
+
+        // Selected in the list, the project shows with the pane open, and remembers that.
+        await OpenElsewhereAsync(openOne);
+        await SelectAsync(closedOne);
+        Assert.Multiple(() =>
+        {
+            Assert.That(List.IsExpanded.Value, Is.True);
+            Assert.That(List.ShowsPane.Value, Is.True);
+            Assert.That(ProjectViewState.FindProjectListExpanded(closedOne), Is.True);
+        });
+
+        // The scene the project shows is kept beside the pane's state, not instead of it.
+        await TestShell.Project.CloseProjectAsync();
+        HeadlessTestHelpers.Settle();
+        string state = await File.ReadAllTextAsync(ProjectViewState.GetPath(closedOne));
+        string project = await File.ReadAllTextAsync(closedOne);
+        Assert.Multiple(() =>
+        {
+            Assert.That(state, Does.Contain("selected-scene"));
+            Assert.That(ProjectViewState.FindProjectListExpanded(closedOne), Is.True);
+            Assert.That(project, Is.EqualTo(closedOneFormat), "The project file is left as it was.");
+        });
+
+        // From the start screen, the pane does not come in as last used on the way to the project's own state.
+        ProjectViewState.SaveProjectListExpanded(closedOne, false);
+        List.IsExpanded.Value = true;
+        var seen = new List<bool>();
+        using (List.ShowsPane.Subscribe(seen.Add))
+            await OpenElsewhereAsync(closedOne);
+        Assert.That(seen, Is.EqualTo(new[] { false }));
     }
 
     // Switching between loaded projects never passes through the start screen, so the pane does not blink.
