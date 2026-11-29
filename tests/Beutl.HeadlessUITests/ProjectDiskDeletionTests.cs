@@ -102,6 +102,38 @@ public class ProjectDiskDeletionTests
     }
 
     [AvaloniaTest]
+    public async Task Deletes_a_project_whose_folder_the_active_project_shares()
+    {
+        await TestReset.ResetShellAsync();
+        ViewConfig viewConfig = TestShell.Configuration.ViewConfig;
+        Project active = (await TestShell.Project.CreateProject(
+            320, 180, new Rational(30), 44100, "overlap-active", NewWorkspace("overlap-active")))!;
+        HeadlessTestHelpers.Settle();
+        // Saved next to the active project, so the two workspaces overlap and share their reservations.
+        string projectFile = CreateFile(Path.Combine(Path.GetDirectoryName(active.Uri!.LocalPath)!, "neighbor.bep"), "{}");
+        viewConfig.UpdateRecentProject(projectFile);
+        var shown = new List<FAContentDialog>();
+        try
+        {
+            await CreateDeletion(shown).DeleteAsync(projectFile);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(shown, Has.Count.EqualTo(1));
+                Assert.That(File.Exists(projectFile), Is.False, "The overlapping active workspace does not block the deletion.");
+                Assert.That(File.Exists(active.Uri!.LocalPath), Is.True);
+                Assert.That(TestShell.Project.CurrentProject.Value, Is.SameAs(active));
+            });
+        }
+        finally
+        {
+            viewConfig.RecentProjects.Remove(projectFile);
+            await TestShell.Project.CloseProjectAsync();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    [AvaloniaTest]
     public async Task Deletes_only_the_project_file_from_a_folder_it_shares()
     {
         await TestReset.ResetShellAsync();

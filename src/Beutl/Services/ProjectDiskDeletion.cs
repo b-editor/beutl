@@ -95,10 +95,16 @@ internal sealed class ProjectDiskDeletion(ProjectService projectService, EditorS
                 // export, a save or a version-control operation runs, and holds new ones off meanwhile:
                 // the workspace of the project's own file, which its export keeps even once another
                 // project is active, and the active one, through which the editor opens files.
-                using IDisposable? workspace = editorService.TryBeginWorktreeMutation();
-                using IDisposable? projectWorkspace = workspace is not null
-                    ? editorService.WorkspaceForFile(projectFile).TryBeginWorktreeMutation()
-                    : null;
+                // A workspace that overlaps the project's own shares its reservations, so reserving it as well
+                // would only find the first reservation and refuse.
+                EditorWorkspace ownWorkspace = editorService.WorkspaceForFile(projectFile);
+                EditorWorkspace activeWorkspace = editorService.ActiveWorkspace.Value;
+                using IDisposable? projectWorkspace = ownWorkspace.TryBeginWorktreeMutation();
+                using IDisposable? workspace = projectWorkspace is null
+                    ? null
+                    : ownWorkspace.SharesReservationsWith(activeWorkspace)
+                        ? projectWorkspace
+                        : activeWorkspace.TryBeginWorktreeMutation();
                 if (workspace is null || projectWorkspace is null)
                 {
                     Notifications.ShowError(
