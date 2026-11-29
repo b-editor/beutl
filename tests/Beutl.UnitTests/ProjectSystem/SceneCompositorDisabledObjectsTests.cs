@@ -198,6 +198,61 @@ public sealed class SceneCompositorDisabledObjectsTests
         });
     }
 
+    // Delay Animation records its effect again for each part, and Range Animator tints and fades each part in a context
+    // of its own, so neither saw the skipped color stages (#4911).
+    [TestCase(false)]
+    [TestCase(true)]
+    public void A_delay_animation_or_range_animator_after_a_picked_one_changes_no_colors(bool rangeAnimator)
+    {
+        VulkanTestEnvironment.EnsureAvailable();
+        var curves = new Curves();
+        FilterEffect later;
+        if (rangeAnimator)
+        {
+            later = new RangeAnimatorEffect
+            {
+                Color = { Value = Colors.Blue },
+                ColorAmount = { Value = 100 },
+                Opacity = { Value = 50 },
+            };
+        }
+        else
+        {
+            var delay = new DelayAnimationEffect();
+            ((FilterEffectGroup)delay.Effect.Value!).Children.Add(new HueRotate { Angle = { Value = 180 } });
+            later = delay;
+        }
+
+        var shape = new RectShape
+        {
+            Width = { Value = 32 },
+            Height = { Value = 32 },
+            Fill = { Value = new SolidColorBrush(Colors.Red) },
+        };
+        var chain = (FilterEffectGroup)shape.FilterEffect.Value!;
+        chain.Children.Add(curves);
+        chain.Children.Add(later);
+        var scene = new Scene(32, 32, string.Empty);
+        var element = new Element { Length = { Value = MediaTime.FromSeconds(1) } };
+        element.Objects.Add(shape);
+        scene.Children.Add(element);
+
+        Bgra8888[] preview = MiddleRow(scene, _ => { });
+        Bgra8888[] picked = MiddleRow(scene, compositor =>
+        {
+            compositor.DisabledObjects = new HashSet<EngineObject> { curves };
+            compositor.ColorStagesSkipped = FilterEffectOrder.After(curves);
+        });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(preview[16].R, Is.LessThan(64), "The preview turns the red away.");
+            Assert.That(picked[16].R, Is.GreaterThan(250), "The picked frame keeps the red.");
+            Assert.That(Math.Max(picked[16].G, picked[16].B), Is.LessThan(5));
+            Assert.That(picked[16].A, Is.GreaterThan(250), "The picked frame keeps the alpha.");
+        });
+    }
+
     private static Bgra8888[] MiddleRow(Scene scene, Action<SceneCompositor> configure)
         => VulkanTestEnvironment.InvokeOnRenderThread(() =>
         {

@@ -40,5 +40,10 @@ internal static class FilterEffectOrder
             foreach (FilterEffect child in group.Children)
                 AddWithChildren(after, child);
         }
+        // Delay Animation records its effect again for each part when it draws.
+        else if (effect is DelayAnimationEffect { Effect.Value: { } delayed })
+        {
+            AddWithChildren(after, delayed);
+        }
     }
 }
