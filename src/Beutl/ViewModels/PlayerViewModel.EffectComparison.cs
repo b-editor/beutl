@@ -59,7 +59,8 @@ public partial class PlayerViewModel : IEffectComparisonSelection
 
     internal void ToggleEffectComparison()
     {
-        if (_isDisposing) return;
+        // The frame-only view takes no clicks on the frame, which the comparison needs.
+        if (_isDisposing || IsFrameOnlyView.Value) return;
         if (IsEffectComparisonActive.Value)
         {
             EndEffectComparison();

@@ -18,6 +18,7 @@ public sealed partial class SceneEditorExtension
     internal const string SelectPreviewCropToolCommandId = "editor.selectPreviewCropTool";
     internal const string SelectPreviewCameraToolCommandId = "editor.selectPreviewCameraTool";
     internal const string CompareFilterEffectCommandId = "editor.compareFilterEffect";
+    internal const string TogglePreviewFrameOnlyCommandId = "editor.togglePreviewFrameOnly";
 
     public override IEnumerable<ContextCommandDefinition> ContextCommands =>
     [
@@ -84,6 +85,9 @@ public sealed partial class SceneEditorExtension
             editor => Toggle(editor.GetRequiredService<GlobalConfiguration>().EditorConfig.IsPreviewCheckerboardEnabled)),
         KeyCommand(CompareFilterEffectCommandId, Strings.CompareFilterEffect, Strings.CompareFilterEffect_Description,
             [new("Alt+C")], editor => editor.Player.ToggleEffectComparison()),
+        // Alt+P for Preview, beside the preview's other Alt keys. The graph editor takes F with every modifier.
+        KeyCommand(TogglePreviewFrameOnlyCommandId, Strings.TogglePreviewFrameOnly,
+            Strings.TogglePreviewFrameOnly_Description, [new("Alt+P")], editor => editor.Player.ToggleFrameOnlyView()),
         // Alt, like the other preview keys above: the Ctrl and Cmd forms zoom the timeline. Both Alt+= and Alt++ zoom in,
         // and each reports OemPlus for its character, with Shift for + on a US or JIS layout.
         KeyCommand("editor.previewZoomIn", Strings.PreviewZoomIn, "", [new("Alt+OemPlus"), new("Shift+Alt+OemPlus")],

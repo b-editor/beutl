@@ -177,11 +177,10 @@ public sealed class PlayerViewControlsTests
     }
 
     [AvaloniaTest]
-    public async Task The_last_arrow_ends_just_inside_the_end_of_the_seek_bar()
+    public async Task The_last_icon_ends_just_inside_the_end_of_the_seek_bar()
     {
-        // The arrow's glyph ends this far inside its box.
-        const double GlyphInset = 3;
-        const double SpaceAfterTheArrow = 5;
+        // The button's padding, as the arrow before it kept about as much room after its glyph.
+        const double SpaceAfterTheIcon = 6;
         EditViewModel editor = await OpenEditor();
         var view = new PlayerView { DataContext = editor.Player };
         var window = new Window { Content = view, Width = 1200, Height = 520 };
@@ -189,12 +188,12 @@ public sealed class PlayerViewControlsTests
         {
             await Prepare(view, window);
             Control seekBar = Part<Slider>(view.Player, "PART_Slider");
-            Control arrow = view.resolutionComboBox.GetVisualDescendants().OfType<Control>()
-                .Single(control => control.Name == "DropDownGlyph");
+            // The frame-only view's button comes last, after the resolution box.
+            Control icon = view.frameOnlyIcon;
             double seekBarEnd = seekBar.TranslatePoint(new Point(seekBar.Bounds.Width, 0), view)!.Value.X;
-            double arrowEnd = arrow.TranslatePoint(new Point(arrow.Bounds.Width, 0), view)!.Value.X - GlyphInset;
+            double iconEnd = icon.TranslatePoint(new Point(icon.Bounds.Width, 0), view)!.Value.X;
 
-            Assert.That(seekBarEnd - arrowEnd, Is.EqualTo(SpaceAfterTheArrow).Within(1));
+            Assert.That(seekBarEnd - iconEnd, Is.EqualTo(SpaceAfterTheIcon).Within(1));
         }
         finally
         {
@@ -278,7 +277,8 @@ public sealed class PlayerViewControlsTests
     [TestCase(1000, true, 1)]
     [TestCase(600, true, 1)]
     [TestCase(500, false, 1)]
-    [TestCase(420, false, 1)]
+    // The frame-only view's button at the trailing end takes a second row below about 480 px.
+    [TestCase(420, false, 2)]
     [TestCase(320, false, 2)]
     public async Task The_total_time_gives_way_before_the_footer_takes_a_second_row(int width, bool showsTotal, int rows)
     {

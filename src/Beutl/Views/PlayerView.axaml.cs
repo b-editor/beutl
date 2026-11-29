@@ -69,6 +69,7 @@ public partial class PlayerView : UserControl
             if (DataContext is PlayerViewModel vm)
                 vm.FrameMatrix.Value *= BtlMatrix.CreateTranslation((float)delta.X, (float)delta.Y);
         };
+        SetupFrameOnlyInput();
         framePanel.PointerPressed += OnFramePointerPressed;
         framePanel.PointerReleased += OnFramePointerReleased;
         framePanel.PointerMoved += OnFramePointerMoved;
@@ -98,6 +99,7 @@ public partial class PlayerView : UserControl
         ShowShortcutInToolTip(onionSkinToggle, "editor.toggleOnionSkin");
         ShowShortcutInToolTip(checkerboardToggle, "editor.togglePreviewCheckerboard");
         ShowShortcutInToolTip(effectComparisonToggle, SceneEditorExtension.CompareFilterEffectCommandId);
+        SetupFrameOnlyControls();
     }
 
     private void ConfigurePreviewToolButton(RadioButton button, PreviewTool tool, string commandId)
@@ -106,8 +108,10 @@ public partial class PlayerView : UserControl
         ShowShortcutInToolTip(button, commandId);
     }
 
+    // The frame-only view has no tools to choose.
     internal bool CanUsePreviewToolShortcut(Visual source)
-        => _mouseState is null
+        => !IsFrameOnlyView
+            && _mouseState is null
             && _temporaryHandPlayer is null
             && !source.GetSelfAndVisualAncestors().Any(visual => visual == pathEditorView || visual == pathToolsHost);
 
@@ -172,7 +176,7 @@ public partial class PlayerView : UserControl
         _boundsSubscription?.Dispose();
         RemoveHdrView();
 
-        const string sourcePath = $"{nameof(PlayerViewModel.EditorPreviewImage)}.Value";
+        const string sourcePath = $"{nameof(PlayerViewModel.ShownPreviewImage)}.Value";
         if (useHdr)
         {
             // A native view covers what the UI draws in its place, and follows neither the frame panel's transform nor
@@ -374,6 +378,11 @@ public partial class PlayerView : UserControl
                 .DisposeWith(_disposables);
 
             SubscribeTransformOverlay(vm);
+            SubscribeFrameOnlyView(vm);
+        }
+        else
+        {
+            ApplyFrameOnlyView(false);
         }
     }
 
@@ -396,13 +405,21 @@ public partial class PlayerView : UserControl
 
     private void SubscribeCursor(PlayerViewModel vm)
     {
-        var picking = vm.PointPick.CombineLatest(vm.PuppetPlacementEffect, vm.ShownEditingStage,
-            static (point, effect, stage) => (point, effect, stage));
+        var picking = vm.PointPick.CombineLatest(vm.PuppetPlacementEffect, vm.ShownEditingStage, vm.IsFrameOnlyView,
+            static (point, effect, stage, frameOnly) => (point, effect, stage, frameOnly));
         vm.IsHandMode.CombineLatest(vm.IsCropMode, vm.IsCameraMode, picking)
             .ObserveOnUIDispatcher()
             .Subscribe(t =>
             {
-                var (point, puppet, stage) = t.Fourth;
+                var (point, puppet, stage, frameOnly) = t.Fourth;
+                // The frame-only view takes no edits, and its pointer is the plain arrow except while it pans.
+                if (frameOnly)
+                {
+                    puppetPlacementHint.IsVisible = false;
+                    framePanel.Cursor = null;
+                    return;
+                }
+
                 puppetPlacementHint.IsVisible = puppet is not null || stage is not null;
                 if (puppet is not null)
                     puppetPlacementMessage.Text = ReferenceEquals(point?.LocalOwner, puppet)
@@ -427,8 +444,8 @@ public partial class PlayerView : UserControl
         // RenderThread.Invoke during playback would stall frame generation, so suppress overlay
         // updates outside Move mode + paused state. The path editor shows the shape it edits with its own points, so
         // the handles give way to it.
-        vm.IsMoveMode.CombineLatest(vm.IsPlaying, vm.PathEditor.IsVisible,
-                (move, playing, editingPath) => move && !playing && !editingPath)
+        vm.IsMoveMode.CombineLatest(vm.IsPlaying, vm.PathEditor.IsVisible, vm.IsFrameOnlyView,
+                (move, playing, editingPath, frameOnly) => move && !playing && !editingPath && !frameOnly)
             .DistinctUntilChanged()
             .ObserveOnUIDispatcher()
             .Subscribe(visible =>
@@ -445,7 +462,7 @@ public partial class PlayerView : UserControl
         if (DataContext is not PlayerViewModel vm) return;
         // The overlay is hidden during playback; skip the blocking RenderThread query.
         if (vm.IsPlaybackActive) return;
-        if (!vm.IsMoveMode.Value || vm.PathEditor.IsVisible.Value)
+        if (!vm.IsMoveMode.Value || vm.PathEditor.IsVisible.Value || vm.IsFrameOnlyView.Value)
         {
             ClearTransformHandleOverlay();
             return;
