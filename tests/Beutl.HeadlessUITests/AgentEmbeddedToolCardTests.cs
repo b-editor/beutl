@@ -67,6 +67,8 @@ public sealed class AgentEmbeddedToolCardTests
                 Assert.That(scopes.ColorSpace.Value, Is.EqualTo(ScopeColorSpace.Linear));
                 Assert.That(audio.SelectedMode.Value, Is.EqualTo(AudioVisualizerMode.Meter));
                 Assert.That(audio.FftSize.Value, Is.EqualTo(4096));
+                // A paused audio card drops audio blocks instead of copying them.
+                Assert.That(audio.DropFramesWhileUnselected, Is.True);
                 Assert.That(scopes.IsSelected.Value && audio.IsSelected.Value, Is.True, "A shown monitor does not compute.");
                 Assert.That(cards[0].GetVisualDescendants().OfType<ColorScopesTabView>().Count(), Is.EqualTo(1));
                 Assert.That(cards[1].GetVisualDescendants().OfType<AudioVisualizerTabView>().Count(), Is.EqualTo(1));
@@ -101,6 +103,12 @@ public sealed class AgentEmbeddedToolCardTests
             Assert.That(docked!.ColorSpace.Value, Is.EqualTo(ScopeColorSpace.Linear));
             Click(Named<Button>(cards[0], "ToolOpenInTabButton"));
             Assert.That(Tabs(), Is.EqualTo(1), "Open in tab opened a second tab with the same settings.");
+
+            // The dock tab keeps filling its buffer while another tab is in front, as before.
+            Click(Named<Button>(cards[1], "ToolOpenInTabButton"));
+            AudioVisualizerTabViewModel? dockedAudio = editor.FindToolTab<AudioVisualizerTabViewModel>(tab => !ReferenceEquals(tab, audio));
+            Assert.That(dockedAudio, Is.Not.Null);
+            Assert.That(dockedAudio!.DropFramesWhileUnselected, Is.False);
         }
         finally
         {

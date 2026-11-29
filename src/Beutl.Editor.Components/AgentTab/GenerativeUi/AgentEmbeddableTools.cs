@@ -37,7 +37,7 @@ internal abstract class AgentEmbeddableTool(ToolTabExtension extension)
 
     public abstract double ViewHeight { get; }
 
-    public IToolContext? CreateContext(IEditorContext editor)
+    public virtual IToolContext? CreateContext(IEditorContext editor)
         => Extension.TryCreateContext(editor, out IToolContext? context) ? context : null;
 
     public Control? CreateView(IEditorContext editor)
@@ -73,7 +73,8 @@ internal abstract class AgentEmbeddableTool(ToolTabExtension extension)
             return editor.OpenToolTab(open);
         }
 
-        if (CreateContext(editor) is not { } tab)
+        // The dock tab is made as the tab menu makes it, not with an embedded card's adjustments.
+        if (!Extension.TryCreateContext(editor, out IToolContext? tab) || tab is null)
             return false;
         tab.ReadFromJson(settings);
         if (editor.OpenToolTab(tab))
@@ -182,6 +183,15 @@ internal sealed class ColorScopesEmbeddableTool() : AgentEmbeddableTool(ColorSco
 internal sealed class AudioVisualizerEmbeddableTool() : AgentEmbeddableTool(AudioVisualizerTabExtension.Instance)
 {
     public override string ToolId => AgentUiEmbeddableTools.AudioVisualizer;
+
+    // A paused card must not keep copying every audio block; the dock tab's behaviour stays as it is.
+    public override IToolContext? CreateContext(IEditorContext editor)
+    {
+        IToolContext? context = base.CreateContext(editor);
+        if (context is AudioVisualizerTabViewModel visualizer)
+            visualizer.DropFramesWhileUnselected = true;
+        return context;
+    }
 
     public override Icon Icon => Icon.MusicNote2;
 
