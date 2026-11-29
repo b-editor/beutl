@@ -386,6 +386,30 @@ public sealed class PuppetTests
         }
     }
 
+    // A template or an agent can write a key time a tick off the frame; a drag there added a second key (#4904).
+    [Test]
+    public void DraggingAPinOnAKeyATickOffTheFrameEditsThatKey()
+    {
+        var pin = new PuppetPin();
+        var puppet = new Puppet();
+        puppet.Pins.Add(pin);
+        MediaTime frame = MediaTime.FromFrames(15, new Rational(30));
+        var key = new KeyFrame<Point>
+        {
+            KeyTime = { Value = frame + MediaTime.FromTimeSpan(TimeSpan.FromTicks(1)) },
+            Value = { Value = new Point(0.5f, 0.5f) },
+        };
+        pin.Position.SetKeyFrameAnimation(new KeyFrameAnimation<Point> { KeyFrames = { key } });
+
+        puppet.BeginEditingHandleDrag(pin.Id.Value.ToString(), frame, new Rect(0, 0, 100, 100))(new Point(20, 30));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(pin.Position.GetKeyFrameAnimation()!.KeyFrames, Has.Count.EqualTo(1));
+            Assert.That(key.Value.Value, Is.EqualTo(new Point(0.2f, 0.3f)));
+        });
+    }
+
     [Test]
     public void PinIdsRestPositionsAndIndependentKeysRoundTrip()
     {

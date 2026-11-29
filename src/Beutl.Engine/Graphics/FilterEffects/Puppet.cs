@@ -4,6 +4,7 @@ using Beutl.Animation;
 using Beutl.Animation.Easings;
 using Beutl.Composition;
 using Beutl.Engine;
+using Beutl.JsonConverters;
 using Beutl.Language;
 using Beutl.Media;
 using Beutl.Serialization;
@@ -48,6 +49,7 @@ public sealed partial class Puppet : FilterEffect, IEditingStageProvider
     public Action<Point> BeginEditingHandleDrag(string id, MediaTime time, Rect fallbackBounds)
     {
         (Rect bounds, MediaTime evaluationTime) = GetEditingFrame(time, fallbackBounds);
+        Rational rate = IFrameRateSource.ReadFromHierarchy(this);
         return position =>
         {
             if (!EffectEditingFrames.HasArea(bounds) || !float.IsFinite(position.X) || !float.IsFinite(position.Y)
@@ -59,12 +61,12 @@ public sealed partial class Puppet : FilterEffect, IEditingStageProvider
 
             if (pin.Position.GetPropertyAnimation() is ComponentAnimation<Point, float> components)
             {
-                SetValueAt((IExpressionProperty<float>)components.Components[0], normalized.X, evaluationTime);
-                SetValueAt((IExpressionProperty<float>)components.Components[1], normalized.Y, evaluationTime);
+                SetValueAt((IExpressionProperty<float>)components.Components[0], normalized.X, evaluationTime, rate);
+                SetValueAt((IExpressionProperty<float>)components.Components[1], normalized.Y, evaluationTime, rate);
             }
             else
             {
-                SetValueAt(pin.Position, normalized, evaluationTime);
+                SetValueAt(pin.Position, normalized, evaluationTime, rate);
             }
         };
     }
@@ -79,7 +81,8 @@ public sealed partial class Puppet : FilterEffect, IEditingStageProvider
 
     string IEditingStageProvider.EditingStageHint => GraphicsStrings.Puppet_EditingPreviewHint;
 
-    private static void SetValueAt<T>(IExpressionProperty<T> property, T value, MediaTime evaluationTime)
+    // Template and agent key times can sit a tick off a frame, so both sides snap; a remapped time between frames stays.
+    private static void SetValueAt<T>(IExpressionProperty<T> property, T value, MediaTime evaluationTime, Rational rate)
     {
         if (property.HasExpression) return;
 
@@ -90,8 +93,9 @@ public sealed partial class Puppet : FilterEffect, IEditingStageProvider
         }
 
         MediaTime localTime = animation.ToLocal(evaluationTime);
+        MediaTime snapped = MediaTimeJsonConverter.SnapToFrame(localTime, rate);
         var key = animation.KeyFrames.OfType<KeyFrame<T>>()
-            .FirstOrDefault(key => key.KeyTime.Value == localTime);
+            .FirstOrDefault(key => MediaTimeJsonConverter.SnapToFrame(key.KeyTime.Value, rate) == snapped);
         if (key is not null)
         {
             key.Value.Value = value;
