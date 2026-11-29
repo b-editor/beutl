@@ -11,6 +11,9 @@ internal enum ProjectLifecycleActivity
     /// <summary>A new project is being created and its first version recorded before it opens.</summary>
     CreatingProject,
 
+    /// <summary>A project that is not loaded is being read from its file to become the active one.</summary>
+    OpeningProject,
+
     /// <summary>A version-controlled project is saving and recording its version before it closes.</summary>
     ClosingProject,
 

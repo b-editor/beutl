@@ -149,7 +149,8 @@ public sealed partial class ProjectService
                 ProjectSession? session = await OpenProjectCoreAsync(
                     file,
                     transition.Context,
-                    activate: IsNewestOpenAttempt(attempt));
+                    activate: IsNewestOpenAttempt(attempt),
+                    showsOpening: true);
                 RecordOpenOutcome(attempt, session);
                 failed = session is null;
                 return session;
@@ -321,11 +322,14 @@ public sealed partial class ProjectService
 
     // Loads the project at file unless a session holds it already, and activates it when activate is set. A switch
     // deactivates the active session instead of closing it. On failure the previous session is active again, with
-    // the very model, tabs and history it had, and a project read here is unloaded again.
+    // the very model, tabs and history it had, and a project read here is unloaded again. showsOpening covers the
+    // editor area while a project is read to become active; an operation that shows its own activity, as a
+    // version-control reopen does, leaves it unset.
     private async Task<ProjectSession?> OpenProjectCoreAsync(
         string file,
         ProjectTransitionContext transition,
-        bool activate = true)
+        bool activate = true,
+        bool showsOpening = false)
     {
         VerifyTransition(transition);
         await App.WaitLoadingExtensions();
@@ -334,6 +338,9 @@ public sealed partial class ProjectService
         using UsageTelemetry.Operation? usage = UsageTelemetry.Current?.Begin("project.open");
         ProjectSession? previous = null;
         ProjectSession? loaded = null;
+        // Covers the editor area while a project is read from its file to become active, which can take long for a
+        // large project and leaves no project to show once the previous one is deactivated.
+        IDisposable? openingActivity = null;
         try
         {
             if (Opening is { } opening)
@@ -380,6 +387,8 @@ public sealed partial class ProjectService
             previous = Sessions.ActiveSession.Value;
             if (target is null)
             {
+                if (showsOpening)
+                    openingActivity = _editorService?.BeginLifecycleActivity(ProjectLifecycleActivity.OpeningProject);
                 if (previous is not null)
                 {
                     // Validate before deactivating so an invalid project, or one that needs a newer Beutl, leaves
@@ -448,6 +457,8 @@ public sealed partial class ProjectService
                 }
             }
 
+            // The editor area is free again before the failure is reported.
+            openingActivity?.Dispose();
             if (unsupported is not null)
             {
                 var dialog = new FAContentDialog
@@ -465,6 +476,10 @@ public sealed partial class ProjectService
             }
 
             return null;
+        }
+        finally
+        {
+            openingActivity?.Dispose();
         }
     }
 

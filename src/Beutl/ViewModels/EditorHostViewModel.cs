@@ -44,6 +44,9 @@ public class EditorHostViewModel
             ProjectLifecycleActivity.CreatingProject => new ProjectLifecycleProgress(
                 MessageStrings.CreatingProject,
                 MessageStrings.CreatingProjectWithVersionControlMessage),
+            ProjectLifecycleActivity.OpeningProject => new ProjectLifecycleProgress(
+                MessageStrings.OpeningProject,
+                MessageStrings.PleaseWaitAMoment),
             ProjectLifecycleActivity.ClosingProject => new ProjectLifecycleProgress(
                 MessageStrings.ClosingProject,
                 MessageStrings.ClosingProjectWithVersionControlMessage),
