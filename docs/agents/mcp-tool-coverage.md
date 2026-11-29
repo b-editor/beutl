@@ -21,7 +21,7 @@ After an immediate install, refresh `tools/list` to discover any tools the exten
 | Editor feature | Built-in MCP tools | Coverage |
 | --- | --- | --- |
 | Discover running editors and scenes | `list_instances`, `list_scenes` | Scene listing is live. `open_project` and `create_project` also return project and scene information. |
-| Open, create, and save projects | `open_project`, `create_project`, `save_project`, `read_operation_status` | File-backed and live sessions. |
+| Open, create, and save projects | `open_project`, `create_project`, `save_project`, `read_operation_status` | File-backed and live sessions. In a running editor, opening or creating a project makes it the active one, and the projects loaded before stay loaded in the background. Live tools reach only the active project's scenes; a `sceneId` from a background project is refused with its project path, so call `open_project` with that path first. |
 | Add a scene | `add_scene` | Adds a scene to the targeted project and returns its ID. |
 | Read or edit scene settings | `read_document_summary`, `read_document`, `apply_edit` | Includes serialized scene settings such as frame size, start, and duration. |
 | Remove a scene from its project | `remove_scene` | Takes the scene ID and keeps its file. Refuses the last scene or a scene with unsaved edits. Live removal persists immediately. With a file session, follow with `save_project`. |

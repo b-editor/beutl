@@ -462,11 +462,13 @@ internal class PackageOperationHandler
         }
     }
 
+    // Closes every loaded project before packages change, those in the background too. The dialog asks only about the
+    // active project, the one the editor shows.
     public async Task<bool> EnsureProjectClosed()
     {
         Project? expectedProject = _projectService.CurrentProject.Value;
         if (expectedProject is null)
-            return true;
+            return await CloseBackgroundProjectsAsync(null);
 
         var dialog = new FAContentDialog
         {
@@ -486,6 +488,13 @@ internal class PackageOperationHandler
         Project expectedProject)
     {
         ArgumentNullException.ThrowIfNull(expectedProject);
+        if (result is not (FAContentDialogResult.Primary or FAContentDialogResult.Secondary))
+            return false;
+
+        // The projects in the background close first, so one that cannot close leaves the active project open.
+        if (!await CloseBackgroundProjectsAsync(expectedProject))
+            return false;
+
         if (result == FAContentDialogResult.Secondary)
         {
             IProjectFileWriteLease? fileWrite = null;
@@ -527,6 +536,30 @@ internal class PackageOperationHandler
         }
 
         return false;
+    }
+
+    // Closes the projects loaded in the background, saving their edits as an idle unload does: the user is asked only
+    // about the active project, activeProject, since the project list never tells which projects are loaded. Nothing
+    // closes once activeProject is no longer the active one, and a project that becomes active meanwhile is left to the
+    // user. False when one of them stays loaded.
+    private async Task<bool> CloseBackgroundProjectsAsync(Project? activeProject)
+    {
+        foreach (ProjectSession session in _projectService.Sessions.Sessions.ToArray())
+        {
+            if (!ReferenceEquals(_projectService.CurrentProject.Value, activeProject))
+                return false;
+            if (ReferenceEquals(session.Project, activeProject))
+                continue;
+
+            bool closed = await _projectService.TryCloseProjectAsync(
+                session.Project,
+                ProjectService.ProjectCloseIntent.SaveChanges,
+                canClose: target => !ReferenceEquals(_projectService.Sessions.ActiveSession.Value, target));
+            if (!closed && _projectService.Sessions.Find(session.Project) is not null)
+                return false;
+        }
+
+        return true;
     }
 
     private async Task<bool> SaveAll(Project project, IProjectFileWriteLease fileWrite)

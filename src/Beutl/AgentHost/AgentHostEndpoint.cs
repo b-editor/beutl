@@ -437,12 +437,12 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
             .AddSingleton<IProjectSessionGateway>(services => services.GetRequiredService<EditorProjectSessionGateway>())
             .AddSingleton<CompositionPlanStore>()
             .AddScoped<AgentSessionManager>()
-            .AddSingleton<IOutputOperationLeaseProvider>(_ => _editorService)
+            .AddScoped<IOutputOperationLeaseProvider>(services =>
+                new AgentOutputOperationLeaseProvider(_editorService, services.GetRequiredService<AgentSessionManager>()))
             .AddAgentToolkitRendering()
             .AddSingleton<ProxyTools.JobHistory>()
-            // An agent works on the active project, so a job keeps the session that was active when it started busy.
-            .AddSingleton(_ => new AgentAiJobManager(
-                () => _editorService.ActiveWorkspace.Value.Activity.Begin(SessionActivityKind.AgentAiJob)))
+            // A job keeps the project it saves its result for busy, even once another project is active.
+            .AddSingleton(_ => new AgentAiJobManager(AgentAiJobManager.ActivityOf(_editorService)))
             .AddSingleton(_aiBackend);
 
         builder.Services
