@@ -60,6 +60,18 @@ public sealed class AgentHostUiTools : ToolBase
         + "\"font\" ({options: [family names], default?}, 2 to 12 families, such as ones list_fonts reports), "
         + "\"toggle\" ({default?: bool}) and \"text\" ({default?, placeholder?, maxLength?: 1 to 1000, default 200}). "
         + "Field ids are unique within the form and start with a letter. Do not ask for passwords or secrets. "
+        + "\"tool\" ({kind, toolId, config?, target?: {objectId, elementId?, sceneId?}, followSelection?, label?}, at most 2 "
+        + "per card) embeds one of Beutl's tool tabs live in the card, with an Open in tab button that opens it in the dock "
+        + "with the same settings. toolId is \"color_scopes\" (config: scopeType waveform|histogram|vectorscope|falseColor|zebra, "
+        + "waveformMode luma|rgbOverlay|rgbParade, histogramMode overlay|parade, colorSpace gamma|linear, zebraHighThreshold "
+        + "and zebraLowThreshold from 0 to 1), \"audio_visualizer\" (config: mode waveform|spectrum|meter|spectrogram|phaseScope, "
+        + "fftSize 256 to 8192, minDecibels -120 to below 0, smoothing 0 to 95, spectrumShape bar|line|filledArea|mirroredBars) or \"color_grading\" (config: wheelMode "
+        + "shadowsMidtonesHighlights|liftGammaGainOffset, showAdjustments). Scopes and the audio visualizer show the preview "
+        + "as it plays and take no target. color_grading edits a ColorGrading effect: target names it, or an element or "
+        + "drawable whose effects hold one, and the card stays on it while the selection changes; followSelection: true "
+        + "edits the selected element's instead (give one or both). Its edits are ordinary undoable user edits. Put a "
+        + "color_scopes and a color_grading tool in a vertical stack for a color workbench that shows the scopes react "
+        + "while the user adjusts. "
         + "Actions are discriminated by \"type\": "
         + "\"navigate\" ({type, label, uri: beutl://time|element|object|scene/..., primary?}), "
         + "\"sendPrompt\" ({type, label, prompt, primary?}), or "
@@ -88,13 +100,13 @@ public sealed class AgentHostUiTools : ToolBase
             catch (Exception ex) when (ex is JsonException or NotSupportedException)
             {
                 throw Invalid($"Invalid body node JSON: {ex.Message}", nameof(body),
-                    "Provide a node object with a supported \"kind\" (stack, text, metrics, callout, actionList, divider, propertyEditor, optionGallery, compare, easing, form).");
+                    "Provide a node object with a supported \"kind\" (stack, text, metrics, callout, actionList, divider, propertyEditor, optionGallery, compare, easing, form, tool).");
             }
 
             if (parsedBody is null)
             {
                 throw Invalid("body must be a valid declarative UI node object.", nameof(body),
-                    "Provide a node object with a supported \"kind\" (stack, text, metrics, callout, actionList, divider, propertyEditor, optionGallery, compare, easing, form).");
+                    "Provide a node object with a supported \"kind\" (stack, text, metrics, callout, actionList, divider, propertyEditor, optionGallery, compare, easing, form, tool).");
             }
 
             IReadOnlyList<AgentUiAction>? parsedActions = null;

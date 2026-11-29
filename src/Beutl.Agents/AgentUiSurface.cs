@@ -37,6 +37,29 @@ public static class AgentUiSurfaceLimits
     public const double MaxFormNumberMagnitude = 1e9;
     // An aspect-ratio chip wider or taller than this is not a picture shape.
     public const double MaxFormAspectRatio = 10;
+    // Embedded tool tabs are live and costly, so a card holds at most two of them, such as scopes beside color grading.
+    public const int MaxToolNodes = 2;
+    public const int MaxToolConfigProperties = 16;
+    // The config of a tool node as JSON text; it only picks a few modes and numbers.
+    public const int MaxToolConfigLength = 1024;
+}
+
+// The tool tabs a tool node can embed. Beutl.Agents cannot see the editor's registry of them, so the ids are fixed here and
+// each one is backed by an entry there. TargetBound tools edit one object; the others show the scene as it plays.
+public static class AgentUiEmbeddableTools
+{
+    public const string ColorScopes = "color_scopes";
+    public const string AudioVisualizer = "audio_visualizer";
+    public const string ColorGrading = "color_grading";
+
+    private static readonly HashSet<string> s_ids = new(StringComparer.Ordinal) { ColorScopes, AudioVisualizer, ColorGrading };
+    private static readonly HashSet<string> s_targetBound = new(StringComparer.Ordinal) { ColorGrading };
+
+    public static IReadOnlyCollection<string> Ids => s_ids;
+
+    public static bool IsKnown(string? toolId) => toolId is not null && s_ids.Contains(toolId);
+
+    public static bool IsTargetBound(string? toolId) => toolId is not null && s_targetBound.Contains(toolId);
 }
 
 // Bare type names of the easings Beutl ships in Beutl.Animation.Easings, the same names apply_edit's keyframe shorthand
@@ -101,7 +124,6 @@ public sealed record AgentUiSurface(
     IReadOnlyList<AgentUiAction>? Actions = null,
     int Version = AgentUiSurfaceLimits.CurrentSchemaVersion);
 
-// Extension point for upcoming Generative UI sub-issues (#4819 toolTab).
 // New node kinds register a JsonDerivedType here and a renderer in AgentUiNodeRenderer.
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "kind")]
 [JsonDerivedType(typeof(AgentUiStackNode), "stack")]
@@ -115,6 +137,7 @@ public sealed record AgentUiSurface(
 [JsonDerivedType(typeof(AgentUiCompareNode), "compare")]
 [JsonDerivedType(typeof(AgentUiEasingNode), "easing")]
 [JsonDerivedType(typeof(AgentUiFormNode), "form")]
+[JsonDerivedType(typeof(AgentUiToolNode), "tool")]
 public abstract record AgentUiNode;
 
 public sealed record AgentUiStackNode(
@@ -205,6 +228,23 @@ public sealed record AgentUiEasingNode(
     string? Preset = null,
     IReadOnlyList<double>? Spline = null,
     AgentUiEasingTarget? Target = null,
+    string? Label = null) : AgentUiNode;
+
+// The object a target-bound tool node edits, such as the ColorGrading effect a color_grading card adjusts, or an element
+// or drawable whose effects hold one. Only these ids are stored.
+public sealed record AgentUiToolTarget(
+    string ObjectId,
+    string? ElementId = null,
+    string? SceneId = null);
+
+// One of Beutl's tool tabs embedded in the card, keyed by an AgentUiEmbeddableTools id. Config holds the tab's settings
+// (modes as names or numbers, and numbers), applied when the card is shown. A target-bound tool stays on Target unless
+// FollowSelection is set, when it edits whatever is selected instead. Two tool nodes in a stack make a paired workbench.
+public sealed record AgentUiToolNode(
+    string ToolId,
+    JsonElement? Config = null,
+    AgentUiToolTarget? Target = null,
+    bool FollowSelection = false,
     string? Label = null) : AgentUiNode;
 
 // Structured input for the agent: up to eight fields with a Submit and a Skip button. Submitting sends the answers back
@@ -582,6 +622,12 @@ public static class AgentUiSurfaceValidator
                 ValidateForm(form, path, state, errors);
                 break;
 
+            case AgentUiToolNode tool:
+                if (++state.ToolCount > AgentUiSurfaceLimits.MaxToolNodes)
+                    errors.Add($"{path} exceeds the maximum of {AgentUiSurfaceLimits.MaxToolNodes} tool nodes per surface.");
+                ValidateTool(tool, path, errors);
+                break;
+
             default:
                 errors.Add($"{path} uses an unsupported node type '{node.GetType().Name}'.");
                 break;
@@ -742,6 +788,75 @@ public static class AgentUiSurfaceValidator
             && (!double.IsFinite(seconds) || Math.Abs(seconds) > AgentUiSurfaceLimits.MaxKeyTimeSeconds))
         {
             errors.Add($"{targetPath}.keyTimeSeconds must be a finite number of seconds within ±{AgentUiSurfaceLimits.MaxKeyTimeSeconds}.");
+        }
+    }
+
+    private static void ValidateTool(AgentUiToolNode tool, string path, List<string> errors)
+    {
+        if (string.IsNullOrWhiteSpace(tool.ToolId))
+        {
+            errors.Add($"{path}.toolId must not be empty.");
+        }
+        else if (!AgentUiEmbeddableTools.IsKnown(tool.ToolId))
+        {
+            string id = tool.ToolId.Length > 64 ? tool.ToolId[..64] : tool.ToolId;
+            errors.Add($"{path}.toolId '{id}' is not an embeddable tool. Use one of {string.Join(", ", AgentUiEmbeddableTools.Ids)}.");
+        }
+
+        if (tool.Config is { } config)
+            ValidateToolConfig(config, $"{path}.config", errors);
+
+        bool targetBound = AgentUiEmbeddableTools.IsTargetBound(tool.ToolId);
+        if (tool.Target is { } target)
+        {
+            string targetPath = $"{path}.target";
+            if (!targetBound && AgentUiEmbeddableTools.IsKnown(tool.ToolId))
+                errors.Add($"{targetPath} is not taken by {tool.ToolId}, which shows the whole scene.");
+            if (!IsId(target.ObjectId))
+                errors.Add($"{targetPath}.objectId must be a non-empty GUID.");
+            if (target.ElementId is not null && !IsId(target.ElementId))
+                errors.Add($"{targetPath}.elementId must be a non-empty GUID.");
+            if (target.SceneId is not null && !IsId(target.SceneId))
+                errors.Add($"{targetPath}.sceneId must be a non-empty GUID.");
+        }
+        else if (targetBound && !tool.FollowSelection)
+        {
+            errors.Add($"{path} needs a target to edit, or followSelection: true to edit the selected object.");
+        }
+
+        if (tool.FollowSelection && !targetBound && AgentUiEmbeddableTools.IsKnown(tool.ToolId))
+            errors.Add($"{path}.followSelection is not taken by {tool.ToolId}, which shows the whole scene.");
+
+        if (tool.Label is not null && string.IsNullOrWhiteSpace(tool.Label))
+            errors.Add($"{path}.label must not be blank.");
+        else if (tool.Label is { Length: > AgentUiSurfaceLimits.MaxTitleLength })
+            errors.Add($"{path}.label exceeds {AgentUiSurfaceLimits.MaxTitleLength} characters.");
+    }
+
+    // A flat object of strings, numbers and booleans: the settings a tool tab saves are modes and numbers.
+    private static void ValidateToolConfig(JsonElement config, string path, List<string> errors)
+    {
+        if (config.ValueKind != JsonValueKind.Object)
+        {
+            errors.Add($"{path} must be a JSON object.");
+            return;
+        }
+        if (config.GetRawText().Length > AgentUiSurfaceLimits.MaxToolConfigLength)
+            errors.Add($"{path} exceeds {AgentUiSurfaceLimits.MaxToolConfigLength} characters of JSON.");
+
+        int count = 0;
+        foreach (JsonProperty property in config.EnumerateObject())
+        {
+            if (++count > AgentUiSurfaceLimits.MaxToolConfigProperties)
+            {
+                errors.Add($"{path} exceeds the maximum of {AgentUiSurfaceLimits.MaxToolConfigProperties} settings.");
+                break;
+            }
+            if (property.Value.ValueKind is not (JsonValueKind.String or JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False))
+            {
+                string name = property.Name.Length > 64 ? property.Name[..64] : property.Name;
+                errors.Add($"{path}.{name} must be a string, a number or a boolean.");
+            }
         }
     }
 
@@ -1113,6 +1228,7 @@ public static class AgentUiSurfaceValidator
         public bool ReportedNodeLimit { get; set; }
         public bool ReportedActionLimit { get; set; }
         public int FormCount { get; set; }
+        public int ToolCount { get; set; }
         public HashSet<string> OptionIds { get; } = new(StringComparer.Ordinal);
     }
 }

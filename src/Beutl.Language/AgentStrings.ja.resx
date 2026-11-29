@@ -876,6 +876,30 @@
   <data name="SurfaceFormNoAnswer" xml:space="preserve">
     <value>回答なし</value>
   </data>
+  <data name="SurfaceToolUnavailable" xml:space="preserve">
+    <value>このツールはここに表示できません。</value>
+  </data>
+  <data name="SurfaceToolTargetUnavailable" xml:space="preserve">
+    <value>ライブ編集できません。オブジェクトが削除されたか、別のシーンまたはプロジェクトにあります。</value>
+  </data>
+  <data name="SurfaceToolNoSelection" xml:space="preserve">
+    <value>このツールのエフェクトを持つ要素を選択すると、ここで編集できます。</value>
+  </data>
+  <data name="SurfaceToolFollowSelection" xml:space="preserve">
+    <value>選択に追従</value>
+  </data>
+  <data name="SurfaceToolFollowSelectionTip" xml:space="preserve">
+    <value>エージェントが固定したオブジェクトではなく、選択中のオブジェクトを編集します</value>
+  </data>
+  <data name="SurfaceToolOpenInTab" xml:space="preserve">
+    <value>タブで開く</value>
+  </data>
+  <data name="SurfaceToolPaused" xml:space="preserve">
+    <value>一時停止中</value>
+  </data>
+  <data name="SurfaceToolResume" xml:space="preserve">
+    <value>ほかのモニターが動作中です。クリックするとこのモニターを再開します。</value>
+  </data>
   <data name="SurfaceUnavailableTitle" xml:space="preserve">
     <value>カードを表示できません</value>
   </data>

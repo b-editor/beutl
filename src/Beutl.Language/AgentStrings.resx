@@ -876,6 +876,30 @@
   <data name="SurfaceFormNoAnswer" xml:space="preserve">
     <value>No answer</value>
   </data>
+  <data name="SurfaceToolUnavailable" xml:space="preserve">
+    <value>This tool cannot be shown here.</value>
+  </data>
+  <data name="SurfaceToolTargetUnavailable" xml:space="preserve">
+    <value>Not editable live. The object was deleted or is in another scene or project.</value>
+  </data>
+  <data name="SurfaceToolNoSelection" xml:space="preserve">
+    <value>Select an element that has this tool's effect to edit it here.</value>
+  </data>
+  <data name="SurfaceToolFollowSelection" xml:space="preserve">
+    <value>Follow selection</value>
+  </data>
+  <data name="SurfaceToolFollowSelectionTip" xml:space="preserve">
+    <value>Edit the selected object instead of the one the agent pinned</value>
+  </data>
+  <data name="SurfaceToolOpenInTab" xml:space="preserve">
+    <value>Open in tab</value>
+  </data>
+  <data name="SurfaceToolPaused" xml:space="preserve">
+    <value>Paused</value>
+  </data>
+  <data name="SurfaceToolResume" xml:space="preserve">
+    <value>Other monitors are live. Click to resume this one.</value>
+  </data>
   <data name="SurfaceUnavailableTitle" xml:space="preserve">
     <value>Card unavailable</value>
   </data>

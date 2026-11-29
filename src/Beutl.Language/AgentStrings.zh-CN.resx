@@ -658,6 +658,30 @@
   <data name="SurfaceFormNoAnswer" xml:space="preserve">
     <value>未回答</value>
   </data>
+  <data name="SurfaceToolUnavailable" xml:space="preserve">
+    <value>无法在此处显示此工具。</value>
+  </data>
+  <data name="SurfaceToolTargetUnavailable" xml:space="preserve">
+    <value>无法实时编辑。该对象已被删除，或位于其他场景或项目中。</value>
+  </data>
+  <data name="SurfaceToolNoSelection" xml:space="preserve">
+    <value>选择带有此工具效果的元素即可在此处编辑。</value>
+  </data>
+  <data name="SurfaceToolFollowSelection" xml:space="preserve">
+    <value>跟随选择</value>
+  </data>
+  <data name="SurfaceToolFollowSelectionTip" xml:space="preserve">
+    <value>编辑当前选择的对象，而不是智能体固定的对象</value>
+  </data>
+  <data name="SurfaceToolOpenInTab" xml:space="preserve">
+    <value>在标签页中打开</value>
+  </data>
+  <data name="SurfaceToolPaused" xml:space="preserve">
+    <value>已暂停</value>
+  </data>
+  <data name="SurfaceToolResume" xml:space="preserve">
+    <value>其他监视器正在运行。点击以恢复此监视器。</value>
+  </data>
   <data name="SurfaceUnavailableTitle" xml:space="preserve">
     <value>卡片不可用</value>
   </data>

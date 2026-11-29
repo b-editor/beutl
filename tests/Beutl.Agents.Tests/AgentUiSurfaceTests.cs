@@ -678,6 +678,125 @@ public sealed class AgentUiSurfaceTests
     ], "Apply", "Not now");
 
     [Test]
+    public void ToolNodeRoundTripsThroughStrictAndPersistedPaths()
+    {
+        string objectId = Guid.NewGuid().ToString("D");
+        string elementId = Guid.NewGuid().ToString("D");
+        using var config = JsonDocument.Parse("""{"scopeType":"vectorscope","colorSpace":"linear","zebraHighThreshold":0.9}""");
+        var surface = new AgentUiSurface(
+            "color-workbench",
+            "Color workbench",
+            new AgentUiStackNode(
+            [
+                new AgentUiToolNode(AgentUiEmbeddableTools.ColorScopes, config.RootElement.Clone(), Label: "Vectorscope"),
+                new AgentUiToolNode(AgentUiEmbeddableTools.ColorGrading, Target: new AgentUiToolTarget(objectId, elementId)),
+            ]));
+        Assert.That(AgentUiSurfaceValidator.Validate(surface), Is.Empty);
+
+        string json = AgentUiSurfaceCodec.Serialize(surface);
+        JsonArray children = JsonNode.Parse(json)!["body"]!["children"]!.AsArray();
+        Assert.Multiple(() =>
+        {
+            Assert.That(children.Select(child => child!["kind"]!.GetValue<string>()), Has.All.EqualTo("tool"));
+            Assert.That(children[0]!["toolId"]!.GetValue<string>(), Is.EqualTo("color_scopes"));
+            Assert.That(children[0]!["config"]!["scopeType"]!.GetValue<string>(), Is.EqualTo("vectorscope"));
+            Assert.That(children[0]!.AsObject().Select(pair => pair.Key),
+                Is.EquivalentTo(new[] { "kind", "toolId", "config", "followSelection", "label" }));
+            // Only ids are stored for the target; nothing live.
+            Assert.That(children[1]!["target"]!.AsObject().Select(pair => pair.Key), Is.EquivalentTo(new[] { "objectId", "elementId" }));
+        });
+
+        using var doc = JsonDocument.Parse(json);
+        Assert.That(AgentUiSurfaceCodec.TryDeserialize(json, out AgentUiSurface? strict), Is.True);
+        Assert.That(AgentUiSurfaceCodec.TryReadPersisted(doc.RootElement, out AgentUiSurface? persisted), Is.True);
+        string envelope = $$$"""{"isSuccess":true,"value":{"uiVersion":{{{AgentUiSurfaceLimits.CurrentSchemaVersion}}},"surface":{{{json}}}}}""";
+        Assert.That(AgentUiSurfaceCodec.TryParseFromToolOutput(envelope, out AgentUiSurface? fromTool), Is.True);
+        var expected = ((AgentUiStackNode)surface.Body).Children.Cast<AgentUiToolNode>().ToArray();
+        foreach (AgentUiSurface? restored in new[] { strict, persisted, fromTool })
+        {
+            var nodes = ((AgentUiStackNode)restored!.Body).Children.Cast<AgentUiToolNode>().ToArray();
+            for (int i = 0; i < expected.Length; i++)
+            {
+                Assert.That(nodes[i] with { Config = null }, Is.EqualTo(expected[i] with { Config = null }));
+                Assert.That(nodes[i].Config?.GetRawText(), Is.EqualTo(expected[i].Config?.GetRawText()));
+            }
+        }
+
+        // An unversioned surface from before uiVersion existed reads the new kind as well.
+        string unversioned = """{"surfaceId":"s","title":"T","body":{"kind":"tool","toolId":"audio_visualizer","config":{"mode":2}}}""";
+        using var legacy = JsonDocument.Parse(unversioned);
+        Assert.That(AgentUiSurfaceCodec.TryReadPersisted(legacy.RootElement, out AgentUiSurface? legacySurface), Is.True);
+        Assert.That(((AgentUiToolNode)legacySurface!.Body).Config!.Value.GetProperty("mode").GetInt32(), Is.EqualTo(2));
+    }
+
+    [Test]
+    public void ValidatorRejectsMalformedToolNodes()
+    {
+        string id = Guid.NewGuid().ToString("D");
+        var target = new AgentUiToolTarget(id);
+        var scopes = new AgentUiToolNode(AgentUiEmbeddableTools.ColorScopes);
+        var grading = new AgentUiToolNode(AgentUiEmbeddableTools.ColorGrading, Target: target);
+
+        IReadOnlyList<string> Errors(AgentUiNode node)
+            => AgentUiSurfaceValidator.Validate(new AgentUiSurface("s", "T", node));
+
+        static JsonElement Json(string json)
+        {
+            using var doc = JsonDocument.Parse(json);
+            return doc.RootElement.Clone();
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Errors(scopes), Is.Empty);
+            Assert.That(Errors(grading), Is.Empty);
+            Assert.That(Errors(new AgentUiToolNode(AgentUiEmbeddableTools.ColorGrading, FollowSelection: true)), Is.Empty);
+            Assert.That(Errors(new AgentUiToolNode(AgentUiEmbeddableTools.AudioVisualizer, Json("""{"mode":"meter","fftSize":4096,"live":true}"""))), Is.Empty);
+
+            // Only the fixed tool ids, spelled exactly.
+            Assert.That(Errors(scopes with { ToolId = "node_graph" }), Has.Some.Contains("body.toolId 'node_graph' is not an embeddable tool"));
+            Assert.That(Errors(scopes with { ToolId = "Color_Scopes" }), Has.Some.Contains("is not an embeddable tool"));
+            Assert.That(Errors(scopes with { ToolId = " " }), Has.Some.Contains("body.toolId must not be empty"));
+
+            // A config is a small flat object of strings, numbers and booleans.
+            Assert.That(Errors(scopes with { Config = Json("[1]") }), Has.Some.Contains("body.config must be a JSON object"));
+            Assert.That(Errors(scopes with { Config = Json("\"waveform\"") }), Has.Some.Contains("body.config must be a JSON object"));
+            Assert.That(Errors(scopes with { Config = Json("""{"scopeType":{"name":"waveform"}}""") }),
+                Has.Some.Contains("body.config.scopeType must be a string, a number or a boolean"));
+            Assert.That(Errors(scopes with { Config = Json("""{"scopeType":null}""") }), Has.Some.Contains("body.config.scopeType must be"));
+            Assert.That(Errors(scopes with { Config = Json($$"""{"note":"{{new string('x', AgentUiSurfaceLimits.MaxToolConfigLength)}}"}""") }),
+                Has.Some.Contains("body.config exceeds 1024 characters"));
+            string many = "{" + string.Join(",", Enumerable.Range(0, AgentUiSurfaceLimits.MaxToolConfigProperties + 1).Select(i => $"\"k{i}\":{i}")) + "}";
+            Assert.That(Errors(scopes with { Config = Json(many) }), Has.Some.Contains("body.config exceeds the maximum of 16 settings"));
+
+            // Only a target-bound tool takes a target or follows the selection, and it needs one or the other.
+            Assert.That(Errors(scopes with { Target = target }), Has.Some.Contains("body.target is not taken by color_scopes"));
+            Assert.That(Errors(scopes with { FollowSelection = true }), Has.Some.Contains("body.followSelection is not taken by color_scopes"));
+            Assert.That(Errors(grading with { Target = null }), Has.Some.Contains("needs a target to edit, or followSelection: true"));
+            Assert.That(Errors(grading with { Target = target with { ObjectId = "x" } }), Has.Some.Contains("body.target.objectId must be a non-empty GUID"));
+            Assert.That(Errors(grading with { Target = target with { ObjectId = Guid.Empty.ToString() } }), Has.Some.Contains("body.target.objectId"));
+            Assert.That(Errors(grading with { Target = target with { ElementId = "12" } }), Has.Some.Contains("body.target.elementId"));
+            Assert.That(Errors(grading with { Target = target with { SceneId = "" } }), Has.Some.Contains("body.target.sceneId"));
+            Assert.That(Errors(grading with { Label = " " }), Has.Some.Contains("body.label must not be blank"));
+            Assert.That(Errors(grading with { Label = new string('x', AgentUiSurfaceLimits.MaxTitleLength + 1) }), Has.Some.Contains("body.label exceeds"));
+
+            // At most two tools per card, wherever they are nested.
+            Assert.That(Errors(new AgentUiStackNode([scopes, grading])), Is.Empty);
+            Assert.That(Errors(new AgentUiStackNode([scopes, new AgentUiStackNode([grading, scopes])])),
+                Has.Some.Contains("body.children[1].children[1] exceeds the maximum of 2 tool nodes per surface"));
+        });
+
+        // An invalid card from an agent is rejected on both read paths rather than drawn with a guessed tool.
+        string invalid = """{"surfaceId":"s","title":"T","version":1,"body":{"kind":"tool","toolId":"equalizer"}}""";
+        using var doc = JsonDocument.Parse(invalid);
+        Assert.Multiple(() =>
+        {
+            Assert.That(AgentUiSurfaceCodec.TryDeserialize(invalid, out _), Is.False);
+            Assert.That(AgentUiSurfaceCodec.TryReadPersisted(doc.RootElement, out _), Is.False);
+        });
+    }
+
+    [Test]
     public void FormNodeRoundTripsThroughStrictAndPersistedPaths()
     {
         AgentUiFormNode form = EveryFieldForm() with
