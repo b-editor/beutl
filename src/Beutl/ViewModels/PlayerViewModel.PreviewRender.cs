@@ -197,7 +197,7 @@ public partial class PlayerViewModel
         float onionPrevOpacity = editorConfig.OnionSkinPrevOpacity.Value;
         float onionNextOpacity = editorConfig.OnionSkinNextOpacity.Value;
         EffectComparisonTarget? comparison = ComparisonTarget;
-        EffectComparisonCapture? capture = comparison is null ? null : RefreshComparisonCapture(comparison);
+        EffectComparisonCapture? capture = comparison is null ? null : GetComparisonCapture(comparison);
         IEditingStageProvider? stage = IsPlaybackActive || comparison is not null ? null : _editingStageEffect.Value;
         IReadOnlySet<EngineObject>? disabledEffects = GetEditingStageDisabledEffects(stage);
         RenderThread.Dispatcher.Dispatch(

@@ -1,4 +1,6 @@
-﻿using Avalonia;
+﻿using System.Reactive.Linq;
+
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
@@ -309,6 +311,32 @@ public sealed class PlayerViewEffectComparisonTests
         }
     }
 
+    // Each paused render used to capture the whole scene and build a new comparison renderer, even for a seek (#4898).
+    [AvaloniaTest]
+    public async Task Paused_seeks_reuse_the_comparison_capture_until_the_scene_is_edited()
+    {
+        using var host = await ComparisonHost.OpenAsync();
+        var (_, editor, player, view, blur, _, _) = host;
+        player.IsMoveMode.Value = false;
+        ChooseBlur(player, blur);
+        await WaitForComparison(view);
+        await RenderAsync(player);
+        PlayerViewModel.EffectComparisonCapture first = player.ComparisonTarget!.Capture;
+
+        IEditorClock clock = editor.GetRequiredService<IEditorClock>();
+        for (int frame = 1; frame <= 5; frame++)
+        {
+            clock.Seek(MediaTime.FromFrames(frame, new Rational(30)));
+            await RenderAsync(player);
+            Assert.That(player.ComparisonTarget!.Capture, Is.SameAs(first), $"Seek to frame {frame}.");
+        }
+
+        blur.Sigma.Value = new BtlSize(9, 9);
+        await RenderAsync(player);
+        Assert.That(player.ComparisonTarget!.Capture, Is.Not.SameAs(first), "An edit captures the scene again.");
+        await HeadlessTestHelpers.WaitUntilAsync(() => ComparisonMatchesNormal(player, expected: false));
+    }
+
     [AvaloniaTest]
     public async Task Comparison_playback_advances_during_edits_to_every_pair()
     {
@@ -526,6 +554,14 @@ public sealed class PlayerViewEffectComparisonTests
         using var normal = player.PreviewImage.Value?.TryClone();
         return comparison is not null && normal is not null
             && comparison.Value.GetPixelSpan().SequenceEqual(normal.Value.GetPixelSpan()) == expected;
+    }
+
+    private static async Task RenderAsync(PlayerViewModel player)
+    {
+        var rendered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using IDisposable subscription = player.AfterRendered.Take(1).Subscribe(_ => rendered.TrySetResult());
+        player.QueuePreviewRender();
+        await rendered.Task.WaitAsync(TimeSpan.FromSeconds(10));
     }
 
     private static Task WaitForComparison(PlayerView view)
