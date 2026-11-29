@@ -194,6 +194,8 @@ public static partial class ImplicitMotion
         // first position (or the first after a recycle, a re-show) is not animated from the origin or a stale place.
         private void Arm()
         {
+            // Its old place no longer counts, so the end of a suspension waits for the new one too.
+            _resumeAtOnce = false;
             Deactivate();
             _awaitingLayout = true;
             Schedule();

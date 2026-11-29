@@ -160,6 +160,117 @@ public sealed class ProjectLifecycleOverlayTests
         }
     }
 
+    // Selecting a project that is not loaded, as the sidebar does after an idle unload, reads it from its file. The
+    // editor area shows that instead of going blank once the previous project is deactivated.
+    [AvaloniaTest]
+    public async Task Reading_a_project_to_activate_it_shows_progress_in_place_of_the_editor_area()
+    {
+        await TestReset.ResetShellAsync();
+        string first = await CreateClosedProjectAsync("opening-first");
+        string second = await CreateClosedProjectAsync("opening-second");
+        string failing = await CreateClosedProjectAsync("opening-failing");
+        Assert.That(await TestShell.Project.EnsureSessionAsync(first), Is.Not.Null);
+        HeadlessTestHelpers.Settle();
+
+        var mainView = new MainView { DataContext = TestShell.MainViewModel };
+        var window = new Window { Width = 1000, Height = 700 };
+        var whileDeactivating = new List<(ProjectLifecycleActivity Activity, string? Title)>();
+        var whileOpening = new List<ProjectLifecycleActivity>();
+        bool rejectOpening = false;
+        bool captured = false;
+        Func<ProjectService.ProjectCloseContext, CancellationToken, Task> deactivating = (context, _) =>
+        {
+            if (context.Kind == ProjectService.ProjectCloseKind.Deactivate)
+            {
+                HeadlessTestHelpers.Render();
+                TextBlock title = mainView.FindControl<TextBlock>("ProjectLifecycleTitle")!;
+                whileDeactivating.Add((TestShell.Editor.LifecycleActivity.Value, title.Text));
+                if (!captured)
+                {
+                    captured = true;
+                    HeadlessCapture.SaveIfRequested(mainView, nameof(ProjectLifecycleOverlayTests), "opening-project");
+                }
+            }
+
+            return Task.CompletedTask;
+        };
+        Func<Project, Task> opened = project =>
+        {
+            whileOpening.Add(TestShell.Editor.LifecycleActivity.Value);
+            return rejectOpening && project.Uri!.LocalPath != first
+                ? throw new InvalidOperationException("Activation failed.")
+                : Task.CompletedTask;
+        };
+        TestShell.Project.ClosingPreparing += deactivating;
+        TestShell.Project.Opened += opened;
+        try
+        {
+            window.Show();
+            window.Content = mainView;
+            HeadlessTestHelpers.Render();
+            Border overlay = mainView.FindControl<Border>("ProjectLifecycleOverlay")!;
+            Assert.That(overlay.IsVisible, Is.False);
+
+            Assert.That(await TestShell.Project.EnsureSessionAsync(second), Is.Not.Null);
+            HeadlessTestHelpers.Settle();
+            Assert.Multiple(() =>
+            {
+                Assert.That(
+                    whileDeactivating,
+                    Is.EqualTo(new[] { (ProjectLifecycleActivity.OpeningProject, (string?)MessageStrings.OpeningProject) }),
+                    "The progress covers the editor area before the previous project goes.");
+                Assert.That(whileOpening, Is.EqualTo(new[] { ProjectLifecycleActivity.OpeningProject }));
+                Assert.That(TestShell.Editor.LifecycleActivity.Value, Is.EqualTo(ProjectLifecycleActivity.None));
+                Assert.That(overlay.IsVisible, Is.False);
+            });
+
+            // Activating a project that is loaded already reads nothing, so the editor area stays as it is.
+            whileDeactivating.Clear();
+            whileOpening.Clear();
+            Assert.That(await TestShell.Project.EnsureSessionAsync(first), Is.Not.Null);
+            HeadlessTestHelpers.Settle();
+            Assert.Multiple(() =>
+            {
+                Assert.That(whileDeactivating.Select(seen => seen.Activity), Is.EqualTo(new[] { ProjectLifecycleActivity.None }));
+                Assert.That(whileOpening, Is.EqualTo(new[] { ProjectLifecycleActivity.None }));
+            });
+
+            // A project that fails to open gives the editor area back to the project restored in its place.
+            rejectOpening = true;
+            Assert.That(await TestShell.Project.EnsureSessionAsync(failing), Is.Null);
+            HeadlessTestHelpers.Settle();
+            Assert.Multiple(() =>
+            {
+                Assert.That(TestShell.Project.Sessions.ActiveSession.Value?.IsAt(first), Is.True);
+                Assert.That(TestShell.Editor.LifecycleActivity.Value, Is.EqualTo(ProjectLifecycleActivity.None));
+                Assert.That(overlay.IsVisible, Is.False);
+            });
+        }
+        finally
+        {
+            TestShell.Project.ClosingPreparing -= deactivating;
+            TestShell.Project.Opened -= opened;
+            window.Close();
+            mainView.DataContext = null;
+            HeadlessTestHelpers.Settle();
+            await TestReset.ResetShellAsync();
+        }
+    }
+
+    // Creates a project and closes it again, so it has to be read from its file to open.
+    private static async Task<string> CreateClosedProjectAsync(string name)
+    {
+        Project project = (await TestShell.Project.CreateProject(
+            320, 180, new Rational(30), 44100, name, TestShell.NewWorkspace($"lifecycle-overlay-{name}")))!;
+        HeadlessTestHelpers.Settle();
+        string file = project.Uri!.LocalPath;
+        Assert.That(
+            await TestShell.Project.TryCloseProjectAsync(project, ProjectService.ProjectCloseIntent.SaveChanges),
+            Is.True);
+        HeadlessTestHelpers.Settle();
+        return file;
+    }
+
     [AvaloniaTest]
     public void Lifecycle_activity_can_end_from_a_worker_thread()
     {

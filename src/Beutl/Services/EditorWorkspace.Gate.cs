@@ -17,6 +17,8 @@ internal sealed partial class EditorWorkspace
     private int _activeProjectFileWrites;
     private int _activeEditorFileOpens;
     private bool _worktreeMutationActive;
+    private int _activePackageExports;
+    private TaskCompletionSource? _packageExportsDrained;
 
     // Whether this project's own files are being replaced. A mutation of an overlapping project still holds back the
     // reservations taken here.
@@ -153,6 +155,51 @@ internal sealed partial class EditorWorkspace
 
         activity.Dispose();
         return null;
+    }
+
+    // Keeps every close of the project waiting while a package export copies its model and fonts. An export takes it
+    // only while holding a project transition, so a close, which holds one too, that finds none running cannot have
+    // one start before it commits. The handle can be disposed from any thread, and disposing it again does nothing.
+    internal IDisposable BeginPackageExport()
+    {
+        IDisposable activity = Activity.Begin(SessionActivityKind.Output);
+        lock (_workspaceOperationSync)
+        {
+            _activePackageExports++;
+        }
+
+        int ended = 0;
+        return Disposable.Create(() =>
+        {
+            if (Interlocked.Exchange(ref ended, 1) != 0)
+                return;
+
+            TaskCompletionSource? drained = null;
+            lock (_workspaceOperationSync)
+            {
+                if (--_activePackageExports == 0)
+                {
+                    drained = _packageExportsDrained;
+                    _packageExportsDrained = null;
+                }
+            }
+
+            drained?.TrySetResult();
+            activity.Dispose();
+        });
+    }
+
+    // Completes once no package export of this project runs, at once if none does.
+    internal Task WaitForPackageExportsAsync(CancellationToken cancellationToken)
+    {
+        lock (_workspaceOperationSync)
+        {
+            if (_activePackageExports == 0)
+                return Task.CompletedTask;
+
+            _packageExportsDrained ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            return _packageExportsDrained.Task.WaitAsync(cancellationToken);
+        }
     }
 
     internal IDisposable BeginObservedOutputOperation()

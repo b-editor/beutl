@@ -284,32 +284,79 @@ public sealed partial class MainViewModel : BasePageViewModel
             return await Dispatcher.UIThread.InvokeAsync(() => ExportProjectAsync(project, outputPath, progress, cancellationToken));
 
         cancellationToken.ThrowIfCancellationRequested();
-        ExportResult result = new(false, []);
-        await _projectService.RunExclusiveOfTransitionsAsync(async () =>
+        // The transition is held only while the export sets up, so the user can switch to another loaded project
+        // during the copy. The guards taken meanwhile keep this project's files, editors and model stable until the
+        // copy ends: a close of the project waits for the package export, and a worktree mutation is refused.
+        var guards = new Stack<IDisposable>();
+        Media.FontManager? fonts = null;
+        ExportResult result;
+        try
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            // The native picker may have stayed open while another operation changed projects.
-            if (!ReferenceEquals(_projectService.CurrentProject.Value, project))
-                return;
-
-            // The export holds and suspends only this project's files and editors.
-            EditorWorkspace workspace = _editorService.WorkspaceFor(project);
-            using IDisposable output = workspace.BeginObservedOutputOperation();
-            using IDisposable suspension = workspace.SuspendEditors();
-            using IProjectFileWriteLease fileWrite = await workspace.BeginProjectFileWriteAsync(cancellationToken);
-            foreach (EditViewModel editor in workspace.TabItems.Select(tab => tab.Context.Value).OfType<EditViewModel>().ToArray())
+            await _projectService.RunExclusiveOfTransitionsAsync(async () =>
             {
-                editor.HistoryManager.FlushPendingMutations();
-                editor.HistoryManager.Commit();
-            }
+                cancellationToken.ThrowIfCancellationRequested();
+                // The native picker may have stayed open while another operation changed projects.
+                if (!ReferenceEquals(_projectService.CurrentProject.Value, project))
+                    return;
 
-            if (!await _editorService.SaveProjectFilesAsync(project, cancellationToken))
-                throw new IOException(MessageStrings.FileSaveException);
+                // The export holds and suspends only this project's files and editors.
+                EditorWorkspace workspace = _editorService.WorkspaceFor(project);
+                guards.Push(workspace.BeginPackageExport());
+                guards.Push(workspace.BeginObservedOutputOperation());
+                guards.Push(workspace.SuspendEditors());
+                guards.Push(await workspace.BeginProjectFileWriteAsync(cancellationToken));
+                foreach (EditViewModel editor in workspace.TabItems.Select(tab => tab.Context.Value).OfType<EditViewModel>().ToArray())
+                {
+                    editor.HistoryManager.FlushPendingMutations();
+                    editor.HistoryManager.Commit();
+                }
 
-            // Keep the saved graph and its files stable while the package service copies them.
-            result = await ProjectPackageService.Current.ExportAsync(project, _projectService.GetFonts(project), AppServices.GetRequiredService<DecoderRegistry>(), outputPath, progress, cancellationToken);
-        });
+                if (!await _editorService.SaveProjectFilesAsync(project, cancellationToken))
+                    throw new IOException(MessageStrings.FileSaveException);
+
+                fonts = _projectService.GetFonts(project);
+            }, cancellationToken);
+
+            result = fonts is null
+                ? new ExportResult(false, [])
+                : await ProjectPackageService.Current.ExportAsync(project, fonts, AppServices.GetRequiredService<DecoderRegistry>(), outputPath, progress, cancellationToken);
+        }
+        catch (Exception failure)
+        {
+            ReleaseExportGuards(guards, failure, _logger);
+            throw;
+        }
+
+        ReleaseExportGuards(guards, null, _logger);
         return result;
+    }
+
+    // Releases every guard, last taken first, even when one fails, so a failed release never keeps the package-export
+    // guard held and a close of the project waiting for it. The failures are logged when the export already failed,
+    // so its own exception reaches the caller, and thrown together otherwise.
+    internal static void ReleaseExportGuards(Stack<IDisposable> guards, Exception? exportFailure, ILogger logger)
+    {
+        List<Exception>? failures = null;
+        while (guards.TryPop(out IDisposable? guard))
+        {
+            try
+            {
+                guard.Dispose();
+            }
+            catch (Exception ex)
+            {
+                (failures ??= []).Add(ex);
+            }
+        }
+
+        if (failures is null)
+            return;
+
+        if (exportFailure is null)
+            throw new AggregateException(failures);
+
+        foreach (Exception failure in failures)
+            logger.LogError(failure, "Failed to release a guard of a package export that had failed.");
     }
 
     public IReadOnlyReactiveProperty<bool> IsProjectOpened { get; }

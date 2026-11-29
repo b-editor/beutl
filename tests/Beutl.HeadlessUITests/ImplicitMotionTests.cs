@@ -1,4 +1,5 @@
-﻿using Avalonia;
+﻿using System.Reactive.Disposables;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
@@ -231,5 +232,36 @@ public sealed class ImplicitMotionTests
         Assert.That(ImplicitMotion.IsActive(scene.Moving), Is.False);
         scene.Spacer.Height = 60;
         Assert.That(scene.Draw().Red, Is.EqualTo(60));
+    }
+
+    // A box given another item while suspended has no old place to move from when the suspension ends.
+    [AvaloniaTest]
+    public async Task A_box_given_another_item_while_suspended_goes_straight_to_its_place_when_resumed()
+    {
+        using var scene = new Scene();
+        await scene.UntilMoving(scene.Moving);
+
+        IDisposable suspension = ImplicitMotion.Suspend(scene.Moving);
+        scene.Moving.DataContext = new object();
+        suspension.Dispose();
+        scene.Spacer.Height = 60;
+        Assert.That(scene.Draw().Red, Is.EqualTo(60));
+    }
+
+    // Suspending or turning off a box that is still on its way lets the next layout put it in place at once.
+    [AvaloniaTest]
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task A_box_stopped_mid_move_follows_the_next_layout_at_once(bool suspend)
+    {
+        using var scene = new Scene();
+        await scene.UntilMoving(scene.Moving);
+        scene.Spacer.Height = 60;
+        Assert.That(scene.Draw().Red, Is.InRange(20, 39), "The box was not on its way.");
+
+        using IDisposable suspension = suspend ? ImplicitMotion.Suspend(scene.Moving) : Disposable.Empty;
+        if (!suspend) ImplicitMotion.SetAnimatesOffset(scene.Moving, false);
+        scene.Spacer.Height = 100;
+        Assert.That(scene.Draw().Red, Is.EqualTo(100));
     }
 }
