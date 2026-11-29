@@ -323,6 +323,7 @@ public partial class PlayerViewModel
                 _sessionGuard.TryApply(generation, () => PublishPlaybackAudio(audio, bufferStartTime, startTime, loop)),
             IsPlaying = () => IsPlaying.Value,
             OnStartupStalled = onStartupStalled,
+            OnStalled = loop is null ? null : loop.FinishStalledAudio,
         };
     }
 

@@ -72,6 +72,16 @@ internal sealed class LoopPlayback
             _ended = true;
     }
 
+    // Only the audio plans passes, so a stalled device ends the loop there and playback restarts with a new device.
+    public void FinishStalledAudio()
+    {
+        lock (_passes)
+        {
+            _ended = true;
+            _reachedNaturalEnd = true;
+        }
+    }
+
     public bool TryGetPass(int position, out Pass pass)
     {
         lock (_passes)
