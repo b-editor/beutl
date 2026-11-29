@@ -146,6 +146,39 @@ public sealed class AgentTabPhase1Tests
     }
 
     [AvaloniaTest]
+    public async Task QueuedMessagePrefersAnOpenTabOfItsOwnScene()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        var opening = SceneEditor("Opening", "opening.scene");
+        // Another editor of the same scene file, as after a reload, opened before the newest tab of another scene.
+        var reloaded = SceneEditor("Opening", "opening.scene");
+        var credits = SceneEditor("Credits", "credits.scene");
+        using var first = workspace.CreateWorkspace(opening);
+        using var second = workspace.CreateWorkspace(reloaded);
+        using var third = workspace.CreateWorkspace(credits);
+        await Task.WhenAll(first.InitializeAsync(), second.InitializeAsync(), third.InitializeAsync());
+        var release = Gate();
+        workspace.Bridge.Script = async (request, ct) =>
+        {
+            if (request.Text == "Review the opening")
+                await release.Task.WaitAsync(ct);
+        };
+
+        first.Prompt = "Review the opening";
+        Task run = first.SendAsync();
+        await HeadlessTestHelpers.WaitUntilAsync(() => first.IsRunning);
+        first.Prompt = "Check the opening again";
+        await first.SendAsync();
+        var queued = first.QueuedMessages.Single();
+
+        first.Dispose();
+        Assert.That(queued.Editor, Is.SameAs(reloaded));
+        release.SetResult();
+        await run.WaitAsync(s_timeout);
+        Assert.That(workspace.Submissions.Last().Editor, Is.SameAs(reloaded));
+    }
+
+    [AvaloniaTest]
     public async Task ThreadPickerSwitchesWhileTwoTurnsRunAndTracksBackgroundAttention()
     {
         using var theme = AgentTabViewTests.UseDockTheme(ThemeVariant.Dark);
@@ -632,10 +665,11 @@ public sealed class AgentTabPhase1Tests
         Assert.That(model.QueuedMessages, Is.Empty);
     }
 
-    private static IEditorContext SceneEditor(string name)
+    private static IEditorContext SceneEditor(string name, string? file = null)
     {
         var context = new Mock<IEditorContext>();
-        context.SetupGet(editor => editor.Object).Returns(new Scene { Name = { Value = name } });
+        var scene = new Scene { Name = { Value = name }, Uri = file is null ? null : new Uri($"file:///beutl-tests/{file}") };
+        context.SetupGet(editor => editor.Object).Returns(scene);
         return context.Object;
     }
 

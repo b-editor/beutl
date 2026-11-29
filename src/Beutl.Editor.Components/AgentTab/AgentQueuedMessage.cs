@@ -1,4 +1,5 @@
 ﻿using Beutl.Agents;
+using Beutl.ProjectSystem;
 
 namespace Beutl.Editor.Components.AgentTab;
 
@@ -8,6 +9,7 @@ internal sealed class AgentQueuedMessage(
 {
     // The project's thread sessions move it to an open tab's editor when its own tab closes.
     public IEditorContext Editor { get; set; } = editor;
+    public object? Scene { get; } = SceneOf(editor);
     private string[] _providerSkills = providerSkills;
     public AgentProviderDescriptor Provider { get; private set; } = provider;
     public string Text { get; } = text;
@@ -31,4 +33,7 @@ internal sealed class AgentQueuedMessage(
             _providerSkills = [];
         Provider = descriptor;
     }
+
+    // A reload creates a new Scene, so the scene is known by its file while it has one.
+    internal static object? SceneOf(IEditorContext editor) => editor.Object is Scene scene ? scene.Uri ?? (object)scene : null;
 }

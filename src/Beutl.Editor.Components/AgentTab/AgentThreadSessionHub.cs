@@ -102,8 +102,8 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
     private readonly Dictionary<Guid, int> _viewers = [];
     private readonly Dictionary<string, AgentDraft?> _liveDrafts = [];
     private readonly Dictionary<string, object> _draftSlotOwners = [];
-    // The editors of the project's open Agent tabs, oldest first. Queued messages run in one of them.
-    private readonly List<IEditorContext> _editors = [];
+    // The editors of the project's open Agent tabs and their scenes, oldest first. Queued messages run in one of them.
+    private readonly List<(IEditorContext Editor, object? Scene)> _editors = [];
     private Task _draftWrites = Task.CompletedTask;
     private Task _metadataWork = Task.CompletedTask;
 
@@ -129,25 +129,32 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
 
     public void AttachEditor(IEditorContext editor)
     {
-        _editors.Add(editor);
-        ReplaceEditors(stale => !_editors.Contains(stale), editor);
+        _editors.Add((editor, AgentQueuedMessage.SceneOf(editor)));
+        ResolveQueuedEditors();
     }
 
     public void DetachEditor(IEditorContext editor)
     {
-        _editors.Remove(editor);
-        if (!_editors.Contains(editor) && _editors.LastOrDefault() is { } replacement)
-            ReplaceEditors(stale => stale == editor, replacement);
+        int index = _editors.FindIndex(entry => ReferenceEquals(entry.Editor, editor));
+        if (index >= 0)
+            _editors.RemoveAt(index);
+        ResolveQueuedEditors();
     }
 
-    // A message keeps its own editor while that tab is open; otherwise it takes the newest open tab's.
-    public IEditorContext ResolveEditor(IEditorContext editor)
-        => _editors.Contains(editor) ? editor : _editors.LastOrDefault() ?? editor;
+    // A message keeps its editor while a tab shows it; otherwise it takes an open tab of its scene, then the newest open tab.
+    public IEditorContext ResolveEditor(AgentQueuedMessage message)
+    {
+        if (_editors.Exists(entry => ReferenceEquals(entry.Editor, message.Editor)))
+            return message.Editor;
+        if (message.Scene is { } scene && _editors.FindLast(entry => Equals(entry.Scene, scene)).Editor is { } sameScene)
+            return sameScene;
+        return _editors.Count > 0 ? _editors[^1].Editor : message.Editor;
+    }
 
-    private void ReplaceEditors(Func<IEditorContext, bool> isStale, IEditorContext replacement)
+    private void ResolveQueuedEditors()
     {
         foreach (var controller in _controllers.Values)
-            controller.ReplaceQueuedEditors(isStale, replacement);
+            controller.ResolveQueuedEditors();
     }
 
     public void PublishState(Guid threadId)
