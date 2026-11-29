@@ -1,5 +1,8 @@
 ﻿using Avalonia.Headless.NUnit;
 using Beutl.Configuration;
+using Beutl.Editor.Components.MissingMediaTab.ViewModels;
+using Beutl.Graphics;
+using Beutl.Media.Source;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
 using Beutl.Services;
@@ -872,6 +875,91 @@ public class ProjectSessionActivationTests
                 Assert.That(removedEditor.IsDisposingOrDisposed, Is.True);
                 // The selected scene is gone, so the project shows the scene it has.
                 Assert.That(TestShell.Editor.SelectedTabItem.Value?.Context.Value?.Object, Is.SameAs(kept));
+            });
+        }
+        finally
+        {
+            await TestReset.ResetShellAsync();
+        }
+    }
+
+    // An editor's notice outlives a switch, so its action brings its own project back instead of opening a second
+    // editor for the scene among the active project's tabs (#4888).
+    [AvaloniaTest]
+    public async Task A_notice_of_a_project_in_the_background_shows_its_scene_in_that_project()
+    {
+        await TestReset.ResetShellAsync();
+        try
+        {
+            string first = await CreateClosedProjectAsync("notice-owner");
+            string second = await CreateClosedProjectAsync("notice-other");
+            using var notifications = new NotificationCapture(TestShell.Notifications);
+            await TestShell.Project.OpenProject(first);
+            HeadlessTestHelpers.Settle();
+            ProjectSession owner = Registry.ActiveSession.Value!;
+            EditorTabItem tab = TestShell.Editor.SelectedTabItem.Value!;
+            var editor = (EditViewModel)tab.Context.Value;
+            Scene scene = editor.Scene;
+            string missing = Path.Combine(TestShell.NewWorkspace("notice-media"), "missing.png");
+            using (editor.HistoryManager.SuppressRecording())
+            {
+                var element = new Element { Length = { Value = MediaTime.FromSeconds(3) } };
+                element.Objects.Add(new SourceImage { Source = { Value = ImageSource.Open(missing) } });
+                scene.Children.Add(element);
+            }
+
+            editor.NotifyMissingMedia();
+            await editor.WaitForMissingMediaAsync();
+            Notification warning = notifications.All.Single(n => n.Title == Beutl.Language.MissingMediaStrings.Title);
+            await TestShell.Project.OpenProject(second);
+            HeadlessTestHelpers.Settle();
+            ProjectSession other = Registry.ActiveSession.Value!;
+
+            warning.Actions![0].Callback();
+            await HeadlessTestHelpers.WaitUntilAsync(() => editor.FindToolTab<MissingMediaViewModel>() is not null,
+                message: "The repair tool did not open.");
+            HeadlessTestHelpers.Settle();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(Registry.ActiveSession.Value, Is.SameAs(owner));
+                Assert.That(TestShell.Editor.SelectedTabItem.Value, Is.SameAs(tab));
+                Assert.That(TestShell.Editor.TabItems.Count(item => ReferenceEquals(item.Context.Value?.Object, scene)), Is.EqualTo(1));
+                Assert.That(TestShell.Editor.TryGetInactiveTabs(other.Project, out EditorService.InactiveTabSet? aside), Is.True);
+                Assert.That((aside?.Items ?? []).Select(item => item.Context.Value?.Object), Has.None.SameAs(scene));
+            });
+        }
+        finally
+        {
+            await TestReset.ResetShellAsync();
+        }
+    }
+
+    // A late continuation of an editor put aside, such as the repair tool's scan, cannot open its scene among the tabs
+    // of the active project (#4888).
+    [AvaloniaTest]
+    public async Task A_scene_of_a_project_in_the_background_does_not_open_among_the_active_tabs()
+    {
+        await TestReset.ResetShellAsync();
+        try
+        {
+            string first = await CreateClosedProjectAsync("aside-scene");
+            string second = await CreateClosedProjectAsync("aside-active");
+            await TestShell.Project.OpenProject(first);
+            HeadlessTestHelpers.Settle();
+            Scene scene = TestShell.Project.CurrentProject.Value!.Items.OfType<Scene>().Single();
+            await TestShell.Project.OpenProject(second);
+            HeadlessTestHelpers.Settle();
+            EditorTabItem[] tabs = [.. TestShell.Editor.TabItems];
+            EditorTabItem? selected = TestShell.Editor.SelectedTabItem.Value;
+
+            TestShell.Editor.ActivateTabItem(scene);
+            HeadlessTestHelpers.Settle();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(TestShell.Editor.TabItems, Is.EqualTo(tabs));
+                Assert.That(TestShell.Editor.SelectedTabItem.Value, Is.SameAs(selected));
             });
         }
         finally

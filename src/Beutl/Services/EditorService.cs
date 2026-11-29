@@ -267,8 +267,43 @@ public sealed partial class EditorService
 
     internal void ActivateNewScene(Scene scene) => ActivateTabItem(scene, inheritDockLayout: true);
 
+    // Makes a loaded project the active one, false when it could not; the shell sets it.
+    internal Func<Project, Task<bool>>? ActivateLoadedProject { get; set; }
+
+    // Selects obj's tab in its own project, which becomes the active one first when it is in the background.
+    internal async Task<bool> ShowTabItemAsync(CoreObject obj)
+    {
+        Dispatcher.UIThread.VerifyAccess();
+        if (FindBackgroundSession(obj) is { } session
+            && (ActivateLoadedProject is not { } activate
+                || !await activate(session.Project)
+                || !ReferenceEquals(_sessions.ActiveSession.Value, session)
+                || !ReferenceEquals((obj as IHierarchical)?.FindHierarchicalParent<Project>(), session.Project)))
+        {
+            return false;
+        }
+
+        ActivateTabItem(obj);
+        return true;
+    }
+
+    // The loaded session that holds obj while the editor shows another one.
+    private ProjectSession? FindBackgroundSession(CoreObject obj)
+        => (obj as IHierarchical)?.FindHierarchicalParent<Project>() is { } project
+           && _sessions.Find(project) is { } session
+           && !ReferenceEquals(_sessions.ActiveSession.Value, session)
+            ? session
+            : null;
+
     private void ActivateTabItem(CoreObject obj, bool inheritDockLayout)
     {
+        // Its project keeps its tabs aside; a second editor among another project's tabs would edit it beside them.
+        if (FindBackgroundSession(obj) is not null)
+        {
+            _logger.LogInformation("Did not open a tab for {File}, whose project is in the background.", obj.Uri?.LocalPath);
+            return;
+        }
+
         ViewConfig viewConfig = AppServices.GetRequiredService<GlobalConfiguration>().ViewConfig;
         string path = obj.Uri!.LocalPath;
         viewConfig.UpdateRecentFile(path);
