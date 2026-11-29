@@ -429,7 +429,7 @@ public sealed class AgentOptionCompareCardTests
         => HeadlessTestHelpers.ReadPixel(frame, new PixelPoint((int)point.X, (int)point.Y));
 
     // A 16:9 PNG of one color with a lighter band, so captures show which image is where.
-    private static string WritePng(string directory, string name, SKColor color)
+    internal static string WritePng(string directory, string name, SKColor color)
     {
         string path = Path.Combine(directory, name);
         using var bitmap = new SKBitmap(480, 270);

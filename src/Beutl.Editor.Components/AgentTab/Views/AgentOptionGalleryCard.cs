@@ -24,7 +24,7 @@ internal sealed class AgentOptionGalleryCard : Border
 
     private readonly AgentUiOptionGalleryNode _node;
     private readonly AgentUiSurfaceServices _services;
-    private readonly AgentUiColumnsPanel _grid = new() { MinColumnWidth = 220, MaxColumns = 2, Spacing = 8 };
+    private readonly AgentUiColumnsPanel _grid = new() { MinColumnWidth = 220, MaxColumns = 2, Spacing = AgentCardChrome.GridGutter };
     private readonly Tile[] _tiles;
     private CancellationTokenSource? _loading;
     private bool _applying;
@@ -125,6 +125,7 @@ internal sealed class AgentOptionGalleryCard : Border
         private readonly Image _image = new() { Stretch = Stretch.Uniform };
         private readonly Control _placeholder = AgentUiImageSource.CreatePlaceholder();
         private readonly Border _chosenBadge;
+        private readonly Border _previewBox;
         private readonly Border? _badge;
         private readonly FluentIcon _applyIcon = new() { Icon = Icon.Send, FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
         private readonly TextBlock _applyText = new() { FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
@@ -135,13 +136,16 @@ internal sealed class AgentOptionGalleryCard : Border
             Option = option;
             _placeholder.IsVisible = false;
 
-            var previewBox = new Border
+            // The chosen option's preview carries an accent frame; the tile itself has none.
+            _previewBox = new Border
             {
                 CornerRadius = new CornerRadius(6),
+                BorderThickness = new Thickness(2),
+                BorderBrush = Brushes.Transparent,
                 ClipToBounds = true,
                 Child = new Panel { Children = { _image, _placeholder } }
             };
-            previewBox.Bind(Border.BackgroundProperty, previewBox.GetResourceObservable("ControlAltFillColorTertiaryBrush"));
+            _previewBox.Bind(Border.BackgroundProperty, _previewBox.GetResourceObservable("ControlAltFillColorTertiaryBrush"));
 
             PreviewButton = new Button
             {
@@ -149,7 +153,7 @@ internal sealed class AgentOptionGalleryCard : Border
                 Padding = new Thickness(0),
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                Content = new AgentUiAspectDecorator { MaxHeight = 200, Child = previewBox }
+                Content = new AgentUiAspectDecorator { MaxHeight = 200, Child = _previewBox }
             };
             PreviewButton.Bind(StyledElement.ThemeProperty, PreviewButton.GetResourceObservable("TransparentButton"));
             AutomationProperties.SetName(PreviewButton, option.Title);
@@ -181,18 +185,11 @@ internal sealed class AgentOptionGalleryCard : Border
             Grid.SetColumn(badges, 1);
             header.Children.Add(badges);
 
-            var content = new StackPanel { Spacing = 6 };
+            var content = new StackPanel { Spacing = AgentCardChrome.SectionSpacing };
             content.Children.Add(PreviewButton);
             content.Children.Add(header);
             if (!string.IsNullOrWhiteSpace(option.Detail))
-            {
-                content.Children.Add(new TextBlock
-                {
-                    Text = option.Detail,
-                    Classes = { "agent-caption" },
-                    TextWrapping = TextWrapping.Wrap
-                });
-            }
+                content.Children.Add(AgentCardChrome.Line(option.Detail, className: "agent-caption"));
 
             ApplyButton = new Button
             {
@@ -209,16 +206,8 @@ internal sealed class AgentOptionGalleryCard : Border
             };
             content.Children.Add(ApplyButton);
 
-            Root = new Border
-            {
-                Padding = new Thickness(6, 6, 6, 8),
-                CornerRadius = new CornerRadius(8),
-                BorderThickness = new Thickness(1),
-                Classes = { "agent-option-tile" },
-                Child = content
-            };
+            Root = new Border { Child = content, Classes = { "agent-option-tile" } };
             AutomationProperties.SetName(Root, option.Title);
-            Root.Bind(Border.BackgroundProperty, Root.GetResourceObservable("ControlAltFillColorSecondaryBrush"));
         }
 
         public AgentUiOption Option { get; }
@@ -246,8 +235,10 @@ internal sealed class AgentOptionGalleryCard : Border
             Root.Classes.Set(NotChosenClass, chosen == false);
             Root.Opacity = chosen == false ? 0.72 : 1;
             _chosenBadge.IsVisible = chosen == true;
-            Root.Bind(Border.BorderBrushProperty, Root.GetResourceObservable(
-                chosen == true ? "AccentFillColorDefaultBrush" : "DividerStrokeColorDefaultBrush"));
+            if (chosen == true)
+                _previewBox.Bind(Border.BorderBrushProperty, _previewBox.GetResourceObservable("AccentFillColorDefaultBrush"));
+            else
+                _previewBox.BorderBrush = Brushes.Transparent;
 
             _applyText.Text = chosen == true ? AgentStrings.SurfaceOptionApplied : AgentStrings.SurfaceOptionApply;
             _applyIcon.Icon = chosen == true ? Icon.Checkmark : Option.Action is AgentUiNavigateAction ? Icon.ArrowForward : Icon.Send;

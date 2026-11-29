@@ -385,7 +385,7 @@ public sealed class AgentFormCardTests
     }
 
     // A family the headless platform can draw, so its option previews in its own face.
-    private static string InstalledFontFamily()
+    internal static string InstalledFontFamily()
     {
         IFontCollection fonts = FontManager.Current.SystemFonts;
         string? name = fonts.Select(family => family.Name).FirstOrDefault(family =>

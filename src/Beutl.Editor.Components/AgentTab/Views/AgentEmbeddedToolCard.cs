@@ -4,6 +4,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
+using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
@@ -34,8 +35,8 @@ internal sealed class AgentEmbeddedToolCard : Border, IAgentLiveMonitor
     private readonly AgentUiToolNode _node;
     private readonly Action<AgentUiAction, Control> _invokeAction;
     private readonly AgentEmbeddableTool? _tool;
-    private readonly StackPanel _content = new() { Spacing = 6 };
-    private readonly Panel _body = new() { ClipToBounds = true };
+    private readonly StackPanel _content = new() { Spacing = AgentCardChrome.SectionSpacing };
+    private readonly ToolBody _body = new() { ClipToBounds = true };
     private readonly List<IHierarchical> _watched = [];
     // What the pinned target last resolved to, so that undoing its removal brings the tool back.
     private IHierarchical[] _lastKnown = [];
@@ -71,11 +72,7 @@ internal sealed class AgentEmbeddedToolCard : Border, IAgentLiveMonitor
         _tool = AgentEmbeddableToolRegistry.Find(node.ToolId);
         _follow = node.FollowSelection;
         Order = AgentEmbeddedToolLiveSlots.NextOrder();
-        Padding = new Thickness(8, 6);
-        CornerRadius = new CornerRadius(6);
-        BorderThickness = new Thickness(1);
-        this.Bind(BackgroundProperty, this.GetResourceObservable("ControlAltFillColorSecondaryBrush"));
-        this.Bind(BorderBrushProperty, this.GetResourceObservable("DividerStrokeColorDefaultBrush"));
+        // Part of the card it is on, with no frame or fill of its own.
         Child = _content;
         EffectiveViewportChanged += OnEffectiveViewportChanged;
         Build(owner: null);
@@ -197,25 +194,19 @@ internal sealed class AgentEmbeddedToolCard : Border, IAgentLiveMonitor
         _owner = owner;
         _editor = owner?.EmbeddedToolEditor;
         _content.Children.Add(CreateHeader());
-        _message = new TextBlock { Name = "ToolMessage", Classes = { "agent-caption" }, TextWrapping = TextWrapping.Wrap };
-        var note = new Grid { Name = "ToolNote", ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 6, IsVisible = false };
-        note.Children.Add(new FluentIcon
-        {
-            Icon = Icon.PlugDisconnected,
-            FontSize = 13,
-            VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(0, 1, 0, 0)
-        });
-        Grid.SetColumn(_message, 1);
-        note.Children.Add(_message);
+        // A short state; why the tool cannot show is the note's tooltip.
+        Control note = AgentCardChrome.Note("ToolMessage", Icon.PlugDisconnected, string.Empty, string.Empty);
+        note.Name = "ToolNote";
+        note.IsVisible = false;
+        _message = note.GetLogicalDescendants().OfType<TextBlock>().First();
         _content.Children.Add(note);
-        _body.Height = _tool?.ViewHeight ?? 0;
+        _body.HeightForWidth = width => _tool is null ? 0 : _view is { } view ? _tool.GetViewHeight(view, width) : _tool.ViewHeight;
         _body.IsVisible = false;
         _content.Children.Add(_body);
 
         if (_tool is null || _editor is null)
         {
-            ShowNote(AgentStrings.SurfaceToolUnavailable);
+            ShowNote(AgentStrings.SurfaceToolNotShown, AgentStrings.SurfaceToolUnavailable);
             return;
         }
 
@@ -233,7 +224,7 @@ internal sealed class AgentEmbeddedToolCard : Border, IAgentLiveMonitor
             _context?.Dispose();
             _context = null;
             _view = null;
-            ShowNote(AgentStrings.SurfaceToolUnavailable);
+            ShowNote(AgentStrings.SurfaceToolNotShown, AgentStrings.SurfaceToolUnavailable);
             return;
         }
 
@@ -347,7 +338,10 @@ internal sealed class AgentEmbeddedToolCard : Border, IAgentLiveMonitor
             _context.IsSelected.Value = false;
             _body.IsVisible = false;
             _body.Children.Clear();
-            ShowNote(_follow ? AgentStrings.SurfaceToolNoSelection : AgentStrings.SurfaceToolTargetUnavailable);
+            if (_follow)
+                ShowNote(AgentStrings.SurfaceToolNothingSelected, AgentStrings.SurfaceToolNoSelection);
+            else
+                ShowNote(AgentStrings.SurfaceNotFound, AgentStrings.SurfaceToolTargetUnavailable);
             SetCaption(null);
         }
 
@@ -530,17 +524,13 @@ internal sealed class AgentEmbeddedToolCard : Border, IAgentLiveMonitor
                     {
                         Text = AgentStrings.SurfaceToolPaused, FontSize = 12.5, FontWeight = FontWeight.SemiBold,
                         HorizontalAlignment = HorizontalAlignment.Center
-                    },
-                    new TextBlock
-                    {
-                        Text = AgentStrings.SurfaceToolResume, Classes = { "agent-caption" },
-                        HorizontalAlignment = HorizontalAlignment.Center, TextAlignment = TextAlignment.Center,
-                        TextWrapping = TextWrapping.Wrap
                     }
                 }
             }
         };
+        // Why it paused and how to resume it is the button's tooltip.
         AutomationProperties.SetName(resume, AgentStrings.SurfaceToolResume);
+        ToolTip.SetTip(resume, AgentStrings.SurfaceToolResume);
         resume.Click += (_, _) => Resume();
         panel.Children.Add(resume);
         return panel;
@@ -556,51 +546,23 @@ internal sealed class AgentEmbeddedToolCard : Border, IAgentLiveMonitor
             VerticalAlignment = VerticalAlignment.Center
         });
 
-        var text = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center };
-        text.Children.Add(new TextBlock
-        {
-            Text = Title,
-            FontSize = 12.5,
-            FontWeight = FontWeight.SemiBold,
-            TextTrimming = TextTrimming.CharacterEllipsis
-        });
-        _caption = new TextBlock
-        {
-            Name = "ToolCaption",
-            Classes = { "agent-caption" },
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            IsVisible = false
-        };
-        text.Children.Add(_caption);
-        Grid.SetColumn(text, 1);
-        header.Children.Add(text);
+        // Just the tool's name; what it edits is the name's tooltip.
+        _caption = AgentCardChrome.SectionHeader(Title);
+        _caption.Name = "ToolTitle";
+        Grid.SetColumn(_caption, 1);
+        header.Children.Add(_caption);
 
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
         if (_tool is { IsTargetBound: true })
         {
-            var follow = new ToggleButton
-            {
-                Name = "ToolFollowSelectionButton",
-                IsChecked = _follow,
-                Padding = new Thickness(6, 3),
-                MinHeight = 26,
-                Content = new FluentIcon { Icon = Icon.CursorClick, FontSize = 14 }
-            };
-            ToolTip.SetTip(follow, AgentStrings.SurfaceToolFollowSelectionTip);
-            AutomationProperties.SetName(follow, AgentStrings.SurfaceToolFollowSelection);
+            ToggleButton follow = AgentCardChrome.IconToggle("ToolFollowSelectionButton", Icon.CursorClick,
+                AgentStrings.SurfaceToolFollowSelection, AgentStrings.SurfaceToolFollowSelectionTip);
+            follow.IsChecked = _follow;
             follow.IsCheckedChanged += (_, _) => SetFollowSelection(follow.IsChecked == true);
             buttons.Children.Add(follow);
 
-            _jump = new Button
-            {
-                Name = "ToolJumpButton",
-                Padding = new Thickness(6, 3),
-                MinHeight = 26,
-                IsVisible = false,
-                Content = new FluentIcon { Icon = Icon.ArrowForward, FontSize = 14 }
-            };
-            ToolTip.SetTip(_jump, AgentStrings.SurfaceJump);
-            AutomationProperties.SetName(_jump, AgentStrings.SurfaceJump);
+            _jump = AgentCardChrome.IconButton("ToolJumpButton", Icon.ArrowForward, AgentStrings.SurfaceJump);
+            _jump.IsVisible = false;
             _jump.Click += (_, _) =>
             {
                 if (_jump.Tag is string uri)
@@ -609,16 +571,8 @@ internal sealed class AgentEmbeddedToolCard : Border, IAgentLiveMonitor
             buttons.Children.Add(_jump);
         }
 
-        _open = new Button
-        {
-            Name = "ToolOpenInTabButton",
-            Padding = new Thickness(6, 3),
-            MinHeight = 26,
-            IsEnabled = _tool is not null && _editor is not null,
-            Content = new FluentIcon { Icon = Icon.Open, FontSize = 14 }
-        };
-        ToolTip.SetTip(_open, AgentStrings.SurfaceToolOpenInTab);
-        AutomationProperties.SetName(_open, AgentStrings.SurfaceToolOpenInTab);
+        _open = AgentCardChrome.IconButton("ToolOpenInTabButton", Icon.Open, AgentStrings.SurfaceToolOpenInTab);
+        _open.IsEnabled = _tool is not null && _editor is not null;
         _open.Click += (_, _) => OpenInTab();
         buttons.Children.Add(_open);
         Grid.SetColumn(buttons, 2);
@@ -629,15 +583,19 @@ internal sealed class AgentEmbeddedToolCard : Border, IAgentLiveMonitor
     private void SetCaption(string? caption)
     {
         if (_caption is null) return;
-        _caption.Text = caption;
-        _caption.IsVisible = !string.IsNullOrEmpty(caption);
+        ToolTip.SetTip(_caption, string.IsNullOrEmpty(caption) ? Title : $"{Title} · {caption}");
     }
 
-    private void ShowNote(string message)
+    private void ShowNote(string label, string explanation)
     {
         if (_message is null) return;
-        _message.Text = message;
-        if (_message.Parent is Control note) note.IsVisible = true;
+        _message.Text = label;
+        if (_message.Parent is Control note)
+        {
+            note.IsVisible = true;
+            ToolTip.SetTip(note, explanation);
+            AutomationProperties.SetHelpText(note, explanation);
+        }
         if (_open is not null) _open.IsEnabled = false;
     }
 
@@ -668,5 +626,49 @@ internal sealed class AgentEmbeddedToolCard : Border, IAgentLiveMonitor
         if (Guid.TryParse(_node.Target?.SceneId, out Guid sceneId))
             query.Add($"scene={sceneId:D}");
         return query.Count == 0 ? uri : $"{uri}?{string.Join('&', query)}";
+    }
+
+    // Holds the tool's view at the height its tool asks for at the card's width, worked out again when the width changes.
+    private sealed class ToolBody : Panel
+    {
+        private double _width = double.NaN;
+        private double _height;
+
+        public Func<double, double>? HeightForWidth
+        {
+            get;
+            set
+            {
+                field = value;
+                _width = double.NaN;
+                InvalidateMeasure();
+            }
+        }
+
+        protected override void ChildrenChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
+        {
+            base.ChildrenChanged(sender, e);
+            _width = double.NaN;
+        }
+
+        protected override Size MeasureOverride(Size availableSize)
+        {
+            double width = double.IsFinite(availableSize.Width) ? availableSize.Width : 320;
+            if (width != _width)
+            {
+                _width = width;
+                _height = HeightForWidth?.Invoke(width) ?? 0;
+            }
+            foreach (Control child in Children)
+                child.Measure(new Size(width, _height));
+            return new Size(double.IsFinite(availableSize.Width) ? 0 : width, _height);
+        }
+
+        protected override Size ArrangeOverride(Size finalSize)
+        {
+            foreach (Control child in Children)
+                child.Arrange(new Rect(finalSize));
+            return finalSize;
+        }
     }
 }

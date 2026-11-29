@@ -6,9 +6,7 @@ using Avalonia.Headless.NUnit;
 using Avalonia.Interactivity;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
-using Beutl.AgentHost;
 using Beutl.Agents;
-using Beutl.Configuration;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.AgentTab.ViewModels;
 using Beutl.Editor.Components.AgentTab.Views;
@@ -35,7 +33,7 @@ public sealed class AgentPropertyEditorCardTests
     public async Task Card_embeds_live_editors_that_edit_undo_jump_and_fall_back_when_the_object_is_gone()
     {
         var (_, scene, editor) = await TestShell.OpenNewSceneAsync("Title card", 640, 360, duration: MediaTime.FromSeconds(10));
-        await using var workspace = new Workspace();
+        await using var workspace = new AgentEditorTestWorkspace("agent-property-card");
         var (clip, shape) = AddClip(scene);
         editor.HistoryManager.Commit("test setup");
 
@@ -88,12 +86,24 @@ public sealed class AgentPropertyEditorCardTests
             Assert.Multiple(() =>
             {
                 Assert.That(card.LiveEditors.Select(item => item.Property), Is.EqualTo(new IProperty[] { shape.Width, shape.Height }));
+                // One group per object: both properties of the shape share its header and its jump, and the property the
+                // shape does not have is noted in that group. Each object that is not here gets one note.
+                Assert.That(Rows(card, "agent-property-live").Select(AutomationName), Is.EqualTo(new[] { "Title plate" }));
+                Assert.That(card.GetVisualDescendants().OfType<Button>().Count(button => button.Name == "PropertyJumpButton"), Is.EqualTo(1));
+                Assert.That(card.GetVisualDescendants().OfType<Grid>().Where(row => row.Classes.Contains("agent-property-missing"))
+                    .Select(AutomationName), Is.EqualTo(new[] { "Missing property" }));
                 Assert.That(Rows(card, "agent-property-unavailable").Select(AutomationName),
-                    Is.EqualTo(new[] { "Removed glow", "Width", "Missing property" }));
-                // Fitted to the narrow dock: nothing spills past the card.
+                    Is.EqualTo(new[] { "Removed glow", "Width" }));
+                // The editors name their properties; the agent's label, which says something else, is its row's tooltip.
+                Assert.That(card.GetVisualDescendants().OfType<ContentControl>()
+                    .Where(row => row.GetType() == typeof(ContentControl) && row.DataContext is IPropertyEditorContext)
+                    .Select(row => ToolTip.GetTip(row)), Is.EqualTo(new object?[] { "Title width", null }));
+                // Fitted to the narrow dock: no editor's box spills past the card. The editors are drawn out over their
+                // own row padding, so their boxes rather than their bounds are what reaches the card's edge.
                 Assert.That(card.GetVisualDescendants().OfType<NumberEditor<float>>()
-                    .Select(control => control.TranslatePoint(new Point(control.Bounds.Width, 0), card)!.Value.X),
-                    Has.All.LessThanOrEqualTo(card.Bounds.Width + 0.5));
+                    .SelectMany(control => control.GetVisualDescendants().OfType<TextBox>())
+                    .Select(box => box.TranslatePoint(new Point(box.Bounds.Width, 0), card)!.Value.X),
+                    Is.Not.Empty.And.All.LessThanOrEqualTo(card.Bounds.Width + 0.5));
             });
             widthEditor = (NumberEditorViewModel<float>)card.LiveEditors[0].Editors.Single();
             NumberEditor<float>[] controls = card.GetVisualDescendants().OfType<NumberEditor<float>>().ToArray();
@@ -145,8 +155,9 @@ public sealed class AgentPropertyEditorCardTests
             card = await WaitForCardAsync(view, live: 0);
             Assert.Multiple(() =>
             {
+                // The deleted shape keeps one note under its name for all three of its targets.
                 Assert.That(Rows(card, "agent-property-unavailable").Select(AutomationName),
-                    Is.EqualTo(new[] { "Title width", "height", "Removed glow", "Width", "Missing property" }));
+                    Is.EqualTo(new[] { "Title plate", "Removed glow", "Width" }));
                 Assert.That(widthEditor.PropertyAdapter, Is.Null, "The editor of a removed object was not disposed.");
                 Assert.That(card.GetVisualDescendants().OfType<NumberEditor<float>>(), Is.Empty);
             });
@@ -207,7 +218,7 @@ public sealed class AgentPropertyEditorCardTests
             HeadlessTestHelpers.Render(1);
             found = view.GetVisualDescendants().OfType<AgentPropertyEditorCard>().SingleOrDefault(card => card.IsEffectivelyVisible);
             return found is not null && found.LiveEditors.Count == live
-                && Rows(found, "agent-property-live").Count() == live;
+                && Rows(found, "agent-property-live").Count() == found.LiveEditors.Select(editor => editor.Object).Distinct().Count();
         }, message: $"The property editor card did not show {live} live rows.");
         HeadlessTestHelpers.Render(3);
         return found!;
@@ -237,41 +248,5 @@ public sealed class AgentPropertyEditorCardTests
         element.AddObject(shape);
         scene.Children.Add(element);
         return (element, shape);
-    }
-
-    private sealed class Workspace : IAsyncDisposable
-    {
-        private readonly Beutl.Editor.Components.AgentTab.IAgentWorkspaceHost? _previous;
-        private readonly AgentHostEndpoint _endpoint;
-        private readonly AgentRuntimeManager _runtime;
-
-        public Workspace()
-        {
-            string home = TestShell.NewWorkspace($"agent-property-card-{Guid.NewGuid():N}");
-            var config = new AiAgentConfig
-            {
-                StdioCommand = { Value = "test-mcp" },
-                CodexExecutablePath = { Value = Environment.ProcessPath! },
-                DefaultRuntimeProviderId = { Value = "codex" }
-            };
-            _endpoint = new AgentHostEndpoint(TestShell.Project, TestShell.Editor, UnavailableAgentAiBackend.Instance, config, home);
-            _runtime = new AgentRuntimeManager(Bridge, new AgentThreadStore(home), new AgentBinaryLocator(probeVersions: false));
-            Host = new BeutlAgentWorkspaceHost(_runtime, _endpoint, config, home);
-            _previous = TestShell.Editor.AgentWorkspaceHost;
-            TestShell.Editor.AgentWorkspaceHost = Host;
-        }
-
-        public BeutlAgentWorkspaceHost Host { get; }
-
-        public AgentTabTestBridge Bridge { get; } = new();
-
-        public async ValueTask DisposeAsync()
-        {
-            TestShell.Editor.AgentWorkspaceHost = _previous;
-            await TestReset.ResetShellAsync();
-            await Host.ThreadSessions.DisposeAsync();
-            await _runtime.DisposeAsync();
-            await _endpoint.DisposeAsync();
-        }
     }
 }
