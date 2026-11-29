@@ -5,6 +5,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
 using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Media.Fonts;
 using Avalonia.Styling;
@@ -87,6 +88,14 @@ public sealed class AgentFormCardTests
                 Assert.That(card.Editors, Has.Count.EqualTo(8));
                 foreach (AgentFormFieldEditor editor in card.Editors)
                 {
+                    // Help reaches keyboard and screen reader users through the input, not only the pointer's info glyph.
+                    if (!string.IsNullOrWhiteSpace(editor.Field.Help))
+                    {
+                        Assert.That(editor.Root.GetLogicalDescendants().OfType<Control>()
+                            .Where(control => control.Name != "InfoGlyph")
+                            .Select(Avalonia.Automation.AutomationProperties.GetHelpText),
+                            Has.Some.EqualTo(editor.Field.Help), editor.Field.Id);
+                    }
                     Assert.That(editor.Root.Bounds.Width, Is.GreaterThan(100), editor.Field.Id);
                     Assert.That(editor.Root.TranslatePoint(new Point(editor.Root.Bounds.Width, 0), card)!.Value.X,
                         Is.LessThanOrEqualTo(card.Bounds.Width + 0.5), editor.Field.Id);

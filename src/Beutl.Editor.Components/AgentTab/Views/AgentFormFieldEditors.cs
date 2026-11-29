@@ -117,6 +117,7 @@ internal abstract class AgentFormFieldEditor
         row.Children.Add(text);
         input.VerticalAlignment = VerticalAlignment.Center;
         AutomationProperties.SetName(input, Field.Label);
+        SetHelp(input);
         Grid.SetColumn(input, 1);
         row.Children.Add(input);
         Root.Children.Add(row);
@@ -129,8 +130,17 @@ internal abstract class AgentFormFieldEditor
         AutomationProperties.SetName(Root, Field.Label);
         AddLabel(Root);
         AutomationProperties.SetName(input, Field.Label);
+        SetHelp(input);
         Root.Children.Add(input);
         Root.Children.Add(_error);
+    }
+
+    // The info glyph shows the help to a pointer; the input carries it too, so keyboard and screen reader users reach it
+    // when they focus the field.
+    private void SetHelp(Control input)
+    {
+        if (!string.IsNullOrWhiteSpace(Field.Help))
+            AutomationProperties.SetHelpText(input, Field.Help);
     }
 
     // The label, with the help behind an info glyph at its end rather than a line of its own.
