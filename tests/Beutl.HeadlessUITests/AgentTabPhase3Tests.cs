@@ -229,6 +229,40 @@ public sealed class AgentTabPhase3Tests
     }
 
     [AvaloniaTest]
+    public void RestoringATurnThatNeverFinishedStopsItsTools()
+    {
+        var transcript = new AgentThreadTimeline();
+        var thread = Guid.NewGuid();
+        var turn = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        try
+        {
+            // The app ended during this turn, so the transcript has no completion, failure or cancellation for it.
+            transcript.Restore(
+            [
+                new AgentTurnStarted(thread, turn, now),
+                new AgentUserMessage(thread, turn, now, "Render the previews"),
+                new AgentToolCallStarted(thread, turn, now.AddSeconds(1), "render", "Bash", IsBackground: true, BackgroundTitle: "render-preview"),
+                new AgentToolCallStarted(thread, turn, now.AddSeconds(2), "edit", "apply_edit", "beutl"),
+                new AgentToolCallUpdated(thread, turn, now.AddSeconds(3), "edit", AgentToolStatus.Running)
+            ]);
+
+            AgentToolItem[] tools = [.. transcript.Items.OfType<AgentToolItem>(),
+                .. transcript.Items.OfType<AgentToolGroupItem>().SelectMany(group => group.Tools)];
+            Assert.Multiple(() =>
+            {
+                Assert.That(tools.Select(tool => tool.ToolCallId), Is.EquivalentTo(new[] { "render", "edit" }));
+                Assert.That(tools.Where(tool => tool.IsInProgress).Select(tool => tool.ToolCallId), Is.Empty);
+                Assert.That(transcript.BackgroundCommands.IsRunning, Is.False);
+            });
+        }
+        finally
+        {
+            transcript.Clear();
+        }
+    }
+
+    [AvaloniaTest]
     public async Task ToolGroupsAggregateToolCallsSeparatedByFinishedReasoning()
     {
         await using var workspace = new AgentTabTestWorkspace();

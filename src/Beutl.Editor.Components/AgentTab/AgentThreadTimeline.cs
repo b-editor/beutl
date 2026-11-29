@@ -84,6 +84,7 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
         {
             ClearReplyCandidate(last);
             FinishActivity(last);
+            FinishTools(unfinished, AgentToolStatus.Cancelled);
             TurnLayoutChanged?.Invoke();
         }
     }
