@@ -1,4 +1,5 @@
 ﻿using System.Diagnostics;
+using System.Reactive.Disposables;
 using Avalonia.Headless.NUnit;
 using Avalonia.Threading;
 using Beutl.Configuration;
@@ -11,6 +12,7 @@ using Beutl.Serialization;
 using Beutl.Services;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Beutl.HeadlessUITests;
 
@@ -162,6 +164,26 @@ public class ProjectPackageExportTests
             Assert.That(TestShell.Project.CurrentProject.Value, Is.SameAs(other));
         });
         Assert.That((await ImportAsync(output)).Items.OfType<Scene>().Count(), Is.EqualTo(1));
+    }
+
+    [AvaloniaTest]
+    public async Task A_guard_that_fails_to_release_still_lets_the_export_guard_go_and_the_project_close()
+    {
+        (Project project, _, _) = await OpenProjectAsync();
+        EditorWorkspace workspace = TestShell.Editor.WorkspaceFor(project);
+        var guards = new Stack<IDisposable>();
+        guards.Push(workspace.BeginPackageExport());
+        guards.Push(Disposable.Create(() => throw new InvalidOperationException("release failed")));
+
+        var failure = Assert.Throws<AggregateException>(
+            () => MainViewModel.ReleaseExportGuards(guards, null, NullLogger.Instance));
+        Assert.That(failure!.InnerExceptions.Single().Message, Is.EqualTo("release failed"));
+        Assert.That(guards, Is.Empty);
+
+        Assert.That(
+            await TestShell.Project.TryCloseProjectAsync(project, ProjectService.ProjectCloseIntent.DiscardChanges)
+                .WaitAsync(TimeSpan.FromSeconds(15)),
+            Is.True);
     }
 
     [AvaloniaTest]

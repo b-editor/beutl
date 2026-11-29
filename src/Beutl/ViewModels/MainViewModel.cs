@@ -289,6 +289,7 @@ public sealed partial class MainViewModel : BasePageViewModel
         // copy ends: a close of the project waits for the package export, and a worktree mutation is refused.
         var guards = new Stack<IDisposable>();
         Media.FontManager? fonts = null;
+        ExportResult result;
         try
         {
             await _projectService.RunExclusiveOfTransitionsAsync(async () =>
@@ -316,16 +317,46 @@ public sealed partial class MainViewModel : BasePageViewModel
                 fonts = _projectService.GetFonts(project);
             }, cancellationToken);
 
-            if (fonts is null)
-                return new ExportResult(false, []);
-
-            return await ProjectPackageService.Current.ExportAsync(project, fonts, AppServices.GetRequiredService<DecoderRegistry>(), outputPath, progress, cancellationToken);
+            result = fonts is null
+                ? new ExportResult(false, [])
+                : await ProjectPackageService.Current.ExportAsync(project, fonts, AppServices.GetRequiredService<DecoderRegistry>(), outputPath, progress, cancellationToken);
         }
-        finally
+        catch (Exception failure)
         {
-            while (guards.TryPop(out IDisposable? guard))
-                guard.Dispose();
+            ReleaseExportGuards(guards, failure, _logger);
+            throw;
         }
+
+        ReleaseExportGuards(guards, null, _logger);
+        return result;
+    }
+
+    // Releases every guard, last taken first, even when one fails, so a failed release never keeps the package-export
+    // guard held and a close of the project waiting for it. The failures are logged when the export already failed,
+    // so its own exception reaches the caller, and thrown together otherwise.
+    internal static void ReleaseExportGuards(Stack<IDisposable> guards, Exception? exportFailure, ILogger logger)
+    {
+        List<Exception>? failures = null;
+        while (guards.TryPop(out IDisposable? guard))
+        {
+            try
+            {
+                guard.Dispose();
+            }
+            catch (Exception ex)
+            {
+                (failures ??= []).Add(ex);
+            }
+        }
+
+        if (failures is null)
+            return;
+
+        if (exportFailure is null)
+            throw new AggregateException(failures);
+
+        foreach (Exception failure in failures)
+            logger.LogError(failure, "Failed to release a guard of a package export that had failed.");
     }
 
     public IReadOnlyReactiveProperty<bool> IsProjectOpened { get; }
