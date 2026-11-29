@@ -110,6 +110,9 @@ internal partial class VersionControlCoordinator
         }
     }
 
+    // What an automatic close reports when the project could not be saved for its close snapshot.
+    internal const string CloseSnapshotSaveFailure = "The project could not be saved for the close snapshot.";
+
     // The close snapshot runs from ClosingFinalizing, by which point the editor host has disposed
     // every tab, so in-memory edits can only reach disk from this earlier ClosingPreparing phase.
     private async Task TrySaveForCloseSnapshotAsync(
@@ -130,6 +133,22 @@ internal partial class VersionControlCoordinator
             await Workspace.BeginProjectFileWriteAsync(cancellationToken);
         if (!await TrySaveOpenProjectAsync(project, cancellationToken))
         {
+            // A close no user asked for asks nothing: it keeps the project loaded with its edits, still tracked, as a
+            // declined close does, and leaves showing the failure to the one that started it (#4845).
+            if (close.Context.ReportAutomaticCloseFailure is { } report)
+            {
+                _logger.LogInformation("Aborted an automatic close: the project could not be saved for the close snapshot.");
+                if (report(CloseSnapshotSaveFailure))
+                {
+                    PublishNotification(() =>
+                        _notifications.ShowWarning(
+                            Strings.VersionControl,
+                            MessageStrings.OperationFailed));
+                }
+
+                throw new ProjectCloseAbortedException(MessageStrings.OperationFailed);
+            }
+
             if (await ConfirmCloseWithoutSnapshotAsync(cancellationToken))
             {
                 close.SnapshotDeclined = true;
