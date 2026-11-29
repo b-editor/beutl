@@ -172,9 +172,12 @@ internal sealed class AgentFormChoiceEditor : AgentFormFieldEditor
     public override JsonNode? GetValue()
     {
         string[] chosen = _field.Options.Where((_, i) => _buttons[i].IsChecked == true).Select(option => option.Id).ToArray();
+        // An unanswered field is null, as present_ui documents, whether it takes one option or several.
+        if (chosen.Length == 0)
+            return null;
         if (_field.Multiple)
             return new JsonArray(chosen.Select(id => (JsonNode?)JsonValue.Create(id)).ToArray());
-        return chosen.Length > 0 ? JsonValue.Create(chosen[0]) : null;
+        return JsonValue.Create(chosen[0]);
     }
 
     public override bool HasAnswer => _buttons.Any(button => button.IsChecked == true);
@@ -316,7 +319,9 @@ internal sealed class AgentFormNumberEditor : AgentFormFieldEditor
     public AgentFormNumberEditor(AgentUiNumberField field) : base(field)
     {
         _field = field;
-        _decimals = field.Step is { } step ? AgentFormAnswers.GetDecimals(step) : 3;
+        // The grid starts at Min, so its values carry Min's decimals as well as Step's; rounding to fewer would move a value
+        // off the grid or out of range.
+        _decimals = field.Step is { } step ? AgentFormAnswers.GetDecimals(field, step) : 3;
         Value = Snap(field.Default ?? field.Min);
         double increment = field.Step ?? (field.Max - field.Min) / 100;
 
@@ -394,7 +399,7 @@ internal sealed class AgentFormNumberEditor : AgentFormFieldEditor
         value = Math.Clamp(value, _field.Min, _field.Max);
         if (_field.Step is { } step)
             value = Math.Clamp(_field.Min + Math.Round((value - _field.Min) / step) * step, _field.Min, _field.Max);
-        return Math.Round(value, _decimals);
+        return Math.Clamp(Math.Round(value, _decimals), _field.Min, _field.Max);
     }
 }
 
@@ -507,7 +512,9 @@ internal sealed class AgentFormPaletteEditor : AgentFormFieldEditor
         .Select(group => group.Children.OfType<Button>().First()).ToArray();
 
     public override JsonNode? GetValue()
-        => new JsonArray(_colors.Select(argb => (JsonNode?)JsonValue.Create(AgentUiFormValues.FormatColor(argb))).ToArray());
+        => _colors.Count == 0
+            ? null
+            : new JsonArray(_colors.Select(argb => (JsonNode?)JsonValue.Create(AgentUiFormValues.FormatColor(argb))).ToArray());
 
     public override bool HasAnswer => _colors.Count > 0;
 
@@ -634,6 +641,7 @@ internal sealed class AgentFormColorPicker
 // A time typed as Beutl's timecodes are, read at the scene's frame rate and answered in seconds.
 internal sealed class AgentFormDurationEditor : AgentFormFieldEditor
 {
+    private readonly string? _defaultText;
     private readonly AgentUiDurationField _field;
     private readonly AgentUiSurfaceServices _services;
 
@@ -645,7 +653,7 @@ internal sealed class AgentFormDurationEditor : AgentFormFieldEditor
         {
             Name = "FormDurationBox",
             PlaceholderText = "00:00:02.50 · 75f · 2.5s",
-            Text = field.Default is { } seconds ? AgentFormAnswers.FormatDuration(seconds, services.FrameRate) : null,
+            Text = _defaultText = field.Default is { } seconds ? AgentFormAnswers.FormatDuration(seconds, services.FrameRate) : null,
             MaxLength = 64
         };
         ClearErrorOnTextChange(Box);
@@ -654,9 +662,11 @@ internal sealed class AgentFormDurationEditor : AgentFormFieldEditor
 
     internal TextBox Box { get; }
 
+    // The default is shown rounded to the display format, so an untouched box answers the exact default.
     public override JsonNode? GetValue()
-        => AgentFormAnswers.TryParseDuration(Box.Text, _services.FrameRate, out double seconds) && IsInRange(seconds)
-            ? JsonValue.Create(seconds) : null;
+        => _field.Default is { } exact && Box.Text == _defaultText ? JsonValue.Create(exact)
+            : AgentFormAnswers.TryParseDuration(Box.Text, _services.FrameRate, out double seconds) && IsInRange(seconds)
+                ? JsonValue.Create(seconds) : null;
 
     public override bool HasAnswer => !string.IsNullOrWhiteSpace(Box.Text);
 

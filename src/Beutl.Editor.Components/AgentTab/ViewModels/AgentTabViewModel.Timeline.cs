@@ -280,14 +280,16 @@ internal sealed partial class AgentTabViewModel
                     _editor.GetService<INotificationService>()?.ShowWarning(AgentStrings.Title, AgentStrings.SurfaceActionDraftInUse);
                     return false;
                 }
-                // The composer takes the prompt before anything awaits, so text typed while the choice is saved, or a switch
-                // to another thread, is never overwritten; the prompt is sent only if it is still what the composer holds.
-                Guid? threadId = _selectedThread?.Id;
+                // The composer takes the prompt and the send reads it before anything awaits, so nothing typed while the
+                // choice or form state is saved is overwritten or sent instead, and a card is only marked once its prompt
+                // is on its way. A prompt that cannot be sent now stays in the composer and marks nothing.
                 Prompt = prompt.Prompt;
+                if (!CanSend)
+                    return false;
+                Task send = SendAsync();
                 if (accepted is not null)
                     await accepted();
-                if (_selectedThread?.Id == threadId && Prompt == prompt.Prompt && CanSend)
-                    await SendAsync();
+                await send;
                 return true;
 
             default:

@@ -423,4 +423,30 @@ public sealed class AgentFormCardTests
             data.SaveTo(stream);
         return path;
     }
+
+    [AvaloniaTest]
+    public void Editors_keep_numbers_on_their_grid_answer_exact_defaults_and_leave_empty_answers_null()
+    {
+        var services = new AgentUiSurfaceServices(new AgentUiSurfaceChoices(), null, (_, _) => Task.FromResult(false));
+
+        // A grid that starts at 0.25 keeps its quarter even when Step is a whole number.
+        var number = new AgentFormNumberEditor(new AgentUiNumberField("gain", "Gain", 0.25, 5.25, Step: 1, Default: 0.25));
+        Assert.That(number.GetValue()!.GetValue<double>(), Is.EqualTo(0.25));
+        number.Slider.Value = 5.2;
+        Assert.That(number.GetValue()!.GetValue<double>(), Is.EqualTo(5.25));
+
+        // The box shows the default rounded to hundredths, but an untouched box answers the exact default.
+        var duration = new AgentFormDurationEditor(new AgentUiDurationField("hold", "Hold", Default: 2.345), services);
+        Assert.That(duration.GetValue()!.GetValue<double>(), Is.EqualTo(2.345));
+
+        // Unanswered optional fields are null, as present_ui documents.
+        var choice = new AgentFormChoiceEditor(new AgentUiChoiceField("looks", "Looks",
+            [new AgentUiChoiceOption("warm", "Warm"), new AgentUiChoiceOption("cool", "Cool")], Multiple: true));
+        var palette = new AgentFormPaletteEditor(new AgentUiPaletteField("palette", "Palette"));
+        Assert.Multiple(() =>
+        {
+            Assert.That(choice.GetValue(), Is.Null);
+            Assert.That(palette.GetValue(), Is.Null);
+        });
+    }
 }

@@ -69,7 +69,7 @@ internal static class AgentFormAnswers
 
     public static string FormatNumber(AgentUiNumberField field, double value)
     {
-        string text = value.ToString(field.Step is { } step ? "F" + GetDecimals(step) : "0.###", CultureInfo.CurrentCulture);
+        string text = value.ToString(field.Step is { } step ? "F" + GetDecimals(field, step) : "0.###", CultureInfo.CurrentCulture);
         return field.Unit switch
         {
             null => text,
@@ -79,6 +79,9 @@ internal static class AgentFormAnswers
     }
 
     // How many decimals a step needs, such as 1 for 0.5 and 0 for 5.
+    // A stepped number lies on the grid that starts at Min, so it needs Min's decimals as well as Step's.
+    public static int GetDecimals(AgentUiNumberField field, double step) => Math.Max(GetDecimals(step), GetDecimals(field.Min));
+
     public static int GetDecimals(double step)
     {
         string text = step.ToString("R", CultureInfo.InvariantCulture);
