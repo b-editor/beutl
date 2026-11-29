@@ -111,6 +111,37 @@ public sealed class AgentThreadStoreTests
     }
 
     [Test]
+    public async Task AppendsStreamedEventsWithoutReadingTheIndex()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-deltas-");
+        try
+        {
+            string project = Path.Combine(directory.FullName, "project.beutl");
+            var store = new AgentThreadStore(directory.FullName);
+            var thread = await store.CreateAsync(project, "codex", "Opening", AgentPermissionMode.Auto);
+            Guid turn = Guid.NewGuid();
+            var now = DateTimeOffset.UtcNow;
+            await store.AppendAsync(project, new AgentUserMessage(thread.Id, turn, now, "Review the opening"));
+
+            // An index that cannot be read shows that these appends never read it.
+            await File.WriteAllTextAsync(Path.Combine(store.ProjectDirectory(project), "index.json"), "{");
+            var delta = new AgentAssistantTextDelta(thread.Id, turn, now, "Looking at the title", "message");
+            var thought = new AgentReasoningDelta(thread.Id, turn, now, "Checking the safe area");
+            var tool = new AgentToolCallUpdated(thread.Id, turn, now, "render", AgentToolStatus.Running, "Rendering");
+            await store.AppendAsync(project, delta);
+            await store.AppendAsync(project, thought);
+            await store.AppendAsync(project, tool);
+
+            var timeline = await store.ReadTimelineAsync(project, thread.Id);
+            Assert.That(timeline.Skip(1), Is.EqualTo(new AgentTimelineEvent[] { delta, thought, tool }));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Test]
     public async Task ForkAndRewindSaveTheRequestedTurnBoundaryAndClearResumeState()
     {
         var directory = Directory.CreateTempSubdirectory("beutl-agent-fork-");
