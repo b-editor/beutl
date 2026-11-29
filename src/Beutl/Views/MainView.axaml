@@ -42,11 +42,13 @@
                 </Image.Clip>
             </Image>
 
-            <!-- Opens and closes the project list beside the editor area. -->
+            <!-- Opens and closes the project list beside the editor area. The start screen lists the projects
+                 itself and shows no pane, so there is nothing to toggle then. -->
             <Button x:Name="ProjectListToggle"
                     Grid.Column="1"
-                    Classes.expanded="{Binding ProjectList.IsExpanded.Value}"
+                    Classes.expanded="{Binding ProjectList.ShowsPane.Value}"
                     Click="ProjectListToggle_Click"
+                    IsVisible="{Binding !ProjectList.ShowsStartScreen.Value}"
                     Theme="{StaticResource TitleBarButtonStyle}"
                     WindowDecorationProperties.ElementRole="User">
                 <Button.Styles>
@@ -144,9 +146,28 @@
                 HorizontalAlignment="Stretch"
                 Background="{DynamicResource TitleBarBottomBorderBrush}" />
 
+        <!-- In a narrow window the pane opens over the editor: it spans the editor's column too, so it takes no
+             width of its own, and the editor dims behind it. A click outside it or Escape closes it. -->
+        <Border x:Name="ProjectListScrim"
+                Grid.Row="2"
+                Grid.ColumnSpan="2"
+                ZIndex="1"
+                Background="{DynamicResource SmokeFillColorDefaultBrush}"
+                controls:RevealMotion.Mode="Fade"
+                IsVisible="{Binding ProjectList.IsOverlayOpen.Value}" />
+
         <views:ProjectListView x:Name="ProjectListPane"
                                Grid.Row="2"
-                               DataContext="{Binding ProjectList}" />
+                               HorizontalAlignment="Left"
+                               ZIndex="1"
+                               DataContext="{Binding ProjectList}">
+            <views:ProjectListView.Styles>
+                <!-- Over the editor, the pane's surface needs the window's own beneath it. -->
+                <Style Selector="views|ProjectListView.overlay">
+                    <Setter Property="Background" Value="{DynamicResource MainWindowBackground}" />
+                </Style>
+            </views:ProjectListView.Styles>
+        </views:ProjectListView>
 
         <views:EditorHostView Name="EditorHost"
                               Grid.Row="2"
@@ -194,6 +215,7 @@
         <StackPanel x:Name="NotificationPanel"
                     Grid.RowSpan="3"
                     Grid.ColumnSpan="2"
+                    ZIndex="2"
                     HorizontalAlignment="Right"
                     VerticalAlignment="Top"
                     Spacing="4">
@@ -242,14 +264,17 @@
 
         <tutorial:TutorialOverlay x:Name="TutorialOverlayPanel"
                                   Grid.RowSpan="3"
-                                  Grid.ColumnSpan="2" />
+                                  Grid.ColumnSpan="2"
+                                  ZIndex="2" />
 
         <views:CommandPaletteView Grid.RowSpan="3"
                                   Grid.ColumnSpan="2"
+                                  ZIndex="2"
                                   DataContext="{Binding CommandPalette}" />
         <views:TabSwitcherView x:Name="TabSwitcherOverlay"
                                Grid.RowSpan="3"
                                Grid.ColumnSpan="2"
+                               ZIndex="2"
                                DataContext="{Binding TabSwitcher}" />
     </Grid>
 

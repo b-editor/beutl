@@ -37,6 +37,7 @@ public sealed partial class MainView : UserControl
     private readonly ToolWindowLauncher _toolWindowLauncher = new();
     private WindowCaptureSession? _captureSession;
     private readonly SingleFlightAsyncOperation _captureStop = new();
+    private ProjectListViewModel? _projectList;
 
     // Lets a test lay the title bar out as on macOS on another platform; null follows the platform.
     internal static bool? UseMacOSTitleBarForTesting { get; set; }
@@ -46,6 +47,8 @@ public sealed partial class MainView : UserControl
         InitializeComponent();
         AddHandler(KeyDownEvent, TabSwitcherOverlay.HandleKeyDown, RoutingStrategies.Tunnel);
         AddHandler(KeyUpEvent, TabSwitcherOverlay.HandleKeyUp, RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(PointerPressedEvent, OnProjectListOverlayPointerPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(KeyDownEvent, OnProjectListOverlayKeyDown, RoutingStrategies.Tunnel);
 
         ((Avalonia.Controls.Primitives.PopupFlyoutBase)OpenNotificationsButton.Flyout!).Opening += OnNotificationsFlyoutOpening;
         if (UseMacOSTitleBarForTesting ?? OperatingSystem.IsMacOS())
@@ -55,8 +58,9 @@ public sealed partial class MainView : UserControl
             Titlebar.Height = 40;
             NotificationPanel.Margin = new(0, 40 + 8, 8, 0);
 
-            // Clear of the traffic lights.
-            ProjectListToggle.Margin = new(80, 0, 0, 0);
+            // Clear of the traffic lights, held by the icon's empty column so whatever comes first keeps clear,
+            // the sidebar toggle or, while the start screen hides it, the breadcrumb.
+            Titlebar.ColumnDefinitions[0].MinWidth = 80;
             TitleBreadcrumbBar.Margin = new(8, 0, 8, 0);
 
             Titlebar.PointerPressed += (s, e) =>
@@ -94,11 +98,73 @@ public sealed partial class MainView : UserControl
     {
         base.OnDataContextChanged(e);
         _disposables.Clear();
+        // A list this window lets go of is no longer narrowed by it.
+        if (_projectList is not null)
+            _projectList.IsNarrow.Value = false;
+        _projectList = (DataContext as MainViewModel)?.ProjectList;
+        UpdateNarrow();
         if (DataContext is MainViewModel viewModel)
         {
             InitializeCommands(viewModel);
             MainMenuBuilder.AddMenus(MenuBar, viewModel.MenuItems, _disposables);
         }
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == BoundsProperty)
+            UpdateNarrow();
+    }
+
+    // Tells the list whether the window is too narrow to keep the pane beside the editor. Narrow, the pane spans the
+    // editor's column too, so it opens over the editor and takes no width of its own. Before the first layout the
+    // width is not known yet, and the pane stays as it is.
+    private void UpdateNarrow()
+    {
+        if (_projectList is null || Bounds.Width <= 0)
+            return;
+
+        bool narrow = Bounds.Width < ProjectListViewModel.AutoHideWidth;
+        _projectList.IsNarrow.Value = narrow;
+        Grid.SetColumnSpan(ProjectListPane, narrow ? 2 : 1);
+        ProjectListPane.Classes.Set("overlay", narrow);
+    }
+
+    // A press anywhere but on the overlay or the toggle closes it; the press goes on to what it was meant for.
+    private void OnProjectListOverlayPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (_projectList is not { IsOverlayOpen.Value: true } list || e.Source is not Visual source)
+            return;
+
+        if (!Within(ProjectListPane.FindControl<Control>("pane"), source) && !Within(ProjectListToggle, source))
+            list.IsOverlayOpen.Value = false;
+
+        static bool Within(Visual? container, Visual source)
+            => container is not null && (container == source || container.IsVisualAncestorOf(source));
+    }
+
+    // Escape closes the topmost thing: while something drawn above the overlay has the focus, such as the command
+    // palette, the key is left to it.
+    private void OnProjectListOverlayKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape
+            && _projectList is { IsOverlayOpen.Value: true } list
+            && !IsAboveProjectListPane(e.Source as Visual))
+        {
+            list.IsOverlayOpen.Value = false;
+            e.Handled = true;
+        }
+    }
+
+    // Whether source lies in a layer of the window's grid drawn above the sidebar pane.
+    private bool IsAboveProjectListPane(Visual? source)
+    {
+        Visual? layer = source;
+        while (layer is not null && layer.GetVisualParent() != ProjectListPane.GetVisualParent())
+            layer = layer.GetVisualParent();
+
+        return layer is not null && layer.ZIndex > ProjectListPane.ZIndex;
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -251,7 +317,7 @@ public sealed partial class MainView : UserControl
     private void ProjectListToggle_Click(object? sender, RoutedEventArgs e)
     {
         if (DataContext is MainViewModel viewModel)
-            viewModel.ProjectList.IsExpanded.Value = !viewModel.ProjectList.IsExpanded.Value;
+            viewModel.ProjectList.Toggle();
     }
 
     private void OpenFeedbackClick(object? sender, RoutedEventArgs e)

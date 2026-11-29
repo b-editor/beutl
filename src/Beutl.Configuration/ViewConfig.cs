@@ -50,8 +50,9 @@ public sealed partial class ViewConfig : ConfigurationBase
 
     public IProperty<RecentProjectsLayout> RecentProjectsLayout { get; } = Property.CreateValue(Configuration.RecentProjectsLayout.Grid);
 
-    // Whether the project list beside the editor is open; closed, the editor area takes the whole width. It starts
-    // closed, so the editor keeps its full width until the user opens the list from the title bar.
+    // Whether the project list beside the editor was open when last used; closed, the editor area takes the whole
+    // width. Each project remembers its own state in its view state, and this is what a project without one opens
+    // with. It starts closed, so the editor keeps its full width until the user opens the list from the title bar.
     public IProperty<bool> IsProjectListExpanded { get; } = Property.CreateValue(false);
 
     // macOS only: whether context menus and context flyouts appear as native menus.

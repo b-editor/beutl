@@ -35,6 +35,11 @@ public sealed class ProjectListViewModel : IDisposable
     // showing what was clicked instead of what is active, so a second click does not flicker back.
     private long _latestRequest;
     private bool _latestRequestPending;
+    // The project the newest selection in the list asks for, while it is under way; it becomes active from the list.
+    private string? _requestedFile;
+    // The session whose pane state is current, and whether the state is being put back for it.
+    private ProjectSession? _paneSession;
+    private bool _restoringPane;
     private bool _disposed;
 
     // owner is the window's view model, whose account lists the hosted repositories; null lists none.
@@ -54,8 +59,21 @@ public sealed class ProjectListViewModel : IDisposable
         IsExpanded = viewConfig.IsProjectListExpanded.GetObservable()
             .ToReactiveProperty()
             .AddTo(_subscriptions);
+        // The setting follows the pane, so it is the state last used. A change while a project is active is that
+        // project's own, too.
         IsExpanded.Skip(1)
-            .Subscribe(value => viewConfig.IsProjectListExpanded.Value = value)
+            .Subscribe(value =>
+            {
+                viewConfig.IsProjectListExpanded.Value = value;
+                if (!_restoringPane && _paneSession?.FilePath is { } file)
+                    ProjectViewState.SaveProjectListExpanded(file, value);
+            })
+            .AddTo(_subscriptions);
+
+        // Before the start screen hears of the project, so the pane comes in as the project had it rather than as
+        // the project before it had it.
+        projectService.Sessions.ActiveSession
+            .Subscribe(RestorePane)
             .AddTo(_subscriptions);
 
         // The start screen stands for "no project": it shows while none is loaded, and while none is active after
@@ -77,10 +95,29 @@ public sealed class ProjectListViewModel : IDisposable
             .ToReadOnlyReactivePropertySlim(projectService.Sessions.ActiveSession.Value is null)
             .AddTo(_subscriptions);
 
+        // In a narrow window the pane steps aside and opens only as an overlay, which is not kept: it closes when the
+        // window widens or narrows again and when the start screen comes.
+        IsNarrow = new ReactivePropertySlim<bool>().AddTo(_subscriptions);
+        IsOverlayOpen = new ReactivePropertySlim<bool>().AddTo(_subscriptions);
+        IsNarrow.Subscribe(_ => IsOverlayOpen.Value = false).AddTo(_subscriptions);
+        ShowsStartScreen.Where(startScreen => startScreen)
+            .Subscribe(_ => IsOverlayOpen.Value = false)
+            .AddTo(_subscriptions);
+
+        // The start screen lists the projects itself, so the pane steps aside while it shows, whatever was chosen.
+        ShowsPane = IsExpanded
+            .CombineLatest(ShowsStartScreen, IsNarrow, IsOverlayOpen,
+                (expanded, startScreen, narrow, overlay) => !startScreen && (narrow ? overlay : expanded))
+            .ToReadOnlyReactivePropertySlim(IsExpanded.Value && !ShowsStartScreen.Value)
+            .AddTo(_subscriptions);
+
         Task OnClosingPreparing(ProjectService.ProjectCloseContext context, CancellationToken _)
         {
             if (context.Kind == ProjectService.ProjectCloseKind.Deactivate)
                 awaitingActivation.Value = true;
+            // The active project leaving records the state it leaves the pane in, also when it was never toggled.
+            if (ReferenceEquals(context.Session, _paneSession) && context.Session.FilePath is { } file)
+                ProjectViewState.SaveProjectListExpanded(file, IsExpanded.Value);
             return Task.CompletedTask;
         }
 
@@ -144,10 +181,36 @@ public sealed class ProjectListViewModel : IDisposable
     // The entry of the project the editor shows, or the one just selected while it is being shown.
     public ReactivePropertySlim<RecentProjectItem?> SelectedItem { get; }
 
-    // Whether the pane is open. Closed, it takes no room at all; the state is kept across runs.
+    // Whether the pane is open. Closed, it takes no room at all. The active project remembers it in its view state
+    // and the setting keeps it as last used, across runs.
     public ReactiveProperty<bool> IsExpanded { get; }
 
     public ReadOnlyReactivePropertySlim<bool> ShowsStartScreen { get; }
+
+    // Whether the pane shows now: as IsExpanded keeps it, except beside the start screen, where it never does, and in
+    // a narrow window, where it shows only as an overlay.
+    public ReadOnlyReactivePropertySlim<bool> ShowsPane { get; }
+
+    // Narrower than this, a window hides the pane, whatever IsExpanded keeps. Beside the 257 px pane the editor would
+    // get less than 768 px, where its library, player and properties no longer sit side by side comfortably; 1024 px
+    // is also the narrowest common laptop screen, which then keeps the pane.
+    internal const double AutoHideWidth = 1024;
+
+    // Whether the window is narrower than AutoHideWidth; the window's view tells.
+    public ReactivePropertySlim<bool> IsNarrow { get; }
+
+    // Whether the pane is open over the editor, in a narrow window. It leaves IsExpanded, and so what is remembered
+    // for the project and as last used, as it is.
+    public ReactivePropertySlim<bool> IsOverlayOpen { get; }
+
+    // What the title-bar toggle does: in a narrow window it opens or closes the overlay, otherwise the pane.
+    internal void Toggle()
+    {
+        if (IsNarrow.Value)
+            IsOverlayOpen.Value = !IsOverlayOpen.Value;
+        else
+            IsExpanded.Value = !IsExpanded.Value;
+    }
 
     internal Task CreateNewProjectAsync() => _menuBar.CreateNewProject.ExecuteAsync();
 
@@ -271,12 +334,43 @@ public sealed class ProjectListViewModel : IDisposable
         _ = ShowAsync(item.FullName);
     }
 
+    // Puts the pane as the project that became active had it. Opened from the list, the pane is open by definition
+    // and stays so. Opened from anywhere else, it is as the project last left it, or as last used when the project
+    // has no record yet. The start screen and a narrow window may still keep it out of sight.
+    private void RestorePane(ProjectSession? active)
+    {
+        if (ReferenceEquals(active, _paneSession))
+            return;
+
+        _paneSession = active;
+        if (_disposed || active?.FilePath is not { } file)
+            return;
+
+        bool fromList = _requestedFile is { } requested && active.IsAt(requested);
+        if ((fromList ? true : ProjectViewState.FindProjectListExpanded(file)) is not { } expanded)
+            return;
+
+        _restoringPane = true;
+        try
+        {
+            IsExpanded.Value = expanded;
+        }
+        finally
+        {
+            _restoringPane = false;
+        }
+
+        if (fromList)
+            ProjectViewState.SaveProjectListExpanded(file, true);
+    }
+
     // Shows the project at file. The service serializes the request with every other project change and lets the
     // newest request win, so clicking several entries quickly activates only the last one.
     private async Task ShowAsync(string file)
     {
         long request = ++_latestRequest;
         _latestRequestPending = true;
+        _requestedFile = file;
         try
         {
             await _projectService.EnsureSessionAsync(file);
@@ -291,6 +385,7 @@ public sealed class ProjectListViewModel : IDisposable
             if (request == _latestRequest)
             {
                 _latestRequestPending = false;
+                _requestedFile = null;
                 // What is active now, which is not the selected project when opening it failed or was overtaken.
                 SyncSelection();
             }
