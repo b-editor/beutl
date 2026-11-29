@@ -45,6 +45,10 @@ internal abstract class AgentEmbeddableTool(ToolTabExtension extension)
     // The height the view gets in a card of this width; a tool whose layout needs more room when narrow asks for it here.
     public virtual double GetViewHeight(Control view, double width) => ViewHeight;
 
+    // Fires when a setting the user changes in the embedded tool alters the height GetViewHeight returns, so the card
+    // measures it again; null when the height depends on the width alone.
+    public virtual IObservable<System.Reactive.Unit>? HeightInputsChanged(IToolContext context) => null;
+
     public virtual IToolContext? CreateContext(IEditorContext editor)
         => Extension.TryCreateContext(editor, out IToolContext? context) ? context : null;
 
@@ -274,6 +278,16 @@ internal sealed class ColorGradingEmbeddableTool() : AgentEmbeddableTool(ColorGr
         }
         return MaxViewHeight;
     }
+
+    // The wheel mode and the adjustment sliders change how tall the wheels need the card to be.
+    public override IObservable<System.Reactive.Unit>? HeightInputsChanged(IToolContext context)
+        => context is ColorGradingTabViewModel grading
+            ? System.Reactive.Linq.Observable.Merge(
+                System.Reactive.Linq.Observable.Select(
+                    System.Reactive.Linq.Observable.Skip(grading.WheelMode, 1), _ => System.Reactive.Unit.Default),
+                System.Reactive.Linq.Observable.Select(
+                    System.Reactive.Linq.Observable.Skip(grading.IsNumberEditorsVisible, 1), _ => System.Reactive.Unit.Default))
+            : null;
 
     public override CoreObject? FindTarget(CoreObject? obj) => obj switch
     {

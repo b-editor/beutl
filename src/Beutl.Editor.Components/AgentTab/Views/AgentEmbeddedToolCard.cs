@@ -51,6 +51,7 @@ internal sealed class AgentEmbeddedToolCard : Border, IAgentLiveMonitor
     private Control? _view;
     private CoreObject? _target;
     private IDisposable? _selection;
+    private IDisposable? _heightInputs;
     // Collapsing a turn or a tool group hides an ancestor; Avalonia does not tell a control that it went out of sight.
     private readonly List<IDisposable> _ancestorVisibility = [];
     private RenderTargetBitmap? _snapshot;
@@ -214,6 +215,8 @@ internal sealed class AgentEmbeddedToolCard : Border, IAgentLiveMonitor
         {
             _context = _tool.CreateContext(_editor);
             _view = _context is null ? null : _tool.CreateView(_editor);
+            _heightInputs = _context is null ? null
+                : _tool.HeightInputsChanged(_context)?.Subscribe(_ => Dispatcher.UIThread.Post(_body.Remeasure));
         }
         catch (Exception ex) when (!Beutl.Utilities.ExceptionHelpers.ContainsFatalFailure(ex))
         {
@@ -406,6 +409,8 @@ internal sealed class AgentEmbeddedToolCard : Border, IAgentLiveMonitor
             }
             _selection?.Dispose();
             _selection = null;
+            _heightInputs?.Dispose();
+            _heightInputs = null;
             Unwatch();
             if (_context is not null)
             {
@@ -633,6 +638,13 @@ internal sealed class AgentEmbeddedToolCard : Border, IAgentLiveMonitor
     {
         private double _width = double.NaN;
         private double _height;
+
+        // Measures the height again at the same width, after a setting that changes it.
+        public void Remeasure()
+        {
+            _width = double.NaN;
+            InvalidateMeasure();
+        }
 
         public Func<double, double>? HeightForWidth
         {

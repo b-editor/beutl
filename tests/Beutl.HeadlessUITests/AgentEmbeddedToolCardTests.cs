@@ -199,6 +199,21 @@ public sealed class AgentEmbeddedToolCardTests
             window.Show();
             AgentEmbeddedToolCard card = await WaitForGradingAsync(view, gradingA);
             var grading = (ColorGradingTabViewModel)card.Context!;
+
+            // Showing the adjustment sliders or switching the wheel mode changes how tall the wheels need the card to be.
+            double baseHeight = card.Bounds.Height;
+            grading.IsNumberEditorsVisible.Value = true;
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+            {
+                HeadlessTestHelpers.Render();
+                return card.Bounds.Height > baseHeight + 1;
+            }, message: "The grading card did not grow when its sliders were shown.");
+            grading.IsNumberEditorsVisible.Value = false;
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+            {
+                HeadlessTestHelpers.Render();
+                return Math.Abs(card.Bounds.Height - baseHeight) <= 1;
+            }, message: "The grading card did not shrink back when its sliders were hidden.");
             Assert.Multiple(() =>
             {
                 Assert.That(grading.WheelMode.Value, Is.EqualTo(ColorGradingWheelMode.LiftGammaGainOffset));
