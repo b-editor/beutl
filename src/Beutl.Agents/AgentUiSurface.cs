@@ -24,6 +24,19 @@ public static class AgentUiSurfaceLimits
     public const double MaxKeyTimeSeconds = 86400;
     // The control points of an easing spline may overshoot, but not so far that the curve leaves any useful plot.
     public const double MaxEasingSplineMagnitude = 10;
+    public const int MinFormFields = 1;
+    public const int MaxFormFields = 8;
+    public const int MaxFormFieldIdLength = 64;
+    public const int MinFormChoiceOptions = 2;
+    public const int MaxFormChoiceOptions = 12;
+    public const int MaxFormPaletteColors = 12;
+    public const int MaxFormTextLength = 1000;
+    public const int MaxFormUnitLength = 16;
+    public const int MaxFormLabelLength = 100;
+    // Slider bounds beyond this lose the precision a step needs.
+    public const double MaxFormNumberMagnitude = 1e9;
+    // An aspect-ratio chip wider or taller than this is not a picture shape.
+    public const double MaxFormAspectRatio = 10;
 }
 
 // Bare type names of the easings Beutl ships in Beutl.Animation.Easings, the same names apply_edit's keyframe shorthand
@@ -101,6 +114,7 @@ public sealed record AgentUiSurface(
 [JsonDerivedType(typeof(AgentUiOptionGalleryNode), "optionGallery")]
 [JsonDerivedType(typeof(AgentUiCompareNode), "compare")]
 [JsonDerivedType(typeof(AgentUiEasingNode), "easing")]
+[JsonDerivedType(typeof(AgentUiFormNode), "form")]
 public abstract record AgentUiNode;
 
 public sealed record AgentUiStackNode(
@@ -192,6 +206,167 @@ public sealed record AgentUiEasingNode(
     IReadOnlyList<double>? Spline = null,
     AgentUiEasingTarget? Target = null,
     string? Label = null) : AgentUiNode;
+
+// Structured input for the agent: up to eight fields with a Submit and a Skip button. Submitting sends the answers back
+// to the agent as the user's next message, a short summary and a JSON block keyed by field id; skipping sends a short
+// note. A surface holds at most one form, and once it is submitted or skipped it shows the answers read-only.
+public sealed record AgentUiFormNode(
+    IReadOnlyList<AgentUiFormField> Fields,
+    string? SubmitLabel = null,
+    string? SkipLabel = null) : AgentUiNode;
+
+// Id names the field in the answers. Required fields must be answered before the form can be submitted; a number or a
+// toggle always has a value.
+[JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
+[JsonDerivedType(typeof(AgentUiChoiceField), "choice")]
+[JsonDerivedType(typeof(AgentUiNumberField), "number")]
+[JsonDerivedType(typeof(AgentUiColorField), "color")]
+[JsonDerivedType(typeof(AgentUiPaletteField), "palette")]
+[JsonDerivedType(typeof(AgentUiDurationField), "duration")]
+[JsonDerivedType(typeof(AgentUiFontField), "font")]
+[JsonDerivedType(typeof(AgentUiToggleField), "toggle")]
+[JsonDerivedType(typeof(AgentUiTextField), "text")]
+public abstract record AgentUiFormField(string Id, string Label, string? Help = null, bool Required = false);
+
+// One option of a choice field. It may show at most one of a local image, a color swatch (#RRGGBB or #AARRGGBB) or an
+// aspect-ratio chip such as 16:9.
+public sealed record AgentUiChoiceOption(
+    string Id,
+    string Label,
+    string? Detail = null,
+    string? Image = null,
+    string? Color = null,
+    string? Aspect = null);
+
+// Single or multiple choice. Default lists the ids selected at first; a single id may be given as a string.
+public sealed record AgentUiChoiceField(
+    string Id,
+    string Label,
+    IReadOnlyList<AgentUiChoiceOption> Options,
+    bool Multiple = false,
+    [property: JsonConverter(typeof(AgentUiStringListConverter))] IReadOnlyList<string>? Default = null,
+    string? Help = null,
+    bool Required = false) : AgentUiFormField(Id, Label, Help, Required);
+
+// A slider from Min to Max, snapped to Step when given. Unit is shown after the value, such as dB, ms or %.
+public sealed record AgentUiNumberField(
+    string Id,
+    string Label,
+    double Min,
+    double Max,
+    double? Step = null,
+    string? Unit = null,
+    double? Default = null,
+    string? Help = null,
+    bool Required = false) : AgentUiFormField(Id, Label, Help, Required);
+
+// One color, answered as #AARRGGBB.
+public sealed record AgentUiColorField(
+    string Id,
+    string Label,
+    string? Default = null,
+    string? Help = null,
+    bool Required = false) : AgentUiFormField(Id, Label, Help, Required);
+
+// Up to MaxColors colors, answered as an array of #AARRGGBB.
+public sealed record AgentUiPaletteField(
+    string Id,
+    string Label,
+    IReadOnlyList<string>? Default = null,
+    int MaxColors = 5,
+    string? Help = null,
+    bool Required = false) : AgentUiFormField(Id, Label, Help, Required);
+
+// A time typed as Beutl's timecodes are (00:00:02.50, 00:00:02:15, 75f, 2.5s), answered in seconds. Min, Max and Default
+// are seconds.
+public sealed record AgentUiDurationField(
+    string Id,
+    string Label,
+    double? Default = null,
+    double? Min = null,
+    double? Max = null,
+    string? Help = null,
+    bool Required = false) : AgentUiFormField(Id, Label, Help, Required);
+
+// A font family out of Options, each shown in its own font when it is installed, answered as the family name.
+public sealed record AgentUiFontField(
+    string Id,
+    string Label,
+    IReadOnlyList<string> Options,
+    string? Default = null,
+    string? Help = null,
+    bool Required = false) : AgentUiFormField(Id, Label, Help, Required);
+
+public sealed record AgentUiToggleField(
+    string Id,
+    string Label,
+    bool Default = false,
+    string? Help = null,
+    bool Required = false) : AgentUiFormField(Id, Label, Help, Required);
+
+// One line of text, answered as a string.
+public sealed record AgentUiTextField(
+    string Id,
+    string Label,
+    string? Default = null,
+    string? Placeholder = null,
+    int MaxLength = 200,
+    string? Help = null,
+    bool Required = false) : AgentUiFormField(Id, Label, Help, Required);
+
+// Reads a list of strings or a single string as a one-item list, and always writes a list.
+internal sealed class AgentUiStringListConverter : JsonConverter<IReadOnlyList<string>>
+{
+    public override IReadOnlyList<string>? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        => reader.TokenType == JsonTokenType.String
+            ? [reader.GetString()!]
+            : JsonSerializer.Deserialize<List<string>>(ref reader, options);
+
+    public override void Write(Utf8JsonWriter writer, IReadOnlyList<string> value, JsonSerializerOptions options)
+    {
+        writer.WriteStartArray();
+        foreach (string item in value)
+            writer.WriteStringValue(item);
+        writer.WriteEndArray();
+    }
+}
+
+public static class AgentUiFormValues
+{
+    // Reads #RRGGBB or #AARRGGBB as its ARGB components.
+    public static bool TryParseColor(string? value, out uint argb)
+    {
+        argb = 0;
+        if (value is not { Length: 7 or 9 } || value[0] != '#')
+            return false;
+        if (!uint.TryParse(value.AsSpan(1), System.Globalization.NumberStyles.AllowHexSpecifier,
+                System.Globalization.CultureInfo.InvariantCulture, out uint parsed))
+            return false;
+        argb = value.Length == 7 ? 0xFF000000 | parsed : parsed;
+        return true;
+    }
+
+    // The way answers write a color.
+    public static string FormatColor(uint argb) => $"#{argb:X8}";
+
+    // Reads an aspect-ratio chip such as 16:9 or 2.39:1 as width over height.
+    public static bool TryParseAspect(string? value, out double ratio)
+    {
+        ratio = 0;
+        if (string.IsNullOrWhiteSpace(value))
+            return false;
+        int colon = value.IndexOf(':');
+        if (colon <= 0 || colon != value.LastIndexOf(':'))
+            return false;
+        const System.Globalization.NumberStyles style = System.Globalization.NumberStyles.AllowDecimalPoint;
+        if (!double.TryParse(value.AsSpan(0, colon), style, System.Globalization.CultureInfo.InvariantCulture, out double width)
+            || !double.TryParse(value.AsSpan(colon + 1), style, System.Globalization.CultureInfo.InvariantCulture, out double height)
+            || width <= 0 || height <= 0)
+            return false;
+        ratio = width / height;
+        return ratio is >= 1 / AgentUiSurfaceLimits.MaxFormAspectRatio and <= AgentUiSurfaceLimits.MaxFormAspectRatio;
+    }
+}
 
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
 [JsonDerivedType(typeof(AgentUiNavigateAction), "navigate")]
@@ -401,6 +576,12 @@ public static class AgentUiSurfaceValidator
                 ValidateEasing(easing, path, errors);
                 break;
 
+            case AgentUiFormNode form:
+                if (++state.FormCount > 1)
+                    errors.Add($"{path} is a second form; a surface holds at most one form.");
+                ValidateForm(form, path, state, errors);
+                break;
+
             default:
                 errors.Add($"{path} uses an unsupported node type '{node.GetType().Name}'.");
                 break;
@@ -564,6 +745,267 @@ public static class AgentUiSurfaceValidator
         }
     }
 
+    private static void ValidateForm(AgentUiFormNode form, string path, ValidationState state, List<string> errors)
+    {
+        ValidateOptionalLabel(form.SubmitLabel, $"{path}.submitLabel", errors);
+        ValidateOptionalLabel(form.SkipLabel, $"{path}.skipLabel", errors);
+
+        if (form.Fields is null || form.Fields.Count < AgentUiSurfaceLimits.MinFormFields)
+        {
+            errors.Add($"{path}.fields must contain at least {AgentUiSurfaceLimits.MinFormFields} field.");
+            return;
+        }
+        if (form.Fields.Count > AgentUiSurfaceLimits.MaxFormFields)
+            errors.Add($"{path}.fields exceeds maximum of {AgentUiSurfaceLimits.MaxFormFields} fields.");
+
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        for (int i = 0; i < form.Fields.Count; i++)
+        {
+            string fieldPath = $"{path}.fields[{i}]";
+            AgentUiFormField? field = form.Fields[i];
+            if (field is null)
+            {
+                errors.Add($"{fieldPath} must not be null.");
+                continue;
+            }
+
+            if (!IsFieldId(field.Id))
+                errors.Add($"{fieldPath}.id must be 1 to {AgentUiSurfaceLimits.MaxFormFieldIdLength} letters, digits, '_', '-' or '.', starting with a letter or '_'.");
+            else if (!ids.Add(field.Id))
+                errors.Add($"{fieldPath}.id '{field.Id}' is used by another field; field ids must be unique within the form.");
+
+            if (string.IsNullOrWhiteSpace(field.Label))
+                errors.Add($"{fieldPath}.label must not be empty.");
+            else if (field.Label.Length > AgentUiSurfaceLimits.MaxTitleLength)
+                errors.Add($"{fieldPath}.label exceeds {AgentUiSurfaceLimits.MaxTitleLength} characters.");
+            if (field.Help is not null && string.IsNullOrWhiteSpace(field.Help))
+                errors.Add($"{fieldPath}.help must not be blank.");
+            else if (field.Help is { Length: > AgentUiSurfaceLimits.MaxTextLength })
+                errors.Add($"{fieldPath}.help exceeds {AgentUiSurfaceLimits.MaxTextLength} characters.");
+
+            switch (field)
+            {
+                case AgentUiChoiceField choice:
+                    ValidateChoiceField(choice, fieldPath, errors);
+                    break;
+                case AgentUiNumberField number:
+                    ValidateNumberField(number, fieldPath, errors);
+                    break;
+                case AgentUiColorField color:
+                    if (color.Default is not null && !AgentUiFormValues.TryParseColor(color.Default, out _))
+                        errors.Add($"{fieldPath}.default must be a color as #RRGGBB or #AARRGGBB.");
+                    break;
+                case AgentUiPaletteField palette:
+                    if (palette.MaxColors is < 1 or > AgentUiSurfaceLimits.MaxFormPaletteColors)
+                        errors.Add($"{fieldPath}.maxColors must be between 1 and {AgentUiSurfaceLimits.MaxFormPaletteColors}.");
+                    if (palette.Default is { } colors)
+                    {
+                        if (colors.Count > palette.MaxColors)
+                            errors.Add($"{fieldPath}.default has more colors than maxColors ({palette.MaxColors}).");
+                        for (int c = 0; c < colors.Count; c++)
+                        {
+                            if (!AgentUiFormValues.TryParseColor(colors[c], out _))
+                                errors.Add($"{fieldPath}.default[{c}] must be a color as #RRGGBB or #AARRGGBB.");
+                        }
+                    }
+                    break;
+                case AgentUiDurationField duration:
+                    ValidateDurationField(duration, fieldPath, errors);
+                    break;
+                case AgentUiFontField font:
+                    ValidateFontField(font, fieldPath, errors);
+                    break;
+                case AgentUiToggleField:
+                    break;
+                case AgentUiTextField text:
+                    if (text.MaxLength is < 1 or > AgentUiSurfaceLimits.MaxFormTextLength)
+                        errors.Add($"{fieldPath}.maxLength must be between 1 and {AgentUiSurfaceLimits.MaxFormTextLength}.");
+                    else if (text.Default is { } defaultText && defaultText.Length > text.MaxLength)
+                        errors.Add($"{fieldPath}.default is longer than maxLength ({text.MaxLength}).");
+                    if (text.Placeholder is { Length: > AgentUiSurfaceLimits.MaxTitleLength })
+                        errors.Add($"{fieldPath}.placeholder exceeds {AgentUiSurfaceLimits.MaxTitleLength} characters.");
+                    break;
+                default:
+                    errors.Add($"{fieldPath} uses an unsupported field type '{field.GetType().Name}'.");
+                    break;
+            }
+        }
+    }
+
+    private static void ValidateChoiceField(AgentUiChoiceField choice, string path, List<string> errors)
+    {
+        if (choice.Options is null || choice.Options.Count < AgentUiSurfaceLimits.MinFormChoiceOptions)
+        {
+            errors.Add($"{path}.options must contain at least {AgentUiSurfaceLimits.MinFormChoiceOptions} options.");
+            return;
+        }
+        if (choice.Options.Count > AgentUiSurfaceLimits.MaxFormChoiceOptions)
+            errors.Add($"{path}.options exceeds maximum of {AgentUiSurfaceLimits.MaxFormChoiceOptions} items.");
+
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        for (int i = 0; i < choice.Options.Count; i++)
+        {
+            string optionPath = $"{path}.options[{i}]";
+            AgentUiChoiceOption? option = choice.Options[i];
+            if (option is null)
+            {
+                errors.Add($"{optionPath} must not be null.");
+                continue;
+            }
+
+            if (string.IsNullOrWhiteSpace(option.Id))
+                errors.Add($"{optionPath}.id must not be empty.");
+            else if (option.Id.Length > AgentUiSurfaceLimits.MaxTitleLength)
+                errors.Add($"{optionPath}.id exceeds {AgentUiSurfaceLimits.MaxTitleLength} characters.");
+            else if (!ids.Add(option.Id))
+                errors.Add($"{optionPath}.id '{option.Id}' is used by another option of this field.");
+
+            if (string.IsNullOrWhiteSpace(option.Label))
+                errors.Add($"{optionPath}.label must not be empty.");
+            else if (option.Label.Length > AgentUiSurfaceLimits.MaxTitleLength)
+                errors.Add($"{optionPath}.label exceeds {AgentUiSurfaceLimits.MaxTitleLength} characters.");
+            if (option.Detail is { Length: > AgentUiSurfaceLimits.MaxTextLength })
+                errors.Add($"{optionPath}.detail exceeds {AgentUiSurfaceLimits.MaxTextLength} characters.");
+
+            int visuals = (option.Image is null ? 0 : 1) + (option.Color is null ? 0 : 1) + (option.Aspect is null ? 0 : 1);
+            if (visuals > 1)
+                errors.Add($"{optionPath} may show only one of image, color and aspect.");
+            if (option.Image is not null)
+                ValidateImage(option.Image, $"{optionPath}.image", errors);
+            if (option.Color is not null && !AgentUiFormValues.TryParseColor(option.Color, out _))
+                errors.Add($"{optionPath}.color must be a color as #RRGGBB or #AARRGGBB.");
+            if (option.Aspect is not null && !AgentUiFormValues.TryParseAspect(option.Aspect, out _))
+            {
+                errors.Add($"{optionPath}.aspect must be a ratio such as 16:9, 9:16, 1:1 or 2.39:1, no wider or taller than "
+                           + $"{AgentUiSurfaceLimits.MaxFormAspectRatio}:1.");
+            }
+        }
+
+        if (choice.Default is not { } defaults)
+            return;
+        if (!choice.Multiple && defaults.Count > 1)
+            errors.Add($"{path}.default may name only one option unless multiple is true.");
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        for (int i = 0; i < defaults.Count; i++)
+        {
+            string? id = defaults[i];
+            if (id is null || !ids.Contains(id))
+                errors.Add($"{path}.default[{i}] must be the id of one of the field's options.");
+            else if (!seen.Add(id))
+                errors.Add($"{path}.default[{i}] names '{id}' twice.");
+        }
+    }
+
+    private static void ValidateNumberField(AgentUiNumberField number, string path, List<string> errors)
+    {
+        const double limit = AgentUiSurfaceLimits.MaxFormNumberMagnitude;
+        bool boundsValid = true;
+        if (!double.IsFinite(number.Min) || Math.Abs(number.Min) > limit)
+        {
+            errors.Add($"{path}.min must be a finite number within ±{limit:G}.");
+            boundsValid = false;
+        }
+        if (!double.IsFinite(number.Max) || Math.Abs(number.Max) > limit)
+        {
+            errors.Add($"{path}.max must be a finite number within ±{limit:G}.");
+            boundsValid = false;
+        }
+        if (boundsValid && number.Min >= number.Max)
+        {
+            errors.Add($"{path}.min must be less than max.");
+            boundsValid = false;
+        }
+
+        if (number.Step is { } step && (!double.IsFinite(step) || step <= 0))
+            errors.Add($"{path}.step must be a positive number.");
+        else if (boundsValid && number.Step is { } validStep && validStep > number.Max - number.Min)
+            errors.Add($"{path}.step must not be larger than max - min.");
+
+        if (number.Default is { } value && (!double.IsFinite(value) || (boundsValid && (value < number.Min || value > number.Max))))
+            errors.Add($"{path}.default must be between min and max.");
+
+        if (number.Unit is not null && string.IsNullOrWhiteSpace(number.Unit))
+            errors.Add($"{path}.unit must not be blank.");
+        else if (number.Unit is { Length: > AgentUiSurfaceLimits.MaxFormUnitLength })
+            errors.Add($"{path}.unit exceeds {AgentUiSurfaceLimits.MaxFormUnitLength} characters.");
+    }
+
+    private static void ValidateDurationField(AgentUiDurationField duration, string path, List<string> errors)
+    {
+        static bool IsSeconds(double? value)
+            => value is not { } seconds || (double.IsFinite(seconds) && seconds is >= 0 and <= AgentUiSurfaceLimits.MaxKeyTimeSeconds);
+
+        string range = $"a number of seconds from 0 to {AgentUiSurfaceLimits.MaxKeyTimeSeconds}";
+        bool valid = true;
+        if (!IsSeconds(duration.Min))
+        {
+            errors.Add($"{path}.min must be {range}.");
+            valid = false;
+        }
+        if (!IsSeconds(duration.Max))
+        {
+            errors.Add($"{path}.max must be {range}.");
+            valid = false;
+        }
+        if (valid && duration.Min is { } min && duration.Max is { } max && min >= max)
+        {
+            errors.Add($"{path}.min must be less than max.");
+            valid = false;
+        }
+        if (!IsSeconds(duration.Default))
+            errors.Add($"{path}.default must be {range}.");
+        else if (valid && duration.Default is { } value && (value < (duration.Min ?? 0) || value > (duration.Max ?? double.MaxValue)))
+            errors.Add($"{path}.default must be between min and max.");
+    }
+
+    private static void ValidateFontField(AgentUiFontField font, string path, List<string> errors)
+    {
+        if (font.Options is null || font.Options.Count < AgentUiSurfaceLimits.MinFormChoiceOptions)
+        {
+            errors.Add($"{path}.options must contain at least {AgentUiSurfaceLimits.MinFormChoiceOptions} font family names.");
+            return;
+        }
+        if (font.Options.Count > AgentUiSurfaceLimits.MaxFormChoiceOptions)
+            errors.Add($"{path}.options exceeds maximum of {AgentUiSurfaceLimits.MaxFormChoiceOptions} items.");
+
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        for (int i = 0; i < font.Options.Count; i++)
+        {
+            string? name = font.Options[i];
+            if (string.IsNullOrWhiteSpace(name))
+                errors.Add($"{path}.options[{i}] must not be empty.");
+            else if (name.Length > AgentUiSurfaceLimits.MaxTitleLength)
+                errors.Add($"{path}.options[{i}] exceeds {AgentUiSurfaceLimits.MaxTitleLength} characters.");
+            else if (!names.Add(name))
+                errors.Add($"{path}.options[{i}] names '{name}' twice.");
+        }
+
+        if (font.Default is { } value && !names.Contains(value))
+            errors.Add($"{path}.default must be one of the field's options.");
+    }
+
+    private static void ValidateOptionalLabel(string? label, string path, List<string> errors)
+    {
+        if (label is not null && string.IsNullOrWhiteSpace(label))
+            errors.Add($"{path} must not be blank.");
+        else if (label is { Length: > AgentUiSurfaceLimits.MaxFormLabelLength })
+            errors.Add($"{path} exceeds {AgentUiSurfaceLimits.MaxFormLabelLength} characters.");
+    }
+
+    private static bool IsFieldId(string? value)
+    {
+        if (string.IsNullOrEmpty(value) || value.Length > AgentUiSurfaceLimits.MaxFormFieldIdLength)
+            return false;
+        if (!char.IsAsciiLetter(value[0]) && value[0] != '_')
+            return false;
+        foreach (char c in value)
+        {
+            if (!char.IsAsciiLetterOrDigit(c) && c is not ('_' or '-' or '.'))
+                return false;
+        }
+        return true;
+    }
+
     private static void ValidateCompareImage(AgentUiCompareImage? image, string path, List<string> errors)
     {
         if (image is null)
@@ -670,6 +1112,7 @@ public static class AgentUiSurfaceValidator
         public int ActionCount { get; set; }
         public bool ReportedNodeLimit { get; set; }
         public bool ReportedActionLimit { get; set; }
+        public int FormCount { get; set; }
         public HashSet<string> OptionIds { get; } = new(StringComparer.Ordinal);
     }
 }

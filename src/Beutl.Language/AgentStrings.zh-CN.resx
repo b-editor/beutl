@@ -607,6 +607,57 @@
   <data name="SurfaceEasingOpenGraphEditor" xml:space="preserve">
     <value>打开图形编辑器</value>
   </data>
+  <data name="SurfaceFormSubmit" xml:space="preserve">
+    <value>提交</value>
+  </data>
+  <data name="SurfaceFormSkip" xml:space="preserve">
+    <value>跳过</value>
+  </data>
+  <data name="SurfaceFormSubmitted" xml:space="preserve">
+    <value>已提交</value>
+  </data>
+  <data name="SurfaceFormSkipped" xml:space="preserve">
+    <value>已跳过</value>
+  </data>
+  <data name="SurfaceFormRequiredError" xml:space="preserve">
+    <value>请回答此项后再提交表单。</value>
+  </data>
+  <data name="SurfaceFormAnswersPrompt" xml:space="preserve">
+    <value>我对“{0}”的回答：</value>
+  </data>
+  <data name="SurfaceFormSkippedPrompt" xml:space="preserve">
+    <value>我跳过了“{0}”，没有回答。</value>
+  </data>
+  <data name="SurfaceFormDurationInvalid" xml:space="preserve">
+    <value>请输入时间，例如 00:00:02.50、00:00:02:15、75f 或 2.5s。</value>
+  </data>
+  <data name="SurfaceFormOutOfRange" xml:space="preserve">
+    <value>请输入 {0} 到 {1} 之间的时间。</value>
+  </data>
+  <data name="SurfaceFormPickColor" xml:space="preserve">
+    <value>选择颜色</value>
+  </data>
+  <data name="SurfaceFormPaletteAdd" xml:space="preserve">
+    <value>添加颜色</value>
+  </data>
+  <data name="SurfaceFormPaletteRemove" xml:space="preserve">
+    <value>移除颜色</value>
+  </data>
+  <data name="SurfaceFormChooseFont" xml:space="preserve">
+    <value>选择字体</value>
+  </data>
+  <data name="SurfaceFormFontNotInstalled" xml:space="preserve">
+    <value>未安装</value>
+  </data>
+  <data name="SurfaceFormOn" xml:space="preserve">
+    <value>开</value>
+  </data>
+  <data name="SurfaceFormOff" xml:space="preserve">
+    <value>关</value>
+  </data>
+  <data name="SurfaceFormNoAnswer" xml:space="preserve">
+    <value>未回答</value>
+  </data>
   <data name="SurfaceUnavailableTitle" xml:space="preserve">
     <value>卡片不可用</value>
   </data>

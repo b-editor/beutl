@@ -607,6 +607,57 @@
   <data name="SurfaceEasingOpenGraphEditor" xml:space="preserve">
     <value>Abrir el editor de gráficos</value>
   </data>
+  <data name="SurfaceFormSubmit" xml:space="preserve">
+    <value>Enviar</value>
+  </data>
+  <data name="SurfaceFormSkip" xml:space="preserve">
+    <value>Omitir</value>
+  </data>
+  <data name="SurfaceFormSubmitted" xml:space="preserve">
+    <value>Enviado</value>
+  </data>
+  <data name="SurfaceFormSkipped" xml:space="preserve">
+    <value>Omitido</value>
+  </data>
+  <data name="SurfaceFormRequiredError" xml:space="preserve">
+    <value>Responde a este campo para enviar el formulario.</value>
+  </data>
+  <data name="SurfaceFormAnswersPrompt" xml:space="preserve">
+    <value>Mis respuestas a «{0}»:</value>
+  </data>
+  <data name="SurfaceFormSkippedPrompt" xml:space="preserve">
+    <value>Omití «{0}» sin responder.</value>
+  </data>
+  <data name="SurfaceFormDurationInvalid" xml:space="preserve">
+    <value>Introduce un tiempo como 00:00:02.50, 00:00:02:15, 75f o 2.5s.</value>
+  </data>
+  <data name="SurfaceFormOutOfRange" xml:space="preserve">
+    <value>Introduce un tiempo entre {0} y {1}.</value>
+  </data>
+  <data name="SurfaceFormPickColor" xml:space="preserve">
+    <value>Elegir un color</value>
+  </data>
+  <data name="SurfaceFormPaletteAdd" xml:space="preserve">
+    <value>Añadir color</value>
+  </data>
+  <data name="SurfaceFormPaletteRemove" xml:space="preserve">
+    <value>Quitar color</value>
+  </data>
+  <data name="SurfaceFormChooseFont" xml:space="preserve">
+    <value>Elegir una fuente</value>
+  </data>
+  <data name="SurfaceFormFontNotInstalled" xml:space="preserve">
+    <value>No instalada</value>
+  </data>
+  <data name="SurfaceFormOn" xml:space="preserve">
+    <value>Activado</value>
+  </data>
+  <data name="SurfaceFormOff" xml:space="preserve">
+    <value>Desactivado</value>
+  </data>
+  <data name="SurfaceFormNoAnswer" xml:space="preserve">
+    <value>Sin respuesta</value>
+  </data>
   <data name="SurfaceUnavailableTitle" xml:space="preserve">
     <value>Tarjeta no disponible</value>
   </data>

@@ -125,17 +125,28 @@ internal sealed partial class AgentThreadController : AgentBindable
 
     // Keeps the option applied on a card in the thread, so that reopening the thread still shows it. A write failure only
     // loses the persisted copy; the card shows the choice either way.
-    public async Task RecordSurfaceChoiceAsync(AgentSurfaceItem item, string optionId, CancellationToken cancellationToken)
+    public Task RecordSurfaceChoiceAsync(AgentSurfaceItem item, string optionId, CancellationToken cancellationToken)
+        => RecordSurfaceStateAsync(new AgentUiSurfaceStateChanged(ThreadId, null, DateTimeOffset.UtcNow, item.TurnId,
+            item.ToolCallId, item.Surface.SurfaceId, optionId), cancellationToken);
+
+    // Keeps how the user finished a card's form, with its answers, so that reopening the thread shows them read-only.
+    public Task RecordSurfaceFormAsync(AgentSurfaceItem item, AgentUiFormResult result, CancellationToken cancellationToken)
+        => RecordSurfaceStateAsync(new AgentUiSurfaceStateChanged(ThreadId, null, DateTimeOffset.UtcNow, item.TurnId,
+            item.ToolCallId, item.Surface.SurfaceId, null)
+        {
+            FormValues = result.Skipped ? null : result.Values,
+            FormSkipped = result.Skipped
+        }, cancellationToken);
+
+    private async Task RecordSurfaceStateAsync(AgentUiSurfaceStateChanged entry, CancellationToken cancellationToken)
     {
-        var entry = new AgentUiSurfaceStateChanged(ThreadId, null, DateTimeOffset.UtcNow, item.TurnId, item.ToolCallId,
-            item.Surface.SurfaceId, optionId);
         try
         {
             await _host.Runtime.RecordUiSurfaceStateAsync(_project.ProjectPath, entry, cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException && !Beutl.Utilities.ExceptionHelpers.ContainsFatalFailure(ex))
         {
-            s_logger.LogWarning(ex, "Could not save the option applied on an agent Generative UI card.");
+            s_logger.LogWarning(ex, "Could not save the state of an agent Generative UI card.");
         }
         _transcript.ApplyEntry(entry);
     }

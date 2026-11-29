@@ -44,6 +44,22 @@ public sealed class AgentHostUiTools : ToolBase
         + "preset or drag the spline handles as ordinary undoable edits, jump to the keyframe and open the Graph Editor. A "
         + "keyframe's easing shapes the motion from the previous keyframe into it. Give the keyframe's current easing as the "
         + "preset or spline: it is drawn read-only when the keyframe can no longer be edited, such as after it was deleted. "
+        + "\"form\" ({kind, fields, submitLabel?, skipLabel?}, 1 to 8 fields, at most one form per card) asks the user for "
+        + "structured input: use it instead of a plain question when you need typed values such as numbers, colors, times, "
+        + "fonts or picks among visual options, then end your turn without waiting. The answer arrives as the user's next "
+        + "message: a short summary and a ```json block keyed by field id, with numbers as numbers, colors as #AARRGGBB, "
+        + "durations in seconds, multiple choices as arrays of option ids and unanswered fields as null; a skipped form "
+        + "arrives as a short note instead. Each field has {type, id, label, help?, required?} plus by type: "
+        + "\"choice\" ({options: [{id, label, detail?, image? | color? | aspect?}], multiple?, default?: option id or ids}, "
+        + "2 to 12 options; image is a local image path as in optionGallery, color is #RRGGBB or #AARRGGBB, aspect is a "
+        + "ratio chip such as 16:9, 9:16 or 1:1), "
+        + "\"number\" ({min, max, step?, unit?, default?}, a slider; unit such as dB, ms or %), "
+        + "\"color\" ({default?}), \"palette\" ({default?: [colors], maxColors?: 1 to 12, default 5}), "
+        + "\"duration\" ({default?, min?, max?} in seconds; the user types Beutl timecodes such as 00:00:02.50, "
+        + "00:00:02:15, 75f or 2.5s at the scene's frame rate), "
+        + "\"font\" ({options: [family names], default?}, 2 to 12 families, such as ones list_fonts reports), "
+        + "\"toggle\" ({default?: bool}) and \"text\" ({default?, placeholder?, maxLength?: 1 to 1000, default 200}). "
+        + "Field ids are unique within the form and start with a letter. Do not ask for passwords or secrets. "
         + "Actions are discriminated by \"type\": "
         + "\"navigate\" ({type, label, uri: beutl://time|element|object|scene/..., primary?}), "
         + "\"sendPrompt\" ({type, label, prompt, primary?}), or "
@@ -72,13 +88,13 @@ public sealed class AgentHostUiTools : ToolBase
             catch (Exception ex) when (ex is JsonException or NotSupportedException)
             {
                 throw Invalid($"Invalid body node JSON: {ex.Message}", nameof(body),
-                    "Provide a node object with a supported \"kind\" (stack, text, metrics, callout, actionList, divider, propertyEditor, optionGallery, compare, easing).");
+                    "Provide a node object with a supported \"kind\" (stack, text, metrics, callout, actionList, divider, propertyEditor, optionGallery, compare, easing, form).");
             }
 
             if (parsedBody is null)
             {
                 throw Invalid("body must be a valid declarative UI node object.", nameof(body),
-                    "Provide a node object with a supported \"kind\" (stack, text, metrics, callout, actionList, divider, propertyEditor, optionGallery, compare, easing).");
+                    "Provide a node object with a supported \"kind\" (stack, text, metrics, callout, actionList, divider, propertyEditor, optionGallery, compare, easing, form).");
             }
 
             IReadOnlyList<AgentUiAction>? parsedActions = null;

@@ -235,7 +235,12 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
             case AgentUiSurfaceStateChanged state:
                 if (_surfaces.TryGetValue((state.SurfaceTurnId, state.ToolCallId), out var card)
                     && card.Surface.SurfaceId == state.SurfaceId)
-                    card.Choices.Choose(state.SelectedOptionId);
+                {
+                    if (state.SelectedOptionId is { } optionId)
+                        card.Choices.Choose(optionId);
+                    if (state.IsFormCompletion)
+                        card.Choices.CompleteForm(new AgentUiFormResult(state.FormSkipped, state.FormSkipped ? null : state.FormValues));
+                }
                 break;
             case AgentTurnHistoryRecorded { TransactionCount: > 0 } history:
                 _timeline.Add(new AgentHistoryRecordItem(history));
