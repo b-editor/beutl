@@ -1,4 +1,5 @@
 ﻿using System.Reactive.Linq;
+using Avalonia.Threading;
 using Beutl.Configuration;
 using Beutl.Editor;
 using Beutl.Logging;
@@ -388,7 +389,14 @@ public sealed partial class ProjectService
             if (target is null)
             {
                 if (showsOpening)
+                {
                     openingActivity = _editorService?.BeginLifecycleActivity(ProjectLifecycleActivity.OpeningProject);
+                    // The file is read on this thread, so let the overlay render first; otherwise it would only
+                    // appear once the read is over.
+                    if (openingActivity is not null)
+                        await Dispatcher.UIThread.InvokeAsync(static () => { }, DispatcherPriority.Background);
+                }
+
                 if (previous is not null)
                 {
                     // Validate before deactivating so an invalid project, or one that needs a newer Beutl, leaves
