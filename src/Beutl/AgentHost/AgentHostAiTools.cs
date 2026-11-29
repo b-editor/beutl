@@ -436,7 +436,7 @@ internal sealed class AgentHostAiTools(
                 {
                     return new PreparedAiJob((progress, jobToken) => RunGenerationAsync(
                         (status, ct) => recoveryExecutor.RecoverAsync(attempt, found, status, account, ct),
-                        progress, jobToken), scene.Id.Value);
+                        progress, jobToken), scene.Id.Value, await ProjectFileOfAsync(scene).ConfigureAwait(false));
                 }
             }
 
@@ -476,7 +476,8 @@ internal sealed class AgentHostAiTools(
             }
 
             return new PreparedAiJob((progress, jobToken) => RunGenerationAsync(
-                (status, ct) => executor.ExecuteAsync(request, status, ct), progress, jobToken), scene.Id.Value);
+                (status, ct) => executor.ExecuteAsync(request, status, ct), progress, jobToken), scene.Id.Value,
+                await ProjectFileOfAsync(scene).ConfigureAwait(false));
         });
     }
 
@@ -542,7 +543,7 @@ internal sealed class AgentHostAiTools(
                 // The queued job owns the account guard. Stopping the MCP wait is independent of the job.
                 AgentAiJobManager.Job job;
                 (job, queued) = jobs.GetOrStart(operation, (progress, token) => RunAccountJobAsync(scope, prepared, progress, token),
-                    prepared.SceneId, key);
+                    prepared.SceneId, key, prepared.ProjectFile);
                 return queued
                     ? await job.WaitAsync(wait, cancellationToken).ConfigureAwait(false)
                     : await WaitForReplayAsync(job, scope, wait, preflight.Token).ConfigureAwait(false);
@@ -591,9 +592,11 @@ internal sealed class AgentHostAiTools(
         }
     }
 
+    // ProjectFile is the file of the project the scene belongs to, whose session the job keeps busy.
     private sealed record PreparedAiJob(
         Func<IProgress<string>, CancellationToken, Task<AgentAiJobOutput>> Run,
-        Guid? SceneId = null);
+        Guid? SceneId = null,
+        string? ProjectFile = null);
 
     private async Task<AgentAiJobSnapshot> WaitAsync(string jobId, int waitSeconds, CancellationToken cancellationToken)
     {
@@ -696,6 +699,11 @@ internal sealed class AgentHostAiTools(
             reason,
             null,
             "AI tools run on the account signed in to the Beutl app; sign in there, then call the tool again."));
+
+    // The scene's own project, not the active one: the user can switch projects while the job is prepared.
+    private static Task<string?> ProjectFileOfAsync(Scene scene)
+        => Dispatcher.UIThread.InvokeAsync(
+            () => scene.FindHierarchicalParent<Project>()?.Uri is { IsFile: true } uri ? uri.LocalPath : null).GetTask();
 
     private Task<Scene?> FindSceneAsync()
         => Dispatcher.UIThread.InvokeAsync(

@@ -376,6 +376,46 @@ public class ProjectDiskDeletionTests
         }
     }
 
+    // The export reserves the workspace of the project it renders, which it keeps once the project is closed and the
+    // editor shows another workspace.
+    [AvaloniaTest]
+    public async Task Refuses_while_an_export_started_before_its_project_closed_holds_the_projects_workspace()
+    {
+        await TestReset.ResetShellAsync();
+        Project project = (await TestShell.Project.CreateProject(
+            320, 180, new Rational(30), 44100, "exported-own", NewWorkspace("exporting-own")))!;
+        HeadlessTestHelpers.Settle();
+        string projectFile = project.Uri!.LocalPath;
+        IDisposable export = TestShell.Editor.TryBeginOutputOperation()!;
+        using var notifications = new NotificationCapture(TestShell.Notifications);
+        try
+        {
+            await TestShell.Project.CloseProjectAsync();
+            HeadlessTestHelpers.Settle();
+            var shown = new List<FAContentDialog>();
+            await CreateDeletion(shown).DeleteAsync(projectFile);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(shown, Has.Count.EqualTo(1));
+                Assert.That(File.Exists(projectFile), Is.True);
+                Assert.That(
+                    notifications.All.Select(notification => notification.Message),
+                    Does.Contain(MessageStrings.ProjectBusyCannotDeleteFromDisk));
+            });
+
+            export.Dispose();
+            await CreateDeletion(shown).DeleteAsync(projectFile);
+
+            Assert.That(File.Exists(projectFile), Is.False);
+        }
+        finally
+        {
+            export.Dispose();
+            await TestReset.ResetShellAsync();
+        }
+    }
+
     [AvaloniaTest]
     public async Task A_slow_recent_file_does_not_hold_the_gate_or_the_workspace()
     {

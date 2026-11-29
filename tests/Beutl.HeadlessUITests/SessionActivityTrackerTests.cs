@@ -440,7 +440,7 @@ public sealed class SessionActivityTrackerTests
     public async Task An_agent_ai_job_keeps_the_session_busy_until_it_finishes_fails_or_is_canceled()
     {
         var tracker = new SessionActivityTracker();
-        using var jobs = new AgentAiJobManager(() => tracker.Begin(SessionActivityKind.AgentAiJob));
+        using var jobs = new AgentAiJobManager(_ => tracker.Begin(SessionActivityKind.AgentAiJob));
 
         var finish = new TaskCompletionSource<AgentAiJobOutput>(TaskCreationOptions.RunContinuationsAsynchronously);
         var key = new AgentAiRequestKey("account", "generate_image", "prompt");
