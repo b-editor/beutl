@@ -366,6 +366,65 @@ public class ProjectListTests
         }
     }
 
+    // Activating the selected project fails and so does activating the previous one again, which leaves nothing
+    // active. The start screen takes the editor area and the user is told the previous project could not be shown
+    // again; it stays loaded, so it can be picked again.
+    [AvaloniaTest]
+    public async Task A_failed_switch_whose_return_fails_too_shows_the_start_screen_and_reports_it()
+    {
+        string previous = await CreateClosedProjectAsync("unrestorable-previous");
+        string target = await CreateClosedProjectAsync("unrestorable-target");
+        await SelectAsync(previous);
+
+        var view = new MainView { DataContext = TestShell.MainViewModel };
+        var window = new Window { Width = 1200, Height = 700 };
+        using var notifications = new NotificationCapture(TestShell.Notifications);
+        Func<Project, Task> reject = _ => throw new InvalidOperationException("Activation failed.");
+        TestShell.Project.Opened += reject;
+        try
+        {
+            window.Show();
+            window.Content = view;
+            HeadlessTestHelpers.Render();
+
+            List.SelectedItem.Value = Entry(target);
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => TestShell.Project.CurrentTransition is null && List.SelectedItem.Value is null,
+                TimeSpan.FromSeconds(20));
+            HeadlessTestHelpers.Settle(5);
+            HeadlessTestHelpers.Render();
+            EditorHostFallback fallback = view.GetVisualDescendants().OfType<EditorHostFallback>().Single();
+            string expected = string.Format(
+                MessageStrings.CouldNotReturnToPreviousProject,
+                Path.GetFileNameWithoutExtension(previous));
+            Assert.Multiple(() =>
+            {
+                Assert.That(Registry.ActiveSession.Value, Is.Null);
+                Assert.That(Registry.Find(previous), Is.Not.Null, "The previous project stays loaded with its edits.");
+                Assert.That(Registry.Find(target), Is.Null, "The project read for the switch is unloaded again.");
+                Assert.That(List.ShowsStartScreen.Value, Is.True, "The editor area must not stay blank.");
+                Assert.That(fallback.IsEffectivelyVisible, Is.True);
+                Assert.That(fallback.IsEffectivelyEnabled, Is.True);
+                Assert.That(
+                    notifications.All.Where(n => n.Type == NotificationType.Error).Select(n => n.Message),
+                    Is.EqualTo(new[] { expected }));
+            });
+            HeadlessCapture.SaveIfRequested(view, nameof(ProjectListTests), "failed-switch-recovery");
+
+            // The previous project can be picked again once it can be activated.
+            TestShell.Project.Opened -= reject;
+            await SelectAsync(previous);
+            Assert.That(List.ShowsStartScreen.Value, Is.False);
+        }
+        finally
+        {
+            TestShell.Project.Opened -= reject;
+            window.Close();
+            view.DataContext = null;
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
     [AvaloniaTest]
     public void A_hosted_repository_deleted_through_one_list_leaves_the_other()
     {

@@ -602,4 +602,7 @@ Se capturaron {1} fotogramas (se descartaron {2}).</value>
   <data name="FlowInputMissingSound" xml:space="preserve">
     <value>{0} necesita un objeto de audio. Colócalo en una capa inferior de modo que los clips se solapen. Añade o activa un Portal antes de este operador y ajusta la Cantidad del Portal para incluir esa capa.</value>
   </data>
+  <data name="CouldNotReturnToPreviousProject" xml:space="preserve">
+    <value>No se pudo volver a '{0}'. Sigue cargado; selecciona un proyecto para continuar.</value>
+  </data>
 </root>
