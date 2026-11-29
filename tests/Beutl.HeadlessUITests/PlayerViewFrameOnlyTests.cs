@@ -179,6 +179,42 @@ public sealed class PlayerViewFrameOnlyTests
     }
 
     [AvaloniaTest]
+    public async Task The_bar_stays_while_the_keyboard_is_in_it_but_not_after_a_click_focused_it()
+    {
+        TimeSpan saved = Player.FooterRevealDuration;
+        Player.FooterRevealDuration = TimeSpan.FromMilliseconds(300);
+        EditViewModel editor = await OpenEditor();
+        (PlayerView view, Window window) = Show(editor);
+        try
+        {
+            editor.Player.SetFrameOnlyView(true);
+            HeadlessTestHelpers.Render(2);
+            Player player = view.Player;
+            var loop = Part<ToggleButton>(player, "PART_LoopButton");
+
+            loop.Focus(NavigationMethod.Tab);
+            player.RevealFooter();
+            await Task.Delay(800);
+            HeadlessTestHelpers.Settle();
+            Assert.That(player.IsFooterRevealed, Is.True, "A control tabbed to should keep the bar in sight.");
+
+            // Focus from a click holds nothing, or the bar would stay after every click on it. A control focused already
+            // keeps how it got the focus, so the focus leaves first.
+            view.framePanel.Focus();
+            loop.Focus(NavigationMethod.Pointer);
+            Assert.That(loop.IsFocused, Is.True);
+            await HeadlessTestHelpers.WaitUntilAsync(() => !player.IsFooterRevealed, TimeSpan.FromSeconds(5),
+                "The bar should hide when a click gave the focus.");
+        }
+        finally
+        {
+            Player.FooterRevealDuration = saved;
+            editor.Player.SetFrameOnlyView(false);
+            window.Close();
+        }
+    }
+
+    [AvaloniaTest]
     public async Task A_click_plays_and_the_wheel_and_the_middle_button_only_look()
     {
         EditViewModel editor = await OpenEditor();

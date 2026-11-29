@@ -77,7 +77,15 @@ public partial class Player
 
     // A press holds the pointer, and the footer reports it gone until the release.
     private bool IsFooterInUse
-        => _revealHolds > 0 || _footerPressed || _footerHost?.IsPointerOver == true || PseudoClasses.Contains(EditingClass);
+        => _revealHolds > 0 || _footerPressed || _footerHost?.IsPointerOver == true || PseudoClasses.Contains(EditingClass)
+            || HasKeyboardFocusInFooter;
+
+    // A control the keyboard moved to in the footer keeps it shown, so that what Space would press stays in sight. One a
+    // click focused does not, or the footer would stay after every click on it until the frame took the focus.
+    private bool HasKeyboardFocusInFooter
+        => _footerHost?.IsKeyboardFocusWithin == true
+            && TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is StyledElement focused
+            && focused.Classes.Contains(":focus-visible");
 
     private void SetFooterRevealed(bool value)
     {
