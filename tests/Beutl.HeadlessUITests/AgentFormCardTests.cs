@@ -440,6 +440,11 @@ public sealed class AgentFormCardTests
         thirds.Slider.Value = 11;
         Assert.That(thirds.GetValue()!.GetValue<double>(), Is.EqualTo(9));
 
+        // A decimal Max that is a whole number of steps stays reachable despite floating-point error.
+        var tenths = new AgentFormNumberEditor(new AgentUiNumberField("mix", "Mix", 0, 0.3, Step: 0.1));
+        tenths.Slider.Value = 0.3;
+        Assert.That(tenths.GetValue()!.GetValue<double>(), Is.EqualTo(0.3));
+
         // The box shows the default rounded to hundredths, but an untouched box answers the exact default.
         var duration = new AgentFormDurationEditor(new AgentUiDurationField("hold", "Hold", Default: 2.345), services);
         Assert.That(duration.GetValue()!.GetValue<double>(), Is.EqualTo(2.345));

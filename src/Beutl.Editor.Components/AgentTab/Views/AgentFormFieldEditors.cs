@@ -400,9 +400,11 @@ internal sealed class AgentFormNumberEditor : AgentFormFieldEditor
         if (_field.Step is { } step)
         {
             // When the range is not a whole number of steps, the last grid point lies below Max; never round up past it.
+            // The tolerance keeps a decimal Max such as 0.3 = 3 × 0.1 reachable despite floating-point error.
+            double tolerance = step * 1e-9;
             double steps = Math.Round((value - _field.Min) / step);
-            if (_field.Min + steps * step > _field.Max)
-                steps = Math.Floor((_field.Max - _field.Min) / step);
+            if (_field.Min + steps * step > _field.Max + tolerance)
+                steps = Math.Floor((_field.Max - _field.Min + tolerance) / step);
             value = Math.Clamp(_field.Min + steps * step, _field.Min, _field.Max);
         }
         return Math.Clamp(Math.Round(value, _decimals), _field.Min, _field.Max);
