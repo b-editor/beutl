@@ -792,8 +792,8 @@ public class ProjectListTests
                 Assert.That(Texts(Entry(loaded)), Is.EqualTo(new[]
                 {
                     Strings.Open, Strings.ProjectList_CloseProject, EditorHostFallback.FileManagerMenuHeader,
-                    Strings.ProjectList_CopyPath, Strings.ProjectList_Remove,
-                }), "A loaded project can be closed, and is not offered for deletion.");
+                    Strings.ProjectList_CopyPath, Strings.ProjectList_Remove, Strings.DeleteFromDiskMenu,
+                }), "A loaded project can be closed, and deleted from disk too.");
                 Assert.That(Texts(Entry(notLoaded)), Is.EqualTo(new[]
                 {
                     Strings.Open, EditorHostFallback.FileManagerMenuHeader, Strings.ProjectList_CopyPath,
@@ -931,6 +931,90 @@ public class ProjectListTests
         }
         finally
         {
+            deletion.ConfirmAsync = savedConfirm;
+            window.Close();
+            view.DataContext = null;
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Delete_from_disk_closes_a_loaded_project_first_and_deletes_nothing_when_the_close_is_vetoed()
+    {
+        string background = await CreateClosedProjectAsync("delete-loaded-background");
+        string active = await CreateClosedProjectAsync("delete-loaded-active");
+        await SelectAsync(background);
+        await SelectAsync(active);
+        ProjectDiskDeletion deletion = TestShell.MainViewModel.ProjectDiskDeletion;
+        Func<FAContentDialog, Task<FAContentDialogResult>> savedConfirm = deletion.ConfirmAsync;
+        int confirmations = 0;
+        bool loadedWhenConfirmed = false;
+        deletion.ConfirmAsync = _ =>
+        {
+            confirmations++;
+            loadedWhenConfirmed = Registry.Sessions.Count == 2;
+            return Task.FromResult(FAContentDialogResult.Primary);
+        };
+        int vetoes = 0;
+        Func<ProjectService.ProjectCloseContext, CancellationToken, Task> veto = (context, _) =>
+        {
+            if (context.Kind != ProjectService.ProjectCloseKind.Close)
+                return Task.CompletedTask;
+            vetoes++;
+            throw new ProjectCloseAbortedException("Vetoed.");
+        };
+        var view = new ProjectListView { DataContext = List };
+        var window = new Window { Content = view, Width = 300, Height = 600 };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render();
+            ListBox list = view.FindControl<ListBox>("projectList")!;
+
+            // A vetoed close deletes nothing and keeps the entry and the project.
+            TestShell.Project.ClosingPreparing += veto;
+            OpenMenu(list, Entry(background), out FAMenuFlyout menu);
+            Invoke(menu, Strings.DeleteFromDiskMenu);
+            await HeadlessTestHelpers.WaitUntilAsync(() => vetoes > 0);
+            HeadlessTestHelpers.Settle(5);
+            TestShell.Project.ClosingPreparing -= veto;
+            Assert.Multiple(() =>
+            {
+                Assert.That(confirmations, Is.EqualTo(1));
+                Assert.That(loadedWhenConfirmed, Is.True, "It asks before closing anything.");
+                Assert.That(File.Exists(background), Is.True);
+                Assert.That(Registry.Find(background), Is.Not.Null);
+                Assert.That(Shown(), Is.EqualTo(new[] { active, background }));
+            });
+
+            // A project loaded in the background is closed, then deleted; the active one stays.
+            OpenMenu(list, Entry(background), out menu);
+            Invoke(menu, Strings.DeleteFromDiskMenu);
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => !File.Exists(background) && !Shown().Contains(background), TimeSpan.FromSeconds(20));
+            HeadlessTestHelpers.Settle();
+            Assert.Multiple(() =>
+            {
+                Assert.That(Registry.Find(background), Is.Null);
+                Assert.That(Registry.ActiveSession.Value!.IsAt(active), Is.True);
+            });
+
+            // The active project is closed too, which leaves the start screen.
+            OpenMenu(list, Entry(active), out menu);
+            Invoke(menu, Strings.DeleteFromDiskMenu);
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => !File.Exists(active) && !Shown().Contains(active), TimeSpan.FromSeconds(20));
+            HeadlessTestHelpers.Settle();
+            Assert.Multiple(() =>
+            {
+                Assert.That(Registry.Sessions, Is.Empty);
+                Assert.That(List.ShowsStartScreen.Value, Is.True);
+                Assert.That(confirmations, Is.EqualTo(3));
+            });
+        }
+        finally
+        {
+            TestShell.Project.ClosingPreparing -= veto;
             deletion.ConfirmAsync = savedConfirm;
             window.Close();
             view.DataContext = null;

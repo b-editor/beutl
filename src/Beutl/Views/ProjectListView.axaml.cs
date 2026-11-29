@@ -64,8 +64,8 @@ public partial class ProjectListView : UserControl
             {
                 // Closing keeps the entry, so it is only for a project that is loaded.
                 "close" => loaded,
-                // A loaded project would have to be closed first; the menu offers Close project for that.
-                "deleteFromDisk" => !item.IsRemoteOnly && !loaded,
+                // A loaded project is closed first, once the deletion is confirmed.
+                "deleteFromDisk" => !item.IsRemoteOnly,
                 _ => menuItem.IsVisible,
             };
         }
