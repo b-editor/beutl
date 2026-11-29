@@ -49,6 +49,7 @@ internal sealed partial class AgentThreadController : AgentBindable
     public bool CanConfigure => !_closed && !_configuring && !IsRunning;
     public bool CanSubmit => !_closed && !_configuring && !_project.Lifetime.IsCancellationRequested;
     public bool CanManageQueue => CanSubmit && !IsSteering;
+    public bool IsIdle => _active is null && _run is not { IsCompleted: false } && _queue.Count == 0 && !_configuring && !NeedsAttention;
     public AgentDiagnostic? Diagnostic { get; private set => Set(ref field, value); }
     public void UpdateTitle(string title) => _title = title;
 
@@ -389,6 +390,7 @@ internal sealed partial class AgentThreadController : AgentBindable
         _active = null;
         _run = null;
         PublishState();
+        _project.ReleaseIfIdle(ThreadId);
     }
 
     private AgentQueuedMessage? CompleteTurn(ActiveTurn turn, AgentTurnSummary? outcome, Exception? failure)

@@ -286,6 +286,39 @@ public sealed class AgentTabViewModelTests
     }
 
     [AvaloniaTest]
+    public async Task ReleasesAThreadControllerOnceNoTabShowsItAndItIsIdle()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        var sessions = workspace.ThreadSessions.ForProject(workspace.ProjectPath);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        workspace.Bridge.Script = async (request, ct) =>
+        {
+            if (request.Text == "Keep working")
+                await release.Task.WaitAsync(ct);
+        };
+        using var viewModel = workspace.CreateWorkspace(workspace.Editor);
+        await viewModel.InitializeAsync();
+        viewModel.Prompt = "First conversation";
+        await viewModel.SendAsync();
+        var first = viewModel.SelectedThread!;
+
+        await viewModel.NewThreadAsync();
+        Assert.That(sessions.Find(first.Id), Is.Null);
+        await viewModel.SelectThreadAsync(first);
+        Assert.That(viewModel.Timeline.OfType<AgentUserItem>().Single().Text, Is.EqualTo("First conversation"));
+
+        // A running turn keeps its controller until it ends, even with no tab showing it.
+        viewModel.Prompt = "Keep working";
+        Task run = viewModel.SendAsync();
+        await HeadlessTestHelpers.WaitUntilAsync(() => viewModel.IsRunning);
+        await viewModel.NewThreadAsync();
+        Assert.That(sessions.Find(first.Id), Is.Not.Null);
+        release.SetResult();
+        await run.WaitAsync(TimeSpan.FromSeconds(10));
+        await HeadlessTestHelpers.WaitUntilAsync(() => sessions.Find(first.Id) is null);
+    }
+
+    [AvaloniaTest]
     public async Task FiltersProjectThreadsAndKeepsTheSelectionWhenEditingAnotherConversation()
     {
         await using var workspace = new AgentTabTestWorkspace();
