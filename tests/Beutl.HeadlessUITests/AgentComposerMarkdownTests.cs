@@ -58,6 +58,35 @@ public sealed class AgentComposerMarkdownTests
     }
 
     [Test]
+    public void Setext_headings_reference_links_and_nested_emphasis_parse()
+    {
+        AgentMarkdownDocument setext = AgentMarkdownSyntax.ParseDocument("Title\n===\n");
+        Assert.That(setext.Styles[0] & AgentMarkdownStyle.Heading1, Is.Not.EqualTo(AgentMarkdownStyle.None));
+        Assert.That(setext.Styles[6] & AgentMarkdownStyle.InvisibleMarker, Is.Not.EqualTo(AgentMarkdownStyle.None));
+        Assert.That(setext.Blocks.Single().Kind, Is.EqualTo(AgentMarkdownBlockKind.Rule));
+
+        AgentMarkdownDocument dash = AgentMarkdownSyntax.ParseDocument("Title\n---\n");
+        Assert.That(dash.Styles[0] & AgentMarkdownStyle.Heading2, Is.Not.EqualTo(AgentMarkdownStyle.None));
+
+        AgentMarkdownDocument reference = AgentMarkdownSyntax.ParseDocument("[label][ref]\n");
+        Assert.That(reference.Styles[1] & AgentMarkdownStyle.Link, Is.Not.EqualTo(AgentMarkdownStyle.None));
+        Assert.That(reference.Styles[0] & AgentMarkdownStyle.InlineMarker, Is.Not.EqualTo(AgentMarkdownStyle.None));
+        Assert.That(reference.Styles[7] & AgentMarkdownStyle.InlineMarker, Is.Not.EqualTo(AgentMarkdownStyle.None));
+
+        AgentMarkdownDocument nested = AgentMarkdownSyntax.ParseDocument("**bold *italic***");
+        bool italic = nested.Styles[8..14].Any(style => (style & AgentMarkdownStyle.Italic) != 0);
+        Assert.That(italic, Is.True, "nested emphasis survives the three-star closing run");
+
+        AgentMarkdownDocument autolink = AgentMarkdownSyntax.ParseDocument("<https://example.com>");
+        Assert.That(autolink.Styles[1] & AgentMarkdownStyle.Link, Is.Not.EqualTo(AgentMarkdownStyle.None));
+        Assert.That(autolink.Styles[0] & AgentMarkdownStyle.InlineMarker, Is.Not.EqualTo(AgentMarkdownStyle.None));
+
+        AgentMarkdownDocument definition = AgentMarkdownSyntax.ParseDocument("[ref]: https://example.com\n");
+        Assert.That(definition.Styles[0] & AgentMarkdownStyle.ReferenceDefinition,
+            Is.Not.EqualTo(AgentMarkdownStyle.None));
+    }
+
+    [Test]
     public void Block_elements_are_recorded_for_the_block_layer()
     {
         const string text =
@@ -419,6 +448,186 @@ public sealed class AgentComposerMarkdownTests
     }
 
     [AvaloniaTest]
+    public async Task All_block_features_render_together()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        using var model = workspace.CreateWorkspace(workspace.Editor);
+        await model.InitializeAsync();
+        var view = new AgentTabView { DataContext = model };
+        Window window = AgentTabViewTests.CreateDockWindow(view, ThemeVariant.Dark, 390, 900);
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(4);
+            var prompt = Composer(view).FindControl<TextBox>("PromptBox")!;
+            prompt.MaxHeight = 640;
+            model.Prompt =
+                "Trim the opening\n" +
+                "================\n" +
+                "\n" +
+                "- first item with **a long phrase that wraps onto the next visual line**\n" +
+                "\n" +
+                "> quoted **note**\n" +
+                "\n" +
+                "| Setting | Value |\n" +
+                "| --- | --- |\n" +
+                "| Fade in | 2 seconds |\n" +
+                "\n" +
+                "![Opening frame](assets/opening.png)\n" +
+                "\n" +
+                "```csharp\n" +
+                "var x = 1;\n" +
+                "```\n";
+            HeadlessTestHelpers.Render(2);
+            Composer(view).FocusPrompt();
+            prompt.CaretIndex = prompt.Text!.Length;
+            HeadlessTestHelpers.Render(4);
+            HeadlessCapture.SaveIfRequested(view, "agent-composer-markdown", "all-blocks");
+        }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Images_show_an_alt_text_chip_with_an_image_icon()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        using var model = workspace.CreateWorkspace(workspace.Editor);
+        await model.InitializeAsync();
+        var (view, window) = Show(model);
+        try
+        {
+            var composer = Composer(view);
+            var prompt = composer.FindControl<TextBox>("PromptBox")!;
+            model.Prompt = "![Opening frame](assets/opening.png)\n";
+            HeadlessTestHelpers.Render(2);
+            composer.FocusPrompt();
+            prompt.CaretIndex = prompt.Text!.Length;
+            HeadlessTestHelpers.Render(4);
+
+            var presenter = Presenter(prompt);
+            AgentMarkdownBlock image = presenter.Blocks.Single(block => block.Kind == AgentMarkdownBlockKind.Image);
+            Assert.That(prompt.Text, Is.EqualTo("![Opening frame](assets/opening.png)\n"));
+            TextRun prefix = presenter.TextLayout.TextLines[0].TextRuns
+                .First(run => run.Text.Span.IndexOf("![".AsSpan()) >= 0);
+            Assert.That(prefix.Properties!.FontRenderingEmSize, Is.GreaterThan(1),
+                "the image gutter keeps its width for the icon");
+            Assert.That(prefix.Properties.ForegroundBrush, Is.Not.Null);
+            HeadlessCapture.SaveIfRequested(view, "agent-composer-markdown", "image-placeholder");
+        }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Tables_render_as_a_grid_when_the_caret_is_outside()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        using var model = workspace.CreateWorkspace(workspace.Editor);
+        await model.InitializeAsync();
+        var (view, window) = Show(model);
+        try
+        {
+            var composer = Composer(view);
+            var prompt = composer.FindControl<TextBox>("PromptBox")!;
+            prompt.MaxHeight = 300;
+            model.Prompt = "| Setting | Value |\n| --- | --- |\n| Fade in | 2 seconds |\n";
+            HeadlessTestHelpers.Render(2);
+            composer.FocusPrompt();
+            prompt.CaretIndex = prompt.Text!.Length;
+            HeadlessTestHelpers.Render(4);
+
+            var presenter = Presenter(prompt);
+            AgentMarkdownBlock table = presenter.Blocks.Single(block => block.Kind == AgentMarkdownBlockKind.Table);
+            Assert.That(table.Table!.Rows, Has.Count.EqualTo(3));
+            Assert.That(presenter.TextLayout.TextLines[0].TextRuns
+                .First(run => run.Text.Span.IndexOf("Setting".AsSpan()) >= 0).Properties!.FontRenderingEmSize,
+                Is.LessThan(1), "the raw table is hidden while the caret is outside it");
+            HeadlessCapture.SaveIfRequested(view, "agent-composer-markdown", "table-grid");
+
+            prompt.CaretIndex = table.Start + 2;
+            HeadlessTestHelpers.Render(3);
+            Assert.That(presenter.TextLayout.TextLines[0].TextRuns
+                .First(run => run.Text.Span.IndexOf("Setting".AsSpan()) >= 0).Properties!.FontRenderingEmSize,
+                Is.GreaterThan(1), "editing the table shows the raw Markdown");
+        }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Wrapped_list_lines_hang_under_their_content()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        using var model = workspace.CreateWorkspace(workspace.Editor);
+        await model.InitializeAsync();
+        var (view, window) = Show(model);
+        try
+        {
+            var composer = Composer(view);
+            var prompt = composer.FindControl<TextBox>("PromptBox")!;
+            model.Prompt = "- first item that is long enough to wrap onto another visual line in the composer\n";
+            HeadlessTestHelpers.Render(2);
+            composer.FocusPrompt();
+            prompt.CaretIndex = prompt.Text!.Length;
+            HeadlessTestHelpers.Render(4);
+
+            var presenter = Presenter(prompt);
+            Assert.That(presenter.TextLayout.TextLines.Count, Is.GreaterThan(1));
+            double firstX = FirstCharacterX(presenter.TextLayout.TextLines[0]);
+            double wrappedX = FirstCharacterX(presenter.TextLayout.TextLines[1]);
+            Assert.That(wrappedX, Is.GreaterThan(firstX + 6),
+                "the wrapped list line aligns under the content, not the bullet");
+            HeadlessCapture.SaveIfRequested(view, "agent-composer-markdown", "wrapped-list");
+        }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Code_lines_get_a_left_padding_inside_their_card()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        using var model = workspace.CreateWorkspace(workspace.Editor);
+        await model.InitializeAsync();
+        var (view, window) = Show(model);
+        try
+        {
+            var composer = Composer(view);
+            var prompt = composer.FindControl<TextBox>("PromptBox")!;
+            model.Prompt = "```csharp\nvar x = 1;\n```\n";
+            HeadlessTestHelpers.Render(2);
+            composer.FocusPrompt();
+            prompt.CaretIndex = prompt.Text!.Length;
+            HeadlessTestHelpers.Render(4);
+
+            var presenter = Presenter(prompt);
+            int codeLine = Enumerable.Range(0, presenter.TextLayout.TextLines.Count)
+                .First(i => presenter.TextLayout.TextLines[i].TextRuns.Any(run => run.Text.ToString() == "var x = 1;"));
+            Assert.That(FirstCharacterX(presenter.TextLayout.TextLines[codeLine]), Is.GreaterThanOrEqualTo(6),
+                "the code text keeps a left padding inside the card");
+            HeadlessCapture.SaveIfRequested(view, "agent-composer-markdown", "code-padding");
+        }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    [AvaloniaTest]
     public async Task Active_block_markers_show_without_duplicate_decorations()
     {
         await using var workspace = new AgentTabTestWorkspace();
@@ -528,6 +737,9 @@ public sealed class AgentComposerMarkdownTests
 
     private static AgentMarkdownTextPresenter Presenter(TextBox prompt)
         => prompt.GetVisualDescendants().OfType<AgentMarkdownTextPresenter>().Single();
+
+    private static double FirstCharacterX(TextLine line)
+        => line.GetDistanceFromCharacterHit(new CharacterHit(line.FirstTextSourceIndex, 0));
 
     private static double MarkerSize(TextPresenter presenter, string marker)
         => presenter.TextLayout.TextLines[0].TextRuns

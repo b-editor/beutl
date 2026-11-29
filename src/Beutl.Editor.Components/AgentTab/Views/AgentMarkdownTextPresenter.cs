@@ -33,6 +33,7 @@ internal sealed class AgentMarkdownTextPresenter : TextPresenter
     private TextRunCache? _runCache;
     private int _activeLineStart = -1;
     private int _activeLineEnd = -1;
+    private bool _caretInTable;
 
     public bool IsEditingActive
     {
@@ -43,6 +44,10 @@ internal sealed class AgentMarkdownTextPresenter : TextPresenter
     internal IReadOnlyList<AgentMarkdownBlock> Blocks { get; private set; } = Array.Empty<AgentMarkdownBlock>();
 
     internal bool IsCharacterOnActiveLine(int index) => index >= _activeLineStart && index < _activeLineEnd;
+
+    internal bool IsTableEditing(AgentMarkdownBlock block)
+        => block.Kind == AgentMarkdownBlockKind.Table
+            && CaretIndex >= block.Start && CaretIndex <= block.End;
 
     protected override Size MeasureOverride(Size availableSize)
     {
@@ -76,6 +81,7 @@ internal sealed class AgentMarkdownTextPresenter : TextPresenter
         }
 
         AgentMarkdownDocument document = AgentMarkdownSyntax.ParseDocument(text);
+        ApplyBlockSpacing(text, document);
         if (string.IsNullOrEmpty(PreeditText))
             return CreateStyledLayout(text, document, CaretIndex);
 
@@ -91,39 +97,248 @@ internal sealed class AgentMarkdownTextPresenter : TextPresenter
         Array.Fill(styles, AgentMarkdownStyle.Preedit, caret, preedit.Length);
 
         var blocks = MapBlocks(document.Blocks, caret, preedit.Length);
-        return CreateStyledLayout(combined, new AgentMarkdownDocument(styles, blocks), caret + preedit.Length);
+        var shifted = new AgentMarkdownDocument(styles, blocks);
+        ApplyBlockSpacing(combined, shifted);
+        return CreateStyledLayout(combined, shifted, caret + preedit.Length);
+    }
+
+    private const double CodeIndent = 8;
+
+    private static void ApplyBlockSpacing(string text, AgentMarkdownDocument document)
+    {
+        for (int i = 0; i < document.Blocks.Count; i++)
+        {
+            AgentMarkdownBlock block = document.Blocks[i];
+            if (block.Kind is not (AgentMarkdownBlockKind.Quote
+                or AgentMarkdownBlockKind.ListItem
+                or AgentMarkdownBlockKind.Rule))
+            {
+                continue;
+            }
+
+            if (block.End < text.Length && text[block.End] == '\n')
+            {
+                int nextStart = block.End + 1;
+                bool followedBySibling = i + 1 < document.Blocks.Count
+                    && document.Blocks[i + 1].Kind == block.Kind
+                    && GetSourceLineStart(text, document.Blocks[i + 1].Start) == nextStart;
+                if (!followedBySibling)
+                    document.Styles[block.End] |= AgentMarkdownStyle.BlockSpacing;
+            }
+        }
     }
 
     private TextLayout CreateStyledLayout(string text, AgentMarkdownDocument document, int caret)
     {
         Blocks = document.Blocks;
         (_activeLineStart, _activeLineEnd) = GetLineRange(text, caret);
+        _caretInTable = document.Blocks.Any(block => block.Kind == AgentMarkdownBlockKind.Table
+            && caret >= block.Start && caret <= block.End);
 
         var typeface = new Typeface(FontFamily, FontStyle, FontWeight, FontStretch, FontVariations);
-        List<ValueSpan<TextRunProperties>>? overrides = BuildOverrides(text, document.Styles, typeface);
+        var defaultProperties = new GenericTextRunProperties(
+            typeface, FontSize, foregroundBrush: Foreground, fontFeatures: FontFeatures);
+        var source = new AgentMarkdownTextSource(
+            text, BuildOverrides(text, document.Styles, typeface), defaultProperties);
 
         double maxWidth = _constraint.Width is > 0 and < double.PositiveInfinity
             ? _constraint.Width
             : double.PositiveInfinity;
+        TextRunCache cache = _runCache ??= new TextRunCache();
 
-        return new TextLayout(
-            text,
-            typeface,
-            FontSize,
-            Foreground,
-            TextAlignment,
-            TextWrapping,
-            null,
-            null,
-            FlowDirection,
-            maxWidth,
-            double.PositiveInfinity,
-            LineHeight,
-            LetterSpacing,
-            0,
-            FontFeatures,
-            overrides,
-            _runCache ??= new TextRunCache());
+        // TextLayout exposes only one ParagraphIndent for the whole paragraph, so the line indents
+        // are applied through a small state object: it is consumed once per visual line in order.
+        // A first pass with no indents learns how the text wraps; the second pass uses the indents
+        // and is repeated only when indentation changed the number of visual lines.
+        TextLayout? current = null;
+        double[] indents = [];
+        for (int pass = 0; pass < 4; pass++)
+        {
+            var paragraph = new AgentMarkdownParagraph(
+                defaultProperties, TextAlignment, TextWrapping, FlowDirection, LineHeight, LetterSpacing, indents);
+            var candidate = new TextLayout(
+                source, paragraph, null, maxWidth, double.PositiveInfinity, 0, cache);
+            double[] next = ComputeLineIndents(text, document.Blocks, candidate);
+
+            if (pass > 0 && next.AsSpan().SequenceEqual(indents) && candidate.TextLines.Count == indents.Length)
+            {
+                current?.Dispose();
+                return candidate;
+            }
+
+            current?.Dispose();
+            current = candidate;
+            indents = next;
+        }
+
+        return current!;
+    }
+
+    private static double[] ComputeLineIndents(
+        string text, IReadOnlyList<AgentMarkdownBlock> blocks, TextLayout layout)
+    {
+        var indents = new double[layout.TextLines.Count];
+        int previousLineStart = -1;
+
+        for (int i = 0; i < layout.TextLines.Count; i++)
+        {
+            TextLine line = layout.TextLines[i];
+            int sourceIndex = Math.Clamp(line.FirstTextSourceIndex, 0, text.Length);
+            int lineStart = GetSourceLineStart(text, sourceIndex);
+            int lineEnd = text.IndexOf('\n', lineStart);
+            if (lineEnd < 0)
+                lineEnd = text.Length;
+
+            bool code = false;
+            int contentStart = -1;
+            foreach (AgentMarkdownBlock block in blocks)
+            {
+                if (block.Kind == AgentMarkdownBlockKind.Code
+                    && lineStart >= block.Start && lineStart < block.End)
+                {
+                    code = true;
+                }
+                else if (block.Kind is AgentMarkdownBlockKind.Quote or AgentMarkdownBlockKind.ListItem
+                         && block.Start >= lineStart && block.Start <= lineEnd)
+                {
+                    contentStart = Math.Max(contentStart, block.MarkerEnd);
+                }
+            }
+
+            bool firstVisualLine = lineStart != previousLineStart;
+            if (code)
+                indents[i] = CodeIndent;
+            else if (!firstVisualLine && contentStart > 0)
+                indents[i] = MeasureMarkerWidth(text, layout, i, lineStart, contentStart);
+            else
+                indents[i] = 0;
+
+            previousLineStart = lineStart;
+        }
+
+        return indents;
+    }
+
+    private static double MeasureMarkerWidth(
+        string text, TextLayout layout, int lineIndex, int lineStart, int contentStart)
+    {
+        int firstLineIndex = lineIndex;
+        while (firstLineIndex > 0)
+        {
+            int previousStart = GetSourceLineStart(
+                text, layout.TextLines[firstLineIndex - 1].FirstTextSourceIndex);
+            if (previousStart != lineStart)
+                break;
+            firstLineIndex--;
+        }
+
+        TextLine line = layout.TextLines[firstLineIndex];
+        int lineEnd = line.FirstTextSourceIndex + line.Length;
+        int from = Math.Clamp(lineStart, line.FirstTextSourceIndex, lineEnd);
+        int to = Math.Clamp(contentStart, line.FirstTextSourceIndex, lineEnd);
+        double fromX = line.GetDistanceFromCharacterHit(new CharacterHit(from, 0));
+        double toX = line.GetDistanceFromCharacterHit(new CharacterHit(to, 0));
+        return Math.Max(0, toX - fromX);
+    }
+
+    private static int GetSourceLineStart(string text, int index)
+    {
+        int position = Math.Clamp(index, 0, text.Length);
+        return position == 0 ? 0 : text.LastIndexOf('\n', position - 1) + 1;
+    }
+
+    private sealed class AgentMarkdownParagraph : TextParagraphProperties
+    {
+        private readonly double[] _indents;
+        private readonly TextAlignment _textAlignment;
+        private readonly TextWrapping _textWrapping;
+        private readonly FlowDirection _flowDirection;
+        private readonly double _lineHeight;
+        private readonly double _letterSpacing;
+        private int _index;
+
+        public AgentMarkdownParagraph(
+            TextRunProperties defaultProperties,
+            TextAlignment textAlignment,
+            TextWrapping textWrapping,
+            FlowDirection flowDirection,
+            double lineHeight,
+            double letterSpacing,
+            double[] indents)
+        {
+            DefaultTextRunProperties = defaultProperties;
+            _textAlignment = textAlignment;
+            _textWrapping = textWrapping;
+            _flowDirection = flowDirection;
+            _lineHeight = lineHeight;
+            _letterSpacing = letterSpacing;
+            _indents = indents;
+        }
+
+        public override FlowDirection FlowDirection => _flowDirection;
+        public override TextAlignment TextAlignment => _textAlignment;
+        public override double LineHeight => _lineHeight;
+        public override bool FirstLineInParagraph => false;
+        public override TextRunProperties DefaultTextRunProperties { get; }
+        public override TextWrapping TextWrapping => _textWrapping;
+        public override double Indent => 0;
+        public override double LetterSpacing => _letterSpacing;
+
+        public override double ParagraphIndent
+            => _index < _indents.Length ? _indents[_index++] : 0;
+    }
+
+    private sealed class AgentMarkdownTextSource : ITextSource
+    {
+        private readonly string _text;
+        private readonly IReadOnlyList<ValueSpan<TextRunProperties>>? _spans;
+        private readonly TextRunProperties _defaultProperties;
+
+        public AgentMarkdownTextSource(
+            string text,
+            IReadOnlyList<ValueSpan<TextRunProperties>>? spans,
+            TextRunProperties defaultProperties)
+        {
+            _text = text;
+            _spans = spans;
+            _defaultProperties = defaultProperties;
+        }
+
+        public TextRun? GetTextRun(int textSourceIndex)
+        {
+            if (textSourceIndex < 0 || textSourceIndex >= _text.Length)
+                return null;
+
+            TextRunProperties properties = PropertiesAt(textSourceIndex);
+            int end = textSourceIndex;
+            while (end < _text.Length)
+            {
+                if (end > textSourceIndex && !ReferenceEquals(PropertiesAt(end), properties))
+                    break;
+
+                end++;
+                if (_text[end - 1] == '\n')
+                    break;
+            }
+
+            return new TextCharacters(_text.AsMemory(textSourceIndex, end - textSourceIndex), properties);
+        }
+
+        private TextRunProperties PropertiesAt(int index)
+        {
+            if (_spans is not null)
+            {
+                foreach (ValueSpan<TextRunProperties> span in _spans)
+                {
+                    if (index >= span.Start && index < span.Start + span.Length)
+                        return span.Value;
+                    if (span.Start > index)
+                        break;
+                }
+            }
+
+            return _defaultProperties;
+        }
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -196,12 +411,20 @@ internal sealed class AgentMarkdownTextPresenter : TextPresenter
                 markerEnd = ShiftEnd(markerEnd);
             }
 
+            AgentMarkdownTable? table = block.Table is { } sourceTable
+                ? new AgentMarkdownTable(sourceTable.Rows
+                    .Select(row => new AgentMarkdownTableRow(
+                        ShiftStart(row.Start), row.Cells, row.IsHeader, row.IsSeparator))
+                    .ToArray())
+                : null;
+
             mapped[i] = block with
             {
                 Start = ShiftStart(block.Start),
                 End = ShiftEnd(block.End),
                 MarkerStart = markerStart,
                 MarkerEnd = markerEnd,
+                Table = table,
             };
         }
         return mapped;
@@ -230,6 +453,7 @@ internal sealed class AgentMarkdownTextPresenter : TextPresenter
             bool marker = (style & AgentMarkdownStyle.Marker) != 0;
             bool reserved = (style & AgentMarkdownStyle.InvisibleMarker) != 0;
             bool inline = (style & AgentMarkdownStyle.InlineMarker) != 0;
+            bool tableText = (style & AgentMarkdownStyle.TableText) != 0;
             bool onActiveLine = i >= _activeLineStart && i < _activeLineEnd;
             bool lineOnlyMarkers = marker && !reserved && (style & AgentMarkdownStyle.FenceLine) == 0
                 && IsLineOnlyMarkers(text, styles, i);
@@ -250,7 +474,7 @@ internal sealed class AgentMarkdownTextPresenter : TextPresenter
             bool shown = marker && (inline
                 ? IsEditingActive && (lineOnlyMarkers || IsInlineMarkerRevealed(text, styles, i, j, CaretIndex))
                 : !IsEditingActive || !onActiveLine ? lineOnlyMarkers : true);
-            bool hide = marker && !shown && !reserved;
+            bool hide = (marker && !shown && !reserved) || (tableText && !_caretInTable);
             bool invisible = reserved && !shown;
             if (style == AgentMarkdownStyle.None && !selected)
             {
@@ -292,6 +516,7 @@ internal sealed class AgentMarkdownTextPresenter : TextPresenter
         bool quote = (style & AgentMarkdownStyle.Quote) != 0;
         bool rule = (style & (AgentMarkdownStyle.Rule | AgentMarkdownStyle.ListMarker)) != 0;
         bool preedit = (style & AgentMarkdownStyle.Preedit) != 0;
+        bool spacing = (style & AgentMarkdownStyle.BlockSpacing) != 0;
 
         FontFamily family = code ? s_codeFontFamily : typeface.FontFamily;
         FontStyle fontStyle = (style & AgentMarkdownStyle.Italic) != 0 ? FontStyle.Italic : typeface.Style;
@@ -345,12 +570,23 @@ internal sealed class AgentMarkdownTextPresenter : TextPresenter
             brush = selectionForeground;
         }
 
+        if (spacing)
+        {
+            // The newline after a block is invisible; a larger run gives the line extra descent
+            // and the following block breathing room without changing the source text.
+            size = FontSize + 6;
+            brush = Brushes.Transparent;
+            background = null;
+            decorations = null;
+        }
+
         return new GenericTextRunProperties(
             new Typeface(family, fontStyle, weight, typeface.Stretch, typeface.FontVariations),
             size,
             decorations,
             brush,
             background,
+            baselineAlignment: spacing ? BaselineAlignment.Top : BaselineAlignment.Baseline,
             fontFeatures: FontFeatures);
     }
 

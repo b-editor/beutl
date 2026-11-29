@@ -89,6 +89,12 @@ internal sealed class AgentMarkdownBlockLayer : Control
                 case AgentMarkdownBlockKind.Rule:
                     DrawRule(context, presenter, layout, lineTops, origin, width, block, dividerPen);
                     break;
+                case AgentMarkdownBlockKind.Table:
+                    DrawTable(context, presenter, layout, lineTops, origin, width, block, codeFill, stroke, dividerPen);
+                    break;
+                case AgentMarkdownBlockKind.Image:
+                    DrawImagePlaceholder(context, presenter, layout, lineTops, origin, block, secondary, stroke);
+                    break;
             }
         }
     }
@@ -112,8 +118,9 @@ internal sealed class AgentMarkdownBlockLayer : Control
         if (bottom <= top)
             return;
 
-        // Extend a little into the composer padding so glyphs are not glued to the card edge.
-        var rect = new Rect(origin.X - 4, top, width + 8, bottom - top);
+        // Code text is indented by the presenter, so the card can start at the text origin and the
+        // glyphs keep a real left padding.
+        var rect = new Rect(origin.X, top, width, bottom - top);
         context.DrawRectangle(fill, pen, rect, 6, 6, default);
 
         bool openingFenceIsActive = presenter.IsEditingActive && presenter.IsCharacterOnActiveLine(block.Start);
@@ -125,7 +132,7 @@ internal sealed class AgentMarkdownBlockLayer : Control
                 10,
                 secondary,
                 maxWidth: Math.Max(0, width - 12));
-            label.Draw(context, new Point(origin.X + 4, top + 1));
+            label.Draw(context, new Point(origin.X + 8, top + 1));
         }
     }
 
@@ -175,6 +182,117 @@ internal sealed class AgentMarkdownBlockLayer : Control
         double centerX = origin.X + (marker.Width > 0 ? marker.X + marker.Width / 2 : 3);
         double centerY = origin.Y + (lineTops[line] + lineTops[line + 1]) / 2;
         context.DrawEllipse(brush, null, new Point(centerX, centerY), 2.2, 2.2);
+    }
+
+    private static void DrawImagePlaceholder(
+        DrawingContext context,
+        AgentMarkdownTextPresenter presenter,
+        TextLayout layout,
+        double[] lineTops,
+        Point origin,
+        AgentMarkdownBlock block,
+        IBrush secondary,
+        IBrush stroke)
+    {
+        if (presenter.IsEditingActive
+            && presenter.CaretIndex >= block.Start && presenter.CaretIndex <= block.End)
+        {
+            return;
+        }
+
+        int line = LineIndexFor(layout, block.MarkerStart);
+        Rect marker = MarkerRect(layout, block.MarkerStart, Math.Max(1, block.MarkerEnd - block.MarkerStart));
+        double x = origin.X + (marker.Width > 0 ? marker.X + 1 : 1);
+        double top = origin.Y + lineTops[line] + 2;
+        double height = Math.Min(11, lineTops[line + 1] - lineTops[line] - 3);
+        if (height <= 2)
+            return;
+
+        var rect = new Rect(x, top, 11, height);
+        context.DrawRectangle(null, new Pen(stroke, 1), rect, 2, 2, default);
+        context.DrawEllipse(secondary, null, new Point(x + 3, top + 3), 1.4, 1.4);
+        context.DrawLine(new Pen(secondary, 1),
+            new Point(x + 2, top + height - 2.5),
+            new Point(x + 5, top + height - 5));
+        context.DrawLine(new Pen(secondary, 1),
+            new Point(x + 5, top + height - 5),
+            new Point(x + 9, top + height - 2.5));
+    }
+
+    private static void DrawTable(
+        DrawingContext context,
+        AgentMarkdownTextPresenter presenter,
+        TextLayout layout,
+        double[] lineTops,
+        Point origin,
+        double width,
+        AgentMarkdownBlock block,
+        IBrush fill,
+        IBrush stroke,
+        IPen dividerPen)
+    {
+        if (block.Table is not { Rows.Count: > 0 } table || presenter.IsTableEditing(block))
+            return;
+
+        int first = LineIndexFor(layout, block.Start);
+        int last = LineIndexFor(layout, Math.Max(block.Start, block.End - 1));
+        double top = origin.Y + lineTops[first];
+        double bottom = origin.Y + lineTops[last + 1];
+        if (bottom <= top)
+            return;
+
+        int columns = Math.Max(1, table.Rows.Max(row => row.Cells.Count));
+        double tableWidth = width;
+        double columnWidth = tableWidth / columns;
+        var tableRect = new Rect(origin.X, top, tableWidth, bottom - top);
+        context.DrawRectangle(fill, new Pen(stroke, 1), tableRect, 4, 4, default);
+
+        for (int rowIndex = 0; rowIndex < table.Rows.Count; rowIndex++)
+        {
+            AgentMarkdownTableRow row = table.Rows[rowIndex];
+            int line = LineIndexFor(layout, row.Start);
+            double rowTop = origin.Y + lineTops[line];
+            double rowBottom = origin.Y + lineTops[line + 1];
+
+            if (row.IsSeparator)
+            {
+                double y = rowTop + (rowBottom - rowTop) / 2;
+                context.DrawLine(dividerPen, new Point(origin.X + 1, y), new Point(origin.X + tableWidth - 1, y));
+                continue;
+            }
+
+            var typeface = new Typeface(
+                presenter.FontFamily, FontStyle.Normal,
+                row.IsHeader ? FontWeight.SemiBold : FontWeight.Normal);
+            for (int column = 0; column < row.Cells.Count && column < columns; column++)
+            {
+                string cell = row.Cells[column];
+                if (cell.Length == 0)
+                    continue;
+
+                var cellLayout = new TextLayout(
+                    cell,
+                    typeface,
+                    12,
+                    presenter.Foreground,
+                    maxWidth: Math.Max(0, columnWidth - 8),
+                    textWrapping: TextWrapping.NoWrap,
+                    textTrimming: TextTrimming.CharacterEllipsis);
+                cellLayout.Draw(context, new Point(origin.X + column * columnWidth + 4, rowTop + 1));
+            }
+
+            if (rowIndex + 1 < table.Rows.Count)
+            {
+                double y = rowBottom;
+                context.DrawLine(dividerPen, new Point(origin.X + 1, y), new Point(origin.X + tableWidth - 1, y));
+            }
+        }
+
+        for (int column = 1; column < columns; column++)
+        {
+            double x = origin.X + column * columnWidth;
+            context.DrawLine(dividerPen, new Point(x, top + 1), new Point(x, bottom - 1));
+        }
     }
 
     private static void DrawRule(

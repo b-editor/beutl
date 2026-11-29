@@ -34,6 +34,10 @@ internal enum AgentMarkdownStyle : uint
     InvisibleMarker = 1 << 18,
     // Inline syntax is shown only around the caret so a one-line prompt still reads as formatted.
     InlineMarker = 1 << 19,
+    BlockSpacing = 1 << 20,
+    ReferenceDefinition = 1 << 21,
+    TableText = 1 << 22,
+    Image = 1 << 23,
 }
 
 internal enum AgentMarkdownBlockKind
@@ -42,6 +46,31 @@ internal enum AgentMarkdownBlockKind
     Quote,
     ListItem,
     Rule,
+    Table,
+    Image,
+}
+
+internal sealed class AgentMarkdownTable
+{
+    public AgentMarkdownTable(IReadOnlyList<AgentMarkdownTableRow> rows) => Rows = rows;
+
+    public IReadOnlyList<AgentMarkdownTableRow> Rows { get; }
+}
+
+internal sealed class AgentMarkdownTableRow
+{
+    public AgentMarkdownTableRow(int start, IReadOnlyList<string> cells, bool isHeader, bool isSeparator)
+    {
+        Start = start;
+        Cells = cells;
+        IsHeader = isHeader;
+        IsSeparator = isSeparator;
+    }
+
+    public int Start { get; }
+    public IReadOnlyList<string> Cells { get; }
+    public bool IsHeader { get; }
+    public bool IsSeparator { get; }
 }
 
 internal readonly record struct AgentMarkdownBlock(
@@ -50,7 +79,8 @@ internal readonly record struct AgentMarkdownBlock(
     int End,
     int MarkerStart,
     int MarkerEnd,
-    string? Label = null)
+    string? Label = null,
+    AgentMarkdownTable? Table = null)
 {
     public int MarkerLength => MarkerEnd - MarkerStart;
 }
@@ -72,6 +102,9 @@ internal static class AgentMarkdownSyntax
         int fenceLength = 0;
         int fenceStart = 0;
         string? fenceLabel = null;
+        bool previousCanBeSetext = false;
+        int previousContentStart = 0;
+        int previousContentEnd = 0;
 
         int position = 0;
         while (position < text.Length)
@@ -86,6 +119,7 @@ internal static class AgentMarkdownSyntax
 
             if (inFence)
             {
+                previousCanBeSetext = false;
                 if (IsFenceLine(text, position, contentEnd, fenceChar, fenceLength))
                 {
                     Mark(styles, position, Math.Min(lineEnd + 1, text.Length) - position,
@@ -107,6 +141,7 @@ internal static class AgentMarkdownSyntax
             else if (TryFenceStart(text, position, contentEnd, out char startChar, out int startLength)
                      && HasFenceClose(text, lineEnd + 1, startChar, startLength))
             {
+                previousCanBeSetext = false;
                 Mark(styles, position, Math.Min(lineEnd + 1, text.Length) - position,
                     AgentMarkdownStyle.FenceLine | AgentMarkdownStyle.Marker);
                 inFence = true;
@@ -117,31 +152,77 @@ internal static class AgentMarkdownSyntax
             }
             else
             {
-                ParseBlock(text, position, contentEnd, styles, blocks);
+                int contentStart = SkipIndent(text, position, contentEnd);
+                if (TryParseTable(text, position, contentEnd, lineEnd, styles, blocks, out int tableEnd))
+                {
+                    previousCanBeSetext = false;
+                    position = tableEnd;
+                    continue;
+                }
+                if (previousCanBeSetext
+                    && TrySetextLevel(text, contentStart, contentEnd, out int level))
+                {
+                    Mark(styles, previousContentStart, previousContentEnd - previousContentStart,
+                        HeadingFor(level));
+                    Mark(styles, contentStart, contentEnd - contentStart,
+                        AgentMarkdownStyle.Rule | AgentMarkdownStyle.Marker | AgentMarkdownStyle.InvisibleMarker);
+                    blocks.Add(new AgentMarkdownBlock(
+                        AgentMarkdownBlockKind.Rule, contentStart, contentEnd, contentStart, contentEnd));
+                    previousCanBeSetext = false;
+                }
+                else
+                {
+                    previousCanBeSetext = ParseBlock(text, position, contentEnd, styles, blocks);
+                    previousContentStart = contentStart;
+                    previousContentEnd = contentEnd;
+                }
             }
 
             position = lineEnd + 1;
         }
 
+        AddImageBlocks(styles, blocks);
+        blocks.Sort((left, right) => left.Start.CompareTo(right.Start));
         return new AgentMarkdownDocument(styles, blocks);
     }
 
-    private static void ParseBlock(
+    private static void AddImageBlocks(AgentMarkdownStyle[] styles, List<AgentMarkdownBlock> blocks)
+    {
+        int i = 0;
+        while (i < styles.Length)
+        {
+            if ((styles[i] & AgentMarkdownStyle.Image) == 0)
+            {
+                i++;
+                continue;
+            }
+
+            int start = i;
+            while (i < styles.Length && (styles[i] & AgentMarkdownStyle.Image) != 0)
+                i++;
+
+            int markerStart = start;
+            while (markerStart > 0 && (styles[markerStart - 1] & AgentMarkdownStyle.InvisibleMarker) != 0)
+                markerStart--;
+
+            blocks.Add(new AgentMarkdownBlock(
+                AgentMarkdownBlockKind.Image, start, i, markerStart, start));
+        }
+    }
+
+    private static bool ParseBlock(
         string text, int start, int end, AgentMarkdownStyle[] styles, List<AgentMarkdownBlock> blocks)
     {
-        if (start >= end)
-            return;
-
-        int contentStart = start;
-        int indent = 0;
-        while (contentStart < end && indent < 3 && text[contentStart] == ' ')
-        {
-            contentStart++;
-            indent++;
-        }
-
+        int contentStart = SkipIndent(text, start, end);
         if (contentStart >= end)
-            return;
+            return false;
+
+        if (IsReferenceDefinition(text, contentStart, end))
+        {
+            Mark(styles, contentStart, end - contentStart,
+                AgentMarkdownStyle.ReferenceDefinition | AgentMarkdownStyle.Marker | AgentMarkdownStyle.InvisibleMarker);
+            return false;
+        }
 
         if (IsRule(text, contentStart, end))
         {
@@ -149,12 +230,13 @@ internal static class AgentMarkdownSyntax
                 AgentMarkdownStyle.Rule | AgentMarkdownStyle.Marker | AgentMarkdownStyle.InvisibleMarker);
             blocks.Add(new AgentMarkdownBlock(
                 AgentMarkdownBlockKind.Rule, contentStart, end, contentStart, end));
-            return;
+            return false;
         }
 
         int quoteStart = contentStart;
         contentStart = SkipBlockQuote(text, contentStart, end);
-        if (contentStart > quoteStart)
+        bool quote = contentStart > quoteStart;
+        if (quote)
         {
             Mark(styles, quoteStart, contentStart - quoteStart,
                 AgentMarkdownStyle.Quote | AgentMarkdownStyle.Marker | AgentMarkdownStyle.InvisibleMarker);
@@ -178,7 +260,7 @@ internal static class AgentMarkdownSyntax
                 Mark(styles, contentStart, content - contentStart, AgentMarkdownStyle.Marker);
                 Mark(styles, content, end - content, HeadingFor(hashes));
                 ParseInline(text, content, end, AgentMarkdownStyle.None, styles);
-                return;
+                return false;
             }
         }
 
@@ -193,10 +275,188 @@ internal static class AgentMarkdownSyntax
                 AgentMarkdownBlockKind.ListItem, contentStart, end, contentStart, listContent,
                 text[contentStart..listContent].TrimEnd()));
             ParseInline(text, listContent, end, AgentMarkdownStyle.None, styles);
-            return;
+            return false;
         }
 
         ParseInline(text, contentStart, end, AgentMarkdownStyle.None, styles);
+        return !quote;
+    }
+
+    private static bool TryParseTable(
+        string text, int headerStart, int headerEnd, int lineEnd,
+        AgentMarkdownStyle[] styles, List<AgentMarkdownBlock> blocks, out int tableEnd)
+    {
+        tableEnd = 0;
+        if (headerEnd <= headerStart || !text.AsSpan(headerStart, headerEnd - headerStart).Contains('|'))
+            return false;
+
+        int separatorStart = lineEnd + 1;
+        if (separatorStart >= text.Length)
+            return false;
+
+        int separatorEnd = text.IndexOf('\n', separatorStart);
+        if (separatorEnd < 0)
+            separatorEnd = text.Length;
+        if (separatorEnd > separatorStart && text[separatorEnd - 1] == '\r')
+            separatorEnd--;
+
+        if (!text.AsSpan(separatorStart, separatorEnd - separatorStart).Contains('|'))
+            return false;
+
+        IReadOnlyList<string>? separatorCells = SplitTableRow(text, separatorStart, separatorEnd);
+        if (separatorCells is null || separatorCells.Count == 0
+            || separatorCells.Any(cell => !IsTableSeparator(cell)))
+        {
+            return false;
+        }
+
+        IReadOnlyList<string>? headerCells = SplitTableRow(text, headerStart, headerEnd);
+        if (headerCells is null || headerCells.Count != separatorCells.Count)
+            return false;
+
+        var rows = new List<AgentMarkdownTableRow>
+        {
+            new(headerStart, headerCells, isHeader: true, isSeparator: false),
+            new(separatorStart, separatorCells, isHeader: false, isSeparator: true),
+        };
+        Mark(styles, headerStart, Math.Min(separatorEnd + 1, text.Length) - headerStart, AgentMarkdownStyle.TableText);
+
+        int position = separatorEnd + 1;
+        int lastEnd = separatorEnd;
+        while (position < text.Length)
+        {
+            int rowEnd = text.IndexOf('\n', position);
+            if (rowEnd < 0)
+                rowEnd = text.Length;
+            int contentEnd = rowEnd > position && text[rowEnd - 1] == '\r' ? rowEnd - 1 : rowEnd;
+            if (!text.AsSpan(position, contentEnd - position).Contains('|'))
+                break;
+
+            IReadOnlyList<string>? cells = SplitTableRow(text, position, contentEnd);
+            if (cells is null || cells.Count == 0)
+                break;
+
+            rows.Add(new AgentMarkdownTableRow(position, cells, isHeader: false, isSeparator: false));
+            Mark(styles, position, Math.Min(rowEnd + 1, text.Length) - position, AgentMarkdownStyle.TableText);
+            lastEnd = rowEnd;
+            position = rowEnd + 1;
+        }
+
+        blocks.Add(new AgentMarkdownBlock(
+            AgentMarkdownBlockKind.Table,
+            headerStart,
+            Math.Min(lastEnd, text.Length),
+            headerStart,
+            headerEnd,
+            Table: new AgentMarkdownTable(rows)));
+        tableEnd = position;
+        return true;
+    }
+
+    private static IReadOnlyList<string>? SplitTableRow(string text, int start, int end)
+    {
+        if (end <= start)
+            return null;
+
+        var cells = new List<string>();
+        int cellStart = start;
+        int i = start;
+        if (text[i] == '|')
+        {
+            cellStart = ++i;
+        }
+
+        while (i <= end)
+        {
+            if (i == end || text[i] == '|')
+            {
+                string cell = text[cellStart..i].Trim();
+                if (i == end && cell.Length == 0 && cells.Count > 0)
+                    break;
+                cells.Add(cell);
+                cellStart = i + 1;
+            }
+            else if (text[i] == '\\')
+            {
+                i++;
+            }
+            i++;
+        }
+
+        return cells.Count == 0 ? null : cells;
+    }
+
+    private static bool IsTableSeparator(string cell)
+    {
+        if (cell.Length == 0)
+            return false;
+
+        int start = 0;
+        int end = cell.Length;
+        if (cell[start] == ':')
+            start++;
+        if (end > start && cell[end - 1] == ':')
+            end--;
+        if (end <= start)
+            return false;
+
+        for (int i = start; i < end; i++)
+        {
+            if (cell[i] != '-')
+                return false;
+        }
+        return true;
+    }
+
+    private static int SkipIndent(string text, int start, int end)
+    {
+        int position = start;
+        int indent = 0;
+        while (position < end && indent < 3 && text[position] == ' ')
+        {
+            position++;
+            indent++;
+        }
+        return position;
+    }
+
+    private static bool TrySetextLevel(string text, int start, int end, out int level)
+    {
+        level = 0;
+        if (start >= end)
+            return false;
+
+        char kind = text[start];
+        if (kind is not ('=' or '-'))
+            return false;
+
+        int i = start;
+        while (i < end && text[i] == kind)
+            i++;
+        while (i < end && text[i] is ' ' or '\t')
+            i++;
+        if (i != end)
+            return false;
+
+        level = kind == '=' ? 1 : 2;
+        return true;
+    }
+
+    private static bool IsReferenceDefinition(string text, int start, int end)
+    {
+        if (start >= end || text[start] != '[')
+            return false;
+
+        int close = FindUnescaped(text, start + 1, end, ']');
+        if (close < 0 || close + 1 >= end || text[close + 1] != ':')
+            return false;
+
+        for (int i = close + 2; i < end; i++)
+        {
+            if (text[i] is not (' ' or '\t'))
+                return true;
+        }
+        return false;
     }
 
     private static AgentMarkdownStyle HeadingFor(int level)
@@ -377,6 +637,19 @@ internal static class AgentMarkdownSyntax
                 continue;
             }
 
+            if (c == '<')
+            {
+                int close = FindUnescaped(text, i + 1, end, '>');
+                if (close > i + 1 && IsAutolink(text[(i + 1)..close]))
+                {
+                    Mark(styles, i, 1, AgentMarkdownStyle.Marker | AgentMarkdownStyle.InlineMarker);
+                    Mark(styles, i + 1, close - (i + 1), inherited | AgentMarkdownStyle.Link);
+                    Mark(styles, close, 1, AgentMarkdownStyle.Marker | AgentMarkdownStyle.InlineMarker);
+                    i = close + 1;
+                    continue;
+                }
+            }
+
             if (c == '[' || (c == '!' && i + 1 < end && text[i + 1] == '['))
             {
                 if (TryLink(text, i, end, c == '!', inherited, styles, out int next))
@@ -408,7 +681,11 @@ internal static class AgentMarkdownSyntax
         }
         if (close < 0)
             return false;
-        if (delimiter == '_' && close + run < end && char.IsLetterOrDigit(text[close + run]))
+
+        int closeRun = CountRun(text, close, end, delimiter);
+        int extra = Math.Max(0, closeRun - run);
+        int contentEnd = close + extra;
+        if (delimiter == '_' && close + closeRun < end && char.IsLetterOrDigit(text[close + closeRun]))
             return false;
 
         AgentMarkdownStyle emphasis = run switch
@@ -419,10 +696,10 @@ internal static class AgentMarkdownSyntax
         };
 
         Mark(styles, start, run, AgentMarkdownStyle.Marker | AgentMarkdownStyle.InlineMarker);
-        Mark(styles, contentStart, close - contentStart, inherited | emphasis);
-        ParseInline(text, contentStart, close, inherited | emphasis, styles);
-        Mark(styles, close, run, AgentMarkdownStyle.Marker | AgentMarkdownStyle.InlineMarker);
-        next = close + run;
+        Mark(styles, contentStart, contentEnd - contentStart, inherited | emphasis);
+        ParseInline(text, contentStart, contentEnd, inherited | emphasis, styles);
+        Mark(styles, close + extra, run, AgentMarkdownStyle.Marker | AgentMarkdownStyle.InlineMarker);
+        next = close + closeRun;
         return true;
     }
 
@@ -434,7 +711,29 @@ internal static class AgentMarkdownSyntax
         int labelStart = bracket + 1;
 
         int closeBracket = FindUnescaped(text, labelStart, end, ']');
-        if (closeBracket < 0 || closeBracket + 1 >= end || text[closeBracket + 1] != '(')
+        if (closeBracket < 0)
+            return false;
+
+        if (closeBracket + 1 < end && text[closeBracket + 1] == '[')
+        {
+            int referenceClose = FindUnescaped(text, closeBracket + 2, end, ']');
+            if (referenceClose < 0)
+                return false;
+
+            Mark(styles, start, labelStart - start, image
+                ? AgentMarkdownStyle.Marker | AgentMarkdownStyle.InlineMarker | AgentMarkdownStyle.InvisibleMarker
+                : AgentMarkdownStyle.Marker | AgentMarkdownStyle.InlineMarker);
+            Mark(styles, labelStart, closeBracket - labelStart,
+                AgentMarkdownStyle.Link | (image ? AgentMarkdownStyle.Image : AgentMarkdownStyle.None));
+            ParseInline(text, labelStart, closeBracket,
+                inherited | AgentMarkdownStyle.Link | (image ? AgentMarkdownStyle.Image : AgentMarkdownStyle.None), styles);
+            Mark(styles, closeBracket, referenceClose + 1 - closeBracket,
+                AgentMarkdownStyle.Marker | AgentMarkdownStyle.InlineMarker);
+            next = referenceClose + 1;
+            return true;
+        }
+
+        if (closeBracket + 1 >= end || text[closeBracket + 1] != '(')
             return false;
 
         int closeParen = FindUnescaped(text, closeBracket + 2, end, ')');
@@ -445,14 +744,22 @@ internal static class AgentMarkdownSyntax
         if (destination.Contains('\n', StringComparison.Ordinal))
             return false;
 
-        Mark(styles, start, labelStart - start, AgentMarkdownStyle.Marker | AgentMarkdownStyle.InlineMarker);
+        Mark(styles, start, labelStart - start, image
+            ? AgentMarkdownStyle.Marker | AgentMarkdownStyle.InlineMarker | AgentMarkdownStyle.InvisibleMarker
+            : AgentMarkdownStyle.Marker | AgentMarkdownStyle.InlineMarker);
         Mark(styles, closeBracket, closeParen + 1 - closeBracket,
             AgentMarkdownStyle.Marker | AgentMarkdownStyle.InlineMarker);
-        Mark(styles, labelStart, closeBracket - labelStart, AgentMarkdownStyle.Link);
-        ParseInline(text, labelStart, closeBracket, inherited | AgentMarkdownStyle.Link, styles);
+        Mark(styles, labelStart, closeBracket - labelStart,
+            AgentMarkdownStyle.Link | (image ? AgentMarkdownStyle.Image : AgentMarkdownStyle.None));
+        ParseInline(text, labelStart, closeBracket,
+            inherited | AgentMarkdownStyle.Link | (image ? AgentMarkdownStyle.Image : AgentMarkdownStyle.None), styles);
         next = closeParen + 1;
         return true;
     }
+
+    private static bool IsAutolink(string value)
+        => Uri.TryCreate(value, UriKind.Absolute, out Uri? uri)
+            && uri.Scheme is "http" or "https" or "mailto";
 
     private static int FindUnescaped(string text, int start, int end, char target)
     {
