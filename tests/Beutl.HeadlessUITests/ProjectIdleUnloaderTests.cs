@@ -497,7 +497,8 @@ public sealed class ProjectIdleUnloaderTests
     }
 
     // An unload never asks the user anything: when the project cannot be saved for its close snapshot, the unload
-    // gives up and keeps the project loaded and tracked, and the failure is shown once (#4845).
+    // gives up and keeps the project loaded and tracked, and the failure is shown once; a retry that fails for another
+    // reason is shown again (#4845).
     [AvaloniaTest]
     public async Task An_unload_whose_close_snapshot_cannot_be_saved_keeps_the_project_without_prompting()
     {
@@ -525,12 +526,13 @@ public sealed class ProjectIdleUnloaderTests
         using var notifications = new NotificationCapture(TestShell.Notifications);
         using var unloader = CreateUnloader(new EditorConfig());
         int attempts = 0;
+        string reason = "Injected close-snapshot save failure.";
         using (StorageWriteTransaction.InjectFaultsForTesting((step, path) =>
                {
                    if (step == StorageWriteStep.Replace && path == trackedFile)
                    {
                        Interlocked.Increment(ref attempts);
-                       throw new IOException("Injected close-snapshot save failure.");
+                       throw new IOException(reason);
                    }
                }))
         {
@@ -546,6 +548,11 @@ public sealed class ProjectIdleUnloaderTests
             await SweepAsync(unloader, Due(activity.LastIdleSince, s_timeout));
             Assert.That((prompts, attempts, notifications.All.Count), Is.EqualTo((0, 2, 1)),
                 "Work ran, so the unload is tried again, and the same failure is not shown again.");
+
+            reason = "Another injected close-snapshot save failure.";
+            activity.Begin(SessionActivityKind.Output).Dispose();
+            await SweepAsync(unloader, Due(activity.LastIdleSince, s_timeout));
+            Assert.That((prompts, attempts, notifications.All.Count), Is.EqualTo((0, 3, 2)), "A new reason is shown.");
         }
 
         Assert.Multiple(() =>

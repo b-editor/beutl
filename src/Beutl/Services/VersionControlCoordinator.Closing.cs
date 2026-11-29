@@ -110,7 +110,8 @@ internal partial class VersionControlCoordinator
         }
     }
 
-    // What an automatic close reports when the project could not be saved for its close snapshot.
+    // What an automatic close reports when the project could not be saved for its close snapshot, followed by the
+    // exception when the save threw one.
     internal const string CloseSnapshotSaveFailure = "The project could not be saved for the close snapshot.";
 
     // The close snapshot runs from ClosingFinalizing, by which point the editor host has disposed
@@ -131,14 +132,19 @@ internal partial class VersionControlCoordinator
         // come back to. Declining aborts the close and keeps the edits.
         using IProjectFileWriteLease closeWrite =
             await Workspace.BeginProjectFileWriteAsync(cancellationToken);
-        if (!await TrySaveOpenProjectAsync(project, cancellationToken))
+        Exception? saveError = null;
+        if (!await TrySaveOpenProjectAsync(project, cancellationToken, ex => saveError = ex))
         {
             // A close no user asked for asks nothing: it keeps the project loaded with its edits, still tracked, as a
             // declined close does, and leaves showing the failure to the one that started it (#4845).
             if (close.Context.ReportAutomaticCloseFailure is { } report)
             {
                 _logger.LogInformation("Aborted an automatic close: the project could not be saved for the close snapshot.");
-                if (report(CloseSnapshotSaveFailure))
+                // Names the cause, so a retry that fails for another reason is shown again.
+                string reason = saveError is null
+                    ? CloseSnapshotSaveFailure
+                    : $"{CloseSnapshotSaveFailure} {saveError.GetType().FullName}: {saveError.Message}";
+                if (report(reason))
                 {
                     PublishNotification(() =>
                         _notifications.ShowWarning(
