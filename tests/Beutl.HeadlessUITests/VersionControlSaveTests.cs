@@ -1413,6 +1413,49 @@ public class VersionControlSaveTests
         }
     }
 
+    // An update that refuses the handover does so after ClosingFinalizing has retired the project's version control.
+    // The project stays open, and it is tracked again with its history readable (#4807).
+    [AvaloniaTest]
+    public async Task A_refused_update_handover_keeps_the_project_tracked()
+    {
+        await using RealGitScope git = await RealGitScope.StartAsync(
+            autoCommitOnSave: false,
+            autoCommitOnClose: false,
+            useLfsWhenAvailable: false);
+
+        Project project = await git.CreateProjectAsync(
+            "version-control-update-refused",
+            "update-refused");
+        ProjectSession session = TestShell.Project.Sessions.Find(project)!;
+        var coordinator = (VersionControlCoordinator)TestShell.Editor.WorkspaceFor(session).VersionControl!;
+        await WaitUntilAsync(
+            () => coordinator.IsTracked.Value,
+            message: "The project was not tracked before the update.");
+        bool handedOver = false;
+
+        bool accepted = await TestShell.MainViewModel.TryDisposeForUpdateAsync(() =>
+        {
+            handedOver = true;
+            return false;
+        });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(accepted, Is.False);
+            Assert.That(handedOver, Is.True, "The handover was refused at the commit step.");
+            Assert.That(TestShell.Project.CurrentProject.Value, Is.SameAs(project));
+        });
+        await WaitUntilAsync(
+            () => coordinator.IsTracked.Value && coordinator.CurrentService is not null,
+            message: "The project stayed untracked after the refused handover.");
+        Assert.That(coordinator.TrackedProject, Is.SameAs(project));
+        IReadOnlyList<CommitInfo> history = await coordinator.CurrentService!.GetHistoryAsync(
+            0,
+            10,
+            CancellationToken.None);
+        Assert.That(history, Is.Not.Empty, "The repository still answers.");
+    }
+
     [AvaloniaTest]
     public async Task Initialization_identity_prompt_resaves_edits_made_while_prompt_is_open()
     {

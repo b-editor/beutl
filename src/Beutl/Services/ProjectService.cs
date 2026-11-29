@@ -538,7 +538,8 @@ public sealed partial class ProjectService
                 throw new ProjectCloseAbortedException(MessageStrings.OperationFailed);
             await NotifyClosingFinalizingAsync(closeContext);
             // Keep the project published until the updater accepts the handoff. On
-            // failure, the existing aborted-close completions restore its editor tabs.
+            // failure, the existing aborted-close completions restore its editor tabs, and
+            // the version control tracks it again (#4807).
             if (beforeCommit is not null && !await beforeCommit())
                 throw new ProjectCloseAbortedException(MessageStrings.OperationFailed);
             CloseProjectImmediately(session, closeIntent);
