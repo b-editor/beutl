@@ -95,9 +95,19 @@ public sealed class ProjectListViewModel : IDisposable
             .ToReadOnlyReactivePropertySlim(projectService.Sessions.ActiveSession.Value is null)
             .AddTo(_subscriptions);
 
+        // In a narrow window the pane steps aside and opens only as an overlay, which is not kept: it closes when the
+        // window widens or narrows again and when the start screen comes.
+        IsNarrow = new ReactivePropertySlim<bool>().AddTo(_subscriptions);
+        IsOverlayOpen = new ReactivePropertySlim<bool>().AddTo(_subscriptions);
+        IsNarrow.Subscribe(_ => IsOverlayOpen.Value = false).AddTo(_subscriptions);
+        ShowsStartScreen.Where(startScreen => startScreen)
+            .Subscribe(_ => IsOverlayOpen.Value = false)
+            .AddTo(_subscriptions);
+
         // The start screen lists the projects itself, so the pane steps aside while it shows, whatever was chosen.
         ShowsPane = IsExpanded
-            .CombineLatest(ShowsStartScreen, (expanded, startScreen) => expanded && !startScreen)
+            .CombineLatest(ShowsStartScreen, IsNarrow, IsOverlayOpen,
+                (expanded, startScreen, narrow, overlay) => !startScreen && (narrow ? overlay : expanded))
             .ToReadOnlyReactivePropertySlim(IsExpanded.Value && !ShowsStartScreen.Value)
             .AddTo(_subscriptions);
 
@@ -177,8 +187,30 @@ public sealed class ProjectListViewModel : IDisposable
 
     public ReadOnlyReactivePropertySlim<bool> ShowsStartScreen { get; }
 
-    // Whether the pane shows now: as IsExpanded keeps it, except beside the start screen, where it never does.
+    // Whether the pane shows now: as IsExpanded keeps it, except beside the start screen, where it never does, and in
+    // a narrow window, where it shows only as an overlay.
     public ReadOnlyReactivePropertySlim<bool> ShowsPane { get; }
+
+    // Narrower than this, a window hides the pane, whatever IsExpanded keeps. Beside the 257 px pane the editor would
+    // get less than 768 px, where its library, player and properties no longer sit side by side comfortably; 1024 px
+    // is also the narrowest common laptop screen, which then keeps the pane.
+    internal const double AutoHideWidth = 1024;
+
+    // Whether the window is narrower than AutoHideWidth; the window's view tells.
+    public ReactivePropertySlim<bool> IsNarrow { get; }
+
+    // Whether the pane is open over the editor, in a narrow window. It leaves IsExpanded, and so what is remembered
+    // for the project and as last used, as it is.
+    public ReactivePropertySlim<bool> IsOverlayOpen { get; }
+
+    // What the title-bar toggle does: in a narrow window it opens or closes the overlay, otherwise the pane.
+    internal void Toggle()
+    {
+        if (IsNarrow.Value)
+            IsOverlayOpen.Value = !IsOverlayOpen.Value;
+        else
+            IsExpanded.Value = !IsExpanded.Value;
+    }
 
     internal Task CreateNewProjectAsync() => _menuBar.CreateNewProject.ExecuteAsync();
 
