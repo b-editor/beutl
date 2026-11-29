@@ -160,7 +160,7 @@ public class AudioSinkRefillLoopTests
             SampleRate = SampleRate,
             BufferDuration = LoopPlayback.BufferDuration,
             RefillInterval = LoopPlayback.PollInterval,
-            Compose = time => (playback.ComposeAudio(time, 1, _ => null), MediaTime.MaxValue),
+            Compose = _ => (new AudioBuffer(SampleRate, 1, SampleRate / 10), MediaTime.MaxValue),
             Publish = (_, _) => { },
             IsPlaying = () => true,
             OnStalled = playback.FinishStalledAudio,
