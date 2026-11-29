@@ -45,9 +45,10 @@ public sealed class AgentTabViewTests
             "src", "Beutl.Editor.Components", "AgentTab", "Views", "AgentTabStyles.axaml"));
         Assert.That(styles, Does.Not.Match(@"#[0-9A-Fa-f]{6,8}\b"));
         Assert.That(styles, Does.Contain("ToggleButton.agent-disclosure"));
-        Assert.That(System.Text.RegularExpressions.Regex.Matches(styles, "<ControlTheme\\b"), Has.Count.EqualTo(2));
+        Assert.That(System.Text.RegularExpressions.Regex.Matches(styles, "<ControlTheme\\b"), Has.Count.EqualTo(3));
         Assert.That(styles, Does.Contain("x:Key=\"AgentDisclosureToggleTheme\""));
         Assert.That(styles, Does.Contain("x:Key=\"AgentLiteButtonTheme\""));
+        Assert.That(styles, Does.Contain("x:Key=\"{x:Type views:AgentMarkdownComposerBox}\""));
     }
 
     [AvaloniaTest]

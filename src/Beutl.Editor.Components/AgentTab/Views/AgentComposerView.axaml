@@ -71,16 +71,16 @@
                 </ItemsControl>
             </ScrollViewer>
 
-            <TextBox x:Name="PromptBox" Text="{Binding Prompt, Mode=TwoWay}" IsReadOnly="{Binding !CanManage}"
-                     PlaceholderText="{Binding PromptPlaceholder}" AutomationProperties.Name="{x:Static lang:AgentStrings.Prompt}"
-                     AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" ScrollViewer.VerticalScrollBarVisibility="Auto"
-                     Background="Transparent" BorderThickness="0" Padding="11,9,11,6" FontSize="14" MinHeight="45" MaxHeight="140">
-                <TextBox.Resources>
+            <views:AgentMarkdownComposerBox x:Name="PromptBox" Text="{Binding Prompt, Mode=TwoWay}" IsReadOnly="{Binding !CanManage}"
+                                            PlaceholderText="{Binding PromptPlaceholder}" AutomationProperties.Name="{x:Static lang:AgentStrings.Prompt}"
+                                            AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                            Background="Transparent" BorderThickness="0" Padding="11,9,11,6" FontSize="14" MinHeight="45" MaxHeight="140">
+                <views:AgentMarkdownComposerBox.Resources>
                     <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
                     <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
                     <Thickness x:Key="TextControlBorderThemeThicknessFocused">0</Thickness>
-                </TextBox.Resources>
-            </TextBox>
+                </views:AgentMarkdownComposerBox.Resources>
+            </views:AgentMarkdownComposerBox>
 
             <Grid ColumnDefinitions="Auto,*,Auto" Margin="8,2,8,8" ColumnSpacing="4">
                 <StackPanel Orientation="Horizontal" Spacing="0" VerticalAlignment="Center">
