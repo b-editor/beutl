@@ -154,11 +154,13 @@ internal sealed partial class EditorWorkspace : IOutputOperationLeaseProvider
     // Resolves once no editor of this project has an edit session, so a transition waits for the user's gesture to end.
     internal Task WaitForEditSessionsAsync() => EditorService.WaitForEditSessionsAsync(TabItems);
 
-    // Saves the scene editors of items, which belong to this project, before their tabs close.
-    internal async Task<bool> SaveSceneEditorsBeforeCloseAsync(IEnumerable<EditorTabItem> items)
+    // Saves the scene editors of items, which belong to this project, before their tabs close. A failure is shown to
+    // the user unless reportFailure, given the exception on the UI thread, returns false.
+    internal async Task<bool> SaveSceneEditorsBeforeCloseAsync(
+        IEnumerable<EditorTabItem> items, Func<Exception, bool>? reportFailure = null)
     {
         if (!Dispatcher.UIThread.CheckAccess())
-            return await Dispatcher.UIThread.InvokeAsync(() => SaveSceneEditorsBeforeCloseAsync(items));
+            return await Dispatcher.UIThread.InvokeAsync(() => SaveSceneEditorsBeforeCloseAsync(items, reportFailure));
 
         // Git transitions already saved or deliberately discarded these models. Writing them during
         // teardown would overwrite the checked-out files. Disposal itself remains a discard operation.
@@ -194,7 +196,8 @@ internal sealed partial class EditorWorkspace : IOutputOperationLeaseProvider
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to save an editor before closing it.");
-            Owner.AppServices.GetRequiredService<INotificationService>().ShowError(string.Empty, MessageStrings.FileSaveException);
+            if (reportFailure?.Invoke(ex) ?? true)
+                Owner.AppServices.GetRequiredService<INotificationService>().ShowError(string.Empty, MessageStrings.FileSaveException);
             return false;
         }
     }

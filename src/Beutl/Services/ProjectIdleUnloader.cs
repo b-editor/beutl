@@ -13,6 +13,11 @@ namespace Beutl.Services;
 // leaves it loaded, and the time counts again from then. It gives up as soon as any other work starts for the project,
 // whether before its transition begins or while its Closing handlers run, up to where the close releases the
 // project's version control.
+//
+// A save that fails is shown to the user once (#4805). The unload is not tried again until something changes for the
+// project: work runs for it, the user activates it, or its edits are saved some other way. A retry that then fails for
+// the same reason is not shown again, one that fails for another reason is; the failures the user causes by saving or
+// closing are shown each time as before.
 internal sealed class ProjectIdleUnloader : IDisposable
 {
     // How often the timer looks for projects to unload.
@@ -44,6 +49,9 @@ internal sealed class ProjectIdleUnloader : IDisposable
     private readonly TimeProvider _timeProvider;
     private readonly CancellationTokenSource _disposal = new();
     private readonly List<Task> _unloads = [];
+    // The loaded sessions whose last unload failed to save, used on the UI thread.
+    private readonly Dictionary<ProjectSession, SaveFailure> _saveFailures = [];
+    private readonly IDisposable _activation;
     private readonly DispatcherTimer? _timer;
     private volatile bool _disposed;
 
@@ -63,6 +71,12 @@ internal sealed class ProjectIdleUnloader : IDisposable
         _editors = editors;
         _config = config;
         _timeProvider = timeProvider ?? editors.TimeProvider;
+        // The user has seen a project they activate, so a later failure to unload it is shown again.
+        _activation = projects.Sessions.ActiveSession.Subscribe(session =>
+        {
+            if (session is not null)
+                _saveFailures.Remove(session);
+        });
         if (sweepInterval is { } interval)
         {
             _timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = interval };
@@ -93,7 +107,11 @@ internal sealed class ProjectIdleUnloader : IDisposable
 
         TimeSpan timeout = Timeout;
         ProjectSession? active = _projects.Sessions.ActiveSession.Value;
-        foreach (ProjectSession session in _projects.Sessions.Sessions.ToArray())
+        ProjectSession[] sessions = _projects.Sessions.Sessions.ToArray();
+        foreach (ProjectSession unloaded in _saveFailures.Keys.Except(sessions).ToArray())
+            _saveFailures.Remove(unloaded);
+
+        foreach (ProjectSession session in sessions)
         {
             if (ReferenceEquals(session, active))
                 continue;
@@ -106,6 +124,15 @@ internal sealed class ProjectIdleUnloader : IDisposable
             long idleSince = activity.LastIdleSince;
             if (_timeProvider.GetElapsedTime(idleSince, nowTicks) < timeout)
                 continue;
+
+            if (_saveFailures.TryGetValue(session, out SaveFailure? failure))
+            {
+                // Nothing has saved the edits and no work has run since the save failed, so it would fail again.
+                if (!workspace.HasUnsavedChanges)
+                    _saveFailures.Remove(session);
+                else if (failure.LeasesBegun == activity.LeasesBegun)
+                    continue;
+            }
 
             Task unload = UnloadAsync(session, workspace, idleSince);
             if (!unload.IsCompleted)
@@ -127,12 +154,21 @@ internal sealed class ProjectIdleUnloader : IDisposable
 
             if (workspace.HasUnsavedChanges)
             {
-                // Reports its own failure to the user.
-                if (!await workspace.SaveSceneEditorsBeforeCloseAsync(workspace.TabItems))
+                string? reason = null;
+                // Reports its own failure to the user, unless the last failure of the unload was the same.
+                if (!await workspace.SaveSceneEditorsBeforeCloseAsync(workspace.TabItems, ex =>
+                    {
+                        reason = $"{ex.GetType().FullName}: {ex.Message}";
+                        return !(_saveFailures.TryGetValue(session, out SaveFailure? last) && last.Reason == reason);
+                    }))
                 {
+                    // Read while this unload's lease is held, so any work that starts from now on moves it on.
+                    _saveFailures[session] = new SaveFailure(activity.LeasesBegun, reason ?? string.Empty);
                     _logger.LogInformation("Kept an idle project loaded: its edits could not be saved. Project: {Project}", session.Project.Uri);
                     return;
                 }
+
+                _saveFailures.Remove(session);
             }
 
             bool closed = await _projects.TryCloseProjectAsync(
@@ -180,6 +216,10 @@ internal sealed class ProjectIdleUnloader : IDisposable
             _timer.Tick -= OnTick;
         }
 
+        _activation.Dispose();
         _disposal.Cancel();
     }
+
+    // A failed save of an unload: the leases the session had begun when it failed, and what failed.
+    private sealed record SaveFailure(long LeasesBegun, string Reason);
 }
