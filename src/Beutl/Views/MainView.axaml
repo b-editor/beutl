@@ -42,11 +42,13 @@
                 </Image.Clip>
             </Image>
 
-            <!-- Opens and closes the project list beside the editor area. -->
+            <!-- Opens and closes the project list beside the editor area. The start screen lists the projects
+                 itself and shows no pane, so there is nothing to toggle then. -->
             <Button x:Name="ProjectListToggle"
                     Grid.Column="1"
                     Classes.expanded="{Binding ProjectList.IsExpanded.Value}"
                     Click="ProjectListToggle_Click"
+                    IsVisible="{Binding !ProjectList.ShowsStartScreen.Value}"
                     Theme="{StaticResource TitleBarButtonStyle}"
                     WindowDecorationProperties.ElementRole="User">
                 <Button.Styles>

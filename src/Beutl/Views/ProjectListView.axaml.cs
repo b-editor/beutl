@@ -42,9 +42,9 @@ public partial class ProjectListView : UserControl
         if (_viewModel is not null)
         {
             _viewModel.HostedRepositorySelected += OnHostedRepositorySelected;
-            // The state the pane comes with, read from the settings, shows at once; only a toggle afterwards moves.
+            // The state the pane comes with, read from the settings, shows at once; only a change afterwards moves.
             bool initial = true;
-            _expandedSubscription = _viewModel.IsExpanded.Subscribe(expanded =>
+            _expandedSubscription = _viewModel.ShowsPane.Subscribe(expanded =>
             {
                 SetExpanded(expanded, animate: !initial);
                 initial = false;

@@ -55,8 +55,9 @@ public sealed partial class MainView : UserControl
             Titlebar.Height = 40;
             NotificationPanel.Margin = new(0, 40 + 8, 8, 0);
 
-            // Clear of the traffic lights.
-            ProjectListToggle.Margin = new(80, 0, 0, 0);
+            // Clear of the traffic lights, held by the icon's empty column so whatever comes first keeps clear,
+            // the sidebar toggle or, while the start screen hides it, the breadcrumb.
+            Titlebar.ColumnDefinitions[0].MinWidth = 80;
             TitleBreadcrumbBar.Margin = new(8, 0, 8, 0);
 
             Titlebar.PointerPressed += (s, e) =>

@@ -77,6 +77,12 @@ public sealed class ProjectListViewModel : IDisposable
             .ToReadOnlyReactivePropertySlim(projectService.Sessions.ActiveSession.Value is null)
             .AddTo(_subscriptions);
 
+        // The start screen lists the projects itself, so the pane steps aside while it shows, whatever was chosen.
+        ShowsPane = IsExpanded
+            .CombineLatest(ShowsStartScreen, (expanded, startScreen) => expanded && !startScreen)
+            .ToReadOnlyReactivePropertySlim(IsExpanded.Value && !ShowsStartScreen.Value)
+            .AddTo(_subscriptions);
+
         Task OnClosingPreparing(ProjectService.ProjectCloseContext context, CancellationToken _)
         {
             if (context.Kind == ProjectService.ProjectCloseKind.Deactivate)
@@ -148,6 +154,9 @@ public sealed class ProjectListViewModel : IDisposable
     public ReactiveProperty<bool> IsExpanded { get; }
 
     public ReadOnlyReactivePropertySlim<bool> ShowsStartScreen { get; }
+
+    // Whether the pane shows now: as IsExpanded keeps it, except beside the start screen, where it never does.
+    public ReadOnlyReactivePropertySlim<bool> ShowsPane { get; }
 
     internal Task CreateNewProjectAsync() => _menuBar.CreateNewProject.ExecuteAsync();
 
