@@ -1799,6 +1799,7 @@ editor.toggleLoop
 editor.toggleMarker
 editor.toggleOnionSkin
 editor.togglePreviewCheckerboard
+editor.togglePreviewFrameOnly
 editor.togglePreviewGuides
 extensions.refresh
 graphEditor.cancel
