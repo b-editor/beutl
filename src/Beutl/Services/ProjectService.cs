@@ -514,6 +514,11 @@ public sealed partial class ProjectService
         }
 
         transition.TargetSession ??= session;
+        // A package export reads the project's model and fonts until it ends, and a discarding close takes no write
+        // lease that would wait for it. An export starts only within a transition, so none begins while this waits.
+        if (_editorService is { } editors)
+            await editors.WorkspaceFor(session).WaitForPackageExportsAsync(cancellationToken);
+
         var closeContext = new ProjectCloseContext(session, ProjectCloseKind.Close, closeIntent);
         try
         {
