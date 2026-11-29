@@ -596,4 +596,7 @@
   <data name="FlowInputMissingSound" xml:space="preserve">
     <value>「{0}」には音声オブジェクトが必要です。下のレイヤーに時間が重なるように配置してください。このオペレーターの前にポータルを追加するか有効にし、ポータルの［個数］でそのレイヤーを範囲に含めてください。</value>
   </data>
+  <data name="CouldNotReturnToPreviousProject" xml:space="preserve">
+    <value>「{0}」に戻れませんでした。プロジェクトは読み込まれたままです。続けるにはプロジェクトを選択してください。</value>
+  </data>
 </root>

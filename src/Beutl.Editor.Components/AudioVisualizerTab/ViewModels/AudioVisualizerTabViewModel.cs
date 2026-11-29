@@ -60,6 +60,10 @@ public sealed class AudioVisualizerTabViewModel : IToolContext
 
     public AudioSampleRingBuffer RingBuffer { get; } = new();
 
+    // Set by an Agent tab card that embeds this view model: while it is paused (not selected) it drops audio blocks instead
+    // of copying them. The dock tab leaves it off, so its buffer keeps filling while another tab is in front.
+    internal bool DropFramesWhileUnselected { get; set; }
+
     public ReactivePropertySlim<MediaTime> PlayheadTime { get; } = new(MediaTime.Zero);
 
     public ReactivePropertySlim<AudioVisualizerMode> SelectedMode { get; } = new(AudioVisualizerMode.Waveform);
@@ -95,6 +99,9 @@ public sealed class AudioVisualizerTabViewModel : IToolContext
 
     private void OnAudioFrameReceived(AudioFrameSnapshot snapshot)
     {
+        if (DropFramesWhileUnselected && !IsSelected.Value)
+            return;
+
         RingBuffer.WriteInterleaved(
             snapshot.Interleaved,
             snapshot.ChannelCount,
@@ -123,6 +130,8 @@ public sealed class AudioVisualizerTabViewModel : IToolContext
             for (int attempt = 0; attempt < 3; attempt++)
             {
                 if (_player.IsPlaying.Value) break;
+                // A paused embedded card would drop the result anyway.
+                if (DropFramesWhileUnselected && !IsSelected.Value) break;
 
                 MediaTime targetTime = _clock.CurrentTime.Value;
                 MediaTime window = GetComposeWindowForMode(SelectedMode.Value);

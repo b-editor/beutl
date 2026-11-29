@@ -40,6 +40,8 @@
     <EmbeddedResource Include="..\Beutl.UnitTests\Assets\Font\Roboto-Medium.ttf" LogicalName="ProjectFontMediumFixture.ttf" />
     <None Include="..\Beutl.FFmpegIpc.Tests\Fixtures\deinterlace-offset-tff.mp4"
           Link="Fixtures\deinterlace-offset-tff.mp4" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Agent thread JSONL written by earlier builds, restored by AgentTabGenerativeUiTests. -->
+    <None Update="Fixtures\AgentThreads\*.jsonl" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

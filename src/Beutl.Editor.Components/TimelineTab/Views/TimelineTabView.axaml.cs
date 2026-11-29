@@ -62,6 +62,15 @@ public sealed partial class TimelineTabView : UserControl
         ShowToolTip(SnapButton, Strings.TimelineSnap, Strings.TimelineSnap_Description, commandId: null);
 
         gridSplitter.DragDelta += GridSplitter_DragDelta;
+        gridSplitter.DragCompleted += (_, _) =>
+        {
+            if (ViewModel is { } vm)
+                vm.HeaderWidth.Value = grid.ColumnDefinitions[0].ActualWidth;
+        };
+        // The tool bar's six buttons need the column's old 200 px; a narrower column hides the bar rather than let it
+        // wrap and push the ruler down. The right-click menu and the keys still change the modes.
+        PaneScroll.GetObservable(BoundsProperty)
+            .Subscribe(bounds => ToolBar.IsVisible = bounds.Width >= ToolBarMinWidth);
 
         RulerBar.AddHandler(PointerWheelChangedEvent, ContentScroll_PointerWheelChanged, RoutingStrategies.Tunnel);
         ContentScroll.AddHandler(PointerWheelChangedEvent, ContentScroll_PointerWheelChanged, RoutingStrategies.Tunnel);
@@ -157,6 +166,13 @@ public sealed partial class TimelineTabView : UserControl
     {
         ViewModel = vm;
         vm.FrameSelection.Subscribe(Scale.SetFrameSelection).DisposeWith(_disposables);
+        // The saved width can arrive after the view attaches, when the tab's state is read.
+        vm.HeaderWidth
+            .Subscribe(_ => ApplyHeaderWidth())
+            .DisposeWith(_disposables);
+        grid.GetObservable(BoundsProperty)
+            .Subscribe(_ => ApplyHeaderWidth())
+            .DisposeWith(_disposables);
         ContentScroll.GetObservable(ScrollViewer.ViewportProperty)
             .Subscribe(viewport => vm.ViewportWidth.Value = viewport.Width)
             .DisposeWith(_disposables);
@@ -286,6 +302,29 @@ public sealed partial class TimelineTabView : UserControl
 
     internal TimelineTabViewModel? ViewModel { get; private set; }
 
+    // The layer headers shrink down to the 14 px reorder handle; LayerHeader drops the rest by width.
+    internal const double HeaderMinWidth = 14;
+    internal const double ToolBarMinWidth = 200;
+    // What a saved header width leaves for the splitter and the timeline when the tab is narrower than it was.
+    internal const double TimelineMinWidth = 100;
+
+    // Shows the saved width, narrowed to leave the timeline on screen; the saved value itself stays.
+    private void ApplyHeaderWidth()
+    {
+        if (ViewModel is not { } vm) return;
+
+        double width = Math.Max(vm.HeaderWidth.Value, HeaderMinWidth);
+        if (grid.Bounds.Width > 0)
+            width = Math.Min(width, Math.Max(grid.Bounds.Width - TimelineMinWidth, HeaderMinWidth));
+
+        ColumnDefinition def = grid.ColumnDefinitions[0];
+        // A drag that ended in the 390 px snap leaves its Min and Max behind, which would outweigh the width here.
+        def.MinWidth = HeaderMinWidth;
+        def.MaxWidth = double.PositiveInfinity;
+        if (def.Width.Value != width || !def.Width.IsAbsolute)
+            def.Width = new GridLength(width);
+    }
+
     private void GridSplitter_DragDelta(object? sender, VectorEventArgs e)
     {
         ColumnDefinition def = grid.ColumnDefinitions[0];
@@ -299,7 +338,7 @@ public sealed partial class TimelineTabView : UserControl
         else
         {
             def.MaxWidth = double.PositiveInfinity;
-            def.MinWidth = 200;
+            def.MinWidth = HeaderMinWidth;
         }
     }
 

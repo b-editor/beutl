@@ -532,4 +532,175 @@
   <data name="LinkUnavailable" xml:space="preserve">
     <value>No se pudo encontrar o abrir el elemento del enlace.</value>
   </data>
+  <data name="SurfaceSubtitlesTitle" xml:space="preserve">
+    <value>Subtítulos</value>
+  </data>
+  <data name="SurfaceSubtitlesCount" xml:space="preserve">
+    <value>{0} subtítulos</value>
+  </data>
+  <data name="SurfaceSubtitlesEmpty" xml:space="preserve">
+    <value>No se encontraron subtítulos en las capas inspeccionadas.</value>
+  </data>
+  <data name="SurfaceGapsTitle" xml:space="preserve">
+    <value>Huecos de la línea de tiempo</value>
+  </data>
+  <data name="SurfaceGapsCountLabel" xml:space="preserve">
+    <value>Huecos</value>
+  </data>
+  <data name="SurfaceGapsTotalLabel" xml:space="preserve">
+    <value>Duración total</value>
+  </data>
+  <data name="SurfaceGapsEmpty" xml:space="preserve">
+    <value>No se encontraron huecos en las capas inspeccionadas.</value>
+  </data>
+  <data name="SurfaceLayer" xml:space="preserve">
+    <value>Capa {0}</value>
+  </data>
+  <data name="SurfaceJump" xml:space="preserve">
+    <value>Ir</value>
+  </data>
+  <data name="SurfaceMoreItems" xml:space="preserve">
+    <value>+{0} elementos más</value>
+  </data>
+  <data name="SurfaceActionUnavailable" xml:space="preserve">
+    <value>Esta acción no está disponible en este momento.</value>
+  </data>
+  <data name="SurfaceActionDraftInUse" xml:space="preserve">
+    <value>Envía o borra el borrador actual antes de usar esta acción.</value>
+  </data>
+  <data name="SurfacePropertyUnavailable" xml:space="preserve">
+    <value>No se puede editar aquí. El objeto se eliminó o está en otra escena.</value>
+  </data>
+  <data name="SurfaceNotFound" xml:space="preserve">
+    <value>No encontrado</value>
+  </data>
+  <data name="SurfaceOptionApply" xml:space="preserve">
+    <value>Aplicar</value>
+  </data>
+  <data name="SurfaceOptionApplied" xml:space="preserve">
+    <value>Aplicada</value>
+  </data>
+  <data name="SurfaceOptionChosen" xml:space="preserve">
+    <value>Elegida</value>
+  </data>
+  <data name="SurfaceOptionPrompt" xml:space="preserve">
+    <value>Aplica la opción «{0}» (id: {1}) de «{2}».</value>
+  </data>
+  <data name="SurfaceImageUnavailable" xml:space="preserve">
+    <value>Vista previa no disponible</value>
+  </data>
+  <data name="SurfaceNoPreview" xml:space="preserve">
+    <value>Sin vista previa</value>
+  </data>
+  <data name="SurfaceCompareBefore" xml:space="preserve">
+    <value>Antes</value>
+  </data>
+  <data name="SurfaceCompareAfter" xml:space="preserve">
+    <value>Después</value>
+  </data>
+  <data name="SurfaceCompareSideBySide" xml:space="preserve">
+    <value>En paralelo</value>
+  </data>
+  <data name="SurfaceCompareDivider" xml:space="preserve">
+    <value>Divisor de comparación. Arrástralo o usa las teclas de flecha.</value>
+  </data>
+  <data name="SurfaceEasingNotLive" xml:space="preserve">
+    <value>No se puede editar en vivo. El fotograma clave se eliminó o está en otra escena.</value>
+  </data>
+  <data name="SurfaceNotEditable" xml:space="preserve">
+    <value>No editable</value>
+  </data>
+  <data name="SurfaceEasingKeyFrameAt" xml:space="preserve">
+    <value>Fotograma clave en {0:0.##} s</value>
+  </data>
+  <data name="SurfaceEasingOpenGraphEditor" xml:space="preserve">
+    <value>Abrir el editor de gráficos</value>
+  </data>
+  <data name="SurfaceFormSubmit" xml:space="preserve">
+    <value>Enviar</value>
+  </data>
+  <data name="SurfaceFormSkip" xml:space="preserve">
+    <value>Omitir</value>
+  </data>
+  <data name="SurfaceFormSubmitted" xml:space="preserve">
+    <value>Enviado</value>
+  </data>
+  <data name="SurfaceFormSkipped" xml:space="preserve">
+    <value>Omitido</value>
+  </data>
+  <data name="SurfaceFormRequiredError" xml:space="preserve">
+    <value>Responde a este campo para enviar el formulario.</value>
+  </data>
+  <data name="SurfaceFormAnswersPrompt" xml:space="preserve">
+    <value>Mis respuestas a «{0}»:</value>
+  </data>
+  <data name="SurfaceFormSkippedPrompt" xml:space="preserve">
+    <value>Omití «{0}» sin responder.</value>
+  </data>
+  <data name="SurfaceFormDurationInvalid" xml:space="preserve">
+    <value>Introduce un tiempo como 00:00:02.50, 00:00:02:15, 75f o 2.5s.</value>
+  </data>
+  <data name="SurfaceFormOutOfRange" xml:space="preserve">
+    <value>Introduce un tiempo entre {0} y {1}.</value>
+  </data>
+  <data name="SurfaceFormPickColor" xml:space="preserve">
+    <value>Elegir un color</value>
+  </data>
+  <data name="SurfaceFormPaletteAdd" xml:space="preserve">
+    <value>Añadir color</value>
+  </data>
+  <data name="SurfaceFormPaletteRemove" xml:space="preserve">
+    <value>Quitar color</value>
+  </data>
+  <data name="SurfaceFormChooseFont" xml:space="preserve">
+    <value>Elegir una fuente</value>
+  </data>
+  <data name="SurfaceFormFontNotInstalled" xml:space="preserve">
+    <value>No instalada</value>
+  </data>
+  <data name="SurfaceFormOn" xml:space="preserve">
+    <value>Activado</value>
+  </data>
+  <data name="SurfaceFormOff" xml:space="preserve">
+    <value>Desactivado</value>
+  </data>
+  <data name="SurfaceFormNoAnswer" xml:space="preserve">
+    <value>Sin respuesta</value>
+  </data>
+  <data name="SurfaceToolUnavailable" xml:space="preserve">
+    <value>Esta herramienta no se puede mostrar aquí.</value>
+  </data>
+  <data name="SurfaceToolNotShown" xml:space="preserve">
+    <value>No disponible</value>
+  </data>
+  <data name="SurfaceToolTargetUnavailable" xml:space="preserve">
+    <value>No se puede editar en vivo. El objeto se eliminó o está en otra escena o proyecto.</value>
+  </data>
+  <data name="SurfaceToolNoSelection" xml:space="preserve">
+    <value>Selecciona un elemento que tenga el efecto de esta herramienta para editarlo aquí.</value>
+  </data>
+  <data name="SurfaceToolNothingSelected" xml:space="preserve">
+    <value>Sin selección</value>
+  </data>
+  <data name="SurfaceToolFollowSelection" xml:space="preserve">
+    <value>Seguir la selección</value>
+  </data>
+  <data name="SurfaceToolFollowSelectionTip" xml:space="preserve">
+    <value>Editar el objeto seleccionado en lugar del que fijó el agente</value>
+  </data>
+  <data name="SurfaceToolOpenInTab" xml:space="preserve">
+    <value>Abrir en una pestaña</value>
+  </data>
+  <data name="SurfaceToolPaused" xml:space="preserve">
+    <value>En pausa</value>
+  </data>
+  <data name="SurfaceToolResume" xml:space="preserve">
+    <value>Hay otros monitores activos. Haz clic para reanudar este.</value>
+  </data>
+  <data name="SurfaceUnavailableTitle" xml:space="preserve">
+    <value>Tarjeta no disponible</value>
+  </data>
+  <data name="SurfaceUnavailableMessage" xml:space="preserve">
+    <value>Esta tarjeta se creó con una versión más reciente o no disponible de Beutl.</value>
+  </data>
 </root>

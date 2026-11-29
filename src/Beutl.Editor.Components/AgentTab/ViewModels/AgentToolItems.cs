@@ -1,6 +1,7 @@
 ﻿using System.Collections.ObjectModel;
 using System.Text.Json;
 using Beutl.Agents;
+using Beutl.Editor.Components.AgentTab.GenerativeUi;
 using FluentIcons.Common;
 
 namespace Beutl.Editor.Components.AgentTab.ViewModels;
@@ -27,6 +28,11 @@ internal sealed class AgentToolItem : AgentTimelineItemViewModel, IDisposable
     public ObservableCollection<AgentTimelineItemViewModel> Children { get; } = [];
     public string ToolCallId { get; }
     internal AgentToolItem? Parent { get; set; }
+    // Where relative image paths in this tool's inline card resolve, like a promoted card's.
+    internal string? ProjectDirectory { get; init; }
+    // The options chosen in this tool's inline card while the thread is shown; they belong to the tool, not to a view
+    // that may be reused for another tool.
+    internal AgentUiSurfaceChoices SurfaceChoices { get; } = new();
     internal AgentToolGroupItem? Group { get; set; }
     public int ChildToolCount => Children.Count(item => item is AgentToolItem);
     public string ChildToolCountLabel => string.Format(CultureInfo.CurrentCulture, AgentStrings.SubagentToolCount, ChildToolCount);
@@ -49,7 +55,7 @@ internal sealed class AgentToolItem : AgentTimelineItemViewModel, IDisposable
     public string WorkKindLabel => IsSubagent ? _subagent?.Role ?? AgentStrings.Subagent : AgentStrings.BackgroundCommand;
     public string WorkPreview => _scopedActivity ?? ActivitySummary ?? Status;
     public bool CanExpand => HasDetails || IsBackgroundWork || Children.Count > 0;
-    public bool CanGroup => TurnId.HasValue && Parent is null && !IsInProgress && !IsBackgroundWork && !_hasImageOutput;
+    public bool CanGroup => TurnId.HasValue && Parent is null && !IsInProgress && !IsBackgroundWork && !_hasImageOutput && !HasRichSurface;
     public bool IsCommand => ToolName is "Codex command" or "Bash" or "PowerShell" or "Terminal";
     public bool IsInspection => ToolName is "Read" or "Glob" or "Grep" or "LS" or "WebSearch" or "WebFetch"
         || (string.Equals(ServerName, "beutl", StringComparison.OrdinalIgnoreCase)
@@ -57,6 +63,7 @@ internal sealed class AgentToolItem : AgentTimelineItemViewModel, IDisposable
                 || ToolName.StartsWith("inspect_", StringComparison.Ordinal)));
     public Icon ToolIcon => IsSubagent ? Icon.People
         : IsCommand ? Icon.WindowConsole
+        : HasRichSurface ? Icon.Apps
         : IsInspection ? Icon.Search
         : _hasImageOutput ? Icon.Image
         : ToolName is "Edit" or "Write" or "File change" ? Icon.Edit
@@ -90,6 +97,18 @@ internal sealed class AgentToolItem : AgentTimelineItemViewModel, IDisposable
         get;
         private set => Set(ref field, value);
     } = [];
+
+    public AgentUiSurface? RichSurface
+    {
+        get;
+        private set
+        {
+            if (Set(ref field, value))
+                Notify(nameof(HasRichSurface), nameof(CanGroup), nameof(ToolIcon));
+        }
+    }
+
+    public bool HasRichSurface => RichSurface is not null;
 
     public string Status
     {
@@ -224,6 +243,18 @@ internal sealed class AgentToolItem : AgentTimelineItemViewModel, IDisposable
         else if (_hasImageOutput)
         {
             Notify(nameof(ToolIcon));
+        }
+
+        if (IsSuccessful)
+        {
+            var match = AgentToolSurfaceRegistry.Default.TryAdapt(ToolName, ServerName, Input, Output, Images);
+            // A nested call (for example present_ui inside a subagent) is never promoted, so keep its card inline.
+            bool nested = completed.ParentToolCallId is not null || Parent is not null;
+            RichSurface = match is not null && (!match.PromoteToTimeline || nested) ? match.Surface : null;
+        }
+        else
+        {
+            RichSurface = null;
         }
     }
 

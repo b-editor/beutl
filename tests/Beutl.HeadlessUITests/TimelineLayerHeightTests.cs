@@ -66,7 +66,7 @@ public sealed class TimelineLayerHeightTests
                 });
 
                 var headerGrid = (Grid)header.Content!;
-                Control[] buttons = headerGrid.Children
+                Control[] buttons = headerGrid.GetVisualDescendants().OfType<Control>()
                     .Where(child => child is ToggleButton or SimpleColorPickerButton).ToArray();
                 Assert.That(buttons, Has.Length.EqualTo(5));
                 Assert.Multiple(() =>

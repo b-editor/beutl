@@ -432,21 +432,8 @@ public sealed partial class ProjectService
                 Sessions.Remove(loaded);
             }
 
-            if (previous is not null
-                && Sessions.ActiveSession.Value is null
-                && Sessions.Sessions.Contains(previous))
-            {
-                try
-                {
-                    // A restore or activation can fail after the previous session was deactivated. Activate that
-                    // session again, so even its unsaved edits, tabs and history survive the failure.
-                    await ActivateSessionCoreAsync(previous, freshlyLoaded: false);
-                }
-                catch (Exception recoveryFailure)
-                {
-                    _logger.LogError(recoveryFailure, "Unable to restore the previous project after opening {File} failed.", file);
-                }
-            }
+            // A restore or activation can fail after the previous session was deactivated.
+            await RestorePreviousSessionAsync(previous);
 
             if (unsupported is not null)
             {
@@ -538,7 +525,8 @@ public sealed partial class ProjectService
                 throw new ProjectCloseAbortedException(MessageStrings.OperationFailed);
             await NotifyClosingFinalizingAsync(closeContext);
             // Keep the project published until the updater accepts the handoff. On
-            // failure, the existing aborted-close completions restore its editor tabs.
+            // failure, the existing aborted-close completions restore its editor tabs, and
+            // the version control tracks it again (#4807).
             if (beforeCommit is not null && !await beforeCommit())
                 throw new ProjectCloseAbortedException(MessageStrings.OperationFailed);
             CloseProjectImmediately(session, closeIntent);
@@ -681,19 +669,7 @@ public sealed partial class ProjectService
             if (created is not null && !ReferenceEquals(Sessions.ActiveSession.Value, created))
                 Sessions.Remove(created);
 
-            if (previous is not null
-                && Sessions.ActiveSession.Value is null
-                && Sessions.Sessions.Contains(previous))
-            {
-                try
-                {
-                    await ActivateSessionCoreAsync(previous, freshlyLoaded: false);
-                }
-                catch (Exception recoveryFailure)
-                {
-                    _logger.LogError(recoveryFailure, "Unable to restore the previous project after creating {Name} failed.", name);
-                }
-            }
+            await RestorePreviousSessionAsync(previous);
 
             // Surface the actual failure (disk full, permission denied, ...) instead of a generic message.
             _notifications.ShowError(Strings.Error, ex.Message);
@@ -787,6 +763,32 @@ public sealed partial class ProjectService
         foreach (Notification notice in notices)
         {
             _notifications.Show(notice with { CancellationToken = dismissal.Token });
+        }
+    }
+
+    // Activates previous again after a switch away from it failed, so even its unsaved edits, tabs and history survive
+    // the failure. When that fails too, nothing is active: the start screen takes the editor area once the transition
+    // ends, and the user learns that the project could not be shown again, so they can pick it, or another, again.
+    private async Task RestorePreviousSessionAsync(ProjectSession? previous)
+    {
+        if (previous is null
+            || Sessions.ActiveSession.Value is not null
+            || !Sessions.Sessions.Contains(previous))
+        {
+            return;
+        }
+
+        try
+        {
+            await ActivateSessionCoreAsync(previous, freshlyLoaded: false);
+        }
+        catch (Exception recoveryFailure)
+        {
+            _logger.LogError(recoveryFailure, "Unable to restore the previous project. Project: {Project}", previous.Project.Uri);
+            string name = previous.FilePath is { } file ? Path.GetFileNameWithoutExtension(file) : previous.Project.Name.Value;
+            _notifications.ShowError(
+                Strings.Project,
+                string.Format(MessageStrings.CouldNotReturnToPreviousProject, name));
         }
     }
 

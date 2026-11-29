@@ -3,6 +3,7 @@ using Beutl.AgentHost;
 using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Reconciliation;
 using Beutl.AgentToolkit.Sessions;
+using Beutl.Editor.VersionControl;
 using Beutl.ProjectSystem;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
@@ -46,23 +47,66 @@ public class EditorProjectSessionGatewayTests
     }
 
     [AvaloniaTest]
-    public async Task OpenProject_rejects_a_second_different_project()
+    public async Task OpenProject_activates_a_second_project_and_keeps_the_first_loaded()
     {
         await TestReset.ResetShellAsync();
         string first = CreateProjectFilesOnDisk("gateway-first", TimeSpan.FromSeconds(4));
         string second = CreateProjectFilesOnDisk("gateway-second", TimeSpan.FromSeconds(4));
         EditorProjectSessionGateway gateway = CreateGateway();
-        await gateway.OpenProjectAsync(first);
+        ProjectSessionResult opened = await gateway.OpenProjectAsync(first);
         HeadlessTestHelpers.Settle();
 
-        // Await the rejection without blocking the headless dispatcher.
-        ReconcileException? rejection = await Assert.CatchAsync<ReconcileException>(async () => await gateway.OpenProjectAsync(second));
+        ProjectSessionResult switched = await gateway.OpenProjectAsync(second);
+        HeadlessTestHelpers.Settle();
 
         Assert.Multiple(() =>
         {
-            Assert.That(rejection!.Error.Code, Is.EqualTo(ErrorCode.ValidationRejected));
-            Assert.That(rejection.Error.Message, Does.Contain("single open project"));
-            Assert.That(BeutlApplication.Current.ActiveProject.Value!.Uri!.LocalPath, Is.EqualTo(first));
+            Assert.That(BeutlApplication.Current.ActiveProject.Value, Is.SameAs(switched.Project));
+            Assert.That(switched.Project.Uri!.LocalPath, Is.EqualTo(second));
+            Assert.That(switched.Project.Items, Does.Contain(switched.Session.Root));
+            Assert.That(switched.Session.Source, Is.EqualTo(EditingSessionSource.LiveEditor));
+            // The first project stays loaded in the background with the same model.
+            Assert.That(BeutlApplication.Current.Projects, Is.EqualTo(new[] { opened.Project, switched.Project }));
+            Assert.That(TestShell.Editor.HasInactiveTabs(opened.Project), Is.True);
+        });
+
+        ProjectSessionResult returned = await gateway.OpenProjectAsync(first);
+        HeadlessTestHelpers.Settle();
+
+        Assert.Multiple(() =>
+        {
+            // Returning activates the loaded session instead of reading the file again.
+            Assert.That(returned.Project, Is.SameAs(opened.Project));
+            Assert.That(BeutlApplication.Current.ActiveProject.Value, Is.SameAs(opened.Project));
+            Assert.That(BeutlApplication.Current.Projects, Has.Count.EqualTo(2));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task ResolveScene_names_the_background_project_of_a_scene_that_is_not_active()
+    {
+        await TestReset.ResetShellAsync();
+        string first = CreateProjectFilesOnDisk("gateway-resolve-first", TimeSpan.FromSeconds(4));
+        string second = CreateProjectFilesOnDisk("gateway-resolve-second", TimeSpan.FromSeconds(4));
+        EditorProjectSessionGateway gateway = CreateGateway();
+        ProjectSessionResult opened = await gateway.OpenProjectAsync(first);
+        Guid backgroundScene = ((Scene)opened.Session.Root).Id.Value;
+        await gateway.OpenProjectAsync(second);
+        HeadlessTestHelpers.Settle();
+
+        ReconcileException? background = Assert.Throws<ReconcileException>(() => gateway.ResolveScene(backgroundScene));
+        ReconcileException? unknown = Assert.Throws<ReconcileException>(() => gateway.ResolveScene(Guid.NewGuid()));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(background!.Error.Code, Is.EqualTo(ErrorCode.StaleHandle));
+            Assert.That(background.Error.Message, Does.Contain(first));
+            Assert.That(background.Error.Hint, Does.Contain("open_project"));
+            Assert.That(unknown!.Error.Code, Is.EqualTo(ErrorCode.StaleHandle));
+            Assert.That(unknown.Error.Message, Does.Not.Contain(first));
+            // Neither request bound the background scene into the editor the user sees.
+            Assert.That(TestShell.Editor.TryGetTabItem(opened.Session.Root, out _), Is.False);
+            Assert.That(TestShell.Project.CurrentProject.Value!.Uri!.LocalPath, Is.EqualTo(second));
         });
     }
 
@@ -87,7 +131,7 @@ public class EditorProjectSessionGatewayTests
     }
 
     [AvaloniaTest]
-    public async Task OpenProject_rejects_a_distinct_case_variant_project()
+    public async Task OpenProject_loads_a_distinct_case_variant_project_as_its_own_session()
     {
         await TestReset.ResetShellAsync();
         string root = TestShell.NewWorkspace("gateway-case-" + Guid.NewGuid().ToString("N"));
@@ -102,12 +146,14 @@ public class EditorProjectSessionGatewayTests
         EditorProjectSessionGateway gateway = CreateGateway();
         ProjectSessionResult opened = await gateway.OpenProjectAsync(first);
 
-        ReconcileException? rejection = await Assert.CatchAsync<ReconcileException>(async () => await gateway.OpenProjectAsync(second));
+        ProjectSessionResult other = await gateway.OpenProjectAsync(second);
 
         Assert.Multiple(() =>
         {
-            Assert.That(rejection!.Error.Code, Is.EqualTo(ErrorCode.ValidationRejected));
-            Assert.That(TestShell.Project.CurrentProject.Value, Is.SameAs(opened.Project));
+            Assert.That(other.Project, Is.Not.SameAs(opened.Project));
+            Assert.That(other.Project.Uri!.LocalPath, Is.EqualTo(second));
+            Assert.That(TestShell.Project.CurrentProject.Value, Is.SameAs(other.Project));
+            Assert.That(BeutlApplication.Current.Projects, Is.EqualTo(new[] { opened.Project, other.Project }));
         });
     }
 
@@ -157,23 +203,85 @@ public class EditorProjectSessionGatewayTests
     }
 
     [AvaloniaTest]
-    public async Task CreateProject_rejects_when_a_different_project_is_open()
+    public async Task CreateProject_at_another_path_activates_it_and_keeps_the_open_project_loaded()
     {
         await TestReset.ResetShellAsync();
         string first = CreateProjectFilesOnDisk("gateway-create-guard", TimeSpan.FromSeconds(4));
         EditorProjectSessionGateway gateway = CreateGateway();
-        await gateway.OpenProjectAsync(first);
+        ProjectSessionResult opened = await gateway.OpenProjectAsync(first);
         HeadlessTestHelpers.Settle();
         string second = Path.Combine(TestShell.NewWorkspace("gateway-create-second"), "other.bep");
 
+        ProjectSessionResult created = await gateway.CreateProjectAsync(new ProjectCreateOptions(
+            second, 640, 360, new Rational(30), TimeSpan.FromSeconds(4)));
+        HeadlessTestHelpers.Settle();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(File.Exists(second), Is.True);
+            Assert.That(created.Project.Uri!.LocalPath, Is.EqualTo(second));
+            Assert.That(BeutlApplication.Current.ActiveProject.Value, Is.SameAs(created.Project));
+            Assert.That(BeutlApplication.Current.Projects, Is.EqualTo(new[] { opened.Project, created.Project }));
+        });
+    }
+
+    // The new project's file is reserved in its own workspace, so a save of the unrelated active project does not hold
+    // the creation back.
+    [AvaloniaTest]
+    public async Task CreateProject_does_not_wait_for_a_write_of_the_unrelated_active_project()
+    {
+        await TestReset.ResetShellAsync();
+        string first = CreateProjectFilesOnDisk("gateway-create-unrelated", TimeSpan.FromSeconds(4));
+        EditorProjectSessionGateway gateway = CreateGateway();
+        ProjectSessionResult opened = await gateway.OpenProjectAsync(first);
+        HeadlessTestHelpers.Settle();
+        string second = Path.Combine(TestShell.NewWorkspace("gateway-create-unrelated-new"), "other.bep");
+        Task<ProjectSessionResult> creating;
+        bool writtenWhileTheActiveProjectSaves = false;
+        using (IProjectFileWriteLease activeWrite = await TestShell.Editor.BeginProjectFileWriteAsync(CancellationToken.None))
+        {
+            creating = gateway.CreateProjectAsync(new ProjectCreateOptions(
+                second, 640, 360, new Rational(30), TimeSpan.FromSeconds(4))).AsTask();
+            for (int i = 0; i < 500 && !writtenWhileTheActiveProjectSaves; i++)
+            {
+                await Task.Delay(10);
+                writtenWhileTheActiveProjectSaves = File.Exists(second);
+            }
+        }
+
+        ProjectSessionResult created = await creating.WaitAsync(TimeSpan.FromSeconds(10));
+        HeadlessTestHelpers.Settle();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(writtenWhileTheActiveProjectSaves, Is.True);
+            Assert.That(BeutlApplication.Current.ActiveProject.Value, Is.SameAs(created.Project));
+            Assert.That(BeutlApplication.Current.Projects, Is.EqualTo(new[] { opened.Project, created.Project }));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task CreateProject_rejects_the_path_of_a_project_loaded_in_the_background()
+    {
+        await TestReset.ResetShellAsync();
+        string background = CreateProjectFilesOnDisk("gateway-create-background", TimeSpan.FromSeconds(4));
+        string active = CreateProjectFilesOnDisk("gateway-create-active", TimeSpan.FromSeconds(4));
+        EditorProjectSessionGateway gateway = CreateGateway();
+        ProjectSessionResult loaded = await gateway.OpenProjectAsync(background);
+        await gateway.OpenProjectAsync(active);
+        HeadlessTestHelpers.Settle();
+        string contents = File.ReadAllText(background);
+
         ReconcileException? rejection = await Assert.CatchAsync<ReconcileException>(async () =>
             await gateway.CreateProjectAsync(new ProjectCreateOptions(
-                second, 640, 360, new Rational(30), TimeSpan.FromSeconds(4))));
+                background, 320, 180, new Rational(24), TimeSpan.FromSeconds(2))));
 
         Assert.Multiple(() =>
         {
             Assert.That(rejection!.Error.Code, Is.EqualTo(ErrorCode.ValidationRejected));
-            Assert.That(File.Exists(second), Is.False);
+            Assert.That(File.ReadAllText(background), Is.EqualTo(contents));
+            Assert.That(TestShell.Project.Sessions.Find(background)?.Project, Is.SameAs(loaded.Project));
+            Assert.That(TestShell.Project.CurrentProject.Value!.Uri!.LocalPath, Is.EqualTo(active));
         });
     }
 

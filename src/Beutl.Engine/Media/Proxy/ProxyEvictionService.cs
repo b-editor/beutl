@@ -29,8 +29,9 @@ public sealed class ProxyEvictionService : IProxyStoreCapInfo
     }
 
     /// <param name="openProjectSourceProvider">
-    /// The media paths of the open project, whose proxies are evicted last. It is called once per sweep, so it
-    /// must be cheap (for example a cached snapshot).
+    /// The media paths of the open projects, whose proxies are evicted last. One service and one cap serve the whole
+    /// app, so the editor passes the media of every loaded project, those in the background too. It is called once per
+    /// sweep, so it must be cheap (for example a cached snapshot).
     /// </param>
     /// <param name="isGenerationActive">
     /// Whether a generation for the (source, preset, deinterlace settings) is in flight. It is asked right before each delete, so it

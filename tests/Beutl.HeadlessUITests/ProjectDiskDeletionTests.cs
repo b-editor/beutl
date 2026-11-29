@@ -102,6 +102,38 @@ public class ProjectDiskDeletionTests
     }
 
     [AvaloniaTest]
+    public async Task Deletes_a_project_whose_folder_the_active_project_shares()
+    {
+        await TestReset.ResetShellAsync();
+        ViewConfig viewConfig = TestShell.Configuration.ViewConfig;
+        Project active = (await TestShell.Project.CreateProject(
+            320, 180, new Rational(30), 44100, "overlap-active", NewWorkspace("overlap-active")))!;
+        HeadlessTestHelpers.Settle();
+        // Saved next to the active project, so the two workspaces overlap and share their reservations.
+        string projectFile = CreateFile(Path.Combine(Path.GetDirectoryName(active.Uri!.LocalPath)!, "neighbor.bep"), "{}");
+        viewConfig.UpdateRecentProject(projectFile);
+        var shown = new List<FAContentDialog>();
+        try
+        {
+            await CreateDeletion(shown).DeleteAsync(projectFile);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(shown, Has.Count.EqualTo(1));
+                Assert.That(File.Exists(projectFile), Is.False, "The overlapping active workspace does not block the deletion.");
+                Assert.That(File.Exists(active.Uri!.LocalPath), Is.True);
+                Assert.That(TestShell.Project.CurrentProject.Value, Is.SameAs(active));
+            });
+        }
+        finally
+        {
+            viewConfig.RecentProjects.Remove(projectFile);
+            await TestShell.Project.CloseProjectAsync();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    [AvaloniaTest]
     public async Task Deletes_only_the_project_file_from_a_folder_it_shares()
     {
         await TestReset.ResetShellAsync();
@@ -373,6 +405,46 @@ public class ProjectDiskDeletionTests
         finally
         {
             export.Dispose();
+        }
+    }
+
+    // The export reserves the workspace of the project it renders, which it keeps once the project is closed and the
+    // editor shows another workspace.
+    [AvaloniaTest]
+    public async Task Refuses_while_an_export_started_before_its_project_closed_holds_the_projects_workspace()
+    {
+        await TestReset.ResetShellAsync();
+        Project project = (await TestShell.Project.CreateProject(
+            320, 180, new Rational(30), 44100, "exported-own", NewWorkspace("exporting-own")))!;
+        HeadlessTestHelpers.Settle();
+        string projectFile = project.Uri!.LocalPath;
+        IDisposable export = TestShell.Editor.TryBeginOutputOperation()!;
+        using var notifications = new NotificationCapture(TestShell.Notifications);
+        try
+        {
+            await TestShell.Project.CloseProjectAsync();
+            HeadlessTestHelpers.Settle();
+            var shown = new List<FAContentDialog>();
+            await CreateDeletion(shown).DeleteAsync(projectFile);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(shown, Has.Count.EqualTo(1));
+                Assert.That(File.Exists(projectFile), Is.True);
+                Assert.That(
+                    notifications.All.Select(notification => notification.Message),
+                    Does.Contain(MessageStrings.ProjectBusyCannotDeleteFromDisk));
+            });
+
+            export.Dispose();
+            await CreateDeletion(shown).DeleteAsync(projectFile);
+
+            Assert.That(File.Exists(projectFile), Is.False);
+        }
+        finally
+        {
+            export.Dispose();
+            await TestReset.ResetShellAsync();
         }
     }
 

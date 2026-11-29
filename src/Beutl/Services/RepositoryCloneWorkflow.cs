@@ -39,15 +39,31 @@ internal sealed class RepositoryCloneWorkflow(
     private async Task<bool> TryOpenExistingProjectAsync(Window owner, RepositoryOpenRequest request, CancellationToken token)
     {
         var locator = new LocalRepositoryLocator(_installation, api);
-        Project? activeProject = projects.CurrentProject.Value;
-        if (activeProject?.Uri is { IsFile: true } activeUri
-            && await locator.FindProjectAsync([activeUri.LocalPath], request.RepositoryId, token, request.Revision) is not null
-            && ReferenceEquals(activeProject, projects.CurrentProject.Value))
+        // A loaded project of the repository is shown without asking, the active one first: the active one is already
+        // open, and one in the background becomes active as selecting it in the project list does.
+        ProjectSession? activeSession = projects.Sessions.ActiveSession.Value;
+        string[] loaded = projects.Sessions.Sessions
+            .OrderBy(session => !ReferenceEquals(session, activeSession))
+            .Select(session => session.FilePath)
+            .OfType<string>()
+            .ToArray();
+        if (loaded.Length > 0
+            && await locator.FindProjectAsync(loaded, request.RepositoryId, token, request.Revision) is { } loadedPath)
         {
             token.ThrowIfCancellationRequested();
             owner.Activate();
-            projects.Notifications.ShowInformation(Strings.Project, Strings.HostedGit_ProjectAlreadyOpen);
-            return true;
+            // Looked up again after the search, which the user can outlast by switching projects.
+            if (projects.Sessions.ActiveSession.Value?.IsAt(loadedPath) == true)
+            {
+                projects.Notifications.ShowInformation(Strings.Project, Strings.HostedGit_ProjectAlreadyOpen);
+                return true;
+            }
+
+            if (projects.Sessions.Find(loadedPath) is not null)
+            {
+                await projects.OpenProject(loadedPath);
+                return true;
+            }
         }
 
         string? path = await locator.FindRecentProjectAsync(configuration.ViewConfig, request.RepositoryId, token, request.Revision);

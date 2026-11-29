@@ -2,9 +2,14 @@
 using System.Collections.Specialized;
 using System.ComponentModel;
 using Beutl.Agents;
+using Beutl.Animation;
+using Beutl.Editor.Components.AgentTab.GenerativeUi;
+using Beutl.Editor.Components.GraphEditorTab.ViewModels;
+using Beutl.ProjectSystem;
 using Beutl.Services;
 using FluentIcons.Common;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Beutl.Editor.Components.AgentTab.ViewModels;
 
@@ -187,6 +192,183 @@ internal sealed partial class AgentTabViewModel
         }
     }
 
+    internal Task ExecuteSurfaceActionAsync(AgentUiAction action) => ExecuteSurfaceActionAsync(action, accepted: null);
+
+    // Applies an option of an optionGallery card: runs its action and, once the action is accepted, marks the option as
+    // chosen. A promoted card keeps the choice in the thread; a card inside a tool row keeps it while it is shown.
+    // Returns once the option is marked or refused, not when a turn its prompt started ends.
+    internal Task<bool> ApplySurfaceOptionAsync(
+        AgentSurfaceItem? item, AgentUiSurfaceChoices choices, AgentUiOption option, AgentUiAction action)
+        => RunMarkedSurfaceActionAsync(action, async () =>
+        {
+            if (item is not null && _controller is { } controller && _timeline.Contains(item))
+                await controller.RecordSurfaceChoiceAsync(item, option.Id, _lifetime.Token);
+            else
+                choices.Choose(option.Id);
+        });
+
+    // Submits or skips the form of a card: sends prompt as the user's next message, refused like any sendPrompt action
+    // while the composer holds a draft, and once it is accepted keeps result, in the thread for a promoted card.
+    internal Task<bool> CompleteSurfaceFormAsync(
+        AgentSurfaceItem? item, AgentUiSurfaceChoices choices, AgentUiFormResult result, string label, string prompt)
+        => RunMarkedSurfaceActionAsync(new AgentUiPromptAction(label, prompt), async () =>
+        {
+            if (item is not null && _controller is { } controller && _timeline.Contains(item))
+                await controller.RecordSurfaceFormAsync(item, result, _lifetime.Token);
+            else
+                choices.CompleteForm(result);
+        });
+
+    // Runs action and, once it is accepted, mark. Returns once mark ran or the action was refused, not when a turn its
+    // prompt started ends.
+    private async Task<bool> RunMarkedSurfaceActionAsync(AgentUiAction action, Func<Task> mark)
+    {
+        var marked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task<bool> run = ExecuteSurfaceActionAsync(action, async () =>
+        {
+            await mark();
+            marked.TrySetResult();
+        });
+        if (await Task.WhenAny(marked.Task, run) == run)
+            return await run;
+
+        _ = ObserveAsync(run);
+        return true;
+
+        static async Task ObserveAsync(Task task)
+        {
+            try
+            {
+                await task;
+            }
+            catch (Exception ex) when (!Beutl.Utilities.ExceptionHelpers.ContainsFatalFailure(ex))
+            {
+                s_logger.LogWarning(ex, "Could not run the action of an agent Generative UI card.");
+            }
+        }
+    }
+
+    // Returns false when the action was refused. accepted runs after the checks pass and before the action itself, so a
+    // prompt that starts a turn does not hold back what accepted records.
+    private async Task<bool> ExecuteSurfaceActionAsync(AgentUiAction action, Func<Task>? accepted)
+    {
+        if (_disposed) return false;
+        switch (action)
+        {
+            case AgentUiNavigateAction navigate:
+                if (!AgentUiSurfaceValidator.IsSafeNavigationUri(navigate.Uri)
+                    || !Uri.TryCreate(navigate.Uri, UriKind.Absolute, out Uri? uri)
+                    || AgentMarkdownLink.Parse(uri) is not { } link)
+                {
+                    _editor.GetService<INotificationService>()?.ShowWarning(AgentStrings.Title, AgentStrings.LinkUnavailable);
+                    return false;
+                }
+                if (accepted is not null)
+                    await accepted();
+                await OpenMarkdownLinkAsync(link);
+                return true;
+
+            case AgentUiPromptAction prompt:
+                if (!CanManage || string.IsNullOrWhiteSpace(prompt.Prompt))
+                {
+                    _editor.GetService<INotificationService>()?.ShowWarning(AgentStrings.Title, AgentStrings.SurfaceActionUnavailable);
+                    return false;
+                }
+                // Never overwrite something the user is composing; they decide what happens to it.
+                if (!string.IsNullOrWhiteSpace(Prompt) || _attachments.Count > 0)
+                {
+                    _editor.GetService<INotificationService>()?.ShowWarning(AgentStrings.Title, AgentStrings.SurfaceActionDraftInUse);
+                    return false;
+                }
+                // The composer takes the prompt and the send reads it before anything awaits, so nothing typed while the
+                // choice or form state is saved is overwritten or sent instead, and a card is only marked once its prompt
+                // is on its way. A prompt that cannot be sent now stays in the composer and marks nothing.
+                Prompt = prompt.Prompt;
+                if (!CanSend)
+                    return false;
+                Task send = SendAsync();
+                if (accepted is not null)
+                    await accepted();
+                await send;
+                return true;
+
+            default:
+                return false;
+        }
+    }
+
+    // Fires after each change to this tab's scene history, so a card can retry targets it could not find, for example after
+    // the undo of a deletion it never saw. Null when the editor has no history.
+    internal IObservable<System.Reactive.Unit>? SceneHistoryChanged
+        => _editor.GetService(typeof(HistoryManager)) is HistoryManager history
+            ? System.Reactive.Linq.Observable.Select(history.StateChanged, _ => System.Reactive.Unit.Default)
+            : null;
+
+    // Whether a target of a propertyEditor card names an object in this tab's scene now, without building its editors.
+    internal bool CanResolveLiveTarget(AgentUiPropertyTarget target) => FindLiveTarget(target) is not null;
+
+    // The frame rate a form's duration fields read timecodes at: the scene's, or 30 without one.
+    internal Rational SurfaceFrameRate => _editor.GetService<Scene>().GetFrameRate();
+
+    // Binds one target of a propertyEditor card to the live object in this tab's scene, or null when it cannot be edited
+    // here now. The caller disposes the result.
+    internal AgentLivePropertyEditor? CreateLivePropertyEditor(AgentUiPropertyTarget target)
+        => FindLiveTarget(target) is { } live ? AgentLivePropertyEditor.TryCreate(_editor, live, target.PropertyName) : null;
+
+    private AgentLiveObject? FindLiveTarget(AgentUiPropertyTarget target)
+        => FindLiveObject(target.ObjectId, target.ElementId, target.SceneId);
+
+    // Binds the target of an easing card to that keyframe of the live property in this tab's scene, or to pinned, the
+    // keyframe the card already edits, or null when it cannot be edited here now. The caller disposes the result.
+    internal AgentLiveKeyFrameEasing? CreateLiveKeyFrameEasing(AgentUiEasingTarget target, KeyFrame? pinned)
+        => FindLiveObject(target.ObjectId, target.ElementId, target.SceneId) is { } live
+            ? AgentLiveKeyFrameEasing.TryCreate(_editor, live, target, pinned)
+            : null;
+
+    // Whether the keyframe an easing card targets can be edited in this tab's scene now.
+    internal bool CanResolveEasingTarget(AgentUiEasingTarget target)
+    {
+        using AgentLiveKeyFrameEasing? live = CreateLiveKeyFrameEasing(target, pinned: null);
+        return live is not null;
+    }
+
+    // Shows the keyframes of an easing card's property in a Graph Editor tab, as the property's Edit animation menu does.
+    internal bool OpenGraphEditor(AgentLiveKeyFrameEasing live)
+    {
+        if (_disposed) return false;
+
+        GraphEditorTabViewModel? reusable = GraphEditorTabViewModel.FindReusable(_editor, live.Element, live.Animation);
+        GraphEditorTabViewModel tab = reusable ?? new GraphEditorTabViewModel(_editor);
+        tab.Element.Value = live.Element;
+        tab.Select(live.Animation);
+        if (_editor.OpenToolTab(tab)) return true;
+
+        if (reusable is null) tab.Dispose();
+        return false;
+    }
+
+    private AgentLiveObject? FindLiveObject(string objectId, string? elementId, string? sceneId)
+    {
+        if (_disposed
+            || !Guid.TryParse(objectId, out Guid id)
+            || !TryParseOptionalId(elementId, out Guid? element)
+            || !TryParseOptionalId(sceneId, out Guid? scene))
+        {
+            return null;
+        }
+
+        return _host.FindLiveObject(_editor, id, element, scene);
+
+        static bool TryParseOptionalId(string? value, out Guid? id)
+        {
+            id = null;
+            if (value is null) return true;
+            if (!Guid.TryParse(value, out Guid parsed)) return false;
+            id = parsed;
+            return true;
+        }
+    }
+
     private void AttachController(AgentThreadController? controller)
     {
         if (_controller is not null)
@@ -294,7 +476,9 @@ internal sealed partial class AgentTabViewModel
                 latest.Remove(userTurn);
                 display.Add(item);
             }
-            else if (item is not AgentAssistantItem { IsFinalTurnResponse: true } and not AgentTimelineDividerItem
+            else if (item is not AgentAssistantItem { IsFinalTurnResponse: true }
+                and not AgentSurfaceItem
+                and not AgentTimelineDividerItem
                 && item.TurnId is { } turnId && latest.TryGetValue(turnId, out var entries))
             {
                 entries.Add(item);

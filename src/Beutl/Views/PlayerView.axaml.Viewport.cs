@@ -128,9 +128,12 @@ public partial class PlayerView
 
     // One screen pixel wide at any zoom, outside the image so it covers none of the frame. A shadow, because layout
     // rounding would move a margin or a border this thin to one side.
+    // The frame-only view has black around the frame, and the frame needs no outline against it.
     private void UpdateFrameOutline(float zoom)
     {
-        imageBackground.BoxShadow = new BoxShadows(new BoxShadow { Spread = 1.0 / zoom, Color = s_frameOutlineColor });
+        imageBackground.BoxShadow = IsFrameOnlyView
+            ? default
+            : new BoxShadows(new BoxShadow { Spread = 1.0 / zoom, Color = s_frameOutlineColor });
     }
 
     // Black behind the frame, or the checkerboard, which checkerboardBackground draws under the frame panel and the HDR

@@ -1,9 +1,11 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
+using Beutl.Controls;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
@@ -12,8 +14,23 @@ using Beutl.ProjectSystem;
 
 namespace Beutl.Editor.Components.TimelineTab.Views;
 
+// What a layer header shows, from the handle alone to every control.
+public enum LayerHeaderLayout
+{
+    HandleOnly,
+    Name,
+    Toggles,
+    Full,
+}
+
 public sealed partial class LayerHeader : UserControl
 {
+    // The narrowest header that fits each layout: the 14 px handle, the four 25 px toggles, the 54 px color button,
+    // and room for about ten characters of the name.
+    internal const double NameMinWidth = 80;
+    internal const double TogglesMinWidth = 194;
+    internal const double FullMinWidth = 248;
+
     public static readonly DirectProperty<LayerHeader, double> PositionYProperty
         = AvaloniaProperty.RegisterDirect<LayerHeader, double>(
             nameof(PositionY),
@@ -28,10 +45,14 @@ public sealed partial class LayerHeader : UserControl
     private int _newLayer;
     private double _positionY;
     private DragSession? _drag;
+    private SimpleColorPickerFlyout? _colorFlyout;
+    private readonly FlyoutBase? _handleMenu;
 
     public LayerHeader()
     {
         InitializeComponent();
+        _handleMenu = border.ContextFlyout;
+        border.ContextFlyout = null;
         // A single-line text box marks Enter handled, so the name box takes it on the way down.
         NameTextBox.AddHandler(KeyDownEvent, NameTextBox_KeyDown, RoutingStrategies.Tunnel);
     }
@@ -49,6 +70,90 @@ public sealed partial class LayerHeader : UserControl
     }
 
     private LayerHeaderViewModel ViewModel => (LayerHeaderViewModel)DataContext!;
+
+    internal LayerHeaderLayout HeaderLayout { get; private set; } = LayerHeaderLayout.Full;
+
+    internal static LayerHeaderLayout GetLayout(double width) => width switch
+    {
+        >= FullMinWidth => LayerHeaderLayout.Full,
+        >= TogglesMinWidth => LayerHeaderLayout.Toggles,
+        >= NameMinWidth => LayerHeaderLayout.Name,
+        _ => LayerHeaderLayout.HandleOnly,
+    };
+
+    protected override void OnSizeChanged(SizeChangedEventArgs e)
+    {
+        base.OnSizeChanged(e);
+        ApplyLayout(GetLayout(e.NewSize.Width));
+    }
+
+    // The color goes first, then the toggles, then the name; the handle's right-click menu offers what is hidden.
+    private void ApplyLayout(LayerHeaderLayout layout)
+    {
+        if (HeaderLayout == layout) return;
+
+        HeaderLayout = layout;
+        NameTextBox.IsVisible = layout >= LayerHeaderLayout.Name;
+        TogglePanel.IsVisible = layout >= LayerHeaderLayout.Toggles;
+        ColorButton.IsVisible = layout == LayerHeaderLayout.Full;
+        border.ContextFlyout = layout == LayerHeaderLayout.Full ? null : _handleMenu;
+    }
+
+    private void HandleMenu_Opening(object? sender, EventArgs e)
+    {
+        if (DataContext is not LayerHeaderViewModel vm) return;
+
+        bool rename = !NameTextBox.IsVisible;
+        bool toggles = !TogglePanel.IsVisible;
+        bool color = !ColorButton.IsVisible;
+        RenameMenuItem.IsVisible = rename;
+        RenameSeparator.IsVisible = rename && (toggles || color);
+        LockMenuItem.IsVisible = toggles;
+        VideoMenuItem.IsVisible = toggles;
+        AudioMenuItem.IsVisible = toggles;
+        SoloMenuItem.IsVisible = toggles;
+        ToggleSeparator.IsVisible = toggles && color;
+        ColorMenuItem.IsVisible = color;
+
+        // A check reads as "on", so video and audio are checked while they play.
+        LockMenuItem.IsChecked = vm.IsLocked.Value;
+        VideoMenuItem.IsChecked = !vm.IsVideoMuted.Value;
+        AudioMenuItem.IsChecked = !vm.IsAudioMuted.Value;
+        SoloMenuItem.IsChecked = vm.IsSolo.Value;
+    }
+
+    private void RenameMenuItem_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not LayerHeaderViewModel vm) return;
+
+        var flyout = new RenameFlyout { Text = vm.Name.Value };
+        flyout.Confirmed += (_, text) =>
+        {
+            if (DataContext == vm)
+                vm.Rename(text);
+        };
+        flyout.ShowAt(border);
+    }
+
+    private void ColorMenuItem_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not LayerHeaderViewModel vm) return;
+
+        if (_colorFlyout == null)
+        {
+            _colorFlyout = new SimpleColorPickerFlyout { Placement = PlacementMode.Bottom };
+            _colorFlyout.Confirmed += (sender, _) =>
+            {
+                Color color = sender.ColorPicker.Color;
+                if (DataContext is LayerHeaderViewModel current && color != current.Color.Value)
+                    current.SetColor(color);
+            };
+        }
+
+        _colorFlyout.ColorPicker.IsAlphaEnabled = false;
+        _colorFlyout.ColorPicker.Color = vm.Color.Value;
+        _colorFlyout.ShowAt(border);
+    }
 
     protected override void OnAttachedToLogicalTree(Avalonia.LogicalTree.LogicalTreeAttachmentEventArgs e)
     {

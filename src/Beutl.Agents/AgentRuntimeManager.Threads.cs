@@ -94,6 +94,9 @@ public sealed partial class AgentRuntimeManager
     public Task RecordTurnHistoryAsync(string projectPath, AgentTurnHistoryRecorded entry, CancellationToken cancellationToken = default)
         => _store.AppendAsync(projectPath, entry, cancellationToken);
 
+    public Task RecordUiSurfaceStateAsync(string projectPath, AgentUiSurfaceStateChanged entry, CancellationToken cancellationToken = default)
+        => _store.AppendAsync(projectPath, entry, cancellationToken);
+
     public Task<bool> DeleteThreadAsync(string projectPath, Guid threadId, CancellationToken cancellationToken = default)
         => RunWithSessionGateAsync(projectPath, threadId, failIfBusy: false, async (session, ct) =>
         {

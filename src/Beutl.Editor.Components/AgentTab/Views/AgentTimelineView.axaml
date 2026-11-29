@@ -157,6 +157,10 @@
 
         <DataTemplate DataType="vm:AgentToolItem"><views:AgentToolView /></DataTemplate>
 
+        <DataTemplate DataType="vm:AgentSurfaceItem" x:DataType="vm:AgentSurfaceItem">
+            <views:AgentSurfaceView Margin="2,2,2,2" Surface="{Binding Surface}" />
+        </DataTemplate>
+
         <DataTemplate DataType="vm:AgentToolGroupItem" x:DataType="vm:AgentToolGroupItem">
             <StackPanel Spacing="3">
                 <ToggleButton x:Name="ToolGroupToggle" Classes="agent-disclosure" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"

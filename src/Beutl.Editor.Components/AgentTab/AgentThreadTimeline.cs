@@ -1,5 +1,6 @@
 ﻿using System.Collections.ObjectModel;
 using Beutl.Agents;
+using Beutl.Editor.Components.AgentTab.GenerativeUi;
 using Beutl.Editor.Components.AgentTab.ViewModels;
 using FluentAvalonia.UI.Controls;
 using FluentIcons.Common;
@@ -12,6 +13,7 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
     private readonly Dictionary<(Guid? TurnId, string? ParentId, string? MessageId), AgentAssistantItem> _messages = new();
     private readonly List<AgentAssistantItem> _assistantItems = [];
     private readonly Dictionary<(Guid? TurnId, string ToolCallId), AgentToolItem> _tools = new();
+    private readonly Dictionary<(Guid? TurnId, string ToolCallId), AgentSurfaceItem> _surfaces = new();
     private readonly Dictionary<(Guid? TurnId, string ToolCallId), List<AgentToolItem>> _waitingTools = new();
     private readonly Dictionary<Guid, AgentPlanItem> _plans = new();
     private readonly Dictionary<Guid, AgentTurnStatsItem> _turnHeaders = new();
@@ -98,6 +100,7 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
             assistant.Dispose();
         _assistantItems.Clear();
         _tools.Clear();
+        _surfaces.Clear();
         _waitingTools.Clear();
         _messages.Clear();
         _plans.Clear();
@@ -177,6 +180,7 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
                 completedTool.Complete(completed);
                 UpdateGrouping(completedTool);
                 RecordToolActivity(completed, completedTool, completed.ParentToolCallId);
+                RecordPromotedSurface(completed, completedTool);
                 break;
             case AgentTurnPhaseChanged phase:
                 ChangePhase(phase, phase.Phase, phase.ToolName);
@@ -226,6 +230,16 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
                     if (plan.TurnId is Guid planTurnId)
                         _plans.Add(planTurnId, item);
                     _timeline.Add(item);
+                }
+                break;
+            case AgentUiSurfaceStateChanged state:
+                if (_surfaces.TryGetValue((state.SurfaceTurnId, state.ToolCallId), out var card)
+                    && card.Surface.SurfaceId == state.SurfaceId)
+                {
+                    if (state.SelectedOptionId is { } optionId)
+                        card.Choices.Choose(optionId);
+                    if (state.IsFormCompletion)
+                        card.Choices.CompleteForm(new AgentUiFormResult(state.FormSkipped, state.FormSkipped ? null : state.FormValues));
                 }
                 break;
             case AgentTurnHistoryRecorded { TransactionCount: > 0 } history:
@@ -305,7 +319,10 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
         if (tool is null)
         {
             tool = new AgentToolItem(description ?? new AgentToolCallStarted(
-                entry.ThreadId, entry.TurnId, entry.Timestamp, toolCallId, AgentStrings.Tool));
+                entry.ThreadId, entry.TurnId, entry.Timestamp, toolCallId, AgentStrings.Tool))
+            {
+                ProjectDirectory = _projectDirectory
+            };
             if (_stopWorkTurn.HasValue && entry.TurnId == _stopWorkTurn)
                 tool.StopAction = _stopWork;
             _tools.Add(key, tool);
@@ -379,5 +396,26 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
             tool.FinishIfRunning(status);
             UpdateGrouping(tool);
         }
+    }
+
+    private void RecordPromotedSurface(AgentToolCallCompleted completed, AgentToolItem tool)
+    {
+        if (!tool.IsSuccessful || completed.ParentToolCallId is not null || tool.Parent is not null)
+            return;
+
+        var match = AgentToolSurfaceRegistry.Default.TryAdapt(tool.ToolName, tool.ServerName, tool.Input, tool.Output, tool.Images);
+        if (match is not { PromoteToTimeline: true })
+            return;
+
+        var key = (completed.TurnId, completed.ToolCallId);
+        if (_surfaces.TryGetValue(key, out var existing))
+        {
+            existing.UpdateSurface(match.Surface);
+            return;
+        }
+
+        var item = new AgentSurfaceItem(completed.TurnId, completed.ToolCallId, tool.ToolName, match.Surface, _projectDirectory);
+        _surfaces[key] = item;
+        _timeline.Add(item);
     }
 }

@@ -750,4 +750,175 @@
   <data name="LinkUnavailable" xml:space="preserve">
     <value>The linked item could not be found or opened.</value>
   </data>
+  <data name="SurfaceSubtitlesTitle" xml:space="preserve">
+    <value>Subtitles</value>
+  </data>
+  <data name="SurfaceSubtitlesCount" xml:space="preserve">
+    <value>{0} cues</value>
+  </data>
+  <data name="SurfaceSubtitlesEmpty" xml:space="preserve">
+    <value>No subtitle cues were found in the inspected layers.</value>
+  </data>
+  <data name="SurfaceGapsTitle" xml:space="preserve">
+    <value>Timeline gaps</value>
+  </data>
+  <data name="SurfaceGapsCountLabel" xml:space="preserve">
+    <value>Gaps</value>
+  </data>
+  <data name="SurfaceGapsTotalLabel" xml:space="preserve">
+    <value>Total duration</value>
+  </data>
+  <data name="SurfaceGapsEmpty" xml:space="preserve">
+    <value>No gaps were found in the inspected layers.</value>
+  </data>
+  <data name="SurfaceLayer" xml:space="preserve">
+    <value>Layer {0}</value>
+  </data>
+  <data name="SurfaceJump" xml:space="preserve">
+    <value>Jump</value>
+  </data>
+  <data name="SurfaceMoreItems" xml:space="preserve">
+    <value>+{0} more items</value>
+  </data>
+  <data name="SurfaceActionUnavailable" xml:space="preserve">
+    <value>This action is not currently available.</value>
+  </data>
+  <data name="SurfaceActionDraftInUse" xml:space="preserve">
+    <value>Send or clear your current draft before using this action.</value>
+  </data>
+  <data name="SurfacePropertyUnavailable" xml:space="preserve">
+    <value>Can't be edited here. The object was deleted or is in another scene.</value>
+  </data>
+  <data name="SurfaceNotFound" xml:space="preserve">
+    <value>Not found</value>
+  </data>
+  <data name="SurfaceOptionApply" xml:space="preserve">
+    <value>Apply</value>
+  </data>
+  <data name="SurfaceOptionApplied" xml:space="preserve">
+    <value>Applied</value>
+  </data>
+  <data name="SurfaceOptionChosen" xml:space="preserve">
+    <value>Chosen</value>
+  </data>
+  <data name="SurfaceOptionPrompt" xml:space="preserve">
+    <value>Apply option “{0}” (id: {1}) from “{2}”.</value>
+  </data>
+  <data name="SurfaceImageUnavailable" xml:space="preserve">
+    <value>Preview unavailable</value>
+  </data>
+  <data name="SurfaceNoPreview" xml:space="preserve">
+    <value>No preview</value>
+  </data>
+  <data name="SurfaceCompareBefore" xml:space="preserve">
+    <value>Before</value>
+  </data>
+  <data name="SurfaceCompareAfter" xml:space="preserve">
+    <value>After</value>
+  </data>
+  <data name="SurfaceCompareSideBySide" xml:space="preserve">
+    <value>Side by side</value>
+  </data>
+  <data name="SurfaceCompareDivider" xml:space="preserve">
+    <value>Comparison divider. Drag it or use the arrow keys.</value>
+  </data>
+  <data name="SurfaceEasingNotLive" xml:space="preserve">
+    <value>Can't be edited live. The keyframe was deleted or is in another scene.</value>
+  </data>
+  <data name="SurfaceNotEditable" xml:space="preserve">
+    <value>Not editable</value>
+  </data>
+  <data name="SurfaceEasingKeyFrameAt" xml:space="preserve">
+    <value>Keyframe at {0:0.##} s</value>
+  </data>
+  <data name="SurfaceEasingOpenGraphEditor" xml:space="preserve">
+    <value>Open Graph Editor</value>
+  </data>
+  <data name="SurfaceFormSubmit" xml:space="preserve">
+    <value>Submit</value>
+  </data>
+  <data name="SurfaceFormSkip" xml:space="preserve">
+    <value>Skip</value>
+  </data>
+  <data name="SurfaceFormSubmitted" xml:space="preserve">
+    <value>Submitted</value>
+  </data>
+  <data name="SurfaceFormSkipped" xml:space="preserve">
+    <value>Skipped</value>
+  </data>
+  <data name="SurfaceFormRequiredError" xml:space="preserve">
+    <value>Answer this to submit the form.</value>
+  </data>
+  <data name="SurfaceFormAnswersPrompt" xml:space="preserve">
+    <value>My answers to “{0}”:</value>
+  </data>
+  <data name="SurfaceFormSkippedPrompt" xml:space="preserve">
+    <value>I skipped “{0}” without answering.</value>
+  </data>
+  <data name="SurfaceFormDurationInvalid" xml:space="preserve">
+    <value>Enter a time such as 00:00:02.50, 00:00:02:15, 75f or 2.5s.</value>
+  </data>
+  <data name="SurfaceFormOutOfRange" xml:space="preserve">
+    <value>Enter a time from {0} to {1}.</value>
+  </data>
+  <data name="SurfaceFormPickColor" xml:space="preserve">
+    <value>Pick a color</value>
+  </data>
+  <data name="SurfaceFormPaletteAdd" xml:space="preserve">
+    <value>Add color</value>
+  </data>
+  <data name="SurfaceFormPaletteRemove" xml:space="preserve">
+    <value>Remove color</value>
+  </data>
+  <data name="SurfaceFormChooseFont" xml:space="preserve">
+    <value>Choose a font</value>
+  </data>
+  <data name="SurfaceFormFontNotInstalled" xml:space="preserve">
+    <value>Not installed</value>
+  </data>
+  <data name="SurfaceFormOn" xml:space="preserve">
+    <value>On</value>
+  </data>
+  <data name="SurfaceFormOff" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="SurfaceFormNoAnswer" xml:space="preserve">
+    <value>No answer</value>
+  </data>
+  <data name="SurfaceToolUnavailable" xml:space="preserve">
+    <value>This tool cannot be shown here.</value>
+  </data>
+  <data name="SurfaceToolNotShown" xml:space="preserve">
+    <value>Unavailable</value>
+  </data>
+  <data name="SurfaceToolTargetUnavailable" xml:space="preserve">
+    <value>Not editable live. The object was deleted or is in another scene or project.</value>
+  </data>
+  <data name="SurfaceToolNoSelection" xml:space="preserve">
+    <value>Select an element that has this tool's effect to edit it here.</value>
+  </data>
+  <data name="SurfaceToolNothingSelected" xml:space="preserve">
+    <value>Nothing selected</value>
+  </data>
+  <data name="SurfaceToolFollowSelection" xml:space="preserve">
+    <value>Follow selection</value>
+  </data>
+  <data name="SurfaceToolFollowSelectionTip" xml:space="preserve">
+    <value>Edit the selected object instead of the one the agent pinned</value>
+  </data>
+  <data name="SurfaceToolOpenInTab" xml:space="preserve">
+    <value>Open in tab</value>
+  </data>
+  <data name="SurfaceToolPaused" xml:space="preserve">
+    <value>Paused</value>
+  </data>
+  <data name="SurfaceToolResume" xml:space="preserve">
+    <value>Other monitors are live. Click to resume this one.</value>
+  </data>
+  <data name="SurfaceUnavailableTitle" xml:space="preserve">
+    <value>Card unavailable</value>
+  </data>
+  <data name="SurfaceUnavailableMessage" xml:space="preserve">
+    <value>This card was created by a newer or unavailable version of Beutl.</value>
+  </data>
 </root>

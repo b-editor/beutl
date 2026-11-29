@@ -234,6 +234,111 @@ public sealed class ProjectIdleUnloaderTests
         }
     }
 
+    // A save that keeps failing is shown once and not tried again until something changes for the project; a retry
+    // after work ran shows its failure only when the reason changed (#4805).
+    [AvaloniaTest]
+    public async Task A_save_that_keeps_failing_is_reported_once_and_retried_only_after_work_runs()
+    {
+        await TestReset.ResetShellAsync();
+        try
+        {
+            (ProjectSession background, _, _) = await LoadBackgroundAndForegroundAsync(
+                "save-keeps-failing", edit: MediaTime.FromSeconds(46));
+            Scene scene = background.Project.Items.OfType<Scene>().Single();
+            SessionActivityTracker activity = Activity(background);
+            using var notifications = new NotificationCapture(TestShell.Notifications);
+            using var unloader = CreateUnloader(new EditorConfig());
+            int attempts = 0;
+            string reason = "Injected idle-unload save failure.";
+
+            using (StorageWriteTransaction.InjectFaultsForTesting((step, path) =>
+                   {
+                       if (step == StorageWriteStep.Replace && path == scene.Uri!.LocalPath)
+                       {
+                           Interlocked.Increment(ref attempts);
+                           throw new IOException(reason);
+                       }
+                   }))
+            {
+                await SweepAsync(unloader, Due(activity.LastIdleSince, s_timeout));
+                Assert.That((attempts, notifications.All.Count), Is.EqualTo((1, 1)), "The first failure is shown.");
+
+                await SweepAsync(unloader, Due(activity.LastIdleSince, TimeSpan.FromDays(1)));
+                Assert.That((attempts, notifications.All.Count), Is.EqualTo((1, 1)),
+                    "Nothing changed, so the unload is not tried again.");
+
+                activity.Begin(SessionActivityKind.Output).Dispose();
+                await SweepAsync(unloader, Due(activity.LastIdleSince, s_timeout));
+                Assert.That((attempts, notifications.All.Count), Is.EqualTo((2, 1)),
+                    "Work ran, so the unload is tried again, and the same failure is not shown again.");
+
+                reason = "Another injected idle-unload save failure.";
+                activity.Begin(SessionActivityKind.Output).Dispose();
+                await SweepAsync(unloader, Due(activity.LastIdleSince, s_timeout));
+                Assert.That((attempts, notifications.All.Count), Is.EqualTo((3, 2)), "A new reason is shown.");
+                Assert.That(Registry.Sessions, Does.Contain(background));
+            }
+
+            activity.Begin(SessionActivityKind.Output).Dispose();
+            await SweepAsync(unloader, Due(activity.LastIdleSince, s_timeout));
+            Assert.Multiple(() =>
+            {
+                Assert.That(Registry.Sessions, Does.Not.Contain(background), "The save works again.");
+                Assert.That(CoreSerializer.RestoreFromUri<Scene>(scene.Uri!).Duration.Value, Is.EqualTo(MediaTime.FromSeconds(46)));
+                Assert.That(notifications.All, Has.Count.EqualTo(2));
+            });
+        }
+        finally
+        {
+            await TestReset.ResetShellAsync();
+        }
+    }
+
+    // The user has seen a project they activate, so the next failure to unload it once it is in the background again
+    // is shown again (#4805).
+    [AvaloniaTest]
+    public async Task A_project_activated_after_its_save_failed_reports_the_next_failure()
+    {
+        await TestReset.ResetShellAsync();
+        try
+        {
+            (ProjectSession background, ProjectSession foreground, string file) = await LoadBackgroundAndForegroundAsync(
+                "save-fails-activated", edit: MediaTime.FromSeconds(47));
+            Scene scene = background.Project.Items.OfType<Scene>().Single();
+            SessionActivityTracker activity = Activity(background);
+            using var notifications = new NotificationCapture(TestShell.Notifications);
+            using var unloader = CreateUnloader(new EditorConfig());
+            int attempts = 0;
+
+            using (StorageWriteTransaction.InjectFaultsForTesting((step, path) =>
+                   {
+                       if (step == StorageWriteStep.Replace && path == scene.Uri!.LocalPath)
+                       {
+                           Interlocked.Increment(ref attempts);
+                           throw new IOException("Injected idle-unload save failure.");
+                       }
+                   }))
+            {
+                await SweepAsync(unloader, Due(activity.LastIdleSince, s_timeout));
+                Assert.That((attempts, notifications.All.Count), Is.EqualTo((1, 1)));
+
+                Assert.That(await TestShell.Project.EnsureSessionAsync(file), Is.SameAs(background));
+                Assert.That(await TestShell.Project.EnsureSessionAsync(foreground.FilePath!), Is.SameAs(foreground));
+                await HeadlessTestHelpers.WaitUntilAsync(
+                    () => TestShell.Project.CurrentTransition is null && Registry.Sessions.All(s => !Activity(s).HasActiveLeases),
+                    message: "The loaded projects did not settle.");
+
+                await SweepAsync(unloader, Due(activity.LastIdleSince, s_timeout));
+                Assert.That((attempts, notifications.All.Count), Is.EqualTo((2, 2)));
+                Assert.That(Registry.Sessions, Does.Contain(background));
+            }
+        }
+        finally
+        {
+            await TestReset.ResetShellAsync();
+        }
+    }
+
     [AvaloniaTest]
     public async Task A_vetoed_close_keeps_the_project_loaded_and_restarts_the_timeout()
     {
@@ -469,6 +574,32 @@ public sealed class ProjectIdleUnloaderTests
             await SweepAsync(unloader, Due(Activity(background).LastIdleSince, TimeSpan.FromDays(1)));
 
             Assert.That(Registry.Sessions, Does.Contain(background));
+        }
+        finally
+        {
+            await TestReset.ResetShellAsync();
+        }
+    }
+
+    // Shutdown suspends unloading while it closes every project, and a refused close lets it go on.
+    [AvaloniaTest]
+    public async Task A_suspended_unloader_unloads_nothing_until_it_is_resumed()
+    {
+        await TestReset.ResetShellAsync();
+        try
+        {
+            (ProjectSession background, ProjectSession foreground, _) = await LoadBackgroundAndForegroundAsync("suspended");
+            using var unloader = CreateUnloader(new EditorConfig());
+            long due = Due(Activity(background).LastIdleSince, s_timeout);
+            IDisposable suspension = unloader.Suspend();
+
+            await SweepAsync(unloader, due);
+            Assert.That(Registry.Sessions, Does.Contain(background));
+
+            suspension.Dispose();
+            suspension.Dispose();
+            await SweepAsync(unloader, due);
+            Assert.That(Registry.Sessions, Is.EqualTo(new[] { foreground }));
         }
         finally
         {

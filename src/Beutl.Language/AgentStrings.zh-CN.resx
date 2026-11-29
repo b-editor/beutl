@@ -532,4 +532,175 @@
   <data name="LinkUnavailable" xml:space="preserve">
     <value>找不到或无法打开链接目标。</value>
   </data>
+  <data name="SurfaceSubtitlesTitle" xml:space="preserve">
+    <value>字幕</value>
+  </data>
+  <data name="SurfaceSubtitlesCount" xml:space="preserve">
+    <value>{0} 条</value>
+  </data>
+  <data name="SurfaceSubtitlesEmpty" xml:space="preserve">
+    <value>在检查的图层中未找到字幕。</value>
+  </data>
+  <data name="SurfaceGapsTitle" xml:space="preserve">
+    <value>时间线间隙</value>
+  </data>
+  <data name="SurfaceGapsCountLabel" xml:space="preserve">
+    <value>间隙数</value>
+  </data>
+  <data name="SurfaceGapsTotalLabel" xml:space="preserve">
+    <value>总时长</value>
+  </data>
+  <data name="SurfaceGapsEmpty" xml:space="preserve">
+    <value>在检查的图层中未找到间隙。</value>
+  </data>
+  <data name="SurfaceLayer" xml:space="preserve">
+    <value>图层 {0}</value>
+  </data>
+  <data name="SurfaceJump" xml:space="preserve">
+    <value>跳转</value>
+  </data>
+  <data name="SurfaceMoreItems" xml:space="preserve">
+    <value>另有 {0} 项</value>
+  </data>
+  <data name="SurfaceActionUnavailable" xml:space="preserve">
+    <value>当前无法执行此操作。</value>
+  </data>
+  <data name="SurfaceActionDraftInUse" xml:space="preserve">
+    <value>使用此操作前，请先发送或清除当前草稿。</value>
+  </data>
+  <data name="SurfacePropertyUnavailable" xml:space="preserve">
+    <value>无法在此处编辑。该对象已被删除或位于其他场景中。</value>
+  </data>
+  <data name="SurfaceNotFound" xml:space="preserve">
+    <value>未找到</value>
+  </data>
+  <data name="SurfaceOptionApply" xml:space="preserve">
+    <value>应用</value>
+  </data>
+  <data name="SurfaceOptionApplied" xml:space="preserve">
+    <value>已应用</value>
+  </data>
+  <data name="SurfaceOptionChosen" xml:space="preserve">
+    <value>已选择</value>
+  </data>
+  <data name="SurfaceOptionPrompt" xml:space="preserve">
+    <value>请应用“{2}”中的方案“{0}”（id: {1}）。</value>
+  </data>
+  <data name="SurfaceImageUnavailable" xml:space="preserve">
+    <value>无法显示预览</value>
+  </data>
+  <data name="SurfaceNoPreview" xml:space="preserve">
+    <value>无预览</value>
+  </data>
+  <data name="SurfaceCompareBefore" xml:space="preserve">
+    <value>修改前</value>
+  </data>
+  <data name="SurfaceCompareAfter" xml:space="preserve">
+    <value>修改后</value>
+  </data>
+  <data name="SurfaceCompareSideBySide" xml:space="preserve">
+    <value>并排显示</value>
+  </data>
+  <data name="SurfaceCompareDivider" xml:space="preserve">
+    <value>对比分隔线。拖动它或使用方向键移动。</value>
+  </data>
+  <data name="SurfaceEasingNotLive" xml:space="preserve">
+    <value>无法实时编辑。该关键帧已被删除或位于其他场景中。</value>
+  </data>
+  <data name="SurfaceNotEditable" xml:space="preserve">
+    <value>不可编辑</value>
+  </data>
+  <data name="SurfaceEasingKeyFrameAt" xml:space="preserve">
+    <value>{0:0.##} 秒处的关键帧</value>
+  </data>
+  <data name="SurfaceEasingOpenGraphEditor" xml:space="preserve">
+    <value>打开图形编辑器</value>
+  </data>
+  <data name="SurfaceFormSubmit" xml:space="preserve">
+    <value>提交</value>
+  </data>
+  <data name="SurfaceFormSkip" xml:space="preserve">
+    <value>跳过</value>
+  </data>
+  <data name="SurfaceFormSubmitted" xml:space="preserve">
+    <value>已提交</value>
+  </data>
+  <data name="SurfaceFormSkipped" xml:space="preserve">
+    <value>已跳过</value>
+  </data>
+  <data name="SurfaceFormRequiredError" xml:space="preserve">
+    <value>请回答此项后再提交表单。</value>
+  </data>
+  <data name="SurfaceFormAnswersPrompt" xml:space="preserve">
+    <value>我对“{0}”的回答：</value>
+  </data>
+  <data name="SurfaceFormSkippedPrompt" xml:space="preserve">
+    <value>我跳过了“{0}”，没有回答。</value>
+  </data>
+  <data name="SurfaceFormDurationInvalid" xml:space="preserve">
+    <value>请输入时间，例如 00:00:02.50、00:00:02:15、75f 或 2.5s。</value>
+  </data>
+  <data name="SurfaceFormOutOfRange" xml:space="preserve">
+    <value>请输入 {0} 到 {1} 之间的时间。</value>
+  </data>
+  <data name="SurfaceFormPickColor" xml:space="preserve">
+    <value>选择颜色</value>
+  </data>
+  <data name="SurfaceFormPaletteAdd" xml:space="preserve">
+    <value>添加颜色</value>
+  </data>
+  <data name="SurfaceFormPaletteRemove" xml:space="preserve">
+    <value>移除颜色</value>
+  </data>
+  <data name="SurfaceFormChooseFont" xml:space="preserve">
+    <value>选择字体</value>
+  </data>
+  <data name="SurfaceFormFontNotInstalled" xml:space="preserve">
+    <value>未安装</value>
+  </data>
+  <data name="SurfaceFormOn" xml:space="preserve">
+    <value>开</value>
+  </data>
+  <data name="SurfaceFormOff" xml:space="preserve">
+    <value>关</value>
+  </data>
+  <data name="SurfaceFormNoAnswer" xml:space="preserve">
+    <value>未回答</value>
+  </data>
+  <data name="SurfaceToolUnavailable" xml:space="preserve">
+    <value>无法在此处显示此工具。</value>
+  </data>
+  <data name="SurfaceToolNotShown" xml:space="preserve">
+    <value>无法显示</value>
+  </data>
+  <data name="SurfaceToolTargetUnavailable" xml:space="preserve">
+    <value>无法实时编辑。该对象已被删除，或位于其他场景或项目中。</value>
+  </data>
+  <data name="SurfaceToolNoSelection" xml:space="preserve">
+    <value>选择带有此工具效果的元素即可在此处编辑。</value>
+  </data>
+  <data name="SurfaceToolNothingSelected" xml:space="preserve">
+    <value>未选择</value>
+  </data>
+  <data name="SurfaceToolFollowSelection" xml:space="preserve">
+    <value>跟随选择</value>
+  </data>
+  <data name="SurfaceToolFollowSelectionTip" xml:space="preserve">
+    <value>编辑当前选择的对象，而不是智能体固定的对象</value>
+  </data>
+  <data name="SurfaceToolOpenInTab" xml:space="preserve">
+    <value>在标签页中打开</value>
+  </data>
+  <data name="SurfaceToolPaused" xml:space="preserve">
+    <value>已暂停</value>
+  </data>
+  <data name="SurfaceToolResume" xml:space="preserve">
+    <value>其他监视器正在运行。点击以恢复此监视器。</value>
+  </data>
+  <data name="SurfaceUnavailableTitle" xml:space="preserve">
+    <value>卡片不可用</value>
+  </data>
+  <data name="SurfaceUnavailableMessage" xml:space="preserve">
+    <value>此卡片由更新版本或不可用版本的 Beutl 创建。</value>
+  </data>
 </root>

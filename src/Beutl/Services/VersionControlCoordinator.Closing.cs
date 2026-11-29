@@ -166,6 +166,13 @@ internal partial class VersionControlCoordinator
             {
                 _rediscoveryRequested = false;
             }
+            else if (close.RetiredService && !_disposed && TrackedProject is not null && _state.OwnedService is null)
+            {
+                // The close was aborted after ClosingFinalizing let go of the backend, as an update that refuses the
+                // handover does once the project is finalized (#4807). The project stays loaded, so it is tracked
+                // again as it was: the activation below finds its repository once the operation gate is free.
+                _rediscoveryRequested = true;
+            }
 
             if (!_disposed && _operationEpochCancellation.IsCancellationRequested)
             {
@@ -199,6 +206,7 @@ internal partial class VersionControlCoordinator
             }
 
             await NotifyClosingCoreAsync(
+                close,
                 closeContext.CloseIntent,
                 allowCloseSnapshot: !close.SnapshotDeclined,
                 cancellationToken);
@@ -206,6 +214,7 @@ internal partial class VersionControlCoordinator
     }
 
     private async Task NotifyClosingCoreAsync(
+        PreparedClose close,
         ProjectService.ProjectCloseIntent closeIntent,
         bool allowCloseSnapshot,
         CancellationToken closeCancellation)
@@ -266,6 +275,8 @@ internal partial class VersionControlCoordinator
                         CloseSnapshotMessage,
                         SnapshotKind.Close)
                     : null;
+            // From here the backend is let go of, even if retiring it fails.
+            close.RetiredService = true;
             if (ReferenceEquals(_state.VisibleService, service))
             {
                 SetState(_state with
@@ -347,6 +358,9 @@ internal partial class VersionControlCoordinator
 
         // Set when the user continued a close whose save failed, which then records no snapshot.
         public bool SnapshotDeclined { get; set; }
+
+        // Set once ClosingFinalizing has begun letting go of the backend, which an aborted close then tracks again.
+        public bool RetiredService { get; set; }
 
         public IDisposable? EditorSuspension { get; set; }
 
