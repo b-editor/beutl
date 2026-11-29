@@ -19,6 +19,8 @@ public sealed class RecentProjectItem : IDisposable
     private readonly CancellationTokenSource _disposal = new();
     // The width the picture is decoded to, or null to keep its own size.
     private readonly int? _thumbnailDecodeWidth;
+    // Counts the reads, so a read that a newer one overtook does not show what it found.
+    private int _loadVersion;
 
     public RecentProjectItem(string fullName)
     {
@@ -88,18 +90,23 @@ public sealed class RecentProjectItem : IDisposable
     // Whether the project is loaded in memory now. Only the project list keeps it up to date.
     internal ReactivePropertySlim<bool> IsLoaded { get; } = new();
 
+    // Reads the entry from disk, again when its picture is renewed. Called on the UI thread.
     public async Task LoadAsync()
     {
         CancellationToken token = _disposal.Token;
+        int version = ++_loadVersion;
         (Bitmap? Thumbnail, DateTime? LastEdited) read = await Task.Run(() => Read(FullName, _thumbnailDecodeWidth));
 
-        if (token.IsCancellationRequested)
+        if (token.IsCancellationRequested || version != _loadVersion)
         {
             read.Thumbnail?.Dispose();
             return;
         }
 
+        // The image lets go of the old picture first, so it never draws a disposed bitmap.
+        Bitmap? previous = Thumbnail.Value;
         Thumbnail.Value = read.Thumbnail;
+        previous?.Dispose();
         HasNoThumbnail.Value = read.Thumbnail is null;
         IsMissing.Value = read.LastEdited is null;
         Status.Value = read.LastEdited is { } lastEdited

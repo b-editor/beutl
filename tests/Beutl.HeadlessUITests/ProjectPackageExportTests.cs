@@ -1,4 +1,7 @@
-﻿using Avalonia.Headless.NUnit;
+﻿using System.Diagnostics;
+using System.Reactive.Disposables;
+using Avalonia.Headless.NUnit;
+using Avalonia.Threading;
 using Beutl.Configuration;
 using Beutl.Editor;
 using Beutl.Editor.Services;
@@ -6,8 +9,10 @@ using Beutl.Extensibility;
 using Beutl.Graphics.Shapes;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
+using Beutl.Services;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Beutl.HeadlessUITests;
 
@@ -108,6 +113,80 @@ public class ProjectPackageExportTests
     }
 
     [AvaloniaTest]
+    public async Task Another_loaded_project_activates_during_the_export_while_the_exported_one_stays_loaded()
+    {
+        (Project project, _, string output) = await OpenProjectAsync();
+        string projectFile = project.Uri!.LocalPath;
+        Project other = (await TestShell.Project.CreateProject(
+            64, 64, new Rational(30), 44100, "Other", TestShell.NewWorkspace("package-export-other-" + Guid.NewGuid().ToString("N"))))!;
+        HeadlessTestHelpers.Settle();
+        string otherFile = other.Uri!.LocalPath;
+        await TestShell.Project.EnsureSessionAsync(projectFile);
+        HeadlessTestHelpers.Settle();
+        Assert.That(TestShell.Project.CurrentProject.Value, Is.SameAs(project));
+
+        using var unloader = new ProjectIdleUnloader(TestShell.Project, TestShell.Editor, new EditorConfig());
+        bool switched = false;
+        bool keptByUnloader = false;
+        bool discardWaited = false;
+        Task<bool>? discard = null;
+        var progress = new InlineProgress(value =>
+        {
+            if (value.Progress != 0.1) return;
+            Task<ProjectSession?> activation = TestShell.Project.EnsureSessionAsync(otherFile);
+            switched = PumpUntil(() => activation.IsCompleted, TimeSpan.FromSeconds(15))
+                       && ReferenceEquals(TestShell.Project.CurrentProject.Value, other);
+
+            // The exported project is now in the background, idle for as long as the unloader cares to wait.
+            TimeProvider time = TestShell.Editor.TimeProvider;
+            unloader.Sweep(time.GetTimestamp() + time.TimestampFrequency * 60 * 60 * 24 * 365);
+            PumpUntil(() => unloader.WhenUnloadsCompleteAsync().IsCompleted, TimeSpan.FromSeconds(15));
+            keptByUnloader = TestShell.Project.Sessions.Find(project) is not null;
+
+            // A discarding close takes no write lease, so only the export's own guard holds it back.
+            discard = TestShell.Project.TryCloseProjectAsync(project, ProjectService.ProjectCloseIntent.DiscardChanges);
+            discardWaited = !PumpUntil(() => discard.IsCompleted, TimeSpan.FromMilliseconds(500))
+                            && TestShell.Project.Sessions.Find(project) is not null;
+        });
+
+        ExportResult result = await TestShell.MainViewModel.ExportProjectAsync(project, output, progress);
+        Assert.That(discard, Is.Not.Null);
+        bool discarded = await discard!.WaitAsync(TimeSpan.FromSeconds(15));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(switched, Is.True);
+            Assert.That(keptByUnloader, Is.True);
+            Assert.That(discardWaited, Is.True);
+            Assert.That(result.Success, Is.True);
+            Assert.That(discarded, Is.True);
+            Assert.That(TestShell.Project.Sessions.Find(project), Is.Null);
+            Assert.That(TestShell.Project.CurrentProject.Value, Is.SameAs(other));
+        });
+        Assert.That((await ImportAsync(output)).Items.OfType<Scene>().Count(), Is.EqualTo(1));
+    }
+
+    [AvaloniaTest]
+    public async Task A_guard_that_fails_to_release_still_lets_the_export_guard_go_and_the_project_close()
+    {
+        (Project project, _, _) = await OpenProjectAsync();
+        EditorWorkspace workspace = TestShell.Editor.WorkspaceFor(project);
+        var guards = new Stack<IDisposable>();
+        guards.Push(workspace.BeginPackageExport());
+        guards.Push(Disposable.Create(() => throw new InvalidOperationException("release failed")));
+
+        var failure = Assert.Throws<AggregateException>(
+            () => MainViewModel.ReleaseExportGuards(guards, null, NullLogger.Instance));
+        Assert.That(failure!.InnerExceptions.Single().Message, Is.EqualTo("release failed"));
+        Assert.That(guards, Is.Empty);
+
+        Assert.That(
+            await TestShell.Project.TryCloseProjectAsync(project, ProjectService.ProjectCloseIntent.DiscardChanges)
+                .WaitAsync(TimeSpan.FromSeconds(15)),
+            Is.True);
+    }
+
+    [AvaloniaTest]
     public async Task A_project_replaced_while_the_picker_was_open_is_not_exported()
     {
         (Project previous, _, string output) = await OpenProjectAsync();
@@ -161,6 +240,19 @@ public class ProjectPackageExportTests
         string destination = Path.Combine(BeutlHomeIsolation.CurrentHome!, "imported-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(destination);
         return (await ProjectPackageService.Current.ImportAsync(archive, destination))!;
+    }
+
+    // Runs the dispatcher from inside a synchronous export callback until done is true or timeout passes.
+    private static bool PumpUntil(Func<bool> done, TimeSpan timeout)
+    {
+        var stopwatch = Stopwatch.StartNew();
+        while (!done() && stopwatch.Elapsed < timeout)
+        {
+            Dispatcher.UIThread.RunJobs();
+            Thread.Sleep(1);
+        }
+
+        return done();
     }
 
     private sealed class InlineProgress(Action<(string Message, double Progress)> report) : IProgress<(string Message, double Progress)>

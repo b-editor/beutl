@@ -58,6 +58,10 @@ internal sealed class ProjectThumbnailService
     // Test seam: lets tests await the background thumbnail upload triggered by a push.
     internal Task PendingSync => Volatile.Read(ref _pendingSync);
 
+    // Raised with the project file once its picture is renewed, on the thread that saved it, so the lists that show
+    // the picture read it again.
+    internal static event Action<string>? Saved;
+
     // Named after the project file, as a folder can hold several projects.
     internal static string GetPath(string projectFile)
         => Path.Combine(
@@ -80,6 +84,8 @@ internal sealed class ProjectThumbnailService
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         if (!thumbnail.Save(path, EncodedImageFormat.Png))
             throw new InvalidOperationException("The thumbnail could not be encoded.");
+
+        Saved?.Invoke(projectFile);
     }
 
     // A project deleted on its own leaves its folder behind, and a later project of the same name must not inherit

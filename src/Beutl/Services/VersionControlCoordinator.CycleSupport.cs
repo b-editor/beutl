@@ -137,9 +137,11 @@ internal partial class VersionControlCoordinator
         return null;
     }
 
+    // failed, when given, learns the exception a save that failed by throwing threw.
     private async Task<bool> TrySaveOpenProjectAsync(
         Project project,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Action<Exception>? failed = null)
     {
         try
         {
@@ -156,6 +158,7 @@ internal partial class VersionControlCoordinator
             _logger.LogError(
                 ex,
                 "Failed to save the open project before changing version-controlled files.");
+            failed?.Invoke(ex);
             return false;
         }
     }

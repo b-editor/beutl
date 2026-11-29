@@ -6,6 +6,7 @@ using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Beutl.Api.Clients;
@@ -474,6 +475,8 @@ public class ProjectListTests
             Assert.Multiple(() =>
             {
                 Assert.That(pane.FindControl<Control>("pane")!.IsEffectivelyVisible, Is.True);
+                Assert.That(pane.FindControl<Control>("pane")!.IsSet(Layoutable.WidthProperty), Is.False,
+                    "The pane opens with the window at once.");
                 Assert.That(pane.Bounds.Width, Is.EqualTo(257), "256 for the list and 1 for its divider.");
                 Assert.That(fallback.TranslatePoint(default, view)!.Value.X, Is.EqualTo(257));
                 Assert.That(pane.FindControl<ListBox>("projectList")!.ItemCount, Is.EqualTo(1));
@@ -482,7 +485,7 @@ public class ProjectListTests
             });
 
             HeadlessTestHelpers.Click(toggle);
-            HeadlessTestHelpers.Render();
+            await SettlePaneAsync(pane);
             Assert.Multiple(() =>
             {
                 Assert.That(ViewConfig.IsProjectListExpanded.Value, Is.False, "The state is kept in the settings.");
@@ -495,11 +498,12 @@ public class ProjectListTests
             });
 
             HeadlessTestHelpers.Click(toggle);
-            HeadlessTestHelpers.Render();
+            await SettlePaneAsync(pane);
             Assert.Multiple(() =>
             {
                 Assert.That(ViewConfig.IsProjectListExpanded.Value, Is.True);
                 Assert.That(pane.Bounds.Width, Is.EqualTo(257));
+                Assert.That(fallback.TranslatePoint(default, view)!.Value.X, Is.EqualTo(257));
             });
         }
         finally
@@ -508,6 +512,110 @@ public class ProjectListTests
             window.Close();
             HeadlessTestHelpers.Settle();
         }
+    }
+
+    // The pane's width moves between none and the list's, the editor following it, while the list keeps its own
+    // width and slides under the clip. A toggle part-way turns it back from where it is, and it settles as the last
+    // toggle asks.
+    [AvaloniaTest]
+    public async Task The_pane_slides_open_and_closed_and_a_toggle_part_way_turns_it_back()
+    {
+        await CreateClosedProjectAsync("slide");
+        ViewConfig.IsProjectListExpanded.Value = false;
+        var view = new MainView { DataContext = TestShell.MainViewModel };
+        var window = new Window { Width = 1200, Height = 700 };
+        try
+        {
+            window.Show();
+            window.Content = view;
+            HeadlessTestHelpers.Render();
+            ProjectListView list = view.GetVisualDescendants().OfType<ProjectListView>().Single();
+            Border pane = list.FindControl<Border>("pane")!;
+            Control content = list.FindControl<Control>("paneContent")!;
+            EditorHostFallback fallback = view.GetVisualDescendants().OfType<EditorHostFallback>().Single();
+            Button toggle = view.FindControl<Button>("ProjectListToggle")!;
+            // Long enough to look at it part-way.
+            list.ExpandDuration = TimeSpan.FromSeconds(2);
+
+            HeadlessTestHelpers.Click(toggle);
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+            {
+                HeadlessTestHelpers.Render();
+                return list.Bounds.Width is > 40 and < 200;
+            }, message: "The pane did not open part-way.");
+            double opening = list.Bounds.Width;
+            Assert.Multiple(() =>
+            {
+                Assert.That(pane.IsVisible, Is.True);
+                Assert.That(content.Bounds.Width, Is.EqualTo(256), "The list does not reflow while the pane opens.");
+                Assert.That(content.TranslatePoint(new Point(content.Bounds.Width, 0), list)!.Value.X,
+                    Is.EqualTo(opening - 1).Within(1), "The list slides in with the pane's edge.");
+                Assert.That(fallback.TranslatePoint(default, view)!.Value.X, Is.EqualTo(opening).Within(1), "The editor follows the pane.");
+            });
+
+            // Closed part-way, it turns back from where it is rather than jumping open first.
+            // The motion runs on a real-time timer, so a frame may still move it open between the measurement
+            // and the click; what matters is that it shrinks from the width it had when it turned.
+            HeadlessTestHelpers.Click(toggle, ticks: 0);
+            HeadlessTestHelpers.Render();
+            double turned = list.Bounds.Width;
+            Assert.That(turned, Is.LessThan(257), "It turns back before it is fully open.");
+            Assert.That(pane.IsHitTestVisible, Is.False, "A closing pane does not take the pointer.");
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+            {
+                HeadlessTestHelpers.Render();
+                return list.Bounds.Width < turned;
+            }, message: "The pane did not turn back.");
+
+            // Toggled again twice before it settles, it ends open.
+            HeadlessTestHelpers.Click(toggle, ticks: 0);
+            HeadlessTestHelpers.Click(toggle, ticks: 0);
+            HeadlessTestHelpers.Click(toggle, ticks: 0);
+            list.ExpandDuration = Beutl.Controls.UiMotion.Normal;
+            HeadlessTestHelpers.Click(toggle, ticks: 0);
+            HeadlessTestHelpers.Click(toggle, ticks: 0);
+            await SettlePaneAsync(list);
+            Assert.Multiple(() =>
+            {
+                Assert.That(ViewConfig.IsProjectListExpanded.Value, Is.True);
+                Assert.That(pane.IsVisible, Is.True);
+                Assert.That(pane.IsHitTestVisible, Is.True);
+                Assert.That(list.Bounds.Width, Is.EqualTo(257));
+                Assert.That(fallback.TranslatePoint(default, view)!.Value.X, Is.EqualTo(257));
+            });
+
+            // Closed and opened again at once, then closed, it ends closed and hidden.
+            HeadlessTestHelpers.Click(toggle, ticks: 0);
+            HeadlessTestHelpers.Click(toggle, ticks: 0);
+            HeadlessTestHelpers.Click(toggle, ticks: 0);
+            await SettlePaneAsync(list);
+            Assert.Multiple(() =>
+            {
+                Assert.That(ViewConfig.IsProjectListExpanded.Value, Is.False);
+                Assert.That(pane.IsVisible, Is.False);
+                Assert.That(list.Bounds.Width, Is.Zero);
+                Assert.That(fallback.TranslatePoint(default, view)!.Value.X, Is.Zero);
+                Assert.That(fallback.Bounds.Width, Is.EqualTo(1200));
+            });
+        }
+        finally
+        {
+            view.DataContext = null;
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    // Waits for the pane to finish opening or closing, then lays it out once more.
+    private static async Task SettlePaneAsync(ProjectListView list)
+    {
+        Border pane = list.FindControl<Border>("pane")!;
+        await HeadlessTestHelpers.WaitUntilAsync(() =>
+        {
+            HeadlessTestHelpers.Render();
+            return !pane.IsSet(Layoutable.WidthProperty);
+        }, message: "The project list did not finish opening or closing.");
+        HeadlessTestHelpers.Render();
     }
 
     [AvaloniaTest]
@@ -682,6 +790,68 @@ public class ProjectListTests
         Assert.That(List.SelectedItem.Value, Is.SameAs(Entry(b)));
     }
 
+    [AvaloniaTest]
+    public async Task A_renewed_picture_is_read_again_for_its_entry_only()
+    {
+        string first = await CreateClosedProjectAsync("thumbnail-first");
+        string second = await CreateClosedProjectAsync("thumbnail-second");
+        using (Bitmap dark = StartScreenCaptureTests.DrawFrame(
+            1920, 1080, new SKColor(0x26, 0x32, 0x3B), new SKColor(0x0C, 0x10, 0x14), new SKColor(0xD8, 0xB4, 0x9A)))
+        {
+            ProjectThumbnailService.Save(dark, first);
+            ProjectThumbnailService.Save(dark, second);
+        }
+
+        // Listed again, so each entry has read its picture once and no renewal is still on its way.
+        ViewConfig.RecentProjects.Clear();
+        HeadlessTestHelpers.Settle();
+        ViewConfig.RecentProjects.AddRange(new[] { first, second });
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => List.Items.Count == 2 && List.Items.All(item => item.Status.Value is not null), TimeSpan.FromSeconds(10));
+        var view = new ProjectListView { DataContext = List };
+        var window = new Window { Content = view, Width = 300, Height = 400 };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(5);
+            CaptureIfRequested(window, "project-list-thumbnail-before.png");
+            RecentProjectItem firstEntry = Entry(first);
+            Avalonia.Media.Imaging.Bitmap? firstBefore = firstEntry.Thumbnail.Value;
+            Avalonia.Media.Imaging.Bitmap? secondBefore = Entry(second).Thumbnail.Value;
+            Assert.That(firstBefore, Is.Not.Null);
+
+            // Saved off the UI thread, as closing a project does.
+            using Bitmap frame = StartScreenCaptureTests.DrawFrame(
+                1920, 1080, new SKColor(0x4F, 0xB3, 0xD9), new SKColor(0x1E, 0x6A, 0x5B), new SKColor(0xF5, 0xF1, 0xD0));
+            await Task.Run(() => ProjectThumbnailService.Save(frame, first));
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => firstEntry.Thumbnail.Value is { } renewed && !ReferenceEquals(renewed, firstBefore),
+                TimeSpan.FromSeconds(10));
+            HeadlessTestHelpers.Render(5);
+            CaptureIfRequested(window, "project-list-thumbnail-after.png");
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(Entry(first), Is.SameAs(firstEntry), "The entry is kept, and only its picture is read again.");
+                Assert.That(firstEntry.HasNoThumbnail.Value, Is.False);
+                Assert.That(firstEntry.Thumbnail.Value!.PixelSize.Width, Is.EqualTo(128), "The sidebar holds the picture small.");
+                Assert.That(Entry(second).Thumbnail.Value, Is.SameAs(secondBefore), "The other entries are left alone.");
+            });
+        }
+        finally
+        {
+            window.Close();
+            view.DataContext = null;
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    private static void CaptureIfRequested(Window window, string name)
+    {
+        if (Environment.GetEnvironmentVariable("BEUTL_THEME_CAPTURE_DIR") is not null)
+            ThemeCaptureTests.Capture(window, name);
+    }
+
     private static GitRepositorySummary HostedRepository(string name, Guid id, int hoursAgo)
         => new(id.ToString("D"), name, $"https://example.invalid/{name}", DateTimeOffset.UtcNow.AddDays(-30),
             DateTimeOffset.UtcNow.AddHours(-hoursAgo));
@@ -792,8 +962,8 @@ public class ProjectListTests
                 Assert.That(Texts(Entry(loaded)), Is.EqualTo(new[]
                 {
                     Strings.Open, Strings.ProjectList_CloseProject, EditorHostFallback.FileManagerMenuHeader,
-                    Strings.ProjectList_CopyPath, Strings.ProjectList_Remove,
-                }), "A loaded project can be closed, and is not offered for deletion.");
+                    Strings.ProjectList_CopyPath, Strings.ProjectList_Remove, Strings.DeleteFromDiskMenu,
+                }), "A loaded project can be closed, and deleted from disk too.");
                 Assert.That(Texts(Entry(notLoaded)), Is.EqualTo(new[]
                 {
                     Strings.Open, EditorHostFallback.FileManagerMenuHeader, Strings.ProjectList_CopyPath,
@@ -939,6 +1109,90 @@ public class ProjectListTests
     }
 
     [AvaloniaTest]
+    public async Task Delete_from_disk_closes_a_loaded_project_first_and_deletes_nothing_when_the_close_is_vetoed()
+    {
+        string background = await CreateClosedProjectAsync("delete-loaded-background");
+        string active = await CreateClosedProjectAsync("delete-loaded-active");
+        await SelectAsync(background);
+        await SelectAsync(active);
+        ProjectDiskDeletion deletion = TestShell.MainViewModel.ProjectDiskDeletion;
+        Func<FAContentDialog, Task<FAContentDialogResult>> savedConfirm = deletion.ConfirmAsync;
+        int confirmations = 0;
+        bool loadedWhenConfirmed = false;
+        deletion.ConfirmAsync = _ =>
+        {
+            confirmations++;
+            loadedWhenConfirmed = Registry.Sessions.Count == 2;
+            return Task.FromResult(FAContentDialogResult.Primary);
+        };
+        int vetoes = 0;
+        Func<ProjectService.ProjectCloseContext, CancellationToken, Task> veto = (context, _) =>
+        {
+            if (context.Kind != ProjectService.ProjectCloseKind.Close)
+                return Task.CompletedTask;
+            vetoes++;
+            throw new ProjectCloseAbortedException("Vetoed.");
+        };
+        var view = new ProjectListView { DataContext = List };
+        var window = new Window { Content = view, Width = 300, Height = 600 };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render();
+            ListBox list = view.FindControl<ListBox>("projectList")!;
+
+            // A vetoed close deletes nothing and keeps the entry and the project.
+            TestShell.Project.ClosingPreparing += veto;
+            OpenMenu(list, Entry(background), out FAMenuFlyout menu);
+            Invoke(menu, Strings.DeleteFromDiskMenu);
+            await HeadlessTestHelpers.WaitUntilAsync(() => vetoes > 0);
+            HeadlessTestHelpers.Settle(5);
+            TestShell.Project.ClosingPreparing -= veto;
+            Assert.Multiple(() =>
+            {
+                Assert.That(confirmations, Is.EqualTo(1));
+                Assert.That(loadedWhenConfirmed, Is.True, "It asks before closing anything.");
+                Assert.That(File.Exists(background), Is.True);
+                Assert.That(Registry.Find(background), Is.Not.Null);
+                Assert.That(Shown(), Is.EqualTo(new[] { active, background }));
+            });
+
+            // A project loaded in the background is closed, then deleted; the active one stays.
+            OpenMenu(list, Entry(background), out menu);
+            Invoke(menu, Strings.DeleteFromDiskMenu);
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => !File.Exists(background) && !Shown().Contains(background), TimeSpan.FromSeconds(20));
+            HeadlessTestHelpers.Settle();
+            Assert.Multiple(() =>
+            {
+                Assert.That(Registry.Find(background), Is.Null);
+                Assert.That(Registry.ActiveSession.Value!.IsAt(active), Is.True);
+            });
+
+            // The active project is closed too, which leaves the start screen.
+            OpenMenu(list, Entry(active), out menu);
+            Invoke(menu, Strings.DeleteFromDiskMenu);
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => !File.Exists(active) && !Shown().Contains(active), TimeSpan.FromSeconds(20));
+            HeadlessTestHelpers.Settle();
+            Assert.Multiple(() =>
+            {
+                Assert.That(Registry.Sessions, Is.Empty);
+                Assert.That(List.ShowsStartScreen.Value, Is.True);
+                Assert.That(confirmations, Is.EqualTo(3));
+            });
+        }
+        finally
+        {
+            TestShell.Project.ClosingPreparing -= veto;
+            deletion.ConfirmAsync = savedConfirm;
+            window.Close();
+            view.DataContext = null;
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    [AvaloniaTest]
     public async Task Clicking_a_row_switches_to_its_project()
     {
         string first = await CreateClosedProjectAsync("click-first");
@@ -1030,12 +1284,6 @@ public class ProjectListTests
         }
     }
 
-    private static void CaptureIfRequested(Window window, string name)
-    {
-        if (Environment.GetEnvironmentVariable("BEUTL_THEME_CAPTURE_DIR") is not null)
-            ThemeCaptureTests.Capture(window, name);
-    }
-
     // Produces PNG captures of the sidebar for manual design review.
     [AvaloniaTest]
     [Explicit("Produces PNG captures for manual design review; not a regression test.")]
@@ -1123,15 +1371,31 @@ public class ProjectListTests
             HeadlessTestHelpers.Render(5);
 
             ViewConfig.IsProjectListExpanded.Value = false;
+            await SettlePaneAsync(pane);
             HeadlessTestHelpers.Render(5);
             ThemeCaptureTests.Capture(window, $"project-list-closed-{theme}.png");
 
+            // Part-way open: the list slides in under the clip while the editor gives way.
+            pane.ExpandDuration = TimeSpan.FromSeconds(4);
+            ViewConfig.IsProjectListExpanded.Value = true;
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+            {
+                HeadlessTestHelpers.Render();
+                return pane.Bounds.Width > 120;
+            });
+            ThemeCaptureTests.Capture(window, $"project-list-opening-{theme}.png");
+            pane.ExpandDuration = Beutl.Controls.UiMotion.Normal;
+            ViewConfig.IsProjectListExpanded.Value = false;
+            await SettlePaneAsync(pane);
+
             ViewConfig.IsProjectListExpanded.Value = true;
             window.Width = 640;
+            await SettlePaneAsync(pane);
             HeadlessTestHelpers.Render(5);
             ThemeCaptureTests.Capture(window, $"project-list-narrow-{theme}.png");
 
             ViewConfig.IsProjectListExpanded.Value = false;
+            await SettlePaneAsync(pane);
             HeadlessTestHelpers.Render(5);
             ThemeCaptureTests.Capture(window, $"project-list-narrow-closed-{theme}.png");
 
@@ -1144,9 +1408,11 @@ public class ProjectListTests
             window.Width = 1280;
             window.Content = view;
             ViewConfig.IsProjectListExpanded.Value = true;
+            await SettlePaneAsync(view.FindControl<ProjectListView>("ProjectListPane")!);
             HeadlessTestHelpers.Render(5);
             ThemeCaptureTests.Capture(window, $"project-list-macos-{theme}.png");
             ViewConfig.IsProjectListExpanded.Value = false;
+            await SettlePaneAsync(view.FindControl<ProjectListView>("ProjectListPane")!);
             HeadlessTestHelpers.Render(5);
             ThemeCaptureTests.Capture(window, $"project-list-macos-closed-{theme}.png");
         }
