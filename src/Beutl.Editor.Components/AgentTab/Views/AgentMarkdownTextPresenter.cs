@@ -19,6 +19,9 @@ namespace Beutl.Editor.Components.AgentTab.Views;
 internal sealed class AgentMarkdownTextPresenter : TextPresenter
 {
     private const double HiddenMarkerFontSize = 0.02;
+    private const AgentMarkdownStyle InlineContentMask =
+        AgentMarkdownStyle.Bold | AgentMarkdownStyle.Italic | AgentMarkdownStyle.Strikethrough |
+        AgentMarkdownStyle.Code | AgentMarkdownStyle.Link;
 
     public static readonly StyledProperty<bool> IsEditingActiveProperty =
         AvaloniaProperty.Register<AgentMarkdownTextPresenter, bool>(nameof(IsEditingActive), defaultValue: true);
@@ -36,6 +39,10 @@ internal sealed class AgentMarkdownTextPresenter : TextPresenter
         get => GetValue(IsEditingActiveProperty);
         set => SetValue(IsEditingActiveProperty, value);
     }
+
+    internal IReadOnlyList<AgentMarkdownBlock> Blocks { get; private set; } = Array.Empty<AgentMarkdownBlock>();
+
+    internal bool IsCharacterOnActiveLine(int index) => index >= _activeLineStart && index < _activeLineEnd;
 
     protected override Size MeasureOverride(Size availableSize)
     {
@@ -63,10 +70,14 @@ internal sealed class AgentMarkdownTextPresenter : TextPresenter
     protected override TextLayout CreateTextLayout()
     {
         if (Text is not { Length: > 0 } text)
+        {
+            Blocks = Array.Empty<AgentMarkdownBlock>();
             return base.CreateTextLayout();
+        }
 
+        AgentMarkdownDocument document = AgentMarkdownSyntax.ParseDocument(text);
         if (string.IsNullOrEmpty(PreeditText))
-            return CreateStyledLayout(text, AgentMarkdownSyntax.Parse(text), CaretIndex);
+            return CreateStyledLayout(text, document, CaretIndex);
 
         // Insert the composition text at the caret the way TextPresenter does, and carry the
         // Markdown ranges over to the combined text so the rest of the prompt does not flash raw
@@ -74,21 +85,22 @@ internal sealed class AgentMarkdownTextPresenter : TextPresenter
         int caret = Math.Clamp(CaretIndex, 0, text.Length);
         string preedit = PreeditText;
         string combined = string.Concat(text.AsSpan(0, caret), preedit, text.AsSpan(caret));
-        AgentMarkdownStyle[] raw = AgentMarkdownSyntax.Parse(text);
         var styles = new AgentMarkdownStyle[combined.Length];
-        Array.Copy(raw, 0, styles, 0, caret);
-        Array.Copy(raw, caret, styles, caret + preedit.Length, text.Length - caret);
+        Array.Copy(document.Styles, 0, styles, 0, caret);
+        Array.Copy(document.Styles, caret, styles, caret + preedit.Length, text.Length - caret);
         Array.Fill(styles, AgentMarkdownStyle.Preedit, caret, preedit.Length);
 
-        return CreateStyledLayout(combined, styles, caret + preedit.Length);
+        var blocks = MapBlocks(document.Blocks, caret, preedit.Length);
+        return CreateStyledLayout(combined, new AgentMarkdownDocument(styles, blocks), caret + preedit.Length);
     }
 
-    private TextLayout CreateStyledLayout(string text, AgentMarkdownStyle[] styles, int caret)
+    private TextLayout CreateStyledLayout(string text, AgentMarkdownDocument document, int caret)
     {
+        Blocks = document.Blocks;
         (_activeLineStart, _activeLineEnd) = GetLineRange(text, caret);
 
         var typeface = new Typeface(FontFamily, FontStyle, FontWeight, FontStretch, FontVariations);
-        List<ValueSpan<TextRunProperties>>? overrides = BuildOverrides(text, styles, typeface);
+        List<ValueSpan<TextRunProperties>>? overrides = BuildOverrides(text, document.Styles, typeface);
 
         double maxWidth = _constraint.Width is > 0 and < double.PositiveInfinity
             ? _constraint.Width
@@ -119,7 +131,11 @@ internal sealed class AgentMarkdownTextPresenter : TextPresenter
         if (change.Property == CaretIndexProperty && Text is { } text)
         {
             (int start, int end) = GetLineRange(text, CaretIndex);
-            if (start != _activeLineStart || end != _activeLineEnd)
+            // Inline markers appear and disappear as the caret moves inside their content, so a
+            // caret move can change the layout even when it stays on the same line. Plain prompts
+            // keep the cheaper line comparison.
+            bool inlineMarkers = text.AsSpan().IndexOfAny("*_`[~") >= 0;
+            if (inlineMarkers || start != _activeLineStart || end != _activeLineEnd)
             {
                 _activeLineStart = start;
                 _activeLineEnd = end;
@@ -138,6 +154,8 @@ internal sealed class AgentMarkdownTextPresenter : TextPresenter
     {
         base.OnAttachedToVisualTree(e);
         ActualThemeVariantChanged += OnActualThemeVariantChanged;
+        // The first layout can be built before the window's theme reaches the control.
+        InvalidateTextLayout();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
@@ -150,6 +168,43 @@ internal sealed class AgentMarkdownTextPresenter : TextPresenter
     {
         // The brush instances the runs hold were resolved from the old theme.
         InvalidateTextLayout();
+    }
+
+    private static IReadOnlyList<AgentMarkdownBlock> MapBlocks(
+        IReadOnlyList<AgentMarkdownBlock> blocks, int caret, int preeditLength)
+    {
+        if (blocks.Count == 0)
+            return Array.Empty<AgentMarkdownBlock>();
+
+        var mapped = new AgentMarkdownBlock[blocks.Count];
+        for (int i = 0; i < blocks.Count; i++)
+        {
+            AgentMarkdownBlock block = blocks[i];
+            int ShiftStart(int position) => position >= caret ? position + preeditLength : position;
+            int ShiftEnd(int position) => position > caret ? position + preeditLength : position;
+
+            int markerStart = block.MarkerStart;
+            int markerEnd = block.MarkerEnd;
+            if (markerStart < caret && caret < markerEnd)
+            {
+                // The composition is inside the marker: the raw syntax is not readable anyway.
+                markerEnd = markerStart;
+            }
+            else
+            {
+                markerStart = ShiftStart(markerStart);
+                markerEnd = ShiftEnd(markerEnd);
+            }
+
+            mapped[i] = block with
+            {
+                Start = ShiftStart(block.Start),
+                End = ShiftEnd(block.End),
+                MarkerStart = markerStart,
+                MarkerEnd = markerEnd,
+            };
+        }
+        return mapped;
     }
 
     private List<ValueSpan<TextRunProperties>>? BuildOverrides(
@@ -165,7 +220,7 @@ internal sealed class AgentMarkdownTextPresenter : TextPresenter
         IBrush codeBackground = ResolveBrush("SubtleFillColorSecondaryBrush", Color.FromArgb(24, 128, 128, 128));
         IBrush? foreground = Foreground;
 
-        var properties = new Dictionary<(AgentMarkdownStyle, bool, bool), TextRunProperties>();
+        var properties = new Dictionary<(AgentMarkdownStyle, bool, bool, bool), TextRunProperties>();
         var spans = new List<ValueSpan<TextRunProperties>>();
 
         int i = 0;
@@ -173,9 +228,11 @@ internal sealed class AgentMarkdownTextPresenter : TextPresenter
         {
             AgentMarkdownStyle style = styles[i];
             bool marker = (style & AgentMarkdownStyle.Marker) != 0;
+            bool reserved = (style & AgentMarkdownStyle.InvisibleMarker) != 0;
+            bool inline = (style & AgentMarkdownStyle.InlineMarker) != 0;
             bool onActiveLine = i >= _activeLineStart && i < _activeLineEnd;
-            bool lineOnlyMarkers = marker && IsLineOnlyMarkers(text, styles, i);
-            bool shown = marker && (!IsEditingActive || !onActiveLine ? lineOnlyMarkers : true);
+            bool lineOnlyMarkers = marker && !reserved && (style & AgentMarkdownStyle.FenceLine) == 0
+                && IsLineOnlyMarkers(text, styles, i);
             bool selected = hasSelection && i >= selectionStart && i < selectionEnd;
 
             int j = i + 1;
@@ -190,18 +247,22 @@ internal sealed class AgentMarkdownTextPresenter : TextPresenter
                 j++;
             }
 
-            bool hide = marker && !shown;
+            bool shown = marker && (inline
+                ? IsEditingActive && (lineOnlyMarkers || IsInlineMarkerRevealed(text, styles, i, j, CaretIndex))
+                : !IsEditingActive || !onActiveLine ? lineOnlyMarkers : true);
+            bool hide = marker && !shown && !reserved;
+            bool invisible = reserved && !shown;
             if (style == AgentMarkdownStyle.None && !selected)
             {
                 i = j;
                 continue;
             }
 
-            var key = (style, hide, selected);
+            var key = (style, hide, invisible, selected);
             if (!properties.TryGetValue(key, out TextRunProperties? runProperties))
             {
                 runProperties = CreateRunProperties(
-                    style, hide, selected, typeface, foreground, secondary, accent, codeBackground, selectionForeground);
+                    style, hide, invisible, selected, typeface, foreground, secondary, accent, codeBackground, selectionForeground);
                 properties[key] = runProperties;
             }
 
@@ -215,6 +276,7 @@ internal sealed class AgentMarkdownTextPresenter : TextPresenter
     private TextRunProperties CreateRunProperties(
         AgentMarkdownStyle style,
         bool hide,
+        bool invisible,
         bool selected,
         Typeface typeface,
         IBrush? foreground,
@@ -224,7 +286,8 @@ internal sealed class AgentMarkdownTextPresenter : TextPresenter
         IBrush? selectionForeground)
     {
         bool marker = (style & AgentMarkdownStyle.Marker) != 0;
-        bool code = (style & (AgentMarkdownStyle.Code | AgentMarkdownStyle.Fence)) != 0;
+        bool inlineCode = (style & AgentMarkdownStyle.Code) != 0;
+        bool code = inlineCode || (style & AgentMarkdownStyle.Fence) != 0;
         bool link = (style & AgentMarkdownStyle.Link) != 0;
         bool quote = (style & AgentMarkdownStyle.Quote) != 0;
         bool rule = (style & (AgentMarkdownStyle.Rule | AgentMarkdownStyle.ListMarker)) != 0;
@@ -262,15 +325,25 @@ internal sealed class AgentMarkdownTextPresenter : TextPresenter
         else if (quote || rule)
             brush = secondary;
 
-        if (code && !hide)
+        if (inlineCode && !hide)
             background = codeBackground;
         if (link || preedit)
             decorations = TextDecorations.Underline;
         else if ((style & AgentMarkdownStyle.Strikethrough) != 0)
             decorations = TextDecorations.Strikethrough;
 
-        if (selected && selectionForeground != null)
+        if (invisible)
+        {
+            // Keep the syntax's width so block decorations can use the gutter, but draw nothing.
+            size = FontSize;
+            brush = Brushes.Transparent;
+            background = null;
+            decorations = null;
+        }
+        else if (selected && selectionForeground != null)
+        {
             brush = selectionForeground;
+        }
 
         return new GenericTextRunProperties(
             new Typeface(family, fontStyle, weight, typeface.Stretch, typeface.FontVariations),
@@ -283,9 +356,38 @@ internal sealed class AgentMarkdownTextPresenter : TextPresenter
 
     private IBrush ResolveBrush(string key, Color fallback)
     {
-        if (this.TryFindResource(key, out object? value) && value is IBrush brush)
+        if (this.TryFindResource(key, ActualThemeVariant, out object? value) && value is IBrush brush)
             return brush;
         return new ImmutableSolidColorBrush(fallback);
+    }
+
+    private static bool IsInlineMarkerRevealed(
+        string text, AgentMarkdownStyle[] styles, int start, int end, int caret)
+    {
+        if (caret >= start && caret < end)
+            return true;
+
+        AgentMarkdownStyle after = end < text.Length ? styles[end] & InlineContentMask : AgentMarkdownStyle.None;
+        if (after != AgentMarkdownStyle.None)
+        {
+            int contentEnd = end;
+            while (contentEnd < text.Length && (styles[contentEnd] & after) != 0)
+                contentEnd++;
+            if (caret >= end && caret <= contentEnd)
+                return true;
+        }
+
+        AgentMarkdownStyle before = start > 0 ? styles[start - 1] & InlineContentMask : AgentMarkdownStyle.None;
+        if (before != AgentMarkdownStyle.None)
+        {
+            int contentStart = start;
+            while (contentStart > 0 && (styles[contentStart - 1] & before) != 0)
+                contentStart--;
+            if (caret >= contentStart && caret <= start)
+                return true;
+        }
+
+        return false;
     }
 
     private static bool IsLineOnlyMarkers(string text, AgentMarkdownStyle[] styles, int index)

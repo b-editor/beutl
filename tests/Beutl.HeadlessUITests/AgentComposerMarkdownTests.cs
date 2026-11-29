@@ -57,6 +57,37 @@ public sealed class AgentComposerMarkdownTests
         Assert.That(unclosed[4] & AgentMarkdownStyle.Fence, Is.EqualTo(AgentMarkdownStyle.None));
     }
 
+    [Test]
+    public void Block_elements_are_recorded_for_the_block_layer()
+    {
+        const string text =
+            "# Title\n" +
+            "> quoted line\n" +
+            "- bullet\n" +
+            "1. ordered\n" +
+            "---\n" +
+            "```csharp\n" +
+            "var x = 1;\n" +
+            "```\n";
+        AgentMarkdownDocument document = AgentMarkdownSyntax.ParseDocument(text);
+
+        Assert.That(document.Blocks.Select(block => block.Kind), Is.EqualTo(new[]
+        {
+            AgentMarkdownBlockKind.Quote,
+            AgentMarkdownBlockKind.ListItem,
+            AgentMarkdownBlockKind.ListItem,
+            AgentMarkdownBlockKind.Rule,
+            AgentMarkdownBlockKind.Code,
+        }));
+        Assert.That(document.Blocks[0].MarkerLength, Is.EqualTo(2), "the quote reserves '> '");
+        Assert.That(document.Styles[document.Blocks[0].MarkerStart] & AgentMarkdownStyle.InvisibleMarker,
+            Is.Not.EqualTo(AgentMarkdownStyle.None));
+        Assert.That(document.Blocks[1].Label, Is.EqualTo("-"));
+        Assert.That(document.Blocks[2].Label, Is.EqualTo("1."));
+        Assert.That(document.Blocks[4].Label, Is.EqualTo("csharp"));
+        Assert.That(document.Blocks[4].Start, Is.EqualTo(text.IndexOf("```", StringComparison.Ordinal)));
+    }
+
     [AvaloniaTest]
     public async Task Inactive_lines_hide_their_syntax_and_keep_the_raw_prompt()
     {
@@ -80,6 +111,42 @@ public sealed class AgentComposerMarkdownTests
             Assert.That(marker.Properties!.FontRenderingEmSize, Is.LessThan(1), "an inactive heading hides its #");
             Assert.That(content.Properties!.FontRenderingEmSize, Is.GreaterThan(14), "the heading still grows");
             Assert.That(prompt.Text, Is.EqualTo("# Title\nbody"), "the agent receives the raw Markdown");
+        }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Inline_markers_appear_only_around_the_caret()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        using var model = workspace.CreateWorkspace(workspace.Editor);
+        await model.InitializeAsync();
+        var (view, window) = Show(model);
+        try
+        {
+            var composer = Composer(view);
+            var prompt = composer.FindControl<TextBox>("PromptBox")!;
+            model.Prompt = "**bold** and *italic*";
+            HeadlessTestHelpers.Render(2);
+            composer.FocusPrompt();
+            prompt.CaretIndex = prompt.Text!.Length;
+            HeadlessTestHelpers.Render(3);
+
+            var presenter = Presenter(prompt);
+            Assert.That(MarkerSizes(presenter), Is.All.LessThan(1),
+                "a caret after the line hides the inline markers");
+
+            prompt.CaretIndex = 3;
+            HeadlessTestHelpers.Render(3);
+            var sizes = MarkerSizes(presenter);
+            Assert.That(sizes[0], Is.GreaterThan(1), "the bold markers show while editing the bold word");
+            Assert.That(sizes[1], Is.GreaterThan(1));
+            Assert.That(sizes[2], Is.LessThan(1), "the italic markers stay hidden");
+            Assert.That(sizes[3], Is.LessThan(1));
         }
         finally
         {
@@ -169,6 +236,8 @@ public sealed class AgentComposerMarkdownTests
             var presenter = Presenter(prompt);
             TextRun bold = presenter.TextLayout.TextLines[0].TextRuns.Single(run => run.Text.ToString() == "bold");
             Assert.That(bold.Properties!.Typeface.Weight, Is.EqualTo(FontWeight.Bold));
+            Assert.That(presenter.TextLayout.TextLines[0].TextRuns.First(run => run.Text.ToString() == "**")
+                .Properties!.FontRenderingEmSize, Is.LessThan(1), "the markers hide while the caret is after the word");
             HeadlessCapture.SaveIfRequested(view, "agent-composer-markdown", "typed-bold");
         }
         finally
@@ -308,6 +377,114 @@ public sealed class AgentComposerMarkdownTests
     }
 
     [AvaloniaTest]
+    public async Task Block_elements_draw_their_decorations()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        using var model = workspace.CreateWorkspace(workspace.Editor);
+        await model.InitializeAsync();
+        var view = new AgentTabView { DataContext = model };
+        Window window = AgentTabViewTests.CreateDockWindow(view, ThemeVariant.Dark, 390, 900);
+        window.Show();
+        HeadlessTestHelpers.Render(4);
+        try
+        {
+            var composer = Composer(view);
+            var prompt = composer.FindControl<TextBox>("PromptBox")!;
+            prompt.MaxHeight = 640;
+            model.Prompt =
+                "# Release notes\n" +
+                "> Keep the **title** inside the safe area.\n" +
+                "- first item\n" +
+                "- second **bold** item\n" +
+                "1. ordered item\n" +
+                "---\n" +
+                "```csharp\n" +
+                "var x = 1;\n" +
+                "```\n";
+            HeadlessTestHelpers.Render(2);
+            composer.FocusPrompt();
+            prompt.CaretIndex = prompt.Text!.Length;
+            HeadlessTestHelpers.Render(4);
+
+            var layer = prompt.GetVisualDescendants().OfType<AgentMarkdownBlockLayer>().Single();
+            Assert.That(layer.Presenter, Is.SameAs(Presenter(prompt)));
+            Assert.That(Presenter(prompt).Blocks, Has.Count.EqualTo(6));
+            HeadlessCapture.SaveIfRequested(view, "agent-composer-markdown", "blocks");
+        }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Active_block_markers_show_without_duplicate_decorations()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        using var model = workspace.CreateWorkspace(workspace.Editor);
+        await model.InitializeAsync();
+        var view = new AgentTabView { DataContext = model };
+        Window window = AgentTabViewTests.CreateDockWindow(view, ThemeVariant.Dark, 390, 700);
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(4);
+            var composer = Composer(view);
+            var prompt = composer.FindControl<TextBox>("PromptBox")!;
+            prompt.MaxHeight = 400;
+            model.Prompt = "> quoted note\n- item\n```csharp\nvar x = 1;\n```\n";
+            HeadlessTestHelpers.Render(2);
+            composer.FocusPrompt();
+            prompt.CaretIndex = model.Prompt!.IndexOf("quoted", StringComparison.Ordinal);
+            HeadlessTestHelpers.Render(4);
+
+            var presenter = Presenter(prompt);
+            TextRun marker = presenter.TextLayout.TextLines[0].TextRuns
+                .First(run => run.Text.ToString() == "> ");
+            Assert.That(marker.Properties!.FontRenderingEmSize, Is.GreaterThan(1),
+                "the edited quote shows its marker; the block layer skips the bar for that line");
+            HeadlessCapture.SaveIfRequested(view, "agent-composer-markdown", "active-block-markers");
+        }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Block_decorations_scroll_with_the_prompt()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        using var model = workspace.CreateWorkspace(workspace.Editor);
+        await model.InitializeAsync();
+        var (view, window) = Show(model);
+        try
+        {
+            var composer = Composer(view);
+            var prompt = composer.FindControl<TextBox>("PromptBox")!;
+            model.Prompt =
+                "Line one\nLine two\nLine three\nLine four\nLine five\n" +
+                "> quoted note\n" +
+                "```csharp\nvar x = 1;\n```\n" +
+                "- last item\n";
+            HeadlessTestHelpers.Render(2);
+            composer.FocusPrompt();
+            prompt.CaretIndex = prompt.Text!.Length;
+            HeadlessTestHelpers.Render(4);
+
+            Assert.That(Presenter(prompt).Blocks, Is.Not.Empty);
+            HeadlessCapture.SaveIfRequested(view, "agent-composer-markdown", "blocks-scrolled");
+        }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    [AvaloniaTest]
     public async Task Rich_prompts_render_in_the_light_theme()
     {
         await using var workspace = new AgentTabTestWorkspace();
@@ -320,7 +497,8 @@ public sealed class AgentComposerMarkdownTests
             window.Show();
             HeadlessTestHelpers.Render(4);
             var prompt = Composer(view).FindControl<TextBox>("PromptBox")!;
-            model.Prompt = "# Trim the opening\nKeep **the title** inside the safe area.\n- first with a [link](https://example.com)\n> quoted note\n";
+            prompt.MaxHeight = 300;
+            model.Prompt = "# Trim the opening\nKeep **the title** inside the safe area.\n- first with a [link](https://example.com)\n> quoted note\n\n```csharp\nvar x = 1;\n```\n";
             HeadlessTestHelpers.Render(2);
             prompt.CaretIndex = prompt.Text!.Length;
             HeadlessTestHelpers.Render(4);
@@ -354,4 +532,10 @@ public sealed class AgentComposerMarkdownTests
     private static double MarkerSize(TextPresenter presenter, string marker)
         => presenter.TextLayout.TextLines[0].TextRuns
             .Single(run => run.Text.ToString() == marker).Properties!.FontRenderingEmSize;
+
+    private static double[] MarkerSizes(TextPresenter presenter)
+        => presenter.TextLayout.TextLines[0].TextRuns
+            .Where(run => run.Text.Span.IndexOf('*') >= 0 || run.Text.Span.IndexOf('_') >= 0)
+            .Select(run => run.Properties!.FontRenderingEmSize)
+            .ToArray();
 }

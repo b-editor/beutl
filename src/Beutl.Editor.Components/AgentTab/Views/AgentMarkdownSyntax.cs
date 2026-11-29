@@ -1,10 +1,12 @@
 using System;
+using System.Collections.Generic;
 
 namespace Beutl.Editor.Components.AgentTab.Views;
 
-// The character ranges the composer paints: syntax characters to hide, and the emphasis, code,
-// heading and link runs they surround. A composer prompt is small and line-oriented, so the
-// parser is a deliberately small subset of CommonMark rather than a full document parse.
+// The character ranges the composer paints: syntax characters to hide, the emphasis, code,
+// heading and link runs they surround, and the line-level blocks the block layer decorates.
+// A composer prompt is small and line-oriented, so the parser is a deliberately small subset of
+// CommonMark rather than a full document parse.
 [Flags]
 internal enum AgentMarkdownStyle : uint
 {
@@ -27,16 +29,49 @@ internal enum AgentMarkdownStyle : uint
     ListMarker = 1 << 15,
     Rule = 1 << 16,
     Preedit = 1 << 17,
+    // Block markers keep the width of the characters they hide so the block layer can draw a
+    // bullet, quote bar or rule in the same gutter the raw syntax would have occupied.
+    InvisibleMarker = 1 << 18,
+    // Inline syntax is shown only around the caret so a one-line prompt still reads as formatted.
+    InlineMarker = 1 << 19,
 }
+
+internal enum AgentMarkdownBlockKind
+{
+    Code,
+    Quote,
+    ListItem,
+    Rule,
+}
+
+internal readonly record struct AgentMarkdownBlock(
+    AgentMarkdownBlockKind Kind,
+    int Start,
+    int End,
+    int MarkerStart,
+    int MarkerEnd,
+    string? Label = null)
+{
+    public int MarkerLength => MarkerEnd - MarkerStart;
+}
+
+internal readonly record struct AgentMarkdownDocument(
+    AgentMarkdownStyle[] Styles,
+    IReadOnlyList<AgentMarkdownBlock> Blocks);
 
 internal static class AgentMarkdownSyntax
 {
-    public static AgentMarkdownStyle[] Parse(string text)
+    public static AgentMarkdownStyle[] Parse(string text) => ParseDocument(text).Styles;
+
+    public static AgentMarkdownDocument ParseDocument(string text)
     {
         var styles = new AgentMarkdownStyle[text.Length];
+        var blocks = new List<AgentMarkdownBlock>();
         bool inFence = false;
         char fenceChar = '`';
         int fenceLength = 0;
+        int fenceStart = 0;
+        string? fenceLabel = null;
 
         int position = 0;
         while (position < text.Length)
@@ -53,10 +88,15 @@ internal static class AgentMarkdownSyntax
             {
                 if (IsFenceLine(text, position, contentEnd, fenceChar, fenceLength))
                 {
-                    // Mark the newline too: an inactive fence line then collapses to one short run
-                    // instead of leaving the marker characters in the layout.
                     Mark(styles, position, Math.Min(lineEnd + 1, text.Length) - position,
                         AgentMarkdownStyle.FenceLine | AgentMarkdownStyle.Marker);
+                    blocks.Add(new AgentMarkdownBlock(
+                        AgentMarkdownBlockKind.Code,
+                        fenceStart,
+                        Math.Min(lineEnd + 1, text.Length),
+                        fenceStart,
+                        fenceStart,
+                        fenceLabel));
                     inFence = false;
                 }
                 else
@@ -72,19 +112,22 @@ internal static class AgentMarkdownSyntax
                 inFence = true;
                 fenceChar = startChar;
                 fenceLength = startLength;
+                fenceStart = position;
+                fenceLabel = text[(position + startLength)..contentEnd].Trim();
             }
             else
             {
-                ParseBlock(text, position, contentEnd, styles);
+                ParseBlock(text, position, contentEnd, styles, blocks);
             }
 
             position = lineEnd + 1;
         }
 
-        return styles;
+        return new AgentMarkdownDocument(styles, blocks);
     }
 
-    private static void ParseBlock(string text, int start, int end, AgentMarkdownStyle[] styles)
+    private static void ParseBlock(
+        string text, int start, int end, AgentMarkdownStyle[] styles, List<AgentMarkdownBlock> blocks)
     {
         if (start >= end)
             return;
@@ -102,14 +145,23 @@ internal static class AgentMarkdownSyntax
 
         if (IsRule(text, contentStart, end))
         {
-            Mark(styles, contentStart, end - contentStart, AgentMarkdownStyle.Rule);
+            Mark(styles, contentStart, end - contentStart,
+                AgentMarkdownStyle.Rule | AgentMarkdownStyle.Marker | AgentMarkdownStyle.InvisibleMarker);
+            blocks.Add(new AgentMarkdownBlock(
+                AgentMarkdownBlockKind.Rule, contentStart, end, contentStart, end));
             return;
         }
 
         int quoteStart = contentStart;
-        contentStart = SkipBlockQuote(text, contentStart, end, styles);
+        contentStart = SkipBlockQuote(text, contentStart, end);
         if (contentStart > quoteStart)
+        {
+            Mark(styles, quoteStart, contentStart - quoteStart,
+                AgentMarkdownStyle.Quote | AgentMarkdownStyle.Marker | AgentMarkdownStyle.InvisibleMarker);
             Mark(styles, contentStart, end - contentStart, AgentMarkdownStyle.Quote);
+            blocks.Add(new AgentMarkdownBlock(
+                AgentMarkdownBlockKind.Quote, quoteStart, end, quoteStart, contentStart));
+        }
 
         if (contentStart < end && text[contentStart] == '#')
         {
@@ -132,7 +184,14 @@ internal static class AgentMarkdownSyntax
 
         if (TrySkipListMarker(text, contentStart, end, out int listContent))
         {
-            Mark(styles, contentStart, listContent - contentStart, AgentMarkdownStyle.ListMarker);
+            bool bullet = text[contentStart] is '-' or '*' or '+';
+            AgentMarkdownStyle marker = bullet
+                ? AgentMarkdownStyle.ListMarker | AgentMarkdownStyle.Marker | AgentMarkdownStyle.InvisibleMarker
+                : AgentMarkdownStyle.ListMarker;
+            Mark(styles, contentStart, listContent - contentStart, marker);
+            blocks.Add(new AgentMarkdownBlock(
+                AgentMarkdownBlockKind.ListItem, contentStart, end, contentStart, listContent,
+                text[contentStart..listContent].TrimEnd()));
             ParseInline(text, listContent, end, AgentMarkdownStyle.None, styles);
             return;
         }
@@ -143,16 +202,14 @@ internal static class AgentMarkdownSyntax
     private static AgentMarkdownStyle HeadingFor(int level)
         => (AgentMarkdownStyle)((uint)AgentMarkdownStyle.Heading1 << (level - 1));
 
-    private static int SkipBlockQuote(string text, int start, int end, AgentMarkdownStyle[] styles)
+    private static int SkipBlockQuote(string text, int start, int end)
     {
         int position = start;
         while (position < end && text[position] == '>')
         {
-            int markerStart = position;
             position++;
             if (position < end && text[position] == ' ')
                 position++;
-            Mark(styles, markerStart, position - markerStart, AgentMarkdownStyle.Marker | AgentMarkdownStyle.Quote);
         }
         return position;
     }
@@ -279,9 +336,9 @@ internal static class AgentMarkdownSyntax
                 int close = FindClosingRun(text, i + run, end, '`', run);
                 if (close >= 0)
                 {
-                    Mark(styles, i, run, AgentMarkdownStyle.Marker);
+                    Mark(styles, i, run, AgentMarkdownStyle.Marker | AgentMarkdownStyle.InlineMarker);
                     Mark(styles, i + run, close - (i + run), inherited | AgentMarkdownStyle.Code);
-                    Mark(styles, close, run, AgentMarkdownStyle.Marker);
+                    Mark(styles, close, run, AgentMarkdownStyle.Marker | AgentMarkdownStyle.InlineMarker);
                     i = close + run;
                 }
                 else
@@ -307,10 +364,10 @@ internal static class AgentMarkdownSyntax
                 int close = FindClosingRun(text, i + 2, end, '~', 2);
                 if (close >= 0)
                 {
-                    Mark(styles, i, 2, AgentMarkdownStyle.Marker);
+                    Mark(styles, i, 2, AgentMarkdownStyle.Marker | AgentMarkdownStyle.InlineMarker);
                     Mark(styles, i + 2, close - (i + 2), inherited | AgentMarkdownStyle.Strikethrough);
                     ParseInline(text, i + 2, close, inherited | AgentMarkdownStyle.Strikethrough, styles);
-                    Mark(styles, close, 2, AgentMarkdownStyle.Marker);
+                    Mark(styles, close, 2, AgentMarkdownStyle.Marker | AgentMarkdownStyle.InlineMarker);
                     i = close + 2;
                 }
                 else
@@ -361,10 +418,10 @@ internal static class AgentMarkdownSyntax
             _ => AgentMarkdownStyle.Bold | AgentMarkdownStyle.Italic,
         };
 
-        Mark(styles, start, run, AgentMarkdownStyle.Marker);
+        Mark(styles, start, run, AgentMarkdownStyle.Marker | AgentMarkdownStyle.InlineMarker);
         Mark(styles, contentStart, close - contentStart, inherited | emphasis);
         ParseInline(text, contentStart, close, inherited | emphasis, styles);
-        Mark(styles, close, run, AgentMarkdownStyle.Marker);
+        Mark(styles, close, run, AgentMarkdownStyle.Marker | AgentMarkdownStyle.InlineMarker);
         next = close + run;
         return true;
     }
@@ -388,8 +445,9 @@ internal static class AgentMarkdownSyntax
         if (destination.Contains('\n', StringComparison.Ordinal))
             return false;
 
-        Mark(styles, start, labelStart - start, AgentMarkdownStyle.Marker);
-        Mark(styles, closeBracket, closeParen + 1 - closeBracket, AgentMarkdownStyle.Marker);
+        Mark(styles, start, labelStart - start, AgentMarkdownStyle.Marker | AgentMarkdownStyle.InlineMarker);
+        Mark(styles, closeBracket, closeParen + 1 - closeBracket,
+            AgentMarkdownStyle.Marker | AgentMarkdownStyle.InlineMarker);
         Mark(styles, labelStart, closeBracket - labelStart, AgentMarkdownStyle.Link);
         ParseInline(text, labelStart, closeBracket, inherited | AgentMarkdownStyle.Link, styles);
         next = closeParen + 1;

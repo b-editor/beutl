@@ -80,6 +80,10 @@
                                             </MultiBinding>
                                         </TextBlock.IsVisible>
                                     </TextBlock>
+                                    <views:AgentMarkdownBlockLayer Presenter="{Binding ElementName=PART_TextPresenter}"
+                                                                   IsHitTestVisible="False"
+                                                                   HorizontalAlignment="Stretch"
+                                                                   VerticalAlignment="Stretch" />
                                     <views:AgentMarkdownTextPresenter Name="PART_TextPresenter"
                                                                       Text="{TemplateBinding Text, Mode=TwoWay}"
                                                                       IsEditingActive="{TemplateBinding IsFocused}"
