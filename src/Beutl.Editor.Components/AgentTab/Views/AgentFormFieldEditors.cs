@@ -2,8 +2,10 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
+using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
@@ -105,29 +107,76 @@ internal abstract class AgentFormFieldEditor
                 ClearError();
         };
 
+    private Control? _helpTarget;
+
+    // The label and help to the left of a small input, such as a switch.
+    protected void BuildBeside(Control input)
+    {
+        Root = new StackPanel { Name = "FormField", Spacing = 4 };
+        AutomationProperties.SetName(Root, Field.Label);
+        var text = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
+        AddLabel(text);
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 12 };
+        row.Children.Add(text);
+        input.VerticalAlignment = VerticalAlignment.Center;
+        AutomationProperties.SetName(input, Field.Label);
+        SetHelp(input);
+        Grid.SetColumn(input, 1);
+        row.Children.Add(input);
+        Root.Children.Add(row);
+        Root.Children.Add(_error);
+    }
+
     protected void Build(Control input)
     {
         Root = new StackPanel { Name = "FormField", Spacing = 4 };
         AutomationProperties.SetName(Root, Field.Label);
-        Root.Children.Add(new TextBlock
-        {
-            Text = Field.Required ? Field.Label + " *" : Field.Label,
-            FontSize = 12.5,
-            FontWeight = FontWeight.SemiBold,
-            TextWrapping = TextWrapping.Wrap
-        });
-        if (!string.IsNullOrWhiteSpace(Field.Help))
-        {
-            Root.Children.Add(new TextBlock
-            {
-                Text = Field.Help,
-                Classes = { "agent-caption" },
-                TextWrapping = TextWrapping.Wrap
-            });
-        }
+        AddLabel(Root);
         AutomationProperties.SetName(input, Field.Label);
+        SetHelp(input);
         Root.Children.Add(input);
         Root.Children.Add(_error);
+    }
+
+    // The info glyph shows the help to a pointer; the input and every control in it that takes focus carry it too, so
+    // keyboard and screen reader users reach it from whichever part of the field they focus.
+    private void SetHelp(Control input)
+    {
+        _helpTarget = input;
+        ApplyHelp();
+    }
+
+    // Call again after adding controls to the input, such as a palette's swatches.
+    protected void ApplyHelp()
+    {
+        if (_helpTarget is not { } input || string.IsNullOrWhiteSpace(Field.Help))
+            return;
+        AutomationProperties.SetHelpText(input, Field.Help);
+        foreach (Control control in input.GetLogicalDescendants().OfType<Control>())
+        {
+            if (control.Focusable)
+                AutomationProperties.SetHelpText(control, Field.Help);
+        }
+    }
+
+    // The label, with the help behind an info glyph at its end rather than a line of its own.
+    private void AddLabel(Panel panel)
+    {
+        var label = new TextBlock
+        {
+            Name = "FormFieldLabel",
+            FontSize = 12.5,
+            FontWeight = FontWeight.SemiBold,
+            TextWrapping = TextWrapping.Wrap,
+            Inlines = [new Run(Field.Required ? Field.Label + " *" : Field.Label)]
+        };
+        if (!string.IsNullOrWhiteSpace(Field.Help))
+        {
+            Control glyph = AgentCardChrome.InfoGlyph(Field.Help);
+            glyph.Margin = new Thickness(4, 0, 0, -2);
+            label.Inlines.Add(new InlineUIContainer(glyph));
+        }
+        panel.Children.Add(label);
     }
 }
 
@@ -157,6 +206,8 @@ internal sealed class AgentFormChoiceEditor : AgentFormFieldEditor
                 IsChecked = field.Default?.Contains(option.Id) == true,
                 Content = CreateContent(option, i)
             };
+            // A chip has no frame of its own: hovering shows it can be picked, and a picked one is filled.
+            AgentCardChrome.UseTransparentTheme(button);
             AutomationProperties.SetName(button, option.Label);
             int index = i;
             button.IsCheckedChanged += (_, _) => OnCheckedChanged(index);
@@ -249,7 +300,7 @@ internal sealed class AgentFormChoiceEditor : AgentFormFieldEditor
         if (option.Aspect is { } aspect && !option.Label.Contains(aspect, StringComparison.Ordinal))
             detail = detail is null ? aspect : aspect + " · " + detail;
         if (!string.IsNullOrWhiteSpace(detail))
-            text.Children.Add(new TextBlock { Text = detail, Classes = { "agent-caption" }, TextWrapping = TextWrapping.Wrap });
+            text.Children.Add(AgentCardChrome.Line(detail, className: "agent-caption"));
 
         if (option.Image is not null)
         {
@@ -435,6 +486,7 @@ internal sealed class AgentFormColorEditor : AgentFormFieldEditor
             Padding = new Thickness(5, 4, 10, 4),
             Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7, Children = { _swatch, _text } }
         };
+        AgentCardChrome.UseTransparentTheme(Button);
         Button.Click += (_, _) => _picker.Toggle(Button, Color ?? 0xFFFFFFFF, SetColor);
         Color = AgentUiFormValues.TryParseColor(field.Default, out uint argb) ? argb : null;
         UpdateView();
@@ -491,23 +543,7 @@ internal sealed class AgentFormPaletteEditor : AgentFormFieldEditor
             if (AgentUiFormValues.TryParseColor(color, out uint argb))
                 _colors.Add(argb);
         }
-        AddButton = new Button
-        {
-            Name = "PaletteAdd",
-            Padding = new Thickness(8, 4),
-            MinHeight = 30,
-            Content = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                Spacing = 4,
-                Children =
-                {
-                    new FluentIcon { Icon = Icon.Add, FontSize = 12, VerticalAlignment = VerticalAlignment.Center },
-                    new TextBlock { Text = AgentStrings.SurfaceFormPaletteAdd, FontSize = 12, VerticalAlignment = VerticalAlignment.Center }
-                }
-            }
-        };
-        AutomationProperties.SetName(AddButton, AgentStrings.SurfaceFormPaletteAdd);
+        AddButton = AgentCardChrome.TextButton("PaletteAdd", Icon.Add, AgentStrings.SurfaceFormPaletteAdd, primary: false);
         AddButton.Click += (_, _) => AddColor(_colors.Count > 0 ? _colors[^1] : 0xFFFFFFFF, openPicker: true);
         Rebuild();
         Build(_panel);
@@ -580,6 +616,7 @@ internal sealed class AgentFormPaletteEditor : AgentFormFieldEditor
                 Padding = new Thickness(3),
                 Content = CreateSwatch(_colors[i], 22)
             };
+            AgentCardChrome.UseTransparentTheme(swatch);
             AutomationProperties.SetName(swatch, hex);
             ToolTip.SetTip(swatch, hex);
             swatch.Click += (_, _) => Edit(index);
@@ -601,6 +638,7 @@ internal sealed class AgentFormPaletteEditor : AgentFormFieldEditor
         }
         AddButton.IsEnabled = _colors.Count < _field.MaxColors;
         _panel.Children.Add(AddButton);
+        ApplyHelp();
     }
 }
 
@@ -705,35 +743,25 @@ internal sealed class AgentFormFontEditor : AgentFormFieldEditor
 {
     private readonly AgentUiFontField _field;
     private readonly TextBlock[] _names;
-    private readonly TextBlock[] _missing;
+    private readonly ComboBoxItem[] _items;
+    private readonly bool[] _installed;
 
     public AgentFormFontEditor(AgentUiFontField field) : base(field)
     {
         _field = field;
         _names = new TextBlock[field.Options.Count];
-        _missing = new TextBlock[field.Options.Count];
-        var items = new List<ComboBoxItem>();
+        _items = new ComboBoxItem[field.Options.Count];
+        _installed = Enumerable.Repeat(true, field.Options.Count).ToArray();
         for (int i = 0; i < field.Options.Count; i++)
         {
             _names[i] = new TextBlock { Text = field.Options[i], FontSize = 14, TextTrimming = TextTrimming.CharacterEllipsis };
-            _missing[i] = new TextBlock
-            {
-                Text = AgentStrings.SurfaceFormFontNotInstalled,
-                Classes = { "agent-caption" },
-                IsVisible = false
-            };
-            var item = new ComboBoxItem
-            {
-                Name = "FormFontOption",
-                Content = new StackPanel { Spacing = 0, Children = { _names[i], _missing[i] } }
-            };
-            AutomationProperties.SetName(item, field.Options[i]);
-            items.Add(item);
+            _items[i] = new ComboBoxItem { Name = "FormFontOption", Content = _names[i] };
+            AutomationProperties.SetName(_items[i], field.Options[i]);
         }
         Picker = new ComboBox
         {
             Name = "FormFontPicker",
-            ItemsSource = items,
+            ItemsSource = _items,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             PlaceholderText = AgentStrings.SurfaceFormChooseFont,
             SelectedIndex = field.Default is { } value ? field.Options.ToList().IndexOf(value) : -1
@@ -744,7 +772,7 @@ internal sealed class AgentFormFontEditor : AgentFormFieldEditor
 
     internal ComboBox Picker { get; }
     internal IReadOnlyList<TextBlock> OptionNames => _names;
-    internal IReadOnlyList<bool> InstalledStates => _missing.Select(text => !text.IsVisible).ToArray();
+    internal IReadOnlyList<bool> InstalledStates => _installed;
 
     public override JsonNode? GetValue()
         => Picker.SelectedIndex >= 0 ? JsonValue.Create(_field.Options[Picker.SelectedIndex]) : null;
@@ -764,7 +792,11 @@ internal sealed class AgentFormFontEditor : AgentFormFieldEditor
             _names[i].FontFamily = installed
                 ? BeutlFontFamilyToAvaloniaConverter.ToAvalonia(new Beutl.Media.FontFamily(name), fonts)
                 : AvaloniaFontFamily.Default;
-            _missing[i].IsVisible = !installed;
+            // A family that is not installed is dimmed, and its tooltip says why.
+            _installed[i] = installed;
+            _names[i].Opacity = installed ? 1 : 0.5;
+            ToolTip.SetTip(_items[i], installed ? null : AgentStrings.SurfaceFormFontNotInstalled);
+            AutomationProperties.SetHelpText(_items[i], installed ? null : AgentStrings.SurfaceFormFontNotInstalled);
         }
     }
 }
@@ -780,7 +812,9 @@ internal sealed class AgentFormToggleEditor : AgentFormFieldEditor
             OnContent = AgentStrings.SurfaceFormOn,
             OffContent = AgentStrings.SurfaceFormOff
         };
-        Build(Switch);
+        // The switch sits beside its label, so its own top and bottom margins add no gap above it.
+        Switch.HorizontalAlignment = HorizontalAlignment.Right;
+        BuildBeside(Switch);
     }
 
     internal ToggleSwitch Switch { get; }

@@ -181,7 +181,8 @@ public sealed partial class EasingCurveEditor : Control
         if (easing is null) return;
 
         DrawCurve(context, easing, range);
-        if (easing is SplineEasing spline)
+        // Handles invite a drag; a read-only curve only shows its shape.
+        if (easing is SplineEasing spline && !IsReadOnly)
         {
             DrawHandles(context, spline, range);
         }

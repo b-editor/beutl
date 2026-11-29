@@ -571,6 +571,9 @@
   <data name="SurfacePropertyUnavailable" xml:space="preserve">
     <value>No se puede editar aquí. El objeto se eliminó o está en otra escena.</value>
   </data>
+  <data name="SurfaceNotFound" xml:space="preserve">
+    <value>No encontrado</value>
+  </data>
   <data name="SurfaceOptionApply" xml:space="preserve">
     <value>Aplicar</value>
   </data>
@@ -586,6 +589,9 @@
   <data name="SurfaceImageUnavailable" xml:space="preserve">
     <value>Vista previa no disponible</value>
   </data>
+  <data name="SurfaceNoPreview" xml:space="preserve">
+    <value>Sin vista previa</value>
+  </data>
   <data name="SurfaceCompareBefore" xml:space="preserve">
     <value>Antes</value>
   </data>
@@ -600,6 +606,9 @@
   </data>
   <data name="SurfaceEasingNotLive" xml:space="preserve">
     <value>No se puede editar en vivo. El fotograma clave se eliminó o está en otra escena.</value>
+  </data>
+  <data name="SurfaceNotEditable" xml:space="preserve">
+    <value>No editable</value>
   </data>
   <data name="SurfaceEasingKeyFrameAt" xml:space="preserve">
     <value>Fotograma clave en {0:0.##} s</value>
@@ -661,11 +670,17 @@
   <data name="SurfaceToolUnavailable" xml:space="preserve">
     <value>Esta herramienta no se puede mostrar aquí.</value>
   </data>
+  <data name="SurfaceToolNotShown" xml:space="preserve">
+    <value>No disponible</value>
+  </data>
   <data name="SurfaceToolTargetUnavailable" xml:space="preserve">
     <value>No se puede editar en vivo. El objeto se eliminó o está en otra escena o proyecto.</value>
   </data>
   <data name="SurfaceToolNoSelection" xml:space="preserve">
     <value>Selecciona un elemento que tenga el efecto de esta herramienta para editarlo aquí.</value>
+  </data>
+  <data name="SurfaceToolNothingSelected" xml:space="preserve">
+    <value>Sin selección</value>
   </data>
   <data name="SurfaceToolFollowSelection" xml:space="preserve">
     <value>Seguir la selección</value>
