@@ -67,6 +67,7 @@ public sealed partial class AgentRuntimeManager
     private async Task CloseIdleSessionAsync(Session session, Guid threadId, CancellationToken cancellationToken)
     {
         await _bridge.CloseSessionAsync(threadId, cancellationToken).ConfigureAwait(false);
+        session.ProviderOpen = false;
         await FlushTimelineAsync().ConfigureAwait(false);
         session.RememberedDecisions.Clear();
     }
