@@ -309,6 +309,42 @@ public class ProjectDiskDeletionTests
     }
 
     [AvaloniaTest]
+    public async Task Deletes_nothing_when_the_project_is_opened_again_after_its_close()
+    {
+        await TestReset.ResetShellAsync();
+        Project project = (await TestShell.Project.CreateProject(
+            320, 180, new Rational(30), 44100, "closed-reopened", NewWorkspace("closed-reopened")))!;
+        HeadlessTestHelpers.Settle();
+        string projectFile = project.Uri!.LocalPath;
+        var shown = new List<FAContentDialog>();
+        using var notifications = new NotificationCapture(TestShell.Notifications);
+        try
+        {
+            // The close commits, and the project is opened again before the deletion takes the gate.
+            await CreateDeletion(shown).DeleteAsync(projectFile, async () =>
+            {
+                bool closed = await TestShell.Project.TryCloseProjectAsync(project, ProjectService.ProjectCloseIntent.SaveChanges);
+                await TestShell.Project.OpenProject(projectFile);
+                return closed;
+            });
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(shown, Has.Count.EqualTo(1), "A loaded project is offered for deletion.");
+                Assert.That(TestShell.Project.CurrentProject.Value?.Uri?.LocalPath, Is.EqualTo(projectFile));
+                Assert.That(File.Exists(projectFile), Is.True);
+                Assert.That(
+                    notifications.All.Select(notification => notification.Message),
+                    Does.Contain(MessageStrings.ProjectInUseCannotDeleteFromDisk));
+            });
+        }
+        finally
+        {
+            await TestReset.ResetShellAsync();
+        }
+    }
+
+    [AvaloniaTest]
     public async Task Rechecks_after_the_confirmation_that_the_project_is_still_closed()
     {
         await TestReset.ResetShellAsync();
