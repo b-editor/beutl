@@ -495,10 +495,18 @@ public class ProjectListTests
             });
 
             // Closed part-way, it turns back from where it is rather than jumping open first.
+            // The motion runs on a real-time timer, so a frame may still move it open between the measurement
+            // and the click; what matters is that it shrinks from the width it had when it turned.
             HeadlessTestHelpers.Click(toggle, ticks: 0);
             HeadlessTestHelpers.Render();
-            Assert.That(list.Bounds.Width, Is.LessThanOrEqualTo(opening + 1));
+            double turned = list.Bounds.Width;
+            Assert.That(turned, Is.LessThan(257), "It turns back before it is fully open.");
             Assert.That(pane.IsHitTestVisible, Is.False, "A closing pane does not take the pointer.");
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+            {
+                HeadlessTestHelpers.Render();
+                return list.Bounds.Width < turned;
+            }, message: "The pane did not turn back.");
 
             // Toggled again twice before it settles, it ends open.
             HeadlessTestHelpers.Click(toggle, ticks: 0);
