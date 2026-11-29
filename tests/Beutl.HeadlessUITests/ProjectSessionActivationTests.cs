@@ -191,6 +191,35 @@ public class ProjectSessionActivationTests
         }
     }
 
+    // Crash recovery reopens the last project shown, so closing it while others stay loaded points it at one of those
+    // instead of at none (#4937).
+    [AvaloniaTest]
+    public async Task Closing_the_active_project_keeps_a_loaded_one_for_crash_recovery()
+    {
+        await TestReset.ResetShellAsync();
+        try
+        {
+            string first = await CreateClosedProjectAsync("recovery-kept");
+            string second = await CreateClosedProjectAsync("recovery-closed");
+            await TestShell.Project.OpenProject(first);
+            await TestShell.Project.OpenProject(second);
+            HeadlessTestHelpers.Settle();
+            Assert.That(TestShell.Configuration.ViewConfig.LastOpenedProjectFile.Value, Is.EqualTo(second));
+
+            await TestShell.Project.CloseProjectAsync();
+            HeadlessTestHelpers.Settle();
+            Assert.That(TestShell.Configuration.ViewConfig.LastOpenedProjectFile.Value, Is.EqualTo(first));
+
+            await TestShell.Project.CloseAllProjectsAsync();
+            HeadlessTestHelpers.Settle();
+            Assert.That(TestShell.Configuration.ViewConfig.LastOpenedProjectFile.Value, Is.Null, "Nothing is left to recover.");
+        }
+        finally
+        {
+            await TestReset.ResetShellAsync();
+        }
+    }
+
     [AvaloniaTest]
     public async Task Closing_an_inactive_session_saves_and_disposes_its_tabs_and_leaves_the_active_one_alone()
     {
