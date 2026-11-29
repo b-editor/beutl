@@ -601,4 +601,7 @@ Do you want to restart the application?</value>
   <data name="FlowInputMissingSound" xml:space="preserve">
     <value>{0} needs an audio object. Place one on a layer below so the clips overlap. Add or enable a Portal before this operator, then set the Portal’s Count to include that layer.</value>
   </data>
+  <data name="CouldNotReturnToPreviousProject" xml:space="preserve">
+    <value>Could not return to '{0}'. It is still loaded; select a project to continue.</value>
+  </data>
 </root>
