@@ -127,7 +127,8 @@ internal abstract class AgentEmbeddableTool(ToolTabExtension extension)
             if (value.TryGetInt32(out int number))
                 settings[key] = number;
         }
-        else if (value.TryGetDouble(out double number) && double.IsFinite(number))
+        // The tabs keep these settings as float, where a larger number becomes infinity and cannot be saved again.
+        else if (value.TryGetDouble(out double number) && double.IsFinite(number) && Math.Abs(number) <= float.MaxValue)
         {
             settings[key] = number;
         }

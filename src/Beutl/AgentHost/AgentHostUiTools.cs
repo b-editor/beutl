@@ -65,7 +65,7 @@ public sealed class AgentHostUiTools : ToolBase
         + "with the same settings. toolId is \"color_scopes\" (config: scopeType waveform|histogram|vectorscope|falseColor|zebra, "
         + "waveformMode luma|rgbOverlay|rgbParade, histogramMode overlay|parade, colorSpace gamma|linear, zebraHighThreshold "
         + "and zebraLowThreshold from 0 to 1), \"audio_visualizer\" (config: mode waveform|spectrum|meter|spectrogram|phaseScope, "
-        + "fftSize 256 to 8192, minDecibels -120 to 0, smoothing 0 to 95, spectrumShape bar|line|filledArea|mirroredBars) or \"color_grading\" (config: wheelMode "
+        + "fftSize 256 to 8192, minDecibels -120 to below 0, smoothing 0 to 95, spectrumShape bar|line|filledArea|mirroredBars) or \"color_grading\" (config: wheelMode "
         + "shadowsMidtonesHighlights|liftGammaGainOffset, showAdjustments). Scopes and the audio visualizer show the preview "
         + "as it plays and take no target. color_grading edits a ColorGrading effect: target names it, or an element or "
         + "drawable whose effects hold one, and the card stays on it while the selection changes; followSelection: true "

@@ -305,6 +305,30 @@ public sealed class AgentEmbeddedToolCardTests
         finally
         {
             lateWindow.Close();
+            HeadlessTestHelpers.Settle();
+        }
+
+        // The same holds when the clip stayed and only its grading effect was removed.
+        RectShape shapeA = clipA.Objects.OfType<RectShape>().Single();
+        shapeA.FilterEffect.Value = null;
+        editor.HistoryManager.Commit("remove grading while hidden");
+        var lateEffect = new AgentTabView { DataContext = model };
+        var lateEffectWindow = AgentTabViewTests.CreateDockWindow(lateEffect, ThemeVariant.Dark, 420, 1200);
+        try
+        {
+            lateEffectWindow.Show();
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+            {
+                HeadlessTestHelpers.Render(1);
+                return lateEffect.GetVisualDescendants().OfType<AgentEmbeddedToolCard>()
+                    .Any(card => card.Tool?.IsTargetBound == true && card.Classes.Contains("agent-tool-target-unavailable"));
+            }, message: "The card did not show that its effect is gone.");
+            Assert.That(editor.HistoryManager.Undo(), Is.True);
+            await WaitForGradingAsync(lateEffect, gradingA);
+        }
+        finally
+        {
+            lateEffectWindow.Close();
             editorWindow.Close();
             HeadlessTestHelpers.Settle();
         }

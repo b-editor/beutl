@@ -330,14 +330,15 @@ internal sealed class AgentEmbeddedToolCard : Border, IAgentLiveMonitor
             {
                 foreach (IHierarchical item in _lastKnown)
                     Watch(item, attached: true);
-                // A card first shown while its pinned object is gone has nothing to watch, so it follows the scene history
-                // until the object can be found again; an object that is there without a target stays unavailable.
+                // A card first shown while its pinned target is gone, whether the object or only its effect is missing, has
+                // nothing to watch, so it follows the scene history until the tool can bind again. The card shows no tool
+                // then, so checking after each change rebuilds nothing until the target is back.
                 if (_lastKnown.Length == 0 && (_pinnedByUser ?? _node.Target) is { } missing && _owner is { } tab
-                    && tab.FindToolTarget(missing) is null && tab.SceneHistoryChanged is { } historyChanged)
+                    && _tool is { } tool && tab.SceneHistoryChanged is { } historyChanged)
                 {
                     _historyWatch = historyChanged.Subscribe(_ => Dispatcher.UIThread.Post(() =>
                     {
-                        if (this.IsAttachedToVisualTree() && _owner?.FindToolTarget(missing) is not null)
+                        if (this.IsAttachedToVisualTree() && tool.FindTarget(_owner?.FindToolTarget(missing)?.Object) is not null)
                             ScheduleRebuild();
                     }, DispatcherPriority.Background));
                 }
@@ -470,7 +471,15 @@ internal sealed class AgentEmbeddedToolCard : Border, IAgentLiveMonitor
             var bitmap = new RenderTargetBitmap(
                 new PixelSize((int)Math.Ceiling(bounds.Width * scale), (int)Math.Ceiling(bounds.Height * scale)),
                 new Vector(96 * scale, 96 * scale));
-            bitmap.Render(view);
+            try
+            {
+                bitmap.Render(view);
+            }
+            catch
+            {
+                bitmap.Dispose();
+                throw;
+            }
             DisposeSnapshot();
             _snapshot = bitmap;
         }
