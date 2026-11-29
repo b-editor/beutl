@@ -1,5 +1,6 @@
 ﻿using System.Collections.ObjectModel;
 using Avalonia.Controls;
+using Avalonia.Threading;
 using Beutl.Api.Clients;
 using Beutl.Api.Objects;
 using Beutl.Api.Services;
@@ -51,6 +52,12 @@ internal sealed class RecentProjectsFeed : IDisposable
     // configuration lists nothing, and a null owner no hosted repository.
     public void Bind(ViewConfig? configuration, MainViewModel? owner)
     {
+        // Only a feed that lists something takes renewed pictures, so the hidden start screen holds none.
+        if (_configuration is null && configuration is not null)
+            ProjectThumbnailService.Saved += OnThumbnailSaved;
+        else if (_configuration is not null && configuration is null)
+            ProjectThumbnailService.Saved -= OnThumbnailSaved;
+
         _configuration = configuration;
         BindHostedProjects(owner);
         Sync();
@@ -225,6 +232,22 @@ internal sealed class RecentProjectsFeed : IDisposable
         _hostedRepositories = [.. _hostedRepositories.Where(repo => !string.Equals(repo.Id, id, StringComparison.OrdinalIgnoreCase))];
         Sync();
         _ = _repositorySource?.RefreshAsync();
+    }
+
+    // Reads the picture of the entry for projectFile again, which ProjectThumbnailService has just renewed.
+    private void OnThumbnailSaved(string projectFile)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_configuration is null)
+                return;
+
+            foreach (RecentProjectItem item in _items)
+            {
+                if (!item.IsRemoteOnly && string.Equals(item.FullName, projectFile, StringComparison.Ordinal))
+                    _ = item.LoadAsync();
+            }
+        });
     }
 
     // Holds what the recent projects list asks for, most recent first.

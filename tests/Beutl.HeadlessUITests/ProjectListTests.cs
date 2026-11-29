@@ -623,6 +623,68 @@ public class ProjectListTests
         Assert.That(List.SelectedItem.Value, Is.SameAs(Entry(b)));
     }
 
+    [AvaloniaTest]
+    public async Task A_renewed_picture_is_read_again_for_its_entry_only()
+    {
+        string first = await CreateClosedProjectAsync("thumbnail-first");
+        string second = await CreateClosedProjectAsync("thumbnail-second");
+        using (Bitmap dark = StartScreenCaptureTests.DrawFrame(
+            1920, 1080, new SKColor(0x26, 0x32, 0x3B), new SKColor(0x0C, 0x10, 0x14), new SKColor(0xD8, 0xB4, 0x9A)))
+        {
+            ProjectThumbnailService.Save(dark, first);
+            ProjectThumbnailService.Save(dark, second);
+        }
+
+        // Listed again, so each entry has read its picture once and no renewal is still on its way.
+        ViewConfig.RecentProjects.Clear();
+        HeadlessTestHelpers.Settle();
+        ViewConfig.RecentProjects.AddRange(new[] { first, second });
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => List.Items.Count == 2 && List.Items.All(item => item.Status.Value is not null), TimeSpan.FromSeconds(10));
+        var view = new ProjectListView { DataContext = List };
+        var window = new Window { Content = view, Width = 300, Height = 400 };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(5);
+            CaptureIfRequested(window, "project-list-thumbnail-before.png");
+            RecentProjectItem firstEntry = Entry(first);
+            Avalonia.Media.Imaging.Bitmap? firstBefore = firstEntry.Thumbnail.Value;
+            Avalonia.Media.Imaging.Bitmap? secondBefore = Entry(second).Thumbnail.Value;
+            Assert.That(firstBefore, Is.Not.Null);
+
+            // Saved off the UI thread, as closing a project does.
+            using Bitmap frame = StartScreenCaptureTests.DrawFrame(
+                1920, 1080, new SKColor(0x4F, 0xB3, 0xD9), new SKColor(0x1E, 0x6A, 0x5B), new SKColor(0xF5, 0xF1, 0xD0));
+            await Task.Run(() => ProjectThumbnailService.Save(frame, first));
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => firstEntry.Thumbnail.Value is { } renewed && !ReferenceEquals(renewed, firstBefore),
+                TimeSpan.FromSeconds(10));
+            HeadlessTestHelpers.Render(5);
+            CaptureIfRequested(window, "project-list-thumbnail-after.png");
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(Entry(first), Is.SameAs(firstEntry), "The entry is kept, and only its picture is read again.");
+                Assert.That(firstEntry.HasNoThumbnail.Value, Is.False);
+                Assert.That(firstEntry.Thumbnail.Value!.PixelSize.Width, Is.EqualTo(128), "The sidebar holds the picture small.");
+                Assert.That(Entry(second).Thumbnail.Value, Is.SameAs(secondBefore), "The other entries are left alone.");
+            });
+        }
+        finally
+        {
+            window.Close();
+            view.DataContext = null;
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    private static void CaptureIfRequested(Window window, string name)
+    {
+        if (Environment.GetEnvironmentVariable("BEUTL_THEME_CAPTURE_DIR") is not null)
+            ThemeCaptureTests.Capture(window, name);
+    }
+
     private static GitRepositorySummary HostedRepository(string name, Guid id, int hoursAgo)
         => new(id.ToString("D"), name, $"https://example.invalid/{name}", DateTimeOffset.UtcNow.AddDays(-30),
             DateTimeOffset.UtcNow.AddHours(-hoursAgo));
