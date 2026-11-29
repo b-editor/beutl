@@ -109,13 +109,13 @@ internal sealed class AgentEasingCard : Border
         {
             foreach (IHierarchical item in _lastKnown)
                 Watch(item, attached: true);
-            // Only a missing object is retried: an object that is there without the keyframe stays a snapshot.
-            if (_lastKnown.Length == 0 && _node.Target is { } missing && owner is { } current
-                && !current.CanResolveEasingObject(missing) && current.SceneHistoryChanged is { } historyChanged)
+            // A target never seen here, whether its object or only its keyframe is missing, is retried after each history
+            // change; the card is a snapshot then, so a rebuild only happens once the keyframe can be edited again.
+            if (_lastKnown.Length == 0 && _node.Target is { } missing && owner?.SceneHistoryChanged is { } historyChanged)
             {
                 _historyWatch = historyChanged.Subscribe(_ => Dispatcher.UIThread.Post(() =>
                 {
-                    if (this.IsAttachedToVisualTree() && FindOwner() is { } now && now.CanResolveEasingObject(missing))
+                    if (this.IsAttachedToVisualTree() && FindOwner() is { } now && now.CanResolveEasingTarget(missing))
                         ScheduleRebuild();
                 }, DispatcherPriority.Background));
             }

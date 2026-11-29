@@ -299,9 +299,12 @@ internal sealed partial class AgentTabViewModel
             ? AgentLiveKeyFrameEasing.TryCreate(_editor, live, target, pinned)
             : null;
 
-    // Whether the object an easing card targets is in this tab's scene now, whatever its keyframes.
-    internal bool CanResolveEasingObject(AgentUiEasingTarget target)
-        => FindLiveObject(target.ObjectId, target.ElementId, target.SceneId) is not null;
+    // Whether the keyframe an easing card targets can be edited in this tab's scene now.
+    internal bool CanResolveEasingTarget(AgentUiEasingTarget target)
+    {
+        using AgentLiveKeyFrameEasing? live = CreateLiveKeyFrameEasing(target, pinned: null);
+        return live is not null;
+    }
 
     // Shows the keyframes of an easing card's property in a Graph Editor tab, as the property's Edit animation menu does.
     internal bool OpenGraphEditor(AgentLiveKeyFrameEasing live)

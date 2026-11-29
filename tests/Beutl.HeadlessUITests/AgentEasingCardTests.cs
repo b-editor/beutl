@@ -275,6 +275,23 @@ public sealed class AgentEasingCardTests
         {
             lateWindow.Close();
             HeadlessTestHelpers.Settle();
+        }
+
+        // The same holds when only the keyframe was missing while the clip stayed (the Settle card finds it by time).
+        animation.KeyFrames.Remove(settle);
+        editor.HistoryManager.Commit("delete keyframe while hidden");
+        var lateKeyFrame = new AgentTabView { DataContext = model };
+        var lateKeyFrameWindow = AgentTabViewTests.CreateDockWindow(lateKeyFrame, ThemeVariant.Dark, 420, 1400);
+        try
+        {
+            lateKeyFrameWindow.Show();
+            await WaitForCardsAsync(lateKeyFrame, live: 1);
+            await UndoAndWaitAsync(editor, lateKeyFrame);
+        }
+        finally
+        {
+            lateKeyFrameWindow.Close();
+            HeadlessTestHelpers.Settle();
             editorWindow.Close();
             HeadlessTestHelpers.Settle();
         }
