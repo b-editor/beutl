@@ -42,14 +42,20 @@
         </Style>
     </UserControl.Styles>
 
-    <!-- Closed, the pane shows nothing and takes no width; the title bar opens it again. -->
+    <!-- Closed, the pane shows nothing and takes no width; the title bar opens it again. The code-behind shows and
+         hides it, growing or shrinking its width so the editor beside it follows; the list keeps its full width
+         meanwhile and slides in from the edge under the clip, so it never reflows. -->
     <!-- The same surface as the tool tabs, so the sidebar reads as one of the panels. -->
     <Border x:Name="pane"
+            HorizontalAlignment="Left"
             Background="{DynamicResource DockSurfacePanelBrush}"
             BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
             BorderThickness="0,0,1,0"
-            IsVisible="{CompiledBinding IsExpanded.Value}">
-        <DockPanel Width="256">
+            ClipToBounds="True"
+            IsVisible="False">
+        <DockPanel x:Name="paneContent"
+                   Width="256"
+                   HorizontalAlignment="Right">
             <Grid DockPanel.Dock="Top"
                   Margin="16,8,8,4"
                   ColumnDefinitions="*,Auto,Auto"

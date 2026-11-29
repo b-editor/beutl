@@ -21,7 +21,9 @@ namespace Beutl.Services;
 //
 // Being an ordinary close that saves, an unload records the close snapshot when AutoCommitOnClose is on. That is on
 // purpose: the snapshot marks the end of an editing session, and a project unloaded in the background is no longer
-// loaded when Beutl quits, so skipping it here would leave its last edits without one.
+// loaded when Beutl quits, so skipping it here would leave its last edits without one. The close is automatic, so it
+// never asks the user anything: when the project cannot be saved for the snapshot, the unload gives up and keeps it
+// loaded, and that failure is shown once like a failed save (#4845).
 internal sealed class ProjectIdleUnloader : IDisposable
 {
     // How often the timer looks for projects to unload.
@@ -132,8 +134,9 @@ internal sealed class ProjectIdleUnloader : IDisposable
 
             if (_saveFailures.TryGetValue(session, out SaveFailure? failure))
             {
-                // Nothing has saved the edits and no work has run since the save failed, so it would fail again.
-                if (!workspace.HasUnsavedChanges)
+                // Nothing has saved the edits and no work has run since the save failed, so it would fail again. A
+                // project that could not be saved for its close snapshot needs no edits to fail again.
+                if (!failure.DuringClose && !workspace.HasUnsavedChanges)
                     _saveFailures.Remove(session);
                 else if (failure.LeasesBegun == activity.LeasesBegun)
                     continue;
@@ -157,6 +160,9 @@ internal sealed class ProjectIdleUnloader : IDisposable
             if (!CanUnload(session, activity, idleSince) || activity.CountExcept(SessionActivityKind.IdleUnload) != 0)
                 return;
 
+            // The last failure of the unload, kept for the close below even when the save now works.
+            SaveFailure? lastFailure = _saveFailures.GetValueOrDefault(session);
+
             if (workspace.HasUnsavedChanges)
             {
                 string? reason = null;
@@ -176,6 +182,7 @@ internal sealed class ProjectIdleUnloader : IDisposable
                 _saveFailures.Remove(session);
             }
 
+            string? closeFailure = null;
             bool closed = await _projects.TryCloseProjectAsync(
                 session.Project,
                 ProjectService.ProjectCloseIntent.SaveChanges,
@@ -183,9 +190,21 @@ internal sealed class ProjectIdleUnloader : IDisposable
                 canClose: target => ReferenceEquals(target, session) && CanUnload(session, activity, idleSince),
                 beforeFinalizing: () => IsRunning
                                         && !ReferenceEquals(_projects.Sessions.ActiveSession.Value, session)
-                                        && activity.CountExcept(s_closeChainKinds) == 0);
+                                        && activity.CountExcept(s_closeChainKinds) == 0,
+                reportAutomaticFailure: reason =>
+                {
+                    closeFailure = reason;
+                    return lastFailure?.Reason != reason;
+                });
             if (closed)
+            {
                 _logger.LogInformation("Unloaded an idle project. Project: {Project}", session.Project.Uri);
+            }
+            else if (closeFailure is not null)
+            {
+                // Read once the close is over and while this unload's lease is held, as for a failed save above.
+                _saveFailures[session] = new SaveFailure(activity.LeasesBegun, closeFailure, DuringClose: true);
+            }
         }
         catch (OperationCanceledException) when (_disposal.IsCancellationRequested)
         {
@@ -241,6 +260,7 @@ internal sealed class ProjectIdleUnloader : IDisposable
         _disposal.Cancel();
     }
 
-    // A failed save of an unload: the leases the session had begun when it failed, and what failed.
-    private sealed record SaveFailure(long LeasesBegun, string Reason);
+    // A failed save of an unload: the leases the session had begun when it failed, what failed, and whether it was the
+    // save the close makes for its snapshot.
+    private sealed record SaveFailure(long LeasesBegun, string Reason, bool DuringClose = false);
 }

@@ -496,6 +496,75 @@ public sealed class ProjectIdleUnloaderTests
         }
     }
 
+    // An unload never asks the user anything: when the project cannot be saved for its close snapshot, the unload
+    // gives up and keeps the project loaded and tracked, and the failure is shown once; a retry that fails for another
+    // reason is shown again (#4845).
+    [AvaloniaTest]
+    public async Task An_unload_whose_close_snapshot_cannot_be_saved_keeps_the_project_without_prompting()
+    {
+        await using RealGitScope git = await RealGitScope.StartAsync(autoCommitOnClose: true);
+        Project tracked = await git.CreateProjectAsync("idle-unload-snapshot", "idle-unload-snapshot");
+        string trackedFile = tracked.Uri!.LocalPath;
+        string foreground = await CreateClosedProjectAsync("snapshot-foreground");
+        await TestShell.Project.OpenProject(foreground);
+        HeadlessTestHelpers.Settle();
+        ProjectSession background = Registry.Find(trackedFile)!;
+        Assert.That(background, Is.Not.Null.And.Not.SameAs(Registry.ActiveSession.Value));
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => TestShell.Project.CurrentTransition is null && Registry.Sessions.All(s => !Activity(s).HasActiveLeases),
+            message: "The loaded projects did not settle.");
+        var coordinator = (VersionControlCoordinator)TestShell.Editor.WorkspaceFor(background).VersionControl!;
+        Assert.That(coordinator.IsTracked.Value, Is.True);
+        int prompts = 0;
+        coordinator.ConfirmCloseWithoutSnapshotAsync = _ =>
+        {
+            prompts++;
+            return Task.FromResult(true);
+        };
+
+        SessionActivityTracker activity = Activity(background);
+        using var notifications = new NotificationCapture(TestShell.Notifications);
+        using var unloader = CreateUnloader(new EditorConfig());
+        int attempts = 0;
+        string reason = "Injected close-snapshot save failure.";
+        using (StorageWriteTransaction.InjectFaultsForTesting((step, path) =>
+               {
+                   if (step == StorageWriteStep.Replace && path == trackedFile)
+                   {
+                       Interlocked.Increment(ref attempts);
+                       throw new IOException(reason);
+                   }
+               }))
+        {
+            await SweepAsync(unloader, Due(activity.LastIdleSince, s_timeout));
+            Assert.That((prompts, attempts, notifications.All.Count), Is.EqualTo((0, 1, 1)),
+                "The unload asks nothing and shows the failure.");
+
+            await SweepAsync(unloader, Due(activity.LastIdleSince, TimeSpan.FromDays(1)));
+            Assert.That((prompts, attempts, notifications.All.Count), Is.EqualTo((0, 1, 1)),
+                "Nothing changed, so the unload is not tried again.");
+
+            activity.Begin(SessionActivityKind.Output).Dispose();
+            await SweepAsync(unloader, Due(activity.LastIdleSince, s_timeout));
+            Assert.That((prompts, attempts, notifications.All.Count), Is.EqualTo((0, 2, 1)),
+                "Work ran, so the unload is tried again, and the same failure is not shown again.");
+
+            reason = "Another injected close-snapshot save failure.";
+            activity.Begin(SessionActivityKind.Output).Dispose();
+            await SweepAsync(unloader, Due(activity.LastIdleSince, s_timeout));
+            Assert.That((prompts, attempts, notifications.All.Count), Is.EqualTo((0, 3, 2)), "A new reason is shown.");
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Registry.Sessions, Does.Contain(background));
+            Assert.That(TestShell.Editor.HasInactiveTabs(background.Project), Is.True);
+            Assert.That(coordinator.TrackedProject, Is.SameAs(background.Project));
+            Assert.That(coordinator.IsTracked.Value, Is.True, "The aborted close kept version control.");
+            Assert.That(coordinator.CurrentService, Is.Not.Null);
+        });
+    }
+
     [AvaloniaTest]
     public async Task A_project_activated_while_it_is_saved_for_the_unload_stays_loaded()
     {

@@ -72,19 +72,24 @@
                   Grid.Column="2"
                   WindowDecorationProperties.ElementRole="User" />
 
-            <StackPanel Grid.Column="3"
-                        Orientation="Horizontal"
-                        Spacing="8">
+            <!-- Left-aligned, the star column is as wide as the breadcrumb wants and no wider than the room left
+                 beside the buttons, so the breadcrumb trims instead of running under them. -->
+            <Grid x:Name="TitleBreadcrumbHost"
+                  Grid.Column="3"
+                  HorizontalAlignment="Left"
+                  ColumnDefinitions="*,Auto">
                 <views:TitleBreadcrumbBar Name="TitleBreadcrumbBar"
-                                          Margin="8,0,0,0"
+                                          Margin="8,0,8,0"
                                           MinWidth="0"
                                           WindowDecorationProperties.ElementRole="User"
                                           DataContext="{Binding TitleBreadcrumbBar}" />
                 <views:TitleBarBranchView x:Name="TitleBarBranchWidget"
+                                          Grid.Column="1"
+                                          Margin="8,0,0,0"
                                           VerticalAlignment="Center"
                                           WindowDecorationProperties.ElementRole="User"
                                           DataContext="{Binding TitleBarBranch}" />
-            </StackPanel>
+            </Grid>
 
             <StackPanel x:Name="TitlebarActions"
                         Grid.Column="4"

@@ -61,7 +61,12 @@ internal sealed class ProjectDiskDeletion(ProjectService projectService, EditorS
     // How the recent files are checked for existence; a test holds it to stand in for a slow share.
     internal Func<string, bool> RecentFileExists { get; set; } = File.Exists;
 
-    public async Task DeleteAsync(string projectFile)
+    public Task DeleteAsync(string projectFile) => DeleteAsync(projectFile, closeProjectAsync: null);
+
+    // closeProjectAsync is for a project that is loaded: it closes the project once the deletion is confirmed and
+    // returns whether it is closed. Nothing is deleted when it is not. Whether the project is in use is then checked
+    // only after the close, under the gate, since the project's own files count until then.
+    internal async Task DeleteAsync(string projectFile, Func<Task<bool>>? closeProjectAsync)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(projectFile);
         projectFile = Path.GetFullPath(projectFile);
@@ -73,8 +78,15 @@ internal sealed class ProjectDiskDeletion(ProjectService projectService, EditorS
             return;
         }
 
-        if (IsInUse(target)
+        if ((closeProjectAsync is null && IsInUse(target))
             || await ConfirmAsync(CreateConfirmation(target)) != FAContentDialogResult.Primary)
+        {
+            return;
+        }
+
+        // The close is a transition of its own, so it runs before the gate below is taken. The project may be opened
+        // again before the gate is, which the check under the gate refuses.
+        if (closeProjectAsync is not null && !await closeProjectAsync())
         {
             return;
         }
@@ -84,7 +96,8 @@ internal sealed class ProjectDiskDeletion(ProjectService projectService, EditorS
         {
             await projectService.RunExclusiveOfTransitionsAsync(async () =>
             {
-                // The confirmation can stay open for a while, so the project may have been opened since.
+                // The confirmation can stay open for a while, so the project may have been opened since, or opened
+                // again after its close.
                 if (IsInUse(target))
                 {
                     return;
