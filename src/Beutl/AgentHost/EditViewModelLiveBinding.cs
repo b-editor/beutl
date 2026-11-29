@@ -59,12 +59,14 @@ public sealed class EditViewModelLiveBinding(EditViewModel editViewModel, AgentE
         Scene scene, IReadOnlyList<ElementDescription> descriptions,
         Func<Scene, Action?> captureValidation, CancellationToken cancellationToken)
     {
+        var turn = AgentTurnHistoryTracker.RequestTurn;
         return await Dispatcher.UIThread.InvokeAsync(async () =>
         {
             if (!IsAlive || !ReferenceEquals(scene, ActiveScene)) throw new SessionUnavailableException();
             var adder = (ElementAdderImpl)editViewModel.GetRequiredService<IElementAdder>();
             return await adder.AddAsync(descriptions, cancellationToken,
                 (commit, token) => ExecuteHistoryMutationAsync(
+                    turn,
                     _ => IsAlive,
                     history =>
                     {
@@ -149,11 +151,20 @@ public sealed class EditViewModelLiveBinding(EditViewModel editViewModel, AgentE
             return 0;
         });
 
-    public async ValueTask<TResult> ExecuteHistoryMutationAsync<TResult>(
+    public ValueTask<TResult> ExecuteHistoryMutationAsync<TResult>(
         Func<HistoryManager, bool> shouldPause,
         Func<HistoryManager, TResult> operation,
         CancellationToken cancellationToken = default,
         TimeSpan? sessionWait = null)
+        => ExecuteHistoryMutationAsync(AgentTurnHistoryTracker.RequestTurn, shouldPause, operation, cancellationToken, sessionWait);
+
+    // Takes the request's turn before the UI thread runs the mutation, so every agent mutation reaches the turn's history.
+    private async ValueTask<TResult> ExecuteHistoryMutationAsync<TResult>(
+        AgentTurnHistoryTracker.Turn? turn,
+        Func<HistoryManager, bool> shouldPause,
+        Func<HistoryManager, TResult> operation,
+        CancellationToken cancellationToken,
+        TimeSpan? sessionWait)
     {
         ArgumentNullException.ThrowIfNull(shouldPause);
         ArgumentNullException.ThrowIfNull(operation);
@@ -166,7 +177,7 @@ public sealed class EditViewModelLiveBinding(EditViewModel editViewModel, AgentE
             HistoryManager history = editViewModel.HistoryManager;
             return await editViewModel.ExecuteGuardedHistoryMutationAsync(
                 () => shouldPause(history),
-                () => InvokeAndFollow(() => operation(history)),
+                () => TrackEdit(turn, history, () => InvokeAndFollow(() => operation(history))),
                 cancellationToken);
         }
 
@@ -176,6 +187,15 @@ public sealed class EditViewModelLiveBinding(EditViewModel editViewModel, AgentE
         }
 
         return await Dispatcher.UIThread.InvokeAsync(async () => await ExecuteCoreAsync());
+    }
+
+    private static TResult TrackEdit<TResult>(AgentTurnHistoryTracker.Turn? turn, HistoryManager history, Func<TResult> operation)
+    {
+        if (turn is null)
+            return operation();
+        TResult result = default!;
+        turn.TrackEdit(history, () => result = operation());
+        return result;
     }
 
     MissingMediaService ILiveMediaRepairBinding.MissingMediaDetector => ((IMediaRepairHost)editViewModel).MissingMediaDetector;
