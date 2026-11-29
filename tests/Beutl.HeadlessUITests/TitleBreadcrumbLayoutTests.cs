@@ -1,6 +1,8 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
+using Avalonia.Input;
+using Avalonia.Layout;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Beutl.Controls.Styling.Themes;
@@ -84,7 +86,12 @@ public sealed class TitleBreadcrumbLayoutTests
                     {
                         Assert.That(Left(scene) + scene.Bounds.Width, Is.LessThanOrEqualTo(Left(actions)),
                             $"At {width}, the scene stays clear of the buttons.");
-                        Assert.That(scene.Bounds.Width, Is.GreaterThanOrEqualTo(TitleBreadcrumbPanel.MinimumSceneWidth));
+                        // The minimum is the slot the panel gives out. The left-aligned button inside it shrinks to the
+                        // glyphs its trimmed text kept, which can fall a glyph short of the slot.
+                        Rect slot = LayoutInformation.GetPreviousArrangeBounds(scene)!.Value;
+                        Assert.That(slot.Width, Is.GreaterThanOrEqualTo(TitleBreadcrumbPanel.MinimumSceneWidth),
+                            $"At {width}, the scene gets at least its minimum.");
+                        Assert.That(scene.Bounds.Right, Is.LessThanOrEqualTo(slot.Right), $"At {width}, the scene stays in its slot.");
                     }
 
                     if (!showsProject)
@@ -100,7 +107,8 @@ public sealed class TitleBreadcrumbLayoutTests
                     {
                         Assert.That(showsScene, Is.True, $"At {width}, the project name leaves before the scene.");
                         Assert.That(IsTrimmed(sceneText), Is.False, $"At {width}, the project name trims before the scene.");
-                        Assert.That(project.Bounds.Width, Is.GreaterThanOrEqualTo(TitleBreadcrumbPanel.MinimumProjectWidth));
+                        Assert.That(LayoutInformation.GetPreviousArrangeBounds(project)!.Value.Width,
+                            Is.GreaterThanOrEqualTo(TitleBreadcrumbPanel.MinimumProjectWidth));
                     }
 
                     if (macOS)
@@ -122,6 +130,103 @@ public sealed class TitleBreadcrumbLayoutTests
                 Assert.That(IsTrimmed(sceneText), Is.False);
                 Assert.That(Shows(project), Is.True);
                 Assert.That(Shows(scene), Is.True);
+            });
+        }
+        finally
+        {
+            view.DataContext = null;
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    [AvaloniaTest]
+    public void Hidden_breadcrumb_parts_leave_the_tab_order_and_come_back_when_shown()
+    {
+        var view = new MainView { DataContext = TestShell.MainViewModel };
+        var window = new Window { Width = 1280, Height = 720 };
+        try
+        {
+            window.Show();
+            window.Content = view;
+            HeadlessTestHelpers.Render();
+            TitleBreadcrumbBar breadcrumb = view.GetVisualDescendants().OfType<TitleBreadcrumbBar>().Single();
+            TextBlock project = breadcrumb.FindControl<TextBlock>("ProjectNameText")!;
+            Button scene = breadcrumb.FindControl<Button>("FileButton")!;
+            TitleBreadcrumbPanel panel = breadcrumb.GetVisualDescendants().OfType<TitleBreadcrumbPanel>().Single();
+            bool Shows(Control control) => control.Bounds.Width > 0 && control.Bounds.X < panel.Bounds.Width;
+
+            // Presses Tab over and over, through the window's whole tab order.
+            bool IsTabStop(Control control)
+            {
+                IFocusManager focus = window.FocusManager!;
+                view.Focus();
+                var seen = new HashSet<IInputElement>();
+                while (focus.TryMoveFocus(NavigationDirection.Next) && focus.GetFocusedElement() is { } current
+                    && seen.Add(current))
+                {
+                    if (ReferenceEquals(current, control))
+                        return true;
+                }
+
+                return false;
+            }
+
+            double? projectHiddenWidth = null;
+            double? hiddenWidth = null;
+            for (double width = 1280; width >= 240 && hiddenWidth is null; width -= 8)
+            {
+                window.Width = width;
+                HeadlessTestHelpers.Render();
+                if (!Shows(scene))
+                    hiddenWidth = width;
+                else if (!Shows(project))
+                    projectHiddenWidth ??= width;
+            }
+
+            Assert.That(projectHiddenWidth, Is.Not.Null, "Some width hides only the project name.");
+            Assert.That(hiddenWidth, Is.Not.Null, "Some width hides the whole breadcrumb.");
+
+            void AssertShown(Control control, string because)
+            {
+                Assert.That(control.Focusable, Is.EqualTo(control is Button), because);
+                Assert.That(control.IsHitTestVisible, Is.True, because);
+            }
+
+            void AssertLeft(Control control, string because)
+            {
+                Assert.That(control.Focusable, Is.False, because);
+                Assert.That(control.IsHitTestVisible, Is.False, because);
+            }
+
+            window.Width = projectHiddenWidth!.Value;
+            HeadlessTestHelpers.Render();
+            Assert.Multiple(() =>
+            {
+                AssertLeft(project, "The hidden project name is out of reach.");
+                AssertLeft(panel.Children[1], "The hidden separator is out of reach.");
+                AssertShown(scene, "The scene still shows, so it stays reachable.");
+                Assert.That(IsTabStop(scene), Is.True);
+            });
+
+            window.Width = hiddenWidth!.Value;
+            HeadlessTestHelpers.Render();
+            Assert.Multiple(() =>
+            {
+                AssertLeft(project, "The hidden project name is out of reach.");
+                AssertLeft(scene, "The hidden scene button is out of reach.");
+                Assert.That(IsTabStop(scene), Is.False, "Tab never lands on the hidden scene button.");
+                Assert.That(scene.Focus(NavigationMethod.Tab), Is.False);
+            });
+
+            window.Width = 1280;
+            HeadlessTestHelpers.Render();
+            Assert.Multiple(() =>
+            {
+                AssertShown(project, "Wide again, the project name is back.");
+                AssertShown(panel.Children[1], "Wide again, the separator is back.");
+                AssertShown(scene, "Wide again, the scene button is back.");
+                Assert.That(IsTabStop(scene), Is.True, "Wide again, Tab reaches the scene button.");
             });
         }
         finally

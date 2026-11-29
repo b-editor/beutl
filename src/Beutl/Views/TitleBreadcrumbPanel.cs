@@ -1,5 +1,6 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Data;
 
 namespace Beutl.Views;
 
@@ -20,6 +21,9 @@ public sealed class TitleBreadcrumbPanel : Panel
     private bool _showsScene;
     private double _projectWidth;
     private double _sceneWidth;
+
+    // The overrides that keep each leaving child out of focus and hit testing, removed when it shows again.
+    private readonly Dictionary<Control, IDisposable[]> _leaving = [];
 
     public TitleBreadcrumbPanel()
     {
@@ -102,6 +106,35 @@ public sealed class TitleBreadcrumbPanel : Panel
         }
 
         Scene.Arrange(_showsScene ? new Rect(x, 0, _sceneWidth, finalSize.Height) : Away(Scene));
+
+        bool showsProject = _showsProject && _showsScene;
+        SetLeaving(Project, !showsProject);
+        SetLeaving(Separator, !showsProject);
+        SetLeaving(Scene, !_showsScene);
         return finalSize;
+    }
+
+    // A child past the clip is out of sight but still a tab stop, so Tab could land on a button nobody sees. Hiding
+    // it with IsVisible would measure it to nothing (and the separator's IsVisible is bound), and disabling it would
+    // restyle it on the way back, so this overrides only Focusable and IsHitTestVisible, above any local value, and
+    // removes the overrides when the child returns.
+    private void SetLeaving(Control child, bool leaving)
+    {
+        if (leaving == _leaving.ContainsKey(child))
+            return;
+
+        if (leaving)
+        {
+            _leaving[child] =
+            [
+                child.SetValue(FocusableProperty, false, BindingPriority.Animation)!,
+                child.SetValue(IsHitTestVisibleProperty, false, BindingPriority.Animation)!,
+            ];
+        }
+        else if (_leaving.Remove(child, out IDisposable[]? overrides))
+        {
+            foreach (IDisposable item in overrides)
+                item.Dispose();
+        }
     }
 }
