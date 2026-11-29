@@ -233,7 +233,7 @@ public sealed class WorkerAgentRuntimeBridge(string? workerDirectory = null, ILo
         }
     }
 
-    private void OnNotification(string method, JsonElement? parameters)
+    internal void OnNotification(string method, JsonElement? parameters)
     {
         if (method != "agent/event")
             return;
@@ -260,8 +260,10 @@ public sealed class WorkerAgentRuntimeBridge(string? workerDirectory = null, ILo
         }
     }
 
+    // Only a string type is a protocol name; anything else could carry provider content into the log.
     private static string? EventType(JsonElement? parameters)
-        => parameters is { ValueKind: JsonValueKind.Object } value && value.TryGetProperty("type", out var type) ? type.ToString() : null;
+        => parameters is { ValueKind: JsonValueKind.Object } value && value.TryGetProperty("type", out var type)
+            && type.ValueKind == JsonValueKind.String ? type.GetString() : null;
 
     private async Task ObserveAsync(WorkerConnection worker)
     {

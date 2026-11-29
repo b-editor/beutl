@@ -488,6 +488,26 @@ public sealed class WorkerAgentRuntimeBridgeTests
     }
 
     [Test]
+    public async Task LogsAnUnreadableEventByItsTypeNameOnly()
+    {
+        var diagnostics = new WorkerDiagnostics();
+        await using var bridge = new WorkerAgentRuntimeBridge(logger: diagnostics);
+        using var named = JsonDocument.Parse("""{"type":"futureEvent","text":"private prompt"}""");
+        using var shaped = JsonDocument.Parse("""{"type":{"text":"private prompt"}}""");
+
+        bridge.OnNotification("agent/event", named.RootElement);
+        bridge.OnNotification("agent/event", shaped.RootElement);
+        var error = Assert.Catch(() => AgentJson.Read<AgentTimelineEvent>(shaped.RootElement));
+        Assert.Multiple(() =>
+        {
+            Assert.That(diagnostics.Lines, Has.Exactly(2).Contains("Skipped an agent event"));
+            Assert.That(diagnostics.Lines, Has.Some.Contains("futureEvent"));
+            Assert.That(diagnostics.Lines, Has.None.Contains("private prompt"));
+            Assert.That(error!.Message, Does.Not.Contain("private prompt"));
+        });
+    }
+
+    [Test]
     public async Task ClaudeSteersStreamingInputAndCorrelatesThinkingWithOneReply()
     {
         await using var bridge = new WorkerAgentRuntimeBridge();
