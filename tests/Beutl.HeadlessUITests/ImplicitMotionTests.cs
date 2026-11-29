@@ -158,6 +158,22 @@ public sealed class ImplicitMotionTests
     }
 
     [AvaloniaTest]
+    public async Task A_box_told_to_skip_its_next_move_jumps_once_and_then_moves_again()
+    {
+        using var scene = new Scene();
+        await scene.UntilMoving(scene.Moving);
+
+        // A drop: the reorder it makes is laid out in the next frame.
+        ImplicitMotion.SkipNextMove(scene.Moving);
+        scene.Spacer.Height = 60;
+        Assert.That(scene.Draw().Red, Is.EqualTo(60));
+
+        await scene.UntilMoving(scene.Moving);
+        scene.Spacer.Height = 100;
+        Assert.That(scene.Draw().Red, Is.InRange(60, 79));
+    }
+
+    [AvaloniaTest]
     public async Task Turning_it_off_lets_the_box_jump_again()
     {
         using var scene = new Scene();

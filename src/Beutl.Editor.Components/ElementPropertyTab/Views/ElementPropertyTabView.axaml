@@ -7,6 +7,7 @@
              xmlns:lang="using:Beutl.Language"
              xmlns:local="using:Beutl.Editor.Components.ElementPropertyTab.Views"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:pev="using:Beutl.Editor.Components.PropertyEditors.Views"
              xmlns:viewModel="using:Beutl.Editor.Components.ElementPropertyTab.ViewModels"
              d:DesignHeight="450"
              d:DesignWidth="800"
@@ -14,6 +15,14 @@
              DragDrop.AllowDrop="True"
              pe:PropertyEditorGrid.IsAlignmentScope="True"
              mc:Ignorable="d">
+    <UserControl.Styles>
+        <!--  The rows and groups below an expander that opens or closes, and below a row added or removed, move to
+              their new place instead of jumping, on the reveal's curve.  -->
+        <Style Selector="ItemsControl > ContentPresenter">
+            <Setter Property="(controls:ImplicitMotion.AnimatesOffset)" Value="True" />
+            <Setter Property="(controls:ImplicitMotion.Duration)" Value="{x:Static pev:ExpandTransitionHelper.DefaultDuration}" />
+        </Style>
+    </UserControl.Styles>
     <DockPanel>
         <!--  Says what a click does while a property waits for the one it should follow.  -->
         <Border x:Name="linkSelectionPrompt"

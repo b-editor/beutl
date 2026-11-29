@@ -231,6 +231,8 @@ public partial class GenericDragBehavior : Behavior<Control>
             Control? container = itemsControl.ContainerFromIndex(i);
             if (container is not null)
             {
+                // The rows are already drawn in their new slots; a drop must not move them there again from the old ones.
+                ImplicitMotion.SkipNextMove(container);
                 SetTranslateTransform(container, 0, 0);
             }
 

@@ -50,6 +50,13 @@ public static partial class ImplicitMotion
         return visual.GetValue(TrackerProperty)?.Suspend() ?? Disposable.Empty;
     }
 
+    // Lets the visual go straight to the place the next layout gives it, then move again from there. A drop that
+    // puts a dragged row where its render transform already shows it would otherwise move it from its old slot.
+    public static void SkipNextMove(Visual visual)
+    {
+        visual.GetValue(TrackerProperty)?.SkipNextMove();
+    }
+
     // Whether the visual's composition visual has the move animation now. For tests.
     internal static bool IsActive(Visual visual)
     {
@@ -110,6 +117,11 @@ public static partial class ImplicitMotion
         {
             if (_active is { } visual)
                 visual.ImplicitAnimations = GetCollection(visual.Compositor, Duration());
+        }
+
+        public void SkipNextMove()
+        {
+            if (_suspensions == 0) Arm();
         }
 
         public IDisposable Suspend()
