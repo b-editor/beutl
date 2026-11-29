@@ -997,6 +997,58 @@ public class ProjectListTests
         }
     }
 
+    // Escape closes the topmost thing: with the command palette open over the overlay, the first Escape closes the
+    // palette and leaves the overlay, the second closes the overlay.
+    [AvaloniaTest]
+    public async Task Escape_closes_the_command_palette_before_the_overlay_beneath_it()
+    {
+        await TestShell.OpenNewSceneEditorAsync("overlay-palette");
+        List.IsExpanded.Value = false;
+        var view = new MainView { DataContext = TestShell.MainViewModel };
+        var window = new Window { Width = 800, Height = 700 };
+        CommandPaletteViewModel palette = TestShell.MainViewModel.CommandPalette;
+        try
+        {
+            window.Show();
+            window.Content = view;
+            HeadlessTestHelpers.Render();
+            ProjectListView list = view.GetVisualDescendants().OfType<ProjectListView>().Single();
+            Border pane = list.FindControl<Border>("pane")!;
+            HeadlessTestHelpers.Click(view.FindControl<Button>("ProjectListToggle")!);
+            await SettlePaneAsync(list);
+            Assert.That(List.IsOverlayOpen.Value, Is.True);
+
+            palette.Open();
+            HeadlessTestHelpers.Settle();
+            TextBox query = view.GetVisualDescendants().OfType<CommandPaletteView>().Single()
+                .FindControl<TextBox>("QueryTextBox")!;
+            Assert.That(query.IsFocused, Is.True, "The palette takes the focus.");
+
+            window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+            HeadlessTestHelpers.Settle();
+            Assert.Multiple(() =>
+            {
+                Assert.That(palette.IsOpen.Value, Is.False, "The first Escape closes the palette.");
+                Assert.That(List.IsOverlayOpen.Value, Is.True, "The overlay beneath it stays.");
+            });
+
+            window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+            await SettlePaneAsync(list);
+            Assert.Multiple(() =>
+            {
+                Assert.That(List.IsOverlayOpen.Value, Is.False, "The second Escape closes the overlay.");
+                Assert.That(pane.IsVisible, Is.False);
+            });
+        }
+        finally
+        {
+            palette.Close();
+            view.DataContext = null;
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
     // Switching between loaded projects never passes through the start screen, so the pane does not blink.
     [AvaloniaTest]
     public async Task Switching_projects_keeps_the_pane_open_throughout()

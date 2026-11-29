@@ -144,13 +144,27 @@ public sealed partial class MainView : UserControl
             => container is not null && (container == source || container.IsVisualAncestorOf(source));
     }
 
+    // Escape closes the topmost thing: while something drawn above the overlay has the focus, such as the command
+    // palette, the key is left to it.
     private void OnProjectListOverlayKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Escape && _projectList is { IsOverlayOpen.Value: true } list)
+        if (e.Key == Key.Escape
+            && _projectList is { IsOverlayOpen.Value: true } list
+            && !IsAboveProjectListPane(e.Source as Visual))
         {
             list.IsOverlayOpen.Value = false;
             e.Handled = true;
         }
+    }
+
+    // Whether source lies in a layer of the window's grid drawn above the sidebar pane.
+    private bool IsAboveProjectListPane(Visual? source)
+    {
+        Visual? layer = source;
+        while (layer is not null && layer.GetVisualParent() != ProjectListPane.GetVisualParent())
+            layer = layer.GetVisualParent();
+
+        return layer is not null && layer.ZIndex > ProjectListPane.ZIndex;
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
