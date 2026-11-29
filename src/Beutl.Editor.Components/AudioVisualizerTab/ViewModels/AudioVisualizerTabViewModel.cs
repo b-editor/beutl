@@ -130,6 +130,8 @@ public sealed class AudioVisualizerTabViewModel : IToolContext
             for (int attempt = 0; attempt < 3; attempt++)
             {
                 if (_player.IsPlaying.Value) break;
+                // A paused embedded card would drop the result anyway.
+                if (DropFramesWhileUnselected && !IsSelected.Value) break;
 
                 MediaTime targetTime = _clock.CurrentTime.Value;
                 MediaTime window = GetComposeWindowForMode(SelectedMode.Value);
