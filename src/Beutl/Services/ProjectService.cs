@@ -240,12 +240,15 @@ public sealed partial class ProjectService
     // close still goes ahead, and beforeFinalizing whether it goes on once the Closing handlers have run; either one
     // answering false leaves the session loaded. beforeFinalizing runs before ClosingFinalizing, which releases what the
     // session cannot get back, such as its version control, so the close can still be aborted there.
+    // reportAutomaticFailure marks a close no user asked for, which aborts instead of asking the user anything; it is
+    // called with what failed and answers whether to show that failure.
     internal async Task<bool> TryCloseProjectAsync(
         Project expectedProject,
         ProjectCloseIntent closeIntent,
         CancellationToken cancellationToken = default,
         Func<ProjectSession, bool>? canClose = null,
-        Func<bool>? beforeFinalizing = null)
+        Func<bool>? beforeFinalizing = null,
+        Func<string, bool>? reportAutomaticFailure = null)
     {
         ArgumentNullException.ThrowIfNull(expectedProject);
         try
@@ -272,7 +275,8 @@ public sealed partial class ProjectService
                 transition.Context,
                 cancellationToken,
                 closeIntent,
-                beforeFinalizing: beforeFinalizing);
+                beforeFinalizing: beforeFinalizing,
+                reportAutomaticFailure: reportAutomaticFailure);
             return true;
         }
         catch (ProjectCloseAbortedException)
@@ -526,7 +530,8 @@ public sealed partial class ProjectService
         CancellationToken cancellationToken,
         ProjectCloseIntent closeIntent = ProjectCloseIntent.SaveChanges,
         Func<Task<bool>>? beforeCommit = null,
-        Func<bool>? beforeFinalizing = null)
+        Func<bool>? beforeFinalizing = null,
+        Func<string, bool>? reportAutomaticFailure = null)
     {
         VerifyTransition(transition);
         if (session is null || !Sessions.Sessions.Contains(session))
@@ -537,7 +542,10 @@ public sealed partial class ProjectService
         }
 
         transition.TargetSession ??= session;
-        var closeContext = new ProjectCloseContext(session, ProjectCloseKind.Close, closeIntent);
+        var closeContext = new ProjectCloseContext(session, ProjectCloseKind.Close, closeIntent)
+        {
+            ReportAutomaticCloseFailure = reportAutomaticFailure,
+        };
         try
         {
             await InvokeCloseHandlersAsync(ClosingPreparing, closeContext, cancellationToken);
