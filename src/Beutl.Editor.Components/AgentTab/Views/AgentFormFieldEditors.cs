@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
+using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
@@ -106,6 +107,8 @@ internal abstract class AgentFormFieldEditor
                 ClearError();
         };
 
+    private Control? _helpTarget;
+
     // The label and help to the left of a small input, such as a switch.
     protected void BuildBeside(Control input)
     {
@@ -135,12 +138,25 @@ internal abstract class AgentFormFieldEditor
         Root.Children.Add(_error);
     }
 
-    // The info glyph shows the help to a pointer; the input carries it too, so keyboard and screen reader users reach it
-    // when they focus the field.
+    // The info glyph shows the help to a pointer; the input and every control in it that takes focus carry it too, so
+    // keyboard and screen reader users reach it from whichever part of the field they focus.
     private void SetHelp(Control input)
     {
-        if (!string.IsNullOrWhiteSpace(Field.Help))
-            AutomationProperties.SetHelpText(input, Field.Help);
+        _helpTarget = input;
+        ApplyHelp();
+    }
+
+    // Call again after adding controls to the input, such as a palette's swatches.
+    protected void ApplyHelp()
+    {
+        if (_helpTarget is not { } input || string.IsNullOrWhiteSpace(Field.Help))
+            return;
+        AutomationProperties.SetHelpText(input, Field.Help);
+        foreach (Control control in input.GetLogicalDescendants().OfType<Control>())
+        {
+            if (control.Focusable)
+                AutomationProperties.SetHelpText(control, Field.Help);
+        }
     }
 
     // The label, with the help behind an info glyph at its end rather than a line of its own.
@@ -622,6 +638,7 @@ internal sealed class AgentFormPaletteEditor : AgentFormFieldEditor
         }
         AddButton.IsEnabled = _colors.Count < _field.MaxColors;
         _panel.Children.Add(AddButton);
+        ApplyHelp();
     }
 }
 
