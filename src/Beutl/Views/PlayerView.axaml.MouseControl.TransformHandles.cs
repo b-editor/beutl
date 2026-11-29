@@ -404,6 +404,12 @@ public partial class PlayerView
 
             if (_press == null) return;
 
+            if (View.RefusesEdit(_press.Element))
+            {
+                e.Handled = true;
+                return;
+            }
+
             // If undo/redo replaced the Transform between OnPressed and the first OnMoved, run Ensure
             // against the wrong instance — abort the drag instead. After Ensure, PressTransform may
             // legitimately differ, so the post-Ensure guard below watches _ensured.Group instead.
