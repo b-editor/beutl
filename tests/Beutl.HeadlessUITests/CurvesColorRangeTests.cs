@@ -343,6 +343,68 @@ public sealed class CurvesColorRangeTests
         }
     }
 
+    // A cancelled width scrub puts the range back as it was: both boxes show their values again, and a later width
+    // still shapes the curve from what it was before the first edit of the range, not from the cancelled preview.
+    [AvaloniaTest]
+    public async Task A_cancelled_width_scrub_leaves_the_range_edit_as_it_was()
+    {
+        TestGpu.RequireAnyDevice();
+        using PointerLockScope pointerLock = PointerLockScope.Off(TestShell.Configuration.EditorConfig);
+        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            "curves-color-range-width-cancel", FrameWidth, FrameHeight);
+        var curves = new Curves();
+        await TestShell.AddElementAsync(editor, () => CreateShape(curves), MediaTime.Zero, MediaTime.FromSeconds(2));
+        var handMade = new CurveMap(
+            [new CurveControlPoint(0, 0.5f), new CurveControlPoint(0.08f, 0.7f), new CurveControlPoint(1, 0.5f)]);
+        editor.HistoryManager.ExecuteInTransaction(() => curves.HueVsSaturation.Value = handMade, "Hand edit");
+
+        using var model = new CurvesTabViewModel(editor);
+        model.Effect.Value = curves;
+        model.SelectedGroup.Value = CurveGroup.HueVsSaturation;
+        (Window window, CurvesTabView curvesView) = await ShowAndPickAsync(editor, model);
+        try
+        {
+            var pickButton = curvesView.FindControl<ToggleButton>("PickColorButton")!;
+            var widthBox = curvesView.FindControl<NumberEditor<float>>("RangeWidthEditor")!;
+            var valueBox = curvesView.FindControl<NumberEditor<float>>("RangeValueEditor")!;
+            TypeInto(window, curvesView, "RangeValueEditor", "150", pickButton);
+            CurveMap amount = curves.HueVsSaturation.Value;
+            Assert.That(amount, Is.Not.EqualTo(handMade), "The amount shaped the curve.");
+            int undoCount = editor.HistoryManager.UndoCount;
+
+            Avalonia.Controls.TextBlock header = widthBox.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().Single(x => x.Name == "PART_HeaderTextBlock");
+            AvaPoint start = header.TranslatePoint(new AvaPoint(header.Bounds.Width / 2, header.Bounds.Height / 2), window)!.Value;
+            window.MouseDown(start, MouseButton.Left);
+            window.MouseMove(start + new AvaVector(40, 0), RawInputModifiers.LeftMouseButton);
+            Assert.That(curves.HueVsSaturation.Value, Is.Not.EqualTo(amount), "The width scrub reshaped the curve.");
+            window.KeyPress(Key.Escape, RawInputModifiers.LeftMouseButton, PhysicalKey.Escape, null);
+            window.KeyRelease(Key.Escape, RawInputModifiers.LeftMouseButton, PhysicalKey.Escape, null);
+            HeadlessTestHelpers.Settle(4);
+            window.MouseUp(start + new AvaVector(40, 0), MouseButton.Left);
+            HeadlessTestHelpers.Settle(4);
+            Assert.Multiple(() =>
+            {
+                Assert.That(curves.HueVsSaturation.Value, Is.EqualTo(amount));
+                Assert.That(widthBox.Value, Is.EqualTo(60));
+                Assert.That(valueBox.Value, Is.EqualTo(150));
+                Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(undoCount));
+            });
+
+            TypeInto(window, curvesView, "RangeWidthEditor", "100", pickButton);
+            CurveMap expected = HueRangeCurve.Shape(handMade, (float)model.MarkerPosition.Value!.Value, 100f / 360, 150f / 200)!;
+            Assert.Multiple(() =>
+            {
+                Assert.That(curves.HueVsSaturation.Value, Is.EqualTo(expected));
+                Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(undoCount + 1));
+            });
+        }
+        finally
+        {
+            curvesView.DataContext = null;
+            window.Close();
+        }
+    }
+
     // A handle that reaches past the next point makes x go back and forth along its piece, which the range cannot cut
     // without changing the curve outside it. A value or a width whose range would cut it leaves the curve as it is, and
     // its box shows again what the curve has: the value at the color, or the width the curve was last shaped with.
