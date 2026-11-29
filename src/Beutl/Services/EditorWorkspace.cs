@@ -197,8 +197,13 @@ internal sealed partial class EditorWorkspace : IOutputOperationLeaseProvider
         {
             _logger.LogError(ex, "Failed to save an editor before closing it.");
             if (reportFailure?.Invoke(ex) ?? true)
-                Owner.AppServices.GetRequiredService<INotificationService>().ShowError(string.Empty, MessageStrings.FileSaveException);
+                Owner.AppServices.GetRequiredService<INotificationService>().ShowError(DisplayName, MessageStrings.FileSaveException);
             return false;
         }
     }
+
+    // How a notice names the project, which with several loaded need not be the one on screen.
+    private string DisplayName
+        => ProjectFile is { } file ? Path.GetFileNameWithoutExtension(file)
+            : (UnfiledProject ?? Project.Value)?.Name.Value ?? string.Empty;
 }
