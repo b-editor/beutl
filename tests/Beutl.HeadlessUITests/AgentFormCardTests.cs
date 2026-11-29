@@ -194,7 +194,13 @@ public sealed class AgentFormCardTests
                 Assert.That(values["note"]!.GetValue<string>(), Is.EqualTo("Keep it short"));
             });
 
-            // The form collapses into its answers and cannot be sent again.
+            // The form collapses into its answers and cannot be sent again. Its state is saved after the send starts, so
+            // the collapse can follow the sent message by a moment.
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+            {
+                HeadlessTestHelpers.Render();
+                return card.IsCompleted;
+            }, message: "The form did not complete after its answer was sent.");
             Assert.Multiple(() =>
             {
                 Assert.That(card.IsCompleted, Is.True);
@@ -286,6 +292,11 @@ public sealed class AgentFormCardTests
             Click(card.SkipButton);
             string expected = AgentFormAnswers.BuildSkipPrompt("Pacing");
             await HeadlessTestHelpers.WaitUntilAsync(() => !vm.IsRunning && vm.Timeline.OfType<AgentUserItem>().Any(user => user.Text == expected));
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+            {
+                HeadlessTestHelpers.Render();
+                return card.IsCompleted;
+            }, message: "The form did not complete after it was skipped.");
             HeadlessTestHelpers.Render(2);
             Assert.Multiple(() =>
             {
