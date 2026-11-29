@@ -170,6 +170,9 @@ public partial class PlayerView
     {
         if (DataContext is PlayerViewModel viewModel)
         {
+            if (HandleFrameOnlyWheel(e, viewModel))
+                return;
+
             // The same modifier zooms the timeline and the graph editor, so it works with every preview tool.
             if ((e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0)
             {
@@ -228,6 +231,7 @@ public partial class PlayerView
         // was taken away externally before Release reached us.
         _mouseState?.OnPointerCaptureLost(e);
         _mouseState = null;
+        _frameOnlyPressPosition = null;
         EndTemporaryHand();
     }
 

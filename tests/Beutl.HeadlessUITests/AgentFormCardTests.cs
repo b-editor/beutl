@@ -5,6 +5,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
 using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Media.Fonts;
 using Avalonia.Styling;
@@ -44,7 +45,7 @@ public sealed class AgentFormCardTests
             ], Multiple: true, Help: "Pick any that fit.", Required: true),
             new AgentUiNumberField("threshold", "Silence threshold", -60, 0, 5, "dB", -40),
             new AgentUiColorField("accent", "Accent color", Required: true),
-            new AgentUiPaletteField("palette", "Palette", ["#112233"], 3),
+            new AgentUiPaletteField("palette", "Palette", ["#112233"], 3, Help: "Up to three colors."),
             new AgentUiDurationField("hold", "Hold", 2.5, 0.5, 10, Required: true),
             new AgentUiFontField("font", "Title font", [installedFont, MissingFont], Required: true),
             new AgentUiToggleField("captions", "Burn in captions"),
@@ -87,6 +88,15 @@ public sealed class AgentFormCardTests
                 Assert.That(card.Editors, Has.Count.EqualTo(8));
                 foreach (AgentFormFieldEditor editor in card.Editors)
                 {
+                    // Help reaches keyboard and screen reader users through the input, not only the pointer's info glyph.
+                    if (!string.IsNullOrWhiteSpace(editor.Field.Help))
+                    {
+                        Control[] focusable = editor.Root.GetLogicalDescendants().OfType<Control>()
+                            .Where(control => control.Focusable && control.Name != "InfoGlyph").ToArray();
+                        Assert.That(focusable, Is.Not.Empty, editor.Field.Id);
+                        Assert.That(focusable.Select(Avalonia.Automation.AutomationProperties.GetHelpText),
+                            Has.All.EqualTo(editor.Field.Help), editor.Field.Id);
+                    }
                     Assert.That(editor.Root.Bounds.Width, Is.GreaterThan(100), editor.Field.Id);
                     Assert.That(editor.Root.TranslatePoint(new Point(editor.Root.Bounds.Width, 0), card)!.Value.X,
                         Is.LessThanOrEqualTo(card.Bounds.Width + 0.5), editor.Field.Id);
@@ -385,7 +395,7 @@ public sealed class AgentFormCardTests
     }
 
     // A family the headless platform can draw, so its option previews in its own face.
-    private static string InstalledFontFamily()
+    internal static string InstalledFontFamily()
     {
         IFontCollection fonts = FontManager.Current.SystemFonts;
         string? name = fonts.Select(family => family.Name).FirstOrDefault(family =>

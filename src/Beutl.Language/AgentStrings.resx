@@ -789,6 +789,9 @@
   <data name="SurfacePropertyUnavailable" xml:space="preserve">
     <value>Can't be edited here. The object was deleted or is in another scene.</value>
   </data>
+  <data name="SurfaceNotFound" xml:space="preserve">
+    <value>Not found</value>
+  </data>
   <data name="SurfaceOptionApply" xml:space="preserve">
     <value>Apply</value>
   </data>
@@ -804,6 +807,9 @@
   <data name="SurfaceImageUnavailable" xml:space="preserve">
     <value>Preview unavailable</value>
   </data>
+  <data name="SurfaceNoPreview" xml:space="preserve">
+    <value>No preview</value>
+  </data>
   <data name="SurfaceCompareBefore" xml:space="preserve">
     <value>Before</value>
   </data>
@@ -818,6 +824,9 @@
   </data>
   <data name="SurfaceEasingNotLive" xml:space="preserve">
     <value>Can't be edited live. The keyframe was deleted or is in another scene.</value>
+  </data>
+  <data name="SurfaceNotEditable" xml:space="preserve">
+    <value>Not editable</value>
   </data>
   <data name="SurfaceEasingKeyFrameAt" xml:space="preserve">
     <value>Keyframe at {0:0.##} s</value>
@@ -879,11 +888,17 @@
   <data name="SurfaceToolUnavailable" xml:space="preserve">
     <value>This tool cannot be shown here.</value>
   </data>
+  <data name="SurfaceToolNotShown" xml:space="preserve">
+    <value>Unavailable</value>
+  </data>
   <data name="SurfaceToolTargetUnavailable" xml:space="preserve">
     <value>Not editable live. The object was deleted or is in another scene or project.</value>
   </data>
   <data name="SurfaceToolNoSelection" xml:space="preserve">
     <value>Select an element that has this tool's effect to edit it here.</value>
+  </data>
+  <data name="SurfaceToolNothingSelected" xml:space="preserve">
+    <value>Nothing selected</value>
   </data>
   <data name="SurfaceToolFollowSelection" xml:space="preserve">
     <value>Follow selection</value>

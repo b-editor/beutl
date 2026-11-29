@@ -789,6 +789,9 @@
   <data name="SurfacePropertyUnavailable" xml:space="preserve">
     <value>ここでは編集できません。オブジェクトが削除されたか、別のシーンにあります。</value>
   </data>
+  <data name="SurfaceNotFound" xml:space="preserve">
+    <value>見つかりません</value>
+  </data>
   <data name="SurfaceOptionApply" xml:space="preserve">
     <value>適用</value>
   </data>
@@ -804,6 +807,9 @@
   <data name="SurfaceImageUnavailable" xml:space="preserve">
     <value>プレビューを表示できません</value>
   </data>
+  <data name="SurfaceNoPreview" xml:space="preserve">
+    <value>プレビューなし</value>
+  </data>
   <data name="SurfaceCompareBefore" xml:space="preserve">
     <value>変更前</value>
   </data>
@@ -818,6 +824,9 @@
   </data>
   <data name="SurfaceEasingNotLive" xml:space="preserve">
     <value>ライブ編集できません。キーフレームが削除されたか、別のシーンにあります。</value>
+  </data>
+  <data name="SurfaceNotEditable" xml:space="preserve">
+    <value>編集不可</value>
   </data>
   <data name="SurfaceEasingKeyFrameAt" xml:space="preserve">
     <value>{0:0.##} 秒のキーフレーム</value>
@@ -879,11 +888,17 @@
   <data name="SurfaceToolUnavailable" xml:space="preserve">
     <value>このツールはここに表示できません。</value>
   </data>
+  <data name="SurfaceToolNotShown" xml:space="preserve">
+    <value>表示不可</value>
+  </data>
   <data name="SurfaceToolTargetUnavailable" xml:space="preserve">
     <value>ライブ編集できません。オブジェクトが削除されたか、別のシーンまたはプロジェクトにあります。</value>
   </data>
   <data name="SurfaceToolNoSelection" xml:space="preserve">
     <value>このツールのエフェクトを持つ要素を選択すると、ここで編集できます。</value>
+  </data>
+  <data name="SurfaceToolNothingSelected" xml:space="preserve">
+    <value>未選択</value>
   </data>
   <data name="SurfaceToolFollowSelection" xml:space="preserve">
     <value>選択に追従</value>

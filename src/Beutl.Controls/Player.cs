@@ -11,7 +11,7 @@ using Beutl.Configuration;
 
 namespace Beutl.Controls;
 
-[PseudoClasses(ShuttlingClass, CompactClass, TinyClass, EditingClass)]
+[PseudoClasses(ShuttlingClass, CompactClass, TinyClass, EditingClass, FrameOnlyClass, RevealedClass)]
 public partial class Player : RangeBase
 {
     private const string ShuttlingClass = ":shuttling";
@@ -48,6 +48,11 @@ public partial class Player : RangeBase
     private ListBox? _markerListBox;
     private IDisposable? _markersChangeSubscription;
     public event EventHandler<TimecodeSubmittedEventArgs>? CurrentTimeSubmitted;
+
+    public Player()
+    {
+        AttachFrameOnlyPointerHandlers();
+    }
 
     [GeneratedStyledProperty]
     public partial string? Duration { get; set; }
@@ -141,14 +146,16 @@ public partial class Player : RangeBase
             _startButton.Click += (s, e) => StartButtonCommand?.Execute(null);
 
         AttachCurrentTimeEditor();
+        AttachFooterHost(e.NameScope.Find<Control>("PART_FooterHost"));
 
-        _innerLeftPresenter?.GetObservable(BoundsProperty).Subscribe(OnInnerLeftBoundsChanged);
+        _innerLeftPresenter?.GetObservable(BoundsProperty).Subscribe(_ => UpdateContentMargin());
     }
 
-    private void OnInnerLeftBoundsChanged(Rect rect)
+    // The frame keeps clear of the rails, which lie over it. Without them it takes the whole width.
+    private void UpdateContentMargin()
     {
         if (_contentPresenter != null)
-            _contentPresenter.Margin = new Thickness(rect.Width, 0);
+            _contentPresenter.Margin = new Thickness(IsFrameOnly ? 0 : _innerLeftPresenter?.Bounds.Width ?? 0, 0);
     }
 
     protected override void OnSizeChanged(SizeChangedEventArgs e)
@@ -164,6 +171,10 @@ public partial class Player : RangeBase
         if (change.Property == PlaybackRateTextProperty)
         {
             PseudoClasses.Set(ShuttlingClass, !string.IsNullOrEmpty(change.GetNewValue<string?>()));
+        }
+        else if (change.Property == IsFrameOnlyProperty)
+        {
+            OnIsFrameOnlyChanged(change.GetNewValue<bool>());
         }
         else if (change.Property == PlayButtonCommandProperty)
         {

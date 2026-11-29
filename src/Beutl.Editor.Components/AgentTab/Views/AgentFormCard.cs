@@ -25,7 +25,7 @@ internal sealed class AgentFormCard : Border
     private readonly AgentUiFormNode _node;
     private readonly AgentUiSurfaceServices _services;
     private readonly AgentFormFieldEditor[] _editors;
-    private readonly StackPanel _form = new() { Spacing = 12 };
+    private readonly StackPanel _form = new() { Spacing = AgentCardChrome.SectionGap };
     private readonly Border _summary;
     private AgentUiFormResult? _shownResult;
     private CancellationTokenSource? _loading;
@@ -39,23 +39,15 @@ internal sealed class AgentFormCard : Border
         foreach (AgentFormFieldEditor editor in _editors)
             _form.Children.Add(editor.Root);
 
-        SubmitButton = CreateButton("FormSubmitButton", node.SubmitLabel ?? AgentStrings.SurfaceFormSubmit, Icon.Send);
-        SubmitButton.Classes.Add("accent");
+        SubmitButton = AgentCardChrome.TextButton(
+            "FormSubmitButton", Icon.Send, node.SubmitLabel ?? AgentStrings.SurfaceFormSubmit, primary: true);
         SubmitButton.Click += (_, _) => OnSubmit();
-        SkipButton = CreateButton("FormSkipButton", node.SkipLabel ?? AgentStrings.SurfaceFormSkip, Icon.ArrowForward);
+        SkipButton = AgentCardChrome.TextButton(
+            "FormSkipButton", Icon.ArrowForward, node.SkipLabel ?? AgentStrings.SurfaceFormSkip, primary: false);
         SkipButton.Click += (_, _) => OnSkip();
         _form.Children.Add(new WrapPanel { ItemSpacing = 6, LineSpacing = 6, Children = { SubmitButton, SkipButton } });
 
-        _summary = new Border
-        {
-            Name = "FormSummary",
-            Padding = new Thickness(9, 7),
-            CornerRadius = new CornerRadius(6),
-            BorderThickness = new Thickness(1),
-            IsVisible = false
-        };
-        _summary.Bind(BackgroundProperty, _summary.GetResourceObservable("ControlAltFillColorSecondaryBrush"));
-        _summary.Bind(BorderBrushProperty, _summary.GetResourceObservable("DividerStrokeColorDefaultBrush"));
+        _summary = new Border { Name = "FormSummary", IsVisible = false };
 
         Child = new Panel { Children = { _form, _summary } };
         UpdateState();
@@ -247,27 +239,5 @@ internal sealed class AgentFormCard : Border
             if (AgentUiFormValues.TryParseColor(text, out uint argb))
                 yield return argb;
         }
-    }
-
-    private static Button CreateButton(string name, string label, Icon icon)
-    {
-        var button = new Button
-        {
-            Name = name,
-            Padding = new Thickness(10, 5),
-            MinHeight = 30,
-            Content = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                Spacing = 5,
-                Children =
-                {
-                    new FluentIcon { Icon = icon, FontSize = 12, VerticalAlignment = VerticalAlignment.Center },
-                    new TextBlock { Text = label, FontSize = 12, VerticalAlignment = VerticalAlignment.Center }
-                }
-            }
-        };
-        AutomationProperties.SetName(button, label);
-        return button;
     }
 }

@@ -130,7 +130,9 @@ public sealed class AgentOptionCompareCardTests
 
             ApplyButton(card, "Mono").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             string selection = string.Format(CultureInfo.CurrentCulture, AgentStrings.SurfaceOptionPrompt, "Mono", "mono", Looks);
-            await HeadlessTestHelpers.WaitUntilAsync(() => !vm.IsRunning && vm.Timeline.OfType<AgentUserItem>().Any(user => user.Text == selection));
+            // The option is marked once its choice is saved, which can land after the turn its prompt started has ended.
+            await HeadlessTestHelpers.WaitUntilAsync(() => !vm.IsRunning
+                && vm.Timeline.OfType<AgentUserItem>().Any(user => user.Text == selection) && TileStates(card)[2] == "chosen");
             HeadlessTestHelpers.Render(2);
             Assert.That(TileStates(card), Is.EqualTo(new[] { "not-chosen", "not-chosen", "chosen", "not-chosen" }));
 
@@ -429,7 +431,7 @@ public sealed class AgentOptionCompareCardTests
         => HeadlessTestHelpers.ReadPixel(frame, new PixelPoint((int)point.X, (int)point.Y));
 
     // A 16:9 PNG of one color with a lighter band, so captures show which image is where.
-    private static string WritePng(string directory, string name, SKColor color)
+    internal static string WritePng(string directory, string name, SKColor color)
     {
         string path = Path.Combine(directory, name);
         using var bitmap = new SKBitmap(480, 270);

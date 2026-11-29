@@ -1,4 +1,5 @@
-﻿using System.Diagnostics.CodeAnalysis;
+﻿using System.ComponentModel.DataAnnotations;
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Runtime.ExceptionServices;
 using System.Text.Json;
@@ -7,6 +8,7 @@ using System.Text.Json.Nodes;
 using Beutl.Animation.Easings;
 using Beutl.Converters;
 using Beutl.Engine;
+using Beutl.Language;
 using Beutl.Serialization;
 using Beutl.Utilities;
 using Beutl.Validation;
@@ -35,6 +37,7 @@ public partial class KeyFrame : Hierarchical
 
     // Serialize and Deserialize write and read the easing themselves.
     [NotAutoSerialized]
+    [Display(Name = nameof(Strings.Easing), ResourceType = typeof(Strings))]
     public IProperty<Easing> Easing { get; } = Property.CreateValue<Easing>(s_defaultEasing);
 
     public IProperty<MediaTime> KeyTime { get; } = Property.CreateValue(MediaTime.Zero);

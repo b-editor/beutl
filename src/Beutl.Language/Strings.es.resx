@@ -3997,6 +3997,18 @@ cuando el registro del historial está activado.</value>
   <data name="TogglePreviewCheckerboard_Description" xml:space="preserve">
     <value>Muestra las partes transparentes de la vista previa sobre una cuadrícula en lugar de negro.</value>
   </data>
+  <data name="PreviewFrameOnly" xml:space="preserve">
+    <value>Solo el fotograma</value>
+  </data>
+  <data name="TogglePreviewFrameOnly" xml:space="preserve">
+    <value>Alternar vista de solo fotograma</value>
+  </data>
+  <data name="TogglePreviewFrameOnly_Description" xml:space="preserve">
+    <value>Muestra solo el fotograma en toda la pestaña de vista previa. La barra de reproducción aparece mientras se mueve el puntero sobre ella.</value>
+  </data>
+  <data name="ExitPreviewFrameOnly" xml:space="preserve">
+    <value>Salir de la vista de solo fotograma</value>
+  </data>
   <data name="CompareFilterEffect" xml:space="preserve">
     <value>Comparar efecto de filtro</value>
   </data>

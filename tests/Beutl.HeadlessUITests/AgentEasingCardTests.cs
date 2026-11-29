@@ -8,11 +8,9 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
-using Beutl.AgentHost;
 using Beutl.Agents;
 using Beutl.Animation;
 using Beutl.Animation.Easings;
-using Beutl.Configuration;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.AgentTab.ViewModels;
 using Beutl.Editor.Components.AgentTab.Views;
@@ -97,7 +95,7 @@ public sealed class AgentEasingCardTests
     public async Task Card_edits_the_keyframe_easing_live_with_undo_and_falls_back_when_it_is_gone()
     {
         var (_, scene, editor) = await TestShell.OpenNewSceneAsync("Easing card", 640, 360, duration: MediaTime.FromSeconds(10));
-        await using var workspace = new Workspace();
+        await using var workspace = new AgentEditorTestWorkspace("agent-easing-card");
         var (clip, shape, animation) = AddAnimatedClip(scene);
         editor.HistoryManager.Commit("test setup");
         var slideIn = (KeyFrame)animation.KeyFrames[1];
@@ -149,6 +147,10 @@ public sealed class AgentEasingCardTests
         {
             window.Show();
             AgentEasingCard[] cards = await WaitForCardsAsync(view, live: 2);
+            // Each section names its keyframe, so the embedded editors do not repeat their own "Easing" header.
+            Assert.That(cards.SelectMany(card => card.GetVisualDescendants().OfType<TextBlock>())
+                .Where(text => text.Name == "PART_HeaderTextBlock")
+                .Select(text => text.IsEffectivelyVisible), Is.Not.Empty.And.All.False);
             Assert.Multiple(() =>
             {
                 Assert.That(cards.Select(card => card.Live?.KeyFrame), Is.EqualTo(new KeyFrame?[] { slideIn, settle, null }));
@@ -364,41 +366,5 @@ public sealed class AgentEasingCardTests
         element.AddObject(shape);
         scene.Children.Add(element);
         return (element, shape, animation);
-    }
-
-    private sealed class Workspace : IAsyncDisposable
-    {
-        private readonly Beutl.Editor.Components.AgentTab.IAgentWorkspaceHost? _previous;
-        private readonly AgentHostEndpoint _endpoint;
-        private readonly AgentRuntimeManager _runtime;
-
-        public Workspace()
-        {
-            string home = TestShell.NewWorkspace($"agent-easing-card-{Guid.NewGuid():N}");
-            var config = new AiAgentConfig
-            {
-                StdioCommand = { Value = "test-mcp" },
-                CodexExecutablePath = { Value = Environment.ProcessPath! },
-                DefaultRuntimeProviderId = { Value = "codex" }
-            };
-            _endpoint = new AgentHostEndpoint(TestShell.Project, TestShell.Editor, UnavailableAgentAiBackend.Instance, config, home);
-            _runtime = new AgentRuntimeManager(Bridge, new AgentThreadStore(home), new AgentBinaryLocator(probeVersions: false));
-            Host = new BeutlAgentWorkspaceHost(_runtime, _endpoint, config, home);
-            _previous = TestShell.Editor.AgentWorkspaceHost;
-            TestShell.Editor.AgentWorkspaceHost = Host;
-        }
-
-        public BeutlAgentWorkspaceHost Host { get; }
-
-        public AgentTabTestBridge Bridge { get; } = new();
-
-        public async ValueTask DisposeAsync()
-        {
-            TestShell.Editor.AgentWorkspaceHost = _previous;
-            await TestReset.ResetShellAsync();
-            await Host.ThreadSessions.DisposeAsync();
-            await _runtime.DisposeAsync();
-            await _endpoint.DisposeAsync();
-        }
     }
 }

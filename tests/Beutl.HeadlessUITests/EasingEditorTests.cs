@@ -900,6 +900,50 @@ public sealed class EasingEditorTests
     }
 
     [AvaloniaTest]
+    public void Read_only_curve_editor_draws_the_spline_without_handles()
+    {
+        // Magenta reads the same in RGBA and BGRA frames, and only the handles use it.
+        var curve = new EasingCurveEditor
+        {
+            Easing = new SplineEasing(0.25f, 0.1f, 0.25f, 1f),
+            HandleBrush = new SolidColorBrush(Color.FromRgb(255, 0, 255)),
+            IsReadOnly = true
+        };
+        var window = new Window { Content = curve, Width = 300, Height = 200 };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(2);
+            Assert.That(HandlePixels(window), Is.Zero);
+
+            // The same curve draws its handles once it can be edited, so the count above would have seen them.
+            curve.IsReadOnly = false;
+            HeadlessTestHelpers.Render(2);
+            Assert.That(HandlePixels(window), Is.GreaterThan(20));
+        }
+        finally
+        {
+            window.Close();
+        }
+
+        static int HandlePixels(Window window)
+        {
+            var (pixels, rowBytes, size) = HeadlessTestHelpers.CaptureFramePixels(window);
+            int count = 0;
+            for (int y = 0; y < size.Height; y++)
+            {
+                for (int x = 0; x < size.Width; x++)
+                {
+                    int i = y * rowBytes + x * 4;
+                    if (pixels[i] > 230 && pixels[i + 1] < 30 && pixels[i + 2] > 230)
+                        count++;
+                }
+            }
+            return count;
+        }
+    }
+
+    [AvaloniaTest]
     public void Read_only_curve_editor_ignores_handle_drags()
     {
         var spline = new SplineEasing(0.25f, 0.1f, 0.25f, 1f);

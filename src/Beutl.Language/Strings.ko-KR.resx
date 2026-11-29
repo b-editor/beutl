@@ -3997,6 +3997,18 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="TogglePreviewCheckerboard_Description" xml:space="preserve">
     <value>미리보기의 투명한 부분을 검정 대신 체커보드 위에 표시합니다.</value>
   </data>
+  <data name="PreviewFrameOnly" xml:space="preserve">
+    <value>프레임만 표시</value>
+  </data>
+  <data name="TogglePreviewFrameOnly" xml:space="preserve">
+    <value>프레임만 표시 전환</value>
+  </data>
+  <data name="TogglePreviewFrameOnly_Description" xml:space="preserve">
+    <value>미리보기 탭 전체에 프레임만 표시합니다. 포인터를 움직이는 동안 재생 막대가 나타납니다.</value>
+  </data>
+  <data name="ExitPreviewFrameOnly" xml:space="preserve">
+    <value>프레임만 표시 종료</value>
+  </data>
   <data name="CompareFilterEffect" xml:space="preserve">
     <value>필터 효과 비교</value>
   </data>

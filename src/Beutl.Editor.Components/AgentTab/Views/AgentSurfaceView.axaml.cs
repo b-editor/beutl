@@ -76,6 +76,7 @@ internal sealed partial class AgentSurfaceView : UserControl
         bool hasSubtitle = !string.IsNullOrWhiteSpace(surface.Subtitle);
         SubtitleText.Text = surface.Subtitle ?? string.Empty;
         SubtitleText.IsVisible = hasSubtitle;
+        ToolTip.SetTip(SubtitleText, hasSubtitle ? surface.Subtitle : null);
 
         bool hasBadge = !string.IsNullOrWhiteSpace(surface.Badge);
         BadgeText.Text = surface.Badge ?? string.Empty;
@@ -156,8 +157,12 @@ internal sealed partial class AgentSurfaceView : UserControl
                 if (!await AgentClipboardHelper.TryCopyTextAsync(source, copy.Text, s_logger, "Could not copy Generative UI text."))
                     return;
 
-                if (source is Button { Content: Panel panel }
-                    && panel.Children.OfType<FluentIcon>().FirstOrDefault() is { Icon: Icon.Copy } icon)
+                if ((source as Button)?.Content switch
+                {
+                    FluentIcon only => only,
+                    Panel panel => panel.Children.OfType<FluentIcon>().FirstOrDefault(),
+                    _ => null
+                } is { Icon: Icon.Copy } icon)
                 {
                     icon.Icon = Icon.Checkmark;
                     await Task.Delay(TimeSpan.FromSeconds(1));

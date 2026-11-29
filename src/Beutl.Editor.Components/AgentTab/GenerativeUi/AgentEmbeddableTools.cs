@@ -1,7 +1,11 @@
 ﻿using System.Text.Json;
 using System.Text.Json.Nodes;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.LogicalTree;
 using Beutl.Agents;
+using Beutl.Controls;
+using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.AudioVisualizerTab;
 using Beutl.Editor.Components.AudioVisualizerTab.ViewModels;
 using Beutl.Editor.Components.ColorGradingTab;
@@ -35,13 +39,36 @@ internal abstract class AgentEmbeddableTool(ToolTabExtension extension)
     // A target-bound tool edits one object, pinned to the node's target or following the selection.
     public virtual bool IsTargetBound => false;
 
+    // The height the tool's view gets in a card when nothing else asks for more.
     public abstract double ViewHeight { get; }
+
+    // The height the view gets in a card of this width; a tool whose layout needs more room when narrow asks for it here.
+    public virtual double GetViewHeight(Control view, double width) => ViewHeight;
+
+    // Fires when a setting the user changes in the embedded tool alters the height GetViewHeight returns, so the card
+    // measures it again; null when the height depends on the width alone.
+    public virtual IObservable<System.Reactive.Unit>? HeightInputsChanged(IToolContext context) => null;
 
     public virtual IToolContext? CreateContext(IEditorContext editor)
         => Extension.TryCreateContext(editor, out IToolContext? context) ? context : null;
 
+    // The tab's view as a card shows it: the card names the tool, so the tab's own title in its tool bar is hidden.
     public Control? CreateView(IEditorContext editor)
-        => Extension.TryCreateContent(editor, out Control? control) ? control : null;
+    {
+        if (!Extension.TryCreateContent(editor, out Control? control) || control is null)
+            return null;
+
+        object? titleTheme = Application.Current?.FindResource("ToolTabBarTitleTextBlockTheme");
+        foreach (ToolTabBar bar in control.GetLogicalDescendants().OfType<ToolTabBar>())
+        {
+            foreach (TextBlock title in bar.GetLogicalDescendants().OfType<TextBlock>()
+                .Where(text => titleTheme is not null && ReferenceEquals(text.Theme, titleTheme)))
+            {
+                title.IsVisible = false;
+            }
+        }
+        return control;
+    }
 
     // The settings the tab saves, from a node's config: modes by name or number, and numbers. Keys the tab does not save,
     // and those naming objects or its pin, are dropped, so a config only decides how the tool looks. The tab reads the
@@ -166,6 +193,9 @@ internal sealed class ColorScopesEmbeddableTool() : AgentEmbeddableTool(ColorSco
 
     public override double ViewHeight => 240;
 
+    // A narrow tool bar wraps onto a second row, which the scope would otherwise give up.
+    public override double GetViewHeight(Control view, double width) => width < 300 ? ViewHeight + 36 : ViewHeight;
+
     protected override void ReadConfig(JsonElement config, JsonObject settings)
     {
         ReadEnum<ColorScopeType>(config, "scopeType", settings);
@@ -198,7 +228,8 @@ internal sealed class AudioVisualizerEmbeddableTool() : AgentEmbeddableTool(Audi
 
     public override bool IsMonitor => true;
 
-    public override double ViewHeight => 200;
+    // Tall enough for the meter's scale to keep its labels apart from -12 dB down.
+    public override double ViewHeight => 300;
 
     protected override void ReadConfig(JsonElement config, JsonObject settings)
     {
@@ -225,8 +256,38 @@ internal sealed class ColorGradingEmbeddableTool() : AgentEmbeddableTool(ColorGr
 
     public override bool IsTargetBound => true;
 
-    // Tall enough for four wheels in two rows at a narrow dock's width.
+    private const double MaxViewHeight = 900;
+    private const double ViewHeightStep = 30;
+    private const double MinUsablePad = 80;
+
+    // Tall enough for four wheels in two rows at a wide card's width.
     public override double ViewHeight => 470;
+
+    // The tab lays its wheels out for the room it gets: in a narrow card they fit only one to a row, so the card grows
+    // until the wheels are large enough to use and fit without scrolling, laid out as the tab itself would at that size.
+    public override double GetViewHeight(Control view, double width)
+    {
+        for (double height = ViewHeight; height < MaxViewHeight; height += ViewHeightStep)
+        {
+            view.Measure(new Size(width, height));
+            if (view.GetLogicalDescendants().OfType<ColorWheelsPanel>().FirstOrDefault(panel => panel.IsEffectivelyVisible)
+                is not { } wheels || (wheels.PadSize >= MinUsablePad && wheels.DesiredSize.Height <= wheels.ViewportHeight + 0.5))
+            {
+                return height;
+            }
+        }
+        return MaxViewHeight;
+    }
+
+    // The wheel mode and the adjustment sliders change how tall the wheels need the card to be.
+    public override IObservable<System.Reactive.Unit>? HeightInputsChanged(IToolContext context)
+        => context is ColorGradingTabViewModel grading
+            ? System.Reactive.Linq.Observable.Merge(
+                System.Reactive.Linq.Observable.Select(
+                    System.Reactive.Linq.Observable.Skip(grading.WheelMode, 1), _ => System.Reactive.Unit.Default),
+                System.Reactive.Linq.Observable.Select(
+                    System.Reactive.Linq.Observable.Skip(grading.IsNumberEditorsVisible, 1), _ => System.Reactive.Unit.Default))
+            : null;
 
     public override CoreObject? FindTarget(CoreObject? obj) => obj switch
     {

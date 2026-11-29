@@ -1,7 +1,9 @@
 ﻿using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text.Json.Serialization;
+using Avalonia.Threading;
 using Beutl.Logging;
+using Beutl.Services;
 using Microsoft.Extensions.Logging;
 
 namespace Beutl.AgentHost;
@@ -61,14 +63,31 @@ internal sealed class AgentAiJobManager : IDisposable
     private readonly Dictionary<AgentAiRequestKey, Job> _jobsByRequest = [];
     // Admission and disposal share it, so no job is added after Dispose has cancelled the others.
     private readonly object _lifetimeSync = new();
-    private readonly Func<IDisposable?>? _beginActivity;
+    private readonly Func<string?, IDisposable?>? _beginActivity;
     private bool _disposed;
 
-    // beginActivity keeps the session the agent works on busy for as long as a job it returns a lease for runs. It is
-    // called when the job starts, so the job belongs to the session that was active then.
-    internal AgentAiJobManager(Func<IDisposable?>? beginActivity = null)
+    // beginActivity keeps a project busy for as long as a job it returns a lease for runs. It is given the file of the
+    // project the job saves its result for, or null for a job that saves into no project, such as a transcription.
+    internal AgentAiJobManager(Func<string?, IDisposable?>? beginActivity = null)
     {
         _beginActivity = beginActivity;
+    }
+
+    // The leases of the editor's projects: a job keeps the project of its scene busy, by its file, whichever project
+    // is active by then; one without a project keeps the project that was active when it started. The workspace is
+    // looked up on the UI thread, where the loaded projects are.
+    internal static Func<string?, IDisposable?> ActivityOf(EditorService editorService)
+    {
+        ArgumentNullException.ThrowIfNull(editorService);
+        return projectFile =>
+        {
+            SessionActivityTracker Resolve() => projectFile is not null
+                ? editorService.ActivityOfFile(projectFile)
+                : editorService.ActiveWorkspace.Value.Activity;
+
+            SessionActivityTracker activity = Dispatcher.UIThread.CheckAccess() ? Resolve() : Dispatcher.UIThread.Invoke(Resolve);
+            return activity.Begin(SessionActivityKind.AgentAiJob);
+        };
     }
 
     public string Start(
@@ -87,12 +106,13 @@ internal sealed class AgentAiJobManager : IDisposable
         string operation,
         Func<IProgress<string>, CancellationToken, Task<AgentAiJobOutput>> run,
         Guid? sceneId,
-        AgentAiRequestKey? requestKey)
+        AgentAiRequestKey? requestKey,
+        string? projectFile = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(operation);
         ArgumentNullException.ThrowIfNull(run);
         // Taken outside the lock, and ended unless the job starts.
-        IDisposable? activity = _beginActivity?.Invoke();
+        IDisposable? activity = _beginActivity?.Invoke(projectFile);
         bool started = false;
         try
         {

@@ -1,5 +1,4 @@
 ﻿using Avalonia;
-using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -206,24 +205,10 @@ internal sealed class BuiltInAgentUiNodeRenderer : IAgentUiNodeRenderer
         _ => new Panel()
     };
 
-    internal static Button CreateActionButton(AgentUiAction action, Action<AgentUiAction, Control> invokeAction, bool compact = false)
-    {
-        var button = new Button
-        {
-            Padding = compact ? new Thickness(8, 3) : new Thickness(10, 5),
-            MinHeight = compact ? 26 : 30,
-            Content = CreateActionContent(action),
-            HorizontalContentAlignment = HorizontalAlignment.Center,
-            VerticalContentAlignment = VerticalAlignment.Center
-        };
-        if (action.Primary)
-            button.Classes.Add("accent");
-        AutomationProperties.SetName(button, action.Label);
-        button.Click += (_, _) => invokeAction(action, button);
-        return button;
-    }
-
-    private static Control CreateActionContent(AgentUiAction action)
+    // A primary action is filled with the accent; the others stay transparent until hovered, so a card keeps one fill. A
+    // secondary jump or copy is its icon alone, with its label as the tooltip; a prompt keeps its words, which say what it
+    // asks for.
+    internal static Button CreateActionButton(AgentUiAction action, Action<AgentUiAction, Control> invokeAction)
     {
         Icon icon = action switch
         {
@@ -231,16 +216,11 @@ internal sealed class BuiltInAgentUiNodeRenderer : IAgentUiNodeRenderer
             AgentUiCopyAction => Icon.Copy,
             _ => Icon.Send
         };
-        return new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Spacing = 5,
-            Children =
-            {
-                new FluentIcon { Icon = icon, FontSize = 12, VerticalAlignment = VerticalAlignment.Center },
-                new TextBlock { Text = action.Label, FontSize = 12, VerticalAlignment = VerticalAlignment.Center }
-            }
-        };
+        Button button = !action.Primary && action is AgentUiNavigateAction or AgentUiCopyAction
+            ? AgentCardChrome.IconButton(null, icon, action.Label)
+            : AgentCardChrome.TextButton(null, icon, action.Label, action.Primary);
+        button.Click += (_, _) => invokeAction(action, button);
+        return button;
     }
 
     private static Control RenderStack(AgentUiStackNode stack, AgentUiRenderContext context)
@@ -293,23 +273,15 @@ internal sealed class BuiltInAgentUiNodeRenderer : IAgentUiNodeRenderer
         return block;
     }
 
+    // Columns of one width, as many to a row as fit, set apart by space alone.
     private static Control RenderMetrics(AgentUiMetricListNode metrics)
     {
-        var panel = new WrapPanel
-        {
-            ItemSpacing = 6,
-            LineSpacing = 6
-        };
+        var panel = new AgentUiColumnsPanel { MinColumnWidth = 116, MaxColumns = 4, Spacing = AgentCardChrome.GridGutter };
 
         foreach (var item in metrics.Items)
         {
             var content = new StackPanel { Spacing = 1 };
-            content.Children.Add(new TextBlock
-            {
-                Text = item.Label,
-                Classes = { "agent-caption" },
-                TextTrimming = TextTrimming.CharacterEllipsis
-            });
+            content.Children.Add(AgentCardChrome.Line(item.Label, className: "agent-caption"));
             content.Children.Add(new SelectableTextBlock
             {
                 Text = item.Value,
@@ -318,26 +290,9 @@ internal sealed class BuiltInAgentUiNodeRenderer : IAgentUiNodeRenderer
                 TextWrapping = TextWrapping.Wrap
             });
             if (!string.IsNullOrWhiteSpace(item.Detail))
-            {
-                content.Children.Add(new TextBlock
-                {
-                    Text = item.Detail,
-                    Classes = { "agent-caption" },
-                    TextWrapping = TextWrapping.Wrap
-                });
-            }
+                content.Children.Add(AgentCardChrome.Line(item.Detail, className: "agent-caption"));
 
-            var tile = new Border
-            {
-                MinWidth = 104,
-                Padding = new Thickness(9, 6),
-                CornerRadius = new CornerRadius(6),
-                BorderThickness = new Thickness(1),
-                Child = content
-            };
-            tile.Bind(Border.BackgroundProperty, tile.GetResourceObservable("ControlAltFillColorSecondaryBrush"));
-            tile.Bind(Border.BorderBrushProperty, tile.GetResourceObservable("DividerStrokeColorDefaultBrush"));
-            panel.Children.Add(tile);
+            panel.Children.Add(content);
         }
 
         return panel;
@@ -345,12 +300,12 @@ internal sealed class BuiltInAgentUiNodeRenderer : IAgentUiNodeRenderer
 
     private static Control RenderCallout(AgentUiCalloutNode callout)
     {
-        (Icon icon, string backgroundKey) = callout.Severity switch
+        (Icon icon, string? backgroundKey) = callout.Severity switch
         {
             AgentUiSeverity.Success => (Icon.CheckmarkCircle, "SystemFillColorSuccessBackgroundBrush"),
             AgentUiSeverity.Warning => (Icon.Warning, "SystemFillColorCautionBackgroundBrush"),
             AgentUiSeverity.Error => (Icon.ErrorCircle, "SystemFillColorCriticalBackgroundBrush"),
-            _ => (Icon.Info, "ControlAltFillColorSecondaryBrush")
+            _ => (Icon.Info, null)
         };
 
         var textStack = new StackPanel { Spacing = 2 };
@@ -387,21 +342,18 @@ internal sealed class BuiltInAgentUiNodeRenderer : IAgentUiNodeRenderer
         grid.Children.Add(iconControl);
         grid.Children.Add(textStack);
 
-        var border = new Border
-        {
-            Padding = new Thickness(9, 7),
-            CornerRadius = new CornerRadius(6),
-            BorderThickness = new Thickness(1),
-            Child = grid
-        };
+        // A severity is a soft tint with no frame; an info callout is plain text beside its icon.
+        if (backgroundKey is null)
+            return grid;
+        var border = new Border { Padding = new Thickness(9, 7), CornerRadius = new CornerRadius(6), Child = grid };
         border.Bind(Border.BackgroundProperty, border.GetResourceObservable(backgroundKey));
-        border.Bind(Border.BorderBrushProperty, border.GetResourceObservable("DividerStrokeColorDefaultBrush"));
         return border;
     }
 
+    // Rows split by dividers, each with its own action at the end.
     private static Control RenderActionList(AgentUiActionListNode list, AgentUiRenderContext context)
     {
-        var stack = new StackPanel { Spacing = 4 };
+        var rows = new List<Control>();
         foreach (var item in list.Items)
         {
             var grid = new Grid
@@ -422,14 +374,7 @@ internal sealed class BuiltInAgentUiNodeRenderer : IAgentUiNodeRenderer
                 TextWrapping = TextWrapping.Wrap
             });
             if (!string.IsNullOrWhiteSpace(item.Detail))
-            {
-                info.Children.Add(new TextBlock
-                {
-                    Text = item.Detail,
-                    Classes = { "agent-caption" },
-                    TextWrapping = TextWrapping.Wrap
-                });
-            }
+                info.Children.Add(AgentCardChrome.Line(item.Detail, className: "agent-caption"));
             grid.Children.Add(info);
 
             if (!string.IsNullOrWhiteSpace(item.Badge))
@@ -442,45 +387,35 @@ internal sealed class BuiltInAgentUiNodeRenderer : IAgentUiNodeRenderer
                     Child = new TextBlock
                     {
                         Text = item.Badge,
-                        Classes = { "agent-caption" }
+                        Classes = { "agent-caption" },
+                        TextTrimming = TextTrimming.CharacterEllipsis,
+                        MaxWidth = 96
                     }
                 };
                 badge.Bind(Border.BackgroundProperty, badge.GetResourceObservable("SubtleFillColorSecondaryBrush"));
+                ToolTip.SetTip(badge, item.Badge);
                 Grid.SetColumn(badge, 1);
                 grid.Children.Add(badge);
             }
 
             if (item.Action is { } action)
             {
-                var button = CreateActionButton(action, context.InvokeAction, compact: true);
+                var button = CreateActionButton(action, context.InvokeAction);
                 button.VerticalAlignment = VerticalAlignment.Center;
                 Grid.SetColumn(button, 2);
                 grid.Children.Add(button);
             }
 
-            var row = new Border
-            {
-                Padding = new Thickness(8, 6),
-                CornerRadius = new CornerRadius(6),
-                BorderThickness = new Thickness(1),
-                Child = grid
-            };
-            row.Bind(Border.BackgroundProperty, row.GetResourceObservable("ControlAltFillColorSecondaryBrush"));
-            row.Bind(Border.BorderBrushProperty, row.GetResourceObservable("DividerStrokeColorDefaultBrush"));
-            stack.Children.Add(row);
+            rows.Add(grid);
         }
 
-        return stack;
+        return AgentCardChrome.DividedList(rows);
     }
 
     private static Control RenderDivider()
     {
-        var divider = new Border
-        {
-            Height = 1,
-            Margin = new Thickness(0, 2)
-        };
-        divider.Bind(Border.BackgroundProperty, divider.GetResourceObservable("DividerStrokeColorDefaultBrush"));
+        Border divider = AgentCardChrome.Divider();
+        divider.Margin = new Thickness(0, 2);
         return divider;
     }
 }

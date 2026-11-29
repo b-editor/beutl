@@ -366,6 +366,65 @@ public class ProjectListTests
         }
     }
 
+    // Activating the selected project fails and so does activating the previous one again, which leaves nothing
+    // active. The start screen takes the editor area and the user is told the previous project could not be shown
+    // again; it stays loaded, so it can be picked again.
+    [AvaloniaTest]
+    public async Task A_failed_switch_whose_return_fails_too_shows_the_start_screen_and_reports_it()
+    {
+        string previous = await CreateClosedProjectAsync("unrestorable-previous");
+        string target = await CreateClosedProjectAsync("unrestorable-target");
+        await SelectAsync(previous);
+
+        var view = new MainView { DataContext = TestShell.MainViewModel };
+        var window = new Window { Width = 1200, Height = 700 };
+        using var notifications = new NotificationCapture(TestShell.Notifications);
+        Func<Project, Task> reject = _ => throw new InvalidOperationException("Activation failed.");
+        TestShell.Project.Opened += reject;
+        try
+        {
+            window.Show();
+            window.Content = view;
+            HeadlessTestHelpers.Render();
+
+            List.SelectedItem.Value = Entry(target);
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => TestShell.Project.CurrentTransition is null && List.SelectedItem.Value is null,
+                TimeSpan.FromSeconds(20));
+            HeadlessTestHelpers.Settle(5);
+            HeadlessTestHelpers.Render();
+            EditorHostFallback fallback = view.GetVisualDescendants().OfType<EditorHostFallback>().Single();
+            string expected = string.Format(
+                MessageStrings.CouldNotReturnToPreviousProject,
+                Path.GetFileNameWithoutExtension(previous));
+            Assert.Multiple(() =>
+            {
+                Assert.That(Registry.ActiveSession.Value, Is.Null);
+                Assert.That(Registry.Find(previous), Is.Not.Null, "The previous project stays loaded with its edits.");
+                Assert.That(Registry.Find(target), Is.Null, "The project read for the switch is unloaded again.");
+                Assert.That(List.ShowsStartScreen.Value, Is.True, "The editor area must not stay blank.");
+                Assert.That(fallback.IsEffectivelyVisible, Is.True);
+                Assert.That(fallback.IsEffectivelyEnabled, Is.True);
+                Assert.That(
+                    notifications.All.Where(n => n.Type == NotificationType.Error).Select(n => n.Message),
+                    Is.EqualTo(new[] { expected }));
+            });
+            HeadlessCapture.SaveIfRequested(view, nameof(ProjectListTests), "failed-switch-recovery");
+
+            // The previous project can be picked again once it can be activated.
+            TestShell.Project.Opened -= reject;
+            await SelectAsync(previous);
+            Assert.That(List.ShowsStartScreen.Value, Is.False);
+        }
+        finally
+        {
+            TestShell.Project.Opened -= reject;
+            window.Close();
+            view.DataContext = null;
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
     [AvaloniaTest]
     public void A_hosted_repository_deleted_through_one_list_leaves_the_other()
     {
@@ -913,6 +972,68 @@ public class ProjectListTests
             window.Close();
             HeadlessTestHelpers.Settle();
         }
+    }
+
+    [AvaloniaTest]
+    public async Task Arrow_keys_move_the_focus_without_switching_and_Enter_switches_to_the_focused_project()
+    {
+        string bottom = await CreateClosedProjectAsync("keys-bottom");
+        string middle = await CreateClosedProjectAsync("keys-middle");
+        string top = await CreateClosedProjectAsync("keys-top");
+        await SelectAsync(top);
+        Assert.That(Shown(), Is.EqualTo(new[] { top, middle, bottom }));
+        var view = new ProjectListView { DataContext = List };
+        var window = new Window { Content = view, Width = 300, Height = 400 };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render();
+            ListBox list = view.FindControl<ListBox>("projectList")!;
+            ListBoxItem Row(string file) => list.GetRealizedContainers().OfType<ListBoxItem>()
+                .Single(item => ((RecentProjectItem)item.DataContext!).FullName == file);
+            Row(top).Focus(NavigationMethod.Tab);
+            HeadlessTestHelpers.Render();
+
+            window.KeyPress(Key.Down, RawInputModifiers.None, PhysicalKey.ArrowDown, null);
+            window.KeyPress(Key.Down, RawInputModifiers.None, PhysicalKey.ArrowDown, null);
+            // At the end of the list the key goes nowhere, and still selects nothing.
+            window.KeyPress(Key.Down, RawInputModifiers.None, PhysicalKey.ArrowDown, null);
+            HeadlessTestHelpers.Settle();
+            HeadlessTestHelpers.Render(5);
+            CaptureIfRequested(window, "project-list-keyboard-focus.png");
+            Assert.Multiple(() =>
+            {
+                Assert.That(window.FocusManager?.GetFocusedElement(), Is.SameAs(Row(bottom)));
+                Assert.That(List.SelectedItem.Value, Is.SameAs(Entry(top)), "Moving the focus selects nothing.");
+                Assert.That(Registry.ActiveSession.Value?.IsAt(top), Is.True);
+                Assert.That(Registry.Find(middle), Is.Null, "A project passed over is not loaded.");
+                Assert.That(Registry.Find(bottom), Is.Null, "The focused project is not loaded before Enter.");
+            });
+
+            window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => Registry.ActiveSession.Value?.IsAt(bottom) == true, TimeSpan.FromSeconds(20));
+            HeadlessTestHelpers.Settle();
+            HeadlessTestHelpers.Render(5);
+            CaptureIfRequested(window, "project-list-keyboard-enter.png");
+            Assert.Multiple(() =>
+            {
+                Assert.That(List.SelectedItem.Value, Is.SameAs(Entry(bottom)));
+                Assert.That(Registry.Find(middle), Is.Null, "Only the project Enter was pressed on is loaded.");
+            });
+        }
+        finally
+        {
+            window.Close();
+            view.DataContext = null;
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    private static void CaptureIfRequested(Window window, string name)
+    {
+        if (Environment.GetEnvironmentVariable("BEUTL_THEME_CAPTURE_DIR") is not null)
+            ThemeCaptureTests.Capture(window, name);
     }
 
     // Produces PNG captures of the sidebar for manual design review.
