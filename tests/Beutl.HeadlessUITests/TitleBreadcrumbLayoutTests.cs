@@ -143,6 +143,10 @@ public sealed class TitleBreadcrumbLayoutTests
     [AvaloniaTest]
     public void Hidden_breadcrumb_parts_leave_the_tab_order_and_come_back_when_shown()
     {
+        // Lays the title bar out as on macOS, where the breadcrumb follows the project list toggle in the tab order.
+        // With the menu bar of Windows and Linux in between, Avalonia's tab walk leaves the menu past the rest of the
+        // title bar, so Tab never reaches the breadcrumb there at any width.
+        MainView.UseMacOSTitleBarForTesting = true;
         var view = new MainView { DataContext = TestShell.MainViewModel };
         var window = new Window { Width = 1280, Height = 720 };
         try
