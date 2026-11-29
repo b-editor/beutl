@@ -309,6 +309,43 @@ public sealed class PlayerViewEffectComparisonTests
         }
     }
 
+    // The onion frames carry the compared effect, and they were drawn over the bypassed side too (#4914).
+    [AvaloniaTest]
+    public async Task Onion_skin_is_not_drawn_over_either_side_of_a_comparison()
+    {
+        using var host = await ComparisonHost.OpenAsync();
+        var (_, editor, player, view, blur, _, _) = host;
+        var config = TestShell.Configuration.EditorConfig;
+        var saved = (config.OnionSkinPrevCount.Value, config.OnionSkinNextCount.Value, config.OnionSkinPrevOpacity.Value);
+        try
+        {
+            player.IsMoveMode.Value = false;
+            editor.GetRequiredService<IEditorClock>().Seek(MediaTime.FromFrames(1, new Rational(30)));
+            ChooseBlur(player, blur);
+            await WaitForComparison(view);
+            await RenderAsync();
+            byte[] withoutOnion = player.EffectComparisonImage.Value!.Value.GetPixelSpan().ToArray();
+
+            (config.OnionSkinPrevCount.Value, config.OnionSkinNextCount.Value, config.OnionSkinPrevOpacity.Value) = (1, 0, 0.5f);
+            config.IsOnionSkinEnabled.Value = true;
+            await RenderAsync();
+
+            Assert.That(player.EffectComparisonImage.Value!.Value.GetPixelSpan().SequenceEqual(withoutOnion), Is.True);
+        }
+        finally
+        {
+            (config.OnionSkinPrevCount.Value, config.OnionSkinNextCount.Value, config.OnionSkinPrevOpacity.Value) = saved;
+        }
+
+        async Task RenderAsync()
+        {
+            var rendered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            using IDisposable subscription = player.AfterRendered.Subscribe(_ => rendered.TrySetResult());
+            player.QueuePreviewRender();
+            await rendered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        }
+    }
+
     [AvaloniaTest]
     public async Task Comparison_playback_advances_during_edits_to_every_pair()
     {
