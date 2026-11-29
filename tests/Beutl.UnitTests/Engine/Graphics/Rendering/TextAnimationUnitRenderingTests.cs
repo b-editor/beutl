@@ -380,6 +380,23 @@ public sealed class TextAnimationUnitRenderingTests
         }
     }
 
+    // Corner Pin rebuilt the group's targets with Clear and AddRange, which dropped the marks of the hidden block (#4901).
+    [Test]
+    public void CornerPinKeepsTheRanksOfATextBlockThatLeftItsPath()
+    {
+        var probe = new Probe(readAlpha: true);
+        var pin = new CornerPin { TopLeft = { Value = new RelativePoint(0.05f, 0.05f, RelativeUnit.Relative) } };
+        TextOnPathEffect path = AlongLine(120);
+        path.PathOffset.Value = 121;
+        DrawableGroup group = CreatePathGroup(path, Chain(pin, FadeDelay(100, DelayAnimationMode.PerStep), probe.Effect));
+
+        Render(group, 0.8);
+
+        // A and B keep the first two slots, so C and D start 200 and 300 ms late.
+        Assert.That(probe.Parts, Has.Length.EqualTo(2));
+        Assert.That(probe.Parts.Select(part => part.PeakAlpha), Is.EqualTo(new[] { 0.6f, 0.5f }).Within(0.02));
+    }
+
     [Test]
     public void GroupDelayKeepsTheAntialiasedBottomRowsOfTheRemainingGlyphs()
     {
