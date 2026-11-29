@@ -1,4 +1,5 @@
-﻿using Beutl.Editor.Services;
+﻿using System.Diagnostics;
+using Beutl.Editor.Services;
 using Beutl.Media.Decoding;
 using Beutl.Media.Wave;
 using NAudio.Wave;
@@ -52,6 +53,37 @@ public sealed class AudioRhythmAnalyzerTests
             Assert.That(result.BeatTimesSeconds, Is.Empty);
             Assert.That(result.StrongOnsetTimesSeconds, Is.Empty);
         });
+    }
+
+    // The phase search scanned every onset for every beat of every candidate phase, cubic in the onset count (#4924).
+    [Test]
+    public void AnalyzePcm_TwentyMinuteClickTrack_FinishesInSeconds()
+    {
+        const int sampleRate = 4000;
+        float[] samples = CreateClickTrack(sampleRate, durationSeconds: 20 * 60, bpm: 120);
+        var analyzer = new AudioRhythmAnalyzer(new DecoderRegistry(new()));
+
+        var stopwatch = Stopwatch.StartNew();
+        AudioRhythmAnalysis result = analyzer.AnalyzePcm(samples, sampleRate);
+        stopwatch.Stop();
+
+        Assert.Multiple(() =>
+        {
+            // A hop is 128 ms at this rate, so only the time is asserted, not the tempo's accuracy.
+            Assert.That(result.BeatTimesSeconds, Is.Not.Empty, "The phase search ran.");
+            Assert.That(stopwatch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(10)));
+        });
+    }
+
+    [Test]
+    public void AnalyzePcm_CancelledToken_Throws()
+    {
+        float[] samples = CreateClickTrack(16000, durationSeconds: 4, bpm: 120);
+        var analyzer = new AudioRhythmAnalyzer(new DecoderRegistry(new()));
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+
+        Assert.That(() => analyzer.AnalyzePcm(samples, 16000, cancellation.Token), Throws.InstanceOf<OperationCanceledException>());
     }
 
     [TestCase(1, 0)]
