@@ -6,6 +6,7 @@ using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Beutl.Api.Clients;
@@ -474,6 +475,8 @@ public class ProjectListTests
             Assert.Multiple(() =>
             {
                 Assert.That(pane.FindControl<Control>("pane")!.IsEffectivelyVisible, Is.True);
+                Assert.That(pane.FindControl<Control>("pane")!.IsSet(Layoutable.WidthProperty), Is.False,
+                    "The pane opens with the window at once.");
                 Assert.That(pane.Bounds.Width, Is.EqualTo(257), "256 for the list and 1 for its divider.");
                 Assert.That(fallback.TranslatePoint(default, view)!.Value.X, Is.EqualTo(257));
                 Assert.That(pane.FindControl<ListBox>("projectList")!.ItemCount, Is.EqualTo(1));
@@ -482,7 +485,7 @@ public class ProjectListTests
             });
 
             HeadlessTestHelpers.Click(toggle);
-            HeadlessTestHelpers.Render();
+            await SettlePaneAsync(pane);
             Assert.Multiple(() =>
             {
                 Assert.That(ViewConfig.IsProjectListExpanded.Value, Is.False, "The state is kept in the settings.");
@@ -495,11 +498,12 @@ public class ProjectListTests
             });
 
             HeadlessTestHelpers.Click(toggle);
-            HeadlessTestHelpers.Render();
+            await SettlePaneAsync(pane);
             Assert.Multiple(() =>
             {
                 Assert.That(ViewConfig.IsProjectListExpanded.Value, Is.True);
                 Assert.That(pane.Bounds.Width, Is.EqualTo(257));
+                Assert.That(fallback.TranslatePoint(default, view)!.Value.X, Is.EqualTo(257));
             });
         }
         finally
@@ -508,6 +512,110 @@ public class ProjectListTests
             window.Close();
             HeadlessTestHelpers.Settle();
         }
+    }
+
+    // The pane's width moves between none and the list's, the editor following it, while the list keeps its own
+    // width and slides under the clip. A toggle part-way turns it back from where it is, and it settles as the last
+    // toggle asks.
+    [AvaloniaTest]
+    public async Task The_pane_slides_open_and_closed_and_a_toggle_part_way_turns_it_back()
+    {
+        await CreateClosedProjectAsync("slide");
+        ViewConfig.IsProjectListExpanded.Value = false;
+        var view = new MainView { DataContext = TestShell.MainViewModel };
+        var window = new Window { Width = 1200, Height = 700 };
+        try
+        {
+            window.Show();
+            window.Content = view;
+            HeadlessTestHelpers.Render();
+            ProjectListView list = view.GetVisualDescendants().OfType<ProjectListView>().Single();
+            Border pane = list.FindControl<Border>("pane")!;
+            Control content = list.FindControl<Control>("paneContent")!;
+            EditorHostFallback fallback = view.GetVisualDescendants().OfType<EditorHostFallback>().Single();
+            Button toggle = view.FindControl<Button>("ProjectListToggle")!;
+            // Long enough to look at it part-way.
+            list.ExpandDuration = TimeSpan.FromSeconds(2);
+
+            HeadlessTestHelpers.Click(toggle);
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+            {
+                HeadlessTestHelpers.Render();
+                return list.Bounds.Width is > 40 and < 200;
+            }, message: "The pane did not open part-way.");
+            double opening = list.Bounds.Width;
+            Assert.Multiple(() =>
+            {
+                Assert.That(pane.IsVisible, Is.True);
+                Assert.That(content.Bounds.Width, Is.EqualTo(256), "The list does not reflow while the pane opens.");
+                Assert.That(content.TranslatePoint(new Point(content.Bounds.Width, 0), list)!.Value.X,
+                    Is.EqualTo(opening - 1).Within(1), "The list slides in with the pane's edge.");
+                Assert.That(fallback.TranslatePoint(default, view)!.Value.X, Is.EqualTo(opening).Within(1), "The editor follows the pane.");
+            });
+
+            // Closed part-way, it turns back from where it is rather than jumping open first.
+            // The motion runs on a real-time timer, so a frame may still move it open between the measurement
+            // and the click; what matters is that it shrinks from the width it had when it turned.
+            HeadlessTestHelpers.Click(toggle, ticks: 0);
+            HeadlessTestHelpers.Render();
+            double turned = list.Bounds.Width;
+            Assert.That(turned, Is.LessThan(257), "It turns back before it is fully open.");
+            Assert.That(pane.IsHitTestVisible, Is.False, "A closing pane does not take the pointer.");
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+            {
+                HeadlessTestHelpers.Render();
+                return list.Bounds.Width < turned;
+            }, message: "The pane did not turn back.");
+
+            // Toggled again twice before it settles, it ends open.
+            HeadlessTestHelpers.Click(toggle, ticks: 0);
+            HeadlessTestHelpers.Click(toggle, ticks: 0);
+            HeadlessTestHelpers.Click(toggle, ticks: 0);
+            list.ExpandDuration = Beutl.Controls.UiMotion.Normal;
+            HeadlessTestHelpers.Click(toggle, ticks: 0);
+            HeadlessTestHelpers.Click(toggle, ticks: 0);
+            await SettlePaneAsync(list);
+            Assert.Multiple(() =>
+            {
+                Assert.That(ViewConfig.IsProjectListExpanded.Value, Is.True);
+                Assert.That(pane.IsVisible, Is.True);
+                Assert.That(pane.IsHitTestVisible, Is.True);
+                Assert.That(list.Bounds.Width, Is.EqualTo(257));
+                Assert.That(fallback.TranslatePoint(default, view)!.Value.X, Is.EqualTo(257));
+            });
+
+            // Closed and opened again at once, then closed, it ends closed and hidden.
+            HeadlessTestHelpers.Click(toggle, ticks: 0);
+            HeadlessTestHelpers.Click(toggle, ticks: 0);
+            HeadlessTestHelpers.Click(toggle, ticks: 0);
+            await SettlePaneAsync(list);
+            Assert.Multiple(() =>
+            {
+                Assert.That(ViewConfig.IsProjectListExpanded.Value, Is.False);
+                Assert.That(pane.IsVisible, Is.False);
+                Assert.That(list.Bounds.Width, Is.Zero);
+                Assert.That(fallback.TranslatePoint(default, view)!.Value.X, Is.Zero);
+                Assert.That(fallback.Bounds.Width, Is.EqualTo(1200));
+            });
+        }
+        finally
+        {
+            view.DataContext = null;
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    // Waits for the pane to finish opening or closing, then lays it out once more.
+    private static async Task SettlePaneAsync(ProjectListView list)
+    {
+        Border pane = list.FindControl<Border>("pane")!;
+        await HeadlessTestHelpers.WaitUntilAsync(() =>
+        {
+            HeadlessTestHelpers.Render();
+            return !pane.IsSet(Layoutable.WidthProperty);
+        }, message: "The project list did not finish opening or closing.");
+        HeadlessTestHelpers.Render();
     }
 
     [AvaloniaTest]
@@ -1207,15 +1315,31 @@ public class ProjectListTests
             HeadlessTestHelpers.Render(5);
 
             ViewConfig.IsProjectListExpanded.Value = false;
+            await SettlePaneAsync(pane);
             HeadlessTestHelpers.Render(5);
             ThemeCaptureTests.Capture(window, $"project-list-closed-{theme}.png");
 
+            // Part-way open: the list slides in under the clip while the editor gives way.
+            pane.ExpandDuration = TimeSpan.FromSeconds(4);
+            ViewConfig.IsProjectListExpanded.Value = true;
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+            {
+                HeadlessTestHelpers.Render();
+                return pane.Bounds.Width > 120;
+            });
+            ThemeCaptureTests.Capture(window, $"project-list-opening-{theme}.png");
+            pane.ExpandDuration = Beutl.Controls.UiMotion.Normal;
+            ViewConfig.IsProjectListExpanded.Value = false;
+            await SettlePaneAsync(pane);
+
             ViewConfig.IsProjectListExpanded.Value = true;
             window.Width = 640;
+            await SettlePaneAsync(pane);
             HeadlessTestHelpers.Render(5);
             ThemeCaptureTests.Capture(window, $"project-list-narrow-{theme}.png");
 
             ViewConfig.IsProjectListExpanded.Value = false;
+            await SettlePaneAsync(pane);
             HeadlessTestHelpers.Render(5);
             ThemeCaptureTests.Capture(window, $"project-list-narrow-closed-{theme}.png");
 
@@ -1228,9 +1352,11 @@ public class ProjectListTests
             window.Width = 1280;
             window.Content = view;
             ViewConfig.IsProjectListExpanded.Value = true;
+            await SettlePaneAsync(view.FindControl<ProjectListView>("ProjectListPane")!);
             HeadlessTestHelpers.Render(5);
             ThemeCaptureTests.Capture(window, $"project-list-macos-{theme}.png");
             ViewConfig.IsProjectListExpanded.Value = false;
+            await SettlePaneAsync(view.FindControl<ProjectListView>("ProjectListPane")!);
             HeadlessTestHelpers.Render(5);
             ThemeCaptureTests.Capture(window, $"project-list-macos-closed-{theme}.png");
         }
