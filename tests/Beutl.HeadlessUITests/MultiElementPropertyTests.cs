@@ -1012,6 +1012,42 @@ public class MultiElementPropertyTests
         });
     }
 
+    // Each element's own clock places the playhead for it: keyframes on the scene's clock are at the playhead itself,
+    // the others as far into the element as into the one shown, whichever clock the element shown uses.
+    [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task ValueEditsFollowEachElementsOwnClock(bool shownOnSceneClock)
+    {
+        (EditViewModel editor, Element[] elements) = await OpenElements(() => new RectShape(), () => new RectShape());
+        RectShape[] shapes = Shapes<RectShape>(elements);
+        Animate(shapes[0].Opacity, (0, 100), (0.2, 90), (0.8, 50));
+        if (shownOnSceneClock)
+            Animate(shapes[1].Opacity, (0, 40), (0.2, 20));
+        else
+            Animate(shapes[1].Opacity, (0.2, 40), (1.2, 20));
+        shapes[0].Opacity.GetKeyFrameAnimation()!.UseGlobalClock.Value = shownOnSceneClock;
+        shapes[1].Opacity.GetKeyFrameAnimation()!.UseGlobalClock.Value = !shownOnSceneClock;
+        editor.HistoryManager.Commit("test setup");
+        using ElementPropertyTabViewModel tab = OpenTab(editor, elements);
+        ((IEditorClock)editor.GetService(typeof(IEditorClock))!).Seek(MediaTime.FromSeconds(0.2));
+        HeadlessTestHelpers.Settle();
+        var opacity = (NumberEditorViewModel<float>)Editor(tab, Copy<RectShape>(tab).Opacity);
+        await HeadlessTestHelpers.WaitUntilAsync(() => opacity.ValueDifference.Value?.Contains(": 90") == true,
+            message: "The values are compared again at the playhead.");
+        Assert.That(opacity.ValueDifference.Value, Does.Contain(shownOnSceneClock ? ": 20" : ": 40"),
+            "the other element's value is read at its own playhead");
+
+        ((IValueEditorContext<float>)opacity).ConfirmEdit(90, 60);
+        Assert.Multiple(() =>
+        {
+            Assert.That(KeyFrames(shapes[0].Opacity), Is.EqualTo(new[] { (0.0, 100f), (0.2, 60f), (0.8, 50f) }));
+            Assert.That(KeyFrames(shapes[1].Opacity), Is.EqualTo(shownOnSceneClock
+                ? new[] { (0.0, 40f), (0.2, 60f) }
+                : new[] { (0.2, 60f), (1.2, 20f) }));
+        });
+    }
+
     [AvaloniaTest]
     public async Task TheMenuMarksAValueThatDiffers()
     {
