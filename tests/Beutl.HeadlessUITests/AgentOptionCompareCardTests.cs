@@ -104,8 +104,12 @@ public sealed class AgentOptionCompareCardTests
             // Apply sends the option's prompt and marks it chosen at once; the others are marked not chosen and stay
             // available while the agent works on the choice.
             ApplyButton(card, "Warm").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            await HeadlessTestHelpers.WaitUntilAsync(() => vm.IsRunning && TileStates(card)[0] == "chosen");
-            Assert.That(ApplyButton(card, "Cool").IsEnabled, Is.True);
+            // The other tiles are enabled again once Apply returns, a dispatcher pass after the choice is marked.
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+            {
+                HeadlessTestHelpers.Render();
+                return vm.IsRunning && TileStates(card)[0] == "chosen" && ApplyButton(card, "Cool").IsEnabled;
+            }, message: "The other options did not stay available while the agent worked on the choice.");
             warmTurn.TrySetResult();
             await HeadlessTestHelpers.WaitUntilAsync(() => !vm.IsRunning
                 && vm.Timeline.OfType<AgentUserItem>().Any(user => user.Text == "Apply the warm title look."));
