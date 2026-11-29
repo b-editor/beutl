@@ -554,7 +554,8 @@ internal class PackageOperationHandler
             bool closed = await _projectService.TryCloseProjectAsync(
                 session.Project,
                 ProjectService.ProjectCloseIntent.SaveChanges,
-                canClose: target => !ReferenceEquals(_projectService.Sessions.ActiveSession.Value, target));
+                canClose: target => !ReferenceEquals(_projectService.Sessions.ActiveSession.Value, target),
+                reportAutomaticFailure: _ => true);
             if (!closed && _projectService.Sessions.Find(session.Project) is not null)
                 return false;
         }

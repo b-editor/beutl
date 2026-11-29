@@ -149,13 +149,13 @@ internal partial class VersionControlCoordinator
                     PublishNotification(() =>
                         _notifications.ShowWarning(
                             Strings.VersionControl,
-                            MessageStrings.OperationFailed));
+                            $"{MessageStrings.OperationFailed}\n{GetProjectFile(close)}"));
                 }
 
                 throw new ProjectCloseAbortedException(MessageStrings.OperationFailed);
             }
 
-            if (await ConfirmCloseWithoutSnapshotAsync(cancellationToken))
+            if (await ConfirmCloseWithoutSnapshotAsync(GetProjectFile(close), cancellationToken))
             {
                 close.SnapshotDeclined = true;
                 close.Context.PreparedEditorService = _editorService;
@@ -171,6 +171,10 @@ internal partial class VersionControlCoordinator
 
         close.Context.PreparedEditorService = _editorService;
     }
+
+    // The file of the closing project, or its name when it has none, for the messages about its close.
+    private static string GetProjectFile(PreparedClose close)
+        => close.Context.Session.FilePath ?? close.Context.Session.Project.Name.Value;
 
     // Runs once the close finishes or is aborted: the editors come back before operations can start
     // again, and the close stays on screen until both are done.

@@ -516,7 +516,7 @@ public sealed class ProjectIdleUnloaderTests
         var coordinator = (VersionControlCoordinator)TestShell.Editor.WorkspaceFor(background).VersionControl!;
         Assert.That(coordinator.IsTracked.Value, Is.True);
         int prompts = 0;
-        coordinator.ConfirmCloseWithoutSnapshotAsync = _ =>
+        coordinator.ConfirmCloseWithoutSnapshotAsync = (_, _) =>
         {
             prompts++;
             return Task.FromResult(true);
