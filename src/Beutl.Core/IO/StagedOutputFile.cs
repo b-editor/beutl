@@ -34,17 +34,28 @@ internal sealed class StagedOutputFile : IDisposable
 
     public string TemporaryPath { get; }
 
+    // An export may have taken long to encode, so its whole output stays where the failure says when it cannot be published.
+    internal bool KeepsUnpublishedOutput { get; init; }
+
     public void Commit(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (!OperatingSystem.IsWindows() && File.Exists(DestinationPath))
+        try
         {
-            // Read at publication time: permissions can change while an encoder is running.
-            // A failure to preserve them must leave the previous output intact.
-            File.SetUnixFileMode(TemporaryPath, File.GetUnixFileMode(DestinationPath));
-        }
+            if (!OperatingSystem.IsWindows() && File.Exists(DestinationPath))
+            {
+                // Read at publication time: permissions can change while an encoder is running.
+                // A failure to preserve them must leave the previous output intact.
+                File.SetUnixFileMode(TemporaryPath, File.GetUnixFileMode(DestinationPath));
+            }
 
-        File.Move(TemporaryPath, DestinationPath, overwrite: true);
+            File.Move(TemporaryPath, DestinationPath, overwrite: true);
+        }
+        catch (Exception ex) when (KeepsUnpublishedOutput && ex is (IOException or UnauthorizedAccessException)
+                                   && File.Exists(TemporaryPath))
+        {
+            throw KeepOutput(ex, TemporaryPath);
+        }
     }
 
     /// <summary>
@@ -54,7 +65,8 @@ internal sealed class StagedOutputFile : IDisposable
     /// <remarks>
     /// Every file is checked before the first one moves, and a failure part way puts back what was already
     /// replaced, so the destination folder ends up with all of the files or none. A previous file that cannot be
-    /// put back stays in a folder the exception names.
+    /// put back stays in a folder the exception names, and so do the new files when
+    /// <see cref="KeepsUnpublishedOutput"/> is set.
     /// </remarks>
     public IReadOnlyList<string> Commit(IReadOnlyList<string> files, CancellationToken cancellationToken)
     {
@@ -72,7 +84,7 @@ internal sealed class StagedOutputFile : IDisposable
 
         string backups = Path.Combine(_directory, $".previous-{Guid.NewGuid():N}");
         Directory.CreateDirectory(backups);
-        var started = new Stack<(string Destination, string? Backup)>();
+        var started = new Stack<(string Source, string Destination, string? Backup)>();
         try
         {
             foreach ((string source, string destination) in moves)
@@ -86,24 +98,30 @@ internal sealed class StagedOutputFile : IDisposable
 
                     string backup = Path.Combine(backups, Path.GetFileName(source));
                     File.Move(destination, backup);
-                    started.Push((destination, backup));
+                    started.Push((source, destination, backup));
                     File.Move(source, destination);
                 }
                 else
                 {
                     File.Move(source, destination);
                     // Only now is the file there this one: a file that appeared since the check is not ours to delete.
-                    started.Push((destination, null));
+                    started.Push((source, destination, null));
                 }
             }
         }
         catch (Exception ex)
         {
             string[] stuck = [.. started
-                .Where(item => !TryRestore(item.Destination, item.Backup))
+                .Where(item => !TryRestore(item.Source, item.Destination, item.Backup))
                 .Select(item => item.Destination)];
             if (stuck.Length == 0)
-                throw;
+            {
+                if (!KeepsUnpublishedOutput || ex is not (IOException or UnauthorizedAccessException))
+                    throw;
+
+                DeleteDirectory(backups);
+                throw KeepOutput(ex, _directory);
+            }
 
             // The staging directory now holds the only copy of what could not be put back.
             _keepDirectory = true;
@@ -133,24 +151,21 @@ internal sealed class StagedOutputFile : IDisposable
     }
 
     // Another program holding a published file open is what makes this fail in practice, which a test cannot arrange.
-    internal Action<string, string?> RestoreFile { private get; init; } = static (destination, backup) =>
+    internal Action<string, string, string?> RestoreFile { private get; init; } = static (source, destination, backup) =>
     {
-        if (backup != null)
-        {
-            File.Move(backup, destination, overwrite: true);
-            return;
-        }
-
         var published = new FileInfo(destination);
         if (published.Exists || published.LinkTarget != null)
-            published.Delete();
+            File.Move(destination, source);
+
+        if (backup != null)
+            File.Move(backup, destination, overwrite: true);
     };
 
-    private bool TryRestore(string destination, string? backup)
+    private bool TryRestore(string source, string destination, string? backup)
     {
         try
         {
-            RestoreFile(destination, backup);
+            RestoreFile(source, destination, backup);
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -158,6 +173,12 @@ internal sealed class StagedOutputFile : IDisposable
             Trace.TraceWarning("Failed to restore output {0}: {1}", destination, ex.Message);
             return false;
         }
+    }
+
+    private IOException KeepOutput(Exception failure, string location)
+    {
+        _keepDirectory = true;
+        return new IOException($"The output could not be published and is kept in '{location}'. {failure.Message}", failure);
     }
 
     public void Dispose()

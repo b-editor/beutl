@@ -163,7 +163,7 @@ public class StagedOutputFileTests
             var rolledBack = new List<string>();
             using var output = new StagedOutputFile(Path.Combine(root, "frame.png"))
             {
-                RestoreFile = (destination, _) => rolledBack.Add(Path.GetFileName(destination))
+                RestoreFile = (_, destination, _) => rolledBack.Add(Path.GetFileName(destination))
             };
             string[] files = [StagedFile(output, "frame_0.png", "new 0"), StagedFile(output, "frame_1.png", "new 1")];
 
@@ -186,7 +186,7 @@ public class StagedOutputFileTests
             IOException failure;
             using (var output = new StagedOutputFile(Path.Combine(root, "frame.png"))
             {
-                RestoreFile = (_, _) => throw new IOException("in use")
+                RestoreFile = (_, _, _) => throw new IOException("in use")
             })
             {
                 string[] files = [StagedFile(output, "frame_0.png", "new 0"), StagedFile(output, "frame_1.png", "new 1")];
@@ -200,6 +200,72 @@ public class StagedOutputFileTests
             {
                 Assert.That(failure.Message, Does.Contain(Path.Combine(root, "frame_0.png")));
                 Assert.That(failure.Message, Does.Contain(Path.GetDirectoryName(kept)));
+            });
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    // On Windows a player that holds the previous output open stops the rename; a folder in its place stops it here.
+    [Test]
+    public void An_export_that_cannot_be_published_stays_where_the_failure_says()
+    {
+        string root = Directory.CreateTempSubdirectory("beutl-staged-output-").FullName;
+        string destination = Path.Combine(root, "out.mp4");
+        try
+        {
+            Directory.CreateDirectory(destination);
+            IOException failure;
+            string kept;
+            using (var output = new StagedOutputFile(destination) { KeepsUnpublishedOutput = true })
+            {
+                kept = output.TemporaryPath;
+                File.WriteAllText(kept, "complete");
+
+                failure = Assert.Throws<IOException>(() => output.Commit(CancellationToken.None))!;
+            }
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(File.ReadAllText(kept), Is.EqualTo("complete"));
+                Assert.That(failure.Message, Does.Contain(kept));
+                Assert.That(Directory.GetFileSystemEntries(destination), Is.Empty);
+            });
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    // The frames already moved come back, so the kept folder holds the whole sequence and the destination is as before.
+    [Test]
+    public void Frames_that_cannot_be_published_stay_together_where_the_failure_says()
+    {
+        string root = Directory.CreateTempSubdirectory("beutl-staged-output-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(root, "frame_0.png"), "old");
+            Directory.CreateDirectory(Path.Combine(root, "frame_1.png"));
+            IOException failure;
+            string staging;
+            using (var output = new StagedOutputFile(Path.Combine(root, "frame.png")) { KeepsUnpublishedOutput = true })
+            {
+                staging = Path.GetDirectoryName(output.TemporaryPath)!;
+                string[] files =
+                [
+                    StagedFile(output, "frame_0.png", "new 0"),
+                    StagedFile(output, "frame_1.png", "new 1"),
+                    StagedFile(output, "frame_2.png", "new 2")
+                ];
+
+                failure = Assert.Throws<IOException>(() => output.Commit(files, CancellationToken.None))!;
+            }
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(failure.Message, Does.Contain(staging));
+                Assert.That(Directory.GetFileSystemEntries(staging).Select(Path.GetFileName).Order(),
+                    Is.EqualTo(new[] { "frame_0.png", "frame_1.png", "frame_2.png" }));
+                Assert.That(File.ReadAllText(Path.Combine(staging, "frame_0.png")), Is.EqualTo("new 0"));
+                Assert.That(File.ReadAllText(Path.Combine(root, "frame_0.png")), Is.EqualTo("old"));
+                Assert.That(File.Exists(Path.Combine(root, "frame_2.png")), Is.False);
             });
         }
         finally { Directory.Delete(root, true); }
