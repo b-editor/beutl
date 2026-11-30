@@ -231,6 +231,34 @@ public sealed class ProjectAssetTests
         Assert.That(missing.Unused.Single(item => item.Path == unused).CanApply(ProjectAssetAction.Quarantine), Is.False);
     }
 
+    // Another loaded project can use this project's files, such as a clip pasted from it, and the file browser already
+    // refuses to delete them for that (#4910).
+    [AvaloniaTest]
+    public async Task Cleanup_protects_files_another_loaded_project_uses()
+    {
+        (Project owner, _, _) = await TestShell.OpenNewSceneAsync("Assets owner");
+        string resources = new ProjectAssetPaths(owner).Resources;
+        string used = MakeImage(Path.Combine(resources, "used-elsewhere.png"), SKColors.Red);
+        string history = MakeImage(Path.Combine(resources, "undo-elsewhere.png"), SKColors.Blue);
+        string unused = MakeImage(Path.Combine(resources, "unused.png"), SKColors.Green);
+        (_, Scene otherScene, EditViewModel otherEditor) = await TestShell.OpenNewSceneAsync("Assets other", reset: false);
+        Assert.That(TestShell.Project.CurrentProject.Value, Is.Not.SameAs(owner));
+        AddImage(otherScene, used);
+        AddImage(otherScene, history);
+        otherEditor.HistoryManager.Commit();
+        otherScene.Children.RemoveAt(otherScene.Children.Count - 1);
+        otherEditor.HistoryManager.Commit();
+
+        ProjectAssetPreview preview = await TestShell.Editor.WorkspaceFor(owner).ProjectAssets!
+            .PreviewAsync(owner, CancellationToken.None);
+
+        Assert.That(preview.Unused.Select(item => (item.Path, item.Issue)), Is.EquivalentTo(new[]
+        {
+            (history, (ProjectAssetIssue?)ProjectAssetIssue.EditHistory),
+            (unused, null),
+        }));
+    }
+
     [AvaloniaTest]
     public async Task Cleanup_protects_the_target_of_a_saved_reference_through_an_external_link()
     {
