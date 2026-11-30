@@ -17,8 +17,7 @@ using Reactive.Bindings;
 namespace Beutl.Services;
 
 public sealed partial class EditorService
-    : Beutl.Editor.Components.OutputTab.IOutputRunHost,
-        Beutl.Editor.Services.IEditorFileUsage,
+    : Beutl.Editor.Services.IEditorFileUsage,
         IProjectFileWriteAdmissionHost
 {
     public bool IsFileInUse(string path, bool isDirectory) => IsAnyFileInUse([(path, isDirectory)]);
@@ -144,13 +143,13 @@ public sealed partial class EditorService
         foreach (EditorTabItem item in _tabItems)
         {
             if (ReferenceEquals(item.Context.Value, context))
-                return ActiveWorkspace.Value.Admission;
+                return ActiveWorkspace.Value;
         }
 
         foreach (EditorWorkspace workspace in Workspaces)
         {
             if (workspace.InactiveTabs is { } tabs && tabs.Items.Any(item => ReferenceEquals(item.Context.Value, context)))
-                return workspace.Admission;
+                return workspace;
         }
 
         return null;
@@ -175,23 +174,13 @@ public sealed partial class EditorService
     { get; }
 
     // The version control tracking the active project.
-    internal IProjectVersionControlCoordinator? ProjectVersionControlCoordinator
-    {
-        get => ActiveWorkspace.Value.VersionControl;
-        set => ActiveWorkspace.Value.VersionControl = value;
-    }
+    internal IProjectVersionControlCoordinator? ProjectVersionControlCoordinator => ActiveWorkspace.Value.VersionControl;
 
     // The fonts a scene editor forks: the fork of its project's session while the project is loaded, else the host's.
     internal Func<Project?, Beutl.Media.FontManager>? ProjectFonts { get; set; }
 
     internal IProjectVersionControlSession? ProjectVersionControlSession
         => ProjectVersionControlCoordinator as IProjectVersionControlSession;
-
-    internal void PublishProjectVersionControlService(
-        IProjectVersionControlService? service)
-    {
-        ActiveWorkspace.Value.PublishProjectVersionControlService(service);
-    }
 
     internal static ValueTask<bool> SaveEditorInReservedWorkspaceAsync(ISavableEditorContext editor)
         => editor is EditViewModel sceneEditor ? sceneEditor.SaveInReservedWorkspaceAsync() : editor.SaveAsync();

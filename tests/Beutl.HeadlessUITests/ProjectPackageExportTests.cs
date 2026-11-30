@@ -96,7 +96,7 @@ public class ProjectPackageExportTests
         var progress = new InlineProgress(value =>
         {
             if (value.Progress != 0.1) return;
-            using IDisposable? mutation = TestShell.Editor.TryBeginWorktreeMutation();
+            using IDisposable? mutation = TestShell.Editor.ActiveWorkspace.Value.TryBeginWorktreeMutation();
             mutationRefused = mutation is null;
             close = TestShell.Project.CloseProjectAsync();
             closeWaited = !close.IsCompleted;

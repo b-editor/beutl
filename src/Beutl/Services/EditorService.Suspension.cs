@@ -83,9 +83,6 @@ public partial class EditorService
     private bool IsTrackedByTab(IEditorContext context)
         => TabItems.Concat(InactiveTabItems).Any(item => ReferenceEquals(item.Context.Value, context));
 
-    // Resolves once no open editor has an edit session, so a transition waits for the user's gesture to end.
-    internal Task WaitForEditSessionsAsync() => WaitForEditSessionsAsync(TabItems.ToArray());
-
     internal static async Task WaitForEditSessionsAsync(IEnumerable<EditorTabItem> tabItems)
     {
         Task[] waits = [.. tabItems

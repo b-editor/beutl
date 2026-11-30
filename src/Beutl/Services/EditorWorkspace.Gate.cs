@@ -265,6 +265,12 @@ internal sealed partial class EditorWorkspace
         return TryAdmitProjectFileWrite();
     }
 
+    IProjectFileWriteLease? IProjectFileWriteAdmission.TryBeginProjectFileWrite() => TryBeginProjectFileWrite();
+
+    ValueTask<IProjectFileWriteLease> IProjectFileWriteAdmission.BeginProjectFileWriteAsync(
+        CancellationToken cancellationToken)
+        => BeginProjectFileWriteAsync(cancellationToken);
+
     // Clipboard edits can wait behind auto-save, but must not enter a replacement worktree.
     internal async ValueTask<IProjectFileWriteLease?> TryBeginProjectFileWriteAsync(CancellationToken cancellationToken)
     {

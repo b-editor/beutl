@@ -14,7 +14,7 @@ namespace Beutl.Services;
 // version control tracking it. An editor service keeps one workspace per project file, so a session's editor state
 // is keyed by the editor service and the project's file, and it outlives a version-control operation that closes and
 // reopens the project. Work on one project neither waits for, suspends nor covers the editors of another.
-internal sealed partial class EditorWorkspace : IOutputOperationLeaseProvider
+internal sealed partial class EditorWorkspace : IOutputOperationLeaseProvider, IProjectFileWriteAdmission
 {
     private readonly ILogger _logger = Log.CreateLogger<EditorWorkspace>();
     private readonly ReactivePropertySlim<IProjectVersionControlService?> _projectVersionControlService = new();
@@ -34,7 +34,6 @@ internal sealed partial class EditorWorkspace : IOutputOperationLeaseProvider
                 Owner.ScheduleWorkspaceRelease();
         });
         ProjectVersionControlService = _projectVersionControlService.ToReadOnlyReactivePropertySlim();
-        Admission = new ProjectFileWriteAdmission(this);
     }
 
     internal EditorService Owner { get; }
@@ -42,8 +41,6 @@ internal sealed partial class EditorWorkspace : IOutputOperationLeaseProvider
     // The project file the workspace belongs to; null for the editor service's own workspace, which holds the work
     // that concerns no loaded project, such as creating one.
     internal string? ProjectFile { get; }
-
-    internal IProjectFileWriteAdmission Admission { get; }
 
     // The work running for the project's session: outputs, reservations, slow lifecycle work, auto-saves, version
     // control, AI generations, agents and playback each hold a lease while they run.
