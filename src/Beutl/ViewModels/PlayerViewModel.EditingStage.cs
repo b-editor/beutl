@@ -45,7 +45,7 @@ public partial class PlayerViewModel
         EngineObject? graph = null;
         for (IHierarchical? parent = effect.FindHierarchicalParent<GraphModel>(); parent is not null; parent = parent.HierarchicalParent)
         {
-            if (parent is GraphModel { HierarchicalParent: EngineObject owner } && owner is NodeGraphFilterEffect or NodeGraphDrawable)
+            if (parent is GraphModel { HierarchicalParent: EngineObject owner } && owner is INodeGraphHost)
                 graph = owner;
         }
         return graph;

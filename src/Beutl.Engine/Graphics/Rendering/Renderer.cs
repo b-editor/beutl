@@ -798,9 +798,8 @@ public class Renderer : IRenderer
             contents = transform.Children;
             localMatrix = transform.Transform;
         }
-        else if (allowDirectContent)
+        else if (allowDirectContent && drawn.Node.Drawable?.Resource is { RecordsContentInParentSpace: true })
         {
-            // A graph drawable records its output directly in its parent's coordinates.
             contents = drawn.Node.Children;
             localMatrix = Matrix.Identity;
         }
