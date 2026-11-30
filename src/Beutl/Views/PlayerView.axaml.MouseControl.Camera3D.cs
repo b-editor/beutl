@@ -287,6 +287,12 @@ public partial class PlayerView
 
             if (_leftPressed && _selectedObject != null && _camera != null)
             {
+                if (View.RefusesEdit(_scene3D))
+                {
+                    e.Handled = true;
+                    return;
+                }
+
                 var cameraPosition = _camera.Position.Evaluate(CompositionContext);
                 var cameraTarget = _camera.Target.Evaluate(CompositionContext);
                 var forward = Vector3.Normalize(cameraTarget - cameraPosition);
@@ -323,6 +329,12 @@ public partial class PlayerView
             }
             else if (_rightPressed && _camera != null)
             {
+                if (View.RefusesEdit(_scene3D))
+                {
+                    e.Handled = true;
+                    return;
+                }
+
                 OrbitCamera(_camera, delta);
 
                 _lastPosition = position;
@@ -513,6 +525,12 @@ public partial class PlayerView
                 if (_camera == null) return;
             }
 
+            if (View.RefusesEdit(_scene3D))
+            {
+                e.Handled = true;
+                return;
+            }
+
             var posKeyFrame = FindKeyFramePairOrNull(_camera.Position);
             var targetKeyFrame = FindKeyFramePairOrNull(_camera.Target);
 
@@ -545,6 +563,13 @@ public partial class PlayerView
 
             if (!_rightPressed || _camera == null)
                 return;
+
+            // Only the keys ProcessMovement moves the camera with are edits.
+            if (e.Key is Key.W or Key.S or Key.A or Key.D or Key.E or Key.Q && View.RefusesEdit(_scene3D))
+            {
+                e.Handled = true;
+                return;
+            }
 
             _pressedKeys.Add(e.Key);
             StartMovementTimer();

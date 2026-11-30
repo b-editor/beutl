@@ -93,10 +93,17 @@ public sealed partial class EditViewModel : IMediaRepairHost
                 _missingMediaWarningDismissed = true;
                 DismissMissingMediaNotification();
             },
-            Actions: [new(MissingMediaStrings.OpenRepairTool, () => _ = OpenMissingMediaAsync(), DismissOnInvoke: false)])
+            Actions: [new(MissingMediaStrings.OpenRepairTool, () => _ = ShowMissingMediaAsync(), DismissOnInvoke: false)])
         {
             CancellationToken = _missingMediaNotification.Token
         });
+    }
+
+    // The warning outlives a switch to another project, whose tabs must not get a second editor for this scene.
+    private async Task ShowMissingMediaAsync()
+    {
+        if (_disposed || !await EditorService.ShowTabItemAsync(Scene)) return;
+        await OpenMissingMediaAsync();
     }
 
     internal void DismissMissingMediaNotification()

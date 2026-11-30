@@ -5,6 +5,7 @@ using Beutl.AgentToolkit.Workspace;
 using Beutl.Editor;
 using Beutl.Editor.VersionControl;
 using Beutl.Graphics.Rendering;
+using Beutl.IO;
 using Beutl.Language;
 using Beutl.Logging;
 using Beutl.Media.Decoding;
@@ -79,6 +80,11 @@ internal static class ToolErrorMapper
                 null,
                 "Retry after the conflicting workspace operation completes."),
             RenderingUnavailableException ex => new ToolError(ex.Code, ex.Message),
+            StagedOutputFile.UnpublishedOutputException ex => new ToolError(
+                ErrorCode.OutputNotPublished,
+                $"The export finished, but it could not be written to its destination; the output is kept in '{ex.KeptPath}'.",
+                ex.KeptPath,
+                "Close any app that has the destination open, then move the kept output there or export again."),
             CodecUnavailableException ex => new ToolError(ex.Code, ex.Message),
             UnsupportedMediaException ex => new ToolError(ErrorCode.MediaUnsupported, ex.Message, ex.FileName),
             FileNotFoundException ex => new ToolError(ErrorCode.MediaNotFound, ex.Message, ex.FileName),
