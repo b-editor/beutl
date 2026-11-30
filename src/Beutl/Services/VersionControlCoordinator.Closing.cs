@@ -10,7 +10,9 @@ internal partial class VersionControlCoordinator
         ProjectService.ProjectCloseContext closeContext,
         CancellationToken cancellationToken)
     {
-        return RunOnUiThreadAsync(() => PrepareProjectClosingCoreAsync(closeContext, cancellationToken));
+        return RunOnUiThreadAsync(
+            () => PrepareProjectClosingCoreAsync(closeContext, cancellationToken),
+            () => TracksSession(closeContext.Session));
     }
 
     // From here until the close completes or is aborted, no operation can start: the one running is
@@ -239,7 +241,7 @@ internal partial class VersionControlCoordinator
                 closeContext.CloseIntent,
                 allowCloseSnapshot: !close.SnapshotDeclined,
                 cancellationToken);
-        });
+        }, () => TracksSession(closeContext.Session));
     }
 
     private async Task NotifyClosingCoreAsync(
