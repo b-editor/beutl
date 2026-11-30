@@ -402,19 +402,12 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
             json["AgentThreadId"] = draftKey ?? AgentDraftStore.DefaultDraftKey;
         if (id.HasValue && draftKey is not null && draftKey != AgentDraftStore.DefaultDraftKey)
             json["AgentNewThreadDraftKey"] = draftKey;
-        else
-            json.Remove("AgentNewThreadDraftKey");
-        json.Remove("AgentCollapsedWork");
         if (_expandedWork.Count > 0)
         {
             var sections = new JsonArray();
             foreach (var (threadId, turnId, segment) in _expandedWork)
                 sections.Add(new JsonObject { ["ThreadId"] = threadId, ["TurnId"] = turnId, ["Segment"] = segment });
             json["AgentExpandedWork"] = sections;
-        }
-        else
-        {
-            json.Remove("AgentExpandedWork");
         }
     }
 

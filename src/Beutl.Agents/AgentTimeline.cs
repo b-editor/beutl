@@ -23,7 +23,7 @@ public sealed record AgentThreadMetadata(
     public bool IsUnread => LastActivityAt is { } activity && (LastReadAt is null || activity > LastReadAt);
 }
 
-public sealed record AgentThreadSearchHit(AgentThreadMetadata Thread, string? MatchSnippet);
+public sealed record AgentThreadSearchHit(AgentThreadMetadata Thread, string MatchSnippet);
 
 public sealed record AgentContextUsage(
     long? UsedTokens = null, long? ContextWindowTokens = null,

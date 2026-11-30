@@ -552,7 +552,7 @@ public sealed class AgentTabPhase1Tests
 
         await workspace.ThreadSessions.DisposeAsync();
         var reloaded = new AgentDraftStore(workspace.Root);
-        Assert.That((await reloaded.LoadAsync(workspace.ProjectPath, null)).Draft!.Prompt,
+        Assert.That((await reloaded.LoadByKeyAsync(workspace.ProjectPath, AgentDraftStore.DefaultDraftKey)).Draft!.Prompt,
             Is.EqualTo("Draft typed just before quitting"));
     }
 
@@ -625,7 +625,7 @@ public sealed class AgentTabPhase1Tests
 
         await workspace.ThreadSessions.DisposeAsync();
         var reloaded = new AgentDraftStore(workspace.Root);
-        Assert.That((await reloaded.LoadAsync(workspace.ProjectPath, threadId)).Draft!.Prompt,
+        Assert.That((await reloaded.LoadByKeyAsync(workspace.ProjectPath, AgentDraftStore.Key(threadId))).Draft!.Prompt,
             Is.EqualTo("Reply refined in tab 2"));
     }
 

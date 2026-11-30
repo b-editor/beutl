@@ -31,13 +31,9 @@ internal interface IAgentWorkspaceHost
 
     Task<AgentTurnSummary> RunTurnAsync(
         IEditorContext editor, string projectPath, AgentProviderDescriptor provider, AgentTurnRequest request,
-        bool includeSceneContext, IReadOnlyList<AgentAttachedFile> attachments, IReadOnlyList<AgentContextMention>? mentions,
-        AgentTurnCallbacks callbacks,
-        CancellationToken cancellationToken);
+        AgentTurnCallbacks callbacks, CancellationToken cancellationToken);
 
-    Task<bool> SteerTurnAsync(
-        IEditorContext editor, string projectPath, AgentTurnRequest request, bool includeSceneContext,
-        IReadOnlyList<AgentAttachedFile> attachments, IReadOnlyList<AgentContextMention>? mentions, CancellationToken cancellationToken);
+    Task<bool> SteerTurnAsync(IEditorContext editor, string projectPath, AgentTurnRequest request, CancellationToken cancellationToken);
 
     Task<AgentThreadMetadata> CompactContextAsync(
         string projectPath, Guid threadId, AgentProviderDescriptor provider, AgentTurnCallbacks callbacks, CancellationToken cancellationToken)
