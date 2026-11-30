@@ -487,6 +487,61 @@ public class ProjectSessionActivationTests
         }
     }
 
+    // Two loaded projects that contain one scene file each hold a copy of it, so closing the one that did not edit it
+    // must not write its older copy over the other's save (#4878).
+    [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Closing_a_project_does_not_write_its_unedited_copy_of_a_shared_scene(bool closeActive)
+    {
+        await TestReset.ResetShellAsync();
+        try
+        {
+            string owner = await CreateClosedProjectAsync("shared-owner");
+            string sharer = await CreateClosedProjectAsync("shared-sharer");
+            await TestShell.Project.OpenProject(owner);
+            HeadlessTestHelpers.Settle();
+            Scene shared = TestShell.Project.CurrentProject.Value!.Items.OfType<Scene>().Single();
+            Uri sceneUri = shared.Uri!;
+            MediaTime original = shared.Duration.Value;
+            await TestShell.Project.OpenProject(sharer);
+            HeadlessTestHelpers.Settle();
+            Project sharerProject = TestShell.Project.CurrentProject.Value!;
+            // File > Open adds the scene to the active project, which reads a copy of its own.
+            TestShell.MainViewModel.MenuBar.OpenFileCore(sceneUri.LocalPath);
+            HeadlessTestHelpers.Settle();
+            Assert.That(sharerProject.Items.OfType<Scene>().Count(), Is.EqualTo(2));
+
+            await TestShell.Project.OpenProject(owner);
+            HeadlessTestHelpers.Settle();
+            Assert.That(TestShell.Editor.TryGetTabItem(shared, out EditorTabItem? tab), Is.True);
+            var editor = (EditViewModel)tab!.Context.Value;
+            shared.Duration.Value = original + MediaTime.FromSeconds(17);
+            editor.HistoryManager.Commit();
+            Assert.That(await editor.SaveAsync(), Is.True);
+            if (closeActive)
+            {
+                await TestShell.Project.OpenProject(sharer);
+                HeadlessTestHelpers.Settle();
+            }
+
+            Assert.That(await TestShell.Project.TryCloseProjectAsync(
+                sharerProject, ProjectService.ProjectCloseIntent.SaveChanges), Is.True);
+            HeadlessTestHelpers.Settle();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(Registry.Sessions.Select(s => s.Project), Does.Not.Contain(sharerProject));
+                Assert.That(CoreSerializer.RestoreFromUri<Scene>(sceneUri).Duration.Value,
+                    Is.EqualTo(original + MediaTime.FromSeconds(17)), "The other project's save is still on disk.");
+            });
+        }
+        finally
+        {
+            await TestReset.ResetShellAsync();
+        }
+    }
+
     [AvaloniaTest]
     public async Task Creating_a_project_keeps_the_previous_one_loaded()
     {
