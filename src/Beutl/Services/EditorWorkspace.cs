@@ -28,7 +28,7 @@ internal sealed partial class EditorWorkspace : IOutputOperationLeaseProvider
             : null;
         LifecycleActivity = _lifecycleActivity.ToReadOnlyReactivePropertySlim();
         // The last lease on an unloaded project's work can be what kept its workspace.
-        Activity = new SessionActivityTracker(owner.TimeProvider, () =>
+        Activity = new SessionActivityTracker(idle: () =>
         {
             if (Project.Value is null)
                 Owner.ScheduleWorkspaceRelease();
@@ -113,30 +113,8 @@ internal sealed partial class EditorWorkspace : IOutputOperationLeaseProvider
     }
 
     // Nothing holds the workspace, so the editor service can let it go once its project is unloaded.
-    internal bool IsIdle
-    {
-        get
-        {
-            if (InactiveTabs is not null || VersionControl is not null || HasRunningOutputs || Activity.HasActiveLeases)
-                return false;
-
-            lock (_workspaceOperationSync)
-            {
-                if (_worktreeMutationActive
-                    || _activeOutputOperations != 0
-                    || _activeProjectFileWrites != 0
-                    || _activeEditorFileOpens != 0)
-                {
-                    return false;
-                }
-            }
-
-            lock (_lifecycleActivitySync)
-            {
-                return _lifecycleActivities.Count == 0;
-            }
-        }
-    }
+    // Every reservation, lifecycle activity and running output holds a lease; one added without a lease belongs here.
+    internal bool IsIdle => InactiveTabs is null && VersionControl is null && !Activity.HasActiveLeases;
 
     /// <summary>
     /// Disables the editors of this project until the returned handle is disposed; the editors of other projects
