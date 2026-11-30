@@ -206,7 +206,7 @@ public class TimelineEditModeThumbnailPreviewTests
         WaveformChunk? observedChunk = null;
         WaveformChunk? previewChunk = null;
         int probeIndex = -1;
-        waveformClip.WaveformChunkReady += ObserveWaveform;
+        waveformClip.WaveformBatchReady += ObserveWaveform;
         try
         {
             using var view = new TimelineViewScope(dragged, width: 1400);
@@ -282,13 +282,16 @@ public class TimelineEditModeThumbnailPreviewTests
         {
             timeline.IsRollMode.Value = false;
             timeline.IsSlideMode.Value = false;
-            waveformClip.WaveformChunkReady -= ObserveWaveform;
+            waveformClip.WaveformBatchReady -= ObserveWaveform;
         }
 
-        void ObserveWaveform(WaveformChunk chunk)
+        void ObserveWaveform(IReadOnlyList<WaveformChunk> batch)
         {
-            if (chunk.Index == probeIndex)
-                observedChunk = chunk;
+            foreach (WaveformChunk chunk in batch)
+            {
+                if (chunk.Index == probeIndex)
+                    observedChunk = chunk;
+            }
         }
     }
 
@@ -503,7 +506,7 @@ public class TimelineEditModeThumbnailPreviewTests
         bool endChunkReady = false;
         string captureName = animatedGain ? "slip-gain" : "slip";
         if (animatedGain)
-            clip.WaveformChunkReady += ObserveWaveform;
+            clip.WaveformBatchReady += ObserveWaveform;
         try
         {
             using var view = new TimelineViewScope(clip, width: 1200);
@@ -572,16 +575,19 @@ public class TimelineEditModeThumbnailPreviewTests
         }
         finally
         {
-            clip.WaveformChunkReady -= ObserveWaveform;
+            clip.WaveformBatchReady -= ObserveWaveform;
             clip.Timeline.IsSlipMode.Value = false;
         }
 
-        void ObserveWaveform(WaveformChunk chunk)
+        void ObserveWaveform(IReadOnlyList<WaveformChunk> batch)
         {
-            if (chunk.Index == clip.WaveformChunkCount.Value / 4)
-                observedPeak = chunk.MaxValue;
-            if (chunk.Index == clip.WaveformChunkCount.Value - 1)
-                endChunkReady = true;
+            foreach (WaveformChunk chunk in batch)
+            {
+                if (chunk.Index == clip.WaveformChunkCount.Value / 4)
+                    observedPeak = chunk.MaxValue;
+                if (chunk.Index == clip.WaveformChunkCount.Value - 1)
+                    endChunkReady = true;
+            }
         }
     }
 
@@ -618,7 +624,7 @@ public class TimelineEditModeThumbnailPreviewTests
                 });
                 bool waveformArrived = false;
                 bool endChunkReady = false;
-                clip.WaveformChunkReady += ObserveWaveform;
+                clip.WaveformBatchReady += ObserveWaveform;
                 try
                 {
                     TimeSpan timeout = TimeSpan.FromSeconds(10);
@@ -643,14 +649,17 @@ public class TimelineEditModeThumbnailPreviewTests
                 }
                 finally
                 {
-                    clip.WaveformChunkReady -= ObserveWaveform;
+                    clip.WaveformBatchReady -= ObserveWaveform;
                 }
 
-                void ObserveWaveform(WaveformChunk chunk)
+                void ObserveWaveform(IReadOnlyList<WaveformChunk> batch)
                 {
-                    waveformArrived = true;
-                    if (chunk.Index == clip.WaveformChunkCount.Value - 1)
-                        endChunkReady = true;
+                    foreach (WaveformChunk chunk in batch)
+                    {
+                        waveformArrived = true;
+                        if (chunk.Index == clip.WaveformChunkCount.Value - 1)
+                            endChunkReady = true;
+                    }
                 }
             });
 

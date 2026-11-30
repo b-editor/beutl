@@ -39,13 +39,6 @@ public sealed partial class ThumbnailStripControl : Control
 
     private bool HasCustomLayout => IsPreviewActive || !double.IsNaN(ContentWidth) || ContentOffsetX != 0;
 
-    public void SetThumbnail(int index, WriteableBitmap? thumbnail)
-    {
-        _thumbnails.Set(index, thumbnail, IsPreviewActive);
-
-        InvalidateVisual();
-    }
-
     internal void SetThumbnails(IReadOnlyList<(int Index, WriteableBitmap? Thumbnail)> thumbnails)
     {
         foreach (var (index, thumbnail) in thumbnails)
