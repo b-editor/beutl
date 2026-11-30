@@ -61,6 +61,7 @@ public class TerminalTabLifecycleTests
             await HeadlessTestHelpers.WaitUntilAsync(
                 () => firstTerminal.HasActiveSession, TimeSpan.FromSeconds(5), "the terminal shell did not start");
             int pid = firstTerminal.Pty!.ChildPid;
+            Assert.That(ToolWork(editor), Is.EqualTo(1), "The running shell keeps the project loaded.");
 
             editor.DockHost.Factory.SetActiveDockable(otherDockable);
             HeadlessTestHelpers.Render();
@@ -91,6 +92,7 @@ public class TerminalTabLifecycleTests
             await HeadlessTestHelpers.WaitUntilAsync(() => terminalContext.TerminalTitle.Value == "finished");
             firstTerminal.SendInput("\r");
             await HeadlessTestHelpers.WaitUntilAsync(() => terminalContext.IsProcessExited.Value);
+            Assert.That(ToolWork(editor), Is.Zero, "An exited shell does not.");
 
             editor.DockHost.Factory.SetActiveDockable(terminalDockable);
             HeadlessTestHelpers.Render();
@@ -100,6 +102,7 @@ public class TerminalTabLifecycleTests
             await HeadlessTestHelpers.WaitUntilAsync(() => firstTerminal.HasActiveSession);
             Assert.That(firstTerminal.Pty!.ChildPid, Is.Not.EqualTo(pid));
             Assert.That(terminalContext.IsProcessExited.Value, Is.False);
+            Assert.That(ToolWork(editor), Is.EqualTo(1));
         }
         finally
         {
@@ -109,7 +112,11 @@ public class TerminalTabLifecycleTests
         }
 
         Assert.That(firstTerminal.HasPty, Is.False);
+        Assert.That(ToolWork(editor), Is.Zero, "Closing the tab ends its lease.");
     }
+
+    private static int ToolWork(EditViewModel editor)
+        => editor.Workspace.Activity.CountOf(Beutl.Services.SessionActivityKind.ToolWork);
 
     [AvaloniaTest]
     public async Task FailedLaunch_CanRestartInTheSceneDirectory()

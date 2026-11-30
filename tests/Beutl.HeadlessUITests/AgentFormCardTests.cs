@@ -3,7 +3,10 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
+using Avalonia.Input;
+using Avalonia.Input.Raw;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
@@ -370,6 +373,77 @@ public sealed class AgentFormCardTests
             Assert.That(AgentFormAnswers.TryParseDuration("-2s", rate, out _), Is.False);
             Assert.That(AgentFormAnswers.TryParseDuration("@intro", rate, out _), Is.False);
         });
+    }
+
+    [AvaloniaTest]
+    public async Task Escape_and_shift_tab_in_a_field_stay_with_the_form()
+    {
+        await using var workspace = new AgentTabTestWorkspace { DefaultPermissionMode = AgentPermissionMode.Supervised };
+        var surface = new AgentUiSurface("names", "Names", new AgentUiFormNode(
+        [
+            new AgentUiTextField("title", "Title"),
+            new AgentUiTextField("subtitle", "Subtitle")
+        ]));
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        workspace.Bridge.Script = async (request, ct) =>
+        {
+            if (request.Text != "Ask me")
+                return;
+            EmitPresentUi(workspace, request, surface, "names-call");
+            await release.Task.WaitAsync(ct);
+        };
+
+        using var vm = workspace.CreateWorkspace(workspace.Editor);
+        await vm.InitializeAsync();
+        vm.Prompt = "Ask me";
+        Task run = vm.SendAsync();
+        await HeadlessTestHelpers.WaitUntilAsync(() => vm.IsRunning && vm.DisplayTimeline.OfType<AgentSurfaceItem>().Any());
+
+        using var theme = AgentTabViewTests.UseDockTheme(ThemeVariant.Dark);
+        var view = new AgentTabView { DataContext = vm };
+        Window window = AgentTabViewTests.CreateDockWindow(view, ThemeVariant.Dark, 420, 720);
+        try
+        {
+            window.Show();
+            AgentFormCard card = await WaitForFormAsync(view);
+            TextBox title = card.Editor<AgentFormTextEditor>("title").Box;
+            TextBox subtitle = card.Editor<AgentFormTextEditor>("subtitle").Box;
+
+            // A running turn: Escape in the field must not arm the stop shortcut.
+            subtitle.Focus();
+            Press(window, PhysicalKey.Escape);
+            Assert.That(vm.ShowEscapeStopHint, Is.False);
+            Assert.That(vm.IsRunning, Is.True);
+
+            release.SetResult();
+            await run.WaitAsync(TimeSpan.FromSeconds(10));
+            HeadlessTestHelpers.Render(2);
+            subtitle.Focus();
+            Press(window, PhysicalKey.Tab, RawInputModifiers.Shift);
+            Assert.That(title.IsKeyboardFocusWithin, Is.True);
+            // The next presses walk focus back out of the card, and none of them may change the permission mode either.
+            Press(window, PhysicalKey.Tab, RawInputModifiers.Shift);
+            Press(window, PhysicalKey.Tab, RawInputModifiers.Shift);
+            HeadlessCapture.SaveIfRequested(view, "agent-card-keys", "after-three-shift-tabs");
+            Assert.That(vm.SelectedPermissionMode.Mode, Is.EqualTo(AgentPermissionMode.Supervised));
+
+            // In the composer, Shift+Tab still cycles the permission mode.
+            view.FocusComposer();
+            Press(window, PhysicalKey.Tab, RawInputModifiers.Shift);
+            await HeadlessTestHelpers.WaitUntilAsync(() => vm.SelectedPermissionMode.Mode == AgentPermissionMode.AutoAcceptEdits);
+        }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    private static void Press(Window window, PhysicalKey key, RawInputModifiers modifiers = RawInputModifiers.None)
+    {
+        window.KeyPressQwerty(key, modifiers);
+        window.KeyReleaseQwerty(key, modifiers);
+        HeadlessTestHelpers.Render(2);
     }
 
     private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

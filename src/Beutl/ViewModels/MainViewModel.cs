@@ -92,6 +92,9 @@ public sealed partial class MainViewModel : BasePageViewModel
         _projectService = new ProjectService(Configuration.ViewConfig, appServices.GetRequiredService<Beutl.Media.FontManager>(),
             appServices.GetRequiredService<INotificationService>(), _editorService);
         _editorService.ProjectFonts = _projectService.GetFonts;
+        _editorService.ActivateLoadedProject = async project => project.Uri is { IsFile: true } uri
+            && await _projectService.EnsureSessionAsync(uri.LocalPath) is { } session
+            && ReferenceEquals(session.Project, project);
         DecoderRegistry decoders = appServices.GetRequiredService<DecoderRegistry>();
         // Each loaded project has its own asset host and palettes, in its workspace.
         _editorService.ProjectAssetsFactory = workspace => new ProjectAssetCoordinator(_projectService, workspace, decoders);

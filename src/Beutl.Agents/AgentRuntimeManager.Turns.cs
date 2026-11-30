@@ -1,4 +1,6 @@
-﻿using Beutl.Language;
+﻿using System.Diagnostics;
+using Beutl.Language;
+using Microsoft.Extensions.Logging;
 
 namespace Beutl.Agents;
 
@@ -25,7 +27,7 @@ public sealed partial class AgentRuntimeManager
                     var probe = await ProbeProviderAsync(provider, linked.Token).ConfigureAwait(false);
                     if (probe.ExecutablePath is { } executable)
                     {
-                        await OpenSessionAsync(thread, probe, executable, session.ProjectPath, mcpServers, linked.Token).ConfigureAwait(false);
+                        await OpenSessionAsync(session, thread, probe, executable, mcpServers, linked.Token).ConfigureAwait(false);
                         result = await _bridge.CompactContextAsync(threadId, turn.Id, linked.Token).ConfigureAwait(false);
                         await FlushTimelineAsync().ConfigureAwait(false);
                     }
@@ -85,7 +87,7 @@ public sealed partial class AgentRuntimeManager
                 if (probe.ExecutablePath is not { } executable)
                     throw new FileNotFoundException(probe.Error);
 
-                var sessionInfo = await OpenSessionAsync(thread, probe, executable, session.ProjectPath, mcpServers, linked.Token).ConfigureAwait(false);
+                var sessionInfo = await OpenSessionAsync(session, thread, probe, executable, mcpServers, linked.Token).ConfigureAwait(false);
                 if (thread.RestorePreviousMessages || (sessionInfo.IsNewSession && sessionInfo.ExternalSessionId is null))
                     request = request with { PreviousMessages = await ReadPreviousMessagesAsync(projectPath, threadId, linked.Token).ConfigureAwait(false) };
                 var result = await _bridge.RunTurnAsync(request, linked.Token)
@@ -111,12 +113,42 @@ public sealed partial class AgentRuntimeManager
         }, cancellationToken);
     }
 
-    private Task<AgentSessionInfo> OpenSessionAsync(AgentThreadMetadata thread, AgentProviderProbeResult probe, string executable,
-        string projectPath, IReadOnlyList<McpServerSpec> mcpServers, CancellationToken cancellationToken)
-        => _bridge.OpenSessionAsync(new AgentSessionOpenRequest(
-            thread.Id, probe.Provider.Kind, executable, GetWorkingDirectory(projectPath), thread.PermissionMode,
+    private async Task<AgentSessionInfo> OpenSessionAsync(Session session, AgentThreadMetadata thread, AgentProviderProbeResult probe,
+        string executable, IReadOnlyList<McpServerSpec> mcpServers, CancellationToken cancellationToken)
+    {
+        var info = await _bridge.OpenSessionAsync(new AgentSessionOpenRequest(
+            thread.Id, probe.Provider.Kind, executable, GetWorkingDirectory(session.ProjectPath), thread.PermissionMode,
             mcpServers, probe.Provider.Arguments, GetEnvironment(probe), probe.Provider.PermissionModes, thread.Model,
-            thread.ExternalSessionId, thread.ReasoningEffort), cancellationToken);
+            thread.ExternalSessionId, thread.ReasoningEffort), cancellationToken).ConfigureAwait(false);
+        session.ProviderOpen = true;
+        session.LastUsed = Stopwatch.GetTimestamp();
+        await CloseLeastRecentlyUsedSessionsAsync(cancellationToken).ConfigureAwait(false);
+        return info;
+    }
+
+    private async Task CloseLeastRecentlyUsedSessionsAsync(CancellationToken cancellationToken)
+    {
+        var idle = _sessions.Where(pair => pair.Value is { ProviderOpen: true, Active: null })
+            .OrderByDescending(pair => pair.Value.LastUsed).Skip(MaxIdleProviderSessions).ToArray();
+        foreach (var (threadId, session) in idle)
+        {
+            if (!await session.Gate.WaitAsync(0, cancellationToken).ConfigureAwait(false))
+                continue;
+            try
+            {
+                if (session is { ProviderOpen: true, Active: null })
+                    await CloseIdleSessionAsync(session, threadId, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogDebug(ex, "Could not close the idle agent session of thread {ThreadId}.", threadId);
+            }
+            finally
+            {
+                session.Gate.Release();
+            }
+        }
+    }
 
     private async Task<IReadOnlyList<AgentConversationMessage>?> ReadPreviousMessagesAsync(
         string projectPath, Guid threadId, CancellationToken cancellationToken)
