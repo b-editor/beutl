@@ -68,6 +68,11 @@ public partial class PlayerView
                 EndInteraction();
                 return;
             }
+            if (view.RefusesEdit(provider as IHierarchical))
+            {
+                e.Handled = true;
+                return;
+            }
             BtlPoint current = Local(e);
             var position = new BtlPoint(handle.Position.X + current.X - _start.X, handle.Position.Y + current.Y - _start.Y);
             if (position == handle.Position && _drag is null) return;
