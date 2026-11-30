@@ -24,9 +24,6 @@ public partial class NodeGraphView : UserControl
 {
     private readonly CompositeDisposable _disposables = [];
     private readonly Func<PointerWheelEventArgs, bool> _usesGestureAxes;
-    private readonly Func<TopLevel, IDisposable?> _attachNativeInput;
-    private TopLevel? _nativeInputRoot;
-    private IDisposable? _nativeInputRegistration;
     private Point _rightClickedPosition;
     private bool _rangeSelectionPressed;
     private readonly List<(GraphNodeView GraphNode, bool IsSelectedOriginal)> _rangeSelection = [];
@@ -45,7 +42,7 @@ public partial class NodeGraphView : UserControl
     internal NodeGraphView(Func<PointerWheelEventArgs, bool> usesGestureAxes, Func<TopLevel, IDisposable?>? attachNativeInput = null)
     {
         _usesGestureAxes = usesGestureAxes;
-        _attachNativeInput = attachNativeInput ?? NativeScrollInput.Attach;
+        NativeScrollInput.AttachWhileShown(this, attachNativeInput);
         InitializeComponent();
         this.SubscribeDataContextChange<NodeGraphViewModel>(OnDataContextAttached, OnDataContextDetached);
         LayoutUpdated += (_, _) =>
@@ -164,13 +161,6 @@ public partial class NodeGraphView : UserControl
     {
         base.OnAttachedToVisualTree(e);
         GraphNodeRegistry.Changed += OnNodeRegistryChanged;
-        DetachNativeInput();
-        if (TopLevel.GetTopLevel(this) is { } root)
-        {
-            _nativeInputRegistration = _attachNativeInput(root);
-            _nativeInputRoot = root;
-            root.Closed += OnNativeInputRootClosed;
-        }
         _initialMatrix = (DataContext as NodeGraphViewModel)?.Matrix.Value;
         LayoutUpdated += OnLayoutUpdated;
 
@@ -188,18 +178,7 @@ public partial class NodeGraphView : UserControl
     {
         GraphNodeRegistry.Changed -= OnNodeRegistryChanged;
         ClearAddNodeMenu();
-        DetachNativeInput();
         base.OnDetachedFromVisualTree(e);
-    }
-
-    private void OnNativeInputRootClosed(object? sender, EventArgs e) => DetachNativeInput();
-
-    private void DetachNativeInput()
-    {
-        if (_nativeInputRoot != null) _nativeInputRoot.Closed -= OnNativeInputRootClosed;
-        _nativeInputRoot = null;
-        _nativeInputRegistration?.Dispose();
-        _nativeInputRegistration = null;
     }
 
     private void UpdateRangeSelection()

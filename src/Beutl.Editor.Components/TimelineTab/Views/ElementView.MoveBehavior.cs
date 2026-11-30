@@ -134,7 +134,8 @@ public sealed partial class ElementView
                 if (_isSlipDrag)
                 {
                     SnapResult slipSnap = view.SnapTime(pointerFrame, scale, _lastAlt);
-                    MediaTime requestedDelta = GetSlipDelta(view, scale, viewModel.Timeline.FrameRate.Value, slipSnap.Time);
+                    MediaTime requestedDelta = view.GetSnappedDragDelta(
+                        _start.X, slipSnap.Time, scale, _lastAlt, viewModel.Timeline.FrameRate.Value);
                     var slipPlan = ElementSlipService.PlanSlip(_slipMediaTargets, requestedDelta);
                     MediaTime previewDelta = slipPlan?.Delta ?? MediaTime.Zero;
                     double offsetX = -previewDelta.TimeToPixel(scale);
@@ -338,7 +339,7 @@ public sealed partial class ElementView
             float scale = viewModel.Timeline.Options.Value.Scale;
             Rational rate = SceneTimeRangeService.GetFrameRate(viewModel.Scene);
             MediaTime snapTime = view.SnapTime(_lastPosition.X.PixelToTime(scale), scale, _lastAlt).Time;
-            MediaTime delta = GetSlipDelta(view, scale, rate, snapTime);
+            MediaTime delta = view.GetSnappedDragDelta(_start.X, snapTime, scale, _lastAlt, rate);
             MediaTime effectiveDelta = ElementSlipService.PlanSlip(mediaTargets, delta)?.Delta ?? MediaTime.Zero;
             bool applied = false;
             if (delta != MediaTime.Zero && targets.Length > 0)
@@ -356,12 +357,6 @@ public sealed partial class ElementView
                     : null;
                 entry.ViewModel.EndMediaPreview(applied, translatedOffsetX, mapping);
             }
-        }
-
-        private MediaTime GetSlipDelta(ElementView view, float scale, Rational rate, MediaTime snapTime)
-        {
-            MediaTime pressTime = view.SnapTime(_start.X.PixelToTime(scale), scale, _lastAlt).Time;
-            return (snapTime - pressTime).RoundToFrame(rate, MidpointRounding.AwayFromZero);
         }
 
         private void OnBorderPointerReleased(object? sender, PointerReleasedEventArgs e)
