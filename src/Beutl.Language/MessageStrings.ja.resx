@@ -167,6 +167,9 @@
   <data name="RestoreFailedDeserializationError" xml:space="preserve">
     <value>デシリアライズ中に例外が発生したため、復元できませんでした。</value>
   </data>
+  <data name="EffectDoesNothingInside" xml:space="preserve">
+    <value>このエフェクトは「{0}」の中では働きません。使うには「{0}」の外に置いてください。</value>
+  </data>
   <data name="UpgradeRequired" xml:space="preserve">
     <value>引き続き使用するにはアップグレードする必要があります</value>
   </data>

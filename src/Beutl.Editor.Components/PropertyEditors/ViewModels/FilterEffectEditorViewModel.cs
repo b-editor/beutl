@@ -45,6 +45,10 @@ public sealed class FilterEffectEditorViewModel : GroupableEditorViewModel<Filte
             .DisposeWith(Disposables);
 
         (IsPresenter, CurrentTargetName) = PresenterEditorHelper.ObservePresenter<FilterEffect>(Value, Disposables);
+
+        InactiveReason = Value.Select(GetInactiveReason)
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(Disposables);
     }
 
     protected override DataFormat<string>? PasteFormat => BeutlDataFormats.FilterEffect;
@@ -59,6 +63,9 @@ public sealed class FilterEffectEditorViewModel : GroupableEditorViewModel<Filte
     public ReadOnlyReactivePropertySlim<bool> CanSelectEffect { get; }
 
     internal ReadOnlyReactivePropertySlim<bool> CanCompareEffect { get; }
+
+    // Why the effect does nothing where it is placed, or null; the editor marks it with this.
+    public ReadOnlyReactivePropertySlim<string?> InactiveReason { get; }
 
     void ITargetPickerViewModel.SetTarget(CoreObject? target) => SetTarget(target as FilterEffect);
 
@@ -107,4 +114,20 @@ public sealed class FilterEffectEditorViewModel : GroupableEditorViewModel<Filte
     }
 
     protected override IListProperty<FilterEffect> ChildrenOf(FilterEffectGroup group) => group.Children;
+
+    private static string? GetInactiveReason(FilterEffect? effect)
+    {
+        if (effect is not { EvaluatesInput: true }) return null;
+
+        for (IHierarchical? parent = effect.HierarchicalParent; parent is FilterEffect container; parent = container.HierarchicalParent)
+        {
+            if (!container.NestedEffectsCanEvaluateInput)
+            {
+                return string.Format(
+                    MessageStrings.EffectDoesNothingInside, TypeDisplayHelpers.GetLocalizedName(container.GetType()));
+            }
+        }
+
+        return null;
+    }
 }

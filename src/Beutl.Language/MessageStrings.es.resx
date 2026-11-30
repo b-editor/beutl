@@ -172,6 +172,9 @@ porque el nuevo nombre entra en conflicto con una carpeta existente.</value>
   <data name="RestoreFailedDeserializationError" xml:space="preserve">
     <value>No se pudo restaurar porque se produjo una excepción durante la deserialización.</value>
   </data>
+  <data name="EffectDoesNothingInside" xml:space="preserve">
+    <value>Este efecto no hace nada dentro de {0}. Para usarlo, colócalo fuera de {0}.</value>
+  </data>
   <data name="UpgradeRequired" xml:space="preserve">
     <value>Debes actualizar para continuar usando</value>
   </data>
