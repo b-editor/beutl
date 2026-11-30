@@ -61,7 +61,6 @@ internal sealed record ShaderPassReflection(
                     ? other with
                     {
                         Access = other.Access | descriptor.Access,
-                        ReadOnly = other.ReadOnly && descriptor.ReadOnly,
                         MinimumSize = Math.Max(other.MinimumSize, descriptor.MinimumSize),
                         // A stage may declare only the part of a block it uses.
                         Members = [.. other.Members.Concat(descriptor.Members).DistinctBy(member => member.Offset).OrderBy(member => member.Offset)]
