@@ -32,12 +32,13 @@ public partial class UpdateDialog : FAContentDialog
             AppUpdateController.ScheduleInstallOnQuit(vm, Beutl.Controls.ControlNotifications.GetOrDefault(this));
     }
 
-    // Every other way out of the dialog, including Escape, ends the update.
+    // Every other way out of the dialog, including Escape, ends the update, unless it is scheduled for quitting: the
+    // dialog reopened from the title bar then only returns to the editor.
     protected override void OnClosing(FAContentDialogClosingEventArgs args)
     {
         base.OnClosing(args);
         if (!args.Cancel && args.Result != FAContentDialogResult.Secondary
-            && DataContext is UpdateDialogViewModel vm)
+            && DataContext is UpdateDialogViewModel { IsInstallScheduledOnQuit: false } vm)
         {
             vm.Cancel();
         }

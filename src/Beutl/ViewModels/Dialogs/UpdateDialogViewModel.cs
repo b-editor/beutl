@@ -228,6 +228,7 @@ public class UpdateDialogViewModel
             _installOnQuit = true;
             ProgressText.Value = MessageStrings.UpdateWillInstallOnQuit;
             IsSecondaryButtonEnabled.Value = false;
+            CloseButtonText.Value = Strings.Close;
             return true;
         }
         catch (Exception e)
@@ -970,6 +971,9 @@ public class UpdateDialogViewModel
             }
         }
     }
+
+    // Whether the ready update installs when Beutl quits; closing the dialog then keeps it so.
+    internal bool IsInstallScheduledOnQuit => _installOnQuit;
 
     public void Cancel()
     {
