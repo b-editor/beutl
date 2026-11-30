@@ -125,12 +125,6 @@ public sealed class RenderNodeRenderer : IDisposable
         CancellationToken cancellationToken)
         => RenderWithDiagnostics(destination, requestOptions, cancellationToken);
 
-    internal string? RenderWithWarning(
-        ImmediateCanvas destination,
-        RenderNodeRenderRequest? requestOptions,
-        CancellationToken cancellationToken)
-        => RenderWithDiagnostics(destination, requestOptions, cancellationToken).Warning;
-
     internal PreviewRenderDiagnostics RenderWithDiagnostics(
         ImmediateCanvas destination,
         RenderNodeRenderRequest? requestOptions,

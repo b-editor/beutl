@@ -18,36 +18,23 @@ internal static class EffectItemSamplingSupport
     /// </returns>
     /// <param name="streamInputCount">How many stream inputs the segment has, which with the items decides whether what
     /// each filter reads has to give it bounds that cover what is needed of it (<see cref="RequiresCoverage{TItems}"/>).</param>
-    public static bool TryResolveSampledInput<TItems>(TItems items, int streamInputCount, Rect output, out Rect input)
-        where TItems : IReadOnlyList<IFEItem>
-    {
-        input = default;
-        return items.Count > 0
-               && TryMapBackward(
-                   items, 0, output, RequiresCoverage(streamInputCount, items), stream: null, out input);
-    }
-
-    /// <summary>
-    /// Maps <paramref name="output"/> backward as <see cref="TryResolveSampledInput{TItems}"/> does, and also through
-    /// custom effects that declare where they read and, at the start of the segment, a shader graph that reads its
-    /// source through frames.
-    /// </summary>
     /// <param name="stream">
     /// The bounds of all of the stream's values and the density the segment runs at, which a shader graph resolves its
-    /// origin in and pads by.
+    /// origin in and pads by. With it the mapping also passes through custom effects that declare where they read and,
+    /// at the start of the segment, a shader graph that reads its source through frames.
     /// </param>
     /// <remarks>
-    /// The region analysis narrows a segment's inputs by this, and the executor hands such a segment each value over it.
-    /// The buffers a segment's density is planned for and the output a shader graph in it produces still follow
-    /// <see cref="TryResolveSampledInput{TItems}"/> and <see cref="TryResolveStageOutput"/>, so a custom effect keeps the
-    /// density planned for all of its input and runs on the part it is given.
+    /// The region analysis narrows a segment's inputs by the mapping with a stream, and the executor hands such a segment
+    /// each value over it. The buffers a segment's density is planned for and the output a shader graph in it produces
+    /// still follow the mapping without one and <see cref="TryResolveStageOutput"/>, so a custom effect keeps the density
+    /// planned for all of its input and runs on the part it is given.
     /// </remarks>
-    public static bool TryResolveRequiredInput<TItems>(
+    public static bool TryResolveSampledInput<TItems>(
         TItems items,
         int streamInputCount,
         Rect output,
-        EffectItemStream stream,
-        out Rect input)
+        out Rect input,
+        EffectItemStream? stream = null)
         where TItems : IReadOnlyList<IFEItem>
     {
         input = default;
