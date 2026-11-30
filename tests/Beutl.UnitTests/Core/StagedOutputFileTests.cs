@@ -214,19 +214,20 @@ public class StagedOutputFileTests
         try
         {
             Directory.CreateDirectory(destination);
-            IOException failure;
+            StagedOutputFile.UnpublishedOutputException failure;
             string kept;
             using (var output = new StagedOutputFile(destination) { KeepsUnpublishedOutput = true })
             {
                 kept = output.TemporaryPath;
                 File.WriteAllText(kept, "complete");
 
-                failure = Assert.Throws<IOException>(() => output.Commit(CancellationToken.None))!;
+                failure = Assert.Throws<StagedOutputFile.UnpublishedOutputException>(() => output.Commit(CancellationToken.None))!;
             }
 
             Assert.Multiple(() =>
             {
                 Assert.That(File.ReadAllText(kept), Is.EqualTo("complete"));
+                Assert.That(failure.KeptPath, Is.EqualTo(kept));
                 Assert.That(failure.Message, Does.Contain(kept));
                 Assert.That(Directory.GetFileSystemEntries(destination), Is.Empty);
             });
@@ -243,7 +244,7 @@ public class StagedOutputFileTests
         {
             File.WriteAllText(Path.Combine(root, "frame_0.png"), "old");
             Directory.CreateDirectory(Path.Combine(root, "frame_1.png"));
-            IOException failure;
+            StagedOutputFile.UnpublishedOutputException failure;
             string staging;
             using (var output = new StagedOutputFile(Path.Combine(root, "frame.png")) { KeepsUnpublishedOutput = true })
             {
@@ -255,12 +256,12 @@ public class StagedOutputFileTests
                     StagedFile(output, "frame_2.png", "new 2")
                 ];
 
-                failure = Assert.Throws<IOException>(() => output.Commit(files, CancellationToken.None))!;
+                failure = Assert.Throws<StagedOutputFile.UnpublishedOutputException>(() => output.Commit(files, CancellationToken.None))!;
             }
 
             Assert.Multiple(() =>
             {
-                Assert.That(failure.Message, Does.Contain(staging));
+                Assert.That(failure.KeptPath, Is.EqualTo(staging));
                 Assert.That(Directory.GetFileSystemEntries(staging).Select(Path.GetFileName).Order(),
                     Is.EqualTo(new[] { "frame_0.png", "frame_1.png", "frame_2.png" }));
                 Assert.That(File.ReadAllText(Path.Combine(staging, "frame_0.png")), Is.EqualTo("new 0"));
@@ -269,6 +270,46 @@ public class StagedOutputFileTests
             });
         }
         finally { Directory.Delete(root, true); }
+    }
+
+    // A full disk can refuse even the folder for the previous files; the finished frames still stay.
+    [Test]
+    public void Frames_stay_when_the_folder_for_the_previous_ones_cannot_be_made()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Ignore("Unix file permissions are required.");
+            return;
+        }
+
+        string root = Directory.CreateTempSubdirectory("beutl-staged-output-").FullName;
+        string? staging = null;
+        try
+        {
+            StagedOutputFile.UnpublishedOutputException failure;
+            using (var output = new StagedOutputFile(Path.Combine(root, "frame.png")) { KeepsUnpublishedOutput = true })
+            {
+                staging = Path.GetDirectoryName(output.TemporaryPath)!;
+                string[] files = [StagedFile(output, "frame_0.png", "new 0"), StagedFile(output, "frame_1.png", "new 1")];
+                File.SetUnixFileMode(staging, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+
+                failure = Assert.Throws<StagedOutputFile.UnpublishedOutputException>(() => output.Commit(files, CancellationToken.None))!;
+            }
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(failure.KeptPath, Is.EqualTo(staging));
+                Assert.That(Directory.GetFiles(staging).Select(Path.GetFileName).Order(),
+                    Is.EqualTo(new[] { "frame_0.png", "frame_1.png" }));
+                Assert.That(Directory.GetFiles(root), Is.Empty);
+            });
+        }
+        finally
+        {
+            if (staging != null && Directory.Exists(staging))
+                File.SetUnixFileMode(staging, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            Directory.Delete(root, true);
+        }
     }
 
     [Test]

@@ -83,10 +83,10 @@ internal sealed class StagedOutputFile : IDisposable
         }
 
         string backups = Path.Combine(_directory, $".previous-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(backups);
         var started = new Stack<(string Source, string Destination, string? Backup)>();
         try
         {
+            Directory.CreateDirectory(backups);
             foreach ((string source, string destination) in moves)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -175,10 +175,17 @@ internal sealed class StagedOutputFile : IDisposable
         }
     }
 
-    private IOException KeepOutput(Exception failure, string location)
+    private UnpublishedOutputException KeepOutput(Exception failure, string location)
     {
         _keepDirectory = true;
-        return new IOException($"The output could not be published and is kept in '{location}'. {failure.Message}", failure);
+        return new UnpublishedOutputException(location, failure);
+    }
+
+    // Callers that hide exception messages, such as the agent tools, still report where the output is.
+    internal sealed class UnpublishedOutputException(string keptPath, Exception failure)
+        : IOException($"The output could not be published and is kept in '{keptPath}'. {failure.Message}", failure)
+    {
+        public string KeptPath { get; } = keptPath;
     }
 
     public void Dispose()

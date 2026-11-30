@@ -13,9 +13,9 @@ public abstract class EncodingController(string outputFile)
     /// <remarks>
     /// To write several files, such as an image sequence, write them next to <see cref="OutputFile"/> and return
     /// their paths here. That folder may be a temporary one: each file reaches the folder the user chose under
-    /// its own name, and a failed or cancelled export leaves the files there as they were. When the files cannot
-    /// be published, they stay together, with any earlier file that cannot be put back, in a folder the export's
-    /// error names. Files in other folders are refused.
+    /// its own name. A failed or cancelled export puts back, as far as it can, the files it replaced there; the
+    /// export's error names any file it could not put back and, when publishing failed, the folder that keeps the
+    /// new files. Files in other folders are refused.
     /// This is read after <see cref="Encode"/> returns, on any thread.
     /// </remarks>
     public virtual IReadOnlyList<string> OutputFiles => [OutputFile];
