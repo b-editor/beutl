@@ -564,7 +564,8 @@ public partial class PlayerView
             if (!_rightPressed || _camera == null)
                 return;
 
-            if (View.RefusesEdit(_scene3D))
+            // Only the keys ProcessMovement moves the camera with are edits.
+            if (e.Key is Key.W or Key.S or Key.A or Key.D or Key.E or Key.Q && View.RefusesEdit(_scene3D))
             {
                 e.Handled = true;
                 return;

@@ -126,15 +126,7 @@ public class PreviewEditLockTests
     [AvaloniaTest]
     public async Task Camera_mode_leaves_a_read_only_3D_scene_as_it_is([Values] ReadOnlyKind kind)
     {
-        TestGpu.RequireAnyDevice();
-        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("preview-lock-3d");
-        var scene3D = new Scene3D { RenderWidth = { Value = 640 }, RenderHeight = { Value = 480 } };
-        var cube = new Cube3D();
-        scene3D.Objects.Add(cube);
-        await TestShell.AddElementAsync(editor, () => scene3D, MediaTime.Zero, MediaTime.FromSeconds(4));
-        Element element = scene.Children.Single();
-        MakeReadOnly(editor, element, kind);
-        editor.GetRequiredService<IEditorSelection>().Select(element);
+        (EditViewModel editor, Scene3D scene3D, Cube3D cube) = await Open3DScene(kind);
         var camera = scene3D.Camera.Value!;
         Vector3 cubePosition = cube.Position.Value;
         Vector3 cameraPosition = camera.Position.Value;
@@ -176,6 +168,54 @@ public class PreviewEditLockTests
         {
             window.Close();
         }
+    }
+
+    // Keys that do not move the camera keep their old handling during an orbit and say nothing.
+    [AvaloniaTest]
+    public async Task Only_a_movement_key_says_a_read_only_3D_scene_is_locked()
+    {
+        (EditViewModel editor, Scene3D scene3D, _) = await Open3DScene(ReadOnlyKind.LockedClip);
+        var camera = scene3D.Camera.Value!;
+        Vector3 cameraPosition = camera.Position.Value;
+        using var notifications = new NotificationCapture(TestShell.Notifications);
+        (PlayerView view, Window window) = await OpenPreview(editor, camera: true);
+        try
+        {
+            AvaPoint point = view.image.TranslatePoint(
+                new AvaPoint(view.image.Bounds.Width / 2, view.image.Bounds.Height / 2), window)!.Value;
+            window.MouseDown(point, MouseButton.Right);
+            window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.RightMouseButton);
+            window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.RightMouseButton);
+            (NotificationType, string, string)[] afterEnter = Shown(notifications);
+            window.KeyPressQwerty(PhysicalKey.W, RawInputModifiers.RightMouseButton);
+            window.KeyReleaseQwerty(PhysicalKey.W, RawInputModifiers.RightMouseButton);
+            window.MouseUp(point, MouseButton.Right);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(afterEnter, Is.Empty);
+                Assert.That(Shown(notifications), Is.EqualTo(new[] { Expected(ReadOnlyKind.LockedClip) }));
+                Assert.That(camera.Position.Value, Is.EqualTo(cameraPosition));
+            });
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    private static async Task<(EditViewModel Editor, Scene3D Scene3D, Cube3D Cube)> Open3DScene(ReadOnlyKind kind)
+    {
+        TestGpu.RequireAnyDevice();
+        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("preview-lock-3d");
+        var scene3D = new Scene3D { RenderWidth = { Value = 640 }, RenderHeight = { Value = 480 } };
+        var cube = new Cube3D();
+        scene3D.Objects.Add(cube);
+        await TestShell.AddElementAsync(editor, () => scene3D, MediaTime.Zero, MediaTime.FromSeconds(4));
+        Element element = scene.Children.Single();
+        MakeReadOnly(editor, element, kind);
+        editor.GetRequiredService<IEditorSelection>().Select(element);
+        return (editor, scene3D, cube);
     }
 
     private static void MakeReadOnly(EditViewModel editor, Element element, ReadOnlyKind kind)
