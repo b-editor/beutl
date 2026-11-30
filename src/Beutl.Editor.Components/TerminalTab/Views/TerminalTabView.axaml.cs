@@ -135,6 +135,7 @@ public partial class TerminalTabView : UserControl, IDisposable
     private async Task StartSessionAsync(TerminalTabViewModel owner)
     {
         bool restart = owner == _sessionOwner;
+        if (!restart) _sessionOwner?.SetShellRunning(false);
         _starting = true;
         _sessionOwner = owner;
         owner.IsProcessExited.Value = false;
@@ -151,11 +152,13 @@ public partial class TerminalTabView : UserControl, IDisposable
                 owner.LangFallback is { } lang ? new Dictionary<string, string> { ["LANG"] = lang } : null,
                 new TerminalSessionDimensions(Terminal.Columns, Terminal.Rows, size.Width, size.Height));
             await Terminal.StartSessionAsync(options, preserveScrollback: restart);
+            owner.SetShellRunning(!_disposed);
             if (!_disposed && IsLoaded && DataContext == owner) Terminal.Focus();
         }
         catch (Exception ex)
         {
             s_logger.LogWarning(ex, "Could not start the terminal shell");
+            owner.SetShellRunning(false);
             if (!_disposed)
             {
                 owner.IsProcessExited.Value = true;
@@ -177,7 +180,9 @@ public partial class TerminalTabView : UserControl, IDisposable
 
     private void OnProcessExited(object? sender, int exitCode)
     {
-        if (_sessionOwner is { } owner) owner.IsProcessExited.Value = true;
+        if (_sessionOwner is not { } owner) return;
+        owner.IsProcessExited.Value = true;
+        owner.SetShellRunning(false);
     }
 
     public void Dispose()
@@ -185,6 +190,7 @@ public partial class TerminalTabView : UserControl, IDisposable
         if (_disposed) return;
 
         _disposed = true;
+        _sessionOwner?.SetShellRunning(false);
         _sessionOwner = null;
         Loaded -= OnLoaded;
         _settingsSubscriptions.Dispose();
