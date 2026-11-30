@@ -77,7 +77,8 @@ the PR instead of silently choosing either compatibility or a sweeping rewrite.
 
 A member added to a public interface is abstract, with no default
 implementation: update the in-tree implementations in the same change.
-`PackageApiChecker` reports an extension that lacks the member when it loads.
+`PackageApiChecker` reports an extension built for another Beutl version that
+lacks the member when it loads.
 Pass host services such as decoders and fonts as required parameters, never
 optional ones. When a method starts to need a service, change its signature
 instead of keeping a form that runs without the service.
