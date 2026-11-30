@@ -8,7 +8,7 @@ using Microsoft.Win32.SafeHandles;
 
 namespace Beutl.Agents;
 
-public sealed class WorkerAgentRuntimeBridge(string? workerDirectory = null, ILogger? logger = null) : IAgentRuntimeBridge
+public sealed class WorkerAgentRuntimeBridge(ILogger? logger = null) : IAgentRuntimeBridge
 {
     private const string WorkerName = "Beutl.Agents.Worker";
     private static readonly TimeSpan s_shutdownTimeout = TimeSpan.FromSeconds(5);
@@ -18,11 +18,11 @@ public sealed class WorkerAgentRuntimeBridge(string? workerDirectory = null, ILo
     private Task? _disposal;
 
     public event Action<AgentTimelineEvent>? TimelineEventReceived;
-    public event Action<Exception>? Disconnected;
     public Func<AgentPermissionRequest, CancellationToken, Task<AgentPermissionDecision>>? PermissionHandler { get; set; }
     public Func<AgentUserQuestionRequest, CancellationToken, Task<IReadOnlyDictionary<string, string[]>>>? QuestionHandler { get; set; }
 
-    public Task<AgentWorkerHealth> PingAsync(CancellationToken cancellationToken = default)
+    // For tests: the worker's process id and its embedded Node.
+    internal Task<AgentWorkerHealth> PingAsync(CancellationToken cancellationToken = default)
         => RequestAsync<AgentWorkerHealth>("ping", null, cancellationToken);
 
     public async Task<IReadOnlyList<AgentModelDescriptor>> ListModelsAsync(
@@ -132,7 +132,7 @@ public sealed class WorkerAgentRuntimeBridge(string? workerDirectory = null, ILo
             if (GetRunningWorker() is { } existing)
                 return existing;
 
-            var process = Process.Start(CreateStartInfo(workerDirectory, AppContext.BaseDirectory))
+            var process = Process.Start(CreateStartInfo(AppContext.BaseDirectory))
                 ?? throw new InvalidOperationException("Could not start the agent worker.");
             SafeFileHandle? job = null;
             try
@@ -167,16 +167,13 @@ public sealed class WorkerAgentRuntimeBridge(string? workerDirectory = null, ILo
         }
     }
 
-    internal static ProcessStartInfo CreateStartInfo(string? directory, string applicationDirectory)
+    internal static ProcessStartInfo CreateStartInfo(string applicationDirectory)
     {
-        string location = Path.GetFullPath(directory ?? applicationDirectory);
+        string location = Path.GetFullPath(applicationDirectory);
         string executableName = OperatingSystem.IsWindows() ? WorkerName + ".exe" : WorkerName;
-        if (directory is null)
-        {
-            string nested = Path.Combine(location, WorkerName);
-            if (File.Exists(Path.Combine(nested, executableName)) || File.Exists(Path.Combine(nested, WorkerName + ".dll")))
-                location = nested;
-        }
+        string nested = Path.Combine(location, WorkerName);
+        if (File.Exists(Path.Combine(nested, executableName)) || File.Exists(Path.Combine(nested, WorkerName + ".dll")))
+            location = nested;
         string executable = Path.Combine(location, executableName);
         string dll = Path.Combine(location, WorkerName + ".dll");
 
@@ -291,18 +288,6 @@ public sealed class WorkerAgentRuntimeBridge(string? workerDirectory = null, ILo
         {
             if (ReferenceEquals(_worker, worker))
                 _worker = null;
-        }
-
-        if (!worker.ExpectedExit)
-        {
-            try
-            {
-                Disconnected?.Invoke(worker.Rpc.DisconnectError);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "An agent worker disconnect consumer failed.");
-            }
         }
     }
 
