@@ -100,7 +100,8 @@ public sealed partial class EditorService
     public EditorService(ExtensionProvider extensionProvider, IServiceProvider appServices)
         : this(
             extensionProvider,
-            static (project, uri) => CoreSerializer.StoreToUri(project, uri),
+            // The project file alone: the editors that hold edits save their scenes.
+            static (project, uri) => CoreSerializer.StoreToUri(project, uri, CoreSerializationMode.Write),
             appServices)
     {
     }
@@ -230,7 +231,14 @@ public sealed partial class EditorService
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (item.Context.Value is EditViewModel sceneEditor)
+            {
+                // An unedited copy writes nothing: another loaded project can have saved a scene both contain since.
+                if (!sceneEditor.IsDisposingOrDisposed && !sceneEditor.HasUnsavedSceneChanges)
+                    continue;
+
                 await sceneEditor.FlushMediaFingerprintsAsync();
+            }
+
             if (item.Context.Value is ISavableEditorContext editor && !await SaveEditorInReservedWorkspaceAsync(editor))
             {
                 return false;
