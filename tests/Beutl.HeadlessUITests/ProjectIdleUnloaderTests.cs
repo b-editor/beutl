@@ -759,7 +759,7 @@ public sealed class ProjectIdleUnloaderTests
     // The first timestamp at which a session idle since idleSince has been idle for span.
     private static long Due(long idleSince, TimeSpan span)
     {
-        TimeProvider time = TestShell.Editor.TimeProvider;
+        TimeProvider time = TimeProvider.System;
         long due = idleSince + (long)((decimal)span.Ticks * time.TimestampFrequency / TimeSpan.TicksPerSecond);
         while (time.GetElapsedTime(idleSince, due) < span)
             due++;

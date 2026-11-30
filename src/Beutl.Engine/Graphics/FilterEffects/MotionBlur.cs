@@ -18,6 +18,8 @@ public sealed partial class MotionBlur : FilterEffect
 {
     public MotionBlur() => ScanProperties<MotionBlur>();
 
+    internal override bool EvaluatesInput => true;
+
     [Display(Name = nameof(GraphicsStrings.MotionBlur_ShutterAngle), Description = nameof(GraphicsStrings.MotionBlur_ShutterAngle_Description),
         ResourceType = typeof(GraphicsStrings))]
     [Range(0, 3600)]

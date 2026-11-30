@@ -12,6 +12,12 @@ public abstract partial class FilterEffect : EngineObject
     // The effects this one draws as part of itself, so they act on what it gives too.
     internal virtual IEnumerable<FilterEffect> GetNestedEffects() => [];
 
+    // Whether its resource evaluates the drawable's input at other times, which the editor reads without a resource.
+    internal virtual bool EvaluatesInput => false;
+
+    // Whether the drawable can evaluate its input for the effects nested in this one.
+    internal virtual bool NestedEffectsCanEvaluateInput => true;
+
     public abstract partial class Resource
     {
         /// <summary>Records this effect's operations from its evaluated values.</summary>
