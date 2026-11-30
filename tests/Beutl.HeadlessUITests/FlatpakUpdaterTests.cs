@@ -1,4 +1,5 @@
 ﻿using System.Net;
+using System.Security.Cryptography;
 using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
 using Avalonia.Styling;
@@ -23,8 +24,8 @@ public sealed class FlatpakUpdaterTests
     [SetUp] public void SetUp() => Directory.CreateDirectory(_root = Path.Combine(Path.GetTempPath(), "beutl update " + Guid.NewGuid().ToString("N")));
     [TearDown] public void TearDown() => Directory.Delete(_root, true);
     private static UpdateDialogViewModel ViewModel(FlatpakUpdater? updater = null, HttpClient? client = null,
-        Func<string, CancellationToken, Task<int>>? prepareExtensions = null) => new(new AppUpdateResponse
-        { LatestVersion = "2.0.0", Url = null, DownloadUrl = Url, IsLatest = false, MustLatest = false }, TestShell.Configuration.UpdateConfig, true, updater, client, prepareExtensions: prepareExtensions);
+        Func<string, CancellationToken, Task<int>>? prepareExtensions = null, string? sha256 = null) => new(new AppUpdateResponse
+        { LatestVersion = "2.0.0", Url = null, DownloadUrl = Url, Sha256 = sha256, IsLatest = false, MustLatest = false }, TestShell.Configuration.UpdateConfig, true, updater, client, prepareExtensions: prepareExtensions);
 
     private FlatpakUpdater Updater(string scope = "user", Func<string[], CancellationToken, Task<string>>? run = null,
         Func<string, string?>? read = null, string arch = "x86_64", string branch = "master") => new($"""
@@ -60,12 +61,13 @@ public sealed class FlatpakUpdaterTests
                 _ => ""
             });
         }, _ => "app/" + reference, arch);
-        await updater.InstallAsync(default);
+        string bundle = Path.Combine(updater.DownloadDirectory, "update.flatpak");
+        await updater.InstallAsync(bundle, default);
         // Only a system installation asks for an administrator, through pkexec.
-        string[] flatpak = ["flatpak", "install", option, "--bundle", "--or-update", "--noninteractive", "--assumeyes", updater.DownloadPath];
+        string[] flatpak = ["flatpak", "install", option, "--bundle", "--or-update", "--noninteractive", "--assumeyes", bundle];
         string[] expected = scope == "user" ? flatpak : ["pkexec", .. flatpak];
         Assert.That(install, Is.EqualTo(expected));
-        Assert.That(updater.DownloadPath, Does.StartWith(Path.Combine(_root, "cache")));
+        Assert.That(updater.DownloadDirectory, Does.StartWith(Path.Combine(_root, "cache")));
     }
 
     // pkexec's exit codes for a dismissed prompt and for authorization it could not get, and a failure of
@@ -82,7 +84,7 @@ public sealed class FlatpakUpdaterTests
             "info" => Task.FromResult($"/install/system/app/{Ref}/new"),
             _ => Task.FromException<string>(new FlatpakUpdater.HostCommandException(error, exitCode))
         }, _ => "app/" + Ref);
-        Exception e = (await Assert.CatchAsync(() => updater.InstallAsync(default)))!;
+        Exception e = (await Assert.CatchAsync(() => updater.InstallAsync(Path.Combine(updater.DownloadDirectory, "update.flatpak"), default)))!;
         Assert.That(e, refused ? Is.TypeOf<UnauthorizedAccessException>() : Is.TypeOf<FlatpakUpdater.HostCommandException>());
         Assert.That(e.Message, Is.EqualTo(refused ? MessageStrings.FlatpakUpdateNeedsAdministrator : error));
     }
@@ -97,7 +99,8 @@ public sealed class FlatpakUpdaterTests
     {
         if (OperatingSystem.IsWindows()) Assert.Ignore("Flatpak uses Unix paths.");
         await Assert.ThrowsAsync<InvalidDataException>(() => Updater(run:
-            (_, _) => throw new AssertionException("The host must not be invoked."), read: _ => reference, arch: arch).InstallAsync(default));
+            (_, _) => throw new AssertionException("The host must not be invoked."), read: _ => reference, arch: arch)
+            .InstallAsync(Path.Combine(_root, "update.flatpak"), default));
     }
 
     [TestCase("i386", "master")]
@@ -195,7 +198,7 @@ public sealed class FlatpakUpdaterTests
             Notification ready = notifications.All.Last();
             Assert.That(ready.Message, Does.Contain(string.Format(MessageStrings.ExtensionUpdatesIncluded, 1)));
             Assert.That(ready.Actions!.Select(a => a.Text), Is.EqualTo(new[] { ExtensionsStrings.Install, MessageStrings.ReleaseNotes }));
-            Assert.That(File.Exists(updater.DownloadPath), Is.True);
+            Assert.That(Bundles(), Has.Length.EqualTo(1));
             Assert.That(hostCalls, Is.Zero);
             closed = dialog.ShowAsync(window);
             HeadlessTestHelpers.Render();
@@ -236,7 +239,7 @@ public sealed class FlatpakUpdaterTests
             await vm.UpdateTask!.WaitAsync(TimeSpan.FromSeconds(5));
             Assert.That(preparations, Is.EqualTo(1));
             HeadlessTestHelpers.Render();
-            Assert.That(File.Exists(updater.DownloadPath), Is.False);
+            Assert.That(Bundles(), Is.Empty);
             Assert.That(vm.ProgressText.Value, Is.EqualTo(outcome switch
             { "complete" => MessageStrings.FlatpakUpdateCompleted, "cancel" or "cancel-ready" => MessageStrings.Canceled, _ => "install failed" }));
             Assert.That(ready.CancellationToken.IsCancellationRequested, Is.True);
@@ -280,6 +283,61 @@ public sealed class FlatpakUpdaterTests
             Assert.That(vm.IsRetryVisible.Value, Is.False);
         });
     }
+
+    // A bundle still waiting for Install when Beutl quit is reused at the next start when it matches the update, and is
+    // replaced otherwise; bundles that earlier versions left under new names in the cache are removed (#4944).
+    [AvaloniaTest]
+    [TestCase("same")]
+    [TestCase("newer")]
+    [TestCase("no digest")]
+    public async Task ABundleLeftWhenBeutlQuitIsReusedOrReplacedWithoutASecondCopy(string update)
+    {
+        if (OperatingSystem.IsWindows()) Assert.Ignore("Flatpak uses Unix paths.");
+        byte[] bytes = [1, 2, 3, 4];
+        string? installed = null;
+        var updater = Updater(run: (args, _) =>
+        {
+            if (args[1] == "list") return Task.FromResult($"{Ref}\tuser\n");
+            if (args[1] == "info") return Task.FromResult($"/install/user/app/{Ref}/new");
+            installed = args[^1];
+            Assert.That(File.ReadAllBytes(installed), Is.EqualTo(bytes));
+            return Task.FromResult("");
+        }, read: _ => "app/" + Ref);
+        string leftover = Path.Combine(_root, "cache", "beutl-update", "Beutl-2.0.0-x86_64.flatpak");
+        string earlier = Path.Combine(_root, "cache", $"beutl-update-{Guid.NewGuid():N}.flatpak");
+        Directory.CreateDirectory(Path.GetDirectoryName(leftover)!);
+        File.WriteAllBytes(leftover, update == "newer" ? [9, 9, 9, 9] : bytes);
+        File.WriteAllBytes(earlier, bytes);
+        var handler = new FreshResponseHandler();
+        using var client = new HttpClient(handler);
+        var vm = ViewModel(updater, client, sha256: update == "no digest" ? null : Convert.ToHexString(SHA256.HashData(bytes)));
+        try
+        {
+            vm.Start();
+            await HeadlessTestHelpers.WaitUntilAsync(() => vm.Phase.Value == AppUpdatePhase.Ready);
+            string[] waiting = Bundles();
+            Assert.Multiple(() =>
+            {
+                Assert.That(handler.Requests, Is.EqualTo(update == "same" ? 0 : 1));
+                Assert.That(waiting, Has.Length.EqualTo(1), "No second bundle appears.");
+                Assert.That(waiting, update == "same" ? Does.Contain(leftover) : Does.Not.Contain(leftover));
+            });
+
+            await vm.HandlePrimaryButtonClick();
+            await vm.UpdateTask!.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Multiple(() =>
+            {
+                Assert.That(vm.ProgressText.Value, Is.EqualTo(MessageStrings.FlatpakUpdateCompleted));
+                Assert.That(installed, Is.EqualTo(waiting[0]));
+                Assert.That(Bundles(), Is.Empty);
+            });
+        }
+        finally { vm.Cancel(); if (vm.UpdateTask != null) await vm.UpdateTask; }
+    }
+
+    // The files the update keeps under the instance path, apart from the download cache's lock.
+    private string[] Bundles() => [.. Directory.GetFiles(_root, "*", SearchOption.AllDirectories)
+        .Where(file => Path.GetFileName(file) != ".lock")];
 
     [Test]
     public void EnvironmentWithoutMetadataRequiresManualUpdate()
@@ -345,8 +403,13 @@ public sealed class FlatpakUpdaterTests
     // A response belongs to one download, so a retry needs its own.
     private sealed class FreshResponseHandler : HttpMessageHandler
     {
+        private int _requests;
+        public int Requests => _requests;
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
-            => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent([1, 2, 3, 4]) });
+        {
+            Interlocked.Increment(ref _requests);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent([1, 2, 3, 4]) });
+        }
     }
     private sealed class UnknownLengthContent : HttpContent
     {
