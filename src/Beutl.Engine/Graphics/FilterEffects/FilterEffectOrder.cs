@@ -3,8 +3,8 @@
 namespace Beutl.Graphics.Effects;
 
 // Which filter effects act on what one effect gives: the later ones in each group around it, and the effects of the
-// drawables around the drawable it belongs to, which act on what that drawable draws. A group among them comes with
-// everything in it, as it draws each of its children as an effect of its own.
+// drawables around the drawable it belongs to, which act on what that drawable draws. An effect among them comes with
+// the effects it draws as part of itself, such as a group's children.
 internal static class FilterEffectOrder
 {
     public static HashSet<EngineObject> After(FilterEffect effect)
@@ -35,15 +35,7 @@ internal static class FilterEffectOrder
     private static void AddWithChildren(HashSet<EngineObject> after, FilterEffect effect)
     {
         after.Add(effect);
-        if (effect is FilterEffectGroup group)
-        {
-            foreach (FilterEffect child in group.Children)
-                AddWithChildren(after, child);
-        }
-        // Delay Animation records its effect again for each part when it draws.
-        else if (effect is DelayAnimationEffect { Effect.Value: { } delayed })
-        {
-            AddWithChildren(after, delayed);
-        }
+        foreach (FilterEffect child in effect.GetNestedEffects())
+            AddWithChildren(after, child);
     }
 }

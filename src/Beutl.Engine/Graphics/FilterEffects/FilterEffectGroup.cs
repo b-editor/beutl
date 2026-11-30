@@ -16,6 +16,8 @@ public sealed partial class FilterEffectGroup : FilterEffect
 
     public IListProperty<FilterEffect> Children { get; } = Property.CreateList<FilterEffect>();
 
+    internal override IEnumerable<FilterEffect> GetNestedEffects() => Children;
+
     public partial class Resource
     {
         private ContinuationSuffix? _continuationSuffix;
