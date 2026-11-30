@@ -92,7 +92,7 @@ public sealed partial class Project : Hierarchical
         }
 
         // Earlier versions kept audio/video settings on the project (as variables before 2.0.0-preview.9,
-        // then as project members before 2.0.0-preview.16). Read them once and pass them to the scenes
+        // then as project members through 2.0.0-preview.16). Read them once and pass them to the scenes
         // restored below so scenes that do not record their own settings inherit them.
         Rational? legacyFrameRate = null;
         int? legacySampleRate = null;

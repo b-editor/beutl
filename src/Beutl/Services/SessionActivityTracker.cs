@@ -29,6 +29,8 @@ internal enum SessionActivityKind
     Playback,
     // A media-fingerprint scan of a scene editor, from the moment it is queued until its file is written.
     MediaFingerprints,
+    // Work a tool tab runs for the project: a download, a shell, or a cut or silence analysis.
+    ToolWork,
     // The idle unloader saving and closing the session, which keeps a second unload from starting meanwhile.
     IdleUnload,
 }

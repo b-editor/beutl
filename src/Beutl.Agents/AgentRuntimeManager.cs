@@ -13,6 +13,8 @@ public sealed record AgentTurnCallbacks(
 
 public sealed partial class AgentRuntimeManager : IAsyncDisposable
 {
+    // Codex and ACP keep a provider process per open session, so only the most recently used idle sessions stay open.
+    private const int MaxIdleProviderSessions = 3;
     private readonly IAgentRuntimeBridge _bridge;
     private readonly AgentThreadStore _store;
     private readonly AgentBinaryLocator _locator;
@@ -228,6 +230,8 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
         public SemaphoreSlim Gate { get; } = new(1);
         public ConcurrentDictionary<(string? Server, string Tool, string? Description), AgentPermissionDecision> RememberedDecisions { get; } = new();
         public volatile ActiveTurn? Active;
+        public volatile bool ProviderOpen;
+        public long LastUsed;
     }
 
     private sealed class ActiveTurn(Guid id, AgentPermissionMode mode,

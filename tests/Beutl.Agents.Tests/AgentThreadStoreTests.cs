@@ -1,4 +1,5 @@
-﻿using Beutl.Agents;
+﻿using System.Text.Json;
+using Beutl.Agents;
 
 namespace Beutl.Agents.Tests;
 
@@ -103,6 +104,44 @@ public sealed class AgentThreadStoreTests
                 Assert.That(((AgentTurnHistoryRecorded)timeline[6]).Changes, Is.Null);
                 Assert.That(((AgentTurnCompleted)timeline[7]).DurationMs, Is.Null);
             });
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Test]
+    public async Task SkipsTranscriptLinesItCannotReadAndKeepsTheRest()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-unreadable-");
+        try
+        {
+            string project = Path.Combine(directory.FullName, "project.beutl");
+            var store = new AgentThreadStore(directory.FullName);
+            var thread = await store.CreateAsync(project, "claude", "Opening", AgentPermissionMode.Auto);
+            Guid turn = Guid.NewGuid();
+            var now = DateTimeOffset.UtcNow;
+            var prompt = new AgentUserMessage(thread.Id, turn, now, "Review the opening");
+            var completed = new AgentTurnCompleted(thread.Id, turn, now, 1200);
+            await store.AppendAsync(project, prompt);
+            string[] unreadable =
+            [
+                JsonSerializer.Serialize(new { type = "futureEvent", threadId = thread.Id, turnId = turn, timestamp = now }),
+                JsonSerializer.Serialize(new
+                {
+                    type = "toolCallCompleted", threadId = thread.Id, turnId = turn, timestamp = now, toolCallId = "task", status = "killed"
+                }),
+                JsonSerializer.Serialize(new { type = "turnCompleted", threadId = thread.Id, turnId = turn, timestamp = now, durationMs = 3420.5 }),
+                "{not json",
+                "null",
+            ];
+            string path = Path.Combine(store.ProjectDirectory(project), $"{thread.Id:N}.jsonl");
+            await File.AppendAllTextAsync(path, string.Join('\n', unreadable) + "\n");
+            await store.AppendAsync(project, completed);
+
+            var timeline = await new AgentThreadStore(directory.FullName).ReadTimelineAsync(project, thread.Id);
+            Assert.That(timeline, Is.EqualTo(new AgentTimelineEvent[] { prompt, completed }));
         }
         finally
         {
