@@ -279,11 +279,18 @@ public partial class Composer : IComposer
             }
             else
             {
+                // Group taps record every block even when nothing reads them; starting the block releases the old ones.
                 foreach (var item in _currentEntry)
+                {
+                    BeginTapBlock(item, range);
                     ProcessEntry(item, processContext, isPlayback, buffers);
+                }
 
                 foreach (var entry in tails)
+                {
+                    BeginTapBlock(entry, range);
                     DrainEntryTails(entry, entry.OutputNodes!, processContext, sampleCount, buffers);
+                }
             }
 
             mixedBuffer = MixBuffers(buffers, sampleCount);

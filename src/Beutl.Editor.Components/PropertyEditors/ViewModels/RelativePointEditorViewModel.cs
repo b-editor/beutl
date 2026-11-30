@@ -21,8 +21,10 @@ public sealed class RelativePointEditorViewModel(IPropertyAdapter<Graphics.Relat
 
     IObservable<Graphics.RelativeUnit> IRelativeUnitEditor.Unit => Value.Select(value => value.Unit);
 
+    // Each selected element puts its own point in the unit.
     void IRelativeUnitEditor.SetUnit(Graphics.RelativeUnit unit)
     {
+        if (Mirrors((editor, _) => ((IRelativeUnitEditor)editor).SetUnit(unit))) return;
         Graphics.RelativePoint value = GetEditingValue();
         SetValue(value, new Graphics.RelativePoint(value.Point, unit));
     }

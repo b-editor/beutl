@@ -412,8 +412,8 @@ internal sealed partial class VersionControlCoordinator :
     }
 
     // Moves a caller on another thread to the UI thread, and counts the operation as running work until
-    // it finishes.
-    private Task RunOnUiThreadAsync(Func<Task> operation)
+    // it finishes. When concerns answers false there, the operation does not run and counts as no work.
+    private Task RunOnUiThreadAsync(Func<Task> operation, Func<bool>? concerns = null)
     {
         return _dispatcher.CheckAccess()
             ? RunAsync()
@@ -421,6 +421,10 @@ internal sealed partial class VersionControlCoordinator :
 
         async Task RunAsync()
         {
+            // Work leases this coordinator's project, so an event about another project must take none.
+            if (concerns?.Invoke() == false)
+                return;
+
             using RunningWork work = BeginWork();
             await operation();
         }

@@ -187,9 +187,14 @@ public sealed partial class CornerPin
                 return;
         }
 
-        // The preview keeps the whole original group if allocating or sampling any replacement fails.
-        context.Targets.Clear();
-        context.Targets.AddRange(replacements);
+        // A failed replacement above kept the original group; replacing in place keeps the clipped text marks.
+        for (int i = outputBounds.Length - 1; i >= 0; i--)
+        {
+            if (outputBounds[i].IsEmpty)
+                context.Targets.RemoveAt(i);
+            else
+                context.Targets[i] = replacements.DetachAt(replacements.Count - 1);
+        }
     }
 
     private static float ResolveTileScale(CustomFilterEffectContext context, Rect[] outputBounds)

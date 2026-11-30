@@ -69,12 +69,14 @@ internal sealed class AgentTurnHistoryTracker
     internal sealed class Turn(Guid threadId, Guid id, HistoryManager history)
     {
         private const int ChangeLimit = 50;
+        private readonly Dictionary<long, string> _labels = [];
+        private readonly List<long> _undone = [];
 
         internal Guid ThreadId { get; } = threadId;
         internal Guid Id { get; } = id;
         internal HistoryManager History { get; } = history;
         internal List<long> Transactions { get; } = [];
-        internal List<string> Changes { get; } = [];
+        internal IReadOnlyList<string> Changes => [.. Transactions.Take(ChangeLimit).Select(transaction => _labels[transaction])];
         internal bool IsFinished { get; set; }
 
         internal void TrackEdit(HistoryManager target, Action edit)
@@ -94,12 +96,27 @@ internal sealed class AgentTurnHistoryTracker
                     && args.NewItems?[0] is HistoryEntry { IsIsolatedEdit: true, TransactionId: long transactionId } entry)
                 {
                     Transactions.Add(transactionId);
-                    if (Changes.Count < ChangeLimit)
-                        Changes.Add(entry.DisplayLabel);
+                    _labels[transactionId] = entry.DisplayLabel;
                 }
             });
             using (subscription)
                 edit();
+            FollowUndoStack(target);
+        }
+
+        // The agent's own undo takes this turn's transactions off the undo stack, and its redo puts them back.
+        private void FollowUndoStack(HistoryManager target)
+        {
+            var (probe, entries, undoCount) = target.SubscribeEntries(static (_, _) => { });
+            probe.Dispose();
+            long[] applied = [.. entries.Skip(1).Take(undoCount).Select(entry => entry.TransactionId ?? 0)];
+            foreach (long transaction in Transactions.Where(transaction => !applied.Contains(transaction)).ToArray())
+            {
+                Transactions.Remove(transaction);
+                _undone.Add(transaction);
+            }
+            foreach (long transaction in applied.Where(_undone.Remove))
+                Transactions.Add(transaction);
         }
     }
 }

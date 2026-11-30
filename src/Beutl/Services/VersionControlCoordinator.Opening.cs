@@ -6,7 +6,9 @@ internal partial class VersionControlCoordinator
 {
     private Task InspectProjectOpeningAsync(string projectFile)
     {
-        return RunOnUiThreadAsync(() => InspectProjectOpeningCoreAsync(projectFile));
+        return RunOnUiThreadAsync(
+            () => InspectProjectOpeningCoreAsync(projectFile),
+            () => !_disposed && InspectsOpening(projectFile));
     }
 
     // Reads the project's files only, so it needs no operation gate, and the disposal stops it.

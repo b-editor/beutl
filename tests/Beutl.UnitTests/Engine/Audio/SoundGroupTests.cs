@@ -1,4 +1,5 @@
 ﻿using System.Collections.Immutable;
+using System.Reflection;
 using Beutl.Audio;
 using Beutl.Audio.Composing;
 using Beutl.Audio.Graph;
@@ -88,5 +89,42 @@ public class SoundGroupTests
         using AudioBuffer? buffer = composer.Compose(range, frame);
 
         Assert.That(buffer!.GetChannelData(0).ToArray(), Is.All.EqualTo(0f));
+    }
+
+    // Nothing reads a group's taps in a scene without ducking, and each one kept up to 64 blocks of peaks (#4883).
+    [Test]
+    public void Compose_WithoutDucking_KeepsOnlyTheCurrentBlockInTheChildTaps()
+    {
+        const int rate = 44100;
+        const int block = rate / 10;
+        const int blocks = 70;
+        string path = TestMediaHelper.CreateTestAudioFile(sampleRate: rate, channels: 2, durationSeconds: blocks / 10.0);
+        var source = new SoundSource();
+        source.ReadFrom(new Uri(path));
+        var range = new TimeRange(MediaTime.Zero, MediaTime.FromSamples(blocks * block, rate));
+        var group = new SoundGroup { TimeRange = { Value = range } };
+        group.Children.Add(new SourceSound { Source = { Value = source }, TimeRange = { Value = range } });
+        using var resource = group.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = _decoders });
+        using var composer = new Composer { SampleRate = rate };
+
+        for (int i = 0; i < blocks; i++)
+        {
+            var window = new TimeRange(MediaTime.FromSamples(i * block, rate), MediaTime.FromSamples(block, rate));
+            var frame = new CompositionFrame(
+                ImmutableArray.Create((EngineObject.Resource)resource), window, default, new CompositionEligibility([group]));
+            using AudioBuffer? buffer = composer.Compose(window, frame);
+        }
+
+        LevelTapNode tap = GetLevelTaps(composer, group).Single();
+        Assert.That(tap.Segments, Has.Count.LessThanOrEqualTo(2));
+    }
+
+    private static LevelTapNode[] GetLevelTaps(Composer composer, Sound sound)
+    {
+        object cache = typeof(Composer).GetField("_audioCache", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .GetValue(composer)!;
+        object?[] args = [sound, null];
+        Assert.That(cache.GetType().GetMethod("TryGetValue")!.Invoke(cache, args), Is.True);
+        return (LevelTapNode[])args[1]!.GetType().GetProperty("LevelTaps")!.GetValue(args[1])!;
     }
 }

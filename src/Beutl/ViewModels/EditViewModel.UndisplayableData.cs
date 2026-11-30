@@ -32,10 +32,12 @@ public partial class EditViewModel : IUndisplayableDataNavigator
         }
     }
 
-    private void ActivateAndOpenUndisplayableData()
+    // The notice outlives a switch to another project, so this scene's own project comes back first.
+    private async Task ActivateAndOpenUndisplayableDataAsync()
     {
         if (IsDisposingOrDisposed) return;
-        if (Scene.Uri is not null) EditorService.ActivateTabItem(Scene);
+        if (Scene.Uri is not null && !await EditorService.ShowTabItemAsync(Scene)) return;
+        if (IsDisposingOrDisposed) return;
         OpenUndisplayableData();
     }
 
