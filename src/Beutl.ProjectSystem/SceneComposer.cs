@@ -105,6 +105,22 @@ public sealed class SceneComposer : Composer
         return result;
     }
 
+    // A window that no later request continues reads on past its end only as far as the latency of what it reads: a
+    // lookahead then sees the sound that follows the window, and nothing further is built.
+    internal AudioBuffer? ComposeWindow(TimeRange range, MediaTime sceneEnd)
+    {
+        for (int latency = 0; ;)
+        {
+            MediaTime past = range.End + AudioProcessContext.GetDurationForSampleCount(latency, SampleRate);
+            MediaTime end = past < sceneEnd ? past : sceneEnd;
+            int found = range.Start < end ? GetPlaybackLatency(_compositor.EvaluateAudio(TimeRange.FromRange(range.Start, end)), _isEmbedded) : 0;
+            if (found <= latency)
+                return ComposePlayback(range, end);
+
+            latency = found;
+        }
+    }
+
     private AudioBuffer? ReadAligned(TimeRange range)
     {
         int sampleCount = AudioProcessContext.GetSampleCount(range, SampleRate);

@@ -104,8 +104,10 @@ public partial class PlayerViewModel
                     AudioBuffer? audio;
                     try
                     {
-                        MediaTime end = window ? start + duration : scene.Start.Value + scene.Duration.Value;
-                        audio = (auxiliary ?? composer).ComposePlayback(new TimeRange(start, duration), end);
+                        MediaTime sceneEnd = scene.Start.Value + scene.Duration.Value;
+                        audio = window
+                            ? auxiliary!.ComposeWindow(new TimeRange(start, duration), sceneEnd)
+                            : (auxiliary ?? composer).ComposePlayback(new TimeRange(start, duration), sceneEnd);
                     }
                     catch (ObjectDisposedException)
                     {
