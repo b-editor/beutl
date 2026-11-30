@@ -426,7 +426,7 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
             return;
         }
 
-        var item = new AgentSurfaceItem(completed.TurnId, completed.ToolCallId, tool.ToolName, match.Surface, _projectDirectory);
+        var item = new AgentSurfaceItem(completed.TurnId, completed.ToolCallId, match.Surface, _projectDirectory);
         _surfaces[key] = item;
         _timeline.Add(item);
     }
