@@ -271,11 +271,15 @@ public partial class PlayerViewModel
             }
 
             using EffectComparisonFrame? comparisonFrame = renderScene is null ? null : RenderComparisonBefore(renderScene, time);
+            // The clean output is for watching, so it keeps the effects that the editing stage hides.
+            using Ref<Bitmap>? wholeChainClean = disabledEffects is null
+                ? null
+                : RenderWholeChainCleanFrame(drawingRenderer, cacheManager, time, frame);
             using Ref<Bitmap> bitmapRef = GetPreviewFrame(drawingRenderer, cacheManager, time, frame, disabledEffects, stage as FilterEffect,
                 useCache: !useOnionSkin && disabledEffects is null && comparison is null,
                 out GraphEditingFrame? graphEditingFrame, out PreviewRenderDiagnostics diagnostics);
             Bitmap bitmap = bitmapRef.Value;
-            using Ref<Bitmap>? cleanFrame = CopyCleanFrame(drawingRenderer, bitmap);
+            using Ref<Bitmap>? cleanFrame = wholeChainClean is null ? CopyCleanFrame(drawingRenderer, bitmap) : null;
             if (useOnionSkin)
             {
                 using var canvas = new SKCanvas(bitmap.SKBitmap);
@@ -289,7 +293,7 @@ public partial class PlayerViewModel
             if (comparisonFrame is not null && !IsCurrentComparisonRender(token, comparisonFrame.Target))
                 return;
 
-            UpdateImage(bitmapRef, cleanFrame, time, editingStage: disabledEffects is null ? null : stage,
+            UpdateImage(bitmapRef, wholeChainClean ?? cleanFrame, time, editingStage: disabledEffects is null ? null : stage,
                 graphEditingFrame: graphEditingFrame, comparison: comparisonFrame);
 
             // The tool handles query the live drawables' geometry. Prepare it before another job can query it.
@@ -345,6 +349,18 @@ public partial class PlayerViewModel
     {
         lock (_renderRequestLock)
             return _cts?.Token == token && ReferenceEquals(target, ComparisonTarget);
+    }
+
+    // Drawn before the stage, so the renderer is left on the stage's geometry for the handles.
+    private Ref<Bitmap>? RenderWholeChainCleanFrame(
+        SceneRenderer renderer, FrameCacheManager cacheManager, MediaTime time, int frame)
+    {
+        if (!_cleanPreviewEnabled)
+            return null;
+
+        using Ref<Bitmap> wholeChain = GetPreviewFrame(renderer, cacheManager, time, frame, null, null, useCache: true,
+            out _, out _);
+        return CopyCleanFrame(renderer, wholeChain.Value);
     }
 
     private static Ref<Bitmap> GetPreviewFrame(
