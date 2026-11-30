@@ -64,7 +64,7 @@ public sealed class VideoExporter(EncoderRegistration encoders, FontManager font
 
         async Task<ExportVideoResponse> EncodeWithAsync(ControllableEncodingExtension encoder)
         {
-            using var output = new StagedOutputFile(outputPath);
+            using var output = new StagedOutputFile(outputPath) { KeepsUnpublishedOutput = true };
             EncodingController controller = encoder.CreateController(output.TemporaryPath);
             List<string> warnings = ConfigureController(controller, scene, frameRate, normalizedSampleRate, crf, bitrate);
             // Like the editor's output panel, write only what the format holds: an audio-only file (.mp3, .wav)
