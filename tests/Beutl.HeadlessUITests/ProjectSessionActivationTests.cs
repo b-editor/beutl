@@ -867,6 +867,7 @@ public class ProjectSessionActivationTests
             HeadlessTestHelpers.Settle();
 
             bool closed;
+            using var notifications = new NotificationCapture(TestShell.Notifications);
             using (StorageWriteTransaction.InjectFaultsForTesting((_, _) => throw new IOException("Injected save failure.")))
             {
                 closed = await TestShell.Project.TryCloseProjectAsync(
@@ -881,6 +882,9 @@ public class ProjectSessionActivationTests
                 Assert.That(TestShell.Editor.HasInactiveTabs(background.Project), Is.True);
                 Assert.That(editor.IsDisposingOrDisposed, Is.False);
                 Assert.That(editor.HasUnsavedSceneChanges, Is.True);
+                // The project is in the background, so the notice names it (#4920).
+                Assert.That(notifications.All.Where(n => n.Type == NotificationType.Error).Select(n => n.Title),
+                    Is.EqualTo(new[] { Path.GetFileNameWithoutExtension(first) }));
             });
         }
         finally
