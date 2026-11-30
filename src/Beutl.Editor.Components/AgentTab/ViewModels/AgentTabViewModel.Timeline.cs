@@ -371,6 +371,7 @@ internal sealed partial class AgentTabViewModel
 
     private void AttachController(AgentThreadController? controller)
     {
+        var previous = _controller;
         if (_controller is not null)
         {
             _controller.PropertyChanged -= OnControllerChanged;
@@ -382,6 +383,10 @@ internal sealed partial class AgentTabViewModel
         UpdateThreadViewer();
         _timeline.Clear();
         _workSections.Clear();
+        if (controller is not null && !_disposed)
+            _sessions.ShowController(controller.ThreadId);
+        if (previous is not null)
+            _sessions.HideController(previous.ThreadId);
         if (_disposed)
             return;
         if (controller is not null)

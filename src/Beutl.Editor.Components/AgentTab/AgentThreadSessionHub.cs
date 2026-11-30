@@ -100,6 +100,8 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
     private static readonly ILogger s_logger = Log.CreateLogger<AgentProjectThreadSessions>();
     private readonly Dictionary<Guid, AgentThreadController> _controllers = [];
     private readonly Dictionary<Guid, int> _viewers = [];
+    // The tabs that show each controller. An idle controller that no tab shows is released, so its transcript can go.
+    private readonly Dictionary<Guid, int> _shown = [];
     private readonly Dictionary<string, AgentDraft?> _liveDrafts = [];
     private readonly Dictionary<string, object> _draftSlotOwners = [];
     // The editors of the project's open Agent tabs and their scenes, oldest first. Queued messages run in one of them.
@@ -177,6 +179,25 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
             _viewers[threadId] = count - 1;
         else
             _viewers.Remove(threadId);
+    }
+
+    public void ShowController(Guid threadId) => _shown[threadId] = _shown.GetValueOrDefault(threadId) + 1;
+
+    public void HideController(Guid threadId)
+    {
+        if (_shown.GetValueOrDefault(threadId) is > 1 and var count)
+            _shown[threadId] = count - 1;
+        else
+            _shown.Remove(threadId);
+        ReleaseIfIdle(threadId);
+    }
+
+    public void ReleaseIfIdle(Guid threadId)
+    {
+        if (_shown.ContainsKey(threadId) || !_controllers.TryGetValue(threadId, out var controller) || !controller.IsIdle)
+            return;
+        _controllers.Remove(threadId);
+        TrackMetadataWork(controller.ShutdownAsync());
     }
 
     public void NotifyActivity(IAgentWorkspaceHost host, IEditorContext editor, Guid threadId, string title,
