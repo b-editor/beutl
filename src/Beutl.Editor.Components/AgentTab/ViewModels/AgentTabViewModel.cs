@@ -39,6 +39,7 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
         _host = host;
         _editor = editor;
         _sessions = host.ThreadSessions.ForProject(projectPath);
+        _sessions.AttachEditor(editor);
         _projectPath = _sessions.ProjectPath;
         _permissionMode = PermissionModes.First(item => item.Mode == host.DefaultPermissionMode);
         var scene = editor.Object as Scene;
@@ -434,6 +435,7 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
         _sessions.ActivityNotified -= OnActivityNotified;
         _sessions.DraftChanged -= OnDraftChanged;
         _sessions.FlushingDrafts -= FlushDraft;
+        _sessions.DetachEditor(_editor);
         CancelDraftSync();
         CancelThreadBodySearch();
         _lifetime.Cancel();

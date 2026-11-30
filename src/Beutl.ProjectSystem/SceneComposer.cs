@@ -62,7 +62,9 @@ public sealed class SceneComposer : Composer
         return ComposeRaw(timeRange, playbackLatency: null);
     }
 
-    internal AudioBuffer? ComposePlayback(TimeRange range, MediaTime sceneEnd, int? generation = null)
+    // A loop's first slice after a wrap can be a few samples long, so the loop passes its buffer length.
+    internal AudioBuffer? ComposePlayback(TimeRange range, MediaTime sceneEnd, int? generation = null,
+        MediaTime? inputBlockDuration = null)
     {
         if (range.Duration == MediaTime.Zero)
             return new AudioBuffer(SampleRate, ChannelLayout.ChannelCount, 0);
@@ -81,7 +83,7 @@ public sealed class SceneComposer : Composer
                 _hasComposed = false;
             }
             _nextInputTime = range.Start;
-            _inputBlockDuration = range.Duration;
+            _inputBlockDuration = inputBlockDuration ?? range.Duration;
             _playbackEnd = sceneEnd;
             _playbackVersion = version;
             _playbackGeneration = generation;

@@ -472,6 +472,14 @@ function claude(frame) {
                 task_type: "local_bash", is_backgrounded: true, description: "Render reference frames" });
             return;
         }
+        if (content === "unknown task status") {
+            claudeMessage("system", { subtype: "task_started", task_id: "future-task", tool_use_id: "future-tool",
+                task_type: "local_bash", is_backgrounded: true, description: "Render previews" });
+            // A newer CLI can report a task status that the app does not know.
+            claudeMessage("system", { subtype: "task_notification", task_id: "future-task", status: "killed", summary: "Stopped" });
+            claudeThinkingReply(frame.uuid);
+            return;
+        }
         if (captureMentionPrompt(content)) {
             claudeThinkingReply(frame.uuid);
             return;
