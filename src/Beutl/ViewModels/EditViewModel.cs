@@ -246,7 +246,7 @@ public sealed partial class EditViewModel
     private void NotifyRecoveryProtectedElements()
     {
         if (Beutl.Editor.Services.RecoveryProtectionNotice.Create(
-                Scene, _autoSaveCancellation.Token, ActivateAndOpenUndisplayableData) is { } notice)
+                Scene, _autoSaveCancellation.Token, () => _ = ActivateAndOpenUndisplayableDataAsync()) is { } notice)
         {
             this.GetRequiredService<INotificationService>().Show(notice);
         }
