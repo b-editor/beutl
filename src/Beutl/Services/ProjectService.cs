@@ -290,10 +290,6 @@ public sealed partial class ProjectService
         return CreateProject(width, height, framerate, samplerate, name, location, beforeOpening: null);
     }
 
-    public Task<Project?> CreateProject(int width, int height, Rational framerate, int samplerate,
-        string name, string location, SpeakerLayout channelLayout)
-        => CreateProject(width, height, framerate, samplerate, name, location, null, channelLayout);
-
     // beforeOpening runs once the project files are written and before the project opens, inside the same
     // transition, so the editor opens only after it completes. Its token is canceled when another project
     // transition is requested meanwhile; the project then opens without waiting for the rest of the step.
@@ -484,10 +480,7 @@ public sealed partial class ProjectService
 
     // Runs the close chain as a deactivation: the session stays loaded with its edits and the editor stops showing
     // it. A handler can veto it with ProjectCloseAbortedException, which leaves the session active.
-    private async Task DeactivateSessionCoreAsync(
-        ProjectSession session,
-        ProjectTransitionContext transition,
-        CancellationToken cancellationToken = default)
+    private async Task DeactivateSessionCoreAsync(ProjectSession session, ProjectTransitionContext transition)
     {
         VerifyTransition(transition);
         if (!ReferenceEquals(Sessions.ActiveSession.Value, session))
@@ -498,21 +491,15 @@ public sealed partial class ProjectService
         var closeContext = new ProjectCloseContext(session, ProjectCloseKind.Deactivate, ProjectCloseIntent.SaveChanges);
         try
         {
-            await InvokeCloseHandlersAsync(ClosingPreparing, closeContext, cancellationToken);
-            cancellationToken.ThrowIfCancellationRequested();
-            await InvokeCloseHandlersAsync(Closing, closeContext, cancellationToken);
-            cancellationToken.ThrowIfCancellationRequested();
+            await InvokeCloseHandlersAsync(ClosingPreparing, closeContext, CancellationToken.None);
+            await InvokeCloseHandlersAsync(Closing, closeContext, CancellationToken.None);
             await NotifyClosingFinalizingAsync(closeContext);
             if (ReferenceEquals(Sessions.ActiveSession.Value, session))
             {
                 Sessions.Activate(null);
                 Interlocked.Exchange(ref _projectNoticeDismissal, null)?.Cancel();
                 _logger.LogInformation("Deactivated project. Project: {Project}", session.Project.Uri);
-                PublishTransitionCommitted(new ProjectTransitionCommit(
-                    ProjectSessionChange.Deactivated,
-                    session,
-                    ActiveSessionChanged: true,
-                    ActiveProject: null));
+                PublishTransitionCommitted(new ProjectTransitionCommit(ProjectSessionChange.Deactivated, session));
             }
         }
         finally
@@ -560,9 +547,8 @@ public sealed partial class ProjectService
             if (beforeFinalizing is not null && !beforeFinalizing())
                 throw new ProjectCloseAbortedException(MessageStrings.OperationFailed);
             await NotifyClosingFinalizingAsync(closeContext);
-            // Keep the project published until the updater accepts the handoff. On
-            // failure, the existing aborted-close completions restore its editor tabs, and
-            // the version control tracks it again (#4807).
+            // Keep the project published until the updater accepts the handoff. On failure, the aborted-close
+            // completions restore its editor tabs and the version control.
             if (beforeCommit is not null && !await beforeCommit())
                 throw new ProjectCloseAbortedException(MessageStrings.OperationFailed);
             CloseProjectImmediately(session, closeIntent);
@@ -610,9 +596,7 @@ public sealed partial class ProjectService
         _logger.LogInformation("Closed project. Project: {Project}", project.Uri);
         PublishTransitionCommitted(new ProjectTransitionCommit(
             closeIntent == ProjectCloseIntent.DiscardChanges ? ProjectSessionChange.Discarded : ProjectSessionChange.Closed,
-            session,
-            ActiveSessionChanged: wasActive,
-            ActiveProject: Sessions.ActiveProject.Value));
+            session));
     }
 
     // The file of the loaded session shown most recently, as the recent projects order them, or null when none is.
@@ -786,11 +770,7 @@ public sealed partial class ProjectService
         if (session.FilePath is { } file)
             TryAddToRecentProjects(file);
 
-        PublishTransitionCommitted(new ProjectTransitionCommit(
-            ProjectSessionChange.Activated,
-            session,
-            ActiveSessionChanged: true,
-            ActiveProject: project));
+        PublishTransitionCommitted(new ProjectTransitionCommit(ProjectSessionChange.Activated, session));
     }
 
     private void ShowProjectNotices(Project project)
