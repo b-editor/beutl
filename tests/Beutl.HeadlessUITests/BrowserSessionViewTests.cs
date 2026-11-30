@@ -65,6 +65,33 @@ public class BrowserSessionViewTests
         Assert.That(Directory.Exists(root), Is.False);
     }
 
+    // The project the tab works for stays loaded while the download runs (#4950).
+    [AvaloniaTest]
+    public async Task ARunningDownloadHoldsAToolActivityLease()
+    {
+        string root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        var host = new CountingActivityHost();
+        Mock<IEditorContext> editor = TestShell.CreateEditorContextMock();
+        editor.Setup(x => x.GetService(typeof(Beutl.Editor.Components.Helpers.IToolActivityHost))).Returns(host);
+        using var vm = new WebBrowserTabViewModel(editor.Object);
+        using var view = new WebBrowserTabView(_ => new NativeWebView(), () => (true, null, false)) { DataContext = vm };
+        using var handler = new SessionHandler();
+        using var client = new HttpClient(handler);
+        view.MediaDownloader = new BrowserMediaDownload(client);
+        view.DownloadOptionsSelector = (_, _) => Task.FromResult<WebBrowserTabView.BrowserDownloadOptions?>(new(root, false));
+        var cookies = new TaskCompletionSource<IReadOnlyList<Cookie>>();
+        view.DownloadCookiesProvider = (_, token) => cookies.Task.WaitAsync(token);
+        try
+        {
+            Task download = view.DownloadMediaAsync(new Uri("https://media.test/media.mp4"), null);
+            Assert.That(host.Held, Is.EqualTo(1));
+            cookies.SetResult([]);
+            await download.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.That(host.Held, Is.Zero);
+        }
+        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+    }
+
     [AvaloniaTest]
     public void SettingsPageOwnsAnInvisibleProfileControlAcrossAttachAndDetach()
     {
@@ -107,6 +134,17 @@ public class BrowserSessionViewTests
             Assert.That(page.GetVisualDescendants().OfType<NativeWebView>(), Is.Empty);
         }
         finally { window.Close(); }
+    }
+
+    private sealed class CountingActivityHost : Beutl.Editor.Components.Helpers.IToolActivityHost
+    {
+        internal int Held { get; private set; }
+
+        public IDisposable BeginToolActivity()
+        {
+            Held++;
+            return System.Reactive.Disposables.Disposable.Create(() => Held--);
+        }
     }
 
     private sealed class SessionHandler : HttpMessageHandler

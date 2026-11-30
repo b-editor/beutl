@@ -93,6 +93,38 @@ public sealed class AgentRuntimeManagerTests
     }
 
     [Test]
+    public async Task ClosesTheLeastRecentlyUsedIdleProviderSessions()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-idle-");
+        try
+        {
+            var bridge = new PermissionBridge();
+            await using var runtime = new AgentRuntimeManager(bridge, new AgentThreadStore(directory.FullName));
+            var provider = AgentProviderDescriptor.Codex with { Command = Environment.ProcessPath! };
+            string project = Path.Combine(directory.FullName, "project.beutl");
+            var threads = new List<AgentThreadMetadata>();
+            for (int i = 0; i < 5; i++)
+            {
+                var thread = await runtime.CreateThreadAsync(project, provider, $"Thread {i}", AgentPermissionMode.FullAccess);
+                await runtime.RunTurnAsync(project, thread.Id, provider, "Review the cut", []);
+                threads.Add(thread);
+            }
+            Assert.That(bridge.Closed, Is.EqualTo(new[] { threads[0].Id }));
+
+            await runtime.RunTurnAsync(project, threads[0].Id, provider, "Review the cut again", []);
+            Assert.Multiple(() =>
+            {
+                Assert.That(bridge.LastOpen!.ThreadId, Is.EqualTo(threads[0].Id));
+                Assert.That(bridge.Closed, Is.EqualTo(new[] { threads[0].Id, threads[1].Id }));
+            });
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Test]
     public async Task PermissionModesRouteSupervisedAndFullAccess()
     {
         var directory = Directory.CreateTempSubdirectory("beutl-agent-policy-");
