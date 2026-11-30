@@ -906,4 +906,75 @@ public class EditorHostFallbackTests
             await Task.Delay(10);
         Assert.That(view.OpeningFile, Is.Null, "The row must stop showing progress when opening ends.");
     }
+
+    // While no project is active the start page lists projects still loaded in the background. Its Remove and Delete
+    // from disk close such a project first, as the sidebar's do, and a deletion discards its unsaved edits (#4931).
+    [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task The_start_page_closes_a_project_loaded_in_the_background_before_removing_it(bool deleteFromDisk)
+    {
+        await TestReset.ResetShellAsync();
+        ProjectDiskDeletion deletion = TestShell.MainViewModel.ProjectDiskDeletion;
+        Func<FAContentDialog, Task<FAContentDialogResult>> confirm = deletion.ConfirmAsync;
+        bool autoSaveSuppressed = EditViewModel.IsAutoSaveSuppressedForTesting;
+        MainView? view = null;
+        Window? window = null;
+        try
+        {
+            EditViewModel.IsAutoSaveSuppressedForTesting = true;
+            Project background = (await TestShell.Project.CreateProject(
+                320, 180, new Rational(30), 44100, "start-background", TestShell.NewWorkspace("start-background")))!;
+            string backgroundFile = background.Uri!.LocalPath;
+            Beutl.ProjectSystem.Scene scene = background.Items.OfType<Beutl.ProjectSystem.Scene>().Single();
+            var editor = (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;
+            scene.Duration.Value += MediaTime.FromSeconds(1);
+            editor.HistoryManager.Commit();
+            await TestShell.Project.CreateProject(
+                320, 180, new Rational(30), 44100, "start-active", TestShell.NewWorkspace("start-active"));
+            await TestShell.Project.CloseProjectAsync();
+            HeadlessTestHelpers.Settle();
+            Assert.That(TestShell.Project.Sessions.Find(backgroundFile), Is.Not.Null);
+            deletion.ConfirmAsync = _ => Task.FromResult(FAContentDialogResult.Primary);
+
+            view = new MainView { DataContext = TestShell.MainViewModel };
+            window = new Window { Content = view, Width = 1200, Height = 800 };
+            window.Show();
+            HeadlessTestHelpers.Render();
+            EditorHostFallback start = view.GetVisualDescendants().OfType<EditorHostFallback>().Single();
+            await WaitForItemsAsync(start);
+            ListBoxItem row = Row(RecentList(start), backgroundFile);
+            var menu = (FAMenuFlyout)row.ContextFlyout!;
+            menu.ShowAt(row);
+            HeadlessTestHelpers.Render();
+            FAMenuFlyoutItem item = menu.Items.OfType<FAMenuFlyoutItem>()
+                .Single(x => x.Text == (deleteFromDisk ? Strings.DeleteFromDiskMenu : Strings.Remove));
+            // For a deletion the unsaved edit cannot be saved, so only a close that discards it lets it go ahead.
+            using (Beutl.Serialization.StorageWriteTransaction.InjectFaultsForTesting((_, path) =>
+                   {
+                       if (deleteFromDisk && path == scene.Uri!.LocalPath)
+                           throw new IOException("Injected save failure.");
+                   }))
+            {
+                item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+                menu.Hide();
+                await HeadlessTestHelpers.WaitUntilAsync(
+                    () => TestShell.Project.Sessions.Find(backgroundFile) is null
+                          && !TestShell.Configuration.ViewConfig.RecentProjects.Contains(backgroundFile),
+                    message: "The project stayed loaded or listed.");
+            }
+
+            Assert.That(File.Exists(backgroundFile), Is.EqualTo(!deleteFromDisk));
+        }
+        finally
+        {
+            // The sidebar inside stops following the shared view model, which later tests select in.
+            if (view is not null)
+                view.DataContext = null;
+            window?.Close();
+            deletion.ConfirmAsync = confirm;
+            EditViewModel.IsAutoSaveSuppressedForTesting = autoSaveSuppressed;
+            await TestReset.ResetShellAsync();
+        }
+    }
 }

@@ -213,14 +213,18 @@ public partial class EditorHostFallback : UserControl
         }
     }
 
-    private void DeleteRecentItem_Click(object? sender, RoutedEventArgs e)
+    // A project loaded in the background closes first, as the sidebar's Remove and Delete from disk close it.
+    private async void DeleteRecentItem_Click(object? sender, RoutedEventArgs e)
     {
         if (sender is FAMenuFlyoutItem { DataContext: RecentProjectItem { IsRemoteOnly: false } item })
         {
             if (_configuration is not { } viewConfig) return;
 
-            viewConfig.RecentFiles.Remove(item.FullName);
-            viewConfig.RecentProjects.Remove(item.FullName);
+            await ExecuteMainViewModelCommandAsync(async vm =>
+            {
+                if (await vm.ProjectList.RemoveAsync(item))
+                    viewConfig.RecentFiles.Remove(item.FullName);
+            });
         }
     }
 
@@ -228,7 +232,7 @@ public partial class EditorHostFallback : UserControl
     {
         if (sender is FAMenuFlyoutItem { DataContext: RecentProjectItem { IsRemoteOnly: false } item })
         {
-            await ExecuteMainViewModelCommandAsync(vm => vm.ProjectDiskDeletion.DeleteAsync(item.FullName));
+            await ExecuteMainViewModelCommandAsync(vm => vm.ProjectList.DeleteFromDiskAsync(item));
         }
     }
 
