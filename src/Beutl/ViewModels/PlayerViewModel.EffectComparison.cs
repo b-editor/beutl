@@ -23,7 +23,8 @@ public partial class PlayerViewModel : IEffectComparisonSelection
         internal int CapturePending;
     }
 
-    internal sealed record EffectComparisonCapture(EffectComparisonTarget Target, Lazy<Scene> Scene);
+    // EditVersion is the scene edit count the capture saw; -1 marks a failed capture, which is never reused.
+    internal sealed record EffectComparisonCapture(EffectComparisonTarget Target, Lazy<Scene> Scene, int EditVersion = -1);
 
     internal sealed record EffectComparisonRenderScene(
         SceneRenderer Renderer, FilterEffect Effect, EffectComparisonCapture Capture, SceneRenderer Preview);
@@ -40,6 +41,7 @@ public partial class PlayerViewModel : IEffectComparisonSelection
     private Ref<Bitmap>? _effectComparisonBefore;
     private Ref<Bitmap>? _effectComparisonAfter;
     private double _effectComparisonDivider = 0.5;
+    private int _comparisonEditVersion;
 
     internal EffectComparisonTarget? ComparisonTarget => _effectComparisonTarget;
     internal event EventHandler? EffectComparisonTargetChanged;
@@ -203,6 +205,14 @@ public partial class PlayerViewModel : IEffectComparisonSelection
         ReplaceImage(EffectComparisonImage, split);
     }
 
+    private void CountComparisonEdit(object? sender, EventArgs e) => Interlocked.Increment(ref _comparisonEditVersion);
+
+    // A paused seek keeps the capture and its renderer; only a scene edit since the capture takes a new one.
+    private EffectComparisonCapture GetComparisonCapture(EffectComparisonTarget target)
+        => target.Capture is { } capture && capture.EditVersion == Volatile.Read(ref _comparisonEditVersion)
+            ? capture
+            : RefreshComparisonCapture(target);
+
     // Capture on the editing thread. This keeps even effects that sample the scene during drawing
     // on the same revision, without making the editing thread wait for the two draws.
     internal EffectComparisonCapture RefreshComparisonCapture(EffectComparisonTarget target)
@@ -210,6 +220,7 @@ public partial class PlayerViewModel : IEffectComparisonSelection
         try
         {
             Scene scene = Scene!;
+            int editVersion = Volatile.Read(ref _comparisonEditVersion);
             var capture = SceneSnapshot.Capture(scene);
             var gizmos = scene.Children.SelectMany(element => element.Objects).OfType<Scene3D>()
                 .Where(obj => obj.GizmoTarget.Value.HasValue)
@@ -228,7 +239,7 @@ public partial class PlayerViewModel : IEffectComparisonSelection
                 }
 
                 return detached;
-            }));
+            }), editVersion);
         }
         catch (Exception ex)
         {

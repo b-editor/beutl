@@ -177,6 +177,8 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
             .DisposeWith(_disposables);
 
         Scene.Edited += OnSceneEdited;
+        // Unlike OnSceneEdited, this stays subscribed during playback and shuttle.
+        Scene.Edited += CountComparisonEdit;
 
         _isEnabled.Subscribe(async v =>
             {
@@ -1029,6 +1031,7 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
         EndPlaybackActivity();
         renderCts?.Dispose();
         Scene!.Edited -= OnSceneEdited;
+        Scene.Edited -= CountComparisonEdit;
         _disposables.Dispose();
         _currentFrameSubscription?.Dispose();
         AfterRendered.Dispose();
