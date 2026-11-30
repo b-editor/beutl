@@ -244,7 +244,8 @@ internal sealed partial class VersionControlCoordinator :
 
     internal Func<string, Task> WarnConflictMarkersAsync { get; set; }
 
-    internal Func<CancellationToken, Task<bool>> ConfirmCloseWithoutSnapshotAsync { get; set; }
+    // Asks whether to close the project at the given file without its close snapshot.
+    internal Func<string, CancellationToken, Task<bool>> ConfirmCloseWithoutSnapshotAsync { get; set; }
 
     internal Func<CancellationToken, Task<GitIdentity?>> RequestIdentityAsync { get; set; }
 

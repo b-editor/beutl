@@ -20,11 +20,12 @@ internal sealed class VersionControlConfirmationPresenter(Dispatcher dispatcher,
             cancellationToken);
     }
 
-    internal Task<bool> ShowCloseWithoutSnapshotConfirmationAsync(CancellationToken cancellationToken)
+    // Names the project, which with several loaded need not be the one on screen.
+    internal Task<bool> ShowCloseWithoutSnapshotConfirmationAsync(string projectFile, CancellationToken cancellationToken)
     {
         return ShowConfirmationAsync(
             Strings.VersionControl_CloseWithoutSnapshot,
-            Strings.VersionControl_CloseWithoutSnapshotConfirmation,
+            $"{Strings.VersionControl_CloseWithoutSnapshotConfirmation}\n\n{projectFile}",
             cancellationToken);
     }
 

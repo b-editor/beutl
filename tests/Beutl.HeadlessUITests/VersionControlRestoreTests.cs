@@ -756,7 +756,7 @@ public class VersionControlRestoreTests
             && coordinator.IsTracked.Value);
         var answers = new Queue<bool>(new[] { false, true });
         var activitiesWhileConfirming = new List<ProjectLifecycleActivity>();
-        coordinator.ConfirmCloseWithoutSnapshotAsync = _ =>
+        coordinator.ConfirmCloseWithoutSnapshotAsync = (_, _) =>
         {
             activitiesWhileConfirming.Add(session.EditorService.LifecycleActivity.Value);
             return Task.FromResult(answers.Dequeue());
