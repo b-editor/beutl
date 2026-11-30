@@ -46,6 +46,8 @@ public partial class SimpleColorPicker : TemplatedControl
     private Color2 _oldColor;
     private CancellationTokenSource? _cts;
     private readonly ColorPartPress _press;
+    private bool _opacityEdited;
+    private Color2 _opacityOldColor;
 
     public static readonly StyledProperty<Color2> ColorProperty =
         AvaloniaProperty.Register<SimpleColorPicker, Color2>(
@@ -177,6 +179,9 @@ public partial class SimpleColorPicker : TemplatedControl
 
         _opacityBox?.GetPropertyChangedObservable(TextBox.TextProperty)
             .Subscribe(OnOpacityBoxTextChanged)
+            .DisposeWith(_disposables);
+
+        _opacityBox?.AddDisposableHandler(GotFocusEvent, OnOpacityBoxGotFocus)
             .DisposeWith(_disposables);
 
         _opacityBox?.AddDisposableHandler(LostFocusEvent, OnOpacityBoxLostFocus)
@@ -415,6 +420,7 @@ public partial class SimpleColorPicker : TemplatedControl
                 _ => value
             };
 
+            _opacityEdited = true;
             UpdateColor(Color.WithAlphaf(value / 100f));
 
             e.Handled = true;
@@ -432,6 +438,12 @@ public partial class SimpleColorPicker : TemplatedControl
         return NumberEditorHelper.TryParse(expression, out r);
     }
 
+    private void OnOpacityBoxGotFocus(object? sender, FocusChangedEventArgs e)
+    {
+        _opacityOldColor = Color;
+        _opacityEdited = false;
+    }
+
     private void OnOpacityBoxLostFocus(object? sender, RoutedEventArgs e)
     {
         if (_opacityBox != null && !_ignoreColorChange && !DataValidationErrors.GetHasErrors(_opacityBox))
@@ -446,6 +458,18 @@ public partial class SimpleColorPicker : TemplatedControl
                 _ignoreColorChange = false;
             }
         }
+
+        ConfirmOpacity();
+    }
+
+    // Typing or the wheel in the opacity box only previewed it; leaving the box confirms it, as the other boxes do.
+    private void ConfirmOpacity()
+    {
+        if (!_opacityEdited)
+            return;
+
+        _opacityEdited = false;
+        ColorConfirmed?.Invoke(this, (_opacityOldColor, Color));
     }
 
     private void OnOpacityBoxTextChanged(AvaloniaPropertyChangedEventArgs args)
@@ -455,6 +479,7 @@ public partial class SimpleColorPicker : TemplatedControl
             if (TryParseOpacity(_opacityBox.Text, out float f))
             {
                 DataValidationErrors.ClearErrors(_opacityBox);
+                _opacityEdited = true;
                 UpdateColor(Color.WithAlphaf(f / 100f), ignoreOpacity: _opacityBox.IsKeyboardFocusWithin || (f >= 0 && f <= 100));
             }
             else
