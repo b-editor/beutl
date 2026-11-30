@@ -212,6 +212,34 @@ public sealed class ProjectIdleUnloaderTests
         }
     }
 
+    // A tool tab's own work, such as a download or a shell, holds a lease through its editor (#4950).
+    [AvaloniaTest]
+    public async Task Work_a_tool_tab_runs_keeps_the_project_loaded_until_it_ends()
+    {
+        await TestReset.ResetShellAsync();
+        try
+        {
+            (ProjectSession background, _, _) = await LoadBackgroundAndForegroundAsync("tool-work");
+            using var unloader = CreateUnloader(new EditorConfig());
+            SessionActivityTracker activity = Activity(background);
+            Assert.That(TestShell.Editor.TryGetInactiveTabs(background.Project, out EditorService.InactiveTabSet? tabs), Is.True);
+            EditViewModel editor = tabs!.Items.Select(item => item.Context.Value).OfType<EditViewModel>().First();
+
+            IDisposable work = Beutl.Editor.Components.Helpers.IToolActivityHost.Begin(editor)!;
+            Assert.That(activity.CountOf(SessionActivityKind.ToolWork), Is.EqualTo(1));
+            await SweepAsync(unloader, Due(activity.LastIdleSince, TimeSpan.FromDays(1)));
+            Assert.That(Registry.Sessions, Does.Contain(background), "A tab's work is running for it.");
+
+            work.Dispose();
+            await SweepAsync(unloader, Due(activity.LastIdleSince, s_timeout));
+            Assert.That(Registry.Sessions, Does.Not.Contain(background));
+        }
+        finally
+        {
+            await TestReset.ResetShellAsync();
+        }
+    }
+
     [AvaloniaTest]
     public async Task Unsaved_edits_are_saved_before_the_project_unloads()
     {

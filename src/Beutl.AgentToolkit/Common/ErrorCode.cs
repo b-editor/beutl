@@ -24,4 +24,5 @@ public static class ErrorCode
     public const string InstanceUnavailable = "instance_unavailable";
     public const string LiveUnavailable = "live_unavailable";
     public const string UserEditing = "user_editing";
+    public const string OutputNotPublished = "output_not_published";
 }
