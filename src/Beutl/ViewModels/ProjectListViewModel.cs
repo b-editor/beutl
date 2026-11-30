@@ -229,8 +229,8 @@ public sealed class ProjectListViewModel : IDisposable
             SelectedItem.Value = item;
     }
 
-    // Deletes the project of the entry from disk, as the start screen does, after asking. A loaded project is closed
-    // first, once the deletion is confirmed, through the normal close; a close that is vetoed or fails deletes nothing.
+    // Deletes the project of the entry from disk, for the sidebar and the start screen, after asking. A loaded project
+    // is closed first, once the deletion is confirmed, discarding its unsaved edits; a vetoed close deletes nothing.
     internal Task DeleteFromDiskAsync(RecentProjectItem item)
     {
         if (_owner is not { } owner || item.IsRemoteOnly)
@@ -244,11 +244,14 @@ public sealed class ProjectListViewModel : IDisposable
     // The session is looked up again after the confirmation: the project may have been closed meanwhile.
     private async Task<bool> CloseForDeletionAsync(RecentProjectItem item)
         => _projectService.Sessions.Find(item.FullName) is null
-           || (await CloseAsync(item) && _projectService.Sessions.Find(item.FullName) is null);
+           || (await CloseAsync(item, ProjectService.ProjectCloseIntent.DiscardChanges)
+               && _projectService.Sessions.Find(item.FullName) is null);
 
     // Unloads the project of the entry and keeps the entry. Returns false when the close is vetoed or fails, or the
     // project is not loaded.
-    internal async Task<bool> CloseAsync(RecentProjectItem item)
+    internal Task<bool> CloseAsync(RecentProjectItem item) => CloseAsync(item, ProjectService.ProjectCloseIntent.SaveChanges);
+
+    private async Task<bool> CloseAsync(RecentProjectItem item, ProjectService.ProjectCloseIntent closeIntent)
     {
         ArgumentNullException.ThrowIfNull(item);
         if (_disposed || item.IsRemoteOnly || _projectService.Sessions.Find(item.FullName) is not { } session)
@@ -256,7 +259,7 @@ public sealed class ProjectListViewModel : IDisposable
 
         try
         {
-            return await _projectService.TryCloseProjectAsync(session.Project, ProjectService.ProjectCloseIntent.SaveChanges);
+            return await _projectService.TryCloseProjectAsync(session.Project, closeIntent);
         }
         catch (Exception ex)
         {

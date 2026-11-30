@@ -250,18 +250,27 @@ public partial class PlayerViewModel
 
         // Plan cuts on the audio worker. A selection read must never dispatch to the UI from
         // the compose thread, which the UI can be waiting to drain during Pause.
-        AudioBuffer buffer = loop.ComposeAudio(time - startTime, channels, range =>
+        AudioBuffer buffer = loop.ComposeAudio(time - startTime, channels, (range, passEnd) =>
             ComposeThread.Dispatcher.Invoke(() =>
             {
                 if (_isPausing || playbackToken.IsCancellationRequested || !_sessionGuard.Owns(generation))
                     return null;
 
-                AudioBuffer? audio = EditViewModel.Composer.Value.Compose(range);
-                if (audio != null)
-                    SilenceTailBeyondSceneEnd(audio, range.Start, scene.Start.Value + scene.Duration.Value);
-                return audio;
+                return ComposeLoopAudio(EditViewModel.Composer.Value, range, passEnd,
+                    scene.Start.Value + scene.Duration.Value, generation);
             }));
         return (buffer, loop.EndTime is { } end ? startTime + end : MediaTime.MaxValue);
+    }
+
+    // Each pass plays like a scene that ends at the pass end, so the fixed latency is compensated
+    // at its start and the delayed samples drain before the wrap.
+    internal static AudioBuffer? ComposeLoopAudio(
+        SceneComposer composer, TimeRange range, MediaTime passEnd, MediaTime sceneEnd, int generation)
+    {
+        AudioBuffer? audio = composer.ComposePlayback(range, passEnd, generation, LoopPlayback.BufferDuration);
+        if (audio != null)
+            SilenceTailBeyondSceneEnd(audio, range.Start, sceneEnd);
+        return audio;
     }
 
     // Scene.Start + Duration を超えた末尾サンプルをゼロ埋めする。

@@ -195,6 +195,9 @@ public sealed partial class RangeAnimatorEffect : FilterEffect
             float opacity = float.IsFinite(Opacity) ? Math.Clamp(Opacity / 100f, 0, 1) : 1f;
             float blur = float.IsFinite(Blur) ? Math.Max(Blur, 0) : 0;
             float colorAmount = float.IsFinite(ColorAmount) ? Math.Clamp(ColorAmount / 100f, 0, 1) : 0;
+            // The tint and the fade are color stages, recorded later in each part's own context.
+            if (context.SkipsColorStages)
+                (opacity, colorAmount) = (1, 0);
             if (position == default && scale == 1 && rotation == 0 && opacity == 1 && blur == 0 && colorAmount == 0)
                 return;
 

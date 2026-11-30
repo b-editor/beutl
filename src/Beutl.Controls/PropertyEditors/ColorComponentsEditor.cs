@@ -22,6 +22,7 @@ public class ColorComponentsEditor : Vector3Editor<int>
     {
         ValueChangedEvent.AddClassHandler<ColorComponentsEditor>((t, args) =>
         {
+            // The components leave the opacity as it is.
             if (args is PropertyEditorValueChangedEventArgs<(int, int, int)> e)
             {
                 if (t.Rgb)
@@ -30,7 +31,7 @@ public class ColorComponentsEditor : Vector3Editor<int>
                         (byte)Math.Clamp(e.NewValue.Item1, 0, 255),
                         (byte)Math.Clamp(e.NewValue.Item2, 0, 255),
                         (byte)Math.Clamp(e.NewValue.Item3, 0, 255));
-                    t.Color = Color2.FromRGB(r, g, b);
+                    t.Color = Color2.FromRGB(r, g, b).WithAlphaf(t.Color.Af);
                 }
                 else
                 {
@@ -41,7 +42,7 @@ public class ColorComponentsEditor : Vector3Editor<int>
                         h += 360;
                     }
 
-                    t.Color = Color2.FromHSV(h, s, v);
+                    t.Color = Color2.FromHSV(h, s, v).WithAlphaf(t.Color.Af);
                 }
 
                 t.UpdateProperties();

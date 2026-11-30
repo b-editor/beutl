@@ -208,7 +208,7 @@ public class AudioSinkRefillLoopTests
             SampleRate = SampleRate,
             BufferDuration = LoopPlayback.BufferDuration,
             RefillInterval = LoopPlayback.PollInterval,
-            Compose = time => (playback.ComposeAudio(time, 1, range =>
+            Compose = time => (playback.ComposeAudio(time, 1, (range, _) =>
             {
                 int count = (int)range.Duration.ToSamples(SampleRate, MidpointRounding.ToPositiveInfinity);
                 long start = range.Start.ToSamples(SampleRate, MidpointRounding.AwayFromZero);

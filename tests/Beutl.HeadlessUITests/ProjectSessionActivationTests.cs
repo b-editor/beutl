@@ -1,5 +1,8 @@
 ﻿using Avalonia.Headless.NUnit;
 using Beutl.Configuration;
+using Beutl.Editor.Components.MissingMediaTab.ViewModels;
+using Beutl.Graphics;
+using Beutl.Media.Source;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
 using Beutl.Services;
@@ -184,6 +187,35 @@ public class ProjectSessionActivationTests
                 Assert.That(TestShell.Editor.TabItems, Is.Empty);
                 Assert.That(TestShell.Editor.HasInactiveTabs(kept.Project), Is.True);
             });
+        }
+        finally
+        {
+            await TestReset.ResetShellAsync();
+        }
+    }
+
+    // Crash recovery reopens the last project shown, so closing it while others stay loaded points it at one of those
+    // instead of at none (#4937).
+    [AvaloniaTest]
+    public async Task Closing_the_active_project_keeps_a_loaded_one_for_crash_recovery()
+    {
+        await TestReset.ResetShellAsync();
+        try
+        {
+            string first = await CreateClosedProjectAsync("recovery-kept");
+            string second = await CreateClosedProjectAsync("recovery-closed");
+            await TestShell.Project.OpenProject(first);
+            await TestShell.Project.OpenProject(second);
+            HeadlessTestHelpers.Settle();
+            Assert.That(TestShell.Configuration.ViewConfig.LastOpenedProjectFile.Value, Is.EqualTo(second));
+
+            await TestShell.Project.CloseProjectAsync();
+            HeadlessTestHelpers.Settle();
+            Assert.That(TestShell.Configuration.ViewConfig.LastOpenedProjectFile.Value, Is.EqualTo(first));
+
+            await TestShell.Project.CloseAllProjectsAsync();
+            HeadlessTestHelpers.Settle();
+            Assert.That(TestShell.Configuration.ViewConfig.LastOpenedProjectFile.Value, Is.Null, "Nothing is left to recover.");
         }
         finally
         {
@@ -479,6 +511,61 @@ public class ProjectSessionActivationTests
                 Assert.That(TestShell.Editor.InactiveTabItems, Is.Empty);
                 Assert.That(CoreSerializer.RestoreFromUri<Scene>(scene.Uri!).Duration.Value,
                     Is.EqualTo(MediaTime.FromSeconds(29)));
+            });
+        }
+        finally
+        {
+            await TestReset.ResetShellAsync();
+        }
+    }
+
+    // Two loaded projects that contain one scene file each hold a copy of it, so closing the one that did not edit it
+    // must not write its older copy over the other's save (#4878).
+    [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Closing_a_project_does_not_write_its_unedited_copy_of_a_shared_scene(bool closeActive)
+    {
+        await TestReset.ResetShellAsync();
+        try
+        {
+            string owner = await CreateClosedProjectAsync("shared-owner");
+            string sharer = await CreateClosedProjectAsync("shared-sharer");
+            await TestShell.Project.OpenProject(owner);
+            HeadlessTestHelpers.Settle();
+            Scene shared = TestShell.Project.CurrentProject.Value!.Items.OfType<Scene>().Single();
+            Uri sceneUri = shared.Uri!;
+            MediaTime original = shared.Duration.Value;
+            await TestShell.Project.OpenProject(sharer);
+            HeadlessTestHelpers.Settle();
+            Project sharerProject = TestShell.Project.CurrentProject.Value!;
+            // File > Open adds the scene to the active project, which reads a copy of its own.
+            TestShell.MainViewModel.MenuBar.OpenFileCore(sceneUri.LocalPath);
+            HeadlessTestHelpers.Settle();
+            Assert.That(sharerProject.Items.OfType<Scene>().Count(), Is.EqualTo(2));
+
+            await TestShell.Project.OpenProject(owner);
+            HeadlessTestHelpers.Settle();
+            Assert.That(TestShell.Editor.TryGetTabItem(shared, out EditorTabItem? tab), Is.True);
+            var editor = (EditViewModel)tab!.Context.Value;
+            shared.Duration.Value = original + MediaTime.FromSeconds(17);
+            editor.HistoryManager.Commit();
+            Assert.That(await editor.SaveAsync(), Is.True);
+            if (closeActive)
+            {
+                await TestShell.Project.OpenProject(sharer);
+                HeadlessTestHelpers.Settle();
+            }
+
+            Assert.That(await TestShell.Project.TryCloseProjectAsync(
+                sharerProject, ProjectService.ProjectCloseIntent.SaveChanges), Is.True);
+            HeadlessTestHelpers.Settle();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(Registry.Sessions.Select(s => s.Project), Does.Not.Contain(sharerProject));
+                Assert.That(CoreSerializer.RestoreFromUri<Scene>(sceneUri).Duration.Value,
+                    Is.EqualTo(original + MediaTime.FromSeconds(17)), "The other project's save is still on disk.");
             });
         }
         finally
@@ -872,6 +959,91 @@ public class ProjectSessionActivationTests
                 Assert.That(removedEditor.IsDisposingOrDisposed, Is.True);
                 // The selected scene is gone, so the project shows the scene it has.
                 Assert.That(TestShell.Editor.SelectedTabItem.Value?.Context.Value?.Object, Is.SameAs(kept));
+            });
+        }
+        finally
+        {
+            await TestReset.ResetShellAsync();
+        }
+    }
+
+    // An editor's notice outlives a switch, so its action brings its own project back instead of opening a second
+    // editor for the scene among the active project's tabs (#4888).
+    [AvaloniaTest]
+    public async Task A_notice_of_a_project_in_the_background_shows_its_scene_in_that_project()
+    {
+        await TestReset.ResetShellAsync();
+        try
+        {
+            string first = await CreateClosedProjectAsync("notice-owner");
+            string second = await CreateClosedProjectAsync("notice-other");
+            using var notifications = new NotificationCapture(TestShell.Notifications);
+            await TestShell.Project.OpenProject(first);
+            HeadlessTestHelpers.Settle();
+            ProjectSession owner = Registry.ActiveSession.Value!;
+            EditorTabItem tab = TestShell.Editor.SelectedTabItem.Value!;
+            var editor = (EditViewModel)tab.Context.Value;
+            Scene scene = editor.Scene;
+            string missing = Path.Combine(TestShell.NewWorkspace("notice-media"), "missing.png");
+            using (editor.HistoryManager.SuppressRecording())
+            {
+                var element = new Element { Length = { Value = MediaTime.FromSeconds(3) } };
+                element.Objects.Add(new SourceImage { Source = { Value = ImageSource.Open(missing) } });
+                scene.Children.Add(element);
+            }
+
+            editor.NotifyMissingMedia();
+            await editor.WaitForMissingMediaAsync();
+            Notification warning = notifications.All.Single(n => n.Title == Beutl.Language.MissingMediaStrings.Title);
+            await TestShell.Project.OpenProject(second);
+            HeadlessTestHelpers.Settle();
+            ProjectSession other = Registry.ActiveSession.Value!;
+
+            warning.Actions![0].Callback();
+            await HeadlessTestHelpers.WaitUntilAsync(() => editor.FindToolTab<MissingMediaViewModel>() is not null,
+                message: "The repair tool did not open.");
+            HeadlessTestHelpers.Settle();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(Registry.ActiveSession.Value, Is.SameAs(owner));
+                Assert.That(TestShell.Editor.SelectedTabItem.Value, Is.SameAs(tab));
+                Assert.That(TestShell.Editor.TabItems.Count(item => ReferenceEquals(item.Context.Value?.Object, scene)), Is.EqualTo(1));
+                Assert.That(TestShell.Editor.TryGetInactiveTabs(other.Project, out EditorService.InactiveTabSet? aside), Is.True);
+                Assert.That((aside?.Items ?? []).Select(item => item.Context.Value?.Object), Has.None.SameAs(scene));
+            });
+        }
+        finally
+        {
+            await TestReset.ResetShellAsync();
+        }
+    }
+
+    // A late continuation of an editor put aside, such as the repair tool's scan, cannot open its scene among the tabs
+    // of the active project (#4888).
+    [AvaloniaTest]
+    public async Task A_scene_of_a_project_in_the_background_does_not_open_among_the_active_tabs()
+    {
+        await TestReset.ResetShellAsync();
+        try
+        {
+            string first = await CreateClosedProjectAsync("aside-scene");
+            string second = await CreateClosedProjectAsync("aside-active");
+            await TestShell.Project.OpenProject(first);
+            HeadlessTestHelpers.Settle();
+            Scene scene = TestShell.Project.CurrentProject.Value!.Items.OfType<Scene>().Single();
+            await TestShell.Project.OpenProject(second);
+            HeadlessTestHelpers.Settle();
+            EditorTabItem[] tabs = [.. TestShell.Editor.TabItems];
+            EditorTabItem? selected = TestShell.Editor.SelectedTabItem.Value;
+
+            TestShell.Editor.ActivateTabItem(scene);
+            HeadlessTestHelpers.Settle();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(TestShell.Editor.TabItems, Is.EqualTo(tabs));
+                Assert.That(TestShell.Editor.SelectedTabItem.Value, Is.SameAs(selected));
             });
         }
         finally

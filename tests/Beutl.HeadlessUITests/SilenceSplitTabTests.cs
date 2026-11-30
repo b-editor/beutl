@@ -118,6 +118,27 @@ public class SilenceSplitTabTests
         }
     }
 
+    // The project stays loaded while the analysis runs (#4950).
+    [AvaloniaTest]
+    public async Task Analysis_holds_a_tool_activity_lease_until_it_ends()
+    {
+        var (_, scene, editor) = await TestShell.OpenNewSceneAsync("silence-lease");
+        string path = Path.Combine(TestShell.ProjectRoot(editor), "audio.silence-lease");
+        File.WriteAllBytes(path, []);
+        var audio = new Element { Length = { Value = MediaTime.FromSeconds(10) } };
+        audio.Uri = new Uri(Path.Combine(TestShell.ProjectRoot(editor), "audio.belm"));
+        audio.Objects.Add(new SourceSound { Source = { Value = SoundSource.Open(path) } });
+        scene.AddChild(audio);
+        editor.HistoryManager.Commit("Setup");
+        int ToolWork() => editor.Workspace.Activity.CountOf(Beutl.Services.SessionActivityKind.ToolWork);
+        using var tab = new SilenceSplitTabViewModel(editor);
+
+        tab.Show(audio);
+        Assert.That(ToolWork(), Is.EqualTo(1));
+        await HeadlessTestHelpers.WaitUntilAsync(() => ToolWork() == 0, message: "The finished analysis ends its lease.");
+        Assert.That(tab.Analysis.Value!.IsBusy.Value, Is.False);
+    }
+
     [AvaloniaTest]
     [TestCase(false)]
     [TestCase(true)]

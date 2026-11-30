@@ -156,7 +156,11 @@ public class VideoExporterFileSafetyTests
         Assert.That(failure, Is.InstanceOf<IOException>().Or.InstanceOf<UnauthorizedAccessException>());
         Assert.That(completed, Is.False);
         Assert.That(File.ReadAllText(Path.Combine(_destination, "keep.txt")), Is.EqualTo("existing data"));
-        Assert.That(Directory.GetDirectories(_directory, ".beutl-output-*"), Is.Empty);
+        // The finished encode stays where the error says.
+        string kept = Directory.GetDirectories(_directory, ".beutl-output-*").Single();
+        Assert.That(File.ReadAllText(Path.Combine(kept, "existing.mp4")), Is.EqualTo("complete"));
+        Assert.That(failure!.Message, Does.Contain(kept));
+        Assert.That(Beutl.AgentToolkit.Common.ToolErrorMapper.Map(failure!).Message, Does.Contain(kept), "The agent learns where it is.");
     }
 
     [Test]

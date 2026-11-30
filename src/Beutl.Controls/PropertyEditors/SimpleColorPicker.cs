@@ -42,9 +42,12 @@ public partial class SimpleColorPicker : TemplatedControl
     private TextBox? _hexBox;
     private TextBox? _opacityBox;
     private bool _ignoreColorChange;
+    private bool _hexTyped;
     private Color2 _oldColor;
     private CancellationTokenSource? _cts;
     private readonly ColorPartPress _press;
+    private bool _opacityEdited;
+    private Color2 _opacityOldColor;
 
     public static readonly StyledProperty<Color2> ColorProperty =
         AvaloniaProperty.Register<SimpleColorPicker, Color2>(
@@ -178,6 +181,9 @@ public partial class SimpleColorPicker : TemplatedControl
             .Subscribe(OnOpacityBoxTextChanged)
             .DisposeWith(_disposables);
 
+        _opacityBox?.AddDisposableHandler(GotFocusEvent, OnOpacityBoxGotFocus)
+            .DisposeWith(_disposables);
+
         _opacityBox?.AddDisposableHandler(LostFocusEvent, OnOpacityBoxLostFocus)
             .DisposeWith(_disposables);
 
@@ -214,15 +220,16 @@ public partial class SimpleColorPicker : TemplatedControl
     {
         if (_componentsBox != null)
         {
+            // The components leave the opacity as it is, which only the opacity box edits.
             Color2 ToColor2((int, int, int) tuple)
             {
                 if (_componentsBox.Rgb)
                 {
-                    return Color2.FromRGB((byte)tuple.Item1, (byte)tuple.Item2, (byte)tuple.Item3);
+                    return Color2.FromRGB((byte)tuple.Item1, (byte)tuple.Item2, (byte)tuple.Item3).WithAlphaf(Color.Af);
                 }
                 else
                 {
-                    return Color2.FromHSV(tuple.Item1, tuple.Item2, tuple.Item3);
+                    return Color2.FromHSV(tuple.Item1, tuple.Item2, tuple.Item3).WithAlphaf(Color.Af);
                 }
             }
 
@@ -413,6 +420,7 @@ public partial class SimpleColorPicker : TemplatedControl
                 _ => value
             };
 
+            _opacityEdited = true;
             UpdateColor(Color.WithAlphaf(value / 100f));
 
             e.Handled = true;
@@ -430,6 +438,12 @@ public partial class SimpleColorPicker : TemplatedControl
         return NumberEditorHelper.TryParse(expression, out r);
     }
 
+    private void OnOpacityBoxGotFocus(object? sender, FocusChangedEventArgs e)
+    {
+        _opacityOldColor = Color;
+        _opacityEdited = false;
+    }
+
     private void OnOpacityBoxLostFocus(object? sender, RoutedEventArgs e)
     {
         if (_opacityBox != null && !_ignoreColorChange && !DataValidationErrors.GetHasErrors(_opacityBox))
@@ -444,6 +458,18 @@ public partial class SimpleColorPicker : TemplatedControl
                 _ignoreColorChange = false;
             }
         }
+
+        ConfirmOpacity();
+    }
+
+    // Typing or the wheel in the opacity box only previewed it; leaving the box confirms it, as the other boxes do.
+    private void ConfirmOpacity()
+    {
+        if (!_opacityEdited)
+            return;
+
+        _opacityEdited = false;
+        ColorConfirmed?.Invoke(this, (_opacityOldColor, Color));
     }
 
     private void OnOpacityBoxTextChanged(AvaloniaPropertyChangedEventArgs args)
@@ -453,6 +479,7 @@ public partial class SimpleColorPicker : TemplatedControl
             if (TryParseOpacity(_opacityBox.Text, out float f))
             {
                 DataValidationErrors.ClearErrors(_opacityBox);
+                _opacityEdited = true;
                 UpdateColor(Color.WithAlphaf(f / 100f), ignoreOpacity: _opacityBox.IsKeyboardFocusWithin || (f >= 0 && f <= 100));
             }
             else
@@ -465,23 +492,29 @@ public partial class SimpleColorPicker : TemplatedControl
     private void OnHexBoxGotFocus(object? sender, FocusChangedEventArgs e)
     {
         _oldColor = Color;
+        _hexTyped = false;
     }
 
+    // Only typing confirms: reading back the six digits the box shows would round the color.
     private void OnHexBoxLostFocus(object? sender, RoutedEventArgs e)
     {
-        if (_hexBox != null
-            && Color2.TryParse(_hexBox.Text, out Color2 color))
+        if (_hexTyped
+            && _hexBox != null
+            && TryParseHex(_hexBox.Text, out Color2 color))
         {
             ColorConfirmed?.Invoke(this, (_oldColor, CoerceAlpha(color)));
         }
+
+        _hexTyped = false;
     }
 
     private void OnHexBoxTextChanged(AvaloniaPropertyChangedEventArgs args)
     {
         if (_hexBox != null)
         {
-            if (Color2.TryParse(_hexBox.Text, out Color2 color))
+            if (TryParseHex(_hexBox.Text, out Color2 color))
             {
+                _hexTyped |= !_ignoreColorChange;
                 UpdateColor(color, ignoreHex: true);
             }
             else
@@ -489,6 +522,22 @@ public partial class SimpleColorPicker : TemplatedControl
                 DataValidationErrors.SetErrors(_hexBox, DataValidationMessages.InvalidString);
             }
         }
+    }
+
+    // The box shows no opacity, so its color keeps the picker's unless the text gives one: #AARRGGBB or rgb(r, g, b, a).
+    private bool TryParseHex(string? text, out Color2 color)
+    {
+        if (text is null || !Color2.TryParse(text, out color))
+        {
+            color = default;
+            return false;
+        }
+
+        bool givesAlpha = text.StartsWith('#') ? text.Length == 9 : text.Count(c => c == ',') == 3;
+        if (!givesAlpha)
+            color = color.WithAlphaf(Color.Af);
+
+        return true;
     }
 
     private void OnColorSliderColorChanged(object? sender, ColorChangedEventArgs args)
