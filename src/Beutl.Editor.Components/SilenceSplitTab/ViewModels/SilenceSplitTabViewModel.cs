@@ -85,7 +85,13 @@ public sealed class SilenceSplitTabViewModel : IToolContext
             model.IncludeLinked.Value = previous.IncludeLinked.Value;
         }
         Analysis.Value = model;
-        if (startAnalysis) _ = model.AnalyzeAsync();
+        if (startAnalysis) _ = AnalyzeAsync(model);
+    }
+
+    private async Task AnalyzeAsync(SilenceSplitViewModel model)
+    {
+        using IDisposable? activity = IToolActivityHost.Begin(_editor);
+        await model.AnalyzeAsync();
     }
 
     public async Task ApplyAsync()

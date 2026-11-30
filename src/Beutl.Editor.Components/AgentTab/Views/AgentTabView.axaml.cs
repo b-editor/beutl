@@ -91,6 +91,10 @@ internal sealed partial class AgentTabView : UserControl
             && visual.FindAncestorOfType<TextBox>(includeSelf: true) is { } box
             && box.GetVisualDescendants().OfType<TextPresenter>().Any(presenter => !string.IsNullOrEmpty(presenter.PreeditText));
 
+    // A card's fields and embedded editors use Escape to cancel an edit or a drag, so the tab leaves it to them.
+    private static bool IsInCard(KeyEventArgs e)
+        => e.Source is Visual visual && visual.FindAncestorOfType<AgentSurfaceView>(includeSelf: true) is not null;
+
     private async void OnShortcutKeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Key is not (Key.Escape or Key.Tab or Key.N or Key.K or Key.M)
@@ -99,6 +103,8 @@ internal sealed partial class AgentTabView : UserControl
 
         if (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None)
         {
+            if (IsInCard(e))
+                return;
             if (FindOpenPopup(e) is { } dismiss)
             {
                 e.Handled = true;
@@ -117,7 +123,9 @@ internal sealed partial class AgentTabView : UserControl
             return;
         }
 
-        if (e.Key == Key.Tab && e.KeyModifiers == KeyModifiers.Shift && viewModel.CanConfigure && FindOpenPopup(e) is null)
+        // Shift+Tab moves focus back everywhere except in the composer, where it cycles the permission mode.
+        if (e.Key == Key.Tab && e.KeyModifiers == KeyModifiers.Shift && Composer.IsKeyboardFocusWithin
+            && viewModel.CanConfigure && FindOpenPopup(e) is null)
         {
             e.Handled = true;
             await viewModel.CyclePermissionModeAsync();

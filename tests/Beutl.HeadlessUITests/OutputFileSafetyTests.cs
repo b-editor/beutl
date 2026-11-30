@@ -124,7 +124,7 @@ public class OutputFileSafetyTests
     }
 
     [AvaloniaTest]
-    public async Task Publication_failure_is_not_reported_as_success_and_cleans_staging()
+    public async Task Publication_failure_is_not_reported_as_success_and_keeps_the_output()
     {
         EditViewModel editor = await OpenEditorAsync();
         string destination = Path.Combine(Path.GetDirectoryName(editor.Scene.Uri!.LocalPath)!, "directory.mp4");
@@ -140,7 +140,10 @@ public class OutputFileSafetyTests
         Assert.That(await CaptureFailure(output.RunAsync(CancellationToken.None)), Is.Not.Null);
         Assert.That(output.ProgressText.Value, Is.Not.EqualTo(MessageStrings.Canceled));
         Assert.That(File.ReadAllText(Path.Combine(destination, "keep.txt")), Is.EqualTo("keep"));
-        AssertNoStaging(destination);
+        // The finished encode stays where the error says.
+        string kept = Directory.GetDirectories(Path.GetDirectoryName(destination)!, ".beutl-output-*").Single();
+        Assert.That(File.ReadAllText(Path.Combine(kept, "directory.mp4")), Is.EqualTo("new"));
+        Assert.That(output.ProgressText.Value, Does.Contain(kept));
     }
 
     private static async Task<EditViewModel> OpenEditorAsync()
