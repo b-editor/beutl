@@ -1,4 +1,5 @@
-﻿using Avalonia.Input;
+﻿using System.ComponentModel;
+using Avalonia.Input;
 using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Graphics.Effects;
@@ -46,7 +47,8 @@ public sealed class FilterEffectEditorViewModel : GroupableEditorViewModel<Filte
 
         (IsPresenter, CurrentTargetName) = PresenterEditorHelper.ObservePresenter<FilterEffect>(Value, Disposables);
 
-        InactiveReason = Value.Select(GetInactiveReason)
+        InactiveReason = Value.Select(ObserveInactiveReason)
+            .Switch()
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(Disposables);
     }
@@ -115,10 +117,42 @@ public sealed class FilterEffectEditorViewModel : GroupableEditorViewModel<Filte
 
     protected override IListProperty<FilterEffect> ChildrenOf(FilterEffectGroup group) => group.Children;
 
-    private static string? GetInactiveReason(FilterEffect? effect)
+    // Read again when the effect or one around it is reparented: a property notifies its value before reparenting it.
+    private static IObservable<string?> ObserveInactiveReason(FilterEffect? effect)
     {
-        if (effect is not { EvaluatesInput: true }) return null;
+        if (effect is not { EvaluatesInput: true }) return Observable.Return<string?>(null);
 
+        return Observable.Create<string?>(observer =>
+        {
+            var watched = new List<FilterEffect>();
+            void Watch()
+            {
+                foreach (FilterEffect item in watched) item.PropertyChanged -= OnPropertyChanged;
+                watched.Clear();
+                for (IHierarchical? item = effect; item is FilterEffect current; item = current.HierarchicalParent)
+                {
+                    current.PropertyChanged += OnPropertyChanged;
+                    watched.Add(current);
+                }
+
+                observer.OnNext(GetInactiveReason(effect));
+            }
+
+            void OnPropertyChanged(object? sender, PropertyChangedEventArgs e)
+            {
+                if (e.PropertyName == nameof(Hierarchical.HierarchicalParent)) Watch();
+            }
+
+            Watch();
+            return Disposable.Create(() =>
+            {
+                foreach (FilterEffect item in watched) item.PropertyChanged -= OnPropertyChanged;
+            });
+        });
+    }
+
+    private static string? GetInactiveReason(FilterEffect effect)
+    {
         for (IHierarchical? parent = effect.HierarchicalParent; parent is FilterEffect container; parent = container.HierarchicalParent)
         {
             if (!container.NestedEffectsCanEvaluateInput)
