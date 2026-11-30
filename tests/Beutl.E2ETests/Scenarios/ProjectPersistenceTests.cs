@@ -145,9 +145,11 @@ public class ProjectPersistenceTests
         });
     }
 
+    // 2.0.0-preview.16 shipped before scenes held their own rates (#4668), so a save asks for a later version.
     [TestCase("2.0.0-alpha.1", FileFormat.Floor)]
     [TestCase("2.0.0-preview.2", FileFormat.Floor)]
-    [TestCase("2.0.0-preview.16", "2.0.0-preview.16")]
+    [TestCase("2.0.0-preview.16", "2.0.0-preview.17")]
+    [TestCase("2.0.0-preview.17", "2.0.0-preview.17")]
     [TestCase("2.1.0", "2.1.0")]
     public void A_save_records_the_higher_of_the_recorded_minimum_and_the_floor(
         string recordedMinAppVersion,
