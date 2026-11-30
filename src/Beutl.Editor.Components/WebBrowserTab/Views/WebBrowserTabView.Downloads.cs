@@ -632,6 +632,7 @@ internal partial class WebBrowserTabView
         int page = _pageDownloadPage;
         bool saved = false;
         using var cancellation = new CancellationTokenSource();
+        using IDisposable? activity = vm.BeginDownloadActivity();
         _downloadCancellation = cancellation;
         try
         {

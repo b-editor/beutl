@@ -401,13 +401,8 @@ internal sealed class AiJobMonitor : IAiJobMonitor, IDisposable
         }
     }
 
-    private AiJobMonitorSnapshot GetSnapshot()
-    {
-        lock (_stateGate)
-        {
-            return _snapshot.Value;
-        }
-    }
+    // Snapshot subscribers run under _stateGate, so the paths that hold _pollingGate read the immutable snapshot without it.
+    private AiJobMonitorSnapshot GetSnapshot() => _snapshot.Value;
 
     private void HandleJobsChanged(Unit value)
         => RequestRefreshForCurrentAuthentication();
