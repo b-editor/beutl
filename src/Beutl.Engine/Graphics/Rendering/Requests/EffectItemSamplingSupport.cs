@@ -11,7 +11,8 @@ internal static class EffectItemSamplingSupport
     /// Maps <paramref name="output"/> backward through every item of the segment.
     /// </summary>
     /// <returns>
-    /// <see langword="false"/> when the segment is not a pure Skia chain, when an item declares no proven
+    /// <see langword="false"/> when the segment is not a pure Skia chain (with <paramref name="stream"/>, also custom
+    /// effects that declare where they read and a shader graph at its start), when an item declares no proven
     /// sampling footprint, or when a mapped region is unusable; the caller must then require the complete
     /// input. A footprint is never inferred from the forward bounds items, which may be narrower than what
     /// the filter reads, as Erode is behind its identity forward map.
