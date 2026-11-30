@@ -359,6 +359,79 @@ public class MultiElementPropertyTests
         });
     }
 
+    // An edit of some components reaches only those components of each element, as its own editor would take it.
+    [AvaloniaTest]
+    public async Task EditingSomeComponentsKeepsEachElementsOtherComponents()
+    {
+        (EditViewModel editor, Element[] elements) = await OpenElements(() => new RectShape(), () => new RectShape());
+        RectShape[] shapes = Shapes<RectShape>(elements);
+        shapes[1].Width.Value = 200;
+        shapes[1].Height.Value = 50;
+        editor.HistoryManager.Commit("test setup");
+        using ElementPropertyTabViewModel tab = OpenTab(editor, elements);
+        IValueEditorContext<(float, float)> Size()
+            => (IValueEditorContext<(float, float)>)Editor(tab, Copy<RectShape>(tab).Width);
+        int before = editor.HistoryManager.UndoCount;
+
+        Size().PreviewEdit((130, 100), relative: false, editedComponents: 0b01);
+        Assert.That(Sizes(shapes), Is.EqualTo(new[] { (130f, 100f), (130f, 50f) }), "a typed width shows on each");
+        Size().ConfirmEdit((100, 100), (130, 100));
+        Assert.Multiple(() =>
+        {
+            Assert.That(Sizes(shapes), Is.EqualTo(new[] { (130f, 100f), (130f, 50f) }));
+            Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(before + 1));
+        });
+
+        editor.HistoryManager.Undo();
+        HeadlessTestHelpers.Settle();
+        Assert.That(Sizes(shapes), Is.EqualTo(new[] { (100f, 100f), (200f, 50f) }));
+
+        Size().PreviewEdit((100, 80), relative: true, editedComponents: 0b10);
+        Assert.That(Sizes(shapes), Is.EqualTo(new[] { (100f, 80f), (200f, 80f) }), "a dragged height shows on each");
+        Size().ConfirmEdit((100, 100), (100, 80));
+        HeadlessTestHelpers.Settle();
+
+        Size().ConfirmEdit((100, 80), (100, 60));
+        HeadlessTestHelpers.Settle();
+        Assert.That(Sizes(shapes), Is.EqualTo(new[] { (100f, 60f), (200f, 60f) }), "a height confirmed without a preview");
+
+        Size().PreviewEdit((100, 100), relative: false, editedComponents: 0b11);
+        Size().ConfirmEdit((100, 60), (100, 100));
+        Assert.That(Sizes(shapes), Is.EqualTo(new[] { (100f, 100f), (100f, 100f) }),
+            "a uniform value sets every component, also one the element shown already holds");
+    }
+
+    // A point takes its components and its unit on each element's own point.
+    [AvaloniaTest]
+    public async Task EditingAPointKeepsEachElementsOwnPoint()
+    {
+        (EditViewModel editor, Element[] elements) = await OpenElements(() => new RectShape(), () => new RectShape());
+        RectShape[] shapes = Shapes<RectShape>(elements);
+        shapes[1].TransformOrigin.Value = new RelativePoint(0.25f, 0.75f, RelativeUnit.Relative);
+        editor.HistoryManager.Commit("test setup");
+        using ElementPropertyTabViewModel tab = OpenTab(editor, elements);
+        PropertyEditorViewModel Origin() => Editor(tab, Copy<RectShape>(tab).TransformOrigin);
+
+        ((IValueEditorContext<RelativePoint>)Origin()).ConfirmEdit(
+            RelativePoint.Center, new RelativePoint(0.1f, 0.5f, RelativeUnit.Relative));
+        HeadlessTestHelpers.Settle();
+        Assert.That(shapes.Select(shape => shape.TransformOrigin.Value), Is.EqualTo(new[]
+        {
+            new RelativePoint(0.1f, 0.5f, RelativeUnit.Relative), new RelativePoint(0.1f, 0.75f, RelativeUnit.Relative)
+        }));
+
+        int before = editor.HistoryManager.UndoCount;
+        ((IRelativeUnitEditor)Origin()).SetUnit(RelativeUnit.Absolute);
+        Assert.Multiple(() =>
+        {
+            Assert.That(shapes.Select(shape => shape.TransformOrigin.Value), Is.EqualTo(new[]
+            {
+                new RelativePoint(0.1f, 0.5f, RelativeUnit.Absolute), new RelativePoint(0.1f, 0.75f, RelativeUnit.Absolute)
+            }));
+            Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(before + 1));
+        });
+    }
+
     [AvaloniaTest]
     public async Task LockedElementsStayAsTheyAreAndAnEditableOneIsShown()
     {
@@ -1012,6 +1085,42 @@ public class MultiElementPropertyTests
         });
     }
 
+    // Each element's own clock places the playhead for it: keyframes on the scene's clock are at the playhead itself,
+    // the others as far into the element as into the one shown, whichever clock the element shown uses.
+    [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task ValueEditsFollowEachElementsOwnClock(bool shownOnSceneClock)
+    {
+        (EditViewModel editor, Element[] elements) = await OpenElements(() => new RectShape(), () => new RectShape());
+        RectShape[] shapes = Shapes<RectShape>(elements);
+        Animate(shapes[0].Opacity, (0, 100), (0.2, 90), (0.8, 50));
+        if (shownOnSceneClock)
+            Animate(shapes[1].Opacity, (0, 40), (0.2, 20));
+        else
+            Animate(shapes[1].Opacity, (0.2, 40), (1.2, 20));
+        shapes[0].Opacity.GetKeyFrameAnimation()!.UseGlobalClock.Value = shownOnSceneClock;
+        shapes[1].Opacity.GetKeyFrameAnimation()!.UseGlobalClock.Value = !shownOnSceneClock;
+        editor.HistoryManager.Commit("test setup");
+        using ElementPropertyTabViewModel tab = OpenTab(editor, elements);
+        ((IEditorClock)editor.GetService(typeof(IEditorClock))!).Seek(MediaTime.FromSeconds(0.2));
+        HeadlessTestHelpers.Settle();
+        var opacity = (NumberEditorViewModel<float>)Editor(tab, Copy<RectShape>(tab).Opacity);
+        await HeadlessTestHelpers.WaitUntilAsync(() => opacity.ValueDifference.Value?.Contains(": 90") == true,
+            message: "The values are compared again at the playhead.");
+        Assert.That(opacity.ValueDifference.Value, Does.Contain(shownOnSceneClock ? ": 20" : ": 40"),
+            "the other element's value is read at its own playhead");
+
+        ((IValueEditorContext<float>)opacity).ConfirmEdit(90, 60);
+        Assert.Multiple(() =>
+        {
+            Assert.That(KeyFrames(shapes[0].Opacity), Is.EqualTo(new[] { (0.0, 100f), (0.2, 60f), (0.8, 50f) }));
+            Assert.That(KeyFrames(shapes[1].Opacity), Is.EqualTo(shownOnSceneClock
+                ? new[] { (0.0, 40f), (0.2, 60f) }
+                : new[] { (0.2, 60f), (1.2, 20f) }));
+        });
+    }
+
     [AvaloniaTest]
     public async Task TheMenuMarksAValueThatDiffers()
     {
@@ -1153,6 +1262,9 @@ public class MultiElementPropertyTests
 
     private static PropertyEditorMenu Menu(Window window, PropertyEditorViewModel editor)
         => window.GetVisualDescendants().OfType<PropertyEditorMenu>().Single(menu => ReferenceEquals(menu.DataContext, editor));
+
+    private static (float Width, float Height)[] Sizes(RectShape[] shapes)
+        => [.. shapes.Select(shape => (shape.Width.Value, shape.Height.Value))];
 
     private static (double Seconds, float Value)[] KeyFrames(IProperty<float> property)
         => property.GetKeyFrameAnimation() is { } animation

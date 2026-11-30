@@ -406,6 +406,40 @@ public class ProjectDiskDeletionTests
         });
     }
 
+    // Deleting a project in the background holds off only the active project's file opens, so a render of the active
+    // project does not refuse it (#4931).
+    [AvaloniaTest]
+    public async Task Deletes_a_project_in_the_background_while_the_active_project_renders()
+    {
+        await TestReset.ResetShellAsync();
+        (string projectFile, _) = await CreateClosedProjectAsync("background-deleted", NewWorkspace("background-deleted"));
+        (string activeFile, _) = await CreateClosedProjectAsync("rendering", NewWorkspace("rendering"));
+        await TestShell.Project.OpenProject(projectFile);
+        await TestShell.Project.OpenProject(activeFile);
+        HeadlessTestHelpers.Settle();
+        using var notifications = new NotificationCapture(TestShell.Notifications);
+        IDisposable render = TestShell.Editor.TryBeginOutputOperation()!;
+        try
+        {
+            var shown = new List<FAContentDialog>();
+            await CreateDeletion(shown).DeleteAsync(projectFile, () => TestShell.Project.TryCloseProjectAsync(
+                TestShell.Project.Sessions.Find(projectFile)!.Project, ProjectService.ProjectCloseIntent.DiscardChanges));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(File.Exists(projectFile), Is.False);
+                Assert.That(TestShell.Project.CurrentProject.Value?.Uri?.LocalPath, Is.EqualTo(activeFile));
+                Assert.That(notifications.All.Select(notification => notification.Message),
+                    Does.Not.Contain(MessageStrings.ProjectBusyCannotDeleteFromDisk));
+            });
+        }
+        finally
+        {
+            render.Dispose();
+            await TestReset.ResetShellAsync();
+        }
+    }
+
     [AvaloniaTest]
     public async Task Refuses_while_an_export_that_outlived_its_project_holds_the_workspace()
     {

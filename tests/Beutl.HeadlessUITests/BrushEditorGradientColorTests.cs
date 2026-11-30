@@ -315,6 +315,92 @@ public sealed class BrushEditorGradientColorTests
         }
     }
 
+    // The hex and component boxes edit the color and leave its opacity, which the opacity box edits.
+    [AvaloniaTest]
+    public void Typing_a_hex_or_rgb_color_keeps_the_opacity()
+    {
+        var picker = new SimpleColorPicker { Color = Color2.FromARGB(128, 255, 0, 0) };
+        var confirmed = new List<Color2>();
+        picker.ColorConfirmed += (_, args) => confirmed.Add(args.NewValue);
+        var window = new Window { Content = picker, Width = 280, Height = 600 };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render();
+            TextBox opacity = picker.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "OpacityBox");
+            TextBox hex = picker.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "HexBox");
+            Assert.That(hex.Focus(), Is.True);
+            hex.SelectAll();
+            window.KeyTextInput("#00FF00");
+            Assert.That(opacity.Focus(), Is.True);
+            HeadlessTestHelpers.Render();
+            Assert.Multiple(() =>
+            {
+                Assert.That((Avalonia.Media.Color)picker.Color, Is.EqualTo(Avalonia.Media.Color.FromArgb(128, 0, 255, 0)));
+                Assert.That(confirmed.Select(color => color.A), Is.EqualTo(new byte[] { 128 }));
+            });
+
+            picker.InputType = SimpleColorPickerInputType.Rgb;
+            HeadlessTestHelpers.Render();
+            TextBox red = picker.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "PART_InnerFirstTextBox");
+            Assert.That(red.Focus(), Is.True);
+            red.SelectAll();
+            window.KeyTextInput("10");
+            Assert.That(opacity.Focus(), Is.True);
+            HeadlessTestHelpers.Render();
+            Assert.Multiple(() =>
+            {
+                Assert.That((Avalonia.Media.Color)picker.Color, Is.EqualTo(Avalonia.Media.Color.FromArgb(128, 10, 255, 0)));
+                Assert.That(confirmed.Select(color => color.A), Is.EqualTo(new byte[] { 128, 128 }));
+            });
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    // A pass through the hex box without typing confirms nothing, so the brush keeps its color and history.
+    [AvaloniaTest]
+    public void Passing_through_the_hex_box_leaves_the_brush_alone()
+    {
+        Color color = Color.FromArgb(128, 255, 0, 0);
+        var shape = new RectShape { Fill = { Value = new SolidColorBrush(color) } };
+        using var history = new HistoryScope(shape);
+        using var viewModel = new BrushEditorViewModel(
+            new SimplePropertyAdapter<Brush?>((SimpleProperty<Brush?>)shape.Fill, shape));
+        viewModel.Accept(ServiceVisitor.For(history.History));
+        var editor = new BrushEditor { DataContext = viewModel };
+        var window = new Window { Content = editor, Width = 480, Height = 600 };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render();
+            editor.BrushPreviewButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            HeadlessTestHelpers.Render();
+            BrushEditorFlyoutPresenter presenter = window.GetVisualDescendants().OfType<BrushEditorFlyoutPresenter>().Single();
+            var picker = (SimpleColorPicker)presenter.Content!;
+            TextBox hex = picker.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "HexBox");
+            TextBox opacity = picker.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "OpacityBox");
+            int undoCount = history.History.UndoCount;
+
+            Assert.That(hex.Focus(), Is.True);
+            HeadlessTestHelpers.Render();
+            Assert.That(opacity.Focus(), Is.True);
+            HeadlessTestHelpers.Render();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(((SolidColorBrush)shape.Fill.Value!).Color.Value, Is.EqualTo(color));
+                Assert.That(history.History.UndoCount, Is.EqualTo(undoCount));
+            });
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     [AvaloniaTest]
     public async Task Gradient_color_drag_ignores_preview_updates_and_cancellation_restores_the_picker()
     {
@@ -378,6 +464,61 @@ public sealed class BrushEditorGradientColorTests
                 Assert.That(history.History.IsEditing, Is.False);
                 Assert.That(history.History.UndoCount, Is.Zero);
             });
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    // An opacity typed in the brush flyout is confirmed as one undo step when the focus leaves its box or the flyout closes.
+    [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
+    public void A_typed_opacity_is_one_undo_step(bool closeFlyout)
+    {
+        var shape = new RectShape { Fill = { Value = new SolidColorBrush(Colors.Red) } };
+        using var history = new HistoryScope(shape);
+        using var viewModel = new BrushEditorViewModel(
+            new SimplePropertyAdapter<Brush?>((SimpleProperty<Brush?>)shape.Fill, shape));
+        viewModel.Accept(ServiceVisitor.For(history.History));
+        var editor = new BrushEditor { DataContext = viewModel };
+        var window = new Window { Content = editor, Width = 480, Height = 600 };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render();
+            editor.BrushPreviewButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            HeadlessTestHelpers.Render();
+            BrushEditorFlyoutPresenter presenter = window.GetVisualDescendants().OfType<BrushEditorFlyoutPresenter>().Single();
+            var picker = (SimpleColorPicker)presenter.Content!;
+            TextBox opacity = picker.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "OpacityBox");
+            TextBox hex = picker.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "HexBox");
+
+            Assert.That(opacity.Focus(), Is.True);
+            opacity.SelectAll();
+            window.KeyTextInput("50%");
+            HeadlessTestHelpers.Render();
+            if (closeFlyout)
+            {
+                presenter.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "CloseButton")
+                    .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            }
+            else
+            {
+                Assert.That(hex.Focus(), Is.True);
+            }
+
+            HeadlessTestHelpers.Render();
+            Assert.Multiple(() =>
+            {
+                Assert.That(((SolidColorBrush)shape.Fill.Value!).Color.Value, Is.EqualTo(Color.FromArgb(128, 255, 0, 0)));
+                Assert.That(history.History.UndoCount, Is.EqualTo(1));
+                Assert.That(history.History.HasPendingOperations, Is.False);
+            });
+
+            history.History.Undo();
+            Assert.That(((SolidColorBrush)shape.Fill.Value!).Color.Value, Is.EqualTo(Colors.Red));
         }
         finally
         {
