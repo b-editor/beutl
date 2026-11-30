@@ -520,6 +520,31 @@ public class MultiElementPropertyTests
         await HeadlessTestHelpers.WaitUntilAsync(() => tab.MultipleElements.Value != null);
     }
 
+    // The copy's rows differ from each element's, so it keeps no view state, and an element shown on its own again gets
+    // back the editors it had open.
+    [AvaloniaTest]
+    public async Task ShowingSeveralElementsLeavesEachElementsViewStateAlone()
+    {
+        (EditViewModel editor, Element[] elements) = await OpenElements(() => new TextBlock(), () => new RectShape());
+        var text = (TextBlock)elements[0].Objects[0];
+        IEditorSelection selection = Selection(editor);
+        ElementPropertyTabViewModel tab = editor.FindToolTab<ElementPropertyTabViewModel>()!;
+        selection.Select(elements[0]);
+        HeadlessTestHelpers.Settle();
+        Assert.That(tab.DisplayedElement.Value, Is.SameAs(elements[0]));
+        var transform = (TransformEditorViewModel)Editor(tab, text.Transform);
+        bool expanded = !transform.IsExpanded.Value;
+        transform.IsExpanded.Value = expanded;
+
+        selection.SelectedElements.Add(elements[1]);
+        await HeadlessTestHelpers.WaitUntilAsync(() => tab.MultipleElements.Value != null);
+        selection.SelectedElements.Remove(elements[1]);
+        HeadlessTestHelpers.Settle();
+        Assert.That(tab.DisplayedElement.Value, Is.SameAs(elements[0]));
+
+        Assert.That(((TransformEditorViewModel)Editor(tab, text.Transform)).IsExpanded.Value, Is.EqualTo(expanded));
+    }
+
     // The tab shows the copy in the view it has for one element. A note above it appears only when an edit leaves an
     // element out.
     [AvaloniaTest]
