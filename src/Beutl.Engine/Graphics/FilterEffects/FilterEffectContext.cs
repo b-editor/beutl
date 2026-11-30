@@ -138,6 +138,9 @@ public sealed partial class FilterEffectContext : IDisposable
     // While an effect in CompositionConditions.ColorStagesSkipped records, its per-pixel color stages are left out.
     private bool _skipColorStages;
 
+    // For an effect that records color stages later, in a context of its own.
+    internal bool SkipsColorStages => _skipColorStages;
+
     internal Rect Bounds => _bounds;
 
     internal bool IsPreviewFrame => _resourceState.IsPreviewFrame;

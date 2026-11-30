@@ -86,7 +86,13 @@ public sealed class CutDetectionTabViewModel : IToolContext
         }
 
         Analysis.Value = model;
-        if (startAnalysis) _ = model.AnalyzeAsync();
+        if (startAnalysis) _ = AnalyzeAsync(model);
+    }
+
+    private async Task AnalyzeAsync(CutDetectionViewModel model)
+    {
+        using IDisposable? activity = IToolActivityHost.Begin(_editor);
+        await model.AnalyzeAsync();
     }
 
     public async Task ApplyAsync()

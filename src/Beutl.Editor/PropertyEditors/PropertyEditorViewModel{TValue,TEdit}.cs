@@ -38,9 +38,13 @@ public abstract class PropertyEditorViewModel<TValue, TEdit> : PropertyEditorVie
         => relative || !HasExpression.Value ? PreviewEdit(value)
             : ToEdit(SetCurrentValueAndGetCoerced(FromEdit(value), relative: false)!);
 
+    // Without an expression the value is absolute, and the mask still tells other selected elements what to take.
     public virtual TEdit PreviewEdit(TEdit value, bool relative, int editedComponents)
-        => relative || !HasExpression.Value ? PreviewEdit(value, relative)
-            : ToEdit(SetCurrentValueAndGetCoerced(FromEdit(value), relative: false, editedComponents: editedComponents)!);
+    {
+        if (relative && HasExpression.Value) return PreviewEdit(value, relative);
+        if (IsDisposed) return value;
+        return ToEdit(SetCurrentValueAndGetCoerced(FromEdit(value), relative: false, editedComponents: editedComponents)!);
+    }
 
     public TEdit PreviewFocusedEdit(TEdit value)
         => !HasExpression.Value ? PreviewEdit(value)

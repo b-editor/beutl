@@ -80,6 +80,22 @@ public sealed class ToolErrorMapperTests
         });
     }
 
+    [Test]
+    public void An_export_that_could_not_be_published_says_where_it_is_kept()
+    {
+        string kept = Path.Combine(Path.GetTempPath(), ".beutl-output-0", "movie.mp4");
+
+        ToolError error = ToolErrorMapper.Map(
+            new Beutl.IO.StagedOutputFile.UnpublishedOutputException(kept, new IOException("in use")));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(error.Code, Is.EqualTo(ErrorCode.OutputNotPublished));
+            Assert.That(error.Message, Does.Contain(kept));
+            Assert.That(error.Target, Is.EqualTo(kept));
+        });
+    }
+
     private static void ThrowArgumentOutOfRange()
     {
         throw new ArgumentOutOfRangeException("duration", "Duration must be positive.");

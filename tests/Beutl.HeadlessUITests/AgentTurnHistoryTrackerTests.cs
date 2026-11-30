@@ -3,6 +3,7 @@ using Beutl.AgentHost;
 using Beutl.Editor;
 using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.Operations;
+using Beutl.ViewModels;
 
 namespace Beutl.HeadlessUITests;
 
@@ -96,6 +97,43 @@ public sealed class AgentTurnHistoryTrackerTests
         Assert.That(AgentTurnHistoryTracker.RequestTurn, Is.Null);
         Assert.That(tracker.Finish(turn), Is.Zero);
         Assert.That(tracker.Revert(history, turn.Id), Is.EqualTo(AgentTurnRevertResult.Unavailable));
+    }
+
+    [AvaloniaTest]
+    public async Task ATurnRecordsHistoryMutationsAndFollowsTheAgentsOwnUndo()
+    {
+        try
+        {
+            (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("agent-turn-history-mutations");
+            var binding = new EditViewModelLiveBinding(editor);
+            HistoryManager history = editor.HistoryManager;
+            var tracker = new AgentTurnHistoryTracker();
+            var turn = tracker.TryBegin(Guid.NewGuid(), Guid.NewGuid(), history)!;
+            int value = 0;
+            void Edit(int next, string name) => history.ExecuteInTransaction(() => Record(history, () => value, set => value = set, next), name);
+
+            await tracker.RunRequestAsync(turn.ThreadId, async () =>
+            {
+                // A timeline tool commits through the history mutation path, not through InvokeEdit.
+                await binding.ExecuteHistoryMutationAsync(static _ => false, _ =>
+                {
+                    Edit(1, "Split clip");
+                    return true;
+                });
+                binding.InvokeEdit(() => Edit(2, "Recolor"), TimeSpan.FromSeconds(5), CancellationToken.None);
+                await binding.ExecuteHistoryMutationAsync(static _ => false, manager => manager.Undo());
+                binding.InvokeEdit(() => Edit(3, "Recolor again"), TimeSpan.FromSeconds(5), CancellationToken.None);
+            });
+
+            Assert.That(tracker.Finish(turn), Is.EqualTo(2));
+            Assert.That(turn.Changes, Is.EqualTo(new[] { "Split clip", "Recolor again" }));
+            Assert.That(tracker.Revert(history, turn.Id), Is.EqualTo(AgentTurnRevertResult.Reverted));
+            Assert.That(value, Is.Zero);
+        }
+        finally
+        {
+            await TestReset.ResetShellAsync();
+        }
     }
 
     private static void Record(HistoryManager history, Func<int> get, Action<int> set, int value)

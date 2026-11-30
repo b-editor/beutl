@@ -9,6 +9,9 @@ namespace Beutl.Graphics.Effects;
 [PresenterType(typeof(FilterEffectPresenter))]
 public abstract partial class FilterEffect : EngineObject
 {
+    // The effects this one draws as part of itself, so they act on what it gives too.
+    internal virtual IEnumerable<FilterEffect> GetNestedEffects() => [];
+
     public abstract partial class Resource
     {
         /// <summary>Records this effect's operations from its evaluated values.</summary>

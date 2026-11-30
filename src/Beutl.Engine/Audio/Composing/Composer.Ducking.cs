@@ -1,5 +1,6 @@
 ﻿using Beutl.Audio.Graph;
 using Beutl.Audio.Graph.Nodes;
+using Beutl.Media;
 
 namespace Beutl.Audio.Composing;
 
@@ -24,6 +25,13 @@ public partial class Composer
     }
 
     private static bool HasDucking(AudioNodeEntry entry) => entry.DuckingNodes.Length != 0;
+
+    // Read-ahead pulls a block in pieces, so the taps start fresh and keep this block and its read-ahead only.
+    private static void BeginTapBlock(AudioNodeEntry entry, TimeRange block)
+    {
+        foreach (LevelTapNode tap in entry.LevelTaps)
+            tap.BeginBlock(block);
+    }
 
     private void ProcessDucking(
         AudioProcessContext context, Func<int, Guid> layerId, IReadOnlyList<AudioNodeEntry> liveEntries,
@@ -122,10 +130,7 @@ public partial class Composer
                     var entryBuffers = outputs[index] = new List<MixInput>();
                     foreach (DuckingNode node in entry.DuckingNodes)
                         node.Sidechain = sidechain;
-                    // Effects that read ahead pull one output block in several pieces; start their taps fresh so
-                    // the segments describe this block (and the read-ahead past its end) only.
-                    foreach (LevelTapNode tap in entry.LevelTaps)
-                        tap.BeginBlock(context.TimeRange);
+                    BeginTapBlock(entry, context.TimeRange);
                     try
                     {
                         if (index < liveEntries.Count)
