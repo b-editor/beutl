@@ -120,29 +120,30 @@ async function withDiscoveryAdapter<T>(
     }
 }
 
-async function listModels({ providerId, threadId, ...provider }: ModelListOptions): Promise<ModelDescriptor[]> {
-    assertAbsolutePaths(provider.executablePath, provider.workingDirectory);
-
-    const session = threadId ? sessions.get(threadId) : undefined;
-    if (provider.provider === "acp" && session?.adapter instanceof AcpAdapter && !session.closing) {
-        return await withTimeout(session.ready.then(() => session.adapter.listModels(providerId)), 6000,
-            "The agent did not report its models.");
-    }
-
-    return await withDiscoveryAdapter(provider, 6000, "The agent did not report its models.",
-        adapter => adapter.listModels(providerId));
+async function listModels({ providerId, ...options }: ModelListOptions): Promise<ModelDescriptor[]> {
+    return await listFromProvider(options, "The agent did not report its models.",
+        adapter => options.provider === "acp" && adapter instanceof AcpAdapter, adapter => adapter.listModels(providerId));
 }
 
-async function listSuggestions({ threadId, ...provider }: SuggestionListOptions): Promise<ComposerSuggestion[]> {
+async function listSuggestions(options: SuggestionListOptions): Promise<ComposerSuggestion[]> {
+    return await listFromProvider(options, "The agent did not report its commands and skills.",
+        adapter => !(adapter instanceof ClaudeAdapter), adapter => adapter.listSuggestions());
+}
+
+// Asks the thread's open session when it can answer, and otherwise a discovery adapter that sends no prompt.
+async function listFromProvider<T>(
+    { threadId, ...provider }: SuggestionListOptions,
+    timeoutMessage: string,
+    canReuse: (adapter: Adapter) => boolean,
+    list: (adapter: Adapter) => T | Promise<T>,
+): Promise<T> {
     assertAbsolutePaths(provider.executablePath, provider.workingDirectory);
 
     const session = threadId ? sessions.get(threadId) : undefined;
-    if (session && !session.closing && !(session.adapter instanceof ClaudeAdapter))
-        return await withTimeout(session.ready.then(() => session.adapter.listSuggestions()), 6000,
-            "The agent did not report its commands and skills.");
+    if (session && !session.closing && canReuse(session.adapter))
+        return await withTimeout(session.ready.then(() => list(session.adapter)), 6000, timeoutMessage);
 
-    return await withDiscoveryAdapter(provider, 6000, "The agent did not report its commands and skills.",
-        adapter => adapter.listSuggestions());
+    return await withDiscoveryAdapter(provider, 6000, timeoutMessage, list);
 }
 
 function discoveryAdapter(provider: Omit<SuggestionListOptions, "threadId">) {
