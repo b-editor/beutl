@@ -456,6 +456,58 @@ public sealed class WorkerAgentRuntimeBridgeTests
     }
 
     [Test]
+    public async Task SkipsAnUnreadableEventAndKeepsEveryThreadRunning()
+    {
+        var diagnostics = new WorkerDiagnostics();
+        await using var bridge = new WorkerAgentRuntimeBridge(logger: diagnostics);
+        var timeline = Capture(bridge);
+        var disconnected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        bridge.Disconnected += _ => disconnected.TrySetResult();
+        var other = Session(AgentProviderKind.Codex, "codex");
+        await bridge.OpenSessionAsync(other, _timeout.Token);
+        var waiting = WaitForDelta(bridge, "waiting");
+        var otherTurn = Turn(other, "wait");
+        var otherRun = bridge.RunTurnAsync(otherTurn, _timeout.Token);
+        await waiting.WaitAsync(_timeout.Token);
+
+        var session = Session(AgentProviderKind.ClaudeCode, "claude");
+        await bridge.OpenSessionAsync(session, _timeout.Token);
+        var result = await bridge.RunTurnAsync(Turn(session, "unknown task status"), _timeout.Token);
+        Assert.That(result.Status, Is.EqualTo(AgentTurnStatus.Completed), result.Error);
+        Assert.That(await bridge.SteerTurnAsync(otherTurn with { Text = "Focus on the opening" }, _timeout.Token), Is.True);
+        Assert.That((await otherRun).Status, Is.EqualTo(AgentTurnStatus.Completed));
+        Assert.Multiple(() =>
+        {
+            Assert.That(timeline.OfType<AgentToolCallStarted>().Single(entry => entry.ToolCallId == "future-tool").IsBackground, Is.True);
+            Assert.That(timeline.OfType<AgentToolCallCompleted>().Where(entry => entry.ToolCallId == "future-tool"), Is.Empty);
+            Assert.That(timeline.OfType<AgentAssistantMessageCompleted>().Single(entry => entry.ThreadId == session.ThreadId).Text,
+                Is.EqualTo("Single reply after thinking"));
+            Assert.That(diagnostics.Lines, Has.Some.Contains("toolCallCompleted"));
+            Assert.That(disconnected.Task.IsCompleted, Is.False);
+        });
+    }
+
+    [Test]
+    public async Task LogsAnUnreadableEventByItsTypeNameOnly()
+    {
+        var diagnostics = new WorkerDiagnostics();
+        await using var bridge = new WorkerAgentRuntimeBridge(logger: diagnostics);
+        using var named = JsonDocument.Parse("""{"type":"futureEvent","text":"private prompt"}""");
+        using var shaped = JsonDocument.Parse("""{"type":{"text":"private prompt"}}""");
+
+        bridge.OnNotification("agent/event", named.RootElement);
+        bridge.OnNotification("agent/event", shaped.RootElement);
+        var error = Assert.Catch(() => AgentJson.Read<AgentTimelineEvent>(shaped.RootElement));
+        Assert.Multiple(() =>
+        {
+            Assert.That(diagnostics.Lines, Has.Exactly(2).Contains("Skipped an agent event"));
+            Assert.That(diagnostics.Lines, Has.Some.Contains("futureEvent"));
+            Assert.That(diagnostics.Lines, Has.None.Contains("private prompt"));
+            Assert.That(error!.Message, Does.Not.Contain("private prompt"));
+        });
+    }
+
+    [Test]
     public async Task ClaudeSteersStreamingInputAndCorrelatesThinkingWithOneReply()
     {
         await using var bridge = new WorkerAgentRuntimeBridge();

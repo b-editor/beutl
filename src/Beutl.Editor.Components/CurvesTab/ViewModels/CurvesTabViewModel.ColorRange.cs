@@ -338,6 +338,27 @@ public sealed partial class CurvesTabViewModel
 
     public void ConfirmRangeWidth(float width) => SetRangeWidth(width, commit: true);
 
+    // Notes the range before a box's scrub; the action puts it back when the scrub's session reverts the curve.
+    internal Action RememberRange()
+    {
+        RangeEdit? edit = _rangeEdit;
+        CurveMap? written = edit?.Written;
+        float editValue = edit?.Value ?? 0;
+        float width = RangeWidth.Value;
+        float value = RangeValue.Value;
+        return () =>
+        {
+            _rangeEdit = edit;
+            if (edit is not null)
+                (edit.Written, edit.Value) = (written, editValue);
+
+            RangeWidth.Value = width;
+            RangeWidth.ForceNotify();
+            RangeValue.Value = value;
+            RangeValue.ForceNotify();
+        };
+    }
+
     private void SetRangeValue(float value, bool commit)
     {
         CurveGroup group = SelectedGroup.Value;

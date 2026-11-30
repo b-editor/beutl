@@ -18,7 +18,7 @@ using Dispatcher = Avalonia.Threading.Dispatcher;
 
 namespace Beutl.ViewModels;
 
-public partial class EditViewModel
+public partial class EditViewModel : Beutl.Editor.Components.Helpers.IToolActivityHost
 {
     private readonly EditorServiceRegistry _services;
     private IGenerativeNodeExecutor? _generativeNodeExecutor;
@@ -26,6 +26,9 @@ public partial class EditViewModel
     private IGenerativePromptLibrary? _generativePromptLibrary;
 
     public object? GetService(Type serviceType) => _services.GetService(serviceType);
+
+    IDisposable Beutl.Editor.Components.Helpers.IToolActivityHost.BeginToolActivity()
+        => Workspace.Activity.Begin(SessionActivityKind.ToolWork);
 
     // For tests: every type the registry answers.
     internal IReadOnlyCollection<Type> ServiceTypes => _services.Types;
@@ -76,6 +79,7 @@ public partial class EditViewModel
         .Add<Beutl.Editor.Components.Helpers.IPreviewEyedropper>(() => Player)
         .Add<Beutl.Editor.Components.Helpers.IPreviewPuppetPinEditor>(() => Player)
         .Add<Beutl.Editor.Components.Helpers.IToolDockHost>(() => DockHost)
+        .Add<Beutl.Editor.Components.Helpers.IToolActivityHost>(() => this)
         .Add<Beutl.Editor.Components.OutputTab.IOutputRunHost>(() => Workspace)
         .Add<Beutl.Editor.Components.OutputTab.IOutputPresetStore>(() => OutputPresetService.Instance)
         .Add<Beutl.Editor.Components.MissingMediaTab.IMediaRepairHost>(() => this)
