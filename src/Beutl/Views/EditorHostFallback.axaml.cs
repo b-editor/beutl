@@ -34,10 +34,6 @@ public partial class EditorHostFallback : UserControl
     public static readonly StyledProperty<string?> OpeningFileProperty =
         AvaloniaProperty.Register<EditorHostFallback, string?>(nameof(OpeningFile));
 
-    // Every picture stays decoded while the page shows (about 0.5 MiB each), so the page shows the most recent ones
-    // only.
-    internal const int MaxShownProjects = RecentProjectsFeed.MaxShownProjects;
-
     private const double MinGridCellWidth = 232;
     // The margin of the grid's panel, either side.
     private const double GridSideMargin = 16;

@@ -55,7 +55,7 @@ public sealed class PuppetEditingTests
         var overlay = new TransformHandlesOverlay();
         var viewport = PlayerViewportTransform.Create(new Avalonia.Size(200, 200), new Beutl.Media.PixelSize(200, 200))!;
         overlay.Update(new RectShape(), null, new Beutl.Graphics.Rect(0, 0, 200, 200), Beutl.Graphics.Matrix.Identity, default, viewport);
-        overlay.UpdateEditingHandles(puppet, MediaTime.Zero);
+        overlay.UpdateEditingHandles(puppet, MediaTime.Zero, Beutl.Graphics.Matrix.Identity);
         overlay.SetSelectedPuppetPin(first.Id.Value.ToString());
 
         Assert.That(overlay.HitTestEditingHandle(new AvaPoint(106, 100))?.Handle.Id, Is.EqualTo(first.Id.Value.ToString()));
