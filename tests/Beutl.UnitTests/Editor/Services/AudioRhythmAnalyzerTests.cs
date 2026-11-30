@@ -57,21 +57,26 @@ public sealed class AudioRhythmAnalyzerTests
 
     // The phase search scanned every onset for every beat of every candidate phase, cubic in the onset count (#4924).
     [Test]
-    public void AnalyzePcm_TwentyMinuteClickTrack_FinishesInSeconds()
+    public void AnalyzePcm_TwentyTimesLongerClickTrack_TakesFarLessThanCubicTime()
     {
         const int sampleRate = 4000;
-        float[] samples = CreateClickTrack(sampleRate, durationSeconds: 20 * 60, bpm: 120);
+        float[] shortTrack = CreateClickTrack(sampleRate, durationSeconds: 60, bpm: 120);
+        float[] longTrack = CreateClickTrack(sampleRate, durationSeconds: 20 * 60, bpm: 120);
         var analyzer = new AudioRhythmAnalyzer(new DecoderRegistry(new()));
 
         var stopwatch = Stopwatch.StartNew();
-        AudioRhythmAnalysis result = analyzer.AnalyzePcm(samples, sampleRate);
-        stopwatch.Stop();
+        analyzer.AnalyzePcm(shortTrack, sampleRate);
+        TimeSpan shortTime = stopwatch.Elapsed;
+        stopwatch.Restart();
+        AudioRhythmAnalysis result = analyzer.AnalyzePcm(longTrack, sampleRate);
+        TimeSpan longTime = stopwatch.Elapsed;
 
         Assert.Multiple(() =>
         {
             // A hop is 128 ms at this rate, so only the time is asserted, not the tempo's accuracy.
             Assert.That(result.BeatTimesSeconds, Is.Not.Empty, "The phase search ran.");
-            Assert.That(stopwatch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(10)));
+            // A ratio, not a time limit, since coverage and slow runners slow both runs alike; linear growth is 20, cubic 8000.
+            Assert.That(longTime / shortTime, Is.LessThan(100), $"1 minute took {shortTime}, 20 minutes took {longTime}.");
         });
     }
 
