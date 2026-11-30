@@ -263,6 +263,43 @@ public sealed class AgentTabPhase3Tests
     }
 
     [AvaloniaTest]
+    public void RestoringATurnInterruptedBeforeAFinishedOneCancelsItsTools()
+    {
+        var transcript = new AgentThreadTimeline();
+        var thread = Guid.NewGuid();
+        var interrupted = Guid.NewGuid();
+        var finished = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        try
+        {
+            // The app ended during the first turn; the thread was reopened and a second turn finished.
+            transcript.Restore(
+            [
+                new AgentTurnStarted(thread, interrupted, now),
+                new AgentUserMessage(thread, interrupted, now, "Render the previews"),
+                new AgentToolCallStarted(thread, interrupted, now.AddSeconds(1), "edit", "apply_edit", "beutl"),
+                new AgentToolCallUpdated(thread, interrupted, now.AddSeconds(2), "edit", AgentToolStatus.Running),
+                new AgentTurnStarted(thread, finished, now.AddMinutes(1)),
+                new AgentUserMessage(thread, finished, now.AddMinutes(1), "Continue"),
+                new AgentTurnCompleted(thread, finished, now.AddMinutes(2))
+            ]);
+
+            AgentToolItem edit = transcript.Items.OfType<AgentToolItem>()
+                .Concat(transcript.Items.OfType<AgentToolGroupItem>().SelectMany(group => group.Tools))
+                .Single(tool => tool.ToolCallId == "edit");
+            Assert.Multiple(() =>
+            {
+                Assert.That(edit.IsInProgress, Is.False);
+                Assert.That(edit.IsSuccessful || edit.IsFailed, Is.False, "An interrupted tool neither completed nor failed.");
+            });
+        }
+        finally
+        {
+            transcript.Clear();
+        }
+    }
+
+    [AvaloniaTest]
     public async Task ToolGroupsAggregateToolCallsSeparatedByFinishedReasoning()
     {
         await using var workspace = new AgentTabTestWorkspace();

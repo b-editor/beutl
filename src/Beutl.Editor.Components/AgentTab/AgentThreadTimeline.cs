@@ -87,6 +87,13 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
             FinishTools(unfinished, AgentToolStatus.Cancelled);
             TurnLayoutChanged?.Invoke();
         }
+
+        // A turn the app ended during before later turns ran has no terminal event either.
+        Guid?[] interrupted = [.. _tools.Values.Where(tool => tool.IsInProgress).Select(tool => tool.TurnId).Distinct()];
+        foreach (Guid? turnId in interrupted)
+            FinishTools(turnId, AgentToolStatus.Cancelled);
+        if (interrupted.Length > 0)
+            TurnLayoutChanged?.Invoke();
     }
 
     public void Clear()
