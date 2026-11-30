@@ -34,9 +34,10 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
     private static readonly int[] s_bitReversal = CreateBitReversal();
 
     // Test hook: analyzes PCM samples without decoding a file.
-    internal AudioRhythmAnalysis AnalyzePcm(ReadOnlySpan<float> monoSamples, int sampleRate)
+    internal AudioRhythmAnalysis AnalyzePcm(
+        ReadOnlySpan<float> monoSamples, int sampleRate, CancellationToken cancellationToken = default)
     {
-        return AnalyzePcm(monoSamples, sampleRate, DefaultMinBpm, DefaultMaxBpm, 0);
+        return AnalyzePcm(monoSamples, sampleRate, DefaultMinBpm, DefaultMaxBpm, 0, cancellationToken);
     }
 
     public ValueTask<AudioRhythmAnalysis> AnalyzeFileAsync(
@@ -126,7 +127,8 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
                 audio.SampleRate,
                 minBpm,
                 maxBpm,
-                normalizedStartSeconds);
+                normalizedStartSeconds,
+                cancellationToken);
             return ValueTask.FromResult(zeroBased);
         }
     }
@@ -136,7 +138,8 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
         int sampleRate,
         double expectedBpmMin,
         double expectedBpmMax,
-        double timeOffsetSeconds)
+        double timeOffsetSeconds,
+        CancellationToken cancellationToken)
     {
         if (sampleRate <= 0)
         {
@@ -160,6 +163,9 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
         double previousEnergy = 0;
         for (int frame = 0; frame < frameCount; frame++)
         {
+            if (frame % 1024 == 0)
+                cancellationToken.ThrowIfCancellationRequested();
+
             int frameStart = (frame * HopSize) - (WindowSize / 2);
             Array.Clear(imaginary);
             double energy = 0;
@@ -195,7 +201,7 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
             return Empty(sampleRate, timeOffsetSeconds, durationSeconds);
         }
 
-        RhythmEstimate estimate = EstimateTempo(onsets, durationSeconds, minBpm, maxBpm, timeOffsetSeconds);
+        RhythmEstimate estimate = EstimateTempo(onsets, durationSeconds, minBpm, maxBpm, timeOffsetSeconds, cancellationToken);
         double[] strongOnsets = onsets
             .Select(onset => RoundSeconds(onset.TimeSeconds))
             .ToArray();
@@ -301,7 +307,8 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
         double windowDurationSeconds,
         double minBpm,
         double maxBpm,
-        double timeOffsetSeconds)
+        double timeOffsetSeconds,
+        CancellationToken cancellationToken)
     {
         if (onsets.Count < 2)
         {
@@ -356,7 +363,7 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
 
         double bpmEstimate = (bestBin + minBin) / (double)binsPerBpm;
         double beatIntervalSeconds = 60d / bpmEstimate;
-        double phase = SelectBeatPhase(onsets, beatIntervalSeconds, timeOffsetSeconds, windowDurationSeconds);
+        double phase = SelectBeatPhase(onsets, beatIntervalSeconds, timeOffsetSeconds, windowDurationSeconds, cancellationToken);
         double[] beatTimes = BuildBeatGrid(phase, beatIntervalSeconds, timeOffsetSeconds, windowDurationSeconds);
         double alignment = BeatAlignmentScore(onsets, beatTimes);
         double concentration = histogram[bestBin] / totalWeight;
@@ -371,13 +378,17 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
         IReadOnlyList<OnsetPeak> onsets,
         double beatIntervalSeconds,
         double timeOffsetSeconds,
-        double windowDurationSeconds)
+        double windowDurationSeconds,
+        CancellationToken cancellationToken)
     {
+        // The onsets come in time order, so each beat finds its nearest one by binary search.
+        double[] onsetTimes = [.. onsets.Select(onset => onset.TimeSeconds)];
         double bestPhase = onsets[0].TimeSeconds;
         double bestScore = double.NegativeInfinity;
         foreach (OnsetPeak onset in onsets)
         {
-            double score = ScoreBeatPhase(onsets, onset.TimeSeconds, beatIntervalSeconds, timeOffsetSeconds, windowDurationSeconds);
+            cancellationToken.ThrowIfCancellationRequested();
+            double score = ScoreBeatPhase(onsetTimes, onset.TimeSeconds, beatIntervalSeconds, timeOffsetSeconds, windowDurationSeconds);
             if (score > bestScore)
             {
                 bestScore = score;
@@ -389,7 +400,7 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
     }
 
     private static double ScoreBeatPhase(
-        IReadOnlyList<OnsetPeak> onsets,
+        double[] onsetTimes,
         double phase,
         double beatIntervalSeconds,
         double timeOffsetSeconds,
@@ -405,10 +416,7 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
 
         for (double beat = first; beat <= windowEnd + 1e-6; beat += beatIntervalSeconds)
         {
-            double nearest = onsets
-                .Select(onset => Math.Abs(onset.TimeSeconds - beat))
-                .DefaultIfEmpty(double.PositiveInfinity)
-                .Min();
+            double nearest = NearestDistance(onsetTimes, beat);
             if (nearest <= AlignmentToleranceSeconds)
             {
                 score += 1 - (nearest / AlignmentToleranceSeconds);
@@ -416,6 +424,17 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
         }
 
         return score;
+    }
+
+    private static double NearestDistance(double[] sortedTimes, double time)
+    {
+        int index = Array.BinarySearch(sortedTimes, time);
+        if (index >= 0)
+            return 0;
+
+        index = ~index;
+        double nearest = index < sortedTimes.Length ? sortedTimes[index] - time : double.PositiveInfinity;
+        return index > 0 ? Math.Min(nearest, time - sortedTimes[index - 1]) : nearest;
     }
 
     private static double[] BuildBeatGrid(

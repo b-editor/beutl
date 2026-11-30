@@ -21,8 +21,10 @@ public sealed class RelativeRectEditorViewModel(IPropertyAdapter<Graphics.Relati
 
     IObservable<Graphics.RelativeUnit> IRelativeUnitEditor.Unit => Value.Select(value => value.Unit);
 
+    // Each selected element puts its own rectangle in the unit.
     void IRelativeUnitEditor.SetUnit(Graphics.RelativeUnit unit)
     {
+        if (Mirrors((editor, _) => ((IRelativeUnitEditor)editor).SetUnit(unit))) return;
         Graphics.RelativeRect value = GetEditingValue();
         SetValue(value, new Graphics.RelativeRect(value.Rect, unit));
     }

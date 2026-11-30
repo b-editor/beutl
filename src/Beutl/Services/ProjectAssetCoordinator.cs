@@ -106,8 +106,12 @@ internal sealed class ProjectAssetCoordinator(ProjectService projects, EditorWor
     private ProjectAssetReferences Capture(Project project, CancellationToken token, bool includeElementIds = false)
     {
         Dispatcher.UIThread.VerifyAccess();
-        var contexts = workspace.TabItems.Select(item => item.Context.Value).OfType<IEditorContext>().ToArray();
-        var otherObjects = contexts.Select(context => context.Object).OfType<CoreObject>()
+        // Other loaded projects can use this project's files too, such as a pasted clip; the file browser counts them.
+        Project[] otherProjects = [.. projects.Sessions.Sessions.Select(session => session.Project)
+            .Where(other => !ReferenceEquals(other, project))];
+        var contexts = workspace.TabItems.Concat(otherProjects.SelectMany(other => editors.WorkspaceFor(other).TabItems))
+            .Select(item => item.Context.Value).OfType<IEditorContext>().ToArray();
+        var otherObjects = contexts.Select(context => context.Object).OfType<CoreObject>().Concat(otherProjects)
             .Where(obj => !ReferenceEquals(obj, project) && !project.Items.Any(item => ReferenceEquals(item, obj))
                 && (obj is not IHierarchical hierarchical || !ReferenceEquals(hierarchical.FindHierarchicalParent<Project>(), project)));
         var history = contexts.Select(context => context.GetService(typeof(HistoryManager))).OfType<HistoryManager>()

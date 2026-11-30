@@ -502,12 +502,16 @@ public class UpdateDialogViewModel
 
     private async Task<AppUpdatePhase> PrepareFlatpakUpdateAsync()
     {
-        FlatpakUpdater? flatpak = null;
+        UpdateDownloadCache? cache = null;
+        string? bundle = null;
         try
         {
-            flatpak = _flatpak ?? FlatpakUpdater.Create();
-            _downloadFile = await DownloadFile(flatpak.DownloadPath, _httpClient);
-            if (_downloadFile == null) return AppUpdatePhase.Failed;
+            FlatpakUpdater flatpak = _flatpak ?? FlatpakUpdater.Create();
+            flatpak.RemoveEarlierDownloads();
+            // A bundle still waiting for Install when Beutl quit is reused by its digest, and the others are removed.
+            cache = UpdateDownloadCache.Open(flatpak.DownloadDirectory);
+            bundle = _downloadFile = await DownloadFile(httpClient: _httpClient, cache: cache);
+            if (bundle == null) return AppUpdatePhase.Failed;
             await PrepareExtensionUpdatesAsync();
             _cts.Token.ThrowIfCancellationRequested();
             // Keep the bundle until the user chooses Install. Retrying an explicitly requested
@@ -527,7 +531,7 @@ public class UpdateDialogViewModel
             ProgressText.Value = ExtensionsStrings.Installing;
             IsIndeterminate.Value = true;
             Phase.Value = AppUpdatePhase.Installing;
-            await flatpak.InstallAsync(_cts.Token);
+            await flatpak.InstallAsync(bundle, _cts.Token);
             ProgressText.Value = MessageStrings.FlatpakUpdateCompleted;
             return AppUpdatePhase.Completed;
         }
@@ -544,9 +548,10 @@ public class UpdateDialogViewModel
             IsPrimaryButtonEnabled.Value = false;
             IsIndeterminate.Value = false;
             CloseButtonText.Value = Strings.Close;
-            try { if (flatpak != null) File.Delete(flatpak.DownloadPath); }
+            try { if (bundle != null) File.Delete(bundle); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             { _logger.LogWarning(ex, "Failed to remove update download"); }
+            cache?.Dispose();
         }
     }
 
