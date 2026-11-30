@@ -35,7 +35,7 @@ public interface IPreviewPlayer
         => Task.FromResult<AudioFrameSnapshot?>(null);
 
     // For a window that no request continues, such as a visualizer's: it reads no sound past the window's end.
-    Task<AudioFrameSnapshot?> ComposeAudioWindowAsync(MediaTime start, MediaTime duration, CancellationToken ct = default)
+    internal Task<AudioFrameSnapshot?> ComposeAudioWindowAsync(MediaTime start, MediaTime duration, CancellationToken ct = default)
         => ComposeAudioAsync(start, duration, ct);
 
     /// <summary>
