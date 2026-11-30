@@ -291,6 +291,7 @@ public sealed class AgentTabPhase3Tests
             {
                 Assert.That(edit.IsInProgress, Is.False);
                 Assert.That(edit.IsSuccessful || edit.IsFailed, Is.False, "An interrupted tool neither completed nor failed.");
+                Assert.That(transcript.Items.OfType<AgentTurnStatsItem>().Where(header => header.IsRunning), Is.Empty);
             });
         }
         finally

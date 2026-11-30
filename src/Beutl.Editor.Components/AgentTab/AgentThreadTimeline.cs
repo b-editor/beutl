@@ -89,6 +89,10 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
         }
 
         // A turn the app ended during before later turns ran has no terminal event either.
+        foreach (AgentTimelineEvent end in entries
+                     .Where(entry => entry.TurnId is { } id && _turnHeaders.TryGetValue(id, out var header) && header.IsRunning)
+                     .GroupBy(entry => entry.TurnId).Select(turn => turn.Last()).ToArray())
+            FinishActivity(end);
         Guid?[] interrupted = [.. _tools.Values.Where(tool => tool.IsInProgress).Select(tool => tool.TurnId).Distinct()];
         foreach (Guid? turnId in interrupted)
             FinishTools(turnId, AgentToolStatus.Cancelled);
