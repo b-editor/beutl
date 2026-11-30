@@ -74,6 +74,45 @@ public sealed class ProjectIdleUnloaderTests
         }
     }
 
+    // Every project's version control hears every project's switches; one about another project is no work for its
+    // own, or switching between two projects would keep a third loaded for good (#4916).
+    [AvaloniaTest]
+    public async Task Switching_between_two_other_projects_keeps_a_background_project_idle()
+    {
+        await TestReset.ResetShellAsync();
+        try
+        {
+            (ProjectSession background, ProjectSession foreground, _) = await LoadBackgroundAndForegroundAsync("switches");
+            string other = await CreateClosedProjectAsync("switches-other");
+            await TestShell.Project.OpenProject(other);
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => TestShell.Project.CurrentTransition is null && Registry.Sessions.All(s => !Activity(s).HasActiveLeases),
+                message: "The loaded projects did not settle.");
+            SessionActivityTracker activity = Activity(background);
+            long leases = activity.LeasesBegun;
+            long idleSince = activity.LastIdleSince;
+
+            Assert.That(await TestShell.Project.EnsureSessionAsync(foreground.FilePath!), Is.SameAs(foreground));
+            Assert.That(await TestShell.Project.EnsureSessionAsync(other), Is.Not.Null);
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => TestShell.Project.CurrentTransition is null && Registry.Sessions.All(s => !Activity(s).HasActiveLeases),
+                message: "The loaded projects did not settle.");
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(activity.LeasesBegun, Is.EqualTo(leases));
+                Assert.That(activity.LastIdleSince, Is.EqualTo(idleSince));
+            });
+            using var unloader = CreateUnloader(new EditorConfig());
+            await SweepAsync(unloader, Due(idleSince, s_timeout));
+            Assert.That(Registry.Sessions, Does.Not.Contain(background));
+        }
+        finally
+        {
+            await TestReset.ResetShellAsync();
+        }
+    }
+
     [AvaloniaTest]
     public async Task The_active_project_is_never_unloaded()
     {
