@@ -52,6 +52,9 @@ breaking changes — please fill it in. A few rules CI and reviewers enforce:
   `x:DataType`).
 - **Do not cross the GPL/MIT boundary**: MIT projects must not take a
   `ProjectReference` to `Beutl.FFmpegWorker`; reach it only via IPC.
+- **Say when existing files look or sound different.** Such a change is
+  allowed; describe it under the template's breaking changes so that the
+  release notes mention it.
 
 The complete build, test, coverage, and architecture requirements are listed in
 the [development quality gates](docs/development/quality-gates.md).
@@ -71,6 +74,13 @@ sites in the same change. A published extensibility contract may use a
 deprecation window only when maintainers explicitly choose one and the PR
 documents the removal target. When the trade-off is non-obvious, explain it in
 the PR instead of silently choosing either compatibility or a sweeping rewrite.
+
+A member added to a public interface is abstract, with no default
+implementation: update the in-tree implementations in the same change.
+`PackageApiChecker` reports an extension that lacks the member when it loads.
+Pass host services such as decoders and fonts as required parameters, never
+optional ones. When a method starts to need a service, change its signature
+instead of keeping a form that runs without the service.
 
 ### Where new code goes
 
