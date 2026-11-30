@@ -21,9 +21,11 @@ public partial class PlayerViewModel
 
     private void InitializeEditingStage()
     {
+        // The frame-only view shows no handles, so it keeps the whole chain.
         _editingStageEffect = _editorSelection.SelectedObject
-            .CombineLatest(IsMoveMode, IsPlaying, PathEditor.IsVisible,
-                static (selected, move, playing, path) => move && !playing && !path ? selected as IEditingStageProvider : null)
+            .CombineLatest(IsMoveMode, IsPlaying, PathEditor.IsVisible, IsFrameOnlyView,
+                static (selected, move, playing, path, frameOnly) =>
+                    move && !playing && !path && !frameOnly ? selected as IEditingStageProvider : null)
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
         _editingStageEffect.Skip(1).Subscribe(_ =>

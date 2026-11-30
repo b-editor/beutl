@@ -6,6 +6,7 @@ using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.ProjectSystem;
+using Beutl.Services;
 using Beutl.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using AvaImage = Avalonia.Controls.Image;
@@ -129,9 +130,35 @@ public partial class PlayerView
         }
     }
 
+    private static readonly TimeSpan s_readOnlyNoticeTime = TimeSpan.FromSeconds(3);
     private readonly WeakReference<Drawable?> _lastSelected = new(null);
     private IMouseControlHandler? _mouseState;
     private PlayerViewModel? _temporaryHandPlayer;
+    private long _readOnlyNoticeEnd;
+
+    // Refuses edits of a locked or recovery-protected element, which saving would not write; one notice covers a drag.
+    private bool RefusesEdit(IHierarchical? target)
+    {
+        Element? element = target as Element ?? target?.FindHierarchicalParent<Element>();
+        if (element is null || ElementEditability.IsEditable(element)) return false;
+
+        long now = Environment.TickCount64;
+        if (now >= _readOnlyNoticeEnd)
+        {
+            _readOnlyNoticeEnd = now + (long)s_readOnlyNoticeTime.TotalMilliseconds;
+            if (element.IsRecoveryProtected)
+            {
+                Notifications.ShowWarning(MessageStrings.RecoveryProtectedElementsTitle,
+                    MessageStrings.RecoveryProtectedElementToolTip, s_readOnlyNoticeTime);
+            }
+            else
+            {
+                Notifications.ShowWarning(Strings.Lock, Strings.LayerIsLocked, s_readOnlyNoticeTime);
+            }
+        }
+
+        return true;
+    }
 
     private void FinishEditingInteraction()
     {

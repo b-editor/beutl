@@ -587,18 +587,23 @@ public sealed partial class ProjectService
 
         Project project = session.Project;
         bool wasActive = ReferenceEquals(Sessions.ActiveSession.Value, session);
+        bool wasRecoveryTarget = wasActive
+            || string.Equals(_configuration.LastOpenedProjectFile.Value, session.FilePath, StringComparison.Ordinal);
         DuplicateIds.Report(project, "close");
         Sessions.Remove(session);
         if (wasActive)
-        {
             Interlocked.Exchange(ref _projectNoticeDismissal, null)?.Cancel();
+
+        if (wasRecoveryTarget)
+        {
             try
             {
-                _configuration.LastOpenedProjectFile.Value = null;
+                // Crash recovery then offers a project still loaded, if any, rather than none.
+                _configuration.LastOpenedProjectFile.Value = FindMostRecentLoadedFile();
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "Failed to clear the last-opened project setting.");
+                _logger.LogWarning(ex, "Failed to update the last-opened project setting.");
             }
         }
 
@@ -608,6 +613,17 @@ public sealed partial class ProjectService
             session,
             ActiveSessionChanged: wasActive,
             ActiveProject: Sessions.ActiveProject.Value));
+    }
+
+    // The file of the loaded session shown most recently, as the recent projects order them, or null when none is.
+    private string? FindMostRecentLoadedFile()
+    {
+        string[] loaded = [.. Sessions.Sessions.Select(session => session.FilePath).OfType<string>()];
+        if (loaded.Length == 0)
+            return null;
+
+        return _configuration.RecentProjects.FirstOrDefault(recent => loaded.Contains(recent, StringComparer.Ordinal))
+               ?? loaded[^1];
     }
 
     private async Task<Project?> CreateProjectCoreAsync(

@@ -154,8 +154,8 @@ internal sealed partial class EditorWorkspace : IOutputOperationLeaseProvider
     // Resolves once no editor of this project has an edit session, so a transition waits for the user's gesture to end.
     internal Task WaitForEditSessionsAsync() => EditorService.WaitForEditSessionsAsync(TabItems);
 
-    // Saves the scene editors of items, which belong to this project, before their tabs close. A failure is shown to
-    // the user unless reportFailure, given the exception on the UI thread, returns false.
+    // Saves the scene editors of items that hold unsaved edits, which belong to this project, before their tabs close.
+    // A failure is shown to the user unless reportFailure, given the exception on the UI thread, returns false.
     internal async Task<bool> SaveSceneEditorsBeforeCloseAsync(
         IEnumerable<EditorTabItem> items, Func<Exception, bool>? reportFailure = null)
     {
@@ -186,6 +186,10 @@ internal sealed partial class EditorWorkspace : IOutputOperationLeaseProvider
 
                 editor.HistoryManager.FlushPendingMutations();
                 editor.HistoryManager.Commit();
+                // An unedited copy writes nothing: another loaded project can have saved a scene both contain since.
+                if (!editor.HasUnsavedSceneChanges)
+                    continue;
+
                 await editor.FlushMediaFingerprintsAsync();
                 if (!await editor.SaveInReservedWorkspaceAsync())
                     throw new IOException(MessageStrings.FileSaveException);

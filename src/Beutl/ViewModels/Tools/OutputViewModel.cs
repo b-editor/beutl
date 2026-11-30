@@ -314,7 +314,7 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset
                 ?? throw new InvalidOperationException(MessageStrings.UnexpectedError);
             ControllableEncodingExtension encoder = selectedEncoder
                 ?? throw new InvalidOperationException(MessageStrings.UnexpectedError);
-            using var output = new StagedOutputFile(destination);
+            using var output = new StagedOutputFile(destination) { KeepsUnpublishedOutput = true };
             EncodingController controller = encoder.CreateController(output.TemporaryPath);
             if (videoSettingsJson != null)
                 EncoderSettingsJson.Populate(controller.VideoSettings, videoSettingsJson);

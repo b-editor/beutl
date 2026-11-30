@@ -363,6 +363,48 @@ public sealed class MeshWarpEditingHandleTests
         }
     }
 
+    // The clean output is for watching: the frame-only view, the presentation window and the mobile preview keep
+    // the effects that the stage hides in the editor (#4892).
+    [AvaloniaTest]
+    public async Task CleanOutputAndFrameOnlyViewKeepTheEffectsAfterTheSelectedWarp()
+    {
+        var effect = new MeshWarp { Rows = { Value = 1 }, Columns = { Value = 1 } };
+        var shift = new TransformEffect { Transform = { Value = new TranslateTransform(80, 0) } };
+        using var preview = await Open(effect, afterWarp: shift);
+        PlayerViewModel player = preview.Editor.Player;
+        var toFrame = preview.Player.transformHandlesOverlay.UserMatrix;
+        Point[] probes = [toFrame.Transform(new Point(20, Height / 2f)), toFrame.Transform(new Point(Width + 40, Height / 2f))];
+
+        // The presentation window and the mobile preview hold the clean output this way.
+        using (player.AcquireCleanPreview())
+        {
+            await preview.Render();
+            Assert.That(player.ShownEditingStage.Value, Is.SameAs(effect), "the editor still shows the stage");
+            AssertShifted(player.CleanPreviewImage.Value, "clean output");
+        }
+
+        player.SetFrameOnlyView(true);
+        await preview.Render();
+        Assert.That(player.ShownEditingStage.Value, Is.Null, "the frame-only view has no handles to stage");
+        AssertShifted(player.ShownPreviewImage.Value, "frame-only view");
+
+        player.SetFrameOnlyView(false);
+        await preview.Render();
+        Assert.That(player.ShownEditingStage.Value, Is.SameAs(effect), "leaving the view brings the stage back");
+
+        void AssertShifted(Ref<Beutl.Media.Bitmap>? image, string shown)
+        {
+            using Ref<Beutl.Media.Bitmap>? frame = image?.TryClone();
+            Assert.That(frame, Is.Not.Null, shown);
+            byte[] alpha = preview.AlphaAt(frame!.Value, probes);
+            Assert.Multiple(() =>
+            {
+                Assert.That(alpha[0], Is.Zero, $"{shown}: the shift moves the picture off the first point");
+                Assert.That(alpha[1], Is.GreaterThan(200), $"{shown}: the shift moves the picture onto the second point");
+            });
+        }
+    }
+
     [AvaloniaTest]
     public async Task OnionSkinSamplesAlsoHideTheEffectsAfterTheSelectedWarp()
     {
