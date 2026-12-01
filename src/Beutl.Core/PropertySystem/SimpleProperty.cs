@@ -118,45 +118,11 @@ public class SimpleProperty<T>(T defaultValue, IValidator<T>? validator = null)
 
     public T Evaluate(EvaluationContext context)
     {
-        if (Volatile.Read(ref _expressionState) is { } expressionState)
+        if (Volatile.Read(ref _expressionState) is { } expressionState
+            && expressionState.TryEvaluate(this, context, _owner, _name, ref _propertyLookup,
+                static (property, result) => property.ValidateAndCoerce(result), out T value))
         {
-            _propertyLookup ??= new PropertyLookup(
-                (_owner as IHierarchical)?.FindHierarchicalRoot() as ICoreObject ?? BeutlApplication.Current,
-                _owner as IHierarchical);
-
-            ExpressionContext expressionContext;
-            if (context is ExpressionContext ec)
-            {
-                if (ec.IsEvaluating(this))
-                    return DefaultValue;
-                expressionContext = ec;
-            }
-            else
-            {
-                expressionContext = new ExpressionContext(context.Time, this, _propertyLookup)
-                {
-                    PreviewTimeRange = context.PreviewTimeRange
-                };
-            }
-
-            IProperty previousProperty = expressionContext.CurrentProperty;
-            expressionContext.CurrentProperty = this;
-            expressionContext.BeginEvaluation(this);
-            try
-            {
-                T value = ExpressionEvaluationState<T>.RequireFinite(expressionState.Expression.Evaluate(expressionContext));
-                expressionState.ClearError();
-                return ValidateAndCoerce(value);
-            }
-            catch (ExpressionException ex)
-            {
-                expressionState.ReportFailure(_name, _owner, ex);
-            }
-            finally
-            {
-                expressionContext.EndEvaluation(this);
-                expressionContext.CurrentProperty = previousProperty;
-            }
+            return value;
         }
 
         return _currentValue;
