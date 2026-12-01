@@ -70,13 +70,13 @@ public sealed class CutDetectionViewModel : IDisposable
         Progress.Value = 0;
         Status.Value = Strings.CutDetection_Analyzing;
         CancellationToken token = _lifetime.Token;
+        int completed = 0;
         try
         {
             if (_player != null) await _player.Pause();
             if (_disposed || _stale || token.IsCancellationRequested) return;
             // Progress posts to the UI context and is ignored once a scene edit has made this
-            // analysis stale, so a late update cannot replace the stale message.
-            int completed = 0;
+            // analysis stale or AnalyzeAsync has completed, so a late update cannot replace the final message.
             var progress = new Progress<int>(value =>
             {
                 if (_disposed || _stale || token.IsCancellationRequested || System.Threading.Volatile.Read(ref completed) != 0) return;
