@@ -77,7 +77,8 @@ internal static class VersionChangeLocationResolver
             PropertyName = change.PropertyName,
             Animation = keyFrame?.Animation,
             KeyFrame = keyFrame?.KeyFrame,
-            Time = time,
+            // A live key frame may have moved since the list was computed; without a time the locator seeks to it.
+            Time = keyFrame is null ? time : null,
         };
     }
 

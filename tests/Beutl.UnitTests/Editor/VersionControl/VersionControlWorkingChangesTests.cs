@@ -317,6 +317,8 @@ public class VersionControlWorkingChangesTests
     public async Task Clicking_a_key_frame_row_targets_the_live_key_frame_and_its_time()
     {
         using Fixture fixture = await CreateListedFixtureAsync();
+        // Moved after the list was computed: the click follows the key frame, not the time the list saw.
+        fixture.AddedKeyFrame.KeyTime.Value = MediaTime.FromSeconds(1.5);
 
         fixture.ViewModel.WorkingChanges.Locate(FindItem(fixture.ViewModel, ProjectChangeKind.KeyFrameAdded));
 
@@ -329,7 +331,8 @@ public class VersionControlWorkingChangesTests
             Assert.That(location.PropertyName, Is.EqualTo("Width"));
             Assert.That(location.Animation, Is.SameAs(fixture.Animation));
             Assert.That(location.KeyFrame, Is.SameAs(fixture.AddedKeyFrame));
-            Assert.That(location.Time, Is.EqualTo(MediaTime.FromSeconds(3)));
+            // Without a time, the locator seeks to the key frame where it is now.
+            Assert.That(location.Time, Is.Null);
         });
     }
 
