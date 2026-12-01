@@ -10,7 +10,6 @@ using Beutl.Animation;
 using Beutl.Configuration;
 using Beutl.Editor.Components.GraphEditorTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
-using Beutl.Editor.Services;
 using FluentAvalonia.UI.Controls;
 using Reactive.Bindings.Extensions;
 using Path = Avalonia.Controls.Shapes.Path;
@@ -189,7 +188,7 @@ public partial class GraphEditorView : UserControl
         {
             PointerPoint pointerPt = e.GetCurrentPoint(graphPanel);
             viewModel.UpdatePointerPosition(pointerPt.Position.X);
-            Rational rate = SceneTimeRangeService.GetFrameRate(viewModel.Scene);
+            Rational rate = viewModel.Scene.GetFrameRate();
             _pointerFrame = pointerPt.Position.X.PixelToTime(viewModel.Options.Value.Scale).RoundToFrame(rate, MidpointRounding.AwayFromZero);
 
             if (_pointerFrame < MediaTime.Zero)
@@ -268,7 +267,7 @@ public partial class GraphEditorView : UserControl
                 {
                     viewModel.Seek(pointerPt.Position.X
                         .PixelToTime(viewModel.Options.Value.Scale)
-                        .RoundToFrame(SceneTimeRangeService.GetFrameRate(viewModel.Scene), MidpointRounding.AwayFromZero));
+                        .RoundToFrame(viewModel.Scene.GetFrameRate(), MidpointRounding.AwayFromZero));
                 }
 
                 e.Pointer.Capture(RulerBar);

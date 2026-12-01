@@ -64,7 +64,7 @@ internal sealed partial class MacOSBrowserDownloadHandler : IDisposable
         s_handlers.Add(_delegate, this);
         SendVoid(webView, Selector("setNavigationDelegate:"), _delegate);
         foreach (string key in s_historyKeys)
-            AddObserver(webView, Selector("addObserver:forKeyPath:options:context:"), _delegate, AutoreleasedString(key), 0, 0);
+            SendVoid(webView, Selector("addObserver:forKeyPath:options:context:"), _delegate, AutoreleasedString(key), 0, 0);
         // Avalonia sets no UI delegate, which leaves a page's window.open() with nothing to open.
         if (Send(webView, Selector("UIDelegate")) == 0)
         {
@@ -199,7 +199,7 @@ internal sealed partial class MacOSBrowserDownloadHandler : IDisposable
         }
         catch
         {
-            // Exceptions must not escape a native callback. The page then opens nothing, as before.
+            // Exceptions must not escape a native callback. The page then opens nothing.
         }
         return 0;
     }
@@ -227,7 +227,7 @@ internal sealed partial class MacOSBrowserDownloadHandler : IDisposable
                 {
                     // Avalonia's delegate can only allow or cancel it, and Beutl cancels these schemes.
                     // Only this policy hands the page's file, from any frame, to a WebKit download.
-                    CompletePolicy(decisionHandler, 2); // WKNavigationActionPolicy.Download
+                    InvokeBlock(decisionHandler, 2); // WKNavigationActionPolicy.Download
                     return;
                 }
                 nint targetFrame = Send(navigationAction, Selector("targetFrame"));
@@ -236,7 +236,7 @@ internal sealed partial class MacOSBrowserDownloadHandler : IDisposable
                 {
                     // Avalonia's NavigationStarted omits frame identity. Keep embedded documents
                     // (including CAPTCHA srcdoc frames) out of the app's top-level URL policy.
-                    CompletePolicy(decisionHandler, 1); // WKNavigationActionPolicy.Allow
+                    InvokeBlock(decisionHandler, 1); // WKNavigationActionPolicy.Allow
                     return;
                 }
                 string? address = GetAddress(request);
@@ -254,9 +254,9 @@ internal sealed partial class MacOSBrowserDownloadHandler : IDisposable
         }
 
         if (handler != null && SendBool(handler._originalDelegate, s_respondsToSelector, selector))
-            SendNavigationPolicy(handler._originalDelegate, selector, webView, navigationAction, decisionHandler);
+            SendVoid(handler._originalDelegate, selector, webView, navigationAction, decisionHandler);
         else
-            CompletePolicy(decisionHandler, 1); // WKNavigationActionPolicy.Allow
+            InvokeBlock(decisionHandler, 1); // WKNavigationActionPolicy.Allow
     }
 
     // A download link to a file the page generated. WKNavigationAction reports the download attribute since
@@ -372,7 +372,7 @@ internal sealed partial class MacOSBrowserDownloadHandler : IDisposable
             // Leave native notifications with Avalonia if tracking cannot be initialized.
         }
         if (SendBool(handler._originalDelegate, s_respondsToSelector, selector))
-            SendNavigation(handler._originalDelegate, selector, webView, navigation);
+            SendVoid(handler._originalDelegate, selector, webView, navigation);
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
@@ -399,7 +399,7 @@ internal sealed partial class MacOSBrowserDownloadHandler : IDisposable
             // Unrecognized failures still belong to Avalonia's delegate.
         }
         if (forward)
-            SendNavigationFailure(handler._originalDelegate, selector, webView, navigation, error);
+            SendVoid(handler._originalDelegate, selector, webView, navigation, error);
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
@@ -445,7 +445,7 @@ internal sealed partial class MacOSBrowserDownloadHandler : IDisposable
             // Still forward the native notification if recording the committed document fails.
         }
         if (SendBool(handler._originalDelegate, s_respondsToSelector, selector))
-            SendNavigation(handler._originalDelegate, selector, webView, navigation);
+            SendVoid(handler._originalDelegate, selector, webView, navigation);
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
@@ -507,11 +507,11 @@ internal sealed partial class MacOSBrowserDownloadHandler : IDisposable
 
         if (policy == 1 && handler != null && SendBool(handler._originalDelegate, s_respondsToSelector, selector))
         {
-            SendNavigationPolicy(handler._originalDelegate, selector, webView, navigationResponse, decisionHandler);
+            SendVoid(handler._originalDelegate, selector, webView, navigationResponse, decisionHandler);
             return;
         }
 
-        CompletePolicy(decisionHandler, policy);
+        InvokeBlock(decisionHandler, policy);
     }
 
     private NativeDownload? RemovePendingDownload(nint response)
@@ -539,18 +539,18 @@ internal sealed partial class MacOSBrowserDownloadHandler : IDisposable
             }
             if (SendBool(handler._originalDelegate, s_respondsToSelector, selector))
             {
-                SendNavigationDownload(handler._originalDelegate, selector, webView, response, download);
+                SendVoid(handler._originalDelegate, selector, webView, response, download);
                 return;
             }
         }
         SendVoid(download, Selector("cancel:"), 0);
     }
 
-    private static unsafe void CompletePolicy(nint decisionHandler, nint policy)
+    private static unsafe void InvokeBlock(nint block, nint argument)
     {
-        // Objective-C block ABI: isa, flags, reserved, invoke. Call the policy completion exactly once.
-        var callback = (delegate* unmanaged[Cdecl]<nint, nint, void>)((BlockLiteral*)decisionHandler)->Invoke;
-        callback(decisionHandler, policy);
+        // Objective-C block ABI: isa, flags, reserved, invoke. A completion block is called exactly once.
+        var callback = (delegate* unmanaged[Cdecl]<nint, nint, void>)((BlockLiteral*)block)->Invoke;
+        callback(block, argument);
     }
 
     // NSURLRequest and NSHTTPURLResponse match header names case-insensitively.
@@ -570,9 +570,6 @@ internal sealed partial class MacOSBrowserDownloadHandler : IDisposable
     private static partial nint objc_allocateClassPair(nint superclass, string name, nuint extraBytes);
 
     [LibraryImport(LibObjC, EntryPoint = "objc_msgSend")]
-    private static partial void AddObserver(nint receiver, nint selector, nint observer, nint keyPath, nuint options, nint context);
-
-    [LibraryImport(LibObjC, EntryPoint = "objc_msgSend")]
     private static partial nint InitUserScript(nint receiver, nint selector, nint source, nint injectionTime, byte mainFrameOnly);
 
     [LibraryImport(LibObjC)]
@@ -585,16 +582,4 @@ internal sealed partial class MacOSBrowserDownloadHandler : IDisposable
     [LibraryImport(LibObjC)]
     [return: MarshalAs(UnmanagedType.I1)]
     private static partial bool class_respondsToSelector(nint type, nint selector);
-
-    [LibraryImport(LibObjC, EntryPoint = "objc_msgSend")]
-    private static partial void SendNavigationPolicy(nint receiver, nint selector, nint webView, nint navigation, nint decisionHandler);
-
-    [LibraryImport(LibObjC, EntryPoint = "objc_msgSend")]
-    private static partial void SendNavigation(nint receiver, nint selector, nint webView, nint navigation);
-
-    [LibraryImport(LibObjC, EntryPoint = "objc_msgSend")]
-    private static partial void SendNavigationFailure(nint receiver, nint selector, nint webView, nint navigation, nint error);
-
-    [LibraryImport(LibObjC, EntryPoint = "objc_msgSend")]
-    private static partial void SendNavigationDownload(nint receiver, nint selector, nint webView, nint response, nint download);
 }

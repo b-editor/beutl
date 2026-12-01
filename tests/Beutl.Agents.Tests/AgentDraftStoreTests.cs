@@ -15,23 +15,24 @@ public sealed class AgentDraftStoreTests
             Guid thread = Guid.NewGuid();
             Guid other = Guid.NewGuid();
             var attachment = Path.Combine(directory.FullName, "frame.png");
-            await store.SaveAsync(project, null, new AgentDraft("New thread", []));
-            await store.SaveAsync(project, thread, new AgentDraft("Existing thread", [attachment], false, ["image/png"]));
-            await store.SaveAsync(project, other, new AgentDraft("Other thread", []));
+            await store.SaveByKeyAsync(project, AgentDraftStore.DefaultDraftKey, new AgentDraft("New thread", []));
+            await store.SaveByKeyAsync(project, AgentDraftStore.Key(thread), new AgentDraft("Existing thread", [attachment], false, ["image/png"]));
+            await store.SaveByKeyAsync(project, AgentDraftStore.Key(other), new AgentDraft("Other thread", []));
             for (int i = 0; i < AgentDraftStore.HistoryLimit + 1; i++)
                 await store.RecordPromptAsync(project, thread, $"Prompt {i}");
             await store.RecordPromptAsync(project, thread, $"Prompt {AgentDraftStore.HistoryLimit}");
 
             var reloaded = new AgentDraftStore(directory.FullName);
-            var restored = await reloaded.LoadAsync(project, thread);
+            var restored = await reloaded.LoadByKeyAsync(project, AgentDraftStore.Key(thread));
             Assert.That(restored.Draft!.Prompt, Is.EqualTo("Existing thread"));
             Assert.That(restored.Draft.AttachmentPaths, Is.EqualTo(new[] { attachment }));
             Assert.That(restored.Draft.AttachmentMediaTypes, Is.EqualTo(new[] { "image/png" }));
             Assert.That(restored.Draft.IncludeSceneContext, Is.False);
             Assert.That(restored.History, Is.EqualTo(Enumerable.Range(1, AgentDraftStore.HistoryLimit).Select(i => $"Prompt {i}")));
-            Assert.That((await reloaded.LoadAsync(project, null)).Draft!.Prompt, Is.EqualTo("New thread"));
-            Assert.That((await reloaded.LoadAsync(project, other)).Draft!.Prompt, Is.EqualTo("Other thread"));
-            Assert.That((await reloaded.LoadAsync(Path.Combine(directory.FullName, "other.beutl"), thread)).Draft, Is.Null);
+            Assert.That((await reloaded.LoadByKeyAsync(project, AgentDraftStore.DefaultDraftKey)).Draft!.Prompt, Is.EqualTo("New thread"));
+            Assert.That((await reloaded.LoadByKeyAsync(project, AgentDraftStore.Key(other))).Draft!.Prompt, Is.EqualTo("Other thread"));
+            Assert.That((await reloaded.LoadByKeyAsync(Path.Combine(directory.FullName, "other.beutl"), AgentDraftStore.Key(thread))).Draft,
+                Is.Null);
         }
         finally
         {
@@ -49,7 +50,7 @@ public sealed class AgentDraftStoreTests
             var otherStore = new AgentDraftStore(directory.FullName);
             string project = Path.Combine(directory.FullName, "project.beutl");
             Guid thread = Guid.NewGuid();
-            await Task.WhenAll(store.SaveAsync(project, thread, new AgentDraft("Unsent", [])),
+            await Task.WhenAll(store.SaveByKeyAsync(project, AgentDraftStore.Key(thread), new AgentDraft("Unsent", [])),
                 otherStore.RecordPromptAsync(project, thread, "Sent"));
             string projectDirectory = new AgentThreadStore(directory.FullName).ProjectDirectory(project);
             string path = Path.Combine(projectDirectory, "drafts.json");
@@ -57,11 +58,11 @@ public sealed class AgentDraftStoreTests
 
             using var cancelled = new CancellationTokenSource();
             cancelled.Cancel();
-            await Assert.ThatAsync(() => otherStore.SaveAsync(project, thread, new AgentDraft("Incomplete", []), cancelled.Token),
+            await Assert.ThatAsync(() => otherStore.SaveByKeyAsync(project, AgentDraftStore.Key(thread), new AgentDraft("Incomplete", []), cancelled.Token),
                 Throws.InstanceOf<OperationCanceledException>());
             Assert.That(await File.ReadAllBytesAsync(path), Is.EqualTo(before));
             Assert.That(Directory.GetDirectories(projectDirectory, ".beutl-output-*"), Is.Empty);
-            var restored = await new AgentDraftStore(directory.FullName).LoadAsync(project, thread);
+            var restored = await new AgentDraftStore(directory.FullName).LoadByKeyAsync(project, AgentDraftStore.Key(thread));
             Assert.That(restored.Draft!.Prompt, Is.EqualTo("Unsent"));
             Assert.That(restored.History, Is.EqualTo(new[] { "Sent" }));
         }

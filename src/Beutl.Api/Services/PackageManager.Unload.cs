@@ -70,7 +70,6 @@ public sealed partial class PackageManager
             for (int i = 0; weakReference.IsAlive && (i < 10); i++)
             {
                 GC.Collect();
-                GC.WaitForFullGCComplete(-1);
                 GC.WaitForPendingFinalizers();
                 await Task.Delay(100).ConfigureAwait(false);
             }

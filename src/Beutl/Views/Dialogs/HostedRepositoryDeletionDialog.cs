@@ -1,35 +1,14 @@
 ﻿using Avalonia.Controls;
-using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Beutl.Api.Clients;
-using Beutl.Api.Objects;
-using Beutl.Api.Services;
-using Beutl.Editor.Components.VersionControl.ViewModels;
-using Beutl.Editor.VersionControl;
-using Beutl.Services;
-using Beutl.ViewModels;
 using FluentAvalonia.UI.Controls;
-using Microsoft.Extensions.Logging;
 
-namespace Beutl.Views;
+namespace Beutl.Views.Dialogs;
 
-public partial class EditorHostFallback
+// Asks before a hosted repository is deleted, from the start screen or the project list, and shows the deletion's progress.
+internal static class HostedRepositoryDeletionDialog
 {
-    private bool IsShowingProjects => _projectsAttached && IsVisible;
-
-    private async void DeleteHostedRepository_Click(object? sender, RoutedEventArgs e)
-    {
-        if (sender is FAMenuFlyoutItem { DataContext: RecentProjectItem item }
-            && _feed is { } feed
-            && TopLevel.GetTopLevel(this) is { } owner)
-        {
-            await feed.DeleteHostedRepositoryAsync(owner, item, Notifications);
-        }
-    }
-
-    internal static async Task ShowHostedRepositoryDeletionDialogAsync(
-        TopLevel owner, string repositoryName, Func<Task> deleteAsync)
+    public static async Task ShowAsync(TopLevel owner, string repositoryName, Func<Task> deleteAsync)
     {
         var ring = new FAProgressRing { Width = 20, Height = 20, IsActive = false };
         var progress = new StackPanel

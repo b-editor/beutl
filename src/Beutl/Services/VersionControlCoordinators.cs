@@ -157,7 +157,6 @@ internal sealed class VersionControlCoordinators :
     {
         if (_disposed
             || sender is not VersionControlCoordinator coordinator
-            || coordinator.IsReservedForNewProject
             || !_creating.Remove(coordinator)
             || coordinator.TrackedWorkspace is not null)
         {

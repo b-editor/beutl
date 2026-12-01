@@ -277,16 +277,16 @@ public sealed class UndisplayableDataScannerTests
         shape = (DroppingBrush)element.Objects.Single();
         animation = (KeyFrameAnimation<Brush?>)shape.Fill.GetKeyFrameAnimation()!;
         var entries = UndisplayableDataScanner.Scan(scene);
-        var first = entries.Single(item => item.Kind == UndisplayableDataKind.LossyEasing && item.KeyTime == MediaTime.Zero);
+        var first = entries.Single(item => item.Kind == UndisplayableDataKind.LossyEasing && item.KeyFrame?.KeyTime.Value == MediaTime.Zero);
         var value = entries.Single(item => item.Kind == UndisplayableDataKind.TypeNotFound);
         Assert.Multiple(() =>
         {
             Assert.That(entries, Has.Count.EqualTo(3));
             Assert.That(first.Animation, Is.SameAs(animation));
             Assert.That(first.KeyFrame, Is.SameAs(animation.KeyFrames[0]));
-            Assert.That(first.EngineObject, Is.SameAs(shape));
+            Assert.That(first.PropertyOwner, Is.SameAs(shape));
             Assert.That(first.PropertyName, Is.EqualTo(nameof(DroppingBrush.Fill)));
-            Assert.That(first.Reason, Is.EqualTo(FallbackReason.TypeNotFound));
+            Assert.That(first.TypeName, Is.EqualTo(RecoveryBlockers.MissingEasingType));
             Assert.That(first.Json!.GetValue<string>(), Is.EqualTo(RecoveryBlockers.MissingEasingType));
             Assert.That(first.ErrorMessage, Does.Contain(RecoveryBlockers.MissingEasingType));
             Assert.That(value.KeyFrame, Is.SameAs(first.KeyFrame));

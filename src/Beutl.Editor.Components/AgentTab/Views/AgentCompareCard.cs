@@ -6,7 +6,6 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
-using Avalonia.Threading;
 using Beutl.Agents;
 using FluentIcons.Common;
 
@@ -101,25 +100,9 @@ internal sealed class AgentCompareCard : Border
         SetImages((null, null), (null, null), failed: false);
     }
 
-    private async Task LoadAsync(CancellationToken ct)
-    {
-        string? projectDirectory = _services.ProjectDirectory;
-        string before = _node.Before.Image;
-        string after = _node.After.Image;
-        var (loadedBefore, loadedAfter) = await Task.Run(() => (
-            AgentUiImageSource.Load(before, projectDirectory, DecodeExtent, DecodeExtent),
-            AgentUiImageSource.Load(after, projectDirectory, DecodeExtent, DecodeExtent)));
-        await Dispatcher.UIThread.InvokeAsync(() =>
-        {
-            if (ct.IsCancellationRequested)
-            {
-                loadedBefore.Bitmap?.Dispose();
-                loadedAfter.Bitmap?.Dispose();
-                return;
-            }
-            SetImages(loadedBefore, loadedAfter, failed: true);
-        });
-    }
+    private Task LoadAsync(CancellationToken ct)
+        => AgentUiImageSource.LoadAsync([_node.Before.Image, _node.After.Image], _services.ProjectDirectory,
+            DecodeExtent, DecodeExtent, ct, loaded => SetImages(loaded[0], loaded[1], failed: true));
 
     // failed shows placeholders for the images that did not load.
     private void SetImages((string? Path, Bitmap? Bitmap) before, (string? Path, Bitmap? Bitmap) after, bool failed)
@@ -187,7 +170,7 @@ internal sealed class AgentCompareCard : Border
                 HorizontalContentAlignment = HorizontalAlignment.Stretch,
                 Content = box
             };
-            Button.Bind(StyledElement.ThemeProperty, Button.GetResourceObservable("TransparentButton"));
+            AgentCardChrome.UseTransparentTheme(Button);
             AutomationProperties.SetName(Button, label);
             Root = new StackPanel
             {

@@ -77,10 +77,10 @@ public sealed class ProjectAssetTools(
                 "quarantine" => ProjectAssetAction.Quarantine,
                 "restore" => ProjectAssetAction.Restore,
                 "delete" => ProjectAssetAction.Delete,
-                _ => throw Rejected(ProjectAssetsStrings.InvalidAction, nameof(action))
+                _ => throw ReconcileException.Rejected(ProjectAssetsStrings.InvalidAction, nameof(action))
             };
             if (paths is not { Length: > 0 })
-                throw Rejected(ProjectAssetsStrings.SelectAssetPaths, nameof(paths));
+                throw ReconcileException.Rejected(ProjectAssetsStrings.SelectAssetPaths, nameof(paths));
             if (operation == ProjectAssetAction.Delete)
             {
                 if (!confirmDelete)
@@ -89,7 +89,7 @@ public sealed class ProjectAssetTools(
                 // The editor deletes each file permanently as it goes. A single-file call cannot
                 // leave an earlier deletion committed if a later file fails or the call is canceled.
                 if (paths.Length != 1)
-                    throw Rejected(ProjectAssetsStrings.DeleteOneAsset, nameof(paths));
+                    throw ReconcileException.Rejected(ProjectAssetsStrings.DeleteOneAsset, nameof(paths));
             }
 
             string[] selectedPaths = [.. paths.Select(path => MissingMediaTools.ReadAbsolutePath(path, nameof(paths)))
@@ -109,7 +109,7 @@ public sealed class ProjectAssetTools(
                 var rows = preview.ForAction(operation).ToDictionary(item => item.Path, StringComparer.Ordinal);
                 return [.. selectedPaths.Select(path => rows.TryGetValue(path, out ProjectAssetItem? item) && item.CanApply(operation)
                     ? item
-                    : throw Rejected(ProjectAssetsStrings.SelectAssetPaths, path))];
+                    : throw ReconcileException.Rejected(ProjectAssetsStrings.SelectAssetPaths, path))];
             }
         });
 
@@ -122,7 +122,7 @@ public sealed class ProjectAssetTools(
             file.CheckProjectStamp(paths.ProjectFile);
             // Collection writes project membership and only the documents affected by the relink.
             if (action == ProjectAssetAction.Collect && file.HasUnsavedProjectChanges)
-                throw Rejected(ProjectAssetsStrings.SaveProjectBeforeCollecting, "project");
+                throw ReconcileException.Rejected(ProjectAssetsStrings.SaveProjectBeforeCollecting, "project");
 
             file.History.FlushPendingMutations();
             var references = ProjectAssetReferences.Capture(file.Project, [], file.History.GetRetainedOperations(), token);
@@ -155,7 +155,7 @@ public sealed class ProjectAssetTools(
     private FileEditingSession RequireFileSession(Guid? sceneId)
     {
         if (sceneId is not null)
-            throw Rejected(ProjectAssetsStrings.InvalidSceneId, "sceneId");
+            throw ReconcileException.Rejected(ProjectAssetsStrings.InvalidSceneId, "sceneId");
         return sessions.CurrentSession as FileEditingSession ?? throw new SessionUnavailableException();
     }
 
@@ -170,13 +170,10 @@ public sealed class ProjectAssetTools(
     {
         if (sceneId is null) return null;
         if (Guid.TryParse(sceneId, out Guid id) && id != Guid.Empty) return id;
-        throw Rejected(ProjectAssetsStrings.InvalidSceneId, nameof(sceneId));
+        throw ReconcileException.Rejected(ProjectAssetsStrings.InvalidSceneId, nameof(sceneId));
     }
 
     private static ProjectAssetEntry Describe(ProjectAssetService.AssetInfo asset)
         => new(asset.Item.Path, asset.Kind, asset.Item.Size, asset.IsInsideProject, asset.ElementIds,
             [.. asset.Item.Files.Select(file => file.Path)], asset.Item.BlockingIssue?.ToString(), asset.Item.RestoreIssue?.ToString());
-
-    private static ReconcileException Rejected(string message, string target)
-        => new(new ToolError(ErrorCode.ValidationRejected, message, target));
 }

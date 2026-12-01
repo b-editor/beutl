@@ -47,15 +47,15 @@ public sealed partial class ElementTemplateTools
                 .ConfigureAwait(false);
             return saved is not null
                 ? SummarizeObject(saved)
-                : throw Invalid(Strings.TemplateObjectSaveFailed, nameof(name));
+                : throw ReconcileException.Rejected(Strings.TemplateObjectSaveFailed, nameof(name));
 
             ICoreSerializable ResolveContent(Scene scene)
             {
                 var (_, _, source) = ReadSceneObject(session, scene, id);
                 return source switch
                 {
-                    IFallback => throw Invalid(Strings.TemplateObjectSaveFailed, objectId),
-                    Element { IsRecoveryProtected: true } => throw Invalid(MessageStrings.RecoveryProtectedElementToolTip, objectId),
+                    IFallback => throw ReconcileException.Rejected(Strings.TemplateObjectSaveFailed, objectId),
+                    Element { IsRecoveryProtected: true } => throw ReconcileException.Rejected(MessageStrings.RecoveryProtectedElementToolTip, objectId),
                     _ => source
                 };
             }
@@ -85,10 +85,10 @@ public sealed partial class ElementTemplateTools
                 var (document, ownerJson, owner) = ReadSceneObject(session, RequireSceneRoot(session), id);
                 (Type valueType, JsonArray? list) = ResolveProperty(owner, ownerJson, propertyName, index);
                 if (!valueType.IsAssignableFrom(template.ActualType))
-                    throw Invalid(string.Format(Strings.TemplateTypeMismatch, template.ActualType.Name, propertyName, valueType.Name), propertyName);
+                    throw ReconcileException.Rejected(string.Format(Strings.TemplateTypeMismatch, template.ActualType.Name, propertyName, valueType.Name), propertyName);
                 if (template.CreateInstance() is not CoreObject instance || instance is IFallback
                     || !valueType.IsInstanceOfType(instance))
-                    throw Invalid(string.Format(Strings.TemplateInstantiationFailed, template.Name.Value), templateId);
+                    throw ReconcileException.Rejected(string.Format(Strings.TemplateInstantiationFailed, template.Name.Value), templateId);
 
                 // Renew all owned IDs and their internal references, as the timeline does for element templates.
                 ObjectRegenerator.Regenerate(instance, out string regenerated);
@@ -127,7 +127,7 @@ public sealed partial class ElementTemplateTools
         JsonObject[] nodes = CollectionReconciler.EnumerateObjectsWithIds(document)
             .Where(entry => entry.Id == id).Select(entry => entry.Object).Take(2).ToArray();
         if (objects.Length > 1 || nodes.Length > 1)
-            throw Invalid(string.Format(Strings.TemplateObjectAmbiguous, id), id.ToString());
+            throw ReconcileException.Rejected(string.Format(Strings.TemplateObjectAmbiguous, id), id.ToString());
         if (objects.Length == 0 || nodes.Length == 0)
             throw Stale(string.Format(Strings.TemplateObjectNotFound, id), id.ToString());
 
@@ -149,7 +149,7 @@ public sealed partial class ElementTemplateTools
             if (index is { } position && property is IListProperty list && ownerJson[propertyName] is JsonArray items)
             {
                 if (position < 0 || position > items.Count)
-                    throw Invalid(string.Format(Strings.TemplateIndexOutOfRange, items.Count, propertyName), nameof(index));
+                    throw ReconcileException.Rejected(string.Format(Strings.TemplateIndexOutOfRange, items.Count, propertyName), nameof(index));
 
                 return (list.ElementType, items);
             }
@@ -159,7 +159,7 @@ public sealed partial class ElementTemplateTools
                 return (property.ValueType, null);
         }
 
-        throw Invalid(string.Format(Strings.TemplateInvalidProperty, propertyName), nameof(propertyName));
+        throw ReconcileException.Rejected(string.Format(Strings.TemplateInvalidProperty, propertyName), nameof(propertyName));
     }
 
     private static ObjectTemplateSummary SummarizeObject(ObjectTemplateItem template)

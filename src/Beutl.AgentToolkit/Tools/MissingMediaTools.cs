@@ -41,7 +41,7 @@ public sealed class MissingMediaTools(AgentSessionManager sessions, DecoderRegis
         => ExecuteAsync(async () =>
         {
             if ((replacements is { Length: > 0 }) == (searchFolder is not null))
-                throw InvalidInput("Supply either replacement pairs or a search folder.", nameof(replacements));
+                throw ReconcileException.Rejected("Supply either replacement pairs or a search folder.", nameof(replacements));
 
             IEditingSession session = sessions.RequireSession();
             var (scene, detector, missing) = await ScanAsync(session, cancellationToken).ConfigureAwait(false);
@@ -50,7 +50,7 @@ public sealed class MissingMediaTools(AgentSessionManager sessions, DecoderRegis
             if (searchFolder is not null)
             {
                 string folder = ReadAbsolutePath(searchFolder, nameof(searchFolder));
-                if (!Directory.Exists(folder)) throw InvalidInput("The search folder does not exist.", folder);
+                if (!Directory.Exists(folder)) throw ReconcileException.Rejected("The search folder does not exist.", folder);
                 if (missing.Count > 0)
                 {
                     var matches = await detector.FindMatchesAsync(missing, folder, cancellationToken).ConfigureAwait(false);
@@ -67,7 +67,7 @@ public sealed class MissingMediaTools(AgentSessionManager sessions, DecoderRegis
                     string original = ReadAbsolutePath(pair?.MissingPath, nameof(MediaRelinkPair.MissingPath));
                     string replacement = ReadAbsolutePath(pair?.NewPath, nameof(MediaRelinkPair.NewPath));
                     if (!paths.TryAdd(original, replacement) && !paths.Comparer.Equals(paths[original], replacement))
-                        throw InvalidInput("A missing path has more than one replacement.", original);
+                        throw ReconcileException.Rejected("A missing path has more than one replacement.", original);
                 }
 
                 foreach (var (original, replacement) in paths)
@@ -162,17 +162,14 @@ public sealed class MissingMediaTools(AgentSessionManager sessions, DecoderRegis
     internal static string ReadAbsolutePath(string? path, string target)
     {
         if (string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path))
-            throw InvalidInput("Supply an absolute filesystem path.", target);
+            throw ReconcileException.Rejected("Supply an absolute filesystem path.", target);
         try { return Path.GetFullPath(path); }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
         {
-            throw InvalidInput("Supply a valid filesystem path.", target);
+            throw ReconcileException.Rejected("Supply a valid filesystem path.", target);
         }
     }
 
     internal static ReconcileException SceneChanged() => new(new ToolError(ErrorCode.StaleHandle,
         "The scene changed during media repair.", null, "Run scan_missing_media again and retry."));
-
-    private static ReconcileException InvalidInput(string message, string target)
-        => new(new ToolError(ErrorCode.ValidationRejected, message, target));
 }

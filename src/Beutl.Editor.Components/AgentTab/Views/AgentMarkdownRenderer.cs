@@ -81,12 +81,9 @@ internal sealed class AgentMarkdownRenderer : MarkdownRenderer
             return;
 
         if (block.GetVisualDescendants().OfType<Button>().FirstOrDefault(button => button.Name == "PART_CopyButton")
-            is { Content: FluentIcon { Icon: Icon.Copy } icon } copy)
+            is { Content: FluentIcon { Icon: Icon.Copy } icon })
         {
-            icon.Icon = Icon.Checkmark;
-            await Task.Delay(TimeSpan.FromSeconds(1));
-            if (copy.Content == icon)
-                icon.Icon = Icon.Copy;
+            await AgentClipboardHelper.ShowCopiedAsync(icon);
         }
     }
 

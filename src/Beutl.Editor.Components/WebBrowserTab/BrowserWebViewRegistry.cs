@@ -29,22 +29,17 @@ internal static class BrowserWebViewRegistry
 
     private static void OnAdapterChanged(object? sender, WebViewAdapterEventArgs e) => Changed?.Invoke();
 
+    // The caller runs the action at once, so it clears the views registered now.
     internal static Func<Task>? CreateCookieClearAction()
     {
-        if (OperatingSystem.IsLinux())
-        {
-            if (CreateLinuxClearAction() == null) return null;
-            // Resolve the handles again when invoked, since the registered views may have changed.
-            return static () => (CreateLinuxClearAction() ?? throw new InvalidOperationException(Strings.BrowserCookiesUnsupported))();
-        }
+        if (OperatingSystem.IsLinux()) return CreateLinuxClearAction();
+        return GetCookieManager() is { } manager ? () => ClearAsync(manager) : null;
+    }
 
-        if (GetCookieManager() == null) return null;
-        return static async () =>
-        {
-            var manager = GetCookieManager() ?? throw new InvalidOperationException(Strings.BrowserCookiesUnsupported);
-            foreach (var cookie in await manager.GetCookiesAsync())
-                manager.DeleteCookie(cookie);
-        };
+    private static async Task ClearAsync(NativeWebViewCookieManager manager)
+    {
+        foreach (var cookie in await manager.GetCookiesAsync())
+            manager.DeleteCookie(cookie);
     }
 
     private static Func<Task>? CreateLinuxClearAction() => LinuxWebKitCookies.CreateClearAction(s_views.Select(reference =>

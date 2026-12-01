@@ -21,7 +21,7 @@ public sealed partial class SilenceSplitService(HistoryManager history, EditorCo
     public static IReadOnlyList<TimeRange> Plan(Scene scene, Element element, IReadOnlyList<TimeRange> localRanges)
     {
         var result = new List<TimeRange>();
-        Rational rate = SceneTimeRangeService.GetFrameRate(scene);
+        Rational rate = scene.GetFrameRate();
         MediaTime frame = SceneTimeRangeService.GetFrameDuration(scene);
         foreach (var range in localRanges.OrderBy(r => r.Start))
         {

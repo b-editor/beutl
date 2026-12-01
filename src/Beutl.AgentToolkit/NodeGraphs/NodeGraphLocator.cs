@@ -85,12 +85,7 @@ internal static class NodeGraphLocator
         _ => null,
     };
 
-    private static GraphModel? RootOf(EngineObject owner) => owner switch
-    {
-        NodeGraphFilterEffect effect => effect.Model.Value,
-        NodeGraphDrawable drawable => drawable.Model.Value,
-        _ => null,
-    };
+    private static GraphModel? RootOf(EngineObject owner) => owner is INodeGraphHost host ? host.Model.Value : null;
 
     private static EngineObject? FindOwner(GraphModel graph)
         => graph.EnumerateAncestors<EngineObject>().FirstOrDefault(owner => RootOf(owner) is not null);

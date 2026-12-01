@@ -2117,7 +2117,7 @@ public class VersionControlRestoreTests
             await Assert.ThrowsAsync<InvalidOperationException>(async () =>
                 await coordinator.SetRemoteAsync("https://example.invalid/rejected-close.git"));
 
-            RemoteOpResult rejectedPull = await coordinator.PullAsync()
+            RemoteOpResult rejectedPull = await coordinator.PullAsync(null, CancellationToken.None)
                 .WaitAsync(TimeSpan.FromSeconds(5));
 
             Assert.Multiple(() =>
@@ -4049,7 +4049,7 @@ public class VersionControlRestoreTests
                 "restore" => await coordinator.RestoreAsync(
                     "2222222222222222222222222222222222222222"),
                 "switch" => await coordinator.SwitchBranchAsync("other"),
-                _ => await coordinator.PullAsync() is RemoteOpResult.Success,
+                _ => await coordinator.PullAsync(null, CancellationToken.None) is RemoteOpResult.Success,
             };
             HeadlessTestHelpers.Settle();
 
@@ -4666,7 +4666,7 @@ public class VersionControlRestoreTests
         project.Variables.Value["unsavedPullState"] = "persisted before pull";
         Project beforePull = TestShell.Project.CurrentProject.Value!;
         TestShell.VersionControl.ConfirmPullAsync = _ => Task.FromResult(true);
-        RemoteOpResult pullResult = await TestShell.VersionControl.PullAsync();
+        RemoteOpResult pullResult = await TestShell.VersionControl.PullAsync(null, CancellationToken.None);
         Assert.That(
             pullResult,
             Is.TypeOf<RemoteOpResult.Success>(),
@@ -4728,7 +4728,7 @@ public class VersionControlRestoreTests
         await File.WriteAllTextAsync(localMarker, "keep local state\n");
         TestShell.VersionControl.ConfirmPullAsync = _ => Task.FromResult(true);
 
-        RemoteOpResult result = await TestShell.VersionControl.PullAsync();
+        RemoteOpResult result = await TestShell.VersionControl.PullAsync(null, CancellationToken.None);
         HeadlessTestHelpers.Settle();
 
         string head = (await RunGitAsync(git.GitPath, projectRoot, "rev-parse", "HEAD")).Trim();
@@ -4784,7 +4784,7 @@ public class VersionControlRestoreTests
             };
             TestShell.Project.Opening += openingObserver;
 
-            RemoteOpResult result = await coordinator.PullAsync();
+            RemoteOpResult result = await coordinator.PullAsync(null, CancellationToken.None);
             HeadlessTestHelpers.Settle();
 
             Assert.Multiple(() =>
@@ -4821,7 +4821,7 @@ public class VersionControlRestoreTests
             await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, tracked));
             coordinator.ConfirmPullAsync = confirmation.AnswerAsync;
 
-            Task<RemoteOpResult> pull = coordinator.PullAsync();
+            Task<RemoteOpResult> pull = coordinator.PullAsync(null, CancellationToken.None);
             await confirmation.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
             await TestShell.Project.CloseProjectAsync().WaitAsync(TimeSpan.FromSeconds(5));
             await confirmation.Cancelled.Task.WaitAsync(TimeSpan.FromSeconds(5));
@@ -4869,7 +4869,7 @@ public class VersionControlRestoreTests
                 return Task.FromResult(true);
             };
 
-            Task<RemoteOpResult> pull = coordinator.PullAsync();
+            Task<RemoteOpResult> pull = coordinator.PullAsync(null, CancellationToken.None);
             await preflightStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
             await TestShell.Project.CloseProjectAsync().WaitAsync(TimeSpan.FromSeconds(5));
             RemoteOpResult result = await pull.WaitAsync(TimeSpan.FromSeconds(5));
@@ -4906,7 +4906,7 @@ public class VersionControlRestoreTests
             coordinator.ConfirmPullAsync = confirmation.AnswerAsync;
             coordinator.ConfirmSwitchBranchAsync = (_, _) => Task.FromResult(true);
 
-            Task<RemoteOpResult> pull = coordinator.PullAsync();
+            Task<RemoteOpResult> pull = coordinator.PullAsync(null, CancellationToken.None);
             await confirmation.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
             bool branchCreated = await coordinator.CreateBranchAsync(
                     "cancel-pull-confirmation",
@@ -5974,7 +5974,7 @@ public class VersionControlRestoreTests
         backend.PrefetchCommitLfsObserver = () =>
             projectWasOpenDuringPrefetch = TestShell.Project.CurrentProject.Value is not null;
 
-        await coordinator.PullAsync();
+        await coordinator.PullAsync(null, CancellationToken.None);
         HeadlessTestHelpers.Settle();
 
         Assert.Multiple(() =>
@@ -6138,7 +6138,7 @@ public class VersionControlRestoreTests
         InvalidOperationException? thrown = null;
         try
         {
-            result = await coordinator.PullAsync()
+            result = await coordinator.PullAsync(null, CancellationToken.None)
                 .WaitAsync(TimeSpan.FromSeconds(5));
         }
         catch (InvalidOperationException ex)
@@ -6833,7 +6833,7 @@ public class VersionControlRestoreTests
         await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, backend));
 
         using var cancellation = new CancellationTokenSource();
-        Task<RemoteOpResult> pull = coordinator.PullAsync(cancellation.Token);
+        Task<RemoteOpResult> pull = coordinator.PullAsync(null, cancellation.Token);
         try
         {
             await pullStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
@@ -6886,7 +6886,7 @@ public class VersionControlRestoreTests
         coordinator.ConfirmPullAsync = _ => Task.FromResult(true);
         await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, backend));
 
-        RemoteOpResult result = await coordinator.PullAsync();
+        RemoteOpResult result = await coordinator.PullAsync(null, CancellationToken.None);
         HeadlessTestHelpers.Settle();
 
         Assert.Multiple(() =>

@@ -108,8 +108,8 @@ public sealed class ShaderExecutionContext
 
     /// <summary>Gets the effective-scale supply resolved for the stage input.</summary>
     /// <remarks>
-    /// The first fused stage receives the materialized input scale; later stages receive the fused run's
-    /// <see cref="RenderPlacement.Scale"/>.
+    /// The first fused stage receives the materialized input scale; later stages receive the scale of the fused run's
+    /// <see cref="OutputPlacement"/>.
     /// </remarks>
     /// <exception cref="InvalidOperationException">The shader binding phase has completed.</exception>
     public EffectiveScale InputEffectiveScale
@@ -118,7 +118,7 @@ public sealed class ShaderExecutionContext
     }
 
     /// <summary>Gets the final output density requested for the render, in device pixels per logical unit.</summary>
-    /// <remarks>This value is not an intermediate allocation ceiling; use <see cref="RenderPlacement.Scale"/> for execution.</remarks>
+    /// <remarks>This value is not an intermediate allocation ceiling; use the scale of <see cref="OutputPlacement"/> for execution.</remarks>
     /// <exception cref="InvalidOperationException">The shader binding phase has completed.</exception>
     public float OutputScale
     {

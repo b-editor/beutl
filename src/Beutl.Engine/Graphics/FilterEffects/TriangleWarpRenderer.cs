@@ -64,12 +64,7 @@ internal static class TriangleWarpRenderer
             snapshot.Image, source.RawValue.Context, target.Bounds, src, sampling, out Rect srcRasterBounds,
             out SKSizeI sourceSize);
         if (shader is null)
-        {
-            CustomFilterEffectContext.ThrowIfDeliveryReadbackFailure(context.Intent, src.DeviceBounds);
-            context.RenderTargetLeaseSession?.MarkContentDropped();
-            logger.LogWarning("Could not sample the source surface; the preview keeps the source pixels.");
-            return false;
-        }
+            return context.ReportSamplingFailure(src.DeviceBounds, logger);
 
         var texs = new SKPoint[rest.Length];
         var positions = new SKPoint[rest.Length];

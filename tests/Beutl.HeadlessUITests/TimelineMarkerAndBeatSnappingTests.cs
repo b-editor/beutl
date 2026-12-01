@@ -96,7 +96,7 @@ public class TimelineMarkerAndBeatSnappingTests
 
             window.MouseUp(release, MouseButton.Left);
             HeadlessTestHelpers.Settle(4);
-            Rational rate = SceneTimeRangeService.GetFrameRate(editor.Scene);
+            Rational rate = editor.Scene.GetFrameRate();
             MediaTime edge = gesture == ClipGesture.Move ? clip.Model.Start.Value : clip.Model.Range.End;
             Assert.Multiple(() =>
             {
@@ -207,7 +207,7 @@ public class TimelineMarkerAndBeatSnappingTests
             };
 
             bool snaps = target is not (KeyTarget.OwnRowKey or KeyTarget.Alt or KeyTarget.ShiftAlt or KeyTarget.SnapOff);
-            Rational rate = SceneTimeRangeService.GetFrameRate(editor.Scene);
+            Rational rate = editor.Scene.GetFrameRate();
             MediaTime first = (snaps ? stop - origin : reached - origin).RoundToFrame(rate, MidpointRounding.AwayFromZero);
 
             graph.Window.MouseMove(press, modifiers);

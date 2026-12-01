@@ -71,14 +71,7 @@ public class Vector2Editor<TElement> : Vector2Editor, IValueEditorControl<(TElem
             context,
             connection =>
             {
-                _values.ReadIncrementValues = () =>
-                {
-                    var value = context.GetIncrementValue((FirstValue, SecondValue));
-                    return [value.Item1, value.Item2];
-                };
-                _values.ReadFocusedValues = () => context.TryGetFocusedEditValue(out var focused)
-                    ? [focused.Item1, focused.Item2]
-                    : null;
+                _values.ReadFrom(context, static v => (v[0], v[1]), static v => [v.Item1, v.Item2]);
                 BindComponent(FirstValueProperty, context.EditValue.Select(v => v.Item1), connection);
                 BindComponent(SecondValueProperty, context.EditValue.Select(v => v.Item2), connection);
             },

@@ -39,9 +39,9 @@ internal sealed class AgentHostExtensionTools(EditorService editor, ProjectServi
         CancellationToken cancellationToken = default)
         => ExecuteAsync(async () =>
         {
-            if (string.IsNullOrWhiteSpace(query)) throw Invalid("Provide a search query.", "query");
-            if (offset < 0) throw Invalid("Offset must be nonnegative.", "offset");
-            if (limit is < 1 or > 30) throw Invalid("Limit must be between 1 and 30.", "limit");
+            if (string.IsNullOrWhiteSpace(query)) throw ReconcileException.Rejected("Provide a search query.", "query");
+            if (offset < 0) throw ReconcileException.Rejected("Offset must be nonnegative.", "offset");
+            if (limit is < 1 or > 30) throw ReconcileException.Rejected("Limit must be between 1 and 30.", "limit");
 
             Package[] matches = await RequireApplication().GetResource<DiscoverService>()
                 .Search(query.Trim(), cancellationToken, offset, limit, PackageKindFilter.Extension).ConfigureAwait(false);
@@ -193,11 +193,7 @@ internal sealed class AgentHostExtensionTools(EditorService editor, ProjectServi
 
             InstallResponse? FindExisting(PackageIdentity package)
             {
-                PackageIdentity[] installed = repository.GetProfilePackages();
-                foreach (PackageIdentity other in installed.Where(item => StringComparer.OrdinalIgnoreCase.Equals(item.Id, package.Id)))
-                {
-                    if (!package.Equals(other)) throw new PackageVersionConflictException(other);
-                }
+                repository.RequireNoReplacement(package);
                 LocalPackage[] active = manager.FindLoadedPackage(package.Id);
                 foreach (LocalPackage other in active)
                 {
@@ -215,10 +211,10 @@ internal sealed class AgentHostExtensionTools(EditorService editor, ProjectServi
                     throw new ReconcileException(new ToolError("extension_version_conflict",
                         $"'{package.Id}' is already side-loaded in the sideload directory.", package.Id));
                 }
-                if (!installed.Contains(package) || PackageManager.ReadInstalledPackage(package) is not { } installedPackage)
+                if (!repository.GetProfilePackages().Contains(package) || PackageManager.ReadInstalledPackage(package) is not { } installedPackage)
                     return null;
                 if (installedPackage.Tags.GetPackageKind() != PackageKind.Extension)
-                    throw Invalid($"'{package.Id}' is not an extension package.", "packageId");
+                    throw ReconcileException.Rejected($"'{package.Id}' is not an extension package.", "packageId");
                 // A queued uninstall would remove this version at the next launch, so do not report it as settled.
                 RequireNoPendingChange(queue, package.Id);
                 return DescribeInstall(package, "already_installed", active.Length != 0, active.Length == 0);
@@ -266,7 +262,7 @@ internal sealed class AgentHostExtensionTools(EditorService editor, ProjectServi
     {
         Package package = await app.GetResource<DiscoverService>().GetPackage(packageId, cancellationToken).ConfigureAwait(false);
         if (package.Tags.Value.GetPackageKind() != PackageKind.Extension)
-            throw Invalid($"'{packageId}' is not an extension package.", "packageId");
+            throw ReconcileException.Rejected($"'{packageId}' is not an extension package.", "packageId");
         if (IsPaid(package) && !package.Owned.Value)
             throw new ReconcileException(new ToolError("extension_purchase_required",
                 $"'{packageId}' must be purchased in the Beutl Store before installation.", packageId));
@@ -286,19 +282,19 @@ internal sealed class AgentHostExtensionTools(EditorService editor, ProjectServi
         out NuGetVersion? parsedVersion, out Uri? uri)
     {
         if (new[] { packageId, path, url }.Count(value => value is not null) != 1)
-            throw Invalid("Supply exactly one of packageId, path or url.");
+            throw ReconcileException.Rejected("Supply exactly one of packageId, path or url.");
         if (packageId is not null && !PackageIdValidator.IsValidPackageId(packageId))
-            throw Invalid("Provide a valid NuGet package ID.", "packageId");
+            throw ReconcileException.Rejected("Provide a valid NuGet package ID.", "packageId");
 
         parsedVersion = null;
         if (version is not null && (packageId is null || !NuGetVersion.TryParse(version, out parsedVersion)))
-            throw Invalid("Version must be a NuGet version and is available only with packageId.", "version");
+            throw ReconcileException.Rejected("Version must be a NuGet version and is available only with packageId.", "version");
 
         if (path is not null && (!Path.IsPathFullyQualified(path) || !Path.GetExtension(path).Equals(".nupkg", StringComparison.OrdinalIgnoreCase)))
-            throw Invalid("Provide an absolute path to a .nupkg file.", "path");
+            throw ReconcileException.Rejected("Provide an absolute path to a .nupkg file.", "path");
         uri = null;
         if (url is not null && (!Uri.TryCreate(url, UriKind.Absolute, out uri) || uri.Scheme != Uri.UriSchemeHttps || uri.UserInfo.Length != 0))
-            throw Invalid("Provide an HTTPS URL without embedded credentials.", "url");
+            throw ReconcileException.Rejected("Provide an HTTPS URL without embedded credentials.", "url");
     }
 
     private static void RequireNoPendingChange(PackageChangesQueue queue, string packageId)
@@ -320,7 +316,4 @@ internal sealed class AgentHostExtensionTools(EditorService editor, ProjectServi
     private BeutlApiApplication RequireApplication()
         => editor.ApiApplication ?? throw new ReconcileException(new ToolError(ErrorCode.LiveUnavailable,
             "Extension management is unavailable in this Beutl instance."));
-
-    private static ReconcileException Invalid(string message, string? target = null)
-        => new(new ToolError(ErrorCode.ValidationRejected, message, target));
 }

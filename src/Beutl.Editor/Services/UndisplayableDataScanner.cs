@@ -26,10 +26,8 @@ internal sealed record UndisplayableDataEntry
 {
     private static readonly JsonSerializerOptions s_indented = new() { WriteIndented = true };
 
-    public Project? Project { get; init; }
     public Scene? Scene { get; init; }
     public Element? Element { get; init; }
-    public EngineObject? EngineObject { get; init; }
     public CoreObject? TargetObject { get; init; }
     public CoreObject? PropertyOwner { get; init; }
     public string? PropertyName { get; init; }
@@ -39,7 +37,6 @@ internal sealed record UndisplayableDataEntry
     public GraphNode? GraphNode { get; init; }
     public IKeyFrameAnimation? Animation { get; init; }
     public KeyFrame? KeyFrame { get; init; }
-    public MediaTime? KeyTime { get; init; }
     public TimelineLayer? Layer { get; init; }
     public SceneMarker? Marker { get; init; }
     public required string Breadcrumb { get; init; }
@@ -47,7 +44,6 @@ internal sealed record UndisplayableDataEntry
     public string? TypeName { get; init; }
     public IReadOnlyList<string> UnknownKeys { get; init; } = [];
     public string? ErrorMessage { get; init; }
-    public FallbackReason? Reason { get; init; }
     public string? SourceFilePath { get; init; }
     public bool IsRecoveryProtected { get; init; }
     public bool IsUnreadableElement { get; init; }
@@ -308,16 +304,15 @@ internal static class UndisplayableDataScanner
 
     private static Issue RecoveryIssue(SuppressedRecoveryIncident incident, CoreObject? owner = null, string? member = null)
     {
-        var reason = Enum.TryParse(incident.Reason, out FallbackReason parsed) ? parsed : (FallbackReason?)null;
         return new(UndisplayableDataKind.DroppedValue, incident.TypeName, incident.Message, incident.Json,
-            reason, Target: owner, Member: member);
+            Target: owner, Member: member);
     }
 
     private static Issue FallbackIssue(IFallback fallback)
     {
         if (fallback is FallbackEngineObject engine && SceneRecovery.GetUnreadableElementData(engine) is { } unreadable)
             return new(UndisplayableDataKind.DeserializationFailed, unreadable.TypeName, unreadable.ErrorMessage,
-                Reason: FallbackReason.DeserializationFailed, IsUnreadable: true);
+                IsUnreadable: true);
 
         fallback.TryGetTypeName(out string? typeName);
         if (fallback is FallbackEngineObject legacy && ElementMigration.IsUnmigratedContent(legacy))
@@ -327,19 +322,19 @@ internal static class UndisplayableDataScanner
                 typeName = operatorType;
 
             return new(UndisplayableDataKind.UnmigratedLegacyContent, typeName, fallback.ErrorMessage,
-                original ?? fallback.Json, fallback.Reason, IsLegacyNodeTree: ElementMigration.IsUnmigratedNodeTree(legacy));
+                original ?? fallback.Json, IsLegacyNodeTree: ElementMigration.IsUnmigratedNodeTree(legacy));
         }
 
         var kind = fallback.Reason == FallbackReason.TypeNotFound
             ? UndisplayableDataKind.TypeNotFound
             : UndisplayableDataKind.DeserializationFailed;
-        return new(kind, typeName, fallback.ErrorMessage, fallback.Json, fallback.Reason);
+        return new(kind, typeName, fallback.ErrorMessage, fallback.Json);
     }
 
     private static Issue EasingIssue(KeyFrame keyFrame)
     {
         var failure = keyFrame.LossyEasingFailure;
-        return new(UndisplayableDataKind.LossyEasing, failure?.TypeName, failure?.Message, keyFrame.LossyEasingJson, failure?.Reason);
+        return new(UndisplayableDataKind.LossyEasing, failure?.TypeName, failure?.Message, keyFrame.LossyEasingJson);
     }
 
     private static UndisplayableDataEntry CreateEntry(CoreSerializationVisit visit, Issue issue, Project? project, Scene? scene)
@@ -358,7 +353,6 @@ internal static class UndisplayableDataScanner
         CoreObject? propertyOwner = null;
         string? propertyName = issue.Member;
         IKeyFrameAnimation? animation = null;
-        EngineObject? engine = target as EngineObject;
         Uri? uri = target?.Uri;
         for (CoreSerializationVisit? item = visit; item is not null; item = item.Parent)
         {
@@ -368,7 +362,6 @@ internal static class UndisplayableDataScanner
                 rootGraph = graph;
             }
 
-            engine ??= item.Value as EngineObject;
             uri ??= (item.Value as CoreObject)?.Uri;
             if (item.Value is IKeyFrameAnimation keyAnimation && animation is null)
             {
@@ -410,10 +403,8 @@ internal static class UndisplayableDataScanner
         propertyName ??= keys.Length == 1 ? keys[0] : null;
         return new UndisplayableDataEntry
         {
-            Project = project,
             Scene = scene,
             Element = element,
-            EngineObject = engine,
             TargetObject = target,
             PropertyOwner = propertyOwner,
             PropertyName = propertyName,
@@ -423,7 +414,6 @@ internal static class UndisplayableDataScanner
             GraphNode = graphNode,
             Animation = animation,
             KeyFrame = keyFrame,
-            KeyTime = keyFrame?.KeyTime.Value,
             Layer = layer,
             Marker = marker,
             Breadcrumb = MakeBreadcrumb(visit, project, scene, element, layer, marker, target, keyFrame, issue.Member),
@@ -431,7 +421,6 @@ internal static class UndisplayableDataScanner
             TypeName = issue.TypeName,
             UnknownKeys = keys,
             ErrorMessage = issue.ErrorMessage,
-            Reason = issue.Reason,
             SourceFilePath = uri is { IsAbsoluteUri: true, IsFile: true } file ? file.LocalPath : null,
             IsRecoveryProtected = element?.IsRecoveryProtected == true,
             IsUnreadableElement = issue.IsUnreadable,
@@ -510,7 +499,6 @@ internal static class UndisplayableDataScanner
         string? TypeName = null,
         string? ErrorMessage = null,
         JsonNode? Json = null,
-        FallbackReason? Reason = null,
         bool IsUnreadable = false,
         bool IsLegacyNodeTree = false,
         CoreObject? Target = null,

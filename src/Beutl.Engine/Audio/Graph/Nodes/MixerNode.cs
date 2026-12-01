@@ -93,11 +93,7 @@ public sealed partial class MixerNode : AudioNode
         {
             int branchLatency = GetBranchDrainLatencySamples(input, sampleRate);
             if (_branchDelays?.TryGetValue(input, out AudioDelayLine? delay) == true)
-            {
-                int compensation = branchLatency > 0 ? delay.DelaySamples : delay.PendingSamples;
-                branchLatency = AudioLatency.SaturatingAdd(branchLatency,
-                    AudioLatency.ScaleSampleCount(compensation, delay.SampleRate, sampleRate));
-            }
+                branchLatency = delay.AddHeldSamples(branchLatency, sampleRate);
 
             total = Math.Max(total, branchLatency);
         }
@@ -200,24 +196,22 @@ public sealed partial class MixerNode : AudioNode
                         continue;
 
                     float gain = i < _gains.Length ? _gains[i] : 1.0f;
+                    if (delay != null)
+                    {
+                        delay.MixInto(inBuffer, inBuffer?.SampleCount ?? 0, output, gain,
+                            inBuffer == null ? output.SampleCount : alignment[i].TrailingSilence);
+                        continue;
+                    }
+
                     for (int ch = 0; ch < output.ChannelCount; ch++)
                     {
                         var outData = output.GetChannelData(ch);
                         ReadOnlySpan<float> inData = inBuffer == null ? default : inBuffer.GetChannelData(ch);
-                        if (delay != null)
-                        {
-                            delay.MixChannel(ch, inData, outData, gain);
-                            continue;
-                        }
-
                         for (int s = 0; s < output.SampleCount; s++)
                         {
                             outData[s] += inData[s] * gain;
                         }
                     }
-
-                    if (delay != null)
-                        delay.Advance(output.SampleCount, inBuffer == null ? output.SampleCount : alignment[i].TrailingSilence);
                 }
 
                 if (firstBuffer != null)

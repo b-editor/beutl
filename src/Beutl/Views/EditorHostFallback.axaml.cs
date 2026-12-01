@@ -357,6 +357,18 @@ public partial class EditorHostFallback : UserControl
         _feed?.Refresh();
     }
 
+    private bool IsShowingProjects => _projectsAttached && IsVisible;
+
+    private async void DeleteHostedRepository_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is FAMenuFlyoutItem { DataContext: RecentProjectItem item }
+            && _feed is { } feed
+            && TopLevel.GetTopLevel(this) is { } owner)
+        {
+            await feed.DeleteHostedRepositoryAsync(owner, item, Notifications);
+        }
+    }
+
     private void BindFeed()
     {
         bool showing = IsShowingProjects;
