@@ -58,7 +58,7 @@ public sealed partial class SilenceSplitService(HistoryManager history, EditorCo
             }
         }
 
-        if (deferred is { Count: > 0 }) RippleBatch(scene, deferred, cancellationToken);
+        if (deferred is { Count: > 0 }) RippleBatch(scene, deferred, [], cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         return [.. applied];
     }
@@ -128,7 +128,7 @@ public sealed partial class SilenceSplitService(HistoryManager history, EditorCo
             {
                 // A batch must finish its cuts before moving any clips. Source mapping and
                 // silence analysis can both depend on the timeline clock.
-                if (deferredRipple == null) RippleGaps(scene, layers, orderedRanges, pending);
+                if (deferredRipple == null) RippleBatch(scene, [(layers, orderedRanges)], pending, cancellationToken);
                 else if (changed) deferredRipple.Add((layers, orderedRanges));
             }
             if (batch != null)
@@ -162,11 +162,12 @@ public sealed partial class SilenceSplitService(HistoryManager history, EditorCo
         return true;
     }
 
+    // Pending parts are cut but not yet in the scene; a single request closes its gaps before it adds them.
     private static void RippleBatch(Scene scene, List<(int[] Layers, TimeRange[] Ranges)> requests,
-        CancellationToken cancellationToken)
+        Element[] pending, CancellationToken cancellationToken)
     {
         // Find common gaps and lock barriers on the original timeline before moving any clip.
-        var elementsByLayer = scene.Children.ToLookup(element => element.ZIndex.Value);
+        var elementsByLayer = scene.Children.Concat(pending).ToLookup(element => element.ZIndex.Value);
         var windowsByLayer = new Dictionary<int, List<RippleWindow>>();
         foreach (var requestsOnLayers in requests.GroupBy(request => request.Layers, s_layerSetComparer))
         {
@@ -255,36 +256,6 @@ public sealed partial class SilenceSplitService(HistoryManager history, EditorCo
             foreach (int layer in layers) hash.Add(layer);
             return hash.ToHashCode();
         });
-
-    private static void RippleGaps(Scene scene, int[] layers, IReadOnlyList<TimeRange> ranges, Element[] pending)
-    {
-        Element[] affected = scene.Children.Concat(pending).Where(e => layers.Contains(e.ZIndex.Value))
-            .OrderBy(e => e.Start.Value).ToArray();
-        Ripple(scene, affected, CommonGaps(affected, ranges).ToArray());
-    }
-
-    private static void Ripple(Scene scene, Element[] elements, TimeRange[] gaps)
-    {
-        MediaTime[] barriers = elements.Where(scene.IsElementLocked).Select(e => e.Start.Value).ToArray();
-        int gapIndex = 0, barrierIndex = 0;
-        MediaTime shift = MediaTime.Zero;
-        foreach (Element part in elements)
-        {
-            // A lock anchors every linked layer. Only gaps after that anchor move later clips.
-            while (barrierIndex < barriers.Length && barriers[barrierIndex] <= part.Start.Value)
-            {
-                MediaTime barrier = barriers[barrierIndex++];
-                shift = MediaTime.Zero;
-                while (gapIndex < gaps.Length && gaps[gapIndex].End <= barrier) gapIndex++;
-            }
-            while (gapIndex < gaps.Length && gaps[gapIndex].End <= part.Start.Value)
-                shift += gaps[gapIndex++].Duration;
-
-            // CommonGaps is empty on all affected layers, so collapsing it cannot cross retained content.
-            // Write once per clip, avoiding quadratic history entries and timeline notifications.
-            if (shift > MediaTime.Zero && !scene.IsElementLocked(part)) part.Start.Value -= shift;
-        }
-    }
 
     private static IEnumerable<TimeRange> CommonGaps(Element[] elements, IReadOnlyList<TimeRange> ranges)
     {
