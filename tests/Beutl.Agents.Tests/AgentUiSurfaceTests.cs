@@ -1,11 +1,73 @@
 ﻿using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using Beutl.Agents;
 
 namespace Beutl.Agents.Tests;
 
 public sealed class AgentUiSurfaceTests
 {
+    // Written at schema version 1's limits with every kind and never rewritten: a rule that rejects it needs a version bump.
+    [Test]
+    public void CardsSavedAtTheLimitsOfVersion1StillRestore()
+    {
+        string path = Path.Combine(TestContext.CurrentContext.TestDirectory, "Fixtures", "generative-ui-v1-limits.json");
+        using JsonDocument document = JsonDocument.Parse(File.ReadAllText(path));
+        var kinds = new HashSet<Type>();
+        int index = 0;
+        foreach (JsonElement element in document.RootElement.EnumerateArray())
+        {
+            Assert.That(AgentUiSurfaceCodec.TryReadPersisted(element, out AgentUiSurface? surface), Is.True, () =>
+                $"surface {index}: " + string.Join("; ", AgentUiSurfaceValidator.Validate(element.Deserialize<AgentUiSurface>(AgentJson.Options))));
+            CollectKinds(surface!, kinds);
+            index++;
+        }
+
+        Type[] all = [.. KindsOf<AgentUiNode>(), .. KindsOf<AgentUiFormField>(), .. KindsOf<AgentUiAction>()];
+        Assert.That(all.Except(kinds), Is.Empty, "add a card holding the new kind to the fixture of the version that has it");
+    }
+
+    private static void CollectKinds(AgentUiSurface surface, HashSet<Type> kinds)
+    {
+        foreach (AgentUiAction action in surface.Actions ?? [])
+            kinds.Add(action.GetType());
+        Visit(surface.Body);
+
+        void Visit(AgentUiNode node)
+        {
+            kinds.Add(node.GetType());
+            switch (node)
+            {
+                case AgentUiStackNode stack:
+                    foreach (AgentUiNode child in stack.Children)
+                        Visit(child);
+                    break;
+                case AgentUiActionListNode list:
+                    foreach (AgentUiActionListItem item in list.Items)
+                        AddAction(item.Action);
+                    break;
+                case AgentUiOptionGalleryNode gallery:
+                    foreach (AgentUiOption option in gallery.Options)
+                        AddAction(option.Action);
+                    break;
+                case AgentUiFormNode form:
+                    foreach (AgentUiFormField field in form.Fields)
+                        kinds.Add(field.GetType());
+                    break;
+            }
+        }
+
+        void AddAction(AgentUiAction? action)
+        {
+            if (action is not null)
+                kinds.Add(action.GetType());
+        }
+    }
+
+    private static IEnumerable<Type> KindsOf<T>()
+        => typeof(T).GetCustomAttributes(typeof(JsonDerivedTypeAttribute), false).Cast<JsonDerivedTypeAttribute>()
+            .Select(attribute => attribute.DerivedType);
+
     [Test]
     public void RoundTripsValidSurfaceWithAllBuiltInNodesAndActions()
     {
