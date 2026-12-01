@@ -18,18 +18,19 @@ public sealed partial class AgentThreadStore(string? beutlHome = null)
 
     public Task<AgentThreadMetadata> CreateAsync(
         string projectPath, string providerId, string title, AgentPermissionMode mode, string? model = null,
-        CancellationToken cancellationToken = default, string? reasoningEffort = null)
+        CancellationToken cancellationToken = default, string? reasoningEffort = null, bool hasPlaceholderTitle = false)
         => WithIndexLockAsync(projectPath, async (directory, threads) =>
         {
             var now = DateTimeOffset.UtcNow;
-            var thread = new AgentThreadMetadata(Guid.NewGuid(), providerId, title, now, now, mode, model, ReasoningEffort: reasoningEffort);
+            var thread = new AgentThreadMetadata(Guid.NewGuid(), providerId, title, now, now, mode, model,
+                ReasoningEffort: reasoningEffort, HasPlaceholderTitle: hasPlaceholderTitle);
             threads.Add(thread);
             await WriteIndexAsync(directory, threads, cancellationToken).ConfigureAwait(false);
             return thread;
         }, cancellationToken);
 
     public Task<AgentThreadMetadata> RenameAsync(string projectPath, Guid id, string title, CancellationToken cancellationToken = default)
-        => UpdateAsync(projectPath, id, thread => thread with { Title = title }, cancellationToken);
+        => UpdateAsync(projectPath, id, thread => thread with { Title = title, HasPlaceholderTitle = false }, cancellationToken);
 
     public Task<AgentThreadMetadata> SetPermissionModeAsync(
         string projectPath, Guid id, AgentPermissionMode mode, CancellationToken cancellationToken = default)
@@ -134,6 +135,7 @@ public sealed partial class AgentThreadStore(string? beutlHome = null)
             {
                 Id = Guid.NewGuid(),
                 Title = title,
+                HasPlaceholderTitle = false,
                 CreatedAt = now,
                 UpdatedAt = now,
                 ExternalSessionId = null,

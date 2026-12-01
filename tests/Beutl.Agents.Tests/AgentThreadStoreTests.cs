@@ -1,4 +1,5 @@
 ﻿using System.Text.Json;
+using System.Text.Json.Nodes;
 using Beutl.Agents;
 
 namespace Beutl.Agents.Tests;
@@ -230,6 +231,36 @@ public sealed class AgentThreadStoreTests
             Assert.That((await store.ReadTimelineAsync(project, thread.Id)).Where(entry => entry.TurnId.HasValue)
                 .Select(entry => entry.TurnId), Is.All.EqualTo(first));
             await Assert.ThatAsync(() => store.RewindTurnAsync(project, thread.Id, second), Throws.TypeOf<KeyNotFoundException>());
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Test]
+    public async Task PlaceholderTitleMarkLastsUntilTheThreadIsRenamedAndSkipsForks()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-titles-");
+        try
+        {
+            string project = Path.Combine(directory.FullName, "project.beutl");
+            var store = new AgentThreadStore(directory.FullName);
+            var untitled = await store.CreateAsync(project, "codex", "Placeholder", AgentPermissionMode.Auto, hasPlaceholderTitle: true);
+            var named = await store.CreateAsync(project, "codex", "Opening", AgentPermissionMode.Auto);
+            await store.AppendAsync(project, new AgentUserMessage(untitled.Id, Guid.NewGuid(), DateTimeOffset.UtcNow, "Hi"));
+            var fork = await store.ForkThreadAsync(project, untitled.Id, null, "Fork");
+
+            var index = JsonNode.Parse(await File.ReadAllTextAsync(Path.Combine(store.ProjectDirectory(project), "index.json")))!.AsArray();
+            Assert.That(index.Select(item => (bool?)item!["hasPlaceholderTitle"]), Is.EqualTo(new bool?[] { true, null, null }));
+            var reopened = new AgentThreadStore(directory.FullName);
+            Assert.That((await reopened.GetAsync(project, untitled.Id))!.HasPlaceholderTitle, Is.True);
+            Assert.That((await reopened.GetAsync(project, named.Id))!.HasPlaceholderTitle, Is.False);
+            Assert.That(fork.HasPlaceholderTitle, Is.False);
+
+            var renamed = await reopened.RenameAsync(project, untitled.Id, "Placeholder");
+            Assert.That(renamed.HasPlaceholderTitle, Is.False);
+            Assert.That((await store.GetAsync(project, untitled.Id))!.HasPlaceholderTitle, Is.False);
         }
         finally
         {

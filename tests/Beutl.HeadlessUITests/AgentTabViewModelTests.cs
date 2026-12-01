@@ -286,6 +286,31 @@ public sealed class AgentTabViewModelTests
     }
 
     [AvaloniaTest]
+    public async Task NamesAPlaceholderThreadFromTheNextMessageButKeepsANameTheUserGave()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        using var viewModel = workspace.CreateWorkspace(workspace.Editor);
+        await viewModel.InitializeAsync();
+        viewModel.Prompt = "Hi";
+        await viewModel.SendAsync();
+        Assert.That(viewModel.SelectedThread!.Title, Is.EqualTo(AgentStrings.NewThread));
+        Assert.That(viewModel.SelectedThread.HasPlaceholderTitle, Is.True);
+        viewModel.Prompt = "Trim the opening";
+        await viewModel.SendAsync();
+        Assert.That(viewModel.SelectedThread!.Title, Is.EqualTo("Trim the opening"));
+        Assert.That(viewModel.SelectedThread.HasPlaceholderTitle, Is.False);
+
+        await viewModel.NewThreadAsync();
+        viewModel.Prompt = "Hello";
+        await viewModel.SendAsync();
+        await viewModel.RenameThreadAsync(viewModel.SelectedThread!, AgentStrings.NewThread);
+        viewModel.Prompt = "Add a title card";
+        await viewModel.SendAsync();
+        Assert.That(viewModel.SelectedThread!.Title, Is.EqualTo(AgentStrings.NewThread));
+        Assert.That(viewModel.SelectedThread.HasPlaceholderTitle, Is.False);
+    }
+
+    [AvaloniaTest]
     public async Task ReleasesAThreadControllerOnceNoTabShowsItAndItIsIdle()
     {
         await using var workspace = new AgentTabTestWorkspace();
