@@ -69,20 +69,21 @@ public sealed partial class SourceSound : IThumbnailsProvider
 
     public async IAsyncEnumerable<(int Index, int Count, Bitmap Thumbnail)> GetThumbnailStripAsync(
         FontManager fonts,
+        DecoderRegistry decoders,
         int maxWidth,
         int maxHeight,
         IThumbnailCacheService? cacheService,
         [EnumeratorCancellation] CancellationToken cancellationToken = default,
         int startIndex = 0,
-        int endIndex = -1, DecoderRegistry? decoders = null)
+        int endIndex = -1)
     {
         await Task.CompletedTask;
         yield break;
     }
 
     public IAsyncEnumerable<WaveformChunk> GetWaveformChunksAsync(
-        int chunkCount, int samplesPerChunk, IThumbnailCacheService? cacheService,
-        CancellationToken cancellationToken = default, DecoderRegistry? decoders = null)
+        DecoderRegistry decoders, int chunkCount, int samplesPerChunk, IThumbnailCacheService? cacheService,
+        CancellationToken cancellationToken = default)
         => GetWaveformChunksAsync(chunkCount, samplesPerChunk, cacheService, null, cancellationToken, decoders);
 
     internal async IAsyncEnumerable<WaveformChunk> GetWaveformChunksAsync(

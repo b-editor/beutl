@@ -2,7 +2,6 @@
 using Beutl.Composition;
 using Beutl.Engine;
 using Beutl.Language;
-using Beutl.Media.Proxy;
 
 namespace Beutl.Graphics.Effects;
 
@@ -188,10 +187,6 @@ public partial class DelayAnimationEffect : FilterEffect
         public MediaTime GlobalTime => _globalTime;
 
         public bool DisableResourceShare => _disableResourceShare;
-
-        public bool PreferProxy => _conditions.PreferProxy;
-
-        public ProxyPreset PreferredProxyPreset => _conditions.PreferredProxyPreset;
 
         public List<FilterEffect.Resource> DelayedResources => _delayedResources;
 

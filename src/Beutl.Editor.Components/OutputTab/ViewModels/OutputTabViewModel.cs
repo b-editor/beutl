@@ -30,7 +30,36 @@ public class OutputTabViewModel : IToolContext
         ReadFromJson(null);
         // The checks are saved with the profiles, so the next run needs only the export button.
         _checksSaving = _outputService.ChecksChanged.Subscribe(_ => Save());
+        CanExportChecked = CheckedCount
+            .Select(count => count > 0)
+            .ToReadOnlyReactivePropertySlim();
+        ExportCheckedTip = CheckedCount
+            .Select(count => string.Format(CultureInfo.CurrentCulture, Strings.Output_ExportCheckedProfilesTip, count))
+            .ToReadOnlyReactivePropertySlim();
+        IsExportingChecked = CheckedRun
+            .Select(run => run != null)
+            .ToReadOnlyReactivePropertySlim();
+        CanStopExportingAfterCurrent = CheckedRun
+            .Select(run => run?.IsStopRequested.Select(stopping => !stopping) ?? Observable.Return(false))
+            .Switch()
+            .ToReadOnlyReactivePropertySlim();
+        ExportingStatus = CheckedRun
+            .Select(run => run == null ? Observable.Return<string?>(null) : FollowStatus(run))
+            .Switch()
+            .ToReadOnlyReactivePropertySlim();
         _logger.LogInformation("OutputTabViewModel initialized.");
+    }
+
+    // "Exporting 2 of 3: <profile>", following a rename of the profile too.
+    private static IObservable<string?> FollowStatus(OutputBatchRun run)
+    {
+        return run.CurrentNumber.CombineLatest(
+            run.CurrentProfile
+                .Select(profile => profile?.Context.Name ?? Observable.Return(""))
+                .Switch(),
+            (number, name) => number == 0
+                ? null
+                : string.Format(CultureInfo.CurrentCulture, Strings.Output_ExportingProfile, number, run.Count, name));
     }
 
     public Scene Scene { get; }
@@ -56,11 +85,45 @@ public class OutputTabViewModel : IToolContext
     // The run of the checked profiles that is going on, or null.
     internal IReadOnlyReactiveProperty<OutputBatchRun?> CheckedRun => _outputService.CheckedRun;
 
+    internal ReadOnlyReactivePropertySlim<bool> CanExportChecked { get; }
+
+    internal ReadOnlyReactivePropertySlim<string?> ExportCheckedTip { get; }
+
+    internal ReadOnlyReactivePropertySlim<bool> IsExportingChecked { get; }
+
+    internal ReadOnlyReactivePropertySlim<bool> CanStopExportingAfterCurrent { get; }
+
+    // What the run is exporting, while one is going.
+    internal ReadOnlyReactivePropertySlim<string?> ExportingStatus { get; }
+
     // Exports the checked profiles one after another, in the order the profile picker lists them.
     internal OutputBatchRun? ExportCheckedProfiles()
     {
         _logger.LogInformation("Exporting the checked output profiles.");
         return _outputService.StartCheckedRun();
+    }
+
+    // Cancels the profile exporting now and ends the run.
+    internal void StopExportingChecked()
+    {
+        _logger.LogInformation("Stopping the export of the checked output profiles.");
+        CheckedRun.Value?.StopNow();
+    }
+
+    // Ends the run once the profile exporting now has finished.
+    internal void StopExportingCheckedAfterCurrent()
+    {
+        _logger.LogInformation("Stopping the export of the checked output profiles after the current one.");
+        CheckedRun.Value?.StopAfterCurrent();
+    }
+
+    // Shows the profile the run is exporting.
+    internal void ShowExportingProfile()
+    {
+        if (CheckedRun.Value?.CurrentProfile.Value is { } profile && Items.Contains(profile))
+        {
+            SelectedItem.Value = profile;
+        }
     }
 
     public void AddItem(OutputExtension extension)
@@ -158,6 +221,11 @@ public class OutputTabViewModel : IToolContext
     {
         // Dropped first, so that nothing the service does while it disposes can save over the profiles.
         _checksSaving.Dispose();
+        CanExportChecked.Dispose();
+        ExportCheckedTip.Dispose();
+        IsExportingChecked.Dispose();
+        CanStopExportingAfterCurrent.Dispose();
+        ExportingStatus.Dispose();
         _outputService.Dispose();
     }
 

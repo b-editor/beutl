@@ -1,4 +1,5 @@
 ﻿using Beutl.Editor.VersionControl;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Beutl.UnitTests.Editor.VersionControl;
 
@@ -115,7 +116,7 @@ public class RepositoryWatcherStressTests : RealGitTestRepository
     }
 
     [Test]
-    public async Task Rapid_write_burst_has_bounded_status_refreshes_without_self_feedback()
+    public async Task Rapid_write_burst_has_bounded_status_refreshes()
     {
         const int writeCount = 1000;
         const int maximumStatusCalls = 25;
@@ -155,13 +156,61 @@ public class RepositoryWatcherStressTests : RealGitTestRepository
                 Is.LessThanOrEqualTo(maximumStatusCalls),
                 $"{writeCount} writes must be coalesced to at most {maximumStatusCalls} status calls.");
         });
+    }
 
-        await Task.Delay(RepositoryWatcher.DebounceInterval + TimeSpan.FromSeconds(1));
+    [Test]
+    public async Task Status_refresh_after_a_write_burst_schedules_no_further_refresh()
+    {
+        const int writeCount = 1000;
+        const string committedContents = "{\"value\":0}\n";
+        string projectPath = Path.Combine(Root, "project.bep");
+        await CommitFileAsync("project.bep", committedContents, "baseline");
 
-        Assert.That(
-            countingRunner.StatusCallCount,
-            Is.EqualTo(settledStatusCalls),
-            "Reading status must not generate a watcher event that schedules another status call.");
+        var time = new FakeTimeProvider();
+        var debounce = new ArmCountingTimeProvider(time);
+        var events = new WatcherEventBarrier();
+        var countingRunner = new StatusCountingRunner(CreateRunner(TimeSpan.FromSeconds(30)));
+        using var watcher = new RepositoryWatcher(
+            Repository,
+            debounce,
+            startWatching: true,
+            events.Create,
+            events.Enable);
+        using var service = new GitCliVersionControlService(
+            CreateInstalledLocator(),
+            Repository,
+            watcher,
+            _ => countingRunner);
+        var refreshed = new TaskCompletionSource(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        service.StatusChanged += (_, _) => refreshed.TrySetResult();
+
+        for (int index = 1; index <= writeCount; index++)
+        {
+            File.WriteAllText(projectPath, $"{{\"value\":{index}}}\n");
+        }
+
+        // Committed bytes with newer stat data make Git rewrite the index whenever it may lock it.
+        File.WriteAllText(projectPath, committedContents);
+        await events.WaitForDeliveryAsync(TimeSpan.FromSeconds(30));
+        int burstArmCount = debounce.ArmCount;
+        Assert.That(burstArmCount, Is.GreaterThan(0), "The write burst must schedule a status refresh.");
+
+        time.Advance(RepositoryWatcher.MaximumDebounceDelay);
+        await refreshed.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        await events.WaitForDeliveryAsync(TimeSpan.FromSeconds(30));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                countingRunner.StatusCallCount,
+                Is.EqualTo(1),
+                $"{writeCount} writes inside one debounce window must be read with one status call.");
+            Assert.That(
+                debounce.ArmCount,
+                Is.EqualTo(burstArmCount),
+                "Reading status must not generate a watcher event that schedules another status call.");
+        });
     }
 
     private static async Task AssertChangedDuringAsync(
@@ -208,6 +257,117 @@ public class RepositoryWatcherStressTests : RealGitTestRepository
         }
 
         return previousCount;
+    }
+
+    // Counts how often the watcher schedules a refresh: each change it accepts arms the debounce timer.
+    private sealed class ArmCountingTimeProvider(TimeProvider inner) : TimeProvider
+    {
+        private int _armCount;
+
+        public int ArmCount => Volatile.Read(ref _armCount);
+
+        public override long TimestampFrequency => inner.TimestampFrequency;
+
+        public override long GetTimestamp() => inner.GetTimestamp();
+
+        public override DateTimeOffset GetUtcNow() => inner.GetUtcNow();
+
+        public override ITimer CreateTimer(
+            TimerCallback callback,
+            object? state,
+            TimeSpan dueTime,
+            TimeSpan period)
+        {
+            return new ArmCountingTimer(this, inner.CreateTimer(callback, state, dueTime, period));
+        }
+
+        private sealed class ArmCountingTimer(ArmCountingTimeProvider owner, ITimer timer) : ITimer
+        {
+            public bool Change(TimeSpan dueTime, TimeSpan period)
+            {
+                if (dueTime != Timeout.InfiniteTimeSpan)
+                {
+                    Interlocked.Increment(ref owner._armCount);
+                }
+
+                return timer.Change(dueTime, period);
+            }
+
+            public void Dispose() => timer.Dispose();
+
+            public ValueTask DisposeAsync() => timer.DisposeAsync();
+        }
+    }
+
+    // A watcher raises its events in order and runs this handler after the repository watcher's,
+    // so once it sees a marker made after a change, the repository watcher has handled that change.
+    private sealed class WatcherEventBarrier
+    {
+        private readonly Lock _gate = new();
+        private readonly List<FileSystemWatcher> _watchers = [];
+        private readonly Dictionary<string, (FileSystemWatcher Watcher, TaskCompletionSource Seen)> _markers = new();
+
+        public FileSystemWatcher Create(string path)
+        {
+            var watcher = new FileSystemWatcher(path);
+            watcher.Disposed += (_, _) =>
+            {
+                lock (_gate)
+                {
+                    _watchers.Remove(watcher);
+                }
+            };
+            lock (_gate)
+            {
+                _watchers.Add(watcher);
+            }
+
+            return watcher;
+        }
+
+        public void Enable(FileSystemWatcher watcher)
+        {
+            watcher.Created += OnCreated;
+            watcher.EnableRaisingEvents = true;
+        }
+
+        // The repository watcher ignores .tmp names, and Git ignores empty directories.
+        public async Task WaitForDeliveryAsync(TimeSpan timeout)
+        {
+            FileSystemWatcher[] watchers;
+            lock (_gate)
+            {
+                watchers = [.. _watchers];
+            }
+
+            var seen = new List<Task>();
+            foreach (FileSystemWatcher watcher in watchers)
+            {
+                string name = $"barrier-{Guid.NewGuid():N}.tmp";
+                var marker = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                lock (_gate)
+                {
+                    _markers[name] = (watcher, marker);
+                }
+
+                Directory.CreateDirectory(Path.Combine(watcher.Path, name));
+                seen.Add(marker.Task);
+            }
+
+            await Task.WhenAll(seen).WaitAsync(timeout);
+        }
+
+        private void OnCreated(object sender, FileSystemEventArgs e)
+        {
+            lock (_gate)
+            {
+                if (_markers.TryGetValue(Path.GetFileName(e.FullPath), out var marker)
+                    && ReferenceEquals(marker.Watcher, sender))
+                {
+                    marker.Seen.TrySetResult();
+                }
+            }
+        }
     }
 
     private sealed class StatusCountingRunner(GitCliRunner inner) : DelegatingGitCliRunner(inner)

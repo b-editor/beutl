@@ -109,6 +109,16 @@ public partial class OutputPickerFlyoutPresenter : DraggablePickerFlyoutPresente
     {
         if (sender is not ListBox listBox) return;
 
+        // Space checks the selected row when it can be checked, as a click on its check box does: the selection
+        // stays and the picker stays open.
+        if (e is { Key: Key.Space, KeyModifiers: KeyModifiers.None }
+            && listBox.SelectedItem is PinnableLibraryItem { IsChecked: { } check })
+        {
+            check.Value = !check.Value;
+            e.Handled = true;
+            return;
+        }
+
         PickerListNavigation.MoveSelection(listBox, e);
 
         FocusListBox();

@@ -112,7 +112,7 @@ public partial class Composer : IComposer
                 foreach (var resource in frame.Objects)
                 {
                     if (resource is Sound.Resource sound)
-                        ComposeSound(sound, timeRange);
+                        ComposeSound(sound);
                 }
 
                 _alignmentLatency = playbackLatency ?? GetAlignmentTarget();
@@ -524,10 +524,7 @@ public partial class Composer : IComposer
         ResetWindowState();
     }
 
-    /// <summary>
-    /// Composes a sound with caching support and differential updates.
-    /// </summary>
-    protected void ComposeSound(Sound.Resource resource, TimeRange timeRange)
+    private void ComposeSound(Sound.Resource resource)
     {
         var entry = GetOrUpdateEntry(resource);
         entry.SoundRange = entry.Sound.TimeRange.Value;
@@ -595,25 +592,6 @@ public partial class Composer : IComposer
         if (_audioCache.TryGetValue(sound, out var entry))
         {
             entry.IsDirty = true;
-        }
-    }
-
-    /// <summary>
-    /// Cleans up cache entries for the given sounds.
-    /// </summary>
-    protected void CleanupSoundHandlers(IEnumerable<Sound> sounds)
-    {
-        foreach (var sound in sounds)
-        {
-            if (_audioCache.TryGetValue(sound, out var entry))
-            {
-                if (entry.EditedHandler != null)
-                {
-                    sound.Edited -= entry.EditedHandler;
-                }
-
-                _audioCache.Remove(sound);
-            }
         }
     }
 

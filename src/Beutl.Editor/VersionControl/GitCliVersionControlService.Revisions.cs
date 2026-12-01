@@ -51,6 +51,19 @@ internal sealed partial class GitCliVersionControlService
             cancellationToken);
     }
 
+    public Task<string> GetDiffAgainstWorkingTreeAsync(
+        ProjectRevision revision,
+        string path,
+        CancellationToken cancellationToken)
+    {
+        ThrowIfDisposed();
+        _ = ToGitRevision(revision, nameof(revision));
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        return RunSerializedAsync(
+            () => GetDiffAgainstWorkingTreeCoreAsync(revision, path, cancellationToken),
+            cancellationToken);
+    }
+
     private static string ToGitRevision(ProjectRevision revision, string paramName)
     {
         ArgumentNullException.ThrowIfNull(revision, paramName);
@@ -274,6 +287,111 @@ internal sealed partial class GitCliVersionControlService
             GitCommandOptions.Local,
             cancellationToken).ConfigureAwait(false);
         return ParseNameStatusChanges(diff.Stdout);
+    }
+
+    private async Task<string> GetDiffAgainstWorkingTreeCoreAsync(
+        ProjectRevision revision,
+        string path,
+        CancellationToken cancellationToken)
+    {
+        RepositoryInfo repository = GetRepository();
+        string pathspec = ValidateDiffPath(repository, path);
+        IGitCliRunner runner = await GetInstalledRunnerCoreAsync(cancellationToken).ConfigureAwait(false);
+        string treeish = await ResolveDiffTreeishCoreAsync(repository, runner, revision, cancellationToken)
+            .ConfigureAwait(false);
+        // As for the list of changes, comparing with the working tree can refresh the index, so a canceled diff is
+        // stopped gracefully.
+        GitCommandResult diff = await runner.RunAsync(
+            repository,
+            ["diff", "--no-color", "--no-ext-diff", "--unified=3", treeish, "--", pathspec],
+            new GitCommandOptions(GitCommandExecutionKind.LocalUnbounded, MaxStdoutBytes: MaxDiffBytes),
+            cancellationToken).ConfigureAwait(false);
+        if (diff.StdoutTruncated)
+        {
+            return string.Concat(diff.Stdout, DiffTruncationMarker);
+        }
+
+        if (diff.Stdout.Length > 0)
+        {
+            return diff.Stdout;
+        }
+
+        GitCommandResult untracked = await runner.RunAsync(
+            repository,
+            ["ls-files", "--others", "--exclude-standard", "-z", "--", pathspec],
+            GitCommandOptions.Local,
+            cancellationToken).ConfigureAwait(false);
+        return GitCliRunner.SplitNullSeparated(untracked.Stdout).Contains(pathspec, StringComparer.Ordinal)
+            ? await ReadUntrackedFileDiffAsync(repository, pathspec, cancellationToken).ConfigureAwait(false)
+            : string.Empty;
+    }
+
+    // Written as git diff writes an added file. git diff --no-index would write it too, but it exits with 1 whenever
+    // the sides differ, which the runner reports as a failure.
+    private static async Task<string> ReadUntrackedFileDiffAsync(
+        RepositoryInfo repository,
+        string path,
+        CancellationToken cancellationToken)
+    {
+        byte[] buffer;
+        int count;
+        bool truncated;
+        try
+        {
+            await using var stream = new FileStream(
+                Path.Combine(repository.RepoRoot, path),
+                FileMode.Open,
+                FileAccess.Read,
+                FileShare.ReadWrite | FileShare.Delete);
+            buffer = new byte[(int)Math.Min(stream.Length, MaxDiffBytes)];
+            count = await stream.ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, cancellationToken)
+                .ConfigureAwait(false);
+            truncated = stream.Length > count;
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return string.Empty;
+        }
+
+        var diff = new StringBuilder();
+        diff.Append("diff --git a/").Append(path).Append(" b/").Append(path).Append('\n');
+        diff.Append("new file mode 100644\n");
+        if (buffer.AsSpan(0, count).Contains((byte)0))
+        {
+            return diff.Append("Binary files /dev/null and b/").Append(path).Append(" differ\n").ToString();
+        }
+
+        string text = Encoding.UTF8.GetString(buffer, 0, count);
+        if (text.Length == 0)
+        {
+            return diff.ToString();
+        }
+
+        string[] lines = text.Split('\n');
+        int lineCount = text.EndsWith('\n') ? lines.Length - 1 : lines.Length;
+        diff.Append("--- /dev/null\n+++ b/").Append(path).Append('\n');
+        diff.Append("@@ -0,0 +1");
+        if (lineCount != 1)
+        {
+            diff.Append(',').Append(lineCount.ToString(CultureInfo.InvariantCulture));
+        }
+
+        diff.Append(" @@\n");
+        for (int i = 0; i < lineCount; i++)
+        {
+            diff.Append('+').Append(lines[i]).Append('\n');
+        }
+
+        if (truncated)
+        {
+            diff.Append(DiffTruncationMarker);
+        }
+        else if (!text.EndsWith('\n'))
+        {
+            diff.Append("\\ No newline at end of file\n");
+        }
+
+        return diff.ToString();
     }
 
     // A root commit has no first parent to diff against. The empty tree stands in for it, so each file

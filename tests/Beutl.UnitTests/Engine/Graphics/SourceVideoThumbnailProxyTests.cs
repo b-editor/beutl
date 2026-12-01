@@ -10,7 +10,7 @@ using Beutl.UnitTests.Engine.Graphics.Rendering;
 namespace Beutl.UnitTests.Engine.Graphics;
 
 // The timeline filmstrip must honor the scene's PreferProxy intent. Passing preferProxy:true
-// to GetThumbnailStripAsync must route the decode through the proxy resolver (so a 4K/8K clip decodes
+// to GetVisibleThumbnailLeasesAsync must route the decode through the proxy resolver (so a 4K/8K clip decodes
 // its filmstrip from the smaller proxy), while preferProxy:false must never consult the resolver.
 [TestFixture]
 [NonParallelizable]
@@ -25,7 +25,7 @@ public class SourceVideoThumbnailProxyTests
     }
 
     [Test]
-    public async Task GetThumbnailStrip_WhenPreferProxy_ConsultsProxyResolver()
+    public async Task ThumbnailLeases_WhenPreferProxy_ConsultsProxyResolver()
     {
         using var scope = ProxyTestScope.Create(new PixelSize(100, 100), new PixelSize(50, 50), ProxyPreset.Quarter);
         var resolver = new SpyProxyResolver(new ProxyResolver(scope.Store));
@@ -37,7 +37,7 @@ public class SourceVideoThumbnailProxyTests
     }
 
     [Test]
-    public async Task GetThumbnailStrip_WhenNotPreferProxy_DoesNotConsultProxyResolver()
+    public async Task ThumbnailLeases_WhenNotPreferProxy_DoesNotConsultProxyResolver()
     {
         using var scope = ProxyTestScope.Create(new PixelSize(100, 100), new PixelSize(50, 50), ProxyPreset.Quarter);
         var resolver = new SpyProxyResolver(new ProxyResolver(scope.Store));
@@ -113,7 +113,7 @@ public class SourceVideoThumbnailProxyTests
         Assert.That(cache.Invalidated, Is.Empty);
     }
 
-    // startIndex > endIndex skips the per-frame rasterization loop (which needs a GPU), so only the
+    // Selecting no slots skips the per-frame rasterization loop (which needs a GPU), so only the
     // media-open seam runs — enough to observe whether the proxy resolver was consulted GPU-free.
     private async Task ConsumeThumbnailProbeAsync(string originalPath, bool preferProxy)
     {
@@ -125,15 +125,11 @@ public class SourceVideoThumbnailProxyTests
         };
         drawable.Source.Value = media;
 
-        await foreach (var _ in drawable.GetThumbnailStripAsync(TestFonts.Manager,
-                           maxWidth: 100,
-                           maxHeight: 25,
-                           cacheService: null,
-                           cancellationToken: CancellationToken.None,
-                           startIndex: 1,
-                           endIndex: 0,
-                           preferProxy: preferProxy, decoders: _decoders))
+        await foreach (var (_, _, thumbnail) in drawable.GetVisibleThumbnailLeasesAsync(TestFonts.Manager,
+                           width: 100, height: 25, new RecordingThumbnailCacheService(), CancellationToken.None,
+                           preferProxy, ProxyPreset.Quarter, _decoders, _ => ValueTask.FromResult<IReadOnlyList<int>>([])))
         {
+            thumbnail?.Dispose();
         }
     }
 
@@ -158,13 +154,9 @@ public class SourceVideoThumbnailProxyTests
     {
         public List<string> Invalidated { get; } = [];
 
-        public bool TryGet(string cacheKey, MediaTime time, MediaTime threshold, out Bitmap? bitmap)
-        {
-            bitmap = null;
-            return false;
-        }
+        public Ref<Bitmap>? AcquireVideo(string cacheKey, MediaTime time) => null;
 
-        public void Save(string cacheKey, MediaTime time, Bitmap bitmap)
+        public void SaveVideo(string cacheKey, MediaTime time, Ref<Bitmap> bitmap)
         {
         }
 

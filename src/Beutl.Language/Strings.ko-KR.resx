@@ -2276,6 +2276,18 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="Output_EncoderMissing" xml:space="preserve">
     <value>"{0}"의 인코더를 선택하세요.</value>
   </data>
+  <data name="Output_ExportCheckedProfilesTip" xml:space="preserve">
+    <value>체크한 프로필 내보내기 ({0})</value>
+  </data>
+  <data name="Output_StopExporting" xml:space="preserve">
+    <value>내보내기 중지</value>
+  </data>
+  <data name="Output_StopAfterCurrentProfile" xml:space="preserve">
+    <value>현재 프로필 후 중지</value>
+  </data>
+  <data name="Output_ExportingProfile" xml:space="preserve">
+    <value>{1}개 중 {0}번째 내보내는 중: {2}</value>
+  </data>
   <data name="FileBrowser_WorkspaceBusy" xml:space="preserve">
     <value>프로젝트 파일이 다른 작업에 사용 중입니다. 완료된 후 다시 시도하세요.</value>
   </data>
@@ -3960,6 +3972,78 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   </data>
   <data name="VersionChange_MarkerTargetChanged" xml:space="preserve">
     <value>마커의 대상 변경됨</value>
+  </data>
+  <data name="VersionChange_SinceLastVersion" xml:space="preserve">
+    <value>마지막 버전 이후의 변경 사항</value>
+  </data>
+  <data name="VersionChange_Working" xml:space="preserve">
+    <value>작업 중</value>
+  </data>
+  <data name="VersionChange_WorkingTree" xml:space="preserve">
+    <value>작업 트리</value>
+  </data>
+  <data name="VersionChange_SceneSection" xml:space="preserve">
+    <value>장면</value>
+  </data>
+  <data name="VersionChange_ElementsFormat" xml:space="preserve">
+    <value>요소 {0}</value>
+  </data>
+  <data name="VersionChange_MarkersFormat" xml:space="preserve">
+    <value>마커 {0}</value>
+  </data>
+  <data name="VersionChange_SceneSettingsFormat" xml:space="preserve">
+    <value>장면 설정 {0}</value>
+  </data>
+  <data name="VersionChange_FilesFormat" xml:space="preserve">
+    <value>파일 {0}</value>
+  </data>
+  <data name="VersionChange_OtherFilesFormat" xml:space="preserve">
+    <value>기타 파일 {0}</value>
+  </data>
+  <data name="VersionChange_Added" xml:space="preserve">
+    <value>추가됨</value>
+  </data>
+  <data name="VersionChange_Removed" xml:space="preserve">
+    <value>삭제됨</value>
+  </data>
+  <data name="VersionChange_Modified" xml:space="preserve">
+    <value>수정됨</value>
+  </data>
+  <data name="VersionChange_Deleted" xml:space="preserve">
+    <value>삭제됨</value>
+  </data>
+  <data name="VersionChange_TextFile" xml:space="preserve">
+    <value>텍스트 파일</value>
+  </data>
+  <data name="VersionChange_BinaryFile" xml:space="preserve">
+    <value>바이너리 파일</value>
+  </data>
+  <data name="VersionChange_ElementSpanFormat" xml:space="preserve">
+    <value>레이어 {0} · {1}–{2}</value>
+  </data>
+  <data name="VersionChange_ToggleElementChanges" xml:space="preserve">
+    <value>요소의 변경 사항 표시 또는 숨기기</value>
+  </data>
+  <data name="VersionChange_OpenInElementProperty" xml:space="preserve">
+    <value>요소 속성에서 열기</value>
+  </data>
+  <data name="VersionChange_OpenInGraphEditor" xml:space="preserve">
+    <value>그래프 편집기에서 열기</value>
+  </data>
+  <data name="VersionChange_ShowDiff" xml:space="preserve">
+    <value>차이</value>
+  </data>
+  <data name="VersionChange_HideDiff" xml:space="preserve">
+    <value>차이 숨기기</value>
+  </data>
+  <data name="VersionChange_MoreFilesFormat" xml:space="preserve">
+    <value>그 밖의 파일 {0}개는 표시하지 않았습니다</value>
+  </data>
+  <data name="VersionChange_FileListOnly" xml:space="preserve">
+    <value>변경 내용을 읽을 수 없어 변경된 파일만 표시합니다.</value>
+  </data>
+  <data name="VersionChange_NothingToShow" xml:space="preserve">
+    <value>표시할 변경 사항이 없습니다</value>
   </data>
   <data name="TabSwitcher_Title" xml:space="preserve">
     <value>탭 전환</value>

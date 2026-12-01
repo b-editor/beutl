@@ -126,9 +126,20 @@
                                      Grid.Row="0"
                                      IsVisible="{Binding IsTracked.Value}">
                     <Grid RowDefinitions="Auto,Auto">
-                        <TextBlock x:Name="DirtySummaryText"
-                                   Text="{Binding DirtySummary.Value}"
-                                   Theme="{StaticResource ToolTabBarTitleTextBlockTheme}" />
+                        <!--  Opens the changes since the last version; plain text while there are none.  -->
+                        <Button x:Name="DirtySummaryButton"
+                                Padding="0"
+                                HorizontalAlignment="Left"
+                                usage:UsageTracking.Feature="VersionControl.ShowWorkingChangesCommand"
+                                AutomationProperties.Name="{Binding DirtySummary.Value}"
+                                Command="{Binding ShowWorkingChangesCommand}"
+                                Focusable="{Binding HasWorkingChanges.Value}"
+                                IsHitTestVisible="{Binding HasWorkingChanges.Value}"
+                                Theme="{StaticResource TransparentButton}">
+                            <TextBlock x:Name="DirtySummaryText"
+                                       Text="{Binding DirtySummary.Value}"
+                                       Theme="{StaticResource ToolTabBarTitleTextBlockTheme}" />
+                        </Button>
                         <Border Grid.Row="1"
                                 Margin="0,4,0,0"
                                 IsVisible="{Binding IsNestedRepository.Value}">
@@ -280,8 +291,27 @@
                                       ResizeDirection="Columns" />
                         <views:VersionControlChangesView x:Name="WideChangesView"
                                                          Grid.Column="2"
-                                                         Grid.RowSpan="2"
-                                                         IsVisible="{Binding !#Root.IsNarrowLayout}" />
+                                                         Grid.RowSpan="2">
+                            <views:VersionControlChangesView.IsVisible>
+                                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                    <Binding Path="!#Root.IsNarrowLayout" />
+                                    <Binding Path="!IsWorkingChangesSelected.Value" />
+                                </MultiBinding>
+                            </views:VersionControlChangesView.IsVisible>
+                        </views:VersionControlChangesView>
+                        <Panel x:Name="WideWorkingChangesRoot"
+                               Grid.Column="2"
+                               Grid.RowSpan="2">
+                            <Panel.IsVisible>
+                                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                    <Binding Path="!#Root.IsNarrowLayout" />
+                                    <Binding Path="IsWorkingChangesSelected.Value" />
+                                </MultiBinding>
+                            </Panel.IsVisible>
+                            <views:VersionChangeListView x:Name="WideWorkingChangesView"
+                                                         DataContext="{Binding WorkingChanges}"
+                                                         ShowTitle="True" />
+                        </Panel>
 
                         <Grid x:Name="WideLayoutRoot"
                               Grid.Row="1"
@@ -302,7 +332,14 @@
                                   RowDefinitions="Auto,*">
                                 <views:VersionControlDetailHeaderView x:Name="NarrowDetailHeader" />
                                 <views:VersionControlChangesView x:Name="NarrowChangesView"
-                                                                 Grid.Row="1" />
+                                                                 Grid.Row="1"
+                                                                 IsVisible="{Binding !IsWorkingChangesSelected.Value}" />
+                                <Panel x:Name="NarrowWorkingChangesRoot"
+                                       Grid.Row="1"
+                                       IsVisible="{Binding IsWorkingChangesSelected.Value}">
+                                    <views:VersionChangeListView x:Name="NarrowWorkingChangesView"
+                                                                 DataContext="{Binding WorkingChanges}" />
+                                </Panel>
                             </Grid>
                         </Grid>
                     </Grid>

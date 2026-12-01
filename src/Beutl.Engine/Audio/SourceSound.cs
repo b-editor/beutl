@@ -22,7 +22,7 @@ public sealed partial class SourceSound : Sound, IOriginalDurationProvider, ITim
         Description = nameof(AudioStrings.SourceSound_ChannelMap_Description), ResourceType = typeof(AudioStrings))]
     public IExpressionProperty<AudioChannelMap> ChannelMap { get; } = Property.CreateExpression(AudioChannelMap.Auto);
 
-    public override AudioChannelLayout GetClipLayout(AudioChannelLayout projectLayout, MediaTime time, DecoderRegistry? decoders = null)
+    public override AudioChannelLayout GetClipLayout(AudioChannelLayout projectLayout, MediaTime time, DecoderRegistry decoders)
     {
         var context = new CompositionContext(time) { Decoders = decoders };
         using var source = Source.Evaluate(context)?.ToResource(context);
@@ -38,7 +38,7 @@ public sealed partial class SourceSound : Sound, IOriginalDurationProvider, ITim
         return Source.Value != null;
     }
 
-    public bool TryGetOriginalDuration(out MediaTime timeSpan, DecoderRegistry? decoders = null)
+    public bool TryGetOriginalDuration(out MediaTime timeSpan, DecoderRegistry decoders)
     {
         using var resource = Source.Value?.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = decoders });
         if (resource != null && resource.Duration > MediaTime.Zero)
@@ -56,7 +56,7 @@ public sealed partial class SourceSound : Sound, IOriginalDurationProvider, ITim
     // An expression on Source hides only the file's length.
     bool ITimeMappedSource.HasDynamicTimeline => Source.HasExpression;
 
-    MediaTime? ITimeMappedSource.GetSourceDuration(DecoderRegistry? decoders)
+    MediaTime? ITimeMappedSource.GetSourceDuration(DecoderRegistry decoders)
         => TryGetOriginalDuration(out MediaTime duration, decoders) ? duration : null;
 
     public partial class Resource
