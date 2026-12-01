@@ -85,6 +85,8 @@ public partial class OutputPickerFlyoutPresenter : DraggablePickerFlyoutPresente
 
         _presetListBox?.AddDisposableHandler(KeyDownEvent, OnListBoxKeyDown, RoutingStrategies.Tunnel)
             .DisposeWith(_keyboardDisposables);
+
+        SyncTabButtons();
     }
 
     private void OnPresenterKeyDown(object? sender, KeyEventArgs e)
@@ -127,11 +129,23 @@ public partial class OutputPickerFlyoutPresenter : DraggablePickerFlyoutPresente
     private void OnProfilesTabClick(object? sender, RoutedEventArgs e)
     {
         ShowPresets = false;
+        SyncTabButtons();
+        FocusListBox();
     }
 
     private void OnPresetsTabClick(object? sender, RoutedEventArgs e)
     {
         ShowPresets = true;
+        SyncTabButtons();
+        FocusListBox();
+    }
+
+    private void SyncTabButtons()
+    {
+        if (_profilesTabButton != null)
+            _profilesTabButton.IsChecked = !ShowPresets;
+        if (_presetsTabButton != null)
+            _presetsTabButton.IsChecked = ShowPresets;
     }
 
     private void OnSearchBoxKeyDown(object? sender, KeyEventArgs e)
@@ -176,6 +190,7 @@ public partial class OutputPickerFlyoutPresenter : DraggablePickerFlyoutPresente
         else if (change.Property == ShowPresetsProperty)
         {
             PseudoClasses.Set(ShowPresetsPseudoClass, ShowPresets);
+            SyncTabButtons();
         }
     }
 
