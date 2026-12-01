@@ -149,7 +149,7 @@ public sealed class SoundPannerViewModel : IPropertyEditorContext, IServiceProvi
         // The short-circuit keeps mono and stereo scenes from reading the clip layout.
         IsHorizontalOnly.Value = !PannerNode.PositionsOnto(output)
             || !PannerNode.IsPositionedClip((Sound is SourceSound && decoders == null
-                ? output : Sound.GetClipLayout(output, CurrentTime.Value, decoders)).ChannelCount);
+                ? output : Sound.GetClipLayout(output, CurrentTime.Value, decoders!)).ChannelCount);
         RefreshValues();
     }
 

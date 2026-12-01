@@ -23,7 +23,7 @@ public sealed partial class SceneSound : Sound, ITimeMappedSource
 
     bool ITimeMappedSource.HasDynamicTimeline => SceneReference.IsDynamic(ReferencedScene);
 
-    MediaTime? ITimeMappedSource.GetSourceDuration(DecoderRegistry? decoders) => SceneReference.GetDuration(this, ReferencedScene);
+    MediaTime? ITimeMappedSource.GetSourceDuration(DecoderRegistry decoders) => SceneReference.GetDuration(this, ReferencedScene);
 
     public override void Compose(AudioContext context, Sound.Resource resource)
     {

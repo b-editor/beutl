@@ -255,7 +255,7 @@ public class SourceSoundThumbnailTests
         SourceSound sound, int chunkCount, int samplesPerChunk, IThumbnailCacheService cache)
     {
         var chunks = new List<WaveformChunk>();
-        await foreach (var chunk in sound.GetWaveformChunksAsync(chunkCount, samplesPerChunk, cache, decoders: TestMediaHelper.CreateRegistry()))
+        await foreach (var chunk in sound.GetWaveformChunksAsync(TestMediaHelper.CreateRegistry(), chunkCount, samplesPerChunk, cache))
             chunks.Add(chunk);
         return chunks;
     }

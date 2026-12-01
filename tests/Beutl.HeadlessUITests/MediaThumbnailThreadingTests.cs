@@ -61,9 +61,9 @@ public class MediaThumbnailThreadingTests
         async Task ReadAsync()
         {
             if (video)
-                await foreach (var (_, _, thumbnail) in provider.GetThumbnailStripAsync(TestShell.FontManager, 100, 25, null, decoders: decoders)) thumbnail.Dispose();
+                await foreach (var (_, _, thumbnail) in provider.GetThumbnailStripAsync(TestShell.FontManager, decoders, 100, 25, null)) thumbnail.Dispose();
             else
-                await foreach (var chunk in provider.GetWaveformChunksAsync(10, 128, null, decoders: decoders)) { }
+                await foreach (var chunk in provider.GetWaveformChunksAsync(decoders, 10, 128, null)) { }
         }
     }
 }
