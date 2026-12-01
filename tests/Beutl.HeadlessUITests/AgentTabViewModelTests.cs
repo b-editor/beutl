@@ -70,6 +70,52 @@ public sealed class AgentTabViewModelTests
     }
 
     [AvaloniaTest]
+    public async Task ReopeningAnEndedTurnShowsWhatItsStreamShowedFromAJoinedTranscript()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        using var viewModel = workspace.CreateWorkspace(workspace.Editor);
+        await viewModel.InitializeAsync();
+        workspace.Bridge.Script = (request, _) =>
+        {
+            var (thread, turn, _, _) = request;
+            var t = DateTimeOffset.UtcNow;
+            workspace.Bridge.Emit(new AgentReasoningDelta(thread, turn, t, "Checking "));
+            workspace.Bridge.Emit(new AgentReasoningDelta(thread, turn, t.AddSeconds(1), "the cut"));
+            workspace.Bridge.Emit(new AgentAssistantTextDelta(thread, turn, t.AddSeconds(3), "Trimmed ", "first"));
+            workspace.Bridge.Emit(new AgentAssistantTextDelta(thread, turn, t.AddSeconds(4), "the intro.", "first"));
+            workspace.Bridge.Emit(new AgentToolCallStarted(thread, turn, t.AddSeconds(5), "agent", "Agent", Subagent: new("reviewer", "Review")));
+            workspace.Bridge.Emit(new AgentAssistantTextDelta(thread, turn, t.AddSeconds(6), "Looks ", "child", "agent"));
+            workspace.Bridge.Emit(new AgentAssistantTextDelta(thread, turn, t.AddSeconds(7), "good", "child", "agent"));
+            workspace.Bridge.Emit(new AgentAssistantMessageCompleted(thread, turn, t.AddSeconds(8), "Looks good", "child", "agent"));
+            workspace.Bridge.Emit(new AgentToolCallCompleted(thread, turn, t.AddSeconds(9), "agent", AgentToolStatus.Completed));
+            workspace.Bridge.Emit(new AgentAssistantTextDelta(thread, turn, t.AddSeconds(10), " Done", "first"));
+            workspace.Bridge.Emit(new AgentAssistantMessageCompleted(thread, turn, t.AddSeconds(11), "Trimmed the intro. Done", "first"));
+            workspace.Bridge.Emit(new AgentAssistantTextDelta(thread, turn, t.AddSeconds(12), "Next, ", "second"));
+            workspace.Bridge.Emit(new AgentAssistantTextDelta(thread, turn, t.AddSeconds(13), "the outro", "second"));
+            return Task.CompletedTask;
+        };
+        viewModel.Prompt = "Trim the intro";
+        await viewModel.SendAsync();
+
+        var saved = await workspace.Runtime.LoadTimelineAsync(workspace.ProjectPath, viewModel.SelectedThread!.Id);
+        Assert.That(saved.OfType<AgentReasoningDelta>().Select(entry => entry.Text), Is.EqualTo(new[] { "Checking the cut" }));
+        Assert.That(saved.OfType<AgentAssistantTextDelta>().Select(entry => entry.Text), Is.EqualTo(new[] { "Trimmed the intro.", "Next, the outro" }));
+        using var reopened = workspace.CreateWorkspace(workspace.Editor);
+        await reopened.InitializeAsync();
+        Assert.That(Describe(reopened), Is.EqualTo(Describe(viewModel)));
+
+        static string[] Describe(AgentTabViewModel model) => [.. model.Timeline.Select(item => item switch
+        {
+            AgentUserItem user => $"user {user.Text}",
+            AgentReasoningItem reasoning => $"reasoning {reasoning.Text} ({reasoning.Summary})",
+            AgentAssistantItem assistant => $"assistant {assistant.Text} copy={assistant.CanCopy}",
+            AgentToolItem tool => $"tool {tool.ToolName} {tool.WorkPreview} "
+                + string.Join(" | ", tool.Children.OfType<AgentAssistantItem>().Select(child => child.Text)),
+            _ => item.GetType().Name
+        })];
+    }
+
+    [AvaloniaTest]
     public async Task OnlyPromptsForInteractivePermissionsAndSubmitsOptionAndTextAnswers()
     {
         await using var workspace = new AgentTabTestWorkspace { DefaultPermissionMode = AgentPermissionMode.Supervised };
