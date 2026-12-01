@@ -214,6 +214,7 @@ internal static class MainMenuBuilder
 
     internal sealed class DialogGuardedCommand(ICommand command, TopLevel window) : ICommand
     {
+        // For tests that check the menu's wiring.
         public ICommand InnerCommand => command;
 
         public event EventHandler? CanExecuteChanged

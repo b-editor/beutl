@@ -127,7 +127,7 @@ internal sealed class AgentFormCard : Border
             values[editor.Field.Id] = editor.GetValue();
         JsonElement element = JsonSerializer.SerializeToElement(values);
         string prompt = AgentFormAnswers.BuildSubmitPrompt(_services.SurfaceTitle, _node, element, _services.FrameRate);
-        await CompleteAsync(AgentUiFormResult.Submit(element), _node.SubmitLabel ?? AgentStrings.SurfaceFormSubmit, prompt, SubmitButton);
+        await CompleteAsync(AgentUiFormResult.Submit(element), _node.SubmitLabel ?? AgentStrings.SurfaceFormSubmit, prompt);
     }
 
     private async void OnSkip()
@@ -135,16 +135,16 @@ internal sealed class AgentFormCard : Border
         if (_busy || IsCompleted)
             return;
         await CompleteAsync(AgentUiFormResult.Skip(), _node.SkipLabel ?? AgentStrings.SurfaceFormSkip,
-            AgentFormAnswers.BuildSkipPrompt(_services.SurfaceTitle), SkipButton);
+            AgentFormAnswers.BuildSkipPrompt(_services.SurfaceTitle));
     }
 
-    private async Task CompleteAsync(AgentUiFormResult result, string label, string prompt, Control source)
+    private async Task CompleteAsync(AgentUiFormResult result, string label, string prompt)
     {
         _busy = true;
         UpdateState();
         try
         {
-            await _services.CompleteFormAsync(result, label, prompt, source);
+            await _services.CompleteFormAsync(result, label, prompt);
         }
         catch (Exception ex) when (!Beutl.Utilities.ExceptionHelpers.ContainsFatalFailure(ex))
         {

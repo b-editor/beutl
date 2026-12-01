@@ -1262,9 +1262,6 @@ public static class AgentUiSurfaceCodec
     // A surface object without a "version" property predates every schema bump.
     private const int UnversionedSchemaVersion = 1;
 
-    public static string Serialize(AgentUiSurface surface)
-        => JsonSerializer.Serialize(surface, AgentJson.Options);
-
     public static JsonElement ToJsonElement(AgentUiSurface surface)
         => JsonSerializer.SerializeToElement(surface, AgentJson.Options);
 
@@ -1274,7 +1271,8 @@ public static class AgentUiSurfaceCodec
     public static IReadOnlyList<AgentUiAction>? DeserializeActions(JsonElement element)
         => element.Deserialize<IReadOnlyList<AgentUiAction>>(AgentJson.Options);
 
-    public static bool TryDeserialize(string json, out AgentUiSurface? surface)
+    // For tests: reads a surface from its JSON text as TryDeserialize(JsonElement) does.
+    internal static bool TryDeserialize(string json, out AgentUiSurface? surface)
     {
         surface = null;
         if (string.IsNullOrWhiteSpace(json))
@@ -1349,14 +1347,8 @@ public static class AgentUiSurfaceCodec
     /// <summary>
     /// Extracts a validated <see cref="AgentUiSurface"/> from a tool output JSON string through the persisted read path
     /// (<see cref="TryReadPersisted"/>), because the same output is parsed again whenever a thread is reloaded.
-    /// Supports both Beutl <c>ToolResult</c> envelopes (<c>{ "ok": true, "data": { "surface": ... } }</c>)
-    /// and direct payloads (<c>{ "surface": ... }</c> or raw <see cref="AgentUiSurface"/>).
-    /// </summary>
-    public static bool TryParseFromToolOutput(string? text, out AgentUiSurface? surface)
-        => TryParseFromToolOutput(text, out surface, out _);
-
-    /// <summary>
-    /// Same as <see cref="TryParseFromToolOutput(string?, out AgentUiSurface?)"/>. <paramref name="hasSurfacePayload"/>
+    /// Supports Beutl's <c>ToolResult</c> envelope (<c>{ "value": { "uiVersion": 1, "surface": ... }, "isSuccess": true }</c>)
+    /// and direct payloads (<c>{ "surface": ... }</c> or raw <see cref="AgentUiSurface"/>). <paramref name="hasSurfacePayload"/>
     /// is true when a successful output carries a <c>surface</c> or <c>uiVersion</c> envelope, even one this build cannot
     /// read (a newer schema version, an unknown node kind, or invalid content).
     /// </summary>
@@ -1364,6 +1356,27 @@ public static class AgentUiSurfaceCodec
     {
         surface = null;
         hasSurfacePayload = false;
+        if (!TryReadToolValue(text, out JsonElement root))
+            return false;
+
+        bool hasUiVersion = root.TryGetProperty("uiVersion", out _);
+        bool hasSurface = root.TryGetProperty("surface", out JsonElement wrapped);
+        if (!hasUiVersion && !hasSurface)
+            return TryReadPersisted(root, out surface);
+
+        // The envelope's uiVersion must be readable too; the surface's own version picks the migration steps.
+        hasSurfacePayload = true;
+        if (hasUiVersion
+            && (ReadVersion(root, "uiVersion", UnversionedSchemaVersion) is not { } uiVersion || !IsSupportedVersion(uiVersion)))
+            return false;
+
+        return hasSurface && TryReadPersisted(wrapped, out surface);
+    }
+
+    // The value of a Beutl tool output (the whole object when it has none); false when the output failed or is no object.
+    public static bool TryReadToolValue(string? text, out JsonElement value)
+    {
+        value = default;
         if (string.IsNullOrWhiteSpace(text))
             return false;
 
@@ -1371,31 +1384,14 @@ public static class AgentUiSurfaceCodec
         {
             using var doc = JsonDocument.Parse(text);
             JsonElement root = doc.RootElement;
-            if (root.ValueKind != JsonValueKind.Object)
+            if (root.ValueKind != JsonValueKind.Object
+                || (root.TryGetProperty("isSuccess", out JsonElement isSuccess) && isSuccess.ValueKind == JsonValueKind.False))
                 return false;
 
-            if (root.TryGetProperty("isSuccess", out JsonElement isSuccess) && isSuccess.ValueKind == JsonValueKind.False)
-                return false;
-            if (root.TryGetProperty("ok", out JsonElement ok) && ok.ValueKind == JsonValueKind.False)
-                return false;
-
-            if (root.TryGetProperty("value", out JsonElement value) && value.ValueKind == JsonValueKind.Object)
-                root = value;
-            else if (root.TryGetProperty("data", out JsonElement data) && data.ValueKind == JsonValueKind.Object)
-                root = data;
-
-            bool hasUiVersion = root.TryGetProperty("uiVersion", out _);
-            bool hasSurface = root.TryGetProperty("surface", out JsonElement wrapped);
-            if (!hasUiVersion && !hasSurface)
-                return TryReadPersisted(root, out surface);
-
-            // The envelope's uiVersion must be readable too; the surface's own version picks the migration steps.
-            hasSurfacePayload = true;
-            if (hasUiVersion
-                && (ReadVersion(root, "uiVersion", UnversionedSchemaVersion) is not { } uiVersion || !IsSupportedVersion(uiVersion)))
-                return false;
-
-            return hasSurface && TryReadPersisted(wrapped, out surface);
+            if (root.TryGetProperty("value", out JsonElement inner) && inner.ValueKind == JsonValueKind.Object)
+                root = inner;
+            value = root.Clone();
+            return true;
         }
         catch (JsonException)
         {

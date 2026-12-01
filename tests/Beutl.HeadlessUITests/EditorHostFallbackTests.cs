@@ -258,7 +258,7 @@ public class EditorHostFallbackTests
     public void Only_the_most_recent_projects_are_shown()
     {
         string directory = Path.Combine(Path.GetTempPath(), "beutl-recent-many");
-        string[] files = [.. Enumerable.Range(0, EditorHostFallback.MaxShownProjects + 5)
+        string[] files = [.. Enumerable.Range(0, RecentProjectsFeed.MaxShownProjects + 5)
             .Select(i => Path.Combine(directory, $"p{i}.bep"))];
         using var recent = new RecentProjectsScope(RecentProjectsLayout.List, files);
         var view = new EditorHostFallback { DataContext = TestShell.MainViewModel };
@@ -269,7 +269,7 @@ public class EditorHostFallbackTests
             window.Show();
             HeadlessTestHelpers.Render();
 
-            Assert.That(Shown(view), Is.EqualTo(files.Take(EditorHostFallback.MaxShownProjects)));
+            Assert.That(Shown(view), Is.EqualTo(files.Take(RecentProjectsFeed.MaxShownProjects)));
         }
         finally
         {

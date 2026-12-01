@@ -33,9 +33,6 @@ internal sealed partial class TransformHandlesOverlay
     private bool ShowsTransformHandles => _editingHandleProvider is not Puppet
         && (_editingHandles.Count == 0 || ReferenceEquals(_editingHandleProvider, _drawable));
 
-    public void UpdateEditingHandles(IEditingHandleProvider? provider, MediaTime time)
-        => UpdateEditingHandles(provider, time, BtlMatrix.Identity);
-
     public void UpdateEditingHandles(IEditingHandleProvider? provider, MediaTime time, BtlMatrix? downstreamTransform)
     {
         BtlMatrix matrix = downstreamTransform.GetValueOrDefault(BtlMatrix.Identity) * _userMatrix;

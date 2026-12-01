@@ -333,7 +333,6 @@ internal sealed class CutDetectionService(
         MediaTime[] markers = cuts
             .Select(cut => cut.RoundToFrame(rate, MidpointRounding.AwayFromZero))
             .Where(time => existing.Add(time))
-            .Distinct()
             .Order()
             .ToArray();
         if (markers.Length == 0) return 0;
