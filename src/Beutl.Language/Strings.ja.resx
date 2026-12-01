@@ -3000,6 +3000,84 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="VersionControl_WorktreeOperationInProgress" xml:space="preserve">
     <value>バージョン管理がプロジェクトファイルを更新しています。処理の完了後に再試行してください。</value>
   </data>
+  <data name="VersionChange_ElementAdded" xml:space="preserve">
+    <value>要素を追加</value>
+  </data>
+  <data name="VersionChange_ElementRemoved" xml:space="preserve">
+    <value>要素を削除</value>
+  </data>
+  <data name="VersionChange_Moved" xml:space="preserve">
+    <value>移動</value>
+  </data>
+  <data name="VersionChange_MovedToLayer" xml:space="preserve">
+    <value>レイヤーを移動</value>
+  </data>
+  <data name="VersionChange_TrimmedStart" xml:space="preserve">
+    <value>先頭をトリム</value>
+  </data>
+  <data name="VersionChange_TrimmedEnd" xml:space="preserve">
+    <value>末尾をトリム</value>
+  </data>
+  <data name="VersionChange_ChangedFormat" xml:space="preserve">
+    <value>{0}を変更</value>
+  </data>
+  <data name="VersionChange_AddedFormat" xml:space="preserve">
+    <value>{0}を追加</value>
+  </data>
+  <data name="VersionChange_RemovedFormat" xml:space="preserve">
+    <value>{0}を削除</value>
+  </data>
+  <data name="VersionChange_ReorderedFormat" xml:space="preserve">
+    <value>{0}を並べ替え</value>
+  </data>
+  <data name="VersionChange_ReplacedFormat" xml:space="preserve">
+    <value>{0}を置き換え</value>
+  </data>
+  <data name="VersionChange_AnimationAddedFormat" xml:space="preserve">
+    <value>{0}にアニメーションを追加</value>
+  </data>
+  <data name="VersionChange_AnimationRemovedFormat" xml:space="preserve">
+    <value>{0}のアニメーションを削除</value>
+  </data>
+  <data name="VersionChange_KeyFrameAdded" xml:space="preserve">
+    <value>キーフレームを追加</value>
+  </data>
+  <data name="VersionChange_KeyFrameRemoved" xml:space="preserve">
+    <value>キーフレームを削除</value>
+  </data>
+  <data name="VersionChange_KeyFrameMoved" xml:space="preserve">
+    <value>キーフレームを移動</value>
+  </data>
+  <data name="VersionChange_KeyFrameValueChanged" xml:space="preserve">
+    <value>キーフレームの値を変更</value>
+  </data>
+  <data name="VersionChange_EasingChanged" xml:space="preserve">
+    <value>イージングを変更</value>
+  </data>
+  <data name="VersionChange_ExpressionSet" xml:space="preserve">
+    <value>式を設定</value>
+  </data>
+  <data name="VersionChange_ExpressionChanged" xml:space="preserve">
+    <value>式を変更</value>
+  </data>
+  <data name="VersionChange_ExpressionRemoved" xml:space="preserve">
+    <value>式を削除</value>
+  </data>
+  <data name="VersionChange_None" xml:space="preserve">
+    <value>なし</value>
+  </data>
+  <data name="VersionChange_On" xml:space="preserve">
+    <value>オン</value>
+  </data>
+  <data name="VersionChange_Off" xml:space="preserve">
+    <value>オフ</value>
+  </data>
+  <data name="VersionChange_Custom" xml:space="preserve">
+    <value>カスタム</value>
+  </data>
+  <data name="VersionChange_Element" xml:space="preserve">
+    <value>要素</value>
+  </data>
   <data name="AiPromptRequired" xml:space="preserve">
     <value>プロンプトを入力してください。</value>
   </data>
