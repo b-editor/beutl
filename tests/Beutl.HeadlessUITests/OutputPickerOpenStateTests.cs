@@ -1,6 +1,7 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.VisualTree;
@@ -15,17 +16,20 @@ using Beutl.ViewModels;
 
 namespace Beutl.HeadlessUITests;
 
-// What the output profile picker shows when it opens: the row of the current profile, selected.
+// What the output profile picker shows when it opens: the tab it showed last, with the row of the current profile
+// selected.
 [TestFixture]
 [NonParallelizable]
 public sealed class OutputPickerOpenStateTests
 {
     private string? _pinnedProfiles;
+    private bool _showPresets;
 
     [SetUp]
     public void SavePickerPreferences()
     {
         _pinnedProfiles = Preferences.Default.Get(OutputPickerOrder.PinnedProfilesKey, "[]");
+        _showPresets = Preferences.Default.Get(OutputPickerViewModel.ShowPresetsKey, true);
         Preferences.Default.Set(OutputPickerOrder.PinnedProfilesKey, "[]");
     }
 
@@ -33,12 +37,56 @@ public sealed class OutputPickerOpenStateTests
     public void RestorePickerPreferences()
     {
         Preferences.Default.Set(OutputPickerOrder.PinnedProfilesKey, _pinnedProfiles ?? "[]");
+        Preferences.Default.Set(OutputPickerViewModel.ShowPresetsKey, _showPresets);
+    }
+
+    // Enter confirms the selected row, so the row the picker opens with has to be the current profile.
+    [AvaloniaTest]
+    public async Task Opening_on_the_profiles_selects_and_focuses_the_current_profile()
+    {
+        Preferences.Default.Set(OutputPickerViewModel.ShowPresetsKey, false);
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("picker-open-profiles");
+        using var tab = new OutputTabViewModel(editor);
+        OutputProfileItem current = AddProfilesWithTheCurrentOneLast(tab);
+        (Window window, OutputTabView view) = Show(tab);
+        try
+        {
+            OutputPickerFlyoutPresenter presenter = OpenPicker(window, view);
+            ListBox profileList = ListOf(presenter, "PART_ProfileListBox");
+            PinnableLibraryItem row = RowOf(presenter, current);
+
+            // One scope, so that a failure also reports what Space and Enter went on to do.
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(presenter.ShowPresets, Is.False);
+                Assert.That(profileList.IsKeyboardFocusWithin, Is.True);
+                Assert.That(profileList.SelectedItem, Is.SameAs(row));
+                Assert.That(presenter.SelectedProfile, Is.SameAs(row));
+                Assert.That(IsRowSelected(profileList, row), Is.True);
+
+                window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
+                HeadlessTestHelpers.Render();
+                Assert.That(tab.Items.Where(profile => profile.IsChecked.Value), Is.EqualTo(new[] { current }));
+                Assert.That(PickerOf(window), Is.Not.Null, "Space leaves the picker open.");
+
+                window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+                HeadlessTestHelpers.Render();
+                Assert.That(PickerOf(window), Is.Null, "Enter closes the picker.");
+                Assert.That(tab.SelectedItem.Value, Is.SameAs(current));
+            }
+        }
+        finally
+        {
+            Close(window);
+        }
     }
 
     // The profile list is hidden while the presets show, and takes the selection all the same.
     [AvaloniaTest]
     public async Task Opening_on_the_presets_selects_the_current_profile_too()
     {
+        Preferences.Default.Set(OutputPickerViewModel.ShowPresetsKey, true);
         await TestReset.ResetShellAsync();
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("picker-open-presets");
         using var tab = new OutputTabViewModel(editor);
@@ -54,7 +102,7 @@ public sealed class OutputPickerOpenStateTests
                 Assert.That(presenter.SelectedProfile, Is.SameAs(row));
             });
 
-            ClickWhereShown(window, TabButtonOf(presenter, "ProfilesTabButton"));
+            ClickWhereShown(TabButtonOf(presenter, "ProfilesTabButton"));
             HeadlessTestHelpers.Render(2);
 
             ListBox profileList = ListOf(presenter, "PART_ProfileListBox");
@@ -65,6 +113,55 @@ public sealed class OutputPickerOpenStateTests
                 Assert.That(profileList.SelectedItem, Is.SameAs(row));
                 Assert.That(IsRowSelected(profileList, row), Is.True);
             });
+        }
+        finally
+        {
+            Close(window);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task The_picker_reopens_on_the_tab_it_showed_last()
+    {
+        Preferences.Default.Set(OutputPickerViewModel.ShowPresetsKey, true);
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("picker-reopen");
+        using var tab = new OutputTabViewModel(editor);
+        AddProfilesWithTheCurrentOneLast(tab);
+        (Window window, OutputTabView view) = Show(tab);
+        try
+        {
+            OutputPickerFlyoutPresenter presenter = OpenPicker(window, view);
+            Assert.That(presenter.ShowPresets, Is.True);
+
+            ClickWhereShown(TabButtonOf(presenter, "ProfilesTabButton"));
+            Assert.That(StoredShowPresets(), Is.False);
+            presenter = Reopen(window, view);
+            Assert.Multiple(() =>
+            {
+                Assert.That(presenter.ShowPresets, Is.False);
+                Assert.That(ListOf(presenter, "PART_ProfileListBox").IsKeyboardFocusWithin, Is.True);
+            });
+
+            ClickWhereShown(TabButtonOf(presenter, "PresetsTabButton"));
+            Assert.That(StoredShowPresets(), Is.True);
+            presenter = Reopen(window, view);
+            Assert.Multiple(() =>
+            {
+                Assert.That(presenter.ShowPresets, Is.True);
+                Assert.That(ListOf(presenter, "PART_PresetListBox").IsKeyboardFocusWithin, Is.True);
+            });
+
+            // The Tab key switches the tab as the tab buttons do.
+            window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, "\t");
+            HeadlessTestHelpers.Render();
+            Assert.Multiple(() =>
+            {
+                Assert.That(presenter.ShowPresets, Is.False);
+                Assert.That(StoredShowPresets(), Is.False);
+            });
+            presenter = Reopen(window, view);
+            Assert.That(presenter.ShowPresets, Is.False);
         }
         finally
         {
@@ -111,12 +208,22 @@ public sealed class OutputPickerOpenStateTests
     // Opens the picker with its button and lets it take the focus, which it posts to the dispatcher.
     private static OutputPickerFlyoutPresenter OpenPicker(Window window, OutputTabView view)
     {
-        ClickWhereShown(window, view.FindControl<DropDownButton>("ProfilesButton")!);
+        ClickWhereShown(view.FindControl<DropDownButton>("ProfilesButton")!);
         OutputPickerFlyoutPresenter presenter = PickerOf(window)
             ?? throw new AssertionException("The profile picker did not open.");
         HeadlessTestHelpers.Render(2);
         return presenter;
     }
+
+    // Closes the picker with the button that opened it, then opens it again. Every opening builds a new presenter.
+    private static OutputPickerFlyoutPresenter Reopen(Window window, OutputTabView view)
+    {
+        ClickWhereShown(view.FindControl<DropDownButton>("ProfilesButton")!);
+        Assert.That(PickerOf(window), Is.Null, "The profiles button closes its picker.");
+        return OpenPicker(window, view);
+    }
+
+    private static bool StoredShowPresets() => Preferences.Default.Get(OutputPickerViewModel.ShowPresetsKey, true);
 
     private static OutputPickerFlyoutPresenter? PickerOf(Window window)
         => window.OpenedPopups.Select(popup => popup.Child).OfType<OutputPickerFlyoutPresenter>().SingleOrDefault();
@@ -138,7 +245,7 @@ public sealed class OutputPickerOpenStateTests
         => list.ContainerFromItem(row) is ListBoxItem { IsSelected: true };
 
     // Renders until the control is what a click at its center reaches, then clicks there.
-    private static void ClickWhereShown(Window window, Control control)
+    private static void ClickWhereShown(Control control)
     {
         for (int i = 0; i < 10 && !IsHit(control); i++)
         {
