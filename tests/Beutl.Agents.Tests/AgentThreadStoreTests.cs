@@ -181,6 +181,70 @@ public sealed class AgentThreadStoreTests
     }
 
     [Test]
+    public async Task CompactingAnEndedTurnJoinsItsAdjacentDeltasAndKeepsEverythingElse()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-compact-");
+        try
+        {
+            string project = Path.Combine(directory.FullName, "project.beutl");
+            var store = new AgentThreadStore(directory.FullName);
+            var thread = await store.CreateAsync(project, "codex", "Opening", AgentPermissionMode.Auto);
+            Guid earlier = Guid.NewGuid();
+            Guid turn = Guid.NewGuid();
+            var t = DateTimeOffset.UtcNow;
+            var id = thread.Id;
+            await store.AppendAsync(project, new AgentAssistantTextDelta(id, earlier, t, "Earlier ", "old"));
+            await store.AppendAsync(project, new AgentAssistantTextDelta(id, earlier, t, "reply", "old"));
+            AgentTimelineEvent[] stream =
+            [
+                new AgentUserMessage(id, turn, t, "Trim the intro"),
+                new AgentReasoningDelta(id, turn, t.AddSeconds(1), "Checking "),
+                new AgentReasoningDelta(id, turn, t.AddSeconds(2), "the cut"),
+                new AgentAssistantTextDelta(id, turn, t.AddSeconds(3), "Trimmed ", "first"),
+                new AgentAssistantTextDelta(id, turn, t.AddSeconds(4), "the intro.", "first"),
+                new AgentToolCallStarted(id, turn, t.AddSeconds(5), "render", "render_still"),
+                new AgentAssistantTextDelta(id, turn, t.AddSeconds(6), " Done", "first"),
+                new AgentAssistantMessageCompleted(id, turn, t.AddSeconds(7), "Trimmed the intro. Done", "first"),
+                new AgentAssistantTextDelta(id, turn, t.AddSeconds(8), "Next, ", "second"),
+            ];
+            foreach (var entry in stream)
+                await store.AppendAsync(project, entry);
+            string path = Path.Combine(store.ProjectDirectory(project), $"{id:N}.jsonl");
+            string newer = $$"""{"type":"fromANewerBuild","threadId":"{{id}}","turnId":"{{turn}}"}""";
+            await File.AppendAllTextAsync(path, newer + "\n");
+            await store.AppendAsync(project, new AgentAssistantTextDelta(id, turn, t.AddSeconds(9), "the outro", "second"));
+            await store.AppendAsync(project, new AgentTurnCancelled(id, turn, t.AddSeconds(10)));
+            string[] before = await File.ReadAllLinesAsync(path);
+
+            await store.CompactTurnAsync(project, id, turn);
+
+            string[] after = await File.ReadAllLinesAsync(path);
+            Assert.That(after.Take(2), Is.EqualTo(before.Take(2)), "lines of another turn stay as written");
+            Assert.That(after, Does.Contain(newer));
+            Assert.That((await store.ReadTimelineAsync(project, id)).Skip(2), Is.EqualTo(new AgentTimelineEvent[]
+            {
+                stream[0],
+                new AgentReasoningDelta(id, turn, t.AddSeconds(1), "Checking the cut"),
+                new AgentAssistantTextDelta(id, turn, t.AddSeconds(3), "Trimmed the intro.", "first"),
+                stream[5],
+                new AgentAssistantMessageCompleted(id, turn, t.AddSeconds(6), "Trimmed the intro. Done", "first"),
+                stream[8],
+                new AgentAssistantTextDelta(id, turn, t.AddSeconds(9), "the outro", "second"),
+                new AgentTurnCancelled(id, turn, t.AddSeconds(10))
+            }));
+            Assert.That((await store.SearchThreadsAsync(project, "intro. Done", false)).Single().MatchSnippet,
+                Is.EqualTo("Trimmed the intro. Done"));
+
+            await store.CompactTurnAsync(project, id, turn);
+            Assert.That(await File.ReadAllLinesAsync(path), Is.EqualTo(after));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Test]
     public async Task ForkAndRewindSaveTheRequestedTurnBoundaryAndClearResumeState()
     {
         var directory = Directory.CreateTempSubdirectory("beutl-agent-fork-");
