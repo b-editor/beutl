@@ -39,6 +39,7 @@ public partial class EditViewModel : Beutl.Editor.Components.Helpers.IToolActivi
         .Add<Beutl.Media.FontManager>(() => _fonts)
         .Add<INotificationService>(() => EditorService.AppServices.GetRequiredService<INotificationService>())
         .Add<GlobalConfiguration>(() => EditorService.AppServices.GetRequiredService<GlobalConfiguration>())
+        .AddOwned<SceneRenderServices>(CreateRenderServices)
         .Add<LibraryService>(() => EditorService.AppServices.GetRequiredService<LibraryService>())
         .Add<ObjectTemplateService>(() => EditorService.AppServices.GetRequiredService<ObjectTemplateService>())
         .Add<Beutl.Services.Tutorials.ITutorialService>(() => EditorService.AppServices.GetRequiredService<Beutl.Services.Tutorials.ITutorialService>())

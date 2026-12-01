@@ -17,17 +17,27 @@ internal static class CoreObjectPickerHelper
         => CreateTypePicker(control, editor, format, baseType,
             captureThumbnails ? LibraryThumbnailCapture.ForObject(editor as IServiceProvider) : null);
 
-    // The type picker of an editor, with its fonts, else the control's, and its library.
+    // The type picker of an editor, drawing with its render services, and its library.
     internal static SelectLibraryItemDialogViewModel CreateTypePicker(
         Control control, object? editor, string format, Type baseType,
         Func<CancellationToken, Task<LibraryThumbnailSubject?>>? thumbnailContent)
     {
         return new SelectLibraryItemDialogViewModel(
-            (editor as IServiceProvider)?.GetService<Beutl.Media.FontManager>()
-                ?? Beutl.Controls.ControlFonts.GetOrCreate(control),
+            GetRenderServices(control, editor),
             ((IServiceProvider)editor!).GetRequiredService<LibraryService>(),
-            format, baseType, thumbnailContent, decoders: ExtensionGuard.FindService<DecoderRegistry>(editor) ?? Beutl.Controls.ControlDecoders.GetDecoders(control));
+            format, baseType, itemsTask: null, allItemsTask: null, thumbnailContent);
     }
+
+    // The editor's render services; without them, its fonts and decoders, else the ones the control inherits.
+    internal static SceneRenderServices GetRenderServices(Control control, object? editor)
+        => (editor as IServiceProvider)?.GetService<SceneRenderServices>()
+            ?? new SceneRenderServices(
+                (editor as IServiceProvider)?.GetService<Beutl.Media.FontManager>() ?? Beutl.Controls.ControlFonts.GetOrCreate(control),
+                GetDecoders(control, editor));
+
+    // The editor's decoders, else the ones the control's window passes down.
+    internal static DecoderRegistry? GetDecoders(Control control, object? editor)
+        => ExtensionGuard.FindService<DecoderRegistry>(editor) ?? Beutl.Controls.ControlDecoders.GetDecoders(control);
 
     public static async Task<object?> ShowTypeOrReferenceAsync(
         Control control,

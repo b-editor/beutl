@@ -28,6 +28,10 @@ internal static class TestShell
 
     public static Beutl.Media.FontManager FontManager => ((TestApp)Application.Current!).Fonts;
 
+    // What an editor registers for drawing: the shell's fonts, decoders and settings.
+    public static SceneRenderServices CreateRenderServices()
+        => new(FontManager, Decoders, Configuration.EditorConfig, Configuration.ProxyStoreConfig);
+
     public static NotificationCapture Notifications => ((TestApp)Application.Current!).Notifications;
 
     public static IExtensionContext ExtensionContext => ((TestApp)Application.Current!).ExtensionContext;

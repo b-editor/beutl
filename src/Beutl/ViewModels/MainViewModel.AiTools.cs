@@ -69,13 +69,13 @@ public partial class MainViewModel : IAiWorkspaceHost
     internal AiSubtitleDialogViewModel CreateAiSubtitleToolViewModel(EditViewModel? editViewModel)
     {
         _captionCatalog.RefreshObjectTemplates(CaptionCatalog.FindObjectTemplates(_objectTemplateService));
-        // The editor's fonts, so caption previews draw the project's bundled fonts.
-        var renderServices = new SceneRenderServices(
-            editViewModel?.GetService(typeof(Beutl.Media.FontManager)) as Beutl.Media.FontManager
-                ?? AppServices.GetRequiredService<Beutl.Media.FontManager>(),
-            AppServices.GetRequiredService<DecoderRegistry>(),
-            Configuration.EditorConfig,
-            Configuration.ProxyStoreConfig);
+        // The editor's, so caption previews draw the project's bundled fonts.
+        var renderServices = editViewModel?.GetService(typeof(SceneRenderServices)) as SceneRenderServices
+            ?? new SceneRenderServices(
+                AppServices.GetRequiredService<Beutl.Media.FontManager>(),
+                AppServices.GetRequiredService<DecoderRegistry>(),
+                Configuration.EditorConfig,
+                Configuration.ProxyStoreConfig);
         return HoldSessionWhileRunning(editViewModel, new AiSubtitleDialogViewModel(AppServices.GetRequiredService<INotificationService>(),
             renderServices,
             _beutlClients.GetResource<IAiEntitlementService>(),

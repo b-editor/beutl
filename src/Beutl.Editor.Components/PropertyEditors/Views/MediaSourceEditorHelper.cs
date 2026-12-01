@@ -1,7 +1,6 @@
 ﻿using Avalonia.Controls;
 using Avalonia.Platform.Storage;
 using Beutl.Configuration;
-using Beutl.Controls;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
@@ -10,7 +9,6 @@ using Beutl.Editor.Services;
 using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
 using Microsoft.Extensions.DependencyInjection;
-using ExtensionGuard = Beutl.Api.Services.ExtensionGuard;
 
 namespace Beutl.Editor.Components.PropertyEditors.Views;
 
@@ -20,7 +18,7 @@ internal static class MediaSourceEditorHelper
     public static void UpdateFileTypes(Control editor, StorageFileEditor fileEditor, TextBlock message, string fileTypeName,
         Func<IDecoderInfo, IEnumerable<string>> extensions)
     {
-        var decoders = ExtensionGuard.FindService<DecoderRegistry>(editor.DataContext) ?? ControlDecoders.GetDecoders(editor);
+        DecoderRegistry? decoders = CoreObjectPickerHelper.GetDecoders(editor, editor.DataContext);
         string[] fileExtensions = decoders?.FileExtensions.GetFilePatterns(extensions) ?? [];
         message.IsVisible = fileExtensions.Length == 0;
         message.Text = MessageStrings.NoSupportedExtensionsFound;
