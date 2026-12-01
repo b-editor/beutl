@@ -99,6 +99,7 @@ public sealed class ElementStructureService : IElementStructureService
         foreach (SoundGroup group in backward.Objects.OfType<SoundGroup>()) RestoreGroupTiming(group);
 
         ShiftLocalKeyFrames(backward, -forwardDuration);
+        SplitMarkers(target, backward, forwardDuration);
 
         backward.Uri = ElementFileNaming.GetUri(scene.Uri!, backward.Id.Value);
         target.ExitTransition.Value = null;
@@ -252,6 +253,27 @@ public sealed class ElementStructureService : IElementStructureService
         }
 
         return lockedIds;
+    }
+
+    // Each marker stays with the piece it lies in, so a note is not repeated in both. One at the cut goes to the back
+    // piece, which starts with the cut's frame; the back piece's markers count from the cut, as its keyframes do.
+    // The back piece is a copy of the front, so it holds the same markers in the same order.
+    private static void SplitMarkers(Element front, Element back, MediaTime cut)
+    {
+        for (int i = back.Markers.Count - 1; i >= 0; i--)
+        {
+            ElementMarker marker = back.Markers[i];
+            if (marker.Time.Value < cut)
+                back.Markers.RemoveAt(i);
+            else
+                marker.Time.Value -= cut;
+        }
+
+        for (int i = front.Markers.Count - 1; i >= 0; i--)
+        {
+            if (front.Markers[i].Time.Value >= cut)
+                front.Markers.RemoveAt(i);
+        }
     }
 
     private static bool ShiftLocalKeyFrames(object root, MediaTime delta)
