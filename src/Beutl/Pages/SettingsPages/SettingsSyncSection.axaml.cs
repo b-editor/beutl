@@ -97,6 +97,9 @@ public partial class SettingsSyncSection : UserControl
         }
     }
 
+    // Reached only when no button took the press: one that waits is disabled, and the press lands on the area behind it.
+    private void OnActionAreaPointerPressed(object? sender, PointerPressedEventArgs e) => e.Handled = true;
+
     private async void OnSyncNowClick(object? sender, RoutedEventArgs e)
     {
         if (ViewModel is { } viewModel)

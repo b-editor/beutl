@@ -803,6 +803,48 @@ public sealed class SettingsSyncSectionTests
         await CaptureAsync(host, "on-error-too-large");
     }
 
+    // A real request takes time and is answered on another thread. Until then the section says that it is syncing and
+    // its controls wait, and a press on a waiting button must not fall through to the header, which folds the details.
+    [AvaloniaTest]
+    public async Task Page_waits_while_a_sync_is_running()
+    {
+        SettingsSyncTestEnvironment environment = Launch("PC-1");
+        await environment.Service.EnableAsync(SettingsSyncEnableChoice.UseCloud);
+        await using PageHost host = await ShowPageAsync(environment);
+        var arrived = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        environment.BeforeRequest = () =>
+        {
+            arrived.TrySetResult();
+            return release.Task;
+        };
+        _time.Advance(TimeSpan.FromMinutes(10));
+        Button syncNow = host.Named("SyncNowButton");
+        Point onButton = HeadlessTestHelpers.Center(syncNow, host.Window);
+
+        Click(host, syncNow);
+        await WaitUntilAsync(() =>
+            arrived.Task.IsCompleted && host.StatusLine.Text == SettingsStrings.SettingsSync_Status_Syncing);
+        HeadlessTestHelpers.Render(3);
+        host.Window.MouseDown(onButton, MouseButton.Left);
+        host.Window.MouseUp(onButton, MouseButton.Left);
+        HeadlessTestHelpers.Render(3);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(host.Sync.IsBusy.Value, Is.True);
+            Assert.That(syncNow.IsEffectivelyEnabled, Is.False);
+            Assert.That(host.Section.GetVisualDescendants().OfType<CheckBox>().Select(box => box.IsEffectivelyEnabled), Is.All.False);
+            Assert.That(host.Item.IsExpanded, Is.True, "A press on a waiting button folded the details.");
+        }
+
+        await CaptureAsync(host, "on-syncing");
+
+        _ = Task.Run(release.SetResult);
+        await WaitUntilAsync(() => !host.Sync.IsBusy.Value && host.StatusLine.Text == LastSynced(_time.GetUtcNow()));
+        Assert.That(syncNow.IsEffectivelyEnabled, Is.True);
+    }
+
     [AvaloniaTest]
     public async Task Page_stopped_asks_to_turn_sync_on_again()
     {

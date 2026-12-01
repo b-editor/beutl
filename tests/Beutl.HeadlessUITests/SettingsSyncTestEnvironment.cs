@@ -1,5 +1,6 @@
 ﻿using System.Reactive.Subjects;
 using System.Runtime.InteropServices;
+using System.Text.Json.Nodes;
 using Avalonia.Threading;
 using Beutl.Api.Services;
 using Beutl.Api.Services.SettingsSync;
@@ -51,6 +52,10 @@ internal sealed class SettingsSyncTestEnvironment : IDisposable
     // The account the service syncs as.
     public BehaviorSubject<SettingsSyncAccount?> Accounts { get; } = new(null);
 
+    // Awaited before every request when set, to hold a request open. The request then goes on wherever the task
+    // completed, as a response does that arrives on another thread.
+    public Func<Task>? BeforeRequest { get; set; }
+
     // Whether the page is signed in. The app derives both from one signed-in user.
     public BehaviorSubject<bool> SignedIn { get; } = new(false);
 
@@ -64,7 +69,7 @@ internal sealed class SettingsSyncTestEnvironment : IDisposable
 
     public void SignIn()
     {
-        Accounts.OnNext(new SettingsSyncAccount(Account, Server.For(Account)));
+        Accounts.OnNext(new SettingsSyncAccount(Account, new HeldServer(Server.For(Account), this)));
         SignedIn.OnNext(true);
     }
 
@@ -89,6 +94,36 @@ internal sealed class SettingsSyncTestEnvironment : IDisposable
         {
             // The run's BEUTL_HOME is deleted with the assembly.
         }
+    }
+
+    private sealed class HeldServer(ISettingsSyncServer inner, SettingsSyncTestEnvironment owner) : ISettingsSyncServer
+    {
+        public async Task<IReadOnlyList<SettingsSyncDocumentInfo>> ListAsync(CancellationToken cancellationToken)
+        {
+            await HoldAsync().ConfigureAwait(false);
+            return await inner.ListAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        public async Task<SettingsSyncRemoteDocument?> GetAsync(string name, CancellationToken cancellationToken)
+        {
+            await HoldAsync().ConfigureAwait(false);
+            return await inner.GetAsync(name, cancellationToken).ConfigureAwait(false);
+        }
+
+        public async Task<long> PutAsync(
+            string name, long? baseRevision, JsonObject content, CancellationToken cancellationToken)
+        {
+            await HoldAsync().ConfigureAwait(false);
+            return await inner.PutAsync(name, baseRevision, content, cancellationToken).ConfigureAwait(false);
+        }
+
+        public async Task DeleteAllAsync(CancellationToken cancellationToken)
+        {
+            await HoldAsync().ConfigureAwait(false);
+            await inner.DeleteAllAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        private Task HoldAsync() => owner.BeforeRequest?.Invoke() ?? Task.CompletedTask;
     }
 
     private static Task RunOnUiThread(Action action)

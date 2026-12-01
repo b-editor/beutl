@@ -42,33 +42,39 @@
         </ctrls:OptionsDisplayItem.Header>
 
         <ctrls:OptionsDisplayItem.ActionButton>
-            <StackPanel IsEnabled="{Binding !IsBusy.Value}"
-                        Orientation="Horizontal"
-                        Spacing="4">
-                <Button x:Name="TurnOnButton"
-                        Click="OnTurnOnClick"
-                        Content="{x:Static lang:SettingsStrings.SettingsSync_TurnOn}"
-                        IsVisible="{Binding CanTurnOn.Value}" />
-                <Button x:Name="SyncNowButton"
-                        Click="OnSyncNowClick"
-                        Content="{x:Static lang:SettingsStrings.SettingsSync_SyncNow}"
-                        IsVisible="{Binding IsOn.Value}" />
-                <Button x:Name="MoreButton"
-                        AutomationProperties.Name="{x:Static lang:Strings.MoreActions}"
-                        IsVisible="{Binding CanTurnOff.Value}"
-                        Theme="{StaticResource TransparentButton}"
-                        ToolTip.Tip="{x:Static lang:Strings.MoreActions}">
-                    <icons:FluentIcon FontSize="20" Icon="MoreHorizontal" />
-                    <Button.Flyout>
-                        <ui:FAMenuFlyout Placement="BottomEdgeAlignedRight">
-                            <ui:FAMenuFlyoutItem Click="OnTurnOffClick" Text="{x:Static lang:SettingsStrings.SettingsSync_TurnOff}" />
-                            <ui:FAMenuFlyoutItem Click="OnDeleteCloudDataClick"
-                                                 IsVisible="{Binding IsOn.Value}"
-                                                 Text="{x:Static lang:SettingsStrings.SettingsSync_DeleteCloudData}" />
-                        </ui:FAMenuFlyout>
-                    </Button.Flyout>
-                </Button>
-            </StackPanel>
+            <!--
+                A press on a button that waits, and so is disabled, falls through to what is behind it. This border takes
+                it, so that it does not reach the header and fold the details.
+            -->
+            <Border Background="Transparent" PointerPressed="OnActionAreaPointerPressed">
+                <StackPanel IsEnabled="{Binding !IsBusy.Value}"
+                            Orientation="Horizontal"
+                            Spacing="4">
+                    <Button x:Name="TurnOnButton"
+                            Click="OnTurnOnClick"
+                            Content="{x:Static lang:SettingsStrings.SettingsSync_TurnOn}"
+                            IsVisible="{Binding CanTurnOn.Value}" />
+                    <Button x:Name="SyncNowButton"
+                            Click="OnSyncNowClick"
+                            Content="{x:Static lang:SettingsStrings.SettingsSync_SyncNow}"
+                            IsVisible="{Binding IsOn.Value}" />
+                    <Button x:Name="MoreButton"
+                            AutomationProperties.Name="{x:Static lang:Strings.MoreActions}"
+                            IsVisible="{Binding CanTurnOff.Value}"
+                            Theme="{StaticResource TransparentButton}"
+                            ToolTip.Tip="{x:Static lang:Strings.MoreActions}">
+                        <icons:FluentIcon FontSize="20" Icon="MoreHorizontal" />
+                        <Button.Flyout>
+                            <ui:FAMenuFlyout Placement="BottomEdgeAlignedRight">
+                                <ui:FAMenuFlyoutItem Click="OnTurnOffClick" Text="{x:Static lang:SettingsStrings.SettingsSync_TurnOff}" />
+                                <ui:FAMenuFlyoutItem Click="OnDeleteCloudDataClick"
+                                                     IsVisible="{Binding IsOn.Value}"
+                                                     Text="{x:Static lang:SettingsStrings.SettingsSync_DeleteCloudData}" />
+                            </ui:FAMenuFlyout>
+                        </Button.Flyout>
+                    </Button>
+                </StackPanel>
+            </Border>
         </ctrls:OptionsDisplayItem.ActionButton>
 
         <ctrls:OptionsDisplayItem.Content>
