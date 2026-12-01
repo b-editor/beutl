@@ -12,7 +12,7 @@ namespace Beutl.Editor.Components.VersionControlTab.ViewModels;
 
 internal sealed record ConnectRemoteContext(string ProjectName, bool HasOrigin, string CurrentUrl, bool Publish);
 
-internal sealed class ConnectRemoteDialogViewModel : IDisposable
+internal sealed class ConnectRemoteDialogViewModel : IOperationDialogViewModel, IDisposable
 {
     private readonly CompositeDisposable _disposables = [];
     private readonly CancellationTokenSource _lifetime;
@@ -77,7 +77,7 @@ internal sealed class ConnectRemoteDialogViewModel : IDisposable
 
     public void Cancel() => _lifetime.Cancel();
 
-    public async Task<bool> ConnectAsync()
+    public async Task<bool> RunAsync()
     {
         if (_disposed || !CanConnect.Value)
             return false;
