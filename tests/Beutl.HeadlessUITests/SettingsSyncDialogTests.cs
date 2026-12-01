@@ -1,0 +1,504 @@
+﻿using System.Reactive.Subjects;
+using System.Runtime.InteropServices;
+using System.Text.Json.Nodes;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless.NUnit;
+using Avalonia.LogicalTree;
+using Avalonia.Styling;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Beutl.Api.Services;
+using Beutl.Api.Services.SettingsSync;
+using Beutl.Configuration;
+using Beutl.Controls;
+using Beutl.Editor.Components.AiWorkspaceTab.Services;
+using Beutl.Language;
+using Beutl.Pages;
+using Beutl.Pages.SettingsPages;
+using Beutl.Testing.Headless;
+using Beutl.UnitTests.Api.SettingsSync;
+using Beutl.ViewModels;
+using Beutl.ViewModels.SettingsPages;
+using FluentAvalonia.UI.Controls;
+using FluentAvalonia.UI.Media.Animation;
+using Microsoft.Extensions.Time.Testing;
+
+namespace Beutl.HeadlessUITests;
+
+// The Settings dialog with settings sync on (#5089): the scope selector, the rows' badges and marks, and the mark's
+// flyout, driven with real clicks against the real service and the in-memory server.
+[TestFixture, NonParallelizable]
+public sealed class SettingsSyncDialogTests
+{
+    private const string Account = "user-1";
+    private const string Settings = SettingsSyncSettingsDocument.DocumentName;
+    private const string SeekKey = "Editor.SeekOnTimelineClick";
+    private const string SwapKey = "Editor.SwapTimelineScrollDirection";
+
+    // Every row of the Settings dialog that edits a synced setting, by page.
+    private static readonly (Type Page, string[] Keys)[] s_rows =
+    [
+        (typeof(ViewSettingsPage),
+        [
+            "View.Theme", "View.UICulture", "View.UseCustomAccentColor", "View.CustomAccentColor",
+            "View.UseNativeContextMenus",
+        ]),
+        (typeof(EditorSettingsPage),
+        [
+            "Editor.AutoAdjustSceneDuration", "Editor.SwapTimelineScrollDirection", "Editor.SeekOnTimelineClick",
+            "Editor.TimelineAutoScrollMode", "Editor.TimeDisplayFormat", "Editor.ClampResizeToOriginalLength",
+            "Editor.ShowTimelineThumbnailsByDefault", "Editor.TimelineLayerSize", "Editor.EnablePointerLockInProperty",
+            "Editor.AutoUnloadIdleProject", "Editor.IdleUnloadTimeoutMinutes",
+        ]),
+        (typeof(PreviewSettingsPage),
+        [
+            "Editor.PreviewSourceMode", "Editor.UseHdrPreview", "Editor.ToneMappingMode", "Editor.ToneMappingExposure",
+            "Editor.DisplayPeakLuminance", "Editor.IsPreviewGuideEnabled", "Editor.PreviewGuideKinds",
+            "Editor.PreviewGuideColor", "Editor.PreviewGuideOpacity", "Editor.PreviewGuideGridColumns",
+            "Editor.PreviewGuideGridRows", "Editor.PreviewGuideAspectRatios",
+        ]),
+        (typeof(PerformanceSettingsPage),
+        [
+            "Graphics.SelectedGpuName", "Editor.IsFrameCacheEnabled", "Editor.FrameCacheMaxSize", "Editor.FrameCacheScale",
+            "Editor.FrameCacheColorType", "Editor.IsNodeCacheEnabled", "Editor.NodeCacheMaxPixels",
+            "Editor.NodeCacheMinPixels", "ProxyStore.MaxTotalBytes", "ProxyStore.DefaultPreset",
+        ]),
+        (typeof(VersionControlSettingsPage),
+        [
+            "VersionControl.EnableForNewProjects", "VersionControl.AutoCommitOnSave", "VersionControl.AutoCommitOnClose",
+            "VersionControl.UseLfsWhenAvailable", "VersionControl.LargeMediaWarningThresholdMb",
+        ]),
+        (typeof(TerminalSettingsPage),
+            ["Terminal.ColorScheme", "Terminal.FontFamily", "Terminal.FontSize", "Terminal.ScrollbackLines"]),
+        (typeof(AiAgentSettingsPage),
+        [
+            "AiAgent.DefaultRuntimeProviderId", "AiAgent.DefaultPermissionMode", "AiAgent.DefaultModel",
+            "AiAgent.ComposerSendKey", "AiAgent.SteerOnSend", "AiAgent.EnableNotifications",
+            "AiAgent.EnableNotificationSound", "AiAgent.FollowLiveMcpEdits",
+        ]),
+        (typeof(ExtensionsSettingsPage), ["Update.ExtensionUpdates"]),
+        (typeof(InformationPage), ["Update.AutoDownload"]),
+    ];
+
+    private readonly List<IDisposable> _disposables = [];
+    private readonly List<string> _homes = [];
+    private FakeSettingsSyncServer _server = null!;
+
+    [SetUp]
+    public void SetUp() => _server = new FakeSettingsSyncServer();
+
+    [TearDown]
+    public void TearDown()
+    {
+        for (int i = _disposables.Count - 1; i >= 0; i--)
+            _disposables[i].Dispose();
+        _disposables.Clear();
+
+        foreach (string home in _homes)
+        {
+            if (Directory.Exists(home))
+                Directory.Delete(home, recursive: true);
+        }
+
+        _homes.Clear();
+    }
+
+    // A mistyped key shows nothing, so each page's keys are pinned here and checked against the settings' scopes.
+    [AvaloniaTest]
+    public void Every_row_key_names_a_synced_setting()
+    {
+        foreach ((Type pageType, string[] expected) in s_rows)
+        {
+            var page = (Control)Activator.CreateInstance(pageType)!;
+            string[] keys =
+            [
+                .. page.GetLogicalDescendants().OfType<OptionsDisplayItem>()
+                    .SelectMany(row => SettingsSyncRow.SplitKeys(SettingsSyncRow.GetKeys(row)))
+            ];
+            Assert.Multiple(() =>
+            {
+                Assert.That(keys, Is.EqualTo(expected), pageType.Name);
+                foreach (string key in keys)
+                {
+                    Assert.That(
+                        SettingsSyncScopes.All.TryGetValue(key, out SettingSyncScope scope) && scope != SettingSyncScope.NotSynced,
+                        Is.True, $"{key} on {pageType.Name} is not a synced setting.");
+                }
+            });
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task The_dialog_splits_joins_and_unifies_a_setting_in_the_issue_s_click_counts()
+    {
+        await TestReset.ResetShellAsync();
+        DialogEnvironment here = await LaunchTwoEnvironmentsAsync();
+        using SettingsDialogViewModel viewModel = CreateDialogViewModel(here);
+        SettingsDialog dialog = HeadlessAppWindow.Create(() => new SettingsDialog());
+        dialog.DataContext = viewModel;
+        dialog.Width = 1080;
+        dialog.Height = 800;
+        dialog.RequestedThemeVariant = ThemeVariant.Dark;
+        try
+        {
+            // The dialog opens on its Account page otherwise, which this test has no account for.
+            viewModel.GoToSettingsPage();
+            dialog.Show();
+            HeadlessTestHelpers.Render(3);
+            FANavigationView nav = dialog.FindControl<FANavigationView>("nav")!;
+            FAFrame frame = dialog.FindControl<FAFrame>("frame")!;
+            nav.PaneDisplayMode = FANavigationViewPaneDisplayMode.Left;
+            nav.IsPaneOpen = true;
+            await WaitForEntranceAsync(frame);
+            Control page = Navigate(frame, typeof(EditorSettingsPage), viewModel.Editor);
+
+            // The selector is above the page and below the strip the Windows title bar takes.
+            ComboBox scopeBox = dialog.FindControl<ComboBox>("scopeBox")!;
+            Point selector = scopeBox.TranslatePoint(default, dialog)!.Value;
+            Assert.Multiple(() =>
+            {
+                Assert.That(scopeBox.IsEffectivelyVisible, Is.True);
+                Assert.That(selector.Y + scopeBox.Bounds.Height, Is.LessThanOrEqualTo(page.TranslatePoint(default, dialog)!.Value.Y));
+                if (OperatingSystem.IsWindows())
+                    Assert.That(selector.Y, Is.GreaterThanOrEqualTo(dialog.TitleBar.Height));
+                Assert.That(((SettingsSyncScopeOption)scopeBox.SelectedItem!).Scope, Is.EqualTo(SettingsSyncEditScope.AllEnvironments));
+                Assert.That(here.Service.EditScope, Is.EqualTo(SettingsSyncEditScope.AllEnvironments));
+            });
+
+            // The other environment's own value marks its row; a per-environment row has the badge, and the mark too
+            // when the environments differ. A row whose values agree shows nothing.
+            Assert.Multiple(() =>
+            {
+                Assert.That(Part(Row(page, SwapKey), "Mark").IsEffectivelyVisible, Is.True);
+                Assert.That(Part(Row(page, SwapKey), "Badge").IsEffectivelyVisible, Is.False);
+                Assert.That(Part(Row(page, SeekKey), "Mark").IsEffectivelyVisible, Is.False);
+                Assert.That(Part(Row(page, SeekKey), "Badge").IsEffectivelyVisible, Is.False);
+                Assert.That(Part(Row(page, "Editor.AutoUnloadIdleProject"), "Badge").IsEffectivelyVisible, Is.True);
+                Assert.That(Part(Row(page, "Editor.AutoUnloadIdleProject"), "Mark").IsEffectivelyVisible, Is.True);
+                Assert.That(Part(Row(page, "Editor.IdleUnloadTimeoutMinutes"), "Badge").IsEffectivelyVisible, Is.True);
+                Assert.That(Part(Row(page, "Editor.IdleUnloadTimeoutMinutes"), "Mark").IsEffectivelyVisible, Is.False);
+            });
+            await CaptureAsync(dialog, "rows-with-mark");
+
+            // Split a setting on this environment: the selector, "This environment", the value.
+            int clicks = 0;
+            Rect seekRow = Row(page, SeekKey).Bounds;
+            Click(scopeBox);
+            Assert.That(scopeBox.IsDropDownOpen, Is.True);
+            await CaptureAsync(dialog, "scope-selector-open");
+            Click((Control)scopeBox.ContainerFromIndex(1)!);
+            Assert.That(here.Service.EditScope, Is.EqualTo(SettingsSyncEditScope.ThisEnvironment));
+            Click((Control)Row(page, SeekKey).ActionButton!);
+            Assert.Multiple(() =>
+            {
+                Assert.That(clicks, Is.EqualTo(3));
+                Assert.That(here.Configuration.EditorConfig.SeekOnTimelineClick.Value, Is.False);
+            });
+            await here.PushEditsAsync();
+            await HeadlessTestHelpers.WaitUntilAsync(() => Part(Row(page, SeekKey), "Mark").IsEffectivelyVisible);
+            HeadlessTestHelpers.Render(3);
+            Assert.That(Row(page, SeekKey).Bounds, Is.EqualTo(seekRow), "A mark that appears must not move its row.");
+            Assert.Multiple(() =>
+            {
+                Assert.That(CloudSlots(SeekKey)["default"]!.GetValue<bool>(), Is.True);
+                Assert.That(CloudOwnValue(SeekKey, here.Service.EnvironmentId)!.GetValue<bool>(), Is.False);
+            });
+
+            // Use the default again: the mark, the item.
+            clicks = 0;
+            Click(Part(Row(page, SeekKey), "Mark"));
+            ItemsControl list = Part<ItemsControl>(Row(page, SeekKey), "SectionList");
+            await WaitForFlyoutAsync(list);
+            await CaptureAsync(dialog, "mark-flyout");
+            Button useDefault = list.GetVisualDescendants().OfType<Button>().Single(button => button.Classes.Contains("use-default"));
+            Assert.That(useDefault.IsEffectivelyVisible, Is.True);
+            Click(useDefault);
+            Assert.That(clicks, Is.EqualTo(2));
+            await HeadlessTestHelpers.WaitUntilAsync(() => CloudOwnValue(SeekKey, here.Service.EnvironmentId) is null);
+            await HeadlessTestHelpers.WaitUntilAsync(() => !Part(Row(page, SeekKey), "Mark").IsEffectivelyVisible);
+            Assert.Multiple(() =>
+            {
+                Assert.That(here.Configuration.EditorConfig.SeekOnTimelineClick.Value, Is.True);
+                Assert.That(((ToggleSwitch)Row(page, SeekKey).ActionButton!).IsChecked, Is.True);
+                Assert.That(MarkFlyout(Row(page, SeekKey)).IsOpen, Is.False, "The flyout closes with its mark.");
+            });
+
+            // Set every environment to one value: the mark, the group's chevron, the item.
+            clicks = 0;
+            Click(Part(Row(page, SwapKey), "Mark"));
+            list = Part<ItemsControl>(Row(page, SwapKey), "SectionList");
+            await WaitForFlyoutAsync(list);
+            Button[] groups = [.. list.GetVisualDescendants().OfType<Button>().Where(button => button.Classes.Contains("group") && button.IsEffectivelyVisible)];
+            Assert.Multiple(() =>
+            {
+                Assert.That(groups.Select(group => ((SettingsSyncValueGroup)group.DataContext!).ValueText), Is.EqualTo(new[] { Strings.Off, Strings.On }));
+                Assert.That(list.GetVisualDescendants().OfType<Button>().Single(button => button.Classes.Contains("use-default")).IsEffectivelyVisible,
+                    Is.False, "This environment uses the default already.");
+            });
+            Click(groups[1]);
+            MenuItem setEvery = null!;
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+            {
+                HeadlessTestHelpers.Render();
+                setEvery = dialog.GetVisualDescendants().OfType<MenuItem>().FirstOrDefault(item => item.IsEffectivelyVisible)!;
+                return setEvery is not null;
+            });
+            Assert.That(setEvery.Header, Is.EqualTo(SettingsStrings.SettingsScope_SetEveryEnvironment));
+            await CaptureAsync(dialog, "mark-flyout-set-every");
+            Click(setEvery);
+            Assert.That(clicks, Is.EqualTo(3));
+            await HeadlessTestHelpers.WaitUntilAsync(() => !CloudSlots(SwapKey).ContainsKey("environments"));
+            await HeadlessTestHelpers.WaitUntilAsync(() => !Part(Row(page, SwapKey), "Mark").IsEffectivelyVisible);
+            Assert.Multiple(() =>
+            {
+                Assert.That(CloudSlots(SwapKey)["default"]!.GetValue<bool>(), Is.True);
+                Assert.That(here.Configuration.EditorConfig.SwapTimelineScrollDirection.Value, Is.True);
+                Assert.That(((ToggleSwitch)Row(page, SwapKey).ActionButton!).IsChecked, Is.True);
+            });
+
+            // A per-environment setting's flyout only shows who uses which value.
+            OptionsDisplayItem unload = Row(page, "Editor.AutoUnloadIdleProject");
+            page.GetVisualDescendants().OfType<ScrollViewer>().First().ScrollToEnd();
+            HeadlessTestHelpers.Render(3);
+            await CaptureAsync(dialog, "per-environment-rows");
+            Click(Part(unload, "Mark"));
+            list = Part<ItemsControl>(unload, "SectionList");
+            await WaitForFlyoutAsync(list);
+            Assert.That(list.GetVisualDescendants().OfType<Button>().Where(button => button.IsEffectivelyVisible), Is.Empty);
+            await CaptureAsync(dialog, "per-environment-flyout");
+            MarkFlyout(unload).Hide();
+            HeadlessTestHelpers.Render(3);
+
+            // The mark of a row that expands opens its flyout and leaves the row as it is.
+            page = Navigate(frame, typeof(ViewSettingsPage), viewModel.View);
+            OptionsDisplayItem accent = Row(page, "View.UseCustomAccentColor View.CustomAccentColor");
+            Assert.That(accent.Expands && !accent.IsExpanded, Is.True);
+            Click(Part(accent, "Mark"));
+            list = Part<ItemsControl>(accent, "SectionList");
+            await WaitForFlyoutAsync(list);
+            Assert.That(accent.IsExpanded, Is.False);
+            await CaptureAsync(dialog, "row-of-two-settings-flyout");
+            MarkFlyout(accent).Hide();
+
+            void Click(Control control)
+            {
+                clicks++;
+                HeadlessTestHelpers.Click(control, move: true, ticks: 3);
+            }
+        }
+        finally
+        {
+            dialog.Close();
+            HeadlessTestHelpers.Settle();
+        }
+
+        // The view model is disposed as the dialog's owner does, which puts the edit scope back.
+        viewModel.Dispose();
+        Assert.That(here.Service.EditScope, Is.EqualTo(SettingsSyncEditScope.Auto));
+    }
+
+    [AvaloniaTest]
+    public async Task Without_sync_the_dialog_has_no_selector_and_its_rows_show_nothing()
+    {
+        await TestReset.ResetShellAsync();
+        DialogEnvironment here = Launch("PC-1");
+        using SettingsDialogViewModel viewModel = CreateDialogViewModel(here);
+        SettingsDialog dialog = HeadlessAppWindow.Create(() => new SettingsDialog());
+        dialog.DataContext = viewModel;
+        dialog.Width = 1080;
+        dialog.Height = 800;
+        try
+        {
+            viewModel.GoToSettingsPage();
+            dialog.Show();
+            HeadlessTestHelpers.Render(3);
+            Control page = Navigate(dialog.FindControl<FAFrame>("frame")!, typeof(EditorSettingsPage), viewModel.Editor);
+            ComboBox scopeBox = dialog.FindControl<ComboBox>("scopeBox")!;
+            Assert.Multiple(() =>
+            {
+                Assert.That(scopeBox.IsEffectivelyVisible, Is.False);
+                Assert.That(here.Service.EditScope, Is.EqualTo(SettingsSyncEditScope.Auto));
+                Assert.That(page.GetVisualDescendants().OfType<SettingsSyncRowIndicator>().Where(indicator => indicator.IsVisible), Is.Empty);
+            });
+
+            // Turning sync on from the dialog shows the selector and the badges at once.
+            await here.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+            {
+                HeadlessTestHelpers.Render();
+                return scopeBox.IsEffectivelyVisible;
+            });
+            Assert.Multiple(() =>
+            {
+                Assert.That(here.Service.EditScope, Is.EqualTo(SettingsSyncEditScope.AllEnvironments));
+                Assert.That(Part(Row(page, "Editor.AutoUnloadIdleProject"), "Badge").IsEffectivelyVisible, Is.True);
+            });
+        }
+        finally
+        {
+            dialog.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    // The first page enters on real time, and a navigation that cuts its entrance short leaves the next page offset.
+    private static Task WaitForEntranceAsync(FAFrame frame)
+        => HeadlessTestHelpers.WaitUntilAsync(() =>
+        {
+            HeadlessTestHelpers.Render();
+            return frame.Content is Control page && page.TranslatePoint(default, frame) is { } origin
+                   && Math.Abs(origin.X) < 0.01 && Math.Abs(origin.Y) < 0.01;
+        });
+
+    private static Control Navigate(FAFrame frame, Type pageType, object context)
+    {
+        frame.Navigate(pageType, context, new FASuppressNavigationTransitionInfo());
+        HeadlessTestHelpers.Render(3);
+        return (Control)frame.Content!;
+    }
+
+    private static OptionsDisplayItem Row(Control page, string keys)
+        => page.GetVisualDescendants().OfType<OptionsDisplayItem>().Single(row => SettingsSyncRow.GetKeys(row) == keys);
+
+    private static Control Part(OptionsDisplayItem row, string name) => Part<Control>(row, name);
+
+    private static T Part<T>(OptionsDisplayItem row, string name)
+        where T : Control
+        => ((SettingsSyncRowIndicator)row.HeaderAccessory!).FindControl<T>(name)!;
+
+    private static Avalonia.Controls.Primitives.FlyoutBase MarkFlyout(OptionsDisplayItem row) => ((Button)Part(row, "Mark")).Flyout!;
+
+    // Until the open flyout has drawn its groups.
+    private static Task WaitForFlyoutAsync(ItemsControl list)
+        => HeadlessTestHelpers.WaitUntilAsync(() =>
+        {
+            HeadlessTestHelpers.Render();
+            return TopLevel.GetTopLevel(list) is not null && list.GetVisualDescendants().OfType<TextBlock>().Any();
+        });
+
+    // Popups fade in on real time, so a capture waits for them rather than ticking frames.
+    private static async Task CaptureAsync(SettingsDialog dialog, string name)
+    {
+        if (!HeadlessCapture.IsRequested)
+            return;
+
+        await Task.Delay(500);
+        HeadlessTestHelpers.Render(5);
+        HeadlessCapture.SaveIfRequested(dialog, "settings-sync", name);
+    }
+
+    // This environment with a second one on macOS. The second has its own value of the scroll direction, of the
+    // accent color and, per environment, of unloading idle projects.
+    private async Task<DialogEnvironment> LaunchTwoEnvironmentsAsync()
+    {
+        DialogEnvironment here = Launch("PC-1");
+        await here.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
+
+        string home = NewHome();
+        var other = new SettingsSyncTestProcess(_server, home, "MacBook Air", OSPlatform.OSX);
+        _disposables.Add(other);
+        other.SignIn(Account);
+        other.Configuration.EditorConfig.AutoUnloadIdleProject.Value = false;
+        await other.Service.EnableAsync(SettingsSyncEnableChoice.UseCloud);
+        other.Service.EditScope = SettingsSyncEditScope.ThisEnvironment;
+        other.Configuration.EditorConfig.SwapTimelineScrollDirection.Value = true;
+        other.Configuration.ViewConfig.UseCustomAccentColor.Value = true;
+        other.Service.EditScope = SettingsSyncEditScope.Auto;
+        await other.SyncAsync();
+        await here.Service.SyncNowAsync();
+        return here;
+    }
+
+    private DialogEnvironment Launch(string machineName)
+    {
+        var environment = new DialogEnvironment(_server, NewHome(), machineName);
+        _disposables.Add(environment);
+        environment.Accounts.OnNext(new SettingsSyncAccount(Account, _server.For(Account)));
+        return environment;
+    }
+
+    private string NewHome()
+    {
+        string home = Path.Combine(Path.GetTempPath(), "beutl-settings-dialog-" + Guid.NewGuid().ToString("N"));
+        _homes.Add(home);
+        return home;
+    }
+
+    // The dialog on the environment's own configuration and service, and the shell's other services.
+    private static SettingsDialogViewModel CreateDialogViewModel(DialogEnvironment environment)
+    {
+        MainViewModel main = TestShell.MainViewModel;
+        return new SettingsDialogViewModel(
+            new DialogServices(main.AppServices, environment.Service, environment.Configuration),
+            main._beutlClients,
+            TestShell.Extensions,
+            new AiPlanCoordinator(
+                main._beutlClients.GetResource<IAiEntitlementService>(), environment.Configuration.ViewConfig, _ => { }, () => "en"));
+    }
+
+    private JsonObject CloudSlots(string key) => _server.Read(Account, Settings)!["values"]![key]!.AsObject();
+
+    private JsonNode? CloudOwnValue(string key, string environmentId)
+        => _server.Read(Account, Settings)!["values"]![key]?["environments"]?[environmentId];
+
+    private sealed class DialogServices(
+        IServiceProvider shell, SettingsSyncService service, GlobalConfiguration configuration) : IServiceProvider
+    {
+        public object? GetService(Type serviceType)
+            => serviceType == typeof(SettingsSyncService) ? service
+                : serviceType == typeof(GlobalConfiguration) ? configuration
+                : shell.GetService(serviceType);
+    }
+
+    // An environment whose configuration the dialog's pages bind to: its own GlobalConfiguration on its own home, and a
+    // service that applies on the UI thread as the app's does. Time is a fake clock, so an edit is pushed when the test
+    // opens the window.
+    private sealed class DialogEnvironment : IDisposable
+    {
+        public DialogEnvironment(FakeSettingsSyncServer server, string home, string machineName)
+        {
+            Directory.CreateDirectory(home);
+            Configuration.Save(Path.Combine(home, "settings.json"));
+            Service = new SettingsSyncService(
+                new SettingsSyncLocalStore(home, SettingsSyncTestProcess.ServerKey),
+                Configuration,
+                null,
+                Accounts,
+                action => Dispatcher.UIThread.CheckAccess()
+                    ? Run(action)
+                    : Dispatcher.UIThread.InvokeAsync(action).GetTask(),
+                Time,
+                SettingsSyncEnvironmentIdentity.Create(machineName, OSPlatform.Windows.ToString(), home),
+                "1.0.0-test");
+            Service.Start();
+        }
+
+        public GlobalConfiguration Configuration { get; } = new();
+
+        public BehaviorSubject<SettingsSyncAccount?> Accounts { get; } = new(null);
+
+        public FakeTimeProvider Time { get; } = new(new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero));
+
+        public SettingsSyncService Service { get; }
+
+        // Opens the window that follows an edit and waits for the cycle it starts.
+        public async Task PushEditsAsync()
+        {
+            Time.Advance(SettingsSyncService.DebounceDelay);
+            await Service.LastTriggeredSync;
+        }
+
+        public void Dispose()
+        {
+            Service.Dispose();
+            Accounts.Dispose();
+        }
+
+        private static Task Run(Action action)
+        {
+            action();
+            return Task.CompletedTask;
+        }
+    }
+}

@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ctrls="using:Beutl.Controls"
              xmlns:lang="using:Beutl.Language"
+             xmlns:local="using:Beutl.Pages.SettingsPages"
              xmlns:guides="using:Beutl.Editor.Components.PreviewSettingsTab.ViewModels"
              xmlns:pe="using:Beutl.Controls.PropertyEditors"
              xmlns:vm="using:Beutl.ViewModels.SettingsPages"
@@ -17,7 +18,7 @@
             <StackPanel Margin="10,16,10,0" Spacing="4">
                 <Border Classes="options-group">
                     <ctrls:OptionsGroupPanel>
-                        <ctrls:OptionsDisplayItem Header="{x:Static lang:Strings.PreviewSource}">
+                        <ctrls:OptionsDisplayItem Header="{x:Static lang:Strings.PreviewSource}" local:SettingsSyncRow.Keys="Editor.PreviewSourceMode">
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <ComboBox MinWidth="250" SelectedIndex="{CompiledBinding PreviewSourceMode.Value}">
                                     <ComboBoxItem Content="{x:Static lang:Strings.PreviewSourcePreferProxy}" />
@@ -34,7 +35,7 @@
 
                 <Border Classes="options-group">
                     <ctrls:OptionsGroupPanel>
-                        <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.UseHdrPreview_Description}" Header="{x:Static lang:SettingsStrings.UseHdrPreview}">
+                        <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.UseHdrPreview_Description}" Header="{x:Static lang:SettingsStrings.UseHdrPreview}" local:SettingsSyncRow.Keys="Editor.UseHdrPreview">
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <ToggleSwitch Classes="left"
                                               IsChecked="{CompiledBinding UseHdrPreview.Value}"
@@ -42,7 +43,7 @@
                             </ctrls:OptionsDisplayItem.ActionButton>
                         </ctrls:OptionsDisplayItem>
 
-                        <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.ToneMappingMode_Description}" Header="{x:Static lang:SettingsStrings.ToneMappingMode}">
+                        <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.ToneMappingMode_Description}" Header="{x:Static lang:SettingsStrings.ToneMappingMode}" local:SettingsSyncRow.Keys="Editor.ToneMappingMode">
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <!-- In the order of EditorConfig.SetToneMappingModeFromIndex. -->
                                 <ComboBox MinWidth="250" SelectedIndex="{CompiledBinding ToneMappingMode.Value}">
@@ -56,7 +57,7 @@
                             </ctrls:OptionsDisplayItem.ActionButton>
                         </ctrls:OptionsDisplayItem>
 
-                        <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.ToneMappingExposure_Description}" Header="{x:Static lang:SettingsStrings.ToneMappingExposure}">
+                        <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.ToneMappingExposure_Description}" Header="{x:Static lang:SettingsStrings.ToneMappingExposure}" local:SettingsSyncRow.Keys="Editor.ToneMappingExposure">
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <Slider MinWidth="200"
@@ -74,7 +75,8 @@
 
                         <ctrls:OptionsDisplayItem Description="{CompiledBinding DisplayPeakLuminanceDescription.Value}"
                                                   Header="{x:Static lang:SettingsStrings.DisplayPeakLuminance}"
-                                                  IsVisible="{CompiledBinding IsDisplayPeakLuminanceSupported}">
+                                                  IsVisible="{CompiledBinding IsDisplayPeakLuminanceSupported}"
+                                                  local:SettingsSyncRow.Keys="Editor.DisplayPeakLuminance">
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <NumericUpDown MinWidth="250"
                                                VerticalAlignment="Center"
@@ -95,7 +97,7 @@
                 <!--  The preview settings tab edits the same settings.  -->
                 <Border Classes="options-group">
                     <ctrls:OptionsGroupPanel>
-                        <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.ShowPreviewGuides_Description}" Header="{x:Static lang:SettingsStrings.ShowPreviewGuides}">
+                        <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.ShowPreviewGuides_Description}" Header="{x:Static lang:SettingsStrings.ShowPreviewGuides}" local:SettingsSyncRow.Keys="Editor.IsPreviewGuideEnabled">
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <ToggleSwitch Classes="left"
                                               IsChecked="{CompiledBinding PreviewGuides.IsEnabled.Value}"
@@ -105,7 +107,8 @@
 
                         <ctrls:OptionsDisplayItem Expands="True"
                                                   Header="{x:Static lang:SettingsStrings.PreviewGuideKinds}"
-                                                  IsEnabled="{CompiledBinding PreviewGuides.IsEnabled.Value}">
+                                                  IsEnabled="{CompiledBinding PreviewGuides.IsEnabled.Value}"
+                                                  local:SettingsSyncRow.Keys="Editor.PreviewGuideKinds">
                             <ctrls:OptionsDisplayItem.Content>
                                 <ItemsControl Margin="40,4" ItemsSource="{CompiledBinding PreviewGuides.Kinds}">
                                     <ItemsControl.ItemsPanel>
@@ -125,14 +128,14 @@
                             </ctrls:OptionsDisplayItem.Content>
                         </ctrls:OptionsDisplayItem>
 
-                        <ctrls:OptionsDisplayItem Header="{x:Static lang:Strings.PreviewGuide_Color}" IsEnabled="{CompiledBinding PreviewGuides.IsEnabled.Value}">
+                        <ctrls:OptionsDisplayItem Header="{x:Static lang:Strings.PreviewGuide_Color}" IsEnabled="{CompiledBinding PreviewGuides.IsEnabled.Value}" local:SettingsSyncRow.Keys="Editor.PreviewGuideColor">
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <pe:SimpleColorPickerButton IsAlphaEnabled="False"
                                                             Color="{CompiledBinding PreviewGuides.Color.Value, Mode=TwoWay}" />
                             </ctrls:OptionsDisplayItem.ActionButton>
                         </ctrls:OptionsDisplayItem>
 
-                        <ctrls:OptionsDisplayItem Header="{x:Static lang:Strings.PreviewGuide_Opacity}" IsEnabled="{CompiledBinding PreviewGuides.IsEnabled.Value}">
+                        <ctrls:OptionsDisplayItem Header="{x:Static lang:Strings.PreviewGuide_Opacity}" IsEnabled="{CompiledBinding PreviewGuides.IsEnabled.Value}" local:SettingsSyncRow.Keys="Editor.PreviewGuideOpacity">
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <Slider MinWidth="200"
@@ -148,7 +151,7 @@
                             </ctrls:OptionsDisplayItem.ActionButton>
                         </ctrls:OptionsDisplayItem>
 
-                        <ctrls:OptionsDisplayItem Header="{x:Static lang:Strings.PreviewGuide_GridColumns}">
+                        <ctrls:OptionsDisplayItem Header="{x:Static lang:Strings.PreviewGuide_GridColumns}" local:SettingsSyncRow.Keys="Editor.PreviewGuideGridColumns">
                             <ctrls:OptionsDisplayItem.IsEnabled>
                                 <MultiBinding Converter="{x:Static BoolConverters.And}">
                                     <Binding Path="PreviewGuides.IsEnabled.Value" />
@@ -164,7 +167,7 @@
                             </ctrls:OptionsDisplayItem.ActionButton>
                         </ctrls:OptionsDisplayItem>
 
-                        <ctrls:OptionsDisplayItem Header="{x:Static lang:Strings.PreviewGuide_GridRows}">
+                        <ctrls:OptionsDisplayItem Header="{x:Static lang:Strings.PreviewGuide_GridRows}" local:SettingsSyncRow.Keys="Editor.PreviewGuideGridRows">
                             <ctrls:OptionsDisplayItem.IsEnabled>
                                 <MultiBinding Converter="{x:Static BoolConverters.And}">
                                     <Binding Path="PreviewGuides.IsEnabled.Value" />
@@ -180,7 +183,7 @@
                             </ctrls:OptionsDisplayItem.ActionButton>
                         </ctrls:OptionsDisplayItem>
 
-                        <ctrls:OptionsDisplayItem Description="{x:Static lang:Strings.PreviewGuide_AspectRatios_Tip}" Header="{x:Static lang:Strings.PreviewGuide_AspectRatios}">
+                        <ctrls:OptionsDisplayItem Description="{x:Static lang:Strings.PreviewGuide_AspectRatios_Tip}" Header="{x:Static lang:Strings.PreviewGuide_AspectRatios}" local:SettingsSyncRow.Keys="Editor.PreviewGuideAspectRatios">
                             <ctrls:OptionsDisplayItem.IsEnabled>
                                 <MultiBinding Converter="{x:Static BoolConverters.And}">
                                     <Binding Path="PreviewGuides.IsEnabled.Value" />

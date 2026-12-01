@@ -5,6 +5,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:icons="using:FluentIcons.Avalonia.Fluent"
              xmlns:lang="using:Beutl.Language"
+             xmlns:local="using:Beutl.Pages.SettingsPages"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:ui="using:FluentAvalonia.UI.Controls"
              xmlns:viewModel="using:Beutl.ViewModels.SettingsPages"
@@ -59,7 +60,8 @@
                 <ctrls:OptionsGroupPanel>
                     <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.AutoDownloadUpdates_Description}"
                                               Header="{x:Static lang:SettingsStrings.AutoDownloadUpdates}"
-                                              IsVisible="{Binding CanDownloadUpdatesAutomatically}">
+                                              IsVisible="{Binding CanDownloadUpdatesAutomatically}"
+                                              local:SettingsSyncRow.Keys="Update.AutoDownload">
                         <ctrls:OptionsDisplayItem.Icon>
                             <icons:FluentIcon Icon="ArrowDownload" />
                         </ctrls:OptionsDisplayItem.Icon>

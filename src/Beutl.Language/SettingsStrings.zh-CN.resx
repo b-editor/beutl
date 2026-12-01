@@ -349,6 +349,42 @@
     <value>大</value>
     <comment />
   </data>
+  <data name="SettingsScope_ApplyChangesTo" xml:space="preserve">
+    <value>将更改应用于 {0}</value>
+  </data>
+  <data name="SettingsScope_AllEnvironments" xml:space="preserve">
+    <value>所有环境</value>
+  </data>
+  <data name="SettingsScope_ThisEnvironment" xml:space="preserve">
+    <value>此环境（{0}）</value>
+  </data>
+  <data name="SettingsScope_PerEnvironment" xml:space="preserve">
+    <value>按环境</value>
+  </data>
+  <data name="SettingsScope_PerEnvironment_Tip" xml:space="preserve">
+    <value>每个环境各自保存此设置的值。在此所做的更改只应用于此环境。</value>
+  </data>
+  <data name="SettingsScope_Differs" xml:space="preserve">
+    <value>各环境的值不同</value>
+  </data>
+  <data name="SettingsScope_Default" xml:space="preserve">
+    <value>默认</value>
+  </data>
+  <data name="SettingsScope_Environment" xml:space="preserve">
+    <value>环境</value>
+  </data>
+  <data name="SettingsScope_ThisEnvironmentMark" xml:space="preserve">
+    <value>{0}（此环境）</value>
+  </data>
+  <data name="SettingsScope_UseDefault" xml:space="preserve">
+    <value>在此环境使用默认值</value>
+  </data>
+  <data name="SettingsScope_SetEveryEnvironment" xml:space="preserve">
+    <value>将所有环境设为此值</value>
+  </data>
+  <data name="SettingsScope_NotSet" xml:space="preserve">
+    <value>未设置</value>
+  </data>
   <data name="Performance" xml:space="preserve">
     <value>性能</value>
   </data>

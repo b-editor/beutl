@@ -6,6 +6,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:icons="using:FluentIcons.Avalonia.Fluent"
              xmlns:lang="using:Beutl.Language"
+             xmlns:local="using:Beutl.Pages.SettingsPages"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:pe="using:Beutl.Controls.PropertyEditors"
              xmlns:ui="using:FluentAvalonia.UI.Controls"
@@ -29,7 +30,8 @@
                 <Border Classes="options-group">
                     <ctrls:OptionsGroupPanel>
                         <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.ExtensionUpdates_Description}"
-                                                  Header="{x:Static lang:SettingsStrings.ExtensionUpdates}">
+                                                  Header="{x:Static lang:SettingsStrings.ExtensionUpdates}"
+                                                  local:SettingsSyncRow.Keys="Update.ExtensionUpdates">
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <ComboBox AutomationProperties.Name="{x:Static lang:SettingsStrings.ExtensionUpdates}"
                                           SelectedValue="{Binding ExtensionUpdates.Value, Mode=TwoWay}"

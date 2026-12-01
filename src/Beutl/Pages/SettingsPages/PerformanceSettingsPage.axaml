@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ctrls="using:Beutl.Controls"
              xmlns:lang="using:Beutl.Language"
+             xmlns:local="using:Beutl.Pages.SettingsPages"
              xmlns:conv="using:Beutl.Converters"
              xmlns:proxy="using:Beutl.Media.Proxy"
              xmlns:ui="using:FluentAvalonia.UI.Controls"
@@ -20,7 +21,7 @@
 
                 <Border Classes="options-group">
                     <ctrls:OptionsGroupPanel>
-                        <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.SelectedGpu_Description}" Header="{x:Static lang:SettingsStrings.SelectedGpu}">
+                        <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.SelectedGpu_Description}" Header="{x:Static lang:SettingsStrings.SelectedGpu}" local:SettingsSyncRow.Keys="Graphics.SelectedGpuName">
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <ComboBox MinWidth="250"
                                           ItemsSource="{CompiledBinding AvailableGpus}"
@@ -42,7 +43,7 @@
 
                 <Border Classes="options-group">
                     <ctrls:OptionsGroupPanel>
-                        <ctrls:OptionsDisplayItem Header="{x:Static lang:SettingsStrings.EnableFrameCache}">
+                        <ctrls:OptionsDisplayItem Header="{x:Static lang:SettingsStrings.EnableFrameCache}" local:SettingsSyncRow.Keys="Editor.IsFrameCacheEnabled">
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <ToggleSwitch Classes="left"
                                               IsChecked="{CompiledBinding IsFrameCacheEnabled.Value}"
@@ -52,7 +53,8 @@
 
                         <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.FrameCacheMaxSize_Description}"
                                                   Header="{x:Static lang:SettingsStrings.FrameCacheMaxSize}"
-                                                  IsEnabled="{CompiledBinding IsFrameCacheEnabled.Value}">
+                                                  IsEnabled="{CompiledBinding IsFrameCacheEnabled.Value}"
+                                                  local:SettingsSyncRow.Keys="Editor.FrameCacheMaxSize">
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <TextBox MinWidth="250" Text="{Binding FrameCacheMaxSize.Value}">
                                     <TextBox.InnerRightContent>
@@ -64,7 +66,7 @@
                             </ctrls:OptionsDisplayItem.ActionButton>
                         </ctrls:OptionsDisplayItem>
 
-                        <ctrls:OptionsDisplayItem Header="{x:Static lang:SettingsStrings.FrameCacheScale}" IsEnabled="{CompiledBinding IsFrameCacheEnabled.Value}">
+                        <ctrls:OptionsDisplayItem Header="{x:Static lang:SettingsStrings.FrameCacheScale}" IsEnabled="{CompiledBinding IsFrameCacheEnabled.Value}" local:SettingsSyncRow.Keys="Editor.FrameCacheScale">
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <ComboBox MinWidth="250" SelectedIndex="{CompiledBinding FrameCacheScale.Value}">
                                     <ComboBoxItem Content="{x:Static lang:SettingsStrings.FrameCacheScale_Original}" />
@@ -75,7 +77,7 @@
                             </ctrls:OptionsDisplayItem.ActionButton>
                         </ctrls:OptionsDisplayItem>
 
-                        <ctrls:OptionsDisplayItem Header="{x:Static lang:SettingsStrings.FrameCacheColorType}" IsEnabled="{CompiledBinding IsFrameCacheEnabled.Value}">
+                        <ctrls:OptionsDisplayItem Header="{x:Static lang:SettingsStrings.FrameCacheColorType}" IsEnabled="{CompiledBinding IsFrameCacheEnabled.Value}" local:SettingsSyncRow.Keys="Editor.FrameCacheColorType">
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <ComboBox MinWidth="250" SelectedIndex="{CompiledBinding FrameCacheColorType.Value}">
                                     <ComboBoxItem Content="RGBA" />
@@ -92,7 +94,7 @@
 
                 <Border Classes="options-group">
                     <ctrls:OptionsGroupPanel>
-                        <ctrls:OptionsDisplayItem Header="{x:Static lang:SettingsStrings.EnableNodeCache}">
+                        <ctrls:OptionsDisplayItem Header="{x:Static lang:SettingsStrings.EnableNodeCache}" local:SettingsSyncRow.Keys="Editor.IsNodeCacheEnabled">
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <ToggleSwitch Classes="left"
                                               IsChecked="{CompiledBinding IsNodeCacheEnabled.Value}"
@@ -105,7 +107,7 @@
                                     Message="{x:Static lang:SettingsStrings.NodeCacheWarning}"
                                     Severity="Warning" />
 
-                        <ctrls:OptionsDisplayItem Header="{x:Static lang:SettingsStrings.NodeCacheMaxPixels}" IsEnabled="{CompiledBinding IsNodeCacheEnabled.Value}">
+                        <ctrls:OptionsDisplayItem Header="{x:Static lang:SettingsStrings.NodeCacheMaxPixels}" IsEnabled="{CompiledBinding IsNodeCacheEnabled.Value}" local:SettingsSyncRow.Keys="Editor.NodeCacheMaxPixels">
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <NumericUpDown MinWidth="250"
                                                FormatString="F0"
@@ -114,7 +116,7 @@
                             </ctrls:OptionsDisplayItem.ActionButton>
                         </ctrls:OptionsDisplayItem>
 
-                        <ctrls:OptionsDisplayItem Header="{x:Static lang:SettingsStrings.NodeCacheMinPixels}" IsEnabled="{CompiledBinding IsNodeCacheEnabled.Value}">
+                        <ctrls:OptionsDisplayItem Header="{x:Static lang:SettingsStrings.NodeCacheMinPixels}" IsEnabled="{CompiledBinding IsNodeCacheEnabled.Value}" local:SettingsSyncRow.Keys="Editor.NodeCacheMinPixels">
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <NumericUpDown MinWidth="250"
                                                FormatString="F0"
@@ -142,7 +144,8 @@
                         </ctrls:OptionsDisplayItem>
 
                         <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.ProxyStoreMaxTotalGiB_Description}"
-                                                  Header="{x:Static lang:SettingsStrings.ProxyStoreMaxTotalGiB}">
+                                                  Header="{x:Static lang:SettingsStrings.ProxyStoreMaxTotalGiB}"
+                                                  local:SettingsSyncRow.Keys="ProxyStore.MaxTotalBytes">
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <TextBox MinWidth="250"
                                          VerticalAlignment="Center"
@@ -157,7 +160,8 @@
                         </ctrls:OptionsDisplayItem>
 
                         <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.ProxyDefaultPreset_Description}"
-                                                  Header="{x:Static lang:SettingsStrings.ProxyDefaultPreset}">
+                                                  Header="{x:Static lang:SettingsStrings.ProxyDefaultPreset}"
+                                                  local:SettingsSyncRow.Keys="ProxyStore.DefaultPreset">
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <ComboBox MinWidth="250"
                                           ItemsSource="{CompiledBinding ProxyPresetOptions}"

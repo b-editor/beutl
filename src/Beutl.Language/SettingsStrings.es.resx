@@ -349,6 +349,42 @@
     <value>Grande</value>
     <comment />
   </data>
+  <data name="SettingsScope_ApplyChangesTo" xml:space="preserve">
+    <value>Aplicar los cambios a {0}</value>
+  </data>
+  <data name="SettingsScope_AllEnvironments" xml:space="preserve">
+    <value>Todos los entornos</value>
+  </data>
+  <data name="SettingsScope_ThisEnvironment" xml:space="preserve">
+    <value>Este entorno ({0})</value>
+  </data>
+  <data name="SettingsScope_PerEnvironment" xml:space="preserve">
+    <value>Por entorno</value>
+  </data>
+  <data name="SettingsScope_PerEnvironment_Tip" xml:space="preserve">
+    <value>Cada entorno conserva su propio valor de este ajuste. Un cambio aquí solo se aplica a este entorno.</value>
+  </data>
+  <data name="SettingsScope_Differs" xml:space="preserve">
+    <value>Difiere entre entornos</value>
+  </data>
+  <data name="SettingsScope_Default" xml:space="preserve">
+    <value>Predeterminado</value>
+  </data>
+  <data name="SettingsScope_Environment" xml:space="preserve">
+    <value>Entorno</value>
+  </data>
+  <data name="SettingsScope_ThisEnvironmentMark" xml:space="preserve">
+    <value>{0} (este entorno)</value>
+  </data>
+  <data name="SettingsScope_UseDefault" xml:space="preserve">
+    <value>Usar el valor predeterminado en este entorno</value>
+  </data>
+  <data name="SettingsScope_SetEveryEnvironment" xml:space="preserve">
+    <value>Establecer este valor en todos los entornos</value>
+  </data>
+  <data name="SettingsScope_NotSet" xml:space="preserve">
+    <value>Sin definir</value>
+  </data>
   <data name="Performance" xml:space="preserve">
     <value>Rendimiento</value>
   </data>

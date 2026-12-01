@@ -7,6 +7,7 @@
              xmlns:glob="using:System.Globalization"
              xmlns:icons="using:FluentIcons.Avalonia.Fluent"
              xmlns:lang="using:Beutl.Language"
+             xmlns:local="using:Beutl.Pages.SettingsPages"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:pe="using:Beutl.Controls.PropertyEditors"
              xmlns:vm="using:Beutl.ViewModels.SettingsPages"
@@ -30,7 +31,8 @@
                     <ctrls:OptionsGroupPanel>
                         <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.Theme_Tip}"
                                                   Header="{x:Static lang:SettingsStrings.Theme}"
-                                                  Icon="DarkTheme">
+                                                  Icon="DarkTheme"
+                                                  local:SettingsSyncRow.Keys="View.Theme">
 
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <ComboBox MinWidth="250"
@@ -45,7 +47,7 @@
                             </ctrls:OptionsDisplayItem.ActionButton>
                         </ctrls:OptionsDisplayItem>
 
-                        <ctrls:OptionsDisplayItem Header="{x:Static lang:SettingsStrings.Language}">
+                        <ctrls:OptionsDisplayItem Header="{x:Static lang:SettingsStrings.Language}" local:SettingsSyncRow.Keys="View.UICulture">
                             <ctrls:OptionsDisplayItem.Icon>
                                 <icons:FluentIcon Icon="LocalLanguage" />
                             </ctrls:OptionsDisplayItem.Icon>
@@ -63,7 +65,7 @@
                             </ctrls:OptionsDisplayItem.ActionButton>
                         </ctrls:OptionsDisplayItem>
 
-                        <ctrls:OptionsDisplayItem Expands="True" Header="{x:Static lang:SettingsStrings.AccentColor}">
+                        <ctrls:OptionsDisplayItem Expands="True" Header="{x:Static lang:SettingsStrings.AccentColor}" local:SettingsSyncRow.Keys="View.UseCustomAccentColor View.CustomAccentColor">
                             <ctrls:OptionsDisplayItem.Icon>
                                 <icons:FluentIcon Icon="Color" />
                             </ctrls:OptionsDisplayItem.Icon>
@@ -164,7 +166,8 @@
 
                         <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.UseNativeContextMenus_Description}"
                                                   Header="{x:Static lang:SettingsStrings.UseNativeContextMenus}"
-                                                  IsVisible="{CompiledBinding IsNativeContextMenuSupported}">
+                                                  IsVisible="{CompiledBinding IsNativeContextMenuSupported}"
+                                                  local:SettingsSyncRow.Keys="View.UseNativeContextMenus">
                             <ctrls:OptionsDisplayItem.Icon>
                                 <icons:FluentIcon Icon="CursorClick" />
                             </ctrls:OptionsDisplayItem.Icon>
