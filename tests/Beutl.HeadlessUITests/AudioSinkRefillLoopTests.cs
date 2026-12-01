@@ -143,6 +143,47 @@ public class AudioSinkRefillLoopTests
         });
     }
 
+    // Only the audio plans loop passes, so a device that stops must end the loop as at its natural end; the
+    // ticker then restarts playback with a new device instead of stopping (#4895).
+    [Test]
+    public async Task A_stalled_sink_ends_loop_playback_as_its_natural_end()
+    {
+        var range = new PlaybackRange(0, 50);
+        var playback = new LoopPlayback(range, new Rational(25), SampleRate, () => range);
+        var sink = new FakeAudioSink(bufferCount: 2);
+        int polls = 0;
+        var refill = new AudioSinkRefillLoop
+        {
+            Sink = sink,
+            Clock = new AudioPlaybackClock(),
+            StartTime = MediaTime.Zero,
+            SampleRate = SampleRate,
+            BufferDuration = LoopPlayback.BufferDuration,
+            RefillInterval = LoopPlayback.PollInterval,
+            Compose = _ => (new AudioBuffer(SampleRate, 1, SampleRate / 10), MediaTime.MaxValue),
+            Publish = (_, _) => { },
+            IsPlaying = () => true,
+            OnStalled = playback.FinishStalledAudio,
+            // The device plays the first buffer, then stops making progress.
+            Delay = (_, _) =>
+            {
+                sink.CompleteBuffers(polls++ == 0 ? 1 : 0);
+                return Task.CompletedTask;
+            }
+        };
+
+        await refill.RunAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(10));
+        // PlayAudio finishes the loop's audio whatever ended it.
+        playback.FinishAudio();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(sink.Events[^1], Is.EqualTo("stop"));
+            Assert.That(playback.EndPosition, Is.Not.Null);
+            Assert.That(playback.ReachedNaturalEnd, Is.True);
+        });
+    }
+
     [Test]
     public async Task Selected_audio_queues_the_wrap_without_silence_or_samples_from_the_old_range()
     {

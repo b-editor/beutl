@@ -42,6 +42,25 @@ public class FilterEffectInputTests
         });
     }
 
+    // The property editor reads EvaluatesInput from the effect alone to mark one placed where nothing evaluates its input.
+    [Test]
+    public void EachBuiltInEffectDeclaresInputEvaluationAsItsResourceDoes()
+    {
+        var context = new CompositionContext(MediaTime.Zero) { Decoders = _decoders, Fonts = TestFonts.Manager };
+        Type[] types = [.. typeof(FilterEffect).Assembly.GetExportedTypes().Where(type => !type.IsAbstract
+            && !type.ContainsGenericParameters && type.IsAssignableTo(typeof(FilterEffect)) && type.GetConstructor(Type.EmptyTypes) != null)];
+        Assert.That(types, Does.Contain(typeof(Echo)).And.Contain(typeof(SteppedMotion)).And.Contain(typeof(MotionBlur)));
+        Assert.Multiple(() =>
+        {
+            foreach (Type type in types)
+            {
+                var effect = (FilterEffect)Activator.CreateInstance(type)!;
+                using FilterEffect.Resource resource = effect.ToResource(context);
+                Assert.That(effect.EvaluatesInput, Is.EqualTo(resource.UsesInputEvaluation), type.Name);
+            }
+        });
+    }
+
     [TestCase("group")]
     [TestCase("controller")]
     [TestCase("decorator")]

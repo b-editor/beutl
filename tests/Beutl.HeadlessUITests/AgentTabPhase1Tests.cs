@@ -453,7 +453,9 @@ public sealed class AgentTabPhase1Tests
         string attachment = Path.Combine(workspace.Root, "title-notes.txt");
         var provider = workspace.GetProviders().Single();
         var existing = await workspace.Runtime.CreateThreadAsync(workspace.ProjectPath, provider, "Existing thread");
-        await workspace.Runtime.RunTurnAsync(workspace.ProjectPath, existing.Id, provider, "First sent prompt", []);
+        await workspace.Runtime.RunTurnAsync(workspace.ProjectPath, provider, new AgentTurnRequest(existing.Id, Guid.NewGuid(), "First sent prompt"), [],
+            new AgentTurnCallbacks(_ => { }, (_, _) => Task.FromResult(AgentPermissionDecision.RejectOnce),
+                (_, _) => Task.FromResult<IReadOnlyDictionary<string, string[]>>(new Dictionary<string, string[]>())));
         using (var tab = workspace.CreateWorkspace(workspace.Editor))
         {
             await tab.InitializeAsync();

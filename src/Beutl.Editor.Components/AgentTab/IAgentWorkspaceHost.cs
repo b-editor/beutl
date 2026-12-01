@@ -36,8 +36,7 @@ internal interface IAgentWorkspaceHost
     Task<bool> SteerTurnAsync(IEditorContext editor, string projectPath, AgentTurnRequest request, CancellationToken cancellationToken);
 
     Task<AgentThreadMetadata> CompactContextAsync(
-        string projectPath, Guid threadId, AgentProviderDescriptor provider, AgentTurnCallbacks callbacks, CancellationToken cancellationToken)
-        => Runtime.CompactContextAsync(projectPath, threadId, provider, [], callbacks, cancellationToken);
+        string projectPath, Guid threadId, AgentProviderDescriptor provider, AgentTurnCallbacks callbacks, CancellationToken cancellationToken);
 
     Task<AgentAttachedFile> SavePastedImageAsync(Bitmap image, CancellationToken cancellationToken);
     Task<AgentAttachedFile> SavePastedTextAsync(string text, CancellationToken cancellationToken);

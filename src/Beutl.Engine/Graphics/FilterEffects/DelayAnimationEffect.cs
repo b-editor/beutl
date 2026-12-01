@@ -39,6 +39,9 @@ public partial class DelayAnimationEffect : FilterEffect
     // Delay Animation records its effect again for each part when it draws.
     internal override IEnumerable<FilterEffect> GetNestedEffects() => Effect.Value is { } effect ? [effect] : [];
 
+    // Its effect is recorded per part while it draws, after the drawable has evaluated its input.
+    internal override bool NestedEffectsCanEvaluateInput => false;
+
     /// <summary>
     /// Applies the child effect to each target at its delayed time, keeping one child resource per target.
     /// </summary>

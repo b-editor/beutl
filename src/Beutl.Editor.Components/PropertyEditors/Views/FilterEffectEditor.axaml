@@ -51,6 +51,16 @@
                     <TextBlock Margin="8,0,0,0"
                                IsVisible="{Binding !IsGroupOrNull.Value}"
                                Text="{Binding FilterName.Value}" />
+                    <icons:FluentIcon x:Name="inactiveMark"
+                                      Margin="8,0,0,0"
+                                      VerticalAlignment="Center"
+                                      AutomationProperties.Name="{Binding InactiveReason.Value}"
+                                      FontSize="16"
+                                      Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                                      Icon="Warning"
+                                      IconVariant="Filled"
+                                      IsVisible="{Binding InactiveReason.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                      ToolTip.Tip="{Binding InactiveReason.Value}" />
                 </WrapPanel>
                 <local:FilterEffectComparisonHeader AutomationProperties.Name="{Binding FilterName.Value}"
                                                     IsVisible="{Binding CanCompareEffect.Value}"

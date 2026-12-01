@@ -172,6 +172,9 @@
   <data name="RestoreFailedDeserializationError" xml:space="preserve">
     <value>역직렬화 중 예외가 발생하여 복원할 수 없습니다.</value>
   </data>
+  <data name="EffectDoesNothingInside" xml:space="preserve">
+    <value>이 효과는 {0} 안에서는 작동하지 않습니다. 사용하려면 {0} 밖에 배치하세요.</value>
+  </data>
   <data name="UpgradeRequired" xml:space="preserve">
     <value>계속 사용하려면 업그레이드해야 합니다</value>
   </data>

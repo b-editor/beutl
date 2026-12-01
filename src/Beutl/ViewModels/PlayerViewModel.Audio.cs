@@ -111,18 +111,9 @@ public partial class PlayerViewModel
                     {
                         if (audio == null) return (AudioFrameSnapshot?)null;
 
-                        int samples = audio.SampleCount;
-                        int channels = audio.ChannelCount;
-                        var interleaved = new float[samples * channels];
-                        for (int c = 0; c < channels; c++)
-                        {
-                            Span<float> src = audio.GetChannelData(c);
-                            for (int f = 0; f < samples; f++)
-                            {
-                                interleaved[f * channels + c] = src[f];
-                            }
-                        }
-                        return (AudioFrameSnapshot?)new AudioFrameSnapshot(interleaved, audio.SampleRate, channels, start);
+                        var interleaved = new float[audio.SampleCount * audio.ChannelCount];
+                        AudioConversion.Interleave(audio, interleaved);
+                        return (AudioFrameSnapshot?)new AudioFrameSnapshot(interleaved, audio.SampleRate, audio.ChannelCount, start);
                     }
                 }, ct: ct);
             }
@@ -332,6 +323,7 @@ public partial class PlayerViewModel
                 _sessionGuard.TryApply(generation, () => PublishPlaybackAudio(audio, bufferStartTime, startTime, loop)),
             IsPlaying = () => IsPlaying.Value,
             OnStartupStalled = onStartupStalled,
+            OnStalled = loop is null ? null : loop.FinishStalledAudio,
         };
     }
 
