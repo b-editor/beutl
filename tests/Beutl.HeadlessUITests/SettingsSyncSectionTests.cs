@@ -75,14 +75,14 @@ public sealed class SettingsSyncSectionTests
     }
 
     [AvaloniaTest]
-    public async Task Signed_out_the_section_says_only_that_sync_that_is_on_is_paused()
+    public async Task Signed_out_the_section_says_what_a_sign_in_does()
     {
         SettingsSyncTestEnvironment environment = Launch("PC-1");
         SettingsSyncSectionViewModel section = Section(environment);
 
         environment.SignOut();
         await WaitUntilAsync(() => section.State.Value == State.SignedOut);
-        (bool Waiting, string Text) whileOff = (section.IsWaitingForSignIn.Value, section.StatusText.Value);
+        string whileOff = section.StatusText.Value;
 
         environment.SignIn();
         await section.BeginTurnOnAsync();
@@ -92,8 +92,7 @@ public sealed class SettingsSyncSectionTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(whileOff, Is.EqualTo((false, "")));
-            Assert.That(section.IsWaitingForSignIn.Value, Is.True);
+            Assert.That(whileOff, Is.EqualTo(SettingsStrings.SettingsSync_SignInRequired));
             Assert.That(section.StatusText.Value, Is.EqualTo(SettingsStrings.SettingsSync_Status_SignedOut));
             Assert.That(section.IsStatusCaution.Value, Is.False);
             Assert.That(section.CanTurnOn.Value, Is.False);
@@ -533,29 +532,35 @@ public sealed class SettingsSyncSectionTests
     }
 
     [AvaloniaTest]
-    public async Task Page_signed_out_says_nothing_of_sync_until_sync_that_is_on_is_paused()
+    public async Task Page_signed_out_says_nothing_about_settings_sync()
     {
         SettingsSyncTestEnvironment environment = Launch("PC-1");
         environment.SignOut();
         await using PageHost host = await ShowPageAsync(environment, signedIn: false, height: 560);
 
-        TextBlock note = host.Page.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "SettingsSyncNote");
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(host.Page.GetVisualDescendants().OfType<SettingsSyncSection>(), Is.Empty);
-            Assert.That(note.IsEffectivelyVisible, Is.False);
-        }
-
+        Assert.That(host.Page.GetVisualDescendants().OfType<SettingsSyncSection>(), Is.Empty);
+        Assert.That(SyncTexts(), Is.Empty);
         await CaptureAsync(host, "signed-out");
 
-        // Sync that is on waits for the account, and the same line says so.
+        // Sync that is on waits for the account, and the sign-in screen stays as it is.
         environment.SignIn();
         await environment.Service.EnableAsync(SettingsSyncEnableChoice.UseCloud);
         environment.SignOut();
-        await WaitUntilAsync(() => note.Text == SettingsStrings.SettingsSync_Status_SignedOut);
+        await WaitUntilAsync(() => host.Sync.State.Value == State.SignedOut);
         HeadlessTestHelpers.Render(3);
-        Assert.That(note.IsEffectivelyVisible, Is.True);
+        Assert.That(SyncTexts(), Is.Empty);
         await CaptureAsync(host, "signed-out-sync-paused");
+
+        // The texts on screen that the section could show while signed out.
+        string?[] SyncTexts()
+            =>
+            [
+                .. host.Page.GetVisualDescendants().OfType<TextBlock>()
+                    .Where(text => text.IsEffectivelyVisible)
+                    .Select(text => text.Text)
+                    .Where(text => text == SettingsStrings.SettingsSync_SignInRequired
+                                   || text == SettingsStrings.SettingsSync_Status_SignedOut)
+            ];
     }
 
     [AvaloniaTest]

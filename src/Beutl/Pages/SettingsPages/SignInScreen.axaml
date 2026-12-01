@@ -85,15 +85,5 @@
                 Classes.transparent="{CompiledBinding !SigningIn.Value}"
                 Command="{CompiledBinding Cancel}"
                 Content="{x:Static lang:Strings.Cancel}" />
-
-        <!--  Sync that is on waits for its account: one line says that it is paused until a sign-in.  -->
-        <TextBlock x:Name="SettingsSyncNote"
-                   Margin="0,16,0,0"
-                   FontSize="12"
-                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                   IsVisible="{CompiledBinding SettingsSync.IsWaitingForSignIn.Value}"
-                   Text="{CompiledBinding SettingsSync.StatusText.Value}"
-                   TextAlignment="Center"
-                   TextWrapping="Wrap" />
     </StackPanel>
 </UserControl>
