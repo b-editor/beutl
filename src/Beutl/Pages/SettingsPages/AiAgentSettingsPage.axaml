@@ -15,9 +15,13 @@
              mc:Ignorable="d">
     <Grid Margin="18" RowDefinitions="Auto,*">
 
-        <TextBlock Margin="10,8"
-                   Text="{x:Static lang:SettingsStrings.AiAgents}"
-                   Theme="{StaticResource SimpleLargeBreadcrumbBarTextBlock}" />
+        <!--  The title, and at its row's right end where an edit made on this page goes while settings sync is on.  -->
+        <Grid ColumnDefinitions="Auto,*">
+            <TextBlock Margin="10,8"
+                       Text="{x:Static lang:SettingsStrings.AiAgents}"
+                       Theme="{StaticResource SimpleLargeBreadcrumbBarTextBlock}" />
+            <local:SettingsSyncScopeSelector Grid.Column="1" Margin="0,0,10,0" />
+        </Grid>
 
         <ScrollViewer Grid.Row="1">
             <StackPanel Margin="10,16,10,0"

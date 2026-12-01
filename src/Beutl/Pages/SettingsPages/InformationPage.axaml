@@ -19,10 +19,9 @@
                     VerticalAlignment="Stretch"
                     Orientation="Vertical"
                     Spacing="4">
-            <DockPanel Margin="0,0,0,16">
+            <Grid Margin="0,0,0,16" ColumnDefinitions="Auto,*,Auto">
                 <Image Width="78"
                        Height="78"
-                       DockPanel.Dock="Left"
                        RenderOptions.BitmapInterpolationMode="HighQuality"
                        Source="avares://Beutl.Controls/Assets/logo.png">
                     <Image.Clip>
@@ -32,9 +31,9 @@
                     </Image.Clip>
                 </Image>
 
-                <Button VerticalAlignment="Bottom"
+                <Button Grid.Column="2"
+                        VerticalAlignment="Bottom"
                         Click="CopyVersion_Click"
-                        DockPanel.Dock="Right"
                         Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                         Theme="{StaticResource TransparentButton}">
                     <StackPanel Orientation="Horizontal" Spacing="4">
@@ -43,7 +42,8 @@
                     </StackPanel>
                 </Button>
 
-                <StackPanel Margin="12,0"
+                <StackPanel Grid.Column="1"
+                            Margin="12,0"
                             VerticalAlignment="Center"
                             Spacing="0">
                     <TextBlock Text="Beutl" Theme="{StaticResource TitleTextBlockStyle}" />
@@ -54,7 +54,13 @@
                                Text="{Binding BuildMetadata}"
                                Theme="{StaticResource CaptionTextBlockStyle}" />
                 </StackPanel>
-            </DockPanel>
+
+                <!--  This page has no title, so where its edits go is on the line the other pages have theirs on: right of the name, which the left margin keeps clear, and above the button.  -->
+                <local:SettingsSyncScopeSelector Grid.Column="1"
+                                                 Grid.ColumnSpan="2"
+                                                 Margin="108,10,0,0"
+                                                 VerticalAlignment="Top" />
+            </Grid>
 
             <Border Classes="options-group">
                 <ctrls:OptionsGroupPanel>

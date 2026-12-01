@@ -9,9 +9,13 @@
              x:CompileBindings="True"
              x:DataType="vm:TerminalSettingsPageViewModel">
     <Grid Margin="18" RowDefinitions="Auto,*">
-        <TextBlock Margin="10,8"
-                   Text="{x:Static lang:Strings.Terminal}"
-                   Theme="{StaticResource SimpleLargeBreadcrumbBarTextBlock}" />
+        <!--  The title, and at its row's right end where an edit made on this page goes while settings sync is on.  -->
+        <Grid ColumnDefinitions="Auto,*">
+            <TextBlock Margin="10,8"
+                       Text="{x:Static lang:Strings.Terminal}"
+                       Theme="{StaticResource SimpleLargeBreadcrumbBarTextBlock}" />
+            <local:SettingsSyncScopeSelector Grid.Column="1" Margin="0,0,10,0" />
+        </Grid>
         <ScrollViewer Grid.Row="1">
             <StackPanel Margin="10,16,10,12" Spacing="6">
                 <TextBlock Text="{x:Static lang:Strings.View}" Theme="{StaticResource BodyStrongTextBlockStyle}" />

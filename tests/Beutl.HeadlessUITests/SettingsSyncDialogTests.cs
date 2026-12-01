@@ -104,21 +104,21 @@ public sealed class SettingsSyncDialogTests
         _homes.Clear();
     }
 
-    // A mistyped key shows nothing, so each page's keys are pinned here and checked against the settings' scopes.
+    // A mistyped key shows nothing, so each page's keys are pinned here and checked against the settings' scopes. A page
+    // with synced settings has one scope selector: without it, its edits would follow a choice the page does not show.
     [AvaloniaTest]
-    public void Every_row_key_names_a_synced_setting()
+    public void Every_row_key_names_a_synced_setting_and_its_page_has_one_scope_selector()
     {
         foreach ((Type pageType, string[] expected) in s_rows)
         {
             var page = (Control)Activator.CreateInstance(pageType)!;
-            string[] keys =
-            [
-                .. page.GetLogicalDescendants().OfType<OptionsDisplayItem>()
-                    .SelectMany(row => SettingsSyncRow.SplitKeys(SettingsSyncRow.GetKeys(row)))
-            ];
+            string[] keys = Keys(page);
             Assert.Multiple(() =>
             {
                 Assert.That(keys, Is.EqualTo(expected), pageType.Name);
+                Assert.That(
+                    page.GetLogicalDescendants().OfType<SettingsSyncScopeSelector>().Count(), Is.EqualTo(1),
+                    $"{pageType.Name} needs one scope selector.");
                 foreach (string key in keys)
                 {
                     Assert.That(
@@ -127,6 +127,23 @@ public sealed class SettingsSyncDialogTests
                 }
             });
         }
+
+        // A page without synced settings has neither.
+        foreach (Type pageType in new[] { typeof(PrivacySettingsPage), typeof(KeyMapSettingsPage), typeof(FontSettingsPage) })
+        {
+            var page = (Control)Activator.CreateInstance(pageType)!;
+            Assert.Multiple(() =>
+            {
+                Assert.That(Keys(page), Is.Empty, pageType.Name);
+                Assert.That(page.GetLogicalDescendants().OfType<SettingsSyncScopeSelector>(), Is.Empty, pageType.Name);
+            });
+        }
+
+        static string[] Keys(Control page) =>
+        [
+            .. page.GetLogicalDescendants().OfType<OptionsDisplayItem>()
+                .SelectMany(row => SettingsSyncRow.SplitKeys(SettingsSyncRow.GetKeys(row)))
+        ];
     }
 
     [AvaloniaTest]
@@ -153,18 +170,17 @@ public sealed class SettingsSyncDialogTests
             await WaitForEntranceAsync(frame);
             Control page = Navigate(frame, typeof(EditorSettingsPage), viewModel.Editor);
 
-            // The selector is above the page and below the strip the Windows title bar takes.
-            ComboBox scopeBox = dialog.FindControl<ComboBox>("scopeBox")!;
-            Point selector = scopeBox.TranslatePoint(default, dialog)!.Value;
+            // The selector is at the right end of the title's row, and takes no room of its own: the page starts where
+            // the frame does.
+            ComboBox scopeBox = ScopeBox(page);
             Assert.Multiple(() =>
             {
                 Assert.That(scopeBox.IsEffectivelyVisible, Is.True);
-                Assert.That(selector.Y + scopeBox.Bounds.Height, Is.LessThanOrEqualTo(page.TranslatePoint(default, dialog)!.Value.Y));
-                if (OperatingSystem.IsWindows())
-                    Assert.That(selector.Y, Is.GreaterThanOrEqualTo(dialog.TitleBar.Height));
+                Assert.That(page.TranslatePoint(default, frame)!.Value, Is.EqualTo(default(Point)));
                 Assert.That(((SettingsSyncScopeOption)scopeBox.SelectedItem!).Scope, Is.EqualTo(SettingsSyncEditScope.AllEnvironments));
                 Assert.That(here.Service.EditScope, Is.EqualTo(SettingsSyncEditScope.AllEnvironments));
             });
+            AssertOnTitleRow(dialog, page);
 
             // The other environment's own value marks its row; a per-environment row has the badge, and the mark too
             // when the environments differ. A row whose values agree shows nothing.
@@ -313,26 +329,35 @@ public sealed class SettingsSyncDialogTests
             viewModel.GoToSettingsPage();
             dialog.Show();
             HeadlessTestHelpers.Render(3);
-            Control page = Navigate(dialog.FindControl<FAFrame>("frame")!, typeof(EditorSettingsPage), viewModel.Editor);
-            ComboBox scopeBox = dialog.FindControl<ComboBox>("scopeBox")!;
+            FAFrame frame = dialog.FindControl<FAFrame>("frame")!;
+            await WaitForEntranceAsync(frame);
+            Control page = Navigate(frame, typeof(EditorSettingsPage), viewModel.Editor);
+            // The box inside a selector that was never shown is not in the tree, so the selector itself is asked.
+            SettingsSyncScopeSelector selector = Selector(page);
+            TextBlock title = Title(page)!;
+            Rect titleBounds = BoundsIn(title, dialog);
+            Rect firstRow = BoundsIn(Row(page, "Editor.AutoAdjustSceneDuration"), dialog);
             Assert.Multiple(() =>
             {
-                Assert.That(scopeBox.IsEffectivelyVisible, Is.False);
+                Assert.That(selector.IsEffectivelyVisible, Is.False);
                 Assert.That(here.Service.EditScope, Is.EqualTo(SettingsSyncEditScope.Auto));
                 Assert.That(page.GetVisualDescendants().OfType<SettingsSyncRowIndicator>().Where(indicator => indicator.IsVisible), Is.Empty);
             });
 
-            // Turning sync on from the dialog shows the selector and the badges at once.
+            // Turning sync on from the dialog shows the selector and the rows' indicators at once, and moves nothing.
             await here.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
             await HeadlessTestHelpers.WaitUntilAsync(() =>
             {
                 HeadlessTestHelpers.Render();
-                return scopeBox.IsEffectivelyVisible;
+                return selector.IsEffectivelyVisible;
             });
+            HeadlessTestHelpers.Render(3);
             Assert.Multiple(() =>
             {
                 Assert.That(here.Service.EditScope, Is.EqualTo(SettingsSyncEditScope.AllEnvironments));
                 Assert.That(Part(Row(page, "Editor.AutoUnloadIdleProject"), "Badge").IsEffectivelyVisible, Is.True);
+                Assert.That(BoundsIn(title, dialog), Is.EqualTo(titleBounds), "The selector takes no room from the title.");
+                Assert.That(BoundsIn(Row(page, "Editor.AutoAdjustSceneDuration"), dialog), Is.EqualTo(firstRow), "The page does not move.");
             });
         }
         finally
@@ -342,7 +367,132 @@ public sealed class SettingsSyncDialogTests
         }
     }
 
-    // On a page without synced settings nothing follows the selector, so its sentence would not be true there.
+    // The user asked for the selector at the right end of the page title's row. Titles are each page's own, so each page
+    // with synced settings has the selector in its row; the About page has no title and has it on the same line.
+    [AvaloniaTest]
+    public async Task The_selector_is_at_the_right_end_of_the_title_row_on_every_page_with_synced_settings()
+    {
+        await TestReset.ResetShellAsync();
+        DialogEnvironment here = Launch("PC-1");
+        await here.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
+        using SettingsDialogViewModel viewModel = CreateDialogViewModel(here);
+        SettingsDialog dialog = HeadlessAppWindow.Create(() => new SettingsDialog());
+        dialog.DataContext = viewModel;
+        dialog.Width = 1080;
+        dialog.Height = 800;
+        dialog.RequestedThemeVariant = ThemeVariant.Dark;
+        try
+        {
+            viewModel.GoToSettingsPage();
+            dialog.Show();
+            HeadlessTestHelpers.Render(3);
+            FANavigationView nav = dialog.FindControl<FANavigationView>("nav")!;
+            FAFrame frame = dialog.FindControl<FAFrame>("frame")!;
+            nav.PaneDisplayMode = FANavigationViewPaneDisplayMode.Left;
+            nav.IsPaneOpen = true;
+            await WaitForEntranceAsync(frame);
+            (Type Page, object Context)[] pages = PagesWithSyncedSettings(viewModel);
+            Assert.That(pages.Select(page => page.Page), Is.EquivalentTo(s_rows.Select(rows => rows.Page)));
+
+            // With the room Windows needs for its caption buttons, and without it as on macOS and Linux.
+            foreach (double inset in new[] { WindowsEndInset, 0d })
+            {
+                SettingsSyncScopeSelector.SetEndInset(dialog, inset);
+                var tops = new List<double>();
+                foreach ((Type pageType, object context) in pages)
+                {
+                    Control page = Navigate(frame, pageType, context);
+                    tops.Add(AssertOnTitleRow(dialog, page));
+                    string suffix = inset > 0 ? "-windows" : "";
+                    if (pageType == typeof(PreviewSettingsPage))
+                        await CaptureAsync(dialog, "scope-selector-title-row" + suffix);
+                    else if (pageType == typeof(InformationPage))
+                        await CaptureAsync(dialog, "scope-selector-about" + suffix);
+                }
+
+                Assert.That(tops.Max() - tops.Min(), Is.LessThanOrEqualTo(0.5), "The selector is on the same line on every page.");
+            }
+        }
+        finally
+        {
+            dialog.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    // The dialog sets no minimum width. 480 is the narrowest the settings pages' layout tests go, and there the navigation
+    // pane is closed.
+    [AvaloniaTest]
+    public async Task In_a_narrow_dialog_the_selector_gives_way_and_does_not_cover_the_title()
+    {
+        await TestReset.ResetShellAsync();
+        DialogEnvironment here = Launch("PC-1");
+        await here.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
+        using SettingsDialogViewModel viewModel = CreateDialogViewModel(here);
+        SettingsDialog dialog = HeadlessAppWindow.Create(() => new SettingsDialog());
+        dialog.DataContext = viewModel;
+        dialog.Width = 480;
+        dialog.Height = 800;
+        dialog.RequestedThemeVariant = ThemeVariant.Dark;
+        try
+        {
+            viewModel.GoToSettingsPage();
+            dialog.Show();
+            HeadlessTestHelpers.Render(3);
+            FANavigationView nav = dialog.FindControl<FANavigationView>("nav")!;
+            FAFrame frame = dialog.FindControl<FAFrame>("frame")!;
+            nav.IsPaneOpen = false;
+            await WaitForEntranceAsync(frame);
+            (Type Page, object Context)[] pages = PagesWithSyncedSettings(viewModel);
+
+            foreach (double inset in new[] { WindowsEndInset, 0d })
+            {
+                SettingsSyncScopeSelector.SetEndInset(dialog, inset);
+                foreach ((Type pageType, object context) in pages)
+                {
+                    Control page = Navigate(frame, pageType, context);
+                    AssertOnTitleRow(dialog, page);
+                    ComboBox scopeBox = ScopeBox(page);
+                    Assert.That(scopeBox.Bounds.Width, Is.GreaterThan(40), $"{pageType.Name}: the choice stays when the words go.");
+                    string suffix = inset > 0 ? "-windows" : "";
+                    if (pageType == typeof(VersionControlSettingsPage))
+                        await CaptureAsync(dialog, "scope-selector-narrow" + suffix);
+                    else if (pageType == typeof(InformationPage))
+                        await CaptureAsync(dialog, "scope-selector-narrow-about" + suffix);
+                }
+            }
+
+            // Where the caption buttons take their room, the words give way and the choice stays, trimmed.
+            SettingsSyncScopeSelector.SetEndInset(dialog, WindowsEndInset);
+            Control narrow = Navigate(frame, typeof(VersionControlSettingsPage), viewModel.VersionControl);
+            TextBlock title = Title(narrow)!;
+            Rect titleBounds = BoundsIn(title, dialog);
+            TextBlock words = Selector(narrow).GetVisualDescendants().OfType<TextBlock>()
+                .First(text => text.Text == viewModel.SettingsSync.LabelBefore);
+            Assert.Multiple(() =>
+            {
+                Assert.That(words.Bounds.Width, Is.Zero, "The words gave way.");
+                Assert.That(ToolTip.GetTip(ScopeBox(narrow)), Is.EqualTo(viewModel.SettingsSync.Sentence.Value), "The tooltip keeps the sentence.");
+            });
+
+            // Without sync the title is where it is with the selector beside it.
+            await here.Service.DisableAsync();
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+            {
+                HeadlessTestHelpers.Render();
+                return !Selector(narrow).IsEffectivelyVisible;
+            });
+            HeadlessTestHelpers.Render(3);
+            Assert.That(BoundsIn(title, dialog), Is.EqualTo(titleBounds));
+        }
+        finally
+        {
+            dialog.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    // On a page without synced settings nothing would follow a selector, so such a page has none.
     [AvaloniaTest]
     public async Task The_selector_shows_only_on_a_page_with_rows_of_synced_settings()
     {
@@ -365,41 +515,43 @@ public sealed class SettingsSyncDialogTests
             nav.PaneDisplayMode = FANavigationViewPaneDisplayMode.Left;
             nav.IsPaneOpen = true;
             await WaitForEntranceAsync(frame);
-            ComboBox scopeBox = dialog.FindControl<ComboBox>("scopeBox")!;
 
             // The About page's one synced setting is hidden where updates cannot download by themselves.
-            OptionsDisplayItem autoDownload = Row((Control)frame.Content!, "Update.AutoDownload");
-            Assert.That(scopeBox.IsEffectivelyVisible, Is.EqualTo(autoDownload.IsEffectivelyVisible));
+            var about = (Control)frame.Content!;
+            Assert.That(Selector(about).IsEffectivelyVisible, Is.EqualTo(Row(about, "Update.AutoDownload").IsEffectivelyVisible));
 
             Control page = Navigate(frame, typeof(EditorSettingsPage), viewModel.Editor);
-            double top = page.TranslatePoint(default, dialog)!.Value.Y;
+            ComboBox scopeBox = ScopeBox(page);
             Assert.That(scopeBox.IsEffectivelyVisible, Is.True);
             HeadlessTestHelpers.Click(scopeBox, move: true, ticks: 3);
             HeadlessTestHelpers.Click((Control)scopeBox.ContainerFromIndex(1)!, move: true, ticks: 3);
             Assert.That(here.Service.EditScope, Is.EqualTo(SettingsSyncEditScope.ThisEnvironment));
 
-            // The privacy settings are not synced: the page has rows, but none with a setting the selector acts on.
+            // The privacy settings are not synced: the page has rows, but none with a setting a selector would act on.
             page = Navigate(frame, typeof(PrivacySettingsPage), viewModel.Privacy);
             Assert.Multiple(() =>
             {
                 Assert.That(page.GetVisualDescendants().OfType<OptionsDisplayItem>(), Is.Not.Empty);
-                Assert.That(scopeBox.IsEffectivelyVisible, Is.False);
-                Assert.That(page.TranslatePoint(default, dialog)!.Value.Y, Is.LessThan(top), "The page takes the selector's place.");
+                Assert.That(page.GetVisualDescendants().OfType<SettingsSyncScopeSelector>(), Is.Empty);
+                Assert.That(viewModel.SettingsSync.IsSelectorVisible.Value, Is.False);
+                Assert.That(page.TranslatePoint(default, frame)!.Value, Is.EqualTo(default(Point)));
             });
             await CaptureAsync(dialog, "page-without-synced-rows");
 
             // The key map syncs as its own document, which has no scope.
-            Navigate(frame, typeof(KeyMapSettingsPage), viewModel.KeyMap);
-            Assert.That(scopeBox.IsEffectivelyVisible, Is.False);
+            page = Navigate(frame, typeof(KeyMapSettingsPage), viewModel.KeyMap);
+            Assert.That(page.GetVisualDescendants().OfType<SettingsSyncScopeSelector>(), Is.Empty);
 
-            // Back on a page with synced settings, the selector returns with the choice made before.
+            // Another page with synced settings has its own selector, which shows the choice made on the first one. The
+            // first page's box left the dialog on the way and did not take the choice with it.
             page = Navigate(frame, typeof(PreviewSettingsPage), viewModel.Preview);
+            ComboBox other = ScopeBox(page);
             Assert.Multiple(() =>
             {
-                Assert.That(scopeBox.IsEffectivelyVisible, Is.True);
-                Assert.That(((SettingsSyncScopeOption)scopeBox.SelectedItem!).Scope, Is.EqualTo(SettingsSyncEditScope.ThisEnvironment));
+                Assert.That(other, Is.Not.SameAs(scopeBox));
+                Assert.That(other.IsEffectivelyVisible, Is.True);
+                Assert.That(((SettingsSyncScopeOption)other.SelectedItem!).Scope, Is.EqualTo(SettingsSyncEditScope.ThisEnvironment));
                 Assert.That(here.Service.EditScope, Is.EqualTo(SettingsSyncEditScope.ThisEnvironment));
-                Assert.That(page.TranslatePoint(default, dialog)!.Value.Y, Is.EqualTo(top).Within(0.5));
             });
         }
         finally
@@ -409,8 +561,8 @@ public sealed class SettingsSyncDialogTests
         }
     }
 
-    // The selector is a compact dropdown inside a sentence, so a long environment name must not push the sentence out of
-    // the dialog: the box and its list trim the name.
+    // The selector is a compact dropdown inside a sentence, so a long environment name must not push the sentence over the
+    // title or out of the dialog: the box and its list trim the name.
     [AvaloniaTest]
     public async Task A_long_environment_name_is_trimmed_in_the_selector_and_in_its_list()
     {
@@ -432,9 +584,8 @@ public sealed class SettingsSyncDialogTests
             HeadlessTestHelpers.Render(3);
             FAFrame frame = dialog.FindControl<FAFrame>("frame")!;
             await WaitForEntranceAsync(frame);
-            Navigate(frame, typeof(EditorSettingsPage), viewModel.Editor);
-            ComboBox scopeBox = dialog.FindControl<ComboBox>("scopeBox")!;
-            StackPanel bar = dialog.FindControl<StackPanel>("scopeBar")!;
+            Control page = Navigate(frame, typeof(EditorSettingsPage), viewModel.Editor);
+            ComboBox scopeBox = ScopeBox(page);
             Assert.That(scopeBox.Theme, Is.SameAs(dialog.FindResource("LiteComboBoxStyle")));
 
             HeadlessTestHelpers.Click(scopeBox, move: true, ticks: 3);
@@ -450,17 +601,16 @@ public sealed class SettingsSyncDialogTests
 
             HeadlessTestHelpers.Click(item, move: true, ticks: 3);
             TextBlock shown = scopeBox.GetVisualDescendants().OfType<TextBlock>().First(text => text.Text == label);
-            Control last = bar.Children.Last(child => child.IsVisible);
             Assert.Multiple(() =>
             {
                 Assert.That(here.Service.EditScope, Is.EqualTo(SettingsSyncEditScope.ThisEnvironment));
                 Assert.That(scopeBox.Bounds.Width, Is.LessThanOrEqualTo(360));
                 Assert.That(shown.TextLayout.TextLines[0].HasCollapsed, Is.True, "The box trims the name.");
                 Assert.That(
-                    last.TranslatePoint(new Point(last.Bounds.Width, 0), dialog)!.Value.X,
-                    Is.LessThanOrEqualTo(dialog.ClientSize.Width),
-                    "The sentence stays inside the dialog.");
+                    ToolTip.GetTip(scopeBox), Is.EqualTo(string.Format(SettingsStrings.SettingsScope_ApplyChangesTo, label)),
+                    "The tooltip has the whole name.");
             });
+            AssertOnTitleRow(dialog, page);
             await CaptureAsync(dialog, "scope-selector-long-name");
         }
         finally
@@ -468,6 +618,69 @@ public sealed class SettingsSyncDialogTests
             dialog.Close();
             HeadlessTestHelpers.Settle();
         }
+    }
+
+    // The room the dialog keeps free for the caption buttons on Windows, of which the pages keep 28 themselves.
+    private const double WindowsEndInset = SettingsDialog.CaptionButtonsWidth - 28;
+
+    private static (Type Page, object Context)[] PagesWithSyncedSettings(SettingsDialogViewModel viewModel) =>
+    [
+        (typeof(ViewSettingsPage), viewModel.View),
+        (typeof(EditorSettingsPage), viewModel.Editor),
+        (typeof(PreviewSettingsPage), viewModel.Preview),
+        (typeof(PerformanceSettingsPage), viewModel.Performance),
+        (typeof(VersionControlSettingsPage), viewModel.VersionControl),
+        (typeof(TerminalSettingsPage), viewModel.Terminal),
+        (typeof(AiAgentSettingsPage), viewModel.AiAgent),
+        (typeof(ExtensionsSettingsPage), viewModel.ExtensionsPage),
+        (typeof(InformationPage), viewModel.Information),
+    ];
+
+    private static SettingsSyncScopeSelector Selector(Control page)
+        => page.GetVisualDescendants().OfType<SettingsSyncScopeSelector>().Single();
+
+    private static ComboBox ScopeBox(Control page) => Selector(page).FindControl<ComboBox>("ScopeBox")!;
+
+    // The title a page has its selector beside; the About page has none.
+    private static TextBlock? Title(Control page)
+        => Selector(page).Parent is Grid { Children: [TextBlock title, ..] } ? title : null;
+
+    private static Rect BoundsIn(Visual visual, Visual relativeTo)
+        => new(visual.TranslatePoint(default, relativeTo)!.Value, visual.Bounds.Size);
+
+    // The selector is shown at the right end of the title's row: on the title's line, right of the title without covering
+    // it, ending where the page's rows end or, on Windows, where the caption buttons begin. Returns its top in the dialog.
+    private static double AssertOnTitleRow(SettingsDialog dialog, Control page)
+    {
+        string name = page.GetType().Name;
+        SettingsSyncScopeSelector selector = Selector(page);
+        Rect sentence = BoundsIn(selector.GetVisualDescendants().OfType<SettingsSyncScopeSentencePanel>().Single(), dialog);
+        Border rows = page.GetVisualDescendants().OfType<Border>().First(border => border.Classes.Contains("options-group"));
+        double rowsEnd = BoundsIn(rows, dialog).Right;
+        double inset = SettingsSyncScopeSelector.GetEndInset(dialog);
+        Assert.Multiple(() =>
+        {
+            Assert.That(selector.IsEffectivelyVisible, Is.True, name);
+            Assert.That(sentence.Width, Is.GreaterThan(0), name);
+            Assert.That(sentence.Right, Is.EqualTo(rowsEnd - inset).Within(0.5), $"{name}: the right end.");
+            if (OperatingSystem.IsWindows() && inset > 0)
+            {
+                Assert.That(
+                    sentence.Right, Is.LessThanOrEqualTo(dialog.ClientSize.Width - SettingsDialog.CaptionButtonsWidth + 0.5),
+                    $"{name}: clear of the caption buttons.");
+            }
+
+            if (Title(page) is { } title)
+            {
+                Rect titleBounds = BoundsIn(title, dialog);
+                Assert.That(sentence.Left, Is.GreaterThanOrEqualTo(titleBounds.Right - 0.5), $"{name}: right of the title.");
+                Assert.That(sentence.Center.Y, Is.EqualTo(titleBounds.Center.Y).Within(1.5), $"{name}: on the title's line.");
+                Assert.That(
+                    title.Bounds.Width, Is.GreaterThanOrEqualTo(title.DesiredSize.Width - title.Margin.Left - title.Margin.Right - 0.5),
+                    $"{name}: the title keeps its width.");
+            }
+        });
+        return sentence.Top;
     }
 
     // The first page enters on real time, and a navigation that cuts its entrance short leaves the next page offset.

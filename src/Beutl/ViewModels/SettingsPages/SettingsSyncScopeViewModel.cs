@@ -28,6 +28,7 @@ internal sealed class SettingsSyncScopeViewModel : IDisposable
     private readonly List<SettingsSyncRowViewModel> _rows = [];
     private readonly SettingsSyncScopeOption _allEnvironments;
     private readonly SettingsSyncScopeOption _thisEnvironment;
+    private SettingsSyncScopeOption _selected;
     private DispatcherTimer? _editRefreshTimer;
     // The environments as the last refresh read them, for the rows that attach before the next one.
     private IReadOnlyList<SettingsSyncEnvironmentInfo>? _environments;
@@ -43,17 +44,19 @@ internal sealed class SettingsSyncScopeViewModel : IDisposable
             SettingsSyncEditScope.AllEnvironments, SettingsStrings.SettingsScope_AllEnvironments);
         _thisEnvironment = new SettingsSyncScopeOption(SettingsSyncEditScope.ThisEnvironment, ThisEnvironmentLabel());
         Options = [_allEnvironments, _thisEnvironment];
+        _selected = _allEnvironments;
         SelectedOption = new ReactivePropertySlim<SettingsSyncScopeOption?>(_allEnvironments).DisposeWith(_disposables);
+        Sentence = new ReactivePropertySlim<string>(FormatSentence()).DisposeWith(_disposables);
 
         // The selector sits where the sentence names the target, which each language puts elsewhere.
         string[] sentence = SettingsStrings.SettingsScope_ApplyChangesTo.Split("{0}", 2);
         LabelBefore = sentence[0].Trim();
         LabelAfter = sentence.Length > 1 ? sentence[1].Trim() : "";
 
+        SelectedOption.Skip(1).Subscribe(OnSelectionChanged).DisposeWith(_disposables);
         if (service is null)
             return;
 
-        SelectedOption.Skip(1).Subscribe(_ => OnSelectionChanged()).DisposeWith(_disposables);
         // The status changes on the threads the cycles run on.
         service.Status.ObserveOnUIDispatcher().Subscribe(OnStatusChanged).DisposeWith(_disposables);
         configuration.ConfigurationChanged += OnConfigurationChanged;
@@ -68,6 +71,8 @@ internal sealed class SettingsSyncScopeViewModel : IDisposable
 
     public IReadOnlyList<SettingsSyncScopeOption> Options { get; }
 
+    // The choice, which every page's selector shows and sets. A null written to it is put back: a box that loses its
+    // selection while its page loads or leaves must not turn "This environment" into another choice.
     public ReactivePropertySlim<SettingsSyncScopeOption?> SelectedOption { get; }
 
     public string LabelBefore { get; }
@@ -79,7 +84,10 @@ internal sealed class SettingsSyncScopeViewModel : IDisposable
     // What the selector is, for assistive technology: the sentence without the target.
     public string SelectorName => $"{LabelBefore} {LabelAfter}".Trim();
 
-    private SettingsSyncEditScope SelectedScope => (SelectedOption.Value ?? _allEnvironments).Scope;
+    // The whole sentence with the choice, for the selector's tooltip: a narrow dialog trims the choice and drops the words.
+    public ReactivePropertySlim<string> Sentence { get; }
+
+    private SettingsSyncEditScope SelectedScope => _selected.Scope;
 
     // The dialog opened. From here until Close its selector decides how the edits of a Shared setting are recorded,
     // starting from "All environments".
@@ -178,14 +186,25 @@ internal sealed class SettingsSyncScopeViewModel : IDisposable
         UpdateSelector();
         // The environment can be renamed on the Account page.
         _thisEnvironment.Label.Value = ThisEnvironmentLabel();
+        Sentence.Value = FormatSentence();
         ApplyEditScope();
         Refresh();
     }
 
     private void UpdateSelector() => IsSelectorVisible.Value = IsSyncOn.Value && _rows.Count > 0;
 
-    private void OnSelectionChanged()
+    private string FormatSentence() => string.Format(SettingsStrings.SettingsScope_ApplyChangesTo, _selected.Label.Value);
+
+    private void OnSelectionChanged(SettingsSyncScopeOption? option)
     {
+        if (option is null)
+        {
+            SelectedOption.Value = _selected;
+            return;
+        }
+
+        _selected = option;
+        Sentence.Value = FormatSentence();
         if (!_isOpen)
             return;
 

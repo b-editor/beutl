@@ -133,6 +133,31 @@ public sealed class SettingsSyncScopeViewModelTests
         Assert.That(scope.IsSelectorVisible.Value, Is.False);
     }
 
+    // Every page with synced settings has its own selector on the dialog's one choice. A box that loses its selection
+    // while its page loads or leaves writes null, which must not become another choice.
+    [AvaloniaTest]
+    public async Task A_selector_that_loses_its_selection_does_not_change_the_choice()
+    {
+        SettingsSyncTestProcess process = Launch("PC-1");
+        await process.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
+        SettingsSyncScopeViewModel scope = Open(process);
+        await HeadlessTestHelpers.WaitUntilAsync(() => scope.IsSyncOn.Value);
+        scope.SelectedOption.Value = scope.Options[1];
+        string sentence = string.Format(
+            SettingsStrings.SettingsScope_ApplyChangesTo,
+            string.Format(SettingsStrings.SettingsScope_ThisEnvironment, process.Service.EnvironmentName));
+        Assert.That(scope.Sentence.Value, Is.EqualTo(sentence));
+
+        scope.SelectedOption.Value = null;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(scope.SelectedOption.Value, Is.SameAs(scope.Options[1]));
+            Assert.That(process.Service.EditScope, Is.EqualTo(SettingsSyncEditScope.ThisEnvironment));
+            Assert.That(scope.Sentence.Value, Is.EqualTo(sentence));
+        });
+    }
+
     [AvaloniaTest]
     public async Task The_edit_scope_follows_the_selector_while_the_dialog_is_open_and_goes_back_to_auto()
     {
