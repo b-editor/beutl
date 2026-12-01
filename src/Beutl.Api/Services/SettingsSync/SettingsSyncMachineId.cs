@@ -22,15 +22,13 @@ internal static class SettingsSyncMachineId
     // throws: it runs while the app starts.
     public static string? Read()
     {
+        string? id;
         try
         {
-            if (OperatingSystem.IsWindows())
-                return ReadWindows();
-
-            if (OperatingSystem.IsMacOS())
-                return ReadMacOS();
-
-            return OperatingSystem.IsLinux() ? ReadLinux(s_linuxFiles) : null;
+            id = OperatingSystem.IsWindows() ? ReadWindows()
+                : OperatingSystem.IsMacOS() ? ReadMacOS()
+                : OperatingSystem.IsLinux() ? ReadLinux(s_linuxFiles)
+                : null;
         }
         catch (Exception ex)
         {
@@ -38,6 +36,16 @@ internal static class SettingsSyncMachineId
                 ex, "Could not read this machine's id; settings sync tells this machine by its name.");
             return null;
         }
+
+        // A missing or invalid id throws nothing, and is worth a line as well: without an id, renaming the machine makes
+        // its home a new environment.
+        if (id is null)
+        {
+            Log.CreateLogger(typeof(SettingsSyncMachineId)).LogWarning(
+                "This machine has no id that can be read; settings sync tells this machine by its name.");
+        }
+
+        return id;
     }
 
     // SHA-256 of the prefix and the id, as lowercase hex. The id counts without its case and the whitespace around it.
