@@ -3889,6 +3889,9 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="VersionChange_NodesRearranged" xml:space="preserve">
     <value>노드 재배치됨</value>
   </data>
+  <data name="VersionChange_MarkerTargetChanged" xml:space="preserve">
+    <value>마커의 대상 변경됨</value>
+  </data>
   <data name="TabSwitcher_Title" xml:space="preserve">
     <value>탭 전환</value>
   </data>

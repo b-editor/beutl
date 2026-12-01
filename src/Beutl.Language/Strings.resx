@@ -3132,6 +3132,9 @@ Resolve the conflicts with an external Git tool before editing. The project may 
   <data name="VersionChange_NodesRearranged" xml:space="preserve">
     <value>Rearranged the nodes</value>
   </data>
+  <data name="VersionChange_MarkerTargetChanged" xml:space="preserve">
+    <value>Changed the target of a marker</value>
+  </data>
   <data name="AiPromptRequired" xml:space="preserve">
     <value>Enter a prompt.</value>
   </data>

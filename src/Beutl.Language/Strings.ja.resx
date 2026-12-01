@@ -3126,6 +3126,9 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="VersionChange_NodesRearranged" xml:space="preserve">
     <value>ノードを並べ替え</value>
   </data>
+  <data name="VersionChange_MarkerTargetChanged" xml:space="preserve">
+    <value>マーカーの対象を変更</value>
+  </data>
   <data name="AiPromptRequired" xml:space="preserve">
     <value>プロンプトを入力してください。</value>
   </data>

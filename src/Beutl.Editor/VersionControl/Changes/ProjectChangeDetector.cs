@@ -36,8 +36,8 @@ internal sealed class ProjectChangeDetector
                 : FileChangeStatus.Modified;
             if (HasExtension(path, EditorConstants.SceneFileExtension))
             {
-                var oldScene = oldBytes is null ? null : PersistedJson.TryParse(oldBytes) as JsonObject;
-                var newScene = newBytes is null ? null : PersistedJson.TryParse(newBytes) as JsonObject;
+                JsonObject? oldScene = oldBytes is null ? null : PersistedJson.TryParseProjectFile(oldBytes);
+                JsonObject? newScene = newBytes is null ? null : PersistedJson.TryParseProjectFile(newBytes);
                 if ((oldBytes is not null && oldScene is null) || (newBytes is not null && newScene is null))
                 {
                     otherFiles.Add(new OtherFileChange(path, status, IsText: true));

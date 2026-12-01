@@ -341,7 +341,7 @@ internal sealed class SceneChangeClassifier
 
     // Compares the values of two entries member by member, apart from skipped ones. A member only the new side has
     // counts against a fresh entry's value; one only the old side has is a member the new side's build does not save.
-    private static void CompareEntry(
+    internal static void CompareEntry(
         JsonObject oldEntry,
         JsonObject newEntry,
         Type type,
@@ -552,8 +552,8 @@ internal sealed class SceneChangeClassifier
         return items;
     }
 
-    // Members the scene, its layers and its markers show under the editor's own names.
-    private static string GetMemberName(Type type, string name)
+    // Members the scene, its layers and markers show under the editor's own names.
+    internal static string GetMemberName(Type type, string name)
         => name switch
         {
             NameKey => Strings.Name,

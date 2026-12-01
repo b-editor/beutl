@@ -2,6 +2,7 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Beutl.Serialization;
 
 namespace Beutl.Editor.VersionControl.Changes;
 
@@ -39,6 +40,19 @@ internal static class PersistedJson
         {
             return null;
         }
+    }
+
+    // A scene or element file as the loader reads it. Files from before preview.9 name the generic types of times over
+    // TimeSpan, which the loader reads over MediaTime; newer builds write none, so the renaming applies to any file.
+    public static JsonObject? TryParseProjectFile(byte[] bytes)
+    {
+        if (TryParse(bytes) is not JsonObject root)
+        {
+            return null;
+        }
+
+        CoreSerializer.RenameTimeSpanTypeArguments(root);
+        return root;
     }
 
     public static bool Equal(JsonNode? a, JsonNode? b, bool ignoreIds = false)

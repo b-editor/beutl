@@ -1,4 +1,5 @@
-﻿using System.Text.Json;
+﻿using System.Text;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Beutl.Animation;
 using Beutl.Editor.VersionControl.Changes;
@@ -66,6 +67,22 @@ public class ProjectChangeDetectorMigrationTests
             "The string must read back off the frame, or the test proves nothing.");
 
         ProjectChangeSet changes = DetectElement(strings, flicks);
+
+        Assert.That(changes.IsEmpty, Is.True);
+    }
+
+    // Files from before preview.9 name the generic types of times over TimeSpan, which the loader reads over MediaTime.
+    [Test]
+    public void Time_types_named_over_TimeSpan_before_preview_9_are_the_same_types()
+    {
+        const string MediaTimeName = "[Beutl.Core]Beutl:MediaTime";
+        (Element element, _, _) = CreateTimedElement();
+        // As a file holds it, without escaping the angle brackets.
+        string current = ToJson(element).ToJsonString(JsonHelper.SerializerOptions);
+        Assert.That(current, Does.Contain($"<{MediaTimeName}>"));
+        string older = current.Replace(MediaTimeName, "[System.Private.CoreLib]System:TimeSpan", StringComparison.Ordinal);
+
+        ProjectChangeSet changes = DetectElement(Encoding.UTF8.GetBytes(older), Encoding.UTF8.GetBytes(current));
 
         Assert.That(changes.IsEmpty, Is.True);
     }

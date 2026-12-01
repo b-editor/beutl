@@ -3889,6 +3889,9 @@ cuando el registro del historial está activado.</value>
   <data name="VersionChange_NodesRearranged" xml:space="preserve">
     <value>Se reorganizaron los nodos</value>
   </data>
+  <data name="VersionChange_MarkerTargetChanged" xml:space="preserve">
+    <value>Se cambió el destino de un marcador</value>
+  </data>
   <data name="TabSwitcher_Title" xml:space="preserve">
     <value>Cambiar de pestaña</value>
   </data>

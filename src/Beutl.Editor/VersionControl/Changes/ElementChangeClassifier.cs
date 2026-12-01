@@ -12,7 +12,7 @@ namespace Beutl.Editor.VersionControl.Changes;
 internal sealed record ElementFile(string Path, Guid Id, JsonObject Root)
 {
     public static ElementFile? TryRead(string path, byte[] bytes)
-        => PersistedJson.TryParse(bytes) is JsonObject root && PersistedJson.TryGetId(root, out Guid id)
+        => PersistedJson.TryParseProjectFile(bytes) is { } root && PersistedJson.TryGetId(root, out Guid id)
             ? new ElementFile(path, id, root)
             : null;
 }
@@ -131,6 +131,16 @@ internal sealed partial class ElementChangeClassifier
                         PersistedJson.Get(oldRoot, oldKey),
                         PersistedJson.Get(newRoot, newKey),
                         ProjectChangeKind.PropertyChanged);
+                    break;
+                case MarkersKey:
+                    // Element.Serialize writes the markers only when there are any, so a missing list is an empty one.
+                    CompareMarkers(
+                        oldRoot,
+                        newRoot,
+                        PersistedJson.Get(oldRoot, oldKey) as JsonArray ?? [],
+                        PersistedJson.Get(newRoot, newKey) as JsonArray ?? [],
+                        oldRange.Start,
+                        newRange.Start);
                     break;
                 default:
                     CompareMember(frame, name, oldRoot, oldKey, newRoot, newKey, ProjectChangeKind.ElementSettingChanged);
