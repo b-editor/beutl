@@ -346,6 +346,44 @@ public sealed class SettingsSyncEngineTests
         });
     }
 
+    // Using the cloud takes this platform's shortcuts from it only when it has some. Where only Windows has synced, the
+    // cloud says nothing about a Mac's, so they go up, as every shortcut does to an empty cloud, instead of being reset.
+    [Test]
+    public async Task Using_the_cloud_takes_this_platforms_shortcuts_only_when_the_cloud_has_some()
+    {
+        string windowsKey = $"{OSPlatform.Windows}/{SettingsSyncTestCommands.CommandId}";
+        string macKey = $"{OSPlatform.OSX}/{SettingsSyncTestCommands.CommandId}";
+        SettingsSyncTestProcess windows = Launch(NewHome(), "PC-1");
+        windows.Commands.ChangeKeyGesture(windows.Command, KeyGesture.Parse("Ctrl+J"), OSPlatform.Windows);
+        await windows.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
+
+        SettingsSyncTestProcess mac = Launch(NewHome(), "Mac-1", OSPlatform.OSX);
+        mac.Commands.ChangeKeyGesture(mac.Command, KeyGesture.Parse("Ctrl+M"), OSPlatform.OSX);
+        await mac.Service.EnableAsync(SettingsSyncEnableChoice.UseCloud);
+
+        Assert.Multiple(() =>
+        {
+            // The Mac keeps its shortcut, at runtime too, and it goes up; Windows' comes down from the cloud.
+            Assert.That(mac.GesturesOn(OSPlatform.OSX), Is.EqualTo(new[] { KeyGesture.Parse("Ctrl+M") }));
+            Assert.That(CloudShortcuts().Select(pair => pair.Key), Is.EquivalentTo(new[] { windowsKey, macKey }));
+            Assert.That(mac.WindowsGestures, Is.EqualTo(new[] { KeyGesture.Parse("Ctrl+J") }));
+        });
+
+        // Now that the cloud has a Mac's shortcuts, another Mac that uses the cloud takes them in place of all its own.
+        SettingsSyncTestProcess secondMac = Launch(NewHome(), "Mac-2", OSPlatform.OSX);
+        secondMac.Commands.ChangeKeyGesture(secondMac.Command, KeyGesture.Parse("Ctrl+N"), OSPlatform.OSX);
+        secondMac.Commands.SettingsStore.Save("other.command", [KeyGesture.Parse("Ctrl+O")], OSPlatform.OSX);
+        await secondMac.Service.EnableAsync(SettingsSyncEnableChoice.UseCloud);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(secondMac.GesturesOn(OSPlatform.OSX), Is.EqualTo(new[] { KeyGesture.Parse("Ctrl+M") }));
+            Assert.That(secondMac.Commands.SettingsStore.GetSyncedOverrides().Keys, Is.EquivalentTo(new[] { windowsKey, macKey }));
+            Assert.That(CloudShortcuts().Select(pair => pair.Key), Is.EquivalentTo(new[] { windowsKey, macKey }));
+            Assert.That(SettingsSyncTestCommands.Gestures(CloudShortcuts()[macKey]), Is.EqualTo(new[] { "Ctrl+M" }));
+        });
+    }
+
     // A new document starts at a random revision, so only the server's answers say what it is.
     [Test]
     public async Task This_home_keeps_the_revisions_the_server_gave()
@@ -648,9 +686,9 @@ public sealed class SettingsSyncEngineTests
     private JsonObject Entry(SettingsSyncTestProcess process)
         => _server.Read(Account, Environments)!["environments"]![process.EnvironmentId]!.AsObject();
 
-    private SettingsSyncTestProcess Launch(string home, string machineName)
+    private SettingsSyncTestProcess Launch(string home, string machineName, OSPlatform? platform = null)
     {
-        var process = new SettingsSyncTestProcess(_server, home, machineName);
+        var process = new SettingsSyncTestProcess(_server, home, machineName, platform);
         _processes.Add(process);
         process.SignIn(Account);
         return process;
@@ -670,6 +708,8 @@ public sealed class SettingsSyncEngineTests
 
     private JsonNode? CloudOwnValue(string key, string environmentId)
         => _server.Read(Account, Settings)!["values"]![key]?["environments"]?[environmentId];
+
+    private JsonObject CloudShortcuts() => _server.Read(Account, Keymap)!["entries"]!.AsObject();
 
     private static void CopyDirectory(string source, string destination)
     {

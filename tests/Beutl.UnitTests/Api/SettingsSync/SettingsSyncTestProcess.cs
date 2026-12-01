@@ -12,12 +12,13 @@ namespace Beutl.UnitTests.Api.SettingsSync;
 
 // One Beutl process on a home: its own GlobalConfiguration on the home's settings.json, its own keymap store on the home's
 // keymap.json with one registered command, and a settings sync service that applies on the calling thread and keeps
-// time on a fake clock. Two of them on one home are two processes; two homes are two environments.
+// time on a fake clock. Two of them on one home are two processes; two homes are two environments, on Windows unless
+// given another platform.
 internal sealed class SettingsSyncTestProcess : IDisposable
 {
     public const string ServerKey = "test";
 
-    public SettingsSyncTestProcess(FakeSettingsSyncServer server, string home, string machineName)
+    public SettingsSyncTestProcess(FakeSettingsSyncServer server, string home, string machineName, OSPlatform? platform = null)
     {
         Server = server;
         Home = home;
@@ -44,7 +45,7 @@ internal sealed class SettingsSyncTestProcess : IDisposable
                 return Task.CompletedTask;
             },
             Time,
-            SettingsSyncEnvironmentIdentity.Create(machineName, OSPlatform.Windows.ToString(), home),
+            SettingsSyncEnvironmentIdentity.Create(machineName, (platform ?? OSPlatform.Windows).ToString(), home),
             "1.0.0-test");
         Service.Start();
     }
@@ -73,8 +74,10 @@ internal sealed class SettingsSyncTestProcess : IDisposable
 
     public IReadOnlyList<SettingsSyncOutboxEntry> Outbox => Store.Locked(() => Store.ReadOutbox().Entries);
 
-    public KeyGesture?[] WindowsGestures
-        => [.. Command.KeyGestures.Where(gesture => gesture.Platform == OSPlatform.Windows).Select(gesture => gesture.KeyGesture)];
+    public KeyGesture?[] WindowsGestures => GesturesOn(OSPlatform.Windows);
+
+    public KeyGesture?[] GesturesOn(OSPlatform platform)
+        => [.. Command.KeyGestures.Where(gesture => gesture.Platform == platform).Select(gesture => gesture.KeyGesture)];
 
     public void SignIn(string account) => Accounts.OnNext(new SettingsSyncAccount(account, Server.For(account)));
 

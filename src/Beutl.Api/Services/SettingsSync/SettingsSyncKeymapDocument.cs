@@ -77,6 +77,17 @@ internal sealed class SettingsSyncKeymapDocument : SettingsSyncDocument
                     entries[key] = gestures?.DeepClone();
             }
         }
+        // Using the cloud takes this platform's shortcuts from it when it has some. A cloud with none, as on a Mac after
+        // only Windows turned sync on, says nothing about them, so this platform's go up as with an empty cloud.
+        else if (context.EnableChoice == SettingsSyncEnableChoice.UseCloud
+                 && !entries.Any(pair => IsThisPlatform(pair.Key)))
+        {
+            foreach ((string key, JsonNode? gestures) in local)
+            {
+                if (IsThisPlatform(key))
+                    entries[key] = gestures?.DeepClone();
+            }
+        }
 
         foreach (SettingsSyncOutboxEntry entry in pending.OrderBy(entry => entry.Sequence))
         {
