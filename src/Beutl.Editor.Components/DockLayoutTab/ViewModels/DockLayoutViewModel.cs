@@ -44,6 +44,10 @@ public sealed class DockLayoutViewModel : IToolContext
 
     public ICoreList<DockLayoutPresetItem> Items => _service.Items;
 
+    /// <summary>Gets the layouts that come with Beutl, which can be applied but not changed.</summary>
+    public IReadOnlyList<BuiltInDockLayoutItem> BuiltInLayouts { get; } =
+        [.. BuiltInDockLayouts.All.Select(layout => new BuiltInDockLayoutItem(layout, BuiltInDockLayouts.GetDisplayName(layout)))];
+
     public ReactiveProperty<DockLayoutPresetItem?> SelectedItem { get; }
 
     public string SuggestName()
@@ -122,6 +126,12 @@ public sealed class DockLayoutViewModel : IToolContext
     public void ResetLayout()
     {
         _dockHost.ResetLayout();
+    }
+
+    public void ApplyBuiltIn(BuiltInDockLayoutItem item)
+    {
+        _dockHost.ApplyBuiltInLayout(item.Layout);
+        _logger.LogInformation("Applied the built-in dock layout {Layout}.", item.Layout);
     }
 
     public void Dispose()

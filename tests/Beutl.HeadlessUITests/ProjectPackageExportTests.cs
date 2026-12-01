@@ -1,4 +1,5 @@
 ﻿using System.Diagnostics;
+using System.IO.Compression;
 using System.Reactive.Disposables;
 using Avalonia.Headless.NUnit;
 using Avalonia.Threading;
@@ -63,6 +64,26 @@ public class ProjectPackageExportTests
         Assert.That(
             imported.Items.OfType<Scene>().Single().Children.Single().Start.Value.RoundToFrame(new Rational(30), MidpointRounding.AwayFromZero),
             Is.EqualTo(expected));
+    }
+
+    [AvaloniaTest]
+    public async Task Export_carries_the_frame_on_screen_as_the_project_picture()
+    {
+        (Project project, EditViewModel editor, string output) = await OpenProjectAsync();
+        var adder = (IElementAdder)editor.GetService(typeof(IElementAdder))!;
+        await adder.AddAsync([new ElementDescription(
+            Start: MediaTime.Zero, Length: MediaTime.FromSeconds(3), Layer: 0,
+            Source: new ElementSource.EngineObject(() => new RectShape()))], CancellationToken.None);
+        string projectFile = project.Uri!.LocalPath;
+        // Nothing has pictured the project before the export.
+        Assert.That(File.Exists(EditorConstants.GetProjectSidecarPath(projectFile, EditorConstants.ThumbnailFolder, ".png")), Is.False);
+
+        Assert.That((await TestShell.MainViewModel.ExportProjectAsync(project, output)).Success, Is.True);
+
+        using ZipArchive zip = ZipFile.OpenRead(output);
+        Assert.That(
+            zip.GetEntry($"{EditorConstants.BeutlFolder}/{EditorConstants.ThumbnailFolder}/{Path.GetFileName(projectFile)}.png"),
+            Is.Not.Null);
     }
 
     [AvaloniaTest]

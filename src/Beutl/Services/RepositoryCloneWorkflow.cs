@@ -1,9 +1,8 @@
 ﻿using Avalonia.Controls;
-using Avalonia.Threading;
-using Avalonia.VisualTree;
 using Beutl.Api;
 using Beutl.Configuration;
 using Beutl.Editor.Components.FileBrowserTab.Services;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.VersionControl;
 using Beutl.Logging;
 using Beutl.ViewModels.Dialogs;
@@ -162,7 +161,8 @@ internal sealed class RepositoryCloneWorkflow(
             case FAContentDialogResult.Primary:
                 await ShowDialogAsync(new CreateNewProject
                 {
-                    DataContext = new CreateNewProjectViewModel(projects, versionControl, configuration, destination)
+                    DataContext = new CreateNewProjectViewModel(
+                        projects, versionControl, configuration, destination, ProjectTemplateLibrary.CreateDefault())
                 }, owner, token);
                 break;
             case FAContentDialogResult.Secondary:
@@ -176,11 +176,7 @@ internal sealed class RepositoryCloneWorkflow(
     {
         token.ThrowIfCancellationRequested();
         Task<FAContentDialogResult> shown = dialog.ShowAsync(owner);
-        using var registration = token.Register(() => Dispatcher.UIThread.Post(() =>
-        {
-            if (dialog.IsAttachedToVisualTree())
-                dialog.Hide();
-        }));
+        using CancellationTokenRegistration registration = dialog.HideWhenCanceled(token);
         FAContentDialogResult result = await shown;
         token.ThrowIfCancellationRequested();
         return result;

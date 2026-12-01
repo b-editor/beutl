@@ -126,6 +126,8 @@
     <SolidColorBrush x:Key="AcrylicInAppFillColorDefaultBrush" Color="#17181A" />
     <SolidColorBrush x:Key="AcrylicBackgroundFillColorBaseBrush" Color="#0E0E0F" />
     <SolidColorBrush x:Key="AcrylicInAppFillColorBaseBrush" Color="#0E0E0F" />
+    <!-- Fluent dims the window behind a dialog with 30% black, which hardly shows over this theme's near-black. -->
+    <SolidColorBrush x:Key="ContentDialogSmokeFill" Color="#99000000" />
 
     <!-- ===== LinearGradientBrushes ===== -->
     <LinearGradientBrush x:Key="ControlElevationBorderBrush" StartPoint="0,0" EndPoint="0,3">

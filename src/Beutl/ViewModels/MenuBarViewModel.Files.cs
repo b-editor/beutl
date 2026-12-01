@@ -22,7 +22,8 @@ public partial class MenuBarViewModel
         nameof(EnableVersionControl),
         nameof(CommitVersion),
         nameof(OrganizeProjectAssets),
-        nameof(ExportProject))]
+        nameof(ExportProject),
+        nameof(SaveAsProjectTemplate))]
     private void InitializeFilesCommands()
     {
         CloseFile = new ReactiveCommandSlim(_editorService.SelectedTabItem.Select(i => i != null))
@@ -54,6 +55,7 @@ public partial class MenuBarViewModel
         CommitVersion = new AsyncReactiveCommand(canCommitVersion);
 
         ExportProject = new AsyncReactiveCommand(IsProjectOpened);
+        SaveAsProjectTemplate = new AsyncReactiveCommand(IsProjectOpened);
         OrganizeProjectAssets = new ReactiveCommandSlim(IsProjectOpened)
             .WithSubscribe(() => _editorService.ProjectAssets?.OpenInFileTab());
 
@@ -109,6 +111,9 @@ public partial class MenuBarViewModel
     public ReactiveCommandSlim Exit { get; } = new();
 
     public AsyncReactiveCommand ExportProject { get; private set; } = null!;
+
+    // Exports the project into the project templates, for the new project dialog to list.
+    public AsyncReactiveCommand SaveAsProjectTemplate { get; private set; } = null!;
 
     public ReactiveCommandSlim OrganizeProjectAssets { get; private set; } = null!;
 

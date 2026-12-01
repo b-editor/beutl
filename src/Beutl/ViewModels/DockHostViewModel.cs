@@ -1,5 +1,7 @@
 ﻿using System.Text.Json.Nodes;
 using Beutl.Api.Services;
+using Beutl.Configuration;
+using Beutl.Editor.Components.DockLayoutTab;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Logging;
 using Beutl.Services;
@@ -18,6 +20,9 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
     private readonly EditViewModel _editViewModel;
     private readonly ILogger _logger = Log.CreateLogger<DockHostViewModel>();
     private bool _layoutInitialized;
+    // The built-in layout the dock was laid out as, which decides the tools it opens by default. Null for a layout
+    // restored from a file or a preset, and before the dock is laid out, when the scene's size picks one.
+    private BuiltInDockLayout? _builtInLayout;
 
     public DockHostViewModel(EditViewModel editViewModel)
     {
@@ -142,16 +147,31 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
 
         var fallback = Factory.GetAnchoredDock(DockAnchor.Left) ?? Factory.FindFirstToolDock();
 
-        var extensions = _editViewModel.ExtensionProvider.AllExtensions
-            .OfType<ToolTabExtension>()
-            .Where(e => e.OpenByDefault)
-            .OrderBy(e => (int)e.DefaultAnchor)
-            .ThenBy(e => e.DefaultOrder);
-
-        foreach (var ext in extensions)
+        if (_builtInLayout is { } builtIn && BuiltInDockLayouts.GetTools(builtIn) is { } tools)
         {
-            var target = Factory.GetAnchoredDock(ext.DefaultAnchor) ?? fallback;
-            OpenToolTabFromExtension(ext, target);
+            foreach ((Type extensionType, DockAnchor anchor) in tools)
+            {
+                if (_editViewModel.ExtensionProvider.AllExtensions
+                        .OfType<ToolTabExtension>()
+                        .FirstOrDefault(e => e.GetType() == extensionType) is { } ext)
+                {
+                    OpenToolTabFromExtension(ext, Factory.GetAnchoredDock(anchor) ?? fallback);
+                }
+            }
+        }
+        else
+        {
+            var extensions = _editViewModel.ExtensionProvider.AllExtensions
+                .OfType<ToolTabExtension>()
+                .Where(e => e.OpenByDefault)
+                .OrderBy(e => (int)e.DefaultAnchor)
+                .ThenBy(e => e.DefaultOrder);
+
+            foreach (var ext in extensions)
+            {
+                var target = Factory.GetAnchoredDock(ext.DefaultAnchor) ?? fallback;
+                OpenToolTabFromExtension(ext, target);
+            }
         }
 
         if (Factory.GetAnchoredDock(DockAnchor.Bottom) is { } bottomDock)
@@ -196,10 +216,40 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
     private void EnsureDefaultLayout()
     {
         if (_layoutInitialized) return;
-        var layout = Factory.CreateLayout();
+        BuiltInDockLayout builtIn = _builtInLayout ?? BeutlDockFactory.DefaultLayoutFor(_editViewModel.Scene);
+        var layout = Factory.CreateLayout(builtIn);
         Factory.InitLayout(layout);
         Layout.Value = layout;
+        _builtInLayout = builtIn;
         _layoutInitialized = true;
+    }
+
+    /// <summary>
+    /// Replaces the current layout with <paramref name="layout"/> and the tools it opens, and opens the project list
+    /// when the layout keeps it open.
+    /// </summary>
+    public void ApplyBuiltInLayout(BuiltInDockLayout layout)
+    {
+        _logger.LogInformation("Applying the built-in dock layout {Layout} ({SceneId})", layout, _sceneId);
+
+        // Dispose after the swap, and directly — CloseDockable would walk the old tree.
+        var previousTools = Factory.EnumerateTools().ToList();
+
+        var root = Factory.CreateLayout(layout);
+        Factory.InitLayout(root);
+        Layout.Value = root;
+        _builtInLayout = layout;
+        _layoutInitialized = true;
+
+        DisposeAll(previousTools, "replaced");
+
+        OpenDefaultTabs();
+        _editViewModel.OpenSelectionInPropertyTabs();
+
+        if (BuiltInDockLayouts.ShowsProjectList(layout))
+        {
+            _editViewModel.GetRequiredService<GlobalConfiguration>().ViewConfig.IsProjectListExpanded.Value = true;
+        }
     }
 
     public void Dispose()
@@ -236,6 +286,7 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
                     Factory.SetRootDock(rootDock);
                     Factory.InitLayout(rootDock);
                     Layout.Value = rootDock;
+                    _builtInLayout = null;
                     _layoutInitialized = true;
                 }
                 else
@@ -248,6 +299,13 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
                 _logger.LogError(ex, "Failed to restore dock layout, using defaults ({SceneId})", _sceneId);
                 ResetToDefaultLayout("restore threw an exception");
             }
+        }
+        else if (BuiltInDockLayouts.TryRead(json, out BuiltInDockLayout? builtIn))
+        {
+            // A scene that was made to open in a built-in layout and has not been laid out since. The default tabs
+            // below lay it out.
+            _logger.LogInformation("Opening in the built-in dock layout {Layout} ({SceneId})", builtIn, _sceneId);
+            _builtInLayout = builtIn;
         }
         else
         {
@@ -358,6 +416,7 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
         Factory.SetRootDock(restored);
         Factory.InitLayout(restored);
         Layout.Value = restored;
+        _builtInLayout = null;
         _layoutInitialized = true;
 
         DisposeAll(previousTools, "replaced");
@@ -416,6 +475,7 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
         }
 
         _layoutInitialized = false;
+        _builtInLayout = null;
         EnsureDefaultLayout();
     }
 }

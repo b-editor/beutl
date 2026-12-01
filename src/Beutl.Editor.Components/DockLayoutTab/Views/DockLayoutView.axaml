@@ -14,11 +14,20 @@
              x:CompileBindings="True"
              x:DataType="viewModels:DockLayoutViewModel"
              mc:Ignorable="d">
-    <Grid RowDefinitions="Auto,*">
+    <UserControl.Styles>
+        <Style Selector="TextBlock.section">
+            <Setter Property="Margin" Value="12,10,12,4" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        </Style>
+    </UserControl.Styles>
+
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*">
         <controls:ToolTabBar x:Name="ToolBar" Grid.Row="0">
             <Grid ColumnDefinitions="*,Auto">
                 <TextBlock Grid.Column="0"
-                           Text="{x:Static lang:Strings.SavedDockLayouts}"
+                           Text="{x:Static lang:Strings.DockLayout}"
                            Theme="{StaticResource ToolTabBarTitleTextBlockTheme}" />
 
                 <StackPanel Grid.Column="1"
@@ -40,7 +49,37 @@
             </Grid>
         </controls:ToolTabBar>
 
-        <Panel Grid.Row="1">
+        <TextBlock Grid.Row="1"
+                   Classes="section"
+                   Text="{x:Static lang:Strings.BuiltIn}" />
+        <!-- The layouts that come with Beutl: applied with one click, never renamed or removed. -->
+        <ItemsControl Grid.Row="2" ItemsSource="{CompiledBinding BuiltInLayouts}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="services:BuiltInDockLayoutItem">
+                    <Grid Margin="12,0,8,0"
+                          Background="Transparent"
+                          ColumnDefinitions="*,Auto"
+                          DoubleTapped="OnBuiltInDoubleTapped">
+                        <TextBlock VerticalAlignment="Center"
+                                   Text="{CompiledBinding Name}"
+                                   TextTrimming="CharacterEllipsis" />
+                        <Button Grid.Column="1"
+                                Padding="6"
+                                usage:UsageTracking.Feature="DockLayout.ApplyBuiltIn"
+                                Click="OnApplyBuiltInClick"
+                                Theme="{StaticResource TransparentButton}"
+                                ToolTip.Tip="{x:Static lang:Strings.ApplyDockLayout}">
+                            <icons:FluentIcon FontSize="16" Icon="Checkmark" />
+                        </Button>
+                    </Grid>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Grid.Row="3"
+                   Classes="section"
+                   Text="{x:Static lang:Strings.SavedDockLayouts}" />
+
+        <Panel Grid.Row="4">
             <ScrollViewer HorizontalContentAlignment="Stretch"
                           HorizontalScrollBarVisibility="Disabled"
                           IsVisible="{CompiledBinding !Items.Count}">

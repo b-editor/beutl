@@ -186,9 +186,6 @@
   <data name="CloudStorageNewFolderMenu" xml:space="preserve">
     <value>新しいフォルダー…</value>
   </data>
-  <data name="Next" xml:space="preserve">
-    <value>次へ</value>
-  </data>
   <data name="No" xml:space="preserve">
     <value>いいえ</value>
   </data>
@@ -278,6 +275,63 @@
   </data>
   <data name="DockLayout" xml:space="preserve">
     <value>ドックレイアウト</value>
+  </data>
+  <data name="DockLayout_Landscape" xml:space="preserve">
+    <value>横長</value>
+  </data>
+  <data name="DockLayout_Portrait" xml:space="preserve">
+    <value>縦長</value>
+  </data>
+  <data name="DockLayout_Template" xml:space="preserve">
+    <value>テンプレート</value>
+  </data>
+  <data name="ProjectTemplates_Mine" xml:space="preserve">
+    <value>マイテンプレート</value>
+  </data>
+  <data name="BuiltIn" xml:space="preserve">
+    <value>組み込み</value>
+  </data>
+  <data name="ProjectTemplates_NoUserTemplates" xml:space="preserve">
+    <value>マイテンプレートはまだありません</value>
+  </data>
+  <data name="ProjectTemplates_NoUserTemplatesDescription" xml:space="preserve">
+    <value>プロジェクトを開いて［ファイル］→［テンプレートとして保存］を選ぶと、ここに並びます。</value>
+  </data>
+  <data name="ProjectTemplates_NoMatch" xml:space="preserve">
+    <value>一致するテンプレートはありません</value>
+  </data>
+  <data name="ProjectTemplates_Deleted" xml:space="preserve">
+    <value>「{0}」を削除しました</value>
+  </data>
+  <data name="ProjectTemplate_LandscapeHd" xml:space="preserve">
+    <value>横長 フルHD</value>
+  </data>
+  <data name="ProjectTemplate_PortraitShort" xml:space="preserve">
+    <value>縦長 ショート</value>
+  </data>
+  <data name="ProjectTemplate_Square" xml:space="preserve">
+    <value>正方形</value>
+  </data>
+  <data name="ProjectTemplate_Uhd4K" xml:space="preserve">
+    <value>4K UHD</value>
+  </data>
+  <data name="ProjectTemplate_Gameplay60" xml:space="preserve">
+    <value>ゲーム実況 60fps</value>
+  </data>
+  <data name="ProjectTemplate_Cinema" xml:space="preserve">
+    <value>シネマ 21:9</value>
+  </data>
+  <data name="ProjectTemplate_IncludesDockLayout" xml:space="preserve">
+    <value>ドックレイアウトを含む</value>
+  </data>
+  <data name="CreateNewProject_Destination" xml:space="preserve">
+    <value>{0} に作成されます</value>
+  </data>
+  <data name="SwapWidthAndHeight" xml:space="preserve">
+    <value>幅と高さを入れ替え</value>
+  </data>
+  <data name="MoreActions" xml:space="preserve">
+    <value>その他の操作</value>
   </data>
   <data name="ApplyDockLayout" xml:space="preserve">
     <value>ドックレイアウトを適用</value>
