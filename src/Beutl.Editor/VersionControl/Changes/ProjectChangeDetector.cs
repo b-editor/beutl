@@ -52,7 +52,7 @@ internal sealed class ProjectChangeDetector
 
             if (!HasExtension(path, EditorConstants.ElementFileExtension))
             {
-                otherFiles.Add(new OtherFileChange(path, status, IsText(path)));
+                otherFiles.Add(new OtherFileChange(path, status, IsText(path, oldBytes, newBytes)));
                 continue;
             }
 
@@ -143,13 +143,46 @@ internal sealed class ProjectChangeDetector
            && path[^(extension.Length + 1)] == '.'
            && path.EndsWith(extension, StringComparison.OrdinalIgnoreCase);
 
-    // The files GitCliVersionControlService marks as text in .gitattributes.
-    private static bool IsText(string path)
+    private static readonly System.Text.UTF8Encoding s_strictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+
+    // Files GitCliVersionControlService marks as text in .gitattributes, plus valid UTF-8 text files
+    // without control/NUL bytes (e.g. README, subtitles, JSON) so line diffs remain available.
+    private static bool IsText(string path, byte[]? oldBytes, byte[]? newBytes)
     {
         string name = path[(path.LastIndexOf('/') + 1)..];
-        return ProjectPathRules.DocumentExtensions.Any(extension => name.EndsWith(extension, StringComparison.OrdinalIgnoreCase))
-               || name.EndsWith(ProjectColorPaletteFile.Suffix, StringComparison.Ordinal)
-               || name is MediaFingerprintFile.FileName or ".gitignore" or ".gitattributes";
+        if (ProjectPathRules.DocumentExtensions.Any(extension => name.EndsWith(extension, StringComparison.OrdinalIgnoreCase))
+            || name.EndsWith(ProjectColorPaletteFile.Suffix, StringComparison.Ordinal)
+            || name is MediaFingerprintFile.FileName or ".gitignore" or ".gitattributes")
+        {
+            return true;
+        }
+
+        return (oldBytes is null || LooksLikeUtf8Text(oldBytes))
+               && (newBytes is null || LooksLikeUtf8Text(newBytes))
+               && (oldBytes is not null || newBytes is not null);
+    }
+
+    private static bool LooksLikeUtf8Text(byte[] bytes)
+    {
+        int sampleLength = Math.Min(bytes.Length, 8000);
+        for (int i = 0; i < sampleLength; i++)
+        {
+            byte b = bytes[i];
+            if (b == 0 || (b < 0x20 && b != (byte)'\t' && b != (byte)'\n' && b != (byte)'\r'))
+            {
+                return false;
+            }
+        }
+
+        try
+        {
+            _ = s_strictUtf8.GetCharCount(bytes);
+            return true;
+        }
+        catch (System.Text.DecoderFallbackException)
+        {
+            return false;
+        }
     }
 
     // Pairs the element files of the two sides by the element's Id, so a renamed file pairs with its former name.

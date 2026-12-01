@@ -59,6 +59,30 @@ public class ProjectChangeDetectorFileTests
     }
 
     [Test]
+    public void Utf8_text_files_outside_beutl_documents_are_marked_as_text_while_png_stays_binary()
+    {
+        var after = new Dictionary<string, byte[]?>
+        {
+            ["README.md"] = Encoding.UTF8.GetBytes("# Project\nNotes\n"),
+            ["subtitles/en.srt"] = Encoding.UTF8.GetBytes("1\n00:00:01,000 --> 00:00:02,000\nHello\n"),
+            ["config.json"] = Encoding.UTF8.GetBytes("{\"fps\":30}\n"),
+            ["thumb.png"] = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A],
+        };
+
+        ProjectChangeSet changes = Detect(new Dictionary<string, byte[]?>(), after);
+
+        Assert.That(
+            changes.OtherFiles.Select(file => (file.Path, file.IsText)),
+            Is.EqualTo(new[]
+            {
+                ("config.json", true),
+                ("README.md", true),
+                ("subtitles/en.srt", true),
+                ("thumb.png", false),
+            }));
+    }
+
+    [Test]
     public void An_element_file_that_does_not_read_is_listed_as_a_text_file()
     {
         (Element element, _) = CreateElement();
