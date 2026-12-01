@@ -3282,6 +3282,15 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="VersionChange_NothingToShow" xml:space="preserve">
     <value>表示できる変更はありません</value>
   </data>
+  <data name="VersionChange_InThisVersion" xml:space="preserve">
+    <value>このバージョンの変更</value>
+  </data>
+  <data name="VersionChange_FromNow" xml:space="preserve">
+    <value>今との差分</value>
+  </data>
+  <data name="VersionChange_SameAsSinceLastVersion" xml:space="preserve">
+    <value>最新のバージョンなので、『前回のバージョンからの変更』と同じ内容です</value>
+  </data>
   <data name="AiPromptRequired" xml:space="preserve">
     <value>プロンプトを入力してください。</value>
   </data>

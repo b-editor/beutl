@@ -51,6 +51,7 @@ internal partial class VersionControlTabViewModel
             _showingDetail.Value = false;
         }
 
+        SelectCommitChanges(commit);
         SelectedFile.Value = null;
         ChangedFiles.Clear();
         DiffLines.Clear();
@@ -82,11 +83,20 @@ internal partial class VersionControlTabViewModel
                 {
                     ChangedFiles.Add(new VersionControlFileChangeViewModel(file));
                 }
+
+                ShowSelectedCommitChanges();
                 return;
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+        }
+        catch
+        {
+            // The change list reads the version on its own, so it shows even when the version's files could not be
+            // read.
+            ShowSelectedCommitChanges();
+            throw;
         }
         finally
         {
@@ -296,6 +306,7 @@ internal partial class VersionControlTabViewModel
                 if (restoredCommit is null)
                 {
                     _showingDetail.Value = false;
+                    SelectCommitChanges(null);
                 }
                 else
                 {

@@ -4045,6 +4045,15 @@ cuando el registro del historial está activado.</value>
   <data name="VersionChange_NothingToShow" xml:space="preserve">
     <value>No hay cambios que mostrar</value>
   </data>
+  <data name="VersionChange_InThisVersion" xml:space="preserve">
+    <value>Cambios en esta versión</value>
+  </data>
+  <data name="VersionChange_FromNow" xml:space="preserve">
+    <value>Diferencia con lo actual</value>
+  </data>
+  <data name="VersionChange_SameAsSinceLastVersion" xml:space="preserve">
+    <value>Es la última versión, así que muestra lo mismo que «Cambios desde la última versión»</value>
+  </data>
   <data name="TabSwitcher_Title" xml:space="preserve">
     <value>Cambiar de pestaña</value>
   </data>

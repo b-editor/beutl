@@ -65,6 +65,7 @@ internal partial class VersionControlTabViewModel
         _statusRefreshCancellation?.Cancel();
         CancelSelection();
         ResetWorkingChanges();
+        ResetCommitChanges();
         TryCancel(Volatile.Read(ref _remoteOperationCancellation));
 
         DisposeAndClearHistoryItems();
@@ -494,5 +495,6 @@ internal partial class VersionControlTabViewModel
                 status.Changes.Count);
         UpdatePrimaryAction();
         UpdateWorkingChanges(status);
+        UpdateCommitChanges();
     }
 }

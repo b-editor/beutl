@@ -12,9 +12,10 @@ internal sealed record VersionChangeListContent(
     int OmittedFileCount = 0,
     bool IsFileListOnly = false);
 
-// Reads the changes since the last version: the files Git lists against the working tree, each scene and element file
-// from the commit and from disk, classified off the UI thread. A file is read again only when its commit or the file
-// on disk changed, and a result whose files are all unchanged is reused as it is.
+// Reads the changes from a commit to the working tree (from HEAD for the changes since the last version): the files Git
+// lists against the working tree, each scene and element file from the commit and from disk, classified off the UI
+// thread. A file is read again only when its commit or the file on disk changed, and a result whose files are all
+// unchanged is reused as it is.
 internal sealed class VersionChangeWorkingTreeSource
 {
     internal const int MaxDocumentFiles = 500;
@@ -35,18 +36,19 @@ internal sealed class VersionChangeWorkingTreeSource
     // Test seam: reads a file of the working tree.
     internal Func<string, byte[]> ReadFile { get; set; } = ReadSharedFile;
 
+    // commit is null for HEAD. fallbackChanges are listed, as files alone, when Git cannot list the changes.
     public async Task<VersionChangeListContent> ComputeAsync(
         IProjectRevisionReader reader,
         string repositoryRoot,
-        string? headCommit,
+        string? commit,
         ProjectChangeContext context,
-        IReadOnlyList<FileChange> statusChanges,
+        IReadOnlyList<FileChange> fallbackChanges,
         CancellationToken cancellationToken)
     {
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            return await ComputeCoreAsync(reader, repositoryRoot, headCommit, context, statusChanges, cancellationToken)
+            return await ComputeCoreAsync(reader, repositoryRoot, commit, context, fallbackChanges, cancellationToken)
                 .ConfigureAwait(false);
         }
         finally
@@ -84,15 +86,15 @@ internal sealed class VersionChangeWorkingTreeSource
     private async Task<VersionChangeListContent> ComputeCoreAsync(
         IProjectRevisionReader reader,
         string repositoryRoot,
-        string? headCommit,
+        string? commit,
         ProjectChangeContext context,
-        IReadOnlyList<FileChange> statusChanges,
+        IReadOnlyList<FileChange> fallbackChanges,
         CancellationToken cancellationToken)
     {
-        // HEAD can move between two reads, as when a save records a version, so both read the commit the status named.
-        ProjectRevision revision = headCommit is null
+        // HEAD can move between two reads, as when a save records a version, so both read the commit the caller named.
+        ProjectRevision revision = commit is null
             ? new ProjectRevision.Head()
-            : new ProjectRevision.Commit(headCommit);
+            : new ProjectRevision.Commit(commit);
         IReadOnlyList<FileChange> changes;
         try
         {
@@ -100,27 +102,17 @@ internal sealed class VersionChangeWorkingTreeSource
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
-            _logger.LogWarning(ex, "Failed to list the files changed since the last version.");
-            return ListFilesOnly(statusChanges, revision);
+            _logger.LogWarning(ex, "Failed to list the files changed since a version.");
+            return ListFilesOnly(fallbackChanges, revision);
         }
 
         var documents = new List<FileChange>();
         var others = new List<FileChange>();
-        foreach (FileChange change in changes)
-        {
-            (IsDocument(change.Path) ? documents : others).Add(change);
-        }
-
-        documents.Sort(static (x, y) => string.CompareOrdinal(x.Path, y.Path));
-        int omitted = Math.Max(0, documents.Count - MaxDocumentFiles);
-        if (omitted > 0)
-        {
-            documents.RemoveRange(MaxDocumentFiles, omitted);
-        }
+        int omitted = SplitDocuments(changes, documents, others);
 
         try
         {
-            await ReadOldFilesAsync(reader, revision, headCommit, documents, cancellationToken).ConfigureAwait(false);
+            await ReadOldFilesAsync(reader, revision, commit, documents, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
@@ -165,18 +157,18 @@ internal sealed class VersionChangeWorkingTreeSource
         return new VersionChangeListContent(detected, revision, omitted);
     }
 
-    // A file of a commit never changes, so what was read from it is kept while HEAD names the same commit.
+    // A file of a commit never changes, so what was read from it is kept while the same commit is compared.
     private async Task ReadOldFilesAsync(
         IProjectRevisionReader reader,
         ProjectRevision revision,
-        string? headCommit,
+        string? commit,
         List<FileChange> documents,
         CancellationToken cancellationToken)
     {
-        if (headCommit is null || !string.Equals(_oldFilesCommit, headCommit, StringComparison.Ordinal))
+        if (commit is null || !string.Equals(_oldFilesCommit, commit, StringComparison.Ordinal))
         {
             _oldFiles.Clear();
-            _oldFilesCommit = headCommit;
+            _oldFilesCommit = commit;
         }
 
         var wanted = new HashSet<string>(StringComparer.Ordinal);
@@ -257,7 +249,29 @@ internal sealed class VersionChangeWorkingTreeSource
         }
     }
 
-    private static void AddPresence(
+    // Scene and element files, which are read, at most MaxDocumentFiles of them in path order, and the other files.
+    // Returns how many scene and element files were left out.
+    internal static int SplitDocuments(
+        IReadOnlyList<FileChange> changes,
+        List<FileChange> documents,
+        List<FileChange> others)
+    {
+        foreach (FileChange change in changes)
+        {
+            (IsDocument(change.Path) ? documents : others).Add(change);
+        }
+
+        documents.Sort(static (x, y) => string.CompareOrdinal(x.Path, y.Path));
+        int omitted = Math.Max(0, documents.Count - MaxDocumentFiles);
+        if (omitted > 0)
+        {
+            documents.RemoveRange(MaxDocumentFiles, omitted);
+        }
+
+        return omitted;
+    }
+
+    internal static void AddPresence(
         FileChange change,
         Dictionary<string, byte[]?> oldSide,
         Dictionary<string, byte[]?> newSide)

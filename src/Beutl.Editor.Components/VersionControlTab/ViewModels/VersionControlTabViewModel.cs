@@ -273,6 +273,7 @@ internal sealed partial class VersionControlTabViewModel : IToolContext
         SetDefaultInteractionHandlers();
         ObservePrimaryActionInputs();
         ObserveRepositoryAdoption();
+        InitializeCommitChanges();
         InitializeWorkingChanges();
         BindServiceSource(serviceSource, service);
     }
@@ -533,6 +534,7 @@ internal sealed partial class VersionControlTabViewModel : IToolContext
 
         CancelSelection();
         CancelWorkingChanges();
+        CancelCommitChanges();
         TryCancel(Volatile.Read(ref _remoteOperationCancellation));
         if (_observedPrimaryActionCommand is not null)
         {

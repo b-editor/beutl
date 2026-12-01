@@ -4045,6 +4045,15 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="VersionChange_NothingToShow" xml:space="preserve">
     <value>표시할 변경 사항이 없습니다</value>
   </data>
+  <data name="VersionChange_InThisVersion" xml:space="preserve">
+    <value>이 버전의 변경 사항</value>
+  </data>
+  <data name="VersionChange_FromNow" xml:space="preserve">
+    <value>현재와의 차이</value>
+  </data>
+  <data name="VersionChange_SameAsSinceLastVersion" xml:space="preserve">
+    <value>최신 버전이므로 '마지막 버전 이후의 변경 사항'과 같은 내용입니다</value>
+  </data>
   <data name="TabSwitcher_Title" xml:space="preserve">
     <value>탭 전환</value>
   </data>

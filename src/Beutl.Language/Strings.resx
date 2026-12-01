@@ -3288,6 +3288,15 @@ Resolve the conflicts with an external Git tool before editing. The project may 
   <data name="VersionChange_NothingToShow" xml:space="preserve">
     <value>No changes to show</value>
   </data>
+  <data name="VersionChange_InThisVersion" xml:space="preserve">
+    <value>Changes in this version</value>
+  </data>
+  <data name="VersionChange_FromNow" xml:space="preserve">
+    <value>Difference from now</value>
+  </data>
+  <data name="VersionChange_SameAsSinceLastVersion" xml:space="preserve">
+    <value>This is the latest version, so it shows the same as “Changes since the last version”</value>
+  </data>
   <data name="AiPromptRequired" xml:space="preserve">
     <value>Enter a prompt.</value>
   </data>

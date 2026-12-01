@@ -4045,6 +4045,15 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="VersionChange_NothingToShow" xml:space="preserve">
     <value>没有可显示的更改</value>
   </data>
+  <data name="VersionChange_InThisVersion" xml:space="preserve">
+    <value>此版本中的更改</value>
+  </data>
+  <data name="VersionChange_FromNow" xml:space="preserve">
+    <value>与当前的差异</value>
+  </data>
+  <data name="VersionChange_SameAsSinceLastVersion" xml:space="preserve">
+    <value>这是最新版本，因此内容与“自上一版本以来的更改”相同</value>
+  </data>
   <data name="TabSwitcher_Title" xml:space="preserve">
     <value>切换标签页</value>
   </data>
