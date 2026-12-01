@@ -5,6 +5,8 @@ using Avalonia;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 
+using Beutl.Extensibility;
+
 using RelativeUnit = Beutl.Graphics.RelativeUnit;
 
 namespace Beutl.Controls.PropertyEditors;
@@ -112,6 +114,14 @@ internal sealed class NumberVectorValues<TElement> : VectorValues
     public Func<TElement[]>? ReadIncrementValues { get; set; }
 
     public Func<TElement[]?>? ReadFocusedValues { get; set; }
+
+    // Reads the value to increment and the focused value from context; toEdit and toComponents convert to and from it.
+    public void ReadFrom<TEdit>(
+        IValueEditorContext<TEdit> context, Func<TElement[], TEdit> toEdit, Func<TEdit, TElement[]> toComponents)
+    {
+        ReadIncrementValues = () => toComponents(context.GetIncrementValue(toEdit(_values)));
+        ReadFocusedValues = () => context.TryGetFocusedEditValue(out TEdit? focused) ? toComponents(focused) : null;
+    }
 
     // A host can write the addressed component in its own units, keeping the rest of the value intact.
     public Action<int, TElement, bool>? EditUnderlyingComponent { get; set; }
@@ -311,6 +321,16 @@ internal sealed class RelativeVectorValues : VectorValues
     public Func<float[]>? ReadIncrementValues { get; set; }
 
     public Func<(float[] Values, RelativeUnit Unit)?>? ReadFocusedValues { get; set; }
+
+    // Reads the value to increment and the focused value from context; toEdit and toComponents convert to and from it.
+    public void ReadFrom<TEdit>(
+        IValueEditorContext<TEdit> context,
+        Func<float[], RelativeUnit, TEdit> toEdit,
+        Func<TEdit, (float[] Values, RelativeUnit Unit)> toComponents)
+    {
+        ReadIncrementValues = () => toComponents(context.GetIncrementValue(toEdit(_values, _unit))).Values;
+        ReadFocusedValues = () => context.TryGetFocusedEditValue(out TEdit? focused) ? toComponents(focused) : null;
+    }
 
     public void Set(int index, float value)
     {

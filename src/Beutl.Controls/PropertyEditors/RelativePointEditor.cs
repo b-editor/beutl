@@ -64,14 +64,10 @@ public class RelativePointEditor : Vector2Editor, IValueEditorControl<Graphics.R
             context,
             connection =>
             {
-                _values.ReadIncrementValues = () =>
-                {
-                    var value = context.GetIncrementValue(new Graphics.RelativePoint(FirstValue, SecondValue, Unit));
-                    return [value.Point.X, value.Point.Y];
-                };
-                _values.ReadFocusedValues = () => context.TryGetFocusedEditValue(out var focused)
-                    ? ([focused.Point.X, focused.Point.Y], focused.Unit)
-                    : null;
+                _values.ReadFrom(
+                    context,
+                    static (v, unit) => new Graphics.RelativePoint(v[0], v[1], unit),
+                    static v => ([v.Point.X, v.Point.Y], v.Unit));
                 BindComponent(FirstValueProperty, context.EditValue.Select(v => v.Point.X), connection);
                 BindComponent(SecondValueProperty, context.EditValue.Select(v => v.Point.Y), connection);
                 BindComponent(UnitProperty, context.EditValue.Select(v => v.Unit), connection);
