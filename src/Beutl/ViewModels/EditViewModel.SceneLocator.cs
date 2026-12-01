@@ -116,7 +116,8 @@ public partial class EditViewModel : ISceneLocator
             if (!Player.IsPlaying.Value) clock.Seek(location.Time ?? range.Start);
             LocateOnTimeline(range, location.LayerNumber, flashRange: true);
         }
-        // A location of an element that has left the scene shows nothing. Only one of the scene itself opens its settings.
+        // An element that has left the scene, given without a marker, layer or span, shows nothing.
+        // Only a location of the scene itself opens its settings.
         else if (location.Element is null && (options & SceneLocateOptions.RevealDetails) != 0)
         {
             if (FindToolTab<SceneSettingsTabViewModel>() is { } settings)

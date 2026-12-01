@@ -24,7 +24,8 @@ internal sealed record SceneLocation
     public SceneMarker? Marker { get; init; }
     public TimeRange? Range { get; init; }
     public int? LayerNumber { get; init; }
-    // Seeks here instead of the time the target implies.
+    // Seeks here instead of the time an element or a span implies; a marker keeps its own time.
+    // No location seeks while the player is playing, so locating never fights playback.
     public MediaTime? Time { get; init; }
 }
 
