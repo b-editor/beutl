@@ -155,6 +155,21 @@
   <data name="Output_ProfileRunning" xml:space="preserve">
     <value>This output profile is still running. Wait for it to finish or cancel it before removing the profile.</value>
   </data>
+  <data name="Output_ExportCheckedCompleted" xml:space="preserve">
+    <value>Exported {0} of {1} checked profiles.</value>
+  </data>
+  <data name="Output_ExportCheckedFailed" xml:space="preserve">
+    <value>Exported {0} of {1} checked profiles. {2} failed.</value>
+  </data>
+  <data name="Output_ExportCheckedStopped" xml:space="preserve">
+    <value>Stopped after exporting {0} of {1} checked profiles.</value>
+  </data>
+  <data name="Output_DestinationMissing" xml:space="preserve">
+    <value>Choose a destination file for "{0}".</value>
+  </data>
+  <data name="Output_EncoderMissing" xml:space="preserve">
+    <value>Choose an encoder for "{0}".</value>
+  </data>
   <data name="History" xml:space="preserve">
     <value>History</value>
   </data>

@@ -2261,6 +2261,21 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="Output_ProfileRunning" xml:space="preserve">
     <value>此输出配置仍在运行。请等待完成或取消后再删除配置。</value>
   </data>
+  <data name="Output_ExportCheckedCompleted" xml:space="preserve">
+    <value>已导出 {1} 个已勾选配置中的 {0} 个。</value>
+  </data>
+  <data name="Output_ExportCheckedFailed" xml:space="preserve">
+    <value>已导出 {1} 个已勾选配置中的 {0} 个。{2} 个失败。</value>
+  </data>
+  <data name="Output_ExportCheckedStopped" xml:space="preserve">
+    <value>导出 {1} 个已勾选配置中的 {0} 个后已停止。</value>
+  </data>
+  <data name="Output_DestinationMissing" xml:space="preserve">
+    <value>请为“{0}”选择保存目标文件。</value>
+  </data>
+  <data name="Output_EncoderMissing" xml:space="preserve">
+    <value>请为“{0}”选择编码器。</value>
+  </data>
   <data name="FileBrowser_WorkspaceBusy" xml:space="preserve">
     <value>项目文件正被另一项操作占用。请等待完成后重试。</value>
   </data>

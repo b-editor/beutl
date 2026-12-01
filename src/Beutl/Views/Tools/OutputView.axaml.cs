@@ -1,7 +1,7 @@
 ﻿using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
-using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Components.OutputTab;
 using Beutl.Extensibility;
 using Beutl.Services;
 using Beutl.ViewModels.Tools;
@@ -67,10 +67,8 @@ public partial class OutputView : UserControl
         }
         catch (Exception ex)
         {
-            if (!OutputViewModel.WasFailureReported(ex))
-            {
-                await ex.Handle(Notifications);
-            }
+            // A run of the checked profiles may be waiting for this export too; the failure is shown once.
+            await OutputFailureReporting.ReportUnreportedFailureAsync(ex, Notifications);
         }
     }
 

@@ -11,7 +11,7 @@ namespace Beutl.Editor.Components.OutputTab.ViewModels;
 
 public sealed class OutputPickerViewModel : IDisposable
 {
-    private const string PinnedProfilesKey = "OutputPicker.PinnedProfiles";
+    private const string PinnedProfilesKey = OutputPickerOrder.PinnedProfilesKey;
     private const string PinnedPresetsKey = "OutputPicker.PinnedPresets";
 
     private readonly ICoreList<OutputProfileItem> _profileSource;
@@ -27,8 +27,8 @@ public sealed class OutputPickerViewModel : IDisposable
         _profileSource = profileSource;
         _presetSource = presetSource;
 
-        _pinnedProfiles = LoadPinned(PinnedProfilesKey);
-        _pinnedPresets = LoadPinned(PinnedPresetsKey);
+        _pinnedProfiles = OutputPickerOrder.LoadPinnedNames(PinnedProfilesKey);
+        _pinnedPresets = OutputPickerOrder.LoadPinnedNames(PinnedPresetsKey);
 
         _profileSource.CollectionChanged += OnProfileSourceChanged;
         _presetSource.CollectionChanged += OnPresetSourceChanged;
@@ -158,25 +158,7 @@ public sealed class OutputPickerViewModel : IDisposable
                 segments.All(s => item.DisplayName.Contains(s, StringComparison.OrdinalIgnoreCase)));
         }
 
-        return items
-            .OrderByDescending(i => i.IsPinned)
-            .ThenBy(i => i.DisplayName, StringComparer.CurrentCultureIgnoreCase);
-    }
-
-    private static HashSet<string> LoadPinned(string key)
-    {
-        try
-        {
-            string json = Preferences.Default.Get(key, "[]");
-            string[]? names = JsonSerializer.Deserialize<string[]>(json);
-            return names == null
-                ? new HashSet<string>(StringComparer.Ordinal)
-                : new HashSet<string>(names, StringComparer.Ordinal);
-        }
-        catch (JsonException)
-        {
-            return new HashSet<string>(StringComparer.Ordinal);
-        }
+        return OutputPickerOrder.Sort(items, i => i.IsPinned, i => i.DisplayName);
     }
 
     private static void Save(string key, HashSet<string> set)

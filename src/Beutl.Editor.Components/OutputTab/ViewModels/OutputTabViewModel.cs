@@ -14,6 +14,7 @@ public class OutputTabViewModel : IToolContext
     private readonly OutputService _outputService;
     private readonly INotificationService _notifications;
     private readonly ILogger _logger = Log.CreateLogger<OutputTabViewModel>();
+    private readonly IDisposable _checksSaving;
 
     public OutputTabViewModel(IEditorContext editorContext)
     {
@@ -27,6 +28,8 @@ public class OutputTabViewModel : IToolContext
             .Switch()
             .ToReadOnlyReactivePropertySlim();
         ReadFromJson(null);
+        // The checks are saved with the profiles, so the next run needs only the export button.
+        _checksSaving = _outputService.ChecksChanged.Subscribe(_ => Save());
         _logger.LogInformation("OutputTabViewModel initialized.");
     }
 
@@ -47,6 +50,18 @@ public class OutputTabViewModel : IToolContext
     public IReactiveProperty<OutputProfileItem?> SelectedItem => _outputService.SelectedItem;
 
     public ReadOnlyReactivePropertySlim<bool> CanRemove { get; }
+
+    internal IReadOnlyReactiveProperty<int> CheckedCount => _outputService.CheckedCount;
+
+    // The run of the checked profiles that is going on, or null.
+    internal IReadOnlyReactiveProperty<OutputBatchRun?> CheckedRun => _outputService.CheckedRun;
+
+    // Exports the checked profiles one after another, in the order the profile picker lists them.
+    internal OutputBatchRun? ExportCheckedProfiles()
+    {
+        _logger.LogInformation("Exporting the checked output profiles.");
+        return _outputService.StartCheckedRun();
+    }
 
     public void AddItem(OutputExtension extension)
     {
@@ -141,6 +156,8 @@ public class OutputTabViewModel : IToolContext
 
     public void Dispose()
     {
+        // Dropped first, so that nothing the service does while it disposes can save over the profiles.
+        _checksSaving.Dispose();
         _outputService.Dispose();
     }
 
