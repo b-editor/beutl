@@ -1,7 +1,11 @@
-﻿using Avalonia;
+﻿using System.Diagnostics;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
+using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
+using Avalonia.Input;
 using Avalonia.VisualTree;
 using Beutl.Api.Services;
 using Beutl.Collections;
@@ -74,8 +78,9 @@ public sealed class PropertyTabRowMotionTests
     }
 
     // A row that a filter effect list gains, loses or moves: the rows after it and the group below slide to their new
-    // places with the list's reveal, rather than jumping. ImplicitMotionTests covers a row that appears going straight
-    // to its place.
+    // places with the list's reveal, rather than jumping. A drag reorder lands at once instead: the rows are already
+    // drawn in their new slots when the drop reorders the list. ImplicitMotionTests covers a row that appears going
+    // straight to its place.
     [AvaloniaTest]
     public async Task Rows_after_an_added_removed_or_moved_effect_slide_to_their_new_places()
     {
@@ -87,6 +92,7 @@ public sealed class PropertyTabRowMotionTests
         };
         using var tab = new Tab(element);
         ElementPropertyTabView view = tab.View;
+        var window = (Window)TopLevel.GetTopLevel(view)!;
         await UntilEveryRowMoves(view);
         FilterEffectEditor filterEditor = view.GetVisualDescendants().OfType<FilterEffectEditor>().First();
         ((FilterEffectEditorViewModel)filterEditor.DataContext!).IsExpanded.Value = true;
@@ -100,6 +106,7 @@ public sealed class PropertyTabRowMotionTests
         // Added between the first and the second.
         (ContentPresenter second, ContentPresenter third) = (Row(list, 1), Row(list, 2));
         (double secondY, double thirdY, double groupY) = (second.Bounds.Y, third.Bounds.Y, groupBelow.Bounds.Y);
+        SlowDown(list, groupBelow);
         effects.Children.Insert(1, new Saturate());
         HeadlessTestHelpers.Render();
         Assert.Multiple(() =>
@@ -109,21 +116,22 @@ public sealed class PropertyTabRowMotionTests
             Assert.That(groupBelow.Bounds.Y, Is.GreaterThan(groupY));
             Assert.That(new[] { second, third, groupBelow }.All(ImplicitMotion.IsActive), "A row below jumped to its place.");
         });
+        Assert.That(await MovesFrom(window, second), Is.True, "The rows below the added one were drawn in place at once.");
 
         // Removed again.
-        await UntilEveryRowMoves(view);
-        (secondY, groupY) = (second.Bounds.Y, groupBelow.Bounds.Y);
+        (secondY, thirdY, groupY) = (second.Bounds.Y, third.Bounds.Y, groupBelow.Bounds.Y);
         effects.Children.RemoveAt(1);
         HeadlessTestHelpers.Render();
         Assert.Multiple(() =>
         {
             Assert.That(second.Bounds.Y, Is.LessThan(secondY));
+            Assert.That(third.Bounds.Y, Is.LessThan(thirdY));
             Assert.That(groupBelow.Bounds.Y, Is.LessThan(groupY));
             Assert.That(new[] { second, third, groupBelow }.All(ImplicitMotion.IsActive), "A row below jumped to its place.");
         });
+        Assert.That(await MovesFrom(window, second), Is.True, "The rows below the removed one were drawn in place at once.");
 
         // The first moved to the end: the others move up.
-        await UntilEveryRowMoves(view);
         (secondY, thirdY) = (second.Bounds.Y, third.Bounds.Y);
         effects.Children.Move(0, 2);
         HeadlessTestHelpers.Render();
@@ -134,6 +142,65 @@ public sealed class PropertyTabRowMotionTests
             Assert.That(third.Bounds.Y, Is.LessThan(thirdY));
             Assert.That(new[] { second, third }.All(ImplicitMotion.IsActive), "A row that stayed jumped to its place.");
         });
+        Assert.That(await MovesFrom(window, second), Is.True, "The rows a move shifted were drawn in place at once.");
+
+        // Dragged by its handle below the last row, the first effect goes to the end.
+        SlowDown(list, groupBelow);
+        ContentPresenter dragged = Row(list, 0);
+        object draggedEffect = effects.Children[0];
+        ToggleButton handle = dragged.GetVisualDescendants().OfType<ToggleButton>().First(b => b.Name == "reorderHandle");
+        Point press = HeadlessTestHelpers.Center(handle, window);
+        Point drop = press + new Vector(0, Row(list, 2).Bounds.Bottom - dragged.Bounds.Top);
+        window.MouseMove(press);
+        window.MouseDown(press, MouseButton.Left);
+        window.MouseMove(press + new Vector(0, 10), RawInputModifiers.LeftMouseButton);
+        window.MouseMove(drop, RawInputModifiers.LeftMouseButton);
+        window.MouseUp(drop, MouseButton.Left);
+        window.MouseMove(new Point(2, 2));
+        Assert.That(effects.Children[2], Is.SameAs(draggedEffect), "The drag did not move the effect to the end.");
+        Assert.That(await MovesFrom(window, Row(list, 0)), Is.False, "The rows slid into their new slots again after the drop.");
+    }
+
+    // Long enough that the rows are still well on their way when MovesFrom first looks, even on a loaded machine.
+    private static readonly TimeSpan s_slow = TimeSpan.FromSeconds(3);
+
+    // Makes the rows of the list and the group below take s_slow to move.
+    private static void SlowDown(ItemsControl list, Control groupBelow)
+    {
+        foreach (Control row in list.GetRealizedContainers())
+            ImplicitMotion.SetDuration(row, s_slow);
+        ImplicitMotion.SetDuration(groupBelow, s_slow);
+    }
+
+    // Whether what is drawn from the top of the visual down still changes after a change has been laid out, until
+    // slowed rows would have arrived: whether something there was on its way rather than in place.
+    private static async Task<bool> MovesFrom(Window window, Visual top)
+    {
+        // Past the frames that lay out an added row's content, the hover changes after a drop and the like, and well
+        // before slowed rows arrive.
+        await Rendering(TimeSpan.FromMilliseconds(300));
+        byte[] now = PixelsFrom(window, top);
+        await Rendering(s_slow);
+        return !now.AsSpan().SequenceEqual(PixelsFrom(window, top));
+    }
+
+    // The window's pixels from the visual's layout top down, in a new frame.
+    private static byte[] PixelsFrom(Window window, Visual top)
+    {
+        HeadlessTestHelpers.Render();
+        (byte[] pixels, int rowBytes, PixelSize size) = HeadlessTestHelpers.CaptureFramePixels(window);
+        int y = Math.Clamp((int)top.TranslatePoint(default, window)!.Value.Y, 0, size.Height);
+        return pixels[(y * rowBytes)..];
+    }
+
+    private static async Task Rendering(TimeSpan duration)
+    {
+        var elapsed = Stopwatch.StartNew();
+        while (elapsed.Elapsed < duration)
+        {
+            HeadlessTestHelpers.Render();
+            await Task.Delay(20);
+        }
     }
 
     private static ContentPresenter Row(ItemsControl list, int index) => (ContentPresenter)list.ContainerFromIndex(index)!;
