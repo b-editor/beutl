@@ -100,9 +100,10 @@ public sealed class AgentTabPhase5Tests
             Assert.That(workSection.VisibleEntries, Is.Null);
 
             // 4. Markdown body line-height is comfortably spaced and links open with confirmation dialog.
-            var markdownText = view.GetVisualDescendants().OfType<MarkdownTextBlock>().First();
+            var renderer = view.GetVisualDescendants().OfType<AgentMarkdownRenderer>()
+                .Single(markdown => markdown.DataContext is AgentAssistantItem);
+            var markdownText = renderer.GetVisualDescendants().OfType<MarkdownTextBlock>().First();
             Assert.That(markdownText.LineHeight, Is.GreaterThanOrEqualTo(22));
-            var renderer = view.GetVisualDescendants().OfType<AgentMarkdownRenderer>().Single();
             renderer.RaiseEvent(new LinkClickedEventArgs(MarkdownTextBlock.LinkClickEvent, renderer, new Uri("https://beutl.beditor.net/docs")));
             await HeadlessTestHelpers.WaitUntilAsync(() => window.GetVisualDescendants().OfType<FluentAvalonia.UI.Controls.FAContentDialog>().Any());
             var dialog = window.GetVisualDescendants().OfType<FluentAvalonia.UI.Controls.FAContentDialog>().Single();
@@ -277,8 +278,9 @@ public sealed class AgentTabPhase5Tests
             await turn.WaitAsync(TimeSpan.FromSeconds(10));
             Assert.That(model.DisplayTimeline.Last(), Is.InstanceOf<AgentAssistantItem>().With.Property(nameof(AgentAssistantItem.IsFinalTurnResponse)).True);
             Assert.That(model.DisplayTimeline.OfType<AgentTurnWorkItem>().All(section => !section.IsExpanded), Is.True);
-            Assert.That(view.GetVisualDescendants().OfType<TextBlock>().Any(control =>
-                control.Text == steer.Text && control.IsEffectivelyVisible), Is.True);
+            // Sent prompts render as Markdown, so the steer's text is in its bubble's inlines.
+            Assert.That(view.GetVisualDescendants().OfType<MarkdownTextBlock>().Any(control =>
+                control.Inlines?.Text == steer.Text && control.IsEffectivelyVisible), Is.True);
             Capture(view, "phase5-steer-collapsed");
 
             Click(Find<Button>(view, "TurnStatsToggle", first));

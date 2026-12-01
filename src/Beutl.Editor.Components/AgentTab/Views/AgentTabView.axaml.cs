@@ -123,9 +123,10 @@ internal sealed partial class AgentTabView : UserControl
             return;
         }
 
-        // Shift+Tab moves focus back everywhere except in the composer, where it cycles the permission mode.
+        // Shift+Tab moves focus back everywhere except in the composer, where it cycles the permission mode,
+        // unless the caret is in a list item, which it moves out instead.
         if (e.Key == Key.Tab && e.KeyModifiers == KeyModifiers.Shift && Composer.IsKeyboardFocusWithin
-            && viewModel.CanConfigure && FindOpenPopup(e) is null)
+            && viewModel.CanConfigure && FindOpenPopup(e) is null && !Composer.PromptTakesTab)
         {
             e.Handled = true;
             await viewModel.CyclePermissionModeAsync();

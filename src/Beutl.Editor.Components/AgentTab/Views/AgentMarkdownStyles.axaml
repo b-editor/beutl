@@ -2,7 +2,8 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:icons="using:FluentIcons.Avalonia.Fluent"
         xmlns:lang="using:Beutl.Language"
-        xmlns:md="using:LiveMarkdown.Avalonia">
+        xmlns:md="using:LiveMarkdown.Avalonia"
+        xmlns:views="using:Beutl.Editor.Components.AgentTab.Views">
     <Styles.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -31,6 +32,7 @@
     <Style Selector="md|MarkdownRenderer md|CodeInline">
         <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
         <Setter Property="Padding" Value="3,0" />
+        <Setter Property="FontFamily" Value="{x:Static views:AgentComposerTypography.CodeFontFamily}" />
     </Style>
     <Style Selector="md|MarkdownRenderer md|Link, md|MarkdownRenderer md|Link:clicked">
         <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
@@ -41,7 +43,28 @@
         <Setter Property="CornerRadius" Value="6" />
         <Setter Property="Margin" Value="0,4" />
     </Style>
+    <!-- Task boxes are rounded squares, as the composer draws them. The theme's control corner radius makes
+         them circles, which read as the second level of bullets. -->
+    <Style Selector="md|MarkdownRenderer CheckBox.TaskList">
+        <Setter Property="CornerRadius" Value="3" />
+    </Style>
+    <!-- A task box that opens a bullet item takes the bullet's place, as the composer draws it. The bullet
+         keeps its column but is not drawn. The box, FontSizeM (14) wide, moves into that column without
+         taking width from the item's text and ends 2 px before the text, so the paragraph that holds it
+         must not clip to its bounds. -->
+    <Style Selector="md|MarkdownListGrid TextBlock.ListBlockBullet.task-bullet">
+        <Setter Property="Opacity" Value="0" />
+    </Style>
+    <Style Selector="md|MarkdownRenderer CheckBox.TaskList.task-bullet">
+        <Setter Property="Margin" Value="-16,0,2,0" />
+    </Style>
+    <Style Selector="md|MarkdownTextBlock.task-bullet">
+        <Setter Property="ClipToBounds" Value="False" />
+    </Style>
+    <!-- LiveMarkdown's default code fonts are quoted names Avalonia does not match, which falls back to the
+         proportional UI font on macOS. Code uses the composer's fixed-pitch fonts. -->
     <Style Selector="md|MarkdownRenderer md|CodeBlock">
+        <Setter Property="FontFamily" Value="{x:Static views:AgentComposerTypography.CodeFontFamily}" />
         <Setter Property="Template">
             <ControlTemplate>
                 <Border CornerRadius="7" BorderThickness="1" ClipToBounds="True"
