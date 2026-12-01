@@ -267,8 +267,12 @@ internal sealed class SettingsSyncScopeViewModel : IDisposable
         try
         {
             IReadOnlyList<SettingsSyncEnvironmentInfo> environments = _environments ??= _service.GetEnvironments();
+            // The rows' settings are read together: each read takes the home's state lock and parses its files, here
+            // on the UI thread, and a page has a dozen settings (#5166).
+            IReadOnlyDictionary<string, SettingsSyncKeyValues> values =
+                _service.GetKeyValues([.. rows.SelectMany(row => row.Keys)]);
             foreach (SettingsSyncRowViewModel row in rows)
-                row.Update(environments, _service.GetKeyValues);
+                row.Update(environments, values);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
