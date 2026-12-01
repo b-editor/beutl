@@ -362,16 +362,6 @@ public static class HitTester3D
     }
 
     /// <summary>
-    /// Tests if a ray intersects with a mesh.
-    /// </summary>
-    /// <param name="ray">The ray to test.</param>
-    /// <param name="mesh">The mesh to test against.</param>
-    /// <param name="distance">The distance to the closest intersection point.</param>
-    /// <returns>True if the ray intersects the mesh.</returns>
-    public static bool RayIntersectsMesh(Ray3D ray, Mesh.Resource mesh, out float distance)
-        => RayIntersectsMesh(ray, mesh, cullBackFaces: false, mirrored: false, cutout: null, out distance);
-
-    /// <summary>
     /// Tests if a ray intersects with a mesh, skipping triangles that face away from the ray when
     /// <paramref name="cullBackFaces"/> is set, as rendering does for one-sided materials.
     /// </summary>
@@ -432,19 +422,7 @@ public static class HitTester3D
         return hit;
     }
 
-    /// <summary>
-    /// Tests if a ray intersects with a triangle using the Möller–Trumbore algorithm.
-    /// </summary>
-    /// <param name="ray">The ray to test.</param>
-    /// <param name="v0">First vertex of the triangle.</param>
-    /// <param name="v1">Second vertex of the triangle.</param>
-    /// <param name="v2">Third vertex of the triangle.</param>
-    /// <param name="t">The distance along the ray to the intersection point.</param>
-    /// <returns>True if the ray intersects the triangle.</returns>
-    public static bool RayIntersectsTriangle(Ray3D ray, Vector3 v0, Vector3 v1, Vector3 v2, out float t)
-        => RayIntersectsTriangle(ray, v0, v1, v2, out t, out _, out _);
-
-    // u and v are the weights of v1 and v2 at the intersection.
+    // The Möller–Trumbore test; u and v are the weights of v1 and v2 at the intersection.
     private static bool RayIntersectsTriangle(
         Ray3D ray, Vector3 v0, Vector3 v1, Vector3 v2, out float t, out float u, out float v)
     {
