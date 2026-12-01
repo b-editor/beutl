@@ -17,15 +17,14 @@ public enum MediaFileKind
 /// </remarks>
 public sealed class DecoderFileExtensions
 {
-    // .png / .apng / .gif / .webp are registered as *video* extensions by the animated-image
+    // .png / .gif / .webp are registered as *video* extensions by the animated-image
     // decoders, so a still-image check has to win over the video check. Classify bakes that
     // ordering in; callers should prefer it over comparing against the sets themselves.
     //
-    // Skia's own format table is the authority; the extras are ones it decodes without having an
-    // EncodedImageFormat to write them back (.tif/.tiff decode only where the platform supports it,
-    // and fall through to no thumbnail where it does not).
+    // What ImageSource reads: Skia's format table, .avif (decoded without a format to write it back) and .svg.
+    // Not .tif, which it cannot decode, nor .apng, whose frames only the animated-PNG decoder plays.
     private static readonly HashSet<string> s_image = Graphics.Image.SupportedExtensions
-        .Concat([".avif", ".apng", ".tif", ".tiff"])
+        .Concat([".avif", ".svg"])
         .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
     // Classification drives the file browser's icons, tooltips and media search, which must not
