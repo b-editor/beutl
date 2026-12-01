@@ -152,43 +152,13 @@ public class AnimatableProperty<T> : IExpressionProperty<T>, IExpressionChainHos
         T value;
 
         // Keyframes on top are evaluated without an ExpressionContext.
-        if (Volatile.Read(ref _expressionState) is { Expression: not KeyFrameAnimation<T> } expressionState)
+        if (Volatile.Read(ref _expressionState) is { Expression: not KeyFrameAnimation<T> } expressionState
+            && expressionState.TryEvaluate(this, context, _owner, _name, ref _propertyLookup,
+                static (property, result) => property.ValidateAndCoerce(result), out value))
         {
-            _propertyLookup ??= new PropertyLookup(
-                (_owner as IHierarchical)?.FindHierarchicalRoot() as ICoreObject ?? BeutlApplication.Current,
-                _owner as IHierarchical);
-            if (context is ExpressionContext expressionContext)
-            {
-                if (expressionContext.IsEvaluating(this))
-                    return DefaultValue;
-            }
-            else
-            {
-                expressionContext = new ExpressionContext(context.Time, this, _propertyLookup)
-                {
-                    PreviewTimeRange = context.PreviewTimeRange
-                };
-            }
-
-            IProperty previousProperty = expressionContext.CurrentProperty;
-            expressionContext.CurrentProperty = this;
-            expressionContext.BeginEvaluation(this);
-            try
-            {
-                value = ExpressionEvaluationState<T>.RequireFinite(expressionState.Expression.Evaluate(expressionContext));
-                expressionState.ClearError();
-                return ValidateAndCoerce(value);
-            }
-            catch (ExpressionException ex)
-            {
-                expressionState.ReportFailure(_name, _owner, ex);
-            }
-            finally
-            {
-                expressionContext.EndEvaluation(this);
-                expressionContext.CurrentProperty = previousProperty;
-            }
+            return value;
         }
+
         if (_keyFrames is { } keyFrames)
         {
             value = (keyFrames is KeyFrameAnimation<T> animation

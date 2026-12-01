@@ -131,28 +131,38 @@ public sealed class PlayerViewFrameOnlyTests
         Player.FooterRevealDuration = TimeSpan.FromMilliseconds(300);
         EditViewModel editor = await OpenEditor();
         (PlayerView view, Window window) = Show(editor);
+        Player player = view.Player;
+        // The bar hides on a real-time timer, which a loaded runner can reach before a check reads it, so the reveals are
+        // recorded as they happen.
+        bool shown = false;
+        player.PropertyChanged += (_, e) => shown |= e.Property == Player.IsFooterRevealedProperty && e.NewValue is true;
         try
         {
             editor.Player.SetFrameOnlyView(true);
             HeadlessTestHelpers.Render(2);
-            Player player = view.Player;
             Panel bar = Part<Panel>(player, "PART_FooterHost");
-            Assert.That(player.IsFooterRevealed, Is.True, "Entering shows the bar a moment, to say where it went.");
+            Assert.That(shown, Is.True, "Entering shows the bar a moment, to say where it went.");
 
             await HeadlessTestHelpers.WaitUntilAsync(() => !player.IsFooterRevealed, TimeSpan.FromSeconds(5),
                 "The bar should hide once the pointer is still.");
             Assert.That(bar.IsHitTestVisible, Is.False, "A hidden bar takes no clicks.");
 
             AvaPoint center = FrameCenter(view, window);
+            shown = false;
             window.MouseMove(center);
             HeadlessTestHelpers.Settle();
-            Assert.That(player.IsFooterRevealed, Is.True, "A move shows the bar.");
+            Assert.That(shown, Is.True, "A move shows the bar.");
 
-            // Over the bar it stays, past the time it would hide in.
+            // Over the bar it stays, past the time it would hide in. The bar can hide before the pointer gets over it, and the
+            // next move shows it again.
             var play = Part<ToggleButton>(player, "PART_PlayButton");
             AvaPoint onPlay = HeadlessTestHelpers.Center(play, window);
-            TimelineTestHost.WaitForHitTest(window, play, onPlay);
-            window.MouseMove(onPlay);
+            int moves = 0;
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+            {
+                window.MouseMove(onPlay + new AvaPoint(moves++ % 2, 0));
+                return bar.IsPointerOver;
+            }, message: "The pointer never got over the bar.");
             await Task.Delay(800);
             HeadlessTestHelpers.Settle();
             Assert.That(player.IsFooterRevealed, Is.True, "The bar should stay while the pointer is over it.");
@@ -166,9 +176,10 @@ public sealed class PlayerViewFrameOnlyTests
 
             // A key shows it, so that the time a step reached can be read.
             view.framePanel.Focus();
+            shown = false;
             window.KeyPress(Key.Right, RawInputModifiers.None, PhysicalKey.ArrowRight, null);
             HeadlessTestHelpers.Settle();
-            Assert.That(player.IsFooterRevealed, Is.True);
+            Assert.That(shown, Is.True, "A key shows the bar.");
         }
         finally
         {

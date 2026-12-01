@@ -45,8 +45,9 @@ public sealed class LibraryTabViewModel : IDisposable, IToolContext
         _editor = editor;
         _lifetimeToken = _lifetimeCancellation.Token;
         _preview = LibraryPreviewCapture.Create(editor);
-        DecoderRegistry? decoders = ExtensionGuard.FindService<DecoderRegistry>(editor);
-        Thumbnails = new LibraryThumbnailSet(new SceneRenderServices(fonts, decoders), _preview == null ? null : _preview.CaptureAsync);
+        SceneRenderServices renderServices = editor?.GetService(typeof(SceneRenderServices)) as SceneRenderServices
+            ?? new SceneRenderServices(fonts, ExtensionGuard.FindService<DecoderRegistry>(editor));
+        Thumbnails = new LibraryThumbnailSet(renderServices, _preview == null ? null : _preview.CaptureAsync);
         _disposables.Add(Thumbnails);
         ObservePreview();
 
