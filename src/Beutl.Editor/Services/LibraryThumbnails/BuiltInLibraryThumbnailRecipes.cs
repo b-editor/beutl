@@ -43,9 +43,7 @@ internal static class BuiltInLibraryThumbnailRecipes
         {
             effect.ShutterAngle.Value = 360;
             effect.Samples.Value = 24;
-            var move = new TranslateTransform();
-            context.Animate(move.X, p => context.Scale(480) * MathF.Sin(p * MathF.Tau));
-            context.Subject?.Transform.Value = move;
+            SweepSubject(context, 480);
         });
 
         LibraryThumbnailRecipes.Register<Echo>(LibraryThumbnailSample.Object, (effect, context) =>
@@ -53,17 +51,13 @@ internal static class BuiltInLibraryThumbnailRecipes
             effect.Interval.Value = -0.15f;
             effect.Count.Value = 4;
             effect.Decay.Value = 75;
-            var move = new TranslateTransform();
-            context.Animate(move.X, p => context.Scale(420) * MathF.Sin(p * MathF.Tau));
-            context.Subject?.Transform.Value = move;
+            SweepSubject(context, 420);
         });
 
         LibraryThumbnailRecipes.Register<SteppedMotion>(LibraryThumbnailSample.Object, (effect, context) =>
         {
             effect.FrameRate.Value = 4;
-            var move = new TranslateTransform();
-            context.Animate(move.X, p => context.Scale(420) * MathF.Sin(p * MathF.Tau));
-            context.Subject?.Transform.Value = move;
+            SweepSubject(context, 420);
         });
 
         LibraryThumbnailRecipes.Register<Bokeh>(LibraryThumbnailSample.NightLights, (effect, context) =>
@@ -159,16 +153,10 @@ internal static class BuiltInLibraryThumbnailRecipes
             context.Animate(effect.Width, p => context.Scale(2400 - (2000 * Wave(p)))));
 
         LibraryThumbnailRecipes.Register<Dilate>(LibraryThumbnailSample.Text, (effect, context) =>
-        {
-            context.Animate(effect.RadiusX, p => context.Scale(20) * Wave(p));
-            context.Animate(effect.RadiusY, p => context.Scale(20) * Wave(p));
-        });
+            AnimateRadius(effect.RadiusX, effect.RadiusY, context));
 
         LibraryThumbnailRecipes.Register<Erode>(LibraryThumbnailSample.Text, (effect, context) =>
-        {
-            context.Animate(effect.RadiusX, p => context.Scale(20) * Wave(p));
-            context.Animate(effect.RadiusY, p => context.Scale(20) * Wave(p));
-        });
+            AnimateRadius(effect.RadiusX, effect.RadiusY, context));
 
         LibraryThumbnailRecipes.Register<SplitEffect>((effect, context) =>
         {
@@ -390,6 +378,20 @@ internal static class BuiltInLibraryThumbnailRecipes
     private static readonly Color ScreenKey = Color.FromRgb(0x00, 0xB1, 0x5C);
 
     private static float Wave(float progress) => LibraryThumbnailContext.Wave(progress);
+
+    // Sweeps the subject from side to side across width, fastest at the middle.
+    private static void SweepSubject(LibraryThumbnailContext context, float width)
+    {
+        var move = new TranslateTransform();
+        context.Animate(move.X, p => context.Scale(width) * MathF.Sin(p * MathF.Tau));
+        context.Subject?.Transform.Value = move;
+    }
+
+    private static void AnimateRadius(IExpressionProperty<float> x, IExpressionProperty<float> y, LibraryThumbnailContext context)
+    {
+        context.Animate(x, p => context.Scale(20) * Wave(p));
+        context.Animate(y, p => context.Scale(20) * Wave(p));
+    }
 
     private static Size Square(float value) => new(value, value);
 
