@@ -25,7 +25,8 @@ public sealed class NotificationMotionTests
         var window = new Window { Content = mainView, Width = 900, Height = 520 };
         using var cancellation = new CancellationTokenSource();
         var handler = new NotificationServiceHandler(() => mainView);
-        var expiring = new Notification("Expiring", "Message", Expiration: TimeSpan.FromSeconds(1));
+        // Long enough for the setup below, even on a loaded machine.
+        var expiring = new Notification("Expiring", "Message", Expiration: TimeSpan.FromSeconds(3));
         var staying = new Notification("Staying", "Message", Expiration: Timeout.InfiniteTimeSpan)
         {
             CancellationToken = cancellation.Token,
@@ -39,6 +40,22 @@ public sealed class NotificationMotionTests
             second = handler.ShowCoreAsync(staying);
             FAInfoBar above = await Bar(expiring);
             FAInfoBar below = await Bar(staying);
+
+            // Recorded as it happens from the moment the bars are shown, so neither a slow setup nor a slow test
+            // continuation can miss the exit animation.
+            var exit = new Stopwatch();
+            double? topAtRemoval = null;
+            above.PropertyChanged += (_, e) =>
+            {
+                if (e.Property == FAInfoBar.IsOpenProperty && !above.IsOpen) exit.Start();
+            };
+            mainView.NotificationPanel.Children.CollectionChanged += (_, e) =>
+            {
+                if (e.OldItems?.Contains(above) != true) return;
+                exit.Stop();
+                topAtRemoval = below.Bounds.Y;
+            };
+
             await HeadlessTestHelpers.WaitUntilAsync(() =>
             {
                 HeadlessTestHelpers.Render();
@@ -52,20 +69,8 @@ public sealed class NotificationMotionTests
             double top = below.Bounds.Y;
             int drawnTop = DrawnTop(window, marker);
             Assert.That(drawnTop, Is.GreaterThanOrEqualTo(0), "The lower notification is not drawn.");
-
-            // Recorded as it happens, so a slow test continuation cannot miss the exit animation.
-            var exit = new Stopwatch();
-            double? topAtRemoval = null;
-            above.PropertyChanged += (_, e) =>
-            {
-                if (e.Property == FAInfoBar.IsOpenProperty && !above.IsOpen) exit.Start();
-            };
-            mainView.NotificationPanel.Children.CollectionChanged += (_, e) =>
-            {
-                if (e.OldItems?.Contains(above) != true) return;
-                exit.Stop();
-                topAtRemoval = below.Bounds.Y;
-            };
+            Assert.That(exit.IsRunning || topAtRemoval != null, Is.False,
+                "The upper notification expired before the lower one was marked; its expiry is too short.");
 
             await HeadlessTestHelpers.WaitUntilAsync(() => topAtRemoval != null,
                 message: "The upper notification was not removed.");
@@ -83,7 +88,7 @@ public sealed class NotificationMotionTests
             int drawn = DrawnTop(window, marker);
             Assert.That(drawn, Is.InRange((int)(drawnTop - (top - newTop) / 2), drawnTop + 1),
                 $"The lower notification did not start from its old place: drawn at {drawn}, from {drawnTop}, laid out {top - newTop} higher.");
-            await HeadlessTestHelpers.WaitUntilAsync(() => DrawnTop(window, marker) < drawn - 2,
+            await HeadlessTestHelpers.WaitUntilAsync(() => DrawnTop(window, marker) is var now && now >= 0 && now < drawn - 2,
                 message: "The lower notification did not move up toward its new place.");
         }
         finally
