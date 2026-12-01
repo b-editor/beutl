@@ -279,7 +279,13 @@ public sealed class OutputPickerOpenStateTests
             OutputPickerFlyoutPresenter presenter = OpenPicker(window, view);
             ListBox profileList = ListOf(presenter, "PART_ProfileListBox");
             PinnableLibraryItem otherRow = presenter.ProfileItems!.First(item => !ReferenceEquals(item.UserData, current));
-            ToggleButton pinButton = profileList.ContainerFromItem(otherRow)!
+
+            // A row shows its pin only while the pointer is over the row.
+            Control otherContainer = profileList.ContainerFromItem(otherRow)!;
+            TopLevel topLevel = TopLevel.GetTopLevel(otherContainer)!;
+            topLevel.MouseMove(HeadlessTestHelpers.Center(otherContainer, topLevel));
+            HeadlessTestHelpers.Render();
+            ToggleButton pinButton = otherContainer
                 .GetVisualDescendants()
                 .OfType<ToggleButton>()
                 .Single(button => button.Name == "PinButton");
