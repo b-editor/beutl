@@ -88,9 +88,6 @@ public static class AudioMath
         }
     }
 
-    /// <summary>
-    /// Holds every sample within full scale, <c>[-1, 1]</c>, in place, and silences a sample that is not finite.
-    /// </summary>
     // Raises each of peaks to the largest finite magnitude the channels of input have at that sample.
     internal static void MaxAbsAcrossChannels(AudioBuffer input, Span<float> peaks)
     {
@@ -122,6 +119,9 @@ public static class AudioMath
         }
     }
 
+    /// <summary>
+    /// Holds every sample within full scale, <c>[-1, 1]</c>, in place, and silences a sample that is not finite.
+    /// </summary>
     internal static void ClampToFullScale(Span<float> buffer)
     {
         for (int i = 0; i < buffer.Length; i++)
