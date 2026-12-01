@@ -1,0 +1,103 @@
+﻿using System.Reactive.Subjects;
+using System.Runtime.InteropServices;
+using System.Text.Json.Nodes;
+using Avalonia.Input;
+using Beutl.Api.Services;
+using Beutl.Api.Services.SettingsSync;
+using Beutl.Configuration;
+using Beutl.Serialization;
+using Microsoft.Extensions.Time.Testing;
+
+namespace Beutl.UnitTests.Api.SettingsSync;
+
+// One Beutl process on a home: its own GlobalConfiguration on the home's settings.json, its own keymap store on the home's
+// keymap.json with one registered command, and a settings sync service that applies on the calling thread and keeps
+// time on a fake clock. Two of them on one home are two processes; two homes are two environments.
+internal sealed class SettingsSyncTestProcess : IDisposable
+{
+    public const string ServerKey = "test";
+
+    public SettingsSyncTestProcess(FakeSettingsSyncServer server, string home, string machineName)
+    {
+        Server = server;
+        Home = home;
+        Directory.CreateDirectory(home);
+        string settings = Path.Combine(home, "settings.json");
+        // Either one makes the configuration save itself on every change, as the app's does.
+        if (File.Exists(settings))
+            Configuration.Restore(settings);
+        else
+            Configuration.Save(settings);
+
+        Commands = new ContextCommandManager(
+            new ContextCommandSettingsStore(Path.Combine(home, "keymap.json")), new Beutl.Services.NotificationService());
+        Commands.Register(new SettingsSyncTestCommands());
+        Store = new SettingsSyncLocalStore(home, ServerKey);
+        Service = new SettingsSyncService(
+            Store,
+            Configuration,
+            Commands,
+            Accounts,
+            action =>
+            {
+                action();
+                return Task.CompletedTask;
+            },
+            Time,
+            SettingsSyncEnvironmentIdentity.Create(machineName, OSPlatform.Windows.ToString(), home),
+            "1.0.0-test");
+        Service.Start();
+    }
+
+    public FakeSettingsSyncServer Server { get; }
+
+    public string Home { get; }
+
+    public GlobalConfiguration Configuration { get; } = new();
+
+    public ContextCommandManager Commands { get; }
+
+    public SettingsSyncLocalStore Store { get; }
+
+    public BehaviorSubject<SettingsSyncAccount?> Accounts { get; } = new(null);
+
+    public FakeTimeProvider Time { get; } = new(new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero));
+
+    public SettingsSyncService Service { get; }
+
+    public string EnvironmentId => Service.EnvironmentId;
+
+    public SettingsSyncStatus Status => Service.Status.Value;
+
+    public ContextCommandEntry Command => Commands.GetDefinitions<SettingsSyncTestCommands>().Single();
+
+    public IReadOnlyList<SettingsSyncOutboxEntry> Outbox => Store.Locked(() => Store.ReadOutbox().Entries);
+
+    public KeyGesture?[] WindowsGestures
+        => [.. Command.KeyGestures.Where(gesture => gesture.Platform == OSPlatform.Windows).Select(gesture => gesture.KeyGesture)];
+
+    public void SignIn(string account) => Accounts.OnNext(new SettingsSyncAccount(account, Server.For(account)));
+
+    public void SignOut() => Accounts.OnNext(null);
+
+    public Task SyncAsync() => Service.SyncNowAsync();
+
+    // The value of a setting here, as settings.json writes it.
+    public JsonNode? Value(string key)
+    {
+        int dot = key.IndexOf('.');
+        ConfigurationBase section = Configuration.Sections.Single(s => s.Key == key[..dot]).Config;
+        return CoreSerializer.SerializeToJsonObject(section)[key[(dot + 1)..]]?.DeepClone();
+    }
+
+    // Every Shared setting here, as settings.json writes it.
+    public Dictionary<string, string> SharedValues()
+        => SettingsSyncScopes.All.Where(pair => pair.Value == SettingSyncScope.Shared)
+            .ToDictionary(pair => pair.Key, pair => Value(pair.Key)?.ToJsonString() ?? "null");
+
+    public void Dispose()
+    {
+        Service.Dispose();
+        Accounts.Dispose();
+    }
+}

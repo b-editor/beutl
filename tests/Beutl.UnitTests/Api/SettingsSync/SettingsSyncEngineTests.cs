@@ -1,0 +1,586 @@
+﻿using System.Globalization;
+using System.Runtime.InteropServices;
+using System.Text.Json.Nodes;
+using Avalonia.Input;
+using Beutl.Api.Services.SettingsSync;
+using Beutl.Configuration;
+
+namespace Beutl.UnitTests.Api.SettingsSync;
+
+// Settings sync end to end against the in-memory server: homes are environments, and processes on one home share it.
+[TestFixture]
+public sealed class SettingsSyncEngineTests
+{
+    private const string Account = "user-1";
+    private const string Settings = SettingsSyncSettingsDocument.DocumentName;
+    private const string Keymap = SettingsSyncKeymapDocument.DocumentName;
+    private const string Environments = SettingsSyncEnvironmentsDocument.DocumentName;
+
+    private readonly List<SettingsSyncTestProcess> _processes = [];
+    private readonly List<string> _homes = [];
+    private FakeSettingsSyncServer _server = null!;
+
+    [SetUp]
+    public void SetUp() => _server = new FakeSettingsSyncServer();
+
+    [TearDown]
+    public void TearDown()
+    {
+        foreach (SettingsSyncTestProcess process in _processes)
+            process.Dispose();
+        _processes.Clear();
+
+        foreach (string home in _homes)
+        {
+            if (Directory.Exists(home))
+                Directory.Delete(home, recursive: true);
+        }
+
+        _homes.Clear();
+    }
+
+    [Test]
+    public async Task Two_environments_converge_and_keep_their_own_PerEnvironment_values()
+    {
+        SettingsSyncTestProcess first = Launch(NewHome(), "PC-1");
+        first.Configuration.EditorConfig.TimelineLayerSize.Value = TimelineLayerSize.Large;
+        first.Configuration.EditorConfig.FrameCacheMaxSize.Value = 1234;
+        await first.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
+
+        SettingsSyncTestProcess second = Launch(NewHome(), "PC-2");
+        second.Configuration.EditorConfig.FrameCacheMaxSize.Value = 999;
+        await second.Service.EnableAsync(SettingsSyncEnableChoice.UseCloud);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(second.Configuration.EditorConfig.TimelineLayerSize.Value, Is.EqualTo(TimelineLayerSize.Large));
+            Assert.That(second.Configuration.EditorConfig.FrameCacheMaxSize.Value, Is.EqualTo(999));
+        });
+
+        // A Shared edit reaches the other environment.
+        first.Configuration.EditorConfig.SeekOnTimelineClick.Value = false;
+        await first.SyncAsync();
+        await second.SyncAsync();
+        Assert.That(second.Configuration.EditorConfig.SeekOnTimelineClick.Value, Is.False);
+
+        // A PerEnvironment edit stays on its environment.
+        second.Configuration.EditorConfig.FrameCacheMaxSize.Value = 555;
+        await second.SyncAsync();
+        await first.SyncAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(first.Configuration.EditorConfig.FrameCacheMaxSize.Value, Is.EqualTo(1234));
+            Assert.That(CloudOwnValue("Editor.FrameCacheMaxSize", first.EnvironmentId)!.GetValue<double>(), Is.EqualTo(1234));
+            Assert.That(CloudOwnValue("Editor.FrameCacheMaxSize", second.EnvironmentId)!.GetValue<double>(), Is.EqualTo(555));
+            Assert.That(CloudSlots("Editor.FrameCacheMaxSize").ContainsKey("default"), Is.False);
+            Assert.That(second.SharedValues(), Is.EqualTo(first.SharedValues()));
+            Assert.That(first.Status.Kind, Is.EqualTo(SettingsSyncStatusKind.Idle));
+            Assert.That(second.Status.Kind, Is.EqualTo(SettingsSyncStatusKind.Idle));
+        });
+    }
+
+    // Two processes on one home share the outbox, but each records only what it changed itself. The stale one must catch
+    // up instead of pushing the values it never saw change.
+    [Test]
+    public async Task Of_two_processes_on_one_home_the_stale_one_does_not_push_its_old_values()
+    {
+        string home = NewHome();
+        SettingsSyncTestProcess current = Launch(home, "PC-1");
+        SettingsSyncTestProcess stale = Launch(home, "PC-1");
+        await current.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
+
+        current.Configuration.EditorConfig.SeekOnTimelineClick.Value = false;
+        await current.SyncAsync();
+        Assert.That(CloudDefault("Editor.SeekOnTimelineClick")!.GetValue<bool>(), Is.False);
+
+        // Another setting of the same section, in the process that never saw the edit above.
+        Assert.That(stale.Configuration.EditorConfig.SeekOnTimelineClick.Value, Is.True);
+        stale.Configuration.EditorConfig.ClampResizeToOriginalLength.Value = false;
+        await stale.SyncAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(CloudDefault("Editor.SeekOnTimelineClick")!.GetValue<bool>(), Is.False);
+            Assert.That(stale.Configuration.EditorConfig.SeekOnTimelineClick.Value, Is.False);
+            Assert.That(CloudDefault("Editor.ClampResizeToOriginalLength")!.GetValue<bool>(), Is.False);
+            Assert.That(current.Outbox, Is.Empty);
+        });
+
+        await current.SyncAsync();
+        Assert.That(current.Configuration.EditorConfig.ClampResizeToOriginalLength.Value, Is.False);
+    }
+
+    [Test]
+    public async Task A_conflicting_write_is_retried_from_the_read()
+    {
+        SettingsSyncTestProcess process = Launch(NewHome(), "PC-1");
+        await process.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
+        int conflicts = 0;
+        _server.BeforePut = (account, name) =>
+        {
+            // Another environment writes in between, twice.
+            if (name == Settings && conflicts < 2)
+            {
+                conflicts++;
+                _server.Update(account, Settings, content =>
+                    content["values"]!["Terminal.FontSize"] = new JsonObject { ["default"] = 20 + conflicts });
+            }
+
+            return Task.CompletedTask;
+        };
+
+        process.Configuration.EditorConfig.SeekOnTimelineClick.Value = false;
+        await process.SyncAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(conflicts, Is.EqualTo(2));
+            Assert.That(CloudDefault("Editor.SeekOnTimelineClick")!.GetValue<bool>(), Is.False);
+            // The other environment's write is kept, and applied here.
+            Assert.That(CloudDefault("Terminal.FontSize")!.GetValue<int>(), Is.EqualTo(22));
+            Assert.That(process.Configuration.TerminalConfig.FontSize.Value, Is.EqualTo(22));
+            Assert.That(process.Outbox, Is.Empty);
+            Assert.That(process.Status.Kind, Is.EqualTo(SettingsSyncStatusKind.Idle));
+        });
+    }
+
+    [Test]
+    public async Task A_write_that_keeps_conflicting_gives_up_and_keeps_the_outbox()
+    {
+        SettingsSyncTestProcess process = Launch(NewHome(), "PC-1");
+        await process.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
+        _server.BeforePut = (account, name) =>
+        {
+            if (name == Settings)
+                _server.Update(account, Settings, _ => { });
+            return Task.CompletedTask;
+        };
+        int puts = _server.PutCount;
+
+        process.Configuration.EditorConfig.SeekOnTimelineClick.Value = false;
+        await process.SyncAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(_server.PutCount - puts, Is.EqualTo(1 + SettingsSyncService.MaxConflictRetries));
+            Assert.That(process.Status.Kind, Is.EqualTo(SettingsSyncStatusKind.Error));
+            Assert.That(process.Status.Error, Is.EqualTo(SettingsSyncErrorKind.Conflict));
+            Assert.That(CloudDefault("Editor.SeekOnTimelineClick")!.GetValue<bool>(), Is.True);
+            Assert.That(process.Outbox.Select(entry => entry.Key), Is.EqualTo(new[] { "Editor.SeekOnTimelineClick" }));
+        });
+    }
+
+    // Another environment's "Delete synced data" leaves 404s. Refilling the cloud from here would undo it, so sync stops
+    // and asks to be turned on again, deleting nothing here.
+    [Test]
+    public async Task A_deleted_document_stops_sync_and_deletes_nothing()
+    {
+        SettingsSyncTestProcess process = Launch(NewHome(), "PC-1");
+        process.Commands.ChangeKeyGesture(process.Command, KeyGesture.Parse("Ctrl+J"), OSPlatform.Windows);
+        await process.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
+        _server.DeleteAll(Account);
+
+        process.Configuration.EditorConfig.SeekOnTimelineClick.Value = false;
+        await process.SyncAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(process.Status.Kind, Is.EqualTo(SettingsSyncStatusKind.Stopped));
+            Assert.That(process.Status.StopReason, Is.EqualTo(SettingsSyncStopReason.CloudDataDeleted));
+            Assert.That(process.Configuration.EditorConfig.SeekOnTimelineClick.Value, Is.False);
+            Assert.That(process.WindowsGestures, Is.EqualTo(new[] { KeyGesture.Parse("Ctrl+J") }));
+            Assert.That(process.Commands.HasCustomKeyGestures(process.Command, OSPlatform.Windows), Is.True);
+            Assert.That(process.Outbox, Is.Not.Empty);
+            Assert.That(_server.Read(Account, Environments), Is.Null);
+            Assert.That(_server.Read(Account, Settings), Is.Null);
+            Assert.That(_server.Read(Account, Keymap), Is.Null);
+        });
+
+        // Stopped, it neither records nor syncs.
+        process.Configuration.EditorConfig.ClampResizeToOriginalLength.Value = false;
+        await process.SyncAsync();
+        Assert.That(process.Outbox.Any(entry => entry.Key == "Editor.ClampResizeToOriginalLength"), Is.False);
+        Assert.That(_server.Read(Account, Settings), Is.Null);
+    }
+
+    [Test]
+    public async Task An_environment_another_one_removed_stops_and_does_not_come_back()
+    {
+        SettingsSyncTestProcess first = Launch(NewHome(), "PC-1");
+        first.Configuration.EditorConfig.FrameCacheMaxSize.Value = 1234;
+        await first.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
+        SettingsSyncTestProcess second = Launch(NewHome(), "PC-2");
+        await second.Service.EnableAsync(SettingsSyncEnableChoice.UseCloud);
+
+        await second.Service.RemoveEnvironmentAsync(first.EnvironmentId);
+        Assert.Multiple(() =>
+        {
+            Assert.That(second.Service.GetEnvironments().Select(environment => environment.Id),
+                Is.EqualTo(new[] { second.EnvironmentId }));
+            Assert.That(CloudOwnValue("Editor.FrameCacheMaxSize", first.EnvironmentId), Is.Null);
+        });
+
+        first.Configuration.EditorConfig.SeekOnTimelineClick.Value = false;
+        await first.SyncAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(first.Status.StopReason, Is.EqualTo(SettingsSyncStopReason.EnvironmentRemoved));
+            Assert.That(first.Configuration.EditorConfig.FrameCacheMaxSize.Value, Is.EqualTo(1234));
+            Assert.That(_server.Read(Account, Environments)!["environments"]!.AsObject().ContainsKey(first.EnvironmentId), Is.False);
+            Assert.That(CloudDefault("Editor.SeekOnTimelineClick")!.GetValue<bool>(), Is.True);
+        });
+    }
+
+    [Test]
+    public async Task Edits_made_while_signed_out_go_up_when_the_same_account_signs_in_again()
+    {
+        SettingsSyncTestProcess process = Launch(NewHome(), "PC-1");
+        await process.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
+        process.SignOut();
+        Assert.That(process.Status.Kind, Is.EqualTo(SettingsSyncStatusKind.SignedOut));
+
+        process.Configuration.EditorConfig.SeekOnTimelineClick.Value = false;
+        Assert.Multiple(() =>
+        {
+            Assert.That(process.Outbox.Select(entry => entry.Key), Is.EqualTo(new[] { "Editor.SeekOnTimelineClick" }));
+            Assert.That(CloudDefault("Editor.SeekOnTimelineClick")!.GetValue<bool>(), Is.True);
+        });
+
+        Task before = process.Service.LastTriggeredSync;
+        process.SignIn(Account);
+        Task signedIn = process.Service.LastTriggeredSync;
+        await signedIn;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(signedIn, Is.Not.SameAs(before));
+            Assert.That(CloudDefault("Editor.SeekOnTimelineClick")!.GetValue<bool>(), Is.False);
+            Assert.That(process.Outbox, Is.Empty);
+            Assert.That(process.Status.Kind, Is.EqualTo(SettingsSyncStatusKind.Idle));
+        });
+    }
+
+    [Test]
+    public async Task Another_account_drops_the_edits_and_turns_sync_off()
+    {
+        SettingsSyncTestProcess process = Launch(NewHome(), "PC-1");
+        await process.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
+        process.SignOut();
+        process.Configuration.EditorConfig.SeekOnTimelineClick.Value = false;
+
+        process.SignIn("user-2");
+        await process.Service.LastTriggeredSync;
+        await process.SyncAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(process.Status.Kind, Is.EqualTo(SettingsSyncStatusKind.Off));
+            Assert.That(process.Outbox, Is.Empty);
+            Assert.That(_server.Read("user-2", Settings), Is.Null);
+            Assert.That(CloudDefault("Editor.SeekOnTimelineClick")!.GetValue<bool>(), Is.True);
+        });
+    }
+
+    [Test]
+    public async Task A_copied_home_syncs_as_a_new_environment()
+    {
+        string original = NewHome();
+        SettingsSyncTestProcess first = Launch(original, "PC-1");
+        first.Configuration.EditorConfig.FrameCacheMaxSize.Value = 1234;
+        await first.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
+
+        string copy = NewHome();
+        CopyDirectory(original, copy);
+        SettingsSyncTestProcess copied = Launch(copy, "PC-1");
+        Assert.That(copied.EnvironmentId, Is.Not.EqualTo(first.EnvironmentId));
+
+        copied.Configuration.EditorConfig.FrameCacheMaxSize.Value = 777;
+        await copied.SyncAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(copied.Status.Kind, Is.EqualTo(SettingsSyncStatusKind.Idle));
+            Assert.That(_server.Read(Account, Environments)!["environments"]!.AsObject().Select(pair => pair.Key),
+                Is.EquivalentTo(new[] { first.EnvironmentId, copied.EnvironmentId }));
+            Assert.That(CloudOwnValue("Editor.FrameCacheMaxSize", first.EnvironmentId)!.GetValue<double>(), Is.EqualTo(1234));
+            Assert.That(CloudOwnValue("Editor.FrameCacheMaxSize", copied.EnvironmentId)!.GetValue<double>(), Is.EqualTo(777));
+        });
+    }
+
+    // A shortcut reset on one environment is gone from the cloud, so it is reset on the other too, at runtime.
+    [Test]
+    public async Task Shortcuts_are_applied_and_reset_at_runtime()
+    {
+        SettingsSyncTestProcess first = Launch(NewHome(), "PC-1");
+        await first.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
+        SettingsSyncTestProcess second = Launch(NewHome(), "PC-2");
+        await second.Service.EnableAsync(SettingsSyncEnableChoice.UseCloud);
+        int changes = 0;
+        second.Commands.GesturesChanged += (_, _) => changes++;
+
+        first.Commands.ChangeKeyGesture(first.Command, KeyGesture.Parse("Ctrl+J"), OSPlatform.Windows);
+        await first.SyncAsync();
+        await second.SyncAsync();
+
+        string key = $"{OSPlatform.Windows}/{SettingsSyncTestCommands.CommandId}";
+        Assert.Multiple(() =>
+        {
+            Assert.That(SettingsSyncTestCommands.Gestures(_server.Read(Account, Keymap)!["entries"]![key]), Is.EqualTo(new[] { "Ctrl+J" }));
+            Assert.That(second.WindowsGestures, Is.EqualTo(new[] { KeyGesture.Parse("Ctrl+J") }));
+            Assert.That(second.Commands.HasCustomKeyGestures(second.Command, OSPlatform.Windows), Is.True);
+            Assert.That(changes, Is.EqualTo(1));
+        });
+
+        first.Commands.ResetKeyGestures(first.Command, OSPlatform.Windows);
+        await first.SyncAsync();
+        await second.SyncAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(_server.Read(Account, Keymap)!["entries"]!.AsObject().ContainsKey(key), Is.False);
+            Assert.That(second.WindowsGestures, Is.EqualTo(new[] { KeyGesture.Parse("Ctrl+K") }));
+            Assert.That(second.Commands.HasCustomKeyGestures(second.Command, OSPlatform.Windows), Is.False);
+            Assert.That(changes, Is.EqualTo(2));
+        });
+    }
+
+    [Test]
+    public async Task An_edit_goes_up_one_debounce_after_the_first_edit()
+    {
+        SettingsSyncTestProcess process = Launch(NewHome(), "PC-1");
+        await process.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
+        int puts = _server.PutCount;
+
+        process.Configuration.EditorConfig.SeekOnTimelineClick.Value = false;
+        process.Time.Advance(SettingsSyncService.DebounceDelay - TimeSpan.FromMilliseconds(1));
+        // A later edit joins the window the first one opened.
+        process.Configuration.TerminalConfig.FontSize.Value = 18;
+        Assert.That(_server.PutCount, Is.EqualTo(puts));
+
+        process.Time.Advance(TimeSpan.FromMilliseconds(1));
+        await process.Service.LastTriggeredSync;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(_server.PutCount, Is.EqualTo(puts + 1));
+            Assert.That(CloudDefault("Editor.SeekOnTimelineClick")!.GetValue<bool>(), Is.False);
+            Assert.That(CloudDefault("Terminal.FontSize")!.GetValue<int>(), Is.EqualTo(18));
+        });
+    }
+
+    [Test]
+    public async Task A_language_change_from_another_environment_raises_an_event()
+    {
+        SettingsSyncTestProcess first = Launch(NewHome(), "PC-1");
+        await first.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
+        SettingsSyncTestProcess second = Launch(NewHome(), "PC-2");
+        await second.Service.EnableAsync(SettingsSyncEnableChoice.UseCloud);
+        var raised = new List<CultureInfo>();
+        second.Service.UICultureChangedBySync += (_, culture) => raised.Add(culture);
+        string target = first.Configuration.ViewConfig.UICulture.Value.Name == "ja-JP" ? "en-US" : "ja-JP";
+
+        first.Configuration.ViewConfig.UICulture.Value = CultureInfo.GetCultureInfo(target);
+        await first.SyncAsync();
+        await second.SyncAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(second.Configuration.ViewConfig.UICulture.Value.Name, Is.EqualTo(target));
+            Assert.That(raised.Select(culture => culture.Name), Is.EqualTo(new[] { target }));
+        });
+    }
+
+    [Test]
+    public async Task A_value_this_build_cannot_read_stays_in_the_cloud()
+    {
+        SettingsSyncTestProcess process = Launch(NewHome(), "PC-1");
+        await process.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
+        _server.Update(Account, Settings, content =>
+        {
+            content["values"]!["Editor.SeekOnTimelineClick"] = new JsonObject { ["default"] = "a newer build's value" };
+            content["values"]!["Editor.SettingOfANewerBuild"] = new JsonObject { ["default"] = 1 };
+        });
+
+        await process.SyncAsync();
+        int puts = _server.PutCount;
+        await process.SyncAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(process.Configuration.EditorConfig.SeekOnTimelineClick.Value, Is.True);
+            Assert.That(CloudDefault("Editor.SeekOnTimelineClick")!.GetValue<string>(), Is.EqualTo("a newer build's value"));
+            Assert.That(CloudDefault("Editor.SettingOfANewerBuild")!.GetValue<int>(), Is.EqualTo(1));
+            Assert.That(_server.PutCount, Is.EqualTo(puts));
+            Assert.That(process.Status.Kind, Is.EqualTo(SettingsSyncStatusKind.Idle));
+        });
+    }
+
+    // The server writes every document again, so a number can come back as other text with the same value.
+    [Test]
+    public async Task A_number_written_differently_is_no_change()
+    {
+        SettingsSyncTestProcess process = Launch(NewHome(), "PC-1");
+        process.Configuration.EditorConfig.FrameCacheMaxSize.Value = 2048;
+        await process.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
+        _server.Update(Account, Settings, content =>
+            content["values"]!["Editor.FrameCacheMaxSize"]!["environments"]![process.EnvironmentId] = JsonNode.Parse("2.048E3"));
+        int changes = 0;
+        process.Configuration.ConfigurationChanged += (_, _) => changes++;
+        int puts = _server.PutCount;
+
+        await process.SyncAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(_server.PutCount, Is.EqualTo(puts));
+            Assert.That(changes, Is.Zero);
+            Assert.That(process.Configuration.EditorConfig.FrameCacheMaxSize.Value, Is.EqualTo(2048));
+        });
+    }
+
+    [Test]
+    public async Task A_document_over_the_size_limit_stops_alone()
+    {
+        SettingsSyncTestProcess process = Launch(NewHome(), "PC-1");
+        await process.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
+        _server.MaxContentBytes = _server.Read(Account, Settings)!.ToJsonString().Length + 1;
+
+        process.Configuration.ViewConfig.CustomAccentColor.Value = new string('a', 64);
+        process.Commands.ChangeKeyGesture(process.Command, KeyGesture.Parse("Ctrl+J"), OSPlatform.Windows);
+        await process.SyncAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(process.Status.Kind, Is.EqualTo(SettingsSyncStatusKind.Error));
+            Assert.That(process.Status.Error, Is.EqualTo(SettingsSyncErrorKind.TooLarge));
+            Assert.That(process.Status.ErrorDocument, Is.EqualTo(Settings));
+            Assert.That(process.Status.EnabledDocuments, Is.EqualTo(new[] { Keymap }));
+            // The shortcuts still went up.
+            Assert.That(_server.Read(Account, Keymap)!["entries"]!.AsObject().Count, Is.EqualTo(1));
+            Assert.That(process.Outbox, Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task Delete_synced_data_empties_the_cloud_and_turns_sync_off_here()
+    {
+        SettingsSyncTestProcess process = Launch(NewHome(), "PC-1");
+        await process.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
+        Assert.That((await process.Service.GetCloudSummaryAsync()).HasData, Is.True);
+
+        await process.Service.DeleteCloudDataAsync();
+        SettingsSyncCloudSummary summary = await process.Service.GetCloudSummaryAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(summary.HasData, Is.False);
+            Assert.That(process.Status.Kind, Is.EqualTo(SettingsSyncStatusKind.Off));
+        });
+    }
+
+    [Test]
+    public async Task Per_key_actions_write_only_this_environments_value_or_every_environment_on_purpose()
+    {
+        const string Key = "Editor.SeekOnTimelineClick";
+        SettingsSyncTestProcess first = Launch(NewHome(), "PC-1");
+        await first.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
+        SettingsSyncTestProcess second = Launch(NewHome(), "PC-2");
+        await second.Service.EnableAsync(SettingsSyncEnableChoice.UseCloud);
+
+        // Split on the second environment, then edit there: the edit stays there.
+        await second.Service.SplitForThisEnvironmentAsync(Key);
+        second.Configuration.EditorConfig.SeekOnTimelineClick.Value = false;
+        await second.SyncAsync();
+        await first.SyncAsync();
+
+        SettingsSyncKeyValues values = first.Service.GetKeyValues(Key)!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(first.Configuration.EditorConfig.SeekOnTimelineClick.Value, Is.True);
+            Assert.That(values.Default!.GetValue<bool>(), Is.True);
+            Assert.That(values.EnvironmentValues[second.EnvironmentId]!.GetValue<bool>(), Is.False);
+            Assert.That(values.TryGetEffectiveValue(second.EnvironmentId, out JsonNode? effective) && !effective!.GetValue<bool>());
+        });
+
+        // Use the default again on the second environment.
+        await second.Service.UseDefaultAsync(Key);
+        Assert.Multiple(() =>
+        {
+            Assert.That(second.Configuration.EditorConfig.SeekOnTimelineClick.Value, Is.True);
+            Assert.That(CloudSlots(Key).ContainsKey("environments"), Is.False);
+        });
+
+        // Set every environment to one value from the first.
+        await second.Service.SplitForThisEnvironmentAsync(Key);
+        await first.Service.SetEveryEnvironmentAsync(Key, false);
+        await second.SyncAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(first.Configuration.EditorConfig.SeekOnTimelineClick.Value, Is.False);
+            Assert.That(second.Configuration.EditorConfig.SeekOnTimelineClick.Value, Is.False);
+            Assert.That(CloudSlots(Key).ContainsKey("environments"), Is.False);
+        });
+    }
+
+    [Test]
+    public async Task Renaming_this_environment_reaches_the_cloud_and_lastSyncAt_is_written_hourly()
+    {
+        SettingsSyncTestProcess process = Launch(NewHome(), "PC-1");
+        await process.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
+        DateTimeOffset? registered = Entry(process)["lastSyncAt"]!.GetValue<DateTimeOffset>();
+
+        await process.Service.RenameEnvironmentAsync("Studio");
+        process.Time.Advance(TimeSpan.FromMinutes(30));
+        await process.SyncAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Entry(process)["name"]!.GetValue<string>(), Is.EqualTo("Studio"));
+            Assert.That(process.Service.GetEnvironments().Single().Name, Is.EqualTo("Studio"));
+            Assert.That(Entry(process)["lastSyncAt"]!.GetValue<DateTimeOffset>(), Is.EqualTo(registered));
+        });
+
+        process.Time.Advance(TimeSpan.FromMinutes(31));
+        await process.SyncAsync();
+        Assert.That(Entry(process)["lastSyncAt"]!.GetValue<DateTimeOffset>(), Is.EqualTo(process.Time.GetUtcNow()));
+    }
+
+    private JsonObject Entry(SettingsSyncTestProcess process)
+        => _server.Read(Account, Environments)!["environments"]![process.EnvironmentId]!.AsObject();
+
+    private SettingsSyncTestProcess Launch(string home, string machineName)
+    {
+        var process = new SettingsSyncTestProcess(_server, home, machineName);
+        _processes.Add(process);
+        process.SignIn(Account);
+        return process;
+    }
+
+    private string NewHome()
+    {
+        string home = Path.Combine(Path.GetTempPath(), "beutl-settings-sync-" + Guid.NewGuid().ToString("N"));
+        _homes.Add(home);
+        return home;
+    }
+
+    private JsonObject CloudSlots(string key)
+        => _server.Read(Account, Settings)!["values"]![key]!.AsObject();
+
+    private JsonNode? CloudDefault(string key) => CloudSlots(key)["default"];
+
+    private JsonNode? CloudOwnValue(string key, string environmentId)
+        => _server.Read(Account, Settings)!["values"]![key]?["environments"]?[environmentId];
+
+    private static void CopyDirectory(string source, string destination)
+    {
+        Directory.CreateDirectory(destination);
+        foreach (string file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
+        {
+            string target = Path.Combine(destination, Path.GetRelativePath(source, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(file, target);
+        }
+    }
+}
