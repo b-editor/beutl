@@ -14,7 +14,7 @@ internal sealed partial class GitCliVersionControlService
         CancellationToken cancellationToken)
     {
         ThrowIfDisposed();
-        string gitRevision = ToGitRevision(revision, nameof(revision));
+        _ = ToGitRevision(revision, nameof(revision));
         string[] uniquePaths = ValidateRevisionPaths(paths);
         if (uniquePaths.Length == 0)
         {
@@ -23,7 +23,7 @@ internal sealed partial class GitCliVersionControlService
         }
 
         return RunSerializedAsync(
-            () => ReadFilesCoreAsync(gitRevision, uniquePaths, cancellationToken),
+            () => ReadFilesCoreAsync(revision, uniquePaths, cancellationToken),
             cancellationToken);
     }
 
@@ -96,17 +96,32 @@ internal sealed partial class GitCliVersionControlService
     }
 
     private async Task<IReadOnlyDictionary<string, byte[]?>> ReadFilesCoreAsync(
-        string gitRevision,
+        ProjectRevision revision,
         IReadOnlyList<string> paths,
         CancellationToken cancellationToken)
     {
         RepositoryInfo repository = GetRepository();
         IGitCliRunner runner = await GetInstalledRunnerCoreAsync(cancellationToken).ConfigureAwait(false);
+        // Resolved once, so every path comes from one commit even if HEAD moves during the read, and an
+        // unknown commit fails instead of reading as a commit that lacks every path.
+        string? commitId = await ResolveCommitIdCoreAsync(repository, runner, revision, cancellationToken)
+            .ConfigureAwait(false);
+        if (commitId is null)
+        {
+            var missing = new Dictionary<string, byte[]?>(paths.Count, StringComparer.Ordinal);
+            foreach (string path in paths)
+            {
+                missing.Add(path, null);
+            }
+
+            return missing;
+        }
+
         int limit = RevisionReadLimitBytes;
         var input = new StringBuilder();
         foreach (string path in paths)
         {
-            input.Append(gitRevision).Append(':').Append(path).Append('\n');
+            input.Append(commitId).Append(':').Append(path).Append('\n');
         }
 
         GitCommandResult result = await runner.RunAsync(
@@ -269,32 +284,17 @@ internal sealed partial class GitCliVersionControlService
         ProjectRevision revision,
         CancellationToken cancellationToken)
     {
-        string gitRevision = ToGitRevision(revision, nameof(revision));
-        if (revision is not ProjectRevision.ParentOf parentOf)
+        if (revision is not ProjectRevision.ParentOf)
         {
-            return gitRevision;
+            return ToGitRevision(revision, nameof(revision));
         }
 
-        try
+        if (await ResolveCommitIdCoreAsync(repository, runner, revision, cancellationToken)
+                .ConfigureAwait(false) is { } parent)
         {
-            await runner.RunAsync(
-                repository,
-                ["rev-parse", "--verify", "--quiet", $"{gitRevision}^{{commit}}"],
-                GitCommandOptions.Local,
-                cancellationToken).ConfigureAwait(false);
-            return gitRevision;
-        }
-        catch (GitOperationException ex) when (ex.ExitCode == 1)
-        {
+            return parent;
         }
 
-        // An unknown commit has no parent either. It fails here rather than passing for a root commit
-        // and listing every file as added.
-        await runner.RunAsync(
-            repository,
-            ["rev-parse", "--verify", $"{parentOf.Sha}^{{commit}}"],
-            GitCommandOptions.Local,
-            cancellationToken).ConfigureAwait(false);
         // Hashed rather than hard-coded: a SHA-256 repository has a different empty tree.
         GitCommandResult emptyTree = await runner.RunAsync(
             repository,
@@ -302,6 +302,46 @@ internal sealed partial class GitCliVersionControlService
             GitCommandOptions.Local with { StandardInput = string.Empty },
             cancellationToken).ConfigureAwait(false);
         return emptyTree.Stdout.Trim();
+    }
+
+    // The commit ID a revision names, or null for a root commit's parent. An unknown commit fails rather
+    // than passing for a root commit, whose files would all read as added.
+    private static async Task<string?> ResolveCommitIdCoreAsync(
+        RepositoryInfo repository,
+        IGitCliRunner runner,
+        ProjectRevision revision,
+        CancellationToken cancellationToken)
+    {
+        string gitRevision = ToGitRevision(revision, nameof(revision));
+        if (revision is ProjectRevision.ParentOf parentOf)
+        {
+            try
+            {
+                GitCommandResult parent = await runner.RunAsync(
+                    repository,
+                    ["rev-parse", "--verify", "--quiet", $"{gitRevision}^{{commit}}"],
+                    GitCommandOptions.Local,
+                    cancellationToken).ConfigureAwait(false);
+                return parent.Stdout.Trim();
+            }
+            catch (GitOperationException ex) when (ex.ExitCode == 1)
+            {
+            }
+
+            await runner.RunAsync(
+                repository,
+                ["rev-parse", "--verify", $"{parentOf.Sha}^{{commit}}"],
+                GitCommandOptions.Local,
+                cancellationToken).ConfigureAwait(false);
+            return null;
+        }
+
+        GitCommandResult commit = await runner.RunAsync(
+            repository,
+            ["rev-parse", "--verify", $"{gitRevision}^{{commit}}"],
+            GitCommandOptions.Local,
+            cancellationToken).ConfigureAwait(false);
+        return commit.Stdout.Trim();
     }
 
     // Records alternate a status and a path. --no-renames leaves no rename or copy records, which carry

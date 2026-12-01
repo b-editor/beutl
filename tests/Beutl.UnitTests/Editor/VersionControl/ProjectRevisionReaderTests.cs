@@ -122,6 +122,21 @@ public sealed class ProjectRevisionReaderTests : RealGitTestRepository
                 CancellationToken.None));
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task ReadFilesAsync_fails_for_an_unknown_commit_instead_of_reading_every_path_as_missing(bool parentOf)
+    {
+        await CommitFileAsync("a.txt", "a", "first");
+        using GitCliVersionControlService service = CreateService();
+        const string unknown = "0123456789abcdef0123456789abcdef01234567";
+        ProjectRevision revision = parentOf
+            ? new ProjectRevision.ParentOf(unknown)
+            : new ProjectRevision.Commit(unknown);
+
+        await Assert.ThrowsAsync<GitOperationException>(
+            async () => await service.ReadFilesAsync(revision, ["a.txt"], CancellationToken.None));
+    }
+
     [Test]
     public async Task GetChangesAgainstWorkingTreeAsync_lists_modified_deleted_and_untracked_files()
     {

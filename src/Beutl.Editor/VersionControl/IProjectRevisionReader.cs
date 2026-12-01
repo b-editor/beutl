@@ -17,8 +17,8 @@ internal abstract record ProjectRevision
 internal interface IProjectRevisionReader
 {
     // Reads each repository-relative path (forward slashes, as FileChange.Path) at the revision.
-    // A path the revision lacks, or one that names a tree, maps to null.
-    // Throws RevisionReadLimitExceededException instead of returning partial content.
+    // A path the revision lacks, or one that names a tree, maps to null. An unknown commit throws
+    // GitOperationException, and RevisionReadLimitExceededException is thrown instead of partial content.
     Task<IReadOnlyDictionary<string, byte[]?>> ReadFilesAsync(
         ProjectRevision revision,
         IReadOnlyCollection<string> paths,
