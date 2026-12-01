@@ -3017,9 +3017,6 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="VersionControl_History" xml:space="preserve">
     <value>版本历史记录</value>
   </data>
-  <data name="VersionControl_ChangedFiles" xml:space="preserve">
-    <value>已更改的文件</value>
-  </data>
   <data name="VersionControl_CommitMessage" xml:space="preserve">
     <value>提交信息</value>
   </data>
@@ -3165,9 +3162,6 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="VersionControl_LoadMore" xml:space="preserve">
     <value>加载更多</value>
   </data>
-  <data name="VersionControl_Diff" xml:space="preserve">
-    <value>差异</value>
-  </data>
   <data name="VersionControl_NoRepository" xml:space="preserve">
     <value>此项目未使用 Git 跟踪。</value>
   </data>
@@ -3179,9 +3173,6 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   </data>
   <data name="VersionControl_ChangedFilesEmptyHint" xml:space="preserve">
     <value>选择一个版本以查看其更改</value>
-  </data>
-  <data name="VersionControl_DiffEmptyHint" xml:space="preserve">
-    <value>选择一个文件以查看其差异</value>
   </data>
   <data name="VersionControl_TimeJustNow" xml:space="preserve">
     <value>刚刚</value>

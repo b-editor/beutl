@@ -3017,9 +3017,6 @@ Ejemplo: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   <data name="VersionControl_History" xml:space="preserve">
     <value>Historial de versiones</value>
   </data>
-  <data name="VersionControl_ChangedFiles" xml:space="preserve">
-    <value>Archivos modificados</value>
-  </data>
   <data name="VersionControl_CommitMessage" xml:space="preserve">
     <value>Mensaje del commit</value>
   </data>
@@ -3165,9 +3162,6 @@ Resuelve los conflictos con una herramienta externa de Git antes de editar. Es p
   <data name="VersionControl_LoadMore" xml:space="preserve">
     <value>Cargar más</value>
   </data>
-  <data name="VersionControl_Diff" xml:space="preserve">
-    <value>Diferencias</value>
-  </data>
   <data name="VersionControl_NoRepository" xml:space="preserve">
     <value>Este proyecto no está gestionado con Git.</value>
   </data>
@@ -3179,9 +3173,6 @@ Resuelve los conflictos con una herramienta externa de Git antes de editar. Es p
   </data>
   <data name="VersionControl_ChangedFilesEmptyHint" xml:space="preserve">
     <value>Selecciona una versión para ver sus cambios</value>
-  </data>
-  <data name="VersionControl_DiffEmptyHint" xml:space="preserve">
-    <value>Selecciona un archivo para ver sus diferencias</value>
   </data>
   <data name="VersionControl_TimeJustNow" xml:space="preserve">
     <value>Ahora mismo</value>

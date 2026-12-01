@@ -7,60 +7,12 @@ using Beutl.Editor.Components.VersionControlTab.ViewModels;
 using Beutl.Editor.Components.VersionControlTab.Views;
 using Beutl.Editor.VersionControl;
 using Beutl.Testing.Headless;
-using Moq;
 
 namespace Beutl.HeadlessUITests;
 
 [TestFixture]
 public class VersionControlDiffPerformanceTests
 {
-    [AvaloniaTest]
-    [TestCase(320)]
-    [TestCase(900)]
-    public async Task Metadata_change_replaces_visible_diff_without_reselecting_the_file(int width)
-    {
-        var commit = new CommitInfo(new string('a', 40), "aaaaaaa", "preview", "Test", DateTimeOffset.UnixEpoch, SnapshotKind.Save);
-        var file = new FileChange("project.bep", FileChangeStatus.Modified);
-        var status = new WorkspaceStatus("main", 0, 0, [], false) { HeadCommit = commit.Sha };
-        using MockedVersionControlTab tab = await MockedVersionControlTab.CreateAsync(
-            Path.GetTempPath(), [commit], [file], "+old-text", status);
-        Mock<IProjectVersionControlService> service = tab.Service;
-        VersionControlTabViewModel viewModel = tab.ViewModel;
-        var view = new VersionControlTabView { DataContext = viewModel };
-        var window = new Window { Width = width, Height = 600, Content = view };
-        try
-        {
-            window.Show();
-            viewModel.IsSelected.Value = true;
-            HeadlessTestHelpers.Render();
-            await viewModel.OpenCommitDetailAsync(viewModel.Commits[0]);
-            HeadlessTestHelpers.Render();
-            VersionChangeFileRowViewModel row = await OpenDiffAsync(viewModel);
-            ItemsControl list = FindDiff(view, width, row);
-            Assert.That(list.GetVisualDescendants().OfType<TextBlock>().Any(x => x.Text == "+old-text"), Is.True);
-
-            const string binaryDiff = "Binary files a/project.bep and b/project.bep differ";
-            service.Setup(x => x.GetDiffAsync(commit.Sha, file.Path, It.IsAny<CancellationToken>())).ReturnsAsync(binaryDiff);
-            service.Raise(x => x.StatusChanged += null, service.Object,
-                status with { NotificationSequence = 1, ChangeKind = RepositoryChangeKind.Metadata });
-            await viewModel.Initialization;
-            await row.DiffLoad;
-            HeadlessTestHelpers.Render();
-            Assert.Multiple(() =>
-            {
-                Assert.That(viewModel.CommitChanges.Rows.OfType<VersionChangeFileRowViewModel>().Single(), Is.SameAs(row));
-                Assert.That(row.IsDiffExpanded.Value, Is.True);
-                Assert.That(viewModel.ShowingDetail.Value, Is.True);
-                Assert.That(list.GetVisualDescendants().OfType<TextBlock>().Any(x => x.Text == binaryDiff), Is.True);
-                Assert.That(list.GetVisualDescendants().OfType<TextBlock>().Any(x => x.Text == "+old-text"), Is.False);
-            });
-        }
-        finally
-        {
-            window.Close();
-        }
-    }
-
     [AvaloniaTest]
     [TestCase(320)]
     [TestCase(900)]

@@ -116,7 +116,7 @@ internal sealed class VersionChangeWorkingTreeSource
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
-            _logger.LogWarning(ex, "Failed to read the last version of the changed files.");
+            _logger.LogWarning(ex, "Failed to read the changed files at a version.");
             return ListFilesOnly(changes, revision);
         }
 

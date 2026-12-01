@@ -15,237 +15,132 @@ namespace Beutl.UnitTests.Editor.VersionControl;
 [TestFixture]
 public class VersionControlTabViewModelTests
 {
-    [TestCase(false)]
-    [TestCase(true)]
-    public async Task Metadata_change_reloads_a_completed_preview_and_preserves_selection(bool diff)
-    {
-        var (service, commit, file) = CreatePreviewService();
-        using VersionControlTabViewModel viewModel = CreateViewModel(service.Object);
-        await viewModel.Initialization;
-        await viewModel.OpenCommitDetailAsync(viewModel.Commits[0]);
-        if (diff) await viewModel.SelectFileAsync(viewModel.ChangedFiles[0]);
-        var selectedCommit = viewModel.SelectedCommit.Value;
-        var selectedFile = viewModel.SelectedFile.Value;
-        var files = new TaskCompletionSource<IReadOnlyList<FileChange>>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var text = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var currentFile = file with { Status = FileChangeStatus.Added };
-        if (diff)
-            service.Setup(x => x.GetDiffAsync(commit.Sha, file.Path, It.IsAny<CancellationToken>())).Returns(text.Task);
-        else
-            service.Setup(x => x.GetCommitFilesAsync(commit.Sha, It.IsAny<CancellationToken>())).Returns(files.Task);
-
-        RaisePreviewMetadata(service, commit, 1);
-        try
-        {
-            Assert.That(diff ? viewModel.DiffLines.Count : viewModel.ChangedFiles.Count, Is.Zero,
-                "Invalidated content must disappear while the replacement is loading.");
-        }
-        finally
-        {
-            files.TrySetResult([currentFile]);
-            text.TrySetResult("Binary files a/project.bep and b/project.bep differ");
-        }
-        await viewModel.Initialization;
-        Assert.Multiple(() =>
-        {
-            Assert.That(viewModel.SelectedCommit.Value, Is.SameAs(selectedCommit));
-            Assert.That(viewModel.ShowingDetail.Value, Is.True);
-            if (diff)
-            {
-                Assert.That(viewModel.SelectedFile.Value, Is.SameAs(selectedFile));
-                Assert.That(viewModel.DiffLines.Single().Text, Does.StartWith("Binary files"));
-            }
-            else
-            {
-                Assert.That(viewModel.ChangedFiles.Single().Change, Is.EqualTo(currentFile));
-            }
-        });
-    }
-
+    // A version read from a service that was replaced meanwhile never reaches the list.
     [Test]
-    public async Task Metadata_burst_shares_a_displayed_preview_reload_and_publishes_the_latest_result()
+    public async Task Changes_read_from_a_replaced_service_do_not_reach_the_list()
     {
-        var (service, commit, file) = CreatePreviewService();
-        using VersionControlTabViewModel viewModel = CreateViewModel(service.Object);
-        await viewModel.Initialization;
-        await viewModel.SelectCommitAsync(viewModel.Commits[0]);
-        await viewModel.SelectFileAsync(viewModel.ChangedFiles[0]);
-        var obsolete = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        service.SetupSequence(x => x.GetDiffAsync(commit.Sha, file.Path, It.IsAny<CancellationToken>()))
-            .Returns(obsolete.Task).ReturnsAsync("+latest");
-        RaisePreviewMetadata(service, commit, 1);
-        Task firstRefresh = viewModel.Initialization;
-        RaisePreviewMetadata(service, commit, 2);
-        RaisePreviewMetadata(service, commit, 3);
-        try
-        {
-            service.Verify(x => x.GetDiffAsync(commit.Sha, file.Path, It.IsAny<CancellationToken>()), Times.Exactly(2));
-            Assert.That(viewModel.Initialization.IsCompleted, Is.False);
-        }
-        finally
-        {
-            obsolete.TrySetResult("+obsolete");
-        }
-        await viewModel.Initialization;
-        await firstRefresh;
-        Assert.That(viewModel.DiffLines.Single().Text, Is.EqualTo("+latest"));
-        await viewModel.SelectFileAsync(viewModel.ChangedFiles[0]);
-        service.Verify(x => x.GetDiffAsync(commit.Sha, file.Path, It.IsAny<CancellationToken>()), Times.Exactly(3));
-    }
-
-    [Test]
-    public async Task A_new_selection_refresh_does_not_wait_for_an_obsolete_automatic_reload()
-    {
-        var (service, commit, file) = CreatePreviewService();
-        var other = new FileChange("other.bep", FileChangeStatus.Modified);
-        service.Setup(x => x.GetCommitFilesAsync(commit.Sha, It.IsAny<CancellationToken>())).ReturnsAsync([file, other]);
-        service.SetupSequence(x => x.GetDiffAsync(commit.Sha, other.Path, It.IsAny<CancellationToken>()))
-            .ReturnsAsync("+other-before").ReturnsAsync("+other-after");
-        using VersionControlTabViewModel viewModel = CreateViewModel(service.Object);
-        await viewModel.Initialization;
-        await viewModel.SelectCommitAsync(viewModel.Commits[0]);
-        await viewModel.SelectFileAsync(viewModel.ChangedFiles[0]);
-        var obsolete = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        service.Setup(x => x.GetDiffAsync(commit.Sha, file.Path, It.IsAny<CancellationToken>())).Returns(obsolete.Task);
-        RaisePreviewMetadata(service, commit, 1);
-        Task firstRefresh = viewModel.Initialization;
-        try
-        {
-            await viewModel.SelectFileAsync(viewModel.ChangedFiles[1]);
-            RaisePreviewMetadata(service, commit, 2);
-            await viewModel.Initialization.WaitAsync(TimeSpan.FromSeconds(2));
-            Assert.That(viewModel.DiffLines.Single().Text, Is.EqualTo("+other-after"));
-        }
-        finally
-        {
-            obsolete.TrySetResult("+obsolete");
-        }
-        await firstRefresh;
-        Assert.That(viewModel.DiffLines.Single().Text, Is.EqualTo("+other-after"));
-        Assert.That(viewModel.SelectedFile.Value?.Change.Path, Is.EqualTo(other.Path));
-    }
-
-    [Test]
-    public async Task Service_rebind_does_not_reuse_an_old_automatic_preview_reload()
-    {
-        var (oldService, commit, file) = CreatePreviewService();
-        var (service, _, _) = CreatePreviewService();
+        CommitInfo commit = CreateCommit(1, SnapshotKind.Save);
+        (Mock<IProjectVersionControlService> oldService, Mock<IProjectRevisionReader> oldReader) = CreateReaderService(commit);
+        (Mock<IProjectVersionControlService> service, Mock<IProjectRevisionReader> reader) = CreateReaderService(commit);
+        var obsolete = new TaskCompletionSource<IReadOnlyList<FileChange>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        oldReader.Setup(x => x.GetChangesBetweenAsync(
+                It.IsAny<ProjectRevision>(), It.IsAny<ProjectRevision>(), It.IsAny<CancellationToken>()))
+            .Returns(obsolete.Task);
+        reader.Setup(x => x.GetChangesBetweenAsync(
+                It.IsAny<ProjectRevision>(), It.IsAny<ProjectRevision>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new FileChange("new.bep", FileChangeStatus.Modified)]);
         using var source = CreateServiceSource(oldService.Object);
         using var viewModel = new VersionControlTabViewModel(Mock.Of<ToolTabExtension>(), Mock.Of<IEditorContext>(context => context.GetService(typeof(Beutl.Services.INotificationService)) == new Beutl.Services.NotificationService()),
             source, null, action => action());
         await viewModel.Initialization;
         await viewModel.SelectCommitAsync(viewModel.Commits[0]);
-        await viewModel.SelectFileAsync(viewModel.ChangedFiles[0]);
-        var obsolete = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        oldService.Setup(x => x.GetDiffAsync(commit.Sha, file.Path, It.IsAny<CancellationToken>())).Returns(obsolete.Task);
-        RaisePreviewMetadata(oldService, commit, 1);
-        Task oldRefresh = viewModel.Initialization;
+        Task obsoleteComputation = viewModel.CommitChangesComputation;
         try
         {
             source.Value = service.Object;
             await viewModel.Initialization;
             await viewModel.SelectCommitAsync(viewModel.Commits[0]);
-            await viewModel.SelectFileAsync(viewModel.ChangedFiles[0]);
-            service.Setup(x => x.GetDiffAsync(commit.Sha, file.Path, It.IsAny<CancellationToken>())).ReturnsAsync("+new-service");
-            RaisePreviewMetadata(service, commit, 1);
-            await viewModel.Initialization.WaitAsync(TimeSpan.FromSeconds(2));
+            await viewModel.CommitChangesComputation.WaitAsync(TimeSpan.FromSeconds(2));
         }
         finally
         {
-            obsolete.TrySetResult("+old-service");
+            obsolete.TrySetResult([new FileChange("old.bep", FileChangeStatus.Modified)]);
         }
-        await oldRefresh;
-        Assert.That(viewModel.DiffLines.Single().Text, Is.EqualTo("+new-service"));
+
+        await obsoleteComputation;
+        Assert.That(viewModel.CommitChanges.Rows.OfType<VersionChangeFileRowViewModel>().Select(row => row.Path),
+            Is.EqualTo(new[] { "new.bep" }));
     }
 
+    // A difference from now that could not be read lists no edits, and the next notification reads it again.
     [Test]
-    public async Task Removing_the_selected_commit_does_not_wait_for_its_old_automatic_reload()
+    public async Task A_difference_from_now_that_failed_is_read_again_on_the_next_notification()
     {
-        var (service, commit, file) = CreatePreviewService();
-        using VersionControlTabViewModel viewModel = CreateViewModel(service.Object);
-        await viewModel.Initialization;
-        await viewModel.SelectCommitAsync(viewModel.Commits[0]);
-        await viewModel.SelectFileAsync(viewModel.ChangedFiles[0]);
-        var obsolete = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        service.Setup(x => x.GetDiffAsync(commit.Sha, file.Path, It.IsAny<CancellationToken>())).Returns(obsolete.Task);
-        RaisePreviewMetadata(service, commit, 1);
-        Task oldRefresh = viewModel.Initialization;
-        try
-        {
-            CommitInfo replacement = CreateCommit(2, SnapshotKind.Save);
-            service.Setup(x => x.GetHistoryAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync([replacement]);
-            RaisePreviewMetadata(service, replacement, 2);
-            await viewModel.Initialization.WaitAsync(TimeSpan.FromSeconds(2));
-            Assert.That(viewModel.SelectedCommit.Value, Is.Null);
-        }
-        finally
-        {
-            obsolete.TrySetResult("+obsolete");
-        }
-        await oldRefresh;
-        Assert.That(viewModel.DiffLines, Is.Empty);
-    }
-
-    [Test]
-    public async Task A_failed_displayed_preview_reload_is_retried_on_the_next_metadata_change()
-    {
-        var (service, commit, file) = CreatePreviewService();
-        using VersionControlTabViewModel viewModel = CreateViewModel(service.Object);
-        await viewModel.Initialization;
-        await viewModel.SelectCommitAsync(viewModel.Commits[0]);
-        await viewModel.SelectFileAsync(viewModel.ChangedFiles[0]);
-        service.SetupSequence(x => x.GetDiffAsync(commit.Sha, file.Path, It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new IOException("preview failed")).ReturnsAsync("+recovered");
-        RaisePreviewMetadata(service, commit, 1);
-        await Assert.ThrowsAsync<IOException>(async () => await viewModel.Initialization);
-        Assert.That(viewModel.DiffLines, Is.Empty);
-        RaisePreviewMetadata(service, commit, 2);
-        await viewModel.Initialization;
-        Assert.That(viewModel.DiffLines.Single().Text, Is.EqualTo("+recovered"));
-    }
-
-    [Test]
-    public async Task Worktree_only_changes_do_not_reload_a_completed_preview()
-    {
-        var (service, commit, file) = CreatePreviewService();
-        using VersionControlTabViewModel viewModel = CreateViewModel(service.Object);
-        await viewModel.Initialization;
-        await viewModel.SelectCommitAsync(viewModel.Commits[0]);
-        await viewModel.SelectFileAsync(viewModel.ChangedFiles[0]);
-        service.Raise(x => x.StatusChanged += null, service.Object,
-            new WorkspaceStatus("main", 0, 0, [], false)
-            {
-                HeadCommit = commit.Sha,
-                NotificationSequence = 1,
-                ChangeKind = RepositoryChangeKind.Worktree,
-            });
-        await viewModel.Initialization;
-        service.Verify(x => x.GetDiffAsync(commit.Sha, file.Path, It.IsAny<CancellationToken>()), Times.Once);
-    }
-
-    private static (Mock<IProjectVersionControlService> Service, CommitInfo Commit, FileChange File) CreatePreviewService()
-    {
-        var service = CreateServiceMock();
         CommitInfo commit = CreateCommit(1, SnapshotKind.Save);
-        var file = new FileChange("project.bep", FileChangeStatus.Modified);
+        (Mock<IProjectVersionControlService> service, Mock<IProjectRevisionReader> reader) = CreateReaderService(commit);
+        reader.SetupSequence(x => x.GetChangesAgainstWorkingTreeAsync(It.IsAny<ProjectRevision>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new IOException("diff failed"))
+            .ReturnsAsync([new FileChange("project.bep", FileChangeStatus.Modified)]);
+        using VersionControlTabViewModel viewModel = CreateViewModel(service.Object);
+        await viewModel.Initialization;
+        viewModel.IsSelected.Value = true;
+        viewModel.CommitChangesMode.Value = VersionCommitChangesMode.FromNow;
+        await viewModel.SelectCommitAsync(viewModel.Commits[0]);
+        await viewModel.CommitChangesComputation;
+        Assert.Multiple(() =>
+        {
+            Assert.That(viewModel.CommitChanges.Content?.IsFileListOnly, Is.True);
+            Assert.That(viewModel.CommitChanges.Rows.OfType<VersionChangeFileRowViewModel>(), Is.Empty);
+        });
+
+        RaiseStatus(service, commit, 1, RepositoryChangeKind.Worktree);
+        await viewModel.CommitChangesComputation;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(viewModel.CommitChanges.Content?.IsFileListOnly, Is.False);
+            Assert.That(viewModel.CommitChanges.Rows.OfType<VersionChangeFileRowViewModel>().Select(row => row.Path),
+                Is.EqualTo(new[] { "project.bep" }));
+        });
+    }
+
+    // A version's own changes never change, so no notification reads them again.
+    [Test]
+    public async Task Notifications_do_not_read_a_version_s_own_changes_again()
+    {
+        CommitInfo commit = CreateCommit(1, SnapshotKind.Save);
+        (Mock<IProjectVersionControlService> service, Mock<IProjectRevisionReader> reader) = CreateReaderService(commit);
+        reader.Setup(x => x.GetChangesBetweenAsync(
+                It.IsAny<ProjectRevision>(), It.IsAny<ProjectRevision>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new FileChange("project.bep", FileChangeStatus.Modified)]);
+        using VersionControlTabViewModel viewModel = CreateViewModel(service.Object);
+        await viewModel.Initialization;
+        viewModel.IsSelected.Value = true;
+        await viewModel.SelectCommitAsync(viewModel.Commits[0]);
+        await viewModel.CommitChangesComputation;
+        Task computation = viewModel.CommitChangesComputation;
+
+        RaiseStatus(service, commit, 1, RepositoryChangeKind.Worktree);
+        RaiseStatus(service, commit, 2, RepositoryChangeKind.Metadata);
+        await viewModel.Initialization;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(viewModel.CommitChangesComputation, Is.SameAs(computation));
+            Assert.That(viewModel.CommitChanges.Rows.OfType<VersionChangeFileRowViewModel>().Select(row => row.Path),
+                Is.EqualTo(new[] { "project.bep" }));
+        });
+        reader.Verify(x => x.GetChangesBetweenAsync(
+            It.IsAny<ProjectRevision>(), It.IsAny<ProjectRevision>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    // A service that reads revisions, whose history lists the commit as the checked-out one.
+    private static (Mock<IProjectVersionControlService> Service, Mock<IProjectRevisionReader> Reader) CreateReaderService(
+        CommitInfo commit)
+    {
+        Mock<IProjectVersionControlService> service = CreateServiceMock();
+        Mock<IProjectRevisionReader> reader = service.As<IProjectRevisionReader>();
         service.Setup(x => x.GetStatusAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(new WorkspaceStatus("main", 0, 0, [], false) { HeadCommit = commit.Sha });
         service.Setup(x => x.GetHistoryAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync([commit]);
-        service.Setup(x => x.GetCommitFilesAsync(commit.Sha, It.IsAny<CancellationToken>())).ReturnsAsync([file]);
-        service.Setup(x => x.GetDiffAsync(commit.Sha, file.Path, It.IsAny<CancellationToken>())).ReturnsAsync("+before");
-        return (service, commit, file);
+        reader.Setup(x => x.ReadFilesAsync(
+                It.IsAny<ProjectRevision>(), It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((ProjectRevision _, IReadOnlyCollection<string> paths, CancellationToken _) =>
+                (IReadOnlyDictionary<string, byte[]?>)paths.ToDictionary(
+                    path => path, _ => (byte[]?)null, StringComparer.Ordinal));
+        return (service, reader);
     }
 
-    private static void RaisePreviewMetadata(Mock<IProjectVersionControlService> service, CommitInfo commit, long sequence)
+    private static void RaiseStatus(
+        Mock<IProjectVersionControlService> service, CommitInfo commit, long sequence, RepositoryChangeKind kind)
     {
         service.Raise(x => x.StatusChanged += null, service.Object,
             new WorkspaceStatus("main", 0, 0, [], false)
             {
                 HeadCommit = commit.Sha,
                 NotificationSequence = sequence,
-                ChangeKind = RepositoryChangeKind.Metadata,
+                ChangeKind = kind,
             });
     }
 
@@ -263,100 +158,6 @@ public class VersionControlTabViewModelTests
         using VersionControlTabViewModel viewModel = CreateViewModel(service.Object);
         await viewModel.Initialization;
         Assert.That(viewModel.IsConflicted.Value, Is.False);
-    }
-
-    [TestCase(false)]
-    [TestCase(true)]
-    public async Task Invalidated_preview_reloads_the_current_selection_without_publishing_stale_data(bool diff)
-    {
-        CommitInfo commit = CreateCommit(1, SnapshotKind.Save);
-        var file = new FileChange("project.bep", FileChangeStatus.Modified);
-        var currentFile = new FileChange("current.bep", FileChangeStatus.Added);
-        Mock<IProjectVersionControlService> service = CreateServiceMock();
-        service.Setup(x => x.GetHistoryAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync([commit]);
-        service.Setup(x => x.GetCommitFilesAsync(commit.Sha, It.IsAny<CancellationToken>())).ReturnsAsync([file]);
-        var files = new TaskCompletionSource<IReadOnlyList<FileChange>>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var text = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        using VersionControlTabViewModel viewModel = CreateViewModel(service.Object);
-        await viewModel.Initialization;
-        if (diff)
-        {
-            await viewModel.SelectCommitAsync(viewModel.Commits[0]);
-            service.SetupSequence(x => x.GetDiffAsync(commit.Sha, file.Path, It.IsAny<CancellationToken>()))
-                .Returns(text.Task).ReturnsAsync("+current\n");
-        }
-        else
-        {
-            service.SetupSequence(x => x.GetCommitFilesAsync(commit.Sha, It.IsAny<CancellationToken>()))
-                .Returns(files.Task).ReturnsAsync([currentFile]);
-        }
-        Task load = diff ? viewModel.SelectFileAsync(viewModel.ChangedFiles[0])
-            : viewModel.SelectCommitAsync(viewModel.Commits[0]);
-        service.Raise(x => x.StatusChanged += null, service.Object, new WorkspaceStatus("main", 0, 0, [], false));
-        await viewModel.Initialization;
-        files.TrySetResult([file]);
-        text.TrySetResult("+stale\n");
-        await load;
-        Assert.That(viewModel.SelectedCommit.Value?.Commit.Sha, Is.EqualTo(commit.Sha));
-        if (diff)
-        {
-            Assert.That(viewModel.DiffLines.Select(line => line.Text), Does.Contain("+current").And.Not.Contain("+stale"));
-            await viewModel.SelectFileAsync(viewModel.ChangedFiles[0]);
-            service.Verify(x => x.GetDiffAsync(commit.Sha, file.Path, It.IsAny<CancellationToken>()), Times.Exactly(2));
-        }
-        else
-        {
-            Assert.That(viewModel.ChangedFiles.Select(item => item.Change.Path), Is.EqualTo(new[] { currentFile.Path }));
-            await viewModel.SelectCommitAsync(viewModel.Commits[0]);
-            service.Verify(x => x.GetCommitFilesAsync(commit.Sha, It.IsAny<CancellationToken>()), Times.Exactly(2));
-        }
-    }
-
-    [TestCase(false, false)]
-    [TestCase(true, false)]
-    [TestCase(false, true)]
-    [TestCase(true, true)]
-    public async Task Invalidated_preview_does_not_restart_after_selection_cancellation(bool diff, bool dispose)
-    {
-        CommitInfo commit = CreateCommit(1, SnapshotKind.Save);
-        var file = new FileChange("project.bep", FileChangeStatus.Modified);
-        Mock<IProjectVersionControlService> service = CreateServiceMock();
-        service.Setup(x => x.GetHistoryAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync([commit]);
-        service.Setup(x => x.GetCommitFilesAsync(commit.Sha, It.IsAny<CancellationToken>())).ReturnsAsync([file]);
-        var files = new TaskCompletionSource<IReadOnlyList<FileChange>>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var text = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        using VersionControlTabViewModel viewModel = CreateViewModel(service.Object);
-        await viewModel.Initialization;
-        if (diff)
-        {
-            await viewModel.SelectCommitAsync(viewModel.Commits[0]);
-            service.Setup(x => x.GetDiffAsync(commit.Sha, file.Path, It.IsAny<CancellationToken>())).Returns(text.Task);
-        }
-        else
-        {
-            service.Setup(x => x.GetCommitFilesAsync(commit.Sha, It.IsAny<CancellationToken>())).Returns(files.Task);
-        }
-        Task load = diff ? viewModel.SelectFileAsync(viewModel.ChangedFiles[0])
-            : viewModel.SelectCommitAsync(viewModel.Commits[0]);
-        service.Raise(x => x.StatusChanged += null, service.Object, new WorkspaceStatus("main", 0, 0, [], false));
-        await viewModel.Initialization;
-        if (dispose) viewModel.Dispose();
-        else await viewModel.SelectCommitAsync(null);
-        files.SetResult([file]);
-        text.SetResult("+stale\n");
-        await load;
-        Assert.That(viewModel.DiffLines, Is.Empty);
-        if (diff)
-        {
-            service.Verify(x => x.GetDiffAsync(commit.Sha, file.Path, It.IsAny<CancellationToken>()), Times.Once);
-        }
-        else
-        {
-            Assert.That(viewModel.ChangedFiles, Is.Empty);
-            service.Verify(x => x.GetCommitFilesAsync(commit.Sha, It.IsAny<CancellationToken>()), Times.Once);
-        }
     }
 
     [Test]
@@ -433,7 +234,6 @@ public class VersionControlTabViewModelTests
             Assert.That(viewModel.CanEnableVersionControl.Value, Is.True);
             Assert.That(viewModel.IsHistoryEmpty.Value, Is.True);
             Assert.That(viewModel.HasSelectedCommit.Value, Is.False);
-            Assert.That(viewModel.HasSelectedFile.Value, Is.False);
             Assert.That(viewModel.StatusMessage.Value, Is.EqualTo(Strings.VersionControl_NoRepository));
         });
     }
@@ -1537,76 +1337,7 @@ public class VersionControlTabViewModelTests
     }
 
     [Test]
-    public async Task Revisiting_a_preview_uses_cache_until_a_metadata_notification()
-    {
-        CommitInfo commit = CreateCommit(1, SnapshotKind.Save);
-        var file = new FileChange("project.bep", FileChangeStatus.Modified);
-        Mock<IProjectVersionControlService> service = CreateServiceMock();
-        service.Setup(x => x.GetHistoryAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync([commit]);
-        service.Setup(x => x.GetCommitFilesAsync(commit.Sha, It.IsAny<CancellationToken>())).ReturnsAsync([file]);
-        service.Setup(x => x.GetDiffAsync(commit.Sha, file.Path, It.IsAny<CancellationToken>())).ReturnsAsync("+before\n");
-        using VersionControlTabViewModel viewModel = CreateViewModel(service.Object);
-        await viewModel.Initialization;
-        for (int i = 0; i < 3; i++)
-        {
-            await viewModel.SelectCommitAsync(viewModel.Commits[0]);
-            await viewModel.SelectFileAsync(viewModel.ChangedFiles[0]);
-        }
-        service.Verify(x => x.GetCommitFilesAsync(commit.Sha, It.IsAny<CancellationToken>()), Times.Once);
-        service.Verify(x => x.GetDiffAsync(commit.Sha, file.Path, It.IsAny<CancellationToken>()), Times.Once);
-        service.Setup(x => x.GetDiffAsync(commit.Sha, file.Path, It.IsAny<CancellationToken>())).ReturnsAsync("+after\n");
-        service.Raise(x => x.StatusChanged += null, service.Object, new WorkspaceStatus("main", 0, 0, [], false));
-        await viewModel.Initialization;
-        await viewModel.SelectCommitAsync(viewModel.Commits[0]);
-        await viewModel.SelectFileAsync(viewModel.ChangedFiles[0]);
-        service.Verify(x => x.GetDiffAsync(commit.Sha, file.Path, It.IsAny<CancellationToken>()), Times.Exactly(2));
-        Assert.That(viewModel.DiffLines[0].Text, Is.EqualTo("+after"));
-    }
-
-    [Test]
-    public void Preview_cache_bounds_memory_and_expires_unobserved_configuration_changes()
-    {
-        var clock = new FakeTimeProvider();
-        var cache = new VersionControlPreviewCache<string, string>(2, 10, clock);
-        cache.Add("a", "a", 4);
-        cache.Add("b", "b", 4);
-        Assert.That(cache.TryGet("a", out _), Is.True);
-        cache.Add("c", "c", 4);
-        Assert.That(cache.TryGet("b", out _), Is.False);
-        cache.Add("large", "large", 11);
-        Assert.That(cache.TryGet("large", out _), Is.False);
-        clock.Advance(TimeSpan.FromSeconds(31));
-        Assert.That(cache.TryGet("a", out _), Is.False);
-        Assert.That(cache.TryGet("c", out _), Is.False);
-    }
-
-    [Test]
-    public async Task Large_diff_is_published_in_one_batch()
-    {
-        CommitInfo commit = CreateCommit(1, SnapshotKind.Save);
-        var file = new FileChange("project.bep", FileChangeStatus.Modified);
-        Mock<IProjectVersionControlService> service = CreateServiceMock();
-        service.Setup(x => x.GetHistoryAsync(0, 50, It.IsAny<CancellationToken>())).ReturnsAsync([commit]);
-        service.Setup(x => x.GetCommitFilesAsync(commit.Sha, It.IsAny<CancellationToken>())).ReturnsAsync([file]);
-        service.Setup(x => x.GetDiffAsync(commit.Sha, file.Path, It.IsAny<CancellationToken>()))
-            .ReturnsAsync("@@ -0,0 +1,30000 @@\n" + string.Concat(Enumerable.Repeat("+value\n", 30000)));
-        using VersionControlTabViewModel viewModel = CreateViewModel(service.Object);
-        await viewModel.Initialization;
-        await viewModel.SelectCommitAsync(viewModel.Commits[0]);
-        int notifications = 0;
-        viewModel.DiffLines.CollectionChanged += (_, _) => notifications++;
-        await viewModel.SelectFileAsync(viewModel.ChangedFiles[0]);
-        Assert.Multiple(() =>
-        {
-            Assert.That(viewModel.DiffLines.Count, Is.EqualTo(30002));
-            Assert.That(notifications, Is.EqualTo(1));
-            Assert.That(viewModel.DiffLines[1].IsAdded, Is.True);
-        });
-    }
-
-    [Test]
-    public async Task Selecting_commit_and_file_loads_changes_and_classifies_diff_lines()
+    public async Task Selecting_a_commit_lists_its_changes_and_classifies_a_file_s_diff_lines()
     {
         CommitInfo commit = CreateCommit(1, SnapshotKind.Restore);
         var file = new FileChange("project.bep", FileChangeStatus.Modified);
@@ -1635,44 +1366,35 @@ public class VersionControlTabViewModelTests
         {
             Assert.That(viewModel.IsHistoryEmpty.Value, Is.False);
             Assert.That(viewModel.HasSelectedCommit.Value, Is.False);
-            Assert.That(viewModel.HasSelectedFile.Value, Is.False);
         });
 
         await viewModel.SelectCommitAsync(commitViewModel);
-        Assert.Multiple(() =>
-        {
-            Assert.That(viewModel.HasSelectedCommit.Value, Is.True);
-            Assert.That(viewModel.HasSelectedFile.Value, Is.False);
-            Assert.That(viewModel.ShowingDetail.Value, Is.False);
-        });
-
-        await viewModel.SelectFileAsync(viewModel.ChangedFiles.Single());
+        await viewModel.CommitChangesComputation;
+        VersionChangeFileRowViewModel row = viewModel.CommitChanges.Rows.OfType<VersionChangeFileRowViewModel>().Single();
+        row.IsDiffExpanded.Value = true;
+        await row.DiffLoad;
 
         Assert.Multiple(() =>
         {
             Assert.That(commitViewModel.KindText, Is.EqualTo(Strings.VersionControl_SnapshotRestore));
             Assert.That(viewModel.HasSelectedCommit.Value, Is.True);
-            Assert.That(viewModel.HasSelectedFile.Value, Is.True);
-            Assert.That(viewModel.ChangedFiles.Single().PathText, Is.EqualTo("project.bep"));
+            Assert.That(viewModel.ShowingDetail.Value, Is.False);
+            Assert.That(viewModel.CommitChanges.Content?.Revision, Is.EqualTo(new ProjectRevision.ParentOf(commit.Sha)));
+            Assert.That(row.Path, Is.EqualTo("project.bep"));
             Assert.That(
-                viewModel.DiffLines.Count(x => x.Kind == VersionControlDiffLineKind.Header),
+                row.DiffLines.Count(x => x.Kind == VersionControlDiffLineKind.Header),
                 Is.EqualTo(2));
             Assert.That(
-                viewModel.DiffLines.Any(line => line.Text == "-old" && line.IsRemoved),
+                row.DiffLines.Any(line => line.Text == "-old" && line.IsRemoved),
                 Is.True);
             Assert.That(
-                viewModel.DiffLines.Any(line => line.Text == "+new" && line.IsAdded),
+                row.DiffLines.Any(line => line.Text == "+new" && line.IsAdded),
                 Is.True);
         });
 
-        await viewModel.SelectFileAsync(null);
         await viewModel.SelectCommitAsync(null);
 
-        Assert.Multiple(() =>
-        {
-            Assert.That(viewModel.HasSelectedCommit.Value, Is.False);
-            Assert.That(viewModel.HasSelectedFile.Value, Is.False);
-        });
+        Assert.That(viewModel.HasSelectedCommit.Value, Is.False);
     }
 
     [Test]
@@ -1732,16 +1454,17 @@ public class VersionControlTabViewModelTests
         await viewModel.Initialization;
 
         Task firstSelection = viewModel.SelectCommitAsync(viewModel.Commits[0]);
+        Task firstComputation = viewModel.CommitChangesComputation;
         await firstRequestStarted.Task;
         Task secondSelection = viewModel.SelectCommitAsync(viewModel.Commits[1]);
 
-        await Assert.DoesNotThrowAsync(async () =>
-            await Task.WhenAll(firstSelection, secondSelection));
+        await Assert.DoesNotThrowAsync(async () => await Task.WhenAll(
+            firstSelection, firstComputation, secondSelection, viewModel.CommitChangesComputation));
         Assert.Multiple(() =>
         {
             Assert.That(viewModel.SelectedCommit.Value, Is.SameAs(viewModel.Commits[1]));
-            Assert.That(viewModel.ChangedFiles, Has.Count.EqualTo(1));
-            Assert.That(viewModel.ChangedFiles[0].PathText, Is.EqualTo(secondFile.Path));
+            Assert.That(viewModel.CommitChanges.Rows.OfType<VersionChangeFileRowViewModel>().Select(row => row.Path),
+                Is.EqualTo(new[] { secondFile.Path }));
         });
     }
 
@@ -1765,12 +1488,14 @@ public class VersionControlTabViewModelTests
         VersionControlCommitViewModel selected = viewModel.Commits.Single();
 
         await viewModel.OpenCommitDetailAsync(selected);
+        await viewModel.CommitChangesComputation;
+        string[] files = [file.Path];
 
         Assert.Multiple(() =>
         {
             Assert.That(viewModel.ShowingDetail.Value, Is.True);
             Assert.That(viewModel.SelectedCommit.Value, Is.SameAs(selected));
-            Assert.That(viewModel.ChangedFiles, Has.Count.EqualTo(1));
+            Assert.That(ListedFiles(viewModel), Is.EqualTo(files));
             Assert.That(viewModel.BackToHistoryCommand.CanExecute(), Is.True);
         });
 
@@ -1780,7 +1505,7 @@ public class VersionControlTabViewModelTests
         {
             Assert.That(viewModel.ShowingDetail.Value, Is.False);
             Assert.That(viewModel.SelectedCommit.Value, Is.SameAs(selected));
-            Assert.That(viewModel.ChangedFiles, Has.Count.EqualTo(1));
+            Assert.That(ListedFiles(viewModel), Is.EqualTo(files));
             Assert.That(viewModel.BackToHistoryCommand.CanExecute(), Is.False);
         });
 
@@ -1790,8 +1515,11 @@ public class VersionControlTabViewModelTests
         {
             Assert.That(viewModel.ShowingDetail.Value, Is.True);
             Assert.That(viewModel.SelectedCommit.Value, Is.SameAs(selected));
-            Assert.That(viewModel.ChangedFiles, Has.Count.EqualTo(1));
+            Assert.That(ListedFiles(viewModel), Is.EqualTo(files));
         });
+
+        static IEnumerable<string> ListedFiles(VersionControlTabViewModel viewModel)
+            => viewModel.CommitChanges.Rows.OfType<VersionChangeFileRowViewModel>().Select(row => row.Path);
     }
 
     [Test]
@@ -3637,7 +3365,10 @@ public class VersionControlTabViewModelTests
     [TestCase(true)]
     public async Task Hosted_origin_opens_the_branch_and_commit_on_the_web(bool detached)
     {
-        var (service, commit, _) = CreatePreviewService();
+        CommitInfo commit = CreateCommit(1, SnapshotKind.Save);
+        Mock<IProjectVersionControlService> service = CreateServiceMock();
+        service.Setup(x => x.GetHistoryAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([commit]);
         const string branch = "feature/fix";
         string origin = HostedGitRepositoryServiceTests.Repository().Url;
         string dashboard = $"{BeutlApiApplication.BaseUrl}/dashboard/repositories/{HostedGitRepositoryServiceTests.RepositoryId}";

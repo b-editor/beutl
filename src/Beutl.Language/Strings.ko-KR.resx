@@ -3017,9 +3017,6 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="VersionControl_History" xml:space="preserve">
     <value>버전 기록</value>
   </data>
-  <data name="VersionControl_ChangedFiles" xml:space="preserve">
-    <value>변경된 파일</value>
-  </data>
   <data name="VersionControl_CommitMessage" xml:space="preserve">
     <value>커밋 메시지</value>
   </data>
@@ -3165,9 +3162,6 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="VersionControl_LoadMore" xml:space="preserve">
     <value>더 불러오기</value>
   </data>
-  <data name="VersionControl_Diff" xml:space="preserve">
-    <value>차이</value>
-  </data>
   <data name="VersionControl_NoRepository" xml:space="preserve">
     <value>이 프로젝트는 Git으로 관리되지 않습니다.</value>
   </data>
@@ -3179,9 +3173,6 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   </data>
   <data name="VersionControl_ChangedFilesEmptyHint" xml:space="preserve">
     <value>변경 사항을 보려면 버전을 선택하세요</value>
-  </data>
-  <data name="VersionControl_DiffEmptyHint" xml:space="preserve">
-    <value>차이를 보려면 파일을 선택하세요</value>
   </data>
   <data name="VersionControl_TimeJustNow" xml:space="preserve">
     <value>방금</value>

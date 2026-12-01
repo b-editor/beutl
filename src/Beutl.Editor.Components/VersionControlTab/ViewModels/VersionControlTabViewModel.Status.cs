@@ -61,16 +61,13 @@ internal partial class VersionControlTabViewModel
 
     private void ResetRepositoryState()
     {
-        InvalidatePreviewCache();
         _statusRefreshCancellation?.Cancel();
-        CancelSelection();
         ResetWorkingChanges();
         ResetCommitChanges();
         TryCancel(Volatile.Read(ref _remoteOperationCancellation));
 
         DisposeAndClearHistoryItems();
         SelectedCommit.Value = null;
-        SelectedFile.Value = null;
         _showingDetail.Value = false;
         _nextHistoryOffset = 0;
         _historyIdentity = null;
@@ -337,19 +334,15 @@ internal partial class VersionControlTabViewModel
                 return;
             }
 
-            InvalidatePreviewCache();
-
             int statusRefreshRevision =
                 Interlocked.Increment(ref _statusRefreshRevision);
             ApplyStatus(status);
-            Initialization = RunLatestStatusRefreshAsync(cancellationToken => Task.WhenAll(
-                RefreshAfterStatusChangedAsync(
-                    eventService,
-                    status.Branch,
-                    refreshHistory: !status.HasConflicts && !status.IsDetachedHead,
-                    statusRefreshRevision,
-                    cancellationToken),
-                RefreshDisplayedPreviewAsync()));
+            Initialization = RunLatestStatusRefreshAsync(cancellationToken => RefreshAfterStatusChangedAsync(
+                eventService,
+                status.Branch,
+                refreshHistory: !status.HasConflicts && !status.IsDetachedHead,
+                statusRefreshRevision,
+                cancellationToken));
         });
     }
 

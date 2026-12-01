@@ -5,7 +5,6 @@ using System.Reactive.Disposables;
 using System.Reactive.Linq;
 using System.Text.Json.Nodes;
 using System.Windows.Input;
-using Avalonia.Collections;
 using Beutl.Editor.Components.VersionControl.ViewModels;
 using Beutl.Editor.VersionControl;
 using Beutl.Extensibility;
@@ -26,11 +25,6 @@ internal sealed partial class VersionControlTabViewModel : IToolContext
     private readonly IProjectVersionControlCoordinator? _versionControlCoordinator;
     private readonly Action<Action> _postToUi;
     private readonly VersionControlRelativeTimeFormatter _relativeTimeFormatter;
-    private readonly VersionControlPreviewCache<string, IReadOnlyList<FileChange>> _fileCache;
-    private readonly VersionControlPreviewCache<(string Sha, string Path), IReadOnlyList<VersionControlDiffLineViewModel>> _diffCache;
-    private int _previewRevision;
-    private CancellationToken? _previewLoadToken;
-    private Task _displayedPreviewRefresh = Task.CompletedTask;
     private readonly CompositeDisposable _disposables = [];
     private readonly SemaphoreSlim _historyGate = new(1, 1);
     private readonly ReactivePropertySlim<bool> _showingDetail;
@@ -44,7 +38,6 @@ internal sealed partial class VersionControlTabViewModel : IToolContext
     private IRepositoryLockRecoveryService? _lockRecoveryService;
     private CancellationTokenSource? _serviceBindingCancellation;
     private CancellationTokenSource? _statusRefreshCancellation;
-    private CancellationTokenSource? _selectionCancellation;
     private CancellationTokenSource? _remoteOperationCancellation;
     private int _remoteOperationUserCancellation;
     private RemoteMutationLease? _remoteMutationOwner;
@@ -107,8 +100,6 @@ internal sealed partial class VersionControlTabViewModel : IToolContext
         _repositoryAdoptionSource = versionControlCoordinator as IRepositoryAdoptionConfirmationSource;
         _postToUi = postToUi;
         _relativeTimeFormatter = new VersionControlRelativeTimeFormatter(timeProvider ?? TimeProvider.System);
-        _fileCache = new(32, 2 * 1024 * 1024, timeProvider ?? TimeProvider.System);
-        _diffCache = new(16, 8 * 1024 * 1024, timeProvider ?? TimeProvider.System);
 
         IsTracked = new ReactivePropertySlim<bool>()
             .DisposeWith(_disposables);
@@ -143,14 +134,8 @@ internal sealed partial class VersionControlTabViewModel : IToolContext
             .DisposeWith(_disposables);
         SelectedCommit = new ReactivePropertySlim<VersionControlCommitViewModel?>()
             .DisposeWith(_disposables);
-        SelectedFile = new ReactivePropertySlim<VersionControlFileChangeViewModel?>()
-            .DisposeWith(_disposables);
         HasSelectedCommit = SelectedCommit
             .Select(static commit => commit is not null)
-            .ToReadOnlyReactivePropertySlim()
-            .DisposeWith(_disposables);
-        HasSelectedFile = SelectedFile
-            .Select(static file => file is not null)
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
         CommitMessage = new ReactivePropertySlim<string>()
@@ -422,17 +407,9 @@ internal sealed partial class VersionControlTabViewModel : IToolContext
 
     public ObservableCollection<VersionControlCommitViewModel> Commits { get; } = [];
 
-    public ObservableCollection<VersionControlFileChangeViewModel> ChangedFiles { get; } = [];
-
-    public AvaloniaList<VersionControlDiffLineViewModel> DiffLines { get; } = [];
-
     public ReactivePropertySlim<VersionControlCommitViewModel?> SelectedCommit { get; }
 
-    public ReactivePropertySlim<VersionControlFileChangeViewModel?> SelectedFile { get; }
-
     public ReadOnlyReactivePropertySlim<bool> HasSelectedCommit { get; }
-
-    public ReadOnlyReactivePropertySlim<bool> HasSelectedFile { get; }
 
     public ReactivePropertySlim<string> CommitMessage { get; }
 
@@ -532,7 +509,6 @@ internal sealed partial class VersionControlTabViewModel : IToolContext
         _serviceBindingCancellation?.Cancel();
         _serviceBindingCancellation?.Dispose();
 
-        CancelSelection();
         CancelWorkingChanges();
         CancelCommitChanges();
         TryCancel(Volatile.Read(ref _remoteOperationCancellation));

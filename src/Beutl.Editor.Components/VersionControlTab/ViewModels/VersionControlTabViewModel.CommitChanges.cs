@@ -58,7 +58,9 @@ internal partial class VersionControlTabViewModel
             .DisposeWith(_disposables);
     }
 
-    // As a version is selected, before its files are read: another version, or another mode, empties the list at once.
+    // Another version, or another mode, empties the list and reads the version at once. The same version selected again,
+    // as when a save reloads the history, keeps its rows: they are read again only when its deselection interrupted
+    // them, or when a notification left a difference from now out of date. A computation under way is the latest.
     private void SelectCommitChanges(VersionControlCommitViewModel? commit)
     {
         if (commit is null)
@@ -75,22 +77,13 @@ internal partial class VersionControlTabViewModel
             _commitChangesSha = commit.Commit.Sha;
             _commitChangesMode = CommitChangesMode.Value;
             _commitChangesStale = false;
-        }
-    }
-
-    // Once the selected version's files are read, which the list falls back to. A version shown again keeps its rows:
-    // its own changes come again from the cache, which also reads open line diffs again, and its difference from now is
-    // computed again only when a notification left it out of date. A computation under way is the latest already.
-    private void ShowSelectedCommitChanges()
-    {
-        if (_commitChangesSha is null || SelectedCommit.Value is null || _commitChangesCancellation is not null)
-        {
+            RefreshCommitChanges();
             return;
         }
 
-        bool visible = IsSelected.Value && !HasBlockingGuidance.Value;
-        if (CommitChanges.Content is null
-            || (visible && (_commitChangesStale || _commitChangesMode == VersionCommitChangesMode.InThisVersion)))
+        if (_commitChangesCancellation is null
+            && (CommitChanges.Content is null
+                || (_commitChangesStale && IsSelected.Value && !HasBlockingGuidance.Value)))
         {
             RefreshCommitChanges();
         }
@@ -294,10 +287,8 @@ internal partial class VersionControlTabViewModel
             }
         }
 
-        // Without its changes, the version's files are listed alone, as the history has read them.
-        IReadOnlyList<FileChange> files = _fileCache.TryGet(sha, out IReadOnlyList<FileChange> cached)
-            ? cached
-            : await service.GetCommitFilesAsync(sha, cancellationToken);
+        // Without its changes, the version's files are listed alone.
+        IReadOnlyList<FileChange> files = await service.GetCommitFilesAsync(sha, cancellationToken);
         return VersionChangeWorkingTreeSource.ListFilesOnly(files, new ProjectRevision.ParentOf(sha));
     }
 

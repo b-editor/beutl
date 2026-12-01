@@ -116,7 +116,7 @@ internal partial class VersionControlTabViewModel
         }
     }
 
-    // The narrow layout and the status bar open the list over the history, as a version's files open.
+    // The narrow layout and the status bar open the list over the history, as a version's changes open.
     internal void OpenWorkingChangesDetail()
     {
         if (!HasWorkingChanges.Value)
@@ -139,14 +139,10 @@ internal partial class VersionControlTabViewModel
     // A version and the changes since the last one are never selected together.
     private void OnWorkingChangesSelected()
     {
-        if (SelectedCommit.Value is not null || ChangedFiles.Count > 0 || DiffLines.Count > 0)
+        if (SelectedCommit.Value is not null)
         {
-            CancelSelection();
-            SelectedFile.Value = null;
             SelectedCommit.Value = null;
             SelectCommitChanges(null);
-            ChangedFiles.Clear();
-            DiffLines.Clear();
         }
 
         if (_workingChangesStale || WorkingChanges.Content is null)
