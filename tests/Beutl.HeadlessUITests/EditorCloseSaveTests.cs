@@ -97,7 +97,7 @@ public class EditorCloseSaveTests
             try
             {
                 await replacingElement.Task.WaitAsync(TimeSpan.FromSeconds(10));
-                using (IDisposable? competingWrite = TestShell.Editor.TryBeginProjectFileWrite())
+                using (IDisposable? competingWrite = TestShell.Editor.ActiveWorkspace.Value.TryBeginProjectFileWrite())
                     writerWasHeld = competingWrite is null;
 
                 EditViewModel.IsAutoSaveSuppressedForTesting = false;
@@ -518,7 +518,7 @@ public class EditorCloseSaveTests
         MediaTime original = editor.Scene.Duration.Value;
         editor.Scene.Duration.Value = MediaTime.FromSeconds(73);
 
-        using (IDisposable? mutation = TestShell.Editor.TryBeginWorktreeMutation())
+        using (IDisposable? mutation = TestShell.Editor.ActiveWorkspace.Value.TryBeginWorktreeMutation())
         {
             Assert.That(mutation, Is.Not.Null);
             await TestShell.Editor.CloseTabItem(TestShell.Editor.SelectedTabItem.Value!);

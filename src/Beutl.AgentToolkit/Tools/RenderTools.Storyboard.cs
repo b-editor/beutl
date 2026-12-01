@@ -232,7 +232,7 @@ public sealed partial class RenderTools
                 .ToArray();
         }
 
-        MediaTime dedupeTolerance = GetStoryboardDedupeTolerance(GetSceneFrameRate(scene));
+        MediaTime dedupeTolerance = GetStoryboardDedupeTolerance(scene.GetFrameRate());
         ResolvedStoryboardShot[] dedupedAnchors = timeSeconds is null
             ? DeduplicateStoryboardAnchors(anchors, dedupeTolerance)
             : anchors.ToArray();
@@ -413,8 +413,6 @@ public sealed partial class RenderTools
     {
         return MediaTime.FromSeconds(0.5d / frameRate.ToDouble());
     }
-
-    internal static Rational GetSceneFrameRate(Scene scene) => scene.GetFrameRate();
 
     private static bool IsDuplicateStoryboardTime(MediaTime left, MediaTime right, MediaTime tolerance)
     {

@@ -11,5 +11,6 @@
     <ProjectReference Include="../../src/Beutl.Agents/Beutl.Agents.csproj" />
     <ProjectReference Include="../../src/Beutl.Agents.Worker/Beutl.Agents.Worker.csproj" />
     <None Update="Fixtures/*.mjs" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Fixtures/*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

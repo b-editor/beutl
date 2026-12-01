@@ -64,10 +64,11 @@ public sealed class UpdateDownloadTests
     {
         using var response = Response(1, 2, 3, 4);
         using var client = new HttpClient(new Handler(response));
-        var viewModel = ViewModel("http://downloads.example.test/update.zip");
-        string path = Path.Combine(_root, "update.zip");
+        var viewModel = ViewModel("http://downloads.example.test/update.zip", client: client);
+        using var cache = UpdateDownloadCache.Open(Path.Combine(_root, "download"));
+        string path = Path.Combine(cache.DirectoryPath, "update.zip");
 
-        string? result = await viewModel.DownloadFile(path, client);
+        string? result = await viewModel.DownloadFile(cache);
 
         Assert.Multiple(() =>
         {
@@ -84,10 +85,11 @@ public sealed class UpdateDownloadTests
         using var request = new HttpRequestMessage(HttpMethod.Get, "http://downloads.example.test/update.zip");
         response.RequestMessage = request;
         using var client = new HttpClient(new Handler(response));
-        var viewModel = ViewModel(Url);
-        string path = Path.Combine(_root, "update.zip");
+        var viewModel = ViewModel(Url, client: client);
+        using var cache = UpdateDownloadCache.Open(Path.Combine(_root, "download"));
+        string path = Path.Combine(cache.DirectoryPath, "update.zip");
 
-        string? result = await viewModel.DownloadFile(path, client);
+        string? result = await viewModel.DownloadFile(cache);
 
         Assert.That(result, Is.Null);
         Assert.That(File.Exists(path), Is.False);
@@ -103,9 +105,10 @@ public sealed class UpdateDownloadTests
         response.Content.Headers.ContentDisposition =
             new ContentDispositionHeaderValue("attachment") { FileName = fileName };
         using var client = new HttpClient(new Handler(response));
-        var viewModel = ViewModel(Url);
+        var viewModel = ViewModel(Url, client: client);
+        using var cache = UpdateDownloadCache.Open(UpdateFolders.DownloadDirectory);
 
-        string? result = await viewModel.DownloadFile(null, client);
+        string? result = await viewModel.DownloadFile(cache);
 
         string expected = Path.Combine(
             BeutlEnvironment.GetHomeDirectoryPath(), "tmp", "download", escaped);
@@ -124,9 +127,10 @@ public sealed class UpdateDownloadTests
         response.Content.Headers.ContentDisposition =
             new ContentDispositionHeaderValue("attachment") { FileName = "nested/dir/update.zip" };
         using var client = new HttpClient(new Handler(response));
-        var viewModel = ViewModel(Url);
+        var viewModel = ViewModel(Url, client: client);
+        using var cache = UpdateDownloadCache.Open(UpdateFolders.DownloadDirectory);
 
-        string? result = await viewModel.DownloadFile(null, client);
+        string? result = await viewModel.DownloadFile(cache);
 
         Assert.That(result, Is.EqualTo(Path.Combine(
             BeutlEnvironment.GetHomeDirectoryPath(), "tmp", "download", "update.zip")));
@@ -139,9 +143,10 @@ public sealed class UpdateDownloadTests
         response.Content.Headers.ContentDisposition =
             new ContentDispositionHeaderValue("attachment") { FileName = "update.sh" };
         using var client = new HttpClient(new Handler(response));
-        var viewModel = ViewModel(Url);
+        var viewModel = ViewModel(Url, client: client);
+        using var cache = UpdateDownloadCache.Open(UpdateFolders.DownloadDirectory);
 
-        string? result = await viewModel.DownloadFile(null, client);
+        string? result = await viewModel.DownloadFile(cache);
 
         Assert.That(result, Is.EqualTo(Path.Combine(
             BeutlEnvironment.GetHomeDirectoryPath(), "tmp", "download", "update.sh")));
@@ -156,9 +161,10 @@ public sealed class UpdateDownloadTests
         response.Content.Headers.ContentDisposition =
             new ContentDispositionHeaderValue("attachment") { FileName = "$(touch pwned).deb" };
         using var client = new HttpClient(new Handler(response));
-        var viewModel = ViewModel(Url);
+        var viewModel = ViewModel(Url, client: client);
+        using var cache = UpdateDownloadCache.Open(UpdateFolders.DownloadDirectory);
 
-        string? result = await viewModel.DownloadFile(null, client);
+        string? result = await viewModel.DownloadFile(cache);
 
         Assert.That(result, Is.EqualTo(Path.Combine(
             BeutlEnvironment.GetHomeDirectoryPath(), "tmp", "download", "__touch_pwned_.deb")));
@@ -169,9 +175,10 @@ public sealed class UpdateDownloadTests
     {
         using var response = Response(1, 2, 3, 4);
         using var client = new HttpClient(new Handler(response));
-        var viewModel = ViewModel("https://downloads.example.test/releases/Beutl-2.0.zip?token=opaque");
+        var viewModel = ViewModel("https://downloads.example.test/releases/Beutl-2.0.zip?token=opaque", client: client);
+        using var cache = UpdateDownloadCache.Open(UpdateFolders.DownloadDirectory);
 
-        string? result = await viewModel.DownloadFile(null, client);
+        string? result = await viewModel.DownloadFile(cache);
 
         Assert.That(result, Is.EqualTo(Path.Combine(
             BeutlEnvironment.GetHomeDirectoryPath(), "tmp", "download", "Beutl-2.0.zip")));
@@ -183,16 +190,17 @@ public sealed class UpdateDownloadTests
     {
         using var response = Response(1, 2, 3, 4);
         using var client = new HttpClient(new Handler(response));
-        var viewModel = ViewModel(Url, new string('0', 64));
-        string path = Path.Combine(_root, "update.zip");
+        var viewModel = ViewModel(Url, new string('0', 64), client);
+        using var cache = UpdateDownloadCache.Open(Path.Combine(_root, "download"));
+        string path = Path.Combine(cache.DirectoryPath, "update.zip");
 
-        string? result = await viewModel.DownloadFile(path, client);
+        string? result = await viewModel.DownloadFile(cache);
 
         Assert.Multiple(() =>
         {
             Assert.That(result, Is.Null);
             Assert.That(File.Exists(path), Is.False);
-            Assert.That(Directory.GetFiles(_root), Is.Empty);
+            Assert.That(Directory.GetFiles(cache.DirectoryPath).Select(Path.GetFileName), Is.EqualTo(new[] { ".lock" }));
         });
     }
 
@@ -204,10 +212,11 @@ public sealed class UpdateDownloadTests
         string hash = Convert.ToHexString(SHA256.HashData(content));
         using var response = Response(content);
         using var client = new HttpClient(new Handler(response));
-        var viewModel = ViewModel(Url, prefixed ? "sha256:" + hash : hash);
-        string path = Path.Combine(_root, "update.zip");
+        var viewModel = ViewModel(Url, prefixed ? "sha256:" + hash : hash, client);
+        using var cache = UpdateDownloadCache.Open(Path.Combine(_root, "download"));
+        string path = Path.Combine(cache.DirectoryPath, "update.zip");
 
-        string? result = await viewModel.DownloadFile(path, client);
+        string? result = await viewModel.DownloadFile(cache);
 
         Assert.That(result, Is.EqualTo(path));
         Assert.That(await File.ReadAllBytesAsync(path), Is.EqualTo(content));
@@ -218,10 +227,11 @@ public sealed class UpdateDownloadTests
     {
         using var response = Response(1, 2, 3, 4);
         using var client = new HttpClient(new Handler(response));
-        var viewModel = ViewModel(Url, "not-a-hash");
-        string path = Path.Combine(_root, "update.zip");
+        var viewModel = ViewModel(Url, "not-a-hash", client);
+        using var cache = UpdateDownloadCache.Open(Path.Combine(_root, "download"));
+        string path = Path.Combine(cache.DirectoryPath, "update.zip");
 
-        string? result = await viewModel.DownloadFile(path, client);
+        string? result = await viewModel.DownloadFile(cache);
 
         Assert.That(result, Is.Null);
         Assert.That(File.Exists(path), Is.False);
@@ -265,13 +275,13 @@ public sealed class UpdateDownloadTests
         string partial = Path.Combine(_root, ".unfinished.part");
         File.WriteAllBytes(old, [1]);
         File.WriteAllBytes(partial, [2]);
-        var vm = ViewModel(Url, Convert.ToHexString(SHA256.HashData(new byte[] { 2 })));
+        string hash = Convert.ToHexString(SHA256.HashData(new byte[] { 2 }));
         using var bad = new HttpClient(new AssetHandler("release-2.zip", [3]));
-        Assert.That(await vm.DownloadFile(httpClient: bad, cache: cache), Is.Null);
+        Assert.That(await ViewModel(Url, hash, bad).DownloadFile(cache), Is.Null);
         Assert.That(File.Exists(old), Is.True);
 
         using var good = new HttpClient(new AssetHandler("release-2.zip", [2]));
-        string? file = await vm.DownloadFile(httpClient: good, cache: cache);
+        string? file = await ViewModel(Url, hash, good).DownloadFile(cache);
         Assert.That(file, Is.EqualTo(Path.Combine(_root, "release-2.zip")));
         Assert.That(File.Exists(old), Is.False);
         Assert.That(File.Exists(partial), Is.True);
@@ -280,26 +290,26 @@ public sealed class UpdateDownloadTests
     [Test]
     public async Task ConcurrentPreparationsKeepTheirInstallersUntilReleased()
     {
-        var first = ViewModel(Url, Convert.ToHexString(SHA256.HashData(new byte[] { 1 })));
-        var later = ViewModel(Url, Convert.ToHexString(SHA256.HashData(new byte[] { 2 })));
+        string firstHash = Convert.ToHexString(SHA256.HashData(new byte[] { 1 }));
         using var original = new HttpClient(new AssetHandler("setup.exe", [1]));
         using var handler = new AssetHandler("setup.exe", [2]);
         using var client = new HttpClient(handler);
+        var later = ViewModel(Url, Convert.ToHexString(SHA256.HashData(new byte[] { 2 })), client);
         using (var primary = UpdateDownloadCache.Open(_root))
         using (var secondary = UpdateDownloadCache.Open(_root))
         {
-            string? ready = await first.DownloadFile(httpClient: original, cache: primary);
-            string? same = await first.DownloadFile(httpClient: client, cache: secondary);
+            string? ready = await ViewModel(Url, firstHash, original).DownloadFile(primary);
+            string? same = await ViewModel(Url, firstHash, client).DownloadFile(secondary);
             Assert.That(handler.Requests, Is.Zero);
             Assert.That(File.ReadAllBytes(same!), Is.EqualTo(new byte[] { 1 }));
 
-            string? replacement = await later.DownloadFile(httpClient: client, cache: secondary);
+            string? replacement = await later.DownloadFile(secondary);
             Assert.That(File.ReadAllBytes(replacement!), Is.EqualTo(new byte[] { 2 }));
             Assert.That(File.ReadAllBytes(ready!), Is.EqualTo(new byte[] { 1 }));
         }
 
         using var next = UpdateDownloadCache.Open(_root);
-        string? cached = await later.DownloadFile(httpClient: client, cache: next);
+        string? cached = await later.DownloadFile(next);
         Assert.That(handler.Requests, Is.EqualTo(1));
         Assert.That(Directory.GetFiles(_root, "*.exe", SearchOption.AllDirectories), Is.EquivalentTo(new[] { cached }));
     }
@@ -391,11 +401,11 @@ public sealed class UpdateDownloadTests
         File.WriteAllBytes(outside, bytes);
         string link = Path.Combine(cache.DirectoryPath, "old.zip");
         File.CreateSymbolicLink(link, outside);
-        var vm = ViewModel(Url, Convert.ToHexString(SHA256.HashData(bytes)));
         using var handler = new AssetHandler("release.zip", bytes);
         using var client = new HttpClient(handler);
+        var vm = ViewModel(Url, Convert.ToHexString(SHA256.HashData(bytes)), client);
 
-        Assert.That(await vm.DownloadFile(httpClient: client, cache: cache), Is.EqualTo(Path.Combine(cache.DirectoryPath, "release.zip")));
+        Assert.That(await vm.DownloadFile(cache), Is.EqualTo(Path.Combine(cache.DirectoryPath, "release.zip")));
         Assert.That(handler.Requests, Is.EqualTo(1));
         Assert.That(File.Exists(link), Is.True);
         Assert.That(File.ReadAllBytes(outside), Is.EqualTo(bytes));
@@ -452,9 +462,9 @@ public sealed class UpdateDownloadTests
         using var cache = UpdateDownloadCache.Open(_root);
         byte[] bytes = [1, 2, 3, 4];
         File.WriteAllBytes(Path.Combine(_root, "release.zip"), bytes);
-        var vm = ViewModel(url, Convert.ToHexString(SHA256.HashData(bytes)));
         using var client = new HttpClient(new AssetHandler("release.zip", bytes));
-        Assert.That(await vm.DownloadFile(httpClient: client, maximumBytes: limit, cache: cache), Is.Null);
+        var vm = ViewModel(url, Convert.ToHexString(SHA256.HashData(bytes)), client);
+        Assert.That(await vm.DownloadFile(cache, limit), Is.Null);
     }
 
     private sealed class AssetHandler(string name, byte[] bytes) : HttpMessageHandler

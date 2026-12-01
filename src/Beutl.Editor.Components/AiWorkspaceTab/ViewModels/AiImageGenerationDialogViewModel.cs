@@ -590,31 +590,12 @@ internal sealed partial class AiImageGenerationDialogViewModel : IDisposable, IA
                 WithdrawRequestName,
                 requestToken);
 
-            // Past here the picture has been paid for. Whatever goes wrong
-            // while it is fetched, the name stays: it is the way back to it.
-            Ref<Bitmap> resultImage = await account.SendAsync(
-                token => AiImageResultDownload.DownloadBitmapAsync(_content, response.ContentUri, token),
-                requestToken);
-            bool published = false;
-            try
+            await AiImageResults.ReceiveAsync(response.ContentUri, operation, account, _content, image =>
             {
-                using (account.Enter(requestToken))
-                {
-                    published = operation.TryPublish(() =>
-                    {
-                        PromptLibrary.Record(prompt);
-                        ResultImage.Value?.Dispose();
-                        ResultImage.Value = resultImage;
-                    });
-                }
-                if (published && !account.AccountChanged)
-                    RetireRequestName(name);
-            }
-            finally
-            {
-                if (!published)
-                    resultImage.Dispose();
-            }
+                PromptLibrary.Record(prompt);
+                ResultImage.Value?.Dispose();
+                ResultImage.Value = image;
+            }, () => RetireRequestName(name), requestToken);
         }
         // Every refusal that reserves nothing withdrew its name where it was
         // raised, next to the request that never left.

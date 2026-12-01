@@ -28,7 +28,7 @@ internal sealed partial class LinuxBrowserDownloadHandler
         }
         catch
         {
-            // Exceptions must not escape a native hook. WebKit then saves the file in the download directory, as before.
+            // Exceptions must not escape a native hook. WebKit then saves the file in the download directory.
         }
         return 1; // Keep the hook installed.
     }
@@ -96,8 +96,7 @@ internal sealed partial class LinuxBrowserDownloadHandler
                     });
                     await _finished.Task.WaitAsync(cancellationToken);
                 }
-                return await BrowserMediaDownload.PublishNativeFileAsync(temporaryPath, directory, _fileName!, IsGenerated, null,
-                    cancellationToken);
+                return BrowserMediaDownload.PublishGeneratedFile(temporaryPath, directory, _fileName!, cancellationToken);
             }
             finally
             {

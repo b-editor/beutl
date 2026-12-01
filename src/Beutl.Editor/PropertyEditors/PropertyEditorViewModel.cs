@@ -381,7 +381,7 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
             MediaTime keyTime = (t.First - AnimationOperations.GetTimeOrigin(animation, _node))
                 .RoundToFrame(rate, MidpointRounding.AwayFromZero);
 
-            IKeyFrame? atFrame = t.Second != null ? AnimationOperations.FindKeyFrameOnFrame(t.Second, keyTime, rate) : null;
+            IKeyFrame? atFrame = t.Second != null ? t.Second.FindKeyFrameOnFrame(keyTime, rate) : null;
             IsAtKeyFrame.Value = atFrame != null;
             if (t.Second != null)
             {

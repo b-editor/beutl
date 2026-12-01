@@ -255,7 +255,7 @@ public partial class CurveEditor : Control
     {
         _draggingIndex = -1;
         _dragTarget = DragTarget.None;
-        // The host may revert the points next, and nothing else redraws the curve for that.
+        // For a host that reverts the points next: a list without change notifications would keep the old drawing.
         InvalidateVisual();
     }
 

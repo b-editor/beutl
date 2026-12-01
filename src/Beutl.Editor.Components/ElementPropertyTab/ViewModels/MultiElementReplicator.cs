@@ -2,6 +2,7 @@
 using System.Text.Json.Nodes;
 using Beutl.Animation;
 using Beutl.Animation.Easings;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Infrastructure;
 using Beutl.Editor.Observers;
 using Beutl.Editor.Operations;
@@ -103,7 +104,7 @@ internal sealed class MultiElementReplicator : IObserver<ChangeOperation>, IDisp
             case CoreObject obj when IsOwned(obj):
                 return exact ? CopyExactly(obj) : CopyWithNewIds(obj);
             case SplineEasing easing:
-                return new SplineEasing(easing.X1, easing.Y1, easing.X2, easing.Y2);
+                return easing.Copy();
             case IList { IsFixedSize: false, IsReadOnly: false } list
                 when value.GetType().GetConstructor(Type.EmptyTypes) is { } constructor:
                 var copy = (IList)constructor.Invoke(null);
@@ -588,7 +589,7 @@ internal sealed class MultiElementReplicator : IObserver<ChangeOperation>, IDisp
     }
 
     private static bool IsShown(CoreObject owner, IProperty property)
-        => MultiElementCorrespondence.DisplayedProperties(owner).Contains(property);
+        => CoreObjectHelper.DisplayedProperties(owner).Contains(property);
 
     // The property of parent that holds child: as its value, among its items, or as its keyframes.
     private static IProperty? HoldingProperty(CoreObject parent, CoreObject child)

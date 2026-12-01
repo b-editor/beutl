@@ -12,6 +12,7 @@ using Avalonia.VisualTree;
 using Beutl.Agents;
 using Beutl.Editor.Components.AgentTab.GenerativeUi;
 using Beutl.Editor.Components.AgentTab.ViewModels;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Services;
 using Beutl.Logging;
 using Beutl.ProjectSystem;
@@ -140,7 +141,7 @@ internal sealed class AgentEmbeddedToolCard : AgentLiveCard, IAgentLiveMonitor
         // Pinning keeps what the card shows now.
         if (!follow && _target is not null)
         {
-            Element? element = (_target as IHierarchical)?.FindHierarchicalParent<Element>();
+            Element? element = CoreObjectHelper.GetOwnerElement(_target);
             _pinnedByUser = new AgentUiToolTarget(_target.Id.Value.ToString("D"), element?.Id.Value.ToString("D"), _node.Target?.SceneId);
         }
 
@@ -175,7 +176,6 @@ internal sealed class AgentEmbeddedToolCard : AgentLiveCard, IAgentLiveMonitor
             _body.Children.Add(CreatePausedOverlay());
         }
 
-        Classes.Set("agent-tool-live", live);
         Classes.Set("agent-tool-paused", !live);
     }
 
@@ -340,7 +340,8 @@ internal sealed class AgentEmbeddedToolCard : AgentLiveCard, IAgentLiveMonitor
         {
             _jump.IsVisible = target is not null;
             if (target is not null)
-                _jump.Tag = CreateJumpUri(target);
+                _jump.Tag = AgentMarkdownLink.FormatObject(
+                    target.Id.Value, CoreObjectHelper.GetOwnerElement(target)?.Id.Value, _node.Target?.SceneId);
         }
         if (_open is not null)
             _open.IsEnabled = target is not null;
@@ -363,9 +364,7 @@ internal sealed class AgentEmbeddedToolCard : AgentLiveCard, IAgentLiveMonitor
             Unwatch();
             if (_context is not null)
             {
-                var settings = new JsonObject();
-                _context.WriteToJson(settings);
-                _settings = JsonNode.Parse(settings.ToJsonString())!.AsObject();
+                _settings = AgentEmbeddableTool.ReadSettings(_context);
                 _context.IsSelected.Value = false;
             }
             _body.Children.Clear();
@@ -378,7 +377,6 @@ internal sealed class AgentEmbeddedToolCard : AgentLiveCard, IAgentLiveMonitor
             _view = null;
             _target = null;
             _live = false;
-            Classes.Set("agent-tool-live", false);
             Classes.Set("agent-tool-paused", false);
         }
         finally
@@ -561,25 +559,10 @@ internal sealed class AgentEmbeddedToolCard : AgentLiveCard, IAgentLiveMonitor
     // The element's name with the target's, as the timeline and the properties name them.
     private static string GetTargetName(CoreObject target)
     {
-        string name = GetObjectName(target);
-        return (target as IHierarchical)?.FindHierarchicalParent<Element>() is { } element
-            ? $"{GetObjectName(element)} · {name}"
+        string name = CoreObjectHelper.GetObjectName(target);
+        return CoreObjectHelper.GetOwnerElement(target) is { } element
+            ? $"{CoreObjectHelper.GetObjectName(element)} · {name}"
             : name;
-    }
-
-    private static string GetObjectName(CoreObject obj)
-        => string.IsNullOrWhiteSpace(obj.Name.Value) ? TypeDisplayHelpers.GetLocalizedName(obj.GetType()) : obj.Name.Value;
-
-    // The target's own link: it selects and reveals the element holding it, as its Markdown link would.
-    private string CreateJumpUri(CoreObject target)
-    {
-        string uri = $"beutl://object/{target.Id.Value:D}";
-        var query = new List<string>();
-        if ((target as IHierarchical)?.FindHierarchicalParent<Element>() is { } element)
-            query.Add($"element={element.Id.Value:D}");
-        if (Guid.TryParse(_node.Target?.SceneId, out Guid sceneId))
-            query.Add($"scene={sceneId:D}");
-        return query.Count == 0 ? uri : $"{uri}?{string.Join('&', query)}";
     }
 
     // Holds the tool's view at the height its tool asks for at the card's width, worked out again when the width changes.

@@ -279,11 +279,9 @@ internal class PackageOperationHandler
     internal async Task ActivateInstalledPackageAsync(PackageIdentity packageId, CancellationToken cancellationToken,
         bool loadExtension = true, bool allowReplacement = true)
     {
-        string directory = Helper.PackagePathResolver.GetInstalledPath(packageId)
-                           ?? throw new InvalidOperationException(
-                               $"Package '{packageId}' was not found under the install directory after installation.");
-        using PackageFolderReader reader = new(directory);
-        var localPackage = new LocalPackage(reader.NuspecReader) { InstalledPath = directory };
+        LocalPackage localPackage = PackageManager.ReadInstalledPackage(packageId)
+                                    ?? throw new InvalidOperationException(
+                                        $"Package '{packageId}' was not found under the install directory after installation.");
 
         bool isExtension = localPackage.Tags.GetPackageKind() == PackageKind.Extension;
         if (isExtension && !loadExtension)
@@ -349,7 +347,6 @@ internal class PackageOperationHandler
         }
 
         GC.Collect();
-        GC.WaitForFullGCComplete(-1);
         GC.WaitForPendingFinalizers();
 
         return result;
@@ -528,14 +525,9 @@ internal class PackageOperationHandler
             }
         }
 
-        if (result == FAContentDialogResult.Primary)
-        {
-            return await _projectService.TryCloseProjectAsync(
-                expectedProject,
-                ProjectService.ProjectCloseIntent.DiscardChanges);
-        }
-
-        return false;
+        return await _projectService.TryCloseProjectAsync(
+            expectedProject,
+            ProjectService.ProjectCloseIntent.DiscardChanges);
     }
 
     // Closes the projects loaded in the background, saving their edits as an idle unload does: the user is asked only

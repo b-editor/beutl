@@ -88,6 +88,37 @@ public static class AudioMath
         }
     }
 
+    // Raises each of peaks to the largest finite magnitude the channels of input have at that sample.
+    internal static void MaxAbsAcrossChannels(AudioBuffer input, Span<float> peaks)
+    {
+        for (int channel = 0; channel < input.ChannelCount; channel++)
+        {
+            ReadOnlySpan<float> samples = input.GetChannelData(channel);
+            for (int i = 0; i < peaks.Length; i++)
+            {
+                float magnitude = MathF.Abs(samples[i]);
+                if (float.IsFinite(magnitude) && magnitude > peaks[i])
+                    peaks[i] = magnitude;
+            }
+        }
+    }
+
+    // Raises each of target, sampled at targetRate from targetStart, to the source peak at the same time. A source
+    // may have been read over a shifted window, so its samples are placed by time rather than by index.
+    internal static void MaxPeaksByTime(
+        ReadOnlySpan<float> source, MediaTime sourceStart, int sourceRate,
+        Span<float> target, MediaTime targetStart, int targetRate)
+    {
+        long firstSample = (targetStart - sourceStart).ToSamples(sourceRate, MidpointRounding.ToZero);
+        double step = (double)sourceRate / targetRate;
+        for (int i = 0; i < target.Length; i++)
+        {
+            long sample = firstSample + (long)(i * step);
+            if ((ulong)sample < (ulong)source.Length)
+                target[i] = Math.Max(target[i], source[(int)sample]);
+        }
+    }
+
     /// <summary>
     /// Holds every sample within full scale, <c>[-1, 1]</c>, in place, and silences a sample that is not finite.
     /// </summary>

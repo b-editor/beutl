@@ -66,7 +66,7 @@ internal sealed class RepositoryCloneWorkflow(
             }
         }
 
-        string? path = await locator.FindRecentProjectAsync(configuration.ViewConfig, request.RepositoryId, token, request.Revision);
+        string? path = await locator.FindProjectAsync(configuration.ViewConfig.RecentProjects.ToArray(), request.RepositoryId, token, request.Revision);
         if (path is null)
             return false;
 

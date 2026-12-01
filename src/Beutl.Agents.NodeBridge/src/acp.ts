@@ -65,7 +65,7 @@ export class AcpAdapter implements Adapter {
             throw new Error("Unsupported ACP protocol version " + initialized.protocolVersion + ".");
         this.canCloseSession = !!initialized.agentCapabilities?.sessionCapabilities?.close;
 
-        const mcpServers = this.buildMcpServers(Boolean(initialized.agentCapabilities?.mcpCapabilities?.http));
+        const mcpServers = this.buildMcpServers();
         const request = { cwd: options.workingDirectory, mcpServers };
         const canLoadSession = Boolean(initialized.agentCapabilities?.loadSession);
         let session;
@@ -237,17 +237,10 @@ export class AcpAdapter implements Adapter {
         return { outcome: option ? { outcome: "selected", optionId: option.optionId } : { outcome: "cancelled" } };
     }
 
-    private buildMcpServers(supportsHttp: boolean): McpServer[] {
+    private buildMcpServers(): McpServer[] {
         return this.host.options.mcpServers.map(server => {
-            const { name } = server;
-            if (server.type === "http") {
-                if (!supportsHttp)
-                    throw new Error("This ACP agent does not support HTTP MCP servers.");
-                const headers = Object.entries(server.headers ?? {}).map(([name, value]) => ({ name, value }));
-                return { type: "http", name, url: server.url, headers };
-            }
             const env = Object.entries(server.env ?? {}).map(([name, value]) => ({ name, value }));
-            return { name, command: server.command, args: server.args ?? [], env };
+            return { name: server.name, command: server.command, args: server.args ?? [], env };
         });
     }
 

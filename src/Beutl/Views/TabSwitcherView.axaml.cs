@@ -5,6 +5,7 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Beutl.Api.Services;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Logging;
 using Beutl.Services;
 using Beutl.Services.PrimitiveImpls;
@@ -149,9 +150,7 @@ public sealed partial class TabSwitcherView : UserControl
         if (DataContext is not TabSwitcherViewModel { IsOpen.Value: true } vm
             || vm.HeldModifiers == KeyModifiers.None)
             return;
-        if (e.Key is Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LWin or Key.RWin
-            or Key.LeftShift or Key.RightShift
-            && (e.KeyModifiers & vm.HeldModifiers) == KeyModifiers.None)
+        if (KeyGestureHelper.IsModifierKey(e.Key) && (e.KeyModifiers & vm.HeldModifiers) == KeyModifiers.None)
         {
             e.Handled = true;
             Commit();

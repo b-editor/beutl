@@ -142,8 +142,8 @@ internal static class ShaderGraphExecutor
         var bufferPool = new TransientPool<VulkanBuffer>();
         var leases = new List<ProgramCacheLease<ShaderGraphPipeline>>();
         var programs = new ShaderGraphPipeline?[graph.Passes.Length];
-        var regions = new ShaderGraphRegions(graph, sourceFrame, scale, gridOffset,
-            requiredOutput ?? graph.TransformBounds(sourceFrame.Bounds, sourceFrame.ReferenceBounds),
+        Rect outputBounds = requiredOutput ?? graph.TransformBounds(sourceFrame.Bounds, sourceFrame.ReferenceBounds);
+        var regions = new ShaderGraphRegions(graph, sourceFrame, scale, gridOffset, outputBounds,
             externalImages?.Select(static image => image.Frame).ToArray());
         Dictionary<int, ShaderImageFrame> frames = regions.Frames;
         var descriptions = new Dictionary<int, ImageDescription>();
@@ -195,7 +195,6 @@ internal static class ShaderGraphExecutor
             // The boundary conversion is also preflighted, before any authored pass executes.
             ShaderImage selected = graph.Output.RenderingImage;
             Rect selectedRaster = frames[selected.Id].RasterBounds;
-            Rect outputBounds = requiredOutput ?? graph.TransformBounds(sourceFrame.Bounds, sourceFrame.ReferenceBounds);
             PixelRect outputPixels = PixelRect.FromRect(outputBounds.Translate(gridOffset), scale);
             Vector4[] mapping =
             [

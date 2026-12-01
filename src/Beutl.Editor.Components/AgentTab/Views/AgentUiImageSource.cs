@@ -67,7 +67,6 @@ internal static class AgentUiImageSource
             Spacing = 4,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
-            Classes = { "agent-image-placeholder" },
             Children =
             {
                 new FluentIcon

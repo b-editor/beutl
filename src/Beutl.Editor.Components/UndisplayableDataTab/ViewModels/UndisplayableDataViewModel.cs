@@ -205,35 +205,11 @@ public sealed class UndisplayableDataViewModel : IToolContext
         => Observable.Merge(
             Observable.FromEventPattern(
                 handler => scene.Edited += handler, handler => scene.Edited -= handler).Select(_ => Unit.Default),
-            scene.Name.GetObservable().Skip(1).Select(_ => Unit.Default),
-            WatchLayers(scene),
-            WatchMarkers(scene));
-
-    private static IObservable<Unit> WatchLayers(Scene scene)
-        => scene.Layers.CollectionChangedAsObservable()
-            .Select(_ => Unit.Default)
-            .StartWith(Unit.Default)
-            .Select(_ => scene.Layers
-                .Select(layer => Observable.Merge(
-                    layer.Name.GetObservable().Skip(1).Select(_ => Unit.Default),
-                    layer.ZIndex.GetObservable().Skip(1).Select(_ => Unit.Default)))
-                .Merge()
-                .StartWith(Unit.Default))
-            .Switch()
-            .Skip(1);
-
-    private static IObservable<Unit> WatchMarkers(Scene scene)
-        => scene.Markers.CollectionChangedAsObservable()
-            .Select(_ => Unit.Default)
-            .StartWith(Unit.Default)
-            .Select(_ => scene.Markers
-                .Select(marker => Observable.Merge(
-                    marker.Name.GetObservable().Skip(1).Select(_ => Unit.Default),
-                    marker.Time.GetObservable().Skip(1).Select(_ => Unit.Default)))
-                .Merge()
-                .StartWith(Unit.Default))
-            .Switch()
-            .Skip(1);
+            ObservableItems.Changed(scene.Name),
+            ObservableItems.WatchItems(scene.Layers, layer => Observable.Merge(
+                ObservableItems.Changed(layer.Name), ObservableItems.Changed(layer.ZIndex))).Skip(1),
+            ObservableItems.WatchItems(scene.Markers, marker => Observable.Merge(
+                ObservableItems.Changed(marker.Name), ObservableItems.Changed(marker.Time))).Skip(1));
 
     public void Dispose()
     {

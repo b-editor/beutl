@@ -1,5 +1,4 @@
-﻿using Avalonia;
-using Beutl.Configuration;
+﻿using Beutl.Configuration;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.VersionControl;
 using Beutl.Logging;
@@ -10,7 +9,7 @@ using Reactive.Bindings;
 
 namespace Beutl.ViewModels.Dialogs;
 
-public sealed class CreateNewProjectViewModel
+public sealed class CreateNewProjectViewModel : NewDocumentViewModel
 {
     private readonly ILogger _logger = Log.CreateLogger<CreateNewProjectViewModel>();
     private readonly ProjectService _projectService;
@@ -20,30 +19,13 @@ public sealed class CreateNewProjectViewModel
     internal CreateNewProjectViewModel(
         ProjectService projectService,
         IProjectVersionControlInitializer versionControlInitializer, GlobalConfiguration configuration, string? initialLocation = null)
+        : base(initialLocation ?? GetDefaultLocation(configuration.ViewConfig), "Project")
     {
         _configuration = configuration;
         _projectService = projectService ?? throw new ArgumentNullException(nameof(projectService));
         _versionControlInitializer = versionControlInitializer;
-        Location.Value = initialLocation ?? GetDefaultLocation(configuration.ViewConfig);
-        Name.Value = NewDocumentValidation.UniqueName(Location.Value, "Project");
         _ = DetectGitAsync();
 
-        Name.SetValidateNotifyError(n => NewDocumentValidation.ValidateName(n, Location.Value));
-        Location.Subscribe(_ => Name.ForceValidate());
-        Size.SetValidateNotifyError(NewDocumentValidation.ValidateSize);
-        FrameRate.SetValidateNotifyError(NewDocumentValidation.ValidateFrameRate);
-        SampleRate.SetValidateNotifyError(NewDocumentValidation.ValidatePositive);
-
-        CanCreate = Name.CombineLatest(Location, Size, FrameRate, SampleRate)
-            .Select(t =>
-            {
-                (string name, string location, PixelSize size, string framerate, int samplerate) = t;
-                return NewDocumentValidation.CanCreateAt(name, location, size)
-                    && NewDocumentValidation.ParseFrameRate(framerate) is { Numerator: > 0, Denominator: > 0 }
-                    && samplerate > 0;
-            })
-            .ToReadOnlyReactivePropertySlim();
-        Create = new AsyncReactiveCommand(CanCreate);
         Create.Subscribe(async () =>
         {
             // Capture only an option that was visible before creation started. Git detection can
@@ -98,25 +80,6 @@ public sealed class CreateNewProjectViewModel
             await ex.Handle(_projectService.Notifications);
         }
     }
-
-    public ReactiveProperty<PixelSize> Size { get; } = new(new PixelSize(1920, 1080));
-
-    // A rate from FrameRates or another, such as 12 or 30000/1001.
-    public ReactiveProperty<string> FrameRate { get; } = new("30");
-
-    public IReadOnlyList<string> FrameRates => FrameRateText.Presets;
-
-    public ReactiveProperty<int> SampleRate { get; } = new(44100);
-
-    public ReactiveProperty<SpeakerLayout> ChannelLayout { get; } = new(SpeakerLayout.Stereo);
-
-    public ReactiveProperty<string> Name { get; } = new();
-
-    public ReactiveProperty<string> Location { get; } = new();
-
-    public ReadOnlyReactivePropertySlim<bool> CanCreate { get; }
-
-    public AsyncReactiveCommand Create { get; }
 
     public ReactivePropertySlim<bool> TrackHistory { get; } = new();
 

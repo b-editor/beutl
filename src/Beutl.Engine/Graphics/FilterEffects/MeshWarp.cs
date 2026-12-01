@@ -3,11 +3,8 @@ using System.Globalization;
 
 using Beutl.Animation;
 using Beutl.Animation.Animators;
-using Beutl.Animation.Easings;
-using Beutl.Composition;
 using Beutl.Editor;
 using Beutl.Engine;
-using Beutl.JsonConverters;
 using Beutl.Language;
 using Beutl.Media;
 using Beutl.Serialization;
@@ -92,7 +89,7 @@ public sealed partial class MeshWarp : FilterEffect, IEditingStageProvider, ICom
 
     public IReadOnlyList<EditingHandle> GetEditingHandles(MediaTime time, Rect fallbackBounds)
     {
-        Rect bounds = GetEditingFrame(time, fallbackBounds, out MediaTime evaluationTime);
+        (Rect bounds, MediaTime evaluationTime) = _editingFrames.GetEditingFrame(this, time, fallbackBounds);
         if (!HasArea(bounds)) return [];
 
         MeshWarpGrid grid = GetEditingGrid(new EvaluationContext(evaluationTime));
@@ -123,7 +120,7 @@ public sealed partial class MeshWarp : FilterEffect, IEditingStageProvider, ICom
 
     public IReadOnlyList<EditingGuideLine> GetEditingGuides(MediaTime time, Rect fallbackBounds)
     {
-        Rect bounds = GetEditingFrame(time, fallbackBounds, out MediaTime evaluationTime);
+        (Rect bounds, MediaTime evaluationTime) = _editingFrames.GetEditingFrame(this, time, fallbackBounds);
         if (!HasArea(bounds)) return [];
 
         MeshWarpGrid grid = GetEditingGrid(new EvaluationContext(evaluationTime));
@@ -157,13 +154,13 @@ public sealed partial class MeshWarp : FilterEffect, IEditingStageProvider, ICom
 
     public Action<Point> BeginEditingHandleDrag(string id, MediaTime time, Rect fallbackBounds)
     {
-        Rect inputBounds = GetEditingFrame(time, fallbackBounds, out MediaTime evaluationTime);
+        (Rect inputBounds, MediaTime evaluationTime) = _editingFrames.GetEditingFrame(this, time, fallbackBounds);
         return position => MoveEditingHandle(id, position, evaluationTime, inputBounds);
     }
 
     public void MoveEditingHandle(string id, Point position, MediaTime time)
     {
-        Rect inputBounds = GetEditingFrame(time, default, out MediaTime evaluationTime);
+        (Rect inputBounds, MediaTime evaluationTime) = _editingFrames.GetEditingFrame(this, time, default);
         MoveEditingHandle(id, position, evaluationTime, inputBounds);
     }
 
@@ -191,21 +188,12 @@ public sealed partial class MeshWarp : FilterEffect, IEditingStageProvider, ICom
 
         Rational rate = IFrameRateSource.ReadFromHierarchy(this);
         MediaTime localTime = animation.ToLocal(time).RoundToFrame(rate, MidpointRounding.AwayFromZero);
-        var key = animation.KeyFrames.OfType<KeyFrame<MeshWarpGrid>>()
-            .FirstOrDefault(key => MediaTimeJsonConverter.SnapToFrame(key.KeyTime.Value, rate) == localTime);
+        var key = animation.KeyFrames.OfType<KeyFrame<MeshWarpGrid>>().FindKeyFrameOnFrame(localTime, rate) as KeyFrame<MeshWarpGrid>;
         MeshWarpGrid current = GetEditingGrid(evaluation, key?.Value.Value);
         MeshWarpGrid updated = edit(current);
         if (current.Equals(updated)) return;
 
-        if (key is not null)
-            key.Value.Value = updated;
-        else
-            animation.KeyFrames.Add(new KeyFrame<MeshWarpGrid>
-            {
-                Easing = { Value = new SplineEasing() },
-                KeyTime = { Value = localTime },
-                Value = { Value = updated },
-            }, out _);
+        EffectEditingFrames.WriteKeyFrame(animation, key, localTime, updated);
     }
 
     // The guides and handles show the authored mesh even when animated strength is zero.
@@ -246,24 +234,6 @@ public sealed partial class MeshWarp : FilterEffect, IEditingStageProvider, ICom
         {
             active.Remove(this);
         }
-    }
-
-    private Rect GetEditingFrame(MediaTime time, Rect fallbackBounds, out MediaTime evaluationTime)
-    {
-        if (IsEnabled.Value && _editingFrames.TryGet(time, out var captured))
-        {
-            evaluationTime = captured.Time;
-            return captured.Bounds;
-        }
-
-        evaluationTime = time;
-        if (HasArea(fallbackBounds))
-            return fallbackBounds;
-
-        if (this.FindHierarchicalParent<Drawable>() is not { } drawable) return Rect.Empty;
-
-        using Drawable.Resource resource = drawable.ToResource(new CompositionContext(time));
-        return new Rect(resource.Measure(Size.Infinity));
     }
 
     private MediaTime ResolveEvaluationTime(MediaTime time)

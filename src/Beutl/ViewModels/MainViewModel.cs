@@ -266,7 +266,7 @@ public sealed partial class MainViewModel : BasePageViewModel
     // The version control of the window's projects.
     internal VersionControlCoordinators VersionControl => _versionControl;
 
-    // The coordinator of the active project, or the one that claims the next project to become active.
+    // beutl-docs' screenshot tool reads this by reflection (tools/screenshots/Scenarios.cs).
     internal VersionControlCoordinator VersionControlCoordinator => _versionControl.Current;
 
     internal RepositoryCloneWorkflow RepositoryClone { get; }

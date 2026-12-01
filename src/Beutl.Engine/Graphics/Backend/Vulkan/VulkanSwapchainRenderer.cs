@@ -876,7 +876,7 @@ internal sealed unsafe partial class VulkanSwapchainRenderer : IDisposable
         // Draw the last frame again, with Newest's parameters when the batch has them.
         public bool Redraw;
 
-        public readonly bool IsEmpty => Bitmap == null && Newest.Params == null && Resize == null && !Redraw;
+        public readonly bool IsEmpty => Bitmap == null && Resize == null && !Redraw;
 
         public void Add(RenderCommand command)
         {
@@ -903,18 +903,15 @@ internal sealed unsafe partial class VulkanSwapchainRenderer : IDisposable
         public long Stamp { readonly get; private set; }
 
         /// <summary>
-        /// Returns the parameters to draw with: <paramref name="renderParams"/> unless a later request's parameters were
-        /// taken before, in which case those.
+        /// Takes <paramref name="renderParams"/> unless a later request's parameters were taken before, which then stay.
         /// </summary>
-        public RenderParams Take(RenderParams renderParams, long stamp)
+        public void Take(RenderParams renderParams, long stamp)
         {
             if (Params == null || stamp >= Stamp)
             {
                 Params = renderParams;
                 Stamp = stamp;
             }
-
-            return Params.Value;
         }
     }
 

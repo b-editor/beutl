@@ -34,10 +34,6 @@ public partial class EditorHostFallback : UserControl
     public static readonly StyledProperty<string?> OpeningFileProperty =
         AvaloniaProperty.Register<EditorHostFallback, string?>(nameof(OpeningFile));
 
-    // Every picture stays decoded while the page shows (about 0.5 MiB each), so the page shows the most recent ones
-    // only.
-    internal const int MaxShownProjects = RecentProjectsFeed.MaxShownProjects;
-
     private const double MinGridCellWidth = 232;
     // The margin of the grid's panel, either side.
     private const double GridSideMargin = 16;
@@ -359,6 +355,18 @@ public partial class EditorHostFallback : UserControl
     private void SyncAfterRecentProjectsChanged()
     {
         _feed?.Refresh();
+    }
+
+    private bool IsShowingProjects => _projectsAttached && IsVisible;
+
+    private async void DeleteHostedRepository_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is FAMenuFlyoutItem { DataContext: RecentProjectItem item }
+            && _feed is { } feed
+            && TopLevel.GetTopLevel(this) is { } owner)
+        {
+            await feed.DeleteHostedRepositoryAsync(owner, item, Notifications);
+        }
     }
 
     private void BindFeed()

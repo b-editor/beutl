@@ -34,9 +34,6 @@ public sealed partial class TimelineTabView : UserControl
     private readonly ILogger _logger = Log.CreateLogger<TimelineTabView>();
     private readonly CompositeDisposable _disposables = [];
     private readonly Func<PointerWheelEventArgs, bool> _usesGestureAxes;
-    private readonly Func<TopLevel, IDisposable?> _attachNativeInput;
-    private TopLevel? _nativeInputRoot;
-    private IDisposable? _nativeInputRegistration;
     private CancellationTokenSource? _scrollCts;
     private Task _scrollTask = Task.CompletedTask;
     private ElementView? _dragReadoutOwner;
@@ -50,7 +47,7 @@ public sealed partial class TimelineTabView : UserControl
         Func<TopLevel, IDisposable?>? attachNativeInput = null)
     {
         _usesGestureAxes = usesGestureAxes;
-        _attachNativeInput = attachNativeInput ?? NativeScrollInput.Attach;
+        NativeScrollInput.AttachWhileShown(this, attachNativeInput);
         _rulerDrag = new TimelineRulerDrag(() => _mouseFlag = MouseFlags.Free);
         InitializeComponent();
         TimelineEditingModeMenu.Populate(EditingModeMenu, "");
@@ -67,8 +64,8 @@ public sealed partial class TimelineTabView : UserControl
             if (ViewModel is { } vm)
                 vm.HeaderWidth.Value = grid.ColumnDefinitions[0].ActualWidth;
         };
-        // The tool bar's six buttons need the column's old 200 px; a narrower column hides the bar rather than let it
-        // wrap and push the ruler down. The right-click menu and the keys still change the modes.
+        // The tool bar's six buttons need 200 px; a narrower column hides the bar rather than let it wrap and push the
+        // ruler down. The right-click menu and the keys still change the modes.
         PaneScroll.GetObservable(BoundsProperty)
             .Subscribe(bounds => ToolBar.IsVisible = bounds.Width >= ToolBarMinWidth);
 
@@ -104,26 +101,11 @@ public sealed partial class TimelineTabView : UserControl
         }
     }
 
-    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        base.OnAttachedToVisualTree(e);
-        DetachNativeInput();
-        if (TopLevel.GetTopLevel(this) is { } root)
-        {
-            _nativeInputRegistration = _attachNativeInput(root);
-            _nativeInputRoot = root;
-            root.Closed += OnNativeInputRootClosed;
-        }
-    }
-
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         ClearDragReadout();
-        DetachNativeInput();
         base.OnDetachedFromVisualTree(e);
     }
-
-    private void OnNativeInputRootClosed(object? sender, EventArgs e) => DetachNativeInput();
 
     internal void ShowDragReadout(ElementView owner, PointerEventArgs e, string change, string details)
     {
@@ -139,14 +121,6 @@ public sealed partial class TimelineTabView : UserControl
 
         _dragReadoutOwner = null;
         overlay.SetDragReadout(null);
-    }
-
-    private void DetachNativeInput()
-    {
-        if (_nativeInputRoot != null) _nativeInputRoot.Closed -= OnNativeInputRootClosed;
-        _nativeInputRoot = null;
-        _nativeInputRegistration?.Dispose();
-        _nativeInputRegistration = null;
     }
 
     private void OnDataContextDetached(TimelineTabViewModel obj)

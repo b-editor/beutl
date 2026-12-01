@@ -25,11 +25,9 @@ internal static class RelativeUnitParser
             result = value * scale;
             return true;
         }
-        else
-        {
-            result = 1f;
-            return false;
-        }
+
+        result = default;
+        return false;
     }
 
     // Removes '%' unit suffixes (e.g. "50%", "50+25%", "50.00%/2", "50% + 25%") while keeping binary modulo

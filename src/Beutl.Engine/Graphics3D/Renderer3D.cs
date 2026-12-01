@@ -600,25 +600,25 @@ internal sealed class Renderer3D : IRenderer3D
             Output = context.CreateTexture2D(width, height, TextureFormat.RGBA16Float);
         }
 
-        public bool HasSkyboxTarget => _skybox is { Width: > 0 };
+        public bool HasSkyboxTarget => _skybox != null;
 
         public void EnsureSkyboxTarget()
         {
-            if (_skybox is { Width: > 0 })
+            if (_skybox != null)
                 return;
 
-            var pass = _skybox ?? new SkyboxPass(context, compiler);
+            var pass = new SkyboxPass(context, compiler);
             try
             {
                 pass.Initialize(Output.Width, Output.Height);
-                _skybox = pass;
             }
             catch
             {
-                if (!ReferenceEquals(pass, _skybox))
-                    pass.Dispose();
+                pass.Dispose();
                 throw;
             }
+
+            _skybox = pass;
         }
 
         public ITexture2D? RenderSkybox(Camera3D.Resource camera, Skybox3D.Resource skybox, float surfaceDensity)

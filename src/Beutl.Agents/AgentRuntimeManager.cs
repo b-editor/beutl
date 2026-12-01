@@ -44,38 +44,31 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
     public Task<AgentProviderProbeResult> ProbeProviderAsync(AgentProviderDescriptor provider, CancellationToken cancellationToken = default)
         => _locator.ProbeAsync(provider, cancellationToken);
 
+    public void RefreshSearchPath() => _locator.RefreshSearchPath();
+
     public async Task<bool?> CheckProviderAuthenticationAsync(AgentProviderDescriptor provider, CancellationToken cancellationToken = default)
     {
         var probe = await ProbeProviderAsync(provider, cancellationToken).ConfigureAwait(false);
         return await _locator.CheckAuthenticationAsync(probe, cancellationToken).ConfigureAwait(false);
     }
 
-    public async Task<IReadOnlyList<AgentModelDescriptor>> ListModelsAsync(
+    public Task<IReadOnlyList<AgentModelDescriptor>> ListModelsAsync(
         string projectPath, AgentProviderDescriptor provider, Guid? threadId = null, CancellationToken cancellationToken = default)
-    {
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
-        try
-        {
-            var probe = await ProbeProviderAsync(provider, linked.Token).ConfigureAwait(false);
-            if (probe.ExecutablePath is { } executable)
-            {
-                var models = await _bridge.ListModelsAsync(new AgentModelListRequest(
-                    provider.Id, provider.Kind, executable, GetWorkingDirectory(projectPath),
-                    provider.Arguments, GetEnvironment(probe), threadId), linked.Token).ConfigureAwait(false);
-                if (models.Count > 0)
-                    return models;
-            }
-        }
-        catch (Exception ex) when (!linked.IsCancellationRequested)
-        {
-            _logger.LogDebug(ex, "Could not discover models for agent provider {ProviderId}.", provider.Id);
-        }
-        linked.Token.ThrowIfCancellationRequested();
-        return AgentModelCatalog.GetFallback(provider);
-    }
+        => DiscoverAsync(provider, (executable, environment, ct) => _bridge.ListModelsAsync(new AgentModelListRequest(
+                provider.Id, provider.Kind, executable, GetWorkingDirectory(projectPath), provider.Arguments, environment, threadId), ct),
+            models => models.Count > 0, () => AgentModelCatalog.GetFallback(provider),
+            "Could not discover models for agent provider {ProviderId}.", cancellationToken);
 
-    public async Task<IReadOnlyList<AgentComposerSuggestion>> ListComposerSuggestionsAsync(
+    public Task<IReadOnlyList<AgentComposerSuggestion>> ListComposerSuggestionsAsync(
         string projectPath, AgentProviderDescriptor provider, Guid? threadId = null, CancellationToken cancellationToken = default)
+        => DiscoverAsync(provider, (executable, environment, ct) => _bridge.ListComposerSuggestionsAsync(new AgentComposerSuggestionRequest(
+                provider.Kind, executable, GetWorkingDirectory(projectPath), provider.Arguments, environment, threadId), ct),
+            _ => true, () => [], "Could not discover commands and skills for agent provider {ProviderId}.", cancellationToken);
+
+    // Asks the provider's CLI without starting a turn; a missing CLI or a failed answer falls back.
+    private async Task<IReadOnlyList<T>> DiscoverAsync<T>(AgentProviderDescriptor provider,
+        Func<string, IReadOnlyDictionary<string, string>, CancellationToken, Task<IReadOnlyList<T>>> query,
+        Func<IReadOnlyList<T>, bool> accept, Func<IReadOnlyList<T>> fallback, string failure, CancellationToken cancellationToken)
     {
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
         try
@@ -83,17 +76,17 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
             var probe = await ProbeProviderAsync(provider, linked.Token).ConfigureAwait(false);
             if (probe.ExecutablePath is { } executable)
             {
-                return await _bridge.ListComposerSuggestionsAsync(new AgentComposerSuggestionRequest(
-                    provider.Kind, executable, GetWorkingDirectory(projectPath),
-                    provider.Arguments, GetEnvironment(probe), threadId), linked.Token).ConfigureAwait(false);
+                var items = await query(executable, GetEnvironment(probe), linked.Token).ConfigureAwait(false);
+                if (accept(items))
+                    return items;
             }
         }
         catch (Exception ex) when (!linked.IsCancellationRequested)
         {
-            _logger.LogDebug(ex, "Could not discover commands and skills for agent provider {ProviderId}.", provider.Id);
+            _logger.LogDebug(ex, failure, provider.Id);
         }
         linked.Token.ThrowIfCancellationRequested();
-        return [];
+        return fallback();
     }
 
     public static string GetWorkingDirectory(string projectPath)

@@ -1,7 +1,6 @@
 ﻿using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Beutl.AgentToolkit.Common;
-using Beutl.AgentToolkit.Schema;
 using Beutl.Editor.Services;
 using Beutl.NodeGraph;
 using Beutl.NodeGraph.Nodes;
@@ -38,7 +37,6 @@ internal sealed record NodeTypeEntry(Type Type, string Name, string Discriminato
 internal static class NodeTypeCatalog
 {
     private static readonly object s_lock = new();
-    private static readonly Lazy<LibraryService> s_defaultLibrary = new(TypeRegistration.CreateLibraryService);
 
     // What a node type's ports do that its members cannot say. Keyed by type, like the effect metadata of the schema.
     private static readonly Dictionary<Type, string[]> s_notes = new()
@@ -101,10 +99,10 @@ internal static class NodeTypeCatalog
         }
     }
 
-    public static IReadOnlyList<NodeTypeEntry> GetEntries(LibraryService? library = null)
+    public static IReadOnlyList<NodeTypeEntry> GetEntries(LibraryService library)
     {
         EnsureBuiltInNodesRegistered();
-        return Collect(NodeMenuCatalog.GetItems(library ?? s_defaultLibrary.Value));
+        return Collect(NodeMenuCatalog.GetItems(library));
     }
 
     private static IReadOnlyList<NodeTypeEntry> Collect(IEnumerable<GraphNodeRegistry.BaseRegistryItem> items)

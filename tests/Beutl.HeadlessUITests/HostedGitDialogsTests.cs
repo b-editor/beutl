@@ -117,7 +117,7 @@ public sealed class HostedGitDialogsTests
             config, new UpdateConfig(), static () => new HttpClient(), persistAuthenticatedUser: _ => { });
         var request = new RepositoryOpenRequest(Guid.Parse(id), revision);
         using var vm = new CloneRepositoryDialogViewModel(api, config,
-            new GitRepositoryCloner(new VersionControlConfig()), request, CancellationToken.None);
+            new GitRepositoryCloner(new GitInstallationLocator(new VersionControlConfig())), request, CancellationToken.None);
         var dialog = new CloneRepositoryDialog { DataContext = vm };
         var window = new Window { Width = 480, Height = 560, RequestedThemeVariant = ThemeVariant.Light };
         window.Show();
@@ -207,7 +207,7 @@ public sealed class HostedGitDialogsTests
         var window = new Window { Width = 440, Height = 480, RequestedThemeVariant = ThemeVariant.Light };
         int requests = 0;
         window.Show();
-        Task shown = EditorHostFallback.ShowHostedRepositoryDeletionDialogAsync(window, "Demo", () =>
+        Task shown = Beutl.Views.Dialogs.HostedRepositoryDeletionDialog.ShowAsync(window, "Demo", () =>
         {
             requests++;
             return request.Task;

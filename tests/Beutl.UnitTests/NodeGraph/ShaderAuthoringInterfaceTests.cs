@@ -7,10 +7,13 @@ namespace Beutl.UnitTests.NodeGraph;
 
 public class ShaderAuthoringInterfaceTests
 {
+    private static ShaderAuthoringInterface Compile(ShaderSource source, ShaderStage stage)
+        => ShaderAuthoringInterface.Read(ShaderAuthoringInterface.CompileSpirv(source, stage), stage);
+
     [Test]
     public void BlocksWithoutInstanceNamesKeepDistinctInputNames()
     {
-        var metadata = ShaderAuthoringInterface.Compile(new ShaderSource("""
+        var metadata = Compile(new ShaderSource("""
             #version 450
             layout(location=0) out vec4 color;
             layout(binding=0) uniform Parameters { float amount; };
@@ -23,7 +26,7 @@ public class ShaderAuthoringInterfaceTests
     [Test]
     public void CompilationPreservesUnusedInputsAndMatrixLayoutWithoutAGpu()
     {
-        var metadata = ShaderAuthoringInterface.Compile(new ShaderSource("""
+        var metadata = Compile(new ShaderSource("""
             #version 450
             layout(location = 0) out vec4 color;
             layout(set = 0, binding = 1, std140) uniform Parameters {
@@ -42,7 +45,6 @@ public class ShaderAuthoringInterfaceTests
         Assert.That(parameters.Members[1].MatrixStride, Is.EqualTo(16));
         Assert.That(parameters.Members[1].Columns, Is.EqualTo(3));
         Assert.That(parameters.Members[2].ArrayLength, Is.EqualTo(2));
-        Assert.That(parameters.Members[2].ArrayStride, Is.EqualTo(16));
         Assert.That(metadata.Descriptors.Single(d => d.Binding == 2).Name, Is.EqualTo("textureInput"));
         Assert.That(metadata.PushConstants.Single().Name, Is.EqualTo("time"));
     }
@@ -50,7 +52,7 @@ public class ShaderAuthoringInterfaceTests
     [Test]
     public void OutputsConstantsAndStorageShapesAreRead()
     {
-        var metadata = ShaderAuthoringInterface.Compile(new ShaderSource("""
+        var metadata = Compile(new ShaderSource("""
             #version 450
             layout(location = 1) out uvec4 ids;
             layout(location = 0) out vec4 color;

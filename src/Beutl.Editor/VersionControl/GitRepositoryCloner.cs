@@ -1,15 +1,10 @@
-﻿using Beutl.Configuration;
-using Beutl.Language;
+﻿using Beutl.Language;
 
 namespace Beutl.Editor.VersionControl;
 
 internal sealed class GitRepositoryCloner(
     GitInstallationLocator installation, Func<string, IGitCliRunner>? runnerFactory = null)
 {
-    public GitRepositoryCloner(VersionControlConfig config) : this(new GitInstallationLocator(config))
-    {
-    }
-
     public Task<GitAvailability> GetAvailabilityAsync(CancellationToken cancellationToken)
         => installation.LocateAsync(cancellationToken);
 
@@ -81,8 +76,8 @@ internal sealed class GitRepositoryCloner(
                     throw new InvalidOperationException(Strings.HostedGit_InvalidRevision);
             }
             if (remote.HasCredentials)
-                await remote.ConfigureLocalCredentialsAsync(repository, runner, helper, cancellationToken, local)
-                    .ConfigureAwait(false);
+                await GitRemoteUrl.WriteLocalCredentialConfigAsync(
+                    repository, runner, remote.GetLocalCredentialConfig(helper), cancellationToken, local).ConfigureAwait(false);
 
             string reference = "HEAD";
             string[] checkoutArguments = ["reset", "--hard"];

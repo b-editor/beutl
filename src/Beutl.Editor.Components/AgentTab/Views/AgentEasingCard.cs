@@ -1,5 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
@@ -11,6 +10,7 @@ using Beutl.Controls.Converters;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.AgentTab.GenerativeUi;
 using Beutl.Editor.Components.AgentTab.ViewModels;
+using Beutl.Editor.Components.Helpers;
 using Beutl.ProjectSystem;
 using FluentIcons.Common;
 
@@ -112,14 +112,14 @@ internal sealed class AgentEasingCard : AgentLiveCard
 
     private void BuildLive(AgentLiveKeyFrameEasing live)
     {
-        string title = _node.Label ?? $"{GetObjectName(live.Object)} · {GetPropertyName(live.Property)}";
+        string title = _node.Label ?? $"{CoreObjectHelper.GetObjectName(live.Object)} · {Property.GetLocalizedName(live.Property)}";
         MediaTime sceneStart = (live.Object as IHierarchical)?.FindHierarchicalParent<Scene>()?.Start.Value ?? MediaTime.Zero;
         string keyFrame = string.Format(
             CultureInfo.CurrentCulture, AgentStrings.SurfaceEasingKeyFrameAt, (live.SceneTime - sceneStart).ToSeconds());
         Button jump = AgentCardChrome.IconButton("EasingJumpButton", Icon.ArrowForward, AgentStrings.SurfaceJump);
         // Where the keyframe is shows on the jump to it rather than under the title.
         ToolTip.SetTip(jump, $"{AgentStrings.SurfaceJump} · {keyFrame}");
-        string jumpUri = CreateJumpUri(_node.Target!, live);
+        string jumpUri = AgentMarkdownLink.FormatObject(live.KeyFrame.Id.Value, live.Element?.Id.Value, _node.Target!.SceneId);
         jump.Click += (_, _) => _invokeAction(new AgentUiNavigateAction(AgentStrings.SurfaceJump, jumpUri), jump);
 
         Button graphEditor = AgentCardChrome.IconButton(
@@ -182,23 +182,5 @@ internal sealed class AgentEasingCard : AgentLiveCard
         }
 
         return FindPresetType(node.Preset) is { } type ? TypeDisplayHelpers.GetLocalizedName(type) : node.Preset ?? string.Empty;
-    }
-
-    private static string GetObjectName(CoreObject obj)
-        => string.IsNullOrWhiteSpace(obj.Name.Value) ? TypeDisplayHelpers.GetLocalizedName(obj.GetType()) : obj.Name.Value;
-
-    private static string GetPropertyName(IProperty property)
-        => property.GetAttributes()?.OfType<DisplayAttribute>().FirstOrDefault()?.GetName() ?? property.Name;
-
-    // The keyframe's own link: it seeks to the keyframe and selects and reveals its element, as its Markdown link would.
-    internal static string CreateJumpUri(AgentUiEasingTarget target, AgentLiveKeyFrameEasing live)
-    {
-        string uri = $"beutl://object/{live.KeyFrame.Id.Value:D}";
-        var query = new List<string>();
-        if (live.Element is { } element)
-            query.Add($"element={element.Id.Value:D}");
-        if (Guid.TryParse(target.SceneId, out Guid sceneId))
-            query.Add($"scene={sceneId:D}");
-        return query.Count == 0 ? uri : $"{uri}?{string.Join('&', query)}";
     }
 }

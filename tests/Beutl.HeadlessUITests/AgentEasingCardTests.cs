@@ -56,9 +56,11 @@ public sealed class AgentEasingCardTests
     {
         var spline = new AgentUiEasingNode(Spline: [0.22, 1, 0.36, 1], Label: "Snappy ease-out");
         var preset = new AgentUiEasingNode("BackEaseOut");
+        var services = new AgentUiSurfaceServices(new AgentUiSurfaceChoices(), null, _ => Task.FromResult(false),
+            (_, _, _) => Task.FromResult(false), () => new Rational(30, 1), null);
         var panel = new StackPanel { Spacing = 8 };
-        panel.Children.Add(AgentUiNodeRendererRegistry.Default.Render(spline, (_, _) => { }));
-        panel.Children.Add(AgentUiNodeRendererRegistry.Default.Render(preset, (_, _) => { }));
+        panel.Children.Add(AgentUiNodeRenderer.Render(spline, (_, _) => { }, services));
+        panel.Children.Add(AgentUiNodeRenderer.Render(preset, (_, _) => { }, services));
         var window = new Window { Width = 420, Height = 600, RequestedThemeVariant = ThemeVariant.Dark, Content = panel };
         try
         {
