@@ -776,9 +776,18 @@ Beutl.Utilities
 [Beutl.Engine]Beutl.Graphics3D.Materials:UnlitMaterial
   sealed
   keys: AlphaCutoff, AlphaMode, Animations, Color, ColorMap, Expressions, Id, IsEnabled, Name, Opacity
+[Beutl.Engine]Beutl.Graphics3D.Meshes:CapsuleMesh
+  sealed
+  keys: Animations, Expressions, Height, Id, IsEnabled, Name, Radius, Rings, Segments
+[Beutl.Engine]Beutl.Graphics3D.Meshes:ConeMesh
+  sealed
+  keys: Animations, Capped, Expressions, Height, Id, IsEnabled, Name, Radius, Segments
 [Beutl.Engine]Beutl.Graphics3D.Meshes:CubeMesh
   sealed
   keys: Animations, Depth, Expressions, Height, Id, IsEnabled, Name, Width
+[Beutl.Engine]Beutl.Graphics3D.Meshes:CylinderMesh
+  sealed
+  keys: Animations, Capped, Expressions, Height, Id, IsEnabled, Name, Radius, Segments
 [Beutl.Engine]Beutl.Graphics3D.Meshes:Mesh
   abstract
 [Beutl.Engine]Beutl.Graphics3D.Meshes:PlaneMesh
@@ -787,6 +796,9 @@ Beutl.Utilities
 [Beutl.Engine]Beutl.Graphics3D.Meshes:SphereMesh
   sealed
   keys: Animations, Expressions, Id, IsEnabled, Name, Radius, Rings, Segments
+[Beutl.Engine]Beutl.Graphics3D.Meshes:TorusMesh
+  sealed
+  keys: Animations, Expressions, Id, IsEnabled, Name, Radius, Segments, TubeRadius, TubeSegments
 [Beutl.Engine]Beutl.Graphics3D.Models:MeshObject3D
   sealed
   keys: Animations, CastShadows, Expressions, Id, IsEnabled, Material, Mesh, Name, Position, ReceiveShadows, Rotation, Scale
@@ -799,15 +811,27 @@ Beutl.Utilities
 [Beutl.Engine]Beutl.Graphics3D.Models:ModelSource
   unsealed
   keys: Animations, Expressions, Id, IsEnabled, Name
+[Beutl.Engine]Beutl.Graphics3D.Primitives:Capsule3D
+  sealed
+  keys: Animations, CastShadows, Expressions, Height, Id, IsEnabled, Material, Name, Position, Radius, ReceiveShadows, Rings, Rotation, Scale, Segments
+[Beutl.Engine]Beutl.Graphics3D.Primitives:Cone3D
+  sealed
+  keys: Animations, Capped, CastShadows, Expressions, Height, Id, IsEnabled, Material, Name, Position, Radius, ReceiveShadows, Rotation, Scale, Segments
 [Beutl.Engine]Beutl.Graphics3D.Primitives:Cube3D
   sealed
   keys: Animations, CastShadows, Depth, Expressions, Height, Id, IsEnabled, Material, Name, Position, ReceiveShadows, Rotation, Scale, Width
+[Beutl.Engine]Beutl.Graphics3D.Primitives:Cylinder3D
+  sealed
+  keys: Animations, Capped, CastShadows, Expressions, Height, Id, IsEnabled, Material, Name, Position, Radius, ReceiveShadows, Rotation, Scale, Segments
 [Beutl.Engine]Beutl.Graphics3D.Primitives:Plane3D
   sealed
   keys: Animations, CastShadows, Expressions, Height, HeightSegments, Id, IsEnabled, Material, Name, Position, ReceiveShadows, Rotation, Scale, Width, WidthSegments
 [Beutl.Engine]Beutl.Graphics3D.Primitives:Sphere3D
   sealed
   keys: Animations, CastShadows, Expressions, Id, IsEnabled, Material, Name, Position, Radius, ReceiveShadows, Rings, Rotation, Scale, Segments
+[Beutl.Engine]Beutl.Graphics3D.Primitives:Torus3D
+  sealed
+  keys: Animations, CastShadows, Expressions, Id, IsEnabled, Material, Name, Position, Radius, ReceiveShadows, Rotation, Scale, Segments, TubeRadius, TubeSegments
 [Beutl.Engine]Beutl.Graphics3D.Skyboxes:CubemapSkybox
   sealed
   keys: Animations, Expressions, Id, Intensity, IsEnabled, Name, NegativeX, NegativeY, NegativeZ, Opacity, PositiveX, PositiveY, PositiveZ, Rotation, Tint
