@@ -61,7 +61,14 @@ public partial class PlayerViewModel
         }
     }
 
-    async Task<AudioFrameSnapshot?> IPreviewPlayer.ComposeAudioAsync(MediaTime start, MediaTime duration, CancellationToken ct)
+    Task<AudioFrameSnapshot?> IPreviewPlayer.ComposeAudioAsync(MediaTime start, MediaTime duration, CancellationToken ct)
+        => ComposeAudioCoreAsync(start, duration, window: false, ct);
+
+    // The editor's composer reads on to the scene end, rebuilding every sound there for a window that jumps (#4929).
+    Task<AudioFrameSnapshot?> IPreviewPlayer.ComposeAudioWindowAsync(MediaTime start, MediaTime duration, CancellationToken ct)
+        => ComposeAudioCoreAsync(start, duration, window: true, ct);
+
+    private async Task<AudioFrameSnapshot?> ComposeAudioCoreAsync(MediaTime start, MediaTime duration, bool window, CancellationToken ct)
     {
         // Admit auxiliary composition alongside history mutations on the UI thread.
         return await await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() =>
@@ -85,7 +92,7 @@ public partial class PlayerViewModel
                     Scene scene = compositor.Scene;
                     // Choose the graph on the compose thread because playback may have started
                     // while this request was queued. Its input cursor and decoders stay independent.
-                    using SceneComposer? auxiliary = IsPlaybackActive
+                    using SceneComposer? auxiliary = window || IsPlaybackActive
                         ? new SceneComposer(scene, compositor.Services, disableResourceShare: true,
                             forceOriginalSource: compositor.ForceOriginalSource)
                         {
@@ -97,7 +104,10 @@ public partial class PlayerViewModel
                     AudioBuffer? audio;
                     try
                     {
-                        audio = (auxiliary ?? composer).ComposePlayback(new TimeRange(start, duration), scene.Start.Value + scene.Duration.Value);
+                        MediaTime sceneEnd = scene.Start.Value + scene.Duration.Value;
+                        audio = window
+                            ? auxiliary!.ComposeWindow(new TimeRange(start, duration), sceneEnd)
+                            : (auxiliary ?? composer).ComposePlayback(new TimeRange(start, duration), sceneEnd);
                     }
                     catch (ObjectDisposedException)
                     {
