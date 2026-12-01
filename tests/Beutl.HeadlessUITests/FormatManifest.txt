@@ -622,7 +622,7 @@ Beutl.Utilities
   keys: Animations, Expressions, HorizontalDivisions, HorizontalSpacing, Id, IsEnabled, Name, VerticalDivisions, VerticalSpacing
 [Beutl.Engine]Beutl.Graphics.Effects:SteppedMotion
   sealed
-  keys: Animations, Expressions, FrameRate, Id, IsEnabled, Name
+  keys: Animations, Expressions, FrameRate, GridOffset, Id, IsEnabled, Name
 [Beutl.Engine]Beutl.Graphics.Effects:StrokeEffect
   unsealed
   keys: Animations, Expressions, Id, IsEnabled, Name, Offset, Pen

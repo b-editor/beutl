@@ -7,6 +7,8 @@ using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Engine.Expressions;
 using Beutl.Graphics;
+using Beutl.Graphics.Effects;
+using Beutl.Graphics.Shapes;
 using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.Media.Source;
@@ -668,6 +670,45 @@ public sealed class ElementSplitSpeedTests
         _service.Split(_harness.Scene, [element], MediaTime.FromSeconds(1));
 
         Assert.That(ComposedPosition(later).ToSeconds(), Is.EqualTo(uncut.ToSeconds()).Within(0.01));
+    }
+
+    // The back piece continues the step grid of the clip it was cut from, a fixed rate or key frames on it (#4913).
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Split_SteppedMotion_HoldsTheTimesTheUncutClipHeld(bool keyframed)
+    {
+        // Key frames count from their element's start only in a scene of a project, as in the app.
+        var project = new Project();
+        new TestHierarchicalRoot().HierarchicalChildren.Add(project);
+        project.Items.Add(_harness.Scene);
+        var effect = new SteppedMotion { FrameRate = { Value = 12f } };
+        if (keyframed)
+        {
+            var animation = new KeyFrameAnimation<float>();
+            animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 12f }, Easing = { Value = new LinearEasing() } });
+            animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(3) }, Value = { Value = 5f }, Easing = { Value = new LinearEasing() } });
+            effect.FrameRate.SetKeyFrameAnimation(animation);
+        }
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), new RectShape { FilterEffect = { Value = effect } });
+        var rate = new Rational(30);
+        MediaTime[] times = [.. Enumerable.Range(31, 89).Select(frame => MediaTime.FromFrames(frame, rate))];
+        MediaTime[] uncut = SteppedMotionHeldTimes(times);
+
+        // 1.033 s is off the 12 fps grid.
+        _service.Split(_harness.Scene, [element], MediaTime.FromFrames(31, rate));
+
+        Assert.That(SteppedMotionHeldTimes(times), Is.EqualTo(uncut));
+    }
+
+    // The time the Stepped Motion of the clip playing at each of the times holds.
+    private MediaTime[] SteppedMotionHeldTimes(MediaTime[] times)
+    {
+        using SceneCompositor compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
+        return [.. times.Select(time =>
+        {
+            var shape = (Drawable.Resource)compositor.EvaluateGraphics(time).Objects.Single();
+            return ((SteppedMotion.Resource)shape.FilterEffect!).Sample!.Time;
+        })];
     }
 
     // The back piece counts its frames from its own start, with a stored rate as with an expression, so this position is

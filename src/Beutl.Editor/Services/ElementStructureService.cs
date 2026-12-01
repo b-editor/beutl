@@ -3,6 +3,8 @@ using Beutl.Animation;
 using Beutl.Audio;
 using Beutl.Configuration;
 using Beutl.Engine;
+using Beutl.Graphics;
+using Beutl.Graphics.Effects;
 using Beutl.Language;
 using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
@@ -295,6 +297,23 @@ public sealed class ElementStructureService : IElementStructureService
             if (obj is ISplittable splittable) result.Add(splittable);
             if (obj is SoundGroup group)
                 foreach (Sound child in group.Children) Add(child);
+            if (obj is Drawable drawable)
+                AddEffects(drawable);
+        }
+
+        // An effect that counts from its drawable's start, such as Stepped Motion, continues across the cut (#4913).
+        void AddEffects(Drawable drawable)
+        {
+            AddEffect(drawable.FilterEffect.Value);
+            if (drawable is DrawableGroup group)
+                foreach (Drawable child in group.Children) AddEffects(child);
+        }
+
+        void AddEffect(FilterEffect? effect)
+        {
+            if (effect is null) return;
+            if (effect is ISplittable splittable) result.Add(splittable);
+            foreach (FilterEffect nested in effect.GetNestedEffects()) AddEffect(nested);
         }
     }
 
