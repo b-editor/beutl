@@ -1,4 +1,5 @@
-﻿using System.Text.Json.Nodes;
+﻿using System.Runtime.InteropServices;
+using System.Text.Json.Nodes;
 using Beutl.Audio;
 using Beutl.Audio.Effects;
 using Beutl.Composition;
@@ -161,20 +162,8 @@ public static class ObjectTemplatePreviewRenderer
         PixelSize frameSize = requestedFrameSize.Width > 0 && requestedFrameSize.Height > 0
             ? requestedFrameSize : ResolveFrameSize(elements[0]);
 
-        // Scene.Children_CollectionChanged relates each element's path to the scene's own, so both
-        // need a Uri even though this scene is never written. The paths are synthetic; nothing on
-        // disk is read or created.
-        string directory = Path.Combine(Path.GetTempPath(), "beutl-template-preview");
-        var scene = new Scene(frameSize.Width, frameSize.Height, string.Empty)
-        {
-            Duration = { Value = duration > MediaTime.Zero ? duration : MediaTime.FromSeconds(1) },
-            Uri = ObjectTemplateItem.ToFileUri(Path.Combine(directory, "preview.scene"))
-        };
-        foreach (Element copy in copies)
-        {
-            copy.Uri = ObjectTemplateItem.ToFileUri(Path.Combine(directory, $"{copy.Id.Value}.belm"));
-            scene.Children.Add(copy);
-        }
+        Scene scene = DetachedScene.Create("beutl-template-preview", "preview.scene", frameSize,
+            duration > MediaTime.Zero ? duration : MediaTime.FromSeconds(1), CollectionsMarshal.AsSpan(copies));
 
         // The compositor, not a hand-rolled walk, is what resolves the flow operators an element
         // may carry (DrawableGroup / DrawableDecorator populate their children from the flow).

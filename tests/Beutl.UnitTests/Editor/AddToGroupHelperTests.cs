@@ -1,4 +1,5 @@
 ﻿using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Services;
 using Beutl.Graphics.Effects;
 using Beutl.Graphics.Shapes;
 using Beutl.Graphics.Transformation;
@@ -15,8 +16,8 @@ public class AddToGroupHelperTests
         var scale = new ScaleTransform(150, 150);
         var translate = new TranslateTransform(30, 40);
 
-        AddToGroupHelper.Add(shape.Transform, scale);
-        AddToGroupHelper.Add(shape.Transform, translate);
+        CanonicalTransformLayout.Insert(shape.Transform, scale);
+        CanonicalTransformLayout.Insert(shape.Transform, translate);
 
         Assert.Multiple(() =>
         {
@@ -32,7 +33,7 @@ public class AddToGroupHelperTests
         var shape = new RectShape { Transform = { Value = existing } };
         var translate = new TranslateTransform(30, 40);
 
-        AddToGroupHelper.Add(shape.Transform, translate);
+        CanonicalTransformLayout.Insert(shape.Transform, translate);
 
         var group = (TransformGroup)shape.Transform.Value!;
         Assert.Multiple(() =>
@@ -48,7 +49,7 @@ public class AddToGroupHelperTests
         var shape = new RectShape { Transform = { Value = null } };
         var translate = new TranslateTransform(30, 40);
 
-        AddToGroupHelper.Add(shape.Transform, translate);
+        CanonicalTransformLayout.Insert(shape.Transform, translate);
 
         Assert.That(((TransformGroup)shape.Transform.Value!).Children.Single(), Is.SameAs(translate));
     }
