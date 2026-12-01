@@ -2276,6 +2276,18 @@ Ejemplo: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   <data name="Output_EncoderMissing" xml:space="preserve">
     <value>Elige un codificador para «{0}».</value>
   </data>
+  <data name="Output_ExportCheckedProfilesTip" xml:space="preserve">
+    <value>Exportar perfiles marcados ({0})</value>
+  </data>
+  <data name="Output_StopExporting" xml:space="preserve">
+    <value>Detener exportación</value>
+  </data>
+  <data name="Output_StopAfterCurrentProfile" xml:space="preserve">
+    <value>Detener tras el perfil actual</value>
+  </data>
+  <data name="Output_ExportingProfile" xml:space="preserve">
+    <value>Exportando {0} de {1}: {2}</value>
+  </data>
   <data name="FileBrowser_WorkspaceBusy" xml:space="preserve">
     <value>Los archivos del proyecto están ocupados con otra operación. Espera a que termine e inténtalo de nuevo.</value>
   </data>

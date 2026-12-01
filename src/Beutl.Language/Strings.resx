@@ -170,6 +170,18 @@
   <data name="Output_EncoderMissing" xml:space="preserve">
     <value>Choose an encoder for "{0}".</value>
   </data>
+  <data name="Output_ExportCheckedProfilesTip" xml:space="preserve">
+    <value>Export Checked Profiles ({0})</value>
+  </data>
+  <data name="Output_StopExporting" xml:space="preserve">
+    <value>Stop Exporting</value>
+  </data>
+  <data name="Output_StopAfterCurrentProfile" xml:space="preserve">
+    <value>Stop After Current Profile</value>
+  </data>
+  <data name="Output_ExportingProfile" xml:space="preserve">
+    <value>Exporting {0} of {1}: {2}</value>
+  </data>
   <data name="History" xml:space="preserve">
     <value>History</value>
   </data>

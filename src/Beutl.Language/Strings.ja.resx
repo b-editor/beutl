@@ -375,6 +375,18 @@
   <data name="Output_EncoderMissing" xml:space="preserve">
     <value>「{0}」のエンコーダーを選択してください。</value>
   </data>
+  <data name="Output_ExportCheckedProfilesTip" xml:space="preserve">
+    <value>チェックしたプロファイルを書き出す ({0})</value>
+  </data>
+  <data name="Output_StopExporting" xml:space="preserve">
+    <value>書き出しを停止</value>
+  </data>
+  <data name="Output_StopAfterCurrentProfile" xml:space="preserve">
+    <value>現在のプロファイルの後で停止</value>
+  </data>
+  <data name="Output_ExportingProfile" xml:space="preserve">
+    <value>{1} 個中 {0} 個目を書き出し中: {2}</value>
+  </data>
   <data name="History" xml:space="preserve">
     <value>履歴</value>
   </data>

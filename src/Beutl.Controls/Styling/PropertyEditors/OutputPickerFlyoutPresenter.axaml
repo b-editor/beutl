@@ -6,9 +6,22 @@
                     xmlns:ui="clr-namespace:FluentAvalonia.UI.Controls;assembly=FluentAvalonia"
                     x:CompileBindings="True">
     <DataTemplate x:Key="OutputPicker_ItemTemplate" x:DataType="local:PinnableLibraryItem">
-        <TextBlock VerticalAlignment="Center"
-                   Text="{Binding DisplayName}"
-                   ToolTip.Tip="{Binding Description}" />
+        <Grid ColumnDefinitions="Auto,*">
+            <!--  Checks the profile itself for Export Checked Profiles; a preset row has none. It takes no focus, so  -->
+            <!--  that Enter still confirms the row the list has selected.  -->
+            <CheckBox Name="CheckButton"
+                      MinWidth="0"
+                      Margin="0,0,8,0"
+                      Padding="0"
+                      VerticalAlignment="Center"
+                      Focusable="False"
+                      IsChecked="{Binding IsChecked.Value, Mode=TwoWay, FallbackValue=False}"
+                      IsVisible="{Binding IsChecked, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <TextBlock Grid.Column="1"
+                       VerticalAlignment="Center"
+                       Text="{Binding DisplayName}"
+                       ToolTip.Tip="{Binding Description}" />
+        </Grid>
     </DataTemplate>
 
     <ControlTheme x:Key="OutputPicker_MoreButton"
