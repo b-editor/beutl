@@ -495,8 +495,8 @@ public sealed class SessionScopedEditorServicesTests
             {
                 Assert.Multiple(() =>
                 {
-                    Assert.That(backgroundWorkspace.RunningOutputs.Value, Is.EqualTo(new[] { output }));
-                    Assert.That(TestShell.Editor.ActiveWorkspace.Value.RunningOutputs.Value, Is.Empty);
+                    Assert.That(backgroundWorkspace.Activity.CountOf(SessionActivityKind.Output), Is.Positive);
+                    Assert.That(TestShell.Editor.ActiveWorkspace.Value.Activity.CountOf(SessionActivityKind.Output), Is.Zero);
                     Assert.That(TestShell.Editor.RunningOutputs.Value, Is.EqualTo(new[] { output }));
                 });
                 using IDisposable? mutation = TestShell.Editor.ActiveWorkspace.Value.TryBeginWorktreeMutation();

@@ -34,19 +34,12 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
         _locator = locator ?? new AgentBinaryLocator();
         _logger = logger ?? NullLogger.Instance;
         _bridge.TimelineEventReceived += EnqueueEvent;
-        _bridge.Disconnected += OnDisconnected;
         _bridge.PermissionHandler = DecidePermissionAsync;
         _bridge.QuestionHandler = AnswerQuestionAsync;
         _timelineReader = ReadTimelineAsync();
     }
 
-    public event Action<AgentTimelineEvent>? TimelineEventReceived;
     public event Action<AgentComposerSuggestionsChanged>? ComposerSuggestionsChanged;
-    public event Action<Exception>? Disconnected;
-    public Func<AgentPermissionRequest, CancellationToken, Task<AgentPermissionDecision>>? PermissionHandler { get; set; }
-    public Func<AgentUserQuestionRequest, CancellationToken, Task<IReadOnlyDictionary<string, string[]>>>? QuestionHandler { get; set; }
-
-    public Task<AgentWorkerHealth> StartAsync(CancellationToken cancellationToken = default) => _bridge.PingAsync(cancellationToken);
 
     public Task<AgentProviderProbeResult> ProbeProviderAsync(AgentProviderDescriptor provider, CancellationToken cancellationToken = default)
         => _locator.ProbeAsync(provider, cancellationToken);
@@ -171,16 +164,6 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
         => RunWithSessionGateAsync(projectPath, threadId, failIfBusy,
             (session, linked) => action(session, linked.Token), cancellationToken, cancelActive);
 
-    private Task RunWithSessionGateAsync(
-        string projectPath, Guid threadId, bool failIfBusy,
-        Func<Session, CancellationToken, Task> action,
-        CancellationToken cancellationToken, bool cancelActive = false)
-        => RunWithSessionGateAsync<bool>(projectPath, threadId, failIfBusy, async (session, linked) =>
-        {
-            await action(session, linked.Token).ConfigureAwait(false);
-            return true;
-        }, cancellationToken, cancelActive);
-
     private async Task<AgentThreadMetadata> GetThreadForProviderAsync(
         string projectPath, Guid threadId, AgentProviderDescriptor provider, CancellationToken cancellationToken)
     {
@@ -190,8 +173,6 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
             throw new ArgumentException("The provider must match the agent thread.", nameof(provider));
         return thread;
     }
-
-    private void OnDisconnected(Exception error) => Disconnected?.Invoke(error);
 
     public ValueTask DisposeAsync()
     {
@@ -215,7 +196,6 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
         finally
         {
             _bridge.TimelineEventReceived -= EnqueueEvent;
-            _bridge.Disconnected -= OnDisconnected;
             _bridge.PermissionHandler = null;
             _bridge.QuestionHandler = null;
             _timeline.Writer.TryComplete();
@@ -235,13 +215,13 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
     }
 
     private sealed class ActiveTurn(Guid id, AgentPermissionMode mode,
-        CancellationTokenSource cancellation, AgentTurnCallbacks? callbacks, string? model)
+        CancellationTokenSource cancellation, AgentTurnCallbacks callbacks, string? model)
     {
         public Guid Id { get; } = id;
         public AgentPermissionMode Mode { get; } = mode;
         public CancellationTokenSource Cancellation { get; } = cancellation;
         public CancellationToken Token { get; } = cancellation.Token;
-        public AgentTurnCallbacks? Callbacks { get; } = callbacks;
+        public AgentTurnCallbacks Callbacks { get; } = callbacks;
         public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource Completed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public long StartTimestamp { get; } = Stopwatch.GetTimestamp();

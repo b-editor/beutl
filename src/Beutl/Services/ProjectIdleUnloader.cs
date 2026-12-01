@@ -5,25 +5,11 @@ using Microsoft.Extensions.Logging;
 
 namespace Beutl.Services;
 
-// Unloads a loaded project the editor does not show once nothing has run for it for the timeout the settings give. The
-// time counts from the moment its last activity lease ended, so every job that finishes starts it again. The project
-// list is left alone: selecting an unloaded project reads it from its file again, as it reads any project.
-//
-// An unload saves the project's edits first and closes it through the ordinary close chain, so a failed save or a veto
-// leaves it loaded, and the time counts again from then. It gives up as soon as any other work starts for the project,
-// whether before its transition begins or while its Closing handlers run, up to where the close releases the
-// project's version control.
-//
-// A save that fails is shown to the user once (#4805). The unload is not tried again until something changes for the
-// project: work runs for it, the user activates it, or its edits are saved some other way. A retry that then fails for
-// the same reason is not shown again, one that fails for another reason is; the failures the user causes by saving or
-// closing are shown each time as before.
-//
-// Being an ordinary close that saves, an unload records the close snapshot when AutoCommitOnClose is on. That is on
-// purpose: the snapshot marks the end of an editing session, and a project unloaded in the background is no longer
-// loaded when Beutl quits, so skipping it here would leave its last edits without one. The close is automatic, so it
-// never asks the user anything: when the project cannot be saved for the snapshot, the unload gives up and keeps it
-// loaded, and that failure is shown once like a failed save (#4845).
+// Saves and closes, through the ordinary close chain, a loaded project the editor does not show once nothing has run
+// for it for the timeout the settings give since its last activity lease ended. It gives up as soon as other work
+// starts for the project, and shows a failed save once for each reason. It records the close snapshot on purpose, as
+// the end of an editing session, and never asks the user anything: a project it cannot save for the snapshot stays
+// loaded.
 internal sealed class ProjectIdleUnloader : IDisposable
 {
     // How often the timer looks for projects to unload.
@@ -52,7 +38,6 @@ internal sealed class ProjectIdleUnloader : IDisposable
     private readonly ProjectService _projects;
     private readonly EditorService _editors;
     private readonly EditorConfig _config;
-    private readonly TimeProvider _timeProvider;
     private readonly CancellationTokenSource _disposal = new();
     private readonly List<Task> _unloads = [];
     // The loaded sessions whose last unload failed to save, used on the UI thread.
@@ -62,13 +47,11 @@ internal sealed class ProjectIdleUnloader : IDisposable
     private volatile bool _disposed;
     private int _suspensions;
 
-    // sweepInterval null runs no timer, so Sweep is called directly. The time provider defaults to the editor
-    // service's, which stamps the moments its sessions became idle.
+    // sweepInterval null runs no timer, so Sweep is called directly.
     internal ProjectIdleUnloader(
         ProjectService projects,
         EditorService editors,
         EditorConfig config,
-        TimeProvider? timeProvider = null,
         TimeSpan? sweepInterval = null)
     {
         ArgumentNullException.ThrowIfNull(projects);
@@ -77,7 +60,6 @@ internal sealed class ProjectIdleUnloader : IDisposable
         _projects = projects;
         _editors = editors;
         _config = config;
-        _timeProvider = timeProvider ?? editors.TimeProvider;
         // The user has seen a project they activate, so a later failure to unload it is shown again.
         _activation = projects.Sessions.ActiveSession.Subscribe(session =>
         {
@@ -101,10 +83,10 @@ internal sealed class ProjectIdleUnloader : IDisposable
 
     private TimeSpan Timeout => TimeSpan.FromMinutes(Math.Max(1, _config.IdleUnloadTimeoutMinutes.Value));
 
-    private void OnTick(object? sender, EventArgs e) => Sweep(_timeProvider.GetTimestamp());
+    private void OnTick(object? sender, EventArgs e) => Sweep(TimeProvider.System.GetTimestamp());
 
     // Starts unloading each loaded project the editor does not show that has been idle for the timeout at nowTicks, a
-    // timestamp of the time provider. Nothing starts while the setting is off or another project transition runs.
+    // TimeProvider.System timestamp. Nothing starts while the setting is off or another project transition runs.
     internal void Sweep(long nowTicks)
     {
         Dispatcher.UIThread.VerifyAccess();
@@ -129,7 +111,7 @@ internal sealed class ProjectIdleUnloader : IDisposable
                 continue;
 
             long idleSince = activity.LastIdleSince;
-            if (_timeProvider.GetElapsedTime(idleSince, nowTicks) < timeout)
+            if (TimeProvider.System.GetElapsedTime(idleSince, nowTicks) < timeout)
                 continue;
 
             if (_saveFailures.TryGetValue(session, out SaveFailure? failure))
