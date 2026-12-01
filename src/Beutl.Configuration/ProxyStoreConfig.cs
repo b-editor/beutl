@@ -23,6 +23,7 @@ public sealed partial class ProxyStoreConfig : ConfigurationBase
     }
 
     // Each value set, also when read, is made absolute, and a blank path is the default one.
+    [SyncScope(SettingSyncScope.NotSynced)]
     public IProperty<string> StoreRootPath { get; } = new ValueOnlyProperty<string>(DefaultStoreRootPath)
     {
         Coerce = static (_, value) => NormalizeStoreRootPath(value)
@@ -30,9 +31,11 @@ public sealed partial class ProxyStoreConfig : ConfigurationBase
 
     // The ranges clamp each value set, also when read.
     [Range(MinTotalBytes, MaxTotalBytesLimit)]
+    [SyncScope(SettingSyncScope.PerEnvironment)]
     public IProperty<long> MaxTotalBytes { get; } = Property.CreateValue(DefaultTotalBytes);
 
     [Range(MinPreset, MaxPreset)]
+    [SyncScope(SettingSyncScope.PerEnvironment)]
     public IProperty<int> DefaultPreset { get; } = Property.CreateValue(DefaultPresetValue);
 
     // gib comes from a free-form TextBox and may be huge, NaN, or infinite; clamp in GiB

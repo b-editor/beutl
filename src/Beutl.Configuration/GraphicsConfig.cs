@@ -2,6 +2,8 @@
 
 namespace Beutl.Configuration;
 
+// The GPU is this machine's.
+[SyncScope(SettingSyncScope.PerEnvironment)]
 public sealed partial class GraphicsConfig : ConfigurationBase
 {
     public GraphicsConfig()

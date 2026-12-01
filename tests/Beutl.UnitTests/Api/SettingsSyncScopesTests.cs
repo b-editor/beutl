@@ -4,8 +4,8 @@ using Beutl.Configuration;
 
 namespace Beutl.UnitTests.Api;
 
-// Settings sync needs a scope for every key settings.json writes (#5085), so a new setting fails here until
-// SettingsSyncScopes gives it one, and a removed setting fails here until its scope goes too.
+// Settings sync needs a scope for every key settings.json writes (#5085), so a new setting fails here until it or its
+// section carries a [SyncScope] attribute.
 [TestFixture]
 public class SettingsSyncScopesTests
 {
@@ -20,7 +20,7 @@ public class SettingsSyncScopesTests
                 .Order(StringComparer.Ordinal)
         ];
 
-        Assert.That(missing, Is.Empty, $"Add a scope in SettingsSyncScopes for: {string.Join(", ", missing)}");
+        Assert.That(missing, Is.Empty, $"Add a [SyncScope] attribute to: {string.Join(", ", missing)}");
     }
 
     [Test]
@@ -37,7 +37,7 @@ public class SettingsSyncScopesTests
         Assert.That(
             stale,
             Is.Empty,
-            $"Remove from SettingsSyncScopes the keys settings.json does not write: {string.Join(", ", stale)}");
+            $"These properties have a scope, but settings.json does not write them: {string.Join(", ", stale)}");
     }
 
     // The tests above compare keys only, so a key listed under the wrong scope passes them. A new setting changes the
@@ -53,6 +53,21 @@ public class SettingsSyncScopesTests
         });
 
         static int Count(SettingSyncScope scope) => SettingsSyncScopes.All.Values.Count(value => value == scope);
+    }
+
+    // Two keys that swap scopes keep every count, so the decisions that protect the user are pinned by name: secrets
+    // never leave the machine, and a permission mode loosened on one machine must not loosen another.
+    [Test]
+    public void Secrets_stay_here_and_the_permission_mode_stays_per_environment()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(SettingsSyncScopes.All["AiAgent.LiveMcpToken"], Is.EqualTo(SettingSyncScope.NotSynced));
+            Assert.That(
+                SettingsSyncScopes.All["AiAgent.CustomRuntimeProvidersJson"], Is.EqualTo(SettingSyncScope.NotSynced));
+            Assert.That(
+                SettingsSyncScopes.All["AiAgent.DefaultPermissionMode"], Is.EqualTo(SettingSyncScope.PerEnvironment));
+        });
     }
 
     // Every member of every section that Save writes, with a value set for each member it writes only when set.

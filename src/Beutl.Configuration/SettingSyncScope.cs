@@ -1,6 +1,6 @@
-﻿namespace Beutl.Api.Services.SettingsSync;
+﻿namespace Beutl.Configuration;
 
-// How settings sync treats a key of settings.json (#5084).
+// How settings sync treats a setting of settings.json (#5084).
 internal enum SettingSyncScope
 {
     // One value for every environment, which a user can split per environment.
