@@ -13,6 +13,15 @@ namespace Beutl.UnitTests.NodeGraph;
 [TestFixture]
 public class GraphNodeRegistryTests
 {
+    // The library's filter effects that have no node, each with the reason.
+    private static readonly Dictionary<Type, string> s_effectsWithoutNodes = new()
+    {
+        [typeof(MotionBlur)] = "It redraws its input at other times, which a node graph cannot do (#4653).",
+        [typeof(Echo)] = "It redraws its input at other times, which a node graph cannot do (#4653).",
+        [typeof(SteppedMotion)] = "It redraws its input at other times, which a node graph cannot do (#4653).",
+        [typeof(NodeGraphFilterEffect)] = "It is a node graph already.",
+    };
+
     [OneTimeSetUp]
     public void OneTimeSetUp()
     {
@@ -46,6 +55,28 @@ public class GraphNodeRegistryTests
     public void RegisterAll_RegistersTopLevelGroupAndNestedGroupNodes(Type nodeType)
     {
         Assert.That(GraphNodeRegistry.FindItem(nodeType), Is.Not.Null);
+    }
+
+    // NodesRegistrar lists the effect nodes by hand beside the library's list, and five effects once had none (#4630).
+    [Test]
+    public void Every_filter_effect_in_the_library_has_a_node_or_a_reason_to_have_none()
+    {
+        using var library = new LibraryService();
+        LibraryRegistrar.RegisterAll(library);
+        IReadOnlySet<Type> effects = library.GetTypesFromFormat(KnownLibraryItemFormats.FilterEffect);
+        HashSet<Type> withNodes = [.. EffectsWithNodes(GraphNodeRegistry.GetRegistered())];
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(
+                effects.Where(type => !withNodes.Contains(type) && !s_effectsWithoutNodes.ContainsKey(type))
+                    .Select(type => type.Name),
+                Is.Empty, "Library effects that need a FilterEffectNode in NodesRegistrar or a reason to have none");
+            Assert.That(
+                s_effectsWithoutNodes.Where(pair => withNodes.Contains(pair.Key) || !effects.Contains(pair.Key))
+                    .Select(pair => $"{pair.Key.Name}: {pair.Value}"),
+                Is.Empty, "Effects listed without a node that now have one or are no longer in the library");
+        }
     }
 
     [Test]
@@ -172,6 +203,26 @@ public class GraphNodeRegistryTests
 
     private static IEnumerable<Type> NodeTypes(GraphNodeRegistry.GroupableRegistryItem group)
         => group.Items.OfType<GraphNodeRegistry.RegistryItem>().Select(item => item.Type);
+
+    private static IEnumerable<Type> EffectsWithNodes(IEnumerable<GraphNodeRegistry.BaseRegistryItem> items)
+    {
+        foreach (GraphNodeRegistry.BaseRegistryItem item in items)
+        {
+            if (item is GraphNodeRegistry.GroupableRegistryItem group)
+            {
+                foreach (Type effect in EffectsWithNodes(group.Items))
+                    yield return effect;
+            }
+            else if (item is GraphNodeRegistry.RegistryItem node)
+            {
+                for (Type? type = node.Type; type != null; type = type.BaseType)
+                {
+                    if (type.IsConstructedGenericType && type.GetGenericTypeDefinition() == typeof(FilterEffectNode<>))
+                        yield return type.GenericTypeArguments[0];
+                }
+            }
+        }
+    }
 
     [Test]
     public void GetRegistered_returns_a_copy_that_later_registrations_leave_unchanged()
