@@ -8,6 +8,7 @@ using System.Text.Json.Serialization.Metadata;
 using Beutl.Api.Clients;
 using Beutl.Api.Objects;
 using Beutl.Api.Services;
+using Beutl.Api.Services.SettingsSync;
 using Beutl.Configuration;
 using Beutl.Logging;
 using Microsoft.Extensions.DependencyInjection;
@@ -37,6 +38,10 @@ public partial class BeutlApiApplication : IAsyncDisposable
     public static readonly string UserFileName = BaseUrl == DefaultBaseUrl
         ? "user.json"
         : $"user.{Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(BaseUrl)))[..16]}.json";
+    // The folder settings sync keeps its state in, under the home's "sync" folder, kept apart per server like the sign-in.
+    internal static readonly string SettingsSyncServerKey = BaseUrl == DefaultBaseUrl
+        ? "default"
+        : Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(BaseUrl)))[..16];
     private readonly HttpClient _httpClient;
     private readonly UpdateConfig _updateConfig;
     private readonly ExtensionProvider _extensionProvider;
@@ -88,13 +93,17 @@ public partial class BeutlApiApplication : IAsyncDisposable
     // as NativeOAuthClient does, read its body before any client has registered Refit's reflection support.
     internal static RefitSettings RefitSettings { get; } = CreateRefitSettings();
 
-    private static RefitSettings CreateRefitSettings()
+    private static RefitSettings CreateRefitSettings() => new(new SystemTextJsonContentSerializer(CreateJsonOptions()));
+
+    // The JSON options of RefitSettings, made anew on each call: the settings sync client starts from them and adds its
+    // own, so that it reads and writes JSON as every other client does.
+    internal static JsonSerializerOptions CreateJsonOptions()
     {
         JsonSerializerOptions options = SystemTextJsonContentSerializer.GetDefaultJsonSerializerOptions();
         options.NumberHandling = JsonNumberHandling.AllowReadingFromString;
         options.TypeInfoResolver = new DefaultJsonTypeInfoResolver();
         options.AddReflectionConverters();
-        return new RefitSettings(new SystemTextJsonContentSerializer(options));
+        return options;
     }
 
     internal BeutlApiApplication(
@@ -131,6 +140,10 @@ public partial class BeutlApiApplication : IAsyncDisposable
         Releases = RestService.For<IReleasesClient>(_httpClient, RefitSettings);
         Files = RestService.For<IFilesClient>(_httpClient, RefitSettings);
         Storage = RestService.For<IStorageClient>(_httpClient, RefitSettings);
+        SettingsSync = RestService.For<ISettingsSyncClient>(_httpClient, new RefitSettings
+        {
+            ContentSerializer = new SystemTextJsonContentSerializer(SettingsSyncJson.WireOptions),
+        });
         GitRepositories = RestService.For<IGitRepositoriesClient>(_httpClient, RefitSettings);
         Users = RestService.For<IUsersClient>(_httpClient, RefitSettings);
         Account = RestService.For<IAccountClient>(_httpClient, RefitSettings);
@@ -161,6 +174,8 @@ public partial class BeutlApiApplication : IAsyncDisposable
     public IFilesClient Files { get; }
 
     internal IStorageClient Storage { get; }
+
+    internal ISettingsSyncClient SettingsSync { get; }
 
     internal IGitRepositoriesClient GitRepositories { get; }
 

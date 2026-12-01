@@ -100,11 +100,6 @@ public sealed partial class AiAgentConfig : ConfigurationBase
     [SyncScope(SettingSyncScope.NotSynced)]
     public IProperty<string> CustomRuntimeProvidersJson { get; } = Property.CreateValue("");
 
-    public event EventHandler<PropertyChangedEventArgs>? RuntimeSettingsChanged;
-
-    public void RequestRuntimeProviderRefresh()
-        => RuntimeSettingsChanged?.Invoke(this, new PropertyChangedEventArgs(null));
-
     // Experimental: move the editor to each live MCP edit and rendered frame. Off by default because it
     // takes over the selection, playhead and scroll position.
     [SyncScope(SettingSyncScope.PerEnvironment)]
@@ -116,14 +111,6 @@ public sealed partial class AiAgentConfig : ConfigurationBase
         if (args.PropertyName is not (nameof(Id) or nameof(Name)))
         {
             OnChanged();
-        }
-
-        if (args.PropertyName is nameof(DefaultRuntimeProviderId) or nameof(DefaultPermissionMode) or nameof(DefaultModel)
-            or nameof(DefaultReasoningEffort) or nameof(SteerOnSend) or nameof(ComposerSendKey)
-            or nameof(EnableNotifications) or nameof(EnableNotificationSound)
-            or nameof(ClaudeCodeExecutablePath) or nameof(CodexExecutablePath) or nameof(CustomRuntimeProvidersJson))
-        {
-            RuntimeSettingsChanged?.Invoke(this, args);
         }
     }
 

@@ -360,6 +360,51 @@ public sealed class UiMotionTests
         }
     }
 
+    private sealed class SlowMeasureControl : Control
+    {
+        private bool _slept;
+
+        protected override Size MeasureOverride(Size availableSize)
+        {
+            if (IsVisible && !_slept)
+            {
+                _slept = true;
+                System.Threading.Thread.Sleep(120);
+            }
+            return new Size(20, 20);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task RevealMotion_waits_for_slow_layout_before_starting_the_clock()
+    {
+        var slow = new SlowMeasureControl { IsVisible = false };
+        var fadeTarget = new Border { Width = 60, Height = 24, Background = Brushes.Gray, IsVisible = false };
+        RevealMotion.SetMode(fadeTarget, RevealMotionMode.Fade);
+
+        var window = new Window
+        {
+            Content = new StackPanel { Children = { slow, fadeTarget } },
+            Width = 200,
+            Height = 200,
+        };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render();
+
+            slow.IsVisible = true;
+            fadeTarget.IsVisible = true;
+            HeadlessTestHelpers.Render();
+            Assert.That(fadeTarget.Opacity, Is.LessThan(0.5), "Slow layout must not consume the reveal duration.");
+            await WaitUntil(() => fadeTarget.Opacity == 1, "Fade target did not settle after slow layout.");
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     [AvaloniaTest]
     public void RevealMotion_outside_a_window_does_not_dim_the_control()
     {

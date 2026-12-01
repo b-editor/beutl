@@ -9,6 +9,7 @@ using Beutl.Agents;
 using Beutl.Api;
 using Beutl.Api.Objects;
 using Beutl.Api.Services;
+using Beutl.Api.Services.SettingsSync;
 using Beutl.Configuration;
 using Beutl.Editor;
 using Beutl.Editor.Components.AgentTab;
@@ -51,6 +52,7 @@ public sealed partial class MainViewModel : BasePageViewModel
     private readonly AiJobResultRegistry _aiJobResultHandlers;
     private readonly AgentHostEndpoint _agentHostEndpoint;
     private readonly AgentRuntimeManager _agentRuntimeManager;
+    private readonly BeutlAgentWorkspaceHost _agentWorkspaceHost;
     private readonly IAiPlanCoordinator _aiPlanCoordinator;
     private readonly AiRequestRecoveryContext _aiRequestRecoveryContext;
     private readonly ILogger _logger = Log.CreateLogger<MainViewModel>();
@@ -146,7 +148,7 @@ public sealed partial class MainViewModel : BasePageViewModel
         var agentLogger = Log.CreateLogger<AgentRuntimeManager>();
         _agentRuntimeManager = new AgentRuntimeManager(new WorkerAgentRuntimeBridge(logger: agentLogger),
             new AgentThreadStore(beutlHome), logger: agentLogger);
-        var agentWorkspaceHost = new BeutlAgentWorkspaceHost(
+        var agentWorkspaceHost = _agentWorkspaceHost = new BeutlAgentWorkspaceHost(
             _agentRuntimeManager, _agentHostEndpoint, Configuration.AiAgentConfig, beutlHome, CreateSettingsDialog,
             appServices.GetService<IAgentNotificationSoundPlayer>());
         _editorService.AgentWorkspaceHost = agentWorkspaceHost;
@@ -154,6 +156,8 @@ public sealed partial class MainViewModel : BasePageViewModel
         agentWorkspaceHost.ThreadSessions.BeginProjectActivity =
             projectFile => _editorService.ActivityOfFile(projectFile).Begin(SessionActivityKind.AgentThread);
         ContextCommandManager = _beutlClients.GetResource<ContextCommandManager>();
+        SettingsSync = SettingsSyncService.Create(
+            _beutlClients, Configuration, ContextCommandManager, BeutlEnvironment.GetHomeDirectoryPath());
         _aiJobCompletionNotifier = new AiJobCompletionNotifier(
             _beutlClients.GetResource<IAiJobMonitor>().Snapshot,
             _beutlClients.GetResource<IAiJobKindRegistry>(),
@@ -396,6 +400,10 @@ public sealed partial class MainViewModel : BasePageViewModel
 
     public ContextCommandManager ContextCommandManager { get; }
 
+    // Settings sync of the signed-in account, which the app's services also hand out. Null when the home's sync files
+    // cannot be used.
+    internal SettingsSyncService? SettingsSync { get; }
+
     public CommandPaletteViewModel CommandPalette { get; }
     public TabSwitcherViewModel TabSwitcher { get; }
 
@@ -404,7 +412,8 @@ public sealed partial class MainViewModel : BasePageViewModel
         return new SettingsDialogViewModel(AppServices,
             _beutlClients,
             _extensionProvider,
-            _aiPlanCoordinator);
+            _aiPlanCoordinator,
+            _agentWorkspaceHost.RefreshProviders);
     }
 
     public Startup RunStartupTask()

@@ -174,6 +174,63 @@ public sealed class AgentRuntimeManagerTests
         }
     }
 
+    [Test]
+    public async Task AnIdleThreadMovesToAnotherPathOfItsProjectButNotDuringATurn()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-moved-");
+        try
+        {
+            var bridge = new PermissionBridge();
+            await using var runtime = new AgentRuntimeManager(bridge, new AgentThreadStore(directory.FullName));
+            var provider = AgentProviderDescriptor.Codex with { Command = Environment.ProcessPath! };
+            string project = Path.Combine(directory.FullName, "Opening", "Opening.bep");
+            string moved = Path.Combine(directory.FullName, "Renamed", "Opening.bep");
+            Guid projectId = Guid.NewGuid();
+            AgentThreadStoreTests.WriteProjectFile(project, projectId);
+            AgentThreadStoreTests.WriteProjectFile(moved, projectId);
+            var thread = await runtime.CreateThreadAsync(project, provider, "Opening", AgentPermissionMode.Supervised);
+            await RunTurnAsync(runtime, project, thread.Id, provider, "Trim the intro", []);
+
+            await RunTurnAsync(runtime, moved, thread.Id, provider, "Trim the outro", []);
+            Assert.Multiple(() =>
+            {
+                Assert.That(bridge.Closed, Is.EqualTo(new[] { thread.Id }));
+                Assert.That(bridge.LastOpen!.WorkingDirectory, Is.EqualTo(Path.GetDirectoryName(moved)));
+            });
+
+            var asked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var answer = new TaskCompletionSource<AgentPermissionDecision>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var waiting = s_callbacks with
+            {
+                Permission = (_, _) =>
+                {
+                    asked.TrySetResult();
+                    return answer.Task;
+                }
+            };
+            var running = RunTurnAsync(runtime, moved, thread.Id, provider, "Fade the title", [], waiting);
+            await asked.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await Assert.ThatAsync(() => runtime.SetModelAsync(project, thread.Id, "other", null).WaitAsync(TimeSpan.FromSeconds(10)),
+                Throws.InstanceOf<InvalidOperationException>());
+            answer.SetResult(AgentPermissionDecision.RejectOnce);
+            Assert.That((await running).Status, Is.EqualTo(AgentTurnStatus.Completed));
+            Assert.That(bridge.Closed, Has.Count.EqualTo(1));
+
+            await RunTurnAsync(runtime, project, thread.Id, provider, "Back at the first path", []);
+            var sent = (await runtime.LoadTimelineAsync(project, thread.Id)).OfType<AgentUserMessage>().Select(message => message.Text);
+            Assert.Multiple(() =>
+            {
+                Assert.That(bridge.Closed, Is.EqualTo(new[] { thread.Id, thread.Id }));
+                Assert.That(bridge.LastOpen!.WorkingDirectory, Is.EqualTo(Path.GetDirectoryName(project)));
+                Assert.That(sent, Is.EqualTo(new[] { "Trim the intro", "Trim the outro", "Fade the title", "Back at the first path" }));
+            });
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
     private static readonly AgentTurnCallbacks s_callbacks = new(_ => { },
         (_, _) => Task.FromResult(AgentPermissionDecision.RejectOnce),
         (_, _) => Task.FromResult<IReadOnlyDictionary<string, string[]>>(new Dictionary<string, string[]>()));
