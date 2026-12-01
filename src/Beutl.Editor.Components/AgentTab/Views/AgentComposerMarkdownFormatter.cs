@@ -77,6 +77,22 @@ internal sealed class AgentComposerTypography
 
     public TextRunProperties Default => Get(default);
 
+    // Whether another typography draws text the same: the same fonts and the same brushes.
+    public bool LooksLike(AgentComposerTypography other)
+        => Typeface == other.Typeface
+            && FontSize.Equals(other.FontSize)
+            && ReferenceEquals(FontFeatures, other.FontFeatures)
+            && Equals(Foreground, other.Foreground)
+            && Equals(Muted, other.Muted)
+            && Equals(Link, other.Link)
+            && Equals(SelectionForeground, other.SelectionForeground)
+            && Equals(TaskBorder, other.TaskBorder)
+            && Equals(TaskCheckedFill, other.TaskCheckedFill)
+            && Equals(TaskCheckMark, other.TaskCheckMark)
+            && Equals(TableBackground, other.TableBackground)
+            && Equals(TableBorder, other.TableBorder)
+            && Equals(CodeChip, other.CodeChip);
+
     // The width of one list column: a bullet or number and the gap before the item's content.
     public double ListColumn => Math.Round(FontSize * 1.15);
 
@@ -193,6 +209,8 @@ internal sealed class AgentComposerDisplay
 {
     private readonly int _preeditStart;
     private readonly int _preeditLength;
+    private readonly AgentComposerTypography _typography;
+    private readonly AgentComposerTextSource _source;
 
     private AgentComposerDisplay(
         string text,
@@ -201,7 +219,8 @@ internal sealed class AgentComposerDisplay
         int preeditLength,
         IReadOnlyList<bool> revealed,
         IReadOnlyList<AgentComposerHiddenSyntax> hidden,
-        ITextSource source)
+        AgentComposerTypography typography,
+        AgentComposerTextSource source)
     {
         Text = text;
         Document = document;
@@ -209,7 +228,8 @@ internal sealed class AgentComposerDisplay
         _preeditLength = preeditLength;
         Revealed = revealed;
         Hidden = hidden;
-        Source = source;
+        _typography = typography;
+        _source = source;
         Blocks = document.Blocks
             .Select(block => block with { Start = ToDisplay(block.Start), End = ToDisplayEnd(block.End) })
             .ToArray();
@@ -226,7 +246,85 @@ internal sealed class AgentComposerDisplay
 
     public IReadOnlyList<AgentComposerBlock> Blocks { get; }
 
-    public ITextSource Source { get; }
+    public ITextSource Source => _source;
+
+    // Shows the prompt from selectionStart to selectionEnd in the selection color, unless an IME composition
+    // is open. Returns the first displayed position whose color changes, or -1 when none does.
+    public int Select(int selectionStart, int selectionEnd)
+    {
+        int low = Math.Min(selectionStart, selectionEnd);
+        int high = Math.Max(selectionStart, selectionEnd);
+        (int Start, int End) selection = _preeditStart < 0 && _typography.SelectionForeground is not null && high > low
+            ? (low, high)
+            : default;
+        (int Start, int End) shown = _source.Selection;
+        _source.Selection = selection;
+        return SelectionChange(shown, selection);
+    }
+
+    // The first displayed position where this display shows something other than an earlier one did: other
+    // text, another style or selection color, or another inline object. -1 when they show the same. What
+    // was shaped for the earlier display before that position looks the same in this one.
+    public int FirstDifference(AgentComposerDisplay earlier)
+    {
+        int text = Text.AsSpan().CommonPrefixLength(earlier.Text);
+        if (text == Text.Length && text == earlier.Text.Length)
+            text = -1;
+
+        return Earliest(
+            Earliest(text, _source.FirstDifference(earlier._source)),
+            SelectionChange(earlier._source.Selection, _source.Selection));
+
+        static int Earliest(int a, int b) => a < 0 ? b : b < 0 ? a : Math.Min(a, b);
+    }
+
+    // Where the paragraph that TextFormatter lays out with the given displayed position starts: after the
+    // last newline before it that is in the text rather than inside an inline object, such as a table.
+    public int ParagraphStart(int position)
+    {
+        int index = Math.Clamp(position, 0, Text.Length);
+        while (index > 0)
+        {
+            int newline = Text.LastIndexOf('\n', index - 1);
+            if (newline < 0)
+                return 0;
+            if (!IsHidden(newline))
+                return newline + 1;
+            index = newline;
+        }
+
+        return 0;
+    }
+
+    private static int SelectionChange((int Start, int End) before, (int Start, int End) after)
+    {
+        if (before == after)
+            return -1;
+        if (before.End <= before.Start)
+            return after.Start;
+        if (after.End <= after.Start)
+            return before.Start;
+        return before.Start != after.Start ? Math.Min(before.Start, after.Start) : Math.Min(before.End, after.End);
+    }
+
+    private bool IsHidden(int position)
+    {
+        int low = 0;
+        int high = Hidden.Count - 1;
+        while (low <= high)
+        {
+            int middle = low + (high - low) / 2;
+            AgentComposerHiddenSyntax hidden = Hidden[middle];
+            if (position < hidden.Start)
+                high = middle - 1;
+            else if (position >= hidden.Start + hidden.Run.Length)
+                low = middle + 1;
+            else
+                return true;
+        }
+
+        return false;
+    }
 
     public int ToDisplay(int position) => _preeditStart >= 0 && position >= _preeditStart ? position + _preeditLength : position;
 
@@ -254,8 +352,6 @@ internal sealed class AgentComposerDisplay
         int[]? tokens,
         string? preedit,
         int caret,
-        int selectionStart,
-        int selectionEnd,
         double maxWidth)
     {
         string text = document.Text;
@@ -303,10 +399,6 @@ internal sealed class AgentComposerDisplay
             coveredUntil = marker.End;
         }
 
-        int low = Math.Min(selectionStart, selectionEnd);
-        int high = Math.Max(selectionStart, selectionEnd);
-        bool selecting = !composing && typography.SelectionForeground is not null && high > low;
-
         AgentComposerStyle preeditStyle = AgentComposerStyle.None;
         byte preeditHeading = 0;
         if (composing && insert > 0 && insert < text.Length)
@@ -327,7 +419,7 @@ internal sealed class AgentComposerDisplay
                 document.Styles[source],
                 document.HeadingLevels[source],
                 revealedChars[source] ? AgentComposerRunRole.Marker : AgentComposerRunRole.Text,
-                selecting && source >= low && source < high,
+                false,
                 tokens is not null && source < tokens.Length ? tokens[source] : 0);
         }
 
@@ -349,7 +441,7 @@ internal sealed class AgentComposerDisplay
             int end = position + 1;
             while (end < limit && KeyAt(end) == key)
                 end++;
-            segments.Add(new AgentComposerTextSource.Segment(position, end - position, typography.Get(key), null));
+            segments.Add(new AgentComposerTextSource.Segment(position, end - position, typography.Get(key), null, key));
             position = end;
         }
 
@@ -364,8 +456,8 @@ internal sealed class AgentComposerDisplay
         }
 
         return new AgentComposerDisplay(
-            display, document, insert, preeditLength, shown, hidden,
-            new AgentComposerTextSource(display, segments.ToArray()));
+            display, document, insert, preeditLength, shown, hidden, typography,
+            new AgentComposerTextSource(display, segments.ToArray(), typography));
     }
 
     private static DrawableTextRun CreateRun(
@@ -398,9 +490,7 @@ internal sealed class AgentComposerDisplay
                     double gap = Math.Round(typography.FontSize * 0.35);
                     double last = Math.Max(typography.ListColumn, numberColumns.GetValueOrDefault(marker.Group));
                     double width = Math.Max(typography.MeasureWidth(raw), typography.ListColumn * (marker.Columns - 1) + last);
-                    var number = new TextLayout(label, typography.Typeface, typography.FontSize, typography.Foreground,
-                        fontFeatures: typography.FontFeatures);
-                    return new AgentComposerNumberRun(marker.Length, properties, width, typography, number, gap);
+                    return new AgentComposerNumberRun(marker.Length, properties, width, typography, label, gap);
                 }
             case AgentComposerMarkerKind.Task:
                 {
@@ -424,7 +514,7 @@ internal sealed class AgentComposerDisplay
                     label, typography.Typeface, Math.Max(1, typography.FontSize - 2), typography.Muted,
                     maxWidth: double.IsFinite(maxWidth) ? Math.Max(1, maxWidth - 16) : double.PositiveInfinity,
                     textTrimming: TextTrimming.CharacterEllipsis);
-                return new AgentComposerLabelRun(marker.Length, properties, labelLayout, typography);
+                return new AgentComposerLabelRun(marker.Length, properties, label, labelLayout, typography);
             case AgentComposerMarkerKind.Table when marker.Table is { } table:
                 double prefix = typography.MeasureWidth(LinePrefix(document.Text, marker.Start));
                 double available = double.IsFinite(maxWidth) ? maxWidth - prefix - 1 : 100_000;
@@ -444,9 +534,48 @@ internal sealed class AgentComposerDisplay
 
 // Hands a TextLayout the composer's runs: styled text between the hidden syntax, and one inline object
 // for each piece of hidden syntax.
-internal sealed class AgentComposerTextSource(string text, AgentComposerTextSource.Segment[] segments) : ITextSource
+internal sealed class AgentComposerTextSource(
+    string text, AgentComposerTextSource.Segment[] segments, AgentComposerTypography? typography = null) : ITextSource
 {
-    internal readonly record struct Segment(int Start, int Length, TextRunProperties? Properties, DrawableTextRun? Run);
+    // A stretch of text in one style, or an inline object. Key is the style the text's properties were
+    // made from, so a selection can take the same style in the selection color.
+    internal readonly record struct Segment(
+        int Start, int Length, TextRunProperties? Properties, DrawableTextRun? Run, AgentComposerRunKey Key = default);
+
+    // The text drawn in the selection color, from Start up to End.
+    public (int Start, int End) Selection { get; set; }
+
+    // The first position where these segments and another source's differ, or -1 when they are the same.
+    // Inline objects that draw the same count as the same.
+    public int FirstDifference(AgentComposerTextSource other)
+    {
+        Segment[] mine = segments;
+        Segment[] theirs = other.Segments;
+        int count = Math.Min(mine.Length, theirs.Length);
+        for (int i = 0; i < count; i++)
+        {
+            Segment a = mine[i];
+            Segment b = theirs[i];
+            bool same = a.Start == b.Start
+                && a.Length == b.Length
+                && a.Key == b.Key
+                && ReferenceEquals(a.Properties, b.Properties)
+                && (a.Run, b.Run) switch
+                {
+                    (null, null) => true,
+                    (AgentComposerRun run, AgentComposerRun earlier) => run.SameAs(earlier),
+                    _ => false,
+                };
+            if (!same)
+                return Math.Min(a.Start, b.Start);
+        }
+
+        if (mine.Length == theirs.Length)
+            return -1;
+        return mine.Length > count ? mine[count].Start : theirs[count].Start;
+    }
+
+    private Segment[] Segments => segments;
 
     public TextRun? GetTextRun(int textSourceIndex)
     {
@@ -473,7 +602,22 @@ internal sealed class AgentComposerTextSource(string text, AgentComposerTextSour
                 : new AgentComposerHiddenRun(end - textSourceIndex, run.Properties!);
         }
 
-        return new TextCharacters(text.AsMemory(textSourceIndex, end - textSourceIndex), segment.Properties!);
+        TextRunProperties properties = segment.Properties!;
+        (int selectionStart, int selectionEnd) = Selection;
+        if (typography is not null && selectionEnd > selectionStart)
+        {
+            if (textSourceIndex < selectionStart)
+            {
+                end = Math.Min(end, selectionStart);
+            }
+            else if (textSourceIndex < selectionEnd)
+            {
+                end = Math.Min(end, selectionEnd);
+                properties = typography.Get(segment.Key with { Selected = true });
+            }
+        }
+
+        return new TextCharacters(text.AsMemory(textSourceIndex, end - textSourceIndex), properties);
     }
 }
 
