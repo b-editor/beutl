@@ -61,6 +61,9 @@ internal sealed partial class ElementChangeClassifier
             if (!PersistedValues.Match(oldMarker[MarkerObjectIdKey], marker[MarkerObjectIdKey], typeof(Guid?))
                 || !PersistedValues.Match(oldMarker[MarkerPropertyNameKey], marker[MarkerPropertyNameKey], typeof(string)))
             {
+                (ProjectChangeValue oldTarget, ProjectChangeValue newTarget) = ChangeValueFormatter.TextPair(
+                    GetMarkerTargetName(oldRoot, oldMarker),
+                    GetMarkerTargetName(newRoot, marker));
                 AddMarker(
                     ProjectChangeKind.MarkerChanged,
                     Strings.VersionChange_MarkerTargetChanged,
@@ -69,8 +72,8 @@ internal sealed partial class ElementChangeClassifier
                     marker,
                     newStart,
                     MarkerObjectIdKey,
-                    ChangeValueFormatter.Text(GetMarkerTargetName(oldRoot, oldMarker)),
-                    ChangeValueFormatter.Text(GetMarkerTargetName(newRoot, marker)));
+                    oldTarget,
+                    newTarget);
             }
 
             Type markerType = PersistedType.Of(marker, typeof(ElementMarker)).Type ?? typeof(ElementMarker);

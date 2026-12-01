@@ -145,6 +145,21 @@ public class ProjectChangeDetectorElementTests
     }
 
     [Test]
+    public void Long_names_in_a_pair_show_where_they_differ()
+    {
+        string opening = "[Plugin]Some.Long.Namespace:" + new string('N', 80) + "<";
+
+        (ProjectChangeValue oldName, ProjectChangeValue newName)
+            = ChangeValueFormatter.TextPair(opening + "Brush>", opening + "Color>");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(oldName.Text, Does.EndWith("Brush>"));
+            Assert.That(newName.Text, Does.EndWith("Color>"));
+        });
+    }
+
+    [Test]
     public void Other_members_of_the_element_are_settings()
     {
         (Element element, _) = CreateElement();

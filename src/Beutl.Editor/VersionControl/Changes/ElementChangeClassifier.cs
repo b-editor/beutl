@@ -698,7 +698,7 @@ internal sealed partial class ElementChangeClassifier
             newText = newType.Name ?? newText;
         }
 
-        return (ChangeValueFormatter.Text(oldText), ChangeValueFormatter.Text(newText));
+        return ChangeValueFormatter.TextPair(oldText, newText);
     }
 
     // An object, as opposed to a value saved as an object, has an Id or a $type.
