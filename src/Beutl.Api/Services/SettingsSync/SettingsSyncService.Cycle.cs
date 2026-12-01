@@ -6,7 +6,9 @@ namespace Beutl.Api.Services.SettingsSync;
 
 internal sealed partial class SettingsSyncService
 {
-    private async Task RunCycleAsync(CancellationToken cancellationToken)
+    // A full cycle reads every enabled document. A light one asks for the list first and reads only the documents the
+    // skip rule does not cover (IsAppliedRevision), so it costs one request when nothing changed.
+    private async Task RunCycleAsync(bool full, CancellationToken cancellationToken)
     {
         // One account for the whole cycle: every request is bound to it, so a sign-in to another account midway fails the
         // cycle instead of pushing this account's outbox into the other one's documents.
@@ -14,7 +16,7 @@ internal sealed partial class SettingsSyncService
         // Checked before sync.lock too, so that a home where sync is off never waits for another process.
         if (!CanSync(_store.Locked(_store.ReadState), account))
         {
-            PublishStatus();
+            OnCannotSync();
             return;
         }
 
@@ -22,7 +24,7 @@ internal sealed partial class SettingsSyncService
         SettingsSyncStateFile state = _store.Locked(_store.ReadState);
         if (!CanSync(state, account))
         {
-            PublishStatus();
+            OnCannotSync();
             return;
         }
 
@@ -31,12 +33,27 @@ internal sealed partial class SettingsSyncService
         SetSyncing(true);
         try
         {
-            await SyncEnvironmentsAsync(account, enabling: false, cancellationToken).ConfigureAwait(false);
+            Dictionary<string, long>? listed = full
+                ? null
+                : await ListRevisionsAsync(account, cancellationToken).ConfigureAwait(false);
+            if (listed is null || !CanSkipEnvironments(listed))
+                await SyncEnvironmentsAsync(account, enabling: false, cancellationToken).ConfigureAwait(false);
+
             var context = new SettingsSyncMergeContext(_environment.Id);
             foreach (SettingsSyncDocument document in _documents)
             {
                 if (!IsDocumentEnabled(state, document.Name))
+                {
+                    // Off, perhaps turned off by another process on the home: an edit of it is not recorded.
+                    ForgetAppliedRevisions(document.Name);
                     continue;
+                }
+
+                if (listed is not null && IsAppliedRevision(document.Name, listed)
+                    && ReadPending(document.Name, account.Id).Count == 0)
+                {
+                    continue;
+                }
 
                 try
                 {
@@ -105,6 +122,67 @@ internal sealed partial class SettingsSyncService
         PublishStatus();
     }
 
+    // Sync cannot run: it is off or stopped, perhaps by another process on the home, or signed out. While it is off or
+    // stopped an edit here is not recorded, so a revision applied before no longer tells what is here.
+    private void OnCannotSync()
+    {
+        ForgetAppliedRevisions();
+        PublishStatus();
+    }
+
+    private static async Task<Dictionary<string, long>> ListRevisionsAsync(
+        SettingsSyncAccount account, CancellationToken cancellationToken)
+    {
+        var revisions = new Dictionary<string, long>(StringComparer.Ordinal);
+        foreach (SettingsSyncDocumentInfo info in await account.Server.ListAsync(cancellationToken).ConfigureAwait(false))
+            revisions[info.Name] = info.Revision;
+
+        return revisions;
+    }
+
+    // The skip rule of a light cycle: the document's listed revision is the one this process last applied. A document
+    // the list does not have counts as changed, so that its read decides whether it is gone, as in a full cycle: the
+    // list alone never stops sync.
+    private bool IsAppliedRevision(string document, Dictionary<string, long> listed)
+    {
+        if (!listed.TryGetValue(document, out long revision))
+            return false;
+
+        lock (_gate)
+            return _appliedRevisions.TryGetValue(document, out long applied) && applied == revision;
+    }
+
+    // Not for an account that signed out or was replaced while the cycle ran: its revisions have been forgotten.
+    private void MarkApplied(SettingsSyncAccount account, string document, long revision)
+    {
+        lock (_gate)
+        {
+            if (Volatile.Read(ref _account)?.Id == account.Id)
+                _appliedRevisions[document] = revision;
+        }
+    }
+
+    // Whether a light cycle can leave "environments" alone: its listed revision is the one this process wrote to the
+    // cache, so the cache holds the cloud's content, and SyncEnvironmentsAsync would write nothing over that content. It
+    // would when this process still owes its lastSyncAt (once, then hourly) or a rename has not reached the cloud.
+    // Another environment that removes this one changes the revision, so the document is then read and sync stops.
+    private bool CanSkipEnvironments(Dictionary<string, long> listed)
+    {
+        const string Name = SettingsSyncEnvironmentsDocument.DocumentName;
+        if (!IsAppliedRevision(Name, listed))
+            return false;
+
+        SettingsSyncCachedDocument? cached = _store.Locked(() => _store.ReadDocument(Name));
+        if (cached is null || cached.Revision != listed[Name])
+            return false;
+
+        ReloadEnvironmentName();
+        JsonObject content = SettingsSyncEnvironmentsDocument.CopyOrCreate(cached.Content);
+        SettingsSyncEnvironmentsDocument.Upsert(
+            content, EnvironmentSnapshot(), _clientVersion, _time.GetUtcNow(), touch: !_environmentTouched);
+        return SettingsSyncJson.DeepEquals(content, cached.Content);
+    }
+
     // Registers this environment or updates its entry. A regular cycle stops when the document is gone, or when it no
     // longer lists this environment although this home registered it: another environment deleted the synced data or
     // removed this one, and refilling the cloud from here would undo that.
@@ -156,6 +234,7 @@ internal sealed partial class SettingsSyncService
                     state.EnvironmentId = environment.Id;
                 _store.WriteState(state);
             });
+            MarkApplied(account, Name, revision);
             return;
         }
     }
@@ -223,6 +302,8 @@ internal sealed partial class SettingsSyncService
                     RaiseUICultureChanged();
                 }
             }).ConfigureAwait(false);
+            // Only now: a cycle that failed before the apply must read the document again.
+            MarkApplied(account, document.Name, revision);
             return;
         }
     }
@@ -292,6 +373,7 @@ internal sealed partial class SettingsSyncService
     private void StopDocument(string document, SettingsSyncErrorKind reason)
     {
         _logger.LogWarning("Settings sync turned {Document} off: {Reason}.", document, reason);
+        ForgetAppliedRevisions(document);
         _store.Locked(() =>
         {
             SettingsSyncStateFile state = _store.ReadState();

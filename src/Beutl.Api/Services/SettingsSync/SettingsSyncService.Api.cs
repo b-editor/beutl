@@ -106,6 +106,7 @@ internal sealed partial class SettingsSyncService
                     documentState.Enabled = false;
                     documentState.StopReason = null;
                     outbox.Entries.RemoveAll(entry => entry.Document == document.Name);
+                    ForgetAppliedRevisions(document.Name);
                 }
 
                 _store.WriteState(state);
