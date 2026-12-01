@@ -209,6 +209,50 @@ public sealed class SettingsSyncPromptLibraryTests
         });
     }
 
+    // The cycle applies the content it pushed. An entry saved during the push is not in it, and one deleted during the
+    // push still is; the outbox has both, so they stay as they are here until the next cycle sends them.
+    [Test]
+    public async Task An_edit_made_while_a_push_is_in_flight_survives_the_apply()
+    {
+        SettingsSyncLibraryTestProcess process = _world.Launch(_world.NewHome(), "PC-1");
+        PromptTemplate synced = process.Library.SaveTemplate("Synced", PromptTaskKind.Image, "already in the cloud");
+        await process.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
+        PromptTemplate? saved = null;
+        _world.Server.BeforePut = (_, name) =>
+        {
+            if (name == PromptLibrary && saved is null)
+            {
+                saved = process.Library.SaveTemplate("Saved meanwhile", PromptTaskKind.Image, "not in the push");
+                process.Library.DeleteTemplate(synced.Id);
+            }
+
+            return Task.CompletedTask;
+        };
+
+        PromptTemplate pushed = process.Library.SaveTemplate("Pushed", PromptTaskKind.Video, "starts the push");
+        await process.SyncAsync();
+
+        string syncedKey = SettingsSyncPromptLibraryDocument.TemplateKey(synced.Id);
+        string pushedKey = SettingsSyncPromptLibraryDocument.TemplateKey(pushed.Id);
+        string savedKey = SettingsSyncPromptLibraryDocument.TemplateKey(saved!.Id);
+        Assert.Multiple(() =>
+        {
+            Assert.That(_world.CloudEntries().Select(pair => pair.Key), Is.EquivalentTo(new[] { syncedKey, pushedKey }));
+            Assert.That(process.Library.Templates, Is.EquivalentTo(new[] { pushed, saved }));
+            Assert.That(process.Outbox.Select(entry => (entry.Key, entry.Removed)),
+                Is.EquivalentTo(new[] { (savedKey, false), (syncedKey, true) }));
+        });
+
+        await process.SyncAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(_world.CloudEntries().Select(pair => pair.Key), Is.EquivalentTo(new[] { pushedKey, savedKey }));
+            Assert.That(process.Library.Templates, Is.EquivalentTo(new[] { pushed, saved }));
+            Assert.That(process.Outbox, Is.Empty);
+        });
+    }
+
     [Test]
     public async Task Unpinned_prompts_are_not_synced()
     {

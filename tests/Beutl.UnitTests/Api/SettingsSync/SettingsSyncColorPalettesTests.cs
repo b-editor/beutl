@@ -149,6 +149,45 @@ public sealed class SettingsSyncColorPalettesTests
         });
     }
 
+    // The cycle applies the list it pushed. A list changed during the push is in the outbox, so it stays as it is
+    // here, and the next cycle sends it.
+    [Test]
+    public async Task A_list_changed_while_a_push_is_in_flight_survives_the_apply()
+    {
+        SettingsSyncLibraryTestProcess process = _world.Launch(_world.NewHome(), "PC-1");
+        await process.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
+        bool edited = false;
+        _world.Server.BeforePut = (_, name) =>
+        {
+            if (name == ColorPalettes && !edited)
+            {
+                edited = true;
+                process.Palettes.AddPalette(PaletteScope.User, s_skin);
+            }
+
+            return Task.CompletedTask;
+        };
+
+        process.Palettes.AddPalette(PaletteScope.User, s_brand);
+        await process.SyncAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(_world.CloudPalettes(), Is.EqualTo(new[] { s_brand }));
+            Assert.That(process.UserPalettes, Is.EqualTo(new[] { s_brand, s_skin }));
+            Assert.That(process.Outbox.Select(entry => entry.Key), Is.EqualTo(new[] { SettingsSyncColorPalettesDocument.PalettesKey }));
+        });
+
+        await process.SyncAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(_world.CloudPalettes(), Is.EqualTo(new[] { s_brand, s_skin }));
+            Assert.That(process.UserPalettes, Is.EqualTo(new[] { s_brand, s_skin }));
+            Assert.That(process.Outbox, Is.Empty);
+        });
+    }
+
     [Test]
     public async Task Every_edit_of_the_users_palettes_is_recorded_and_a_projects_palettes_are_not_synced()
     {
