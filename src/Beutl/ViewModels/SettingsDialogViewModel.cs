@@ -1,6 +1,7 @@
 ﻿using System.Reactive.Subjects;
 using Beutl.Api;
 using Beutl.Api.Services;
+using Beutl.Api.Services.SettingsSync;
 using Beutl.Configuration;
 using Beutl.Editor.Components.AiWorkspaceTab.Services;
 using Beutl.Services;
@@ -37,7 +38,8 @@ public sealed class SettingsDialogViewModel : IDisposable
         var configuration = services.GetRequiredService<GlobalConfiguration>();
         ArgumentNullException.ThrowIfNull(aiPlanCoordinator);
         Terminal = new TerminalSettingsPageViewModel(configuration.TerminalConfig);
-        _account = new(() => new AccountSettingsPageViewModel(_notifications, clients, aiPlanCoordinator));
+        _account = new(() => new AccountSettingsPageViewModel(
+            _notifications, clients, aiPlanCoordinator, services.GetService<SettingsSyncService>()));
         _editor = new(() => new EditorSettingsPageViewModel(configuration));
         _preview = new(() => new PreviewSettingsPageViewModel(configuration.EditorConfig));
         _performance = new(() => new PerformanceSettingsPageViewModel(configuration));

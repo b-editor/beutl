@@ -7,6 +7,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:icons="using:FluentIcons.Avalonia.Fluent"
              xmlns:lang="using:Beutl.Language"
+             xmlns:local="using:Beutl.Pages.SettingsPages"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:ui="using:FluentAvalonia.UI.Controls"
              xmlns:vm="using:Beutl.ViewModels.SettingsPages"
@@ -141,6 +142,8 @@
                                TextWrapping="Wrap" />
                 </StackPanel>
             </StackPanel>
+
+            <local:SettingsSyncSection Margin="0,24,0,0" DataContext="{CompiledBinding SettingsSync}" />
         </StackPanel>
 
 

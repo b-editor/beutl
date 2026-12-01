@@ -1,0 +1,955 @@
+﻿using System.Net;
+using System.Reactive.Linq;
+using System.Runtime.InteropServices;
+using System.Text.Json.Nodes;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.NUnit;
+using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Styling;
+using Avalonia.VisualTree;
+using Beutl.Api.Services;
+using Beutl.Api.Services.SettingsSync;
+using Beutl.Configuration;
+using Beutl.Controls;
+using Beutl.Editor.Components.AiWorkspaceTab.Services;
+using Beutl.Language;
+using Beutl.Pages.SettingsPages;
+using Beutl.Testing.Headless;
+using Beutl.UnitTests.Api.SettingsSync;
+using Beutl.ViewModels.SettingsPages;
+using FluentAvalonia.UI.Controls;
+using Microsoft.Extensions.Time.Testing;
+using State = Beutl.ViewModels.SettingsPages.SettingsSyncSectionState;
+
+namespace Beutl.HeadlessUITests;
+
+// The "Settings sync" section of the Account settings page (#5088), over the real service and the in-memory server.
+// With BEUTL_HEADLESS_CAPTURE_DIR set, the page tests save each state as settings-sync/<name>.png.
+[TestFixture, NonParallelizable]
+public sealed class SettingsSyncSectionTests
+{
+    private const string Account = SettingsSyncTestEnvironment.Account;
+    private const string Settings = SettingsSyncSettingsDocument.DocumentName;
+    private const string Keymap = SettingsSyncKeymapDocument.DocumentName;
+    private const string Environments = SettingsSyncEnvironmentsDocument.DocumentName;
+
+    private readonly List<IDisposable> _disposables = [];
+    private FakeSettingsSyncServer _server = null!;
+    private FakeTimeProvider _time = null!;
+
+    [SetUp]
+    public void SetUp()
+    {
+        _server = new FakeSettingsSyncServer();
+        _time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero));
+    }
+
+    [TearDown]
+    public void TearDown()
+    {
+        for (int i = _disposables.Count - 1; i >= 0; i--)
+            _disposables[i].Dispose();
+
+        _disposables.Clear();
+    }
+
+    [AvaloniaTest]
+    public async Task Without_the_service_the_section_is_unavailable_and_does_nothing()
+    {
+        using var section = new SettingsSyncSectionViewModel(null, Observable.Return(true));
+
+        bool asks = await section.BeginTurnOnAsync();
+        await section.SyncNowAsync();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(asks, Is.False);
+            Assert.That(section.State.Value, Is.EqualTo(State.Unavailable));
+            Assert.That(section.StatusText.Value, Is.EqualTo(SettingsStrings.SettingsSync_Unavailable));
+            Assert.That(section.Categories, Is.Empty);
+            Assert.That(section.CanTurnOn.Value, Is.False);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Signed_out_the_section_says_what_a_sign_in_does()
+    {
+        SettingsSyncTestEnvironment environment = Launch("PC-1");
+        SettingsSyncSectionViewModel section = Section(environment);
+
+        environment.SignOut();
+        await WaitUntilAsync(() => section.State.Value == State.SignedOut);
+        string whileOff = section.StatusText.Value;
+
+        environment.SignIn();
+        await section.BeginTurnOnAsync();
+        await WaitUntilAsync(() => section.State.Value == State.On);
+        environment.SignOut();
+        await WaitUntilAsync(() => section.State.Value == State.SignedOut);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(whileOff, Is.EqualTo(SettingsStrings.SettingsSync_SignInRequired));
+            Assert.That(section.StatusText.Value, Is.EqualTo(SettingsStrings.SettingsSync_Status_SignedOut));
+            Assert.That(section.IsStatusCaution.Value, Is.False);
+            Assert.That(section.CanTurnOn.Value, Is.False);
+            Assert.That(section.Environments, Is.Empty);
+        }
+
+        environment.SignIn();
+        await WaitUntilAsync(() => section.State.Value == State.On);
+    }
+
+    [AvaloniaTest]
+    public async Task With_an_empty_cloud_turning_on_uploads_without_asking()
+    {
+        SettingsSyncTestEnvironment environment = Launch("PC-1");
+        environment.Configuration.EditorConfig.TimelineLayerSize.Value = TimelineLayerSize.Large;
+        SettingsSyncSectionViewModel section = Section(environment);
+        Assert.That(section.State.Value, Is.EqualTo(State.Off));
+        Assert.That(section.StatusText.Value, Is.EqualTo(SettingsStrings.SettingsSync_Description));
+
+        bool asks = await section.BeginTurnOnAsync();
+        await WaitUntilAsync(() => section.State.Value == State.On);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(asks, Is.False);
+            Assert.That(_server.Read(Account, Settings), Is.Not.Null);
+            Assert.That(_server.Read(Account, Keymap), Is.Not.Null);
+            Assert.That(CloudEnvironments().ContainsKey(environment.Id), Is.True);
+            Assert.That(section.Categories.Select(category => (category.Name, category.IsOn.Value)),
+                Is.EqualTo(new[] { (Settings, true), (Keymap, true) }));
+            Assert.That(section.Categories.Select(category => category.DisplayName),
+                Is.EqualTo(new[] { Strings.Settings, SettingsStrings.Keymap }));
+            Assert.That(section.StatusText.Value, Is.EqualTo(LastSynced(_time.GetUtcNow())));
+            Assert.That(section.IsStatusCaution.Value, Is.False);
+            Assert.That(section.Environments.Select(row => (row.Id, row.IsThisEnvironment, row.Name.Value)),
+                Is.EqualTo(new[] { (environment.Id, true, environment.Service.EnvironmentName) }));
+        }
+    }
+
+    // The key behavior: with data in the cloud nothing happens until the user chooses, and each choice keeps its side.
+    [AvaloniaTest]
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task With_data_in_the_cloud_turning_on_waits_for_the_choice_and_follows_it(bool useCloud)
+    {
+        SettingsSyncEnableChoice choice = useCloud ? SettingsSyncEnableChoice.UseCloud : SettingsSyncEnableChoice.ReplaceCloud;
+        SettingsSyncTestEnvironment first = Launch("PC-1");
+        first.Configuration.EditorConfig.TimelineLayerSize.Value = TimelineLayerSize.Large;
+        await first.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
+        SettingsSyncTestEnvironment second = Launch("PC-2");
+        second.Configuration.EditorConfig.TimelineLayerSize.Value = TimelineLayerSize.Medium;
+        SettingsSyncSectionViewModel section = Section(second);
+        int puts = _server.PutCount;
+
+        bool asks = await section.BeginTurnOnAsync();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(asks, Is.True);
+            Assert.That(section.State.Value, Is.EqualTo(State.Off));
+            Assert.That(_server.PutCount, Is.EqualTo(puts), "Nothing may be written before the choice.");
+            Assert.That(second.Configuration.EditorConfig.TimelineLayerSize.Value, Is.EqualTo(TimelineLayerSize.Medium));
+        }
+
+        await section.TurnOnAsync(choice);
+        await WaitUntilAsync(() => section.State.Value == State.On);
+        await first.Service.SyncNowAsync();
+
+        TimelineLayerSize expected = choice == SettingsSyncEnableChoice.UseCloud
+            ? TimelineLayerSize.Large
+            : TimelineLayerSize.Medium;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(second.Configuration.EditorConfig.TimelineLayerSize.Value, Is.EqualTo(expected));
+            Assert.That(first.Configuration.EditorConfig.TimelineLayerSize.Value, Is.EqualTo(expected));
+            Assert.That(section.Environments.Select(row => row.Id), Is.EqualTo(new[] { second.Id, first.Id }));
+        }
+    }
+
+    // Turning one category off and on again passes only that document. Turning every document on would settle the ones
+    // already on by the choice again and drop their pending edits.
+    [AvaloniaTest]
+    public async Task One_category_turns_off_and_on_without_touching_the_others()
+    {
+        SettingsSyncTestEnvironment environment = Launch("PC-1");
+        SettingsSyncSectionViewModel section = Section(environment);
+        await section.BeginTurnOnAsync();
+        await WaitUntilAsync(() => section.State.Value == State.On);
+        SettingsSyncCategoryViewModel settings = section.Categories.Single(category => category.Name == Settings);
+        SettingsSyncCategoryViewModel keymap = section.Categories.Single(category => category.Name == Keymap);
+
+        await section.TurnOffAsync(keymap);
+        await WaitUntilAsync(() => !keymap.IsOn.Value);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(environment.Status.EnabledDocuments, Is.EqualTo(new[] { Settings }));
+            Assert.That(settings.IsOn.Value, Is.True);
+            Assert.That(section.State.Value, Is.EqualTo(State.On));
+            Assert.That(_server.Read(Account, Keymap), Is.Not.Null, "Turning a category off deletes nothing.");
+        }
+
+        // An edit of the category that stays on waits in the outbox: the clock does not move, so nothing pushes it.
+        environment.Configuration.EditorConfig.SeekOnTimelineClick.Value = false;
+        Assert.That(environment.Outbox.Select(entry => entry.Key), Is.EqualTo(new[] { "Editor.SeekOnTimelineClick" }));
+        int requests = _server.Requests.Count;
+
+        bool asks = await section.BeginTurnOnAsync(keymap);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(asks, Is.True, "The cloud has the keymap, so the category asks.");
+            Assert.That(keymap.IsOn.Value, Is.False);
+        }
+
+        await section.TurnOnAsync(keymap, SettingsSyncEnableChoice.UseCloud);
+        await WaitUntilAsync(() => keymap.IsOn.Value);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(environment.Status.EnabledDocuments, Is.EquivalentTo(new[] { Settings, Keymap }));
+            Assert.That(environment.Outbox.Select(entry => entry.Key), Is.EqualTo(new[] { "Editor.SeekOnTimelineClick" }),
+                "The pending edit of the other category must stay.");
+            Assert.That(_server.Requests.Skip(requests), Has.None.EndsWith($" {Settings}"),
+                "The other category's document must not be read or written.");
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Sync_now_runs_a_cycle_and_the_status_line_follows()
+    {
+        SettingsSyncTestEnvironment environment = Launch("PC-1");
+        SettingsSyncSectionViewModel section = Section(environment);
+        await section.BeginTurnOnAsync();
+        await WaitUntilAsync(() => section.State.Value == State.On);
+        environment.Configuration.EditorConfig.SeekOnTimelineClick.Value = false;
+        _time.Advance(TimeSpan.FromMinutes(5));
+
+        await section.SyncNowAsync();
+        await WaitUntilAsync(() => section.StatusText.Value == LastSynced(_time.GetUtcNow()));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(environment.Outbox, Is.Empty);
+            Assert.That(
+                _server.Read(Account, Settings)!["values"]!["Editor.SeekOnTimelineClick"]!["default"]!.GetValue<bool>(),
+                Is.False);
+            Assert.That(section.IsBusy.Value, Is.False);
+        }
+    }
+
+    // A cycle's error shows in the status line until a cycle succeeds; a failed action shows there until the next action.
+    [AvaloniaTest]
+    public async Task Offline_shows_in_the_status_line()
+    {
+        SettingsSyncTestEnvironment environment = Launch("PC-1");
+        SettingsSyncSectionViewModel section = Section(environment);
+        _server.Offline = true;
+
+        bool asks = await section.BeginTurnOnAsync();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(asks, Is.False);
+            Assert.That(section.State.Value, Is.EqualTo(State.Off));
+            Assert.That(section.StatusText.Value, Is.EqualTo(SettingsStrings.SettingsSync_Action_Offline));
+            Assert.That(section.IsStatusCaution.Value, Is.True);
+            Assert.That(section.IsBusy.Value, Is.False);
+        }
+
+        _server.Offline = false;
+        await section.BeginTurnOnAsync();
+        await WaitUntilAsync(() => section.State.Value == State.On);
+        Assert.That(section.IsStatusCaution.Value, Is.False);
+
+        _server.Offline = true;
+        await section.SyncNowAsync();
+        await WaitUntilAsync(() => section.IsStatusCaution.Value);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(section.State.Value, Is.EqualTo(State.On));
+            Assert.That(section.StatusText.Value, Is.EqualTo(SettingsStrings.SettingsSync_Status_Offline));
+        }
+
+        _server.Offline = false;
+        _time.Advance(TimeSpan.FromMinutes(1));
+        await section.SyncNowAsync();
+        await WaitUntilAsync(() => !section.IsStatusCaution.Value);
+        Assert.That(section.StatusText.Value, Is.EqualTo(LastSynced(_time.GetUtcNow())));
+    }
+
+    [AvaloniaTest]
+    public async Task A_category_too_large_to_sync_is_named_and_turned_off()
+    {
+        SettingsSyncTestEnvironment environment = Launch("PC-1");
+        SettingsSyncSectionViewModel section = Section(environment);
+        await section.BeginTurnOnAsync();
+        await WaitUntilAsync(() => section.State.Value == State.On);
+        _server.MaxContentBytes = 64;
+        environment.Configuration.EditorConfig.SeekOnTimelineClick.Value = false;
+
+        await section.SyncNowAsync();
+        await WaitUntilAsync(() => section.IsStatusCaution.Value);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(section.StatusText.Value,
+                Is.EqualTo(string.Format(SettingsStrings.SettingsSync_Status_TooLarge, Strings.Settings)));
+            Assert.That(section.State.Value, Is.EqualTo(State.On));
+            Assert.That(section.Categories.Select(category => (category.Name, category.IsOn.Value)),
+                Is.EqualTo(new[] { (Settings, false), (Keymap, true) }));
+        }
+    }
+
+    // After a stop, "Turn on sync" is the same choice again, for the categories that were on.
+    [AvaloniaTest]
+    public async Task Deleted_cloud_data_stops_sync_which_turns_on_again_for_the_same_categories()
+    {
+        SettingsSyncTestEnvironment environment = Launch("PC-1");
+        SettingsSyncSectionViewModel section = Section(environment);
+        await section.BeginTurnOnAsync();
+        await WaitUntilAsync(() => section.State.Value == State.On);
+        await section.TurnOffAsync(section.Categories.Single(category => category.Name == Keymap));
+        _server.DeleteAll(Account);
+
+        await section.SyncNowAsync();
+        await WaitUntilAsync(() => section.State.Value == State.Stopped);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(section.StatusText.Value, Is.EqualTo(SettingsStrings.SettingsSync_Status_CloudDataDeleted));
+            Assert.That(section.IsStatusCaution.Value, Is.True);
+            Assert.That(section.CanTurnOn.Value, Is.True);
+            Assert.That(section.CanTurnOff.Value, Is.True);
+            Assert.That(section.Environments, Is.Empty);
+        }
+
+        bool asks = await section.BeginTurnOnAsync();
+        await WaitUntilAsync(() => section.State.Value == State.On);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(asks, Is.False, "The cloud is empty again.");
+            Assert.That(environment.Status.EnabledDocuments, Is.EqualTo(new[] { Settings }));
+            Assert.That(_server.Read(Account, Settings), Is.Not.Null);
+            Assert.That(_server.Read(Account, Keymap), Is.Null, "The category that was off stays off.");
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Environments_list_this_one_first_and_rename_and_remove_reach_the_cloud()
+    {
+        SettingsSyncTestEnvironment first = Launch("PC-1");
+        first.Configuration.EditorConfig.FrameCacheMaxSize.Value = 1234;
+        await first.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
+        SettingsSyncSectionViewModel firstSection = Section(first);
+        _time.Advance(TimeSpan.FromHours(2));
+        SettingsSyncTestEnvironment second = Launch("MacBook", OSPlatform.OSX);
+        await second.Service.EnableAsync(SettingsSyncEnableChoice.UseCloud);
+        SettingsSyncSectionViewModel section = Section(second);
+
+        SettingsSyncEnvironmentViewModel own = section.Environments[0];
+        SettingsSyncEnvironmentViewModel other = section.Environments[1];
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(section.Environments, Has.Count.EqualTo(2));
+            Assert.That((own.Id, own.IsThisEnvironment, own.ShowRename.Value, own.ShowRemove.Value),
+                Is.EqualTo((second.Id, true, true, false)));
+            Assert.That((other.Id, other.IsThisEnvironment, other.ShowRename.Value, other.ShowRemove.Value),
+                Is.EqualTo((first.Id, false, false, true)));
+            Assert.That(own.Details.Value, Is.EqualTo($"macOS · {LastSynced(_time.GetUtcNow())}"));
+            Assert.That(other.Details.Value, Is.EqualTo($"Windows · {LastSynced(_time.GetUtcNow() - TimeSpan.FromHours(2))}"));
+        }
+
+        // Only this environment can be renamed, and a name the service would refuse is answered in the row.
+        section.BeginRename(other);
+        Assert.That(other.IsRenaming.Value, Is.False);
+        section.BeginRename(own);
+        own.EditingName.Value = "   ";
+        await section.CommitRenameAsync(own);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(own.IsRenaming.Value, Is.True);
+            Assert.That(own.RenameError.Value, Is.EqualTo(SettingsStrings.SettingsSync_EnvironmentNameInvalid));
+            Assert.That(second.Service.EnvironmentName, Is.EqualTo("MacBook"));
+        }
+
+        own.EditingName.Value = "  Studio  ";
+        await section.CommitRenameAsync(own);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(own.IsRenaming.Value, Is.False);
+            Assert.That(own.Name.Value, Is.EqualTo("Studio"));
+            Assert.That(second.Service.EnvironmentName, Is.EqualTo("Studio"));
+            Assert.That(CloudEnvironments()[second.Id]!["name"]!.GetValue<string>(), Is.EqualTo("Studio"));
+        }
+
+        // Only another environment can be removed, and only after the confirmation.
+        section.RequestRemove(own);
+        Assert.That(own.IsConfirmingRemoval.Value, Is.False);
+        await section.RemoveAsync(other);
+        Assert.That(CloudEnvironments().ContainsKey(first.Id), Is.True, "Removing needs the confirmation first.");
+        section.RequestRemove(other);
+        Assert.That(other.IsConfirmingRemoval.Value, Is.True);
+        section.CancelRowAction(other);
+        Assert.That(other.IsNormal.Value, Is.True);
+
+        section.RequestRemove(other);
+        await section.RemoveAsync(other);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(CloudEnvironments().ContainsKey(first.Id), Is.False);
+            Assert.That(
+                _server.Read(Account, Settings)!["values"]!["Editor.FrameCacheMaxSize"]!["environments"]!.AsObject()
+                    .ContainsKey(first.Id),
+                Is.False, "The removed environment's own values go with it.");
+            Assert.That(section.Environments.Select(row => row.Id), Is.EqualTo(new[] { second.Id }));
+        }
+
+        // The removed environment stops at its next sync and asks to be turned on again.
+        await firstSection.SyncNowAsync();
+        await WaitUntilAsync(() => firstSection.State.Value == State.Stopped);
+        Assert.That(firstSection.StatusText.Value, Is.EqualTo(SettingsStrings.SettingsSync_Status_EnvironmentRemoved));
+        Assert.That(await firstSection.BeginTurnOnAsync(), Is.True, "The cloud still has data, so it asks.");
+    }
+
+    [AvaloniaTest]
+    public async Task Turning_off_keeps_the_cloud_and_deleting_needs_a_confirmation()
+    {
+        SettingsSyncTestEnvironment environment = Launch("PC-1");
+        SettingsSyncSectionViewModel section = Section(environment);
+        await section.BeginTurnOnAsync();
+        await WaitUntilAsync(() => section.State.Value == State.On);
+
+        await section.DeleteCloudDataAsync();
+        Assert.That(_server.Read(Account, Settings), Is.Not.Null, "Deleting needs the confirmation first.");
+        section.RequestDeleteCloudData();
+        Assert.That(section.IsConfirmingDelete.Value, Is.True);
+        section.CancelDeleteCloudData();
+        Assert.That(section.IsConfirmingDelete.Value, Is.False);
+
+        await section.TurnOffAsync();
+        await WaitUntilAsync(() => section.State.Value == State.Off);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(_server.Read(Account, Settings), Is.Not.Null);
+            Assert.That(section.Environments, Is.Empty);
+            Assert.That(section.Categories.Select(category => category.IsOn.Value), Is.All.False);
+        }
+
+        await section.TurnOnAsync(SettingsSyncEnableChoice.UseCloud);
+        await WaitUntilAsync(() => section.State.Value == State.On);
+        section.RequestDeleteCloudData();
+        await section.DeleteCloudDataAsync();
+        await WaitUntilAsync(() => section.State.Value == State.Off);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(_server.Read(Account, Settings), Is.Null);
+            Assert.That(_server.Read(Account, Environments), Is.Null);
+            Assert.That(section.IsConfirmingDelete.Value, Is.False);
+        }
+    }
+
+    [Test]
+    public void Categories_have_localized_names_and_any_other_document_shows_its_own()
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(SettingsSyncSectionViewModel.CategoryName("settings"), Is.EqualTo(Strings.Settings));
+            Assert.That(SettingsSyncSectionViewModel.CategoryName("keymap"), Is.EqualTo(SettingsStrings.Keymap));
+            Assert.That(SettingsSyncSectionViewModel.CategoryName("prompt-library"),
+                Is.EqualTo(NodeGraphStrings.Generative_PromptLibrary));
+            Assert.That(SettingsSyncSectionViewModel.CategoryName("color-palettes"), Is.EqualTo(SettingsStrings.ColorPalette));
+            Assert.That(SettingsSyncSectionViewModel.CategoryName("something-new"), Is.EqualTo("something-new"));
+        }
+    }
+
+    [Test]
+    public void The_status_line_says_why_sync_is_not_running()
+    {
+        var synced = new DateTimeOffset(2026, 12, 1, 3, 4, 0, TimeSpan.Zero);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Describe(new(SettingsSyncStatusKind.Idle, synced)), Is.EqualTo((LastSynced(synced), false)));
+            Assert.That(Describe(new(SettingsSyncStatusKind.Idle)), Is.EqualTo((SettingsStrings.SettingsSync_NeverSynced, false)));
+            Assert.That(Describe(new(SettingsSyncStatusKind.Syncing, synced)),
+                Is.EqualTo((SettingsStrings.SettingsSync_Status_Syncing, false)));
+            Assert.That(Describe(new(SettingsSyncStatusKind.Error, synced, SettingsSyncErrorKind.Offline)),
+                Is.EqualTo((SettingsStrings.SettingsSync_Status_Offline, true)));
+            Assert.That(Describe(new(SettingsSyncStatusKind.Error, synced, SettingsSyncErrorKind.TooLarge, "color-palettes")),
+                Is.EqualTo((string.Format(SettingsStrings.SettingsSync_Status_TooLarge, SettingsStrings.ColorPalette), true)));
+            Assert.That(
+                Describe(new(SettingsSyncStatusKind.Error, synced, SettingsSyncErrorKind.DocumentLimitReached, "prompt-library")),
+                Is.EqualTo((
+                    string.Format(SettingsStrings.SettingsSync_Status_DocumentLimit, NodeGraphStrings.Generative_PromptLibrary),
+                    true)));
+            Assert.That(Describe(new(SettingsSyncStatusKind.Error, synced, SettingsSyncErrorKind.UnsupportedSchema, "settings")),
+                Is.EqualTo((SettingsStrings.SettingsSync_Status_UnsupportedSchema, true)));
+            Assert.That(Describe(new(SettingsSyncStatusKind.Error, synced, SettingsSyncErrorKind.Conflict, "settings")),
+                Is.EqualTo((SettingsStrings.SettingsSync_Status_Failed, true)));
+            Assert.That(Describe(new(SettingsSyncStatusKind.Error, synced, SettingsSyncErrorKind.ServerError)),
+                Is.EqualTo((SettingsStrings.SettingsSync_Status_Failed, true)));
+            Assert.That(
+                Describe(new(SettingsSyncStatusKind.Stopped, synced, StopReason: SettingsSyncStopReason.CloudDataDeleted)),
+                Is.EqualTo((SettingsStrings.SettingsSync_Status_CloudDataDeleted, true)));
+            Assert.That(
+                Describe(new(SettingsSyncStatusKind.Stopped, synced, StopReason: SettingsSyncStopReason.EnvironmentRemoved)),
+                Is.EqualTo((SettingsStrings.SettingsSync_Status_EnvironmentRemoved, true)));
+        }
+
+        static (string, bool) Describe(SettingsSyncStatus status) => SettingsSyncSectionViewModel.Describe(status);
+    }
+
+    [AvaloniaTest]
+    public async Task Page_signed_out_says_that_sync_needs_a_sign_in()
+    {
+        SettingsSyncTestEnvironment environment = Launch("PC-1");
+        environment.SignOut();
+        await using PageHost host = await ShowPageAsync(environment, signedIn: false, height: 560);
+
+        TextBlock note = host.Page.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "SettingsSyncNote");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(host.Page.GetVisualDescendants().OfType<SettingsSyncSection>(), Is.Empty);
+            Assert.That(note.IsEffectivelyVisible, Is.True);
+            Assert.That(note.Text, Is.EqualTo(SettingsStrings.SettingsSync_SignInRequired));
+        }
+
+        await CaptureAsync(host, "signed-out");
+
+        // Sync that is on waits for the account, and the same line says so.
+        environment.SignIn();
+        await environment.Service.EnableAsync(SettingsSyncEnableChoice.UseCloud);
+        environment.SignOut();
+        await WaitUntilAsync(() => note.Text == SettingsStrings.SettingsSync_Status_SignedOut);
+        await CaptureAsync(host, "signed-out-sync-paused");
+    }
+
+    [AvaloniaTest]
+    public async Task Page_without_the_service_says_that_sync_is_unavailable()
+    {
+        await using PageHost host = await ShowPageAsync(null, height: 560);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(host.StatusLine.Text, Is.EqualTo(SettingsStrings.SettingsSync_Unavailable));
+            Assert.That(host.Named("TurnOnButton").IsEffectivelyVisible, Is.False);
+            Assert.That(host.Named("SyncNowButton").IsEffectivelyVisible, Is.False);
+            Assert.That(host.Named("MoreButton").IsEffectivelyVisible, Is.False);
+            Assert.That(host.Item.IsExpanded, Is.False);
+        }
+
+        await CaptureAsync(host, "unavailable");
+    }
+
+    // One click: the cloud is empty, so there is nothing to choose.
+    [AvaloniaTest]
+    public async Task Page_off_with_an_empty_cloud_turns_on_with_one_click()
+    {
+        SettingsSyncTestEnvironment environment = Launch("PC-1");
+        await using PageHost host = await ShowPageAsync(environment, height: 620);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(host.StatusLine.Text, Is.EqualTo(SettingsStrings.SettingsSync_Description));
+            Assert.That(host.Named("TurnOnButton").IsEffectivelyVisible, Is.True);
+            Assert.That(host.Named("MoreButton").IsEffectivelyVisible, Is.False);
+            Assert.That(host.Item.IsExpanded, Is.False);
+        }
+
+        await CaptureAsync(host, "off-empty-cloud");
+
+        Click(host, host.Named("TurnOnButton"));
+        await WaitUntilAsync(() => host.Sync.State.Value == State.On);
+        HeadlessTestHelpers.Render(3);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Menus(host), Is.Empty);
+            Assert.That(_server.Read(Account, Settings), Is.Not.Null);
+            Assert.That(host.Item.IsExpanded, Is.True);
+            Assert.That(host.Named("SyncNowButton").IsEffectivelyVisible, Is.True);
+            Assert.That(host.Named("TurnOnButton").IsEffectivelyVisible, Is.False);
+        }
+    }
+
+    // Two clicks and no dialog: the button opens the menu, and the choice turns sync on.
+    [AvaloniaTest]
+    public async Task Page_off_with_cloud_data_chooses_in_a_menu_at_the_button()
+    {
+        SettingsSyncTestEnvironment first = Launch("PC-1");
+        first.Configuration.EditorConfig.TimelineLayerSize.Value = TimelineLayerSize.Large;
+        await first.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
+        SettingsSyncTestEnvironment second = Launch("PC-2");
+        await using PageHost host = await ShowPageAsync(second, height: 620);
+
+        Click(host, host.Named("TurnOnButton"));
+        await WaitUntilAsync(() => Menus(host).Length == 1);
+        HeadlessTestHelpers.Render(3);
+
+        FAMenuFlyoutItem[] items = MenuItems(host);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(items.Select(item => item.Text), Is.EqualTo(new[]
+            {
+                SettingsStrings.SettingsSync_UseCloud,
+                SettingsStrings.SettingsSync_ReplaceCloud,
+                SettingsStrings.SettingsSync_ChoiceNote,
+            }));
+            Assert.That(items.Select(item => item.IsEnabled), Is.EqualTo(new[] { true, true, false }));
+            Assert.That(host.Sync.State.Value, Is.EqualTo(State.Off));
+        }
+
+        await CaptureAsync(host, "off-cloud-data-menu");
+
+        Click(host, items[0]);
+        await WaitUntilAsync(() => host.Sync.State.Value == State.On);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(second.Configuration.EditorConfig.TimelineLayerSize.Value, Is.EqualTo(TimelineLayerSize.Large));
+            Assert.That(host.Sync.Environments, Has.Count.EqualTo(2));
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Page_on_shows_the_categories_and_a_dismissed_choice_leaves_the_box_unchecked()
+    {
+        SettingsSyncTestEnvironment first = Launch("PC-1");
+        await first.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
+        _time.Advance(TimeSpan.FromHours(3));
+        SettingsSyncTestEnvironment second = Launch("MacBook", OSPlatform.OSX);
+        await second.Service.EnableAsync(SettingsSyncEnableChoice.UseCloud);
+        await using PageHost host = await ShowPageAsync(second);
+
+        CheckBox[] boxes = host.Section.GetVisualDescendants().OfType<CheckBox>().ToArray();
+        CheckBox keymap = boxes[1];
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(host.StatusLine.Text, Is.EqualTo(LastSynced(_time.GetUtcNow())));
+            AssertStatusColor(host, "TextFillColorSecondaryBrush");
+            Assert.That(host.Item.IsExpanded, Is.True);
+            Assert.That(boxes.Select(box => (box.Content, box.IsChecked)),
+                Is.EqualTo(new (object?, bool?)[] { (Strings.Settings, true), (SettingsStrings.Keymap, true) }));
+            Assert.That(host.Sync.Environments.Select(row => row.Name.Value), Is.EqualTo(new[] { "MacBook", "PC-1" }));
+        }
+
+        await CaptureAsync(host, "on-idle-two-environments");
+
+        // Off is one click.
+        Click(host, keymap);
+        await WaitUntilAsync(() => keymap.IsChecked == false);
+        Assert.That(second.Status.EnabledDocuments, Is.EqualTo(new[] { Settings }));
+
+        // On asks, because the cloud has the keymap. Until the choice the box stays unchecked, also when the menu is
+        // dismissed.
+        Click(host, keymap, offset: 3);
+        await WaitUntilAsync(() => Menus(host).Length == 1);
+        HeadlessTestHelpers.Render(3);
+        Assert.That(keymap.IsChecked, Is.False);
+        await CaptureAsync(host, "on-category-menu");
+
+        host.Window.MouseDown(new Point(6, 6), MouseButton.Left);
+        host.Window.MouseUp(new Point(6, 6), MouseButton.Left);
+        await WaitUntilAsync(() =>
+        {
+            HeadlessTestHelpers.Render();
+            return Menus(host).Length == 0;
+        });
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(keymap.IsChecked, Is.False);
+            Assert.That(second.Status.EnabledDocuments, Is.EqualTo(new[] { Settings }));
+        }
+
+        Click(host, keymap, offset: -3);
+        await WaitUntilAsync(() => Menus(host).Length == 1);
+        HeadlessTestHelpers.Render(3);
+        Click(host, MenuItems(host)[1]);
+        await WaitUntilAsync(() => keymap.IsChecked == true);
+        Assert.That(second.Status.EnabledDocuments, Is.EquivalentTo(new[] { Settings, Keymap }));
+    }
+
+    [AvaloniaTest]
+    public async Task Page_renames_this_environment_inline_and_removes_another_after_a_confirmation()
+    {
+        SettingsSyncTestEnvironment first = Launch("PC-1");
+        await first.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
+        SettingsSyncTestEnvironment second = Launch("MacBook", OSPlatform.OSX);
+        await second.Service.EnableAsync(SettingsSyncEnableChoice.UseCloud);
+        await using PageHost host = await ShowPageAsync(second);
+
+        // Rename: one click, type, Enter.
+        Click(host, host.RowButton("RenameEnvironmentButton"));
+        TextBox box = host.Section.GetVisualDescendants().OfType<TextBox>().Single(text => text.IsEffectivelyVisible);
+        await WaitUntilAsync(() => box.IsFocused);
+        Assert.That(box.Text, Is.EqualTo("MacBook"));
+        box.Text = "Studio";
+        HeadlessTestHelpers.Render(3);
+        await CaptureAsync(host, "on-rename");
+        host.Window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+        host.Window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+        await WaitUntilAsync(() => CloudEnvironments()[second.Id]!["name"]!.GetValue<string>() == "Studio");
+        HeadlessTestHelpers.Render(3);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(second.Service.EnvironmentName, Is.EqualTo("Studio"));
+            Assert.That(host.Section.GetVisualDescendants().OfType<TextBox>().Where(text => text.IsEffectivelyVisible), Is.Empty);
+        }
+
+        // The row is laid out for the new name, as a page opened now lays it out: the mark follows the name, and does
+        // not stay where the previous name ended.
+        await using (PageHost opened = await ShowPageAsync(second))
+        {
+            Assert.That(MarkLeft(host), Is.EqualTo(MarkLeft(opened)).Within(0.5));
+        }
+
+        // Remove: two clicks, the second on the confirmation in the row.
+        Click(host, host.RowButton("RemoveEnvironmentButton"));
+        HeadlessTestHelpers.Render(3);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(host.Sync.Environments[1].IsConfirmingRemoval.Value, Is.True);
+            Assert.That(
+                host.Section.GetVisualDescendants().OfType<TextBlock>()
+                    .Where(text => text.IsEffectivelyVisible).Select(text => text.Text),
+                Does.Contain(SettingsStrings.SettingsSync_RemoveEnvironment_Confirm));
+            Assert.That(CloudEnvironments().ContainsKey(first.Id), Is.True);
+        }
+
+        await CaptureAsync(host, "on-remove-confirmation");
+        Click(host, host.RowButton("ConfirmRemoveEnvironmentButton"));
+        await WaitUntilAsync(() => host.Sync.Environments.Count == 1);
+        Assert.That(CloudEnvironments().ContainsKey(first.Id), Is.False);
+    }
+
+    // Three clicks: the menu, the item and the confirmation in the section.
+    [AvaloniaTest]
+    public async Task Page_deletes_the_cloud_data_after_an_inline_confirmation()
+    {
+        SettingsSyncTestEnvironment environment = Launch("PC-1");
+        await environment.Service.EnableAsync(SettingsSyncEnableChoice.UseCloud);
+        await using PageHost host = await ShowPageAsync(environment);
+
+        Click(host, host.Named("MoreButton"));
+        await WaitUntilAsync(() => Menus(host).Length == 1);
+        HeadlessTestHelpers.Render(3);
+        FAMenuFlyoutItem[] items = MenuItems(host);
+        Assert.That(items.Select(item => item.Text),
+            Is.EqualTo(new[] { SettingsStrings.SettingsSync_TurnOff, SettingsStrings.SettingsSync_DeleteCloudData }));
+        await CaptureAsync(host, "on-more-menu");
+
+        Click(host, items[1]);
+        await WaitUntilAsync(() => host.Sync.IsConfirmingDelete.Value);
+        HeadlessTestHelpers.Render(3);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(host.Named("ConfirmDeleteButton").IsEffectivelyVisible, Is.True);
+            Assert.That(_server.Read(Account, Settings), Is.Not.Null);
+        }
+
+        await CaptureAsync(host, "on-delete-confirmation");
+
+        Click(host, host.Named("ConfirmDeleteButton"));
+        await WaitUntilAsync(() => host.Sync.State.Value == State.Off);
+        Assert.That(_server.Read(Account, Settings), Is.Null);
+    }
+
+    [AvaloniaTest]
+    public async Task Page_turns_sync_off_from_the_menu_and_keeps_the_cloud()
+    {
+        SettingsSyncTestEnvironment environment = Launch("PC-1");
+        await environment.Service.EnableAsync(SettingsSyncEnableChoice.UseCloud);
+        await using PageHost host = await ShowPageAsync(environment);
+
+        Click(host, host.Named("MoreButton"));
+        await WaitUntilAsync(() => Menus(host).Length == 1);
+        HeadlessTestHelpers.Render(3);
+        Click(host, MenuItems(host)[0]);
+        await WaitUntilAsync(() => host.Sync.State.Value == State.Off);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(_server.Read(Account, Settings), Is.Not.Null);
+            Assert.That(host.Item.IsExpanded, Is.False);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Page_shows_errors_in_the_status_line()
+    {
+        SettingsSyncTestEnvironment environment = Launch("PC-1");
+        await environment.Service.EnableAsync(SettingsSyncEnableChoice.UseCloud);
+        await using PageHost host = await ShowPageAsync(environment);
+
+        _server.Offline = true;
+        Click(host, host.Named("SyncNowButton"));
+        await WaitUntilAsync(() => host.StatusLine.Text == SettingsStrings.SettingsSync_Status_Offline);
+        AssertStatusColor(host, "SystemFillColorCautionBrush");
+        await CaptureAsync(host, "on-error-offline");
+
+        _server.Offline = false;
+        _server.MaxContentBytes = 64;
+        environment.Configuration.EditorConfig.SeekOnTimelineClick.Value = false;
+        Click(host, host.Named("SyncNowButton"), offset: 3);
+        string tooLarge = string.Format(SettingsStrings.SettingsSync_Status_TooLarge, Strings.Settings);
+        await WaitUntilAsync(() => host.StatusLine.Text == tooLarge);
+        HeadlessTestHelpers.Render(3);
+        Assert.That(host.Section.GetVisualDescendants().OfType<CheckBox>().Select(box => box.IsChecked),
+            Is.EqualTo(new bool?[] { false, true }));
+        await CaptureAsync(host, "on-error-too-large");
+    }
+
+    [AvaloniaTest]
+    public async Task Page_stopped_asks_to_turn_sync_on_again()
+    {
+        SettingsSyncTestEnvironment environment = Launch("PC-1");
+        await environment.Service.EnableAsync(SettingsSyncEnableChoice.UseCloud);
+        await using PageHost host = await ShowPageAsync(environment);
+        _server.DeleteAll(Account);
+
+        Click(host, host.Named("SyncNowButton"));
+        await WaitUntilAsync(() => host.Sync.State.Value == State.Stopped);
+        HeadlessTestHelpers.Render(3);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(host.StatusLine.Text, Is.EqualTo(SettingsStrings.SettingsSync_Status_CloudDataDeleted));
+            AssertStatusColor(host, "SystemFillColorCautionBrush");
+            Assert.That(host.Named("TurnOnButton").IsEffectivelyVisible, Is.True);
+            Assert.That(host.Named("SyncNowButton").IsEffectivelyVisible, Is.False);
+            Assert.That(host.Named("MoreButton").IsEffectivelyVisible, Is.True);
+            Assert.That(host.Section.GetVisualDescendants().OfType<CheckBox>().Where(box => box.IsEffectivelyVisible), Is.Empty);
+        }
+
+        await CaptureAsync(host, "stopped");
+
+        Click(host, host.Named("TurnOnButton"));
+        await WaitUntilAsync(() => host.Sync.State.Value == State.On);
+        Assert.That(_server.Read(Account, Settings), Is.Not.Null);
+    }
+
+    private SettingsSyncTestEnvironment Launch(string machineName, OSPlatform? platform = null)
+    {
+        var environment = new SettingsSyncTestEnvironment(_server, _time, machineName, platform);
+        _disposables.Add(environment);
+        return environment;
+    }
+
+    private SettingsSyncSectionViewModel Section(SettingsSyncTestEnvironment environment)
+    {
+        SettingsSyncSectionViewModel section = environment.CreateSection();
+        _disposables.Add(section);
+        return section;
+    }
+
+    private JsonObject CloudEnvironments() => _server.Read(Account, Environments)!["environments"]!.AsObject();
+
+    private static string LastSynced(DateTimeOffset time)
+        => string.Format(SettingsStrings.SettingsSync_LastSynced, SettingsSyncSectionViewModel.FormatTime(time));
+
+    private static Task WaitUntilAsync(Func<bool> condition)
+        => HeadlessTestHelpers.WaitUntilAsync(condition, TimeSpan.FromSeconds(10));
+
+    private static FAMenuFlyoutPresenter[] Menus(PageHost host)
+        => [.. host.Window.GetVisualDescendants().OfType<FAMenuFlyoutPresenter>()];
+
+    private static FAMenuFlyoutItem[] MenuItems(PageHost host)
+        => [.. Menus(host).Single().GetVisualDescendants().OfType<FAMenuFlyoutItem>().Where(item => item.IsVisible)];
+
+    // A real click, once the window answers hit tests there. Repeated clicks on one control move a little: two presses
+    // at one point in quick succession count as a double click.
+    private static void Click(PageHost host, Control control, double offset = 0)
+    {
+        Point local = new(control.Bounds.Width / 2 + offset, control.Bounds.Height / 2);
+        Point point = control.TranslatePoint(local, host.Window)!.Value;
+        TimelineTestHost.WaitForHitTest(host.Window, control, point);
+        HeadlessTestHelpers.Click(control, local);
+    }
+
+    // Where the "This environment" mark of the first row starts, in the window.
+    private static double MarkLeft(PageHost host)
+        => host.Section.GetVisualDescendants().OfType<TextBlock>()
+            .Single(text => text.IsEffectivelyVisible && text.Text == SettingsStrings.SettingsSync_ThisEnvironment)
+            .TranslatePoint(default, host.Window)!.Value.X;
+
+    // The status line is small and gray, or in the caution color. It is a TextBlock subclass, which a selector on
+    // TextBlock alone does not reach.
+    private static void AssertStatusColor(PageHost host, string resource)
+    {
+        Assert.That(host.Window.TryFindResource(resource, host.Window.ActualThemeVariant, out object? brush), Is.True, resource);
+        Assert.That((host.StatusLine.Foreground as ISolidColorBrush)?.Color, Is.EqualTo(((ISolidColorBrush)brush!).Color), resource);
+        Assert.That(host.StatusLine.FontSize, Is.EqualTo(12));
+    }
+
+    // Fades follow real time, so a capture waits for them.
+    private static async Task CaptureAsync(PageHost host, string name)
+    {
+        if (!HeadlessCapture.IsRequested)
+            return;
+
+        await Task.Delay(400);
+        HeadlessTestHelpers.Render(3);
+        HeadlessCapture.SaveIfRequested(host.Window, "settings-sync", name);
+    }
+
+    // The Account settings page over stubbed API clients, signed in unless told otherwise, with the environment's service.
+    private static async Task<PageHost> ShowPageAsync(
+        SettingsSyncTestEnvironment? environment, bool signedIn = true, int height = 900)
+    {
+        var api = new AiTestSupport.ApiScope(
+            new AiTestSupport.StubHandler(_ => AiTestSupport.JsonResponse(HttpStatusCode.OK, AiTestSupport.EntitlementsJson())),
+            signedIn);
+        var coordinator = new AiPlanCoordinator(
+            api.Clients.GetResource<IAiEntitlementService>(), new ViewConfig(), _ => { }, () => "en");
+        var viewModel = new AccountSettingsPageViewModel(TestShell.Notifications, api.Clients, coordinator, environment?.Service);
+        var page = new AccountSettingsPage { DataContext = viewModel };
+        var window = new Window
+        {
+            Width = 820,
+            Height = height,
+            Content = page,
+            RequestedThemeVariant = ThemeVariant.Light,
+        };
+        var host = new PageHost(api, viewModel, page, window);
+        window.Show();
+        await WaitUntilAsync(() => !viewModel.IsAiPlanLoading.Value);
+        HeadlessTestHelpers.Render(3);
+        return host;
+    }
+
+    private sealed class PageHost(
+        AiTestSupport.ApiScope api, AccountSettingsPageViewModel viewModel, AccountSettingsPage page, Window window)
+        : IAsyncDisposable
+    {
+        public AccountSettingsPage Page { get; } = page;
+
+        public Window Window { get; } = window;
+
+        public SettingsSyncSectionViewModel Sync => viewModel.SettingsSync;
+
+        public SettingsSyncSection Section => Page.GetVisualDescendants().OfType<SettingsSyncSection>().Single();
+
+        // The section's own item, which holds the status line and the buttons and unfolds the details.
+        public OptionsDisplayItem Item => Section.FindControl<OptionsDisplayItem>("Item")!;
+
+        public TextBlock StatusLine => Section.FindControl<TextBlock>("StatusLine")!;
+
+        public Button Named(string name) => Section.FindControl<Button>(name)!;
+
+        // A button of an environment's row, which is in a template: the one showing.
+        public Button RowButton(string name)
+            => Section.GetVisualDescendants().OfType<Button>().Single(button => button.Name == name && button.IsEffectivelyVisible);
+
+        public async ValueTask DisposeAsync()
+        {
+            Window.Close();
+            HeadlessTestHelpers.Settle();
+            viewModel.Dispose();
+            await api.DisposeAsync();
+        }
+    }
+}
