@@ -63,8 +63,7 @@ public partial class PlayerViewModel
             QueueRender();
     }
 
-    // Ref.Clone retains the same pixels. The editor will paint into its bitmap, so retain a pixel
-    // copy for the clean output. Playback shares its ref unless a 3D gizmo requires a separate image.
+    // A pixel copy, for a frame the onion skin is painted into next; other frames share their ref.
     private Ref<Bitmap>? CopyCleanFrame(SceneRenderer renderer, Bitmap bitmap)
         => _cleanPreviewEnabled
             ? Ref<Bitmap>.Create(renderer.SnapshotWithoutGizmos() ?? bitmap.Clone())

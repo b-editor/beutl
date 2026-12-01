@@ -119,7 +119,7 @@ internal sealed partial class LinuxBrowserDownloadHandler : IDisposable
         }
         catch
         {
-            // Exceptions must not escape a native hook. WebKit then uses the response, as before.
+            // Exceptions must not escape a native hook. WebKit then uses the response.
         }
         return 1; // Keep the hook installed.
     }
@@ -142,7 +142,7 @@ internal sealed partial class LinuxBrowserDownloadHandler : IDisposable
         }
         catch
         {
-            // Exceptions must not escape a native hook. The page then opens nothing, as before.
+            // Exceptions must not escape a native hook. The page then opens nothing.
         }
         return 1; // Keep the hook installed.
     }

@@ -14,10 +14,6 @@ public sealed class AgentDraftStore(string? beutlHome = null)
     public const string DefaultDraftKey = "draft";
     private readonly AgentThreadStore _threads = new(beutlHome);
 
-    public Task<AgentDraftEntry> LoadAsync(
-        string projectPath, Guid? threadId, CancellationToken cancellationToken = default)
-        => LoadByKeyAsync(projectPath, Key(threadId), cancellationToken);
-
     public async Task<AgentDraftEntry> LoadByKeyAsync(
         string projectPath, string draftKey, CancellationToken cancellationToken = default)
     {
@@ -26,9 +22,6 @@ public sealed class AgentDraftStore(string? beutlHome = null)
         var entries = await ReadAsync(Path.Combine(directory, "drafts.json"), cancellationToken).ConfigureAwait(false);
         return entries.GetValueOrDefault(draftKey) ?? new(null, []);
     }
-
-    public Task SaveAsync(string projectPath, Guid? threadId, AgentDraft? draft, CancellationToken cancellationToken = default)
-        => SaveByKeyAsync(projectPath, Key(threadId), draft, cancellationToken);
 
     public Task SaveByKeyAsync(string projectPath, string draftKey, AgentDraft? draft, CancellationToken cancellationToken = default)
         => UpdateAsync(projectPath, draftKey, entry => entry with { Draft = draft }, cancellationToken);
@@ -44,10 +37,7 @@ public sealed class AgentDraftStore(string? beutlHome = null)
             ? entry : entry with { History = [.. history.TakeLast(HistoryLimit)] }, cancellationToken);
 
     public Task DeleteAsync(string projectPath, Guid threadId, CancellationToken cancellationToken = default)
-        => DeleteByKeyAsync(projectPath, Key(threadId), cancellationToken);
-
-    public Task DeleteByKeyAsync(string projectPath, string draftKey, CancellationToken cancellationToken = default)
-        => UpdateAsync(projectPath, draftKey, _ => new(null, []), cancellationToken);
+        => UpdateAsync(projectPath, Key(threadId), _ => new(null, []), cancellationToken);
 
     public static string Key(Guid? threadId) => threadId?.ToString("D") ?? DefaultDraftKey;
 

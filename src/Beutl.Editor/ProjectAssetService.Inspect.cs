@@ -59,8 +59,8 @@ internal sealed partial class ProjectAssetService
         if (extension.Equals(".cube", StringComparison.OrdinalIgnoreCase))
             return MissingMediaKind.Cube;
         if (MediaFileMatcher.IsImage(path)) return MissingMediaKind.Image;
-        if (MediaFileMatcher.Matches(path, MediaFileMatcher.VideoExtensions(decoders))) return MissingMediaKind.Video;
-        if (MediaFileMatcher.Matches(path, MediaFileMatcher.AudioExtensions(decoders))) return MissingMediaKind.Sound;
+        if (MediaFileMatcher.Matches(path, decoders.FileExtensions.RegisteredVideo)) return MissingMediaKind.Video;
+        if (MediaFileMatcher.Matches(path, decoders.FileExtensions.RegisteredAudio)) return MissingMediaKind.Sound;
         return null;
     }
 }

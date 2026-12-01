@@ -14,8 +14,8 @@ public enum RecentProjectsLayout
 }
 
 // Settings this section no longer has, dropped rather than kept as unknown members: ShowStorageServices (the file
-// browser always shows the registered storage services) and ShowExactBoundaries (the preview no longer draws the
-// selection's outline, #4608).
+// browser always shows the registered storage services) and ShowExactBoundaries (the preview does not draw the
+// selection's outline).
 [DroppedMembers("ShowStorageServices", "ShowExactBoundaries")]
 public sealed partial class ViewConfig : ConfigurationBase
 {

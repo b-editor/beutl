@@ -1,7 +1,5 @@
 ﻿using Avalonia;
 
-using Beutl.Editor.Components.Helpers;
-
 namespace Beutl.ViewModels.Dialogs;
 
 /// <summary>
@@ -33,11 +31,6 @@ internal static class NewDocumentValidation
 
     public static string? ValidatePositive(int value)
         => value <= 0 ? MessageStrings.ValueLessThanOrEqualToZero : null;
-
-    public static string? ValidateFrameRate(string? text) => FrameRateText.Validate(text);
-
-    // A whole number, a fraction such as 30000/1001, or a decimal; a decimal near an NTSC rate (29.97) is that rate.
-    public static Rational? ParseFrameRate(string? text) => FrameRateText.Parse(text);
 
     // Whether the folder can be created and the frame has a size. Nothing can be created
     // without a name and a location.

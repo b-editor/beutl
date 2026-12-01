@@ -11,36 +11,20 @@ internal sealed class SkyboxPass(IGraphicsContext context, IShaderCompiler shade
 {
     private ITexture2D? _output;
 
-    protected override void OnInitialize(int width, int height) => CreateResources(width, height);
-
-    protected override void OnResize(int width, int height) => CreateResources(width, height);
-
-    private void CreateResources(int width, int height)
+    protected override void OnInitialize(int width, int height)
     {
         DeviceExtentLimits.ThrowIfCannotAttach(Context, width, height);
+        _output = Context.CreateTexture2D(width, height, TextureFormat.RGBA16Float);
+        RenderPass = Context.CreateRenderPass3D([TextureFormat.RGBA16Float], depthFormat: null);
+        Framebuffer = Context.CreateFramebuffer3D(RenderPass, [_output], depthTexture: null);
+    }
 
-        ITexture2D? output = null;
-        IRenderPass3D? newRenderPass = null;
-        IFramebuffer3D framebuffer;
-        try
-        {
-            output = Context.CreateTexture2D(width, height, TextureFormat.RGBA16Float);
-            IRenderPass3D pass = RenderPass ?? (newRenderPass = Context.CreateRenderPass3D(
-                [TextureFormat.RGBA16Float], depthFormat: null));
-            framebuffer = Context.CreateFramebuffer3D(pass, [output], depthTexture: null);
-        }
-        catch
-        {
-            DisposeResources([newRenderPass, output]);
-            throw;
-        }
-
-        IFramebuffer3D? oldFramebuffer = Framebuffer;
-        ITexture2D? oldOutput = _output;
-        RenderPass ??= newRenderPass;
-        Framebuffer = framebuffer;
-        _output = output;
-        DisposeResources([oldFramebuffer, oldOutput]);
+    protected override void OnResize(int width, int height)
+    {
+        DeviceExtentLimits.ThrowIfCannotAttach(Context, width, height);
+        BeginReplacingResources();
+        OnDispose();
+        OnInitialize(width, height);
     }
 
     public ITexture2D? Execute(Camera3D.Resource camera, Skybox3D.Resource skybox, float surfaceDensity)

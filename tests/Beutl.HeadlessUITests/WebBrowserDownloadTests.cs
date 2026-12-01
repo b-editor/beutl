@@ -1883,7 +1883,11 @@ public class WebBrowserDownloadTests
         var confirm = view.FindControl<Button>("ConfirmPageDownloadButton")!;
         Assert.That(confirm.IsVisible, Is.True);
         view.OnNavigationStarted(null, new WebViewNavigationStartingEventArgs { Request = next });
-        if (stopped) view.OnNavigationStopped();
+        if (stopped)
+        {
+            vm.PrepareNavigationStop();
+            view.OnNavigationStopped();
+        }
         else view.OnNavigationCompleted(null, new WebViewNavigationCompletedEventArgs { Request = next, IsSuccess = false });
         Assert.That(vm.IsLoading.Value, Is.False);
         Assert.That(confirm.IsVisible, Is.False);
@@ -1950,6 +1954,7 @@ public class WebBrowserDownloadTests
         }
         if (scenario is "stopped" or "uncommitted-stopped")
         {
+            vm.PrepareNavigationStop();
             view.OnNavigationStopped();
         }
         else

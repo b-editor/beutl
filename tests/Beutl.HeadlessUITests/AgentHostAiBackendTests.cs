@@ -95,7 +95,7 @@ public sealed class AgentHostAiBackendTests
                 seen = scene;
                 return executor;
             },
-            new StubModelCatalog(), _decoders);
+            new StubModelCatalog(), _decoders, new Mock<IAiJobClient>(MockBehavior.Strict).Object);
         var scene = new Scene();
 
         IReadOnlyList<GenerativeModelInfo> models = await backend.GetModelsAsync("image.generate", CancellationToken.None);
@@ -480,7 +480,7 @@ public sealed class AgentHostAiBackendTests
             transcription ?? new StubTranscription(),
             () => catalog ?? new StubCatalog([]),
             _ => new StubExecutor(),
-            new StubModelCatalog(), _decoders, jobClient);
+            new StubModelCatalog(), _decoders, jobClient ?? new Mock<IAiJobClient>(MockBehavior.Strict).Object);
 
     private AiRequestRecoveryContext CreateRecoveryContext(Func<AiAuthenticatedRequestIdentity?> identity)
         => new(new FileAiRequestKeyMap(_directory), identity);

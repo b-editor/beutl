@@ -1,5 +1,4 @@
-﻿using Beutl.Editor.Services;
-using Beutl.Extensibility;
+﻿using Beutl.Extensibility;
 using Beutl.Extensions.FFmpeg.Encoding;
 
 namespace Beutl.AgentToolkit.Rendering;
@@ -7,10 +6,6 @@ namespace Beutl.AgentToolkit.Rendering;
 public sealed class EncoderRegistration
 {
     private readonly Lazy<IReadOnlyList<ControllableEncodingExtension>> _encoders;
-
-    public EncoderRegistration() : this(new EditorServiceRegistry())
-    {
-    }
 
     public EncoderRegistration(IServiceProvider services)
     {

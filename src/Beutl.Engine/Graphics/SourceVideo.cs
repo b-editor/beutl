@@ -285,15 +285,16 @@ public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMap
             }
 
             MediaTime start = context.GetPreviewTimeRange(video)?.Start ?? video.TimeRange.Value.Start;
-            UpdatePosition(video, context.Time, start);
+            UpdatePosition(video, context.Time, start, context.ContinuesBeforeStart);
             if (GetType() == typeof(Resource))
                 CompleteReconciliation(context);
         }
 
-        private void UpdatePosition(SourceVideo obj, MediaTime time, MediaTime start)
+        private void UpdatePosition(SourceVideo obj, MediaTime time, MediaTime start, bool continuesBeforeStart)
         {
+            // A time before the start that the clip this one was split from showed reads back from the offset, not the end.
             RequestedPosition = NormalizeRequestedPosition(this, obj.CalculateRequestedPosition(time, this, start),
-                OffsetPosition, normalizeReverse: true);
+                OffsetPosition, normalizeReverse: !continuesBeforeStart || time >= start);
 
             if (RequestedPosition != RenderedPosition)
             {

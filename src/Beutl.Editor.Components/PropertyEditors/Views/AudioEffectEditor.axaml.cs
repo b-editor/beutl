@@ -6,10 +6,8 @@ using Beutl.Audio.Effects;
 using Beutl.Controls;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
-using Beutl.Editor.Services;
 using Beutl.Services;
 using FluentAvalonia.UI.Controls;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace Beutl.Editor.Components.PropertyEditors.Views;
 
@@ -37,19 +35,7 @@ public partial class AudioEffectEditor : UserControl
     {
         if (DataContext is not AudioEffectEditorViewModel { IsDisposed: false } viewModel) return;
 
-        if (EditorDragDropHelper.TryHandleEditorDrop<AudioEffect>(
-                viewModel.GetRequiredService<ObjectTemplateService>(), e,
-                BeutlDataFormats.AudioEffect,
-                tryPasteJson: viewModel.TryPasteJson,
-                onTemplateInstance: instance => viewModel.AddItem(instance),
-                onTypePayload: type =>
-                {
-                    viewModel.AddItem(type);
-                    return true;
-                }))
-        {
-            e.Handled = true;
-        }
+        EditorDragDropHelper.HandleEditorDrop(e, viewModel, BeutlDataFormats.AudioEffect);
     }
 
     private void DragOver(object? sender, DragEventArgs e)
@@ -77,12 +63,8 @@ public partial class AudioEffectEditor : UserControl
 
     private Task<Type?> SelectType(Control? button)
     {
-        return PickerGuard.RunAsync(this, button, async () =>
-        {
-            var viewModel = CoreObjectPickerHelper.CreateTypePicker(
-                this, DataContext, KnownLibraryItemFormats.AudioEffect, typeof(AudioEffect));
-            return await LibraryItemPickerHelper.ShowAsync(this, viewModel, KnownLibraryItemFormats.AudioEffect) as Type;
-        });
+        return PickerGuard.RunAsync(this, button, async () => await CoreObjectPickerHelper.ShowTypeOrReferenceAsync(
+            this, DataContext, KnownLibraryItemFormats.AudioEffect, typeof(AudioEffect), captureThumbnails: false) as Type);
     }
 
     private async void ChangeEffectTypeClick(object? sender, RoutedEventArgs e)
@@ -94,7 +76,7 @@ public partial class AudioEffectEditor : UserControl
         {
             try
             {
-                viewModel.ChangeFilterType(type);
+                viewModel.ChangeType(type);
             }
             catch (Exception ex)
             {

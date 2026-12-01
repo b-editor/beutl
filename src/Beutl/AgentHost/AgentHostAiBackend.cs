@@ -19,7 +19,7 @@ internal sealed class AgentHostAiBackend(
     Func<IGenerativeModelCatalog> catalog,
     Func<Scene, IGenerativeNodeExecutor> executor,
     IAiModelCatalogService modelCatalog, DecoderRegistry decoders,
-    IAiJobClient? jobClient = null) : IAgentAiBackend
+    IAiJobClient jobClient) : IAgentAiBackend
 {
     internal const string SignInReason = "Sign in to Beutl in the running app to use AI generation.";
 
@@ -378,9 +378,6 @@ internal sealed class AgentHostAiBackend(
     private async Task<bool> IsTranscriptionFailureConfirmedAsync(
         string partKey, AiAccountJobScope account, CancellationToken cancellationToken)
     {
-        if (jobClient is null)
-            return false;
-
         try
         {
             AiJob job = await account.SendAsync(

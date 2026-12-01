@@ -55,7 +55,7 @@ public sealed class ElementNudgeService : IElementNudgeService
         ArgumentNullException.ThrowIfNull(targets);
         if (targets.Count == 0 || frames == 0 || _disposed) return;
 
-        Rational rate = SceneTimeRangeService.GetFrameRate(scene);
+        Rational rate = scene.GetFrameRate();
 
         // Anchor on the leftmost element so the delta lands on the frame grid
         // even when callers have off-grid starts.

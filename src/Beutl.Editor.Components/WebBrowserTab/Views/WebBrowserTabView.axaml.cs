@@ -570,12 +570,7 @@ internal partial class WebBrowserTabView : UserControl, IDisposable, IWebViewRep
         }
 
         _disposed = true;
-        ResetPageDownloadRequests();
-        _pageRevision++;
-        _findRequest?.Cancel();
-        CloseBrowserPanel();
-        _downloadCancellation?.Cancel();
-        AddressTextBox.CancelSearchSuggestions();
+        ResetPageStateForRebind();
         Loaded -= OnLoaded;
         UnsubscribeFromViewModel();
         _viewModel = null;

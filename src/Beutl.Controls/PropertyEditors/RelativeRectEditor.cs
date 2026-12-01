@@ -88,14 +88,10 @@ public class RelativeRectEditor : Vector4Editor, IValueEditorControl<Graphics.Re
             context,
             connection =>
             {
-                _values.ReadIncrementValues = () =>
-                {
-                    var value = context.GetIncrementValue(new Graphics.RelativeRect(new Graphics.Rect(FirstValue, SecondValue, ThirdValue, FourthValue), Unit));
-                    return [value.Rect.X, value.Rect.Y, value.Rect.Width, value.Rect.Height];
-                };
-                _values.ReadFocusedValues = () => context.TryGetFocusedEditValue(out var focused)
-                    ? ([focused.Rect.X, focused.Rect.Y, focused.Rect.Width, focused.Rect.Height], focused.Unit)
-                    : null;
+                _values.ReadFrom(
+                    context,
+                    static (v, unit) => new Graphics.RelativeRect(new Graphics.Rect(v[0], v[1], v[2], v[3]), unit),
+                    static v => ([v.Rect.X, v.Rect.Y, v.Rect.Width, v.Rect.Height], v.Unit));
                 BindComponent(FirstValueProperty, context.EditValue.Select(v => v.Rect.X), connection);
                 BindComponent(SecondValueProperty, context.EditValue.Select(v => v.Rect.Y), connection);
                 BindComponent(ThirdValueProperty, context.EditValue.Select(v => v.Rect.Width), connection);
@@ -109,7 +105,6 @@ public class RelativeRectEditor : Vector4Editor, IValueEditorControl<Graphics.Re
                 ThirdValue = value.Rect.Width;
                 FourthValue = value.Rect.Height;
                 Unit = value.Unit;
-            },
-            reportsMismatch: false);
+            });
     }
 }

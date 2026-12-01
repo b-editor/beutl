@@ -91,7 +91,10 @@ public interface IRenderer3D : IDisposable
         GizmoMode gizmoMode = GizmoMode.None);
 
     /// <summary>Renders the 3D scene with an optional skybox over the background color.</summary>
-    /// <remarks>Existing implementations can use the default behavior, which renders through the original overload.</remarks>
+    /// <remarks>
+    /// Existing implementations can use the default behavior, which ignores <paramref name="skybox"/> and renders through
+    /// the original overload.
+    /// </remarks>
     void Render(
         CompositionContext compositionContext,
         Camera3D.Resource camera,

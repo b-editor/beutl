@@ -73,6 +73,9 @@ public abstract partial class Drawable : EngineObject
         // Operations outside the drawable's own effect chain survive that chain's input isolation.
         internal virtual bool ClearsTargetBeforeEffects => false;
 
+        // Whether RenderCore draws the content in the parent's coordinates rather than under a transform of its own.
+        internal virtual bool RecordsContentInParentSpace => false;
+
         internal void SuppressInputBlendMode()
         {
             _sampleBlendMode = BlendMode;

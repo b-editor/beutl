@@ -5,13 +5,10 @@ using Avalonia.Platform.Storage;
 using Beutl.Controls;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
-using Beutl.Editor.Services;
-using Beutl.Engine;
 using Beutl.Graphics.Effects;
 using Beutl.Models;
 using Beutl.Services;
 using FluentAvalonia.UI.Controls;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace Beutl.Editor.Components.PropertyEditors.Views;
 
@@ -41,19 +38,7 @@ public partial class FilterEffectEditor : UserControl
     {
         if (DataContext is not FilterEffectEditorViewModel { IsDisposed: false } viewModel) return;
 
-        if (EditorDragDropHelper.TryHandleEditorDrop<FilterEffect>(
-                viewModel.GetRequiredService<ObjectTemplateService>(), e,
-                BeutlDataFormats.FilterEffect,
-                tryPasteJson: viewModel.TryPasteJson,
-                onTemplateInstance: instance => viewModel.AddItem(instance),
-                onTypePayload: type =>
-                {
-                    viewModel.AddItem(type);
-                    return true;
-                }))
-        {
-            e.Handled = true;
-        }
+        EditorDragDropHelper.HandleEditorDrop(e, viewModel, BeutlDataFormats.FilterEffect);
     }
 
     private void DragOver(object? sender, DragEventArgs e)
@@ -65,7 +50,7 @@ public partial class FilterEffectEditor : UserControl
     {
         if (DataContext is not FilterEffectEditorViewModel { IsDisposed: false } viewModel) return;
 
-        object? result = await SelectTypeOrReference(sender as Control);
+        object? result = await SelectTypeOrReference(viewModel, sender as Control);
 
         try
         {
@@ -75,11 +60,7 @@ public partial class FilterEffectEditor : UserControl
                     viewModel.AddItem(type);
                     break;
                 case FilterEffect fe:
-                    Type? presenterType = PresenterTypeAttribute.GetPresenterType(typeof(FilterEffect));
-                    if (presenterType != null)
-                    {
-                        viewModel.AddTarget(presenterType, fe);
-                    }
+                    viewModel.AddTarget(fe);
                     break;
             }
         }
@@ -89,44 +70,29 @@ public partial class FilterEffectEditor : UserControl
         }
     }
 
-    private Task<object?> SelectTypeOrReference(Control? button)
+    private Task<object?> SelectTypeOrReference(FilterEffectEditorViewModel viewModel, Control? button)
     {
-        return PickerGuard.RunAsync(this, button, () =>
-        {
-            var selectVm = CoreObjectPickerHelper.CreateTypePicker(
-                this, DataContext, KnownLibraryItemFormats.FilterEffect, typeof(FilterEffect), captureThumbnails: true);
-
-            if (DataContext is FilterEffectEditorViewModel { IsDisposed: false } vm
-                && PresenterTypeAttribute.GetPresenterType(typeof(FilterEffect)) != null)
-            {
-                var targets = vm.GetAvailableTargets();
-                selectVm.InitializeReferences(targets);
-            }
-
-            return LibraryItemPickerHelper.ShowAsync(this, selectVm, KnownLibraryItemFormats.FilterEffect);
-        });
+        return PickerGuard.RunAsync(this, button, () => CoreObjectPickerHelper.ShowTypeOrReferenceAsync(
+            this, viewModel, KnownLibraryItemFormats.FilterEffect, typeof(FilterEffect), captureThumbnails: true,
+            viewModel.GetAvailableTargets));
     }
 
     private async void ChangeFilterTypeClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not FilterEffectEditorViewModel { IsDisposed: false } viewModel) return;
 
-        object? result = await SelectTypeOrReference(null);
+        object? result = await SelectTypeOrReference(viewModel, null);
 
         try
         {
             switch (result)
             {
                 case Type type:
-                    viewModel.ChangeFilterType(type);
+                    viewModel.ChangeType(type);
                     break;
                 case FilterEffect target:
-                    Type? presenterType = PresenterTypeAttribute.GetPresenterType(typeof(FilterEffect));
-                    if (presenterType != null)
-                    {
-                        viewModel.ChangeFilterType(presenterType);
-                        viewModel.SetTarget(target);
-                    }
+                    viewModel.ChangeType(typeof(FilterEffectPresenter));
+                    viewModel.SetTarget(target);
                     break;
             }
         }

@@ -44,16 +44,23 @@ internal static class CoreObjectPickerHelper
         ICoreObjectEditorViewModel viewModel)
     {
         Type propertyType = viewModel.PropertyAdapter.PropertyType;
-        string format = propertyType.FullName!;
-        var selectVm = CreateTypePicker(control, viewModel, format, propertyType, captureThumbnails: true);
+        return await ShowTypeOrReferenceAsync(
+            control, viewModel, propertyType.FullName!, propertyType, captureThumbnails: true,
+            PresenterTypeAttribute.GetPresenterType(propertyType) != null ? viewModel.GetAvailableTargets : null);
+    }
 
-        if (PresenterTypeAttribute.GetPresenterType(propertyType) != null)
+    public static Task<object?> ShowTypeOrReferenceAsync(
+        Control control, object? editor, string format, Type baseType, bool captureThumbnails,
+        Func<IReadOnlyList<TargetObjectInfo>>? getTargets = null)
+    {
+        var selectVm = CreateTypePicker(control, editor, format, baseType, captureThumbnails);
+
+        if (getTargets != null)
         {
-            var targets = viewModel.GetAvailableTargets();
-            selectVm.InitializeReferences(targets);
+            selectVm.InitializeReferences(getTargets());
         }
 
-        return await LibraryItemPickerHelper.ShowAsync(control, selectVm, format);
+        return LibraryItemPickerHelper.ShowAsync(control, selectVm, format);
     }
 
     // A sealed type is created directly; otherwise the picked type is created, or the picked object referenced.

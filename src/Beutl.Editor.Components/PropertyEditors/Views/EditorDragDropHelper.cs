@@ -4,6 +4,7 @@ using Avalonia.Platform.Storage;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.Services;
+using Beutl.Engine;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Beutl.Editor.Components.PropertyEditors.Views;
@@ -40,6 +41,27 @@ internal static class EditorDragDropHelper
         }
 
         return false;
+    }
+
+    public static void HandleEditorDrop<T, TGroup, TFallback>(
+        DragEventArgs e, GroupableEditorViewModel<T, TGroup, TFallback> viewModel, DataFormat<string> dataFormat)
+        where T : EngineObject
+        where TGroup : T, new()
+        where TFallback : T
+    {
+        if (TryHandleEditorDrop<T>(
+                viewModel.GetRequiredService<ObjectTemplateService>(), e,
+                dataFormat,
+                tryPasteJson: viewModel.TryPasteJson,
+                onTemplateInstance: instance => viewModel.AddItem(instance),
+                onTypePayload: type =>
+                {
+                    viewModel.AddItem(type);
+                    return true;
+                }))
+        {
+            e.Handled = true;
+        }
     }
 
     public static bool TryLoadDroppedTemplate(ObjectTemplateService templates, DragEventArgs e, [NotNullWhen(true)] out ObjectTemplateItem? template)

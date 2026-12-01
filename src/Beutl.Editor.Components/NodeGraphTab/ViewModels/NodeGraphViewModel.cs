@@ -184,7 +184,7 @@ public sealed class NodeGraphViewModel : IDisposable, IJsonSerializable
     internal static Func<Type, bool> GetNodeTypeFilter(GraphModel graph)
     {
         EngineObject? owner = graph.EnumerateAncestors<EngineObject>()
-            .FirstOrDefault(ancestor => ancestor is NodeGraphDrawable or NodeGraphFilterEffect);
+            .FirstOrDefault(ancestor => ancestor is INodeGraphHost);
         var group = graph as GraphGroup;
         bool isLoopBody = group?.HierarchicalParent is ShaderLoopNode;
         bool isInsideLoop = graph.FindHierarchicalParent<ShaderLoopNode>() != null;

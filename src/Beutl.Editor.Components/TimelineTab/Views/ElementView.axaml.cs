@@ -285,7 +285,7 @@ public sealed partial class ElementView : UserControl
         if (delta == 0) return _transitionDragStartDuration;
 
         float scale = viewModel.Timeline.Options.Value.Scale;
-        Rational rate = SceneTimeRangeService.GetFrameRate(viewModel.Scene);
+        Rational rate = viewModel.Scene.GetFrameRate();
         if (edge == ElementEdge.End) delta = -delta;
 
         MediaTime duration = (_transitionDragStartDuration + delta.PixelToTime(scale)).RoundToFrame(rate, MidpointRounding.AwayFromZero);
@@ -523,7 +523,7 @@ public sealed partial class ElementView : UserControl
         var templates = viewModel.Timeline.EditorContext.GetRequiredService<ObjectTemplateService>();
         KeepRealizedWhileOpen(TemplateSaving.ShowSaveFlyout(viewModel.Timeline.EditorContext.GetRequiredService<INotificationService>(),
             templates, viewModel.Timeline.EditorContext.GetService<Media.FontManager>(), this,
-            TemplateSaving.CreateElementTemplate(viewModel.Scene, viewModel.GetGroupOrSelectedModelsOrSelf()),
+            ElementTemplateResolver.CreateTemplateContent(viewModel.Scene, viewModel.GetGroupOrSelectedModelsOrSelf()),
             TimelineTabExtension.GetDefaultTemplateName(viewModel.Model, templates),
             showAtPointer: true));
     }

@@ -1,0 +1,76 @@
+﻿using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Beutl.Editor.Components.AgentTab.ViewModels;
+
+namespace Beutl.Editor.Components.AgentTab.Views;
+
+// A card bound to live objects of the Agent tab's scene. It is built each time it is shown, and built again after a watched
+// object leaves or comes back, or once a target it never found can be found after a history change.
+internal abstract class AgentLiveCard : Border
+{
+    private readonly List<IHierarchical> _watched = [];
+    private IDisposable? _historyWatch;
+    private bool _rebindPending;
+
+    // Builds the card for the tab that shows it, releasing what it built before.
+    protected abstract void Build(AgentTabViewModel? owner);
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        Build(FindOwner());
+    }
+
+    protected AgentTabViewModel? FindOwner()
+        => this.GetVisualAncestors().OfType<Control>().Select(control => control.DataContext)
+            .OfType<AgentTabViewModel>().FirstOrDefault();
+
+    // attached watches for the object coming back, otherwise for it leaving.
+    protected void Watch(IHierarchical item, bool attached)
+    {
+        if (attached)
+            item.AttachedToHierarchy += OnHierarchyChanged;
+        else
+            item.DetachedFromHierarchy += OnHierarchyChanged;
+        _watched.Add(item);
+    }
+
+    // After each history change, builds the card again once canResolve finds the missing target.
+    protected void RetryOnHistory(IObservable<System.Reactive.Unit> historyChanged, Func<bool> canResolve)
+    {
+        _historyWatch = historyChanged.Subscribe(_ => Dispatcher.UIThread.Post(() =>
+        {
+            if (this.IsAttachedToVisualTree() && canResolve())
+                ScheduleRebuild();
+        }, DispatcherPriority.Background));
+    }
+
+    protected void Unwatch()
+    {
+        _historyWatch?.Dispose();
+        _historyWatch = null;
+        foreach (IHierarchical item in _watched)
+        {
+            item.AttachedToHierarchy -= OnHierarchyChanged;
+            item.DetachedFromHierarchy -= OnHierarchyChanged;
+        }
+        _watched.Clear();
+    }
+
+    // A removal or its undo can be part of a larger change, so the card is built again once it has finished.
+    private void OnHierarchyChanged(object? sender, HierarchyAttachmentEventArgs e) => ScheduleRebuild();
+
+    private void ScheduleRebuild()
+    {
+        if (_rebindPending) return;
+        _rebindPending = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            _rebindPending = false;
+            if (this.IsAttachedToVisualTree())
+                Build(FindOwner());
+        }, DispatcherPriority.Background);
+    }
+}

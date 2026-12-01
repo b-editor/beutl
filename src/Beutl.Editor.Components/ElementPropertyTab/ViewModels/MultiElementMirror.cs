@@ -192,7 +192,7 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
         {
             IComponentAnimation components => ComponentValue(components, time),
             IKeyFrameAnimation { KeyFrames.Count: > 0 } animation
-                => AnimationOperations.FindEditingKeyFrame(animation, time, AnimationOperations.GetFrameRate(_scene))?.Value,
+                => AnimationOperations.FindEditingKeyFrame(animation, time, _scene.GetFrameRate())?.Value,
             _ => property.Value,
         };
         if (property is IExpressionProperty { HasExpression: true } expressionProperty)

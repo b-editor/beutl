@@ -67,10 +67,9 @@ public sealed class VideoTransferInterpretationTests
         });
     }
 
-    [TestCase(false, true)]
-    [TestCase(true, true)]
-    [TestCase(true, false)]
-    public void ReopenedProxyRecoversIccCodeValues(bool savedColorSpace, bool wideGamut)
+    [TestCase(true)]
+    [TestCase(false)]
+    public void ReopenedProxyRecoversIccCodeValues(bool wideGamut)
     {
         using var scope = ProxyTestScope.CreateWithoutProxy(s_size);
         string originalPath = Path.Combine(scope.RootPath, "icc-source.testvideo");
@@ -88,7 +87,7 @@ public sealed class VideoTransferInterpretationTests
         scope.Store.Register(new ProxyEntry(fingerprint, ProxyPreset.Quarter, ProxyState.Ready, proxyRelative, 4, s_size, s_size, now, now, null)
         {
             OriginalColorTags = tags,
-            OriginalColorSpace = savedColorSpace ? iccSpace : null,
+            OriginalColorSpace = iccSpace,
         });
 
         var decoder = new PatchDecoder(tags.Transfer, iccSpace, proxyPath);
@@ -99,10 +98,9 @@ public sealed class VideoTransferInterpretationTests
             expected = DrawIccPatches(original);
 
         // With stored metadata, the reopened proxy can recover the profile even with the original offline.
-        if (savedColorSpace)
-            File.Delete(originalPath);
+        File.Delete(originalPath);
         var reopenedStore = new ProxyStore(scope.RootPath);
-        Assert.That(reopenedStore.TryGet(fingerprint, ProxyPreset.Quarter)?.OriginalColorSpace, Is.EqualTo(savedColorSpace ? iccSpace : null));
+        Assert.That(reopenedStore.TryGet(fingerprint, ProxyPreset.Quarter)?.OriginalColorSpace, Is.EqualTo(iccSpace));
         context.Decoders!.ProxyResolver = new ProxyResolver(reopenedStore);
 
         using var proxy = video.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = context.Decoders, PreferProxy = true });

@@ -3,6 +3,8 @@ using Beutl.Animation;
 using Beutl.Audio;
 using Beutl.Configuration;
 using Beutl.Engine;
+using Beutl.Graphics;
+using Beutl.Graphics.Effects;
 using Beutl.Language;
 using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
@@ -287,6 +289,7 @@ public sealed class ElementStructureService : IElementStructureService
     internal static List<ISplittable> OwnedSplittables(Element element)
     {
         var result = new List<ISplittable>();
+        var effects = new HashSet<FilterEffect>(ReferenceEqualityComparer.Instance);
         foreach (EngineObject obj in element.Objects) Add(obj);
         return result;
 
@@ -295,11 +298,36 @@ public sealed class ElementStructureService : IElementStructureService
             if (obj is ISplittable splittable) result.Add(splittable);
             if (obj is SoundGroup group)
                 foreach (Sound child in group.Children) Add(child);
+            if (obj is Drawable drawable)
+                AddEffects(drawable);
+        }
+
+        // An effect counting from its drawable's start continues across the cut, unless the drawable keeps its own start (#4913).
+        void AddEffects(Drawable drawable)
+        {
+            AddEffect(drawable.FilterEffect.Value);
+            IEnumerable<Drawable> children = drawable switch
+            {
+                DrawableGroup group => group.Children,
+                DrawableDecorator decorator => decorator.Children,
+                _ => [],
+            };
+            foreach (Drawable child in children)
+            {
+                if (!child.IsTimeAnchor.Value) AddEffects(child);
+            }
+        }
+
+        void AddEffect(FilterEffect? effect)
+        {
+            if (effect is null || !effects.Add(effect)) return;
+            if (effect is ISplittable splittable) result.Add(splittable);
+            foreach (FilterEffect nested in effect.GetNestedEffects()) AddEffect(nested);
         }
     }
 
     private readonly record struct SplitSource(
-        ISplittable Source, MediaTime PositionAtCut, MediaTime ContextAtCut, bool Supported);
+        ISplittable Source, MediaTime PositionAtCut, MediaTime ContextAtCut, bool Supported, SlippableMedia.Target? AtCut = null);
 
     private static List<SplitSource> CaptureSplitSources(Element element, MediaTime forwardDuration, SplitBatch? batch, DecoderRegistry? decoders)
     {
@@ -321,7 +349,8 @@ public sealed class ElementStructureService : IElementStructureService
                 splittable,
                 atCut.SourcePosition(forwardDuration),
                 atCut.ContextTime(forwardDuration),
-                true));
+                true,
+                atCut));
         }
 
         return sources;
@@ -371,6 +400,8 @@ public sealed class ElementStructureService : IElementStructureService
         }
 
         Dictionary<ISplittable, SlippableMedia.Target> backTargets = CollectSplitTargets(backward, copies, batch, decoders: decoders);
+        if (ContinueControllerFrames(copies, sources, backTargets, forwardDuration))
+            backTargets = CollectSplitTargets(backward, copies, batch, decoders: decoders);
         var supported = new bool[copies.Count];
         bool shifted = false;
         for (int i = 0; i < copies.Count; i++)
@@ -401,5 +432,28 @@ public sealed class ElementStructureService : IElementStructureService
             MediaTime delta = sources[i].PositionAtCut - atStart.SourcePosition(MediaTime.Zero);
             copies[i].NotifySplitted(true, delta, -forwardDuration);
         }
+    }
+
+    // A controller that counts frames goes on counting them where the uncut clip did, before the offsets are measured (#3894).
+    private static bool ContinueControllerFrames(IReadOnlyList<ISplittable> copies, IReadOnlyList<SplitSource> sources,
+        Dictionary<ISplittable, SlippableMedia.Target> backTargets, MediaTime forwardDuration)
+    {
+        var written = new HashSet<DrawableTimeController>(ReferenceEqualityComparer.Instance);
+        for (int i = 0; i < copies.Count; i++)
+        {
+            if (sources[i] is not { Supported: true, AtCut: { } atCut }
+                || !backTargets.TryGetValue(copies[i], out SlippableMedia.Target? backTarget)
+                || backTarget.AtMoment(MediaTime.Zero) is not { } atStart
+                || atCut.Mapping.ContinuedGridOffsets(forwardDuration, atStart.Mapping) is not { } offsets)
+                continue;
+
+            foreach ((DrawableTimeController controller, MediaTime offset) in offsets)
+            {
+                if (written.Add(controller))
+                    controller.GridOffset.Value = offset;
+            }
+        }
+
+        return written.Count > 0;
     }
 }

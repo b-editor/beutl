@@ -21,7 +21,7 @@ public sealed class MediaTimeFrameSelectionTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(SceneTimeRangeService.GetFrameRate(scene), Is.EqualTo(rate));
+            Assert.That(scene.GetFrameRate(), Is.EqualTo(rate));
             Assert.That(frame, Is.EqualTo(MediaTime.FromFrames(1, rate)));
             Assert.That(new MediaTime(frame.Flicks * 1000), Is.EqualTo(MediaTime.FromFrames(1000, rate)));
         });

@@ -125,37 +125,20 @@ internal static class LibraryThumbnailRenderer
     }
 
     /// <summary>
-    /// Draws every frame of <paramref name="type"/>'s thumbnail on the samples into one sheet, or returns
-    /// <see langword="null"/> when the type cannot be drawn.
-    /// </summary>
-    public static Task<LibraryThumbnailSheet?> RenderAsync(SceneRenderServices services, Type type, CancellationToken cancellationToken = default)
-    {
-        return RenderAsync(services, type, null, stillOnly: false, cancellationToken);
-    }
-
-    /// <summary>
-    /// Draws <paramref name="type"/>'s thumbnail on <paramref name="subject"/>, or on the samples where it has
-    /// nothing to show. With <paramref name="stillOnly"/>, only the frame shown at rest is drawn.
+    /// Draws every frame of <paramref name="type"/>'s thumbnail into one sheet, on <paramref name="subject"/> or on the
+    /// samples where it has nothing to show, or returns <see langword="null"/> when the type cannot be drawn. With
+    /// <paramref name="stillOnly"/>, only the frame shown at rest is drawn; <paramref name="configureEffect"/> sets up
+    /// the filter effect after its recipe, as a LUT picker's tile gives the effect its own file.
     /// </summary>
     /// <remarks>
     /// Each frame is drawn on its own at low priority on the render thread, so the preview's frames go first.
     /// </remarks>
-    public static Task<LibraryThumbnailSheet?> RenderAsync(
-        SceneRenderServices services, Type type, LibraryThumbnailSubject? subject, bool stillOnly, CancellationToken cancellationToken = default)
-    {
-        return RenderAsync(services, type, subject, stillOnly, configureEffect: null, cancellationToken);
-    }
-
-    /// <summary>
-    /// Draws <paramref name="type"/>'s thumbnail as the overload without <paramref name="configureEffect"/> does, which
-    /// sets up the filter effect after its recipe: a LUT picker's tile gives the effect its own file.
-    /// </summary>
     public static async Task<LibraryThumbnailSheet?> RenderAsync(
         SceneRenderServices services,
         Type type,
-        LibraryThumbnailSubject? subject,
-        bool stillOnly,
-        Action<FilterEffect>? configureEffect,
+        LibraryThumbnailSubject? subject = null,
+        bool stillOnly = false,
+        Action<FilterEffect>? configureEffect = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(services);
@@ -369,24 +352,8 @@ internal static class LibraryThumbnailRenderer
         return element;
     }
 
-    // The scene and its elements need paths for the scene to relate them, though nothing is read from or written to
-    // them.
     internal static Scene CreateScene(PixelSize frameSize, MediaTime duration, params ReadOnlySpan<Element> elements)
-    {
-        string directory = Path.Combine(Path.GetTempPath(), "beutl-library-thumbnail");
-        var scene = new Scene(frameSize.Width, frameSize.Height, string.Empty)
-        {
-            Duration = { Value = duration },
-            Uri = ObjectTemplateItem.ToFileUri(Path.Combine(directory, "thumbnail.scene")),
-        };
-        foreach (Element element in elements)
-        {
-            element.Uri = ObjectTemplateItem.ToFileUri(Path.Combine(directory, $"{element.Id.Value}.belm"));
-            scene.Children.Add(element);
-        }
-
-        return scene;
-    }
+        => DetachedScene.Create("beutl-library-thumbnail", "thumbnail.scene", frameSize, duration, elements);
 
     // Thumbnails and the content they show are drawn at preview quality, sharing resources, without a render cache.
     internal static SceneRenderer CreateRenderer(Scene scene, SceneRenderServices services, float scale)

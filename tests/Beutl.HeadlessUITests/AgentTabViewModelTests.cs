@@ -465,6 +465,119 @@ public sealed class AgentTabViewModelTests
         Assert.That(workspace.SentAttachments.Single().MediaType, Is.EqualTo("image/png"));
         Assert.That(viewModel.Attachments, Is.Empty);
     }
+
+    // The composer deletes a file it saved once the file leaves it unsent; a sent file stays with its thread (#4930).
+    [AvaloniaTest]
+    public async Task DeletesAPastedFileRemovedBeforeItIsSentAndKeepsSentAndUserFiles()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        using var viewModel = workspace.CreateWorkspace(workspace.Editor);
+        await viewModel.InitializeAsync();
+        string userFile = Path.Combine(workspace.Root, "notes.txt");
+        await File.WriteAllTextAsync(userFile, "Notes");
+
+        await viewModel.PasteTextAsync("Discarded paste");
+        string discarded = viewModel.Attachments.Single().Path;
+        viewModel.Attachments.Single().Remove();
+
+        await viewModel.PasteTextAsync("Sent paste");
+        string sent = viewModel.Attachments.Single().Path;
+        viewModel.Prompt = "Read the paste";
+        await viewModel.SendAsync();
+        // As "Edit" on a sent message does, the sent file and a file of the user's come back and are removed again.
+        await viewModel.AddFilesAsync([sent, userFile]);
+        foreach (var attachment in viewModel.Attachments.ToArray())
+            attachment.Remove();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(File.Exists(discarded), Is.False);
+            Assert.That(File.Exists(sent), Is.True);
+            Assert.That(File.Exists(userFile), Is.True);
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task DeletingAThreadDeletesTheFilesOfItsUnsentDraft()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        using var viewModel = workspace.CreateWorkspace(workspace.Editor);
+        await viewModel.InitializeAsync();
+        await viewModel.PasteTextAsync("Sent paste");
+        string sent = viewModel.Attachments.Single().Path;
+        viewModel.Prompt = "Read the paste";
+        await viewModel.SendAsync();
+        AgentThreadMetadata thread = viewModel.SelectedThread!;
+        await viewModel.PasteTextAsync("Draft paste");
+        string draft = viewModel.Attachments.Single().Path;
+
+        await viewModel.DeleteThreadAsync(thread);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(File.Exists(draft), Is.False);
+            Assert.That(File.Exists(sent), Is.True, "a sent file is left for the sweep of deleted threads");
+        });
+    }
+
+    // A draft file that cannot be read keeps its files but not the thread.
+    [AvaloniaTest]
+    public async Task DeletesAThreadWhoseDraftFileCannotBeRead()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        using var viewModel = workspace.CreateWorkspace(workspace.Editor);
+        await viewModel.InitializeAsync();
+        viewModel.Prompt = "First conversation";
+        await viewModel.SendAsync();
+        AgentThreadMetadata thread = viewModel.SelectedThread!;
+        string timeline = Directory.GetFiles(workspace.Root, $"{thread.Id:N}.jsonl", SearchOption.AllDirectories).Single();
+        await File.WriteAllTextAsync(Path.Combine(Path.GetDirectoryName(timeline)!, "drafts.json"), "{ not json");
+
+        await viewModel.DeleteThreadAsync(thread);
+
+        var threads = await workspace.Runtime.ListThreadsAsync(workspace.ProjectPath);
+        Assert.That(threads.Select(item => item.Id), Does.Not.Contain(thread.Id));
+    }
+
+    // A file the composer lets go of while its message waits to be sent stays for that message.
+    [AvaloniaTest]
+    public async Task KeepsAFileRemovedWhileItsMessageWaitsToBeSent()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        using var viewModel = workspace.CreateWorkspace(workspace.Editor);
+        await viewModel.InitializeAsync();
+        await viewModel.PasteTextAsync("Pasted notes");
+        string pasted = viewModel.Attachments.Single().Path;
+        viewModel.Prompt = "Read the notes";
+
+        Task send = viewModel.SendAsync();
+        viewModel.Attachments.Single().Remove();
+        await send;
+
+        Assert.That(File.Exists(pasted), Is.True);
+    }
+
+    // A file another composer's draft still lists stays when one composer lets go of it.
+    [AvaloniaTest]
+    public async Task KeepsAnUnsentFileThatAnotherDraftStillLists()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        using var first = workspace.CreateWorkspace(workspace.Editor);
+        using var second = workspace.CreateWorkspace(workspace.Editor);
+        await first.InitializeAsync();
+        await second.InitializeAsync();
+        await first.PasteTextAsync("Shared notes");
+        string pasted = first.Attachments.Single().Path;
+        await second.AddFilesAsync([pasted]);
+
+        first.Attachments.Single().Remove();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(File.Exists(pasted), Is.True);
+            Assert.That(second.Attachments.Select(item => item.Path), Does.Contain(pasted));
+        });
+    }
 }
 
 internal sealed class AgentTabTestWorkspace : IAgentWorkspaceHost, IAsyncDisposable
@@ -540,13 +653,11 @@ internal sealed class AgentTabTestWorkspace : IAgentWorkspaceHost, IAsyncDisposa
 
     public async Task<AgentTurnSummary> RunTurnAsync(
         IEditorContext editor, string projectPath, AgentProviderDescriptor provider, AgentTurnRequest request,
-        bool includeSceneContext, IReadOnlyList<AgentAttachedFile> attachments, IReadOnlyList<AgentContextMention>? mentions,
-        AgentTurnCallbacks callbacks,
-        CancellationToken cancellationToken)
+        AgentTurnCallbacks callbacks, CancellationToken cancellationToken)
     {
-        IncludedScene = includeSceneContext;
-        SentAttachments = attachments;
-        Submissions.Add((request.Text, editor, includeSceneContext, attachments));
+        IncludedScene = request.IncludeSceneContext ?? true;
+        SentAttachments = AttachedFiles(request);
+        Submissions.Add((request.Text, editor, IncludedScene, SentAttachments));
         var result = await Runtime.RunTurnAsync(projectPath, provider, request,
             [new StdioMcpServerSpec("beutl", "test")], callbacks, cancellationToken);
         if (TransactionCount > 0)
@@ -560,16 +671,18 @@ internal sealed class AgentTabTestWorkspace : IAgentWorkspaceHost, IAsyncDisposa
     }
 
     public Task<bool> SteerTurnAsync(IEditorContext editor, string projectPath, AgentTurnRequest request,
-        bool includeSceneContext, IReadOnlyList<AgentAttachedFile> attachments, IReadOnlyList<AgentContextMention>? mentions,
         CancellationToken cancellationToken)
     {
-        Submissions.Add((request.Text, editor, includeSceneContext, attachments));
+        Submissions.Add((request.Text, editor, request.IncludeSceneContext ?? true, AttachedFiles(request)));
         return Runtime.SteerTurnAsync(request, cancellationToken);
     }
 
     public Task<AgentThreadMetadata> CompactContextAsync(
         string projectPath, Guid threadId, AgentProviderDescriptor provider, AgentTurnCallbacks callbacks, CancellationToken cancellationToken)
         => Runtime.CompactContextAsync(projectPath, threadId, provider, [], callbacks, cancellationToken);
+
+    private static IReadOnlyList<AgentAttachedFile> AttachedFiles(AgentTurnRequest request)
+        => request.Attachments?.Select(attachment => new AgentAttachedFile(attachment.Path, attachment.MediaType)).ToArray() ?? [];
 
     public Task<AgentAttachedFile> CaptureFrameAsync(IEditorContext editor, CancellationToken cancellationToken) =>
         Task.FromResult(new AgentAttachedFile(Path.Combine(Root, "frame.png"), "image/png"));
@@ -586,6 +699,10 @@ internal sealed class AgentTabTestWorkspace : IAgentWorkspaceHost, IAsyncDisposa
 
     public Task<AgentAttachedFile> SavePastedTextAsync(string text, CancellationToken cancellationToken) =>
         _attachmentStore.SavePastedTextAsync(text, cancellationToken);
+
+    public void MarkAttachmentsSent(IEnumerable<string> paths) => _attachmentStore.MarkSent(paths);
+
+    public void DeleteUnsentAttachment(string path) => _attachmentStore.DeleteUnsent(path);
 
     public bool CanRevertTurn(IEditorContext editor, Guid turnId) => _revertibleTurn == turnId;
 

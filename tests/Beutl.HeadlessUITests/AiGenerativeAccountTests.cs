@@ -310,7 +310,7 @@ public sealed class AiGenerativeAccountTests
                 PollInterval = pollInterval ?? TimeSpan.FromHours(1),
             };
             Backend = new AgentHostAiBackend(_recovery, entitlementService.Object, availability.Object,
-                Mock.Of<IAiTranscriptionService>(), () => models, _ => Executor, catalog.Object, TestShell.Decoders);
+                Mock.Of<IAiTranscriptionService>(), () => models, _ => Executor, catalog.Object, TestShell.Decoders, Jobs.Object);
         }
 
         public FileAiRequestKeyMap Store { get; }

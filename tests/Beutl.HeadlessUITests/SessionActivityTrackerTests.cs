@@ -404,21 +404,21 @@ public sealed class SessionActivityTrackerTests
         await job.Task!.WaitAsync(s_timeout);
         Assert.That(tracker.HasActiveLeases, Is.False);
 
-        string failed = jobs.Start("generate_image", (_, _) => Task.FromException<AgentAiJobOutput>(new InvalidOperationException()));
+        string failed = jobs.GetOrStart("generate_image", (_, _) => Task.FromException<AgentAiJobOutput>(new InvalidOperationException()), null, null).Job.Id;
         await jobs.WaitAsync(failed, s_timeout, CancellationToken.None);
         await HeadlessTestHelpers.WaitUntilAsync(() => !tracker.HasActiveLeases, s_timeout);
 
-        string canceled = jobs.Start("generate_image", async (_, token) =>
+        string canceled = jobs.GetOrStart("generate_image", async (_, token) =>
         {
             await Task.Delay(Timeout.InfiniteTimeSpan, token);
             return new AgentAiJobOutput(null, null, null, null);
-        });
+        }, null, null).Job.Id;
         Assert.That(tracker.HasActiveLeases, Is.True);
         Assert.That(jobs.Cancel(canceled), Is.True);
         await HeadlessTestHelpers.WaitUntilAsync(() => !tracker.HasActiveLeases, s_timeout);
 
         jobs.Dispose();
-        Assert.Throws<ObjectDisposedException>(() => jobs.Start("generate_image", (_, _) => finish.Task));
+        Assert.Throws<ObjectDisposedException>(() => jobs.GetOrStart("generate_image", (_, _) => finish.Task, null, null));
         Assert.That(tracker.HasActiveLeases, Is.False, "A job refused after disposal ends its lease.");
     }
 

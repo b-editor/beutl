@@ -125,9 +125,9 @@ public sealed class Scene3DRenderNodeDeviceBudgetTests
             ? string.Format(MessageStrings.Scene3DExtentLimitExceeded, SceneWidth * 2, SceneHeight * 2, SceneWidth)
             : MessageStrings.Scene3DBackendUnavailable;
 
-        Assert.That(renderer.RenderWithWarning(canvas, null, default), Is.EqualTo(expected));
-        Assert.That(renderer.RenderWithWarning(canvas, request with { Purpose = RenderRequestPurpose.Auxiliary }, default),
-            Is.Null);
+        RenderNodeRenderRequest auxiliary = request with { Purpose = RenderRequestPurpose.Auxiliary };
+        Assert.That(renderer.RenderWithDiagnostics(canvas, null, default).Warning, Is.EqualTo(expected));
+        Assert.That(renderer.RenderWithDiagnostics(canvas, auxiliary, default).Warning, Is.Null);
         Assert.That(renderer.HitTest(s_sceneCenter), Is.False);
     }
 
@@ -156,7 +156,7 @@ public sealed class Scene3DRenderNodeDeviceBudgetTests
         using var target = new CpuRenderTarget(new PixelSize(64, 48));
         using var canvas = new ImmediateCanvas(target, RenderIntent.Preview);
 
-        Assert.That(renderer.RenderWithWarning(canvas, null, default), Is.Null);
+        Assert.That(renderer.RenderWithDiagnostics(canvas, null, default).Warning, Is.Null);
     }
 
     // The fixed shadow extents refuse every scene on a device too small for them, however small the scene is,

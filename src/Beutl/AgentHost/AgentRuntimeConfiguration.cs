@@ -15,12 +15,7 @@ internal static class AgentRuntimeConfiguration
     public static AgentPermissionMode ParsePermissionMode(string value)
         => Enum.TryParse(value, ignoreCase: true, out AgentPermissionMode mode) && Enum.IsDefined(mode)
             ? mode
-            : value?.Trim() switch
-            {
-                string s when s.Equals("Ask", StringComparison.OrdinalIgnoreCase) => AgentPermissionMode.Supervised,
-                string s when s.Equals("FullAuto", StringComparison.OrdinalIgnoreCase) => AgentPermissionMode.FullAccess,
-                _ => AgentPermissionMode.Auto
-            };
+            : AgentPermissionMode.Auto;
 
     public static IReadOnlyList<AgentCustomProviderConfig?> ReadCustomProviders(string json)
         => string.IsNullOrWhiteSpace(json) ? [] : JsonSerializer.Deserialize<AgentCustomProviderConfig?[]>(json, s_providerJson) ?? [];

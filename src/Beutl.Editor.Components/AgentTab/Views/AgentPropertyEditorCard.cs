@@ -2,12 +2,11 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Threading;
-using Avalonia.VisualTree;
 using Beutl.Agents;
 using Beutl.Controls.Converters;
 using Beutl.Editor.Components.AgentTab.GenerativeUi;
 using Beutl.Editor.Components.AgentTab.ViewModels;
+using Beutl.Editor.Components.Helpers;
 using Beutl.ProjectSystem;
 using FluentIcons.Common;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,18 +17,14 @@ namespace Beutl.Editor.Components.AgentTab.Views;
 // each. The editors exist only while the card is in the visual tree. Each time it is shown it finds the objects again by
 // id, and an object it cannot find, such as a deleted one or one in a scene this tab does not edit, shows a read-only note
 // instead.
-internal sealed class AgentPropertyEditorCard : Border
+internal sealed class AgentPropertyEditorCard : AgentLiveCard
 {
     private readonly AgentUiPropertyEditorNode _node;
     private readonly Action<AgentUiAction, Control> _invokeAction;
     private readonly StackPanel _rows = new() { Spacing = AgentCardChrome.SectionGap };
     private readonly List<AgentLivePropertyEditor> _editors = [];
-    private readonly List<IHierarchical> _watched = [];
     // The object each target last resolved to, so that undoing its removal brings the editor back.
     private readonly IHierarchical?[] _lastKnown;
-    // Watches the scene history while a target has no object to watch, so restoring that object brings its editor back.
-    private IDisposable? _historyWatch;
-    private bool _rebindPending;
 
     public AgentPropertyEditorCard(AgentUiPropertyEditorNode node, Action<AgentUiAction, Control> invokeAction)
     {
@@ -37,16 +32,9 @@ internal sealed class AgentPropertyEditorCard : Border
         _invokeAction = invokeAction;
         _lastKnown = new IHierarchical?[node.Targets.Count];
         Child = _rows;
-        BuildRows(owner: null);
     }
 
     internal IReadOnlyList<AgentLivePropertyEditor> LiveEditors => _editors;
-
-    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        base.OnAttachedToVisualTree(e);
-        BuildRows(FindOwner());
-    }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
@@ -56,11 +44,7 @@ internal sealed class AgentPropertyEditorCard : Border
         _rows.Children.Clear();
     }
 
-    private AgentTabViewModel? FindOwner()
-        => this.GetVisualAncestors().OfType<Control>().Select(control => control.DataContext)
-            .OfType<AgentTabViewModel>().FirstOrDefault();
-
-    private void BuildRows(AgentTabViewModel? owner)
+    protected override void Build(AgentTabViewModel? owner)
     {
         Release();
         _rows.Children.Clear();
@@ -102,13 +86,7 @@ internal sealed class AgentPropertyEditorCard : Border
         // Rebuilding on every history change would recreate the live editors while they are being dragged, so the rows are
         // rebuilt only once one of these targets can be found again.
         if (unwatched.Count > 0 && owner?.SceneHistoryChanged is { } historyChanged)
-        {
-            _historyWatch = historyChanged.Subscribe(_ => Dispatcher.UIThread.Post(() =>
-            {
-                if (this.IsAttachedToVisualTree() && FindOwner() is { } current && unwatched.Any(current.CanResolveLiveTarget))
-                    ScheduleRebuild();
-            }, DispatcherPriority.Background));
-        }
+            RetryOnHistory(historyChanged, () => FindOwner() is { } current && unwatched.Any(current.CanResolveLiveTarget));
     }
 
     // One group per object, in the order the targets first name them. A live object's targets share its group, and so does
@@ -162,43 +140,12 @@ internal sealed class AgentPropertyEditorCard : Border
         }
     }
 
-    private void Watch(IHierarchical item, bool attached)
-    {
-        if (attached)
-            item.AttachedToHierarchy += OnHierarchyChanged;
-        else
-            item.DetachedFromHierarchy += OnHierarchyChanged;
-        _watched.Add(item);
-    }
-
     private void Release()
     {
-        _historyWatch?.Dispose();
-        _historyWatch = null;
-        foreach (IHierarchical item in _watched)
-        {
-            item.AttachedToHierarchy -= OnHierarchyChanged;
-            item.DetachedFromHierarchy -= OnHierarchyChanged;
-        }
-        _watched.Clear();
+        Unwatch();
         foreach (AgentLivePropertyEditor editor in _editors)
             editor.Dispose();
         _editors.Clear();
-    }
-
-    // A removal or its undo can be part of a larger change, so the rows are built again once it has finished.
-    private void OnHierarchyChanged(object? sender, HierarchyAttachmentEventArgs e) => ScheduleRebuild();
-
-    private void ScheduleRebuild()
-    {
-        if (_rebindPending) return;
-        _rebindPending = true;
-        Dispatcher.UIThread.Post(() =>
-        {
-            _rebindPending = false;
-            if (this.IsAttachedToVisualTree())
-                BuildRows(FindOwner());
-        }, DispatcherPriority.Background);
     }
 
     private Control CreateGroup(TargetGroup group)
@@ -210,12 +157,15 @@ internal sealed class AgentPropertyEditorCard : Border
     {
         CoreObject obj = group.Object!;
         (AgentUiPropertyTarget firstTarget, AgentLivePropertyEditor? first) = group.Items.First(item => item.Editor is not null);
-        string objectName = GetObjectName(obj);
-        string where = first!.Element is { } owner && !ReferenceEquals(owner, obj) ? $"{objectName} · {GetObjectName(owner)}" : objectName;
+        string objectName = CoreObjectHelper.GetObjectName(obj);
+        string where = first!.Element is { } owner && !ReferenceEquals(owner, obj)
+            ? $"{objectName} · {CoreObjectHelper.GetObjectName(owner)}" : objectName;
         string title = group.Items is [{ Target.Label: { } onlyLabel }] ? onlyLabel : objectName;
 
         Button jump = AgentCardChrome.IconButton("PropertyJumpButton", Icon.ArrowForward, AgentStrings.SurfaceJump);
-        jump.Click += (_, _) => _invokeAction(new AgentUiNavigateAction(AgentStrings.SurfaceJump, CreateJumpUri(firstTarget, first)), jump);
+        // The same link the property's Markdown link would be, so the jump selects and reveals it as that does.
+        string jumpUri = AgentMarkdownLink.FormatObject(first.Object.Id.Value, first.Element?.Id.Value, firstTarget.SceneId, first.Property.Name);
+        jump.Click += (_, _) => _invokeAction(new AgentUiNavigateAction(AgentStrings.SurfaceJump, jumpUri), jump);
 
         var content = new StackPanel { Spacing = AgentCardChrome.SectionSpacing };
         content.Children.Add(AgentCardChrome.HeaderRow(AgentCardChrome.SectionHeader(title, where), jump));
@@ -272,7 +222,7 @@ internal sealed class AgentPropertyEditorCard : Border
     private static Control CreateUnavailableGroup(TargetGroup group)
     {
         string properties = string.Join(", ", group.Items.Select(item => item.Target.Label ?? item.Target.PropertyName).Distinct());
-        string title = group.Object is { } known ? GetObjectName(known) : properties;
+        string title = group.Object is { } known ? CoreObjectHelper.GetObjectName(known) : properties;
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8 };
         row.Children.Add(AgentCardChrome.SectionHeader(title, ReferenceEquals(title, properties) ? null : $"{title} · {properties}"));
         Control note = AgentCardChrome.Note("PropertyUnavailableNote", Icon.PlugDisconnected, AgentStrings.SurfaceNotFound,
@@ -290,23 +240,9 @@ internal sealed class AgentPropertyEditorCard : Border
             || string.Equals(label, property.GetAttributes()?.OfType<DisplayAttribute>().FirstOrDefault()?.GetName(),
                 StringComparison.CurrentCultureIgnoreCase);
 
-    private static string GetObjectName(CoreObject obj)
-        => string.IsNullOrWhiteSpace(obj.Name.Value) ? TypeDisplayHelpers.GetLocalizedName(obj.GetType()) : obj.Name.Value;
-
     // Key is the live object, or the id and scene of an object that is not here; Object is what names the group, when known.
     private sealed record TargetGroup(object Key, CoreObject? Object, bool IsLive)
     {
         public List<(AgentUiPropertyTarget Target, AgentLivePropertyEditor? Editor)> Items { get; } = [];
-    }
-
-    // The same link the property's Markdown link would be, so the jump selects and reveals it as that does.
-    internal static string CreateJumpUri(AgentUiPropertyTarget target, AgentLivePropertyEditor editor)
-    {
-        string uri = $"beutl://object/{editor.Object.Id.Value:D}?property={Uri.EscapeDataString(editor.Property.Name)}";
-        if (editor.Element is { } element)
-            uri += $"&element={element.Id.Value:D}";
-        if (Guid.TryParse(target.SceneId, out Guid sceneId))
-            uri += $"&scene={sceneId:D}";
-        return uri;
     }
 }

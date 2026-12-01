@@ -1,5 +1,4 @@
-﻿using System.Diagnostics.CodeAnalysis;
-using System.Text.Json.Nodes;
+﻿using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Avalonia.Threading;
 using Beutl.Animation.Easings;
@@ -112,12 +111,8 @@ public sealed class LibraryTabViewModel : IDisposable, IToolContext
 
     public CoreList<LibraryItemViewModel> AllItems { get; }
 
-    // The tiles of the effect and transition galleries, in the library's order.
-    public CoreList<LibraryGalleryItemViewModel> Effects { get; } = [];
-
+    // The effect and transition galleries by category; each keeps the library's order of its tiles.
     internal CoreList<LibraryGallerySection> EffectSections { get; } = [];
-
-    public CoreList<LibraryGalleryItemViewModel> Transitions { get; } = [];
 
     internal CoreList<LibraryGallerySection> TransitionSections { get; } = [];
 
@@ -126,7 +121,6 @@ public sealed class LibraryTabViewModel : IDisposable, IToolContext
 
     public int SelectedTab { get; set; } = 2;
 
-    [SuppressMessage("Performance", "CA1822:メンバーを static に設定します")]
     public CoreDictionary<string, LibraryTabDisplayMode> LibraryTabDisplayModes
         => _configuration.LibraryTabDisplayModes;
 
@@ -215,14 +209,14 @@ public sealed class LibraryTabViewModel : IDisposable, IToolContext
 
     private void UpdateGalleries(IReadOnlyList<LibraryItem> registeredItems)
     {
-        UpdateGallery(registeredItems, KnownLibraryItemFormats.FilterEffect, Effects, EffectSections);
-        UpdateGallery(registeredItems, KnownLibraryItemFormats.ClipTransition, Transitions, TransitionSections);
+        UpdateGallery(registeredItems, KnownLibraryItemFormats.FilterEffect, EffectSections);
+        UpdateGallery(registeredItems, KnownLibraryItemFormats.ClipTransition, TransitionSections);
     }
 
-    private void UpdateGallery(IReadOnlyList<LibraryItem> registeredItems, string format,
-        CoreList<LibraryGalleryItemViewModel> tiles, CoreList<LibraryGallerySection> sections)
+    private void UpdateGallery(IReadOnlyList<LibraryItem> registeredItems, string format, CoreList<LibraryGallerySection> sections)
     {
-        tiles.Replace(LibraryGalleryItemViewModel.Collect(LibraryItems, format, Thumbnails, tiles));
+        List<LibraryGalleryItemViewModel> tiles = LibraryGalleryItemViewModel.Collect(
+            LibraryItems, format, Thumbnails, sections.SelectMany(section => section.Items));
         var categories = LibraryEffectCategories.Collect(registeredItems, format);
         var groups = tiles
             .Select(tile => (Tile: tile, Category: categories.GetValueOrDefault((LibraryItem)tile.Item.Data!)))
@@ -408,9 +402,7 @@ public sealed class LibraryTabViewModel : IDisposable, IToolContext
         LibraryItems.Clear();
         Nodes.Clear();
         AllItems.Clear();
-        Effects.Clear();
         EffectSections.Clear();
-        Transitions.Clear();
         TransitionSections.Clear();
         SearchResult.Clear();
     }

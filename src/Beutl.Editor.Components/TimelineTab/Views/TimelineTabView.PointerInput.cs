@@ -6,7 +6,6 @@ using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.TimelineTab.Models;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.Models;
-using Beutl.Editor.Services;
 using Beutl.Media;
 using Beutl.ProjectSystem;
 using Microsoft.Extensions.DependencyInjection;
@@ -24,7 +23,7 @@ public sealed partial class TimelineTabView
         if (ViewModel == null) return;
         TimelineTabViewModel viewModel = ViewModel;
         PointerPoint pointerPt = e.GetCurrentPoint(TimelinePanel);
-        Rational rate = SceneTimeRangeService.GetFrameRate(viewModel.Scene);
+        Rational rate = viewModel.Scene.GetFrameRate();
         _pointerFrame = pointerPt.Position.X.PixelToTime(viewModel.Options.Value.Scale).RoundToFrame(rate, MidpointRounding.AwayFromZero);
 
         if (_pointerFrame < MediaTime.Zero)
@@ -203,7 +202,7 @@ public sealed partial class TimelineTabView
     private static void CommitFrameSelection(TimelineTabViewModel viewModel, double anchor, double end)
     {
         float scale = viewModel.Options.Value.Scale;
-        Rational rate = SceneTimeRangeService.GetFrameRate(viewModel.Scene);
+        Rational rate = viewModel.Scene.GetFrameRate();
         MediaTime first = Math.Min(anchor, end).PixelToTime(scale).RoundToFrame(rate, MidpointRounding.AwayFromZero);
         MediaTime last = Math.Max(anchor, end).PixelToTime(scale).RoundToFrame(rate, MidpointRounding.AwayFromZero);
         MediaTime sceneStart = viewModel.Scene.Start.Value.RoundToFrame(rate, MidpointRounding.AwayFromZero);
@@ -301,7 +300,7 @@ public sealed partial class TimelineTabView
     private static void SetClickedPosition(TimelineTabViewModel viewModel, Point position)
     {
         viewModel.ClickedFrame = position.X.PixelToTime(viewModel.Options.Value.Scale)
-            .RoundToFrame(SceneTimeRangeService.GetFrameRate(viewModel.Scene), MidpointRounding.AwayFromZero);
+            .RoundToFrame(viewModel.Scene.GetFrameRate(), MidpointRounding.AwayFromZero);
         viewModel.ClickedPosition = position;
     }
 
