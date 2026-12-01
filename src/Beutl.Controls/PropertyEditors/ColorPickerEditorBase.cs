@@ -67,8 +67,6 @@ public abstract class ColorPickerEditorBase<TColor, TPicker, TFlyout> : Property
         set => SetValue(IsLivePreviewEnabledProperty, value);
     }
 
-    private protected TFlyout? Flyout => _flyout;
-
     public void Connect(IValueEditorContext<TColor> context) => ConnectValue(context, ValueProperty);
 
     private protected abstract IBrush CreatePreviewBrush(TColor value);

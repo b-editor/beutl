@@ -52,16 +52,7 @@ public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
     [GeneratedStyledProperty]
     public partial IReadOnlyList<EasingItem>? Items { get; set; }
 
-    public void Connect(IValueEditorContext<Easing?> context)
-    {
-        CompositeDisposable connection = ConnectConfirmedValue(context, ValueProperty);
-        this.AddDisposableHandler(ValueChangedEvent, (_, e) =>
-            {
-                if (e is PropertyEditorValueChangedEventArgs<Easing?> args)
-                    Value = context.PreviewEdit(args.NewValue);
-            })
-            .DisposeWith(connection);
-    }
+    public void Connect(IValueEditorContext<Easing?> context) => ConnectValue(context, ValueProperty);
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
