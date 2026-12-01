@@ -462,7 +462,7 @@ public sealed class AgentHostSceneRoutingTests
         await using McpClient client = await ConnectAsync(host);
 
         using (TestShell.Editor.SuspendEditors())
-        using (IDisposable? mutation = TestShell.Editor.TryBeginWorktreeMutation())
+        using (IDisposable? mutation = TestShell.Editor.ActiveWorkspace.Value.TryBeginWorktreeMutation())
         {
             Assert.That(mutation, Is.Not.Null);
             Assert.That(TestShell.Project.CurrentTransition, Is.Null,

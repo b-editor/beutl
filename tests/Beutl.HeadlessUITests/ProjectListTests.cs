@@ -757,7 +757,7 @@ public class ProjectListTests
         string closedOneFormat = await File.ReadAllTextAsync(closedOne);
         // As projects kept before they remembered the pane, or never shown: no record yet. (Creating them showed them.)
         foreach (string file in new[] { closedOne, openOne, fresh })
-            ProjectViewState.Delete(file);
+            File.Delete(ProjectViewState.GetPath(file));
 
         ViewConfig.IsProjectListExpanded.Value = true;
         await OpenElsewhereAsync(closedOne);

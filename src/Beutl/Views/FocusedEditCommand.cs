@@ -34,6 +34,7 @@ internal sealed class FocusedEditCommand(StandardEditAction action, ICommand fal
         }
     }
 
+    // For tests that check the menu's wiring.
     public ICommand Fallback => fallback;
 
     private TopLevel? Window => owner as TopLevel ?? TopLevel.GetTopLevel(owner);

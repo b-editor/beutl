@@ -69,7 +69,7 @@ internal sealed partial class AgentThreadController : AgentBindable
         PromptHistory = draft.History;
         if (PromptHistory.Count == 0 && ExtractPromptHistory(entries) is { Count: > 0 } history)
         {
-            // Threads saved before draft persistence already have their prompts in JSONL.
+            // A fork has no saved prompt history yet; take it from the copied transcript.
             PromptHistory = history;
             _project.SeedHistory(ThreadId, history);
         }

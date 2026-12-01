@@ -67,7 +67,7 @@ public sealed class AgentTabGenerativeUiTests
             Assert.That(payload["uiVersion"]!.GetValue<int>(), Is.EqualTo(AgentUiSurfaceLimits.CurrentSchemaVersion));
 
             string rawJson = ((TextContentBlock)validCall.Content[0]).Text;
-            Assert.That(AgentUiSurfaceCodec.TryParseFromToolOutput(rawJson, out AgentUiSurface? parsed), Is.True);
+            Assert.That(AgentUiSurfaceCodec.TryParseFromToolOutput(rawJson, out AgentUiSurface? parsed, out _), Is.True);
             Assert.Multiple(() =>
             {
                 Assert.That(parsed!.Title, Is.EqualTo("Color adjustment summary"));
@@ -118,7 +118,7 @@ public sealed class AgentTabGenerativeUiTests
             CallToolResult valid = await client.CallToolAsync(AgentHostUiTools.PresentUiToolName,
                 new Dictionary<string, object?> { ["title"] = "Fine-tune", ["body"] = Body(AgentUiSurfaceLimits.MaxPropertyEditorTargets) });
             string rawJson = ((TextContentBlock)valid.Content[0]).Text;
-            Assert.That(AgentUiSurfaceCodec.TryParseFromToolOutput(rawJson, out AgentUiSurface? parsed), Is.True);
+            Assert.That(AgentUiSurfaceCodec.TryParseFromToolOutput(rawJson, out AgentUiSurface? parsed, out _), Is.True);
             Assert.That(((AgentUiPropertyEditorNode)parsed!.Body).Targets, Has.Count.EqualTo(AgentUiSurfaceLimits.MaxPropertyEditorTargets));
 
             CallToolResult tooMany = await client.CallToolAsync(AgentHostUiTools.PresentUiToolName,
@@ -348,8 +348,8 @@ public sealed class AgentTabGenerativeUiTests
         static IEnumerable<AgentUiNode> Flatten(AgentUiNode node)
             => node is AgentUiStackNode stack ? stack.Children.SelectMany(Flatten).Prepend(node) : [node];
 
-        var subtitleMatch = AgentToolSurfaceRegistry.Default.TryAdapt("list_subtitles", "beutl", null, subtitles, []);
-        var gapMatch = AgentToolSurfaceRegistry.Default.TryAdapt("find_gaps", "beutl", null, gaps, []);
+        var subtitleMatch = AgentToolSurfaces.TryAdapt("list_subtitles", "beutl", subtitles);
+        var gapMatch = AgentToolSurfaces.TryAdapt("find_gaps", "beutl", gaps);
         Assert.Multiple(() =>
         {
             Assert.That(JumpUri(subtitleMatch?.Surface), Does.EndWith("?time=2"));
@@ -411,6 +411,11 @@ public sealed class AgentTabGenerativeUiTests
         }
     }
 
+    // present_ui cards are not validated again after the codec, so the placeholder must pass validation on its own.
+    [AvaloniaTest]
+    public void The_placeholder_for_an_unreadable_card_is_a_valid_surface()
+        => Assert.That(AgentUiSurfaceValidator.Validate(AgentToolSurfaces.CreateUnavailableSurface()), Is.Empty);
+
     [AvaloniaTest]
     public void Unreadable_present_ui_surfaces_render_a_placeholder_card()
     {
@@ -462,7 +467,7 @@ public sealed class AgentTabGenerativeUiTests
         {
             Assert.That(cards.Select(card => card.ToolCallId), Is.EqualTo(new[] { "newer", "unknown-kind" }));
             Assert.That(cards.Select(card => card.Surface.SurfaceId),
-                Is.All.EqualTo(PresentUiSurfaceAdapter.UnavailableSurfaceId));
+                Is.All.EqualTo(AgentToolSurfaces.UnavailableSurfaceId));
             Assert.That(cards.Select(card => card.Surface.Body),
                 Has.All.Matches<AgentUiNode>(body => body is AgentUiCalloutNode { Severity: AgentUiSeverity.Info }));
             Assert.That(cards.Select(card => card.Surface.Actions), Has.All.Null);
@@ -484,8 +489,8 @@ public sealed class AgentTabGenerativeUiTests
             value = new { gaps = new[] { new { layer = 0, startSeconds = 12.0, endSeconds = 13.0 } } }
         });
 
-        var subtitleMatch = AgentToolSurfaceRegistry.Default.TryAdapt("list_subtitles", "beutl", null, subtitles, []);
-        var gapMatch = AgentToolSurfaceRegistry.Default.TryAdapt("find_gaps", "beutl", null, gaps, []);
+        var subtitleMatch = AgentToolSurfaces.TryAdapt("list_subtitles", "beutl", subtitles);
+        var gapMatch = AgentToolSurfaces.TryAdapt("find_gaps", "beutl", gaps);
         Assert.Multiple(() =>
         {
             Assert.That(subtitleMatch?.Surface.SurfaceId, Is.EqualTo("tool-list-subtitles"));

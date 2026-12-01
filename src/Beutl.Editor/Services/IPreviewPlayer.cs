@@ -34,6 +34,10 @@ public interface IPreviewPlayer
     Task<AudioFrameSnapshot?> ComposeAudioAsync(MediaTime start, MediaTime duration, CancellationToken ct = default)
         => Task.FromResult<AudioFrameSnapshot?>(null);
 
+    // For a window that no request continues, such as a visualizer's: it reads no sound past the window's end.
+    internal Task<AudioFrameSnapshot?> ComposeAudioWindowAsync(MediaTime start, MediaTime duration, CancellationToken ct = default)
+        => ComposeAudioAsync(start, duration, ct);
+
     /// <summary>
     /// Starts playback from the playhead. Does nothing while it is already playing, or in a player without
     /// interactive playback.
