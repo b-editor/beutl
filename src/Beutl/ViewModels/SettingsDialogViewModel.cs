@@ -32,7 +32,8 @@ public sealed class SettingsDialogViewModel : IDisposable
     public SettingsDialogViewModel(IServiceProvider services,
         BeutlApiApplication clients,
         ExtensionProvider extensionProvider,
-        IAiPlanCoordinator aiPlanCoordinator)
+        IAiPlanCoordinator aiPlanCoordinator,
+        Action? refreshAgentProviders = null)
     {
         _notifications = services.GetRequiredService<INotificationService>();
         var configuration = services.GetRequiredService<GlobalConfiguration>();
@@ -49,7 +50,7 @@ public sealed class SettingsDialogViewModel : IDisposable
         _extensionsPage = new(() => new ExtensionsSettingsPageViewModel(extensionProvider, services));
         _information = new(() => new InformationPageViewModel(configuration.UpdateConfig));
         _keyMap = new(() => new KeyMapSettingsPageViewModel(clients.GetResource<ContextCommandManager>(), extensionProvider));
-        _aiAgent = new(() => new AiAgentSettingsPageViewModel(configuration.AiAgentConfig));
+        _aiAgent = new(() => new AiAgentSettingsPageViewModel(configuration.AiAgentConfig, refreshAgentProviders));
         SettingsSync = new SettingsSyncScopeViewModel(services.GetService<SettingsSyncService>(), configuration);
     }
 
