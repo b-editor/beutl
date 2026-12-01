@@ -7,22 +7,6 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Beutl.Services;
 
-// Admits writes to the files of one project, through the workspace that holds them.
-internal sealed class ProjectFileWriteAdmission(EditorWorkspace workspace)
-    : IProjectFileWriteAdmission
-{
-    IProjectFileWriteLease? IProjectFileWriteAdmission.TryBeginProjectFileWrite()
-    {
-        return workspace.TryBeginProjectFileWrite();
-    }
-
-    ValueTask<IProjectFileWriteLease> IProjectFileWriteAdmission.BeginProjectFileWriteAsync(
-        CancellationToken cancellationToken)
-    {
-        return workspace.BeginProjectFileWriteAsync(cancellationToken);
-    }
-}
-
 internal sealed class ProjectFileWriteClipboardService(
     EditorWorkspace workspace,
     IElementClipboardService inner,

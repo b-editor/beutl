@@ -2217,7 +2217,7 @@ public class ElementAddEntryPointTests
         using var notifications = new NotificationCapture(TestShell.Notifications);
         string downloads = Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "storage", "downloads");
         string[] originalDownloads = Directory.Exists(downloads) ? Directory.GetDirectories(downloads) : [];
-        using var reservation = outcome == "busy" ? TestShell.Editor.TryBeginWorktreeMutation() : null;
+        using var reservation = outcome == "busy" ? TestShell.Editor.ActiveWorkspace.Value.TryBeginWorktreeMutation() : null;
         if (outcome == "busy") Assert.That(reservation, Is.Not.Null);
         try
         {
