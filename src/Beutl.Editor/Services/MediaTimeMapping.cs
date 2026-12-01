@@ -128,6 +128,29 @@ internal sealed partial class MediaTimeMapping
         return time.Min - sourceRange.Start;
     }
 
+    // Grid offsets for the back piece's frame-counting controllers, from this, the uncut clip at the cut, to back (#3894).
+    public List<(DrawableTimeController Controller, MediaTime GridOffset)>? ContinuedGridOffsets(MediaTime cut, MediaTimeMapping back)
+    {
+        if (_controllers.Length != back._controllers.Length) return null;
+        var offsets = new List<(DrawableTimeController, MediaTime)>();
+        var uncutTime = new Interval(_elementRange.Start + cut, _elementRange.Start + cut);
+        var backTime = new Interval(back._elementRange.Start, back._elementRange.Start);
+        for (int i = 0; i < _controllers.Length; i++)
+        {
+            Controller uncut = _controllers[i];
+            Controller next = back._controllers[i];
+            if (next.CountsFrames && uncut.TimeBeforeFrames(uncutTime, _elementRange) is { } before
+                && next.TimeBeforeFrames(backTime, back._elementRange) is { } after)
+            {
+                next = next.WithGridOffset(uncut.GridOffset + before - after);
+                offsets.Add((next.Owner, next.GridOffset));
+            }
+            uncutTime = uncut.Map(uncutTime, _elementRange);
+            backTime = next.Map(backTime, back._elementRange);
+        }
+        return offsets;
+    }
+
     // This mapping as it plays localTime, with each speed and controller expression at the value it gives then, which is
     // how playback applies it. Null when a value cannot place a position.
     public MediaTimeMapping? AtMoment(MediaTime localTime)
@@ -179,8 +202,12 @@ internal sealed partial class MediaTimeMapping
     private Interval Map(Interval range, TimeRange elementRange, bool extrapolate, bool conservative, bool sourceOffset,
         MediaTime offset = default, bool plainOnly = false)
     {
+        bool continuesBeforeStart = false;
         foreach (Controller controller in _controllers)
-            range = controller.Map(range, elementRange);
+        {
+            range = controller.Map(range, elementRange, out bool continued);
+            continuesBeforeStart |= continued;
+        }
 
         TimeRange sourceRange = _sourceClock.GetRange(elementRange);
         Interval sourceTime = range;
@@ -193,7 +220,7 @@ internal sealed partial class MediaTimeMapping
             ? Loop(range.Shift(offset), duration)
             : null;
         if (wrapped.HasValue && !plain && !plainOnly) return wrapped.Value;
-        if (!extrapolate && _videoDuration is { } original && range.Min < MediaTime.Zero)
+        if (!extrapolate && !continuesBeforeStart && _videoDuration is { } original && range.Min < MediaTime.Zero)
             range = range.Max < MediaTime.Zero
                 ? range.Shift(original)
                 : Interval.Between(Min(range.Min + original, MediaTime.Zero), Max(original, range.Max));
@@ -321,6 +348,7 @@ internal sealed partial class MediaTimeMapping
         private bool _holdFirst;
         private bool _holdLast;
         private float _frameRate;
+        private MediaTime _gridOffset;
         private readonly bool _hasMappingExpression;
 
         public bool IsSupported => !_hasMappingExpression && _speed.IsSupported;
@@ -330,6 +358,19 @@ internal sealed partial class MediaTimeMapping
         public bool HasVariableDuration => _targetClock?.ChangesWithElement == true && (_loop || _reverse || _holdLast);
 
         public bool HasSharedClock => _clock.UsesPeerClock || _targetClock?.UsesPeerClock == true;
+
+        public DrawableTimeController Owner => _controller;
+
+        public bool CountsFrames => _frameRate > 0;
+
+        public MediaTime GridOffset => _gridOffset;
+
+        public Controller WithGridOffset(MediaTime offset)
+        {
+            var copy = (Controller)MemberwiseClone();
+            copy._gridOffset = offset;
+            return copy;
+        }
 
         public (long Phase, long DurationOffset)? DurationLoopPhase(Interval time, TimeRange elementRange, MediaTime originalLength)
         {
@@ -356,6 +397,7 @@ internal sealed partial class MediaTimeMapping
             _holdFirst = controller.HoldFirstFrame.Value;
             _holdLast = controller.HoldLastFrame.Value;
             _frameRate = controller.FrameRate.Value;
+            _gridOffset = controller.GridOffset.Value;
             _hasMappingExpression = HasMappingExpression(controller);
         }
 
@@ -380,11 +422,32 @@ internal sealed partial class MediaTimeMapping
             return moment;
         }
 
-        public Interval Map(Interval time, TimeRange elementRange)
+        public Interval Map(Interval time, TimeRange elementRange) => Map(time, elementRange, out _);
+
+        // continuesBeforeStart: a frame the uncut clip began before the cut, which SourceVideo reads back from its offset.
+        public Interval Map(Interval time, TimeRange elementRange, out bool continuesBeforeStart)
+        {
+            continuesBeforeStart = false;
+            if (MapBeforeFrames(time, elementRange) is not ({ } local, var targetStart))
+                return time;
+            if (_frameRate > 0)
+            {
+                var counted = new Interval(Quantize(local.Min), Quantize(local.Max));
+                continuesBeforeStart = _gridOffset > MediaTime.Zero && local.Min >= MediaTime.Zero && counted.Min < MediaTime.Zero;
+                local = counted;
+            }
+            return local.Shift(targetStart);
+        }
+
+        // The time from its target's start that this controller plays at time, before it counts frames.
+        public MediaTime? TimeBeforeFrames(Interval time, TimeRange elementRange)
+            => MapBeforeFrames(time, elementRange) is ({ } local, _) ? local.Min : null;
+
+        private (Interval? Local, MediaTime TargetStart) MapBeforeFrames(Interval time, TimeRange elementRange)
         {
             TimeRange? targetRange = _targetClock?.GetRange(elementRange);
             if (targetRange is not { Duration: var duration } target || duration <= MediaTime.Zero)
-                return time;
+                return (null, default);
 
             TimeRange owner = _clock.GetRange(elementRange);
             time = _speed.Map(time.Shift(_offset - (_adjust ? target.Start : owner.Start)), owner.Start);
@@ -398,12 +461,11 @@ internal sealed partial class MediaTimeMapping
                 time = new Interval(Max(time.Min, MediaTime.Zero), Max(time.Max, MediaTime.Zero));
             if (_holdLast)
                 time = new Interval(Min(time.Min, duration), Min(time.Max, duration));
-            if (_frameRate > 0)
-                time = new Interval(Quantize(time.Min), Quantize(time.Max));
-            return time.Shift(target.Start);
+            return (time, target.Start);
         }
 
-        private MediaTime Quantize(MediaTime time) => MediaTime.FromSeconds(Math.Floor(time.ToSeconds() * _frameRate) / _frameRate);
+        private MediaTime Quantize(MediaTime time)
+            => MediaTime.FromSeconds(Math.Floor((time + _gridOffset).ToSeconds() * _frameRate) / _frameRate) - _gridOffset;
 
     }
 

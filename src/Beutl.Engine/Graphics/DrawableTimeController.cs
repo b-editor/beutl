@@ -1,4 +1,5 @@
-﻿using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel;
+using System.ComponentModel.DataAnnotations;
 using Beutl.Animation;
 using Beutl.Composition;
 using Beutl.Engine;
@@ -13,6 +14,7 @@ public sealed partial class DrawableTimeController : Drawable, IPresenter<Drawab
     public DrawableTimeController()
     {
         ScanProperties<DrawableTimeController>();
+        HideProperty(GridOffset);
     }
 
     [Display(Name = nameof(GraphicsStrings.Target), ResourceType = typeof(GraphicsStrings))]
@@ -37,6 +39,10 @@ public sealed partial class DrawableTimeController : Drawable, IPresenter<Drawab
     [Range(0, float.MaxValue)]
     public IExpressionProperty<float> FrameRate { get; } = Property.CreateExpression<float>();
 
+    // What the clip this one was split from had played before it counted frames at the cut; a split writes it (#3894).
+    [Browsable(false)]
+    public IProperty<MediaTime> GridOffset { get; } = Property.CreateValue<MediaTime>();
+
     [Display(Name = nameof(GraphicsStrings.DrawableTimeController_Loop), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<bool> Loop { get; } = Property.CreateExpression<bool>();
 
@@ -49,8 +55,10 @@ public sealed partial class DrawableTimeController : Drawable, IPresenter<Drawab
     [Display(Name = nameof(GraphicsStrings.DrawableTimeController_HoldLastFrame), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<bool> HoldLastFrame { get; } = Property.CreateExpression<bool>();
 
-    private MediaTime CalculateTargetTime(MediaTime currentTime, Resource resource, Drawable? targetDrawable)
+    private MediaTime CalculateTargetTime(MediaTime currentTime, Resource resource, Drawable? targetDrawable,
+        out bool continuesBeforeStart)
     {
+        continuesBeforeStart = false;
         if (targetDrawable == null)
             return currentTime;
 
@@ -106,11 +114,14 @@ public sealed partial class DrawableTimeController : Drawable, IPresenter<Drawab
             baseTime = targetDuration;
         }
 
-        // 7. FrameRate: quantize (0 = disabled)
+        // 7. FrameRate: quantize (0 = disabled), on the grid of the clip this one was split from
         if (resource.FrameRate > 0)
         {
-            double frameNum = baseTime.ToSeconds() * resource.FrameRate;
-            baseTime = MediaTime.FromSeconds(Math.Floor(frameNum) / resource.FrameRate);
+            double frameNum = (baseTime + resource.GridOffset).ToSeconds() * resource.FrameRate;
+            MediaTime counted = MediaTime.FromSeconds(Math.Floor(frameNum) / resource.FrameRate) - resource.GridOffset;
+            // A frame the clip this one was split from began before the cut lies before the target's start.
+            continuesBeforeStart = resource.GridOffset > MediaTime.Zero && baseTime >= MediaTime.Zero && counted < MediaTime.Zero;
+            baseTime = counted;
         }
 
         // Convert to absolute time by adding Target's Start
@@ -182,11 +193,13 @@ public sealed partial class DrawableTimeController : Drawable, IPresenter<Drawab
             var originalContextTime = context.Time;
             MediaTime? previousDisplayTime = context.DisplayTime;
             Drawable? previousRemappedTarget = context.TimeRemappedTarget;
+            bool previousContinuesBeforeStart = context.ContinuesBeforeStart;
             try
             {
                 context.DisplayTime ??= originalContextTime;
-                context.Time = obj.CalculateTargetTime(context.Time, this, targetDrawable);
+                context.Time = obj.CalculateTargetTime(context.Time, this, targetDrawable, out bool continuesBeforeStart);
                 context.TimeRemappedTarget = targetDrawable;
+                context.ContinuesBeforeStart |= continuesBeforeStart;
                 bool changed = false;
                 if (_flowTarget != null)
                     _flowTarget.Reconcile(context, ref _target, ref changed);
@@ -204,6 +217,7 @@ public sealed partial class DrawableTimeController : Drawable, IPresenter<Drawab
                 context.Time = originalContextTime;
                 context.DisplayTime = previousDisplayTime;
                 context.TimeRemappedTarget = previousRemappedTarget;
+                context.ContinuesBeforeStart = previousContinuesBeforeStart;
             }
         }
 

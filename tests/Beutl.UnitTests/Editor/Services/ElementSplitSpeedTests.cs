@@ -797,20 +797,50 @@ public sealed class ElementSplitSpeedTests
         })];
     }
 
-    // The back piece counts its frames from its own start, with a stored rate as with an expression, so this position is
-    // a frame behind the uncut clip's 4 s (#3894).
-    [TestCase(false)]
-    [TestCase(true)]
-    public void Split_ControllerFrameRate_CountsFramesFromTheBackPiecesStart(bool expression)
+    // The back piece's controller counts frames where the uncut clip's did, stored or expression rate, forward or reversed (#3894).
+    [TestCase(false, "0.75", 30, false)]
+    [TestCase(true, "0.75", 30, false)]
+    [TestCase(false, "10", 31, false)]
+    [TestCase(true, "10", 31, false)]
+    [TestCase(false, "10", 31, true)]
+    public void Split_ControllerFrameRate_ShowsTheFramesTheUncutClipShowed(bool expression, string frameRate, int cutFrame, bool reverse)
     {
-        var controller = new DrawableTimeController { Speed = { Value = 200f } };
-        if (expression) controller.FrameRate.Expression = Expression.Create<float>("0.75");
-        else controller.FrameRate.Value = 0.75f;
+        var controller = new DrawableTimeController { Speed = { Value = 200f }, Reverse = { Value = reverse } };
+        if (expression) controller.FrameRate.Expression = Expression.Create<float>(frameRate);
+        else controller.FrameRate.Value = float.Parse(frameRate, System.Globalization.CultureInfo.InvariantCulture);
         Element element = AddVideoUnder(controller);
+        var rate = new Rational(30);
+        // Played in reverse at 200%, the 4 s clip reaches the video's start at 2 s, past which the uncut clip reads the end.
+        int end = reverse ? 60 : 120;
+        MediaTime[] times = [.. Enumerable.Range(cutFrame, end - cutFrame).Select(frame => MediaTime.FromFrames(frame, rate))];
+        double[] uncut = ComposedPositions(times);
 
-        _service.Split(_harness.Scene, [element], MediaTime.FromSeconds(1));
+        _service.Split(_harness.Scene, [element], MediaTime.FromFrames(cutFrame, rate));
 
-        Assert.That(ComposedPosition(MediaTime.FromSeconds(2)).ToSeconds(), Is.EqualTo(2.667).Within(0.01));
+        Assert.That(ComposedPositions(times), Is.EqualTo(uncut).Within(1e-6));
+    }
+
+    // A clip no split touched keeps today's frames, also where its controller plays from before its start.
+    [Test]
+    public void ControllerFrameRate_OnAnUnsplitClipShiftedBack_KeepsTodaysFrames()
+    {
+        AddVideoUnder(new DrawableTimeController { OffsetPosition = { Value = MediaTime.FromSeconds(-2) }, FrameRate = { Value = 2f } });
+
+        Assert.That(ComposedPositions([MediaTime.FromSeconds(1.1), MediaTime.FromSeconds(2.6)]), Is.EqualTo(new[] { 59, 0.5 }).Within(1e-6));
+    }
+
+    // The source position, in seconds, that the clip playing at each of the times shows.
+    private double[] ComposedPositions(MediaTime[] times)
+    {
+        using SceneCompositor compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
+        return [.. times.Select(time =>
+        {
+            EngineObject.Resource resource = compositor.EvaluateGraphics(time).Objects.Single();
+            while (resource is DrawableTimeController.Resource controller)
+                resource = controller.Target!;
+            var video = (SourceVideo.Resource)resource;
+            return (video.RequestedPosition + video.OffsetPosition).ToSeconds();
+        })];
     }
 
     // The outer controller plays second 1 at 200%, and so the inner one reads its expression at second 2, not at second 1.

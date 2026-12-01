@@ -149,7 +149,7 @@ public sealed class BundledFontFallbackTests
         scene.Children.Add(element);
         string output = Path.Combine(dir, "bundled-fonts.png");
 
-        await new StillRenderer(TestFonts.Manager).RenderAsync(scene, MediaTime.Zero, output, 1, CancellationToken.None, _projectFonts);
+        await new StillRenderer().RenderAsync(scene, MediaTime.Zero, output, 1, CancellationToken.None, _projectFonts);
 
         using SKBitmap bitmap = SKBitmap.Decode(output);
         int opaque = 0;

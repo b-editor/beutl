@@ -59,13 +59,8 @@ public sealed record EditNodeGraphResponse(
 
 // Builds and edits node graphs, the declarative way to compose GPU shader passes and other node-based content.
 [McpServerToolType]
-public sealed class NodeGraphTools(AgentSessionManager sessions, DecoderRegistry? decoders, LibraryService? library) : ToolBase
+public sealed class NodeGraphTools(AgentSessionManager sessions, DecoderRegistry? decoders, LibraryService library) : ToolBase
 {
-    public NodeGraphTools(AgentSessionManager sessions, DecoderRegistry? decoders = null)
-        : this(sessions, decoders, null)
-    {
-    }
-
     // What undo and read_history call one edit_node_graph call.
     public const string HistoryEntryName = "Agent node graph edit";
 

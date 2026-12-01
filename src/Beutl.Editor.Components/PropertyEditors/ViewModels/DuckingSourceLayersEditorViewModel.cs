@@ -6,6 +6,7 @@ using Beutl.ProjectSystem;
 using Microsoft.Extensions.DependencyInjection;
 using Reactive.Bindings;
 using Reactive.Bindings.Extensions;
+using static Beutl.Editor.Components.Helpers.ObservableItems;
 
 namespace Beutl.Editor.Components.PropertyEditors.ViewModels;
 
@@ -53,23 +54,14 @@ internal sealed class DuckingSourceLayersEditorViewModel : PropertyEditorViewMod
             return;
         }
 
-        var layerChanges = ObserveItems(scene.Layers, layer => Observable.Merge(
+        var layerChanges = WatchItems(scene.Layers, layer => Observable.Merge(
             Changed(layer.Name), Changed(layer.ZIndex)));
         var rowChanges = _options?.Options.Select(options => options.MaxLayerCount).DistinctUntilChanged().Select(_ => Unit.Default)
-            ?? ObserveItems(scene.Children, element => Changed(element.ZIndex));
+            ?? WatchItems(scene.Children, element => Changed(element.ZIndex));
         var ownLayerChanges = _element is { } owner ? Changed(owner.ZIndex) : Observable.Empty<Unit>();
         _sceneSubscriptions.Disposable = Observable.Merge(layerChanges, rowChanges, ownLayerChanges)
             .Subscribe(_ => RefreshLayers());
     }
-
-    private static IObservable<Unit> Changed<T>(IProperty<T> property)
-        => property.GetObservable().Skip(1).Select(_ => Unit.Default);
-
-    private static IObservable<Unit> ObserveItems<T>(IListProperty<T> items, Func<T, IObservable<Unit>> changes)
-        => items.CollectionChangedAsObservable()
-            .Select(_ => Unit.Default).StartWith(Unit.Default)
-            .Select(_ => Observable.Merge(items.Select(changes)).StartWith(Unit.Default))
-            .Switch();
 
     private void RefreshLayers()
     {

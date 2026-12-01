@@ -144,11 +144,6 @@ internal sealed class GitRemoteUrl
         }
     }
 
-    public Task ConfigureLocalCredentialsAsync(
-        RepositoryInfo repository, IGitCliRunner runner, string? helper,
-        CancellationToken cancellationToken, GitCommandOptions? options = null)
-        => WriteLocalCredentialConfigAsync(repository, runner, GetLocalCredentialConfig(helper), cancellationToken, options);
-
     public Dictionary<string, string[]> GetLocalCredentialConfig(string? helper)
     {
         var config = new Dictionary<string, string[]>();

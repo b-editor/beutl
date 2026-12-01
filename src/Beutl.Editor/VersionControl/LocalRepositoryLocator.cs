@@ -11,10 +11,6 @@ internal sealed class LocalRepositoryLocator(GitInstallationLocator installation
     {
     }
 
-    public Task<string?> FindRecentProjectAsync(
-        ViewConfig config, Guid repositoryId, CancellationToken cancellationToken, string? revision = null)
-        => FindProjectAsync(config.RecentProjects.ToArray(), repositoryId, cancellationToken, revision);
-
     public Task<string?> FindProjectAsync(
         string[] paths, Guid repositoryId, CancellationToken cancellationToken, string? revision = null)
         => Task.Run(() => FindProjectCoreAsync(paths, repositoryId, cancellationToken, revision), cancellationToken);
