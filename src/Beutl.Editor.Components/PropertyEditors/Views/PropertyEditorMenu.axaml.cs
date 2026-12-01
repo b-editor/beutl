@@ -494,8 +494,7 @@ public sealed partial class PropertyEditorMenu : UserControl
             && engineProperty.GetOwnerObject() is { } engineObject
             && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
         {
-            string propertyPath = $"{{{engineObject.Id.Value}}}.{engineProperty.Name}";
-            await clipboard.SetTextAsync(propertyPath);
+            await clipboard.SetTextAsync(PropertyPaths.Path(engineObject, engineProperty));
         }
     }
 
@@ -506,33 +505,10 @@ public sealed partial class PropertyEditorMenu : UserControl
             && engineProperty.GetOwnerObject() is { } engineObject
             && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
         {
-            string typeName = GetTypeAlias(engineProperty.ValueType);
-            string code = $"GetProperty<{typeName}>(\"{{{engineObject.Id.Value}}}.{engineProperty.Name}\")";
-            await clipboard.SetTextAsync(code);
+            await clipboard.SetTextAsync(PropertyPaths.GetPropertyCode(engineObject, engineProperty));
         }
     }
 
     private static IPropertyAdapter PropertyToCopy(object? sender, PropertyEditorViewModel viewModel)
         => (sender as Control)?.Tag as IPropertyAdapter ?? viewModel.PropertyAdapter;
-
-    // The type as C# code names it without usings: keywords, "Outer.Inner" for a nested type and the type
-    // arguments in angle brackets, where Type.FullName gives "Outer+Inner" and "List`1[[...]]".
-    internal static string GetTypeAlias(Type type)
-    {
-        if (Nullable.GetUnderlyingType(type) is { } underlying)
-            return $"{GetTypeAlias(underlying)}?";
-        if (type.IsArray)
-            return $"{GetTypeAlias(type.GetElementType()!)}[{new string(',', type.GetArrayRank() - 1)}]";
-        if (CSharpTypeKeywords.TryGetCSharpKeyword(type, out string? keyword))
-            return keyword;
-
-        string name = type.Name;
-        int tick = name.IndexOf('`');
-        if (tick >= 0)
-            name = $"{name[..tick]}<{string.Join(", ", type.GetGenericArguments().Select(GetTypeAlias))}>";
-
-        if (type.IsNested)
-            return $"{GetTypeAlias(type.DeclaringType!)}.{name}";
-        return type.Namespace is { } ns ? $"{ns}.{name}" : name;
-    }
 }
