@@ -6,12 +6,10 @@ namespace Beutl.Editor.Components.AgentTab.ViewModels;
 internal sealed class AgentSurfaceItem(
     Guid? turnId,
     string toolCallId,
-    string sourceToolName,
     AgentUiSurface surface,
     string? projectDirectory = null) : AgentTimelineItemViewModel(turnId)
 {
     public string ToolCallId { get; } = toolCallId;
-    public string SourceToolName { get; } = sourceToolName;
     public AgentUiSurface Surface { get; private set => Set(ref field, value); } = surface;
     // Relative card image paths resolve against this, as relative Markdown image paths do.
     public string? ProjectDirectory { get; } = projectDirectory;
