@@ -15,25 +15,13 @@ function tomlTable(values: Record<string, string>): string {
     return "{ " + Object.entries(values).map(([key, value]) => tomlKey(key) + " = " + tomlString(value)).join(", ") + " }";
 }
 
-function buildMcpServerConfig(
-    server: McpSpec,
-    index: number,
-    approvalMode: string,
-    env: Record<string, string | undefined>,
-): string {
-    const fields = ["default_tools_approval_mode = " + tomlString(approvalMode)];
-    if (server.type === "stdio") {
-        fields.push("command = " + tomlString(server.command), "args = [" + (server.args ?? []).map(tomlString).join(", ") + "]");
-        if (server.env) fields.push("env = " + tomlTable(server.env));
-    } else {
-        fields.push("url = " + tomlString(server.url));
-        const headers = Object.fromEntries(Object.entries(server.headers ?? {}).map(([name, value], header) => {
-            const variable = "BEUTL_AGENT_MCP_HEADER_" + index + "_" + header;
-            env[variable] = value;
-            return [name, variable];
-        }));
-        if (Object.keys(headers).length) fields.push("env_http_headers = " + tomlTable(headers));
-    }
+function buildMcpServerConfig(server: McpSpec, approvalMode: string): string {
+    const fields = [
+        "default_tools_approval_mode = " + tomlString(approvalMode),
+        "command = " + tomlString(server.command),
+        "args = [" + (server.args ?? []).map(tomlString).join(", ") + "]",
+    ];
+    if (server.env) fields.push("env = " + tomlTable(server.env));
     return "mcp_servers." + tomlKey(server.name) + "={ " + fields.join(", ") + " }";
 }
 
@@ -136,12 +124,12 @@ export class CodexAdapter implements Adapter {
         return input;
     }
 
-    private buildServerArgs(env: Record<string, string | undefined>): string[] {
+    private buildServerArgs(): string[] {
         const options = this.host.options;
         const args = [...(options.arguments ?? []), "app-server", "--listen", "stdio://"];
         const approvalMode = this.mode === "fullAccess" || this.mode === "auto" ? "approve" : "prompt";
-        for (const [index, server] of options.mcpServers.entries()) {
-            args.push("-c", buildMcpServerConfig(server, index, approvalMode, env));
+        for (const server of options.mcpServers) {
+            args.push("-c", buildMcpServerConfig(server, approvalMode));
         }
         return args;
     }
@@ -149,7 +137,7 @@ export class CodexAdapter implements Adapter {
     private async startServer(): Promise<CodexRpc> {
         const options = this.host.options;
         const env: Record<string, string | undefined> = { ...process.env, ...options.environment };
-        const args = this.buildServerArgs(env);
+        const args = this.buildServerArgs();
         const child = this.process = new ProviderProcess(this.host, options.executablePath, args, options.workingDirectory, env);
         const rpc = this.rpc = new CodexRpc(child, event => this.events.notify(event, {
             threadId: this.threadId,
