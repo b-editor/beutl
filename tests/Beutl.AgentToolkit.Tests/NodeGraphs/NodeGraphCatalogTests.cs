@@ -13,7 +13,7 @@ namespace Beutl.AgentToolkit.Tests.NodeGraphs;
 
 public sealed class NodeGraphCatalogTests
 {
-    private static readonly NodeGraphTools s_tools = new(new AgentSessionManager());
+    private static readonly NodeGraphTools s_tools = new(new AgentSessionManager(), null, NodeGraphTestScene.Library);
 
     [OneTimeSetUp]
     public void RegisterNodes() => NodeTypeCatalog.EnsureBuiltInNodesRegistered();
@@ -21,11 +21,11 @@ public sealed class NodeGraphCatalogTests
     [Test]
     public void Registering_twice_adds_no_node_twice()
     {
-        int count = NodeTypeCatalog.GetEntries().Count;
+        int count = NodeTypeCatalog.GetEntries(NodeGraphTestScene.Library).Count;
 
         NodeTypeCatalog.EnsureBuiltInNodesRegistered();
 
-        Assert.That(NodeTypeCatalog.GetEntries(), Has.Count.EqualTo(count));
+        Assert.That(NodeTypeCatalog.GetEntries(NodeGraphTestScene.Library), Has.Count.EqualTo(count));
     }
 
     [Test]
@@ -76,7 +76,7 @@ public sealed class NodeGraphCatalogTests
     public void A_category_adds_members_and_the_ports_code_declares()
     {
         // Categories are the editor's menu names, in the UI language.
-        string shaders = NodeTypeCatalog.GetEntries().Single(entry => entry.Type == typeof(ShaderFullscreenPassNode)).Category;
+        string shaders = NodeTypeCatalog.GetEntries(NodeGraphTestScene.Library).Single(entry => entry.Type == typeof(ShaderFullscreenPassNode)).Category;
 
         ToolResult<ListNodeTypesResponse> result = s_tools.ListNodeTypes(category: shaders);
 

@@ -4,6 +4,7 @@ using Beutl.AgentToolkit.Tools;
 using Beutl.AgentToolkit.Workspace;
 using Beutl.Extensibility;
 using Beutl.Media.Decoding;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Beutl.AgentToolkit.Tests.Helpers;
 
@@ -16,7 +17,7 @@ internal static class TestRenderTools
         IOutputOperationLeaseProvider? outputOperations = null, DecoderRegistry? decoders = null)
     {
         decoders ??= new DecoderRegistry(new());
-        var stillRenderer = new StillRenderer(TestFonts.Manager, decoders);
+        var stillRenderer = new StillRenderer(decoders);
         return new RenderTools(
             manager,
             new DestructiveGuard(),
@@ -24,7 +25,7 @@ internal static class TestRenderTools
             new StoryboardRenderer(),
             new FrameDifferenceAnalyzer(stillRenderer),
             decoders,
-            new VideoExporter(encoders ?? new EncoderRegistration(), TestFonts.Manager, decoders),
+            new VideoExporter(encoders ?? new EncoderRegistration(new ServiceCollection().BuildServiceProvider()), decoders),
             renderJobs ?? new RenderJobManager(),
             outputOperations ?? StandaloneOutputOperationLeaseProvider.Instance);
     }
