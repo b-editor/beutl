@@ -170,6 +170,33 @@ public sealed class ColorPaletteViewTests
             "The view shows the color it added.");
     }
 
+    // What settings sync (#5087) applies from another environment while a picker is open.
+    [AvaloniaTest]
+    public void Palettes_replaced_by_settings_sync_reach_the_open_view()
+    {
+        ColorPaletteService service = CreateService();
+        var view = new ColorPaletteView { Service = service };
+        using var host = new ControlHost(view, 240, 760);
+        HeadlessTestHelpers.Render();
+
+        service.ReplaceUserPalettes(
+        [
+            new ColorPalette("Synced", [new PaletteColor(0xFF112233), new PaletteColor(0xFF445566), new PaletteColor(0xFF778899)]),
+            new ColorPalette("Also synced", []),
+        ]);
+        HeadlessTestHelpers.Render();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(HeaderNames(view), Is.EqualTo(new[]
+            {
+                Strings.ColorPalette_RecentColors, "Brand", "Synced", "Also synced", Strings.ColorPalette_DefaultPalette
+            }));
+            // An empty palette shows a hint in place of its colors.
+            Assert.That(Panels(view).Select(p => p.Children.Count), Is.EqualTo(new[] { 2, 2, 3, 140 }));
+        });
+    }
+
     // The name box opens with "Palette N" chosen, so that Enter alone keeps it and typing replaces it.
     [AvaloniaTest]
     public void A_new_palette_takes_the_name_typed_for_it()

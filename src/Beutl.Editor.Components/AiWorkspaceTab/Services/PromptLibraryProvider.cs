@@ -37,26 +37,28 @@ internal static class PromptLibraryProvider
         return (accountKey, Path.Combine(s_root, accountKey + ".json"));
     }
 
+    // An account's library, or null without an account. Every caller in the process gets the same one, as settings sync
+    // (#5087) does for the signed-in account.
+    internal static PersistentPromptLibrary? GetLibrary(string? accountId)
+    {
+        if (ResolveAccountStorage(accountId) is not { } account)
+            return null;
+        Directory.CreateDirectory(s_root);
+        lock (s_gate)
+        {
+            if (s_libraries.TryGetValue(account.AccountKey, out PersistentPromptLibrary? cached))
+                return cached;
+
+            var library = new PersistentPromptLibrary(account.StoragePath);
+            s_libraries[account.AccountKey] = library;
+            return library;
+        }
+    }
+
     private sealed class AccountPromptLibrary(AiRequestRecoveryContext context)
         : IPromptLibrary, IPromptLibraryChangeSource
     {
         private PersistentPromptLibrary? Library => GetLibrary(context.TryGetIdentity()?.AccountId);
-
-        private static PersistentPromptLibrary? GetLibrary(string? accountId)
-        {
-            if (ResolveAccountStorage(accountId) is not { } account)
-                return null;
-            Directory.CreateDirectory(s_root);
-            lock (s_gate)
-            {
-                if (s_libraries.TryGetValue(account.AccountKey, out PersistentPromptLibrary? cached))
-                    return cached;
-
-                var library = new PersistentPromptLibrary(account.StoragePath);
-                s_libraries[account.AccountKey] = library;
-                return library;
-            }
-        }
 
         public IReadOnlyList<PromptHistoryEntry> History => Library?.History ?? Array.Empty<PromptHistoryEntry>();
         public IReadOnlyList<PromptTemplate> Templates => Library?.Templates ?? Array.Empty<PromptTemplate>();

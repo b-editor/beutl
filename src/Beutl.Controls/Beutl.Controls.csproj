@@ -20,6 +20,8 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Beutl.E2ETests" />
+    <!-- The settings sync tests give each test environment its own ColorPaletteService. -->
+    <InternalsVisibleTo Include="Beutl.UnitTests" />
   </ItemGroup>
 
   <ItemGroup>

@@ -14,6 +14,7 @@ using Beutl.Configuration;
 using Beutl.Editor;
 using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.Components.AiWorkspaceTab.Services;
+using Beutl.Editor.Components.SettingsSync;
 using Beutl.Editor.Components.VersionControl.ViewModels;
 using Beutl.Editor.Services.AI;
 using Beutl.Editor.Services.Captions;
@@ -158,7 +159,13 @@ public sealed partial class MainViewModel : BasePageViewModel
             projectFile => _editorService.ActivityOfFile(projectFile).Begin(SessionActivityKind.AgentThread);
         ContextCommandManager = _beutlClients.GetResource<ContextCommandManager>();
         SettingsSync = SettingsSyncService.Create(
-            _beutlClients, Configuration, ContextCommandManager, BeutlEnvironment.GetHomeDirectoryPath());
+            _beutlClients, Configuration, ContextCommandManager, BeutlEnvironment.GetHomeDirectoryPath(),
+            [
+                // The prompt library is the signed-in account's: one file per account.
+                new SettingsSyncPromptLibraryDocument(
+                    () => PromptLibraryProvider.GetLibrary(_beutlClients.AuthenticatedUser.Value?.Profile.Id)),
+                new SettingsSyncColorPalettesDocument(colorPalettes),
+            ]);
         _aiJobCompletionNotifier = new AiJobCompletionNotifier(
             _beutlClients.GetResource<IAiJobMonitor>().Snapshot,
             _beutlClients.GetResource<IAiJobKindRegistry>(),

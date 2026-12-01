@@ -1,4 +1,5 @@
 ﻿using System.Text.Json;
+using System.Text.Json.Nodes;
 
 using Beutl.Editor.Components.AiWorkspaceTab.Services;
 using Beutl.Services.AI;
@@ -150,6 +151,218 @@ public sealed class PersistentPromptLibraryTests
             reloaded.History.Select(item => item.Prompt),
             Is.EquivalentTo(new[] { "first process", "second process" }));
     }
+
+    // Settings sync (#5087) records the edits, which are of the entries the file keeps: the templates and the pinned
+    // prompts.
+    [Test]
+    public void A_write_is_published_as_an_edit_of_the_entries_the_file_keeps()
+    {
+        var library = new PersistentPromptLibrary(_storagePath);
+        var edits = new List<PromptLibraryEdit>();
+        using IDisposable subscription = PromptLibraryChangeHub.SubscribeEdits((path, edit) =>
+        {
+            if (path == library.StoragePath)
+                edits.Add(edit);
+        });
+
+        // An unpinned prompt is in no file.
+        PromptHistoryEntry prompt = library.Record(PromptTaskKind.Image, "a quiet street");
+        Assert.That(edits, Is.Empty);
+
+        PromptTemplate template = library.SaveTemplate("Cinematic", PromptTaskKind.Image, "a cinematic shot");
+        library.SetHistoryPinned(prompt.Id, true);
+        PromptHistoryEntry used = library.Record(PromptTaskKind.Image, "a quiet street");
+        library.SetHistoryPinned(prompt.Id, false);
+        library.DeleteTemplate(template.Id);
+        // Nothing the file keeps is left to clear.
+        library.ClearAll();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(edits, Has.Count.EqualTo(5));
+            Assert.That(edits[0], Is.EqualTo(new PromptLibraryEdit([], [template], [], [])).Using<PromptLibraryEdit>(SameEdit));
+            Assert.That(edits[1],
+                Is.EqualTo(new PromptLibraryEdit([prompt with { IsPinned = true }], [], [], [])).Using<PromptLibraryEdit>(SameEdit));
+            Assert.That(used.UseCount, Is.EqualTo(2));
+            Assert.That(edits[2], Is.EqualTo(new PromptLibraryEdit([used], [], [], [])).Using<PromptLibraryEdit>(SameEdit));
+            // Unpinned, the file no longer keeps it.
+            Assert.That(edits[3], Is.EqualTo(new PromptLibraryEdit([], [], [prompt.Id], [])).Using<PromptLibraryEdit>(SameEdit));
+            Assert.That(edits[4], Is.EqualTo(new PromptLibraryEdit([], [], [], [template.Id])).Using<PromptLibraryEdit>(SameEdit));
+        });
+    }
+
+    // Every write re-reads the file first, which brings another process's entries into this library's memory. They are
+    // not this write's edit: recorded as one, settings sync would push back what was removed elsewhere since.
+    [Test]
+    public void An_edit_is_what_the_write_changed_not_what_it_read_from_another_process()
+    {
+        var first = new PersistentPromptLibrary(_storagePath);
+        var second = new PersistentPromptLibrary(_storagePath);
+        PromptTemplate others = first.SaveTemplate("Other", PromptTaskKind.Image, "from another process");
+        var edits = new List<PromptLibraryEdit>();
+        using IDisposable subscription = PromptLibraryChangeHub.SubscribeEdits((path, edit) =>
+        {
+            if (path == second.StoragePath)
+                edits.Add(edit);
+        });
+
+        PromptTemplate own = second.SaveTemplate("Own", PromptTaskKind.Image, "from this process");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(second.Templates, Is.EquivalentTo(new[] { others, own }));
+            Assert.That(edits, Has.Count.EqualTo(1));
+            Assert.That(edits[0], Is.EqualTo(new PromptLibraryEdit([], [own], [], [])).Using<PromptLibraryEdit>(SameEdit));
+        });
+    }
+
+    [Test]
+    public void Replacing_the_entries_the_file_keeps_is_a_change_but_no_edit()
+    {
+        var first = new PersistentPromptLibrary(_storagePath);
+        var second = new PersistentPromptLibrary(_storagePath);
+        first.SaveTemplate("Replaced", PromptTaskKind.Image, "goes away");
+        PromptHistoryEntry recent = second.Record(PromptTaskKind.Image, "in memory only");
+        // Saved by another process after this library read the file: the replacement starts from the file.
+        PromptTemplate kept = first.SaveTemplate("Kept", PromptTaskKind.Video, "stays");
+        var time = new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);
+        var template = new PromptTemplate(Guid.NewGuid(), "Synced", PromptTaskKind.Video, "a slow pan", time, time, true);
+        var pinned = new PromptHistoryEntry(Guid.NewGuid(), PromptTaskKind.Image, "a quiet street", time, 3, true);
+        int changes = 0;
+        int edits = 0;
+        using IDisposable changed = PromptLibraryChangeHub.Subscribe(path => changes += path == second.StoragePath ? 1 : 0);
+        using IDisposable edited = PromptLibraryChangeHub.SubscribeEdits((_, _) => edits++);
+        PromptLibraryPersistedEntries? seen = null;
+
+        bool replaced = second.ReplacePersisted(current =>
+        {
+            seen = current;
+            return new PromptLibraryPersistedEntries([pinned], [.. current.Templates.Where(item => item.Id == kept.Id), template]);
+        });
+        bool again = second.ReplacePersisted(current => current);
+
+        var reloaded = new PersistentPromptLibrary(_storagePath);
+        Assert.Multiple(() =>
+        {
+            Assert.That(replaced, Is.True);
+            Assert.That(again, Is.False);
+            Assert.That(seen!.Templates.Select(item => item.Name), Is.EquivalentTo(new[] { "Replaced", "Kept" }));
+            Assert.That(second.Templates, Is.EquivalentTo(new[] { kept, template }));
+            Assert.That(second.History, Is.EqualTo(new[] { recent, pinned }));
+            Assert.That(second.ReadPersisted().History, Is.EqualTo(new[] { pinned }));
+            Assert.That(reloaded.Templates, Is.EquivalentTo(new[] { kept, template }));
+            Assert.That(reloaded.History, Is.EqualTo(new[] { pinned }));
+            Assert.That(changes, Is.EqualTo(1));
+            Assert.That(edits, Is.Zero);
+        });
+    }
+
+    // A template another PC made carries that PC's clock. Editing it on a PC whose clock is behind must not write an
+    // update time before the creation time: a load rejects such a file and sets the whole library aside as corrupt.
+    [Test]
+    public void Editing_a_template_made_under_a_later_clock_keeps_the_file_readable()
+    {
+        var now = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
+        var library = new PersistentPromptLibrary(_storagePath, timeProvider: new FakeTimeProvider(now));
+        DateTimeOffset later = now.AddMinutes(5);
+        var synced = new PromptTemplate(Guid.NewGuid(), "Synced", PromptTaskKind.Video, "a slow pan", later, later, false);
+        library.ReplacePersisted(current => new PromptLibraryPersistedEntries(current.History, [synced]));
+
+        PromptTemplate edited = library.SaveTemplate("Synced", PromptTaskKind.Video, "a faster pan");
+
+        var reloaded = new PersistentPromptLibrary(_storagePath);
+        Assert.Multiple(() =>
+        {
+            Assert.That(edited.Id, Is.EqualTo(synced.Id));
+            Assert.That(edited.UpdatedAtUtc, Is.GreaterThanOrEqualTo(edited.CreatedAtUtc));
+            Assert.That(
+                reloaded.Templates.Select(item => (item.Id, item.Prompt)),
+                Is.EqualTo(new[] { (synced.Id, "a faster pan") }));
+        });
+    }
+
+    // A file a load rejects is set aside as corrupt, with everything in it, so a replacement that a load would reject
+    // is refused before anything is written.
+    [Test]
+    public void A_replacement_a_load_would_reject_writes_nothing()
+    {
+        var library = new PersistentPromptLibrary(_storagePath);
+        PromptTemplate template = library.SaveTemplate("Cinematic", PromptTaskKind.Image, "a cinematic shot");
+        byte[] before = File.ReadAllBytes(_storagePath);
+        var time = new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);
+
+        Assert.Multiple(() =>
+        {
+            // A template and a prompt with one id.
+            Assert.Throws<InvalidDataException>(() => library.ReplacePersisted(current => new PromptLibraryPersistedEntries(
+                [new PromptHistoryEntry(template.Id, PromptTaskKind.Image, "a quiet street", time, 1, true)], current.Templates)));
+            Assert.Throws<InvalidDataException>(() => library.ReplacePersisted(current => new PromptLibraryPersistedEntries(
+                [], [template with { Id = Guid.NewGuid(), Prompt = " " }])));
+            Assert.Throws<ArgumentException>(() => library.ReplacePersisted(current => new PromptLibraryPersistedEntries(
+                [new PromptHistoryEntry(Guid.NewGuid(), PromptTaskKind.Image, "unpinned", time, 1, false)], current.Templates)));
+            Assert.That(File.ReadAllBytes(_storagePath), Is.EqualTo(before));
+            Assert.That(library.Templates, Is.EqualTo(new[] { template }));
+            Assert.That(new PersistentPromptLibrary(_storagePath).Templates, Is.EqualTo(new[] { template }));
+        });
+    }
+
+    [Test]
+    public void A_synced_value_is_the_stored_entry_without_its_id_and_reads_by_the_loads_rules()
+    {
+        var created = new DateTimeOffset(2026, 12, 1, 1, 2, 3, 456, TimeSpan.Zero);
+        var template = new PromptTemplate(
+            Guid.NewGuid(), "Cinematic", PromptTaskKind.ImageEdit, "a cinematic shot", created, created.AddHours(1), true);
+        var prompt = new PromptHistoryEntry(Guid.NewGuid(), PromptTaskKind.Video, "a slow pan", created, 4, true);
+
+        JsonObject templateValue = PersistentPromptLibrary.ToSyncValue(template);
+        JsonObject promptValue = PersistentPromptLibrary.ToSyncValue(prompt);
+        // As the server returns it: parsed and written again.
+        JsonNode? Returned(JsonObject value)
+            => JsonNode.Parse(value.ToJsonString());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(templateValue.Select(pair => pair.Key), Is.EquivalentTo(new[]
+            {
+                "name", "taskKind", "prompt", "createdAtUtc", "updatedAtUtc", "isPinned",
+            }));
+            Assert.That(templateValue["taskKind"]!.GetValue<string>(), Is.EqualTo("imageEdit"));
+            Assert.That(promptValue.Select(pair => pair.Key), Is.EquivalentTo(new[]
+            {
+                "taskKind", "prompt", "lastUsedAtUtc", "useCount",
+            }));
+            Assert.That(PersistentPromptLibrary.TryReadSyncTemplate(template.Id, Returned(templateValue), out PromptTemplate? readTemplate),
+                Is.True);
+            Assert.That(readTemplate, Is.EqualTo(template));
+            Assert.That(PersistentPromptLibrary.TryReadSyncHistory(prompt.Id, Returned(promptValue), out PromptHistoryEntry? readPrompt),
+                Is.True);
+            Assert.That(readPrompt, Is.EqualTo(prompt));
+        });
+
+        var unknownKind = (JsonObject)templateValue.DeepClone();
+        unknownKind["taskKind"] = "hologram";
+        var emptyPrompt = (JsonObject)promptValue.DeepClone();
+        emptyPrompt["prompt"] = "  ";
+        var unused = (JsonObject)promptValue.DeepClone();
+        unused["useCount"] = 0;
+        Assert.Multiple(() =>
+        {
+            Assert.That(PersistentPromptLibrary.TryReadSyncTemplate(template.Id, unknownKind, out _), Is.False);
+            Assert.That(PersistentPromptLibrary.TryReadSyncTemplate(Guid.Empty, templateValue, out _), Is.False);
+            Assert.That(PersistentPromptLibrary.TryReadSyncTemplate(template.Id, promptValue, out _), Is.False);
+            Assert.That(PersistentPromptLibrary.TryReadSyncTemplate(template.Id, null, out _), Is.False);
+            Assert.That(PersistentPromptLibrary.TryReadSyncHistory(prompt.Id, emptyPrompt, out _), Is.False);
+            Assert.That(PersistentPromptLibrary.TryReadSyncHistory(prompt.Id, unused, out _), Is.False);
+            Assert.That(PersistentPromptLibrary.TryReadSyncHistory(prompt.Id, new JsonArray(), out _), Is.False);
+        });
+    }
+
+    // A record compares its lists by reference.
+    private static bool SameEdit(PromptLibraryEdit left, PromptLibraryEdit right)
+        => left.History.SequenceEqual(right.History)
+           && left.Templates.SequenceEqual(right.Templates)
+           && left.RemovedHistory.SequenceEqual(right.RemovedHistory)
+           && left.RemovedTemplates.SequenceEqual(right.RemovedTemplates);
 
     [Test]
     public async Task SeparateInstanceWaitsForTheCrossProcessWriteLock()
