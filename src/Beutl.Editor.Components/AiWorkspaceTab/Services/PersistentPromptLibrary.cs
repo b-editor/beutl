@@ -17,6 +17,8 @@ internal sealed partial class PersistentPromptLibrary : IPromptLibrary
     private readonly Action? _beforeCorruptionWriteLock;
     private readonly TimeProvider _timeProvider;
     private readonly string _lockPath;
+    // The edits committed and not published yet, which happens outside the gate.
+    private readonly List<PromptLibraryEdit> _unpublishedEdits = [];
     private List<PromptHistoryEntry> _history = [];
     private List<PromptTemplate> _templates = [];
 
@@ -343,5 +345,19 @@ internal sealed partial class PersistentPromptLibrary : IPromptLibrary
     private static int IncrementSaturating(int value) => value == int.MaxValue ? value : value + 1;
 
     private void PublishChanged()
-        => PromptLibraryChangeHub.Publish(StoragePath);
+    {
+        PromptLibraryEdit[] edits;
+        lock (_gate)
+        {
+            edits = [.. _unpublishedEdits];
+            _unpublishedEdits.Clear();
+        }
+
+        foreach (PromptLibraryEdit edit in edits)
+        {
+            PromptLibraryChangeHub.PublishEdit(StoragePath, edit);
+        }
+
+        PromptLibraryChangeHub.Publish(StoragePath);
+    }
 }
