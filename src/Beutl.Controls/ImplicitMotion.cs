@@ -131,6 +131,16 @@ public static partial class ImplicitMotion
         }
     }
 
+    // Drops a one-off move that the compositor has not taken yet, so that the next move follows at once.
+    private static void CancelMoveOnce(Visual visual)
+    {
+        if (ElementComposition.GetElementVisual(visual) is { } composition && s_onceMoves.TryGetValue(composition, out _))
+        {
+            s_onceMoves.Remove(composition);
+            composition.ImplicitAnimations = null;
+        }
+    }
+
     private static ImplicitAnimationCollection GetCollection(Compositor compositor, TimeSpan duration)
     {
         Dictionary<TimeSpan, ImplicitAnimationCollection> byDuration = s_collections.GetOrCreateValue(compositor);
@@ -369,19 +379,23 @@ public static partial class ImplicitMotion
 
         private void OnPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
         {
-            if (e.Property != ScrollViewer.OffsetProperty) return;
+            if (e.Property != ScrollViewer.OffsetProperty || _owner.Presenter?.Child is not { } content) return;
 
             // A clamp brings the offset down to the new end from a place past it, which scrolling never starts from.
-            double end = Math.Max(_owner.Extent.Height - _owner.Viewport.Height, 0);
-            if (e.GetNewValue<Vector>().Y != end || e.GetOldValue<Vector>().Y <= end || _owner.Viewport != _viewport)
-                return;
-
             // Content that was replaced has no rows moving yet, and goes straight to its place like its rows.
-            if (_owner.Presenter?.Child is { } content
+            double end = Math.Max(_owner.Extent.Height - _owner.Viewport.Height, 0);
+            if (e.GetNewValue<Vector>().Y == end
+                && e.GetOldValue<Vector>().Y > end
+                && _owner.Viewport == _viewport
                 && content.GetValue(TrackerProperty) is null
                 && content.GetVisualDescendants().Any(v => v.GetValue(TrackerProperty)?.IsMoving == true))
             {
                 MoveOnce(content, DurationOf(_owner));
+            }
+            else
+            {
+                // Scrolling or a resize before the compositor has taken a clamp's move must not join that move.
+                CancelMoveOnce(content);
             }
         }
     }

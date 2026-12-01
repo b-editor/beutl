@@ -204,7 +204,8 @@ public sealed class PropertyTabRowMotionTests
         int shift = ShiftDown(before, after, rowBytes, top, (int)scrollViewer.Bounds.Width - 20, clamp);
         Assert.That(shift, Is.LessThan(clamp / 2), $"The list jumped down {shift} of the {clamp} px the offset lost.");
 
-        // The move is a one-off: scrolling moves the list at once again.
+        // The move is a one-off: the list, which is the scroll viewer's content, loses the animation, and scrolling
+        // moves it at once again.
         await HeadlessTestHelpers.WaitUntilAsync(() =>
         {
             HeadlessTestHelpers.Render();
