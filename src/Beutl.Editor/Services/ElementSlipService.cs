@@ -5,12 +5,12 @@ using Beutl.ProjectSystem;
 
 namespace Beutl.Editor.Services;
 
-public sealed class ElementSlipService : IElementSlipService
+internal sealed class ElementSlipService : IElementSlipService
 {
     private readonly HistoryManager _historyManager;
-    private readonly DecoderRegistry? _decoders;
+    private readonly DecoderRegistry _decoders;
 
-    public ElementSlipService(HistoryManager historyManager, DecoderRegistry? decoders = null)
+    public ElementSlipService(HistoryManager historyManager, DecoderRegistry decoders)
     {
         _decoders = decoders;
         _historyManager = historyManager ?? throw new ArgumentNullException(nameof(historyManager));

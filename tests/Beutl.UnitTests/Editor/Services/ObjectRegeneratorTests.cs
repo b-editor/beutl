@@ -4,6 +4,7 @@ using Beutl.Engine.Expressions;
 using Beutl.Extensibility;
 using Beutl.Graphics;
 using Beutl.Graphics.Shapes;
+using Beutl.Media.Decoding;
 using Beutl.NodeGraph;
 using Beutl.NodeGraph.Generative;
 using Beutl.NodeGraph.Nodes.Generative;
@@ -206,7 +207,7 @@ public class ObjectRegeneratorTests
         harness.History.Commit("Setup");
         Element[] childrenBefore = [.. harness.Scene.Children];
 
-        new ElementStructureService(harness.History, new Beutl.Configuration.EditorConfig())
+        new ElementStructureService(harness.History, new Beutl.Configuration.EditorConfig(), new DecoderRegistry(new()))
             .Split(harness.Scene, [front], MediaTime.FromSeconds(4));
 
         var (backImage, backNested) = FindAiNodes(harness.Scene.Children.Except(childrenBefore).Single());

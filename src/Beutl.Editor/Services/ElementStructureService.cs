@@ -11,13 +11,13 @@ using Beutl.ProjectSystem;
 
 namespace Beutl.Editor.Services;
 
-public sealed class ElementStructureService : IElementStructureService
+internal sealed class ElementStructureService : IElementStructureService
 {
     private readonly HistoryManager _historyManager;
-    private readonly DecoderRegistry? _decoders;
+    private readonly DecoderRegistry _decoders;
     private readonly EditorConfig _configuration;
 
-    public ElementStructureService(HistoryManager historyManager, EditorConfig configuration, DecoderRegistry? decoders = null)
+    public ElementStructureService(HistoryManager historyManager, EditorConfig configuration, DecoderRegistry decoders)
     {
         _configuration = configuration;
         _decoders = decoders;

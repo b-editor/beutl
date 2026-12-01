@@ -118,7 +118,7 @@ public sealed class DuckingAudioTests
         using var fixture = new WaveScene(second: index => Burst(index, 890, 1100, 0.35f), musicRate: musicRate);
         var (left, right) = RenderPreview(fixture.Scene);
 
-        using var exporter = ExportRendererFactory.CreateComposer(fixture.Scene, TestShell.FontManager, SampleRate, TestShell.Decoders);
+        using var exporter = ExportRendererFactory.CreateComposer(fixture.Scene, TestShell.FontManager, TestShell.Decoders, SampleRate);
         using var progress = new Subject<MediaTime>();
         using var provider = new SampleProviderImpl(fixture.Scene, exporter, SampleRate, progress, AudioChannelLayout.Stereo);
         using var exported = await provider.ReadNextSamples(Frames(DurationMs));
@@ -229,7 +229,7 @@ public sealed class DuckingAudioTests
         fixture.Ducking.SourceLayers.Add(fixture.FirstVoiceLayer);
         var (left, right) = RenderPreview(fixture.Scene);
 
-        using var exporter = ExportRendererFactory.CreateComposer(fixture.Scene, TestShell.FontManager, SampleRate, TestShell.Decoders);
+        using var exporter = ExportRendererFactory.CreateComposer(fixture.Scene, TestShell.FontManager, TestShell.Decoders, SampleRate);
         using var progress = new Subject<MediaTime>();
         using var provider = new SampleProviderImpl(fixture.Scene, exporter, SampleRate, progress, AudioChannelLayout.Stereo);
         using var exported = await provider.ReadNextSamples(Frames(DurationMs));
@@ -278,7 +278,7 @@ public sealed class DuckingAudioTests
         fixture.Ducking.SourceLayers.Add(fixture.FirstVoiceLayer);
         var (left, right) = RenderPreview(fixture.Scene, blockSize: 4096, durationMs: 1800);
 
-        using var exporter = ExportRendererFactory.CreateComposer(fixture.Scene, TestShell.FontManager, SampleRate, TestShell.Decoders);
+        using var exporter = ExportRendererFactory.CreateComposer(fixture.Scene, TestShell.FontManager, TestShell.Decoders, SampleRate);
         using var progress = new Subject<MediaTime>();
         using var provider = new SampleProviderImpl(fixture.Scene, exporter, SampleRate, progress, AudioChannelLayout.Stereo);
         using var exported = await provider.ReadNextSamples(Frames(1800));

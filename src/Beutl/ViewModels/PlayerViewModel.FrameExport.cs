@@ -233,7 +233,7 @@ public partial class PlayerViewModel
                     missingSources.Count));
             }
 
-            using var renderer = ExportRendererFactory.Create(Scene, EditViewModel.GetRequiredService<Beutl.Media.FontManager>(), outputScale, EditViewModel.GetRequiredService<DecoderRegistry>());
+            using var renderer = ExportRendererFactory.Create(Scene, EditViewModel.GetRequiredService<Beutl.Media.FontManager>(), EditViewModel.GetRequiredService<DecoderRegistry>(), outputScale);
 
             var compositionFrame = renderer.Compositor.EvaluateGraphics(CurrentFrame.Value);
             renderer.Render(compositionFrame);

@@ -1,5 +1,6 @@
 ﻿using System.Globalization;
 using Beutl.Editor.Services;
+using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
 using Beutl.UnitTests.TestInfrastructure;
 
@@ -18,7 +19,7 @@ public sealed class MediaTimeAdjacencyTests
         Rational rate = Rational.Parse(rateText, CultureInfo.InvariantCulture);
         using var harness = new SceneHistoryHarness("beutl_adjacency", duration: MediaTime.FromSeconds(600));
         harness.Scene.FrameRate.Value = Rational.Parse(rateText, CultureInfo.InvariantCulture);
-        var service = new ElementResizeService(harness.History, new Beutl.Configuration.EditorConfig());
+        var service = new ElementResizeService(harness.History, new Beutl.Configuration.EditorConfig(), new DecoderRegistry(new()));
         var mismatches = new List<string>();
         for (int first = 0; first < 60; first++)
         {

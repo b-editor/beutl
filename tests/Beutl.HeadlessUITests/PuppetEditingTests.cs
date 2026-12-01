@@ -27,6 +27,7 @@ using Beutl.Graphics.Shapes;
 using Beutl.Graphics.Transformation;
 using Beutl.Language;
 using Beutl.Media;
+using Beutl.Media.Decoding;
 using Beutl.Media.Source;
 using Beutl.Models;
 using Beutl.ProjectSystem;
@@ -367,7 +368,7 @@ public sealed class PuppetEditingTests
                 preview = AlphaOf(displayed.Value);
             }
             Scene snapshot = SceneSnapshot.Create(scene);
-            using (SceneRenderer renderer = ExportRendererFactory.Create(snapshot, TestShell.FontManager,
+            using (SceneRenderer renderer = ExportRendererFactory.Create(snapshot, TestShell.FontManager, new DecoderRegistry(new()),
                        editor.Renderer.Value.OutputScale))
             using (var progress = new Subject<MediaTime>())
             using (var provider = new FrameProviderImpl(snapshot, new Rational(24), renderer, progress))

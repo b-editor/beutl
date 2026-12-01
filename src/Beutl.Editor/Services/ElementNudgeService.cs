@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Beutl.Editor.Services;
 
-public sealed class ElementNudgeService : IElementNudgeService
+internal sealed class ElementNudgeService : IElementNudgeService
 {
     // Empirical: bridges key-repeat (~30-50ms) without collapsing two
     // intentional taps into one history entry.

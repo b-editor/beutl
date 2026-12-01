@@ -9,6 +9,7 @@ using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Shaders;
 using Beutl.Graphics.Shapes;
 using Beutl.Media;
+using Beutl.Media.Decoding;
 using Beutl.Models;
 using Beutl.NodeGraph;
 using Beutl.NodeGraph.Composition;
@@ -581,7 +582,7 @@ public partial class ShaderNodeRenderingTests
         }
 
         Assert.That(frames[0], Is.Not.EqualTo(frames[3]));
-        using SceneRenderer exporter = ExportRendererFactory.Create(restored, TestFonts.Manager, 1);
+        using SceneRenderer exporter = ExportRendererFactory.Create(restored, TestFonts.Manager, new DecoderRegistry(new()), 1);
         using var progress = new Subject<MediaTime>();
         using var provider = new FrameProviderImpl(restored, new Rational(4), exporter, progress);
         for (int frame = 0; frame < (start + 1) * 4; frame++)
@@ -665,7 +666,7 @@ public partial class ShaderNodeRenderingTests
 
         Assert.That(frames[0], Has.Some.Not.EqualTo((ushort)0));
         Assert.That(frames[0], Is.Not.EqualTo(frames[2]));
-        using SceneRenderer exporter = ExportRendererFactory.Create(restored, TestFonts.Manager, scale);
+        using SceneRenderer exporter = ExportRendererFactory.Create(restored, TestFonts.Manager, new DecoderRegistry(new()), scale);
         using var progress = new Subject<MediaTime>();
         using var provider = new FrameProviderImpl(restored, new Rational(4), exporter, progress);
         for (int frame = 0; frame < 4; frame++)

@@ -14,7 +14,7 @@ public enum SilenceSplitMode { SplitOnly, DeleteSilence, RippleDelete }
 
 internal readonly record struct SilenceSplitRequest(Element Element, IReadOnlyList<TimeRange> Ranges);
 
-public sealed partial class SilenceSplitService(HistoryManager history, EditorConfig configuration, IPreviewPlayer? player = null, DecoderRegistry? decoders = null)
+internal sealed partial class SilenceSplitService(HistoryManager history, EditorConfig configuration, DecoderRegistry decoders, IPreviewPlayer? player = null)
 {
     // Round inward so frame alignment cannot eat the protected audio. Preview and apply use this
     // same plan; off-grid clip edges stay exact and no sub-frame fragments are created.

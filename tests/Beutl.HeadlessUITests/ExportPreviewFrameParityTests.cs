@@ -7,6 +7,7 @@ using Beutl.Editor.Services;
 using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Shapes;
 using Beutl.Media;
+using Beutl.Media.Decoding;
 using Beutl.Media.Pixel;
 using Beutl.Models;
 using Beutl.ProjectSystem;
@@ -55,7 +56,7 @@ public sealed class ExportPreviewFrameParityTests
 
         var exported = new List<int>();
         Scene snapshot = SceneSnapshot.Create(scene);
-        using (SceneRenderer renderer = ExportRendererFactory.Create(snapshot, TestShell.FontManager))
+        using (SceneRenderer renderer = ExportRendererFactory.Create(snapshot, TestShell.FontManager, new DecoderRegistry(new())))
         using (var progress = new Subject<MediaTime>())
         using (var provider = new FrameProviderImpl(snapshot, rate, renderer, progress))
         {

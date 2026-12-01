@@ -21,7 +21,7 @@ public sealed class GitIdentityDialogViewModel
 
     public ReadOnlyReactivePropertySlim<bool> CanSave { get; }
 
-    public GitIdentity CreateIdentity()
+    internal GitIdentity CreateIdentity()
     {
         if (!CanSave.Value)
         {

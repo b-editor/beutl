@@ -16,7 +16,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Beutl.Editor.Services;
 
-public sealed class ElementClipboardService : IElementClipboardService
+internal sealed class ElementClipboardService : IElementClipboardService
 {
     private static readonly ILogger s_logger = Log.CreateLogger<ElementClipboardService>();
 
@@ -31,17 +31,6 @@ public sealed class ElementClipboardService : IElementClipboardService
     /// <param name="imageAccentColorFactory">Accent color for an element created
     /// from a bitmap paste. Production passes <c>ElementAccentColorGenerator.GenerateColor</c>;
     /// tests can pass a fixed color.</param>
-    public ElementClipboardService(
-        HistoryManager historyManager, EditorConfig configuration,
-        IClipboardGateway clipboard,
-        IElementDuplicateService duplicateService,
-        Func<Color> imageAccentColorFactory,
-        IElementAdder? elementAdder = null)
-        : this(historyManager, configuration, clipboard, duplicateService, imageAccentColorFactory,
-            elementAdder is null ? null : new SceneFileImporter(elementAdder), null)
-    {
-    }
-
     internal ElementClipboardService(
         HistoryManager historyManager, EditorConfig configuration,
         IClipboardGateway clipboard,

@@ -3,6 +3,7 @@ using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Graphics.Shapes;
 using Beutl.Graphics.Transformation;
+using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
 using Beutl.UnitTests.TestInfrastructure;
@@ -58,7 +59,7 @@ public class UnknownTypeElementTests
         Element restoredElement = restored.Children.Single();
         var shape = (RectShape)restoredElement.Objects[0];
         using var harness = new HistoryHarness(restored);
-        var resize = new ElementResizeService(harness.History, new Beutl.Configuration.EditorConfig());
+        var resize = new ElementResizeService(harness.History, new Beutl.Configuration.EditorConfig(), new DecoderRegistry(new()));
         resize.Resize(restored,
             [new ElementResizeRequest(restoredElement, MediaTime.FromSeconds(2), restoredElement.Length.Value, restoredElement.ZIndex.Value)],
             ripple: false);

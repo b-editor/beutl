@@ -40,10 +40,11 @@ public class TitleBarBranchViewModelTests
         Assert.That(vm.OpenOnWebCommand.CanExecute(), Is.False);
     }
 
-    [TestCase(RepositoryChangeKind.Metadata)]
-    [TestCase(RepositoryChangeKind.All)]
-    public async Task Open_flyout_refreshes_external_branch_changes_after_preparation(RepositoryChangeKind kind)
+    [TestCase(nameof(RepositoryChangeKind.Metadata))]
+    [TestCase(nameof(RepositoryChangeKind.All))]
+    public async Task Open_flyout_refreshes_external_branch_changes_after_preparation(string changeKind)
     {
+        var kind = Enum.Parse<RepositoryChangeKind>(changeKind);
         Mock<IProjectVersionControlService> service = CreateServiceMock();
         using var viewModel = CreateViewModel(service.Object);
         await viewModel.Initialization;
