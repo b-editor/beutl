@@ -29,7 +29,17 @@ public class EditorHostViewModel
         LifecycleProgress = _editorService.LifecycleActivity
             .Select(CreateLifecycleProgress)
             .ToReadOnlyReactivePropertySlim();
+        ConfirmCloseWithoutSavingAsync = (project, cancellationToken) =>
+            new VersionControlConfirmationPresenter(
+                    Dispatcher.UIThread, _editorService.AppServices.GetRequiredService<INotificationService>())
+                .ShowConfirmationAsync(
+                    MessageStrings.CloseWithoutSaving_Title,
+                    $"{MessageStrings.CloseWithoutSaving_Content}\n\n{project}",
+                    cancellationToken);
     }
+
+    // Asks, naming the project, whether a close goes on without the changes that could not be saved.
+    internal Func<string, CancellationToken, Task<bool>> ConfirmCloseWithoutSavingAsync { get; set; }
 
     /// <summary>
     /// The progress shown in place of the editor area while slow project work runs, or
@@ -108,7 +118,7 @@ public class EditorHostViewModel
             closeContext.RegisterCompletion(projectClosed =>
                 RestoreAfterAbortedCloseAsync(project, selectedObject, projectClosed));
 
-            await DispatchAsync(() => OnProjectChangedAsync(null, project, saveChanges));
+            await DispatchAsync(() => OnProjectChangedAsync(null, project, saveChanges, closeContext));
         });
     }
 
@@ -215,7 +225,8 @@ public class EditorHostViewModel
 
         if (saveChanges
             && _editorService.TryGetInactiveTabs(project, out EditorService.InactiveTabSet? toSave)
-            && !await _editorService.WorkspaceFor(project).SaveSceneEditorsBeforeCloseAsync(toSave.Items))
+            && !await _editorService.WorkspaceFor(project).SaveSceneEditorsBeforeCloseAsync(toSave.Items)
+            && !await MayCloseWithoutSavingAsync(closeContext))
         {
             throw new ProjectCloseAbortedException(MessageStrings.FileSaveException);
         }
@@ -231,6 +242,12 @@ public class EditorHostViewModel
             }))
             : Task.CompletedTask);
     }
+
+    // A close that no user asked for, such as an idle unload, never asks and keeps what could not be saved (#4920).
+    private async Task<bool> MayCloseWithoutSavingAsync(ProjectService.ProjectCloseContext? closeContext)
+        => closeContext is { IsAutomatic: false }
+           && await ConfirmCloseWithoutSavingAsync(
+               closeContext.Session.FilePath ?? closeContext.Session.Project.Name.Value, CancellationToken.None);
 
     private async Task DisposeTabsAsync(IEnumerable<EditorTabItem> items)
     {
@@ -296,11 +313,15 @@ public class EditorHostViewModel
 
     public IReactiveProperty<EditorTabItem?> SelectedTabItem => _editorService.SelectedTabItem;
 
-    private async Task OnProjectChangedAsync(Project? @new, Project? old, bool saveChanges)
+    private async Task OnProjectChangedAsync(
+        Project? @new, Project? old, bool saveChanges, ProjectService.ProjectCloseContext? closeContext = null)
     {
         var oldItems = _editorService.TabItems.ToArray();
-        if (saveChanges && !await _editorService.SaveSceneEditorsBeforeCloseAsync(oldItems))
+        if (saveChanges && !await _editorService.SaveSceneEditorsBeforeCloseAsync(oldItems)
+            && !await MayCloseWithoutSavingAsync(closeContext))
+        {
             throw new ProjectCloseAbortedException(MessageStrings.FileSaveException);
+        }
 
         try
         {
