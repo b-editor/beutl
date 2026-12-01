@@ -68,7 +68,9 @@ internal sealed partial class SettingsSyncService : IDisposable
         // Before anything is recorded: a new environment drops the outbox it inherits.
         _environment = SettingsSyncEnvironmentIdentity.LoadOrCreate(store, identity);
         _settings = new SettingsSyncSettingsDocument(configuration);
-        _documents = commands is null ? [_settings] : [_settings, new SettingsSyncKeymapDocument(commands)];
+        _documents = commands is null
+            ? [_settings]
+            : [_settings, new SettingsSyncKeymapDocument(commands, _environment.Os)];
         foreach (SettingsSyncDocument document in _documents)
             document.LocalChanged += OnLocalChanged;
 

@@ -19,13 +19,16 @@ internal sealed class SettingsSyncKeymapDocument : SettingsSyncDocument
 
     private readonly ILogger _logger = Log.CreateLogger<SettingsSyncKeymapDocument>();
     private readonly ContextCommandManager _commands;
+    // This environment's platform, spelled as OSPlatform.ToString().
+    private readonly string _platform;
     private readonly object _gate = new();
     // The saved gestures as this process last saw them, which an edit is told from.
     private Dictionary<string, JsonArray> _lastSeen;
 
-    public SettingsSyncKeymapDocument(ContextCommandManager commands)
+    public SettingsSyncKeymapDocument(ContextCommandManager commands, string platform)
     {
         _commands = commands;
+        _platform = platform;
         _lastSeen = Store.GetSyncedOverrides();
         Store.OverridesChanged += OnOverridesChanged;
     }
@@ -52,17 +55,27 @@ internal sealed class SettingsSyncKeymapDocument : SettingsSyncDocument
         JsonObject content = CopyOrCreate(cloud);
         JsonObject entries = GetOrAddObject(content, EntriesProperty);
 
-        // Turning sync on: the cloud takes this environment's shortcuts when asked to, or when it has none.
-        if (context.EnableChoice == SettingsSyncEnableChoice.ReplaceCloud || (context.IsEnabling && cloud is null))
+        // Turning sync on with an empty cloud uploads every shortcut here.
+        if (context.IsEnabling && cloud is null)
+        {
+            foreach ((string key, JsonNode? gestures) in local)
+                entries[key] = gestures?.DeepClone();
+        }
+        // Replacing the cloud replaces this platform's shortcuts. Another platform's are another environment's choice,
+        // as on a Mac when this is Windows, so they stay, and only what the cloud lacks of them is added.
+        else if (context.EnableChoice == SettingsSyncEnableChoice.ReplaceCloud)
         {
             foreach ((string key, _) in entries.ToArray())
             {
-                if (ContextCommandSettingsStore.TryParseSyncKey(key, out _, out _))
+                if (IsThisPlatform(key))
                     entries.Remove(key);
             }
 
             foreach ((string key, JsonNode? gestures) in local)
-                entries[key] = gestures?.DeepClone();
+            {
+                if (IsThisPlatform(key) || !entries.ContainsKey(key))
+                    entries[key] = gestures?.DeepClone();
+            }
         }
 
         foreach (SettingsSyncOutboxEntry entry in pending.OrderBy(entry => entry.Sequence))
@@ -150,6 +163,10 @@ internal sealed class SettingsSyncKeymapDocument : SettingsSyncDocument
             _logger.LogError(ex, "Could not record a shortcut change for settings sync.");
         }
     }
+
+    private bool IsThisPlatform(string key)
+        => ContextCommandSettingsStore.TryParseSyncKey(key, out var platform, out _)
+           && string.Equals(platform.ToString(), _platform, StringComparison.OrdinalIgnoreCase);
 
     // keymap.json's form: each slot a gesture or null for one the user cleared.
     private static bool IsReadable(JsonArray gestures)

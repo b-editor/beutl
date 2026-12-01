@@ -2,6 +2,7 @@
 using System.Text.Json.Nodes;
 using Avalonia.Input;
 using Beutl.Api.Services;
+using Beutl.Api.Services.SettingsSync;
 
 namespace Beutl.UnitTests.Api.SettingsSync;
 
@@ -12,6 +13,44 @@ public sealed class SettingsSyncKeymapTests
 {
     private static readonly string s_windowsKey = $"{OSPlatform.Windows}/{SettingsSyncTestCommands.CommandId}";
     private static readonly string s_linuxKey = $"{OSPlatform.Linux}/{SettingsSyncTestCommands.CommandId}";
+    private static readonly string s_macKey = $"{OSPlatform.OSX}/{SettingsSyncTestCommands.CommandId}";
+
+    // A Windows environment that replaces the cloud must not reset a Mac's shortcuts.
+    [Test]
+    public void Replacing_the_cloud_replaces_this_platforms_shortcuts_and_keeps_the_others()
+    {
+        var manager = new ContextCommandManager(
+            new ContextCommandSettingsStore([], persist: false), new Beutl.Services.NotificationService());
+        using var document = new SettingsSyncKeymapDocument(manager, OSPlatform.Windows.ToString());
+        string cloudOnly = $"{OSPlatform.Windows}/other.command";
+        var cloud = new JsonObject
+        {
+            ["schema"] = 1,
+            ["entries"] = new JsonObject
+            {
+                [cloudOnly] = new JsonArray("Ctrl+O"),
+                [s_macKey] = new JsonArray("Ctrl+M"),
+            },
+        };
+        var local = new JsonObject
+        {
+            [s_windowsKey] = new JsonArray("Ctrl+J"),
+            [s_macKey] = new JsonArray("Ctrl+N"),
+            [s_linuxKey] = new JsonArray("Ctrl+L"),
+        };
+
+        JsonObject entries = document.Merge(cloud, local, [],
+            new SettingsSyncMergeContext("here", SettingsSyncEnableChoice.ReplaceCloud))["entries"]!.AsObject();
+
+        Assert.Multiple(() =>
+        {
+            // This platform's are this environment's; the other platforms' stay, with what the cloud lacked added.
+            Assert.That(entries.Select(pair => pair.Key), Is.EquivalentTo(new[] { s_windowsKey, s_macKey, s_linuxKey }));
+            Assert.That(SettingsSyncTestCommands.Gestures(entries[s_windowsKey]), Is.EqualTo(new[] { "Ctrl+J" }));
+            Assert.That(SettingsSyncTestCommands.Gestures(entries[s_macKey]), Is.EqualTo(new[] { "Ctrl+M" }));
+            Assert.That(SettingsSyncTestCommands.Gestures(entries[s_linuxKey]), Is.EqualTo(new[] { "Ctrl+L" }));
+        });
+    }
 
     [Test]
     public void Overrides_are_keyed_by_the_platform_as_OSPlatform_spells_it()
