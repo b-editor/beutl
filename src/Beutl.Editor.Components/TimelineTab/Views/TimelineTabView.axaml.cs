@@ -67,8 +67,8 @@ public sealed partial class TimelineTabView : UserControl
             if (ViewModel is { } vm)
                 vm.HeaderWidth.Value = grid.ColumnDefinitions[0].ActualWidth;
         };
-        // The tool bar's six buttons need the column's old 200 px; a narrower column hides the bar rather than let it
-        // wrap and push the ruler down. The right-click menu and the keys still change the modes.
+        // The tool bar's six buttons need 200 px; a narrower column hides the bar rather than let it wrap and push the
+        // ruler down. The right-click menu and the keys still change the modes.
         PaneScroll.GetObservable(BoundsProperty)
             .Subscribe(bounds => ToolBar.IsVisible = bounds.Width >= ToolBarMinWidth);
 

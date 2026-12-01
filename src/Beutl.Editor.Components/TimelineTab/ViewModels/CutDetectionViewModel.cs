@@ -53,7 +53,6 @@ public sealed class CutDetectionViewModel : IDisposable
     public TimeRange ClipRange { get; }
     public IReadOnlyList<MediaTime> Candidates { get; private set; } = [];
     internal IReadOnlyList<CutFrameScore> Frames { get; private set; } = [];
-    internal CancellationToken LifetimeToken => _lifetime.Token;
     public bool CanZoomIn => _previewCount > Math.Min(50, Frames.Count);
     public bool CanZoomOut => _previewCount < Frames.Count;
     // Preview coordinates are clip-local. Zooming never changes the full-clip detection or cuts.

@@ -937,7 +937,7 @@ public sealed class TimelineVirtualizationTests
             for (int i = 0; i < model.VideoThumbnailCount.Value; i++)
             {
                 if (i != 1 && i != 3)
-                    strip.SetThumbnail(i, null);
+                    strip.SetThumbnails([(i, null)]);
             }
             int refresh = source.RequestedVideoRanges.Count;
             model.OnVisibleRangeChanged(0, 4);
