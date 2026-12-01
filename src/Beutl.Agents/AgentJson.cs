@@ -5,12 +5,12 @@ namespace Beutl.Agents;
 
 internal static class AgentJson
 {
-    internal static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
-    {
-        AllowOutOfOrderMetadataProperties = true,
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-        Converters = { new LenientEnumConverterFactory() }
-    };
+    // Messages between the app and its worker, which ship together, so a name the other side does not know is an error.
+    internal static readonly JsonSerializerOptions Options =
+        Create(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false));
+
+    // The thread index, transcripts, drafts and cards on disk, which a newer build may have written.
+    internal static readonly JsonSerializerOptions StoredOptions = Create(new LenientEnumConverterFactory());
 
     internal static JsonElement ToElement<T>(T value) => JsonSerializer.SerializeToElement(value, Options);
 
@@ -18,6 +18,13 @@ internal static class AgentJson
         value is { } element && element.Deserialize<T>(Options) is { } result
             ? result
             : throw new JsonException($"Expected {typeof(T).Name}.");
+
+    private static JsonSerializerOptions Create(JsonConverter enums) => new(JsonSerializerDefaults.Web)
+    {
+        AllowOutOfOrderMetadataProperties = true,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        Converters = { enums }
+    };
 
     // Writes enum names in camel case, and reads a name this build does not know, as a newer build may write, as the
     // enum's default rather than failing the whole line, index or draft.

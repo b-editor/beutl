@@ -1251,13 +1251,13 @@ internal static class AgentUiSurfaceMigrations
 public static class AgentUiSurfaceCodec
 {
     public static JsonElement ToJsonElement(AgentUiSurface surface)
-        => JsonSerializer.SerializeToElement(surface, AgentJson.Options);
+        => JsonSerializer.SerializeToElement(surface, AgentJson.StoredOptions);
 
     public static AgentUiNode? DeserializeNode(JsonElement element)
-        => element.Deserialize<AgentUiNode>(AgentJson.Options);
+        => element.Deserialize<AgentUiNode>(AgentJson.StoredOptions);
 
     public static IReadOnlyList<AgentUiAction>? DeserializeActions(JsonElement element)
-        => element.Deserialize<IReadOnlyList<AgentUiAction>>(AgentJson.Options);
+        => element.Deserialize<IReadOnlyList<AgentUiAction>>(AgentJson.StoredOptions);
 
     // For tests: reads a surface from its JSON text as TryDeserialize(JsonElement) does.
     internal static bool TryDeserialize(string json, out AgentUiSurface? surface)
@@ -1300,7 +1300,7 @@ public static class AgentUiSurfaceCodec
             JsonObject? upgraded = AgentUiSurfaceMigrations.Upgrade(
                 JsonObject.Create(element.Clone())!, from, AgentUiSurfaceLimits.CurrentSchemaVersion, AgentUiSurfaceMigrations.Steps);
             return upgraded is not null
-                && TryDeserialize(JsonSerializer.SerializeToElement(upgraded, AgentJson.Options), out surface);
+                && TryDeserialize(JsonSerializer.SerializeToElement(upgraded, AgentJson.StoredOptions), out surface);
         }
         // A step reading a value of an unexpected JSON type throws InvalidOperationException.
         catch (Exception ex) when (ex is JsonException or InvalidOperationException)
@@ -1317,7 +1317,7 @@ public static class AgentUiSurfaceCodec
 
         try
         {
-            var candidate = element.Deserialize<AgentUiSurface>(AgentJson.Options);
+            var candidate = element.Deserialize<AgentUiSurface>(AgentJson.StoredOptions);
             if (candidate is null || AgentUiSurfaceValidator.Validate(candidate).Count > 0)
                 return false;
 
