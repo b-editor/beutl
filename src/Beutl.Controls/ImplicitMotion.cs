@@ -23,8 +23,14 @@ public static partial class ImplicitMotion
     private static readonly AttachedProperty<Tracker?> TrackerProperty =
         AvaloniaProperty.RegisterAttached<Visual, Tracker?>("Tracker", typeof(ImplicitMotion));
 
+    private static readonly AttachedProperty<ClampTracker?> ClampTrackerProperty =
+        AvaloniaProperty.RegisterAttached<ScrollViewer, ClampTracker?>("ClampTracker", typeof(ImplicitMotion));
+
     // One collection per compositor and duration, shared by every visual that moves with it.
     private static readonly ConditionalWeakTable<Compositor, Dictionary<TimeSpan, ImplicitAnimationCollection>> s_collections = new();
+
+    // The latest one-off move of each composition visual that the compositor has not taken yet.
+    private static readonly ConditionalWeakTable<CompositionVisual, object> s_onceMoves = new();
 
     static ImplicitMotion()
     {
@@ -34,6 +40,11 @@ public static partial class ImplicitMotion
             visual.SetValue(TrackerProperty, e.GetNewValue<bool>() ? new Tracker(visual) : null);
         });
         DurationProperty.Changed.AddClassHandler<Visual>((visual, _) => visual.GetValue(TrackerProperty)?.Refresh());
+        AnimatesClampsProperty.Changed.AddClassHandler<ScrollViewer>((scrollViewer, e) =>
+        {
+            scrollViewer.GetValue(ClampTrackerProperty)?.Dispose();
+            scrollViewer.SetValue(ClampTrackerProperty, e.GetNewValue<bool>() ? new ClampTracker(scrollViewer) : null);
+        });
     }
 
     // Whether the visual moves to a new layout position rather than jumping there.
@@ -50,6 +61,14 @@ public static partial class ImplicitMotion
     // clips.
     [GeneratedAttachedProperty]
     public static partial bool GetUnclipsMoves(ScrollViewer scrollViewer);
+
+    // Moves this scroll viewer's content to the offset a shrinking extent clamps it to, instead of letting it jump
+    // there, while rows in it move with AnimatesOffset. When an expander near the end closes, the content comes down
+    // as far as the rows below the expander move up, on the same curve and the scroll viewer's Duration, which should
+    // be theirs: those rows stay where they are on screen, and the rows above come down. Scrolling, a resize and
+    // content that is replaced still move the content at once.
+    [GeneratedAttachedProperty]
+    public static partial bool GetAnimatesClamps(ScrollViewer scrollViewer);
 
     // Stops moving the visual until the result is disposed: while a drag writes its position, which must stay under
     // the pointer. Suspensions nest. A visual that was moving before moves again from the moment the last one ends, so
@@ -70,6 +89,46 @@ public static partial class ImplicitMotion
     internal static bool IsActive(Visual visual)
     {
         return ElementComposition.GetElementVisual(visual)?.ImplicitAnimations?.ContainsKey(OffsetKey) == true;
+    }
+
+    private static TimeSpan DurationOf(Visual visual)
+    {
+        TimeSpan duration = GetDuration(visual);
+        return duration > TimeSpan.Zero ? duration : UiMotion.Normal;
+    }
+
+    // Moves the visual once from where it is drawn to the place the compositor takes next, for a visual whose other
+    // moves follow at once. Only a move the compositor takes within the duration is animated.
+    private static void MoveOnce(Visual visual, TimeSpan duration)
+    {
+        if (TopLevel.GetTopLevel(visual) is not { } topLevel
+            || ElementComposition.GetElementVisual(visual) is not { } composition)
+            return;
+
+        Vector3D from = composition.Offset;
+        var move = new object();
+        s_onceMoves.AddOrUpdate(composition, move);
+        composition.ImplicitAnimations = GetCollection(composition.Compositor, duration);
+        TimeSpan? start = null;
+        // A frame begins with these callbacks, so the move shows in the offset at the start of the frame after the
+        // one that lays it out.
+        topLevel.RequestAnimationFrame(Check);
+
+        void Check(TimeSpan now)
+        {
+            if (!s_onceMoves.TryGetValue(composition, out object? current) || current != move) return;
+
+            start ??= now;
+            if (composition.Offset == from && now - start.Value < duration)
+            {
+                topLevel.RequestAnimationFrame(Check);
+                return;
+            }
+
+            // The move has started and goes on without the collection, which would also take the next one.
+            s_onceMoves.Remove(composition);
+            composition.ImplicitAnimations = null;
+        }
     }
 
     private static ImplicitAnimationCollection GetCollection(Compositor compositor, TimeSpan duration)
@@ -121,6 +180,9 @@ public static partial class ImplicitMotion
             _owner.PropertyChanged -= OnPropertyChanged;
         }
 
+        // Whether the visual has the move animation now.
+        public bool IsMoving => _active != null;
+
         // The duration changed: a visual that is moving takes the new one at once.
         public void Refresh()
         {
@@ -155,11 +217,7 @@ public static partial class ImplicitMotion
             });
         }
 
-        private TimeSpan Duration()
-        {
-            TimeSpan duration = GetDuration(_owner);
-            return duration > TimeSpan.Zero ? duration : UiMotion.Normal;
-        }
+        private TimeSpan Duration() => DurationOf(_owner);
 
         private void OnAttached(object? sender, VisualTreeAttachmentEventArgs e) => Arm();
 
@@ -282,6 +340,48 @@ public static partial class ImplicitMotion
             {
                 visual.ImplicitAnimations = null;
                 _active = null;
+            }
+        }
+    }
+
+    // Moves a scroll viewer's content to the offset that a shrinking extent clamps it to. See GetAnimatesClamps.
+    private sealed class ClampTracker : IDisposable
+    {
+        private readonly ScrollViewer _owner;
+        // The viewport as of the last layout pass: a clamp in a pass that changes it comes from a resize.
+        private Size _viewport;
+
+        public ClampTracker(ScrollViewer owner)
+        {
+            _owner = owner;
+            _viewport = owner.Viewport;
+            _owner.PropertyChanged += OnPropertyChanged;
+            _owner.LayoutUpdated += OnLayoutUpdated;
+        }
+
+        public void Dispose()
+        {
+            _owner.PropertyChanged -= OnPropertyChanged;
+            _owner.LayoutUpdated -= OnLayoutUpdated;
+        }
+
+        private void OnLayoutUpdated(object? sender, EventArgs e) => _viewport = _owner.Viewport;
+
+        private void OnPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+        {
+            if (e.Property != ScrollViewer.OffsetProperty) return;
+
+            // A clamp brings the offset down to the new end from a place past it, which scrolling never starts from.
+            double end = Math.Max(_owner.Extent.Height - _owner.Viewport.Height, 0);
+            if (e.GetNewValue<Vector>().Y != end || e.GetOldValue<Vector>().Y <= end || _owner.Viewport != _viewport)
+                return;
+
+            // Content that was replaced has no rows moving yet, and goes straight to its place like its rows.
+            if (_owner.Presenter?.Child is { } content
+                && content.GetValue(TrackerProperty) is null
+                && content.GetVisualDescendants().Any(v => v.GetValue(TrackerProperty)?.IsMoving == true))
+            {
+                MoveOnce(content, DurationOf(_owner));
             }
         }
     }
