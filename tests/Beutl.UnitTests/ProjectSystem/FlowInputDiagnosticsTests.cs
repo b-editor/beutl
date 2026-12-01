@@ -22,6 +22,7 @@ public class FlowInputDiagnosticsTests
     [TestCase(typeof(DrawableTimeController))]
     [TestCase(typeof(SoundGroup))]
     [TestCase(typeof(DrawableObject3D))]
+    [TestCase(typeof(Extrusion3D))]
     public void CompatiblePortalInputOnlyNeedsToReachOnePartOfTheClip(Type operatorType)
     {
         var scene = new Scene();

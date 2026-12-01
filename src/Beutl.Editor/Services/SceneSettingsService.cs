@@ -4,7 +4,7 @@ using Beutl.ProjectSystem;
 
 namespace Beutl.Editor.Services;
 
-public sealed class SceneSettingsService : ISceneSettingsService
+internal sealed class SceneSettingsService : ISceneSettingsService
 {
     private readonly HistoryManager _historyManager;
 

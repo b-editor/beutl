@@ -336,7 +336,7 @@ public sealed class CornerPinTests
         using EffectTargets targets = Render(group, input);
         Assert.That(targets, Has.Count.EqualTo(4));
 
-        IReadOnlyList<EditingHandle> handles = effect.GetEditingHandles(MediaTime.Zero, input);
+        IReadOnlyList<EditingHandle> handles = effect.GetEditingHandles(new(MediaTime.Zero) { FallbackBounds = input });
         using Bitmap bitmap = CompositeTiles(targets, new PixelSize(100, 80));
         using (Assert.EnterMultipleScope())
         {
@@ -511,8 +511,8 @@ public sealed class CornerPinTests
         var small = new Rect(-20, 10, 80, 40);
         var large = new Rect(5, -5, 160, 80);
 
-        var smallHandles = effect.GetEditingHandles(MediaTime.Zero, small);
-        var largeHandles = effect.GetEditingHandles(MediaTime.Zero, large);
+        var smallHandles = effect.GetEditingHandles(new(MediaTime.Zero) { FallbackBounds = small });
+        var largeHandles = effect.GetEditingHandles(new(MediaTime.Zero) { FallbackBounds = large });
         using FilterEffectContext smallRender = Record(effect, small);
         using FilterEffectContext largeRender = Record(effect, large);
         using (Assert.EnterMultipleScope())
@@ -588,23 +588,23 @@ public sealed class CornerPinTests
     public void UnrenderedHandlesUseDrawableSizeAndRemainEditableOnAConcaveQuad()
     {
         var effect = new CornerPin();
-        Assert.That(effect.GetEditingHandles(MediaTime.Zero), Is.Empty);
+        Assert.That(effect.GetEditingHandles(new(MediaTime.Zero)), Is.Empty);
         var shape = new RectShape { Width = { Value = 100 }, Height = { Value = 80 }, FilterEffect = { Value = effect } };
-        Assert.That(effect.GetEditingHandles(MediaTime.Zero).Select(handle => handle.Id),
+        Assert.That(effect.GetEditingHandles(new(MediaTime.Zero)).Select(handle => handle.Id),
             Is.EqualTo(new[] { "top-left", "top-right", "bottom-right", "bottom-left" }));
 
         IEditingStageProvider provider = effect;
-        provider.BeginEditingHandleDrag("top-left", MediaTime.Zero)(new Point(60, 70));
-        Point[] positions = effect.GetEditingHandles(MediaTime.Zero).Select(handle => handle.Position).ToArray();
+        provider.BeginEditingHandleDrag("top-left", new(MediaTime.Zero))(new Point(60, 70));
+        Point[] positions = effect.GetEditingHandles(new(MediaTime.Zero)).Select(handle => handle.Position).ToArray();
         AssertPoint(positions[0], new Point(60, 70));
         Assert.That(positions[1..], Is.EqualTo(new Point[] { new(100, 0), new(100, 80), new(0, 80) }));
-        Assert.That(provider.GetEditingGuides(MediaTime.Zero), Is.EqualTo(new[]
+        Assert.That(provider.GetEditingGuides(new(MediaTime.Zero)), Is.EqualTo(new[]
         {
             new EditingGuideLine(positions[0], positions[1]), new EditingGuideLine(positions[1], positions[2]),
             new EditingGuideLine(positions[2], positions[3]), new EditingGuideLine(positions[3], positions[0]),
         }));
 
-        provider.BeginEditingHandleDrag("top-left", MediaTime.Zero)(new Point(10, 15));
+        provider.BeginEditingHandleDrag("top-left", new(MediaTime.Zero))(new Point(10, 15));
         Assert.That(effect.TopLeft.Value, Is.EqualTo(Relative(0.1f, 0.1875f)));
         GC.KeepAlive(shape);
     }
@@ -613,8 +613,8 @@ public sealed class CornerPinTests
     public void NonFiniteHandlesAndGuidesAreOmittedIndividually()
     {
         var effect = new CornerPin { TopLeft = { Value = Absolute(float.NaN, 0) } };
-        Assert.That(effect.GetEditingHandles(MediaTime.Zero, s_input), Has.Count.EqualTo(3));
-        Assert.That(effect.GetEditingGuides(MediaTime.Zero, s_input), Is.EqualTo(new[]
+        Assert.That(effect.GetEditingHandles(new(MediaTime.Zero) { FallbackBounds = s_input }), Has.Count.EqualTo(3));
+        Assert.That(effect.GetEditingGuides(new(MediaTime.Zero) { FallbackBounds = s_input }), Is.EqualTo(new[]
         {
             new EditingGuideLine(s_input.TopRight, s_input.BottomRight), new EditingGuideLine(s_input.BottomRight, s_input.BottomLeft),
         }));
@@ -624,15 +624,15 @@ public sealed class CornerPinTests
     public void DragPreservesTheCapturedUnitAndDoesNotEditAnExpression()
     {
         var effect = new CornerPin { TopLeft = { Value = Absolute(10, 10) } };
-        Action<Point> drag = effect.BeginEditingHandleDrag("top-left", MediaTime.Zero, s_input);
+        Action<Point> drag = effect.BeginEditingHandleDrag("top-left", new(MediaTime.Zero) { FallbackBounds = s_input });
         drag(new Point(44, 35));
         Assert.That(effect.TopLeft.Value, Is.EqualTo(Absolute(34, 15)));
 
         effect.TopLeft.Expression = new ConstantExpression<RelativePoint>(Relative(0.5f, 0.5f));
         drag(new Point(55, 50));
-        effect.BeginEditingHandleDrag("top-left", MediaTime.Zero, s_input)(new Point(55, 50));
+        effect.BeginEditingHandleDrag("top-left", new(MediaTime.Zero) { FallbackBounds = s_input })(new Point(55, 50));
         Assert.That(effect.TopLeft.Value, Is.EqualTo(Absolute(34, 15)));
-        Assert.That(effect.GetEditingHandles(MediaTime.Zero, s_input)[0].Position, Is.EqualTo(s_input.Center));
+        Assert.That(effect.GetEditingHandles(new(MediaTime.Zero) { FallbackBounds = s_input })[0].Position, Is.EqualTo(s_input.Center));
     }
 
     [TestCase(false)]
@@ -646,8 +646,8 @@ public sealed class CornerPinTests
         MediaTime frame = MediaTime.FromFrames(7, IFrameRateSource.DefaultFrameRate);
         var nearFrame = frame + MediaTime.FromTimeSpan(TimeSpan.FromTicks(20));
 
-        effect.BeginEditingHandleDrag("top-left", MediaTime.Zero, s_input)(new Point(22, 35));
-        effect.BeginEditingHandleDrag("top-left", nearFrame, s_input)(new Point(30, 50));
+        effect.BeginEditingHandleDrag("top-left", new(MediaTime.Zero) { FallbackBounds = s_input })(new Point(22, 35));
+        effect.BeginEditingHandleDrag("top-left", new(nearFrame) { FallbackBounds = s_input })(new Point(30, 50));
 
         foreach (IProperty track in tracks)
         {
@@ -669,7 +669,7 @@ public sealed class CornerPinTests
         var y = (IExpressionProperty<float>)components.Components[1];
         x.Expression = new ConstantExpression<float>(0.25f);
         MediaTime time = MediaTime.FromSeconds(1);
-        effect.BeginEditingHandleDrag("top-left", time, s_input)(new Point(40, 60));
+        effect.BeginEditingHandleDrag("top-left", new(time) { FallbackBounds = s_input })(new Point(40, 60));
         Assert.That(x.GetKeyFrameAnimation()!.KeyFrames, Has.Count.EqualTo(1));
         Assert.That(y.GetKeyFrameAnimation()!.KeyFrames, Has.Count.EqualTo(2));
         Assert.That(effect.TopLeft.Evaluate(new EvaluationContext(time)), Is.EqualTo(Relative(0.25f, 0.5f)));

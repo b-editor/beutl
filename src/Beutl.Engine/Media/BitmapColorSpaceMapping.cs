@@ -87,18 +87,4 @@ public static class BitmapColorSpaceMapping
 
         return BitmapColorSpace.CreateRgb(GetTransferFunction(transfer), GetPrimaries(primaries));
     }
-
-    /// <summary>
-    /// Returns the luminance scale an HDR color space adds to Skia's conversion: 1.0 for every transfer, since Skia
-    /// already converts PQ and HLG to the 203 nit reference white.
-    /// </summary>
-    /// <remarks>
-    /// SkiaSharp 4.152 began converting PQ in units of reference white and applying HLG's OOTF with the same
-    /// normalization. The scales this used to bake into the gamut (10000/203 for PQ, the inverse of HLG's EOTF at the
-    /// reference code level) assumed a Skia that did neither, and made decoded PQ 49 and HLG about 5 times too bright.
-    /// </remarks>
-    public static float GetHdrLuminanceScale(BitmapColorTransfer transfer)
-    {
-        return 1.0f;
-    }
 }

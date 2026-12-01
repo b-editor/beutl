@@ -84,12 +84,9 @@ public sealed partial class MeshWarp : FilterEffect, IEditingStageProvider, ICom
     public void ResetMesh(MediaTime time)
         => EditMesh(ResolveEvaluationTime(time), grid => MeshWarpGrid.CreateIdentity(grid.Rows, grid.Columns));
 
-    public IReadOnlyList<EditingHandle> GetEditingHandles(MediaTime time)
-        => GetEditingHandles(time, default);
-
-    public IReadOnlyList<EditingHandle> GetEditingHandles(MediaTime time, Rect fallbackBounds)
+    public IReadOnlyList<EditingHandle> GetEditingHandles(EditingHandleQuery query)
     {
-        (Rect bounds, MediaTime evaluationTime) = _editingFrames.GetEditingFrame(this, time, fallbackBounds);
+        (Rect bounds, MediaTime evaluationTime) = _editingFrames.GetEditingFrame(this, query);
         if (!HasArea(bounds)) return [];
 
         MeshWarpGrid grid = GetEditingGrid(new EvaluationContext(evaluationTime));
@@ -115,12 +112,9 @@ public sealed partial class MeshWarp : FilterEffect, IEditingStageProvider, ICom
         return handles;
     }
 
-    public IReadOnlyList<EditingGuideLine> GetEditingGuides(MediaTime time)
-        => GetEditingGuides(time, default);
-
-    public IReadOnlyList<EditingGuideLine> GetEditingGuides(MediaTime time, Rect fallbackBounds)
+    public IReadOnlyList<EditingGuideLine> GetEditingGuides(EditingHandleQuery query)
     {
-        (Rect bounds, MediaTime evaluationTime) = _editingFrames.GetEditingFrame(this, time, fallbackBounds);
+        (Rect bounds, MediaTime evaluationTime) = _editingFrames.GetEditingFrame(this, query);
         if (!HasArea(bounds)) return [];
 
         MeshWarpGrid grid = GetEditingGrid(new EvaluationContext(evaluationTime));
@@ -149,31 +143,20 @@ public sealed partial class MeshWarp : FilterEffect, IEditingStageProvider, ICom
         }
     }
 
-    public Action<Point> BeginEditingHandleDrag(string id, MediaTime time)
-        => BeginEditingHandleDrag(id, time, default);
-
-    public Action<Point> BeginEditingHandleDrag(string id, MediaTime time, Rect fallbackBounds)
+    public Action<Point> BeginEditingHandleDrag(string id, EditingHandleQuery query)
     {
-        (Rect inputBounds, MediaTime evaluationTime) = _editingFrames.GetEditingFrame(this, time, fallbackBounds);
-        return position => MoveEditingHandle(id, position, evaluationTime, inputBounds);
-    }
+        (Rect bounds, MediaTime evaluationTime) = _editingFrames.GetEditingFrame(this, query);
+        return position =>
+        {
+            if (!HasArea(bounds) || !int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out int index))
+                return;
 
-    public void MoveEditingHandle(string id, Point position, MediaTime time)
-    {
-        (Rect inputBounds, MediaTime evaluationTime) = _editingFrames.GetEditingFrame(this, time, default);
-        MoveEditingHandle(id, position, evaluationTime, inputBounds);
+            var normalized = new Point((position.X - bounds.X) / bounds.Width, (position.Y - bounds.Y) / bounds.Height);
+            EditMesh(evaluationTime, grid => index < grid.Points.Length ? grid.WithPoint(index, normalized) : grid);
+        };
     }
 
     string IEditingStageProvider.EditingStageHint => GraphicsStrings.MeshWarp_EditingPreviewHint;
-
-    private void MoveEditingHandle(string id, Point position, MediaTime time, Rect bounds)
-    {
-        if (!HasArea(bounds) || !int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out int index))
-            return;
-
-        var normalized = new Point((position.X - bounds.X) / bounds.Width, (position.Y - bounds.Y) / bounds.Height);
-        EditMesh(time, grid => index < grid.Points.Length ? grid.WithPoint(index, normalized) : grid);
-    }
 
     private void EditMesh(MediaTime time, Func<MeshWarpGrid, MeshWarpGrid> edit)
     {

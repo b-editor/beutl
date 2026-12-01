@@ -8,11 +8,13 @@ using Beutl.AgentToolkit.Live;
 using Beutl.AgentToolkit.Sessions;
 using Beutl.AgentToolkit.Tools;
 using Beutl.Configuration;
+using Beutl.Editor;
 using Beutl.Editor.Services;
 using Beutl.Extensibility;
 using Beutl.Logging;
 using Beutl.Media.Decoding;
 using Beutl.Services;
+using Beutl.ViewModels;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Connections;
 using Microsoft.AspNetCore.Hosting;
@@ -146,6 +148,11 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
     public string InstanceId => _instanceId;
 
     internal AgentTurnHistoryTracker TurnHistory { get; } = new();
+
+    // The open editor that owns the history: a tab of the active project, a background one, or one of another loaded project.
+    internal EditViewModel? FindEditor(HistoryManager history)
+        => _editorService.TabItems.Concat(_editorService.InactiveTabItems).Select(tab => tab.Context.Value)
+            .OfType<EditViewModel>().FirstOrDefault(editor => ReferenceEquals(editor.HistoryManager, history));
 
     private AgentHostInstanceRouter InstanceRouter => _instanceRouter
         ?? throw new InvalidOperationException("The live MCP credentials have not been initialized.");

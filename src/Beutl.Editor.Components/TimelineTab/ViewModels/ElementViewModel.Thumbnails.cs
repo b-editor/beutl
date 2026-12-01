@@ -859,7 +859,7 @@ public sealed partial class ElementViewModel
         foreach (var (start, end) in GetRanges())
         {
             await foreach (var (index, count, thumbnail) in provider.GetThumbnailStripAsync(
-                               fonts, width, height, _thumbnailCacheService, ct, start, end, decoders))
+                               fonts, decoders!, width, height, _thumbnailCacheService, ct, start, end))
                 yield return (index, count, Ref<Bitmap>.Create(thumbnail));
         }
 
@@ -917,7 +917,7 @@ public sealed partial class ElementViewModel
         var decoders = ExtensionGuard.FindService<DecoderRegistry>(Timeline.EditorContext);
         var stream = provider is Beutl.Audio.SourceSound sound
             ? sound.GetWaveformChunksAsync(count, MaxWaveformSamplesPerChunk, _thumbnailCacheService, missing, ct, decoders)
-            : provider.GetWaveformChunksAsync(count, MaxWaveformSamplesPerChunk, _thumbnailCacheService, ct, decoders);
+            : provider.GetWaveformChunksAsync(decoders!, count, MaxWaveformSamplesPerChunk, _thumbnailCacheService, ct);
         try
         {
             await PublishBatchesAsync(stream, 32, ct, batch =>

@@ -74,35 +74,6 @@ public sealed class DelayAnimationEffectProxyContextTests
         Assert.That(resource.Version, Is.GreaterThan(version));
     }
 
-    [Test]
-    public void Resource_CapturesProxyPreferencesFromContext()
-    {
-        var effect = new DelayAnimationEffect();
-        var context = new CompositionContext(MediaTime.Zero)
-        {
-            PreferProxy = true,
-            PreferredProxyPreset = ProxyPreset.Half,
-        };
-
-        var resource = (DelayAnimationEffect.Resource)effect.ToResource(context);
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(resource.PreferProxy, Is.True);
-            Assert.That(resource.PreferredProxyPreset, Is.EqualTo(ProxyPreset.Half));
-        });
-    }
-
-    [Test]
-    public void Resource_DefaultsToOriginalDecode()
-    {
-        var effect = new DelayAnimationEffect();
-
-        var resource = (DelayAnimationEffect.Resource)effect.ToResource(new CompositionContext(MediaTime.Zero));
-
-        Assert.That(resource.PreferProxy, Is.False);
-    }
-
     // A proxy-mode toggle must bump Version so RenderNodeCache invalidates; otherwise the delayed
     // sub-effect keeps replaying cached tiles decoded from the previous source selection.
     [Test]

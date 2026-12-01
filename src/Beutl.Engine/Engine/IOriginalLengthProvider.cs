@@ -5,5 +5,5 @@ public interface IOriginalDurationProvider
 {
     bool HasOriginalDuration();
 
-    bool TryGetOriginalDuration(out MediaTime timeSpan, DecoderRegistry? decoders = null);
+    bool TryGetOriginalDuration(out MediaTime timeSpan, DecoderRegistry decoders);
 }

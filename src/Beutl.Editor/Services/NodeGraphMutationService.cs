@@ -18,7 +18,7 @@ internal enum NodeConnectionRejection
     NoPortType
 }
 
-public sealed class NodeGraphMutationService : INodeGraphMutationService
+internal sealed class NodeGraphMutationService : INodeGraphMutationService
 {
     private readonly HistoryManager _historyManager;
 

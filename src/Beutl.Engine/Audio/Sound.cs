@@ -35,7 +35,7 @@ public abstract partial class Sound : EngineObject
     public override CompositionTarget GetCompositionTarget() => CompositionTarget.Audio;
 
     // Groups and scenes feed the panner in the project layout.
-    public virtual AudioChannelLayout GetClipLayout(AudioChannelLayout projectLayout, MediaTime time, DecoderRegistry? decoders = null) => projectLayout;
+    public virtual AudioChannelLayout GetClipLayout(AudioChannelLayout projectLayout, MediaTime time, DecoderRegistry decoders) => projectLayout;
 
     /// <summary>Whether <see cref="GetClipLayout"/> can answer differently at another time.</summary>
     public virtual bool HasTimeDependentClipLayout => false;

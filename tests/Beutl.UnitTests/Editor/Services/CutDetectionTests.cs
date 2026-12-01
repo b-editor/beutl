@@ -4,6 +4,7 @@ using Beutl.Configuration;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.Services;
 using Beutl.Graphics;
+using Beutl.Graphics3D;
 using Beutl.Language;
 using Beutl.Media;
 using Beutl.Media.Decoding;
@@ -96,6 +97,19 @@ public class CutDetectionTests
         {
             element.Objects.Add(controller);
         }
+
+        Assert.That(CutDetectionService.CanAnalyze(h.Scene, element), Is.False);
+    }
+
+    // An extrusion takes its drawables from its own children too, so a controller there retimes the video as well.
+    [Test]
+    public void CanAnalyze_WithAnEnabledTimeControllerInsideAnExtrusion_IsFalse()
+    {
+        using var h = new SceneHistoryHarness("cut-detection-controller-extrusion");
+        Element element = AddShots(h, Seconds(0), Seconds(3), Seconds(0));
+        var extrusion = new Extrusion3D();
+        extrusion.Children.Add(new DrawableTimeController());
+        element.Objects.Add(extrusion);
 
         Assert.That(CutDetectionService.CanAnalyze(h.Scene, element), Is.False);
     }

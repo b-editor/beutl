@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using Beutl.Editor.Services;
 using Beutl.JsonConverters;
 using Beutl.Media;
+using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
 using Beutl.UnitTests.TestInfrastructure;
@@ -112,7 +113,7 @@ public sealed class ProjectFrameGridReadTests
         Element front = scene.Children.Single(element => element.Id.Value == moved.Id.Value);
         Element after = scene.Children.Single(element => element.Id.Value == next.Id.Value);
         using var history = new HistoryHarness(scene);
-        new ElementStructureService(history.History, new Beutl.Configuration.EditorConfig()).Split(scene, [front], MediaTime.FromFrames(3, rate));
+        new ElementStructureService(history.History, new Beutl.Configuration.EditorConfig(), new DecoderRegistry(new())).Split(scene, [front], MediaTime.FromFrames(3, rate));
 
         Assert.That(scene.Children, Has.Count.EqualTo(3));
         Element back = scene.Children.Single(element => element != front && element != after);

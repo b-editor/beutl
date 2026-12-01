@@ -15,7 +15,7 @@ namespace Beutl.Models;
 /// controller writes: a side the output format cannot hold gets an empty provider, so it neither renders nor reaches
 /// the encoder.
 /// </summary>
-public sealed class ExportMediaProviders : IDisposable
+internal sealed class ExportMediaProviders : IDisposable
 {
     private readonly Subject<MediaTime> _frameProgress = new();
     private readonly Subject<MediaTime> _sampleProgress = new();
@@ -46,7 +46,7 @@ public sealed class ExportMediaProviders : IDisposable
         float renderScale,
         Rational frameRate,
         int sampleRate,
-        AudioChannelLayout channelLayout, DecoderRegistry? decoders = null)
+        AudioChannelLayout channelLayout, DecoderRegistry decoders)
         => Create(scene, fonts, videoEnabled, audioEnabled, renderScale, frameRate, sampleRate, channelLayout,
             decoders, onFrameRendered: null);
 
@@ -59,7 +59,7 @@ public sealed class ExportMediaProviders : IDisposable
         Rational frameRate,
         int sampleRate,
         AudioChannelLayout channelLayout,
-        DecoderRegistry? decoders,
+        DecoderRegistry decoders,
         Action<Scene>? onFrameRendered)
     {
         ArgumentNullException.ThrowIfNull(scene);
@@ -69,14 +69,14 @@ public sealed class ExportMediaProviders : IDisposable
         {
             if (videoEnabled)
             {
-                providers._renderer = ExportRendererFactory.Create(scene, fonts, renderScale, decoders);
+                providers._renderer = ExportRendererFactory.Create(scene, fonts, decoders, renderScale);
                 providers._frameProvider = new FrameProviderImpl(
                     scene, frameRate, providers._renderer, providers._frameProgress, onFrameRendered: onFrameRendered);
             }
 
             if (audioEnabled)
             {
-                providers._composer = ExportRendererFactory.CreateComposer(scene, fonts, sampleRate, decoders);
+                providers._composer = ExportRendererFactory.CreateComposer(scene, fonts, decoders, sampleRate);
                 providers._sampleProvider = new SampleProviderImpl(
                     scene, providers._composer, sampleRate, providers._sampleProgress, channelLayout);
             }

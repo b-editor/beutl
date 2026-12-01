@@ -17,18 +17,20 @@ public interface IThumbnailsProvider
 
     IAsyncEnumerable<(int Index, int Count, Bitmap Thumbnail)> GetThumbnailStripAsync(
         FontManager fonts,
+        DecoderRegistry decoders,
         int maxWidth,
         int maxHeight,
         IThumbnailCacheService? cacheService = null,
         CancellationToken cancellationToken = default,
         int startIndex = 0,
-        int endIndex = -1, DecoderRegistry? decoders = null);
+        int endIndex = -1);
 
     IAsyncEnumerable<WaveformChunk> GetWaveformChunksAsync(
+        DecoderRegistry decoders,
         int chunkCount,
         int samplesPerChunk,
         IThumbnailCacheService? cacheService,
-        CancellationToken cancellationToken = default, DecoderRegistry? decoders = null);
+        CancellationToken cancellationToken = default);
 }
 
 public readonly record struct WaveformChunk(int Index, float MinValue, float MaxValue);

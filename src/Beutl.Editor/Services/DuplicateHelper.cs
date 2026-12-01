@@ -4,7 +4,7 @@ using Beutl.ProjectSystem;
 
 namespace Beutl.Editor.Services;
 
-public static class DuplicateHelper
+internal static class DuplicateHelper
 {
     /// <summary>
     /// Expands the seed set to include every member of any group that overlaps it,

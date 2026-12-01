@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Beutl.Editor.Services;
 
-public sealed class ElementObjectService : IElementObjectService
+internal sealed class ElementObjectService : IElementObjectService
 {
     private static readonly ILogger s_logger = Log.CreateLogger<ElementObjectService>();
 
