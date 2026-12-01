@@ -2,6 +2,7 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Beutl.Serialization;
 
 namespace Beutl.Editor.VersionControl.Changes;
 
@@ -39,6 +40,19 @@ internal static class PersistedJson
         {
             return null;
         }
+    }
+
+    // A scene or element file as the loader reads it. Files from before preview.9 name the generic types of times over
+    // TimeSpan, which the loader reads over MediaTime; newer builds write none, so the renaming applies to any file.
+    public static JsonObject? TryParseProjectFile(byte[] bytes)
+    {
+        if (TryParse(bytes) is not JsonObject root)
+        {
+            return null;
+        }
+
+        CoreSerializer.RenameTimeSpanTypeArguments(root);
+        return root;
     }
 
     public static bool Equal(JsonNode? a, JsonNode? b, bool ignoreIds = false)
@@ -93,6 +107,31 @@ internal static class PersistedJson
         return type is not null && type == TypeFormat.ToType(second);
     }
 
+    // The new side's members in its order, then the ones only the old side has.
+    public static IEnumerable<string> MemberNames(JsonObject? oldObject, JsonObject? newObject)
+    {
+        if (newObject is not null)
+        {
+            foreach (KeyValuePair<string, JsonNode?> member in newObject)
+            {
+                yield return member.Key;
+            }
+        }
+
+        if (oldObject is not null)
+        {
+            foreach (KeyValuePair<string, JsonNode?> member in oldObject)
+            {
+                if (newObject?.ContainsKey(member.Key) != true)
+                {
+                    yield return member.Key;
+                }
+            }
+        }
+    }
+
+    public static JsonNode? Get(JsonObject? obj, string? key) => obj is null || key is null ? null : obj[key];
+
     public static bool TryGetId(JsonObject obj, out Guid id)
     {
         id = default;
@@ -107,6 +146,9 @@ internal static class PersistedJson
 
     public static bool GetBoolean(JsonObject obj, string name)
         => obj[name] is JsonValue value && value.GetValueKind() == JsonValueKind.True;
+
+    public static bool IsString(JsonNode? node)
+        => node is JsonValue value && value.GetValueKind() == JsonValueKind.String;
 
     public static MediaTime? ReadTime(JsonNode? node)
         => TryReadValue(node, typeof(MediaTime), out object? value) && value is MediaTime time ? time : null;
@@ -135,7 +177,9 @@ internal static class PersistedJson
 
     // The text of a value, without quotes when it is a string.
     public static string ToText(JsonNode node)
-        => node is JsonValue value && value.TryGetValue(out string? text) ? text : node.ToJsonString(s_compact);
+        => node is JsonValue value && value.TryGetValue(out string? text) ? text : ToCompactJson(node);
+
+    public static string ToCompactJson(JsonNode node) => node.ToJsonString(s_compact);
 
     private static void Materialize(JsonNode? node)
     {
