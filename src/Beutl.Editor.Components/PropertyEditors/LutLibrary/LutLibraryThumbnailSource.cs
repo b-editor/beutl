@@ -35,10 +35,10 @@ internal sealed class LutLibraryThumbnailSource(
 
     private async Task LoadAsync()
     {
-        LutThumbnailResult result;
+        Bitmap? image;
         try
         {
-            result = await thumbnails.GetAsync(path, cancellationToken);
+            image = await thumbnails.GetAsync(path, cancellationToken);
         }
         catch (OperationCanceledException)
         {
@@ -46,10 +46,10 @@ internal sealed class LutLibraryThumbnailSource(
             return;
         }
 
-        if (result.Image == null || cancellationToken.IsCancellationRequested)
+        if (image == null || cancellationToken.IsCancellationRequested)
             return;
 
-        _still = result.Image;
+        _still = image;
         Changed?.Invoke(this, EventArgs.Empty);
     }
 }
