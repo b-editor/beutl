@@ -43,6 +43,9 @@ internal sealed class SettingsSyncTestProcess : IDisposable
             Accounts,
             action =>
             {
+                Action? before = BeforeNextUiAction;
+                BeforeNextUiAction = null;
+                before?.Invoke();
                 action();
                 return Task.CompletedTask;
             },
@@ -68,6 +71,10 @@ internal sealed class SettingsSyncTestProcess : IDisposable
     public FakeTimeProvider Time { get; } = new(new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero));
 
     public SettingsSyncService Service { get; }
+
+    // Runs once, right before the next action the service runs on the UI thread, such as an apply: an edit the user makes
+    // between a cycle's background work and that action.
+    public Action? BeforeNextUiAction { get; set; }
 
     public string EnvironmentId => Service.EnvironmentId;
 
