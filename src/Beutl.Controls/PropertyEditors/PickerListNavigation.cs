@@ -1,5 +1,8 @@
-﻿using Avalonia.Controls;
+﻿using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 
 namespace Beutl.Controls.PropertyEditors;
 
@@ -58,6 +61,24 @@ internal static class PickerListNavigation
         listBox.SelectedIndex = next;
         ScrollSelectedIntoView(listBox);
         e.Handled = true;
+    }
+
+    // Only a click or Enter confirms an item, so the arrow keys move just the highlight; a focused item would take Enter first.
+    public static void ConfirmOnClickOrEnter(ListBox listBox, Action<object> confirm)
+    {
+        listBox.Tapped += (_, e) =>
+        {
+            if ((e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true) is { DataContext: { } item })
+                confirm(item);
+        };
+        listBox.AddHandler(InputElement.KeyDownEvent, (_, e) =>
+        {
+            if (e is { Key: Key.Enter, KeyModifiers: KeyModifiers.None } && listBox.SelectedItem is { } item)
+            {
+                e.Handled = true;
+                confirm(item);
+            }
+        }, RoutingStrategies.Tunnel);
     }
 
     public static void FocusList(ListBox? target)
