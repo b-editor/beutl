@@ -16,78 +16,122 @@
         <Style Selector="ListBox#CommitList ListBoxItem">
             <Setter Property="Padding" Value="0" />
         </Style>
+        <Style Selector="ListBox#WorkingChangesList ListBoxItem">
+            <Setter Property="Padding" Value="0" />
+        </Style>
     </UserControl.Styles>
     <Grid RowDefinitions="Auto,*,Auto" RowSpacing="6">
         <TextBlock Margin="8,8,8,0"
                    Classes="sectionHeader"
                    Text="{x:Static lang:Strings.VersionControl_History}" />
-        <Grid Grid.Row="1">
-            <ListBox x:Name="CommitList"
-                     ItemsSource="{Binding Commits}"
-                     Padding="8"
-                     SelectedItem="{Binding SelectedCommit.Value, Mode=TwoWay}"
-                     SelectionChanged="OnCommitSelectionChanged"
-                     Tapped="OnCommitListTapped">
+        <Grid Grid.Row="1" RowDefinitions="Auto,*">
+            <!--  Pinned above the versions, so it stays in view while they scroll.  -->
+            <ListBox x:Name="WorkingChangesList"
+                     Padding="8,8,8,0"
+                     IsVisible="{Binding HasWorkingChanges.Value}"
+                     ItemsSource="{Binding WorkingChangesRows}"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                     SelectedItem="{Binding SelectedWorkingChangesRow.Value, Mode=TwoWay}"
+                     SelectionChanged="OnWorkingChangesSelectionChanged"
+                     Tapped="OnWorkingChangesTapped">
                 <ListBox.ItemTemplate>
-                    <DataTemplate x:DataType="vm:VersionControlCommitViewModel">
+                    <DataTemplate x:DataType="vm:VersionControlWorkingChangesRowViewModel">
                         <Border Padding="12,10">
-                            <Border.ContextFlyout>
-                                <ui:FAMenuFlyout>
-                                    <ui:FAMenuFlyoutItem usage:UsageTracking.Feature="VersionControl.RestoreCommand"
-                                                         Command="{Binding RestoreCommand}"
-                                                         Text="{x:Static lang:Strings.VersionControl_RestoreMenu}" />
-                                    <ui:FAMenuFlyoutItem usage:UsageTracking.Feature="VersionControl.RestoreToNewBranchCommand"
-                                                         Command="{Binding RestoreToNewBranchCommand}"
-                                                         Text="{x:Static lang:Strings.VersionControl_RestoreToNewBranch}" />
-                                <ui:FAMenuFlyoutItem Command="{Binding OpenOnWebCommand}"
-                                                         Text="{x:Static lang:Strings.HostedGit_OpenCommitOnWeb}"
-                                                         IsVisible="{Binding IsHostedGitRemote.Value}" />
-                                </ui:FAMenuFlyout>
-                            </Border.ContextFlyout>
                             <Grid ColumnDefinitions="*,Auto"
+                                  ColumnSpacing="8"
                                   RowDefinitions="Auto,Auto"
-                                  RowSpacing="6"
-                                  ColumnSpacing="8">
-                                <TextBlock x:Name="HistoryMessageText"
+                                  RowSpacing="6">
+                                <TextBlock x:Name="WorkingChangesTitleText"
                                            Grid.ColumnSpan="2"
                                            FontSize="14"
                                            FontWeight="Normal"
                                            MaxLines="1"
-                                           Text="{Binding DisplayMessage}"
-                                           TextTrimming="CharacterEllipsis">
-                                    <ToolTip.Tip>
-                                        <StackPanel MaxWidth="400" Spacing="4">
-                                            <TextBlock MaxLines="0" Text="{Binding DisplayMessage}" TextWrapping="Wrap" />
-                                            <TextBlock Text="{Binding Commit.ShortSha}" FontFamily="Consolas, Menlo, monospace" />
-                                        </StackPanel>
-                                    </ToolTip.Tip>
-                                </TextBlock>
-                                <TextBlock Grid.Row="1"
+                                           Text="{Binding Title}"
+                                           TextTrimming="CharacterEllipsis" />
+                                <TextBlock x:Name="WorkingChangesSummaryText"
+                                           Grid.Row="1"
                                            Classes="secondary"
                                            FontSize="12"
-                                           Text="{Binding AuthorAndRelativeDate}"
-                                           ToolTip.Tip="{Binding AbsoluteLocalDate}" />
+                                           Text="{Binding Summary.Value}" />
                                 <Border Grid.Row="1"
                                         Grid.Column="1"
-                                        Classes="kindBadge"
-                                        Classes.restore="{Binding IsRestore}"
-                                        Classes.safety="{Binding IsSafety}">
-                                    <TextBlock FontSize="12" Text="{Binding KindText}" />
+                                        Classes="kindBadge">
+                                    <TextBlock FontSize="12" Text="{Binding BadgeText}" />
                                 </Border>
                             </Grid>
                         </Border>
                     </DataTemplate>
                 </ListBox.ItemTemplate>
             </ListBox>
-            <TextBlock x:Name="HistoryEmptyHint"
-                       Margin="12"
-                       HorizontalAlignment="Center"
-                       VerticalAlignment="Center"
-                       Classes="secondary"
-                       IsVisible="{Binding IsHistoryEmpty.Value}"
-                       Text="{x:Static lang:Strings.VersionControl_HistoryEmptyHint}"
-                       TextAlignment="Center"
-                       TextWrapping="Wrap" />
+            <Grid Grid.Row="1">
+                <ListBox x:Name="CommitList"
+                         ItemsSource="{Binding Commits}"
+                         Padding="8"
+                         SelectedItem="{Binding SelectedCommit.Value, Mode=TwoWay}"
+                         SelectionChanged="OnCommitSelectionChanged"
+                         Tapped="OnCommitListTapped">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:VersionControlCommitViewModel">
+                            <Border Padding="12,10">
+                                <Border.ContextFlyout>
+                                    <ui:FAMenuFlyout>
+                                        <ui:FAMenuFlyoutItem usage:UsageTracking.Feature="VersionControl.RestoreCommand"
+                                                             Command="{Binding RestoreCommand}"
+                                                             Text="{x:Static lang:Strings.VersionControl_RestoreMenu}" />
+                                        <ui:FAMenuFlyoutItem usage:UsageTracking.Feature="VersionControl.RestoreToNewBranchCommand"
+                                                             Command="{Binding RestoreToNewBranchCommand}"
+                                                             Text="{x:Static lang:Strings.VersionControl_RestoreToNewBranch}" />
+                                    <ui:FAMenuFlyoutItem Command="{Binding OpenOnWebCommand}"
+                                                             Text="{x:Static lang:Strings.HostedGit_OpenCommitOnWeb}"
+                                                             IsVisible="{Binding IsHostedGitRemote.Value}" />
+                                    </ui:FAMenuFlyout>
+                                </Border.ContextFlyout>
+                                <Grid ColumnDefinitions="*,Auto"
+                                      RowDefinitions="Auto,Auto"
+                                      RowSpacing="6"
+                                      ColumnSpacing="8">
+                                    <TextBlock x:Name="HistoryMessageText"
+                                               Grid.ColumnSpan="2"
+                                               FontSize="14"
+                                               FontWeight="Normal"
+                                               MaxLines="1"
+                                               Text="{Binding DisplayMessage}"
+                                               TextTrimming="CharacterEllipsis">
+                                        <ToolTip.Tip>
+                                            <StackPanel MaxWidth="400" Spacing="4">
+                                                <TextBlock MaxLines="0" Text="{Binding DisplayMessage}" TextWrapping="Wrap" />
+                                                <TextBlock Text="{Binding Commit.ShortSha}" FontFamily="Consolas, Menlo, monospace" />
+                                            </StackPanel>
+                                        </ToolTip.Tip>
+                                    </TextBlock>
+                                    <TextBlock Grid.Row="1"
+                                               Classes="secondary"
+                                               FontSize="12"
+                                               Text="{Binding AuthorAndRelativeDate}"
+                                               ToolTip.Tip="{Binding AbsoluteLocalDate}" />
+                                    <Border Grid.Row="1"
+                                            Grid.Column="1"
+                                            Classes="kindBadge"
+                                            Classes.restore="{Binding IsRestore}"
+                                            Classes.safety="{Binding IsSafety}">
+                                        <TextBlock FontSize="12" Text="{Binding KindText}" />
+                                    </Border>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <TextBlock x:Name="HistoryEmptyHint"
+                           Margin="12"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           Classes="secondary"
+                           IsVisible="{Binding IsHistoryEmpty.Value}"
+                           Text="{x:Static lang:Strings.VersionControl_HistoryEmptyHint}"
+                           TextAlignment="Center"
+                           TextWrapping="Wrap" />
+            </Grid>
         </Grid>
         <Button Grid.Row="2"
                 Margin="8,0,8,8"

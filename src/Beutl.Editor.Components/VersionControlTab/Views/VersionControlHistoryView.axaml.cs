@@ -48,6 +48,28 @@ internal sealed partial class VersionControlHistoryView : UserControl
         }
     }
 
+    private void OnWorkingChangesSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (DrillDownOnSelection
+            && IsEffectivelyVisible
+            && DataContext is VersionControlTabViewModel viewModel
+            && sender is ListBox { SelectedItem: VersionControlWorkingChangesRowViewModel })
+        {
+            viewModel.OpenWorkingChangesDetail();
+        }
+    }
+
+    // Back in the history, the row is still selected; tapping it opens its list again.
+    private void OnWorkingChangesTapped(object? sender, TappedEventArgs e)
+    {
+        if (DrillDownOnSelection
+            && IsEffectivelyVisible
+            && DataContext is VersionControlTabViewModel { ShowingDetail.Value: false } viewModel)
+        {
+            viewModel.ShowWorkingChangesDetail();
+        }
+    }
+
     private void OnCommitListTapped(object? sender, TappedEventArgs e)
     {
         if (!DrillDownOnSelection

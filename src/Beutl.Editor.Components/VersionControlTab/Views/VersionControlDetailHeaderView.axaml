@@ -32,15 +32,15 @@
                            FontSize="11"
                            FontWeight="Normal"
                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                           Text="{Binding SelectedCommit.Value.Commit.ShortSha}" />
+                           Text="{Binding DetailCaption.Value}" />
                 <TextBlock x:Name="CommitMessageText"
                            Margin="0"
                            MaxLines="1"
-                           Text="{Binding SelectedCommit.Value.DisplayMessage}"
+                           Text="{Binding DetailTitle.Value}"
                            TextTrimming="CharacterEllipsis"
                            TextWrapping="NoWrap"
                            Theme="{StaticResource ToolTabBarTitleTextBlockTheme}"
-                           ToolTip.Tip="{Binding SelectedCommit.Value.DisplayMessage}" />
+                           ToolTip.Tip="{Binding DetailTitle.Value}" />
             </StackPanel>
         </Grid>
     </controls:ToolTabBar>
