@@ -24,10 +24,13 @@
         </Style>
     </UserControl.Styles>
     <DockPanel>
-        <!--  Says what a click does while a property waits for the one it should follow.  -->
+        <!--  Says what a click does while a property waits for the one it should follow. It fades in as it moves down
+              into place, over the list that moves down to make room.  -->
         <Border x:Name="linkSelectionPrompt"
                 DockPanel.Dock="Top"
                 Padding="12,6"
+                ZIndex="1"
+                controls:RevealMotion.Mode="Slide"
                 Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
                 BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
                 BorderThickness="0,0,0,1"
@@ -35,13 +38,17 @@
             <TextBlock Text="{x:Static lang:Strings.LinkToAnotherProperty_Prompt}" TextWrapping="Wrap" />
         </Border>
 
-        <!--  While several elements are selected, says what an edit leaves out: the locked ones, or all of them when they share nothing.  -->
+        <!--  While several elements are selected, says what an edit leaves out: the locked ones, or all of them when they share nothing.
+              It comes in like the prompt above, when the selection grows to several elements and when a note appears.  -->
         <ContentControl x:Name="multipleElementsBanner"
                         Content="{Binding MultipleElements.Value}"
-                        DockPanel.Dock="Top">
+                        DockPanel.Dock="Top"
+                        IsVisible="{Binding MultipleElements.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
+                        ZIndex="1"
+                        controls:RevealMotion.Mode="Slide">
             <ContentControl.ContentTemplate>
                 <DataTemplate x:DataType="viewModel:MultiElementEditSession">
-                    <controls:ToolTabBar>
+                    <controls:ToolTabBar controls:RevealMotion.Mode="Slide">
                         <controls:ToolTabBar.IsVisible>
                             <MultiBinding Converter="{x:Static BoolConverters.Or}">
                                 <Binding Converter="{x:Static ObjectConverters.IsNotNull}" Path="LockedNote.Value" />
@@ -65,9 +72,11 @@
             </ContentControl.ContentTemplate>
         </ContentControl>
 
-        <!--  A collapse near the end clamps the offset: the list comes down with the rows instead of jumping.  -->
+        <!--  A collapse near the end clamps the offset: the list comes down with the rows instead of jumping. A banner
+              that appears or goes above it moves it too.  -->
         <ScrollViewer x:Name="scrollViewer"
                       controls:ImplicitMotion.AnimatesClamps="True"
+                      controls:ImplicitMotion.AnimatesOffset="True"
                       controls:ImplicitMotion.Duration="{x:Static pev:ExpandTransitionHelper.DefaultDuration}"
                       controls:ImplicitMotion.UnclipsMoves="True">
             <ItemsControl x:Name="itemsControl"

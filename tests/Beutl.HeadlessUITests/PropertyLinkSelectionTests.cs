@@ -609,6 +609,52 @@ public sealed class PropertyLinkSelectionTests
         }
     }
 
+    // The prompt fades in as it moves down into place, over the list, which moves down to make room instead of jumping
+    // and moves back up when the prompt goes.
+    [AvaloniaTest]
+    public async Task The_prompt_comes_in_over_the_list_that_moves_to_make_room()
+    {
+        using LinkHost host = await LinkHost.OpenAsync();
+        var (_, editor, _, source, _, _, view) = host;
+        PropertyEditor row = await ScrollToRowAsync(view, source.Opacity);
+        var sourceEditor = (PropertyEditorViewModel)row.DataContext!;
+        Border prompt = view.FindControl<Border>("linkSelectionPrompt")!;
+        ScrollViewer list = view.FindControl<ScrollViewer>("scrollViewer")!;
+        await HeadlessTestHelpers.WaitUntilAsync(() =>
+        {
+            HeadlessTestHelpers.Render();
+            return Beutl.Controls.ImplicitMotion.IsActive(list);
+        }, message: "The list did not start moving with its layout.");
+        double top = list.Bounds.Y;
+
+        Selection(editor).BeginLinkSelection(sourceEditor);
+        Assert.Multiple(() =>
+        {
+            Assert.That(prompt.IsVisible, Is.True);
+            Assert.That(prompt.Opacity, Is.LessThan(1), "The prompt did not fade in.");
+            Assert.That(
+                prompt.RenderTransform,
+                Is.InstanceOf<Avalonia.Media.TranslateTransform>(),
+                "The prompt did not move into place.");
+            Assert.That(prompt.ZIndex, Is.GreaterThan(list.ZIndex), "The list moves under the prompt.");
+        });
+        HeadlessTestHelpers.Render();
+        Assert.Multiple(() =>
+        {
+            Assert.That(list.Bounds.Y, Is.GreaterThan(top));
+            Assert.That(Beutl.Controls.ImplicitMotion.IsActive(list), Is.True, "The list jumped down instead of moving.");
+        });
+
+        Selection(editor).CancelLinkSelection();
+        HeadlessTestHelpers.Render();
+        Assert.Multiple(() =>
+        {
+            Assert.That(prompt.IsVisible, Is.False);
+            Assert.That(list.Bounds.Y, Is.EqualTo(top));
+            Assert.That(Beutl.Controls.ImplicitMotion.IsActive(list), Is.True, "The list jumped up instead of moving.");
+        });
+    }
+
     private static IPropertyLinkSelection Selection(EditViewModel editor)
         => (IPropertyLinkSelection)editor.GetService(typeof(IPropertyLinkSelection))!;
 
@@ -661,6 +707,19 @@ public sealed class PropertyLinkSelectionTests
         item.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
         flyout.Hide();
         HeadlessTestHelpers.Render(2);
+        await UntilTheListSettlesAsync();
+    }
+
+    // The prompt pushes the list down, which moves there over the list's duration. A click lands where things are drawn,
+    // so the clicks that follow wait for it.
+    private static async Task UntilTheListSettlesAsync()
+    {
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        while (watch.Elapsed < ExpandTransitionHelper.DefaultDuration + TimeSpan.FromMilliseconds(50))
+        {
+            HeadlessTestHelpers.Render();
+            await Task.Delay(10);
+        }
     }
 
     private static async Task LinkAsync(Visual scope, IProperty sourceProperty, IProperty targetProperty)

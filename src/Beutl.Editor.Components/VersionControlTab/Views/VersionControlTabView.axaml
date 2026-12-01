@@ -320,9 +320,12 @@
                                                              Grid.Column="0" />
                         </Grid>
 
+                        <!--  The history and a commit's details take each other's place as pages do (OnNarrowPagePropertyChanged),
+                              clipped to the tab while they slide in.  -->
                         <Grid x:Name="NarrowLayoutRoot"
                               Grid.Row="1"
                               Grid.ColumnSpan="3"
+                              ClipToBounds="True"
                               IsVisible="{Binding #Root.IsNarrowLayout}">
                             <views:VersionControlHistoryView x:Name="NarrowHistoryRoot"
                                                              DrillDownOnSelection="True"

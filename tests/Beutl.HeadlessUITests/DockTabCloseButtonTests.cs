@@ -91,6 +91,8 @@ public class DockTabCloseButtonTests
             window.MouseMove(HeadlessTestHelpers.Center(tab, window));
             HeadlessTestHelpers.Settle();
             HeadlessTestHelpers.Render();
+            Assert.That(close.Opacity, Is.LessThan(1), "The close button did not fade in.");
+            await DockTabAddButtonTests.UntilOpacity(close, 1);
 
             Point? closeRight = close.TranslatePoint(new Point(close.Bounds.Width, 0), tab);
             Point? titleRight = title.TranslatePoint(new Point(title.Bounds.Width, 0), tab);
@@ -107,9 +109,9 @@ public class DockTabCloseButtonTests
             window.MouseMove(new Point(1, window.Bounds.Height - 1));
             HeadlessTestHelpers.Settle();
 
+            await DockTabAddButtonTests.UntilOpacity(close, 0);
             Assert.Multiple(() =>
             {
-                Assert.That(close.Opacity, Is.EqualTo(0));
                 Assert.That(close.IsHitTestVisible, Is.False);
                 Assert.That(title.OpacityMask, Is.Null);
             });
@@ -117,6 +119,7 @@ public class DockTabCloseButtonTests
             Assert.That(close.Focus(NavigationMethod.Tab), Is.True);
             HeadlessTestHelpers.Settle();
 
+            await DockTabAddButtonTests.UntilOpacity(close, 1);
             Assert.Multiple(() =>
             {
                 Assert.That(close.Opacity, Is.EqualTo(1), "Keyboard focus reveals the close button.");

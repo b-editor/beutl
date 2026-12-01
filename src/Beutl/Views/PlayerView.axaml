@@ -68,14 +68,16 @@
                                          ToolTip.Tip="{x:Static lang:Strings.Camera3DControl}">
                     <icons:FluentIcon Icon="Video" />
                 </local:PreviewToolButton>
-                <!--  Gizmo Mode Selection  -->
+                <!--  Gizmo Mode Selection. The camera's and the path editor's buttons fade in when they appear.  -->
                 <Border Margin="0,8,0,0"
                         BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
                         BorderThickness="0,1,0,0"
+                        controls:RevealMotion.Mode="Fade"
                         IsVisible="{Binding IsCameraMode.Value}" />
                 <RadioButton Margin="0,8,0,0"
                              GroupName="GizmoMode"
                              IsChecked="{Binding SelectedGizmoMode.Value, Converter={x:Static converters:GizmoModeConverters.IsTranslate}}"
+                             controls:RevealMotion.Mode="Fade"
                              IsVisible="{Binding IsCameraMode.Value}"
                              AutomationProperties.Name="{x:Static lang:Strings.Gizmo_Translate}"
                              ToolTip.Tip="{x:Static lang:Strings.Gizmo_Translate}">
@@ -83,6 +85,7 @@
                 </RadioButton>
                 <RadioButton GroupName="GizmoMode"
                              IsChecked="{Binding SelectedGizmoMode.Value, Converter={x:Static converters:GizmoModeConverters.IsRotate}}"
+                             controls:RevealMotion.Mode="Fade"
                              IsVisible="{Binding IsCameraMode.Value}"
                              AutomationProperties.Name="{x:Static lang:Strings.Gizmo_Rotate}"
                              ToolTip.Tip="{x:Static lang:Strings.Gizmo_Rotate}">
@@ -90,6 +93,7 @@
                 </RadioButton>
                 <RadioButton GroupName="GizmoMode"
                              IsChecked="{Binding SelectedGizmoMode.Value, Converter={x:Static converters:GizmoModeConverters.IsScale}}"
+                             controls:RevealMotion.Mode="Fade"
                              IsVisible="{Binding IsCameraMode.Value}"
                              AutomationProperties.Name="{x:Static lang:Strings.Gizmo_Scale}"
                              ToolTip.Tip="{x:Static lang:Strings.Gizmo_Scale}">
@@ -98,11 +102,13 @@
                 <Border Margin="0,8,0,0"
                         BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
                         BorderThickness="0,1,0,0"
+                        controls:RevealMotion.Mode="Fade"
                         IsVisible="{Binding PathEditor.Context.Value, Converter={x:Static ObjectConverters.IsNotNull}}" />
                 <RadioButton Margin="0,8,0,0"
                              Click="ToggleDragModeClick"
                              GroupName="PathEditor_DragMode"
                              IsChecked="{Binding PathEditor.Symmetry.Value, Mode=OneWay}"
+                             controls:RevealMotion.Mode="Fade"
                              IsVisible="{Binding PathEditor.Context.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
                              Tag="Symmetry"
                              AutomationProperties.Name="{x:Static lang:Strings.Symmetry}"
@@ -118,6 +124,7 @@
                 <RadioButton Click="ToggleDragModeClick"
                              GroupName="PathEditor_DragMode"
                              IsChecked="{Binding PathEditor.Asymmetry.Value, Mode=OneWay}"
+                             controls:RevealMotion.Mode="Fade"
                              IsVisible="{Binding PathEditor.Context.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
                              Tag="Asymmetry"
                              AutomationProperties.Name="{x:Static lang:Strings.Asymmetry}"
@@ -133,6 +140,7 @@
                 <RadioButton Click="ToggleDragModeClick"
                              GroupName="PathEditor_DragMode"
                              IsChecked="{Binding PathEditor.Separately.Value, Mode=OneWay}"
+                             controls:RevealMotion.Mode="Fade"
                              IsVisible="{Binding PathEditor.Context.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
                              Tag="Separately"
                              AutomationProperties.Name="{x:Static lang:Strings.Separately}"
@@ -361,8 +369,11 @@
                     </Grid>
                 </Canvas>
 
+                <!--  The cards over the preview fade in as they move down into place when they appear, the working scale
+                      icon pops in like the playback speed badge, and an error fades in over the preview.  -->
                 <Border Name="effectComparisonPrompt"
                         Margin="12"
+                        controls:RevealMotion.Mode="Slide"
                         Padding="10,7"
                         MaxWidth="420"
                         HorizontalAlignment="Center"
@@ -380,6 +391,7 @@
 
                 <Border Name="puppetPlacementHint"
                         Padding="10,6"
+                        controls:RevealMotion.Mode="Slide"
                         Margin="12"
                         MaxWidth="420"
                         HorizontalAlignment="Center"
@@ -397,6 +409,7 @@
 
                 <Border Name="previewRenderWarning"
                         Margin="12"
+                        controls:RevealMotion.Mode="Slide"
                         Padding="10,7"
                         MaxWidth="420"
                         HorizontalAlignment="Left"
@@ -418,6 +431,7 @@
 
                 <Border Name="previewWorkingScaleIndicator"
                         Width="28"
+                        controls:RevealMotion.Mode="Pop"
                         Height="28"
                         Margin="12"
                         HorizontalAlignment="Right"
@@ -443,6 +457,7 @@
                 <!-- Keep the error outside framePanel so preview pan/zoom does not transform it. -->
                 <Border Name="previewRenderErrorOverlay"
                         Padding="24"
+                        controls:RevealMotion.Mode="Fade"
                         Background="{DynamicResource SmokeFillColorDefaultBrush}"
                         IsHitTestVisible="False"
                         IsVisible="{Binding PreviewRenderError.Value,

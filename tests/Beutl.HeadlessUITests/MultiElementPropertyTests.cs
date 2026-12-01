@@ -457,6 +457,58 @@ public class MultiElementPropertyTests
         Assert.That(shapes.Select(shape => shape.Opacity.Value), Is.EqualTo(new[] { 100f, 70f, 70f }));
     }
 
+    // The banner comes in as the selection grows to several elements, over the property list, which moves down to make
+    // room instead of jumping.
+    [AvaloniaTest]
+    public async Task TheBannerComesInOverTheListThatMovesToMakeRoom()
+    {
+        (EditViewModel editor, Element[] elements) = await OpenElements(() => new RectShape(), () => new RectShape());
+        elements[1].IsLocked.Value = true;
+        editor.HistoryManager.Commit("test setup");
+        IEditorSelection selection = Selection(editor);
+        selection.Select(elements[0]);
+        using var tab = new ElementPropertyTabViewModel(editor);
+        tab.Element.Value = elements[0];
+        var view = new ElementPropertyTabView { DataContext = tab };
+        var window = new Window { Content = view, Width = 480, Height = 640 };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(3);
+            var banner = view.FindControl<ContentControl>("multipleElementsBanner")!;
+            var list = view.FindControl<ScrollViewer>("scrollViewer")!;
+            Assert.That(banner.IsVisible, Is.False);
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+            {
+                HeadlessTestHelpers.Render();
+                return Beutl.Controls.ImplicitMotion.IsActive(list);
+            }, message: "The list did not start moving with its layout.");
+            double top = list.Bounds.Y;
+
+            selection.SelectedElements.Add(elements[1]);
+            await HeadlessTestHelpers.WaitUntilAsync(() => banner.IsVisible, message: "The banner did not show.");
+            Assert.Multiple(() =>
+            {
+                Assert.That(tab.MultipleElements.Value?.LockedNote.Value, Is.Not.Null);
+                Assert.That(banner.Opacity, Is.LessThan(1), "The banner did not fade in.");
+                Assert.That(
+                    banner.RenderTransform,
+                    Is.InstanceOf<Avalonia.Media.TranslateTransform>(),
+                    "The banner did not move into place.");
+            });
+            HeadlessTestHelpers.Render();
+            Assert.Multiple(() =>
+            {
+                Assert.That(list.Bounds.Y, Is.GreaterThan(top));
+                Assert.That(Beutl.Controls.ImplicitMotion.IsActive(list), Is.True, "The list jumped down instead of moving.");
+            });
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     // Only the tab's edits go through the copy, so an edit made elsewhere changes one element and shows again.
     [AvaloniaTest]
     public async Task EditsMadeElsewhereReachOnlyTheirElement()

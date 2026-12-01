@@ -651,6 +651,13 @@ public class VersionControlTabViewTests
 
             ListBox commitList = narrowHistory.FindControl<ListBox>("CommitList")!;
             ListBox wideCommitList = wideHistory.FindControl<ListBox>("CommitList")!;
+            // Where the details start from as they come in.
+            double? detailFrom = null;
+            narrowDetail.PropertyChanged += (_, e) =>
+            {
+                if (e.Property == Visual.IsVisibleProperty && e.GetNewValue<bool>())
+                    detailFrom ??= (narrowDetail.RenderTransform as TranslateTransform)?.X;
+            };
 
             ListBox changedFileList =
                 narrowChanges.FindControl<ListBox>("ChangedFileList")!;
@@ -709,6 +716,7 @@ public class VersionControlTabViewTests
             {
                 Assert.That(narrowHistory.IsVisible, Is.False);
                 Assert.That(narrowDetail.IsVisible, Is.True);
+                Assert.That(detailFrom, Is.GreaterThan(0), "The details did not slide in from the right.");
                 Assert.That(
                     viewModel.SelectedCommit.Value?.Commit.Sha,
                     Is.EqualTo(requestedSha));
@@ -737,6 +745,16 @@ public class VersionControlTabViewTests
             });
 
             detailHeader.FindControl<Button>("BackButton")!.Command!.Execute(null);
+            // The history comes back in from the left, as a page that navigation goes back to does.
+            Assert.Multiple(() =>
+            {
+                Assert.That(narrowHistory.IsVisible, Is.True);
+                Assert.That(narrowHistory.Opacity, Is.LessThan(1), "The history did not fade in.");
+                Assert.That(
+                    (narrowHistory.RenderTransform as TranslateTransform)?.X,
+                    Is.LessThan(0),
+                    "The history did not slide in from the left.");
+            });
             HeadlessTestHelpers.Render();
             await WaitUntilAsync(() =>
                 viewModel.SelectedCommit.Value is { } currentCommit

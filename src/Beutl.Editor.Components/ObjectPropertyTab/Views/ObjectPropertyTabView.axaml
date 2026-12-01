@@ -22,10 +22,13 @@
         </Style>
     </UserControl.Styles>
     <DockPanel>
-        <!--  Says what a click does while a property waits for the one it should follow.  -->
+        <!--  Says what a click does while a property waits for the one it should follow. It fades in as it moves down
+              into place, over the list that moves down to make room.  -->
         <Border x:Name="linkSelectionPrompt"
                 DockPanel.Dock="Top"
                 Padding="12,6"
+                ZIndex="1"
+                controls:RevealMotion.Mode="Slide"
                 Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
                 BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
                 BorderThickness="0,0,0,1"
@@ -33,8 +36,10 @@
             <TextBlock Text="{x:Static lang:Strings.LinkToAnotherProperty_Prompt}" TextWrapping="Wrap" />
         </Border>
 
-        <!--  A collapse near the end clamps the offset: the list comes down with the rows instead of jumping.  -->
+        <!--  A collapse near the end clamps the offset: the list comes down with the rows instead of jumping. The prompt
+              above moves it too.  -->
         <ScrollViewer controls:ImplicitMotion.AnimatesClamps="True"
+                      controls:ImplicitMotion.AnimatesOffset="True"
                       controls:ImplicitMotion.Duration="{x:Static pev:ExpandTransitionHelper.DefaultDuration}"
                       controls:ImplicitMotion.UnclipsMoves="True">
             <StackPanel>

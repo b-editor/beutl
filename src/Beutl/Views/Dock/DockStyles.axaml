@@ -338,9 +338,17 @@
                 <Setter Property="BorderThickness" Value="0" />
             </Style>
 
+            <!--  Shown while the header is hovered, fading in like a list row's actions.  -->
             <Style Selector="^/template/ local|ToolTabAddButton#PART_AddButton">
                 <Setter Property="Background" Value="Transparent" />
                 <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="Transitions">
+                    <Transitions>
+                        <DoubleTransition Easing="0,0 0,1"
+                                          Property="Opacity"
+                                          Duration="00:00:00.120" />
+                    </Transitions>
+                </Setter>
             </Style>
 
             <Style Selector="^/template/ local|ToolTabHeaderPanel#PART_TabHeader:pointerover local|ToolTabAddButton#PART_AddButton">
@@ -566,7 +574,8 @@
             <Setter Property="CornerRadius" Value="8,8,0,0" />
         </Style>
 
-        <!--  Close button: hidden until the selected tab is hovered; the title fades out underneath it.  -->
+        <!--  Close button: hidden until the selected tab is hovered, then fades in like a list row's actions; the title
+              fades out underneath it.  -->
         <Style Selector="^ Button#PART_TabCloseButton">
             <Setter Property="Opacity" Value="0" />
             <Setter Property="IsHitTestVisible" Value="False" />
@@ -577,6 +586,9 @@
             <Setter Property="Transitions">
                 <Transitions>
                     <BrushTransition Property="Foreground" Duration="00:00:00.083" />
+                    <DoubleTransition Easing="0,0 0,1"
+                                      Property="Opacity"
+                                      Duration="00:00:00.120" />
                 </Transitions>
             </Setter>
         </Style>

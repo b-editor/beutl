@@ -23,6 +23,9 @@ public static partial class UiMotion
     // Starting scale of a subtle pop-in reveal (badges, status indicators).
     public const double PopStartScale = 0.92;
 
+    // How far a page that navigation brings in moves into place, as the settings pages do.
+    public const double PageOffset = 28;
+
     private static readonly ConditionalWeakTable<Visual, object> s_runs = new();
     private static readonly ConditionalWeakTable<Visual, Transform> s_transforms = new();
 
@@ -131,6 +134,19 @@ public static partial class UiMotion
             double scale = startScale + ((1 - startScale) * progress);
             transform.ScaleX = scale;
             transform.ScaleY = scale;
+        }, completed);
+    }
+
+    // Fades the target in while it moves into place from the given offset, as a page that navigation brings in does
+    // from the side it comes from. A target with a transform of its own only fades.
+    public static void Enter(Visual target, Vector from, TimeSpan duration, Action? completed = null)
+    {
+        Cancel(target);
+        TranslateTransform? move = target.RenderTransform is null ? new TranslateTransform(from.X, from.Y) : null;
+        RevealWith(target, duration, move, (transform, progress) =>
+        {
+            transform.X = from.X * (1 - progress);
+            transform.Y = from.Y * (1 - progress);
         }, completed);
     }
 
