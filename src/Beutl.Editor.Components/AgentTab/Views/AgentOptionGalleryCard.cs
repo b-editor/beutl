@@ -99,7 +99,7 @@ internal sealed class AgentOptionGalleryCard : Border
         UpdateChoice();
         try
         {
-            await _services.ApplyOptionAsync(tile.Option, tile.ApplyButton);
+            await _services.ApplyOptionAsync(tile.Option);
         }
         finally
         {
