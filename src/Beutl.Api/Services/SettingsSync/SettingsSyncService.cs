@@ -350,11 +350,14 @@ internal sealed partial class SettingsSyncService : IDisposable
 
             foreach (SettingsSyncWrite write in list)
             {
-                // The last entry per document, key and slot is kept; one for every environment replaces both slots.
+                // The last entry per document, key, slot and environment is kept; one for every environment replaces
+                // them all.
                 outbox.Entries.RemoveAll(entry => entry.Document == document.Name && entry.Key == write.Key
-                                                  && (entry.Slot == write.Slot || write.Slot == SettingsSyncSlot.Every));
+                                                  && (write.Slot == SettingsSyncSlot.Every
+                                                      || (entry.Slot == write.Slot && entry.EnvironmentId == write.EnvironmentId)));
                 outbox.Entries.Add(new SettingsSyncOutboxEntry(
-                    document.Name, write.Key, write.Slot, write.Value?.DeepClone(), write.Removed, outbox.NextSequence++));
+                    document.Name, write.Key, write.Slot, write.Value?.DeepClone(), write.Removed, outbox.NextSequence++,
+                    write.EnvironmentId));
             }
 
             _store.WriteOutbox(outbox);
@@ -370,8 +373,12 @@ internal sealed partial class SettingsSyncService : IDisposable
         bool changed = false;
         foreach (SettingsSyncWrite write in writes)
         {
-            if (!SettingsSyncScopes.All.TryGetValue(write.Key, out SettingSyncScope scope) || scope != SettingSyncScope.Shared)
+            // A write for another environment splits the key there, not here.
+            if (write.EnvironmentId is not null
+                || !SettingsSyncScopes.All.TryGetValue(write.Key, out SettingSyncScope scope) || scope != SettingSyncScope.Shared)
+            {
                 continue;
+            }
 
             if (write is { Slot: SettingsSyncSlot.Environment, Removed: false })
             {

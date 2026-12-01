@@ -1,4 +1,5 @@
 ﻿using System.Diagnostics.CodeAnalysis;
+using System.Reactive.Disposables;
 using System.Text.Json.Nodes;
 using Beutl.Configuration;
 using Beutl.Logging;
@@ -32,6 +33,7 @@ internal sealed class SettingsSyncSettingsDocument : SettingsSyncDocument
     // Values an apply could not set here, such as one a newer build wrote, so that the next cycle does not try again.
     private readonly Dictionary<string, JsonNode?> _rejected = new(StringComparer.Ordinal);
     private int _applyingThread;
+    private int _suspended;
 
     public SettingsSyncSettingsDocument(GlobalConfiguration configuration)
     {
@@ -68,7 +70,7 @@ internal sealed class SettingsSyncSettingsDocument : SettingsSyncDocument
     {
         JsonObject content = CopyOrCreate(cloud);
         JsonObject values = GetOrAddObject(content, ValuesProperty);
-        Overlay(values, pending, context.EnvironmentId);
+        Overlay(values, pending, context.EnvironmentId, context.Environments);
 
         string environmentId = context.EnvironmentId;
         foreach ((string key, JsonNode? value) in local)
@@ -173,21 +175,40 @@ internal sealed class SettingsSyncSettingsDocument : SettingsSyncDocument
     }
 
     // Writes the outbox entries over the document in their order. An entry writes only where this environment may: the
-    // default or every environment of a Shared key, and its own value of a synced key.
-    internal static void Overlay(JsonObject values, IEnumerable<SettingsSyncOutboxEntry> entries, string environmentId)
+    // default or every environment of a Shared key, its own value of a synced key and, for an entry that names another
+    // environment (#5192), that environment's own value. Such an entry is left out when its setting can only be set on
+    // its own PC, and when the environments are given and no longer list that environment.
+    internal static void Overlay(
+        JsonObject values, IEnumerable<SettingsSyncOutboxEntry> entries, string environmentId,
+        IReadOnlySet<string>? environments = null)
     {
         foreach (SettingsSyncOutboxEntry entry in entries.OrderBy(entry => entry.Sequence))
         {
-            if (!IsSynced(entry.Key, out SettingSyncScope scope) || !TryGetSlots(values, entry.Key, out JsonObject? slots))
+            if (!IsSynced(entry.Key, out SettingSyncScope scope))
+                continue;
+
+            string target = environmentId;
+            if (entry.EnvironmentId is { } other && other != environmentId)
+            {
+                if (entry.Slot != SettingsSyncSlot.Environment || SettingsSyncScopes.IsOwnEnvironmentOnly(entry.Key)
+                    || environments?.Contains(other) == false)
+                {
+                    continue;
+                }
+
+                target = other;
+            }
+
+            if (!TryGetSlots(values, entry.Key, out JsonObject? slots))
                 continue;
 
             switch (entry.Slot)
             {
                 case SettingsSyncSlot.Environment when entry.Removed:
-                    RemoveOwnValue(slots, environmentId);
+                    RemoveOwnValue(slots, target);
                     break;
                 case SettingsSyncSlot.Environment:
-                    GetOrAddObject(slots, EnvironmentsProperty)[environmentId] = entry.Value?.DeepClone();
+                    GetOrAddObject(slots, EnvironmentsProperty)[target] = entry.Value?.DeepClone();
                     break;
                 // A PerEnvironment key never gets a default in stage 1, so no one environment can set it for another.
                 case SettingsSyncSlot.Default when scope == SettingSyncScope.Shared && entry.Removed:
@@ -257,6 +278,31 @@ internal sealed class SettingsSyncSettingsDocument : SettingsSyncDocument
         return new SettingsSyncKeyValues(
             key, scope, environmentId, hasDefault, hasDefault ? slots![DefaultProperty]?.DeepClone() : null,
             environments);
+    }
+
+    // The value an environment uses of every synced setting it has one for, from the content with the outbox entries
+    // over it: its own value, otherwise the default. A setting it has neither of is left out.
+    internal static Dictionary<string, JsonNode?> ReadEnvironment(
+        JsonObject? content, IEnumerable<SettingsSyncOutboxEntry> pending, string thisEnvironmentId, string environmentId)
+    {
+        JsonObject values = content?[ValuesProperty] is JsonObject known ? (JsonObject)known.DeepClone() : [];
+        Overlay(values, pending, thisEnvironmentId);
+        var effective = new Dictionary<string, JsonNode?>(StringComparer.Ordinal);
+        foreach ((string key, JsonNode? node) in values)
+        {
+            if (node is JsonObject slots && IsSynced(key, out _) && TryGetEffectiveValue(slots, environmentId, out JsonNode? value))
+                effective[key] = value?.DeepClone();
+        }
+
+        return effective;
+    }
+
+    // Until the result is disposed, what changes the configuration is taken for how it now is and not for an edit
+    // (#5192): what a settings page writes while it is created, loaded or closed, without the user's doing.
+    internal IDisposable SuspendRecording()
+    {
+        Interlocked.Increment(ref _suspended);
+        return Disposable.Create(() => Interlocked.Decrement(ref _suspended));
     }
 
     // Sets values here without recording them, as an apply does.
@@ -348,6 +394,9 @@ internal sealed class SettingsSyncSettingsDocument : SettingsSyncDocument
                 _lastSeen.TryGetValue(name, out previous);
                 _lastSeen[name] = current;
             }
+
+            if (Volatile.Read(ref _suspended) > 0)
+                return;
 
             var changes = new List<SettingsSyncLocalChange>();
             foreach ((string member, JsonNode? value) in current)

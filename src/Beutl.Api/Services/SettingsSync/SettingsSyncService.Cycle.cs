@@ -32,7 +32,7 @@ internal sealed partial class SettingsSyncService
         try
         {
             await SyncEnvironmentsAsync(account, enabling: false, cancellationToken).ConfigureAwait(false);
-            var context = new SettingsSyncMergeContext(_environment.Id);
+            var context = new SettingsSyncMergeContext(_environment.Id) { Environments = ListedEnvironmentIds() };
             foreach (SettingsSyncDocument document in _documents)
             {
                 if (!IsDocumentEnabled(state, document.Name))
@@ -222,6 +222,10 @@ internal sealed partial class SettingsSyncService
                 {
                     RaiseUICultureChanged();
                 }
+
+                // What the Settings dialog shows of another environment follows the document too.
+                if (ReferenceEquals(document, _settings))
+                    RefreshEditSessions();
             }).ConfigureAwait(false);
             return;
         }
@@ -248,12 +252,14 @@ internal sealed partial class SettingsSyncService
                 : [];
         });
 
-    // The keys the outbox has entries for, which an apply leaves as they are here until they go up. None while a
-    // document is turned on: it settles by the choice, and EnableAsync drops what the outbox held for it.
+    // The keys the outbox has entries for, which an apply leaves as they are here until they go up. An entry for
+    // another environment changes nothing here, so its key is not one of them. None while a document is turned on: it
+    // settles by the choice, and EnableAsync drops what the outbox held for it.
     private IReadOnlySet<string> PendingKeys(string document, string accountId, SettingsSyncMergeContext context)
         => context.IsEnabling
             ? new HashSet<string>(StringComparer.Ordinal)
-            : ReadPending(document, accountId).Select(entry => entry.Key).ToHashSet(StringComparer.Ordinal);
+            : ReadPending(document, accountId).Where(entry => entry.EnvironmentId is null)
+                .Select(entry => entry.Key).ToHashSet(StringComparer.Ordinal);
 
     // The server has the merged content: drops the outbox entries it carries and keeps what this home now knows of it.
     private void Commit(
@@ -282,7 +288,7 @@ internal sealed partial class SettingsSyncService
             {
                 List<string> splitKeys = [.. SettingsSyncSettingsDocument.SplitKeysOf(merged, context.EnvironmentId)];
                 UpdateSplitKeys(splitKeys, remaining.Select(entry =>
-                    new SettingsSyncWrite(entry.Key, entry.Slot, entry.Value, entry.Removed)));
+                    new SettingsSyncWrite(entry.Key, entry.Slot, entry.Value, entry.Removed, entry.EnvironmentId)));
                 state.SplitKeys = splitKeys;
             }
 
