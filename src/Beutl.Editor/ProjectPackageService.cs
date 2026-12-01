@@ -281,6 +281,7 @@ public sealed class ProjectPackageService
     /// folder of that name in <paramref name="location"/>, with its project file renamed to match.
     /// </summary>
     /// <returns>The new project's file.</returns>
+    /// <exception cref="ArgumentException"><paramref name="name"/> is not a single folder name.</exception>
     /// <exception cref="IOException">The folder exists already, or the package holds no project.</exception>
     /// <exception cref="UnsupportedFileVersionException">The packaged project needs a newer version of Beutl.</exception>
     public async Task<string> CreateFromTemplateAsync(
@@ -292,6 +293,9 @@ public sealed class ProjectPackageService
         ArgumentNullException.ThrowIfNull(packagePath);
         ArgumentException.ThrowIfNullOrWhiteSpace(location);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        // A name that is a path would put the project, or its file, somewhere other than location.
+        if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || name is "." or "..")
+            throw new ArgumentException("The name must be a single folder name.", nameof(name));
 
         location = Path.GetFullPath(location);
         string destination = Path.Combine(location, name);

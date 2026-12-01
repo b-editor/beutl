@@ -588,8 +588,10 @@
                                 BorderThickness="{DynamicResource TextControlBorderThemeThickness}"
                                 CornerRadius="{DynamicResource ControlCornerRadius}" />
 
+                        <!-- The headers are not shown, so they name the boxes for screen readers. -->
                         <TextBox x:Name="PART_InnerFirstTextBox"
                                  HorizontalContentAlignment="Left"
+                                 AutomationProperties.Name="{TemplateBinding FirstHeader}"
                                  IsEnabled="{TemplateBinding IsReadOnly, Converter={x:Static BoolConverters.Not}}"
                                  Text="{TemplateBinding FirstText, Mode=TwoWay}"
                                  Theme="{StaticResource VectorElementTextBox}" />
@@ -599,6 +601,7 @@
                         <TextBox x:Name="PART_InnerSecondTextBox"
                                  Grid.Column="2"
                                  HorizontalContentAlignment="Left"
+                                 AutomationProperties.Name="{TemplateBinding SecondHeader}"
                                  IsEnabled="{TemplateBinding IsReadOnly, Converter={x:Static BoolConverters.Not}}"
                                  Text="{TemplateBinding SecondText, Mode=TwoWay}"
                                  Theme="{StaticResource VectorElementTextBox}" />

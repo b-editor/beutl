@@ -906,6 +906,19 @@ public class ProjectPackageServiceTests
         });
     }
 
+    [TestCase("..")]
+    [TestCase("../Escaped")]
+    [TestCase("Nested/Copy")]
+    public async Task CreateFromTemplateAsync_RefusesANameThatIsAPath(string name)
+    {
+        string package = await ExportTemplateAsync();
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            ProjectPackageService.Current.CreateFromTemplateAsync(package, _importDir, name));
+
+        Assert.That(Directory.Exists(_importDir) ? Directory.GetFileSystemEntries(_importDir) : [], Is.Empty);
+    }
+
     [Test]
     public async Task CreateFromTemplateAsync_WhenTheFolderExists_ThrowsAndChangesNothing()
     {

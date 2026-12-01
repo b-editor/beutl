@@ -1,6 +1,7 @@
 ﻿using System.IO.Compression;
 using System.Text.Json.Nodes;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
 using Avalonia.Interactivity;
@@ -516,11 +517,12 @@ public class NewProjectTemplateTests
                 Assert.That(lightWell, Is.EqualTo(ThemeColor("SolidBackgroundFillColorTertiary", ThemeVariant.Light)));
             });
 
-            // A smaller window shrinks the dialog instead of cutting it.
+            // A smaller window shrinks the dialog instead of cutting it, and the settings scroll to the dock layouts.
             window.Width = 700;
             window.Height = 500;
             await SettleDialogAsync();
             Assert.That(box.Bounds.Size, Is.EqualTo(new Size(700 - 48, 500 - 48)));
+            await AssertTheLastLayoutComesIntoViewAsync(dialog);
         }
         finally
         {
@@ -545,13 +547,9 @@ public class NewProjectTemplateTests
         {
             await SettleDialogAsync();
             Border box = Part<Border>(dialog, "BackgroundElement");
-            ListBox layouts = Part<ListBox>(dialog, "Layouts");
-            ScrollViewer scroller = layouts.GetVisualDescendants().OfType<ScrollViewer>().First();
-            Assert.Multiple(() =>
-            {
-                Assert.That(scroller.Extent.Height, Is.GreaterThan(scroller.Viewport.Height), "The rows go past the room left.");
-                Assert.That(Bounds(layouts, box).Bottom, Is.LessThanOrEqualTo(box.Bounds.Height), "The list stays in the dialog.");
-            });
+            ScrollViewer settings = Part<ScrollViewer>(dialog, "SettingsScroller");
+            Assert.That(Bounds(settings, box).Bottom, Is.LessThanOrEqualTo(box.Bounds.Height), "The settings stay in the dialog.");
+            await AssertTheLastLayoutComesIntoViewAsync(dialog);
 
             if (Environment.GetEnvironmentVariable("BEUTL_NEW_PROJECT_CAPTURE") is { Length: > 0 } directory)
                 await CaptureAsync(window, directory, "new-project-many-layouts");
@@ -593,6 +591,7 @@ public class NewProjectTemplateTests
                 Assert.That(units, Is.EqualTo(new[] { "fps", "Hz" }));
                 Assert.That(sizeBoxes.Select(t => t.Text), Is.EqualTo(new[] { "1920", "1080" }));
                 Assert.That(sizeBoxes.Select(t => t.HorizontalContentAlignment), Is.All.EqualTo(Avalonia.Layout.HorizontalAlignment.Left));
+                Assert.That(sizeBoxes.Select(t => AutomationProperties.GetName(t)), Is.EqualTo(new[] { Strings.Width, Strings.Height }));
                 Assert.That(vm.ChannelLayout.Value, Is.EqualTo(SpeakerLayout.Surround51));
                 // The size box lines up with the fields below it, though its label takes two lines.
                 Assert.That(sizeBounds.Left, Is.EqualTo(channelsBounds.Left).Within(0.5));
@@ -750,6 +749,33 @@ public class NewProjectTemplateTests
         using Stream stream = zip.CreateEntry(".beutl/thumbnails/Explainer.bep.png").Open();
         picture.Save(stream, PngBitmapEncoderOptions.Default);
     }
+
+    // The settings scroll when the dock layouts take more room than is left, and the last layout can be selected.
+    private static async Task AssertTheLastLayoutComesIntoViewAsync(CreateNewProject dialog)
+    {
+        ScrollViewer settings = Part<ScrollViewer>(dialog, "SettingsScroller");
+        ListBox layouts = Part<ListBox>(dialog, "Layouts");
+        // The frames of a row's first and last cards, which the scroller would cut if they reached past it.
+        Rect first = Bounds(FrameOf(layouts.ContainerFromIndex(0)!), settings);
+        Rect third = Bounds(FrameOf(layouts.ContainerFromIndex(2)!), settings);
+        Assert.Multiple(() =>
+        {
+            Assert.That(settings.Extent.Height, Is.GreaterThan(settings.Viewport.Height), "The settings go past the room left.");
+            Assert.That(first.Left, Is.GreaterThanOrEqualTo(0));
+            Assert.That(third.Right, Is.LessThanOrEqualTo(settings.Bounds.Width));
+        });
+
+        settings.ScrollToEnd();
+        await SettleDialogAsync();
+        Control last = layouts.ContainerFromIndex(layouts.ItemCount - 1)!;
+        Assert.That(Bounds(last, settings).Bottom, Is.LessThanOrEqualTo(settings.Viewport.Height + 0.5), "The last layout comes into view.");
+
+        layouts.SelectedIndex = layouts.ItemCount - 1;
+        Assert.That(((CreateNewProjectViewModel)dialog.DataContext!).SelectedLayout.Value, Is.SameAs(layouts.SelectedItem));
+    }
+
+    private static Border FrameOf(Control card)
+        => card.GetVisualDescendants().OfType<Border>().Single(border => border.Classes.Contains("frame-ring"));
 
     private static Color? ThemeColor(string key, ThemeVariant variant)
         => Application.Current!.TryGetResource(key, variant, out object? value) ? value as Color? : null;

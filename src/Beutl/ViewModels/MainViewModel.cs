@@ -326,8 +326,16 @@ public sealed partial class MainViewModel : BasePageViewModel
                 {
                     editor.HistoryManager.FlushPendingMutations();
                     editor.HistoryManager.Commit();
-                    // And each scene's layout as it is now.
-                    editor.SaveViewState();
+                    // And each scene's layout as it is now. The layout is extra in a package, so the export goes on
+                    // without it.
+                    try
+                    {
+                        editor.SaveViewState();
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                        _logger.LogWarning(ex, "Failed to save the dock layout of a scene for the package.");
+                    }
                 }
 
                 if (!await _editorService.SaveProjectFilesAsync(project, cancellationToken))
