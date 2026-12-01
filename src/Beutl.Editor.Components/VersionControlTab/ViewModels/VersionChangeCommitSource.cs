@@ -27,14 +27,18 @@ internal static class VersionChangeCommitSource
         var others = new List<FileChange>();
         int omitted = VersionChangeWorkingTreeSource.SplitDocuments(changes, documents, others);
 
+        var readable = new List<FileChange>(documents.Count + others.Count);
+        readable.AddRange(documents);
+        readable.AddRange(others);
+
         IReadOnlyDictionary<string, byte[]?> before;
         IReadOnlyDictionary<string, byte[]?> after;
         try
         {
             before = await reader.ReadFilesAsync(
-                parent, PathsExcept(documents, FileChangeStatus.Added), cancellationToken).ConfigureAwait(false);
+                parent, PathsExcept(readable, FileChangeStatus.Added), cancellationToken).ConfigureAwait(false);
             after = await reader.ReadFilesAsync(
-                version, PathsExcept(documents, FileChangeStatus.Deleted), cancellationToken).ConfigureAwait(false);
+                version, PathsExcept(readable, FileChangeStatus.Deleted), cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
@@ -52,7 +56,17 @@ internal static class VersionChangeCommitSource
 
         foreach (FileChange other in others)
         {
-            VersionChangeWorkingTreeSource.AddPresence(other, oldSide, newSide);
+            byte[]? oldBytes = other.Status == FileChangeStatus.Added ? null : before.GetValueOrDefault(other.Path);
+            byte[]? newBytes = other.Status == FileChangeStatus.Deleted ? null : after.GetValueOrDefault(other.Path);
+            if (oldBytes is null && newBytes is null)
+            {
+                VersionChangeWorkingTreeSource.AddPresence(other, oldSide, newSide);
+            }
+            else
+            {
+                oldSide[other.Path] = oldBytes;
+                newSide[other.Path] = newBytes;
+            }
         }
 
         ProjectChangeSet detected = await Task.Run(

@@ -110,9 +110,13 @@ internal sealed class VersionChangeWorkingTreeSource
         var others = new List<FileChange>();
         int omitted = SplitDocuments(changes, documents, others);
 
+        var readable = new List<FileChange>(documents.Count + others.Count);
+        readable.AddRange(documents);
+        readable.AddRange(others);
+
         try
         {
-            await ReadOldFilesAsync(reader, revision, commit, documents, cancellationToken).ConfigureAwait(false);
+            await ReadOldFilesAsync(reader, revision, commit, readable, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
@@ -138,10 +142,30 @@ internal sealed class VersionChangeWorkingTreeSource
             newSide[document.Path] = newBytes;
         }
 
-        ForgetNewFilesOutside(documents);
+        ForgetNewFilesOutside(readable);
         foreach (FileChange other in others)
         {
-            AddPresence(other, oldSide, newSide);
+            cancellationToken.ThrowIfCancellationRequested();
+            byte[]? newBytes = null;
+            if (other.Status != FileChangeStatus.Deleted
+                && !TryReadNewFile(repositoryRoot, other.Path, out newBytes))
+            {
+                AddPresence(other, oldSide, newSide);
+                continue;
+            }
+
+            byte[]? oldBytes = other.Status == FileChangeStatus.Added
+                ? null
+                : _oldFiles.GetValueOrDefault(other.Path);
+            if (oldBytes is null && newBytes is null)
+            {
+                AddPresence(other, oldSide, newSide);
+            }
+            else
+            {
+                oldSide[other.Path] = oldBytes;
+                newSide[other.Path] = newBytes;
+            }
         }
 
         if (_lastDetection is { } last && last.Matches(context, oldSide, newSide))
