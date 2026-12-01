@@ -56,8 +56,11 @@ public sealed class BrowserSettingsPageViewModel : IDisposable, INotifyPropertyC
 
     private void RefreshCookieAvailability()
     {
-        if (_disposed) return;
-        bool available = _getClearCookies() != null;
+        if (!_disposed) UpdateCookieAvailability(_getClearCookies() != null);
+    }
+
+    private void UpdateCookieAvailability(bool available)
+    {
         if (_canClearCookies == available) return;
         _canClearCookies = available;
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CanClearCookies)));
@@ -181,8 +184,8 @@ public sealed class BrowserSettingsPageViewModel : IDisposable, INotifyPropertyC
     public async Task ClearCookiesAsync()
     {
         if (_disposed || IsClearingCookies.Value) return;
-        RefreshCookieAvailability();
         Func<Task>? clearCookies = _getClearCookies();
+        UpdateCookieAvailability(clearCookies != null);
         if (clearCookies == null) { Feedback.Value = Strings.BrowserCookiesUnsupported; return; }
         if (!CookieDeletionConfirmed.Value) { Feedback.Value = Strings.BrowserCookieWarning; return; }
         IsClearingCookies.Value = true;

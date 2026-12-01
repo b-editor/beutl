@@ -480,13 +480,12 @@ internal partial class WebBrowserTabView
             return;
         }
 
-        OnNavigationStopped(markStopped: false);
+        OnNavigationStopped();
     }
 
-    internal void OnNavigationStopped(bool markStopped = true)
+    internal void OnNavigationStopped()
     {
-        if (markStopped) _viewModel?.StopNavigation();
-        else _viewModel?.EndLoading();
+        _viewModel?.EndLoading();
         SettleAbortedPageNavigation();
     }
 
