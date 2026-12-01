@@ -122,6 +122,41 @@ public sealed class AgentFormatVersion1Tests
         }
     }
 
+    [Test]
+    public async Task ClearingADraftKeepsTheMembersOfANewerBuildUntilTheThreadIsDeleted()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-format-");
+        try
+        {
+            string project = Path.Combine(directory.FullName, "project.beutl");
+            string folder = new AgentThreadStore(directory.FullName).ProjectDirectory(project);
+            Directory.CreateDirectory(folder);
+            Guid id = Guid.NewGuid();
+            string path = Path.Combine(folder, "drafts.json");
+            await File.WriteAllTextAsync(path, $$$"""
+                {"{{{AgentDraftStore.Key(id)}}}":{"draft":{"prompt":"Unsent"},"history":[],"pinnedPrompts":["Keep"],"version":2}}
+                """);
+            var drafts = new AgentDraftStore(directory.FullName);
+
+            await drafts.SaveByKeyAsync(project, AgentDraftStore.Key(id), null);
+            var entry = JsonNode.Parse(await File.ReadAllTextAsync(path))![AgentDraftStore.Key(id)];
+            Assert.That(entry, Is.Not.Null);
+            Assert.Multiple(() =>
+            {
+                Assert.That(entry!["draft"], Is.Null);
+                Assert.That(entry["pinnedPrompts"]!.ToJsonString(), Is.EqualTo("""["Keep"]"""));
+                Assert.That((int?)entry["version"], Is.EqualTo(2));
+            });
+
+            await drafts.DeleteAsync(project, id);
+            Assert.That(JsonNode.Parse(await File.ReadAllTextAsync(path))!.AsObject(), Is.Empty);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
     private static string Fixture(string name) => Path.Combine(TestContext.CurrentContext.TestDirectory, "Fixtures", name);
 
     private static IEnumerable<string> Discriminators(Type type)

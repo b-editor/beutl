@@ -62,7 +62,8 @@ public sealed class AgentDraftStore(string? beutlHome = null)
         var entry = update(previous);
         if (entry == previous)
             return;
-        if (entry.Draft is null && entry.History.Length == 0)
+        // Clearing a draft keeps the members a newer build wrote; DeleteAsync starts from an empty entry and drops them.
+        if (entry.Draft is null && entry.History.Length == 0 && entry.ExtensionData is not { Count: > 0 })
         {
             if (!entries.Remove(key))
                 return;
