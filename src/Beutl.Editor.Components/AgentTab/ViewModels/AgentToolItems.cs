@@ -247,7 +247,7 @@ internal sealed class AgentToolItem : AgentTimelineItemViewModel, IDisposable
 
         if (IsSuccessful)
         {
-            var match = AgentToolSurfaceRegistry.Default.TryAdapt(ToolName, ServerName, Input, Output, Images);
+            var match = AgentToolSurfaces.TryAdapt(ToolName, ServerName, Output);
             // A nested call (for example present_ui inside a subagent) is never promoted, so keep its card inline.
             bool nested = completed.ParentToolCallId is not null || Parent is not null;
             RichSurface = match is not null && (!match.PromoteToTimeline || nested) ? match.Surface : null;
