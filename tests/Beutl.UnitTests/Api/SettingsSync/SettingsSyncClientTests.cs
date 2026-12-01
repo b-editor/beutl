@@ -109,7 +109,10 @@ public sealed class SettingsSyncClientTests
             "/api/v3/settings-sync/keymap" => Error(HttpStatusCode.NotFound, "settingsSyncDocumentNotFound"),
             "/api/v3/settings-sync/settings" => Json(new
             {
-                name = "settings", revision = 7, size = 20, updatedAt = "2026-12-01T00:00:00Z",
+                name = "settings",
+                revision = 7,
+                size = 20,
+                updatedAt = "2026-12-01T00:00:00Z",
                 content = new { schema = 1, values = new { } },
             }),
             // A server without settings sync.
@@ -181,7 +184,9 @@ public sealed class SettingsSyncClientTests
                     ? "{}"
                     : JsonSerializer.Serialize(new Dictionary<string, string?>
                     {
-                        ["error_code"] = code, ["message"] = "refused", ["documentation_url"] = null,
+                        ["error_code"] = code,
+                        ["message"] = "refused",
+                        ["documentation_url"] = null,
                     }),
                 Encoding.UTF8,
                 "application/json"),
