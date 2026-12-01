@@ -174,13 +174,11 @@ public partial class OutputPickerFlyoutPresenter : DraggablePickerFlyoutPresente
         PickerListNavigation.FocusList(GetCurrentListBox());
     }
 
+    // Unlike FocusListBox, this does not select the first row when no row is selected. The list itself takes the focus,
+    // not the selected row: a focused row handles Enter itself, so Enter would no longer confirm the picker.
     private void FocusListBoxWithoutSelecting()
     {
-        if (GetCurrentListBox() is not { } listBox) return;
-        if (listBox.SelectedItem is { } selected && listBox.ContainerFromItem(selected) is { } container)
-            container.Focus();
-        else
-            listBox.Focus();
+        GetCurrentListBox()?.Focus();
     }
 
     private ListBox? GetCurrentListBox() => ShowPresets ? _presetListBox : _profileListBox;

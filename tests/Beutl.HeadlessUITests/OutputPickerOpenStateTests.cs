@@ -367,13 +367,14 @@ public sealed class OutputPickerOpenStateTests
             OutputPickerFlyoutPresenter presenter = OpenPicker(window, view);
             ListBox profileList = ListOf(presenter, "PART_ProfileListBox");
 
+            // The search rebuilds the rows after a typing pause, so wait for the rows rather than for a fixed time.
             presenter.SearchText = "alpha";
-            await Task.Delay(180);
+            await HeadlessTestHelpers.WaitUntilAsync(() => presenter.ProfileItems!.Count == 1);
             HeadlessTestHelpers.Render(2);
             Assert.That(presenter.SelectedProfile, Is.Null);
 
             presenter.SearchText = "";
-            await Task.Delay(180);
+            await HeadlessTestHelpers.WaitUntilAsync(() => presenter.ProfileItems!.Count == 3);
             HeadlessTestHelpers.Render(2);
 
             PinnableLibraryItem currentRow = presenter.ProfileItems!.Single(item => ReferenceEquals(item.UserData, current));
