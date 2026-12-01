@@ -63,8 +63,8 @@ public sealed class MeshWarpEditingHandleTests
         preview.Window.MouseMove(new AvaPoint(5, 5));
         await preview.Render();
 
-        IReadOnlyList<EditingHandle> handles = effect.GetEditingHandles(MediaTime.Zero);
-        IReadOnlyList<EditingGuideLine> guides = effect.GetEditingGuides(MediaTime.Zero);
+        IReadOnlyList<EditingHandle> handles = effect.GetEditingHandles(new(MediaTime.Zero));
+        IReadOnlyList<EditingGuideLine> guides = effect.GetEditingGuides(new(MediaTime.Zero));
         Assert.That(handles, Has.Count.EqualTo(25));
         Assert.That(guides, Has.Count.EqualTo(40));
         foreach (EditingHandle handle in handles)
@@ -179,7 +179,7 @@ public sealed class MeshWarpEditingHandleTests
         using var preview = await Open(effect, start: elementStart, time: sceneTime);
         Assert.That(animation.ToLocal(sceneTime), Is.EqualTo(sceneTime - elementStart));
         MeshWarpGrid sampled = effect.Mesh.Evaluate(new EvaluationContext(sceneTime));
-        Point from = effect.GetEditingHandles(sceneTime)[4].Position;
+        Point from = effect.GetEditingHandles(new(sceneTime))[4].Position;
         Point to = new(Width * 0.66f, Height * 0.40f);
         int undoCount = preview.Editor.HistoryManager.UndoCount;
         preview.Press(from);
@@ -225,7 +225,7 @@ public sealed class MeshWarpEditingHandleTests
             Transform = { Value = new TranslateTransform(22, 15) },
         };
         using var preview = await Open(effect, rotate: true, beforeWarp: prefix);
-        Point from = effect.GetEditingHandles(MediaTime.Zero)[0].Position;
+        Point from = effect.GetEditingHandles(new(MediaTime.Zero))[0].Position;
         AssertPoint(from, new Point(22, 15));
         Point first = from - new Point(40, 20);
         Point second = from - new Point(80, 36);
@@ -235,13 +235,13 @@ public sealed class MeshWarpEditingHandleTests
 
         await preview.Render();
         Assert.That(preview.Player.transformHandlesOverlay.LocalBounds.X, Is.LessThan(from.X - 20));
-        AssertPoint(effect.GetEditingHandles(MediaTime.Zero)[0].Position, first);
+        AssertPoint(effect.GetEditingHandles(new(MediaTime.Zero))[0].Position, first);
         preview.Move(second);
         preview.Release(second);
         AssertPoint(effect.Mesh.Value.Points[0], new Point(-80f / Width, -36f / Height));
 
         await preview.Render();
-        AssertPoint(effect.GetEditingHandles(MediaTime.Zero)[0].Position, second);
+        AssertPoint(effect.GetEditingHandles(new(MediaTime.Zero))[0].Position, second);
         preview.Press(second);
         preview.Move(first);
         preview.Release(first);
@@ -260,7 +260,7 @@ public sealed class MeshWarpEditingHandleTests
         };
         using var preview = await Open(effect, beforeWarp: prefix);
         Beutl.Graphics.Rect localBounds = preview.Player.transformHandlesOverlay.LocalBounds;
-        Point from = effect.GetEditingHandles(MediaTime.Zero, localBounds)[0].Position;
+        Point from = effect.GetEditingHandles(new(MediaTime.Zero) { FallbackBounds = localBounds })[0].Position;
         AssertPoint(from, new Point(22, 15));
 
         Point to = from - new Point(30, 12);
@@ -270,7 +270,8 @@ public sealed class MeshWarpEditingHandleTests
         AssertPoint(effect.Mesh.Value.Points[0], new Point(-30f / Width, -12f / Height));
 
         await preview.Render();
-        AssertPoint(effect.GetEditingHandles(MediaTime.Zero, preview.Player.transformHandlesOverlay.LocalBounds)[0].Position, to);
+        localBounds = preview.Player.transformHandlesOverlay.LocalBounds;
+        AssertPoint(effect.GetEditingHandles(new(MediaTime.Zero) { FallbackBounds = localBounds })[0].Position, to);
     }
 
     [AvaloniaTest]
@@ -316,7 +317,7 @@ public sealed class MeshWarpEditingHandleTests
         // A corner dragged to the pointer brings the shown picture's corner under it.
         selection.Select(effect);
         await preview.Render();
-        Point from = effect.GetEditingHandles(MediaTime.Zero)[0].Position;
+        Point from = effect.GetEditingHandles(new(MediaTime.Zero))[0].Position;
         AssertPoint(from, new Point(0, 0));
         var to = new Point(-40, -30);
         preview.Press(from);
@@ -467,14 +468,14 @@ public sealed class MeshWarpEditingHandleTests
 
         editor.GetRequiredService<IEditorClock>().Seek(t0);
         await preview.Render();
-        AssertPoint(effect.GetEditingHandles(t0)[1].Position, new Point(160, 0));
+        AssertPoint(effect.GetEditingHandles(new(t0))[1].Position, new Point(160, 0));
 
         editor.GetRequiredService<IEditorClock>().Seek(t1);
         await preview.Render();
-        AssertPoint(effect.GetEditingHandles(t1)[1].Position, new Point(320, 0));
+        AssertPoint(effect.GetEditingHandles(new(t1))[1].Position, new Point(320, 0));
 
         // Even without triggering a fresh preview render (as on a cached frame), handles at t0 keep t0's bounds.
-        AssertPoint(effect.GetEditingHandles(t0)[1].Position, new Point(160, 0));
+        AssertPoint(effect.GetEditingHandles(new(t0))[1].Position, new Point(160, 0));
     }
 
     [AvaloniaTest]
@@ -511,7 +512,7 @@ public sealed class MeshWarpEditingHandleTests
 
         // Pass an intentionally shifted/warped fallbackBounds: lookup must hit the pre-warp input bounds keyed by sceneTime.
         var postWarpFallback = new Beutl.Graphics.Rect(-100, 0, 300, 120);
-        IReadOnlyList<EditingHandle> handles = effect.GetEditingHandles(sceneTime, postWarpFallback);
+        IReadOnlyList<EditingHandle> handles = effect.GetEditingHandles(new(sceneTime) { FallbackBounds = postWarpFallback });
         AssertPoint(handles[0].Position, new Point(-100, 0));
         AssertPoint(handles[1].Position, new Point(200, 0));
     }
@@ -554,8 +555,8 @@ public sealed class MeshWarpEditingHandleTests
         await preview.Render();
 
         // Scene time 0s renders remapped time 1s (-0.5 * 200 = -100), not 0s (-0.25 * 200 = -50).
-        IReadOnlyList<EditingHandle> handles = effect.GetEditingHandles(sceneTime);
-        IReadOnlyList<EditingGuideLine> guides = effect.GetEditingGuides(sceneTime);
+        IReadOnlyList<EditingHandle> handles = effect.GetEditingHandles(new(sceneTime));
+        IReadOnlyList<EditingGuideLine> guides = effect.GetEditingGuides(new(sceneTime));
         AssertPoint(handles[0].Position, new Point(-100, 0));
         AssertPoint(guides[0].Start, new Point(-100, 0));
 

@@ -316,7 +316,7 @@ public sealed class PuppetEditingTests
             animation = (KeyFrameAnimation<Point>)moving.Position.GetKeyFrameAnimation()!;
 
             await Render();
-            Point from = effect.GetEditingHandles(MediaTime.Zero).Single(handle => handle.Id == moving.Id.Value.ToString()).Position;
+            Point from = effect.GetEditingHandles(new(MediaTime.Zero)).Single(handle => handle.Id == moving.Id.Value.ToString()).Position;
             Point to = from + new Point(24, -54);
             int beforeDrag = editor.HistoryManager.UndoCount;
             // The hit target is kept in screen pixels. This press is outside the old zoomed marker radius.
@@ -429,7 +429,7 @@ public sealed class PuppetEditingTests
             Assert.That(effect.Pins.Select(pin => pin.Id.Value), Is.EqualTo(new[] { fixedPin.Id.Value, moving.Id.Value }));
 
             await StartAdding(add);
-            ClickLocal(effect.GetEditingHandles(MediaTime.Zero)[0].Position);
+            ClickLocal(effect.GetEditingHandles(new(MediaTime.Zero))[0].Position);
             await HeadlessTestHelpers.WaitUntilAsync(() => PlacementEnded(add));
 
             await StartAdding(add);
