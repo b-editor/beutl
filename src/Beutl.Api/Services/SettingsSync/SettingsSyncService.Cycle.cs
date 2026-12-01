@@ -210,7 +210,7 @@ internal sealed partial class SettingsSyncService
                 }
             }
 
-            Commit(document, merged, revision, pending, context);
+            Commit(account, document, merged, revision, pending, context);
             await _runOnUiThread(() =>
             {
                 EnsureStillSignedIn(account, document.Name);
@@ -257,10 +257,13 @@ internal sealed partial class SettingsSyncService
 
     // The server has the merged content: drops the outbox entries it carries and keeps what this home now knows of it.
     private void Commit(
-        SettingsSyncDocument document, JsonObject merged, long revision, IReadOnlyList<SettingsSyncOutboxEntry> sent,
-        SettingsSyncMergeContext context)
+        SettingsSyncAccount account, SettingsSyncDocument document, JsonObject merged, long revision,
+        IReadOnlyList<SettingsSyncOutboxEntry> sent, SettingsSyncMergeContext context)
         => _store.Locked(() =>
         {
+            // Under the lock: another account signing in turns sync off under it too, after it became the one signed
+            // in, so nothing of this account's document is written once that has begun.
+            EnsureStillSignedIn(account, document.Name);
             SettingsSyncOutboxFile outbox = _store.ReadOutbox();
             HashSet<long> sequences = [.. sent.Select(entry => entry.Sequence)];
             // An entry replaced while the push was in flight has a new sequence, so it stays.
