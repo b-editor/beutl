@@ -1,4 +1,6 @@
-﻿namespace Beutl.Audio.Graph;
+﻿using System.Numerics;
+
+namespace Beutl.Audio.Graph;
 
 internal static class Fft
 {
@@ -25,7 +27,9 @@ internal static class Fft
         }
     }
 
-    public static void Forward(Span<float> real, Span<float> imag)
+    // Generic so double callers run the same operations, in the same order, as float ones.
+    public static void Forward<T>(Span<T> real, Span<T> imag)
+        where T : IFloatingPointIeee754<T>
     {
         int n = real.Length;
         if (n != imag.Length) throw new ArgumentException("real and imag must have the same length.");
@@ -54,28 +58,28 @@ internal static class Fft
         {
             int half = size >> 1;
             double theta = -2.0 * Math.PI / size;
-            float wStepReal = (float)Math.Cos(theta);
-            float wStepImag = (float)Math.Sin(theta);
+            T wStepReal = T.CreateTruncating(Math.Cos(theta));
+            T wStepImag = T.CreateTruncating(Math.Sin(theta));
 
             for (int start = 0; start < n; start += size)
             {
-                float wr = 1f;
-                float wi = 0f;
+                T wr = T.One;
+                T wi = T.Zero;
                 for (int k = 0; k < half; k++)
                 {
                     int evenIdx = start + k;
                     int oddIdx = evenIdx + half;
 
-                    float tReal = wr * real[oddIdx] - wi * imag[oddIdx];
-                    float tImag = wr * imag[oddIdx] + wi * real[oddIdx];
+                    T tReal = wr * real[oddIdx] - wi * imag[oddIdx];
+                    T tImag = wr * imag[oddIdx] + wi * real[oddIdx];
 
                     real[oddIdx] = real[evenIdx] - tReal;
                     imag[oddIdx] = imag[evenIdx] - tImag;
                     real[evenIdx] += tReal;
                     imag[evenIdx] += tImag;
 
-                    float nextWr = wr * wStepReal - wi * wStepImag;
-                    float nextWi = wr * wStepImag + wi * wStepReal;
+                    T nextWr = wr * wStepReal - wi * wStepImag;
+                    T nextWi = wr * wStepImag + wi * wStepReal;
                     wr = nextWr;
                     wi = nextWi;
                 }
