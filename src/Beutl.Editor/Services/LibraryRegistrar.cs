@@ -85,6 +85,18 @@ internal static class LibraryRegistrar
             .AddMultiple(GraphicsStrings.Plane3D, GraphicsStrings.Plane3D_LibraryDescription, m => m
                 .BindEngineObject<Plane3D>()
             )
+            .AddMultiple(GraphicsStrings.Cylinder3D, GraphicsStrings.Cylinder3D_LibraryDescription, m => m
+                .BindEngineObject<Cylinder3D>()
+            )
+            .AddMultiple(GraphicsStrings.Cone3D, GraphicsStrings.Cone3D_LibraryDescription, m => m
+                .BindEngineObject<Cone3D>()
+            )
+            .AddMultiple(GraphicsStrings.Torus3D, GraphicsStrings.Torus3D_LibraryDescription, m => m
+                .BindEngineObject<Torus3D>()
+            )
+            .AddMultiple(GraphicsStrings.Capsule3D, GraphicsStrings.Capsule3D_LibraryDescription, m => m
+                .BindEngineObject<Capsule3D>()
+            )
             .AddMultiple(GraphicsStrings.Model3D, GraphicsStrings.Model3D_LibraryDescription, m => m
                 .BindEngineObject<Model3D>()
             )
