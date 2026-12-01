@@ -415,7 +415,7 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
         if (!tool.IsSuccessful || completed.ParentToolCallId is not null || tool.Parent is not null)
             return;
 
-        var match = AgentToolSurfaceRegistry.Default.TryAdapt(tool.ToolName, tool.ServerName, tool.Input, tool.Output, tool.Images);
+        var match = AgentToolSurfaces.TryAdapt(tool.ToolName, tool.ServerName, tool.Output);
         if (match is not { PromoteToTimeline: true })
             return;
 
