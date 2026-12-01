@@ -213,10 +213,8 @@ public sealed partial class RangeAnimatorEffect : FilterEffect
 internal static class RangeAnimatorSelector
 {
     internal static void ConvertRanksToAmounts(
-        Span<float> ranks, float start, float end, float offset, RangeAnimatorShape shape, float smoothness, float? maximumRank = null)
+        Span<float> ranks, float start, float end, float offset, RangeAnimatorShape shape, float smoothness, float maxRank)
     {
-        float maxRank = maximumRank ?? DelayAnimationOrdering.MaximumRank(ranks);
-
         start = float.IsFinite(start) ? Math.Clamp(start, 0, 100) : 0;
         end = float.IsFinite(end) ? Math.Clamp(end, 0, 100) : 100;
         offset = float.IsFinite(offset) ? Math.Clamp(offset, -100, 100) : 0;

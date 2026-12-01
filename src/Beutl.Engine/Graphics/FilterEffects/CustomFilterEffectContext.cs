@@ -560,6 +560,15 @@ public class CustomFilterEffectContext
         }
     }
 
+    // A warp that could not sample its source keeps the source pixels in a preview and drops the frame from caches.
+    internal bool ReportSamplingFailure(PixelRect footprint, ILogger logger)
+    {
+        ThrowIfDeliveryReadbackFailure(Intent, footprint);
+        RenderTargetLeaseSession?.MarkContentDropped();
+        logger.LogWarning("Could not sample the source surface; the preview keeps the source pixels.");
+        return false;
+    }
+
     private EffectTarget AllocateTarget(
         Rect bounds,
         float density,

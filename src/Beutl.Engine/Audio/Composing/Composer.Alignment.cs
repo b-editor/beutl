@@ -97,7 +97,6 @@ public partial class Composer
         if (entry.Delays is not { } delays || !delays.TryGetValue(node, out AudioDelayLine? delay))
             return latency;
 
-        int held = latency > 0 ? delay.DelaySamples : delay.PendingSamples;
-        return AudioLatency.SaturatingAdd(latency, AudioLatency.ScaleSampleCount(held, delay.SampleRate, sampleRate));
+        return delay.AddHeldSamples(latency, sampleRate);
     }
 }

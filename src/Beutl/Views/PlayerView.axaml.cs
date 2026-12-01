@@ -19,7 +19,6 @@ using Beutl.Graphics.Effects;
 using Beutl.Graphics.Rendering;
 using Beutl.Language;
 using Beutl.Logging;
-using Beutl.NodeGraph;
 using Beutl.ProjectSystem;
 using Beutl.Services.PrimitiveImpls;
 using Beutl.ViewModels;
@@ -597,7 +596,7 @@ public partial class PlayerView : UserControl
 
         // The box is what the drawable draws (glyph extents, effects, offset geometry), measured inside its
         // transform: it turns with the drawable, and its axis-aligned extent is the boundary drawn in the frame.
-        if (renderer.GetLocalBoundary(target, allowDirectContent: allowLayoutFallback && target is NodeGraphDrawable) is { } drawn)
+        if (renderer.GetLocalBoundary(target, allowDirectContent: allowLayoutFallback) is { } drawn)
         {
             return (drawn.Bounds, drawn.Transform, pivot);
         }

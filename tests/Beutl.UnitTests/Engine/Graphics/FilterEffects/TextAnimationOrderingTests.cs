@@ -100,11 +100,11 @@ public sealed class TextAnimationOrderingTests
         using var parts = new EffectTargets { Part(bounds, Tag(10, -1, -1, 0)), Part(bounds, Tag(10, 0, 0, 0)) };
         float[] amounts = Ranks(parts, TextAnimationUnit.Lines, DelayAnimationOrder.Forward);
 
-        RangeAnimatorSelector.ConvertRanksToAmounts(amounts, 0, 100, -50, RangeAnimatorShape.RampDown, 0);
+        RangeAnimatorSelector.ConvertRanksToAmounts(amounts, 0, 100, -50, RangeAnimatorShape.RampDown, 0, DelayAnimationOrdering.MaximumRank(amounts));
 
         Assert.That(amounts, Is.EqualTo(new[] { 0f, 0f }));
         amounts = Ranks(parts, TextAnimationUnit.Lines, DelayAnimationOrder.Forward);
-        RangeAnimatorSelector.ConvertRanksToAmounts(amounts, 0, 100, 0, RangeAnimatorShape.RampDown, 0);
+        RangeAnimatorSelector.ConvertRanksToAmounts(amounts, 0, 100, 0, RangeAnimatorShape.RampDown, 0, DelayAnimationOrdering.MaximumRank(amounts));
         Assert.That(amounts, Is.EqualTo(new[] { 0f, 0.5f }));
     }
 

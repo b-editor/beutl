@@ -206,17 +206,7 @@ public partial class Composer
         var buffer = new AudioBuffer(layer.SampleRate, 1, layer.SampleCount);
         try
         {
-            Span<float> peaks = buffer.GetChannelData(0);
-            for (int channel = 0; channel < layer.ChannelCount; channel++)
-            {
-                ReadOnlySpan<float> samples = layer.GetChannelData(channel);
-                for (int i = 0; i < peaks.Length; i++)
-                {
-                    float magnitude = MathF.Abs(samples[i]);
-                    if (float.IsFinite(magnitude) && magnitude > peaks[i])
-                        peaks[i] = magnitude;
-                }
-            }
+            AudioMath.MaxAbsAcrossChannels(layer, buffer.GetChannelData(0));
             return buffer;
         }
         catch
@@ -252,21 +242,10 @@ public partial class Composer
                         if (segmentEnd <= context.TimeRange.Start || segment.Start >= context.TimeRange.End)
                             continue;
 
-                        ReadOnlySpan<float> tapped = segment.Buffer.GetChannelData(0)[..segment.Count];
                         peaks ??= new AudioBuffer(context.SampleRate, 1, sampleCount);
-                        Span<float> target = peaks.GetChannelData(0);
-                        // The tap may have read a shifted window, so place its samples by time rather than by index.
-                        long firstSample = (context.TimeRange.Start - segment.Start)
-                            .ToSamples(segment.SampleRate, MidpointRounding.ToZero);
-                        double step = (double)segment.SampleRate / context.SampleRate;
-                        for (int i = 0; i < target.Length; i++)
-                        {
-                            long sample = firstSample + (long)(i * step);
-                            if ((ulong)sample < (ulong)tapped.Length)
-                            {
-                                target[i] = Math.Max(target[i], tapped[(int)sample]);
-                            }
-                        }
+                        AudioMath.MaxPeaksByTime(
+                            segment.Buffer.GetChannelData(0)[..segment.Count], segment.Start, segment.SampleRate,
+                            peaks.GetChannelData(0), context.TimeRange.Start, context.SampleRate);
                     }
                 }
             }

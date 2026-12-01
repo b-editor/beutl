@@ -11,7 +11,7 @@ namespace Beutl.NodeGraph;
 
 [Display(Name = nameof(GraphicsStrings.NodeGraphDrawable), ResourceType = typeof(GraphicsStrings))]
 [SuppressResourceClassGeneration]
-public sealed partial class NodeGraphDrawable : Drawable
+public sealed partial class NodeGraphDrawable : Drawable, INodeGraphHost
 {
     public NodeGraphDrawable()
     {
@@ -36,6 +36,9 @@ public sealed partial class NodeGraphDrawable : Drawable
         private GraphModel? _model;
 
         public List<RenderNode> OutputRenderNode { get; private set; } = [];
+
+        // A graph drawable records its output directly in its parent's coordinates.
+        internal override bool RecordsContentInParentSpace => true;
 
         protected override Size MeasureCore(Size availableSize) => availableSize;
 

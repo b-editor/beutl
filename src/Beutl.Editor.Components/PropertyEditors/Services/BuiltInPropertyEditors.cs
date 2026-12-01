@@ -102,7 +102,6 @@ internal static class BuiltInPropertyEditors
 
         Add<Brush?>(registry, p => new BrushEditorViewModel(p), () => new BrushEditor());
         Add<Pen?>(registry, p => new PenEditorViewModel(p), () => new PenEditor());
-        Add<Scene?>(registry, p => new SceneEditorViewModel(p), () => new SceneEditor());
         Add<FilterEffect?>(registry, p => new FilterEffectEditorViewModel(p), () => new FilterEffectEditor());
         Add<Geometry?>(registry, p => new GeometryEditorViewModel(p), () => new GeometryEditor());
         Add<AudioEffect?>(registry, p => new AudioEffectEditorViewModel(p), () => new AudioEffectEditor());

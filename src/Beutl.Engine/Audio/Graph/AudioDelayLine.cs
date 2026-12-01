@@ -10,21 +10,30 @@ internal sealed class AudioDelayLine(int sampleRate, int channelCount, int delay
     public int DelaySamples { get; } = delaySamples;
     public int PendingSamples { get; private set; }
 
-    public void MixChannel(int channel, ReadOnlySpan<float> input, Span<float> output, float gain)
-    {
-        Span<float> history = _history.AsSpan(channel * DelaySamples, DelaySamples);
-        int position = _position;
-        for (int i = 0; i < output.Length; i++)
-        {
-            output[i] += history[position] * gain;
-            history[position] = i < input.Length ? input[i] : 0f;
-            if (++position == history.Length)
-                position = 0;
-        }
-    }
+    // latency plus what the line holds back: all of it after a node with latency of its own, else what is not out yet.
+    public int AddHeldSamples(int latency, int sampleRate)
+        => AudioLatency.SaturatingAdd(latency,
+            AudioLatency.ScaleSampleCount(latency > 0 ? DelaySamples : PendingSamples, SampleRate, sampleRate));
 
-    public void Advance(int sampleCount, int trailingSilence)
+    // Mixes the first inputSamples of input, or silence, into output through the line, then moves the line on.
+    public void MixInto(AudioBuffer? input, int inputSamples, AudioBuffer output, float gain, int trailingSilence)
     {
+        for (int channel = 0; channel < output.ChannelCount; channel++)
+        {
+            ReadOnlySpan<float> source = input == null ? default : input.GetChannelData(channel)[..inputSamples];
+            Span<float> destination = output.GetChannelData(channel);
+            Span<float> history = _history.AsSpan(channel * DelaySamples, DelaySamples);
+            int position = _position;
+            for (int i = 0; i < destination.Length; i++)
+            {
+                destination[i] += history[position] * gain;
+                history[position] = i < source.Length ? source[i] : 0f;
+                if (++position == history.Length)
+                    position = 0;
+            }
+        }
+
+        int sampleCount = output.SampleCount;
         _position = (int)(((long)_position + sampleCount) % DelaySamples);
         PendingSamples = trailingSilence < sampleCount
             ? Math.Max(0, DelaySamples - trailingSilence)
