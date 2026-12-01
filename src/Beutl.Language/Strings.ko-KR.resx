@@ -3841,6 +3841,12 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="VersionChange_ElementRemoved" xml:space="preserve">
     <value>요소 삭제됨</value>
   </data>
+  <data name="VersionChange_SceneAdded" xml:space="preserve">
+    <value>장면 추가됨</value>
+  </data>
+  <data name="VersionChange_SceneRemoved" xml:space="preserve">
+    <value>장면 삭제됨</value>
+  </data>
   <data name="VersionChange_Moved" xml:space="preserve">
     <value>이동됨</value>
   </data>

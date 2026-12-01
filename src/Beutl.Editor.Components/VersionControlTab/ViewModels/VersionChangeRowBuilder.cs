@@ -201,8 +201,8 @@ internal static class VersionChangeRowBuilder
     private static Icon GetIcon(ProjectChange item)
         => item.Kind switch
         {
-            ProjectChangeKind.ElementAdded or ProjectChangeKind.ObjectAdded => Icon.Add,
-            ProjectChangeKind.ElementRemoved or ProjectChangeKind.ObjectRemoved => Icon.Delete,
+            ProjectChangeKind.ElementAdded or ProjectChangeKind.ObjectAdded or ProjectChangeKind.SceneAdded => Icon.Add,
+            ProjectChangeKind.ElementRemoved or ProjectChangeKind.ObjectRemoved or ProjectChangeKind.SceneRemoved => Icon.Delete,
             ProjectChangeKind.Moved when item.PropertyName == nameof(Element.ZIndex) => Icon.ArrowSort,
             ProjectChangeKind.Moved => Icon.ArrowMove,
             ProjectChangeKind.Trimmed => Icon.ArrowAutofitWidth,
