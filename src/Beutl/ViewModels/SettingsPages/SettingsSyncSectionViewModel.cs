@@ -62,7 +62,6 @@ internal sealed class SettingsSyncSectionViewModel : IDisposable
         CanTurnOff = State
             .Select(state => state is SettingsSyncSectionState.On or SettingsSyncSectionState.Stopped)
             .ToReadOnlyReactivePropertySlim();
-        IsSignedOut = State.Select(state => state == SettingsSyncSectionState.SignedOut).ToReadOnlyReactivePropertySlim();
 
         if (service is null)
         {
@@ -90,8 +89,9 @@ internal sealed class SettingsSyncSectionViewModel : IDisposable
 
     public ReadOnlyReactivePropertySlim<bool> CanTurnOff { get; }
 
-    // The sign-in screen then shows the status line: sync needs a sign-in, or is paused until one.
-    public ReadOnlyReactivePropertySlim<bool> IsSignedOut { get; }
+    // Sync is on and waits for its account to sign in again. The sign-in screen then shows the status line; with sync
+    // off it says nothing about sync.
+    public ReactivePropertySlim<bool> IsWaitingForSignIn { get; } = new();
 
     // One line: what sync is, when it last ran, or why it is not running.
     public ReactivePropertySlim<string> StatusText { get; } = new("");
@@ -216,7 +216,7 @@ internal sealed class SettingsSyncSectionViewModel : IDisposable
         IsOn.Dispose();
         CanTurnOn.Dispose();
         CanTurnOff.Dispose();
-        IsSignedOut.Dispose();
+        IsWaitingForSignIn.Dispose();
     }
 
     internal static string CategoryName(string document)
@@ -368,6 +368,8 @@ internal sealed class SettingsSyncSectionViewModel : IDisposable
 
         _status = status;
         State.Value = state;
+        IsWaitingForSignIn.Value = state == SettingsSyncSectionState.SignedOut
+                                   && status.Kind is not (SettingsSyncStatusKind.Off or SettingsSyncStatusKind.Stopped);
         foreach (SettingsSyncCategoryViewModel category in Categories)
         {
             category.IsOn.Value = state == SettingsSyncSectionState.On
@@ -387,10 +389,7 @@ internal sealed class SettingsSyncSectionViewModel : IDisposable
         {
             SettingsSyncSectionState.Unavailable => (SettingsStrings.SettingsSync_Unavailable, false),
             SettingsSyncSectionState.SignedOut => (
-                _status.Kind == SettingsSyncStatusKind.Off
-                    ? SettingsStrings.SettingsSync_SignInRequired
-                    : SettingsStrings.SettingsSync_Status_SignedOut,
-                false),
+                IsWaitingForSignIn.Value ? SettingsStrings.SettingsSync_Status_SignedOut : "", false),
             _ when _actionError is { } error => (error, true),
             _ => Describe(_status),
         };
