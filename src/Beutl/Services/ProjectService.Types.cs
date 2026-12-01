@@ -38,12 +38,8 @@ public partial class ProjectService
         Discarded,
     }
 
-    // Published once a transition has changed a session. ActiveProject is the project the editor shows afterwards.
-    internal sealed record ProjectTransitionCommit(
-        ProjectSessionChange Change,
-        ProjectSession Session,
-        bool ActiveSessionChanged,
-        Project? ActiveProject)
+    // Published once a transition has changed a session.
+    internal sealed record ProjectTransitionCommit(ProjectSessionChange Change, ProjectSession Session)
     {
         internal Project Project => Session.Project;
     }
@@ -64,7 +60,7 @@ public partial class ProjectService
 
         internal ProjectCloseIntent CloseIntent { get; } = closeIntent;
 
-        // Set for a close no user asked for, such as an idle unload (#4845). It never asks the user anything: where
+        // Set for a close no user asked for, such as an idle unload. It never asks the user anything: where
         // a close would prompt, it is aborted instead. Called with what failed, it answers whether to show that.
         internal Func<string, bool>? ReportAutomaticCloseFailure { get; init; }
 
@@ -140,7 +136,7 @@ public partial class ProjectService
 
     // One request to open a project file. A newer request for the same file supersedes it; a newer request for
     // another file only takes the activation from it, so both projects end up loaded.
-    internal sealed class ProjectOpenAttempt(string? file = null, long sequence = 0)
+    internal sealed class ProjectOpenAttempt(string file, long sequence)
     {
         private readonly CancellationTokenSource _cancellation = new();
         private readonly object _gate = new();
@@ -152,13 +148,12 @@ public partial class ProjectService
 
         internal bool IsCancellationRequested => _cancellation.IsCancellationRequested;
 
-        internal string? File { get; } = file;
+        internal string File { get; } = file;
 
         // Orders the attempts of one ProjectService: a larger number was requested later.
         internal long Sequence { get; } = sequence;
 
-        internal bool IsFor(string file)
-            => File is { } own && FilePathComparison.AreSameCanonicalPath(own, file);
+        internal bool IsFor(string file) => FilePathComparison.AreSameCanonicalPath(File, file);
 
         internal bool TryBeginApply()
         {

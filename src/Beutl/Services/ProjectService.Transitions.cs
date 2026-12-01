@@ -282,11 +282,11 @@ public partial class ProjectService
         }
     }
 
-    private void CancelOpenAttempt(ProjectOpenAttempt? attempt)
+    private void CancelOpenAttempt(ProjectOpenAttempt attempt)
     {
         try
         {
-            attempt?.CancelIfPending();
+            attempt.CancelIfPending();
         }
         catch (Exception ex)
         {
