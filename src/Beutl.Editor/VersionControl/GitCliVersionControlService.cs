@@ -7,7 +7,8 @@ using Microsoft.Extensions.Logging;
 namespace Beutl.Editor.VersionControl;
 
 internal sealed partial class GitCliVersionControlService :
-    IProjectVersionControlBackend
+    IProjectVersionControlBackend,
+    IProjectRevisionReader
 {
     // Offers Beutl's own LFS upload agent to its pushes; see HostedGitLfsTransferAgent.
     private static readonly IReadOnlyList<string> s_lfsUploadAgentOverrides =

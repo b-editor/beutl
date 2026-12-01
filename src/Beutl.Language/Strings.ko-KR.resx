@@ -3763,6 +3763,84 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="VersionControl_RemoteCredentialsSaveFailed" xml:space="preserve">
     <value>입력한 자격 증명을 저장하지 못했습니다. 정상 작동하는 Git 자격 증명 도우미를 설정한 후 다시 시도하세요.</value>
   </data>
+  <data name="VersionChange_ElementAdded" xml:space="preserve">
+    <value>요소 추가됨</value>
+  </data>
+  <data name="VersionChange_ElementRemoved" xml:space="preserve">
+    <value>요소 삭제됨</value>
+  </data>
+  <data name="VersionChange_Moved" xml:space="preserve">
+    <value>이동됨</value>
+  </data>
+  <data name="VersionChange_MovedToLayer" xml:space="preserve">
+    <value>다른 레이어로 이동됨</value>
+  </data>
+  <data name="VersionChange_TrimmedStart" xml:space="preserve">
+    <value>시작 부분 트리밍됨</value>
+  </data>
+  <data name="VersionChange_TrimmedEnd" xml:space="preserve">
+    <value>끝 부분 트리밍됨</value>
+  </data>
+  <data name="VersionChange_ChangedFormat" xml:space="preserve">
+    <value>{0} 변경됨</value>
+  </data>
+  <data name="VersionChange_AddedFormat" xml:space="preserve">
+    <value>{0} 추가됨</value>
+  </data>
+  <data name="VersionChange_RemovedFormat" xml:space="preserve">
+    <value>{0} 삭제됨</value>
+  </data>
+  <data name="VersionChange_ReorderedFormat" xml:space="preserve">
+    <value>{0} 순서 변경됨</value>
+  </data>
+  <data name="VersionChange_ReplacedFormat" xml:space="preserve">
+    <value>{0} 교체됨</value>
+  </data>
+  <data name="VersionChange_AnimationAddedFormat" xml:space="preserve">
+    <value>{0}에 애니메이션 추가됨</value>
+  </data>
+  <data name="VersionChange_AnimationRemovedFormat" xml:space="preserve">
+    <value>{0}의 애니메이션 삭제됨</value>
+  </data>
+  <data name="VersionChange_KeyFrameAdded" xml:space="preserve">
+    <value>키프레임 추가됨</value>
+  </data>
+  <data name="VersionChange_KeyFrameRemoved" xml:space="preserve">
+    <value>키프레임 삭제됨</value>
+  </data>
+  <data name="VersionChange_KeyFrameMoved" xml:space="preserve">
+    <value>키프레임 이동됨</value>
+  </data>
+  <data name="VersionChange_KeyFrameValueChanged" xml:space="preserve">
+    <value>키프레임 값 변경됨</value>
+  </data>
+  <data name="VersionChange_EasingChanged" xml:space="preserve">
+    <value>이징 변경됨</value>
+  </data>
+  <data name="VersionChange_ExpressionSet" xml:space="preserve">
+    <value>식 설정됨</value>
+  </data>
+  <data name="VersionChange_ExpressionChanged" xml:space="preserve">
+    <value>식 변경됨</value>
+  </data>
+  <data name="VersionChange_ExpressionRemoved" xml:space="preserve">
+    <value>식 삭제됨</value>
+  </data>
+  <data name="VersionChange_None" xml:space="preserve">
+    <value>없음</value>
+  </data>
+  <data name="VersionChange_On" xml:space="preserve">
+    <value>켜짐</value>
+  </data>
+  <data name="VersionChange_Off" xml:space="preserve">
+    <value>꺼짐</value>
+  </data>
+  <data name="VersionChange_Custom" xml:space="preserve">
+    <value>사용자 지정</value>
+  </data>
+  <data name="VersionChange_Element" xml:space="preserve">
+    <value>요소</value>
+  </data>
   <data name="TabSwitcher_Title" xml:space="preserve">
     <value>탭 전환</value>
   </data>
