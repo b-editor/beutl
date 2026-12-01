@@ -130,8 +130,6 @@ internal sealed class HostedGitRemoteUrl
             && string.Equals(id.ToString("D"), repository.Id, StringComparison.Ordinal);
     }
 
-    public Uri GetRepositoryUri(string? refName = null) => WithRef(_dashboard, refName);
-
-    private static Uri WithRef(string url, string? refName)
-        => new(string.IsNullOrEmpty(refName) ? url : $"{url}?ref={Uri.EscapeDataString(refName)}");
+    public Uri GetRepositoryUri(string? refName)
+        => new(string.IsNullOrEmpty(refName) ? _dashboard : $"{_dashboard}?ref={Uri.EscapeDataString(refName)}");
 }

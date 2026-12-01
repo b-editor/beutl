@@ -14,7 +14,6 @@ internal partial class VersionControlTabViewModel
 {
     private string? _currentOrigin;
     private string? _currentBranch;
-    private HostedGitRemoteUrl? _hostedRemote;
 
     internal Dictionary<(string Owner, string Name), Guid> RepositoryCreationIds { get; } = [];
     internal Func<ConnectRemoteContext, Func<GitRemoteUrl, CancellationToken, Task>, CancellationToken, Task<bool>>?
@@ -241,17 +240,14 @@ internal partial class VersionControlTabViewModel
         HasRemote.Value = origin is not null;
         RemoteUrl.Value = GetRemoteUrlForPresentation(origin);
         BeutlApiApplication? api = origin is null ? null : _editorContext.GetService<BeutlApiApplication>();
-        _hostedLookup.Update(origin, api, _serviceBindingCancellation?.Token ?? CancellationToken.None, _postToUi, hosted =>
-        {
-            _hostedRemote = hosted;
-            HostedRepositoryId.Value = hosted?.RepositoryId;
-        });
+        _hostedLookup.Update(origin, api, _serviceBindingCancellation?.Token ?? CancellationToken.None, _postToUi,
+            hosted => HostedRepositoryId.Value = hosted?.RepositoryId);
     }
 
     internal async Task OpenOnWebAsync(string? commit = null)
     {
-        if (_hostedRemote is { } remote)
-            await LaunchUriAsync(remote.GetRepositoryUri(commit ?? _currentBranch));
+        if (_hostedLookup.GetWebUri(commit ?? _currentBranch) is { } uri)
+            await LaunchUriAsync(uri);
     }
 
     private async Task ReconnectHostedRemoteAsync(IProjectVersionControlService expectedService, string id, AuthenticatedUser owner)

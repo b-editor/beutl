@@ -126,44 +126,53 @@ public abstract class VectorEditorBase : PropertyEditor
 
         _backgroundBorder = e.NameScope.Find<Border>("PART_BackgroundBorder");
 
-        var hoverHandlers = new ComponentHoverHandlers(OnInnerTextBoxFocusChanged, OnInnerTextBoxFocusChanged, IsPointerOverChanged);
         foreach (TextBox? textBox in _textBoxes)
-            hoverHandlers.SubscribeTextBox(textBox, _disposables);
+        {
+            if (textBox == null) continue;
+            textBox.AddDisposableHandler(GotFocusEvent, OnInnerTextBoxFocusChanged).DisposeWith(_disposables);
+            textBox.AddDisposableHandler(LostFocusEvent, OnInnerTextBoxFocusChanged).DisposeWith(_disposables);
+            textBox.GetObservable(IsPointerOverProperty).Subscribe(IsPointerOverChanged).DisposeWith(_disposables);
+        }
 
         foreach (TextBlock? header in _componentHeaders)
-            hoverHandlers.SubscribePointerOver(header, _disposables);
+            header?.GetObservable(IsPointerOverProperty).Subscribe(IsPointerOverChanged).DisposeWith(_disposables);
 
-        hoverHandlers.SubscribePointerOver(_backgroundBorder, _disposables);
+        _backgroundBorder?.GetObservable(IsPointerOverProperty).Subscribe(IsPointerOverChanged).DisposeWith(_disposables);
 
         if (Values is not { } values) return;
 
         values.FormatTexts();
 
-        var valueHandlers = new ComponentValueHandlers(
-            OnInnerTextBoxGotFocus, OnInnerTextBoxLostFocus, OnInnerTextBoxTextChanged, OnInnerTextBoxPointerWheelChanged);
         foreach (TextBox? textBox in _textBoxes)
         {
             if (textBox == null) continue;
-            valueHandlers.Subscribe(textBox, _disposables);
+            textBox.AddDisposableHandler(GotFocusEvent, OnInnerTextBoxGotFocus).DisposeWith(_disposables);
+            textBox.AddDisposableHandler(LostFocusEvent, OnInnerTextBoxLostFocus).DisposeWith(_disposables);
+            textBox.GetPropertyChangedObservable(TextBox.TextProperty)
+                .Subscribe(change =>
+                {
+                    if (change is AvaloniaPropertyChangedEventArgs<string> args && args.Sender is TextBox sender)
+                        OnInnerTextBoxTextChanged(sender, args.NewValue.GetValueOrDefault(), args.OldValue.GetValueOrDefault());
+                })
+                .DisposeWith(_disposables);
+            textBox.AddDisposableHandler(PointerWheelChangedEvent, OnInnerTextBoxPointerWheelChanged, RoutingStrategies.Tunnel)
+                .DisposeWith(_disposables);
             textBox.AddDisposableHandler(TextInputEvent, OnInnerTextBoxTextInput, RoutingStrategies.Tunnel)
                 .DisposeWith(_disposables);
             textBox.AddDisposableHandler(TextBox.PastingFromClipboardEvent, OnInnerTextBoxPasting)
                 .DisposeWith(_disposables);
         }
 
-        if (values.CanScrub)
-        {
-            var headerHandlers = new ScrubHeaderHandlers(
-                OnHeaderPointerPressed, OnHeaderPointerReleased, OnHeaderPointerMoved, OnHeaderPointerCaptureLost,
-                _componentHeaders.Length > 0 ? RoutingStrategies.Tunnel : RoutingStrategies.Direct | RoutingStrategies.Bubble);
-            foreach (TextBlock? header in _componentHeaders)
-                headerHandlers.Subscribe(header, _disposables);
+        var headerHandlers = new ScrubHeaderHandlers(
+            OnHeaderPointerPressed, OnHeaderPointerReleased, OnHeaderPointerMoved, OnHeaderPointerCaptureLost,
+            _componentHeaders.Length > 0 ? RoutingStrategies.Tunnel : RoutingStrategies.Direct | RoutingStrategies.Bubble);
+        foreach (TextBlock? header in _componentHeaders)
+            headerHandlers.Subscribe(header, _disposables);
 
-            headerHandlers.Subscribe(e.NameScope.Find<TextBlock>("PART_HeaderTextBlock"), _disposables);
+        headerHandlers.Subscribe(e.NameScope.Find<TextBlock>("PART_HeaderTextBlock"), _disposables);
 
-            if (EditorStyle == PropertyEditorStyle.Normal)
-                SubscribeBoxes();
-        }
+        if (EditorStyle == PropertyEditorStyle.Normal)
+            SubscribeBoxes();
 
         UpdateErrors();
     }
@@ -184,8 +193,7 @@ public abstract class VectorEditorBase : PropertyEditor
 
     // bind binds the boxes; show puts a preview's result in them and, after a confirmation, the value the context kept.
     private protected void ConnectComponents<TEdit>(
-        IValueEditorContext<TEdit> context, Action<CompositeDisposable> bind, Action<TEdit> show,
-        bool reportsMismatch = true)
+        IValueEditorContext<TEdit> context, Action<CompositeDisposable> bind, Action<TEdit> show)
     {
         CompositeDisposable connection = StartConnection();
         TEdit shown = default!;
@@ -193,7 +201,7 @@ public abstract class VectorEditorBase : PropertyEditor
         bind(connection);
         this.AddDisposableHandler(ValueChangedEvent, (s, e) =>
             {
-                if ((reportsMismatch ? e.Expect<TEdit>(s) : e as PropertyEditorValueChangedEventArgs<TEdit>) is { } args)
+                if (e.Expect<TEdit>(s) is { } args)
                 {
                     if (_valueChange is { } change && ReferenceEquals(change.Args, e))
                     {

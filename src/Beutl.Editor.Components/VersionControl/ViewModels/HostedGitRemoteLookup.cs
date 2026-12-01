@@ -8,7 +8,20 @@ internal sealed class HostedGitRemoteLookup
 {
     private Request? _request;
 
-    public void Reset() => _request = null;
+    // What the last lookup found, until the next one or Reset.
+    public HostedGitRemoteUrl? Current { get; private set; }
+
+    public void Reset()
+    {
+        _request = null;
+        Current = null;
+    }
+
+    // The page of the repository at reference, a branch or a commit; null while no hosted remote is known.
+    public Uri? GetWebUri(string? reference) => Current?.GetRepositoryUri(reference);
+
+    // The branch whose page the editor opens: none while the head is detached.
+    public static string? WebRefOf(WorkspaceStatus status) => status.IsDetachedHead ? null : status.Branch;
 
     public void Update(string? origin, BeutlApiApplication? api, CancellationToken lifetime,
         Action<Action> postToUi, Action<HostedGitRemoteUrl?> apply)
@@ -19,7 +32,7 @@ internal sealed class HostedGitRemoteLookup
 
         _request = request;
         HostedGitRemoteUrl.TryParse(origin, out HostedGitRemoteUrl? localMatch);
-        apply(localMatch);
+        Publish(localMatch, apply);
         if (localMatch is null && origin is not null && api is not null && request.Owner is not null
             && !lifetime.IsCancellationRequested)
         {
@@ -45,7 +58,7 @@ internal sealed class HostedGitRemoteLookup
                     if (retry)
                         _request = null;
                     else
-                        apply(remote);
+                        Publish(remote, apply);
                 }
             });
         }
@@ -55,6 +68,12 @@ internal sealed class HostedGitRemoteLookup
         catch (ObjectDisposedException) when (request.Lifetime.IsCancellationRequested)
         {
         }
+    }
+
+    private void Publish(HostedGitRemoteUrl? remote, Action<HostedGitRemoteUrl?> apply)
+    {
+        Current = remote;
+        apply(remote);
     }
 
     private sealed record Request(string? Origin, AuthenticatedUser? Owner, CancellationToken Lifetime);
