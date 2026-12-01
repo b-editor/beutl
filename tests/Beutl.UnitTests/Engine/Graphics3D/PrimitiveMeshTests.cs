@@ -43,6 +43,9 @@ public class PrimitiveMeshTests
         ["Capsule, as tall as it is wide"] = () => Capsule(50, 100, 16, 4),
         ["Capsule, as tall as it is wide, least detail"] = () => Capsule(50, 100, 3, 1),
         ["Capsule, shorter than it is wide"] = () => Capsule(50, 60, 16, 4),
+        ["Sphere"] = () => Sphere(100, 32, 16),
+        ["Sphere, least detail"] = () => Sphere(100, 3, 2),
+        ["Sphere, odd segments"] = () => Sphere(60, 7, 5),
     };
 
     private static IEnumerable<string> AllMeshes() => s_meshes.Keys;
@@ -77,6 +80,12 @@ public class PrimitiveMeshTests
         yield return Landmark(
             "Capsule, right bottom of the straight part", "Capsule", new(50, 50, 0), Vector3.UnitX,
             new(0.75f, ((MathF.PI * 25) + 100) / capsuleLength));
+        yield return Landmark("Sphere, front", "Sphere", new(0, 0, -100), -Vector3.UnitZ, new(0.5f, 0.5f));
+        yield return Landmark("Sphere, right", "Sphere", new(100, 0, 0), Vector3.UnitX, new(0.75f, 0.5f));
+        // On the equator V reads 0.5 either way up, so this one sits a quarter of the way down from the top pole.
+        yield return Landmark(
+            "Sphere, upper front", "Sphere", new(0, -50 * MathF.Sqrt(2), -50 * MathF.Sqrt(2)),
+            Vector3.Normalize(new Vector3(0, -1, -1)), new(0.5f, 0.25f));
     }
 
     [TestCaseSource(nameof(AllMeshes))]
@@ -283,6 +292,12 @@ public class PrimitiveMeshTests
     }
 
     [Test]
+    public void Sphere_IsAsWideAsItsDiameter_CenteredOnTheOrigin()
+    {
+        AssertBounds(Sphere(100, 32, 16), new Vector3(100, 100, 100));
+    }
+
+    [Test]
     public void ARadiusChange_ReachesTheMesh()
     {
         using (Assert.EnterMultipleScope())
@@ -309,6 +324,7 @@ public class PrimitiveMeshTests
             // Halfway up, the cone is half as wide as its base.
             Assert.That(HitDistance(new Cone3D(), Vector3.Zero), Is.EqualTo(Camera3D.DefaultDistance - 50).Within(0.01f), "cone");
             Assert.That(HitDistance(new Torus3D(), ringTop), Is.EqualTo(Vector3.Distance(s_camera, ringTop)).Within(0.01f), "torus");
+            Assert.That(HitDistance(new Sphere3D(), Vector3.Zero), Is.EqualTo(Camera3D.DefaultDistance - 100).Within(0.01f), "sphere");
         }
     }
 
@@ -339,6 +355,12 @@ public class PrimitiveMeshTests
     private static GeneratedMesh Capsule(float radius, float height, int segments, int rings)
     {
         CapsuleMesh.GenerateCapsule(radius, height, segments, rings, out Vertex3D[] vertices, out uint[] indices);
+        return new GeneratedMesh(vertices, indices, IsClosed: true);
+    }
+
+    private static GeneratedMesh Sphere(float radius, int segments, int rings)
+    {
+        SphereMesh.GenerateSphere(radius, segments, rings, out Vertex3D[] vertices, out uint[] indices);
         return new GeneratedMesh(vertices, indices, IsClosed: true);
     }
 
