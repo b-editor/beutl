@@ -77,7 +77,7 @@ public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMap
         return Source.Value != null;
     }
 
-    public bool TryGetOriginalDuration(out MediaTime timeSpan, DecoderRegistry? decoders = null)
+    public bool TryGetOriginalDuration(out MediaTime timeSpan, DecoderRegistry decoders)
     {
         using var resource = ToResource(new CompositionContext(MediaTime.Zero) { Decoders = decoders });
         var ts = CalculateOriginalTime((Resource)resource);
@@ -101,7 +101,7 @@ public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMap
 
     private bool SwitchesFiles => AnimationSampler.IsAnimated(Source);
 
-    MediaTime? ITimeMappedSource.GetSourceDuration(DecoderRegistry? decoders)
+    MediaTime? ITimeMappedSource.GetSourceDuration(DecoderRegistry decoders)
     {
         using var resource = Source.Value?.ToResource(
             new CompositionContext(MediaTime.Zero) { Decoders = decoders }, GetDeinterlaceOptions());

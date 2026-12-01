@@ -41,8 +41,13 @@ internal partial class VersionControlTabViewModel
     public async Task SelectCommitAsync(VersionControlCommitViewModel? commit)
     {
         SelectedCommit.Value = commit;
-        if (commit is null)
+        if (commit is not null)
         {
+            SelectedWorkingChangesRow.Value = null;
+        }
+        else if (SelectedWorkingChangesRow.Value is null)
+        {
+            // A version deselected for the changes since the last one keeps their list open.
             _showingDetail.Value = false;
         }
 
@@ -297,7 +302,7 @@ internal partial class VersionControlTabViewModel
                     await SelectCommitAsync(restoredCommit);
                 }
             }
-            else
+            else if (SelectedWorkingChangesRow.Value is null)
             {
                 _showingDetail.Value = false;
             }

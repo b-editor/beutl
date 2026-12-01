@@ -12,6 +12,7 @@ namespace Beutl.Editor.Components.OutputTab;
 
 public sealed class OutputProfileItem : IDisposable, IOutputExecutionController
 {
+    private const string CheckedKey = "Checked";
     private readonly ILogger<OutputProfileItem> _logger = Log.CreateLogger<OutputProfileItem>();
     private readonly IOutputRunHost _runHost;
     private readonly object _outputOperationSync = new();
@@ -36,6 +37,9 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController
     public IEditorContext EditorContext { get; }
 
     public IReadOnlyReactiveProperty<bool> IsRunning => _isRunning;
+
+    // Whether Export Checked Profiles exports this profile. It is saved with the profile.
+    internal ReactivePropertySlim<bool> IsChecked { get; } = new();
 
     public bool TryStart([NotNullWhen(true)] out Task? execution)
     {
@@ -386,12 +390,19 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController
     {
         var ctxJson = new JsonObject();
         item.Context.WriteToJson(ctxJson);
-        return new JsonObject
+        var json = new JsonObject
         {
             ["Extension"] = TypeFormat.ToString(item.Context.Extension.GetType()),
-            ["ObjectId"] = item.Context.Object.Id.Value,
-            [nameof(Context)] = ctxJson
+            ["ObjectId"] = item.Context.Object.Id.Value
         };
+        // Written only when set, so an unchecked profile is saved as older versions save it.
+        if (item.IsChecked.Value)
+        {
+            json[CheckedKey] = true;
+        }
+
+        json[nameof(Context)] = ctxJson;
+        return json;
     }
 
     internal static OutputProfileItem? FromJson(IEditorContext editorContext, JsonNode json, ILogger logger,
@@ -427,7 +438,12 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController
                 context.ReadFromJson(contextJson.AsObject());
                 logger.LogInformation("OutputProfileItem created from JSON. ObjectId: {ObjectId}, Context: {Context}",
                     context.Object.Id.Value, context);
-                return new OutputProfileItem(context, editorContext, runHost);
+                var item = new OutputProfileItem(context, editorContext, runHost);
+                item.IsChecked.Value = obj.TryGetPropertyValue(CheckedKey, out JsonNode? checkedNode)
+                                       && checkedNode is JsonValue checkedValue
+                                       && checkedValue.TryGetValue(out bool isChecked)
+                                       && isChecked;
+                return item;
             }
             else
             {

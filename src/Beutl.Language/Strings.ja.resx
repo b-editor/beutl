@@ -360,6 +360,33 @@
   <data name="Output_ProfileRunning" xml:space="preserve">
     <value>この出力プロファイルは実行中です。完了を待つかキャンセルしてから削除してください。</value>
   </data>
+  <data name="Output_ExportCheckedCompleted" xml:space="preserve">
+    <value>チェックした {1} 個のプロファイルのうち {0} 個を書き出しました。</value>
+  </data>
+  <data name="Output_ExportCheckedFailed" xml:space="preserve">
+    <value>チェックした {1} 個のプロファイルのうち {0} 個を書き出しました。{2} 個は失敗しました。</value>
+  </data>
+  <data name="Output_ExportCheckedStopped" xml:space="preserve">
+    <value>チェックした {1} 個のプロファイルのうち {0} 個を書き出して停止しました。</value>
+  </data>
+  <data name="Output_DestinationMissing" xml:space="preserve">
+    <value>「{0}」の保存先ファイルを選択してください。</value>
+  </data>
+  <data name="Output_EncoderMissing" xml:space="preserve">
+    <value>「{0}」のエンコーダーを選択してください。</value>
+  </data>
+  <data name="Output_ExportCheckedProfilesTip" xml:space="preserve">
+    <value>チェックしたプロファイルを書き出す ({0})</value>
+  </data>
+  <data name="Output_StopExporting" xml:space="preserve">
+    <value>書き出しを停止</value>
+  </data>
+  <data name="Output_StopAfterCurrentProfile" xml:space="preserve">
+    <value>現在のプロファイルの後で停止</value>
+  </data>
+  <data name="Output_ExportingProfile" xml:space="preserve">
+    <value>{1} 個中 {0} 個目を書き出し中: {2}</value>
+  </data>
   <data name="History" xml:space="preserve">
     <value>履歴</value>
   </data>
@@ -3182,6 +3209,78 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   </data>
   <data name="VersionChange_MarkerTargetChanged" xml:space="preserve">
     <value>マーカーの対象を変更</value>
+  </data>
+  <data name="VersionChange_SinceLastVersion" xml:space="preserve">
+    <value>前回のバージョンからの変更</value>
+  </data>
+  <data name="VersionChange_Working" xml:space="preserve">
+    <value>作業中</value>
+  </data>
+  <data name="VersionChange_WorkingTree" xml:space="preserve">
+    <value>作業ツリー</value>
+  </data>
+  <data name="VersionChange_SceneSection" xml:space="preserve">
+    <value>シーン</value>
+  </data>
+  <data name="VersionChange_ElementsFormat" xml:space="preserve">
+    <value>要素 {0}</value>
+  </data>
+  <data name="VersionChange_MarkersFormat" xml:space="preserve">
+    <value>マーカー {0}</value>
+  </data>
+  <data name="VersionChange_SceneSettingsFormat" xml:space="preserve">
+    <value>シーン設定 {0}</value>
+  </data>
+  <data name="VersionChange_FilesFormat" xml:space="preserve">
+    <value>ファイル {0}</value>
+  </data>
+  <data name="VersionChange_OtherFilesFormat" xml:space="preserve">
+    <value>その他のファイル {0}</value>
+  </data>
+  <data name="VersionChange_Added" xml:space="preserve">
+    <value>追加</value>
+  </data>
+  <data name="VersionChange_Removed" xml:space="preserve">
+    <value>削除</value>
+  </data>
+  <data name="VersionChange_Modified" xml:space="preserve">
+    <value>変更</value>
+  </data>
+  <data name="VersionChange_Deleted" xml:space="preserve">
+    <value>削除</value>
+  </data>
+  <data name="VersionChange_TextFile" xml:space="preserve">
+    <value>テキストファイル</value>
+  </data>
+  <data name="VersionChange_BinaryFile" xml:space="preserve">
+    <value>バイナリファイル</value>
+  </data>
+  <data name="VersionChange_ElementSpanFormat" xml:space="preserve">
+    <value>レイヤー {0} · {1}–{2}</value>
+  </data>
+  <data name="VersionChange_ToggleElementChanges" xml:space="preserve">
+    <value>要素の変更の表示を切り替える</value>
+  </data>
+  <data name="VersionChange_OpenInElementProperty" xml:space="preserve">
+    <value>要素プロパティで開く</value>
+  </data>
+  <data name="VersionChange_OpenInGraphEditor" xml:space="preserve">
+    <value>グラフエディタで開く</value>
+  </data>
+  <data name="VersionChange_ShowDiff" xml:space="preserve">
+    <value>差分</value>
+  </data>
+  <data name="VersionChange_HideDiff" xml:space="preserve">
+    <value>差分を隠す</value>
+  </data>
+  <data name="VersionChange_MoreFilesFormat" xml:space="preserve">
+    <value>ほか {0} 件のファイルは表示していません</value>
+  </data>
+  <data name="VersionChange_FileListOnly" xml:space="preserve">
+    <value>変更の内容を読み取れなかったため、変更されたファイルだけを表示しています。</value>
+  </data>
+  <data name="VersionChange_NothingToShow" xml:space="preserve">
+    <value>表示できる変更はありません</value>
   </data>
   <data name="AiPromptRequired" xml:space="preserve">
     <value>プロンプトを入力してください。</value>

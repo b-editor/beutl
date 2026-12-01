@@ -1592,6 +1592,30 @@
   <data name="SphereMesh_Segments" xml:space="preserve">
     <value>세그먼트</value>
   </data>
+  <data name="Cylinder3D" xml:space="preserve">
+    <value>원기둥</value>
+  </data>
+  <data name="CylinderMesh" xml:space="preserve">
+    <value>원기둥 메시</value>
+  </data>
+  <data name="Cone3D" xml:space="preserve">
+    <value>원뿔</value>
+  </data>
+  <data name="ConeMesh" xml:space="preserve">
+    <value>원뿔 메시</value>
+  </data>
+  <data name="Torus3D" xml:space="preserve">
+    <value>토러스</value>
+  </data>
+  <data name="TorusMesh" xml:space="preserve">
+    <value>토러스 메시</value>
+  </data>
+  <data name="Capsule3D" xml:space="preserve">
+    <value>캡슐</value>
+  </data>
+  <data name="CapsuleMesh" xml:space="preserve">
+    <value>캡슐 메시</value>
+  </data>
   <data name="SpotLight3D" xml:space="preserve">
     <value>스포트라이트</value>
   </data>
@@ -1744,6 +1768,21 @@
   </data>
   <data name="Radius" xml:space="preserve">
     <value>반경</value>
+  </data>
+  <data name="Capped" xml:space="preserve">
+    <value>끝 닫기</value>
+  </data>
+  <data name="Rings" xml:space="preserve">
+    <value>링</value>
+  </data>
+  <data name="Segments" xml:space="preserve">
+    <value>세그먼트</value>
+  </data>
+  <data name="TubeRadius" xml:space="preserve">
+    <value>튜브 반경</value>
+  </data>
+  <data name="TubeSegments" xml:space="preserve">
+    <value>튜브 세그먼트</value>
   </data>
   <data name="Rotation" xml:space="preserve">
     <value>회전</value>
@@ -2470,6 +2509,18 @@
   </data>
   <data name="Plane3D_LibraryDescription" xml:space="preserve">
     <value>3D 공간에 평평한 직사각형 표면을 추가합니다 (3D 평면, 평면 기본 도형 / 3D plane, surface primitive).</value>
+  </data>
+  <data name="Cylinder3D_LibraryDescription" xml:space="preserve">
+    <value>반지름과 높이를 조절할 수 있고 끝을 열어 튜브로도 만들 수 있는 원기둥을 추가합니다 (3D 원기둥, 튜브, 원기둥 기본 도형 / 3D cylinder, tube, cylinder primitive).</value>
+  </data>
+  <data name="Cone3D_LibraryDescription" xml:space="preserve">
+    <value>반지름과 높이를 조절할 수 있는 원뿔을 추가합니다 (3D 원뿔, 원뿔 기본 도형 / 3D cone, cone primitive).</value>
+  </data>
+  <data name="Torus3D_LibraryDescription" xml:space="preserve">
+    <value>고리와 튜브의 반지름을 조절할 수 있는, 카메라를 향한 고리 모양의 토러스를 추가합니다 (3D 토러스, 링, 도넛, 토러스 기본 도형 / 3D torus, ring, donut primitive).</value>
+  </data>
+  <data name="Capsule3D_LibraryDescription" xml:space="preserve">
+    <value>반지름과 높이를 조절할 수 있는, 양 끝이 둥근 캡슐을 추가합니다 (3D 캡슐, 알약, 캡슐 기본 도형 / 3D capsule, pill, capsule primitive).</value>
   </data>
   <data name="Model3D_LibraryDescription" xml:space="preserve">
     <value>파일에서 3D 모델을 불러와 장면에 추가합니다 (3D 모델 가져오기, 메시 가져오기 / 3D model import, mesh import).</value>

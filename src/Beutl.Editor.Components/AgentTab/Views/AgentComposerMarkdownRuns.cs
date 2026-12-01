@@ -13,6 +13,11 @@ internal abstract class AgentComposerRun(int length, TextRunProperties propertie
 
     // TextLine places a drawable run by its properties' baseline alignment and throws without them.
     public override TextRunProperties Properties => properties;
+
+    // Whether another run takes the same room and draws the same, so a line laid out with either looks the
+    // same. The composer keeps the lines it shaped before the first place its display changes, with the
+    // runs they were shaped with.
+    public abstract bool SameAs(AgentComposerRun other);
 }
 
 // Hidden syntax. It has no width unless it keeps a gap, such as the padding around inline code.
@@ -26,6 +31,12 @@ internal sealed class AgentComposerHiddenRun(int length, TextRunProperties prope
     public override void Draw(DrawingContext drawingContext, Point origin)
     {
     }
+
+    public override bool SameAs(AgentComposerRun other)
+        => other is AgentComposerHiddenRun
+            && other.Length == Length
+            && ReferenceEquals(other.Properties, Properties)
+            && other.Size == Size;
 }
 
 // A run as tall as a line of the prompt's font, sitting on the same baseline, so it never changes the
@@ -42,6 +53,14 @@ internal abstract class AgentComposerGlyphRun(
 
     public override double Baseline => Typography.Ascent;
 
+    // The same kind of run in the same room and fonts; each kind compares what else it draws.
+    protected bool SameGlyphRun(AgentComposerGlyphRun other)
+        => other.GetType() == GetType()
+            && other.Length == Length
+            && ReferenceEquals(other.Properties, Properties)
+            && ReferenceEquals(other.Typography, Typography)
+            && other.Width.Equals(Width);
+
     // The height of the middle of lowercase letters above the baseline, where bullets and boxes sit.
     protected double MiddleY(Point origin) => origin.Y + Typography.Ascent - Typography.FontSize * 0.32;
 }
@@ -52,18 +71,28 @@ internal sealed class AgentComposerBulletRun(
     int length, TextRunProperties properties, double width, AgentComposerTypography typography, int level, double column)
     : AgentComposerGlyphRun(length, properties, width, typography)
 {
+    private int Level { get; } = level;
+
+    private double Column { get; } = column;
+
     // How far into its list column a bullet's center sits. A task box that takes a bullet's place is
     // centered there too.
     public static double CenterInColumn(double column) => Math.Round(column * 0.42);
+
+    public override bool SameAs(AgentComposerRun other)
+        => other is AgentComposerBulletRun bullet
+            && SameGlyphRun(bullet)
+            && bullet.Level == Level
+            && bullet.Column.Equals(Column);
 
     public override void Draw(DrawingContext drawingContext, Point origin)
     {
         IBrush brush = Typography.Foreground ?? Brushes.Gray;
         double size = Math.Round(Typography.FontSize * 0.36);
-        var center = new Point(origin.X + Width - column + CenterInColumn(column), MiddleY(origin));
+        var center = new Point(origin.X + Width - Column + CenterInColumn(Column), MiddleY(origin));
         var square = new Rect(center.X - size / 2, center.Y - size / 2, size, size);
         var pen = new Pen(brush, 1);
-        switch (level % 4)
+        switch (Level % 4)
         {
             case 0:
                 drawingContext.DrawEllipse(brush, null, center, size / 2, size / 2);
@@ -84,13 +113,26 @@ internal sealed class AgentComposerBulletRun(
 // An ordered list marker and the indentation before it, drawn as the number the renderer shows,
 // right-aligned in the last list column like the renderer's number column.
 internal sealed class AgentComposerNumberRun(
-    int length, TextRunProperties properties, double width, AgentComposerTypography typography, TextLayout number, double gap)
+    int length, TextRunProperties properties, double width, AgentComposerTypography typography, string label, double gap)
     : AgentComposerGlyphRun(length, properties, width, typography)
 {
+    private readonly TextLayout _number = new(
+        label, typography.Typeface, typography.FontSize, typography.Foreground, fontFeatures: typography.FontFeatures);
+
+    private string Label { get; } = label;
+
+    private double Gap { get; } = gap;
+
+    public override bool SameAs(AgentComposerRun other)
+        => other is AgentComposerNumberRun number
+            && SameGlyphRun(number)
+            && string.Equals(number.Label, Label, StringComparison.Ordinal)
+            && number.Gap.Equals(Gap);
+
     public override void Draw(DrawingContext drawingContext, Point origin)
     {
-        double x = origin.X + Width - gap - number.WidthIncludingTrailingWhitespace;
-        number.Draw(drawingContext, new Point(x, origin.Y + Typography.Ascent - number.Baseline));
+        double x = origin.X + Width - Gap - _number.WidthIncludingTrailingWhitespace;
+        _number.Draw(drawingContext, new Point(x, origin.Y + Typography.Ascent - _number.Baseline));
     }
 }
 
@@ -102,13 +144,21 @@ internal sealed class AgentComposerTaskRun(
 {
     public bool IsChecked { get; } = isChecked;
 
+    private double BoxX { get; } = boxX;
+
     public static double BoxSize(AgentComposerTypography typography) => Math.Round(typography.FontSize * 0.86);
+
+    public override bool SameAs(AgentComposerRun other)
+        => other is AgentComposerTaskRun task
+            && SameGlyphRun(task)
+            && task.IsChecked == IsChecked
+            && task.BoxX.Equals(BoxX);
 
     public override void Draw(DrawingContext drawingContext, Point origin)
     {
         double size = BoxSize(Typography);
         double middle = MiddleY(origin);
-        var box = new Rect(Math.Round(origin.X + boxX) + 0.5, Math.Round(middle - size / 2) + 0.5, size - 1, size - 1);
+        var box = new Rect(Math.Round(origin.X + BoxX) + 0.5, Math.Round(middle - size / 2) + 0.5, size - 1, size - 1);
         if (IsChecked)
         {
             drawingContext.DrawRectangle(Typography.TaskCheckedFill, null, box.Inflate(0.5), 3, 3);
@@ -133,13 +183,23 @@ internal sealed class AgentComposerTaskRun(
 
 // The language of a fenced code block, drawn small in the hidden opening fence's line.
 internal sealed class AgentComposerLabelRun(
-    int length, TextRunProperties properties, TextLayout label, AgentComposerTypography typography)
+    int length, TextRunProperties properties, string text, TextLayout label, AgentComposerTypography typography)
     : AgentComposerGlyphRun(length, properties, Math.Ceiling(label.WidthIncludingTrailingWhitespace), typography)
 {
+    private string LabelText { get; } = text;
+
+    private TextLayout Label { get; } = label;
+
+    public override bool SameAs(AgentComposerRun other)
+        => other is AgentComposerLabelRun run
+            && SameGlyphRun(run)
+            && string.Equals(run.LabelText, LabelText, StringComparison.Ordinal)
+            && run.Label.MaxWidth.Equals(Label.MaxWidth);
+
     public override void Draw(DrawingContext drawingContext, Point origin)
     {
         double lineHeight = Typography.Ascent + Typography.Descent;
-        label.Draw(drawingContext, new Point(origin.X, origin.Y + (lineHeight - label.Height) / 2));
+        Label.Draw(drawingContext, new Point(origin.X, origin.Y + (lineHeight - Label.Height) / 2));
     }
 }
 
@@ -156,4 +216,7 @@ internal sealed class AgentComposerTableRun(
     public override double Baseline => Math.Max(0, Table.Size.Height - typography.Descent);
 
     public override void Draw(DrawingContext drawingContext, Point origin) => Table.Draw(drawingContext, origin);
+
+    // A grid depends on every cell's text, so a table is laid out again whenever the display changes.
+    public override bool SameAs(AgentComposerRun other) => false;
 }

@@ -388,7 +388,7 @@ public class SoundPannerEditorTests
     {
         int calls = 0;
         var probe = new Mock<Sound> { CallBase = true };
-        probe.Setup(s => s.GetClipLayout(It.IsAny<AudioChannelLayout>(), It.IsAny<MediaTime>(), It.IsAny<DecoderRegistry?>())).Returns(() =>
+        probe.Setup(s => s.GetClipLayout(It.IsAny<AudioChannelLayout>(), It.IsAny<MediaTime>(), It.IsAny<DecoderRegistry>())).Returns(() =>
         {
             calls++;
             return AudioChannelLayout.Stereo;

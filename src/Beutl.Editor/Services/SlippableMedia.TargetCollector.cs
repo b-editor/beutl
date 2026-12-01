@@ -106,7 +106,7 @@ internal static partial class SlippableMedia
             // All re-enabling states use the same pre-edit media. Keep only its
             // duration in this operation's cache so each reader is opened once
             // and its temporary resource is still disposed immediately.
-            duration = source.GetSourceDuration(_decoders);
+            duration = source.GetSourceDuration(_decoders!);
             _sourceDurations.Add(source, duration);
             return duration;
         }

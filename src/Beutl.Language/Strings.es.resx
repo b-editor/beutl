@@ -2261,6 +2261,33 @@ Ejemplo: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   <data name="Output_ProfileRunning" xml:space="preserve">
     <value>Este perfil de salida sigue en ejecución. Espera a que termine o cancélalo antes de eliminarlo.</value>
   </data>
+  <data name="Output_ExportCheckedCompleted" xml:space="preserve">
+    <value>Se exportaron {0} de {1} perfiles marcados.</value>
+  </data>
+  <data name="Output_ExportCheckedFailed" xml:space="preserve">
+    <value>Se exportaron {0} de {1} perfiles marcados. {2} fallaron.</value>
+  </data>
+  <data name="Output_ExportCheckedStopped" xml:space="preserve">
+    <value>Se detuvo tras exportar {0} de {1} perfiles marcados.</value>
+  </data>
+  <data name="Output_DestinationMissing" xml:space="preserve">
+    <value>Elige un archivo de destino para «{0}».</value>
+  </data>
+  <data name="Output_EncoderMissing" xml:space="preserve">
+    <value>Elige un codificador para «{0}».</value>
+  </data>
+  <data name="Output_ExportCheckedProfilesTip" xml:space="preserve">
+    <value>Exportar perfiles marcados ({0})</value>
+  </data>
+  <data name="Output_StopExporting" xml:space="preserve">
+    <value>Detener exportación</value>
+  </data>
+  <data name="Output_StopAfterCurrentProfile" xml:space="preserve">
+    <value>Detener tras el perfil actual</value>
+  </data>
+  <data name="Output_ExportingProfile" xml:space="preserve">
+    <value>Exportando {0} de {1}: {2}</value>
+  </data>
   <data name="FileBrowser_WorkspaceBusy" xml:space="preserve">
     <value>Los archivos del proyecto están ocupados con otra operación. Espera a que termine e inténtalo de nuevo.</value>
   </data>
@@ -3945,6 +3972,78 @@ cuando el registro del historial está activado.</value>
   </data>
   <data name="VersionChange_MarkerTargetChanged" xml:space="preserve">
     <value>Se cambió el destino de un marcador</value>
+  </data>
+  <data name="VersionChange_SinceLastVersion" xml:space="preserve">
+    <value>Cambios desde la última versión</value>
+  </data>
+  <data name="VersionChange_Working" xml:space="preserve">
+    <value>En curso</value>
+  </data>
+  <data name="VersionChange_WorkingTree" xml:space="preserve">
+    <value>Árbol de trabajo</value>
+  </data>
+  <data name="VersionChange_SceneSection" xml:space="preserve">
+    <value>Escena</value>
+  </data>
+  <data name="VersionChange_ElementsFormat" xml:space="preserve">
+    <value>Elementos {0}</value>
+  </data>
+  <data name="VersionChange_MarkersFormat" xml:space="preserve">
+    <value>Marcadores {0}</value>
+  </data>
+  <data name="VersionChange_SceneSettingsFormat" xml:space="preserve">
+    <value>Ajustes de escena {0}</value>
+  </data>
+  <data name="VersionChange_FilesFormat" xml:space="preserve">
+    <value>Archivos {0}</value>
+  </data>
+  <data name="VersionChange_OtherFilesFormat" xml:space="preserve">
+    <value>Otros archivos {0}</value>
+  </data>
+  <data name="VersionChange_Added" xml:space="preserve">
+    <value>Añadido</value>
+  </data>
+  <data name="VersionChange_Removed" xml:space="preserve">
+    <value>Eliminado</value>
+  </data>
+  <data name="VersionChange_Modified" xml:space="preserve">
+    <value>Modificado</value>
+  </data>
+  <data name="VersionChange_Deleted" xml:space="preserve">
+    <value>Borrado</value>
+  </data>
+  <data name="VersionChange_TextFile" xml:space="preserve">
+    <value>Archivo de texto</value>
+  </data>
+  <data name="VersionChange_BinaryFile" xml:space="preserve">
+    <value>Archivo binario</value>
+  </data>
+  <data name="VersionChange_ElementSpanFormat" xml:space="preserve">
+    <value>Capa {0} · {1}–{2}</value>
+  </data>
+  <data name="VersionChange_ToggleElementChanges" xml:space="preserve">
+    <value>Mostrar u ocultar los cambios del elemento</value>
+  </data>
+  <data name="VersionChange_OpenInElementProperty" xml:space="preserve">
+    <value>Abrir en Propiedad del elemento</value>
+  </data>
+  <data name="VersionChange_OpenInGraphEditor" xml:space="preserve">
+    <value>Abrir en el Editor de gráficos</value>
+  </data>
+  <data name="VersionChange_ShowDiff" xml:space="preserve">
+    <value>Diferencias</value>
+  </data>
+  <data name="VersionChange_HideDiff" xml:space="preserve">
+    <value>Ocultar diferencias</value>
+  </data>
+  <data name="VersionChange_MoreFilesFormat" xml:space="preserve">
+    <value>Otros {0} archivos no se muestran</value>
+  </data>
+  <data name="VersionChange_FileListOnly" xml:space="preserve">
+    <value>No se pudieron leer los cambios, así que solo se muestran los archivos modificados.</value>
+  </data>
+  <data name="VersionChange_NothingToShow" xml:space="preserve">
+    <value>No hay cambios que mostrar</value>
   </data>
   <data name="TabSwitcher_Title" xml:space="preserve">
     <value>Cambiar de pestaña</value>

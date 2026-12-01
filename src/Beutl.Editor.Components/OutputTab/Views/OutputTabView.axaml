@@ -14,10 +14,16 @@
              x:CompileBindings="True"
              x:DataType="viewModels:OutputTabViewModel"
              mc:Ignorable="d">
+    <UserControl.Styles>
+        <Style Selector="TextBlock.secondary">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        </Style>
+    </UserControl.Styles>
     <ScrollViewer>
         <StackPanel>
             <controls:ToolTabBar x:Name="ToolBar">
-                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="2">
+                <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="2">
                     <DropDownButton x:Name="ProfilesButton"
                                     Margin="8,0,0,0"
                                     HorizontalAlignment="Stretch"
@@ -29,8 +35,40 @@
                                    ToolTip.Tip="{Binding SelectedItem.Value.Context.Name.Value}" />
                     </DropDownButton>
 
-                    <Button x:Name="AddProfileButton"
+                    <!--  Export and Stop share one place, so that Stop comes under the pointer that pressed Export. The  -->
+                    <!--  width stays the same for both, whatever the count.  -->
+                    <Button x:Name="ExportCheckedButton"
                             Grid.Column="1"
+                            MinWidth="48"
+                            usage:UsageTracking.Feature="Output.ExportChecked"
+                            AutomationProperties.Name="{Binding ExportCheckedTip.Value}"
+                            Click="OnExportCheckedClick"
+                            IsEnabled="{Binding CanExportChecked.Value}"
+                            IsVisible="{Binding !IsExportingChecked.Value}"
+                            Theme="{StaticResource ToolTabBarIconButtonTheme}"
+                            ToolTip.ShowOnDisabled="True"
+                            ToolTip.Tip="{Binding ExportCheckedTip.Value}">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                            <icons:FluentIcon FontSize="16" Icon="ArrowExport" />
+                            <TextBlock x:Name="CheckedCountText"
+                                       VerticalAlignment="Center"
+                                       Text="{Binding CheckedCount.Value}" />
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="StopExportingButton"
+                            Grid.Column="1"
+                            MinWidth="48"
+                            usage:UsageTracking.Feature="Output.StopExportChecked"
+                            AutomationProperties.Name="{x:Static lang:Strings.Output_StopExporting}"
+                            Click="OnStopExportingClick"
+                            IsVisible="{Binding IsExportingChecked.Value}"
+                            Theme="{StaticResource ToolTabBarIconButtonTheme}"
+                            ToolTip.Tip="{x:Static lang:Strings.Output_StopExporting}">
+                        <icons:FluentIcon FontSize="16" Icon="Stop" />
+                    </Button>
+
+                    <Button x:Name="AddProfileButton"
+                            Grid.Column="2"
                             usage:UsageTracking.Feature="Output.Add"
                             Click="OnAddClick"
                             Theme="{StaticResource ToolTabBarIconButtonTheme}"
@@ -38,7 +76,7 @@
                         <icons:FluentIcon FontSize="16" Icon="Add" />
                     </Button>
                     <Button Name="MoreButton"
-                            Grid.Column="2"
+                            Grid.Column="3"
                             Theme="{StaticResource ToolTabBarIconButtonTheme}">
                         <Button.Flyout>
                             <ui:FAMenuFlyout>
@@ -58,12 +96,38 @@
                                                      CommandParameter="{Binding SelectedItem.Value}"
                                                      IsEnabled="{Binding !!SelectedItem.Value}"
                                                      Text="{x:Static lang:Strings.Convert_to_preset}" />
+                                <ui:FAMenuFlyoutSeparator />
+                                <ui:FAMenuFlyoutItem usage:UsageTracking.Feature="Output.StopExportCheckedAfterCurrent"
+                                                     Click="OnStopAfterCurrentClick"
+                                                     IsEnabled="{Binding CanStopExportingAfterCurrent.Value}"
+                                                     Text="{x:Static lang:Strings.Output_StopAfterCurrentProfile}" />
                             </ui:FAMenuFlyout>
                         </Button.Flyout>
                         <icons:FluentIcon FontSize="16" Icon="MoreVertical" />
                     </Button>
                 </Grid>
             </controls:ToolTabBar>
+
+            <!--  The strip keeps its height while no run is going, so that the form below does not move when a run  -->
+            <!--  starts or ends.  -->
+            <Panel Height="24">
+                <Button x:Name="ExportingStatusButton"
+                        Padding="12,0"
+                        HorizontalAlignment="Stretch"
+                        VerticalAlignment="Stretch"
+                        HorizontalContentAlignment="Left"
+                        VerticalContentAlignment="Center"
+                        usage:UsageTracking.Feature="Output.ShowExportingProfile"
+                        Click="OnExportingStatusClick"
+                        CornerRadius="0"
+                        IsVisible="{Binding IsExportingChecked.Value}"
+                        Theme="{StaticResource TransparentButton}"
+                        ToolTip.Tip="{Binding ExportingStatus.Value}">
+                    <TextBlock Classes="secondary"
+                               Text="{Binding ExportingStatus.Value}"
+                               TextTrimming="CharacterEllipsis" />
+                </Button>
+            </Panel>
 
             <ContentControl x:Name="contentControl" Content="{Binding SelectedItem.Value}" />
         </StackPanel>

@@ -559,6 +559,93 @@ public sealed class AgentComposerPromptBoxTests
     }
 
     [AvaloniaTest]
+    public async Task Typing_shapes_again_only_the_line_typed_in()
+    {
+        await using var host = await Host.ShowAsync();
+        // A long prompt with inline syntax on every line; the caret is at its end.
+        string text = string.Concat(Enumerable.Range(0, 30).Select(i => $"Line {i} with **bold** and `code`.\n")) + "Question: ";
+        host.SetPrompt(text);
+        TextRun above = TextRun(host, "Line 0 with");
+        TextRun typedIn = TextRun(host, "Question");
+
+        host.Window.KeyTextInput("x");
+        HeadlessTestHelpers.Render(2);
+
+        Assert.That(host.Prompt.Text, Does.EndWith("Question: x"));
+        Assert.That(TextRun(host, "Line 0 with"), Is.SameAs(above), "the lines above keep the runs shaped for them");
+        Assert.That(TextRun(host, "Question"), Is.Not.SameAs(typedIn), "the line typed in is shaped again");
+    }
+
+    [AvaloniaTest]
+    public async Task Typing_in_plain_text_shapes_again_only_the_line_typed_in()
+    {
+        await using var host = await Host.ShowAsync();
+        // Lines without syntax are one stretch of text in one style, which typing at its end makes longer.
+        string text = string.Concat(Enumerable.Range(0, 30).Select(i => $"Plain line {i} of a pasted log\n")) + "Question: ";
+        host.SetPrompt(text);
+        TextRun above = TextRun(host, "Plain line 0 ");
+        TextRun typedIn = TextRun(host, "Question");
+
+        host.Window.KeyTextInput("x");
+        HeadlessTestHelpers.Render(2);
+
+        Assert.That(host.Prompt.Text, Does.EndWith("Question: x"));
+        Assert.That(TextRun(host, "Plain line 0 "), Is.SameAs(above), "the lines above keep the runs shaped for them");
+        Assert.That(TextRun(host, "Question"), Is.Not.SameAs(typedIn), "the line typed in is shaped again");
+    }
+
+    [AvaloniaTest]
+    public async Task Closing_a_fence_turns_the_lines_above_it_into_code()
+    {
+        await using var host = await Host.ShowAsync();
+        host.SetPrompt("Intro\n\n```\nlet first = 1;\n");
+        Assert.That(TextRun(host, "let first").Properties!.Typeface.GlyphTypeface.Metrics.IsFixedPitch, Is.False,
+            "a fence that is not closed yet shows its lines as typed");
+
+        host.Window.KeyTextInput("```");
+        HeadlessTestHelpers.Render(2);
+
+        Assert.That(TextRun(host, "let first").Properties!.Typeface.GlyphTypeface.Metrics.IsFixedPitch, Is.True,
+            "a line above the edit is laid out again when its style changes");
+    }
+
+    [AvaloniaTest]
+    public async Task A_tenth_item_widens_the_number_column_above_it()
+    {
+        await using var host = await Host.ShowAsync();
+        host.SetPrompt(string.Concat(Enumerable.Range(1, 9).Select(i => $"{i}. item {i}\n")));
+        double before = host.Runs().OfType<AgentComposerNumberRun>().First().Size.Width;
+
+        host.Window.KeyTextInput("10. item 10");
+        HeadlessTestHelpers.Render(2);
+
+        Assert.That(host.Runs().OfType<AgentComposerNumberRun>(), Has.Exactly(10).Items);
+        Assert.That(host.Runs().OfType<AgentComposerNumberRun>().First().Size.Width, Is.GreaterThan(before),
+            "the first item's number takes the list's wider column");
+    }
+
+    [AvaloniaTest]
+    public async Task Selected_text_takes_the_selection_color_until_the_selection_collapses()
+    {
+        await using var host = await Host.ShowAsync();
+        const string text = "Select this word please";
+        host.SetPrompt(text);
+        IBrush? selection = host.Presenter.SelectionForegroundBrush;
+        Assert.That(selection, Is.Not.Null, "the composer draws selected text in its own color");
+
+        int start = text.IndexOf("word", StringComparison.Ordinal);
+        host.Prompt.SelectionStart = start;
+        host.Prompt.SelectionEnd = start + "word".Length;
+        HeadlessTestHelpers.Render(2);
+        Assert.That(TextRun(host, "word").Properties!.ForegroundBrush, Is.SameAs(selection));
+        Assert.That(TextRun(host, "please").Properties!.ForegroundBrush, Is.Not.SameAs(selection));
+
+        host.MoveCaret(start);
+        Assert.That(TextRun(host, "word").Properties!.ForegroundBrush, Is.Not.SameAs(selection),
+            "the text takes its own color back");
+    }
+
+    [AvaloniaTest]
     public async Task Typing_markdown_keeps_the_prompt_raw_and_command_enter_sends_it()
     {
         await using var host = await Host.ShowAsync();

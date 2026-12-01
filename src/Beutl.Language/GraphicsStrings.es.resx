@@ -1592,6 +1592,30 @@
   <data name="SphereMesh_Segments" xml:space="preserve">
     <value>Segmentos</value>
   </data>
+  <data name="Cylinder3D" xml:space="preserve">
+    <value>Cilindro</value>
+  </data>
+  <data name="CylinderMesh" xml:space="preserve">
+    <value>Malla de cilindro</value>
+  </data>
+  <data name="Cone3D" xml:space="preserve">
+    <value>Cono</value>
+  </data>
+  <data name="ConeMesh" xml:space="preserve">
+    <value>Malla de cono</value>
+  </data>
+  <data name="Torus3D" xml:space="preserve">
+    <value>Toro</value>
+  </data>
+  <data name="TorusMesh" xml:space="preserve">
+    <value>Malla de toro</value>
+  </data>
+  <data name="Capsule3D" xml:space="preserve">
+    <value>Cápsula</value>
+  </data>
+  <data name="CapsuleMesh" xml:space="preserve">
+    <value>Malla de cápsula</value>
+  </data>
   <data name="SpotLight3D" xml:space="preserve">
     <value>Foco</value>
   </data>
@@ -1744,6 +1768,21 @@
   </data>
   <data name="Radius" xml:space="preserve">
     <value>Radio</value>
+  </data>
+  <data name="Capped" xml:space="preserve">
+    <value>Cerrar extremos</value>
+  </data>
+  <data name="Rings" xml:space="preserve">
+    <value>Anillos</value>
+  </data>
+  <data name="Segments" xml:space="preserve">
+    <value>Segmentos</value>
+  </data>
+  <data name="TubeRadius" xml:space="preserve">
+    <value>Radio del tubo</value>
+  </data>
+  <data name="TubeSegments" xml:space="preserve">
+    <value>Segmentos del tubo</value>
   </data>
   <data name="Rotation" xml:space="preserve">
     <value>Rotación</value>
@@ -2470,6 +2509,18 @@
   </data>
   <data name="Plane3D_LibraryDescription" xml:space="preserve">
     <value>Añade una superficie rectangular plana en el espacio 3D (plano 3D, superficie primitiva / 3D plane, surface primitive).</value>
+  </data>
+  <data name="Cylinder3D_LibraryDescription" xml:space="preserve">
+    <value>Añade un cilindro con radio y altura ajustables que también puede dejarse abierto como un tubo (cilindro 3D, tubo, cilindro primitivo / 3D cylinder, tube, cylinder primitive).</value>
+  </data>
+  <data name="Cone3D_LibraryDescription" xml:space="preserve">
+    <value>Añade un cono con radio y altura ajustables (cono 3D, cono primitivo / 3D cone, cone primitive).</value>
+  </data>
+  <data name="Torus3D_LibraryDescription" xml:space="preserve">
+    <value>Añade un toro en forma de anillo orientado hacia la cámara, con radios del anillo y del tubo ajustables (toro 3D, anillo, dona, toro primitivo / 3D torus, ring, donut primitive).</value>
+  </data>
+  <data name="Capsule3D_LibraryDescription" xml:space="preserve">
+    <value>Añade una cápsula, un cilindro con extremos redondeados, con radio y altura ajustables (cápsula 3D, píldora, cápsula primitiva / 3D capsule, pill, capsule primitive).</value>
   </data>
   <data name="Model3D_LibraryDescription" xml:space="preserve">
     <value>Carga un modelo 3D desde un archivo en la escena (importar modelo 3D, importar malla / 3D model import, mesh import).</value>

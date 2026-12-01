@@ -28,7 +28,7 @@ public sealed partial class SceneDrawable : Drawable, ITimeMappedSource
 
     bool ITimeMappedSource.HasDynamicTimeline => SceneReference.IsDynamic(ReferencedScene);
 
-    MediaTime? ITimeMappedSource.GetSourceDuration(DecoderRegistry? decoders) => SceneReference.GetDuration(this, ReferencedScene);
+    MediaTime? ITimeMappedSource.GetSourceDuration(DecoderRegistry decoders) => SceneReference.GetDuration(this, ReferencedScene);
 
     private readonly record struct SceneBitmapParameters(Resource Resource, float OutputScale);
 

@@ -25,19 +25,6 @@ public sealed class ThumbnailCacheService : IThumbnailCacheService
         _waveforms = new(waveformEntryBudget, static value => value, static _ => { });
     }
 
-    public bool TryGet(string cacheKey, MediaTime time, MediaTime threshold, out Bitmap? bitmap)
-    {
-        using var lease = _video.TryGet(cacheKey, time.Flicks, threshold.Flicks, out var cached) ? cached : null;
-        bitmap = lease?.Value.Clone();
-        return bitmap != null;
-    }
-
-    public void Save(string cacheKey, MediaTime time, Bitmap bitmap)
-    {
-        using var lease = Ref<Bitmap>.Create(bitmap.Clone());
-        SaveVideo(cacheKey, time, lease);
-    }
-
     public Ref<Bitmap>? AcquireVideo(string cacheKey, MediaTime time)
         => _video.TryGet(cacheKey, time.Flicks, 0, out var bitmap) ? bitmap : null;
 
