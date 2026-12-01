@@ -258,8 +258,7 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource
     }
 
     // Expects element.Uri to be set.
-    public void AddChild(Element element,
-        ElementOverlapHandling overlapHandling = ElementOverlapHandling.Auto, bool autoAdjustDuration = true)
+    public void AddChild(Element element, ElementOverlapHandling overlapHandling, bool autoAdjustDuration)
     {
         ArgumentNullException.ThrowIfNull(element);
 
@@ -275,7 +274,7 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource
         Children.Remove(element);
     }
 
-    public void MoveChild(int zIndex, MediaTime start, MediaTime length, Element element, bool autoAdjustDuration = true)
+    public void MoveChild(int zIndex, MediaTime start, MediaTime length, Element element, bool autoAdjustDuration)
     {
         ArgumentNullException.ThrowIfNull(element);
 
@@ -288,7 +287,7 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource
         MoveChildCore(zIndex, start, length, element, autoAdjustDuration);
     }
 
-    public void MoveChildren(int deltaIndex, MediaTime deltaStart, Element[] elements, bool autoAdjustDuration = true)
+    public void MoveChildren(int deltaIndex, MediaTime deltaStart, Element[] elements, bool autoAdjustDuration)
     {
         if (elements.Length < 1)
         {

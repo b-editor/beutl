@@ -307,7 +307,7 @@ public class ProjectPackageServiceTests
         var project = new Project { Uri = new Uri(Path.Combine(packageDir, "newer.bep")) };
         var scene = new Scene { Uri = new Uri(Path.Combine(packageDir, "scene", "scene.scene")) };
         var element = new Element { Uri = new Uri(Path.Combine(packageDir, "scene", "element.belm")) };
-        scene.AddChild(element);
+        scene.AddChild(element, ElementOverlapHandling.Auto, true);
         project.Items.Add(scene);
         CoreSerializer.StoreToUri(project, project.Uri);
         string newerFile = elementNeedsIt ? element.Uri.LocalPath : project.Uri.LocalPath;

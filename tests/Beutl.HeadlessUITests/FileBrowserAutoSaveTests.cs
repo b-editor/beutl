@@ -24,7 +24,7 @@ public class FileBrowserAutoSaveTests
         var (_, scene, _) = await TestShell.OpenNewSceneAsync("background-save");
         var element = new Element { Name = { Value = "Captured" }, Length = { Value = MediaTime.FromSeconds(1) } };
         element.Uri = new Uri(Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, "snapshot.belm"));
-        scene.AddChild(element);
+        scene.AddChild(element, ElementOverlapHandling.Auto, true);
         Uri uri = element.Uri!;
         CoreSerializer.StoreToUri(element, uri);
         string before = File.ReadAllText(uri.LocalPath);

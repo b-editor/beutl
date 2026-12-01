@@ -600,7 +600,7 @@ public class FormatFloorTests
         var scene = new Scene { Uri = new Uri(_scenePath) };
         element ??= new Element();
         element.Uri = new Uri(_elementPath);
-        scene.AddChild(element);
+        scene.AddChild(element, ElementOverlapHandling.Auto, true);
         project.Items.Add(scene);
         CoreSerializer.StoreToUri(project, project.Uri);
     }

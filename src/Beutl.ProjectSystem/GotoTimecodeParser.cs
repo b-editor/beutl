@@ -58,29 +58,6 @@ public static class GotoTimecodeParser
     ];
 
     /// <summary>
-    /// Resolves a goto-timecode expression to a non-negative <see cref="MediaTime"/> relative to the timeline origin.
-    /// </summary>
-    /// <param name="input">The user-entered expression (see class remarks for accepted forms).</param>
-    /// <param name="frameRate">Frame rate used for frame-based and relative-frame inputs; must be positive.</param>
-    /// <param name="currentTime">Current playhead time used as the base for relative expressions.</param>
-    /// <param name="markers">Markers searched for <c>@</c>-prefixed inputs.</param>
-    /// <param name="result">On success, the resolved time (clamped to <see cref="MediaTime.Zero"/>).</param>
-    /// <param name="error">On failure, the reason for the failure.</param>
-    /// <returns><see langword="true"/> if <paramref name="input"/> resolved successfully.</returns>
-    /// <remarks>Reads the input as times shown as <see cref="TimeDisplayFormat.Time"/>, where a bare number is invalid.</remarks>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="frameRate"/> is zero or negative.</exception>
-    public static bool TryParse(
-        string? input,
-        Rational frameRate,
-        MediaTime currentTime,
-        IReadOnlyList<SceneMarker> markers,
-        out MediaTime result,
-        out GotoTimecodeError error)
-    {
-        return TryParse(input, frameRate, currentTime, markers, TimeDisplayFormat.Time, out result, out error);
-    }
-
-    /// <summary>
     /// Resolves a goto-timecode expression, typed where times are shown in <paramref name="format"/>, to a non-negative
     /// <see cref="MediaTime"/> relative to the timeline origin.
     /// </summary>
