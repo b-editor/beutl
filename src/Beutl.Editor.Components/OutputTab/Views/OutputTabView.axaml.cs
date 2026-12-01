@@ -47,6 +47,34 @@ public partial class OutputTabView : UserControl
         viewModel.Save();
     }
 
+    private void OnExportCheckedClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not OutputTabViewModel viewModel) return;
+
+        viewModel.ExportCheckedProfiles();
+    }
+
+    private void OnStopExportingClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not OutputTabViewModel viewModel) return;
+
+        viewModel.StopExportingChecked();
+    }
+
+    private void OnStopAfterCurrentClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not OutputTabViewModel viewModel) return;
+
+        viewModel.StopExportingCheckedAfterCurrent();
+    }
+
+    private void OnExportingStatusClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not OutputTabViewModel viewModel) return;
+
+        viewModel.ShowExportingProfile();
+    }
+
     private void OnRemoveClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not OutputTabViewModel viewModel) return;

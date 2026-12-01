@@ -24,6 +24,10 @@ public class PinnableLibraryItem(string displayName, bool isPinned, object userD
     // The moving picture a tile of the picker shows, or null for an item without one.
     public IAnimatedThumbnailSource? Thumbnail { get; init; }
 
+    // The check of an output profile, the profile's own property rather than a copy, so that it stays with the profile
+    // when the rows are rebuilt; null for a row that cannot be checked.
+    internal ReactivePropertySlim<bool>? IsChecked { get; init; }
+
     public bool Equals(PinnableLibraryItem? other)
     {
         if (ReferenceEquals(null, other)) return false;

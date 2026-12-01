@@ -111,7 +111,10 @@ public sealed class OutputPickerViewModel : IDisposable
                 .Select(p => new PinnableLibraryItem(
                     p.Context.Name.Value,
                     _pinnedProfiles.Contains(p.Context.Name.Value),
-                    p)));
+                    p)
+                {
+                    IsChecked = p.IsChecked
+                }));
 
     private void RebuildPresets()
         => Rebuild(
