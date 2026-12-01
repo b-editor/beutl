@@ -19,7 +19,6 @@ namespace Beutl.Services;
 // exported packages leave out.
 internal sealed class ProjectThumbnailService
 {
-    private const string FolderName = "thumbnails";
     private const int MaxWidth = 480;
     private const int MaxHeight = 270;
     private static readonly byte[] s_pngSignature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
@@ -63,7 +62,7 @@ internal sealed class ProjectThumbnailService
     internal static event Action<string>? Saved;
 
     internal static string GetPath(string projectFile)
-        => EditorConstants.GetProjectSidecarPath(projectFile, FolderName, ".png");
+        => EditorConstants.GetProjectSidecarPath(projectFile, EditorConstants.ThumbnailFolder, ".png");
 
     internal static void Save(Bitmap frame, string projectFile)
     {
@@ -223,7 +222,8 @@ internal sealed class ProjectThumbnailService
         }
     }
 
-    private static async Task CaptureAndSaveAsync(
+    // Takes the frame the editor shows as the project's picture. A frame that cannot be drawn in time keeps the old one.
+    internal static async Task CaptureAndSaveAsync(
         EditViewModel editor,
         string projectFile,
         CancellationToken cancellationToken)

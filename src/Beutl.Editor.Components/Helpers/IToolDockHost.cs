@@ -1,4 +1,5 @@
 ﻿using System.Text.Json.Nodes;
+using Beutl.Editor.Components.DockLayoutTab;
 
 namespace Beutl.Editor.Components.Helpers;
 
@@ -8,6 +9,9 @@ internal interface IToolDockHost
     JsonObject CaptureLayout();
 
     bool ApplyLayout(JsonObject layout);
+
+    // Lays the dock out as layout, with the tools it holds, and opens the project list when the layout keeps it open.
+    void ApplyBuiltInLayout(BuiltInDockLayout layout);
 
     void ResetLayout();
 

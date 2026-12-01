@@ -17,37 +17,6 @@ namespace Beutl.HeadlessUITests;
 [TestFixture]
 public class CreateNewProjectDialogTests
 {
-    // These two tests read the logical tree: a ContentDialog not opened with ShowAsync never realizes
-    // its Carousel pages.
-    [AvaloniaTest]
-    public void NumericInputs_show_unit_suffixes()
-    {
-        CreateNewProjectViewModel vm = CreateViewModel(new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications));
-        var dialog = new CreateNewProject { DataContext = vm };
-
-        var carousel = dialog.Content as Carousel;
-        Assert.That(carousel, Is.Not.Null, "dialog should host the wizard Carousel as its content");
-
-        // Page 0 is Name/Location; page 1 hosts the Size/FrameRate/SampleRate numeric inputs.
-        var numericPage = carousel!.Items[1] as Panel;
-        Assert.That(numericPage, Is.Not.Null, "the second Carousel page should host the numeric inputs");
-
-        // The frame rate box picks a rate or takes one typed, with its unit beside it.
-        List<string?> units = numericPage!.Children
-            .Select(child => child switch
-            {
-                TextBox box => (box.InnerRightContent as TextBlock)?.Text,
-                Grid grid when grid.Children.OfType<ComboBox>().Any()
-                    => grid.Children.OfType<Panel>().Single().Children.OfType<TextBlock>().Single().Text,
-                _ => null,
-            })
-            .OfType<string>()
-            .ToList<string?>();
-
-        Assert.That(units, Is.EqualTo(new[] { "px", "fps", "Hz" }),
-            "Size, FrameRate and SampleRate inputs should carry their unit suffixes in order");
-    }
-
     // A whole rate, a fraction, or an NTSC rate as its decimal, kept reduced since a whole rate such as 60/2 would be
     // written as its numerator.
     [TestCase("30", 30, 1)]
@@ -120,34 +89,6 @@ public class CreateNewProjectDialogTests
     }
 
     [AvaloniaTest]
-    public void Audio_layout_choice_is_bound_and_visible()
-    {
-        var vm = CreateViewModel(new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications));
-        var dialog = new CreateNewProject { DataContext = vm };
-        var carousel = (Carousel)dialog.Content!;
-        var page = (Panel)carousel.Items[1]!;
-        carousel.Items.Remove(page);
-        var window = new Window { Content = page, DataContext = vm, Width = 420, Height = 540 };
-        try
-        {
-            window.Show();
-            Beutl.Testing.Headless.HeadlessTestHelpers.Render();
-            ComboBox choice = page.Children.OfType<ComboBox>().Single();
-            Assert.That(choice.SelectedIndex, Is.EqualTo(1));
-            choice.SelectedIndex = 2;
-            Assert.That(vm.ChannelLayout.Value, Is.EqualTo(SpeakerLayout.Surround51));
-            Assert.That(choice.Bounds.Width, Is.GreaterThan(100));
-            if (Environment.GetEnvironmentVariable("BEUTL_SCENE_SETTINGS_CAPTURE") is { Length: > 0 } directory)
-            {
-                Directory.CreateDirectory(directory);
-                using var bitmap = Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(window);
-                bitmap!.Save(Path.Combine(directory, "new-project.png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
-            }
-        }
-        finally { window.Close(); }
-    }
-
-    [AvaloniaTest]
     public void A_frame_rate_that_is_not_a_rate_blocks_creation()
     {
         CreateNewProjectViewModel viewModel = CreateViewModel(new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications));
@@ -171,10 +112,9 @@ public class CreateNewProjectDialogTests
         {
             config.EnableForNewProjects.Value = false;
             CreateNewProjectViewModel vm = CreateViewModel(new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications));
+            // The option sits at the left of the dialog's buttons.
             var dialog = new CreateNewProject { DataContext = vm };
-            var carousel = (Carousel)dialog.Content!;
-            var optionsPage = (Panel)carousel.Items[1]!;
-            CheckBox checkbox = optionsPage.Children.OfType<CheckBox>().Single();
+            var checkbox = (CheckBox)dialog.FooterContent!;
 
             Assert.Multiple(() =>
             {

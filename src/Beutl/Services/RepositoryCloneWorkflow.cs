@@ -162,7 +162,8 @@ internal sealed class RepositoryCloneWorkflow(
             case FAContentDialogResult.Primary:
                 await ShowDialogAsync(new CreateNewProject
                 {
-                    DataContext = new CreateNewProjectViewModel(projects, versionControl, configuration, destination)
+                    DataContext = new CreateNewProjectViewModel(
+                        projects, versionControl, configuration, destination, ProjectTemplateLibrary.CreateDefault())
                 }, owner, token);
                 break;
             case FAContentDialogResult.Secondary:

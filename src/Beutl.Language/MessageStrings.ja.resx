@@ -33,6 +33,9 @@
   <data name="ExportProjectPartialFailure" xml:space="preserve">
     <value>エクスポートは完了しましたが、{0}件のリソースのコピーに失敗しました。書き出されたパッケージが不完全な可能性があります。</value>
   </data>
+  <data name="ProjectTemplateSaved" xml:space="preserve">
+    <value>テンプレート「{0}」として保存しました。</value>
+  </data>
   <data name="ConfirmDeleteFile" xml:space="preserve">
     <value>このファイルを削除しますか？</value>
   </data>

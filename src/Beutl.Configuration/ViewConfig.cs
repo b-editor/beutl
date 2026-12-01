@@ -70,6 +70,9 @@ public sealed partial class ViewConfig : ConfigurationBase
 
     public IProperty<string?> LastOpenedProjectFile { get; } = Property.CreateValue<string?>(null);
 
+    // The template the last project was created from, which the new project dialog selects first.
+    public IProperty<string?> LastProjectTemplate { get; } = Property.CreateValue<string?>(null);
+
     public override void Deserialize(ICoreSerializationContext context)
     {
         base.Deserialize(context);
@@ -143,7 +146,7 @@ public sealed partial class ViewConfig : ConfigurationBase
     protected override void OnPropertyChanged(PropertyChangedEventArgs args)
     {
         base.OnPropertyChanged(args);
-        if (args.PropertyName is nameof(Theme) or nameof(UICulture) or nameof(UseCustomAccentColor) or nameof(CustomAccentColor) or nameof(RecentProjectsLayout) or nameof(IsProjectListExpanded) or nameof(UseNativeContextMenus) or nameof(LastOpenedProjectFile))
+        if (args.PropertyName is nameof(Theme) or nameof(UICulture) or nameof(UseCustomAccentColor) or nameof(CustomAccentColor) or nameof(RecentProjectsLayout) or nameof(IsProjectListExpanded) or nameof(UseNativeContextMenus) or nameof(LastOpenedProjectFile) or nameof(LastProjectTemplate))
         {
             OnChanged();
         }

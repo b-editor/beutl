@@ -842,6 +842,116 @@ public class ProjectPackageServiceTests
         public void Report((string Message, double Progress) value) => report(value);
     }
 
+    #region Template Tests
+
+    [Test]
+    public async Task ExportAsync_KeepsThePictureAndTheDockLayoutOfEachScene()
+    {
+        Project project = CreateAndSaveTestProjectWithItems();
+        string beutl = Path.Combine(_projectDir, EditorConstants.BeutlFolder);
+        Directory.CreateDirectory(Path.Combine(beutl, EditorConstants.ThumbnailFolder));
+        File.WriteAllBytes(Path.Combine(beutl, EditorConstants.ThumbnailFolder, "test_with_items.bep.png"), [0x89, 0x50, 0x4E, 0x47]);
+        Directory.CreateDirectory(Path.Combine(beutl, EditorConstants.ViewStateFolder));
+        // A tool's own state, such as a folder or an address, is this machine's and stays out of the package.
+        File.WriteAllText(
+            Path.Combine(beutl, EditorConstants.ViewStateFolder, "test_scene.config"),
+            """
+            {"_dockVersion": 2, "current-time": "00:00:01", "scale": 2, "DockLayout": {"$type": "root", "children": [
+              {"$type": "tool_dock", "tools": [
+                {"$type": "tool", "id": "Browser", "extension": {"$type": "[Beutl]Beutl:Tool"}, "RootPath": "/Users/me/private", "Url": "https://intranet.example/"},
+                {"$type": "player"}]}]}}
+            """);
+        // The project's own view state, and anything else under .beutl, stays on this machine.
+        File.WriteAllText(Path.Combine(beutl, EditorConstants.ViewStateFolder, "test_with_items.bep.config"), "{}");
+        File.WriteAllText(Path.Combine(beutl, "state.json"), "{}");
+        string outputPath = Path.Combine(_exportDir, "template.beutl");
+
+        ExportResult result = await ProjectPackageService.Current.ExportAsync(
+            project, TestFonts.Manager, new Beutl.Media.Decoding.DecoderRegistry(new()), outputPath);
+
+        Assert.That(result.Success, Is.True);
+        using ZipArchive archive = ZipFile.OpenRead(outputPath);
+        Assert.That(
+            archive.Entries.Select(entry => entry.FullName).Where(name => name.StartsWith(".beutl/", StringComparison.Ordinal)),
+            Is.EquivalentTo(new[] { ".beutl/thumbnails/test_with_items.bep.png", ".beutl/view-state/test_scene.config" }));
+        using var reader = new StreamReader(archive.GetEntry(".beutl/view-state/test_scene.config")!.Open());
+        var layout = (JsonObject)JsonNode.Parse(reader.ReadToEnd())!;
+        var tools = (JsonArray)layout["DockLayout"]!["children"]![0]!["tools"]!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(layout.Select(property => property.Key), Is.EquivalentTo(new[] { "_dockVersion", "DockLayout" }));
+            Assert.That(((JsonObject)tools[0]!).Select(property => property.Key), Is.EquivalentTo(new[] { "$type", "id", "extension" }));
+            Assert.That(tools[1]!.ToJsonString(), Is.EqualTo("""{"$type":"player"}"""));
+        });
+    }
+
+    [Test]
+    public async Task CreateFromTemplateAsync_CopiesTheProjectUnderTheNewName()
+    {
+        string package = await ExportTemplateAsync();
+
+        string file = await ProjectPackageService.Current.CreateFromTemplateAsync(package, _importDir, "Copy");
+
+        string folder = Path.Combine(_importDir, "Copy");
+        Project copy = CoreSerializer.RestoreFromUri<Project>(new Uri(file));
+        Assert.Multiple(() =>
+        {
+            Assert.That(file, Is.EqualTo(Path.Combine(folder, "Copy.bep")));
+            Assert.That(File.Exists(Path.Combine(folder, "test_with_items.bep")), Is.False);
+            // The picture is named after the project file, so it follows the rename.
+            Assert.That(File.Exists(Path.Combine(folder, ".beutl", "thumbnails", "Copy.bep.png")), Is.True);
+            Assert.That(copy.Items.OfType<Scene>().Single().FrameSize.Value, Is.EqualTo(new PixelSize(1920, 1080)));
+            // Nothing is left of the staging folder.
+            Assert.That(Directory.GetFileSystemEntries(_importDir), Is.EqualTo(new[] { folder }));
+        });
+    }
+
+    [TestCase("..")]
+    [TestCase("../Escaped")]
+    [TestCase("Nested/Copy")]
+    public async Task CreateFromTemplateAsync_RefusesANameThatIsAPath(string name)
+    {
+        string package = await ExportTemplateAsync();
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            ProjectPackageService.Current.CreateFromTemplateAsync(package, _importDir, name));
+
+        Assert.That(Directory.Exists(_importDir) ? Directory.GetFileSystemEntries(_importDir) : [], Is.Empty);
+    }
+
+    [Test]
+    public async Task CreateFromTemplateAsync_WhenTheFolderExists_ThrowsAndChangesNothing()
+    {
+        string package = await ExportTemplateAsync();
+        string folder = Path.Combine(_importDir, "Copy");
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, "keep.txt"), "kept");
+
+        await Assert.ThrowsAsync<IOException>(() =>
+            ProjectPackageService.Current.CreateFromTemplateAsync(package, _importDir, "Copy"));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Directory.GetFileSystemEntries(folder), Is.EqualTo(new[] { Path.Combine(folder, "keep.txt") }));
+            Assert.That(Directory.GetFileSystemEntries(_importDir), Is.EqualTo(new[] { folder }));
+        });
+    }
+
+    private async Task<string> ExportTemplateAsync()
+    {
+        Project project = CreateAndSaveTestProjectWithItems();
+        string thumbnails = Path.Combine(_projectDir, EditorConstants.BeutlFolder, EditorConstants.ThumbnailFolder);
+        Directory.CreateDirectory(thumbnails);
+        File.WriteAllBytes(Path.Combine(thumbnails, "test_with_items.bep.png"), [0x89, 0x50, 0x4E, 0x47]);
+        string package = Path.Combine(_exportDir, "template.beutl");
+        ExportResult result = await ProjectPackageService.Current.ExportAsync(
+            project, TestFonts.Manager, new Beutl.Media.Decoding.DecoderRegistry(new()), package);
+        Assert.That(result.Success, Is.True);
+        return package;
+    }
+
+    #endregion
+
     private Project CreateAndSaveTestProject()
     {
         string projectFilePath = Path.Combine(_projectDir, "test.bep");

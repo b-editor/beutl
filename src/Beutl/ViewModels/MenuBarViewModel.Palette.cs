@@ -10,6 +10,7 @@ public partial class MenuBarViewModel
     public IEnumerable<PaletteMenuCommand> EnumeratePaletteCommands()
     {
         yield return new("MenuBar.ExportProject", Strings.ExportProject, ExportProject);
+        yield return new("MenuBar.SaveAsProjectTemplate", Strings.SaveAsTemplate, SaveAsProjectTemplate);
         yield return new("MenuBar.ImportProject", Strings.ImportProject, ImportProject);
         yield return new("MenuBar.DeleteLayer", Strings.Delete, DeleteLayer);
         yield return new("MenuBar.CutLayer", Strings.Cut, CutLayer);
