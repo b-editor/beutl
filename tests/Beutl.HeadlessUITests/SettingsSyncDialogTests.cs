@@ -342,6 +342,67 @@ public sealed class SettingsSyncDialogTests
         }
     }
 
+    // The selector is a compact dropdown inside a sentence, so a long environment name must not push the sentence out of
+    // the dialog: the box and its list trim the name.
+    [AvaloniaTest]
+    public async Task A_long_environment_name_is_trimmed_in_the_selector_and_in_its_list()
+    {
+        await TestReset.ResetShellAsync();
+        DialogEnvironment here = Launch("PC-1");
+        await here.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
+        await here.Service.RenameEnvironmentAsync("The editing workstation in the studio upstairs, next to the window");
+        string label = string.Format(SettingsStrings.SettingsScope_ThisEnvironment, here.Service.EnvironmentName);
+        using SettingsDialogViewModel viewModel = CreateDialogViewModel(here);
+        SettingsDialog dialog = HeadlessAppWindow.Create(() => new SettingsDialog());
+        dialog.DataContext = viewModel;
+        dialog.Width = 1080;
+        dialog.Height = 800;
+        dialog.RequestedThemeVariant = ThemeVariant.Dark;
+        try
+        {
+            viewModel.GoToSettingsPage();
+            dialog.Show();
+            HeadlessTestHelpers.Render(3);
+            FAFrame frame = dialog.FindControl<FAFrame>("frame")!;
+            await WaitForEntranceAsync(frame);
+            Navigate(frame, typeof(EditorSettingsPage), viewModel.Editor);
+            ComboBox scopeBox = dialog.FindControl<ComboBox>("scopeBox")!;
+            StackPanel bar = dialog.FindControl<StackPanel>("scopeBar")!;
+            Assert.That(scopeBox.Theme, Is.SameAs(dialog.FindResource("LiteComboBoxStyle")));
+
+            HeadlessTestHelpers.Click(scopeBox, move: true, ticks: 3);
+            var item = (ComboBoxItem)scopeBox.ContainerFromIndex(1)!;
+            TextBlock listed = item.GetVisualDescendants().OfType<TextBlock>().Single();
+            Assert.Multiple(() =>
+            {
+                Assert.That(listed.Text, Is.EqualTo(label));
+                Assert.That(listed.Bounds.Width, Is.LessThanOrEqualTo(328));
+                Assert.That(listed.TextLayout.TextLines[0].HasCollapsed, Is.True, "The list trims the name.");
+            });
+            await CaptureAsync(dialog, "scope-selector-long-name-open");
+
+            HeadlessTestHelpers.Click(item, move: true, ticks: 3);
+            TextBlock shown = scopeBox.GetVisualDescendants().OfType<TextBlock>().First(text => text.Text == label);
+            Control last = bar.Children.Last(child => child.IsVisible);
+            Assert.Multiple(() =>
+            {
+                Assert.That(here.Service.EditScope, Is.EqualTo(SettingsSyncEditScope.ThisEnvironment));
+                Assert.That(scopeBox.Bounds.Width, Is.LessThanOrEqualTo(360));
+                Assert.That(shown.TextLayout.TextLines[0].HasCollapsed, Is.True, "The box trims the name.");
+                Assert.That(
+                    last.TranslatePoint(new Point(last.Bounds.Width, 0), dialog)!.Value.X,
+                    Is.LessThanOrEqualTo(dialog.ClientSize.Width),
+                    "The sentence stays inside the dialog.");
+            });
+            await CaptureAsync(dialog, "scope-selector-long-name");
+        }
+        finally
+        {
+            dialog.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
     // The first page enters on real time, and a navigation that cuts its entrance short leaves the next page offset.
     private static Task WaitForEntranceAsync(FAFrame frame)
         => HeadlessTestHelpers.WaitUntilAsync(() =>

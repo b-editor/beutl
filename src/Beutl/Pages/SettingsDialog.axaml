@@ -34,16 +34,20 @@
                 <TextBlock VerticalAlignment="Center"
                            IsHitTestVisible="False"
                            Text="{CompiledBinding LabelBefore}" />
+                <!--  The widths trim a long environment name, in the box and in its list. The margin takes back most of the empty 17 px a box keeps right of its arrow.  -->
                 <ComboBox x:Name="scopeBox"
-                          MinWidth="200"
                           MaxWidth="360"
+                          Margin="0,0,-12,0"
                           VerticalAlignment="Center"
                           AutomationProperties.Name="{CompiledBinding SelectorName}"
                           ItemsSource="{CompiledBinding Options}"
-                          SelectedItem="{CompiledBinding SelectedOption.Value}">
+                          SelectedItem="{CompiledBinding SelectedOption.Value}"
+                          Theme="{StaticResource LiteComboBoxStyle}">
                     <ComboBox.ItemTemplate>
                         <DataTemplate x:DataType="vm:SettingsSyncScopeOption">
-                            <TextBlock Text="{CompiledBinding Label.Value}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock MaxWidth="328"
+                                       Text="{CompiledBinding Label.Value}"
+                                       TextTrimming="CharacterEllipsis" />
                         </DataTemplate>
                     </ComboBox.ItemTemplate>
                 </ComboBox>
