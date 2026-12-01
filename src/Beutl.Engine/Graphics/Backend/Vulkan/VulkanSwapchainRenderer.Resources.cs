@@ -379,7 +379,7 @@ internal sealed unsafe partial class VulkanSwapchainRenderer
             PCommandBuffers = &cmdBuf
         };
 
-        Check(_vk.QueueSubmit(_graphicsQueue, 1, &submitInfo, default), "vkQueueSubmit (HDR source upload)");
+        Check(_vk.QueueSubmit(_graphicsQueue, 1, &submitInfo, default), "vkQueueSubmit (upload)");
     }
 
     private void TransitionImageLayout(CommandBuffer cmdBuf, Image image, ImageLayout oldLayout, ImageLayout newLayout)
