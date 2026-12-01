@@ -111,6 +111,7 @@ internal sealed partial class SettingsSyncService
     private async Task SyncEnvironmentsAsync(SettingsSyncAccount account, bool enabling, CancellationToken cancellationToken)
     {
         const string Name = SettingsSyncEnvironmentsDocument.DocumentName;
+        ReloadEnvironmentName();
         for (int attempt = 0; ; attempt++)
         {
             SettingsSyncRemoteDocument? remote = await account.Server.GetAsync(Name, cancellationToken).ConfigureAwait(false);
@@ -159,6 +160,18 @@ internal sealed partial class SettingsSyncService
         }
     }
 
+    // Another process on this home may have renamed the environment since this one read environment.json. The name is
+    // taken from the file again, so that this process does not write the old one back to the cloud.
+    private void ReloadEnvironmentName()
+    {
+        SettingsSyncEnvironmentFile? stored = _store.Locked(_store.ReadEnvironment);
+        if (stored is null || stored.Id != _environment.Id || string.IsNullOrWhiteSpace(stored.Name))
+            return;
+
+        lock (_gate)
+            _environment.Name = stored.Name;
+    }
+
     // Reads the document, writes the outbox over it, uploads it when that changed it and applies it here. Turning a
     // document on (the context's choice) is the only way it is created.
     private async Task SyncDocumentAsync(
@@ -196,9 +209,11 @@ internal sealed partial class SettingsSyncService
                 }
             }
 
-            IReadOnlySet<string> keep = Commit(document, merged, revision, pending, context);
+            Commit(document, merged, revision, pending, context);
             await _runOnUiThread(() =>
             {
+                // Read here, on the thread edits are made on: an edit made since the commit is in the outbox by now.
+                IReadOnlySet<string> keep = PendingKeys(document.Name, account.Id, context);
                 SettingsSyncApplyResult result = document.Apply(merged, context, keep);
                 if (result.AppliedKeys.Contains(SettingsSyncSettingsDocument.UICultureKey)
                     && ReferenceEquals(document, _settings))
@@ -222,9 +237,15 @@ internal sealed partial class SettingsSyncService
                 : [];
         });
 
+    // The keys the outbox has entries for, which an apply leaves as they are here until they go up. None while a
+    // document is turned on: it settles by the choice, and EnableAsync drops what the outbox held for it.
+    private IReadOnlySet<string> PendingKeys(string document, string accountId, SettingsSyncMergeContext context)
+        => context.IsEnabling
+            ? new HashSet<string>(StringComparer.Ordinal)
+            : ReadPending(document, accountId).Select(entry => entry.Key).ToHashSet(StringComparer.Ordinal);
+
     // The server has the merged content: drops the outbox entries it carries and keeps what this home now knows of it.
-    // Returns the keys that have entries made since the outbox was read, which stay as they are here until they go up.
-    private IReadOnlySet<string> Commit(
+    private void Commit(
         SettingsSyncDocument document, JsonObject merged, long revision, IReadOnlyList<SettingsSyncOutboxEntry> sent,
         SettingsSyncMergeContext context)
         => _store.Locked(() =>
@@ -252,7 +273,6 @@ internal sealed partial class SettingsSyncService
             }
 
             _store.WriteState(state);
-            return (IReadOnlySet<string>)remaining.Select(entry => entry.Key).ToHashSet(StringComparer.Ordinal);
         });
 
     private void StopDocument(string document, SettingsSyncErrorKind reason)
