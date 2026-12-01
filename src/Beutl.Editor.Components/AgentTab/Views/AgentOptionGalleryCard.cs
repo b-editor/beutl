@@ -5,7 +5,6 @@ using Avalonia.Controls.Documents;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
-using Avalonia.Threading;
 using Beutl.Agents;
 using FluentIcons.Avalonia.Fluent;
 using FluentIcons.Common;
@@ -67,21 +66,13 @@ internal sealed class AgentOptionGalleryCard : Border
 
     private async Task LoadPreviewsAsync(CancellationToken ct)
     {
-        string? projectDirectory = _services.ProjectDirectory;
         string[] images = _node.Options.Select(option => option.Image).ToArray();
-        (string? Path, Bitmap? Bitmap)[] loaded = await Task.Run(() => images
-            .Select(image => AgentUiImageSource.Load(image, projectDirectory, PreviewDecodeWidth, PreviewDecodeHeight))
-            .ToArray());
-        await Dispatcher.UIThread.InvokeAsync(() =>
-        {
-            for (int i = 0; i < loaded.Length; i++)
+        await AgentUiImageSource.LoadAsync(images, _services.ProjectDirectory, PreviewDecodeWidth, PreviewDecodeHeight, ct,
+            loaded =>
             {
-                if (ct.IsCancellationRequested)
-                    loaded[i].Bitmap?.Dispose();
-                else
+                for (int i = 0; i < loaded.Length; i++)
                     _tiles[i].SetPreview(loaded[i].Path, loaded[i].Bitmap, failed: loaded[i].Bitmap is null);
-            }
-        });
+            });
     }
 
     private void UpdateChoice()
@@ -155,7 +146,7 @@ internal sealed class AgentOptionGalleryCard : Border
                 HorizontalContentAlignment = HorizontalAlignment.Stretch,
                 Content = new AgentUiAspectDecorator { MaxHeight = 200, Child = _previewBox }
             };
-            PreviewButton.Bind(StyledElement.ThemeProperty, PreviewButton.GetResourceObservable("TransparentButton"));
+            AgentCardChrome.UseTransparentTheme(PreviewButton);
             AutomationProperties.SetName(PreviewButton, option.Title);
             ToolTip.SetTip(PreviewButton, option.Title);
 

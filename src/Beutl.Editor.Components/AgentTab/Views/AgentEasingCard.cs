@@ -4,8 +4,6 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Styling;
-using Avalonia.Threading;
-using Avalonia.VisualTree;
 using Beutl.Agents;
 using Beutl.Animation;
 using Beutl.Animation.Easings;
@@ -22,24 +20,19 @@ namespace Beutl.Editor.Components.AgentTab.Views;
 // tab's easing editor for that keyframe, with a jump to the keyframe and the Graph Editor. The editor exists only while the
 // card is in the visual tree; each time it is shown the card finds the keyframe again by id, and draws the curve the agent
 // gave, read-only, when it cannot.
-internal sealed class AgentEasingCard : Border
+internal sealed class AgentEasingCard : AgentLiveCard
 {
     private const double SnapshotHeight = 120;
 
     private readonly AgentUiEasingNode _node;
     private readonly Action<AgentUiAction, Control> _invokeAction;
     private readonly StackPanel _content = new() { Spacing = AgentCardChrome.SectionSpacing };
-    private readonly List<IHierarchical> _watched = [];
     // What the target last resolved to, so that undoing the removal of the keyframe or its object brings the editor back.
     private IHierarchical[] _lastKnown = [];
     // The keyframe the card edits once it has found it, so that removing a keyframe before it does not move the card on to
     // another one. It lives only as long as the card; a card shown again for a reopened thread finds it by the target.
     private KeyFrame? _pinned;
     private AgentLiveKeyFrameEasing? _live;
-    // Watches the scene history while the target's object is missing and was never seen, so restoring it brings the
-    // editor back.
-    private IDisposable? _historyWatch;
-    private bool _rebindPending;
 
     public AgentEasingCard(AgentUiEasingNode node, Action<AgentUiAction, Control> invokeAction)
     {
@@ -53,16 +46,9 @@ internal sealed class AgentEasingCard : Border
         {
             Setters = { new Setter(Visual.IsVisibleProperty, false) }
         });
-        Build(owner: null);
     }
 
     internal AgentLiveKeyFrameEasing? Live => _live;
-
-    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        base.OnAttachedToVisualTree(e);
-        Build(FindOwner());
-    }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
@@ -89,11 +75,7 @@ internal sealed class AgentEasingCard : Border
                 ? type
                 : null;
 
-    private AgentTabViewModel? FindOwner()
-        => this.GetVisualAncestors().OfType<Control>().Select(control => control.DataContext)
-            .OfType<AgentTabViewModel>().FirstOrDefault();
-
-    private void Build(AgentTabViewModel? owner)
+    protected override void Build(AgentTabViewModel? owner)
     {
         Release();
         _content.Children.Clear();
@@ -113,13 +95,7 @@ internal sealed class AgentEasingCard : Border
             // A target never seen here, whether its object or only its keyframe is missing, is retried after each history
             // change; the card is a snapshot then, so a rebuild only happens once the keyframe can be edited again.
             if (_lastKnown.Length == 0 && _node.Target is { } missing && owner?.SceneHistoryChanged is { } historyChanged)
-            {
-                _historyWatch = historyChanged.Subscribe(_ => Dispatcher.UIThread.Post(() =>
-                {
-                    if (this.IsAttachedToVisualTree() && FindOwner() is { } now && now.CanResolveEasingTarget(missing))
-                        ScheduleRebuild();
-                }, DispatcherPriority.Background));
-            }
+                RetryOnHistory(historyChanged, () => FindOwner() is { } now && now.CanResolveEasingTarget(missing));
             BuildSnapshot();
         }
 
@@ -127,42 +103,11 @@ internal sealed class AgentEasingCard : Border
         Classes.Set("agent-easing-snapshot", _live is null);
     }
 
-    private void Watch(IHierarchical item, bool attached)
-    {
-        if (attached)
-            item.AttachedToHierarchy += OnHierarchyChanged;
-        else
-            item.DetachedFromHierarchy += OnHierarchyChanged;
-        _watched.Add(item);
-    }
-
     private void Release()
     {
-        _historyWatch?.Dispose();
-        _historyWatch = null;
-        foreach (IHierarchical item in _watched)
-        {
-            item.AttachedToHierarchy -= OnHierarchyChanged;
-            item.DetachedFromHierarchy -= OnHierarchyChanged;
-        }
-        _watched.Clear();
+        Unwatch();
         _live?.Dispose();
         _live = null;
-    }
-
-    // A removal or its undo can be part of a larger change, so the card is built again once it has finished.
-    private void OnHierarchyChanged(object? sender, HierarchyAttachmentEventArgs e) => ScheduleRebuild();
-
-    private void ScheduleRebuild()
-    {
-        if (_rebindPending) return;
-        _rebindPending = true;
-        Dispatcher.UIThread.Post(() =>
-        {
-            _rebindPending = false;
-            if (this.IsAttachedToVisualTree())
-                Build(FindOwner());
-        }, DispatcherPriority.Background);
     }
 
     private void BuildLive(AgentLiveKeyFrameEasing live)

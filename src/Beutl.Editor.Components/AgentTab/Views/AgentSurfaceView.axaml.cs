@@ -164,10 +164,7 @@ internal sealed partial class AgentSurfaceView : UserControl
                     _ => null
                 } is { Icon: Icon.Copy } icon)
                 {
-                    icon.Icon = Icon.Checkmark;
-                    await Task.Delay(TimeSpan.FromSeconds(1));
-                    if (icon.Icon == Icon.Checkmark)
-                        icon.Icon = Icon.Copy;
+                    await AgentClipboardHelper.ShowCopiedAsync(icon);
                 }
                 return;
             }

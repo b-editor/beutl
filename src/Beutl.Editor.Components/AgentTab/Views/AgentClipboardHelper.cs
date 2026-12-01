@@ -2,6 +2,8 @@
 using Avalonia.Controls;
 using Avalonia.Input.Platform;
 using Beutl.Utilities;
+using FluentIcons.Avalonia.Fluent;
+using FluentIcons.Common;
 using Microsoft.Extensions.Logging;
 
 namespace Beutl.Editor.Components.AgentTab.Views;
@@ -31,5 +33,14 @@ internal static class AgentClipboardHelper
             logger.LogWarning(ex, "{Message}", failureMessage);
             return false;
         }
+    }
+
+    // Shows a check mark in place of a copy icon for a second.
+    public static async Task ShowCopiedAsync(FluentIcon icon)
+    {
+        icon.Icon = Icon.Checkmark;
+        await Task.Delay(TimeSpan.FromSeconds(1));
+        if (icon.Icon == Icon.Checkmark)
+            icon.Icon = Icon.Copy;
     }
 }
