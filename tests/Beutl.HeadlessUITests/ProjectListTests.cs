@@ -1069,6 +1069,70 @@ public class ProjectListTests
         Assert.That(List.ShowsPane.Value, Is.True);
     }
 
+    // The rows that a project moving to the top jumps over move down instead of jumping. Rows the list changed while
+    // the pane was hidden go straight to their place when it shows again.
+    [AvaloniaTest]
+    public async Task Rows_move_down_when_a_project_moves_to_the_top_and_jump_after_the_pane_was_hidden()
+    {
+        string first = await CreateClosedProjectAsync("motion-first");
+        string second = await CreateClosedProjectAsync("motion-second");
+        string third = await CreateClosedProjectAsync("motion-third");
+        // An open project shows the pane, and goes to the top of the list.
+        await SelectAsync(first);
+        var view = new ProjectListView { DataContext = List };
+        var window = new Window { Content = view, Width = 300, Height = 600 };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render();
+            ListBox list = view.FindControl<ListBox>("projectList")!;
+            ListBoxItem Row(string file) => list.GetRealizedContainers().OfType<ListBoxItem>()
+                .Single(item => ((RecentProjectItem)item.DataContext!).FullName == file);
+            Assert.That(Shown(), Is.EqualTo(new[] { first, third, second }));
+            ListBoxItem[] jumpedOver = [Row(first), Row(third)];
+            await UntilMoving(jumpedOver);
+            double[] before = [.. jumpedOver.Select(row => row.Bounds.Y)];
+
+            // Opening a project puts it at the top of the recent projects.
+            ViewConfig.RecentProjects.Remove(second);
+            ViewConfig.RecentProjects.Insert(0, second);
+            await HeadlessTestHelpers.WaitUntilAsync(() => Shown()[0] == second);
+            HeadlessTestHelpers.Render();
+            Assert.Multiple(() =>
+            {
+                Assert.That(jumpedOver[0].Bounds.Y, Is.GreaterThan(before[0]));
+                Assert.That(jumpedOver[1].Bounds.Y, Is.GreaterThan(before[1]));
+                Assert.That(jumpedOver.Where(Beutl.Controls.ImplicitMotion.IsActive), Is.EquivalentTo(jumpedOver),
+                    "A row jumped down instead of moving.");
+                Assert.That(Row(second).Opacity, Is.LessThan(1), "The project that moved did not fade in where it landed.");
+            });
+
+            await UntilMoving(jumpedOver);
+            ViewConfig.IsProjectListExpanded.Value = false;
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+            {
+                HeadlessTestHelpers.Render();
+                return !view.FindControl<Border>("pane")!.IsVisible;
+            }, message: "The pane did not close.");
+            ViewConfig.RecentProjects.Remove(second);
+            await HeadlessTestHelpers.WaitUntilAsync(() => !Shown().Contains(second));
+            ViewConfig.IsProjectListExpanded.Value = true;
+            Assert.That(jumpedOver.Where(Beutl.Controls.ImplicitMotion.IsActive), Is.Empty,
+                "A row would move from where it was before the pane closed.");
+        }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+
+        static Task UntilMoving(ListBoxItem[] rows) => HeadlessTestHelpers.WaitUntilAsync(() =>
+        {
+            HeadlessTestHelpers.Render();
+            return rows.All(Beutl.Controls.ImplicitMotion.IsActive);
+        }, message: "The rows did not start moving with their layout.");
+    }
+
     [AvaloniaTest]
     public async Task The_context_menu_removes_an_entry_unless_the_close_is_vetoed()
     {
