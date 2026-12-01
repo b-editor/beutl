@@ -103,7 +103,7 @@ internal sealed class MultiElementReplicator : IObserver<ChangeOperation>, IDisp
             case CoreObject obj when IsOwned(obj):
                 return exact ? CopyExactly(obj) : CopyWithNewIds(obj);
             case SplineEasing easing:
-                return new SplineEasing(easing.X1, easing.Y1, easing.X2, easing.Y2);
+                return easing.Copy();
             case IList { IsFixedSize: false, IsReadOnly: false } list
                 when value.GetType().GetConstructor(Type.EmptyTypes) is { } constructor:
                 var copy = (IList)constructor.Invoke(null);
