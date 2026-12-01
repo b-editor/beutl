@@ -22,7 +22,7 @@ public sealed class HostedGitRemoteUrlTests
         Assert.Multiple(() =>
         {
             Assert.That(parsed!.RepositoryId, Is.EqualTo(Id));
-            Assert.That(parsed.GetRepositoryUri().AbsoluteUri, Is.EqualTo($"{ProductionOrigin}/dashboard/repositories/{Id}"));
+            Assert.That(parsed.GetRepositoryUri(null).AbsoluteUri, Is.EqualTo($"{ProductionOrigin}/dashboard/repositories/{Id}"));
             Assert.That(parsed.GetRepositoryUri("feature/日本語#1").AbsoluteUri,
                 Is.EqualTo($"{ProductionOrigin}/dashboard/repositories/{Id}?ref=feature%2F%E6%97%A5%E6%9C%AC%E8%AA%9E%231"));
         });
@@ -33,7 +33,7 @@ public sealed class HostedGitRemoteUrlTests
     {
         const string origin = "http://localhost:3001";
         Assert.That(HostedGitRemoteUrl.TryParse($"{origin}/api/v3/git/{Id}.git", origin, out var parsed), Is.True);
-        Assert.That(parsed!.GetRepositoryUri().AbsoluteUri, Is.EqualTo($"{origin}/dashboard/repositories/{Id}"));
+        Assert.That(parsed!.GetRepositoryUri(null).AbsoluteUri, Is.EqualTo($"{origin}/dashboard/repositories/{Id}"));
         Assert.That(HostedGitRemoteUrl.TryParse($"https://localhost:3001/api/v3/git/{Id}.git", origin, out _), Is.False);
         Assert.That(HostedGitRemoteUrl.TryParse($"http://localhost:3002/api/v3/git/{Id}.git", origin, out _), Is.False);
     }
