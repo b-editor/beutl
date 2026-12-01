@@ -3769,8 +3769,8 @@ public class VersionControlTabViewModelTests
             [], (_, _) => ++setups == 1 ? Task.FromException(new GitCredentialStorageException()) : Task.CompletedTask,
             CancellationToken.None);
 
-        Assert.That(await vm.ConnectAsync(), Is.False);
-        Assert.That(await vm.ConnectAsync(), Is.True);
+        Assert.That(await vm.RunAsync(), Is.False);
+        Assert.That(await vm.RunAsync(), Is.True);
         Assert.That(ids, Has.Count.EqualTo(2));
         Assert.That(Guid.TryParse(ids[0], out _), Is.True);
         Assert.That(ids[1], Is.EqualTo(ids[0]));
