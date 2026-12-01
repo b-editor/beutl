@@ -38,7 +38,8 @@ public partial class MainView
             var dialog = new CreateNewProject();
             dialog.DataContext = new CreateNewProjectViewModel(
                 viewModel.ProjectService,
-                viewModel.VersionControl, viewModel.Configuration);
+                viewModel.VersionControl, viewModel.Configuration,
+                templateLibrary: ProjectTemplateLibrary.CreateDefault());
             await ShowMainDialogAsync(dialog);
         }).AddTo(_disposables);
 
@@ -84,6 +85,7 @@ public partial class MainView
         }).AddTo(_disposables);
 
         viewModel.MenuBar.ExportProject.Subscribe(OnExportProject).AddTo(_disposables);
+        viewModel.MenuBar.SaveAsProjectTemplate.Subscribe(OnSaveAsProjectTemplate).AddTo(_disposables);
         viewModel.MenuBar.ImportProject.Subscribe(OnImportProject).AddTo(_disposables);
         viewModel.MenuBar.ShowSettings.Subscribe(OpenSettingsDialog).AddTo(_disposables);
         viewModel.MenuBar.OpenToolWindow.Subscribe(OpenToolWindow).AddTo(_disposables);
@@ -353,6 +355,49 @@ public partial class MainView
                 _ = ex.Handle(Notifications);
                 Notifications.ShowError(Strings.ExportProject, MessageStrings.OperationFailed);
             }
+        }
+    }
+
+    // Exports the project into the project templates under its own name, or a numbered one when a template has it.
+    private async Task OnSaveAsProjectTemplate()
+    {
+        if (DataContext is not MainViewModel viewModel
+            || viewModel.ProjectService.CurrentProject.Value is not { Uri: { IsFile: true } projectUri } project)
+        {
+            return;
+        }
+
+        ProjectTemplateLibrary library = ProjectTemplateLibrary.CreateDefault();
+        string name = library.UniqueName(Path.GetFileNameWithoutExtension(projectUri.LocalPath));
+        string outputPath = library.GetPackagePath(name);
+        try
+        {
+            Directory.CreateDirectory(library.DirectoryPath);
+            ExportResult result = await viewModel.ExportProjectAsync(project, outputPath);
+            if (!result.Success)
+            {
+                Notifications.ShowError(Strings.SaveAsTemplate, MessageStrings.OperationFailed);
+            }
+            else if (result.FailedResources.Count > 0)
+            {
+                Notifications.ShowWarning(
+                    Strings.SaveAsTemplate,
+                    string.Format(MessageStrings.ExportProjectPartialFailure, result.FailedResources.Count));
+            }
+            else
+            {
+                Notifications.ShowSuccess(Strings.SaveAsTemplate, string.Format(MessageStrings.ProjectTemplateSaved, name));
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // User-initiated cancellation is not a failure.
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Unhandled exception while saving the project as a template to {OutputPath}", outputPath);
+            _ = ex.Handle(Notifications);
+            Notifications.ShowError(Strings.SaveAsTemplate, MessageStrings.OperationFailed);
         }
     }
 

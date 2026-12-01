@@ -1,6 +1,8 @@
 ﻿using System.Diagnostics.CodeAnalysis;
 using System.IO.Compression;
 using System.Runtime.ExceptionServices;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Beutl.IO;
 using Beutl.Language;
 using Beutl.Logging;
@@ -70,6 +72,7 @@ public sealed class ProjectPackageService
             progress?.Report((Strings.ExportingProject, 0.1));
             string excludedOutputPath = FilePathComparison.ResolveCanonicalPath(outputPath);
             await CopyDirectoryAsync(projectDir, tempProjectDir, excludedOutputPath, cancellationToken);
+            await CopyTemplateSidecarsAsync(project, projectDir, tempProjectDir, cancellationToken);
 
             // Read with the original base URI. Eager file sources (models in
             // particular) must resolve their external references before rebasing the copy.
@@ -270,6 +273,135 @@ public sealed class ProjectPackageService
             // Only remove directories owned by this import, never another import's destination.
             CleanupTempDirectory(publishedDirectory);
             CleanupTempDirectory(stagingDirectory);
+        }
+    }
+
+    /// <summary>
+    /// Makes a new project from the project in a package, as a template: a copy named <paramref name="name"/> in a
+    /// folder of that name in <paramref name="location"/>, with its project file renamed to match.
+    /// </summary>
+    /// <returns>The new project's file.</returns>
+    /// <exception cref="IOException">The folder exists already, or the package holds no project.</exception>
+    /// <exception cref="UnsupportedFileVersionException">The packaged project needs a newer version of Beutl.</exception>
+    public async Task<string> CreateFromTemplateAsync(
+        string packagePath,
+        string location,
+        string name,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(packagePath);
+        ArgumentException.ThrowIfNullOrWhiteSpace(location);
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+
+        location = Path.GetFullPath(location);
+        string destination = Path.Combine(location, name);
+        if (Directory.Exists(destination) || File.Exists(destination))
+            throw new IOException(MessageStrings.AlreadyExists);
+
+        Directory.CreateDirectory(location);
+        string stagingDirectory = Path.Combine(location, $".beutl-template-{Guid.NewGuid():N}");
+        try
+        {
+            // Private until the copy is checked, as an import keeps it.
+            if (OperatingSystem.IsWindows())
+                Directory.CreateDirectory(stagingDirectory);
+            else
+                Directory.CreateDirectory(stagingDirectory, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+
+            string projectDir = Path.Combine(stagingDirectory, "project");
+            await ZipFile.ExtractToDirectoryAsync(packagePath, projectDir, cancellationToken);
+            await Task.Run(() => RemoveGitMetadata(projectDir, cancellationToken), cancellationToken);
+
+            string projectFile = Directory.GetFiles(projectDir, $"*.{EditorConstants.ProjectFileExtension}", SearchOption.TopDirectoryOnly)
+                                     .FirstOrDefault()
+                                 ?? throw new IOException("The package holds no project file.");
+            string renamed = Path.Combine(projectDir, $"{name}.{EditorConstants.ProjectFileExtension}");
+            if (!string.Equals(projectFile, renamed, StringComparison.Ordinal))
+            {
+                File.Move(projectFile, renamed);
+                // The files kept for the project under .beutl are named after its file, so they follow it.
+                MoveSidecar(projectFile, renamed, EditorConstants.ThumbnailFolder, ".png");
+                MoveSidecar(projectFile, renamed, EditorConstants.ViewStateFolder, ".config");
+            }
+
+            // Reading it checks the project, and that this version of Beutl can open it, before it is published.
+            _ = CoreSerializer.RestoreFromUri<Project>(UriHelper.CreateFromPath(renamed));
+            cancellationToken.ThrowIfCancellationRequested();
+            Directory.Move(projectDir, destination);
+            _logger.LogInformation("Created a project from the template {PackagePath} in {Destination}", packagePath, destination);
+            return Path.Combine(destination, Path.GetFileName(renamed));
+        }
+        finally
+        {
+            CleanupTempDirectory(stagingDirectory);
+        }
+    }
+
+    private static void MoveSidecar(string projectFile, string renamed, string folder, string extension)
+    {
+        string source = EditorConstants.GetProjectSidecarPath(projectFile, folder, extension);
+        if (File.Exists(source))
+            File.Move(source, EditorConstants.GetProjectSidecarPath(renamed, folder, extension));
+    }
+
+    // A package keeps what makes the project a template: its picture, and each scene's dock layout. The rest of the
+    // .beutl folders stays out, as this machine's view of the project. Neither is needed to open the project, so a
+    // file that cannot be read leaves only itself out.
+    private async Task CopyTemplateSidecarsAsync(
+        Project project, string projectDir, string tempProjectDir, CancellationToken cancellationToken)
+    {
+        string thumbnail = EditorConstants.GetProjectSidecarPath(project.Uri!.LocalPath, EditorConstants.ThumbnailFolder, ".png");
+        try
+        {
+            if (File.Exists(thumbnail))
+            {
+                string target = Path.Combine(tempProjectDir, Path.GetRelativePath(projectDir, thumbnail));
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                await ResourceRelocationService.CopyFileAsync(thumbnail, target, cancellationToken);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning(ex, "Failed to keep the project's picture in the package");
+        }
+
+        foreach (ProjectItem item in project.Items)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (item.Uri is not { IsFile: true } uri || !FilePathComparison.IsSameOrDescendant(projectDir, uri.LocalPath))
+                continue;
+
+            string viewState = Path.Combine(
+                Path.GetDirectoryName(uri.LocalPath)!,
+                EditorConstants.BeutlFolder,
+                EditorConstants.ViewStateFolder,
+                Path.GetFileNameWithoutExtension(uri.LocalPath) + ".config");
+            try
+            {
+                if (!File.Exists(viewState)
+                    || JsonNode.Parse(await File.ReadAllTextAsync(viewState, cancellationToken)) is not JsonObject state)
+                {
+                    continue;
+                }
+
+                var layout = new JsonObject();
+                foreach (string key in EditorConstants.DockLayoutViewStateKeys)
+                {
+                    if (state[key] is { } value)
+                        layout[key] = value.DeepClone();
+                }
+
+                if (layout.Count == 0)
+                    continue;
+
+                string target = Path.Combine(tempProjectDir, Path.GetRelativePath(projectDir, viewState));
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                layout.JsonSave(target);
+            }
+            catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+            {
+                _logger.LogWarning(ex, "Failed to keep the dock layout of {Scene} in the package", uri.LocalPath);
+            }
         }
     }
 

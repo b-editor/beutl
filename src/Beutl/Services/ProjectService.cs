@@ -321,6 +321,36 @@ public sealed partial class ProjectService
             transition.Context);
     }
 
+    // Makes a project named name in location as a copy of the project in a template package, and opens it.
+    // beforeOpening runs once the files are in place, before the project opens. Failures are shown to the user.
+    internal async Task<Project?> CreateProjectFromTemplate(
+        string packagePath,
+        string name,
+        string location,
+        Func<Project, CancellationToken, Task>? beforeOpening)
+    {
+        string file;
+        try
+        {
+            file = await ProjectPackageService.Current.CreateFromTemplateAsync(packagePath, location, name);
+            if (beforeOpening is not null)
+            {
+                Project project = CoreSerializer.RestoreFromUri<Project>(UriHelper.CreateFromPath(file));
+                await beforeOpening(project, CancellationToken.None);
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _logger.LogError(ex, "Unable to create a project from the template {Template}. Name: {Name}, Location: {Location}",
+                packagePath, name, location);
+            _notifications.ShowError(Strings.Error, ex.Message);
+            return null;
+        }
+
+        ProjectSession? session = await EnsureSessionAsync(file);
+        return session?.Project;
+    }
+
     // Loads the project at file unless a session holds it already, and activates it when activate is set. A switch
     // deactivates the active session instead of closing it. On failure the previous session is active again, with
     // the very model, tabs and history it had, and a project read here is unloaded again. showsOpening covers the

@@ -1,0 +1,186 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:local="using:Beutl.Controls">
+    <!--
+        FluentAvalonia's dialog (ContentDialogStyles.axaml in FluentAvalonia 3.1) with three changes: the box takes
+        DialogWidth by DialogHeight rather than its content's size, the content is not in a scroll viewer, and the
+        buttons keep to the right after FooterContent instead of sharing the row.
+    -->
+    <ControlTheme x:Key="{x:Type local:LargeContentDialog}" TargetType="local:LargeContentDialog">
+        <Setter Property="Foreground" Value="{DynamicResource ContentDialogForeground}" />
+        <Setter Property="Background" Value="{DynamicResource ContentDialogBackground}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ContentDialogBorderBrush}" />
+        <Setter Property="BorderThickness" Value="{DynamicResource ContentDialogBorderWidth}" />
+        <Setter Property="CornerRadius" Value="{DynamicResource OverlayCornerRadius}" />
+        <Setter Property="BackgroundSizing" Value="InnerBorderEdge" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Name="Container">
+                    <Panel Name="LayoutRoot" Background="{DynamicResource ContentDialogSmokeFill}">
+                        <!-- Stretched up to the dialog's size, so a smaller window shrinks the box instead of cutting it. -->
+                        <Border Name="BackgroundElement"
+                                MaxWidth="{TemplateBinding DialogWidth}"
+                                MaxHeight="{TemplateBinding DialogHeight}"
+                                Margin="24"
+                                HorizontalAlignment="Stretch"
+                                VerticalAlignment="Stretch"
+                                Background="{TemplateBinding Background}"
+                                BackgroundSizing="{TemplateBinding BackgroundSizing}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{StaticResource ContentDialogBorderWidth}"
+                                CornerRadius="{TemplateBinding CornerRadius}"
+                                Effect="drop-shadow(0 8 32 #66000000)">
+                            <!-- Clips the content to the corners; clipping BackgroundElement would cut its shadow. -->
+                            <Border ClipToBounds="True" CornerRadius="{TemplateBinding CornerRadius}">
+                                <Grid Name="DialogSpace" RowDefinitions="*,Auto">
+                                    <Border Padding="{DynamicResource ContentDialogPadding}"
+                                            Background="{DynamicResource ContentDialogTopOverlay}"
+                                            BorderBrush="{DynamicResource ContentDialogSeparatorBorderBrush}"
+                                            BorderThickness="{StaticResource ContentDialogSeparatorThickness}">
+                                        <Grid RowDefinitions="Auto,*">
+                                            <ContentControl Name="Title"
+                                                            Margin="{StaticResource ContentDialogTitleMargin}"
+                                                            HorizontalAlignment="Left"
+                                                            VerticalAlignment="Top"
+                                                            Content="{TemplateBinding Title}"
+                                                            ContentTemplate="{TemplateBinding TitleTemplate}"
+                                                            FontFamily="Default"
+                                                            FontSize="20"
+                                                            FontWeight="SemiBold"
+                                                            Foreground="{TemplateBinding Foreground}">
+                                                <ContentControl.Template>
+                                                    <ControlTemplate>
+                                                        <ContentPresenter Margin="{TemplateBinding Padding}"
+                                                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                                                          Content="{TemplateBinding Content}"
+                                                                          ContentTemplate="{TemplateBinding ContentTemplate}" />
+                                                    </ControlTemplate>
+                                                </ContentControl.Template>
+                                            </ContentControl>
+
+                                            <ContentPresenter Name="Content"
+                                                              Grid.Row="1"
+                                                              Content="{TemplateBinding Content}"
+                                                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                                                              FontFamily="{StaticResource ContentControlThemeFontFamily}"
+                                                              FontSize="{StaticResource ControlContentThemeFontSize}"
+                                                              Foreground="{TemplateBinding Foreground}" />
+                                        </Grid>
+                                    </Border>
+
+                                    <Border Grid.Row="1"
+                                            Padding="{StaticResource ContentDialogPadding}"
+                                            Background="{TemplateBinding Background}">
+                                        <Grid Name="CommandSpace"
+                                              ColumnDefinitions="*,Auto"
+                                              ColumnSpacing="8">
+                                            <ContentPresenter Name="FooterPresenter"
+                                                              VerticalAlignment="Center"
+                                                              Content="{TemplateBinding FooterContent}" />
+
+                                            <StackPanel Grid.Column="1"
+                                                        Orientation="Horizontal"
+                                                        Spacing="8">
+                                                <Button Name="CloseButton"
+                                                        MinWidth="120"
+                                                        HorizontalContentAlignment="Center"
+                                                        Content="{TemplateBinding CloseButtonText}"
+                                                        IsVisible="False" />
+                                                <Button Name="SecondaryButton"
+                                                        MinWidth="120"
+                                                        HorizontalContentAlignment="Center"
+                                                        Content="{TemplateBinding SecondaryButtonText}"
+                                                        IsEnabled="{TemplateBinding IsSecondaryButtonEnabled}"
+                                                        IsVisible="False" />
+                                                <Button Name="PrimaryButton"
+                                                        MinWidth="120"
+                                                        HorizontalContentAlignment="Center"
+                                                        Content="{TemplateBinding PrimaryButtonText}"
+                                                        IsEnabled="{TemplateBinding IsPrimaryButtonEnabled}"
+                                                        IsVisible="False" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                </Grid>
+                            </Border>
+                        </Border>
+                    </Panel>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+
+        <Style Selector="^:hidden /template/ Panel#LayoutRoot">
+            <Style.Animations>
+                <Animation FillMode="Forward" Duration="00:00:00.167">
+                    <KeyFrame Cue="0%">
+                        <Setter Property="Opacity" Value="1.0" />
+                    </KeyFrame>
+                    <KeyFrame Cue="100%">
+                        <Setter Property="Opacity" Value="0.0" />
+                        <Setter Property="IsVisible" Value="False" />
+                    </KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+        <Style Selector="^:hidden /template/ Border#Container">
+            <Style.Animations>
+                <Animation FillMode="Forward" Duration="00:00:00.167">
+                    <KeyFrame Cue="0%">
+                        <Setter Property="ScaleTransform.ScaleX" Value="1.0" />
+                        <Setter Property="ScaleTransform.ScaleY" Value="1.0" />
+                    </KeyFrame>
+                    <KeyFrame Cue="100%" KeySpline="0,0 0,1">
+                        <Setter Property="ScaleTransform.ScaleX" Value="1.05" />
+                        <Setter Property="ScaleTransform.ScaleY" Value="1.05" />
+                    </KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+
+        <!-- IsVisible in both key frames, to win over the hidden state's IsVisible=False. -->
+        <Style Selector="^:open /template/ Panel#LayoutRoot">
+            <Setter Property="IsVisible" Value="True" />
+            <Style.Animations>
+                <Animation FillMode="Forward" Duration="00:00:00.250">
+                    <KeyFrame Cue="0%">
+                        <Setter Property="IsVisible" Value="True" />
+                        <Setter Property="Opacity" Value="0.0" />
+                    </KeyFrame>
+                    <KeyFrame Cue="100%">
+                        <Setter Property="IsVisible" Value="True" />
+                        <Setter Property="Opacity" Value="1.0" />
+                    </KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+        <Style Selector="^:open /template/ Border#Container">
+            <Style.Animations>
+                <Animation FillMode="Forward" Duration="00:00:00.250">
+                    <KeyFrame Cue="0%">
+                        <Setter Property="ScaleTransform.ScaleX" Value="1.05" />
+                        <Setter Property="ScaleTransform.ScaleY" Value="1.05" />
+                    </KeyFrame>
+                    <KeyFrame Cue="100%" KeySpline="0,0 0,1">
+                        <Setter Property="ScaleTransform.ScaleX" Value="1.00" />
+                        <Setter Property="ScaleTransform.ScaleY" Value="1.00" />
+                    </KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+
+        <Style Selector="^:nosmokelayer /template/ Panel#LayoutRoot">
+            <Setter Property="Background" Value="{x:Null}" />
+        </Style>
+
+        <Style Selector="^:primary /template/ Button#PrimaryButton">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="^:secondary /template/ Button#SecondaryButton">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="^:close /template/ Button#CloseButton">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+    </ControlTheme>
+</ResourceDictionary>

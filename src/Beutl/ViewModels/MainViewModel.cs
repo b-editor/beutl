@@ -306,12 +306,28 @@ public sealed partial class MainViewModel : BasePageViewModel
                 EditorWorkspace workspace = _editorService.WorkspaceFor(project);
                 guards.Push(workspace.BeginPackageExport());
                 guards.Push(workspace.BeginObservedOutputOperation());
+                EditViewModel[] editors = [.. workspace.TabItems.Select(tab => tab.Context.Value).OfType<EditViewModel>()];
+
+                // The frame on screen, unless it is playing, goes into the package as the project's picture, for a
+                // template made from it.
+                EditViewModel? shown =
+                    _editorService.SelectedTabItem.Value?.Context.Value is EditViewModel { Player.IsPlaybackActive: false } selected
+                    && editors.Contains(selected)
+                        ? selected
+                        : null;
+
+                // Suspended before anything is awaited, so no edit lands between the request and the copy.
                 guards.Push(workspace.SuspendEditors());
+                if (shown is not null && project.Uri is { IsFile: true } projectUri)
+                    await ProjectThumbnailService.CaptureAndSaveAsync(shown, projectUri.LocalPath, cancellationToken);
+
                 guards.Push(await workspace.BeginProjectFileWriteAsync(cancellationToken));
-                foreach (EditViewModel editor in workspace.TabItems.Select(tab => tab.Context.Value).OfType<EditViewModel>().ToArray())
+                foreach (EditViewModel editor in editors)
                 {
                     editor.HistoryManager.FlushPendingMutations();
                     editor.HistoryManager.Commit();
+                    // And each scene's layout as it is now.
+                    editor.SaveViewState();
                 }
 
                 if (!await _editorService.SaveProjectFilesAsync(project, cancellationToken))

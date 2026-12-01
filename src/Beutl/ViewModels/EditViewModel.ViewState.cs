@@ -17,6 +17,9 @@ public partial class EditViewModel
         return EditorConstants.GetViewStateDirectory(Scene.Uri!);
     }
 
+    // Writes the view state now, for a project export to take the layout the scene shows.
+    internal void SaveViewState() => SaveState();
+
     private void SaveState(bool isExplicitUserSave = false)
     {
         if (_viewStateSaveSuppressed)

@@ -1,89 +1,459 @@
-<ui:FAContentDialog x:Class="Beutl.Views.Dialogs.CreateNewProject"
-                  xmlns="https://github.com/avaloniaui"
-                  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                  xmlns:components="using:Beutl.Editor.Components.Converters"
-                  xmlns:converters="clr-namespace:Beutl.Converters;assembly=Beutl"
-                  xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-                  xmlns:icons="using:FluentIcons.Avalonia.Fluent"
-                  xmlns:lang="using:Beutl.Language"
-                  xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-                  xmlns:ui="using:FluentAvalonia.UI.Controls"
-                  xmlns:vm="using:Beutl.ViewModels.Dialogs"
-                  Title="{x:Static lang:Strings.CreateNewProject}"
-                  d:DesignHeight="450"
-                  d:DesignWidth="800"
-                  x:CompileBindings="True"
-                  x:DataType="vm:CreateNewProjectViewModel"
-                  CloseButtonText="{x:Static lang:Strings.Close}"
-                  DefaultButton="Secondary"
-                  IsPrimaryButtonEnabled="False"
-                  PrimaryButtonText="{x:Static lang:Strings.Back}"
-                  SecondaryButtonText="{x:Static lang:Strings.Next}"
-                  mc:Ignorable="d">
-    <Carousel x:Name="carousel">
-        <Carousel.Items>
-            <StackPanel Spacing="8">
-                <TextBlock Text="{x:Static lang:Strings.Name}" />
-                <TextBox Text="{CompiledBinding Name.Value, Mode=TwoWay}" />
+<controls:LargeContentDialog x:Class="Beutl.Views.Dialogs.CreateNewProject"
+                            xmlns="https://github.com/avaloniaui"
+                            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                            xmlns:components="using:Beutl.Editor.Components.Converters"
+                            xmlns:controls="using:Beutl.Controls"
+                            xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                            xmlns:dialogs="using:Beutl.Views.Dialogs"
+                            xmlns:icons="using:FluentIcons.Avalonia.Fluent"
+                            xmlns:lang="using:Beutl.Language"
+                            xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                            xmlns:pe="using:Beutl.Controls.PropertyEditors"
+                            xmlns:views="using:Beutl.Views"
+                            xmlns:vm="using:Beutl.ViewModels.Dialogs"
+                            Title="{x:Static lang:Strings.CreateNewProject}"
+                            d:DesignHeight="680"
+                            d:DesignWidth="920"
+                            x:CompileBindings="True"
+                            x:DataType="vm:CreateNewProjectViewModel"
+                            CloseButtonText="{x:Static lang:Strings.Cancel}"
+                            DefaultButton="Primary"
+                            DialogHeight="680"
+                            DialogWidth="920"
+                            IsPrimaryButtonEnabled="{CompiledBinding CanCreate.Value}"
+                            PrimaryButtonText="{x:Static lang:Strings.CreateNew}"
+                            mc:Ignorable="d">
+    <controls:LargeContentDialog.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <!-- The well the templates sit in: sunk into the dark dialog, and only a shade off white in the light one. -->
+                <ResourceDictionary x:Key="Default">
+                    <StaticResource x:Key="TemplateWellBackground" ResourceKey="SolidBackgroundFillColorTertiaryBrush" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <StaticResource x:Key="TemplateWellBackground" ResourceKey="SolidBackgroundFillColorSecondaryBrush" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
 
-                <TextBlock Margin="0,8,0,0" Text="{x:Static lang:Strings.Location}" />
+            <!-- The frame carries the selection and the hover, so the item itself draws nothing. -->
+            <ControlTheme x:Key="CardItemTheme" TargetType="ListBoxItem">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="Padding" Value="6" />
+                <Setter Property="Template">
+                    <ControlTemplate>
+                        <ContentPresenter Name="PART_ContentPresenter"
+                                          Padding="{TemplateBinding Padding}"
+                                          Background="{TemplateBinding Background}"
+                                          Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}" />
+                    </ControlTemplate>
+                </Setter>
+            </ControlTheme>
 
-                <TextBox Text="{CompiledBinding Location.Value, Mode=TwoWay}">
-                    <TextBox.InnerRightContent>
-                        <Button Click="PickLocation" Theme="{StaticResource TransparentButton}">
-                            <icons:FluentIcon Icon="OpenFolder" />
+            <ItemsPanelTemplate x:Key="ThreeColumns">
+                <UniformGrid Columns="3" />
+            </ItemsPanelTemplate>
+
+            <DataTemplate x:Key="TemplateCard" x:DataType="vm:ProjectTemplateItem">
+                <StackPanel Spacing="6" ToolTip.Tip="{CompiledBinding Name}">
+                    <Panel>
+                        <views:WideFramePanel>
+                            <Border Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                                    ClipToBounds="True"
+                                    CornerRadius="{DynamicResource ControlCornerRadius}">
+                                <Panel>
+                                    <dialogs:AspectFrameView FrameHeight="{CompiledBinding Height}"
+                                                             FrameWidth="{CompiledBinding Width}"
+                                                             Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                             IsVisible="{CompiledBinding !HasThumbnail}"
+                                                             Label="{CompiledBinding FrameLabel}"
+                                                             Stroke="{DynamicResource ControlStrongStrokeColorDefaultBrush}" />
+                                    <Image RenderOptions.BitmapInterpolationMode="HighQuality"
+                                           Source="{CompiledBinding Thumbnail}"
+                                           Stretch="UniformToFill" />
+                                </Panel>
+                            </Border>
+                        </views:WideFramePanel>
+                        <Border Classes="frame-ring"
+                                CornerRadius="{DynamicResource ControlCornerRadius}"
+                                IsHitTestVisible="False" />
+                        <Border Classes="badge"
+                                IsVisible="{CompiledBinding DockLayout, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                ToolTip.Tip="{x:Static lang:Strings.ProjectTemplate_IncludesDockLayout}">
+                            <icons:FluentIcon FontSize="14" Icon="LayoutColumnThree" />
+                        </Border>
+                        <Button Classes="more"
+                                AutomationProperties.Name="{x:Static lang:Strings.MoreActions}"
+                                ToolTip.Tip="{x:Static lang:Strings.MoreActions}"
+                                IsVisible="{CompiledBinding IsUserTemplate}"
+                                Theme="{StaticResource TransparentButton}">
+                            <icons:FluentIcon FontSize="16" Icon="MoreHorizontal" />
+                            <Button.Flyout>
+                                <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                    <MenuItem Click="RenameTemplate_Click" Header="{x:Static lang:Strings.Rename}" />
+                                    <MenuItem Click="RevealTemplate_Click" Header="{x:Static dialogs:CreateNewProject.RevealHeader}" />
+                                    <Separator />
+                                    <MenuItem Click="DeleteTemplate_Click" Header="{x:Static lang:Strings.Delete}" />
+                                </MenuFlyout>
+                            </Button.Flyout>
                         </Button>
-                    </TextBox.InnerRightContent>
-                </TextBox>
-            </StackPanel>
-            <StackPanel Spacing="8">
-                <TextBlock Text="{x:Static lang:Strings.Size}" />
-                <TextBox Text="{CompiledBinding Size.Value, Mode=TwoWay, Converter={x:Static converters:AvaloniaPixelSizeConverter.Instance}}">
-                    <TextBox.InnerRightContent>
-                        <TextBlock Margin="0,0,8,0"
-                                   VerticalAlignment="Center"
-                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                   Text="px" />
-                    </TextBox.InnerRightContent>
-                </TextBox>
-
-                <TextBlock Margin="0,8,0,0" Text="{x:Static lang:Strings.FrameRate}" />
-                <Grid ColumnDefinitions="*,Auto">
-                    <ComboBox HorizontalAlignment="Stretch"
-                              IsEditable="True"
-                              ItemsSource="{CompiledBinding FrameRates}"
-                              Text="{CompiledBinding FrameRate.Value, Mode=TwoWay}" />
-                    <!-- On the row of the box, which an error message below it makes taller. -->
-                    <Panel Grid.Column="1"
-                           Height="32"
-                           VerticalAlignment="Top">
-                        <TextBlock Margin="8,0,8,0"
-                                   VerticalAlignment="Center"
-                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                   Text="fps" />
                     </Panel>
-                </Grid>
+                    <StackPanel Margin="2,0" Spacing="1">
+                        <TextBlock Text="{CompiledBinding Name}"
+                                   TextTrimming="CharacterEllipsis"
+                                   TextWrapping="NoWrap" />
+                        <TextBlock FontSize="12"
+                                   Text="{CompiledBinding Summary}"
+                                   TextTrimming="CharacterEllipsis"
+                                   Theme="{StaticResource LabelTextBlockStyle}" />
+                    </StackPanel>
+                </StackPanel>
+            </DataTemplate>
+        </ResourceDictionary>
+    </controls:LargeContentDialog.Resources>
 
-                <TextBlock Margin="0,8,0,0" Text="{x:Static lang:Strings.SampleRate}" />
-                <TextBox Text="{CompiledBinding SampleRate.Value, Mode=TwoWay}">
-                    <TextBox.InnerRightContent>
-                        <TextBlock Margin="0,0,8,0"
-                                   VerticalAlignment="Center"
-                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                   Text="Hz" />
-                    </TextBox.InnerRightContent>
+    <controls:LargeContentDialog.Styles>
+        <Style Selector="ListBox.cards">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="-6,0" />
+            <Setter Property="ItemContainerTheme" Value="{StaticResource CardItemTheme}" />
+            <Setter Property="ItemsPanel" Value="{StaticResource ThreeColumns}" />
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+            <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
+        </Style>
+        <Style Selector="Border.frame-ring">
+            <Setter Property="BorderThickness" Value="2" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+        <Style Selector="ListBoxItem:pointerover Border.frame-ring">
+            <Setter Property="BorderBrush" Value="{DynamicResource ControlStrongStrokeColorDefaultBrush}" />
+        </Style>
+        <Style Selector="ListBoxItem:selected Border.frame-ring">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+        </Style>
+        <Style Selector="Border.badge">
+            <Setter Property="Width" Value="22" />
+            <Setter Property="Height" Value="22" />
+            <Setter Property="Margin" Value="6" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Background" Value="{DynamicResource ControlOnImageFillColorDefaultBrush}" />
+        </Style>
+        <Style Selector="Button.more">
+            <Setter Property="Width" Value="28" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="4" />
+            <Setter Property="HorizontalAlignment" Value="Right" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+            <Setter Property="Background" Value="{DynamicResource ControlOnImageFillColorDefaultBrush}" />
+            <Setter Property="Opacity" Value="0" />
+        </Style>
+        <Style Selector="ListBoxItem:pointerover Button.more, Button.more:flyout-open, Button.more:focus-visible">
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+        <Style Selector="TextBlock.section">
+            <Setter Property="Margin" Value="2,0,0,2" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        </Style>
+        <Style Selector="TextBlock.field">
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <!-- The units sit in the frame rate and sample rate boxes, before the drop-down glyph. -->
+        <Style Selector="ComboBox.fps /template/ TextBox#PART_EditableTextBox">
+            <Setter Property="InnerRightContent">
+                <Template>
+                    <TextBlock Margin="0,0,2,0"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               Text="fps" />
+                </Template>
+            </Setter>
+        </Style>
+        <Style Selector="ComboBox.hz /template/ TextBox#PART_EditableTextBox">
+            <Setter Property="InnerRightContent">
+                <Template>
+                    <TextBlock Margin="0,0,2,0"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               Text="Hz" />
+                </Template>
+            </Setter>
+        </Style>
+    </controls:LargeContentDialog.Styles>
+
+    <controls:LargeContentDialog.FooterContent>
+        <CheckBox Content="{x:Static lang:Strings.VersionControl_TrackHistory}"
+                  IsChecked="{CompiledBinding TrackHistory.Value, Mode=TwoWay}"
+                  IsVisible="{CompiledBinding IsGitAvailable.Value}" />
+    </controls:LargeContentDialog.FooterContent>
+
+    <Grid ColumnDefinitions="*,340" ColumnSpacing="24">
+        <!-- Templates -->
+        <Grid RowDefinitions="Auto,*" RowSpacing="10">
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock VerticalAlignment="Center"
+                           Text="{x:Static lang:Strings.Templates}"
+                           Theme="{StaticResource BodyStrongTextBlockStyle}" />
+                <TextBox Grid.Column="1"
+                         Width="210"
+                         KeyDown="SearchBox_KeyDown"
+                         PlaceholderText="{x:Static lang:Strings.Search}"
+                         Text="{CompiledBinding SearchText.Value, Mode=TwoWay}">
+                    <TextBox.InnerLeftContent>
+                        <icons:FluentIcon Margin="10,0,0,0"
+                                          VerticalAlignment="Center"
+                                          FontSize="16"
+                                          Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                          Icon="Search" />
+                    </TextBox.InnerLeftContent>
                 </TextBox>
+            </Grid>
 
-                <TextBlock Margin="0,8,0,0" Text="{x:Static lang:Strings.AudioChannels}" />
-                <ComboBox HorizontalAlignment="Stretch"
-                          ItemsSource="{x:Static components:EnumIndexConverters.SpeakerLayoutNames}"
-                          SelectedIndex="{Binding ChannelLayout.Value, Mode=TwoWay, Converter={x:Static components:EnumIndexConverters.SpeakerLayouts}}" />
+            <Border x:Name="TemplateWell"
+                    Grid.Row="1"
+                    Background="{DynamicResource TemplateWellBackground}"
+                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1"
+                    CornerRadius="{DynamicResource ControlCornerRadius}">
+                <ScrollViewer x:Name="TemplateScroller"
+                              Padding="12"
+                              HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Spacing="8">
+                        <TextBlock Classes="section"
+                                   IsVisible="{CompiledBinding ShowsUserSection.Value}"
+                                   Text="{x:Static lang:Strings.ProjectTemplates_Mine}" />
+                        <!-- A deleted template can be put back until the dialog closes. -->
+                        <Border x:Name="TemplateDeletedBar"
+                                Padding="12,4,4,4"
+                                BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                BorderThickness="1"
+                                CornerRadius="{DynamicResource ControlCornerRadius}"
+                                IsVisible="{CompiledBinding TemplateDeletedMessage.Value, Converter={x:Static ObjectConverters.IsNotNull}}">
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                                <icons:FluentIcon VerticalAlignment="Center"
+                                                  FontSize="16"
+                                                  Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                  Icon="Delete" />
+                                <TextBlock Grid.Column="1"
+                                           VerticalAlignment="Center"
+                                           Text="{CompiledBinding TemplateDeletedMessage.Value}"
+                                           TextTrimming="CharacterEllipsis" />
+                                <Button Grid.Column="2"
+                                        Click="UndoTemplateDeletion_Click"
+                                        Content="{x:Static lang:Strings.Undo}" />
+                            </Grid>
+                        </Border>
+                        <ListBox x:Name="UserTemplates"
+                                 Classes="cards"
+                                 DoubleTapped="Template_DoubleTapped"
+                                 IsVisible="{CompiledBinding ShowsUserTemplates.Value}"
+                                 ItemTemplate="{StaticResource TemplateCard}"
+                                 ItemsSource="{CompiledBinding VisibleUserTemplates}"
+                                 SelectedItem="{CompiledBinding SelectedUserTemplate.Value, Mode=TwoWay}" />
+                        <Border Margin="0,0,0,6"
+                                Padding="12"
+                                BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                BorderThickness="1"
+                                CornerRadius="{DynamicResource ControlCornerRadius}"
+                                IsVisible="{CompiledBinding ShowsUserTemplatesHint.Value}">
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                                <icons:FluentIcon VerticalAlignment="Top"
+                                                  FontSize="20"
+                                                  Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                  Icon="DocumentAdd" />
+                                <StackPanel Grid.Column="1" Spacing="2">
+                                    <TextBlock FontWeight="SemiBold" Text="{x:Static lang:Strings.ProjectTemplates_NoUserTemplates}" />
+                                    <TextBlock FontSize="12"
+                                               Text="{x:Static lang:Strings.ProjectTemplates_NoUserTemplatesDescription}"
+                                               TextWrapping="Wrap"
+                                               Theme="{StaticResource LabelTextBlockStyle}" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
 
-                <CheckBox Margin="0,8,0,0"
-                          Content="{x:Static lang:Strings.VersionControl_TrackHistory}"
-                          IsChecked="{CompiledBinding TrackHistory.Value, Mode=TwoWay}"
-                          IsVisible="{CompiledBinding IsGitAvailable.Value}" />
+                        <TextBlock Classes="section"
+                                   IsVisible="{CompiledBinding ShowsBuiltInTemplates.Value}"
+                                   Text="{x:Static lang:Strings.BuiltIn}" />
+                        <ListBox x:Name="BuiltInTemplates"
+                                 Classes="cards"
+                                 DoubleTapped="Template_DoubleTapped"
+                                 IsVisible="{CompiledBinding ShowsBuiltInTemplates.Value}"
+                                 ItemTemplate="{StaticResource TemplateCard}"
+                                 ItemsSource="{CompiledBinding VisibleBuiltInTemplates}"
+                                 SelectedItem="{CompiledBinding SelectedBuiltInTemplate.Value, Mode=TwoWay}" />
+
+                        <TextBlock Margin="0,32"
+                                   HorizontalAlignment="Center"
+                                   IsVisible="{CompiledBinding ShowsNoMatch.Value}"
+                                   Text="{x:Static lang:Strings.ProjectTemplates_NoMatch}"
+                                   Theme="{StaticResource LabelTextBlockStyle}" />
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+
+        <!-- Settings -->
+        <Grid Grid.Column="1"
+              ColumnDefinitions="104,*"
+              ColumnSpacing="12"
+              RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,*">
+            <TextBlock Classes="field" Text="{x:Static lang:Strings.Name}" />
+            <TextBox x:Name="NameBox"
+                     Grid.Column="1"
+                     Text="{CompiledBinding Name.Value, Mode=TwoWay}" />
+
+            <TextBlock Grid.Row="1"
+                       Margin="0,8,0,0"
+                       Classes="field"
+                       Text="{x:Static lang:Strings.Location}" />
+            <TextBox Grid.Row="1"
+                     Grid.Column="1"
+                     Margin="0,8,0,0"
+                     Text="{CompiledBinding Location.Value, Mode=TwoWay}">
+                <TextBox.InnerRightContent>
+                    <Button Click="PickLocation"
+                            ToolTip.Tip="{x:Static lang:Strings.Browse}"
+                            Theme="{StaticResource TransparentButton}">
+                        <icons:FluentIcon Icon="OpenFolder" />
+                    </Button>
+                </TextBox.InnerRightContent>
+            </TextBox>
+            <TextBlock Grid.Row="2"
+                       Grid.Column="1"
+                       Margin="2,6,0,0"
+                       FontSize="12"
+                       Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                       Text="{CompiledBinding Destination.Value}"
+                       TextTrimming="PathSegmentEllipsis"
+                       ToolTip.Tip="{CompiledBinding Destination.Value}" />
+
+            <Separator Grid.Row="3"
+                       Grid.ColumnSpan="2"
+                       Height="1"
+                       Margin="0,14,0,14"
+                       Background="{DynamicResource DividerStrokeColorDefaultBrush}" />
+
+            <StackPanel Grid.Row="4" VerticalAlignment="Center">
+                <TextBlock Text="{x:Static lang:Strings.Size}" />
+                <TextBlock FontSize="11"
+                           Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                           Text="{CompiledBinding AspectRatio.Value}" />
             </StackPanel>
-        </Carousel.Items>
-    </Carousel>
-</ui:FAContentDialog>
+            <Grid Grid.Row="4"
+                  Grid.Column="1"
+                  ColumnDefinitions="*,Auto"
+                  ColumnSpacing="4">
+                <pe:Vector2Editor x:Name="SizeEditor"
+                                  x:TypeArguments="x:Int32"
+                                  VerticalAlignment="Center"
+                                  IsReadOnly="{CompiledBinding !CanEditFormat.Value}"
+                                  Theme="{StaticResource HeaderlessVector2EditorTheme}" />
+                <Button Grid.Column="1"
+                        Width="32"
+                        Height="32"
+                        Padding="0"
+                        AutomationProperties.Name="{x:Static lang:Strings.SwapWidthAndHeight}"
+                        Click="SwapSize_Click"
+                        IsEnabled="{CompiledBinding CanEditFormat.Value}"
+                        ToolTip.Tip="{x:Static lang:Strings.SwapWidthAndHeight}"
+                        Theme="{StaticResource TransparentButton}">
+                    <icons:FluentIcon FontSize="16" Icon="ArrowSwap" />
+                </Button>
+            </Grid>
+
+            <TextBlock Grid.Row="5"
+                       Margin="0,8,0,0"
+                       Classes="field"
+                       Text="{x:Static lang:Strings.FrameRate}" />
+            <ComboBox Grid.Row="5"
+                      Grid.Column="1"
+                      Margin="0,8,0,0"
+                      HorizontalAlignment="Stretch"
+                      Classes="fps"
+                      IsEditable="True"
+                      IsEnabled="{CompiledBinding CanEditFormat.Value}"
+                      ItemsSource="{CompiledBinding FrameRates}"
+                      Text="{CompiledBinding FrameRate.Value, Mode=TwoWay}" />
+
+            <TextBlock Grid.Row="6"
+                       Margin="0,8,0,0"
+                       Classes="field"
+                       Text="{x:Static lang:Strings.SampleRate}" />
+            <ComboBox Grid.Row="6"
+                      Grid.Column="1"
+                      Margin="0,8,0,0"
+                      HorizontalAlignment="Stretch"
+                      Classes="hz"
+                      IsEditable="True"
+                      IsEnabled="{CompiledBinding CanEditFormat.Value}"
+                      ItemsSource="{CompiledBinding SampleRates}"
+                      Text="{CompiledBinding SampleRate.Value, Mode=TwoWay}" />
+
+            <TextBlock Grid.Row="7"
+                       Margin="0,8,0,0"
+                       Classes="field"
+                       Text="{x:Static lang:Strings.AudioChannels}" />
+            <ComboBox Grid.Row="7"
+                      Grid.Column="1"
+                      Margin="0,8,0,0"
+                      HorizontalAlignment="Stretch"
+                      IsEnabled="{CompiledBinding CanEditFormat.Value}"
+                      ItemsSource="{x:Static components:EnumIndexConverters.SpeakerLayoutNames}"
+                      SelectedIndex="{Binding ChannelLayout.Value, Mode=TwoWay, Converter={x:Static components:EnumIndexConverters.SpeakerLayouts}}" />
+
+            <Separator Grid.Row="8"
+                       Grid.ColumnSpan="2"
+                       Height="1"
+                       Margin="0,14,0,14"
+                       Background="{DynamicResource DividerStrokeColorDefaultBrush}" />
+
+            <TextBlock Grid.Row="9"
+                       Grid.ColumnSpan="2"
+                       Margin="0,0,0,8"
+                       Text="{x:Static lang:Strings.DockLayout}"
+                       Theme="{StaticResource BodyStrongTextBlockStyle}" />
+            <ListBox x:Name="Layouts"
+                     Grid.Row="10"
+                     Grid.ColumnSpan="2"
+                     VerticalAlignment="Top"
+                     Classes="cards"
+                     ItemsSource="{CompiledBinding LayoutOptions}"
+                     SelectedItem="{CompiledBinding SelectedLayout.Value, Mode=TwoWay}">
+                <ListBox.Styles>
+                    <Style Selector="ListBoxItem">
+                        <Setter Property="Padding" Value="4" />
+                    </Style>
+                </ListBox.Styles>
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:DockLayoutOption">
+                        <StackPanel Spacing="4" ToolTip.Tip="{CompiledBinding Name}">
+                            <Panel Height="58">
+                                <Border Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}"
+                                        ClipToBounds="True"
+                                        CornerRadius="6">
+                                    <dialogs:DockLayoutSketchView AccentBrush="{DynamicResource AccentFillColorDefaultBrush}"
+                                                                  DetailBrush="{DynamicResource ControlStrongStrokeColorDefaultBrush}"
+                                                                  PaneBrush="{DynamicResource SolidBackgroundFillColorTertiaryBrush}"
+                                                                  PreviewBrush="{DynamicResource SubtleFillColorTertiaryBrush}"
+                                                                  Sketch="{CompiledBinding Sketch}" />
+                                </Border>
+                                <Border Classes="frame-ring"
+                                        CornerRadius="6"
+                                        IsHitTestVisible="False" />
+                            </Panel>
+                            <TextBlock Margin="2,0"
+                                       FontSize="12"
+                                       Text="{CompiledBinding Name}"
+                                       TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </Grid>
+    </Grid>
+</controls:LargeContentDialog>
