@@ -156,7 +156,7 @@ public sealed partial class ElementView
                     return;
                 }
 
-                Rational rate = SceneTimeRangeService.GetFrameRate(viewModel.Scene);
+                Rational rate = viewModel.Scene.GetFrameRate();
                 // Snap the clip's start after removing the grab offset and rounding to the commit frame grid.
                 MediaTime newStart = (pointerFrame - _start.X.PixelToTime(scale))
                     .RoundToFrame(rate, MidpointRounding.AwayFromZero);
@@ -337,7 +337,7 @@ public sealed partial class ElementView
             _slipReadoutTarget = null;
 
             float scale = viewModel.Timeline.Options.Value.Scale;
-            Rational rate = SceneTimeRangeService.GetFrameRate(viewModel.Scene);
+            Rational rate = viewModel.Scene.GetFrameRate();
             MediaTime snapTime = view.SnapTime(_lastPosition.X.PixelToTime(scale), scale, _lastAlt).Time;
             MediaTime delta = view.GetSnappedDragDelta(_start.X, snapTime, scale, _lastAlt, rate);
             MediaTime effectiveDelta = ElementSlipService.PlanSlip(mediaTargets, delta)?.Delta ?? MediaTime.Zero;
@@ -402,7 +402,7 @@ public sealed partial class ElementView
             var elems = relatedElements.Select(x => x.Model).ToArray();
 
             float scale = viewModel.Timeline.Options.Value.Scale;
-            Rational rate = SceneTimeRangeService.GetFrameRate(viewModel.Scene);
+            Rational rate = viewModel.Scene.GetFrameRate();
             MediaTime newStart = viewModel.BorderMargin.Value.Left.PixelToTime(scale).RoundToFrame(rate, MidpointRounding.AwayFromZero);
             MediaTime deltaStart = newStart - viewModel.Model.Start.Value;
             int newIndex = viewModel.Timeline.ToLayerNumber(viewModel.Margin.Value);

@@ -39,13 +39,11 @@ public sealed class SceneTimeRangeService : ISceneTimeRangeService
         ApplyEndDrag(scene, pointerTime);
     }
 
-    internal static Rational GetFrameRate(Scene scene) => scene.GetFrameRate();
-
-    internal static MediaTime GetFrameDuration(Scene scene) => MediaTime.FromFrames(1, GetFrameRate(scene));
+    internal static MediaTime GetFrameDuration(Scene scene) => MediaTime.FromFrames(1, scene.GetFrameRate());
 
     // A time within a tick of a frame, as one written by hand can be, as that frame; other times are kept.
     internal static MediaTime SnapToFrame(Scene scene, MediaTime time)
-        => MediaTimeJsonConverter.SnapToFrame(time, GetFrameRate(scene));
+        => MediaTimeJsonConverter.SnapToFrame(time, scene.GetFrameRate());
 
     /// <summary>
     /// One-shot start update (keyboard / menu path). Setting start past the

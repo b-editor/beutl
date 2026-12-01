@@ -80,7 +80,6 @@ public static partial class UiMotion
     // Fades the target in without moving it.
     public static void FadeIn(Visual target, TimeSpan duration, Action? completed = null)
     {
-        Cancel(target);
         target.Opacity = 0;
         Run(target, duration, progress => target.Opacity = progress, completed);
     }

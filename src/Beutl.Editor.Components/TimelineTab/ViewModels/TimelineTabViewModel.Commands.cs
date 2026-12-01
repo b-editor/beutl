@@ -90,7 +90,7 @@ public sealed partial class TimelineTabViewModel
         Element[] targets = first.EditableTargets();
         if (targets.Length == 0) return;
 
-        Rational rate = SceneTimeRangeService.GetFrameRate(Scene);
+        Rational rate = Scene.GetFrameRate();
         int frames = unit switch
         {
             NudgeUnit.Frame => direction,
@@ -124,6 +124,6 @@ public sealed partial class TimelineTabViewModel
         if (models.Length == 0) return;
 
         EditorContext.GetRequiredService<IElementStructureService>()
-            .Split(Scene, models, time.RoundToFrame(SceneTimeRangeService.GetFrameRate(Scene), MidpointRounding.AwayFromZero));
+            .Split(Scene, models, time.RoundToFrame(Scene.GetFrameRate(), MidpointRounding.AwayFromZero));
     }
 }

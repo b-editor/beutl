@@ -145,7 +145,7 @@ public partial class GraphEditorView
     private static void InvalidateVelocityPreview(GraphEditorViewModel model)
     {
         if (model.EditorContext.GetService<IBufferStatus>() is not { } buffer) return;
-        Rational rate = SceneTimeRangeService.GetFrameRate(model.Scene);
+        Rational rate = model.Scene.GetFrameRate();
         MediaTime start = model.Element?.Start.Value ?? model.Scene.Start.Value;
         MediaTime end = model.Element?.Range.End ?? model.Scene.Start.Value + model.Scene.Duration.Value;
         buffer.DeleteCache(

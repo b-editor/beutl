@@ -674,7 +674,7 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
         }
 
         return SnapHelper.Snap(
-            time, candidates, Options.Value.BpmGrid, SceneTimeRangeService.GetFrameRate(Scene), scale);
+            time, candidates, Options.Value.BpmGrid, Scene.GetFrameRate(), scale);
     }
 
     private void ReplaceInlines(PropertyPair pair, Element element)

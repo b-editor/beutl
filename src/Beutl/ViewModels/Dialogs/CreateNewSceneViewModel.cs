@@ -43,7 +43,7 @@ public sealed class CreateNewSceneViewModel : NewDocumentViewModel
             {
                 scene = new Scene(Size.Value.Width, Size.Value.Height, Name.Value)
                 {
-                    FrameRate = { Value = NewDocumentValidation.ParseFrameRate(FrameRate.Value)!.Value },
+                    FrameRate = { Value = FrameRateText.Parse(FrameRate.Value)!.Value },
                     SampleRate = { Value = SampleRate.Value },
                     ChannelLayout = { Value = ChannelLayout.Value },
                 };

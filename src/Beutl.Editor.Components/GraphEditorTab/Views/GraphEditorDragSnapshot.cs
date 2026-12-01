@@ -3,7 +3,6 @@ using Beutl.Animation;
 using Beutl.Animation.Easings;
 using Beutl.Editor.Components.GraphEditorTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
-using Beutl.Editor.Services;
 
 namespace Beutl.Editor.Components.GraphEditorTab.Views;
 
@@ -62,7 +61,7 @@ internal sealed class GraphEditorDragSnapshot
     {
         if (Entries.Length == 0) return false;
         var editor = _channel.Parent;
-        Rational rate = SceneTimeRangeService.GetFrameRate(editor.Scene);
+        Rational rate = editor.Scene.GetFrameRate();
         var changes = Entries.Select(entry => (Entry: entry, Result: transform(entry))).ToArray();
         if (changes.Any(change => !double.IsFinite(change.Result.Time))) return false;
         // Clamp the group as a whole so its spacing is preserved at time zero.

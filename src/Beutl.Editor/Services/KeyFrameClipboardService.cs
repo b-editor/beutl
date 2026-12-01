@@ -111,7 +111,7 @@ public sealed class KeyFrameClipboardService : IKeyFrameClipboardService
 
         try
         {
-            Rational rate = AnimationOperations.GetFrameRate(target.FindHierarchicalParent<Scene>());
+            Rational rate = target.FindHierarchicalParent<Scene>().GetFrameRate();
             if (target.KeyFrames.FindKeyFrameOnFrame(keyTime, rate) is { } existing)
             {
                 existing.Easing.Value = newKeyFrame.Easing.Value;

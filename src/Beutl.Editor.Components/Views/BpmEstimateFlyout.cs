@@ -20,7 +20,6 @@ internal sealed class BpmEstimateFlyout : FAPickerFlyoutBase
     private readonly DecoderRegistry? _decoders;
     private readonly Action<BpmGridOptions> _apply;
     private FAPickerFlyoutPresenter? _presenter;
-    private Button? _confirmButton;
     private CancellationTokenSource? _cancellation;
 
     public BpmEstimateFlyout(
@@ -43,7 +42,7 @@ internal sealed class BpmEstimateFlyout : FAPickerFlyoutBase
 
     internal BpmEstimateView EstimateView => _view;
 
-    internal Button? ConfirmButton => _confirmButton ??= FindButton("AcceptButton");
+    internal Button? ConfirmButton => FindButton("AcceptButton");
 
     internal Button? DismissButton => FindButton("DismissButton");
 
@@ -125,10 +124,7 @@ internal sealed class BpmEstimateFlyout : FAPickerFlyoutBase
     private void UpdateConfirmButton()
     {
         if (FindButton("AcceptButton") is { } button)
-        {
-            _confirmButton = button;
             button.IsEnabled = _view.CanConfirm;
-        }
     }
 
     private Button? FindButton(string name)

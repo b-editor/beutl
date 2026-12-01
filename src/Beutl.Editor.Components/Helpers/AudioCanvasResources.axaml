@@ -4,7 +4,7 @@
                     xmlns:eq="using:Beutl.Editor.Components.EqualizerProperties.Views"
                     xmlns:helpers="using:Beutl.Editor.Components.Helpers"
                     xmlns:panner="using:Beutl.Editor.Components.SoundPannerProperties.Views">
-    <!--  One palette for the panner and the equalizer, so both audio canvases look alike.  -->
+    <!--  One palette for the audio canvases (panner, equalizer, compressor), so they look alike.  -->
     <ControlTheme x:Key="AudioCanvasTheme" TargetType="helpers:AudioCanvas">
         <Setter Property="Background" Value="{DynamicResource ControlFillColorDefaultBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}" />

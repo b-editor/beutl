@@ -15,7 +15,7 @@ public abstract class NewDocumentViewModel
         Name.SetValidateNotifyError(n => NewDocumentValidation.ValidateName(n, Location.Value));
         Location.Subscribe(_ => Name.ForceValidate());
         Size.SetValidateNotifyError(NewDocumentValidation.ValidateSize);
-        FrameRate.SetValidateNotifyError(NewDocumentValidation.ValidateFrameRate);
+        FrameRate.SetValidateNotifyError(FrameRateText.Validate);
         SampleRate.SetValidateNotifyError(NewDocumentValidation.ValidatePositive);
 
         CanCreate = Name.CombineLatest(Location, Size, FrameRate, SampleRate)
@@ -23,7 +23,7 @@ public abstract class NewDocumentViewModel
             {
                 (string name, string location, PixelSize size, string framerate, int samplerate) = t;
                 return NewDocumentValidation.CanCreateAt(name, location, size)
-                    && NewDocumentValidation.ParseFrameRate(framerate) is { Numerator: > 0, Denominator: > 0 }
+                    && FrameRateText.Parse(framerate) is { Numerator: > 0, Denominator: > 0 }
                     && samplerate > 0;
             })
             .ToReadOnlyReactivePropertySlim();

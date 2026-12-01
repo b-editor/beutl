@@ -52,7 +52,7 @@ public sealed partial class SceneSettingsTabExtension
             Validate = SceneSettingsTabViewModel.StartValidator
         });
         if (input is not null
-            && TimeText.TryParse(input, shown, SceneTimeRangeService.GetFrameRate(scene), out MediaTime start))
+            && TimeText.TryParse(input, shown, scene.GetFrameRate(), out MediaTime start))
             await ApplyAsync(editorContext, scene, interaction.CancellationToken, start: start);
     }
 
@@ -67,7 +67,7 @@ public sealed partial class SceneSettingsTabExtension
         });
         // A time under two ticks snaps to frame zero, which is no duration, as the scene settings tab refuses it.
         if (input is not null
-            && TimeText.TryParse(input, shown, SceneTimeRangeService.GetFrameRate(scene), out MediaTime duration)
+            && TimeText.TryParse(input, shown, scene.GetFrameRate(), out MediaTime duration)
             && duration > MediaTime.Zero)
             await ApplyAsync(editorContext, scene, interaction.CancellationToken, duration: duration);
     }

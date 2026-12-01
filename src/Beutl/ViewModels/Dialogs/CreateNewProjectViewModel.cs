@@ -43,7 +43,7 @@ public sealed class CreateNewProjectViewModel : NewDocumentViewModel
                 // CreateProject surfaces failures to the user itself, so no fallback notification here.
                 await _projectService.CreateProject(
                     Size.Value.Width, Size.Value.Height,
-                    NewDocumentValidation.ParseFrameRate(FrameRate.Value)!.Value, SampleRate.Value,
+                    FrameRateText.Parse(FrameRate.Value)!.Value, SampleRate.Value,
                     Name.Value,
                     Location.Value,
                     versionControl is null

@@ -1,4 +1,5 @@
 ﻿using System.Reactive.Subjects;
+using System.Runtime.ExceptionServices;
 using Beutl.Audio;
 using Beutl.Audio.Composing;
 using Beutl.Extensibility;
@@ -91,48 +92,40 @@ public sealed class ExportMediaProviders : IDisposable
 
     public void Dispose()
     {
-        // The providers read from the renderer and the composer on their own tasks, so they stop first. Each step
-        // runs even when an earlier one throws, as separate using declarations would.
-        try
-        {
-            _sampleProvider?.Dispose();
-            _sampleProvider = null;
-        }
-        finally
+        // The providers read from the renderer and the composer on their own tasks, so they stop first.
+        DisposeInOrder(
+            () => Release(ref _sampleProvider),
+            () => Release(ref _composer),
+            () => Release(ref _frameProvider),
+            () => Release(ref _renderer),
+            _sampleProgress.Dispose,
+            _frameProgress.Dispose);
+    }
+
+    // Each step runs even when an earlier one throws, as nested finally blocks would, and the last exception is thrown.
+    private static void DisposeInOrder(params ReadOnlySpan<Action> steps)
+    {
+        ExceptionDispatchInfo? last = null;
+        foreach (Action step in steps)
         {
             try
             {
-                _composer?.Dispose();
-                _composer = null;
+                step();
             }
-            finally
+            catch (Exception ex)
             {
-                try
-                {
-                    _frameProvider?.Dispose();
-                    _frameProvider = null;
-                }
-                finally
-                {
-                    try
-                    {
-                        _renderer?.Dispose();
-                        _renderer = null;
-                    }
-                    finally
-                    {
-                        try
-                        {
-                            _sampleProgress.Dispose();
-                        }
-                        finally
-                        {
-                            _frameProgress.Dispose();
-                        }
-                    }
-                }
+                last = ExceptionDispatchInfo.Capture(ex);
             }
         }
+
+        last?.Throw();
+    }
+
+    private static void Release<T>(ref T? disposable)
+        where T : class, IDisposable
+    {
+        disposable?.Dispose();
+        disposable = null;
     }
 
     private sealed class DisabledMediaProvider : IFrameProvider, ISampleProvider
