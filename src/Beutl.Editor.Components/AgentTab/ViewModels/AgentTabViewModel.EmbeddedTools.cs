@@ -13,5 +13,5 @@ internal sealed partial class AgentTabViewModel
 
     // The live object a tool card's target names in this tab's scene, or null when it cannot be edited here now.
     internal AgentLiveObject? FindToolTarget(AgentUiToolTarget target)
-        => FindLiveObject(target.ObjectId, target.ElementId, target.SceneId);
+        => FindLiveObject(target);
 }

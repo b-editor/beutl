@@ -206,7 +206,7 @@ internal sealed class AgentOptionGalleryCard : Border
             };
             content.Children.Add(ApplyButton);
 
-            Root = new Border { Child = content, Classes = { "agent-option-tile" } };
+            Root = new Border { Child = content };
             AutomationProperties.SetName(Root, option.Title);
         }
 
