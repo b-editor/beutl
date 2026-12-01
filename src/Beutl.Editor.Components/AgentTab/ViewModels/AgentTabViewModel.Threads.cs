@@ -8,7 +8,7 @@ internal sealed partial class AgentTabViewModel
     private AgentThreadRow[] _threadRows = [];
     private Guid? _deletedSelection;
     private CancellationTokenSource? _threadSearchCancellation;
-    private IReadOnlyDictionary<Guid, string?> _threadSnippets = new Dictionary<Guid, string?>();
+    private IReadOnlyDictionary<Guid, string> _threadSnippets = new Dictionary<Guid, string>();
 
     public string? ThreadSearch
     {
@@ -108,7 +108,7 @@ internal sealed partial class AgentTabViewModel
         CancelThreadBodySearch();
         if (reset)
         {
-            _threadSnippets = new Dictionary<Guid, string?>();
+            _threadSnippets = new Dictionary<Guid, string>();
             FilterThreadRows();
         }
         if (!_disposed && ThreadSearch?.Trim() is { Length: > 0 } query)
@@ -133,7 +133,7 @@ internal sealed partial class AgentTabViewModel
             var results = await _host.Runtime.SearchThreadsAsync(_projectPath, query, includeArchived, ct);
             if (!ct.IsCancellationRequested)
             {
-                _threadSnippets = results.Where(hit => hit.MatchSnippet is not null).ToDictionary(hit => hit.Thread.Id, hit => hit.MatchSnippet);
+                _threadSnippets = results.ToDictionary(hit => hit.Thread.Id, hit => hit.MatchSnippet);
                 FilterThreadRows();
             }
         }

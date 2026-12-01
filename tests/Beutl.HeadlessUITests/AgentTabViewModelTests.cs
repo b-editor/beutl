@@ -540,13 +540,11 @@ internal sealed class AgentTabTestWorkspace : IAgentWorkspaceHost, IAsyncDisposa
 
     public async Task<AgentTurnSummary> RunTurnAsync(
         IEditorContext editor, string projectPath, AgentProviderDescriptor provider, AgentTurnRequest request,
-        bool includeSceneContext, IReadOnlyList<AgentAttachedFile> attachments, IReadOnlyList<AgentContextMention>? mentions,
-        AgentTurnCallbacks callbacks,
-        CancellationToken cancellationToken)
+        AgentTurnCallbacks callbacks, CancellationToken cancellationToken)
     {
-        IncludedScene = includeSceneContext;
-        SentAttachments = attachments;
-        Submissions.Add((request.Text, editor, includeSceneContext, attachments));
+        IncludedScene = request.IncludeSceneContext ?? true;
+        SentAttachments = AttachedFiles(request);
+        Submissions.Add((request.Text, editor, IncludedScene, SentAttachments));
         var result = await Runtime.RunTurnAsync(projectPath, provider, request,
             [new StdioMcpServerSpec("beutl", "test")], callbacks, cancellationToken);
         if (TransactionCount > 0)
@@ -560,16 +558,18 @@ internal sealed class AgentTabTestWorkspace : IAgentWorkspaceHost, IAsyncDisposa
     }
 
     public Task<bool> SteerTurnAsync(IEditorContext editor, string projectPath, AgentTurnRequest request,
-        bool includeSceneContext, IReadOnlyList<AgentAttachedFile> attachments, IReadOnlyList<AgentContextMention>? mentions,
         CancellationToken cancellationToken)
     {
-        Submissions.Add((request.Text, editor, includeSceneContext, attachments));
+        Submissions.Add((request.Text, editor, request.IncludeSceneContext ?? true, AttachedFiles(request)));
         return Runtime.SteerTurnAsync(request, cancellationToken);
     }
 
     public Task<AgentThreadMetadata> CompactContextAsync(
         string projectPath, Guid threadId, AgentProviderDescriptor provider, AgentTurnCallbacks callbacks, CancellationToken cancellationToken)
         => Runtime.CompactContextAsync(projectPath, threadId, provider, [], callbacks, cancellationToken);
+
+    private static IReadOnlyList<AgentAttachedFile> AttachedFiles(AgentTurnRequest request)
+        => request.Attachments?.Select(attachment => new AgentAttachedFile(attachment.Path, attachment.MediaType)).ToArray() ?? [];
 
     public Task<AgentAttachedFile> CaptureFrameAsync(IEditorContext editor, CancellationToken cancellationToken) =>
         Task.FromResult(new AgentAttachedFile(Path.Combine(Root, "frame.png"), "image/png"));
