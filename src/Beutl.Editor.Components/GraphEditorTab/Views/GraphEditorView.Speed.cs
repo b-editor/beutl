@@ -91,7 +91,7 @@ public partial class GraphEditorView
         double duration = (item.Model.KeyTime.Value - previous.KeyTime.Value).ToSeconds();
         if (duration <= 0) return;
         var spline = GraphEditorCurveMath.ToSpline(item.Model.Easing.Value);
-        if (replaceEasing) spline = new SplineEasing(spline.X1, spline.Y1, spline.X2, spline.Y2);
+        if (replaceEasing) spline = spline.Copy();
         double fraction = Math.Clamp(influence ?? (incoming ? 1 - spline.X2 : spline.X1), 0.001, 0.999);
         double slope = difference == 0 ? 0 : velocity * duration / difference;
         double y = incoming ? 1 - slope * fraction : slope * fraction;
