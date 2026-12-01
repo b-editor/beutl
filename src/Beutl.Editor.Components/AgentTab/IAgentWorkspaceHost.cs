@@ -41,6 +41,9 @@ internal interface IAgentWorkspaceHost
     Task<AgentAttachedFile> SavePastedImageAsync(Bitmap image, CancellationToken cancellationToken);
     Task<AgentAttachedFile> SavePastedTextAsync(string text, CancellationToken cancellationToken);
     Task<AgentAttachedFile> CaptureFrameAsync(IEditorContext editor, CancellationToken cancellationToken);
+    // Only a file the composer saved and no message sent is deleted when the composer lets go of it (#4930).
+    void MarkAttachmentsSent(IEnumerable<string> paths);
+    void DeleteUnsentAttachment(string path);
     Task<bool> TryOpenMarkdownLinkAsync(
         IEditorContext editor, string projectPath, AgentMarkdownLink link, CancellationToken cancellationToken);
 
