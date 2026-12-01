@@ -58,6 +58,10 @@ internal sealed partial class ColorPaletteService
 
     public event EventHandler? Changed;
 
+    // Raised after Changed when the user's palettes changed through SetPalettes, which every edit of them goes through.
+    // Settings sync (#5087) records these as this environment's edits; ReplaceUserPalettes does not raise it.
+    internal event EventHandler? UserPalettesEdited;
+
     // The colors the pickers applied last, the newest first.
     public ImmutableArray<Color> RecentColors => _recentColors;
 
@@ -103,14 +107,21 @@ internal sealed partial class ColorPaletteService
             return _projectHost?.TrySetPalettes(palettes) == true;
         }
 
-        if (!Save(UserPalettesKey, ColorPalette.ToJson(palettes).ToJsonString()))
+        if (!StoreUserPalettes(palettes))
         {
             return false;
         }
 
-        _userPalettes = palettes;
-        RaiseChanged();
+        UserPalettesEdited?.Invoke(this, EventArgs.Empty);
         return true;
+    }
+
+    // Replaces the user's palettes with those settings sync brought from another environment: saved and shown as an
+    // edit's are, but not raised as an edit, which would send them back. False, and nothing changes, when the
+    // preferences could not be written.
+    internal bool ReplaceUserPalettes(ImmutableArray<ColorPalette> palettes)
+    {
+        return StoreUserPalettes(palettes);
     }
 
     // The edits below take positions in the palettes as they were when the view was built; one that no longer
@@ -322,6 +333,18 @@ internal sealed partial class ColorPaletteService
     private ImmutableArray<ColorPalette> LoadUserPalettes()
     {
         return ColorPalette.ReadList(Load(UserPalettesKey));
+    }
+
+    private bool StoreUserPalettes(ImmutableArray<ColorPalette> palettes)
+    {
+        if (!Save(UserPalettesKey, ColorPalette.ToJson(palettes).ToJsonString()))
+        {
+            return false;
+        }
+
+        _userPalettes = palettes;
+        RaiseChanged();
+        return true;
     }
 
     private JsonNode? Load(string key)
