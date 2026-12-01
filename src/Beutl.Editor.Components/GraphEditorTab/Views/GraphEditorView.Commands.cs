@@ -13,8 +13,8 @@ public partial class GraphEditorView
 {
     private const KeyModifiers WithoutShift = AllModifiers & ~Shift;
 
-    // The previous key handler accepted extra modifiers on most chords. Keep each chord in
-    // its original action, including Shift+J, which would otherwise reach the editor's shuttle.
+    // Most chords keep their action when other modifiers are held. Shift+J is taken here too, so it never reaches the
+    // editor's shuttle.
     internal static IReadOnlyList<ContextCommandDefinition> Commands =>
     [
         new ContextCommandDefinition<GraphEditorView>("graphEditor.pan", Strings.PanView, "", Gestures(Key.Space, optional: AllModifiers))

@@ -15,8 +15,6 @@ public partial class CutDetectionTabView : UserControl
 {
     private IDisposable? _subscription;
     private IDisposable? _clockSubscription;
-    private IDisposable? _nativeInputRegistration;
-    private TopLevel? _nativeInputRoot;
     private readonly Func<PointerWheelEventArgs, bool> _usesGestureAxes;
     private CutDetectionViewModel? _analysis;
     private bool _attached;
@@ -28,6 +26,7 @@ public partial class CutDetectionTabView : UserControl
     internal CutDetectionTabView(Func<PointerWheelEventArgs, bool> usesGestureAxes)
     {
         _usesGestureAxes = usesGestureAxes;
+        NativeScrollInput.AttachWhileShown(this);
         InitializeComponent();
         // Cover the empty score strip and handle input before nested scroll controls consume it.
         PreviewPane.AddHandler(PointerWheelChangedEvent, OnPreviewWheelChanged, RoutingStrategies.Tunnel);
@@ -63,12 +62,6 @@ public partial class CutDetectionTabView : UserControl
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        if (TopLevel.GetTopLevel(this) is { } root)
-        {
-            _nativeInputRegistration = NativeScrollInput.Attach(root);
-            _nativeInputRoot = root;
-            root.Closed += OnRootClosed;
-        }
 
         _attached = true;
         ObserveAnalysis();
@@ -81,19 +74,8 @@ public partial class CutDetectionTabView : UserControl
         _subscription = null;
         _clockSubscription?.Dispose();
         _clockSubscription = null;
-        DetachNativeInput();
         SetAnalysis(null);
         base.OnDetachedFromVisualTree(e);
-    }
-
-    private void OnRootClosed(object? sender, EventArgs e) => DetachNativeInput();
-
-    private void DetachNativeInput()
-    {
-        if (_nativeInputRoot != null) _nativeInputRoot.Closed -= OnRootClosed;
-        _nativeInputRoot = null;
-        _nativeInputRegistration?.Dispose();
-        _nativeInputRegistration = null;
     }
 
     protected override void OnDataContextChanged(EventArgs e)
