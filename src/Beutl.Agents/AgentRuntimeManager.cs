@@ -105,18 +105,17 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
         return environment;
     }
 
-    private Session GetSession(string projectPath, Guid threadId)
+    private Session GetSession(string path, Guid threadId)
     {
-        string path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(projectPath));
         lock (_gate)
         {
             ObjectDisposedException.ThrowIf(_disposal != null, this);
-            var session = _sessions.GetOrAdd(threadId, _ => new Session(path));
-            if (!string.Equals(session.ProjectPath, path, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
-                throw new ArgumentException("The agent thread belongs to a different project.", nameof(projectPath));
-            return session;
+            return _sessions.GetOrAdd(threadId, _ => new Session(path));
         }
     }
+
+    private static bool IsSamePath(string path, string other)
+        => string.Equals(path, other, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
 
     private async Task<T> RunWithSessionGateAsync<T>(
         string projectPath, Guid threadId, bool failIfBusy,
@@ -124,10 +123,12 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
         CancellationToken cancellationToken, bool cancelActive = false)
     {
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
-        var session = GetSession(projectPath, threadId);
-        if (cancelActive)
+        string path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(projectPath));
+        var session = GetSession(path, threadId);
+        bool otherPath = !IsSamePath(session.ProjectPath, path);
+        if (cancelActive && !otherPath)
             await CancelTurnAsync(threadId, linked.Token).ConfigureAwait(false);
-        if (failIfBusy)
+        if (failIfBusy || otherPath)
         {
             if (!await session.Gate.WaitAsync(0, linked.Token).ConfigureAwait(false))
                 throw new InvalidOperationException("This agent thread is already busy.");
@@ -139,6 +140,12 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
 
         try
         {
+            // Threads follow the project's Id, so an idle session moves to another path; its provider works in the old folder.
+            if (!IsSamePath(session.ProjectPath, path))
+            {
+                await CloseIdleSessionAsync(session, threadId, linked.Token).ConfigureAwait(false);
+                session.ProjectPath = path;
+            }
             return await action(session, linked).ConfigureAwait(false);
         }
         finally
@@ -199,7 +206,7 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
 
     private sealed class Session(string projectPath)
     {
-        public string ProjectPath { get; } = projectPath;
+        public volatile string ProjectPath = projectPath;
         public SemaphoreSlim Gate { get; } = new(1);
         public ConcurrentDictionary<(string? Server, string Tool, string? Description), AgentPermissionDecision> RememberedDecisions { get; } = new();
         public volatile ActiveTurn? Active;
