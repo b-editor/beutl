@@ -1,4 +1,5 @@
-﻿using Beutl.Media.Decoding;
+﻿using Beutl.Editor.Services;
+using Beutl.Media.Decoding;
 
 namespace Beutl.UnitTests.Media;
 
@@ -29,12 +30,40 @@ public class DecoderFileExtensionsTests
     // The animated-image decoders register .png / .gif / .webp as video extensions, so anything
     // that decodes a still frame has to see them as images first.
     [TestCase("a.png")]
-    [TestCase("a.apng")]
     [TestCase("a.gif")]
     [TestCase("a.webp")]
     public void Classify_PrefersImageOverVideo(string file)
     {
         Assert.That(_decoders.FileExtensions.Classify(file), Is.EqualTo(MediaFileKind.Image));
+    }
+
+    // ImageSource reads only an APNG's first frame, so it stays the video the element adder makes of it.
+    [Test]
+    public void Classify_AnimatedPng_IsAVideo()
+    {
+        _decoders.Register(BuiltInDecoders.AnimatedPng);
+        Assert.Multiple(() =>
+        {
+            Assert.That(_decoders.FileExtensions.Classify("a.apng"), Is.EqualTo(MediaFileKind.Video));
+            Assert.That(_decoders.FileExtensions.Classify("a.png"), Is.EqualTo(MediaFileKind.Image));
+        });
+    }
+
+    // The image picker and the element adder go by MediaFileMatcher and the file browser by Classify; both offer what
+    // ImageSource reads, which draws an SVG and cannot decode a TIFF.
+    [TestCase("a.svg", true)]
+    [TestCase("a.SVG", true)]
+    [TestCase("a.png", true)]
+    [TestCase("a.tif", false)]
+    [TestCase("a.tiff", false)]
+    [TestCase("a.apng", false)]
+    public void ImagePickerAndFileBrowser_AgreeOnStillImages(string file, bool image)
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(MediaFileMatcher.IsImage(file), Is.EqualTo(image));
+            Assert.That(_decoders.FileExtensions.IsImage(file), Is.EqualTo(image));
+        });
     }
 
     // Every decoder for these containers ships as an optional extension, and .flac has none at all,
