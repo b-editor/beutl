@@ -37,6 +37,37 @@ internal static class ChangeValueFormatter
         return new ProjectChangeValue(Truncate(PersistedJson.ToText(node)));
     }
 
+    // The old and new values of a change. Two values that differ but show alike, such as two objects of one type
+    // compared as values, show their JSON instead.
+    public static (ProjectChangeValue Old, ProjectChangeValue New) FormatChange(
+        JsonNode? oldNode, JsonNode? newNode, Type? valueType)
+        => Distinguish(Format(oldNode, valueType), Format(newNode, valueType), oldNode, newNode);
+
+    public static (ProjectChangeValue Old, ProjectChangeValue New) FormatEasingChange(JsonNode? oldNode, JsonNode? newNode)
+        => Distinguish(FormatEasing(oldNode), FormatEasing(newNode), oldNode, newNode);
+
+    // A key frame saves a parameterless easing as its type's name and a cubic Bézier as its control points
+    // (KeyFrame.Serialize).
+    public static ProjectChangeValue FormatEasing(JsonNode? easing)
+    {
+        switch (easing)
+        {
+            case null:
+                return None;
+            case JsonObject spline when GetControlPoints(spline) is { } points:
+                string separator = CultureInfo.CurrentCulture.TextInfo.ListSeparator + " ";
+                return Text($"{Strings.VersionChange_Custom} ({string.Join(separator, points)})");
+            case JsonObject:
+                return new ProjectChangeValue(Strings.VersionChange_Custom);
+            case JsonValue value when value.TryGetValue(out string? name):
+                return Text(TypeFormat.ToType(name) is { } type
+                    ? TypeDisplayHelpers.GetLocalizedName(type)
+                    : PersistedType.SimpleName(name));
+            default:
+                return Text(PersistedJson.ToText(easing));
+        }
+    }
+
     public static ProjectChangeValue Time(MediaTime time)
         => new(time.ToTimeSpan().ToString("c", CultureInfo.InvariantCulture), Time: time);
 
@@ -68,6 +99,35 @@ internal static class ChangeValueFormatter
             // A TimeSpan beyond the range of MediaTime.
             return null;
         }
+    }
+
+    private static (ProjectChangeValue Old, ProjectChangeValue New) Distinguish(
+        ProjectChangeValue oldValue, ProjectChangeValue newValue, JsonNode? oldNode, JsonNode? newNode)
+    {
+        if (oldValue != newValue || oldNode is null || newNode is null)
+        {
+            return (oldValue, newValue);
+        }
+
+        return (Text(PersistedJson.ToCompactJson(oldNode)), Text(PersistedJson.ToCompactJson(newNode)));
+    }
+
+    // X1, Y1, X2 and Y2 in the current culture, or null when the object does not hold all four as numbers.
+    private static string[]? GetControlPoints(JsonObject spline)
+    {
+        string[] points = new string[4];
+        string[] names = ["X1", "Y1", "X2", "Y2"];
+        for (int i = 0; i < names.Length; i++)
+        {
+            if (spline[names[i]] is not JsonValue value || !value.TryGetValue(out double point))
+            {
+                return null;
+            }
+
+            points[i] = ((float)point).ToString(CultureInfo.CurrentCulture);
+        }
+
+        return points;
     }
 
     private static string ToHex(Color color)

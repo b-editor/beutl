@@ -3078,6 +3078,54 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="VersionChange_Element" xml:space="preserve">
     <value>要素</value>
   </data>
+  <data name="VersionChange_MarkerAdded" xml:space="preserve">
+    <value>マーカーを追加</value>
+  </data>
+  <data name="VersionChange_MarkerRemoved" xml:space="preserve">
+    <value>マーカーを削除</value>
+  </data>
+  <data name="VersionChange_MarkerMoved" xml:space="preserve">
+    <value>マーカーを移動</value>
+  </data>
+  <data name="VersionChange_MarkerChangedFormat" xml:space="preserve">
+    <value>マーカーの{0}を変更</value>
+  </data>
+  <data name="VersionChange_LayerSettingChangedFormat" xml:space="preserve">
+    <value>レイヤー {0} の{1}を変更</value>
+  </data>
+  <data name="VersionChange_LayerFormat" xml:space="preserve">
+    <value>レイヤー {0}</value>
+  </data>
+  <data name="VersionChange_VideoMute" xml:space="preserve">
+    <value>動画ミュート</value>
+  </data>
+  <data name="VersionChange_AudioMute" xml:space="preserve">
+    <value>音声ミュート</value>
+  </data>
+  <data name="VersionChange_GroupAdded" xml:space="preserve">
+    <value>グループを追加</value>
+  </data>
+  <data name="VersionChange_GroupRemoved" xml:space="preserve">
+    <value>グループを削除</value>
+  </data>
+  <data name="VersionChange_GroupChanged" xml:space="preserve">
+    <value>グループを変更</value>
+  </data>
+  <data name="VersionChange_ElementExcludedFormat" xml:space="preserve">
+    <value>{0}をシーンから除外</value>
+  </data>
+  <data name="VersionChange_ElementIncludedFormat" xml:space="preserve">
+    <value>{0}をシーンに戻す</value>
+  </data>
+  <data name="VersionChange_ConnectedFormat" xml:space="preserve">
+    <value>{0}を{1}に接続</value>
+  </data>
+  <data name="VersionChange_DisconnectedFormat" xml:space="preserve">
+    <value>{0}と{1}の接続を解除</value>
+  </data>
+  <data name="VersionChange_NodesRearranged" xml:space="preserve">
+    <value>ノードを並べ替え</value>
+  </data>
   <data name="AiPromptRequired" xml:space="preserve">
     <value>プロンプトを入力してください。</value>
   </data>
