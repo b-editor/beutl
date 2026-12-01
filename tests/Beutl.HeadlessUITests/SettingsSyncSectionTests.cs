@@ -538,6 +538,8 @@ public sealed class SettingsSyncSectionTests
         environment.SignOut();
         await using PageHost host = await ShowPageAsync(environment, signedIn: false, height: 560);
 
+        // The screen itself is there: an empty page would have none of the texts either.
+        Assert.That(host.Page.GetVisualDescendants().OfType<SignInScreen>().Single().IsEffectivelyVisible, Is.True);
         Assert.That(host.Page.GetVisualDescendants().OfType<SettingsSyncSection>(), Is.Empty);
         Assert.That(SyncTexts(), Is.Empty);
         await CaptureAsync(host, "signed-out");
