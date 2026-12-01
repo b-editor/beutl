@@ -53,7 +53,8 @@ public partial class PlayerView
             }
             else
             {
-                _moveUnbound = provider.BeginEditingHandleDrag(handle.Id, _time, view.transformHandlesOverlay.EditingHandleBounds);
+                _moveUnbound = provider.BeginEditingHandleDrag(handle.Id,
+                    new EditingHandleQuery(_time) { FallbackBounds = view.transformHandlesOverlay.EditingHandleBounds });
             }
             _pointer = e.Pointer;
             _pointer.Capture(view.framePanel);
