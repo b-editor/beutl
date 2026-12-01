@@ -10,7 +10,8 @@ using Reactive.Bindings.Extensions;
 namespace Beutl.ViewModels.SettingsPages;
 
 // The Settings dialog's side of settings sync (#5089): the selector that says where an edit made in the dialog goes,
-// and the rows' badges and marks. All of it shows only while sync is on for the settings document.
+// and the rows' badges and marks. All of it shows only while sync is on for the settings document, and the selector only
+// on a page that has rows for it to act on.
 internal sealed class SettingsSyncScopeViewModel : IDisposable
 {
     // After an edit, the rows wait this long for the edits that follow it.
@@ -58,8 +59,12 @@ internal sealed class SettingsSyncScopeViewModel : IDisposable
         configuration.ConfigurationChanged += OnConfigurationChanged;
     }
 
-    // Whether sync is on for the settings document, which is when the selector, the badges and the marks show.
+    // Whether sync is on for the settings document, which is when the badges and the marks show.
     public ReactivePropertySlim<bool> IsSyncOn { get; } = new();
+
+    // Whether the selector shows: sync is on, and the page shown has a row of synced settings. On a page without one, such
+    // as the key map, no edit follows the selector, so its sentence would not be true there.
+    public ReactivePropertySlim<bool> IsSelectorVisible { get; } = new();
 
     public IReadOnlyList<SettingsSyncScopeOption> Options { get; }
 
@@ -124,18 +129,25 @@ internal sealed class SettingsSyncScopeViewModel : IDisposable
         _configuration.ConfigurationChanged -= OnConfigurationChanged;
         _disposables.Dispose();
         _rows.Clear();
+        IsSelectorVisible.Value = false;
     }
 
+    // A row attaches while its page shows it. A row without a synced setting never does.
     internal void Attach(SettingsSyncRowViewModel row)
     {
-        if (_disposed || _rows.Contains(row))
+        if (_disposed || row.Keys.Count == 0 || _rows.Contains(row))
             return;
 
         _rows.Add(row);
+        UpdateSelector();
         Update([row]);
     }
 
-    internal void Detach(SettingsSyncRowViewModel row) => _rows.Remove(row);
+    internal void Detach(SettingsSyncRowViewModel row)
+    {
+        if (_rows.Remove(row))
+            UpdateSelector();
+    }
 
     internal Task UseDefaultAsync(string key) => RunAsync(service => service.UseDefaultAsync(key));
 
@@ -163,11 +175,14 @@ internal sealed class SettingsSyncScopeViewModel : IDisposable
             SelectedOption.Value = _allEnvironments;
 
         IsSyncOn.Value = on;
+        UpdateSelector();
         // The environment can be renamed on the Account page.
         _thisEnvironment.Label.Value = ThisEnvironmentLabel();
         ApplyEditScope();
         Refresh();
     }
+
+    private void UpdateSelector() => IsSelectorVisible.Value = IsSyncOn.Value && _rows.Count > 0;
 
     private void OnSelectionChanged()
     {

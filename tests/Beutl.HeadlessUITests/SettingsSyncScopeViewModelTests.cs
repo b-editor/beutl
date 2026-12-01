@@ -89,6 +89,51 @@ public sealed class SettingsSyncScopeViewModelTests
     }
 
     [AvaloniaTest]
+    public async Task The_selector_shows_only_while_a_row_of_synced_settings_is_attached()
+    {
+        SettingsSyncTestProcess process = Launch("PC-1");
+        SettingsSyncScopeViewModel scope = Open(process);
+        SettingsSyncRowViewModel row = Row(scope, SharedKey);
+        Assert.That(scope.IsSelectorVisible.Value, Is.False, "Sync is off.");
+
+        await process.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
+        await HeadlessTestHelpers.WaitUntilAsync(() => scope.IsSelectorVisible.Value);
+
+        // A page without synced settings, such as the key map: the rows have left. Sync stays on, and so does the choice.
+        scope.SelectedOption.Value = scope.Options[1];
+        row.Detach();
+        Assert.Multiple(() =>
+        {
+            Assert.That(scope.IsSyncOn.Value, Is.True);
+            Assert.That(scope.IsSelectorVisible.Value, Is.False);
+            Assert.That(process.Service.EditScope, Is.EqualTo(SettingsSyncEditScope.ThisEnvironment));
+        });
+
+        // A row of settings that are not synced, or that this build does not know, does not bring the selector back.
+        Row(scope, "Editor.LastMediaDirectory");
+        Row(scope, "Editor.NoSuchSetting");
+        Assert.That(scope.IsSelectorVisible.Value, Is.False);
+
+        // A page with synced settings again.
+        SettingsSyncRowViewModel perEnvironment = Row(scope, PerEnvironmentKey);
+        Assert.Multiple(() =>
+        {
+            Assert.That(scope.IsSelectorVisible.Value, Is.True);
+            Assert.That(scope.SelectedOption.Value!.Scope, Is.EqualTo(SettingsSyncEditScope.ThisEnvironment));
+            Assert.That(perEnvironment.IsBadgeVisible.Value, Is.True);
+        });
+
+        await process.Service.DisableAsync();
+        await HeadlessTestHelpers.WaitUntilAsync(() => !scope.IsSelectorVisible.Value);
+
+        // The dialog closed with a row still attached.
+        await process.Service.EnableAsync(SettingsSyncEnableChoice.UseCloud);
+        await HeadlessTestHelpers.WaitUntilAsync(() => scope.IsSelectorVisible.Value);
+        scope.Dispose();
+        Assert.That(scope.IsSelectorVisible.Value, Is.False);
+    }
+
+    [AvaloniaTest]
     public async Task The_edit_scope_follows_the_selector_while_the_dialog_is_open_and_goes_back_to_auto()
     {
         SettingsSyncTestProcess process = Launch("PC-1");

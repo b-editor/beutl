@@ -342,6 +342,73 @@ public sealed class SettingsSyncDialogTests
         }
     }
 
+    // On a page without synced settings nothing follows the selector, so its sentence would not be true there.
+    [AvaloniaTest]
+    public async Task The_selector_shows_only_on_a_page_with_rows_of_synced_settings()
+    {
+        await TestReset.ResetShellAsync();
+        DialogEnvironment here = Launch("PC-1");
+        await here.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
+        using SettingsDialogViewModel viewModel = CreateDialogViewModel(here);
+        SettingsDialog dialog = HeadlessAppWindow.Create(() => new SettingsDialog());
+        dialog.DataContext = viewModel;
+        dialog.Width = 1080;
+        dialog.Height = 800;
+        dialog.RequestedThemeVariant = ThemeVariant.Dark;
+        try
+        {
+            viewModel.GoToSettingsPage();
+            dialog.Show();
+            HeadlessTestHelpers.Render(3);
+            FANavigationView nav = dialog.FindControl<FANavigationView>("nav")!;
+            FAFrame frame = dialog.FindControl<FAFrame>("frame")!;
+            nav.PaneDisplayMode = FANavigationViewPaneDisplayMode.Left;
+            nav.IsPaneOpen = true;
+            await WaitForEntranceAsync(frame);
+            ComboBox scopeBox = dialog.FindControl<ComboBox>("scopeBox")!;
+
+            // The About page's one synced setting is hidden where updates cannot download by themselves.
+            OptionsDisplayItem autoDownload = Row((Control)frame.Content!, "Update.AutoDownload");
+            Assert.That(scopeBox.IsEffectivelyVisible, Is.EqualTo(autoDownload.IsEffectivelyVisible));
+
+            Control page = Navigate(frame, typeof(EditorSettingsPage), viewModel.Editor);
+            double top = page.TranslatePoint(default, dialog)!.Value.Y;
+            Assert.That(scopeBox.IsEffectivelyVisible, Is.True);
+            HeadlessTestHelpers.Click(scopeBox, move: true, ticks: 3);
+            HeadlessTestHelpers.Click((Control)scopeBox.ContainerFromIndex(1)!, move: true, ticks: 3);
+            Assert.That(here.Service.EditScope, Is.EqualTo(SettingsSyncEditScope.ThisEnvironment));
+
+            // The privacy settings are not synced: the page has rows, but none with a setting the selector acts on.
+            page = Navigate(frame, typeof(PrivacySettingsPage), viewModel.Privacy);
+            Assert.Multiple(() =>
+            {
+                Assert.That(page.GetVisualDescendants().OfType<OptionsDisplayItem>(), Is.Not.Empty);
+                Assert.That(scopeBox.IsEffectivelyVisible, Is.False);
+                Assert.That(page.TranslatePoint(default, dialog)!.Value.Y, Is.LessThan(top), "The page takes the selector's place.");
+            });
+            await CaptureAsync(dialog, "page-without-synced-rows");
+
+            // The key map syncs as its own document, which has no scope.
+            Navigate(frame, typeof(KeyMapSettingsPage), viewModel.KeyMap);
+            Assert.That(scopeBox.IsEffectivelyVisible, Is.False);
+
+            // Back on a page with synced settings, the selector returns with the choice made before.
+            page = Navigate(frame, typeof(PreviewSettingsPage), viewModel.Preview);
+            Assert.Multiple(() =>
+            {
+                Assert.That(scopeBox.IsEffectivelyVisible, Is.True);
+                Assert.That(((SettingsSyncScopeOption)scopeBox.SelectedItem!).Scope, Is.EqualTo(SettingsSyncEditScope.ThisEnvironment));
+                Assert.That(here.Service.EditScope, Is.EqualTo(SettingsSyncEditScope.ThisEnvironment));
+                Assert.That(page.TranslatePoint(default, dialog)!.Value.Y, Is.EqualTo(top).Within(0.5));
+            });
+        }
+        finally
+        {
+            dialog.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
     // The selector is a compact dropdown inside a sentence, so a long environment name must not push the sentence out of
     // the dialog: the box and its list trim the name.
     [AvaloniaTest]
