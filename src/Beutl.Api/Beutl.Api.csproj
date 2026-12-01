@@ -24,6 +24,8 @@
     <PackageReference Include="OpenTelemetry" />
     <PackageReference Include="ReactiveProperty" />
     <PackageReference Include="Refit" />
+    <!-- Refit 17 moved RestService.For, which these clients use, into Refit.Reflection. -->
+    <PackageReference Include="Refit.Reflection" />
     <PackageReference Include="System.Reactive" />
     <PackageReference Include="System.Interactive" />
 

@@ -81,7 +81,7 @@ public class SilenceSplitTabTests
             element = new Element { Length = { Value = child.Length.Value } };
             element.Objects.Add(new SceneSound { ReferencedScene = { Value = referenced } });
         }
-        scene.AddChild(element);
+        scene.AddChild(element, ElementOverlapHandling.Auto, true);
         editor.HistoryManager.Commit("Setup");
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var release = new ManualResetEventSlim();
@@ -128,7 +128,7 @@ public class SilenceSplitTabTests
         var audio = new Element { Length = { Value = MediaTime.FromSeconds(10) } };
         audio.Uri = new Uri(Path.Combine(TestShell.ProjectRoot(editor), "audio.belm"));
         audio.Objects.Add(new SourceSound { Source = { Value = SoundSource.Open(path) } });
-        scene.AddChild(audio);
+        scene.AddChild(audio, ElementOverlapHandling.Auto, true);
         editor.HistoryManager.Commit("Setup");
         int ToolWork() => editor.Workspace.Activity.CountOf(Beutl.Services.SessionActivityKind.ToolWork);
         using var tab = new SilenceSplitTabViewModel(editor);
@@ -153,8 +153,8 @@ public class SilenceSplitTabTests
         var video = new Element { Length = { Value = MediaTime.FromSeconds(4.01) }, ZIndex = { Value = 1 } };
         video.Uri = new Uri(Path.Combine(TestShell.ProjectRoot(editor), "video.belm"));
         video.Objects.Add(new Beutl.Graphics.SourceVideo());
-        scene.AddChild(audio);
-        scene.AddChild(video);
+        scene.AddChild(audio, ElementOverlapHandling.Auto, true);
+        scene.AddChild(video, ElementOverlapHandling.Auto, true);
         scene.Groups.Add([audio.Id.Value, video.Id.Value]);
         editor.HistoryManager.Commit("Setup");
         using var tab = new SilenceSplitTabViewModel(editor);
@@ -220,7 +220,7 @@ public class SilenceSplitTabTests
         var audio = new Element { Length = { Value = MediaTime.FromSeconds(10) } };
         audio.Uri = new Uri(Path.Combine(TestShell.ProjectRoot(editor), "audio.belm"));
         audio.Objects.Add(new SourceSound { Source = { Value = SoundSource.Open(Path.Combine(TestShell.ProjectRoot(editor), "audio.wav")) } });
-        scene.AddChild(audio);
+        scene.AddChild(audio, ElementOverlapHandling.Auto, true);
         editor.HistoryManager.Commit("Setup");
         await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
         using (await TestShell.Editor.BeginProjectFileWriteAsync(CancellationToken.None)) { }
@@ -333,8 +333,8 @@ public class SilenceSplitTabTests
         var video = new Element { Length = { Value = audio.Length.Value }, ZIndex = { Value = 1 } };
         video.Uri = new Uri(Path.Combine(TestShell.ProjectRoot(editor), "video.belm"));
         video.Objects.Add(new Beutl.Graphics.SourceVideo());
-        scene.AddChild(audio);
-        scene.AddChild(video);
+        scene.AddChild(audio, ElementOverlapHandling.Auto, true);
+        scene.AddChild(video, ElementOverlapHandling.Auto, true);
         scene.Groups.Add([audio.Id.Value, video.Id.Value]);
         editor.HistoryManager.Commit("Setup");
         int undoCount = editor.HistoryManager.UndoCount;

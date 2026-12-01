@@ -34,9 +34,9 @@ public sealed class ProjectFrameGridReadTests
     {
         (Scene scene, Rational rate) = Reopen(rateText);
         Element clip = NewElement(80, 31, rate);
-        scene.AddChild(clip);
+        scene.AddChild(clip, ElementOverlapHandling.Auto, true);
 
-        scene.MoveChild(0, MediaTime.FromFrames(30, rate), MediaTime.FromFrames(31, rate), clip);
+        scene.MoveChild(0, MediaTime.FromFrames(30, rate), MediaTime.FromFrames(31, rate), clip, true);
 
         AssertFillsTheGap(scene, clip, rate);
     }
@@ -46,9 +46,9 @@ public sealed class ProjectFrameGridReadTests
     {
         (Scene scene, Rational rate) = Reopen(rateText);
         Element clip = NewElement(80, 31, rate);
-        scene.AddChild(clip);
+        scene.AddChild(clip, ElementOverlapHandling.Auto, true);
 
-        scene.MoveChildren(0, MediaTime.FromFrames(29, rate) - clip.Start.Value, [clip]);
+        scene.MoveChildren(0, MediaTime.FromFrames(29, rate) - clip.Start.Value, [clip], true);
 
         AssertFillsTheGap(scene, clip, rate);
     }
@@ -59,7 +59,7 @@ public sealed class ProjectFrameGridReadTests
         (Scene scene, Rational rate) = Reopen(rateText);
         Element clip = NewElement(30, 31, rate);
 
-        Assert.DoesNotThrow(() => scene.AddChild(clip, ElementOverlapHandling.ThrowException));
+        Assert.DoesNotThrow(() => scene.AddChild(clip, ElementOverlapHandling.ThrowException, true));
         AssertFillsTheGap(scene, clip, rate);
     }
 
@@ -198,8 +198,8 @@ public sealed class ProjectFrameGridReadTests
             Length = { Value = MediaTime.FromFrames(31, rateB) },
             Uri = new Uri(Path.Combine(_directory, "sceneB", "b.belm")),
         };
-        sceneA.AddChild(elA);
-        sceneB.AddChild(elB);
+        sceneA.AddChild(elA, ElementOverlapHandling.Auto, true);
+        sceneB.AddChild(elB, ElementOverlapHandling.Auto, true);
         var project = new Project { Uri = projectUri, Items = { sceneA, sceneB } };
         using (MediaTimeJsonConverter.WriteTimeSpanStrings())
             CoreSerializer.StoreToUri(project, projectUri);
@@ -232,7 +232,7 @@ public sealed class ProjectFrameGridReadTests
         var project = new Project { Uri = uri };
         var scene = new Scene { Uri = new Uri(Path.Combine(_directory, "scene", "scene.scene")) };
         foreach (Element element in elements)
-            scene.AddChild(element);
+            scene.AddChild(element, ElementOverlapHandling.Auto, true);
         project.Items.Add(scene);
         using (MediaTimeJsonConverter.WriteTimeSpanStrings())
             CoreSerializer.StoreToUri(project, uri);

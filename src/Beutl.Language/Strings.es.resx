@@ -3895,6 +3895,57 @@ cuando el registro del historial está activado.</value>
   <data name="VersionChange_Element" xml:space="preserve">
     <value>Elemento</value>
   </data>
+  <data name="VersionChange_MarkerAdded" xml:space="preserve">
+    <value>Se añadió un marcador</value>
+  </data>
+  <data name="VersionChange_MarkerRemoved" xml:space="preserve">
+    <value>Se eliminó un marcador</value>
+  </data>
+  <data name="VersionChange_MarkerMoved" xml:space="preserve">
+    <value>Se movió un marcador</value>
+  </data>
+  <data name="VersionChange_MarkerChangedFormat" xml:space="preserve">
+    <value>Se cambió {0} de un marcador</value>
+  </data>
+  <data name="VersionChange_LayerSettingChangedFormat" xml:space="preserve">
+    <value>Se cambió {1} de la capa {0}</value>
+  </data>
+  <data name="VersionChange_LayerFormat" xml:space="preserve">
+    <value>Capa {0}</value>
+  </data>
+  <data name="VersionChange_VideoMute" xml:space="preserve">
+    <value>Silencio de video</value>
+  </data>
+  <data name="VersionChange_AudioMute" xml:space="preserve">
+    <value>Silencio de audio</value>
+  </data>
+  <data name="VersionChange_GroupAdded" xml:space="preserve">
+    <value>Se añadió un grupo</value>
+  </data>
+  <data name="VersionChange_GroupRemoved" xml:space="preserve">
+    <value>Se eliminó un grupo</value>
+  </data>
+  <data name="VersionChange_GroupChanged" xml:space="preserve">
+    <value>Se cambió un grupo</value>
+  </data>
+  <data name="VersionChange_ElementExcludedFormat" xml:space="preserve">
+    <value>Se quitó {0} de la escena</value>
+  </data>
+  <data name="VersionChange_ElementIncludedFormat" xml:space="preserve">
+    <value>Se devolvió {0} a la escena</value>
+  </data>
+  <data name="VersionChange_ConnectedFormat" xml:space="preserve">
+    <value>Se conectó {0} a {1}</value>
+  </data>
+  <data name="VersionChange_DisconnectedFormat" xml:space="preserve">
+    <value>Se desconectó {0} de {1}</value>
+  </data>
+  <data name="VersionChange_NodesRearranged" xml:space="preserve">
+    <value>Se reorganizaron los nodos</value>
+  </data>
+  <data name="VersionChange_MarkerTargetChanged" xml:space="preserve">
+    <value>Se cambió el destino de un marcador</value>
+  </data>
   <data name="VersionChange_SinceLastVersion" xml:space="preserve">
     <value>Cambios desde la última versión</value>
   </data>

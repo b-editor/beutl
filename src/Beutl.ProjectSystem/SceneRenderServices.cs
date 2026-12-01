@@ -21,12 +21,4 @@ public sealed record SceneRenderServices(
     /// Gets the shared instance with no services or configuration.
     /// </summary>
     public static SceneRenderServices Empty { get; } = new();
-
-    /// <summary>
-    /// Returns services with the same font manager and decoder registry and no configuration.
-    /// </summary>
-    public SceneRenderServices WithoutConfiguration()
-        => EditorConfig is null && ProxyConfig is null
-            ? this
-            : this with { EditorConfig = null, ProxyConfig = null };
 }

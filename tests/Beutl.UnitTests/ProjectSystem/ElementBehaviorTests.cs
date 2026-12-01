@@ -1,4 +1,5 @@
-﻿using Beutl.Engine;
+﻿using Beutl.Editor.Services;
+using Beutl.Engine;
 using Beutl.ProjectSystem;
 
 namespace Beutl.UnitTests.ProjectSystem;
@@ -178,7 +179,7 @@ public class ElementBehaviorTests
             Uri = new Uri(Path.Combine(basePath, "b.belm")),
         };
 
-        scene.AddChild(added);
+        scene.AddChild(added, ElementOverlapHandling.Auto, true);
 
         Assert.That(added.ZIndex.Value, Is.EqualTo(2));
     }
@@ -280,9 +281,8 @@ public class ElementBehaviorTests
         var element = new Element();
         element.AddObject(new TestObject());
 
-        Assert.That(element.HasOriginalDuration(), Is.False);
-        Assert.That(element.TryGetOriginalDuration(out var ts), Is.False);
-        Assert.That(ts, Is.EqualTo(default(MediaTime)));
+        Assert.That(SlippableMedia.HasOriginalDuration(element), Is.False);
+        Assert.That(SlippableMedia.GetOriginalDuration(element), Is.Null);
     }
 
     [Test]
@@ -291,9 +291,8 @@ public class ElementBehaviorTests
         var element = new Element();
         element.AddObject(new TestDurationObject(MediaTime.FromSeconds(8)));
 
-        Assert.That(element.HasOriginalDuration(), Is.True);
-        Assert.That(element.TryGetOriginalDuration(out var ts), Is.True);
-        Assert.That(ts, Is.EqualTo(MediaTime.FromSeconds(8)));
+        Assert.That(SlippableMedia.HasOriginalDuration(element), Is.True);
+        Assert.That(SlippableMedia.GetOriginalDuration(element), Is.EqualTo(MediaTime.FromSeconds(8)));
     }
 
     [Test]

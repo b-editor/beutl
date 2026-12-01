@@ -2,6 +2,8 @@
 
 namespace Beutl.Configuration;
 
+// Consent is asked on each machine.
+[SyncScope(SettingSyncScope.NotSynced)]
 public sealed partial class TelemetryConfig : ConfigurationBase
 {
     public TelemetryConfig()

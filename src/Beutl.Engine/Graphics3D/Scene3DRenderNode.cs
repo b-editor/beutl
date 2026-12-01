@@ -175,8 +175,11 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
         var result = new List<SceneTextureBinding>();
         foreach (Object3D.Resource obj in EnumerateObjects(objects))
         {
-            if (obj.Material is { } material)
-                RecordSources(material.EnumerateTextureSources());
+            for (int part = 0; part < obj.PartCount; part++)
+            {
+                if (obj.GetPartMaterial(part) is { } material)
+                    RecordSources(material.EnumerateTextureSources());
+            }
         }
 
         if (skybox is not null)

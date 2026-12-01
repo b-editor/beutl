@@ -43,7 +43,7 @@ public class DetectCutsPreviewTests
                 Name = { Value = "Interview_Take1" },
             };
             element.Objects.Add(new SourceVideo { Source = { Value = source } });
-            scene.AddChild(element);
+            scene.AddChild(element, ElementOverlapHandling.Auto, true);
 
             using var tab = new CutDetectionTabViewModel(editor);
             tab.Show(element);
@@ -99,7 +99,7 @@ public class DetectCutsPreviewTests
                 Uri = new Uri(Path.Combine(TestShell.ProjectRoot(editor), "graded.belm")),
             };
             element.Objects.Add(new SourceVideo { Source = { Value = source } });
-            scene.AddChild(element);
+            scene.AddChild(element, ElementOverlapHandling.Auto, true);
 
             using var tab = new CutDetectionTabViewModel(editor);
             tab.Show(element);

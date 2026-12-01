@@ -46,6 +46,9 @@ internal sealed partial class AgentComposerView : UserControl
 
     internal bool IsModelPickerOpen => ModelButton.Flyout?.IsOpen == true;
 
+    // Whether the prompt has the caret in a list item, where Tab and Shift+Tab indent the item.
+    internal bool PromptTakesTab => PromptBox.IsFocused && PromptBox.TakesTabForList;
+
     internal void OpenModelPicker()
     {
         if (IsModelPickerOpen)

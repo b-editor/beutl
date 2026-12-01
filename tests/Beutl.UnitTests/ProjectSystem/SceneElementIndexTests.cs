@@ -112,7 +112,7 @@ public class SceneElementIndexTests
 
         Element added = Clip(0, 0);
         scene.Children.Add(added);
-        scene.AddChild(Clip(10, 0), ElementOverlapHandling.Allow);
+        scene.AddChild(Clip(10, 0), ElementOverlapHandling.Allow, true);
 
         Assert.Multiple(() =>
         {

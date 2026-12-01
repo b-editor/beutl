@@ -137,8 +137,12 @@ public sealed class GeometryPass : GraphicsNode3D
         {
             Object3DTraversal.ForEachEnabled(objects, (obj, worldMatrix) =>
             {
-                if (obj.Material?.IsTransparent != true)
-                    MeshDrawHelper.DrawWithMaterial(renderContext3D, obj, worldMatrix, _defaultMaterialResource);
+                // The transparent pass draws the transparent parts.
+                for (int part = 0; part < obj.PartCount; part++)
+                {
+                    if (obj.GetPartMaterial(part)?.IsTransparent != true)
+                        MeshDrawHelper.DrawPart(renderContext3D, obj, part, worldMatrix, _defaultMaterialResource);
+                }
             });
         }
     }

@@ -79,6 +79,8 @@ public static class UIToneMappingOperatorExtensions
     }
 }
 
+// Settings sync keeps the tools' on/off states, the caches (sized for this machine's memory) and the preview's display
+// settings per environment, so each setting here carries its own [SyncScope].
 public sealed partial class EditorConfig : ConfigurationBase
 {
     // The memory the GC may use: the physical memory, or a container's or job's limit when one is set. Half of it.
@@ -90,125 +92,164 @@ public sealed partial class EditorConfig : ConfigurationBase
         LibraryTabDisplayModes.CollectionChanged += (_, _) => OnChanged();
     }
 
+    [SyncScope(SettingSyncScope.NotSynced)]
     public IProperty<string?> LastMediaDirectory { get; } = Property.CreateValue<string?>(null);
 
+    [SyncScope(SettingSyncScope.Shared)]
     public IProperty<bool> AutoAdjustSceneDuration { get; } = Property.CreateValue(true);
 
+    [SyncScope(SettingSyncScope.Shared)]
     public IProperty<bool> EnablePointerLockInProperty { get; } = Property.CreateValue(true);
 
     [Display(Name = nameof(SettingsStrings.EnableFrameCache), ResourceType = typeof(SettingsStrings))]
+    [SyncScope(SettingSyncScope.PerEnvironment)]
     public IProperty<bool> IsFrameCacheEnabled { get; } = Property.CreateValue(false);
 
     [Range(0.0, double.MaxValue)]
     [Display(Name = nameof(SettingsStrings.FrameCacheMaxSize), ResourceType = typeof(SettingsStrings))]
+    [SyncScope(SettingSyncScope.PerEnvironment)]
     public IProperty<double> FrameCacheMaxSize { get; } = Property.CreateValue(s_defaultFrameCacheMaxSize);
 
     [Display(Name = nameof(SettingsStrings.FrameCacheScale), ResourceType = typeof(SettingsStrings))]
+    [SyncScope(SettingSyncScope.PerEnvironment)]
     public IProperty<FrameCacheConfigScale> FrameCacheScale { get; } = Property.CreateValue(FrameCacheConfigScale.FitToPreviewer);
 
     [Display(Name = nameof(SettingsStrings.FrameCacheColorType), ResourceType = typeof(SettingsStrings))]
+    [SyncScope(SettingSyncScope.PerEnvironment)]
     public IProperty<FrameCacheConfigColorType> FrameCacheColorType { get; } = Property.CreateValue(FrameCacheConfigColorType.RGBA);
 
     [Display(Name = nameof(SettingsStrings.EnableNodeCache), ResourceType = typeof(SettingsStrings))]
+    [SyncScope(SettingSyncScope.PerEnvironment)]
     public IProperty<bool> IsNodeCacheEnabled { get; } = Property.CreateValue(false);
 
     [Range(1, int.MaxValue)]
     [Display(Name = nameof(SettingsStrings.NodeCacheMaxPixels), ResourceType = typeof(SettingsStrings))]
+    [SyncScope(SettingSyncScope.PerEnvironment)]
     public IProperty<int> NodeCacheMaxPixels { get; } = Property.CreateValue(1000 * 1000);
 
     [Range(1, int.MaxValue)]
     [Display(Name = nameof(SettingsStrings.NodeCacheMinPixels), ResourceType = typeof(SettingsStrings))]
+    [SyncScope(SettingSyncScope.PerEnvironment)]
     public IProperty<int> NodeCacheMinPixels { get; } = Property.CreateValue(1);
 
     // Unloads a loaded project the editor does not show once nothing has run for it for IdleUnloadTimeoutMinutes,
     // after saving its edits. Selecting it again reads it from its file.
     [Display(Name = nameof(SettingsStrings.AutoUnloadIdleProject), ResourceType = typeof(SettingsStrings))]
+    [SyncScope(SettingSyncScope.PerEnvironment)]
     public IProperty<bool> AutoUnloadIdleProject { get; } = Property.CreateValue(true);
 
     [Range(1, int.MaxValue)]
     [Display(Name = nameof(SettingsStrings.IdleUnloadTimeoutMinutes), ResourceType = typeof(SettingsStrings))]
+    [SyncScope(SettingSyncScope.PerEnvironment)]
     public IProperty<int> IdleUnloadTimeoutMinutes { get; } = Property.CreateValue(10);
 
+    [SyncScope(SettingSyncScope.Shared)]
     public IProperty<bool> SwapTimelineScrollDirection { get; } = Property.CreateValue(false);
 
+    [SyncScope(SettingSyncScope.Shared)]
     public IProperty<bool> SeekOnTimelineClick { get; } = Property.CreateValue(true);
 
+    [SyncScope(SettingSyncScope.Shared)]
     public IProperty<bool> ClampResizeToOriginalLength { get; } = Property.CreateValue(true);
 
     // Off leaves clips without a filmstrip or waveform unless one is turned on for that clip, which keeps
     // zooming a timeline full of media from decoding thumbnails.
+    [SyncScope(SettingSyncScope.Shared)]
     public IProperty<bool> ShowTimelineThumbnailsByDefault { get; } = Property.CreateValue(true);
 
+    [SyncScope(SettingSyncScope.Shared)]
     public IProperty<TimelineLayerSize> TimelineLayerSize { get; } = Property.CreateValue(Configuration.TimelineLayerSize.Small);
 
+    [SyncScope(SettingSyncScope.PerEnvironment)]
     public IProperty<bool> IsTimelineSnapEnabled { get; } = Property.CreateValue(true);
 
+    [SyncScope(SettingSyncScope.PerEnvironment)]
     public IProperty<bool> IsRippleEnabled { get; } = Property.CreateValue(false);
 
+    [SyncScope(SettingSyncScope.Shared)]
     public IProperty<TimelineAutoScrollMode> TimelineAutoScrollMode { get; } = Property.CreateValue(Configuration.TimelineAutoScrollMode.PageScroll);
 
     // How the preview and the timeline write times. Timecode tells the frame, which an editor works in.
+    [SyncScope(SettingSyncScope.Shared)]
     public IProperty<TimeDisplayFormat> TimeDisplayFormat { get; } = Property.CreateValue(Configuration.TimeDisplayFormat.Timecode);
 
+    [SyncScope(SettingSyncScope.PerEnvironment)]
     public IProperty<UIToneMappingOperator> ToneMappingMode { get; } = Property.CreateValue(UIToneMappingOperator.Auto);
 
+    [SyncScope(SettingSyncScope.PerEnvironment)]
     public IProperty<float> ToneMappingExposure { get; } = Property.CreateValue(0f);
 
+    [SyncScope(SettingSyncScope.PerEnvironment)]
     public IProperty<bool> UseHdrPreview { get; } = Property.CreateValue(false);
 
     // The peak in nit that FitToDisplay rolls highlights off into on a Windows HDR display, in place of the one DXGI
     // reports, which mostly comes from the EDID and can be far from the panel's or missing. 0 uses the reported one.
     [Range(0.0, 10000.0)]
+    [SyncScope(SettingSyncScope.PerEnvironment)]
     public IProperty<float> DisplayPeakLuminance { get; } = Property.CreateValue(0f);
 
     [Display(Name = nameof(Strings.OnionSkin), ResourceType = typeof(Strings))]
+    [SyncScope(SettingSyncScope.PerEnvironment)]
     public IProperty<bool> IsOnionSkinEnabled { get; } = Property.CreateValue(false);
 
     [Range(0, 10)]
     [Display(Name = nameof(Strings.OnionSkinPrevCount), ResourceType = typeof(Strings))]
+    [SyncScope(SettingSyncScope.Shared)]
     public IProperty<int> OnionSkinPrevCount { get; } = Property.CreateValue(1);
 
     [Range(0, 10)]
     [Display(Name = nameof(Strings.OnionSkinNextCount), ResourceType = typeof(Strings))]
+    [SyncScope(SettingSyncScope.Shared)]
     public IProperty<int> OnionSkinNextCount { get; } = Property.CreateValue(0);
 
     [Range(0.0, 1.0)]
     [Display(Name = nameof(Strings.OnionSkinPrevOpacity), ResourceType = typeof(Strings))]
+    [SyncScope(SettingSyncScope.Shared)]
     public IProperty<float> OnionSkinPrevOpacity { get; } = Property.CreateValue(0.35f);
 
     [Range(0.0, 1.0)]
     [Display(Name = nameof(Strings.OnionSkinNextOpacity), ResourceType = typeof(Strings))]
+    [SyncScope(SettingSyncScope.Shared)]
     public IProperty<float> OnionSkinNextOpacity { get; } = Property.CreateValue(0.35f);
 
     [Display(Name = nameof(Strings.PreviewSource), ResourceType = typeof(Strings))]
+    [SyncScope(SettingSyncScope.PerEnvironment)]
     public IProperty<PreviewSourceMode> PreviewSourceMode { get; } = Property.CreateValue(Configuration.PreviewSourceMode.PreferProxy);
 
     // Shows or hides every guide in PreviewGuideKinds at once, which is what the editor's guide toggle flips.
+    [SyncScope(SettingSyncScope.PerEnvironment)]
     public IProperty<bool> IsPreviewGuideEnabled { get; } = Property.CreateValue(false);
 
+    [SyncScope(SettingSyncScope.Shared)]
     public IProperty<PreviewGuideKinds> PreviewGuideKinds { get; } = Property.CreateValue(
         Configuration.PreviewGuideKinds.TitleSafe | Configuration.PreviewGuideKinds.ActionSafe | Configuration.PreviewGuideKinds.CenterCross);
 
     // #AARRGGBB, read with Avalonia's Color.TryParse; one that does not parse draws the guides white.
+    [SyncScope(SettingSyncScope.Shared)]
     public IProperty<string> PreviewGuideColor { get; } = Property.CreateValue("#FFFFFFFF");
 
     [Range(0.0, 1.0)]
+    [SyncScope(SettingSyncScope.Shared)]
     public IProperty<float> PreviewGuideOpacity { get; } = Property.CreateValue(0.8f);
 
     // The most columns or rows the custom grid divides the frame into.
     public const int PreviewGuideGridMaxCells = 64;
 
     [Range(1, PreviewGuideGridMaxCells)]
+    [SyncScope(SettingSyncScope.Shared)]
     public IProperty<int> PreviewGuideGridColumns { get; } = Property.CreateValue(4);
 
     [Range(1, PreviewGuideGridMaxCells)]
+    [SyncScope(SettingSyncScope.Shared)]
     public IProperty<int> PreviewGuideGridRows { get; } = Property.CreateValue(4);
 
     // A list PreviewGuideAspectRatio.TryParseList reads, such as "9:16, 1:1".
+    [SyncScope(SettingSyncScope.Shared)]
     public IProperty<string> PreviewGuideAspectRatios { get; } = Property.CreateValue("9:16, 1:1, 4:5, 2.39:1");
 
     // Shows the preview's transparent parts over a checkerboard instead of black. Only the editor's preview draws it: the
     // presentation window, exports and saved images keep what the frame holds.
+    [SyncScope(SettingSyncScope.PerEnvironment)]
     public IProperty<bool> IsPreviewCheckerboardEnabled { get; } = Property.CreateValue(false);
 
     /// <summary>Sets <see cref="PreviewSourceMode"/> from a <c>ComboBox.SelectedIndex</c>.</summary>
@@ -263,6 +304,7 @@ public sealed partial class EditorConfig : ConfigurationBase
             ToneMappingMode.Value = s_toneMappingModeOrder[index];
     }
 
+    [SyncScope(SettingSyncScope.Shared)]
     public CoreDictionary<string, LibraryTabDisplayMode> LibraryTabDisplayModes { get; } = new()
     {
         ["Search"] = LibraryTabDisplayMode.Show,

@@ -77,10 +77,12 @@ Conventions:
 `tests/Beutl.HeadlessUITests/FormatManifest.txt` lists the names that Beutl writes into project files and its stores
 and resolves by exact match when it reads them back (#2875). For every `ICoreSerializable` class in the assemblies
 built from `src/` it records the `$type`, whether a member declared as the class writes `$type` (not when the class is
-sealed) and the top-level keys of a default instance. It also records the names that built-in extensions put into
-dock layouts, tool tab pins, `keymap.json`, the decoder and editor priorities, output profiles and presets, and
-`extensionsSettings.json`. `FormatManifestTests` builds the list by reflection and fails when it differs from the file,
-so a rename shows up in the diff of the pull request that makes it.
+sealed) and the top-level keys of a default instance. It lists the enums those classes write, with the number or name
+each member is written as, and the keys of each struct that System.Text.Json writes as an object; a pull request that
+changes them says whether it needs a migration or a raised format floor. It also records the names that built-in
+extensions put into dock layouts, tool tab pins, `keymap.json`, the decoder and editor priorities, output profiles and
+presets, and `extensionsSettings.json`. `FormatManifestTests` builds the list by reflection and fails when it differs
+from the file, so a rename shows up in the diff of the pull request that makes it.
 
 When the change is intended, regenerate the file and commit it with the change:
 

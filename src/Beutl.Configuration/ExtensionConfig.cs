@@ -3,6 +3,8 @@ using Beutl.Serialization;
 
 namespace Beutl.Configuration;
 
+// The priorities name the extensions installed on this machine.
+[SyncScope(SettingSyncScope.NotSynced)]
 public sealed class ExtensionConfig : ConfigurationBase
 {
     public ExtensionConfig()
