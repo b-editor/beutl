@@ -1,4 +1,5 @@
-﻿using Beutl.Configuration;
+﻿using Beutl.Collections.Pooled;
+using Beutl.Configuration;
 using Beutl.Media;
 
 namespace Beutl.ProjectSystem;
@@ -64,6 +65,7 @@ public partial class Scene
         IReadOnlyDictionary<Element, (TimeRange Range, int Layer)>? priorPlacements = null)
     {
         if (scene == null) return default;
+        if (priorPlacements is not { Count: > 0 }) return GetIndexedNeighbors(scene.ElementIndex, element, layer, range);
 
         PlacementNeighbor? before = null;
         PlacementNeighbor? after = null;
@@ -72,7 +74,7 @@ public partial class Scene
         {
             if (item == element) continue;
 
-            (TimeRange other, int otherLayer) = priorPlacements != null && priorPlacements.TryGetValue(item, out var placed)
+            (TimeRange other, int otherLayer) = priorPlacements.TryGetValue(item, out var placed)
                 ? placed
                 : (item.Range, item.ZIndex.Value);
             if (otherLayer != layer) continue;
@@ -86,6 +88,29 @@ public partial class Scene
         }
 
         return (before, after, cover);
+    }
+
+    private static (PlacementNeighbor? Before, PlacementNeighbor? After, Element? Cover) GetIndexedNeighbors(
+        SceneElementIndex index, Element element, int layer, TimeRange range)
+    {
+        (Element? before, Element? after) = index.Neighbors(layer, range, new HashSet<Element> { element });
+
+        // A negative range covers only an equal clip, which lies between its ends the other way round.
+        (MediaTime low, MediaTime high) = range.Duration < MediaTime.Zero ? (range.End, range.Start) : (range.Start, range.End);
+        using var candidates = new PooledList<Element>();
+        index.Query(low, high, candidates, layer);
+        Element? cover = null;
+        foreach (Element item in candidates)
+        {
+            if (item != element && (range.Contains(item.Range) || range == item.Range)
+                && (cover == null || index.CompareSceneOrder(item, cover) > 0))
+            {
+                cover = item;
+            }
+        }
+
+        return (before == null ? null : new PlacementNeighbor(before, before.Range),
+            after == null ? null : new PlacementNeighbor(after, after.Range), cover);
     }
 
     private bool IsOverlapping(TimeRange timeRange, int zindex)
