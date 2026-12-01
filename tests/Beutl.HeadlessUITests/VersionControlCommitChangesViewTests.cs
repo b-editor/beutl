@@ -146,6 +146,16 @@ public class VersionControlCommitChangesViewTests
         Assert.That(model.SelectedCommit.Value, Is.SameAs(model.Commits[index]));
         await model.CommitChangesComputation;
         HeadlessTestHelpers.Render(3);
+        // In the narrow layout the details slide in from the right; positions are read once they are in place.
+        if (view.IsNarrowLayout)
+        {
+            Grid details = view.FindControl<Grid>("NarrowDetailRoot")!;
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+            {
+                HeadlessTestHelpers.Render();
+                return details.RenderTransform is null && details.Opacity == 1;
+            }, message: "The details did not slide into place.");
+        }
         Assert.Multiple(() =>
         {
             Assert.That(model.CommitChanges.IsComputing.Value, Is.False);
