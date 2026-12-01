@@ -327,4 +327,34 @@ public class ProjectChangeDetectorSceneTests
             Assert.That(items[0].Title, Is.EqualTo(string.Format(CultureInfo.CurrentCulture, Strings.VersionChange_ElementIncludedFormat, "kept.belm")));
         });
     }
+
+    [Test]
+    public void Empty_scene_added_and_removed_produce_scene_level_items()
+    {
+        var scene = new Scene(1920, 1080, "Intro") { Uri = new Uri("file:///project/intro/intro.scene") };
+        string scenePath = "intro/intro.scene";
+        byte[] bytes = ToBytes(ToJson(scene));
+
+        ProjectChangeSet added = Detect(
+            new Dictionary<string, byte[]?>(),
+            new Dictionary<string, byte[]?> { [scenePath] = bytes });
+        ProjectChangeSet removed = Detect(
+            new Dictionary<string, byte[]?> { [scenePath] = bytes },
+            new Dictionary<string, byte[]?>());
+
+        Assert.Multiple(() =>
+        {
+            SceneChanges addedGroup = added.Scenes.Single();
+            Assert.That(addedGroup.SceneName, Is.EqualTo("Intro"));
+            Assert.That(addedGroup.Elements, Is.Empty);
+            Assert.That(addedGroup.SceneItems.Single().Kind, Is.EqualTo(ProjectChangeKind.SceneAdded));
+            Assert.That(addedGroup.SceneItems.Single().Title, Is.EqualTo(Strings.VersionChange_SceneAdded));
+
+            SceneChanges removedGroup = removed.Scenes.Single();
+            Assert.That(removedGroup.SceneName, Is.EqualTo("Intro"));
+            Assert.That(removedGroup.Elements, Is.Empty);
+            Assert.That(removedGroup.SceneItems.Single().Kind, Is.EqualTo(ProjectChangeKind.SceneRemoved));
+            Assert.That(removedGroup.SceneItems.Single().Title, Is.EqualTo(Strings.VersionChange_SceneRemoved));
+        });
+    }
 }

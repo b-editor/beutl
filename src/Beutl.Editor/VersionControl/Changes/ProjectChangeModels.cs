@@ -48,7 +48,7 @@ internal enum ProjectChangeKind
     KeyFrameAdded, KeyFrameRemoved, KeyFrameMoved, KeyFrameValueChanged, KeyFrameEasingChanged,
     ExpressionSet, ExpressionChanged, ExpressionRemoved,
     MarkerAdded, MarkerRemoved, MarkerChanged, LayerSettingChanged, GroupChanged,
-    SceneSettingChanged, ElementInclusionChanged, NodeGraphChanged, Other,
+    SceneAdded, SceneRemoved, SceneSettingChanged, ElementInclusionChanged, NodeGraphChanged, Other,
 }
 
 internal sealed record ProjectChange(

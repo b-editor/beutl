@@ -3841,6 +3841,12 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="VersionChange_ElementRemoved" xml:space="preserve">
     <value>已删除元素</value>
   </data>
+  <data name="VersionChange_SceneAdded" xml:space="preserve">
+    <value>已添加场景</value>
+  </data>
+  <data name="VersionChange_SceneRemoved" xml:space="preserve">
+    <value>已删除场景</value>
+  </data>
   <data name="VersionChange_Moved" xml:space="preserve">
     <value>已移动</value>
   </data>
@@ -3984,6 +3990,9 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   </data>
   <data name="VersionChange_SceneSettingsFormat" xml:space="preserve">
     <value>场景设置 {0}</value>
+  </data>
+  <data name="VersionChange_ScenesFormat" xml:space="preserve">
+    <value>场景 {0}</value>
   </data>
   <data name="VersionChange_FilesFormat" xml:space="preserve">
     <value>文件 {0}</value>

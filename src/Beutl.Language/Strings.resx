@@ -3084,6 +3084,12 @@ Resolve the conflicts with an external Git tool before editing. The project may 
   <data name="VersionChange_ElementRemoved" xml:space="preserve">
     <value>Removed the element</value>
   </data>
+  <data name="VersionChange_SceneAdded" xml:space="preserve">
+    <value>Added the scene</value>
+  </data>
+  <data name="VersionChange_SceneRemoved" xml:space="preserve">
+    <value>Removed the scene</value>
+  </data>
   <data name="VersionChange_Moved" xml:space="preserve">
     <value>Moved</value>
   </data>
@@ -3227,6 +3233,9 @@ Resolve the conflicts with an external Git tool before editing. The project may 
   </data>
   <data name="VersionChange_SceneSettingsFormat" xml:space="preserve">
     <value>Scene settings {0}</value>
+  </data>
+  <data name="VersionChange_ScenesFormat" xml:space="preserve">
+    <value>Scenes {0}</value>
   </data>
   <data name="VersionChange_FilesFormat" xml:space="preserve">
     <value>Files {0}</value>

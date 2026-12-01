@@ -3841,6 +3841,12 @@ cuando el registro del historial está activado.</value>
   <data name="VersionChange_ElementRemoved" xml:space="preserve">
     <value>Se eliminó el elemento</value>
   </data>
+  <data name="VersionChange_SceneAdded" xml:space="preserve">
+    <value>Se agregó la escena</value>
+  </data>
+  <data name="VersionChange_SceneRemoved" xml:space="preserve">
+    <value>Se eliminó la escena</value>
+  </data>
   <data name="VersionChange_Moved" xml:space="preserve">
     <value>Se movió</value>
   </data>
@@ -3984,6 +3990,9 @@ cuando el registro del historial está activado.</value>
   </data>
   <data name="VersionChange_SceneSettingsFormat" xml:space="preserve">
     <value>Ajustes de escena {0}</value>
+  </data>
+  <data name="VersionChange_ScenesFormat" xml:space="preserve">
+    <value>Escenas {0}</value>
   </data>
   <data name="VersionChange_FilesFormat" xml:space="preserve">
     <value>Archivos {0}</value>
