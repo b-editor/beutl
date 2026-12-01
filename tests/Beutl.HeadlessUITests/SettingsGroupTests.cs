@@ -102,6 +102,132 @@ public class SettingsGroupTests
         }
     }
 
+    // Rows that move to their new place (a settings page's) take the divider above them along, instead of leaving it
+    // where they are heading. Taller rows push a green and a blue row down slowly, so a frame just after shows both on
+    // their way, each right below its divider.
+    [AvaloniaTest]
+    public async Task Dividers_move_with_rows_that_move_to_their_place()
+    {
+        var panel = new OptionsGroupPanel { SeparatorBrush = Brushes.Red, VerticalAlignment = VerticalAlignment.Top };
+        Border[] rows =
+        [
+            new() { Height = 40, Background = Brushes.White },
+            new() { Height = 40, Background = Brushes.Lime },
+            new() { Height = 40, Background = Brushes.Blue },
+        ];
+        foreach (Border row in rows)
+        {
+            ImplicitMotion.SetDuration(row, TimeSpan.FromSeconds(10));
+            ImplicitMotion.SetAnimatesOffset(row, true);
+        }
+
+        panel.Children.AddRange(rows);
+        var window = new Window { Content = panel, Background = Brushes.White, Width = 320, Height = 260 };
+        try
+        {
+            window.Show();
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+            {
+                HeadlessTestHelpers.Render();
+                return panel.GetVisualDescendants().Where(ImplicitMotion.GetAnimatesOffset).All(ImplicitMotion.IsActive);
+            }, message: "The rows and dividers did not start moving with their layout.");
+            (int[] lines, int green, int blue) = Draw();
+            Assert.That(lines, Is.EqualTo(new[] { 40, 81 }));
+            Assert.That((green, blue), Is.EqualTo((41, 82)));
+
+            rows[0].Height = 140;
+            (lines, green, blue) = Draw();
+            Assert.Multiple(() =>
+            {
+                Assert.That(blue, Is.InRange(82, 160), "The blue row jumped to its new place.");
+                Assert.That(lines, Has.Length.EqualTo(2), "The dividers were not drawn once each.");
+                // Drawn between pixels on its way, a row's edge and its divider blur over two pixel rows.
+                Assert.That(lines.ElementAtOrDefault(0), Is.InRange(green - 2, green), "The first divider left the green row.");
+                Assert.That(lines.ElementAtOrDefault(1), Is.InRange(blue - 2, blue), "The second divider left the blue row.");
+            });
+        }
+        finally { window.Close(); }
+
+        // The first pixel row of each divider at x = 160, and the top rows of the green and the blue row there.
+        (int[] Lines, int Green, int Blue) Draw()
+        {
+            HeadlessTestHelpers.Render();
+            using WriteableBitmap frame = window.CaptureRenderedFrame()!;
+            List<int> lines = [];
+            int green = -1, blue = -1;
+            bool inLine = false;
+            for (int y = 0; y < frame.PixelSize.Height; y++)
+            {
+                (int r, int g, int b) = HeadlessTestHelpers.ReadPixel(frame, new PixelPoint(160, y));
+                bool red = r > 200 && g < 150 && b < 150;
+                if (red && !inLine)
+                    lines.Add(y);
+                inLine = red;
+                if (green < 0 && g > 150 && r < 120 && b < 120)
+                    green = y;
+                if (blue < 0 && b > 150 && r < 120 && g < 120)
+                    blue = y;
+            }
+
+            return (lines.ToArray(), green, blue);
+        }
+    }
+
+
+    // In the settings dialog, what is below a card that opens moves to its new place: the cards after it in its group,
+    // what follows the group on the page and the key map's groups. A page's scroll viewer brings the page down with
+    // them when a close near its end clamps it.
+    [AvaloniaTest]
+    public async Task Settings_pages_move_what_is_below_a_card_that_opens()
+    {
+        await TestReset.ResetShellAsync();
+        using var model = TestShell.MainViewModel.CreateSettingsDialog();
+        var dialog = HeadlessAppWindow.Create(() => new SettingsDialog());
+        dialog.DataContext = model;
+        dialog.Width = 800;
+        dialog.Height = 760;
+        try
+        {
+            model.GoToBrowserSettingsPage();
+            dialog.Show();
+            HeadlessTestHelpers.Render(3);
+            var frame = dialog.FindControl<FAFrame>("frame")!;
+            OptionsDisplayItem blockAds = ((Control)frame.Content!).GetVisualDescendants().OfType<OptionsDisplayItem>()
+                .Single(row => Equals(row.Header, Beutl.Language.Strings.BrowserBlockAds));
+            var cards = (OptionsGroupPanel)blockAds.Parent!;
+            var group = (Control)cards.Parent!;
+            var page = (StackPanel)group.Parent!;
+            Control[] below =
+            [
+                .. cards.Children.Skip(cards.Children.IndexOf(blockAds) + 1),
+                .. page.Children.Skip(page.Children.IndexOf(group) + 1),
+            ];
+            Assert.That(below, Has.Length.EqualTo(4));
+            await UntilMoving(below);
+            Assert.That(ImplicitMotion.GetAnimatesClamps((ScrollViewer)page.Parent!), Is.True);
+
+            frame.Navigate(typeof(KeyMapSettingsPage), model.KeyMap, new FASuppressNavigationTransitionInfo());
+            HeadlessTestHelpers.Render(3);
+            var groups = (ItemsControl)((Control)frame.Content!).GetVisualDescendants().OfType<ScrollViewer>()
+                .First(viewer => viewer.Content is ItemsControl).Content!;
+            Control[] containers = groups.GetRealizedContainers().ToArray();
+            Assert.That(containers, Is.Not.Empty);
+            await UntilMoving(containers);
+        }
+        finally { dialog.Close(); }
+
+        static Task UntilMoving(Control[] controls)
+        {
+            // The style has to reach every row, whatever its type: a type selector alone matches no subclass.
+            Assert.That(controls.Select(ImplicitMotion.GetAnimatesOffset), Is.All.True);
+            return HeadlessTestHelpers.WaitUntilAsync(() =>
+            {
+                HeadlessTestHelpers.Render();
+                return controls.All(ImplicitMotion.IsActive);
+            }, message: "What is below the card did not start moving with its layout.");
+        }
+    }
+
     [AvaloniaTest]
     [TestCase(480, false)]
     [TestCase(800, true)]
