@@ -160,7 +160,7 @@ public sealed class InlineKeyFrameViewModel : IDisposable
     {
         if (!Parent.IsEditable) return;
         float scale = Timeline.Options.Value.Scale;
-        Rational rate = SceneTimeRangeService.GetFrameRate(Timeline.Scene);
+        Rational rate = Timeline.Scene.GetFrameRate();
         HistoryManager history = Timeline.EditorContext.GetRequiredService<HistoryManager>();
 
         MediaTime time = Left.Value.PixelToTime(scale).RoundToFrame(rate, MidpointRounding.AwayFromZero);
@@ -185,7 +185,7 @@ public sealed class InlineKeyFrameViewModel : IDisposable
         // Key times stay on the frames of their own clock, so with an origin between the scene's frames a key lands on
         // the frame nearest its target. It is shown there during the drag too, rather than moving on release.
         MediaTime origin = TimeOrigin;
-        Rational rate = SceneTimeRangeService.GetFrameRate(Timeline.Scene);
+        Rational rate = Timeline.Scene.GetFrameRate();
         return snap with { Time = origin + (snap.Time - origin).RoundToFrame(rate, MidpointRounding.AwayFromZero) };
     }
 
@@ -199,7 +199,7 @@ public sealed class InlineKeyFrameViewModel : IDisposable
     public void ReflectModelKeyTime()
     {
         float scale = Timeline.Options.Value.Scale;
-        Rational rate = SceneTimeRangeService.GetFrameRate(Timeline.Scene);
+        Rational rate = Timeline.Scene.GetFrameRate();
 
         MediaTime time = Left.Value.PixelToTime(scale).RoundToFrame(rate, MidpointRounding.AwayFromZero);
 

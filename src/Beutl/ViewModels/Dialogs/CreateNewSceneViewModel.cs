@@ -26,7 +26,7 @@ public sealed class CreateNewSceneViewModel
         Name.SetValidateNotifyError(n => NewDocumentValidation.ValidateName(n, Location.Value));
         Location.Subscribe(_ => Name.ForceValidate());
         Size.SetValidateNotifyError(NewDocumentValidation.ValidateSize);
-        FrameRate.SetValidateNotifyError(NewDocumentValidation.ValidateFrameRate);
+        FrameRate.SetValidateNotifyError(FrameRateText.Validate);
         SampleRate.SetValidateNotifyError(NewDocumentValidation.ValidatePositive);
 
         CanCreate = Name.CombineLatest(Location, Size, FrameRate, SampleRate)
@@ -34,7 +34,7 @@ public sealed class CreateNewSceneViewModel
             {
                 (string name, string location, PixelSize size, string framerate, int samplerate) = t;
                 return NewDocumentValidation.CanCreateAt(name, location, size)
-                    && NewDocumentValidation.ParseFrameRate(framerate) is { Numerator: > 0, Denominator: > 0 }
+                    && FrameRateText.Parse(framerate) is { Numerator: > 0, Denominator: > 0 }
                     && samplerate > 0;
             })
             .ToReadOnlyReactivePropertySlim();
@@ -55,7 +55,7 @@ public sealed class CreateNewSceneViewModel
             {
                 scene = new Scene(Size.Value.Width, Size.Value.Height, Name.Value)
                 {
-                    FrameRate = { Value = NewDocumentValidation.ParseFrameRate(FrameRate.Value)!.Value },
+                    FrameRate = { Value = FrameRateText.Parse(FrameRate.Value)!.Value },
                     SampleRate = { Value = SampleRate.Value },
                     ChannelLayout = { Value = ChannelLayout.Value },
                 };

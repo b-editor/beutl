@@ -31,7 +31,7 @@ public sealed class CreateNewProjectViewModel
         Name.SetValidateNotifyError(n => NewDocumentValidation.ValidateName(n, Location.Value));
         Location.Subscribe(_ => Name.ForceValidate());
         Size.SetValidateNotifyError(NewDocumentValidation.ValidateSize);
-        FrameRate.SetValidateNotifyError(NewDocumentValidation.ValidateFrameRate);
+        FrameRate.SetValidateNotifyError(FrameRateText.Validate);
         SampleRate.SetValidateNotifyError(NewDocumentValidation.ValidatePositive);
 
         CanCreate = Name.CombineLatest(Location, Size, FrameRate, SampleRate)
@@ -39,7 +39,7 @@ public sealed class CreateNewProjectViewModel
             {
                 (string name, string location, PixelSize size, string framerate, int samplerate) = t;
                 return NewDocumentValidation.CanCreateAt(name, location, size)
-                    && NewDocumentValidation.ParseFrameRate(framerate) is { Numerator: > 0, Denominator: > 0 }
+                    && FrameRateText.Parse(framerate) is { Numerator: > 0, Denominator: > 0 }
                     && samplerate > 0;
             })
             .ToReadOnlyReactivePropertySlim();
@@ -61,7 +61,7 @@ public sealed class CreateNewProjectViewModel
                 // CreateProject surfaces failures to the user itself, so no fallback notification here.
                 await _projectService.CreateProject(
                     Size.Value.Width, Size.Value.Height,
-                    NewDocumentValidation.ParseFrameRate(FrameRate.Value)!.Value, SampleRate.Value,
+                    FrameRateText.Parse(FrameRate.Value)!.Value, SampleRate.Value,
                     Name.Value,
                     Location.Value,
                     versionControl is null

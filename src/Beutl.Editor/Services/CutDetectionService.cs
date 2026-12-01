@@ -101,7 +101,7 @@ internal sealed class CutDetectionService(
             video.Speed.Value / 100f,
             video.IsLoop.Value,
             video.GetDeinterlaceOptions(),
-            SceneTimeRangeService.GetFrameRate(scene));
+            scene.GetFrameRate());
     }
 
     private CutDetectionResult Analyze(VideoCapture capture, CancellationToken cancellationToken, IProgress<int>? progress)
@@ -327,7 +327,7 @@ internal sealed class CutDetectionService(
 
     internal int AddMarkers(Scene scene, IReadOnlyList<MediaTime> cuts, CancellationToken cancellationToken = default)
     {
-        Rational rate = SceneTimeRangeService.GetFrameRate(scene);
+        Rational rate = scene.GetFrameRate();
         var existing = scene.Markers.Select(marker => marker.Time.Value.RoundToFrame(rate, MidpointRounding.AwayFromZero))
             .ToHashSet();
         MediaTime[] markers = cuts

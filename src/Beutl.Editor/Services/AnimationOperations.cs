@@ -33,7 +33,7 @@ internal static class AnimationOperations
     // The animation's key time at a time on the timeline, rounded to the frames of the scene.
     internal static MediaTime ConvertKeyTime(IKeyFrameAnimation animation, MediaTime globalkeyTime, Scene? scene,
         EngineObject? fallbackOwner = null)
-        => (globalkeyTime - GetTimeOrigin(animation, fallbackOwner)).RoundToFrame(GetFrameRate(scene), MidpointRounding.AwayFromZero);
+        => (globalkeyTime - GetTimeOrigin(animation, fallbackOwner)).RoundToFrame(scene.GetFrameRate(), MidpointRounding.AwayFromZero);
 
     internal static MediaTime GetTimeOrigin(IKeyFrameAnimation animation, EngineObject? fallbackOwner = null)
         => animation.HierarchicalParent == null && !animation.UseGlobalClock.Value
@@ -53,9 +53,6 @@ internal static class AnimationOperations
             .CombineLatest(animation.UseGlobalClock.GetObservable())
             .Select(_ => GetTimeOrigin(animation, fallbackOwner))
             .DistinctUntilChanged();
-
-    // The frame rate key times snap to: the scene's, or 30 fps outside a scene.
-    internal static Rational GetFrameRate(Scene? scene) => scene.GetFrameRate();
 
     // The keyframe at keyTime, where a key time within a tick of a frame, as a template's can be, is at that frame.
     internal static IKeyFrame? FindKeyFrameOnFrame(IEnumerable<IKeyFrame> keyFrames, MediaTime keyTime, Rational rate)
@@ -93,7 +90,7 @@ internal static class AnimationOperations
         keyTime = ConvertKeyTime(animation, keyTime, logger, fallbackOwner, fallbackScene);
 
         Scene? scene = FindScene(animation, fallbackOwner, fallbackScene);
-        if (FindKeyFrameOnFrame(animation.KeyFrames, keyTime, GetFrameRate(scene)) == null)
+        if (FindKeyFrameOnFrame(animation.KeyFrames, keyTime, scene.GetFrameRate()) == null)
         {
             (IKeyFrame? prevIKeyFrame, IKeyFrame? nextIKeyFrame) = animation.GetPreviousAndNextKeyFrame(keyTime);
 
@@ -134,7 +131,7 @@ internal static class AnimationOperations
     {
         keyTime = ConvertKeyTime(animation, keyTime, logger, fallbackOwner, fallbackScene);
         Scene? scene = FindScene(animation, fallbackOwner, fallbackScene);
-        return FindKeyFrameOnFrame(animation.KeyFrames, keyTime, GetFrameRate(scene));
+        return FindKeyFrameOnFrame(animation.KeyFrames, keyTime, scene.GetFrameRate());
     }
 
     public static void RemoveKeyFrame(IKeyFrameAnimation animation, IKeyFrame keyframe, ILogger logger)

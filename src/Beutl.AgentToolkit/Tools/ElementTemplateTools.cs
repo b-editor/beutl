@@ -189,7 +189,7 @@ public sealed partial class ElementTemplateTools(
         try
         {
             return MediaTime.FromSeconds(seconds).RoundToFrame(
-                SceneTimeRangeService.GetFrameRate(scene), MidpointRounding.AwayFromZero);
+                scene.GetFrameRate(), MidpointRounding.AwayFromZero);
         }
         catch (OverflowException)
         {

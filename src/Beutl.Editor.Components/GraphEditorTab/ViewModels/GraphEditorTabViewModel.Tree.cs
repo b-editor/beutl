@@ -374,7 +374,7 @@ public sealed partial class GraphEditorTabViewModel
         if (SelectedAnimation.Value is not { } graph) return;
         MediaTime globalTime = _clock.CurrentTime.Value;
         MediaTime keyTime = graph.ConvertKeyTime(globalTime);
-        IKeyFrame? keyFrame = AnimationOperations.FindKeyFrameOnFrame(animation.KeyFrames, keyTime, AnimationOperations.GetFrameRate(graph.Scene));
+        IKeyFrame? keyFrame = AnimationOperations.FindKeyFrameOnFrame(animation.KeyFrames, keyTime, graph.Scene.GetFrameRate());
         if (keyFrame != null) graph.DeleteKeyFrames([keyFrame]);
         else graph.InsertKeyFrame(new SplineEasing(), globalTime);
         UpdateKeyFrameStates();

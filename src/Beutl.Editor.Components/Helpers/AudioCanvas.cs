@@ -5,7 +5,7 @@ using Avalonia.Media;
 
 namespace Beutl.Editor.Components.Helpers;
 
-// The frame and handles of the panner and equalizer canvases, so both audio canvases look alike. The
+// The frame and handles of the audio canvases (panner, equalizer, compressor), so they look alike. The
 // brushes come from the theme (AudioCanvasResources.axaml), so the canvases follow the light, dark and
 // high-contrast themes, a theme an extension adds, and the accent color.
 public abstract partial class AudioCanvas : Control

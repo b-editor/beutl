@@ -235,7 +235,7 @@ public sealed partial class ElementView
             bool alt = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
             _lastPosition = point;
             _lastAlt = alt;
-            Rational rate = SceneTimeRangeService.GetFrameRate(viewModel.Scene);
+            Rational rate = viewModel.Scene.GetFrameRate();
 
             if (_trimDrag.Kind is not TrimDragKind.None)
             {
@@ -673,7 +673,7 @@ public sealed partial class ElementView
             _trimDrag = default;
 
             float scale = viewModel.Timeline.Options.Value.Scale;
-            Rational rate = SceneTimeRangeService.GetFrameRate(viewModel.Scene);
+            Rational rate = viewModel.Scene.GetFrameRate();
             bool alt = _lastAlt;
             MediaTime delta = TrimDeltaCalculator.SnappedDelta(
                     ctx.InitialPointerX.PixelToTime(scale),
@@ -765,7 +765,7 @@ public sealed partial class ElementView
                 .ToArray();
 
             float scale = viewModel.Timeline.Options.Value.Scale;
-            Rational rate = SceneTimeRangeService.GetFrameRate(viewModel.Scene);
+            Rational rate = viewModel.Scene.GetFrameRate();
 
             ElementResizeRequest[] requests = GetResizeRequests(contexts, ripple, leftEdge, scale, rate, addHeaders: true);
 

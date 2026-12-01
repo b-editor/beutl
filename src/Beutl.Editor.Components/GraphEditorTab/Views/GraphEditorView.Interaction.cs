@@ -377,7 +377,7 @@ public partial class GraphEditorView
 
     private static void NudgeSelection(GraphEditorViewModel model, GraphEditorViewViewModel channel, int frames)
     {
-        double delta = frames / SceneTimeRangeService.GetFrameRate(model.Scene).ToDouble();
+        double delta = frames / model.Scene.GetFrameRate().ToDouble();
         var snapshot = new GraphEditorDragSnapshot(channel);
         if (snapshot.Entries.Length > 0 && model.CanEdit.Value)
             model.HistoryManager.ExecuteInTransaction(() => snapshot.Apply(entry => (entry.Time.ToSeconds() + delta, entry.Number)), CommandNames.MoveKeyFrame);

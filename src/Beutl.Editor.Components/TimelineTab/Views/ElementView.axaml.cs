@@ -285,7 +285,7 @@ public sealed partial class ElementView : UserControl
         if (delta == 0) return _transitionDragStartDuration;
 
         float scale = viewModel.Timeline.Options.Value.Scale;
-        Rational rate = SceneTimeRangeService.GetFrameRate(viewModel.Scene);
+        Rational rate = viewModel.Scene.GetFrameRate();
         if (edge == ElementEdge.End) delta = -delta;
 
         MediaTime duration = (_transitionDragStartDuration + delta.PixelToTime(scale)).RoundToFrame(rate, MidpointRounding.AwayFromZero);

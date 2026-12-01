@@ -194,7 +194,7 @@ internal static class KeyFrameClipboardCommands
     // A dropped easing lands on an existing keyframe within three frames of the drop position.
     internal static IKeyFrame? FindEasingDropTarget(IKeyFrameAnimation animation, MediaTime keyTime, Scene scene)
     {
-        MediaTime threshold = MediaTime.FromFrames(3, SceneTimeRangeService.GetFrameRate(scene));
+        MediaTime threshold = MediaTime.FromFrames(3, scene.GetFrameRate());
 
         return animation.KeyFrames.FirstOrDefault(v => Math.Abs(v.KeyTime.Value.Flicks - keyTime.Flicks) <= threshold.Flicks);
     }

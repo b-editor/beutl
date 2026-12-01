@@ -681,7 +681,7 @@ public sealed partial class ElementViewModel : IDisposable
 
     private void SplitCore(Element[] targets, MediaTime timeSpan)
     {
-        Rational rate = SceneTimeRangeService.GetFrameRate(Scene);
+        Rational rate = Scene.GetFrameRate();
         MediaTime at = timeSpan.RoundToFrame(rate, MidpointRounding.AwayFromZero);
 
         Timeline.EditorContext.GetRequiredService<IElementStructureService>().Split(Scene, targets, at);

@@ -6,7 +6,7 @@ using Beutl.Serialization;
 
 namespace Beutl.Editor;
 
-// A detached copy of a scene for work off the UI thread, such as export, which later edits must not reach (#2873).
+// A detached copy of a scene for work off the UI thread, such as export, which later edits must not reach.
 internal static partial class SceneSnapshot
 {
     // Call on the thread that owns the scene. The copy keeps the Ids of the scene and of the scenes it references.

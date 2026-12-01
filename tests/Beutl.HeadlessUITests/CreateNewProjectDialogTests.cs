@@ -2,6 +2,7 @@
 using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
 using Beutl.Configuration;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.VersionControl;
 using Beutl.Extensibility;
 using Beutl.Language;
@@ -60,13 +61,13 @@ public class CreateNewProjectDialogTests
     [TestCase("12.5", 25, 2)]
     public void The_frame_rate_box_reads_whole_fractional_and_NTSC_rates(string text, long numerator, long denominator)
     {
-        Rational? rate = NewDocumentValidation.ParseFrameRate(text);
+        Rational? rate = FrameRateText.Parse(text);
 
         Assert.Multiple(() =>
         {
             Assert.That(rate?.Numerator, Is.EqualTo(numerator));
             Assert.That(rate?.Denominator, Is.EqualTo(denominator));
-            Assert.That(NewDocumentValidation.ValidateFrameRate(text), Is.Null);
+            Assert.That(FrameRateText.Validate(text), Is.Null);
         });
     }
 
@@ -79,7 +80,7 @@ public class CreateNewProjectDialogTests
     public void The_frame_rate_box_rejects_what_is_not_a_positive_rate(string text, bool notANumber)
     {
         Assert.That(
-            NewDocumentValidation.ValidateFrameRate(text),
+            FrameRateText.Validate(text),
             Is.EqualTo(notANumber ? MessageStrings.InvalidString : MessageStrings.ValueLessThanOrEqualToZero));
     }
 

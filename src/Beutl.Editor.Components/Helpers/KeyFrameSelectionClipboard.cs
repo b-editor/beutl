@@ -24,7 +24,7 @@ internal static class KeyFrameSelectionClipboard
         if (copied.Length == 0) return [];
         if (start < MediaTime.Zero) start = MediaTime.Zero;
         double first = copied.Min(x => x.KeyTime.Value.ToSeconds());
-        Rational rate = AnimationOperations.GetFrameRate(animation.FindHierarchicalParent<Scene>());
+        Rational rate = (animation.FindHierarchicalParent<Scene>()).GetFrameRate();
         var pasted = new List<IKeyFrame>();
         history.ExecuteInTransaction(() =>
         {

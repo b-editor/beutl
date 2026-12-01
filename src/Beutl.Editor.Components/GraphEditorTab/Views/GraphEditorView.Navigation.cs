@@ -6,7 +6,6 @@ using Avalonia.Threading;
 using Beutl.Configuration;
 using Beutl.Editor.Components.GraphEditorTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
-using Beutl.Editor.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Vector = Avalonia.Vector;
 
@@ -162,7 +161,7 @@ public partial class GraphEditorView
             {
                 double first = keys.Min(x => x.Model.KeyTime.Value.ToSeconds());
                 double last = keys.Max(x => x.Model.KeyTime.Value.ToSeconds());
-                double duration = Math.Max(last - first, 1d / SceneTimeRangeService.GetFrameRate(model.Scene).ToDouble());
+                double duration = Math.Max(last - first, 1d / model.Scene.GetFrameRate().ToDouble());
                 float scale = (float)Math.Clamp(Math.Max(1, scroll.Viewport.Width - padding * 2)
                     / MediaTime.FromSeconds(duration).TimeToPixel(1), 0.001, 100);
                 model.Options.Value = model.Options.Value with { Scale = scale };
