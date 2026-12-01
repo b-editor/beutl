@@ -77,7 +77,7 @@ public class OpenProjectTests
             }
 
             var published = new List<Project?>();
-            recordTransition = commit => published.Add(commit.ActiveProject);
+            recordTransition = _ => published.Add(TestShell.Project.CurrentProject.Value);
             TestShell.Project.TransitionCommitted += recordTransition;
             await TestShell.Project.OpenProject(target);
 
@@ -115,7 +115,7 @@ public class OpenProjectTests
     [Test]
     public async Task ProjectOpenAttempt_complete_waits_for_in_progress_cancellation()
     {
-        var attempt = new ProjectService.ProjectOpenAttempt();
+        var attempt = new ProjectService.ProjectOpenAttempt("attempt.bep", 1);
         var cancellationEntered = new TaskCompletionSource(
             TaskCreationOptions.RunContinuationsAsynchronously);
         var releaseCancellation = new TaskCompletionSource(
