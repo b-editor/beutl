@@ -23,7 +23,7 @@ internal static class TestRenderTools
             stillRenderer,
             new StoryboardRenderer(),
             new FrameDifferenceAnalyzer(stillRenderer),
-            new AudioRhythmAnalyzer(decoders),
+            decoders,
             new VideoExporter(encoders ?? new EncoderRegistration(), TestFonts.Manager, decoders),
             renderJobs ?? new RenderJobManager(),
             outputOperations ?? StandaloneOutputOperationLeaseProvider.Instance);
