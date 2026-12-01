@@ -215,8 +215,8 @@ public class EditorHostViewModel
     }
 
     // Closing a session the editor does not show saves its tabs, unless the close discards them, and disposes them
-    // once the close commits. A failed save vetoes the close; a close aborted later, by a cancellation or another
-    // handler, keeps the tabs aside with their history.
+    // once the close commits. A failed save vetoes the close unless the user chooses to close without saving (#4920);
+    // a close aborted later, by a cancellation or another handler, keeps the tabs aside with their history.
     private async Task CloseInactiveTabsAsync(ProjectService.ProjectCloseContext closeContext, bool saveChanges)
     {
         Project project = closeContext.Session.Project;
