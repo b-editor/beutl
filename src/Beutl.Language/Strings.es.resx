@@ -3892,6 +3892,12 @@ cuando el registro del historial está activado.</value>
   <data name="AddMarkerWithName" xml:space="preserve">
     <value>Agregar marcador…</value>
   </data>
+  <data name="AddMarker" xml:space="preserve">
+    <value>Agregar marcador</value>
+  </data>
+  <data name="AddMarkerHere" xml:space="preserve">
+    <value>Agregar marcador aquí</value>
+  </data>
   <data name="RenameMarker" xml:space="preserve">
     <value>Cambiar nombre del marcador…</value>
   </data>

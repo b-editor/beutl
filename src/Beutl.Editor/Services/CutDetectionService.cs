@@ -328,7 +328,9 @@ internal sealed class CutDetectionService(
     internal int AddMarkers(Scene scene, IReadOnlyList<MediaTime> cuts, CancellationToken cancellationToken = default)
     {
         Rational rate = scene.GetFrameRate();
-        var existing = scene.Markers.Select(marker => marker.Time.Value.RoundToFrame(rate, MidpointRounding.AwayFromZero))
+        // A marker pinned to a point on the picture is a note, not a cut, so a cut on its frame still gets one.
+        var existing = scene.Markers.Where(marker => !marker.IsPinned)
+            .Select(marker => marker.Time.Value.RoundToFrame(rate, MidpointRounding.AwayFromZero))
             .ToHashSet();
         MediaTime[] markers = cuts
             .Select(cut => cut.RoundToFrame(rate, MidpointRounding.AwayFromZero))

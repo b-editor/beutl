@@ -1,0 +1,137 @@
+﻿using System.Text.Json.Nodes;
+using Beutl.AgentToolkit.Common;
+using Beutl.AgentToolkit.Reconciliation;
+using Beutl.AgentToolkit.Sessions;
+using Beutl.AgentToolkit.Tests.Helpers;
+using Beutl.AgentToolkit.Tools;
+using Beutl.Graphics.Shapes;
+using Beutl.ProjectSystem;
+
+namespace Beutl.AgentToolkit.Tests.Reconciliation;
+
+// An element saves its markers itself, and only when it has any, so the applier reconciles them by Id as it does the
+// scene's: an edit keeps the marker objects, and a document without them means none.
+[TestFixture]
+public sealed class ElementMarkerApplyTests
+{
+    [Test]
+    public void Document_roundtrip_preserves_the_marker_instances()
+    {
+        using var source = new FileSessionSource(TestFonts.Manager);
+        FileEditingSession session = CreateSession(source);
+        (Element element, RectShape shape, ElementMarker marker) = AddMarkedElement(session);
+
+        JsonObject desired = session.Documents.Read(session.Scene);
+        session.Documents.Write(session.Scene, desired);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(element.Markers, Has.Count.EqualTo(1));
+            Assert.That(element.Markers[0], Is.SameAs(marker));
+            Assert.That(marker.IsOn(shape.Width), Is.True);
+            Assert.That(marker.Time.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
+        });
+    }
+
+    [Test]
+    public void Apply_edit_patch_updates_a_marker_in_place()
+    {
+        using var source = new FileSessionSource(TestFonts.Manager);
+        FileEditingSession session = CreateSession(source);
+        (Element element, RectShape shape, ElementMarker marker) = AddMarkedElement(session);
+        var manager = new AgentSessionManager();
+        manager.UseSource(source);
+        var tools = new EditTools(manager);
+
+        JsonObject patch = new()
+        {
+            ["Elements"] = new JsonArray(new JsonObject
+            {
+                [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
+                [nameof(Element.Markers)] = new JsonArray(new JsonObject
+                {
+                    [nameof(CoreObject.Id)] = marker.Id.Value.ToString(),
+                    [nameof(Marker.Note)] = "tuned on purpose"
+                })
+            })
+        };
+
+        ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(patch: patch, schemaVersion: SchemaVersion.Current);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
+            Assert.That(element.Markers, Has.Count.EqualTo(1));
+            Assert.That(element.Markers[0], Is.SameAs(marker));
+            Assert.That(marker.Note.Value, Is.EqualTo("tuned on purpose"));
+            Assert.That(marker.IsOn(shape.Width), Is.True);
+        });
+    }
+
+    // A patch merges into the document, which holds the markers, so leaving them out of the patch keeps them.
+    [Test]
+    public void Apply_edit_patch_that_leaves_the_markers_out_keeps_them()
+    {
+        using var source = new FileSessionSource(TestFonts.Manager);
+        FileEditingSession session = CreateSession(source);
+        (Element element, _, ElementMarker marker) = AddMarkedElement(session);
+        var manager = new AgentSessionManager();
+        manager.UseSource(source);
+        var tools = new EditTools(manager);
+
+        JsonObject patch = new()
+        {
+            ["Elements"] = new JsonArray(new JsonObject
+            {
+                [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
+                [nameof(CoreObject.Name)] = "renamed"
+            })
+        };
+
+        ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(patch: patch, schemaVersion: SchemaVersion.Current);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
+            Assert.That(element.Name.Value, Is.EqualTo("renamed"));
+            Assert.That(element.Markers, Has.Count.EqualTo(1));
+            Assert.That(element.Markers[0], Is.SameAs(marker));
+        });
+    }
+
+    [Test]
+    public void Full_document_omitting_the_markers_clears_them()
+    {
+        using var source = new FileSessionSource(TestFonts.Manager);
+        FileEditingSession session = CreateSession(source);
+        (Element element, _, _) = AddMarkedElement(session);
+
+        JsonObject desired = session.Documents.Read(session.Scene);
+        var elementJson = (JsonObject)desired["Elements"]!.AsArray()
+            .Single(item => item?[nameof(CoreObject.Id)]?.GetValue<string>() == element.Id.Value.ToString())!;
+        Assert.That(elementJson.ContainsKey(nameof(Element.Markers)), Is.True);
+        elementJson.Remove(nameof(Element.Markers));
+
+        session.Documents.Write(session.Scene, desired);
+
+        Assert.That(element.Markers, Is.Empty);
+    }
+
+    private static (Element Element, RectShape Shape, ElementMarker Marker) AddMarkedElement(FileEditingSession session)
+    {
+        Element element = TestWorkspace.AddElement(session.Scene, MediaTime.Zero, MediaTime.FromSeconds(2), "marked.belm");
+        var shape = new RectShape();
+        element.AddObject(shape);
+        var marker = new ElementMarker(MediaTime.FromSeconds(1), "keep");
+        marker.SetTarget(shape.Width);
+        element.Markers.Add(marker);
+        return (element, shape, marker);
+    }
+
+    private static FileEditingSession CreateSession(FileSessionSource source)
+    {
+        string root = TestWorkspace.CreateDirectory();
+        return TestWorkspace.CreateFileSession(source, new ProjectCreateOptions(
+            Path.Combine(root, "demo.bep"), 640, 360, new Rational(30), TimeSpan.FromSeconds(6)));
+    }
+}

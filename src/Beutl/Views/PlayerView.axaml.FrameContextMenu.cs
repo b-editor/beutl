@@ -55,11 +55,20 @@ public partial class PlayerView
         fitPreview.Click += OnFitPreviewClick;
         var frameOnly = new FAMenuFlyoutItem();
         frameOnly.Click += (_, _) => (DataContext as PlayerViewModel)?.ToggleFrameOnlyView();
+        var addMarkerHere = new FAMenuFlyoutItem
+        {
+            Text = Strings.AddMarkerHere,
+            IconSource = new FluentIconSource { Icon = Icon.LocationAdd },
+        };
+        addMarkerHere.Click += OnAddMarkerHereClick;
+        var addMarkerSeparator = new FAMenuFlyoutSeparator();
 
         var menu = new FAMenuFlyout()
         {
             Items =
             {
+                addMarkerHere,
+                addMarkerSeparator,
                 saveFrameAsImage,
                 _saveElementAsImage,
                 _sendFrameToAgent,
@@ -69,6 +78,7 @@ public partial class PlayerView
         };
         menu.Opening += (sender, e) =>
         {
+            TakeMenuFramePoint();
             bool isFrameOnly = IsFrameOnlyView;
             // The camera tool takes the right button, but the frame-only view has no tools.
             if (!isFrameOnly && DataContext is PlayerViewModel viewModel && viewModel.IsCameraMode.Value)
@@ -80,6 +90,11 @@ public partial class PlayerView
             // The frame-only view selects nothing and edits nothing, so only what looks at the frame stays.
             _saveElementAsImage.IsVisible = !isFrameOnly;
             _sendFrameToAgent.IsVisible = !isFrameOnly;
+            addMarkerHere.IsVisible = !isFrameOnly;
+            addMarkerSeparator.IsVisible = !isFrameOnly;
+            // A pin goes on the point the menu was opened at, on the frame shown, which playback would move away from.
+            addMarkerHere.IsEnabled = _menuFramePoint is not null
+                                      && DataContext is PlayerViewModel { Scene: not null, IsPlaybackActive: false };
             _saveElementAsImage.IsEnabled = _lastSelected.TryGetTarget(out _);
             _sendFrameToAgent.IsEnabled = AgentComposerLauncher.IsAvailable((DataContext as PlayerViewModel)?.EditViewModel);
             fitPreview.InputGesture = GetPreviewCommandGesture(SceneEditorExtension.PreviewZoomFitCommandId);

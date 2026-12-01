@@ -3895,6 +3895,12 @@ when history recording is enabled.</value>
   <data name="AddMarkerWithName" xml:space="preserve">
     <value>Add marker…</value>
   </data>
+  <data name="AddMarker" xml:space="preserve">
+    <value>Add Marker</value>
+  </data>
+  <data name="AddMarkerHere" xml:space="preserve">
+    <value>Add Marker Here</value>
+  </data>
   <data name="RenameMarker" xml:space="preserve">
     <value>Rename marker…</value>
   </data>

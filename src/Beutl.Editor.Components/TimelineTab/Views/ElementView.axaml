@@ -190,6 +190,15 @@
                                      usage:UsageTracking.Feature="Timeline.ChangeToOriginalDuration"
                                      Command="{Binding ChangeToOriginalDuration}"
                                      Text="{x:Static lang:Strings.ChangeToOriginalLength}" />
+                <!--  At the time the menu was opened at; the marker's editor opens right after.  -->
+                <ui:FAMenuFlyoutItem x:Name="addMarker"
+                                     usage:UsageTracking.Feature="Timeline.AddElementMarker"
+                                     Click="AddMarker_Click"
+                                     Text="{x:Static lang:Strings.AddMarker}">
+                    <ui:FAMenuFlyoutItem.IconSource>
+                        <icons:FluentIconSource Icon="Flag" />
+                    </ui:FAMenuFlyoutItem.IconSource>
+                </ui:FAMenuFlyoutItem>
                 <ui:FAMenuFlyoutSeparator />
                 <ui:FAMenuFlyoutSubItem x:Name="bulkSelectionMenu" Text="{x:Static lang:Strings.BulkSelection}" />
                 <ui:FAMenuFlyoutItem x:Name="groupSelectedElements"
@@ -389,6 +398,16 @@
                          Text="{Binding Name.Value, UpdateSourceTrigger=LostFocus}"
                          Theme="{StaticResource ElementNameTextBoxTheme}" />
             </Grid>
+
+            <!--  The element's markers, along its top edge over the name. Like the keyframe marks it spans the border, so a
+                  time maps to the same x as on the clip. Only the pins take the pointer.  -->
+            <v:ElementMarkerStrip x:Name="markerStrip"
+                                  Height="11"
+                                  Margin="-1,0"
+                                  VerticalAlignment="Top"
+                                  Element="{Binding Model}"
+                                  Scale="{Binding Timeline.Scale^}"
+                                  Stroke="{Binding RestBorderColor.Value, Converter={StaticResource ColorToBrushConverter}}" />
 
             <Border Width="8"
                     Height="8"

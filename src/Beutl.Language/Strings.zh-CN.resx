@@ -3892,6 +3892,12 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="AddMarkerWithName" xml:space="preserve">
     <value>添加标记…</value>
   </data>
+  <data name="AddMarker" xml:space="preserve">
+    <value>添加标记</value>
+  </data>
+  <data name="AddMarkerHere" xml:space="preserve">
+    <value>在此处添加标记</value>
+  </data>
   <data name="RenameMarker" xml:space="preserve">
     <value>重命名标记…</value>
   </data>
