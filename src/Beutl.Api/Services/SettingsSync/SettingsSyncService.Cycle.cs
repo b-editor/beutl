@@ -191,6 +191,7 @@ internal sealed partial class SettingsSyncService
                 throw new SettingsSyncException(SettingsSyncErrorKind.UnsupportedSchema, document.Name);
 
             JsonObject local = await OnUiThreadAsync(document.CaptureLocal).ConfigureAwait(false);
+            EnsureStillSignedIn(account, document.Name);
             IReadOnlyList<SettingsSyncOutboxEntry> pending = context.IsEnabling ? [] : ReadPending(document.Name, account.Id);
             JsonObject merged = document.Merge(remote?.Content, local, pending, context);
 
@@ -212,6 +213,7 @@ internal sealed partial class SettingsSyncService
             Commit(document, merged, revision, pending, context);
             await _runOnUiThread(() =>
             {
+                EnsureStillSignedIn(account, document.Name);
                 // Read here, on the thread edits are made on: an edit made since the commit is in the outbox by now.
                 IReadOnlySet<string> keep = PendingKeys(document.Name, account.Id, context);
                 SettingsSyncApplyResult result = document.Apply(merged, context, keep);
@@ -223,6 +225,15 @@ internal sealed partial class SettingsSyncService
             }).ConfigureAwait(false);
             return;
         }
+    }
+
+    // Every request is bound to the cycle's account, but a document that needs no write makes none after its read. A
+    // read that returns after that account signed out, or another one signed in, must then not be captured against and
+    // applied to what is here: a document such as the prompt library is the signed-in account's.
+    private void EnsureStillSignedIn(SettingsSyncAccount account, string document)
+    {
+        if (Volatile.Read(ref _account)?.Id != account.Id)
+            throw new SettingsSyncException(SettingsSyncErrorKind.SignedOut, document);
     }
 
     private static bool CanSync(SettingsSyncStateFile state, [NotNullWhen(true)] SettingsSyncAccount? account)
