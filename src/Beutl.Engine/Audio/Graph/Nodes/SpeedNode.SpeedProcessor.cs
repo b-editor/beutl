@@ -29,7 +29,7 @@ public sealed partial class SpeedNode
             _rs.SetFilterParms();
             _rs.SetFeedMode(false);
             _rs.SetRates(sampleRate, sampleRate);
-            _stream = new AudioSourceStream(sampleRate, channels, speedNode._mapping.MapOutputTimeToSource);
+            _stream = new AudioSourceStream(sampleRate, channels, speedNode.Mapping.MapOutputTimeToSource);
         }
 
         public bool CanPassThroughDrain => _stream.CanPassThroughDrain;
