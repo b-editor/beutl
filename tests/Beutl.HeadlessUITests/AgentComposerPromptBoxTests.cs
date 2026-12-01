@@ -275,6 +275,28 @@ public sealed class AgentComposerPromptBoxTests
     }
 
     [AvaloniaTest]
+    public async Task Clicking_a_task_box_keeps_the_selection()
+    {
+        await using var host = await Host.ShowAsync();
+        const string prompt = "- [ ] open task\nmore";
+        int more = prompt.IndexOf("more", StringComparison.Ordinal);
+        host.SetPrompt(prompt);
+        host.Prompt.SelectionStart = more;
+        host.Prompt.SelectionEnd = prompt.Length;
+        HeadlessTestHelpers.Render(2);
+        AgentComposerHiddenSyntax task = host.Display.Hidden.Single(hidden => hidden.Run is AgentComposerTaskRun);
+        Point point = host.WindowPoint(host.Presenter.TextLayout.HitTestTextRange(task.Start, task.Run.Length).First().Center);
+        host.WaitForHitTest(point);
+
+        host.Window.MouseDown(point, MouseButton.Left);
+        host.Window.MouseUp(point, MouseButton.Left);
+        HeadlessTestHelpers.Render(2);
+        Assert.That(host.Model.Prompt, Is.EqualTo("- [x] open task\nmore"));
+        Assert.That((host.Prompt.SelectionStart, host.Prompt.SelectionEnd), Is.EqualTo((more, prompt.Length)),
+            "the selected text stays selected");
+    }
+
+    [AvaloniaTest]
     public async Task A_task_box_takes_its_bullets_place_in_the_composer_and_the_sent_bubble()
     {
         await using var host = await Host.ShowAsync();

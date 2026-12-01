@@ -93,9 +93,10 @@ internal abstract record AgentComposerListEnter
     }
 
     // An item with no text ends the list: its marker goes, and any quote markers before it stay. An item
-    // nested by indentation moves out instead, starting the next item of the item it is nested in. That is
-    // the innermost item on the nearest line above, in the same quote, that is indented less; when that
-    // line holds no such item, or the quote changes first, nothing holds the item and the list ends.
+    // nested by indentation moves out instead, starting the next item of the item it is nested in: the
+    // innermost item on the nearest line above, in the same quote, that is indented less. Indented text on
+    // the way, such as an item's next paragraph, sits in that item as well, so the search goes on above it
+    // for an item indented less than the text. Text that is not indented, or another quote, ends the list.
     // Indentation counts from the end of the line's quote markers.
     private static Replace EndItem(AgentComposerMarkdownDocument document, AgentComposerMarker item, int lineStart, int lineEnd)
     {
@@ -120,7 +121,9 @@ internal abstract record AgentComposerListEnter
 
             if (ParentOn(document, line, end, start + indent) is { } parent)
                 return new Replace(lineStart, lineEnd, NextItemPrefix(document, parent));
-            break;
+            if (content == start)
+                break;
+            indent = content - start;
         }
 
         return indentStart > lineStart

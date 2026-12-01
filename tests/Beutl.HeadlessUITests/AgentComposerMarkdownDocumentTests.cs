@@ -194,6 +194,8 @@ public sealed class AgentComposerMarkdownDocumentTests
     [TestCase("> - a\n>   - b\n>   - ", 14, 20, "> - ", false)]
     [TestCase("- a\n\n>   - ", 7, 11, "", false)]
     [TestCase("- a\n\npara\n  - ", 10, 14, "", true)]
+    [TestCase("- parent\n  continued\n    - ", 21, 27, "- ", false)]
+    [TestCase("- a\n  - b\n    text in b\n      - ", 24, 32, "  - ", false)]
     public void Enter_in_an_item_with_no_text_ends_the_list_or_moves_the_item_out(
         string text, int start, int end, string replacement, bool breaksLine)
     {

@@ -52,10 +52,11 @@ internal sealed class AgentComposerTextPresenter : TextPresenter
     {
         marker = null;
         position = -1;
+        // The layout first: after a text change, making it replaces the display, and the markers must be
+        // those of the layout they are hit in.
+        TextLayout layout = TextLayout;
         if (Display is not { } display)
             return false;
-
-        TextLayout layout = TextLayout;
         foreach (AgentComposerHiddenSyntax hidden in display.Hidden)
         {
             if (hidden.Run is not (AgentComposerTaskRun or AgentComposerTableRun))

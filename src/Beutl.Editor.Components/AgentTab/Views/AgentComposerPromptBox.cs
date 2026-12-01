@@ -202,9 +202,10 @@ internal sealed class AgentComposerPromptBox : TextBox
         SelectionStart = marker.Start + 1;
         SelectionEnd = marker.Start + 2;
         SelectedText = marker.IsChecked ? " " : "x";
+        // Setting the caret collapses the selection, so the selection is put back after it.
+        CaretIndex = caret;
         SelectionStart = selectionStart;
         SelectionEnd = selectionEnd;
-        CaretIndex = caret;
     }
 
     private void MoveCaret(int position)
