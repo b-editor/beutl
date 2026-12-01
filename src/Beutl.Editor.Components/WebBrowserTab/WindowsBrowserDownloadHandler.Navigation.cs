@@ -2,6 +2,8 @@
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 
+using static Beutl.Editor.Components.WebBrowserTab.WebView2Vtable;
+
 namespace Beutl.Editor.Components.WebBrowserTab;
 
 internal sealed partial class WindowsBrowserDownloadHandler
@@ -17,9 +19,9 @@ internal sealed partial class WindowsBrowserDownloadHandler
     {
         try
         {
-            _observingNavigationStarting = Subscribe<INavigationStartingHandler>(7, new NavigationStartingHandler(this), out _navigationStartingToken) >= 0;
-            _observingNavigationCompleted = Subscribe<INavigationCompletedHandler>(15, new NavigationCompletedHandler(this, onNavigationCompleted), out _navigationCompletedToken) >= 0;
-            _observingHistory = Subscribe<IHistoryChangedHandler>(13, new HistoryChangedHandler(this, onHistoryChanged), out _historyChangedToken) >= 0;
+            _observingNavigationStarting = Subscribe<INavigationStartingHandler>(_webView, 7, new NavigationStartingHandler(this), out _navigationStartingToken) >= 0;
+            _observingNavigationCompleted = Subscribe<INavigationCompletedHandler>(_webView, 15, new NavigationCompletedHandler(this, onNavigationCompleted), out _navigationCompletedToken) >= 0;
+            _observingHistory = Subscribe<IHistoryChangedHandler>(_webView, 13, new HistoryChangedHandler(this, onHistoryChanged), out _historyChangedToken) >= 0;
             HandlesNavigation = _observingNavigationStarting && _observingNavigationCompleted && _observingHistory;
         }
         catch (Exception ex)
@@ -32,9 +34,9 @@ internal sealed partial class WindowsBrowserDownloadHandler
 
     private void DetachNavigationHandlers()
     {
-        if (_observingNavigationStarting) Unsubscribe(8, _navigationStartingToken);
-        if (_observingNavigationCompleted) Unsubscribe(16, _navigationCompletedToken);
-        if (_observingHistory) Unsubscribe(14, _historyChangedToken);
+        if (_observingNavigationStarting) Unsubscribe(_webView, 8, _navigationStartingToken);
+        if (_observingNavigationCompleted) Unsubscribe(_webView, 16, _navigationCompletedToken);
+        if (_observingHistory) Unsubscribe(_webView, 14, _historyChangedToken);
         _observingNavigationStarting = _observingNavigationCompleted = _observingHistory = HandlesNavigation = false;
         _activeNavigation = null;
         _canceledNavigationIds.Clear();
