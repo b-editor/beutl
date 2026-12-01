@@ -50,6 +50,19 @@ public class FFmpegReaderProxyStreamMatchTests
         Assert.That(FFmpegReaderProxy.HasSameStreams(CreateResponse(), reopened), Is.False, change.Name);
     }
 
+    // The comparison is that of the VideoStreamInfo the reader exposes, which compares rates by their value.
+    [Test]
+    public void RatesWrittenInOtherTerms_Match()
+    {
+        OpenFileResponse reopened = CreateResponse();
+        reopened.FrameRateNum = 60;
+        reopened.FrameRateDen = 2;
+        reopened.DurationNum = 20;
+        reopened.DurationDen = 2;
+
+        Assert.That(FFmpegReaderProxy.HasSameStreams(CreateResponse(), reopened), Is.True);
+    }
+
     [Test]
     public void ReaderSpecificFields_AreIgnored()
     {
