@@ -143,44 +143,10 @@ public sealed class RemoteUserPackageViewModel : IUserPackageViewModel
         }
     }
 
-    private async Task UninstallAsync()
+    private Task UninstallAsync()
     {
-        using Activity? activity = Telemetry.StartActivity("RemoteUserPackage.Uninstall");
-
-        try
-        {
-            IsBusy.Value = true;
-            if (!await _handler.EnsureProjectClosed())
-                return;
-
-            StatusText.Value = ExtensionsStrings.Uninstalling;
-
-            using var lease = await _app.Lock.LockAsync();
-            // A project can open while this waits for the lock, and unloading must not race it.
-            if (!await _handler.EnsureProjectClosed())
-                return;
-
-            if (await _handler.UnloadAndUninstallAsync(Package.Name))
-            {
-                PackageNotifications.Uninstalled(_handler.Notifications, Package.Name);
-            }
-            else
-            {
-                PackageNotifications.ScheduledUninstallation(_handler.Notifications, Package.Name);
-            }
-        }
-        catch (Exception e)
-        {
-            activity?.SetStatus(ActivityStatusCode.Error);
-            _logger.LogWarning(e, "Immediate uninstall failed, falling back to queue.");
-            _handler.QueueUninstallAll(Package.Name);
-            PackageNotifications.ScheduledUninstallation(_handler.Notifications, Package.Name);
-        }
-        finally
-        {
-            StatusText.Value = null;
-            IsBusy.Value = false;
-        }
+        return _handler.UninstallOrQueueAsync(
+            Package.Name, IsBusy, StatusText, "RemoteUserPackage.Uninstall", _logger, CancellationToken.None);
     }
 
     private async Task CancelAsync()
