@@ -725,6 +725,59 @@ public sealed class SettingsSyncEngineTests
         });
     }
 
+    // A document that needs no write makes no request after its read, so nothing else stops a cycle whose account is no
+    // longer the one signed in. What it would apply here belongs to the other account by then, the prompt library above
+    // all.
+    [Test]
+    public async Task A_cycle_applies_nothing_once_another_account_has_signed_in()
+    {
+        SettingsSyncTestProcess process = Launch(NewHome(), "PC-1");
+        await process.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
+        // Another environment changed a setting, which a cycle applies here.
+        _server.Update(Account, Settings, content => content["values"]!["Editor.SeekOnTimelineClick"]!["default"] = false);
+        // The other account signs in after the cycle read the document and before it captures what is here.
+        process.BeforeNextUiAction = () => process.SignIn("user-2");
+
+        await process.SyncAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(process.Configuration.EditorConfig.SeekOnTimelineClick.Value, Is.True);
+            Assert.That(process.Status.Kind, Is.EqualTo(SettingsSyncStatusKind.Off));
+        });
+    }
+
+    // Nor does such a cycle keep its document as what this home knows of the cloud: turning sync off for the other
+    // account forgot it, and the per-setting values are read from it whoever is signed in.
+    [Test]
+    public async Task A_cycle_keeps_nothing_of_its_document_once_another_account_has_signed_in()
+    {
+        SettingsSyncTestProcess process = Launch(NewHome(), "PC-1");
+        await process.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
+        bool switched = false;
+        _server.BeforePut = (_, name) =>
+        {
+            // The write is on its way when the other account signs in.
+            if (name == Settings && !switched)
+            {
+                switched = true;
+                process.SignIn("user-2");
+            }
+
+            return Task.CompletedTask;
+        };
+
+        process.Configuration.EditorConfig.SeekOnTimelineClick.Value = false;
+        await process.SyncAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(switched, Is.True);
+            Assert.That(process.Status.Kind, Is.EqualTo(SettingsSyncStatusKind.Off));
+            Assert.That(process.Service.GetKeyValues("Editor.SeekOnTimelineClick")!.HasDefault, Is.False);
+        });
+    }
+
     // Two processes on one home share environment.json: the one that did not rename must not write its old name back.
     [Test]
     public async Task A_rename_holds_when_another_process_on_the_home_syncs()

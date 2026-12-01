@@ -62,7 +62,6 @@ internal sealed class SettingsSyncSectionViewModel : IDisposable
         CanTurnOff = State
             .Select(state => state is SettingsSyncSectionState.On or SettingsSyncSectionState.Stopped)
             .ToReadOnlyReactivePropertySlim();
-        IsSignedOut = State.Select(state => state == SettingsSyncSectionState.SignedOut).ToReadOnlyReactivePropertySlim();
 
         if (service is null)
         {
@@ -89,9 +88,6 @@ internal sealed class SettingsSyncSectionViewModel : IDisposable
     public ReadOnlyReactivePropertySlim<bool> CanTurnOn { get; }
 
     public ReadOnlyReactivePropertySlim<bool> CanTurnOff { get; }
-
-    // The sign-in screen then shows the status line: sync needs a sign-in, or is paused until one.
-    public ReadOnlyReactivePropertySlim<bool> IsSignedOut { get; }
 
     // One line: what sync is, when it last ran, or why it is not running.
     public ReactivePropertySlim<string> StatusText { get; } = new("");
@@ -216,7 +212,6 @@ internal sealed class SettingsSyncSectionViewModel : IDisposable
         IsOn.Dispose();
         CanTurnOn.Dispose();
         CanTurnOff.Dispose();
-        IsSignedOut.Dispose();
     }
 
     internal static string CategoryName(string document)

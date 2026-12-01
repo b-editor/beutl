@@ -14,12 +14,6 @@
              x:CompileBindings="True"
              x:DataType="viewModels:OutputTabViewModel"
              mc:Ignorable="d">
-    <UserControl.Styles>
-        <Style Selector="TextBlock.secondary">
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
-        </Style>
-    </UserControl.Styles>
     <ScrollViewer>
         <StackPanel>
             <controls:ToolTabBar x:Name="ToolBar">
@@ -35,11 +29,13 @@
                                    ToolTip.Tip="{Binding SelectedItem.Value.Context.Name.Value}" />
                     </DropDownButton>
 
-                    <!--  Export and Stop share one place, so that Stop comes under the pointer that pressed Export. The  -->
-                    <!--  width stays the same for both, whatever the count.  -->
+                    <!--  Export and Stop share one place, so that Stop comes under the pointer that pressed Export.  -->
+                    <!--  Both have the same fixed width, so that the bar does not move when one turns into the other or  -->
+                    <!--  when the numbers change. It holds a two-digit count and "99/99" in the widest of the UI fonts,  -->
+                    <!--  Noto Sans; longer text is clipped.  -->
                     <Button x:Name="ExportCheckedButton"
                             Grid.Column="1"
-                            MinWidth="48"
+                            Width="70"
                             usage:UsageTracking.Feature="Output.ExportChecked"
                             AutomationProperties.Name="{Binding ExportCheckedTip.Value}"
                             Click="OnExportCheckedClick"
@@ -57,14 +53,19 @@
                     </Button>
                     <Button x:Name="StopExportingButton"
                             Grid.Column="1"
-                            MinWidth="48"
+                            Width="70"
                             usage:UsageTracking.Feature="Output.StopExportChecked"
-                            AutomationProperties.Name="{x:Static lang:Strings.Output_StopExporting}"
+                            AutomationProperties.Name="{Binding StopExportingTip.Value}"
                             Click="OnStopExportingClick"
                             IsVisible="{Binding IsExportingChecked.Value}"
                             Theme="{StaticResource ToolTabBarIconButtonTheme}"
-                            ToolTip.Tip="{x:Static lang:Strings.Output_StopExporting}">
-                        <icons:FluentIcon FontSize="16" Icon="Stop" />
+                            ToolTip.Tip="{Binding StopExportingTip.Value}">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                            <icons:FluentIcon FontSize="16" Icon="Stop" />
+                            <TextBlock x:Name="ExportingProgressText"
+                                       VerticalAlignment="Center"
+                                       Text="{Binding ExportingProgress.Value}" />
+                        </StackPanel>
                     </Button>
 
                     <Button x:Name="AddProfileButton"
@@ -107,27 +108,6 @@
                     </Button>
                 </Grid>
             </controls:ToolTabBar>
-
-            <!--  The strip keeps its height while no run is going, so that the form below does not move when a run  -->
-            <!--  starts or ends.  -->
-            <Panel Height="24">
-                <Button x:Name="ExportingStatusButton"
-                        Padding="12,0"
-                        HorizontalAlignment="Stretch"
-                        VerticalAlignment="Stretch"
-                        HorizontalContentAlignment="Left"
-                        VerticalContentAlignment="Center"
-                        usage:UsageTracking.Feature="Output.ShowExportingProfile"
-                        Click="OnExportingStatusClick"
-                        CornerRadius="0"
-                        IsVisible="{Binding IsExportingChecked.Value}"
-                        Theme="{StaticResource TransparentButton}"
-                        ToolTip.Tip="{Binding ExportingStatus.Value}">
-                    <TextBlock Classes="secondary"
-                               Text="{Binding ExportingStatus.Value}"
-                               TextTrimming="CharacterEllipsis" />
-                </Button>
-            </Panel>
 
             <ContentControl x:Name="contentControl" Content="{Binding SelectedItem.Value}" />
         </StackPanel>

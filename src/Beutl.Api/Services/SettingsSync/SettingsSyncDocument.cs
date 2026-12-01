@@ -3,7 +3,8 @@
 namespace Beutl.Api.Services.SettingsSync;
 
 // One document a user turns sync on and off for: how its content merges with the outbox and this environment's values,
-// and how it applies here. "settings" and "keymap" are stage 1's; #5087 adds "prompt-library" and "color-palettes".
+// and how it applies here. Stage 1 has "settings" and "keymap" here, and "prompt-library" and "color-palettes" (#5087)
+// in Beutl.Editor.Components, which sees the services they sync.
 internal abstract class SettingsSyncDocument : IDisposable
 {
     // The format this build writes. A document with a higher number is left alone.

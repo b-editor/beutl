@@ -128,9 +128,18 @@ public class VersionControlCompositionLayoutTests
             Assert.That(model.SelectedCommit.Value?.Commit.Sha, Is.EqualTo(commits[0].Sha));
             VersionControlChangesView changes = view.IsNarrowLayout
                 ? view.FindControl<VersionControlChangesView>("NarrowChangesView")! : wideChanges;
-            ListBox fileList = changes.FindControl<ListBox>("ChangedFileList")!;
-            Click((ListBoxItem)fileList.ContainerFromIndex(0)!);
-            Assert.That(model.SelectedFile.Value?.Change.Path, Is.EqualTo(files[0].Path));
+            await model.CommitChangesComputation;
+            ListBox changeList = changes.FindControl<VersionChangeListView>("CommitChangeList")!.FindControl<ListBox>("ChangeList")!;
+            VersionChangeFileRowViewModel file = model.CommitChanges.Rows.OfType<VersionChangeFileRowViewModel>()
+                .Single(row => row.Path == files[0].Path);
+            changeList.ScrollIntoView(file);
+            HeadlessTestHelpers.Render(3);
+            Click((ListBoxItem)changeList.ContainerFromItem(file)!);
+            Assert.That(model.CommitChanges.SelectedRow.Value, Is.SameAs(file));
+            file.IsDiffExpanded.Value = true;
+            await file.DiffLoad;
+            HeadlessTestHelpers.Render(3);
+            Assert.That(file.DiffLines, Is.Not.Empty);
             foreach (TextBlock text in view.GetVisualDescendants().OfType<TextBlock>().Where(x => x.IsEffectivelyVisible))
                 Assert.That(text.FontWeight, Is.EqualTo(FontWeight.Normal), text.Text);
             foreach (TextBlock header in view.GetVisualDescendants().OfType<TextBlock>()

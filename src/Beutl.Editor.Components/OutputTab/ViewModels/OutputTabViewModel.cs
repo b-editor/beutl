@@ -47,7 +47,25 @@ public class OutputTabViewModel : IToolContext
             .Select(run => run == null ? Observable.Return<string?>(null) : FollowStatus(run))
             .Switch()
             .ToReadOnlyReactivePropertySlim();
+        ExportingProgress = CheckedRun
+            .Select(run => run == null ? Observable.Return<string?>(null) : FollowProgress(run))
+            .Switch()
+            .ToReadOnlyReactivePropertySlim();
+        StopExportingTip = ExportingStatus
+            .Select(status => status == null
+                ? Strings.Output_StopExporting
+                : $"{Strings.Output_StopExporting}\n{status}")
+            .ToReadOnlyReactivePropertySlim();
         _logger.LogInformation("OutputTabViewModel initialized.");
+    }
+
+    // "2/3": the number of the profile exporting now and how many the run has. Null while none is exporting, as the
+    // status is.
+    private static IObservable<string?> FollowProgress(OutputBatchRun run)
+    {
+        return run.CurrentNumber.Select(number => number == 0
+            ? null
+            : string.Create(CultureInfo.InvariantCulture, $"{number}/{run.Count}"));
     }
 
     // "Exporting 2 of 3: <profile>", following a rename of the profile too.
@@ -96,6 +114,12 @@ public class OutputTabViewModel : IToolContext
     // What the run is exporting, while one is going.
     internal ReadOnlyReactivePropertySlim<string?> ExportingStatus { get; }
 
+    // The text of the Stop button, while a profile is exporting.
+    internal ReadOnlyReactivePropertySlim<string?> ExportingProgress { get; }
+
+    // The name of the Stop command, and under it the status while there is one.
+    internal ReadOnlyReactivePropertySlim<string?> StopExportingTip { get; }
+
     // Exports the checked profiles one after another, in the order the profile picker lists them.
     internal OutputBatchRun? ExportCheckedProfiles()
     {
@@ -115,15 +139,6 @@ public class OutputTabViewModel : IToolContext
     {
         _logger.LogInformation("Stopping the export of the checked output profiles after the current one.");
         CheckedRun.Value?.StopAfterCurrent();
-    }
-
-    // Shows the profile the run is exporting.
-    internal void ShowExportingProfile()
-    {
-        if (CheckedRun.Value?.CurrentProfile.Value is { } profile && Items.Contains(profile))
-        {
-            SelectedItem.Value = profile;
-        }
     }
 
     public void AddItem(OutputExtension extension)
@@ -225,7 +240,9 @@ public class OutputTabViewModel : IToolContext
         ExportCheckedTip.Dispose();
         IsExportingChecked.Dispose();
         CanStopExportingAfterCurrent.Dispose();
+        StopExportingTip.Dispose();
         ExportingStatus.Dispose();
+        ExportingProgress.Dispose();
         _outputService.Dispose();
     }
 

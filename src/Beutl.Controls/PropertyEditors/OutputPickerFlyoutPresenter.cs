@@ -200,6 +200,7 @@ public partial class OutputPickerFlyoutPresenter : DraggablePickerFlyoutPresente
         {
             case ToggleButton { Name: "PinButton", DataContext: PinnableLibraryItem item } pinButton:
                 UpdatePinState(item, pinButton.IsChecked == true);
+                FocusListBox();
                 break;
             case Button { Name: "MoreItemButton", DataContext: PinnableLibraryItem item } moreButton:
                 MoreMenuRequested?.Invoke(item, moreButton);

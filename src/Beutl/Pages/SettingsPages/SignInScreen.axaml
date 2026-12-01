@@ -85,15 +85,5 @@
                 Classes.transparent="{CompiledBinding !SigningIn.Value}"
                 Command="{CompiledBinding Cancel}"
                 Content="{x:Static lang:Strings.Cancel}" />
-
-        <!--  Settings sync needs the account: one line says so, or that sync is paused until a sign-in.  -->
-        <TextBlock x:Name="SettingsSyncNote"
-                   Margin="0,16,0,0"
-                   FontSize="12"
-                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                   IsVisible="{CompiledBinding SettingsSync.IsSignedOut.Value}"
-                   Text="{CompiledBinding SettingsSync.StatusText.Value}"
-                   TextAlignment="Center"
-                   TextWrapping="Wrap" />
     </StackPanel>
 </UserControl>

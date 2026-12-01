@@ -2753,9 +2753,6 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="VersionControl_History" xml:space="preserve">
     <value>バージョン履歴</value>
   </data>
-  <data name="VersionControl_ChangedFiles" xml:space="preserve">
-    <value>変更されたファイル</value>
-  </data>
   <data name="VersionControl_CommitMessage" xml:space="preserve">
     <value>コミットメッセージ</value>
   </data>
@@ -2901,9 +2898,6 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="VersionControl_LoadMore" xml:space="preserve">
     <value>さらに読み込む</value>
   </data>
-  <data name="VersionControl_Diff" xml:space="preserve">
-    <value>差分</value>
-  </data>
   <data name="VersionControl_NoRepository" xml:space="preserve">
     <value>このプロジェクトは Git で管理されていません。</value>
   </data>
@@ -2915,9 +2909,6 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   </data>
   <data name="VersionControl_ChangedFilesEmptyHint" xml:space="preserve">
     <value>変更内容を表示するバージョンを選択してください</value>
-  </data>
-  <data name="VersionControl_DiffEmptyHint" xml:space="preserve">
-    <value>差分を表示するファイルを選択してください</value>
   </data>
   <data name="VersionControl_TimeJustNow" xml:space="preserve">
     <value>たった今</value>
@@ -3281,6 +3272,15 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   </data>
   <data name="VersionChange_NothingToShow" xml:space="preserve">
     <value>表示できる変更はありません</value>
+  </data>
+  <data name="VersionChange_InThisVersion" xml:space="preserve">
+    <value>このバージョンの変更</value>
+  </data>
+  <data name="VersionChange_FromNow" xml:space="preserve">
+    <value>今との差分</value>
+  </data>
+  <data name="VersionChange_SameAsSinceLastVersion" xml:space="preserve">
+    <value>最新のバージョンなので、『前回のバージョンからの変更』と同じ内容です</value>
   </data>
   <data name="AiPromptRequired" xml:space="preserve">
     <value>プロンプトを入力してください。</value>

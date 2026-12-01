@@ -255,15 +255,31 @@ internal partial class PersistentPromptLibrary
         _templates = templates;
     }
 
+    // An edit is a write of this process's own, which is published as one. An apply of settings sync is not.
     private void Commit(
         List<PromptHistoryEntry> history,
         List<PromptTemplate> templates,
-        FileStream writeLock)
+        FileStream writeLock,
+        bool isEdit = true)
     {
+        // Every writer re-reads the file under the lock before it changes anything, so the lists still hold what
+        // another process or an apply left there, and the difference is this write's alone.
+        PromptLibraryEdit? edit = isEdit
+            ? PromptLibraryEdit.Between(Persisted(_history, _templates), Persisted(history, templates))
+            : null;
         WriteDocument(history, templates, writeLock);
         _history = history;
         _templates = templates;
+        if (edit is { IsEmpty: false })
+        {
+            _unpublishedEdits.Add(edit);
+        }
     }
+
+    private static PromptLibraryPersistedEntries Persisted(
+        IEnumerable<PromptHistoryEntry> history,
+        IEnumerable<PromptTemplate> templates)
+        => new([.. history.Where(item => item.IsPinned)], [.. templates]);
 
     private void WriteDocument(
         IReadOnlyCollection<PromptHistoryEntry> history,

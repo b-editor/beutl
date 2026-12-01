@@ -191,6 +191,7 @@ internal sealed partial class SettingsSyncService
                 throw new SettingsSyncException(SettingsSyncErrorKind.UnsupportedSchema, document.Name);
 
             JsonObject local = await OnUiThreadAsync(document.CaptureLocal).ConfigureAwait(false);
+            EnsureStillSignedIn(account, document.Name);
             IReadOnlyList<SettingsSyncOutboxEntry> pending = context.IsEnabling ? [] : ReadPending(document.Name, account.Id);
             JsonObject merged = document.Merge(remote?.Content, local, pending, context);
 
@@ -209,9 +210,10 @@ internal sealed partial class SettingsSyncService
                 }
             }
 
-            Commit(document, merged, revision, pending, context);
+            Commit(account, document, merged, revision, pending, context);
             await _runOnUiThread(() =>
             {
+                EnsureStillSignedIn(account, document.Name);
                 // Read here, on the thread edits are made on: an edit made since the commit is in the outbox by now.
                 IReadOnlySet<string> keep = PendingKeys(document.Name, account.Id, context);
                 SettingsSyncApplyResult result = document.Apply(merged, context, keep);
@@ -223,6 +225,15 @@ internal sealed partial class SettingsSyncService
             }).ConfigureAwait(false);
             return;
         }
+    }
+
+    // Every request is bound to the cycle's account, but a document that needs no write makes none after its read. A
+    // read that returns after that account signed out, or another one signed in, must then not be captured against and
+    // applied to what is here: a document such as the prompt library is the signed-in account's.
+    private void EnsureStillSignedIn(SettingsSyncAccount account, string document)
+    {
+        if (Volatile.Read(ref _account)?.Id != account.Id)
+            throw new SettingsSyncException(SettingsSyncErrorKind.SignedOut, document);
     }
 
     private static bool CanSync(SettingsSyncStateFile state, [NotNullWhen(true)] SettingsSyncAccount? account)
@@ -246,10 +257,13 @@ internal sealed partial class SettingsSyncService
 
     // The server has the merged content: drops the outbox entries it carries and keeps what this home now knows of it.
     private void Commit(
-        SettingsSyncDocument document, JsonObject merged, long revision, IReadOnlyList<SettingsSyncOutboxEntry> sent,
-        SettingsSyncMergeContext context)
+        SettingsSyncAccount account, SettingsSyncDocument document, JsonObject merged, long revision,
+        IReadOnlyList<SettingsSyncOutboxEntry> sent, SettingsSyncMergeContext context)
         => _store.Locked(() =>
         {
+            // Under the lock: another account signing in turns sync off under it too, after it became the one signed
+            // in, so nothing of this account's document is written once that has begun.
+            EnsureStillSignedIn(account, document.Name);
             SettingsSyncOutboxFile outbox = _store.ReadOutbox();
             HashSet<long> sequences = [.. sent.Select(entry => entry.Sequence)];
             // An entry replaced while the push was in flight has a new sequence, so it stays.

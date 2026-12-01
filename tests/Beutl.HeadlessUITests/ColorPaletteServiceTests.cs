@@ -249,6 +249,52 @@ public sealed class ColorPaletteServiceTests
         Assert.That(changes, Is.EqualTo(2));
     }
 
+    // Settings sync (#5087) records the edits of the user's palettes, and replaces them with another environment's
+    // without that being an edit, which it would send back.
+    [Test]
+    public void Only_an_edit_of_the_users_palettes_is_raised_as_one()
+    {
+        var preferences = new TestPreferences();
+        var service = new ColorPaletteService(preferences);
+        using IDisposable attachment = service.AttachProjectHost(new TestProjectHost([]));
+        int edits = 0;
+        int changes = 0;
+        service.UserPalettesEdited += (_, _) => edits++;
+        service.Changed += (_, _) => changes++;
+
+        service.AddPalette(PaletteScope.User, new ColorPalette("Mine", []));
+        service.EditPalette(PaletteScope.User, 0, palette => palette.AddColor(new PaletteColor(0xFF0000FF)));
+        Assert.That(edits, Is.EqualTo(2));
+
+        service.AddPalette(PaletteScope.Project, new ColorPalette("Scene", []));
+        service.AddRecentColor(s_red);
+        Assert.That(edits, Is.EqualTo(2));
+
+        ImmutableArray<ColorPalette> synced = [new ColorPalette("Synced", [new PaletteColor(0xFF112233, "Ink")])];
+        changes = 0;
+        bool replaced = service.ReplaceUserPalettes(synced);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(replaced, Is.True);
+            Assert.That(service.GetPalettes(PaletteScope.User), Is.EqualTo(synced));
+            Assert.That(new ColorPaletteService(preferences).GetPalettes(PaletteScope.User), Is.EqualTo(synced));
+            Assert.That(changes, Is.EqualTo(1));
+            Assert.That(edits, Is.EqualTo(2));
+        });
+
+        // Neither is raised for palettes the preferences could not keep.
+        preferences.Refuses = true;
+        Assert.Multiple(() =>
+        {
+            Assert.That(service.ReplaceUserPalettes([]), Is.False);
+            Assert.That(service.SetPalettes(PaletteScope.User, []), Is.False);
+            Assert.That(service.GetPalettes(PaletteScope.User), Is.EqualTo(synced));
+            Assert.That(changes, Is.EqualTo(1));
+            Assert.That(edits, Is.EqualTo(2));
+        });
+    }
+
     internal sealed class TestPreferences : IPreferences
     {
         private readonly Dictionary<string, object?> _values = [];

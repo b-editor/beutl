@@ -304,4 +304,52 @@ public sealed class OutputPickerOpenStateTests
             Close(window);
         }
     }
+
+    [AvaloniaTest]
+    public async Task Pinning_a_row_preserves_current_selection_and_list_focus()
+    {
+        Preferences.Default.Set(OutputPickerViewModel.ShowPresetsKey, false);
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("picker-pin-selection");
+        using var tab = new OutputTabViewModel(editor);
+        OutputProfileItem current = AddProfilesWithTheCurrentOneLast(tab);
+        (Window window, OutputTabView view) = Show(tab);
+        try
+        {
+            OutputPickerFlyoutPresenter presenter = OpenPicker(window, view);
+            ListBox profileList = ListOf(presenter, "PART_ProfileListBox");
+            PinnableLibraryItem otherRow = presenter.ProfileItems!.First(item => !ReferenceEquals(item.UserData, current));
+
+            // A row shows its pin only while the pointer is over the row.
+            Control otherContainer = profileList.ContainerFromItem(otherRow)!;
+            TopLevel topLevel = TopLevel.GetTopLevel(otherContainer)!;
+            topLevel.MouseMove(HeadlessTestHelpers.Center(otherContainer, topLevel));
+            HeadlessTestHelpers.Render();
+            ToggleButton pinButton = otherContainer
+                .GetVisualDescendants()
+                .OfType<ToggleButton>()
+                .Single(button => button.Name == "PinButton");
+
+            ClickWhereShown(pinButton);
+            HeadlessTestHelpers.Render(2);
+
+            PinnableLibraryItem currentRow = presenter.ProfileItems!.Single(item => ReferenceEquals(item.UserData, current));
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(presenter.SelectedProfile, Is.SameAs(currentRow));
+                Assert.That(profileList.SelectedItem, Is.SameAs(currentRow));
+                Assert.That(IsRowSelected(profileList, currentRow), Is.True);
+                Assert.That(profileList.IsKeyboardFocusWithin, Is.True);
+
+                window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+                HeadlessTestHelpers.Render();
+                Assert.That(PickerOf(window), Is.Null);
+                Assert.That(tab.SelectedItem.Value, Is.SameAs(current));
+            }
+        }
+        finally
+        {
+            Close(window);
+        }
+    }
 }
