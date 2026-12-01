@@ -531,7 +531,7 @@ public sealed class NodeGraphFilterEffectTests
         var member = model.Nodes.Single().Items.Single(item => item.Model?.Name.Value == nameof(DelayAnimationEffect.Effect));
         Assert.That(member.PropertyEditorContext, Is.TypeOf<FilterEffectEditorViewModel>());
         var effectEditor = (FilterEffectEditorViewModel)member.PropertyEditorContext!;
-        effectEditor.ChangeFilterType(typeof(OpacityEffect));
+        effectEditor.ChangeType(typeof(OpacityEffect));
         Assert.That(delay.Object.Value.Effect.Value, Is.TypeOf<OpacityEffect>());
     }
 

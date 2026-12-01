@@ -179,7 +179,7 @@ public sealed class EffectEditorAddTests
         using var history = new HistoryScope(shape);
         using FilterEffectEditorViewModel viewModel = FilterViewModel(shape, history);
 
-        viewModel.AddTarget(typeof(FilterEffectPresenter), new Blur());
+        viewModel.AddTarget(new Blur());
 
         var group = (FilterEffectGroup)shape.FilterEffect.Value!;
         Assert.Multiple(() =>

@@ -93,26 +93,12 @@ public sealed class FilterEffectEditorViewModel : GroupableEditorViewModel<Filte
         }
     }
 
-    public void ChangeFilterType(Type type)
-    {
-        if (Activator.CreateInstance(type) is FilterEffect instance)
-            ChangeValue(instance);
-    }
-
-    public void AddItem(Type type)
-    {
-        if (Activator.CreateInstance(type) is FilterEffect instance)
-            AddItem(instance);
-    }
-
-    public void AddTarget(Type presenterType, FilterEffect target)
+    public void AddTarget(FilterEffect target)
     {
         if (!IsElementEditable) return;
-        if (Activator.CreateInstance(presenterType) is IPresenter<FilterEffect> presenter)
-        {
-            PresenterEditorHelper.AssignTarget(presenter, target);
-            AddItem((FilterEffect)presenter);
-        }
+        var presenter = new FilterEffectPresenter();
+        PresenterEditorHelper.AssignTarget(presenter, target);
+        AddItem(presenter);
     }
 
     protected override IListProperty<FilterEffect> ChildrenOf(FilterEffectGroup group) => group.Children;

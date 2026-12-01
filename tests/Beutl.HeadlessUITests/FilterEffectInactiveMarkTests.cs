@@ -127,7 +127,7 @@ public sealed class FilterEffectInactiveMarkTests
             .OfType<FilterEffectEditorViewModel>().Single()), delay));
         Assert.That(delayEffect.InactiveReason.Value, Is.Null);
 
-        delayEffect.ChangeFilterType(typeof(Echo));
+        delayEffect.ChangeType(typeof(Echo));
 
         Assert.Multiple(() =>
         {

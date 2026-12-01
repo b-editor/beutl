@@ -137,6 +137,18 @@ public abstract class GroupableEditorViewModel<T, TGroup, TFallback> : ValueEdit
         SetValue(Value.Value, instance, commandName);
     }
 
+    public void ChangeType(Type type)
+    {
+        if (Activator.CreateInstance(type) is T instance)
+            ChangeValue(instance);
+    }
+
+    public void AddItem(Type type)
+    {
+        if (Activator.CreateInstance(type) is T instance)
+            AddItem(instance);
+    }
+
     public ICoreSerializable? GetCopyTarget()
         => Value.Value is T value and not TFallback ? value : null;
 
