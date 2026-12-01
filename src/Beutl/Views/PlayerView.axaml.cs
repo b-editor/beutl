@@ -68,6 +68,7 @@ public partial class PlayerView : UserControl
                 vm.FrameMatrix.Value *= BtlMatrix.CreateTranslation((float)delta.X, (float)delta.Y);
         };
         SetupFrameOnlyInput();
+        SetupMarkerPins();
         framePanel.PointerPressed += OnFramePointerPressed;
         framePanel.PointerReleased += OnFramePointerReleased;
         framePanel.PointerMoved += OnFramePointerMoved;
@@ -233,6 +234,8 @@ public partial class PlayerView : UserControl
                 pathEditorView.Height = bounds.Height;
                 transformHandlesOverlay.Width = bounds.Width;
                 transformHandlesOverlay.Height = bounds.Height;
+                markerOverlay.Width = bounds.Width;
+                markerOverlay.Height = bounds.Height;
                 UpdateViewportScale();
                 UpdateFrameRects();
             });
@@ -376,6 +379,7 @@ public partial class PlayerView : UserControl
 
             SubscribeTransformOverlay(vm);
             SubscribeFrameOnlyView(vm);
+            markerOverlay.Attach(vm).DisposeWith(_disposables);
         }
         else
         {
@@ -393,6 +397,7 @@ public partial class PlayerView : UserControl
                 framePanel.RenderTransform = new ImmutableTransform(matrix.ToAvaMatrix());
                 transformHandlesOverlay.SetEditingHandleZoom(matrix.M11);
                 guideOverlay.Zoom = matrix.M11;
+                markerOverlay.Zoom = matrix.M11;
                 UpdateFrameOutline(matrix.M11);
                 UpdateZoomDisplay();
                 UpdateFrameRects();
