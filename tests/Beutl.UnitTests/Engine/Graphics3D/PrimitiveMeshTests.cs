@@ -51,6 +51,34 @@ public class PrimitiveMeshTests
 
     private static IEnumerable<string> OpenMeshes() => s_meshes.Keys.Where(name => !s_meshes[name]().IsClosed);
 
+    // Points on each shape at its defaults, the way they face, and the texture coordinates they carry: U grows to
+    // the right and V downward where the default camera looks, and the caps lie as the cube's top and bottom do.
+    private static IEnumerable<TestCaseData> TextureLandmarks()
+    {
+        static TestCaseData Landmark(string label, string name, Vector3 position, Vector3 facing, Vector2 expected)
+            => new TestCaseData(name, position, facing, expected).SetArgDisplayNames(label);
+
+        // The capsule's V follows the distance along its surface, which is pi * 50 + 100 long.
+        float capsuleLength = (MathF.PI * 50) + 100;
+
+        yield return Landmark("Cylinder side, front top", "Cylinder", new(0, -100, -100), -Vector3.UnitZ, new(0.5f, 0));
+        yield return Landmark("Cylinder side, right bottom", "Cylinder", new(100, 100, 0), Vector3.UnitX, new(0.75f, 1));
+        yield return Landmark("Cylinder top, front edge", "Cylinder", new(0, -100, -100), -Vector3.UnitY, new(0.5f, 1));
+        yield return Landmark("Cylinder top, right edge", "Cylinder", new(100, -100, 0), -Vector3.UnitY, new(1, 0.5f));
+        yield return Landmark("Cone side, front bottom", "Cone", new(0, 100, -100), -Vector3.UnitZ, new(0.5f, 1));
+        yield return Landmark("Cone side, right bottom", "Cone", new(100, 100, 0), Vector3.UnitX, new(0.75f, 1));
+        yield return Landmark("Cone base, front edge", "Cone", new(0, 100, -100), Vector3.UnitY, new(0.5f, 0));
+        yield return Landmark("Torus, front of the top", "Torus", new(0, -80, -20), -Vector3.UnitZ, new(0.5f, 0.5f));
+        yield return Landmark("Torus, outside of the top", "Torus", new(0, -100, 0), -Vector3.UnitY, new(0.5f, 0.25f));
+        yield return Landmark("Torus, front of the right", "Torus", new(80, 0, -20), -Vector3.UnitZ, new(0.75f, 0.5f));
+        yield return Landmark(
+            "Capsule, front top of the straight part", "Capsule", new(0, -50, -50), -Vector3.UnitZ,
+            new(0.5f, MathF.PI * 25 / capsuleLength));
+        yield return Landmark(
+            "Capsule, right bottom of the straight part", "Capsule", new(50, 50, 0), Vector3.UnitX,
+            new(0.75f, ((MathF.PI * 25) + 100) / capsuleLength));
+    }
+
     [TestCaseSource(nameof(AllMeshes))]
     public void Indices_FormWholeTriangles_WithinTheVertices_AndNoneIsDegenerate(string name)
     {
@@ -119,6 +147,27 @@ public class PrimitiveMeshTests
         CubeMesh.GenerateCube(200, 120, 80, out Vertex3D[] vertices, out uint[] indices);
 
         Assert.That(TrianglesWithMisorientedTexture(new GeneratedMesh(vertices, indices, IsClosed: true)), Is.Empty);
+    }
+
+    // The check above holds each triangle to its own coordinates, so a mapping turned half around or mirrored as a
+    // whole would still pass it. These pin the coordinates where the default camera looks.
+    [TestCaseSource(nameof(TextureLandmarks))]
+    public void Textures_ReadUpright_WhereTheCameraLooks(string name, Vector3 position, Vector3 facing, Vector2 expected)
+    {
+        Vertex3D[] found =
+        [
+            .. s_meshes[name]().Vertices.Where(vertex =>
+                Vector3.Distance(vertex.Position, position) < Tolerance && Vector3.Dot(vertex.Normal, facing) > 0.7f),
+        ];
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(found, Is.Not.Empty, "a vertex there");
+            Assert.That(
+                found.Select(vertex => Vector2.Distance(vertex.TexCoord, expected)),
+                Is.All.LessThan(1e-4f),
+                $"texture coordinates {string.Join(", ", found.Select(vertex => vertex.TexCoord))}");
+        }
     }
 
     // Welded by position, every edge of a closed surface belongs to exactly two triangles, which run along it in
