@@ -26,8 +26,12 @@ public sealed partial class AgentBinaryLocator(bool probeVersions = true)
         }
     }
 
-    // "Check again" reads the login shell's PATH again, for a CLI installed since it was read.
-    public void RefreshSearchPath() => Interlocked.Exchange(ref _loginPath, new Lazy<Task<string?>>(_readLoginPath));
+    // "Check again" reads the login PATH again and drops cached versions, which a runtime missing from the old one failed.
+    public void RefreshSearchPath()
+    {
+        Interlocked.Exchange(ref _loginPath, new Lazy<Task<string?>>(_readLoginPath));
+        s_versions.Clear();
+    }
 
     public async Task<AgentProviderProbeResult> ProbeAsync(
         AgentProviderDescriptor provider, CancellationToken cancellationToken = default)

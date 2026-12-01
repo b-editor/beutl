@@ -75,11 +75,48 @@ public sealed class AgentBinaryLocatorTests
         }
     }
 
-    private static string WriteExecutable(string directory, string command)
+    // A version probe that failed for a runtime missing from the old PATH runs again after "Check again".
+    [Test]
+    [Platform(Exclude = "Win")]
+    public async Task CheckAgainProbesTheVersionAgain()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-runtime-");
+        try
+        {
+            string runtime = $"beutl-test-runtime-{Guid.NewGuid():N}";
+            string runtimeDirectory = Path.Combine(directory.FullName, "runtime");
+            WriteExecutable(runtimeDirectory, runtime, "#!/bin/sh\nprintf '%s\\n' '2.1.332 (Claude Code)'\n");
+            string cli = WriteExecutable(Path.Combine(directory.FullName, "cli"), $"beutl-test-agent-{Guid.NewGuid():N}",
+                $"#!/bin/sh\nexec {runtime} \"$@\"\n");
+            int reads = 0;
+            var locator = new AgentBinaryLocator
+            {
+                HomeDirectory = "",
+                ReadLoginPath = () => Task.FromResult<string?>(++reads == 1 ? null : runtimeDirectory),
+            };
+            var provider = AgentProviderDescriptor.ClaudeCode with { Command = cli };
+
+            var before = await locator.ProbeAsync(provider);
+            locator.RefreshSearchPath();
+            var after = await locator.ProbeAsync(provider);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(before.CliVersion, Is.Null);
+                Assert.That(after.CliVersion, Is.EqualTo("2.1.332"));
+            });
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    private static string WriteExecutable(string directory, string command, string? script = null)
     {
         Directory.CreateDirectory(directory);
         string path = Path.Combine(directory, OperatingSystem.IsWindows() ? command + ".cmd" : command);
-        File.WriteAllText(path, OperatingSystem.IsWindows() ? "@echo off\r\n" : "#!/bin/sh\n");
+        File.WriteAllText(path, script ?? (OperatingSystem.IsWindows() ? "@echo off\r\n" : "#!/bin/sh\n"));
         if (!OperatingSystem.IsWindows())
             File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         return path;
