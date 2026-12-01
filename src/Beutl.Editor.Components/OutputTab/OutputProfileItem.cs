@@ -405,6 +405,19 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController
         return json;
     }
 
+    internal static bool MatchesObject(IEditorContext editorContext, JsonObject obj)
+    {
+        // Resolve a legacy filename in the scene directory that contains these profiles.
+        // The directory can move, but sibling scene files must keep their own profiles.
+        return obj.TryGetPropertyValue("ObjectId", out JsonNode? objectId)
+            ? objectId?.GetValue<Guid>() == editorContext.Object.Id.Value
+            : obj["File"]?.GetValue<string>() is { Length: > 0 } file
+              && editorContext.Object.Uri is { IsFile: true } uri
+              && FilePathComparison.AreSameCanonicalPath(
+                  Path.Combine(Path.GetDirectoryName(uri.LocalPath)!, Path.GetFileName(file.Replace('\\', '/'))),
+                  uri.LocalPath);
+    }
+
     internal static OutputProfileItem? FromJson(IEditorContext editorContext, JsonNode json, ILogger logger,
         ExtensionProvider extensionProvider, IOutputRunHost runHost)
     {
@@ -418,15 +431,8 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController
             OutputExtension? extension = Array.Find(extensionProvider.GetExtensions<OutputExtension>(),
                 x => x.GetType() == extensionType);
 
-            // Resolve a legacy filename in the scene directory that contains these profiles.
-            // The directory can move, but sibling scene files must keep their own profiles.
-            bool matchesObject = obj.TryGetPropertyValue("ObjectId", out JsonNode? objectId)
-                ? objectId?.GetValue<Guid>() == editorContext.Object.Id.Value
-                : obj["File"]?.GetValue<string>() is { Length: > 0 } file
-                  && editorContext.Object.Uri is { IsFile: true } uri
-                  && FilePathComparison.AreSameCanonicalPath(
-                      Path.Combine(Path.GetDirectoryName(uri.LocalPath)!, Path.GetFileName(file.Replace('\\', '/'))),
-                      uri.LocalPath);
+            obj.TryGetPropertyValue("ObjectId", out JsonNode? objectId);
+            bool matchesObject = MatchesObject(editorContext, obj);
 
             if (contextJson != null
                 && extension != null

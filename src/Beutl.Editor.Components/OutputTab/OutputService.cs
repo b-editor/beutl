@@ -175,10 +175,19 @@ public sealed class OutputService : IDisposable
         var current = _items.ToHashSet();
         var before = new Dictionary<OutputProfileItem, List<JsonNode>>();
         var pending = new List<JsonNode>();
+        List<JsonNode>? diskSiblingEntries = ReadSiblingSceneEntries();
         foreach (var slot in _restoredProfileOrder)
         {
             if (slot.Unavailable is { } unavailable)
+            {
+                if (diskSiblingEntries != null
+                    && unavailable is JsonObject unavailableObj
+                    && !OutputProfileItem.MatchesObject(_editorContext, unavailableObj))
+                {
+                    continue;
+                }
                 pending.Add(unavailable);
+            }
             else if (slot.Item is { } item && current.Contains(item))
             {
                 before[item] = pending;
@@ -198,8 +207,36 @@ public sealed class OutputService : IDisposable
             if (ReferenceEquals(item, lastRestored))
                 foreach (JsonNode unavailable in pending) array.Add(unavailable.DeepClone());
         }
+        if (diskSiblingEntries != null)
+        {
+            foreach (JsonNode sibling in diskSiblingEntries)
+                array.Add(sibling);
+        }
+
         array.JsonSave(_filePath);
         _logger.LogInformation("Saved {Count} OutputProfileItems to file: {FilePath}", _items.Count, _filePath);
+    }
+
+    private List<JsonNode>? ReadSiblingSceneEntries()
+    {
+        if (!File.Exists(_filePath)) return null;
+        try
+        {
+            using FileStream stream = File.OpenRead(_filePath);
+            if (JsonNode.Parse(stream) is not JsonArray diskArray) return null;
+            var siblings = new List<JsonNode>();
+            foreach (JsonNode? entry in diskArray)
+            {
+                if (entry is JsonObject obj && !OutputProfileItem.MatchesObject(_editorContext, obj))
+                    siblings.Add(obj.DeepClone());
+            }
+            return siblings;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not re-read sibling scene output profiles from {FilePath}", _filePath);
+            return null;
+        }
     }
 
     public void RestoreItems()
