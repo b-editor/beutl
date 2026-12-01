@@ -98,7 +98,7 @@ public sealed partial class DrawableObject3D : Object3D, IFlowInputOperator
         }
 
         /// <summary>Lays the drawables out on a 2D canvas of <paramref name="canvasSize"/>.</summary>
-        internal void UpdateLayout(Size canvasSize, float density)
+        internal override void UpdateLayout(Size canvasSize, float density)
         {
             _content.Drawables = Children;
             _content.UpdateLayout(canvasSize, density);
