@@ -908,6 +908,9 @@
   <data name="SettingsSync_Action_Failed" xml:space="preserve">
     <value>无法完成操作。请稍后重试。</value>
   </data>
+  <data name="SettingsSync_LanguageChanged" xml:space="preserve">
+    <value>同步更改了语言。重新启动 Beutl 后生效。</value>
+  </data>
   <data name="ShowPreviewGuides" xml:space="preserve">
     <value>显示参考线</value>
   </data>

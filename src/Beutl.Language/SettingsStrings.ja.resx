@@ -920,6 +920,9 @@
   <data name="SettingsSync_Action_Failed" xml:space="preserve">
     <value>操作を完了できませんでした。しばらくしてから、もう一度お試しください。</value>
   </data>
+  <data name="SettingsSync_LanguageChanged" xml:space="preserve">
+    <value>同期によって言語が変更されました。Beutl を再起動すると反映されます。</value>
+  </data>
   <data name="AiAgents_CodexHomeMustBeAbsolute" xml:space="preserve">
     <value>Codex の MCP をインストールするには、CODEX_HOME に絶対パスを指定してください。</value>
   </data>

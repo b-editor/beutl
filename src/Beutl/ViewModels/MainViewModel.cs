@@ -57,6 +57,7 @@ public sealed partial class MainViewModel : BasePageViewModel
     private readonly ILogger _logger = Log.CreateLogger<MainViewModel>();
     private readonly AiJobCompletionNotifier _aiJobCompletionNotifier;
     private readonly Action<BeutlApiApplication> _shutdownHandoff;
+    private readonly SettingsSyncLanguageNotifier? _settingsSyncLanguageNotifier;
     private readonly Func<TimeSpan, Task>? _waitForPackageInstallerIdle;
     private PackageInstaller? _packageInstallerForShutdown;
     private readonly object _disposeGate = new();
@@ -208,6 +209,11 @@ public sealed partial class MainViewModel : BasePageViewModel
             _extensionProvider);
         CommandPalette = new CommandPaletteViewModel(paletteService, _editorService);
         TabSwitcher = new TabSwitcherViewModel(_editorService);
+        if (SettingsSync is { } settingsSync)
+        {
+            _settingsSyncLanguageNotifier = new SettingsSyncLanguageNotifier(
+                settingsSync, appServices.GetRequiredService<INotificationService>());
+        }
 
         ICoreReadOnlyList<Extension> allExtension = _extensionProvider.AllExtensions;
 
