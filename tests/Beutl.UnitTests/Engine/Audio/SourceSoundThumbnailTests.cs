@@ -282,13 +282,9 @@ public class SourceSoundThumbnailTests
 
         public void SaveWaveform(string cacheKey, MediaTime time, float minValue, float maxValue) => SaveCount++;
 
-        public bool TryGet(string cacheKey, MediaTime time, MediaTime threshold, out Bitmap? bitmap)
-        {
-            bitmap = null;
-            return false;
-        }
+        public Ref<Bitmap>? AcquireVideo(string cacheKey, MediaTime time) => null;
 
-        public void Save(string cacheKey, MediaTime time, Bitmap bitmap) => throw new NotSupportedException();
+        public void SaveVideo(string cacheKey, MediaTime time, Ref<Bitmap> bitmap) => throw new NotSupportedException();
 
         public void Invalidate(string cacheKey)
         {

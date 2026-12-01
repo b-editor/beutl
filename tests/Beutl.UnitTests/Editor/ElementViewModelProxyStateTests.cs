@@ -489,13 +489,9 @@ public sealed class ElementViewModelProxyStateTests
     {
         public List<string> InvalidatedKeys { get; } = [];
 
-        public bool TryGet(string cacheKey, MediaTime time, MediaTime threshold, out Bitmap? bitmap)
-        {
-            bitmap = null;
-            return false;
-        }
+        public Ref<Bitmap>? AcquireVideo(string cacheKey, MediaTime time) => null;
 
-        public void Save(string cacheKey, MediaTime time, Bitmap bitmap)
+        public void SaveVideo(string cacheKey, MediaTime time, Ref<Bitmap> bitmap)
         {
         }
 
