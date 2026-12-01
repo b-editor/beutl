@@ -1,6 +1,8 @@
 ﻿using System.ComponentModel;
+using Beutl.Graphics;
 using Beutl.Media;
 using Beutl.ProjectSystem;
+using Beutl.Serialization;
 
 namespace Beutl.UnitTests.ProjectSystem;
 
@@ -92,5 +94,26 @@ public class SceneMarkerTests
         marker.Time.Value = MediaTime.FromSeconds(1);
 
         Assert.That(captured, Is.EqualTo(new[] { nameof(IProperty<MediaTime>.Value) }));
+    }
+
+    [Test]
+    public void A_marker_pinned_to_the_frame_keeps_its_point_through_a_save()
+    {
+        var pinned = new SceneMarker(MediaTime.FromSeconds(2), "pin") { Position = { Value = new Point(120.5f, 64f) } };
+        var timeOnly = new SceneMarker(MediaTime.FromSeconds(3), "time");
+
+        var readPinned = (SceneMarker)CoreSerializer.DeserializeFromJsonObject(
+            CoreSerializer.SerializeToJsonObject(pinned), typeof(SceneMarker));
+        var readTimeOnly = (SceneMarker)CoreSerializer.DeserializeFromJsonObject(
+            CoreSerializer.SerializeToJsonObject(timeOnly), typeof(SceneMarker));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(readPinned.Position.Value, Is.EqualTo(new Point(120.5f, 64f)));
+            Assert.That(readPinned.IsPinned, Is.True);
+            Assert.That(readPinned.Time.Value, Is.EqualTo(MediaTime.FromSeconds(2)));
+            Assert.That(readTimeOnly.Position.Value, Is.Null);
+            Assert.That(readTimeOnly.IsPinned, Is.False);
+        });
     }
 }

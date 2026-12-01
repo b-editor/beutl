@@ -37,7 +37,8 @@ public sealed class TimelineContextMenuTests
         {
             Strings.EnableElement, Strings.Lock, Strings.EditingMode, null,
             Strings.Split, Strings.SplitByCurrentFrame, null,
-            Strings.Cut, Strings.Copy, Strings.Duplicate, Strings.Delete, Strings.RenameMenu, Strings.ChangeToOriginalLength, null,
+            Strings.Cut, Strings.Copy, Strings.Duplicate, Strings.Delete, Strings.RenameMenu, Strings.ChangeToOriginalLength,
+            Strings.AddMarker, null,
             Strings.BulkSelection, Strings.GroupSelectedElements, Strings.UngroupSelectedElements, null,
             Strings.ChangeColor, Strings.DisableThumbnails, null,
             Strings.TrackMatte, GraphicsStrings.ClipTransition, null,

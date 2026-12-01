@@ -173,6 +173,10 @@ public partial class PropertyConversionGoldenTests
         height.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 40 } });
         shape.Height.SetKeyFrameAnimation(height);
         element.AddObject(shape);
+        element.Markers.Add(new ElementMarker(MediaTime.FromSeconds(1), "clip", Colors.Blue, "note"));
+        var onWidth = new ElementMarker(MediaTime.FromSeconds(2), "width");
+        onWidth.SetTarget(shape.Width);
+        element.Markers.Add(onWidth);
         return element;
     }
 

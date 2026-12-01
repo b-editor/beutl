@@ -306,6 +306,9 @@
 
                         <local:TransformHandlesOverlay Name="transformHandlesOverlay"
                                                        IsVisible="False" />
+
+                        <!--  Markers pinned to points of the frame, over the handles: a press on a pin edits or moves it.  -->
+                        <local:PreviewMarkerOverlay Name="markerOverlay" />
                     </Panel>
                 </Panel>
 
