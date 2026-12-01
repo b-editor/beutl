@@ -266,16 +266,51 @@ public sealed class OutputPickerOpenStateTests
     }
 
     [AvaloniaTest]
-    public async Task Pinning_a_row_preserves_current_selection_and_list_focus()
-    {
-        Preferences.Default.Set(OutputPickerViewModel.ShowPresetsKey, false);
-        await TestReset.ResetShellAsync();
-        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("picker-pin-selection");
     public async Task Clicking_the_shown_tab_keeps_it_checked_and_focuses_the_list()
     {
         Preferences.Default.Set(OutputPickerViewModel.ShowPresetsKey, false);
         await TestReset.ResetShellAsync();
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("picker-tab-click");
+        using var tab = new OutputTabViewModel(editor);
+        OutputProfileItem current = AddProfilesWithTheCurrentOneLast(tab);
+        (Window window, OutputTabView view) = Show(tab);
+        try
+        {
+            OutputPickerFlyoutPresenter presenter = OpenPicker(window, view);
+            ToggleButton profilesTab = TabButtonOf(presenter, "ProfilesTabButton");
+            ListBox profileList = ListOf(presenter, "PART_ProfileListBox");
+
+            ClickWhereShown(profilesTab);
+            HeadlessTestHelpers.Render(2);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(presenter.ShowPresets, Is.False);
+                Assert.That(profilesTab.IsChecked, Is.True);
+                Assert.That(profileList.IsKeyboardFocusWithin, Is.True);
+
+                window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
+                HeadlessTestHelpers.Render();
+                Assert.That(tab.Items.Where(profile => profile.IsChecked.Value), Is.EqualTo(new[] { current }));
+
+                window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+                HeadlessTestHelpers.Render();
+                Assert.That(PickerOf(window), Is.Null);
+                Assert.That(tab.SelectedItem.Value, Is.SameAs(current));
+            }
+        }
+        finally
+        {
+            Close(window);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Pinning_a_row_preserves_current_selection_and_list_focus()
+    {
+        Preferences.Default.Set(OutputPickerViewModel.ShowPresetsKey, false);
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("picker-pin-selection");
         using var tab = new OutputTabViewModel(editor);
         OutputProfileItem current = AddProfilesWithTheCurrentOneLast(tab);
         (Window window, OutputTabView view) = Show(tab);
@@ -305,22 +340,6 @@ public sealed class OutputPickerOpenStateTests
                 Assert.That(profileList.SelectedItem, Is.SameAs(currentRow));
                 Assert.That(IsRowSelected(profileList, currentRow), Is.True);
                 Assert.That(profileList.IsKeyboardFocusWithin, Is.True);
-
-            ToggleButton profilesTab = TabButtonOf(presenter, "ProfilesTabButton");
-            ListBox profileList = ListOf(presenter, "PART_ProfileListBox");
-
-            ClickWhereShown(profilesTab);
-            HeadlessTestHelpers.Render(2);
-
-            using (Assert.EnterMultipleScope())
-            {
-                Assert.That(presenter.ShowPresets, Is.False);
-                Assert.That(profilesTab.IsChecked, Is.True);
-                Assert.That(profileList.IsKeyboardFocusWithin, Is.True);
-
-                window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
-                HeadlessTestHelpers.Render();
-                Assert.That(tab.Items.Where(profile => profile.IsChecked.Value), Is.EqualTo(new[] { current }));
 
                 window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
                 HeadlessTestHelpers.Render();
