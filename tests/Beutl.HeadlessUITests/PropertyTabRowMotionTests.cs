@@ -161,6 +161,83 @@ public sealed class PropertyTabRowMotionTests
         Assert.That(await MovesFrom(window, Row(list, 0)), Is.False, "The rows slid into their new slots again after the drop.");
     }
 
+    // Closing an expander with the list scrolled to its end clamps the offset. The list comes down as far as the rows
+    // below the expander move up, instead of jumping down by the whole clamp, and then follows scrolling at once again.
+    [AvaloniaTest]
+    public async Task A_collapse_at_the_end_brings_the_list_down_instead_of_jumping()
+    {
+        var effects = new FilterEffectGroup { Children = { new Blur(), new DropShadow(), new InnerShadow() } };
+        var element = new Element
+        {
+            Uri = new Uri(Path.Combine(BeutlHomeIsolation.CurrentHome!, $"clamp-motion-{Guid.NewGuid():N}.belm")),
+            // The effects near the end of the list, in its last object.
+            Objects = { new RectShape(), new RectShape { FilterEffect = { Value = effects } } }
+        };
+        using var tab = new Tab(element, height: 500);
+        ElementPropertyTabView view = tab.View;
+        var window = (Window)TopLevel.GetTopLevel(view)!;
+        ScrollViewer scrollViewer = view.FindControl<ScrollViewer>("scrollViewer")!;
+        ItemsControl groups = view.GetVisualDescendants().OfType<ItemsControl>().First(c => c.Name == "itemsControl");
+        await UntilEveryRowMoves(view);
+        var filters = (FilterEffectEditorViewModel)view.GetVisualDescendants().OfType<FilterEffectEditor>().Last().DataContext!;
+        filters.IsExpanded.Value = true;
+        await UntilEveryRowMoves(view);
+
+        // At the end, with the list's move slowed so that the frame after the clamp shows where it is drawn.
+        ImplicitMotion.SetDuration(scrollViewer, TimeSpan.FromSeconds(10));
+        scrollViewer.Offset = new Vector(0, scrollViewer.Extent.Height);
+        await Rendering(TimeSpan.FromMilliseconds(300));
+        double end = scrollViewer.Offset.Y;
+        Assert.That(end, Is.GreaterThan(0), "The list does not scroll.");
+        (byte[] before, int rowBytes, _) = HeadlessTestHelpers.CaptureFramePixels(window);
+
+        filters.IsExpanded.Value = false;
+        await HeadlessTestHelpers.WaitUntilAsync(() =>
+        {
+            HeadlessTestHelpers.Render();
+            return scrollViewer.Offset.Y < end;
+        }, message: "Closing the expander did not clamp the offset.");
+        (byte[] after, _, _) = HeadlessTestHelpers.CaptureFramePixels(window);
+        int clamp = (int)Math.Round(end - scrollViewer.Offset.Y);
+        Assert.That(clamp, Is.GreaterThanOrEqualTo(20), "The clamp is too small to tell a move from a jump.");
+        int top = (int)scrollViewer.TranslatePoint(default, window)!.Value.Y;
+        int shift = ShiftDown(before, after, rowBytes, top, (int)scrollViewer.Bounds.Width - 20, clamp);
+        Assert.That(shift, Is.LessThan(clamp / 2), $"The list jumped down {shift} of the {clamp} px the offset lost.");
+
+        // The move is a one-off: the list, which is the scroll viewer's content, loses the animation, and scrolling
+        // moves it at once again.
+        await HeadlessTestHelpers.WaitUntilAsync(() =>
+        {
+            HeadlessTestHelpers.Render();
+            return !ImplicitMotion.IsActive(groups);
+        }, message: "The list kept animating its moves.");
+    }
+
+    // How far down the band at the top of the viewport is drawn in the second frame: the shift, up to most, at which
+    // it best matches the first.
+    private static int ShiftDown(byte[] before, byte[] after, int rowBytes, int top, int width, int most)
+    {
+        const int Band = 24;
+        int y0 = top + 4;
+        (int best, long bestDifference) = (0, long.MaxValue);
+        for (int shift = 0; shift <= most; shift++)
+        {
+            long difference = 0;
+            for (int row = 0; row < Band; row++)
+            {
+                int a = (y0 + row) * rowBytes;
+                int b = (y0 + row + shift) * rowBytes;
+                for (int x = 0; x < width * 4; x++)
+                    difference += Math.Abs(before[a + x] - after[b + x]);
+            }
+
+            if (difference < bestDifference)
+                (best, bestDifference) = (shift, difference);
+        }
+
+        return best;
+    }
+
     // Long enough that the rows are still well on their way when MovesFrom first looks, even on a loaded machine.
     private static readonly TimeSpan s_slow = TimeSpan.FromSeconds(3);
 
@@ -213,7 +290,7 @@ public sealed class PropertyTabRowMotionTests
         private readonly ElementPropertyTabViewModel _model;
         private readonly Window _window;
 
-        public Tab(Element element)
+        public Tab(Element element, double height = 1050)
         {
             var selection = new Mock<IEditorSelection>();
             selection.SetupGet(s => s.SelectedObject).Returns(_selected);
@@ -232,7 +309,7 @@ public sealed class PropertyTabRowMotionTests
                 type == typeof(Beutl.Services.INotificationService) ? TestShell.Notifications : null);
             _model = new ElementPropertyTabViewModel(host.Object);
             View = new ElementPropertyTabView { DataContext = _model };
-            _window = new Window { Content = View, Width = 400, Height = 1050 };
+            _window = new Window { Content = View, Width = 400, Height = height };
             _model.Element.Value = element;
             _window.Show();
         }
