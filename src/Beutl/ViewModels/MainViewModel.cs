@@ -266,9 +266,6 @@ public sealed partial class MainViewModel : BasePageViewModel
     // The version control of the window's projects.
     internal VersionControlCoordinators VersionControl => _versionControl;
 
-    // The coordinator of the active project, or the one that claims the next project to become active.
-    internal VersionControlCoordinator VersionControlCoordinator => _versionControl.Current;
-
     internal RepositoryCloneWorkflow RepositoryClone { get; }
 
     internal ExtensionProvider ExtensionProvider => _extensionProvider;

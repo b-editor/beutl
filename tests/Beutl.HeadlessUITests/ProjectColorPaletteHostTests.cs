@@ -35,7 +35,7 @@ public sealed class ProjectColorPaletteHostTests
         Project project = CreateProject("Brand");
         ProjectColorPaletteFile.Write(PalettePath(project), s_brand);
         var current = new BehaviorSubject<Project?>(null);
-        using var host = new ProjectColorPaletteHost(current, () => new Lease(), (_, _) => { }, TestShell.Notifications);
+        var host = new ProjectColorPaletteHost(current, () => new Lease(), (_, _) => { }, TestShell.Notifications);
         int changes = 0;
         host.PalettesChanged += (_, _) => changes++;
         Assert.That(host.Palettes, Is.Null);
@@ -57,7 +57,7 @@ public sealed class ProjectColorPaletteHostTests
         Project project = CreateProject("Project");
         var lease = new Lease();
         var writes = new List<(string Path, ImmutableArray<ColorPalette> Palettes, bool Leased)>();
-        using var host = new ProjectColorPaletteHost(
+        var host = new ProjectColorPaletteHost(
             new BehaviorSubject<Project?>(project),
             () => lease,
             (path, palettes) => writes.Add((path, palettes, !lease.Disposed)), TestShell.Notifications);
@@ -80,7 +80,7 @@ public sealed class ProjectColorPaletteHostTests
     {
         Project project = CreateProject("Project");
         ProjectColorPaletteFile.Write(PalettePath(project), s_brand);
-        using var host = new ProjectColorPaletteHost(
+        var host = new ProjectColorPaletteHost(
             new BehaviorSubject<Project?>(project),
             () => new Lease(),
             (_, _) => throw new IOException("disk full"), TestShell.Notifications);
@@ -95,7 +95,7 @@ public sealed class ProjectColorPaletteHostTests
     {
         Project project = CreateProject("Project");
         int writes = 0;
-        using var host = new ProjectColorPaletteHost(
+        var host = new ProjectColorPaletteHost(
             new BehaviorSubject<Project?>(project),
             () => null,
             (_, _) => writes++, TestShell.Notifications);
@@ -115,7 +115,7 @@ public sealed class ProjectColorPaletteHostTests
         CoreSerializer.StoreToUri(project, project.Uri!);
         string projectFile = File.ReadAllText(project.Uri!.LocalPath);
         string sceneFile = File.ReadAllText(scene.Uri!.LocalPath);
-        using var host = new ProjectColorPaletteHost(
+        var host = new ProjectColorPaletteHost(
             new BehaviorSubject<Project?>(project),
             () => new Lease(),
             ProjectColorPaletteFile.Write, TestShell.Notifications);
@@ -136,7 +136,7 @@ public sealed class ProjectColorPaletteHostTests
     {
         Project project = CreateProject("Project");
         ProjectColorPaletteFile.Write(PalettePath(project), s_brand);
-        using var host = new ProjectColorPaletteHost(
+        var host = new ProjectColorPaletteHost(
             new BehaviorSubject<Project?>(project),
             () => new Lease(),
             ProjectColorPaletteFile.Write, TestShell.Notifications);
@@ -159,7 +159,7 @@ public sealed class ProjectColorPaletteHostTests
             Project project = CreateProject($"Unreadable{i}");
             File.WriteAllText(PalettePath(project), contents[i]);
             int writes = 0;
-            using var host = new ProjectColorPaletteHost(
+            var host = new ProjectColorPaletteHost(
                 new BehaviorSubject<Project?>(project),
                 () => new Lease(),
                 (_, _) => writes++, TestShell.Notifications);
@@ -178,7 +178,7 @@ public sealed class ProjectColorPaletteHostTests
         Project project = CreateProject("Project");
         ProjectColorPaletteFile.Write(PalettePath(project), s_brand);
         int writes = 0;
-        using var host = new ProjectColorPaletteHost(
+        var host = new ProjectColorPaletteHost(
             new BehaviorSubject<Project?>(project),
             () => new Lease(),
             (_, _) => writes++, TestShell.Notifications);
@@ -198,7 +198,7 @@ public sealed class ProjectColorPaletteHostTests
         Project project = CreateProject("Project");
         File.WriteAllText(PalettePath(project), "<<<<<<< ours\n{\"Version\":1}\n=======\n{\"Version\":1}\n>>>>>>> theirs\n");
         int writes = 0;
-        using var host = new ProjectColorPaletteHost(
+        var host = new ProjectColorPaletteHost(
             new BehaviorSubject<Project?>(project),
             () => new Lease(),
             (_, _) => writes++, TestShell.Notifications);
@@ -223,7 +223,7 @@ public sealed class ProjectColorPaletteHostTests
         Project project = CreateProject("Project");
         ProjectColorPaletteFile.Write(PalettePath(project), s_brand);
         int writes = 0;
-        using var host = new ProjectColorPaletteHost(
+        var host = new ProjectColorPaletteHost(
             new BehaviorSubject<Project?>(project),
             () => new Lease(),
             (_, _) => writes++, TestShell.Notifications);
@@ -244,7 +244,7 @@ public sealed class ProjectColorPaletteHostTests
     public void Consecutive_edits_all_write()
     {
         Project project = CreateProject("Project");
-        using var host = new ProjectColorPaletteHost(
+        var host = new ProjectColorPaletteHost(
             new BehaviorSubject<Project?>(project),
             () => new Lease(),
             ProjectColorPaletteFile.Write, TestShell.Notifications);
