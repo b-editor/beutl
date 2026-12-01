@@ -14,12 +14,19 @@ internal static class NativeOAuthClient
 {
     internal const string ClientId = "beutl-desktop";
 
+    // The name the server shows for this device: the machine name without control characters, at most 80 characters,
+    // which is what the server accepts. Settings sync sends it too.
+    internal static string DeviceName(string machineName)
+    {
+        string name = new(machineName.Where(c => !char.IsControl(c)).Take(80).ToArray());
+        return string.IsNullOrWhiteSpace(name) ? "Desktop" : name;
+    }
+
     public static NativeAuthorization CreateAuthorization(string origin, string redirectUri)
     {
         string state = NativeProofKey.Encode(RandomNumberGenerator.GetBytes(32));
         string verifier = NativeProofKey.Encode(RandomNumberGenerator.GetBytes(32));
         string privateKey = NativeProofKey.Create();
-        string name = new(Environment.MachineName.Where(c => !char.IsControl(c)).Take(80).ToArray());
         var query = new Dictionary<string, string>
         {
             ["client_id"] = ClientId,
@@ -32,7 +39,7 @@ internal static class NativeOAuthClient
             ["code_challenge"] = NativeProofKey.Hash(verifier),
             ["code_challenge_method"] = "S256",
             ["dpop_jkt"] = NativeProofKey.Thumbprint(privateKey),
-            ["device_name"] = string.IsNullOrWhiteSpace(name) ? "Desktop" : name,
+            ["device_name"] = DeviceName(Environment.MachineName),
         };
         string uri = $"{origin}/api/auth/oauth2/authorize?" + string.Join('&', query.Select(pair =>
             $"{Uri.EscapeDataString(pair.Key)}={Uri.EscapeDataString(pair.Value)}"));

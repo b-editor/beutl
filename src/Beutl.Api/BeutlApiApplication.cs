@@ -6,6 +6,7 @@ using System.Text.Json;
 using Beutl.Api.Clients;
 using Beutl.Api.Objects;
 using Beutl.Api.Services;
+using Beutl.Api.Services.SettingsSync;
 using Beutl.Configuration;
 using Beutl.Logging;
 using Microsoft.Extensions.DependencyInjection;
@@ -35,6 +36,10 @@ public partial class BeutlApiApplication : IAsyncDisposable
     public static readonly string UserFileName = BaseUrl == DefaultBaseUrl
         ? "user.json"
         : $"user.{Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(BaseUrl)))[..16]}.json";
+    // The folder settings sync keeps its state in, under the home's "sync" folder, kept apart per server like the sign-in.
+    internal static readonly string SettingsSyncServerKey = BaseUrl == DefaultBaseUrl
+        ? "default"
+        : Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(BaseUrl)))[..16];
     private readonly HttpClient _httpClient;
     private readonly UpdateConfig _updateConfig;
     private readonly ExtensionProvider _extensionProvider;
@@ -115,6 +120,10 @@ public partial class BeutlApiApplication : IAsyncDisposable
         Releases = RestService.For<IReleasesClient>(_httpClient);
         Files = RestService.For<IFilesClient>(_httpClient);
         Storage = RestService.For<IStorageClient>(_httpClient);
+        SettingsSync = RestService.For<ISettingsSyncClient>(_httpClient, new RefitSettings
+        {
+            ContentSerializer = new SystemTextJsonContentSerializer(SettingsSyncJson.WireOptions),
+        });
         GitRepositories = RestService.For<IGitRepositoriesClient>(_httpClient);
         Users = RestService.For<IUsersClient>(_httpClient);
         Account = RestService.For<IAccountClient>(_httpClient);
@@ -145,6 +154,8 @@ public partial class BeutlApiApplication : IAsyncDisposable
     public IFilesClient Files { get; }
 
     internal IStorageClient Storage { get; }
+
+    internal ISettingsSyncClient SettingsSync { get; }
 
     internal IGitRepositoriesClient GitRepositories { get; }
 

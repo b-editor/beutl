@@ -86,4 +86,13 @@ public enum ApiErrorCode
     AiModelUnavailable,
 
     AiResultUnavailable,
+
+    /// <summary>A settings sync document changed since the revision a write was based on.</summary>
+    SettingsSyncConflict,
+
+    SettingsSyncDocumentNotFound,
+
+    SettingsSyncDocumentTooLarge,
+
+    SettingsSyncDocumentLimitReached,
 }
