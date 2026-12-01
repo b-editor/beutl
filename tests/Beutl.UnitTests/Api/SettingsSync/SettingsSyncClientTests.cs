@@ -25,21 +25,22 @@ public sealed class SettingsSyncClientTests
             string text = await request.Content!.ReadAsStringAsync();
             raw.Add(text);
             bodies.Add(JsonDocument.Parse(text).RootElement.Clone());
-            return Json(new { name = "settings", revision = bodies.Count, updatedAt = "2026-12-01T00:00:00Z" });
+            // A new document starts at a random revision.
+            return Json(new { name = "settings", revision = bodies.Count == 1 ? 912345678 : 912345679, updatedAt = "2026-12-01T00:00:00Z" });
         }));
         await using BeutlApiApplication app = CreateApp(http);
         var server = new ApiSettingsSyncServer(app, ApiTestAuthentication.SignIn(app), "PC-1", new string('9', 80));
         var content = new JsonObject { ["schema"] = 1, ["values"] = new JsonObject { ["name"] = "日本語" } };
 
         long created = await server.PutAsync("settings", null, content, CancellationToken.None);
-        long updated = await server.PutAsync("settings", 1, content, CancellationToken.None);
+        long updated = await server.PutAsync("settings", created, content, CancellationToken.None);
 
         Assert.Multiple(() =>
         {
-            Assert.That((created, updated), Is.EqualTo((1L, 2L)));
+            Assert.That((created, updated), Is.EqualTo((912345678L, 912345679L)));
             // A null base revision is what asks the server to create the document, so it is sent, not left out.
             Assert.That(bodies[0].GetProperty("baseRevision").ValueKind, Is.EqualTo(JsonValueKind.Null));
-            Assert.That(bodies[1].GetProperty("baseRevision").GetInt64(), Is.EqualTo(1));
+            Assert.That(bodies[1].GetProperty("baseRevision").GetInt64(), Is.EqualTo(912345678));
             Assert.That(bodies[0].GetProperty("deviceName").GetString(), Is.EqualTo("PC-1"));
             Assert.That(bodies[0].GetProperty("clientVersion").GetString(), Has.Length.EqualTo(64));
             Assert.That(bodies[0].GetProperty("content").GetProperty("values").GetProperty("name").GetString(), Is.EqualTo("日本語"));

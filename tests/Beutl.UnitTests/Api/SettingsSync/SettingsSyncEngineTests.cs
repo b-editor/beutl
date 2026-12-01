@@ -346,6 +346,29 @@ public sealed class SettingsSyncEngineTests
         });
     }
 
+    // A new document starts at a random revision, so only the server's answers say what it is.
+    [Test]
+    public async Task This_home_keeps_the_revisions_the_server_gave()
+    {
+        SettingsSyncTestProcess process = Launch(NewHome(), "PC-1");
+        await process.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
+        process.Configuration.EditorConfig.SeekOnTimelineClick.Value = false;
+        await process.SyncAsync();
+
+        SettingsSyncStateFile state = process.Store.Locked(process.Store.ReadState);
+        Assert.Multiple(() =>
+        {
+            foreach (string name in new[] { Environments, Settings, Keymap })
+            {
+                Assert.That(state.Documents[name].Revision, Is.EqualTo(_server.RevisionOf(Account, name)), name);
+                Assert.That(process.Store.Locked(() => process.Store.ReadDocument(name))!.Revision,
+                    Is.EqualTo(_server.RevisionOf(Account, name)), name);
+            }
+
+            Assert.That(process.Status.Kind, Is.EqualTo(SettingsSyncStatusKind.Idle));
+        });
+    }
+
     [Test]
     public async Task An_edit_goes_up_one_debounce_after_the_first_edit()
     {
