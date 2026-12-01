@@ -1369,6 +1369,27 @@ public class GitCliRunnerTests : RealGitTestRepository
         });
     }
 
+    [Test]
+    public void Stdout_limit_does_not_allocate_the_whole_limit_for_a_small_output()
+    {
+        const int limit = 64 * 1024 * 1024;
+        byte[] content = Enumerable.Range(0, 200_000).Select(static index => (byte)index).ToArray();
+        using var stream = new MemoryStream(content);
+
+        // A memory stream completes every read synchronously, so the whole read runs on this thread.
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        (byte[] output, bool truncated) = GitCliRunner.ReadStandardOutputBytesAsync(stream, limit)
+            .GetAwaiter().GetResult();
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(output, Is.EqualTo(content));
+            Assert.That(truncated, Is.False);
+            Assert.That(allocated, Is.LessThan(4 * 1024 * 1024));
+        });
+    }
+
     [TestCase(false, null)]
     [TestCase(true, null)]
     [TestCase(false, 1024)]
