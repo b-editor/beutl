@@ -45,6 +45,14 @@ public sealed class OutputPickerFlyout(OutputPickerViewModel viewModel)
             .Subscribe(v => ViewModel.SearchText.Value = v);
         pfp.GetObservable(OutputPickerFlyoutPresenter.ShowPresetsProperty)
             .Subscribe(v => ViewModel.ShowPresets.Value = v);
+
+        IDisposable profileSub = ViewModel.SelectedProfile.Subscribe(v => pfp.SelectedProfile = v);
+        IDisposable presetSub = ViewModel.SelectedPreset.Subscribe(v => pfp.SelectedPreset = v);
+        pfp.DetachedFromVisualTree += (_, _) =>
+        {
+            profileSub.Dispose();
+            presetSub.Dispose();
+        };
         return pfp;
     }
 }
