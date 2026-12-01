@@ -14,6 +14,7 @@ using Beutl.Configuration;
 using Beutl.Editor;
 using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.Components.AiWorkspaceTab.Services;
+using Beutl.Editor.Components.DockLayoutTab;
 using Beutl.Editor.Components.SettingsSync;
 using Beutl.Editor.Components.VersionControl.ViewModels;
 using Beutl.Editor.Services.AI;
@@ -165,6 +166,8 @@ public sealed partial class MainViewModel : BasePageViewModel
                 new SettingsSyncPromptLibraryDocument(
                     () => PromptLibraryProvider.GetLibrary(_beutlClients.AuthenticatedUser.Value?.Profile.Id)),
                 new SettingsSyncColorPalettesDocument(colorPalettes),
+                new SettingsSyncDockLayoutsDocument(DockLayoutPresetService.Instance),
+                new SettingsSyncOutputPresetsDocument(OutputPresetSyncStore.App),
             ]);
         _aiJobCompletionNotifier = new AiJobCompletionNotifier(
             _beutlClients.GetResource<IAiJobMonitor>().Snapshot,

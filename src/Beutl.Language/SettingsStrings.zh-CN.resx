@@ -890,6 +890,12 @@
   <data name="SettingsSync_Categories" xml:space="preserve">
     <value>同步内容</value>
   </data>
+  <data name="SettingsSync_Category_DockLayouts" xml:space="preserve">
+    <value>停靠布局</value>
+  </data>
+  <data name="SettingsSync_Category_OutputPresets" xml:space="preserve">
+    <value>输出预设</value>
+  </data>
   <data name="SettingsSync_Environments" xml:space="preserve">
     <value>环境</value>
   </data>

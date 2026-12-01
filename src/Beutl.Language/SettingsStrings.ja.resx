@@ -902,6 +902,12 @@
   <data name="SettingsSync_Categories" xml:space="preserve">
     <value>同期する項目</value>
   </data>
+  <data name="SettingsSync_Category_DockLayouts" xml:space="preserve">
+    <value>ドックレイアウト</value>
+  </data>
+  <data name="SettingsSync_Category_OutputPresets" xml:space="preserve">
+    <value>出力プリセット</value>
+  </data>
   <data name="SettingsSync_Environments" xml:space="preserve">
     <value>環境</value>
   </data>
