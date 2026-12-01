@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -100,6 +101,49 @@ public sealed class OutputBatchUiTests
         {
             Close(window);
             RemovePreset(tab, "batch-ui-preset");
+        }
+    }
+
+    // The check boxes take no focus, so the keyboard checks the selected row instead.
+    [AvaloniaTest]
+    public async Task Space_checks_the_selected_profile_and_keeps_the_selection_and_the_picker()
+    {
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("batch-ui-space");
+        using var tab = new OutputTabViewModel(editor);
+        tab.AddItem(SceneOutputExtension.Instance);
+        tab.SelectedItem.Value = tab.Items[0];
+        tab.Save();
+        (Window window, OutputTabView view) = Show(tab);
+        try
+        {
+            OutputPickerFlyoutPresenter presenter = OpenPicker(window, view);
+            ListBox profileList = ListOf(presenter, "PART_ProfileListBox");
+            OutputProfileItem target = tab.Items[1];
+            profileList.SelectedItem = presenter.ProfileItems!.Single(item => ReferenceEquals(item.UserData, target));
+            profileList.Focus();
+            HeadlessTestHelpers.Render();
+
+            window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
+            HeadlessTestHelpers.Render();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(target.IsChecked.Value, Is.True);
+                Assert.That(tab.Items[0].IsChecked.Value, Is.False);
+                Assert.That(presenter.SelectedProfile?.UserData, Is.SameAs(target));
+                Assert.That(PickerOf(window), Is.Not.Null, "The picker stays open.");
+                Assert.That(SavedChecks(editor), Is.EqualTo(new[] { false, true }));
+            });
+
+            window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
+            HeadlessTestHelpers.Render();
+
+            Assert.That(target.IsChecked.Value, Is.False);
+        }
+        finally
+        {
+            Close(window);
         }
     }
 
