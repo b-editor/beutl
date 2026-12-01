@@ -144,7 +144,7 @@ public sealed class AudioVisualizerTabViewModel : IToolContext
                 if (duration <= MediaTime.Zero) duration = window;
 
                 AudioFrameSnapshot? snapshot = await _player
-                    .ComposeAudioAsync(windowStart, duration)
+                    .ComposeAudioWindowAsync(windowStart, duration)
                     .ConfigureAwait(false);
                 if (snapshot != null)
                 {
