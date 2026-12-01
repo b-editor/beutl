@@ -145,6 +145,7 @@ internal static class ProjectPersistence
     {
         Uri uri = project.Uri
             ?? throw new InvalidOperationException("The project has no Uri to persist to.");
-        CoreSerializer.StoreToUri(project, uri);
+        // The membership list only, as RemoveScene writes: a scene's copy here can be older than another project's save.
+        CoreSerializer.StoreToUri(project, uri, CoreSerializationMode.Write);
     }
 }

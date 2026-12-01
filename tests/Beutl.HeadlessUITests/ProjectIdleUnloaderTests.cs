@@ -74,6 +74,45 @@ public sealed class ProjectIdleUnloaderTests
         }
     }
 
+    // Every project's version control hears every project's switches; one about another project is no work for its
+    // own, or switching between two projects would keep a third loaded for good (#4916).
+    [AvaloniaTest]
+    public async Task Switching_between_two_other_projects_keeps_a_background_project_idle()
+    {
+        await TestReset.ResetShellAsync();
+        try
+        {
+            (ProjectSession background, ProjectSession foreground, _) = await LoadBackgroundAndForegroundAsync("switches");
+            string other = await CreateClosedProjectAsync("switches-other");
+            await TestShell.Project.OpenProject(other);
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => TestShell.Project.CurrentTransition is null && Registry.Sessions.All(s => !Activity(s).HasActiveLeases),
+                message: "The loaded projects did not settle.");
+            SessionActivityTracker activity = Activity(background);
+            long leases = activity.LeasesBegun;
+            long idleSince = activity.LastIdleSince;
+
+            Assert.That(await TestShell.Project.EnsureSessionAsync(foreground.FilePath!), Is.SameAs(foreground));
+            Assert.That(await TestShell.Project.EnsureSessionAsync(other), Is.Not.Null);
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => TestShell.Project.CurrentTransition is null && Registry.Sessions.All(s => !Activity(s).HasActiveLeases),
+                message: "The loaded projects did not settle.");
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(activity.LeasesBegun, Is.EqualTo(leases));
+                Assert.That(activity.LastIdleSince, Is.EqualTo(idleSince));
+            });
+            using var unloader = CreateUnloader(new EditorConfig());
+            await SweepAsync(unloader, Due(idleSince, s_timeout));
+            Assert.That(Registry.Sessions, Does.Not.Contain(background));
+        }
+        finally
+        {
+            await TestReset.ResetShellAsync();
+        }
+    }
+
     [AvaloniaTest]
     public async Task The_active_project_is_never_unloaded()
     {
@@ -166,6 +205,34 @@ public sealed class ProjectIdleUnloaderTests
             await SweepAsync(unloader, Due(idleAgain, s_timeout));
             Assert.That(Registry.Sessions, Does.Not.Contain(background));
             Assert.That(activity.HasActiveLeases, Is.False, "The unload released its lease.");
+        }
+        finally
+        {
+            await TestReset.ResetShellAsync();
+        }
+    }
+
+    // A tool tab's own work, such as a download or a shell, holds a lease through its editor (#4950).
+    [AvaloniaTest]
+    public async Task Work_a_tool_tab_runs_keeps_the_project_loaded_until_it_ends()
+    {
+        await TestReset.ResetShellAsync();
+        try
+        {
+            (ProjectSession background, _, _) = await LoadBackgroundAndForegroundAsync("tool-work");
+            using var unloader = CreateUnloader(new EditorConfig());
+            SessionActivityTracker activity = Activity(background);
+            Assert.That(TestShell.Editor.TryGetInactiveTabs(background.Project, out EditorService.InactiveTabSet? tabs), Is.True);
+            EditViewModel editor = tabs!.Items.Select(item => item.Context.Value).OfType<EditViewModel>().First();
+
+            IDisposable work = Beutl.Editor.Components.Helpers.IToolActivityHost.Begin(editor)!;
+            Assert.That(activity.CountOf(SessionActivityKind.ToolWork), Is.EqualTo(1));
+            await SweepAsync(unloader, Due(activity.LastIdleSince, TimeSpan.FromDays(1)));
+            Assert.That(Registry.Sessions, Does.Contain(background), "A tab's work is running for it.");
+
+            work.Dispose();
+            await SweepAsync(unloader, Due(activity.LastIdleSince, s_timeout));
+            Assert.That(Registry.Sessions, Does.Not.Contain(background));
         }
         finally
         {
@@ -516,7 +583,7 @@ public sealed class ProjectIdleUnloaderTests
         var coordinator = (VersionControlCoordinator)TestShell.Editor.WorkspaceFor(background).VersionControl!;
         Assert.That(coordinator.IsTracked.Value, Is.True);
         int prompts = 0;
-        coordinator.ConfirmCloseWithoutSnapshotAsync = _ =>
+        coordinator.ConfirmCloseWithoutSnapshotAsync = (_, _) =>
         {
             prompts++;
             return Task.FromResult(true);
@@ -692,7 +759,7 @@ public sealed class ProjectIdleUnloaderTests
     // The first timestamp at which a session idle since idleSince has been idle for span.
     private static long Due(long idleSince, TimeSpan span)
     {
-        TimeProvider time = TestShell.Editor.TimeProvider;
+        TimeProvider time = TimeProvider.System;
         long due = idleSince + (long)((decimal)span.Ticks * time.TimestampFrequency / TimeSpan.TicksPerSecond);
         while (time.GetElapsedTime(idleSince, due) < span)
             due++;

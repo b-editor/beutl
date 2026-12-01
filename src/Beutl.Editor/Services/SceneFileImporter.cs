@@ -96,8 +96,8 @@ internal sealed class SceneFileImporter(
     {
         var clips = new List<(string File, ObjectTemplateItem? Template)>();
         var sounds = new List<string>();
-        var video = decoders is null ? [] : MediaFileMatcher.VideoExtensions(decoders);
-        var audio = decoders is null ? [] : MediaFileMatcher.AudioExtensions(decoders);
+        IReadOnlyList<string> video = decoders is null ? [] : decoders.FileExtensions.RegisteredVideo;
+        IReadOnlyList<string> audio = decoders is null ? [] : decoders.FileExtensions.RegisteredAudio;
         bool includeUnmatchedFiles = hasFileSourceOverride?.Invoke() == true;
         int clipLayerCount = 0;
         foreach (string file in files)

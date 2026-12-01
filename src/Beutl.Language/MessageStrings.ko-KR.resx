@@ -172,6 +172,9 @@
   <data name="RestoreFailedDeserializationError" xml:space="preserve">
     <value>역직렬화 중 예외가 발생하여 복원할 수 없습니다.</value>
   </data>
+  <data name="EffectDoesNothingInside" xml:space="preserve">
+    <value>이 효과는 {0} 안에서는 작동하지 않습니다. 사용하려면 {0} 밖에 배치하세요.</value>
+  </data>
   <data name="UpgradeRequired" xml:space="preserve">
     <value>계속 사용하려면 업그레이드해야 합니다</value>
   </data>
@@ -238,6 +241,12 @@
   </data>
   <data name="FileSaveException" xml:space="preserve">
     <value>파일을 저장하는 동안 예외가 발생했습니다.</value>
+  </data>
+  <data name="CloseWithoutSaving_Title" xml:space="preserve">
+    <value>저장하지 않고 닫기</value>
+  </data>
+  <data name="CloseWithoutSaving_Content" xml:space="preserve">
+    <value>프로젝트를 저장하지 못했습니다. 저장하지 않고 닫으시겠습니까? 저장되지 않은 변경 사항은 사라집니다.</value>
   </data>
   <data name="FilesAutoSaved" xml:space="preserve">
     <value>파일이 자동으로 저장됩니다.</value>

@@ -42,9 +42,9 @@ public partial class ProjectListView : UserControl
         if (_viewModel is not null)
         {
             _viewModel.HostedRepositorySelected += OnHostedRepositorySelected;
-            // The state the pane comes with, read from the settings, shows at once; only a toggle afterwards moves.
+            // The state the pane comes with, read from the settings, shows at once; only a change afterwards moves.
             bool initial = true;
-            _expandedSubscription = _viewModel.IsExpanded.Subscribe(expanded =>
+            _expandedSubscription = _viewModel.ShowsPane.Subscribe(expanded =>
             {
                 SetExpanded(expanded, animate: !initial);
                 initial = false;
@@ -63,7 +63,8 @@ public partial class ProjectListView : UserControl
     {
         double full = paneContent.Width + pane.BorderThickness.Right;
         bool moving = pane.IsSet(WidthProperty);
-        if (!animate || TopLevel.GetTopLevel(this) is null || (!moving && pane.IsVisible == expanded))
+        // Before it is first laid out, as when the window opens narrow, it takes its state at once.
+        if (!animate || TopLevel.GetTopLevel(this) is null || !IsLoaded || (!moving && pane.IsVisible == expanded))
         {
             UiMotion.Cancel(pane);
             Settle(expanded);

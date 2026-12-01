@@ -86,16 +86,7 @@ internal sealed class LevelTapNode : AudioNode
         AudioBuffer peaks = Rent(context.SampleRate, count);
         Span<float> values = peaks.GetChannelData(0)[..count];
         values.Clear();
-        for (int channel = 0; channel < input.ChannelCount; channel++)
-        {
-            ReadOnlySpan<float> samples = input.GetChannelData(channel);
-            for (int i = 0; i < count; i++)
-            {
-                float magnitude = MathF.Abs(samples[i]);
-                if (float.IsFinite(magnitude) && magnitude > values[i])
-                    values[i] = magnitude;
-            }
-        }
+        AudioMath.MaxAbsAcrossChannels(input, values);
 
         MediaTime start = context.TimeRange.Start + TimeOffset;
         // A read that re-covers time from this pass replaces the older data instead of max-merging with it.

@@ -121,6 +121,7 @@ public sealed class BeutlAgentWorkspaceHostTests
         string projectPath = project.Uri!.LocalPath;
         var thread = await runtime.CreateThreadAsync(projectPath, provider, "Live test", workspace.DefaultPermissionMode);
         var attachments = new[] { new AgentAttachedFile(Path.Combine(home, "frame.png"), "image/png") };
+        AgentUserAttachment[] userAttachments = [new(attachments[0].Path, "frame.png", "image/png", null, true)];
         var callbacks = new AgentTurnCallbacks(_ => { }, (_, _) => Task.FromResult(AgentPermissionDecision.RejectOnce),
             (_, _) => Task.FromResult<IReadOnlyDictionary<string, string[]>>(new Dictionary<string, string[]>()));
         AgentContextSnapshot? observedContext = null;
@@ -149,8 +150,12 @@ public sealed class BeutlAgentWorkspaceHostTests
             AgentHostTestHelpers.Success(result);
         };
 
-        var turn = new AgentTurnRequest(thread.Id, Guid.NewGuid(), "Rename the scene");
-        await workspace.RunTurnAsync(editor, projectPath, provider, turn, true, attachments, null, callbacks, CancellationToken.None);
+        var turn = new AgentTurnRequest(thread.Id, Guid.NewGuid(), "Rename the scene")
+        {
+            Attachments = userAttachments,
+            IncludeSceneContext = true
+        };
+        await workspace.RunTurnAsync(editor, projectPath, provider, turn, callbacks, CancellationToken.None);
         var server = (StdioMcpServerSpec)bridge.OpenedSession!.McpServers.Single();
         Assert.Multiple(() =>
         {
@@ -186,8 +191,8 @@ public sealed class BeutlAgentWorkspaceHostTests
             observedContext = request.Context;
             return Task.CompletedTask;
         };
-        await workspace.RunTurnAsync(editor, projectPath, provider, turn with { TurnId = Guid.NewGuid() },
-            false, attachments, null, callbacks, CancellationToken.None);
+        await workspace.RunTurnAsync(editor, projectPath, provider, turn with { TurnId = Guid.NewGuid(), IncludeSceneContext = false },
+            callbacks, CancellationToken.None);
         Assert.Multiple(() =>
         {
             Assert.That(observedContext!.SceneId, Is.Null);

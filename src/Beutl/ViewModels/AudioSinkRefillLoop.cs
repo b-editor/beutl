@@ -35,6 +35,9 @@ internal sealed class AudioSinkRefillLoop
     // Called when the sink has audio but did not advance within the startup deadline.
     public Action? OnStartupStalled { get; init; }
 
+    // Called when the loop gives up on a sink that stopped playing.
+    public Action? OnStalled { get; init; }
+
     public MediaTime BufferDuration { get; init; } = s_bufferDuration;
 
     public TimeSpan RefillInterval { get; init; } = PollInterval;
@@ -137,7 +140,10 @@ internal sealed class AudioSinkRefillLoop
                     break;
 
                 if (HasStalled())
+                {
+                    OnStalled?.Invoke();
                     return;
+                }
             }
 
             // The final buffer is silence-padded past the scene end; let the queued audio play out.
@@ -147,7 +153,10 @@ internal sealed class AudioSinkRefillLoop
                 AnchorClock();
                 await Delay(RefillInterval, token).ConfigureAwait(false);
                 if (HasStalled())
+                {
+                    OnStalled?.Invoke();
                     return;
+                }
             }
         }
         catch (OperationCanceledException)

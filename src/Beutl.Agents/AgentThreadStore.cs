@@ -244,7 +244,28 @@ public sealed partial class AgentThreadStore(string? beutlHome = null)
             return true;
         }, cancellationToken);
 
-    public Task AppendAsync(string projectPath, AgentTimelineEvent entry, CancellationToken cancellationToken = default)
+    public async Task AppendAsync(string projectPath, AgentTimelineEvent entry, CancellationToken cancellationToken = default)
+    {
+        if (!UpdatesIndex(entry))
+        {
+            // Streamed deltas make up most of a transcript, so while the thread's file exists they skip reading the index.
+            string directory = ProjectDirectory(projectPath);
+            await using var projectLock = await LockAsync(directory, cancellationToken).ConfigureAwait(false);
+            if (File.Exists(TimelinePath(directory, entry.ThreadId)))
+            {
+                await AppendTimelineFileAsync(directory, entry, cancellationToken).ConfigureAwait(false);
+                return;
+            }
+        }
+        await AppendWithIndexAsync(projectPath, entry, cancellationToken).ConfigureAwait(false);
+    }
+
+    // The events that AppendWithIndexAsync writes into the index; keep the two in step.
+    private static bool UpdatesIndex(AgentTimelineEvent entry)
+        => entry is AgentSessionStateChanged { ExternalSessionId.Length: > 0 } or AgentTurnCompleted or AgentTurnFailed
+            or AgentPermissionRequested or AgentUserQuestionRequested or AgentUserMessage or AgentTurnCancelled;
+
+    private Task AppendWithIndexAsync(string projectPath, AgentTimelineEvent entry, CancellationToken cancellationToken)
         => WithIndexLockAsync(projectPath, async (directory, threads) =>
         {
             int index = FindThread(threads, entry.ThreadId);

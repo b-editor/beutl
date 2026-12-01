@@ -49,6 +49,7 @@ internal sealed partial class AgentThreadController : AgentBindable
     public bool CanConfigure => !_closed && !_configuring && !IsRunning;
     public bool CanSubmit => !_closed && !_configuring && !_project.Lifetime.IsCancellationRequested;
     public bool CanManageQueue => CanSubmit && !IsSteering;
+    public bool IsIdle => _active is null && _run is not { IsCompleted: false } && _queue.Count == 0 && !_configuring && !NeedsAttention;
     public AgentDiagnostic? Diagnostic { get; private set => Set(ref field, value); }
     public void UpdateTitle(string title) => _title = title;
 
@@ -68,7 +69,7 @@ internal sealed partial class AgentThreadController : AgentBindable
         PromptHistory = draft.History;
         if (PromptHistory.Count == 0 && ExtractPromptHistory(entries) is { Count: > 0 } history)
         {
-            // Threads saved before draft persistence already have their prompts in JSONL.
+            // A fork has no saved prompt history yet; take it from the copied transcript.
             PromptHistory = history;
             _project.SeedHistory(ThreadId, history);
         }
@@ -260,6 +261,12 @@ internal sealed partial class AgentThreadController : AgentBindable
         UpdateQueue();
     }
 
+    internal void ResolveQueuedEditors()
+    {
+        foreach (var message in _queue)
+            message.Editor = _project.ResolveEditor(message);
+    }
+
     public async Task SteerAsync(AgentQueuedMessage message)
     {
         if (!CanManageQueue || IsStopping)
@@ -280,8 +287,8 @@ internal sealed partial class AgentThreadController : AgentBindable
         try
         {
             var request = message.CreateRequest(ThreadId, turn.Id);
-            if (await _host.SteerTurnAsync(message.Editor, _project.ProjectPath, request, message.IncludeSceneContext,
-                message.Attachments, message.Mentions, _project.Lifetime))
+            message.Editor = _project.ResolveEditor(message);
+            if (await _host.SteerTurnAsync(message.Editor, _project.ProjectPath, request, _project.Lifetime))
             {
                 _queue.Remove(message);
                 UpdateQueue();
@@ -345,6 +352,7 @@ internal sealed partial class AgentThreadController : AgentBindable
         for (AgentQueuedMessage? next = first; next is not null;)
         {
             var message = next;
+            message.Editor = _project.ResolveEditor(message);
             using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(_project.Lifetime);
             using var liveStatusTick = DispatcherTimer.Run(() =>
             {
@@ -366,8 +374,7 @@ internal sealed partial class AgentThreadController : AgentBindable
                     entry => EnqueueTimeline(turn, entry),
                     ShowPermissionAsync, ShowQuestionAsync);
                 outcome = await _host.RunTurnAsync(message.Editor, _project.ProjectPath, message.Provider,
-                    message.CreateRequest(ThreadId, turn.Id), message.IncludeSceneContext, message.Attachments, message.Mentions,
-                    callbacks, cancellation.Token);
+                    message.CreateRequest(ThreadId, turn.Id), callbacks, cancellation.Token);
             }
             catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
             {
@@ -389,6 +396,7 @@ internal sealed partial class AgentThreadController : AgentBindable
         _active = null;
         _run = null;
         PublishState();
+        _project.ReleaseIfIdle(ThreadId);
     }
 
     private AgentQueuedMessage? CompleteTurn(ActiveTurn turn, AgentTurnSummary? outcome, Exception? failure)
@@ -416,6 +424,7 @@ internal sealed partial class AgentThreadController : AgentBindable
 
         if (!turn.PromptPublished)
         {
+            turn.Message.Editor = _project.ResolveEditor(turn.Message);
             _queue.Insert(0, turn.Message);
             UpdateQueue();
         }

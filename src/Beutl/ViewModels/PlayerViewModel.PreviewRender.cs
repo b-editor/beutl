@@ -197,7 +197,7 @@ public partial class PlayerViewModel
         float onionPrevOpacity = editorConfig.OnionSkinPrevOpacity.Value;
         float onionNextOpacity = editorConfig.OnionSkinNextOpacity.Value;
         EffectComparisonTarget? comparison = ComparisonTarget;
-        EffectComparisonCapture? capture = comparison is null ? null : RefreshComparisonCapture(comparison);
+        EffectComparisonCapture? capture = comparison is null ? null : GetComparisonCapture(comparison);
         IEditingStageProvider? stage = IsPlaybackActive || comparison is not null ? null : _editingStageEffect.Value;
         IReadOnlySet<EngineObject>? disabledEffects = GetEditingStageDisabledEffects(stage);
         RenderThread.Dispatcher.Dispatch(
@@ -271,11 +271,17 @@ public partial class PlayerViewModel
             }
 
             using EffectComparisonFrame? comparisonFrame = renderScene is null ? null : RenderComparisonBefore(renderScene, time);
+            // The clean output is for watching, so it keeps the effects that the editing stage hides.
+            using Ref<Bitmap>? wholeChainClean = disabledEffects is null
+                ? null
+                : RenderWholeChainCleanFrame(drawingRenderer, cacheManager, time, frame);
             using Ref<Bitmap> bitmapRef = GetPreviewFrame(drawingRenderer, cacheManager, time, frame, disabledEffects, stage as FilterEffect,
                 useCache: !useOnionSkin && disabledEffects is null && comparison is null,
                 out GraphEditingFrame? graphEditingFrame, out PreviewRenderDiagnostics diagnostics);
             Bitmap bitmap = bitmapRef.Value;
-            using Ref<Bitmap>? cleanFrame = CopyCleanFrame(drawingRenderer, bitmap);
+            using Ref<Bitmap>? cleanFrame = wholeChainClean is not null ? null
+                : useOnionSkin ? CopyCleanFrame(drawingRenderer, bitmap)
+                : CreatePlaybackCleanFrame(drawingRenderer, bitmapRef);
             if (useOnionSkin)
             {
                 using var canvas = new SKCanvas(bitmap.SKBitmap);
@@ -289,7 +295,7 @@ public partial class PlayerViewModel
             if (comparisonFrame is not null && !IsCurrentComparisonRender(token, comparisonFrame.Target))
                 return;
 
-            UpdateImage(bitmapRef, cleanFrame, time, editingStage: disabledEffects is null ? null : stage,
+            UpdateImage(bitmapRef, wholeChainClean ?? cleanFrame, time, editingStage: disabledEffects is null ? null : stage,
                 graphEditingFrame: graphEditingFrame, comparison: comparisonFrame);
 
             // The tool handles query the live drawables' geometry. Prepare it before another job can query it.
@@ -347,6 +353,18 @@ public partial class PlayerViewModel
             return _cts?.Token == token && ReferenceEquals(target, ComparisonTarget);
     }
 
+    // Drawn before the stage, so the renderer is left on the stage's geometry for the handles.
+    private Ref<Bitmap>? RenderWholeChainCleanFrame(
+        SceneRenderer renderer, FrameCacheManager cacheManager, MediaTime time, int frame)
+    {
+        if (!_cleanPreviewEnabled)
+            return null;
+
+        using Ref<Bitmap> wholeChain = GetPreviewFrame(renderer, cacheManager, time, frame, null, null, useCache: true,
+            out _, out _);
+        return CreatePlaybackCleanFrame(renderer, wholeChain);
+    }
+
     private static Ref<Bitmap> GetPreviewFrame(
         SceneRenderer renderer, FrameCacheManager cacheManager, MediaTime time, int frame,
         IReadOnlySet<EngineObject>? disabledEffects, FilterEffect? stage, bool useCache,
@@ -360,12 +378,17 @@ public partial class PlayerViewModel
         CompositionFrame compositionFrame = EvaluatePreviewFrame(renderer, time, disabledEffects);
         if (useCache && cacheManager.TryGetWithDiagnostics(frame, out var cache, out diagnostics))
         {
-            using (cache)
+            try
             {
                 renderer.UpdateFrame(compositionFrame);
-                // The caller will paint editor overlays into this image.
-                return Ref<Bitmap>.Create(cache.Value.Clone());
             }
+            catch
+            {
+                cache.Dispose();
+                throw;
+            }
+
+            return cache;
         }
 
         diagnostics = renderer.RenderWithDiagnostics(compositionFrame);

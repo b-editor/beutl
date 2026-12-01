@@ -92,6 +92,9 @@ public sealed partial class MainViewModel : BasePageViewModel
         _projectService = new ProjectService(Configuration.ViewConfig, appServices.GetRequiredService<Beutl.Media.FontManager>(),
             appServices.GetRequiredService<INotificationService>(), _editorService);
         _editorService.ProjectFonts = _projectService.GetFonts;
+        _editorService.ActivateLoadedProject = async project => project.Uri is { IsFile: true } uri
+            && await _projectService.EnsureSessionAsync(uri.LocalPath) is { } session
+            && ReferenceEquals(session.Project, project);
         DecoderRegistry decoders = appServices.GetRequiredService<DecoderRegistry>();
         // Each loaded project has its own asset host and palettes, in its workspace.
         _editorService.ProjectAssetsFactory = workspace => new ProjectAssetCoordinator(_projectService, workspace, decoders);
@@ -263,7 +266,7 @@ public sealed partial class MainViewModel : BasePageViewModel
     // The version control of the window's projects.
     internal VersionControlCoordinators VersionControl => _versionControl;
 
-    // The coordinator of the active project, or the one that claims the next project to become active.
+    // beutl-docs' screenshot tool reads this by reflection (tools/screenshots/Scenarios.cs).
     internal VersionControlCoordinator VersionControlCoordinator => _versionControl.Current;
 
     internal RepositoryCloneWorkflow RepositoryClone { get; }

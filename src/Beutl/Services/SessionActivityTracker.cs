@@ -1,10 +1,7 @@
-﻿using Avalonia.Threading;
-using Reactive.Bindings;
+﻿namespace Beutl.Services;
 
-namespace Beutl.Services;
-
-// What keeps a session busy. A kind names the source of a lease, for logs and tests; every kind keeps the session
-// alive the same way.
+// What keeps a session busy. A kind names the source of a lease; the idle unloader counts the leases of every kind
+// but those its own unload causes.
 internal enum SessionActivityKind
 {
     // An output or export reserving the project's files, or an output profile running.
@@ -29,6 +26,8 @@ internal enum SessionActivityKind
     Playback,
     // A media-fingerprint scan of a scene editor, from the moment it is queued until its file is written.
     MediaFingerprints,
+    // Work a tool tab runs for the project: a download, a shell, or a cut or silence analysis.
+    ToolWork,
     // The idle unloader saving and closing the session, which keeps a second unload from starting meanwhile.
     IdleUnload,
 }
@@ -36,21 +35,16 @@ internal enum SessionActivityKind
 // The work running for one session, as leases. Each source of work takes a lease when it starts and disposes it on
 // every path out, so "nothing runs for this session" is decided from the leases alone rather than by polling the
 // view models. The editor workspace of a project (keyed by the editor service and the project file) owns one.
-//
-// Leases can be taken and disposed from any thread. Never take or dispose one while holding another lock that a
-// subscriber of IsBusy could need: IsBusy is published on the UI thread, synchronously when the change happens there.
+// Leases can be taken and disposed from any thread.
 internal sealed class SessionActivityTracker
 {
     private readonly object _sync = new();
     private readonly TimeProvider _timeProvider;
     private readonly Action? _idle;
     private readonly int[] _counts = new int[Enum.GetValues<SessionActivityKind>().Length];
-    private readonly ReactivePropertySlim<bool> _isBusy = new();
-    private TaskCompletionSource? _drained;
     private int _activeLeases;
     private long _lastIdleSince;
     private long _leasesBegun;
-    private int _publishScheduled;
 
     // idle runs, outside the tracker's lock and on the thread that disposed the last lease, each time the last
     // lease ends.
@@ -59,11 +53,7 @@ internal sealed class SessionActivityTracker
         _timeProvider = timeProvider ?? TimeProvider.System;
         _idle = idle;
         _lastIdleSince = _timeProvider.GetTimestamp();
-        IsBusy = _isBusy.ToReadOnlyReactivePropertySlim();
     }
-
-    // Whether any lease is held, published on the UI thread. HasActiveLeases answers at once from any thread.
-    internal IReadOnlyReactiveProperty<bool> IsBusy { get; }
 
     internal bool HasActiveLeases
     {
@@ -78,7 +68,7 @@ internal sealed class SessionActivityTracker
 
     // The timestamp (TimeProvider.GetTimestamp) at which the last lease ended, or the tracker was made if none was
     // ever taken. It moves on each time the session becomes idle, so a finished job re-arms an idle timeout; while a
-    // lease is held it still reads the previous moment, so a reader checks HasActiveLeases or IsBusy first.
+    // lease is held it still reads the previous moment, so a reader checks HasActiveLeases first.
     internal long LastIdleSince
     {
         get
@@ -89,8 +79,6 @@ internal sealed class SessionActivityTracker
             }
         }
     }
-
-    internal TimeProvider TimeProvider => _timeProvider;
 
     // How many leases have been taken since the tracker was made. It changes whenever work starts for the session, so
     // a reader that kept it can tell whether anything has run since, even work that has already ended.
@@ -105,7 +93,7 @@ internal sealed class SessionActivityTracker
         }
     }
 
-    // The leases of kind held now.
+    // The leases of kind held now, for tests.
     internal int CountOf(SessionActivityKind kind)
     {
         lock (_sync)
@@ -140,7 +128,6 @@ internal sealed class SessionActivityTracker
             _leasesBegun++;
         }
 
-        Publish();
         return new Lease(this, kind);
     }
 
@@ -154,40 +141,8 @@ internal sealed class SessionActivityTracker
         return hold;
     }
 
-    // Completes once no lease is held, at once if none is. A lease taken after it completed is not waited for, so a
-    // caller that must stay idle afterwards takes its own lease first and waits for the others to end.
-    internal Task WaitForIdleAsync(CancellationToken cancellationToken = default)
-        => WaitForIdleAsync(ignoredLeases: 0, cancellationToken);
-
-    // Completes once at most ignoredLeases leases are held, which lets a caller holding its own lease wait for the
-    // others.
-    internal Task WaitForIdleAsync(int ignoredLeases, CancellationToken cancellationToken = default)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegative(ignoredLeases);
-        return WaitAsync();
-
-        async Task WaitAsync()
-        {
-            while (true)
-            {
-                Task drained;
-                lock (_sync)
-                {
-                    if (_activeLeases <= ignoredLeases)
-                        return;
-
-                    // Completed whenever the count goes down, so each waiter re-checks its own threshold.
-                    drained = (_drained ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
-                }
-
-                await drained.WaitAsync(cancellationToken).ConfigureAwait(false);
-            }
-        }
-    }
-
     private void End(SessionActivityKind kind)
     {
-        TaskCompletionSource? drained;
         bool idle;
         lock (_sync)
         {
@@ -195,35 +150,11 @@ internal sealed class SessionActivityTracker
             idle = --_activeLeases == 0;
             if (idle)
                 _lastIdleSince = _timeProvider.GetTimestamp();
-            drained = _drained;
-            _drained = null;
         }
 
-        drained?.TrySetResult();
-        Publish();
         if (idle)
             _idle?.Invoke();
     }
-
-    private void Publish()
-    {
-        if (Dispatcher.UIThread.CheckAccess())
-        {
-            UpdateIsBusy();
-        }
-        else if (Interlocked.Exchange(ref _publishScheduled, 1) == 0)
-        {
-            // The posted update reads the count when it runs, so changes arriving out of order still settle on the
-            // current state.
-            Dispatcher.UIThread.Post(() =>
-            {
-                Volatile.Write(ref _publishScheduled, 0);
-                UpdateIsBusy();
-            });
-        }
-    }
-
-    private void UpdateIsBusy() => _isBusy.Value = HasActiveLeases;
 
     private sealed class Lease(SessionActivityTracker owner, SessionActivityKind kind) : IDisposable
     {

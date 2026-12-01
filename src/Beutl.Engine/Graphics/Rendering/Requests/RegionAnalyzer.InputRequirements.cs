@@ -292,12 +292,12 @@ internal sealed partial class RegionAnalyzer
         var stream = new EffectItemStream(
             ResolveStreamBounds(reference, payload),
             reference.EffectiveScale.IsUnbounded ? 1 : reference.EffectiveScale.Value);
-        if (!EffectItemSamplingSupport.TryResolveRequiredInput(
+        if (!EffectItemSamplingSupport.TryResolveSampledInput(
                 payload.BoundsItems,
                 payload.StreamInputCount,
                 requestedOutput,
-                stream,
-                out Rect requested))
+                out Rect requested,
+                stream))
         {
             return FullInputs(reference);
         }

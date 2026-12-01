@@ -107,9 +107,9 @@ internal sealed class ProjectDiskDeletion(ProjectService projectService, EditorS
                 // editor holds any more can still be read. Reserving the workspaces refuses while an
                 // export, a save or a version-control operation runs, and holds new ones off meanwhile:
                 // the workspace of the project's own file, which its export keeps even once another
-                // project is active, and the active one, through which the editor opens files.
-                // A workspace that overlaps the project's own shares its reservations, so reserving it as well
-                // would only find the first reservation and refuse.
+                // project is active, and the editor's own one while no project is active. Another active
+                // project's work goes on, and only the editor's file opens, which could open a file being
+                // deleted, wait. A workspace that overlaps the project's own shares its reservations already.
                 EditorWorkspace ownWorkspace = editorService.WorkspaceForFile(projectFile);
                 EditorWorkspace activeWorkspace = editorService.ActiveWorkspace.Value;
                 using IDisposable? projectWorkspace = ownWorkspace.TryBeginWorktreeMutation();
@@ -117,7 +117,9 @@ internal sealed class ProjectDiskDeletion(ProjectService projectService, EditorS
                     ? null
                     : ownWorkspace.SharesReservationsWith(activeWorkspace)
                         ? projectWorkspace
-                        : activeWorkspace.TryBeginWorktreeMutation();
+                        : ReferenceEquals(activeWorkspace, editorService.ShellWorkspace)
+                            ? activeWorkspace.TryBeginWorktreeMutation()
+                            : activeWorkspace.TryHoldEditorFileOpens();
                 if (workspace is null || projectWorkspace is null)
                 {
                     Notifications.ShowError(
@@ -208,8 +210,8 @@ internal sealed class ProjectDiskDeletion(ProjectService projectService, EditorS
         File.Delete(target.ProjectFile);
         if (!target.IsFolder)
         {
-            ProjectThumbnailService.Delete(target.ProjectFile);
-            ProjectViewState.Delete(target.ProjectFile);
+            DeleteSidecar(ProjectThumbnailService.GetPath(target.ProjectFile));
+            DeleteSidecar(ProjectViewState.GetPath(target.ProjectFile));
             return;
         }
 
@@ -221,6 +223,20 @@ internal sealed class ProjectDiskDeletion(ProjectService projectService, EditorS
         }
 
         Directory.Delete(target.Path, recursive: true);
+    }
+
+    // A project deleted on its own leaves its folder behind, and a later project of the same name must not inherit
+    // its picture or open on its scene.
+    private static void DeleteSidecar(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            s_logger.LogDebug(ex, "Failed to delete {Path}.", path);
+        }
     }
 
     // Folders a project folder must not contain, since deleting it would take them along.

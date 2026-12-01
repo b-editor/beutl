@@ -172,6 +172,9 @@ because the new name conflicts with an existing folder.</value>
   <data name="RestoreFailedDeserializationError" xml:space="preserve">
     <value>Could not restore because an exception occurred during deserialization.</value>
   </data>
+  <data name="EffectDoesNothingInside" xml:space="preserve">
+    <value>This effect does nothing inside {0}. Place it outside {0} to use it.</value>
+  </data>
   <data name="UpgradeRequired" xml:space="preserve">
     <value>Must upgrade for continued use</value>
   </data>
@@ -238,6 +241,12 @@ You can keep editing when this finishes.</value>
   </data>
   <data name="FileSaveException" xml:space="preserve">
     <value>An exception occurred while saving the file.</value>
+  </data>
+  <data name="CloseWithoutSaving_Title" xml:space="preserve">
+    <value>Close without saving</value>
+  </data>
+  <data name="CloseWithoutSaving_Content" xml:space="preserve">
+    <value>The project could not be saved. Close it without saving? Changes that were not saved will be lost.</value>
   </data>
   <data name="FilesAutoSaved" xml:space="preserve">
     <value>Files are saved automatically.</value>

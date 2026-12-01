@@ -1,4 +1,5 @@
-﻿using Beutl.Agents;
+﻿using System.Text.Json;
+using Beutl.Agents;
 
 namespace Beutl.Agents.Tests;
 
@@ -43,10 +44,9 @@ public sealed class AgentThreadStoreTests
             var search = await reopened.SearchThreadsAsync(project, "  needle ", false);
             Assert.Multiple(() =>
             {
-                Assert.That(search.Select(hit => hit.Thread.Id), Is.EqualTo(new[] { opening.Id, titleOnly.Id }));
+                Assert.That(search.Select(hit => hit.Thread.Id), Is.EqualTo(new[] { opening.Id }));
                 Assert.That(search[0].MatchSnippet, Does.StartWith("…").And.Contain("NEEDLE is in the second scene").And.EndWith("…"));
                 Assert.That(search[0].MatchSnippet, Has.Length.LessThanOrEqualTo(130));
-                Assert.That(search[1].MatchSnippet, Is.Null);
             });
             Assert.That((await reopened.SearchThreadsAsync(project, "needle", true)).Select(hit => hit.Thread.Id),
                 Does.Contain(archived.Id));
@@ -103,6 +103,75 @@ public sealed class AgentThreadStoreTests
                 Assert.That(((AgentTurnHistoryRecorded)timeline[6]).Changes, Is.Null);
                 Assert.That(((AgentTurnCompleted)timeline[7]).DurationMs, Is.Null);
             });
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Test]
+    public async Task SkipsTranscriptLinesItCannotReadAndKeepsTheRest()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-unreadable-");
+        try
+        {
+            string project = Path.Combine(directory.FullName, "project.beutl");
+            var store = new AgentThreadStore(directory.FullName);
+            var thread = await store.CreateAsync(project, "claude", "Opening", AgentPermissionMode.Auto);
+            Guid turn = Guid.NewGuid();
+            var now = DateTimeOffset.UtcNow;
+            var prompt = new AgentUserMessage(thread.Id, turn, now, "Review the opening");
+            var completed = new AgentTurnCompleted(thread.Id, turn, now, 1200);
+            await store.AppendAsync(project, prompt);
+            string[] unreadable =
+            [
+                JsonSerializer.Serialize(new { type = "futureEvent", threadId = thread.Id, turnId = turn, timestamp = now }),
+                JsonSerializer.Serialize(new
+                {
+                    type = "toolCallCompleted", threadId = thread.Id, turnId = turn, timestamp = now, toolCallId = "task", status = "killed"
+                }),
+                JsonSerializer.Serialize(new { type = "turnCompleted", threadId = thread.Id, turnId = turn, timestamp = now, durationMs = 3420.5 }),
+                "{not json",
+                "null",
+            ];
+            string path = Path.Combine(store.ProjectDirectory(project), $"{thread.Id:N}.jsonl");
+            await File.AppendAllTextAsync(path, string.Join('\n', unreadable) + "\n");
+            await store.AppendAsync(project, completed);
+
+            var timeline = await new AgentThreadStore(directory.FullName).ReadTimelineAsync(project, thread.Id);
+            Assert.That(timeline, Is.EqualTo(new AgentTimelineEvent[] { prompt, completed }));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Test]
+    public async Task AppendsStreamedEventsWithoutReadingTheIndex()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-deltas-");
+        try
+        {
+            string project = Path.Combine(directory.FullName, "project.beutl");
+            var store = new AgentThreadStore(directory.FullName);
+            var thread = await store.CreateAsync(project, "codex", "Opening", AgentPermissionMode.Auto);
+            Guid turn = Guid.NewGuid();
+            var now = DateTimeOffset.UtcNow;
+            await store.AppendAsync(project, new AgentUserMessage(thread.Id, turn, now, "Review the opening"));
+
+            // An index that cannot be read shows that these appends never read it.
+            await File.WriteAllTextAsync(Path.Combine(store.ProjectDirectory(project), "index.json"), "{");
+            var delta = new AgentAssistantTextDelta(thread.Id, turn, now, "Looking at the title", "message");
+            var thought = new AgentReasoningDelta(thread.Id, turn, now, "Checking the safe area");
+            var tool = new AgentToolCallUpdated(thread.Id, turn, now, "render", AgentToolStatus.Running, "Rendering");
+            await store.AppendAsync(project, delta);
+            await store.AppendAsync(project, thought);
+            await store.AppendAsync(project, tool);
+
+            var timeline = await store.ReadTimelineAsync(project, thread.Id);
+            Assert.That(timeline.Skip(1), Is.EqualTo(new AgentTimelineEvent[] { delta, thought, tool }));
         }
         finally
         {
@@ -242,10 +311,6 @@ public sealed class AgentThreadStoreTests
                 await store.AppendAsync(project, entry);
             await store.AppendAsync(project, new AgentUserQuestionRequested(thread.Id, turn, now, new("rich", thread.Id, turn, [rich])));
             await store.AppendAsync(project, new AgentUserQuestionResolved(thread.Id, turn, now, "rich", true));
-            string log = directory.GetFiles("*.jsonl", SearchOption.AllDirectories).Single().FullName;
-            await File.AppendAllTextAsync(log, $$$"""
-                {"type":"userQuestionRequested","threadId":"{{{thread.Id}}}","turnId":"{{{turn}}}","timestamp":"{{{now:O}}}","request":{"requestId":"legacy","threadId":"{{{thread.Id}}}","turnId":"{{{turn}}}","questions":[{"id":"legacy","text":"Which?","options":["A","B"]}]}}
-                """ + "\n");
 
             var timeline = await new AgentThreadStore(directory.FullName).ReadTimelineAsync(project, thread.Id);
             Assert.That(timeline.Take(events.Length), Is.EqualTo(events));
@@ -254,8 +319,6 @@ public sealed class AgentThreadStoreTests
             Assert.That(questions[0].Options, Is.EqualTo(rich.Options));
             Assert.That(questions[0].Header, Is.EqualTo(rich.Header));
             Assert.That(questions[0].MultiSelect, Is.True);
-            Assert.That(questions[1].Options, Is.EqualTo(new AgentQuestionOption[] { new("A"), new("B") }));
-            Assert.That(questions[1].IsOther, Is.True);
         }
         finally
         {

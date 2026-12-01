@@ -1,4 +1,5 @@
 ﻿using System.Net;
+using System.Reflection;
 using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
 using Avalonia.Interactivity;
@@ -437,6 +438,41 @@ public sealed class AppUpdateControllerTests
         finally
         {
             release.TrySetResult();
+            dialog.Hide();
+            window.Close();
+        }
+    }
+
+    // The dialog reopened from the title bar after "Update on quit" only returns to the editor when it closes (#4934).
+    [AvaloniaTest]
+    public async Task ClosingTheDialogKeepsAnUpdateScheduledForQuitting()
+    {
+        var vm = ViewModel(Update(), new Handler(HttpStatusCode.OK));
+        vm.Start();
+        await vm.UpdateTask!.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.That(vm.Phase.Value, Is.EqualTo(AppUpdatePhase.Ready));
+        // Scheduling needs the window's shell and the platform's installer, which the headless host has neither of.
+        typeof(UpdateDialogViewModel).GetField("_installOnQuit", BindingFlags.NonPublic | BindingFlags.Instance)!
+            .SetValue(vm, true);
+        var dialog = new UpdateDialog { DataContext = vm };
+        var window = new Window { Width = 800, Height = 500 };
+        window.Show();
+        Task closed = dialog.ShowAsync(window);
+        try
+        {
+            HeadlessTestHelpers.Render();
+            Button close = dialog.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "CloseButton");
+            close.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await closed.WaitAsync(TimeSpan.FromSeconds(5));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(vm.CancellationToken.IsCancellationRequested, Is.False);
+                Assert.That(vm.Phase.Value, Is.EqualTo(AppUpdatePhase.Ready));
+            });
+        }
+        finally
+        {
             dialog.Hide();
             window.Close();
         }

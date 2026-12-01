@@ -55,7 +55,7 @@ public sealed class PuppetEditingTests
         var overlay = new TransformHandlesOverlay();
         var viewport = PlayerViewportTransform.Create(new Avalonia.Size(200, 200), new Beutl.Media.PixelSize(200, 200))!;
         overlay.Update(new RectShape(), null, new Beutl.Graphics.Rect(0, 0, 200, 200), Beutl.Graphics.Matrix.Identity, default, viewport);
-        overlay.UpdateEditingHandles(puppet, MediaTime.Zero);
+        overlay.UpdateEditingHandles(puppet, MediaTime.Zero, Beutl.Graphics.Matrix.Identity);
         overlay.SetSelectedPuppetPin(first.Id.Value.ToString());
 
         Assert.That(overlay.HitTestEditingHandle(new AvaPoint(106, 100))?.Handle.Id, Is.EqualTo(first.Id.Value.ToString()));
@@ -139,8 +139,8 @@ public sealed class PuppetEditingTests
                 .Single(button => AutomationProperties.GetName(button) == GraphicsStrings.Puppet_RemovePin);
             var effectRow = listControl.FindAncestorOfType<FilterEffectListItemEditor>()!;
             var effectHeader = (Grid)effectRow.FindControl<Button>("selectEffectButton")!.Parent!;
-            var visibility = effectHeader.Children.OfType<ToggleButton>().Single(button => Grid.GetColumn(button) == 2);
-            var deleteEffect = effectHeader.Children.OfType<Button>().Single(button => Grid.GetColumn(button) == 3);
+            var visibility = effectHeader.Children.OfType<ToggleButton>().Single(button => Grid.GetColumn(button) == 3);
+            var deleteEffect = effectHeader.Children.OfType<Button>().Single(button => Grid.GetColumn(button) == 4);
             AvaPoint addCenter = HeadlessTestHelpers.Center(add, window);
             AvaPoint removeCenter = HeadlessTestHelpers.Center(remove, window);
             AvaPoint rightEdge = remove.TranslatePoint(new AvaPoint(remove.Bounds.Width, 0), listControl)!.Value;

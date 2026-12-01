@@ -305,7 +305,7 @@ internal sealed partial class AgentTabViewModel
             : null;
 
     // Whether a target of a propertyEditor card names an object in this tab's scene now, without building its editors.
-    internal bool CanResolveLiveTarget(AgentUiPropertyTarget target) => FindLiveTarget(target) is not null;
+    internal bool CanResolveLiveTarget(AgentUiPropertyTarget target) => FindLiveObject(target) is not null;
 
     // The frame rate a form's duration fields read timecodes at: the scene's, or 30 without one.
     internal Rational SurfaceFrameRate => _editor.GetService<Scene>().GetFrameRate();
@@ -313,15 +313,12 @@ internal sealed partial class AgentTabViewModel
     // Binds one target of a propertyEditor card to the live object in this tab's scene, or null when it cannot be edited
     // here now. The caller disposes the result.
     internal AgentLivePropertyEditor? CreateLivePropertyEditor(AgentUiPropertyTarget target)
-        => FindLiveTarget(target) is { } live ? AgentLivePropertyEditor.TryCreate(_editor, live, target.PropertyName) : null;
-
-    private AgentLiveObject? FindLiveTarget(AgentUiPropertyTarget target)
-        => FindLiveObject(target.ObjectId, target.ElementId, target.SceneId);
+        => FindLiveObject(target) is { } live ? AgentLivePropertyEditor.TryCreate(_editor, live, target.PropertyName) : null;
 
     // Binds the target of an easing card to that keyframe of the live property in this tab's scene, or to pinned, the
     // keyframe the card already edits, or null when it cannot be edited here now. The caller disposes the result.
     internal AgentLiveKeyFrameEasing? CreateLiveKeyFrameEasing(AgentUiEasingTarget target, KeyFrame? pinned)
-        => FindLiveObject(target.ObjectId, target.ElementId, target.SceneId) is { } live
+        => FindLiveObject(target) is { } live
             ? AgentLiveKeyFrameEasing.TryCreate(_editor, live, target, pinned)
             : null;
 
@@ -347,12 +344,12 @@ internal sealed partial class AgentTabViewModel
         return false;
     }
 
-    private AgentLiveObject? FindLiveObject(string objectId, string? elementId, string? sceneId)
+    private AgentLiveObject? FindLiveObject(IAgentUiObjectTarget target)
     {
         if (_disposed
-            || !Guid.TryParse(objectId, out Guid id)
-            || !TryParseOptionalId(elementId, out Guid? element)
-            || !TryParseOptionalId(sceneId, out Guid? scene))
+            || !Guid.TryParse(target.ObjectId, out Guid id)
+            || !TryParseOptionalId(target.ElementId, out Guid? element)
+            || !TryParseOptionalId(target.SceneId, out Guid? scene))
         {
             return null;
         }
@@ -371,6 +368,7 @@ internal sealed partial class AgentTabViewModel
 
     private void AttachController(AgentThreadController? controller)
     {
+        var previous = _controller;
         if (_controller is not null)
         {
             _controller.PropertyChanged -= OnControllerChanged;
@@ -382,6 +380,10 @@ internal sealed partial class AgentTabViewModel
         UpdateThreadViewer();
         _timeline.Clear();
         _workSections.Clear();
+        if (controller is not null && !_disposed)
+            _sessions.ShowController(controller.ThreadId);
+        if (previous is not null)
+            _sessions.HideController(previous.ThreadId);
         if (_disposed)
             return;
         if (controller is not null)

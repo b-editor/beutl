@@ -460,7 +460,7 @@ public class ProjectListTests
     [AvaloniaTest]
     public async Task The_title_bar_toggle_opens_and_closes_the_pane_and_keeps_its_state_in_the_settings()
     {
-        await CreateClosedProjectAsync("collapse");
+        await TestShell.OpenNewSceneEditorAsync("collapse");
         ViewConfig.IsProjectListExpanded.Value = true;
         var view = new MainView { DataContext = TestShell.MainViewModel };
         var window = new Window { Width = 1200, Height = 700 };
@@ -471,14 +471,14 @@ public class ProjectListTests
             HeadlessTestHelpers.Render();
             ProjectListView pane = view.GetVisualDescendants().OfType<ProjectListView>().Single();
             Button toggle = view.FindControl<Button>("ProjectListToggle")!;
-            EditorHostFallback fallback = view.GetVisualDescendants().OfType<EditorHostFallback>().Single();
+            Control editor = view.FindControl<Control>("EditorHost")!;
             Assert.Multiple(() =>
             {
                 Assert.That(pane.FindControl<Control>("pane")!.IsEffectivelyVisible, Is.True);
                 Assert.That(pane.FindControl<Control>("pane")!.IsSet(Layoutable.WidthProperty), Is.False,
                     "The pane opens with the window at once.");
                 Assert.That(pane.Bounds.Width, Is.EqualTo(257), "256 for the list and 1 for its divider.");
-                Assert.That(fallback.TranslatePoint(default, view)!.Value.X, Is.EqualTo(257));
+                Assert.That(editor.TranslatePoint(default, view)!.Value.X, Is.EqualTo(257));
                 Assert.That(pane.FindControl<ListBox>("projectList")!.ItemCount, Is.EqualTo(1));
                 Assert.That(ToolTip.GetTip(toggle), Is.EqualTo(Strings.ProjectList_Collapse));
                 Assert.That(AutomationProperties.GetName(toggle), Is.EqualTo(Strings.ProjectList_Collapse));
@@ -491,8 +491,8 @@ public class ProjectListTests
                 Assert.That(ViewConfig.IsProjectListExpanded.Value, Is.False, "The state is kept in the settings.");
                 Assert.That(pane.FindControl<Control>("pane")!.IsVisible, Is.False, "Closed, the pane shows nothing.");
                 Assert.That(pane.Bounds.Width, Is.Zero);
-                Assert.That(fallback.TranslatePoint(default, view)!.Value.X, Is.Zero, "The editor area takes the whole width.");
-                Assert.That(fallback.Bounds.Width, Is.EqualTo(1200));
+                Assert.That(editor.TranslatePoint(default, view)!.Value.X, Is.Zero, "The editor area takes the whole width.");
+                Assert.That(editor.Bounds.Width, Is.EqualTo(1200));
                 Assert.That(ToolTip.GetTip(toggle), Is.EqualTo(Strings.ProjectList_Expand));
                 Assert.That(AutomationProperties.GetName(toggle), Is.EqualTo(Strings.ProjectList_Expand));
             });
@@ -503,7 +503,7 @@ public class ProjectListTests
             {
                 Assert.That(ViewConfig.IsProjectListExpanded.Value, Is.True);
                 Assert.That(pane.Bounds.Width, Is.EqualTo(257));
-                Assert.That(fallback.TranslatePoint(default, view)!.Value.X, Is.EqualTo(257));
+                Assert.That(editor.TranslatePoint(default, view)!.Value.X, Is.EqualTo(257));
             });
         }
         finally
@@ -520,7 +520,7 @@ public class ProjectListTests
     [AvaloniaTest]
     public async Task The_pane_slides_open_and_closed_and_a_toggle_part_way_turns_it_back()
     {
-        await CreateClosedProjectAsync("slide");
+        await TestShell.OpenNewSceneEditorAsync("slide");
         ViewConfig.IsProjectListExpanded.Value = false;
         var view = new MainView { DataContext = TestShell.MainViewModel };
         var window = new Window { Width = 1200, Height = 700 };
@@ -532,12 +532,12 @@ public class ProjectListTests
             ProjectListView list = view.GetVisualDescendants().OfType<ProjectListView>().Single();
             Border pane = list.FindControl<Border>("pane")!;
             Control content = list.FindControl<Control>("paneContent")!;
-            EditorHostFallback fallback = view.GetVisualDescendants().OfType<EditorHostFallback>().Single();
+            Control editor = view.FindControl<Control>("EditorHost")!;
             Button toggle = view.FindControl<Button>("ProjectListToggle")!;
-            // Long enough to look at it part-way.
-            list.ExpandDuration = TimeSpan.FromSeconds(2);
+            // Long enough to look at it part-way, even though the editor beside it takes a while to lay out.
+            list.ExpandDuration = TimeSpan.FromSeconds(20);
 
-            HeadlessTestHelpers.Click(toggle);
+            HeadlessTestHelpers.Click(toggle, ticks: 0);
             await HeadlessTestHelpers.WaitUntilAsync(() =>
             {
                 HeadlessTestHelpers.Render();
@@ -550,7 +550,7 @@ public class ProjectListTests
                 Assert.That(content.Bounds.Width, Is.EqualTo(256), "The list does not reflow while the pane opens.");
                 Assert.That(content.TranslatePoint(new Point(content.Bounds.Width, 0), list)!.Value.X,
                     Is.EqualTo(opening - 1).Within(1), "The list slides in with the pane's edge.");
-                Assert.That(fallback.TranslatePoint(default, view)!.Value.X, Is.EqualTo(opening).Within(1), "The editor follows the pane.");
+                Assert.That(editor.TranslatePoint(default, view)!.Value.X, Is.EqualTo(opening).Within(1), "The editor follows the pane.");
             });
 
             // Closed part-way, it turns back from where it is rather than jumping open first.
@@ -581,7 +581,7 @@ public class ProjectListTests
                 Assert.That(pane.IsVisible, Is.True);
                 Assert.That(pane.IsHitTestVisible, Is.True);
                 Assert.That(list.Bounds.Width, Is.EqualTo(257));
-                Assert.That(fallback.TranslatePoint(default, view)!.Value.X, Is.EqualTo(257));
+                Assert.That(editor.TranslatePoint(default, view)!.Value.X, Is.EqualTo(257));
             });
 
             // Closed and opened again at once, then closed, it ends closed and hidden.
@@ -594,8 +594,8 @@ public class ProjectListTests
                 Assert.That(ViewConfig.IsProjectListExpanded.Value, Is.False);
                 Assert.That(pane.IsVisible, Is.False);
                 Assert.That(list.Bounds.Width, Is.Zero);
-                Assert.That(fallback.TranslatePoint(default, view)!.Value.X, Is.Zero);
-                Assert.That(fallback.Bounds.Width, Is.EqualTo(1200));
+                Assert.That(editor.TranslatePoint(default, view)!.Value.X, Is.Zero);
+                Assert.That(editor.Bounds.Width, Is.EqualTo(1200));
             });
         }
         finally
@@ -645,6 +645,428 @@ public class ProjectListTests
             window.Close();
             HeadlessTestHelpers.Settle();
         }
+    }
+
+    // The start screen lists the projects itself, so beside it there is no pane and no toggle, however the pane was
+    // left; the choice is kept and comes back with the first project.
+    [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task The_start_screen_shows_no_pane_and_no_toggle_and_keeps_the_choice(bool macOS)
+    {
+        string file = await CreateClosedProjectAsync("start-screen");
+        ViewConfig.IsProjectListExpanded.Value = true;
+        MainView.UseMacOSTitleBarForTesting = macOS;
+        var view = new MainView { DataContext = TestShell.MainViewModel };
+        var window = new Window { Width = 1200, Height = 700 };
+        try
+        {
+            window.Show();
+            window.Content = view;
+            HeadlessTestHelpers.Render();
+            ProjectListView list = view.GetVisualDescendants().OfType<ProjectListView>().Single();
+            Border pane = list.FindControl<Border>("pane")!;
+            Control titlebar = view.FindControl<Control>("Titlebar")!;
+            Button toggle = view.FindControl<Button>("ProjectListToggle")!;
+            TitleBreadcrumbBar breadcrumb = view.FindControl<TitleBreadcrumbBar>("TitleBreadcrumbBar")!;
+            EditorHostFallback fallback = view.GetVisualDescendants().OfType<EditorHostFallback>().Single();
+            Assert.Multiple(() =>
+            {
+                Assert.That(List.ShowsStartScreen.Value, Is.True);
+                Assert.That(pane.IsVisible, Is.False, "No pane beside the start screen.");
+                Assert.That(list.Bounds.Width, Is.Zero);
+                Assert.That(fallback.TranslatePoint(default, view)!.Value.X, Is.Zero);
+                Assert.That(fallback.Bounds.Width, Is.EqualTo(1200));
+                Assert.That(toggle.IsVisible, Is.False, "Nothing to toggle beside the start screen.");
+                Assert.That(ViewConfig.IsProjectListExpanded.Value, Is.True, "The choice is kept.");
+                if (macOS)
+                {
+                    Assert.That(breadcrumb.TranslatePoint(default, titlebar)!.Value.X, Is.GreaterThanOrEqualTo(80),
+                        "With the toggle gone, what comes first still keeps clear of the traffic lights.");
+                }
+            });
+
+            await SelectAsync(file);
+            await SettlePaneAsync(list);
+            Assert.Multiple(() =>
+            {
+                Assert.That(List.ShowsStartScreen.Value, Is.False);
+                Assert.That(pane.IsVisible, Is.True, "The pane comes back as it was left.");
+                Assert.That(list.Bounds.Width, Is.EqualTo(257));
+                Assert.That(toggle.IsVisible, Is.True);
+                Assert.That(toggle.TranslatePoint(default, titlebar)!.Value.X, Is.EqualTo(macOS ? 80 : 40),
+                    macOS ? "The toggle keeps clear of the traffic lights." : "The toggle follows the window icon.");
+                Assert.That(ViewConfig.IsProjectListExpanded.Value, Is.True);
+            });
+
+            // Closed with the project, the pane steps aside again and the choice stays.
+            Assert.That(await TestShell.Project.TryCloseProjectAsync(
+                Registry.Find(file)!.Project, ProjectService.ProjectCloseIntent.SaveChanges), Is.True);
+            await SettlePaneAsync(list);
+            Assert.Multiple(() =>
+            {
+                Assert.That(List.ShowsStartScreen.Value, Is.True);
+                Assert.That(pane.IsVisible, Is.False);
+                Assert.That(toggle.IsVisible, Is.False);
+                Assert.That(ViewConfig.IsProjectListExpanded.Value, Is.True);
+            });
+
+            // Closed while a project is open, it stays closed when the project opens again from the start screen.
+            await SelectAsync(file);
+            await SettlePaneAsync(list);
+            HeadlessTestHelpers.Click(toggle);
+            await SettlePaneAsync(list);
+            Assert.That(await TestShell.Project.TryCloseProjectAsync(
+                Registry.Find(file)!.Project, ProjectService.ProjectCloseIntent.SaveChanges), Is.True);
+            await TestShell.Project.OpenProject(file);
+            HeadlessTestHelpers.Settle();
+            await SettlePaneAsync(list);
+            Assert.Multiple(() =>
+            {
+                Assert.That(ViewConfig.IsProjectListExpanded.Value, Is.False);
+                Assert.That(pane.IsVisible, Is.False);
+                Assert.That(toggle.IsVisible, Is.True);
+            });
+        }
+        finally
+        {
+            MainView.UseMacOSTitleBarForTesting = null;
+            view.DataContext = null;
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    // Opens the project at file from outside the list, as the start screen, the File menu or the command line do.
+    private static async Task OpenElsewhereAsync(string file)
+    {
+        await TestShell.Project.OpenProject(file);
+        HeadlessTestHelpers.Settle();
+        Assert.That(Registry.ActiveSession.Value?.IsAt(file), Is.True);
+    }
+
+    // Each project remembers whether the pane was open with it, in its view state beside the project file rather than
+    // in the project file, and opened from anywhere but the list it comes back that way. Opened from the list, the
+    // pane is open by definition and stays so.
+    [AvaloniaTest]
+    public async Task Each_project_opens_with_the_pane_as_it_left_it_unless_opened_from_the_list()
+    {
+        string closedOne = await CreateClosedProjectAsync("pane-closed");
+        string openOne = await CreateClosedProjectAsync("pane-open");
+        string fresh = await CreateClosedProjectAsync("pane-fresh");
+        string closedOneFormat = await File.ReadAllTextAsync(closedOne);
+        // As projects kept before they remembered the pane, or never shown: no record yet. (Creating them showed them.)
+        foreach (string file in new[] { closedOne, openOne, fresh })
+            File.Delete(ProjectViewState.GetPath(file));
+
+        ViewConfig.IsProjectListExpanded.Value = true;
+        await OpenElsewhereAsync(closedOne);
+        Assert.That(List.IsExpanded.Value, Is.True, "With no record, a project opens with the pane as last used.");
+        List.IsExpanded.Value = false;
+        await OpenElsewhereAsync(openOne);
+        Assert.That(List.IsExpanded.Value, Is.False, "With no record, a project opens with the pane as last used.");
+        List.IsExpanded.Value = true;
+
+        await OpenElsewhereAsync(closedOne);
+        Assert.Multiple(() =>
+        {
+            Assert.That(List.IsExpanded.Value, Is.False);
+            Assert.That(List.ShowsPane.Value, Is.False);
+            Assert.That(ViewConfig.IsProjectListExpanded.Value, Is.False, "The setting keeps the state last used.");
+        });
+        await OpenElsewhereAsync(openOne);
+        Assert.That(List.ShowsPane.Value, Is.True);
+
+        // A project never toggled records the state it leaves the pane in.
+        await OpenElsewhereAsync(fresh);
+        Assert.That(ProjectViewState.FindProjectListExpanded(fresh), Is.Null);
+        await OpenElsewhereAsync(closedOne);
+        Assert.That(ProjectViewState.FindProjectListExpanded(fresh), Is.True);
+
+        // Unloaded in the background, as an idle project is, and read again from its file: still closed. The
+        // record is on disk, so it also outlasts the app.
+        await OpenElsewhereAsync(openOne);
+        Assert.That(await TestShell.Project.TryCloseProjectAsync(
+            Registry.Find(closedOne)!.Project, ProjectService.ProjectCloseIntent.SaveChanges), Is.True);
+        Assert.That(Registry.Find(closedOne), Is.Null);
+        Assert.That(ProjectViewState.FindProjectListExpanded(closedOne), Is.False);
+        await OpenElsewhereAsync(closedOne);
+        Assert.That(List.ShowsPane.Value, Is.False);
+
+        // Selected in the list, the project shows with the pane open, and remembers that.
+        await OpenElsewhereAsync(openOne);
+        await SelectAsync(closedOne);
+        Assert.Multiple(() =>
+        {
+            Assert.That(List.IsExpanded.Value, Is.True);
+            Assert.That(List.ShowsPane.Value, Is.True);
+            Assert.That(ProjectViewState.FindProjectListExpanded(closedOne), Is.True);
+        });
+
+        // The scene the project shows is kept beside the pane's state, not instead of it.
+        await TestShell.Project.CloseProjectAsync();
+        HeadlessTestHelpers.Settle();
+        string state = await File.ReadAllTextAsync(ProjectViewState.GetPath(closedOne));
+        string project = await File.ReadAllTextAsync(closedOne);
+        Assert.Multiple(() =>
+        {
+            Assert.That(state, Does.Contain("selected-scene"));
+            Assert.That(ProjectViewState.FindProjectListExpanded(closedOne), Is.True);
+            Assert.That(project, Is.EqualTo(closedOneFormat), "The project file is left as it was.");
+        });
+
+        // From the start screen, the pane does not come in as last used on the way to the project's own state.
+        ProjectViewState.SaveProjectListExpanded(closedOne, false);
+        List.IsExpanded.Value = true;
+        var seen = new List<bool>();
+        using (List.ShowsPane.Subscribe(seen.Add))
+            await OpenElsewhereAsync(closedOne);
+        Assert.That(seen, Is.EqualTo(new[] { false }));
+    }
+
+    // Narrower than AutoHideWidth, the window hides the pane and keeps the choice; wider again, the pane comes back.
+    [AvaloniaTest]
+    public async Task A_narrow_window_hides_the_pane_and_keeps_the_choice()
+    {
+        await TestShell.OpenNewSceneEditorAsync("narrow");
+        string file = Registry.ActiveSession.Value!.FilePath!;
+        ViewConfig.IsProjectListExpanded.Value = true;
+        var view = new MainView { DataContext = TestShell.MainViewModel };
+        var window = new Window { Width = 1200, Height = 700 };
+        try
+        {
+            window.Show();
+            window.Content = view;
+            HeadlessTestHelpers.Render();
+            ProjectListView list = view.GetVisualDescendants().OfType<ProjectListView>().Single();
+            Border pane = list.FindControl<Border>("pane")!;
+            Control editor = view.FindControl<Control>("EditorHost")!;
+            Assert.That(list.Bounds.Width, Is.EqualTo(257));
+
+            window.Width = ProjectListViewModel.AutoHideWidth - 1;
+            await SettlePaneAsync(list);
+            Assert.Multiple(() =>
+            {
+                Assert.That(pane.IsVisible, Is.False, "Narrow, the pane steps aside.");
+                Assert.That(editor.TranslatePoint(default, view)!.Value.X, Is.Zero);
+                Assert.That(editor.Bounds.Width, Is.EqualTo(ProjectListViewModel.AutoHideWidth - 1));
+                Assert.That(ViewConfig.IsProjectListExpanded.Value, Is.True, "The choice is kept.");
+                Assert.That(ProjectViewState.FindProjectListExpanded(file), Is.Not.False, "The project's record is kept.");
+            });
+
+            window.Width = ProjectListViewModel.AutoHideWidth;
+            await SettlePaneAsync(list);
+            Assert.Multiple(() =>
+            {
+                Assert.That(pane.IsVisible, Is.True, "Wide enough again, the pane comes back.");
+                Assert.That(list.Bounds.Width, Is.EqualTo(257));
+                Assert.That(editor.TranslatePoint(default, view)!.Value.X, Is.EqualTo(257));
+            });
+
+            // Closed while wide, it stays closed through narrowing and widening.
+            List.IsExpanded.Value = false;
+            await SettlePaneAsync(list);
+            window.Width = 640;
+            await SettlePaneAsync(list);
+            window.Width = 1200;
+            await SettlePaneAsync(list);
+            Assert.That(pane.IsVisible, Is.False);
+        }
+        finally
+        {
+            view.DataContext = null;
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    // A window that opens narrow shows the pane hidden at once rather than closing it in front of the user.
+    [AvaloniaTest]
+    public async Task A_window_opening_narrow_hides_the_pane_at_once()
+    {
+        await TestShell.OpenNewSceneEditorAsync("narrow-at-start");
+        ViewConfig.IsProjectListExpanded.Value = true;
+        var view = new MainView { DataContext = TestShell.MainViewModel };
+        var window = new Window { Width = 640, Height = 700 };
+        try
+        {
+            window.Show();
+            window.Content = view;
+            HeadlessTestHelpers.Render();
+            Border pane = view.GetVisualDescendants().OfType<ProjectListView>().Single().FindControl<Border>("pane")!;
+            Assert.Multiple(() =>
+            {
+                Assert.That(pane.IsVisible, Is.False);
+                Assert.That(pane.IsSet(Layoutable.WidthProperty), Is.False, "It does not slide closed.");
+            });
+        }
+        finally
+        {
+            view.DataContext = null;
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    // Narrow, the toggle opens the pane over the editor instead of beside it, and leaves the choice and the project's
+    // record alone. A click outside it or Escape closes it, and so does the toggle.
+    [AvaloniaTest]
+    public async Task In_a_narrow_window_the_toggle_opens_the_pane_over_the_editor()
+    {
+        await TestShell.OpenNewSceneEditorAsync("overlay");
+        string file = Registry.ActiveSession.Value!.FilePath!;
+        List.IsExpanded.Value = false;
+        var view = new MainView { DataContext = TestShell.MainViewModel };
+        var window = new Window { Width = 800, Height = 700 };
+        try
+        {
+            window.Show();
+            window.Content = view;
+            HeadlessTestHelpers.Render();
+            ProjectListView list = view.GetVisualDescendants().OfType<ProjectListView>().Single();
+            Border pane = list.FindControl<Border>("pane")!;
+            Control editor = view.FindControl<Control>("EditorHost")!;
+            Control scrim = view.FindControl<Control>("ProjectListScrim")!;
+            Button toggle = view.FindControl<Button>("ProjectListToggle")!;
+
+            async Task OpenAsync()
+            {
+                HeadlessTestHelpers.Click(toggle);
+                await SettlePaneAsync(list);
+                Assert.Multiple(() =>
+                {
+                    Assert.That(pane.IsVisible, Is.True);
+                    Assert.That(pane.Bounds.Width, Is.EqualTo(257));
+                    Assert.That(scrim.IsVisible, Is.True, "The editor dims behind the pane.");
+                    Assert.That(editor.TranslatePoint(default, view)!.Value.X, Is.Zero, "The pane takes no width.");
+                    Assert.That(editor.Bounds.Width, Is.EqualTo(800));
+                    Assert.That(toggle.Classes, Does.Contain("expanded"));
+                    Assert.That(ToolTip.GetTip(toggle), Is.EqualTo(Strings.ProjectList_Collapse));
+                    Assert.That(List.IsExpanded.Value, Is.False, "The overlay is not the choice.");
+                    Assert.That(ViewConfig.IsProjectListExpanded.Value, Is.False);
+                    Assert.That(ProjectViewState.FindProjectListExpanded(file), Is.Not.True);
+                });
+            }
+
+            void AssertClosed(string how)
+            {
+                Assert.Multiple(() =>
+                {
+                    Assert.That(pane.IsVisible, Is.False, how);
+                    Assert.That(scrim.IsVisible, Is.False, how);
+                    Assert.That(toggle.Classes, Does.Not.Contain("expanded"));
+                    Assert.That(List.IsExpanded.Value, Is.False);
+                });
+            }
+
+            await OpenAsync();
+            // A click on the pane itself keeps it open.
+            HeadlessTestHelpers.Click(pane, new Point(128, 16));
+            Assert.That(List.IsOverlayOpen.Value, Is.True, "A click on the pane keeps it open.");
+
+            HeadlessTestHelpers.Click(scrim, new Point(600, 300));
+            await SettlePaneAsync(list);
+            AssertClosed("A click outside closes it.");
+
+            await OpenAsync();
+            window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+            await SettlePaneAsync(list);
+            AssertClosed("Escape closes it.");
+
+            await OpenAsync();
+            HeadlessTestHelpers.Click(toggle);
+            await SettlePaneAsync(list);
+            AssertClosed("The toggle closes it.");
+
+            // Open while the window widens, the overlay closes and the pane is as chosen: closed.
+            await OpenAsync();
+            window.Width = 1200;
+            await SettlePaneAsync(list);
+            Assert.Multiple(() =>
+            {
+                Assert.That(List.IsOverlayOpen.Value, Is.False);
+                Assert.That(pane.IsVisible, Is.False);
+                Assert.That(scrim.IsVisible, Is.False);
+            });
+        }
+        finally
+        {
+            view.DataContext = null;
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    // Escape closes the topmost thing: with the command palette open over the overlay, the first Escape closes the
+    // palette and leaves the overlay, the second closes the overlay.
+    [AvaloniaTest]
+    public async Task Escape_closes_the_command_palette_before_the_overlay_beneath_it()
+    {
+        await TestShell.OpenNewSceneEditorAsync("overlay-palette");
+        List.IsExpanded.Value = false;
+        var view = new MainView { DataContext = TestShell.MainViewModel };
+        var window = new Window { Width = 800, Height = 700 };
+        CommandPaletteViewModel palette = TestShell.MainViewModel.CommandPalette;
+        try
+        {
+            window.Show();
+            window.Content = view;
+            HeadlessTestHelpers.Render();
+            ProjectListView list = view.GetVisualDescendants().OfType<ProjectListView>().Single();
+            Border pane = list.FindControl<Border>("pane")!;
+            HeadlessTestHelpers.Click(view.FindControl<Button>("ProjectListToggle")!);
+            await SettlePaneAsync(list);
+            Assert.That(List.IsOverlayOpen.Value, Is.True);
+
+            palette.Open();
+            HeadlessTestHelpers.Settle();
+            TextBox query = view.GetVisualDescendants().OfType<CommandPaletteView>().Single()
+                .FindControl<TextBox>("QueryTextBox")!;
+            Assert.That(query.IsFocused, Is.True, "The palette takes the focus.");
+
+            window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+            HeadlessTestHelpers.Settle();
+            Assert.Multiple(() =>
+            {
+                Assert.That(palette.IsOpen.Value, Is.False, "The first Escape closes the palette.");
+                Assert.That(List.IsOverlayOpen.Value, Is.True, "The overlay beneath it stays.");
+            });
+
+            window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+            await SettlePaneAsync(list);
+            Assert.Multiple(() =>
+            {
+                Assert.That(List.IsOverlayOpen.Value, Is.False, "The second Escape closes the overlay.");
+                Assert.That(pane.IsVisible, Is.False);
+            });
+        }
+        finally
+        {
+            palette.Close();
+            view.DataContext = null;
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    // Switching between loaded projects never passes through the start screen, so the pane does not blink.
+    [AvaloniaTest]
+    public async Task Switching_projects_keeps_the_pane_open_throughout()
+    {
+        string first = await CreateClosedProjectAsync("steady-a");
+        string second = await CreateClosedProjectAsync("steady-b");
+        ViewConfig.IsProjectListExpanded.Value = true;
+        await SelectAsync(first);
+        await SelectAsync(second);
+        var seen = new List<bool>();
+        using (List.ShowsPane.Subscribe(seen.Add))
+        {
+            await SelectAsync(first);
+            await SelectAsync(second);
+        }
+
+        Assert.That(seen, Is.EqualTo(new[] { true }), "The pane stays open while switching.");
+        Assert.That(List.ShowsPane.Value, Is.True);
     }
 
     [AvaloniaTest]
@@ -723,9 +1145,11 @@ public class ProjectListTests
     }
 
     [AvaloniaTest]
-    public void The_header_buttons_create_and_open_a_project()
+    public async Task The_header_buttons_create_and_open_a_project()
     {
         ViewConfig.IsProjectListExpanded.Value = true;
+        // Beside the start screen there is no pane.
+        await SelectAsync(await CreateClosedProjectAsync("header"));
         int created = 0;
         int opened = 0;
         using IDisposable create = TestShell.MainViewModel.MenuBar.CreateNewProject.Subscribe(() =>
@@ -1050,6 +1474,8 @@ public class ProjectListTests
     public async Task Copy_path_puts_the_project_file_on_the_clipboard()
     {
         string file = await CreateClosedProjectAsync("copy-path");
+        // Beside the start screen there is no pane.
+        await SelectAsync(file);
         var view = new ProjectListView { DataContext = List };
         var window = new Window { Content = view, Width = 300, Height = 600 };
         try
@@ -1280,6 +1706,119 @@ public class ProjectListTests
         {
             window.Close();
             view.DataContext = null;
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    // Produces PNG captures of the start screen with the pane left open, which shows neither pane nor toggle, and of
+    // the project opened from it, for manual design review.
+    [AvaloniaTest]
+    [Explicit("Produces PNG captures for manual design review; not a regression test.")]
+    [TestCase("dark")]
+    [TestCase("light")]
+    public async Task Capture_start_screen_without_pane(string theme)
+    {
+        ThemeCaptureTests.UseCaptureTheme(
+            theme == "dark" ? ThemeVariant.Dark : ThemeVariant.Light,
+            theme == "dark" ? BeutlDarkBorderTheme.AccentColor : null);
+        string file = await CreateClosedProjectAsync("Product launch");
+        ViewConfig.IsProjectListExpanded.Value = true;
+        MainView? view = null;
+        Window? window = null;
+        try
+        {
+            foreach (bool macOS in new[] { false, true })
+            {
+                string layout = macOS ? "macos-" : "";
+                MainView.UseMacOSTitleBarForTesting = macOS;
+                view = new MainView { DataContext = TestShell.MainViewModel };
+                window = new Window { Width = 1280, Height = 720 };
+                window.Show();
+                window.Content = view;
+                HeadlessTestHelpers.Render(5);
+                ThemeCaptureTests.Capture(window, $"start-screen-{layout}{theme}.png");
+
+                ProjectListView list = view.GetVisualDescendants().OfType<ProjectListView>().Single();
+                await SelectAsync(file);
+                await SettlePaneAsync(list);
+                HeadlessTestHelpers.Render(5);
+                ThemeCaptureTests.Capture(window, $"project-opened-{layout}{theme}.png");
+
+                Assert.That(await TestShell.Project.TryCloseProjectAsync(
+                    Registry.Find(file)!.Project, ProjectService.ProjectCloseIntent.SaveChanges), Is.True);
+                await SettlePaneAsync(list);
+                view.DataContext = null;
+                window.Close();
+                window = null;
+            }
+        }
+        finally
+        {
+            MainView.UseMacOSTitleBarForTesting = null;
+            if (view is not null)
+                view.DataContext = null;
+            window?.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    // Produces PNG captures of the pane hiding in narrow windows and opening over the editor, for manual design review.
+    [AvaloniaTest]
+    [Explicit("Produces PNG captures for manual design review; not a regression test.")]
+    [TestCase("dark")]
+    [TestCase("light")]
+    public async Task Capture_auto_hide(string theme)
+    {
+        ThemeCaptureTests.UseCaptureTheme(
+            theme == "dark" ? ThemeVariant.Dark : ThemeVariant.Light,
+            theme == "dark" ? BeutlDarkBorderTheme.AccentColor : null);
+        foreach (string name in new[] { "Summer trailer", "Interview cut" })
+            await CreateClosedProjectAsync(name);
+        await TestShell.OpenNewSceneEditorAsync("Product launch");
+        ViewConfig.IsProjectListExpanded.Value = true;
+        MainView? view = null;
+        Window? window = null;
+        try
+        {
+            foreach (bool macOS in new[] { false, true })
+            {
+                string layout = macOS ? "macos-" : "";
+                MainView.UseMacOSTitleBarForTesting = macOS;
+                view = new MainView { DataContext = TestShell.MainViewModel };
+                window = new Window { Width = 1280, Height = 720 };
+                window.Show();
+                window.Content = view;
+                HeadlessTestHelpers.Render();
+                ProjectListView list = view.GetVisualDescendants().OfType<ProjectListView>().Single();
+                Button toggle = view.FindControl<Button>("ProjectListToggle")!;
+                foreach (int width in new[] { 1280, 1024, 800, 640 })
+                {
+                    window.Width = width;
+                    await SettlePaneAsync(list);
+                    HeadlessTestHelpers.Render(5);
+                    ThemeCaptureTests.Capture(window, $"auto-hide-{layout}{width}-{theme}.png");
+                    if (width < ProjectListViewModel.AutoHideWidth)
+                    {
+                        HeadlessTestHelpers.Click(toggle);
+                        await SettlePaneAsync(list);
+                        HeadlessTestHelpers.Render(5);
+                        ThemeCaptureTests.Capture(window, $"auto-hide-{layout}{width}-overlay-{theme}.png");
+                        HeadlessTestHelpers.Click(toggle);
+                        await SettlePaneAsync(list);
+                    }
+                }
+
+                view.DataContext = null;
+                window.Close();
+                window = null;
+            }
+        }
+        finally
+        {
+            MainView.UseMacOSTitleBarForTesting = null;
+            if (view is not null)
+                view.DataContext = null;
+            window?.Close();
             HeadlessTestHelpers.Settle();
         }
     }

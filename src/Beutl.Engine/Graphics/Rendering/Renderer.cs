@@ -21,6 +21,8 @@ public class Renderer : IRenderer
     private readonly ConditionalWeakTable<Drawable, Entry> _nodeCache = new();
     private readonly List<Entry> _allCurrentEntries = [];
     private bool _frameContainsScene3D;
+    // Every draw reports its warning to the preview; the log gets it only when it changes.
+    private string? _loggedWarning;
 
     private readonly ClearRenderNode _frameClear;
     private readonly CompleteTargetRenderNode _completeTarget;
@@ -361,8 +363,12 @@ public class Renderer : IRenderer
         InvalidateEntryBounds(pendingEntries);
         _allCurrentEntries.AddRange(pendingEntries);
         _frameContainsScene3D = frame.ContainsScene3D;
-        if (diagnostics.Warning is { } warning)
-            s_logger.LogWarning("A render contribution was skipped. {Reason}", warning);
+        if (diagnostics.Warning != _loggedWarning)
+        {
+            _loggedWarning = diagnostics.Warning;
+            if (diagnostics.Warning is { } warning)
+                s_logger.LogWarning("A preview render reported a warning. {Reason}", warning);
+        }
 
         return diagnostics;
     }
@@ -798,9 +804,8 @@ public class Renderer : IRenderer
             contents = transform.Children;
             localMatrix = transform.Transform;
         }
-        else if (allowDirectContent)
+        else if (allowDirectContent && drawn.Node.Drawable?.Resource is { RecordsContentInParentSpace: true })
         {
-            // A graph drawable records its output directly in its parent's coordinates.
             contents = drawn.Node.Children;
             localMatrix = Matrix.Identity;
         }

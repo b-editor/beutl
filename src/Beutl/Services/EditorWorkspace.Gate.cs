@@ -16,6 +16,7 @@ internal sealed partial class EditorWorkspace
     private int _activeOutputOperations;
     private int _activeProjectFileWrites;
     private int _activeEditorFileOpens;
+    private int _editorFileOpenHolds;
     private bool _worktreeMutationActive;
     private int _activePackageExports;
     private TaskCompletionSource? _packageExportsDrained;
@@ -117,7 +118,7 @@ internal sealed partial class EditorWorkspace
     internal IDisposable? TryBeginOutputOperation()
     {
         // The session is busy from before the reservation until after it ends, so no moment shows it reserved but
-        // idle. The activity is taken outside the lock, since its subscribers may run synchronously.
+        // idle. The activity is taken and ended outside the lock, as ending the last lease runs the idle callback.
         IDisposable activity = Activity.Begin(SessionActivityKind.Output);
         EditorWorkspace[] workspaces = Owner.Workspaces;
         lock (_workspaceOperationSync)
@@ -146,7 +147,7 @@ internal sealed partial class EditorWorkspace
         EditorWorkspace[] workspaces = Owner.Workspaces;
         lock (_workspaceOperationSync)
         {
-            if (FindBlockingMutation(workspaces) is null)
+            if (FindBlockingMutation(workspaces) is null && _editorFileOpenHolds == 0)
             {
                 _activeEditorFileOpens++;
                 return new WorkspaceOperationLease(this, WorkspaceOperationKind.EditorFileOpen, activity);
@@ -155,6 +156,27 @@ internal sealed partial class EditorWorkspace
 
         activity.Dispose();
         return null;
+    }
+
+    // Holds new editor file opens off until disposed, without waiting for this project's outputs and writes, as
+    // deleting another project's files does; null while a file open runs.
+    internal IDisposable? TryHoldEditorFileOpens()
+    {
+        lock (_workspaceOperationSync)
+        {
+            if (_activeEditorFileOpens != 0)
+                return null;
+
+            _editorFileOpenHolds++;
+        }
+
+        return Disposable.Create(() =>
+        {
+            lock (_workspaceOperationSync)
+            {
+                _editorFileOpenHolds--;
+            }
+        });
     }
 
     // Keeps every close of the project waiting while a package export copies its model and fonts. An export takes it
@@ -242,6 +264,12 @@ internal sealed partial class EditorWorkspace
 
         return TryAdmitProjectFileWrite();
     }
+
+    IProjectFileWriteLease? IProjectFileWriteAdmission.TryBeginProjectFileWrite() => TryBeginProjectFileWrite();
+
+    ValueTask<IProjectFileWriteLease> IProjectFileWriteAdmission.BeginProjectFileWriteAsync(
+        CancellationToken cancellationToken)
+        => BeginProjectFileWriteAsync(cancellationToken);
 
     // Clipboard edits can wait behind auto-save, but must not enter a replacement worktree.
     internal async ValueTask<IProjectFileWriteLease?> TryBeginProjectFileWriteAsync(CancellationToken cancellationToken)

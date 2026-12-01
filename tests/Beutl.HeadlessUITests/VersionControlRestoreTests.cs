@@ -469,7 +469,7 @@ public class VersionControlRestoreTests
             ReferenceEquals(coordinator.CurrentService, backend)
             && coordinator.IsTracked.Value);
 
-        using (IDisposable outputOperation = session.EditorService.BeginObservedOutputOperation())
+        using (IDisposable outputOperation = session.EditorService.ActiveWorkspace.Value.BeginObservedOutputOperation())
         {
             await coordinator.NotifySavedAsync();
             Assert.That(
@@ -580,7 +580,7 @@ public class VersionControlRestoreTests
             await menu.Save.ExecuteAsync().WaitAsync(TimeSpan.FromSeconds(10));
             await menu.Save.ExecuteAsync().WaitAsync(TimeSpan.FromSeconds(10));
 
-            using (IProjectFileWriteLease? fileOperation = session.EditorService.TryBeginProjectFileWrite())
+            using (IProjectFileWriteLease? fileOperation = session.EditorService.ActiveWorkspace.Value.TryBeginProjectFileWrite())
             {
                 Assert.That(
                     fileOperation,
@@ -699,7 +699,7 @@ public class VersionControlRestoreTests
             _ => backend);
         await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, backend));
 
-        using IDisposable outputOperation = session.EditorService.BeginObservedOutputOperation();
+        using IDisposable outputOperation = session.EditorService.ActiveWorkspace.Value.BeginObservedOutputOperation();
         await Assert.ThrowsAsync<InvalidOperationException>(async () =>
             await coordinator.CommitManualAsync("blocked commit"));
         Assert.That(backend.CommitAllCalls, Is.Zero);
@@ -720,7 +720,7 @@ public class VersionControlRestoreTests
             ReferenceEquals(coordinator.CurrentService, backend)
             && coordinator.IsTracked.Value);
 
-        using (IDisposable outputOperation = session.EditorService.BeginObservedOutputOperation())
+        using (IDisposable outputOperation = session.EditorService.ActiveWorkspace.Value.BeginObservedOutputOperation())
         {
             await TestShell.Project.CloseProjectAsync().WaitAsync(TimeSpan.FromSeconds(5));
         }
@@ -756,7 +756,7 @@ public class VersionControlRestoreTests
             && coordinator.IsTracked.Value);
         var answers = new Queue<bool>(new[] { false, true });
         var activitiesWhileConfirming = new List<ProjectLifecycleActivity>();
-        coordinator.ConfirmCloseWithoutSnapshotAsync = _ =>
+        coordinator.ConfirmCloseWithoutSnapshotAsync = (_, _) =>
         {
             activitiesWhileConfirming.Add(session.EditorService.LifecycleActivity.Value);
             return Task.FromResult(answers.Dequeue());
@@ -3860,7 +3860,7 @@ public class VersionControlRestoreTests
                 creation = TestShell.VersionControl.CreateBranchAsync("kept-open", cancellation.Token);
                 HeadlessTestHelpers.Settle();
                 Assert.That(creation.IsCompleted, Is.False, "Branch creation must wait for the save.");
-                Assert.That(TestShell.Editor.IsWorktreeMutationActive, Is.False);
+                Assert.That(TestShell.Editor.ActiveWorkspace.Value.IsWorktreeMutationActive, Is.False);
                 if (cancelWhileWaiting)
                 {
                     cancellation.Cancel();
@@ -6680,7 +6680,7 @@ public class VersionControlRestoreTests
             return Task.FromResult(true);
         };
 
-        using (IDisposable outputOperation = TestShell.Editor.BeginObservedOutputOperation())
+        using (IDisposable outputOperation = TestShell.Editor.ActiveWorkspace.Value.BeginObservedOutputOperation())
         {
             Assert.That(
                 await TestShell.VersionControl.RestoreAsync(target.Sha),
@@ -6980,7 +6980,7 @@ public class VersionControlRestoreTests
             firstWrite = await session.EditorService.BeginProjectFileWriteAsync(CancellationToken.None);
             await File.WriteAllTextAsync(statePath, "one");
             Task firstSnapshot = coordinator.NotifySavedAsync(firstWrite);
-            await WaitUntilAsync(() => session.EditorService.IsWorktreeMutationActive);
+            await WaitUntilAsync(() => session.EditorService.ActiveWorkspace.Value.IsWorktreeMutationActive);
             Task<IProjectFileWriteLease> secondWriteTask = session.EditorService
                 .BeginProjectFileWriteAsync(CancellationToken.None)
                 .AsTask();

@@ -167,6 +167,9 @@
   <data name="RestoreFailedDeserializationError" xml:space="preserve">
     <value>デシリアライズ中に例外が発生したため、復元できませんでした。</value>
   </data>
+  <data name="EffectDoesNothingInside" xml:space="preserve">
+    <value>このエフェクトは「{0}」の中では働きません。使うには「{0}」の外に置いてください。</value>
+  </data>
   <data name="UpgradeRequired" xml:space="preserve">
     <value>引き続き使用するにはアップグレードする必要があります</value>
   </data>
@@ -233,6 +236,12 @@
   </data>
   <data name="FileSaveException" xml:space="preserve">
     <value>ファイルの保存中に例外が発生しました。</value>
+  </data>
+  <data name="CloseWithoutSaving_Title" xml:space="preserve">
+    <value>保存せずに閉じる</value>
+  </data>
+  <data name="CloseWithoutSaving_Content" xml:space="preserve">
+    <value>プロジェクトを保存できませんでした。保存せずに閉じますか？保存されていない変更は失われます。</value>
   </data>
   <data name="FilesAutoSaved" xml:space="preserve">
     <value>ファイルは自動的に保存されます。</value>

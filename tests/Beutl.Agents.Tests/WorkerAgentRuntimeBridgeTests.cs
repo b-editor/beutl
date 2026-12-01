@@ -34,7 +34,7 @@ public sealed class WorkerAgentRuntimeBridgeTests
         string executable = Path.Combine(workerDirectory, OperatingSystem.IsWindows() ? name + ".exe" : name);
         File.WriteAllText(executable, "");
 
-        var info = WorkerAgentRuntimeBridge.CreateStartInfo(null, _directory.FullName);
+        var info = WorkerAgentRuntimeBridge.CreateStartInfo(_directory.FullName);
 
         Assert.Multiple(() =>
         {
@@ -48,8 +48,6 @@ public sealed class WorkerAgentRuntimeBridgeTests
     {
         var diagnostics = new WorkerDiagnostics();
         await using var bridge = new WorkerAgentRuntimeBridge(logger: diagnostics);
-        var disconnected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        bridge.Disconnected += _ => disconnected.TrySetResult();
 
         var health = await bridge.PingAsync(_timeout.Token);
         using var process = Process.GetProcessById(health.ProcessId);
@@ -63,7 +61,6 @@ public sealed class WorkerAgentRuntimeBridgeTests
         await bridge.DisposeAsync();
         Assert.That(process.HasExited, Is.True);
         Assert.That(diagnostics.Lines, Does.Contain("Agent worker exited with code 0."));
-        Assert.That(disconnected.Task.IsCompleted, Is.False);
     }
 
     [Test]
@@ -122,7 +119,8 @@ public sealed class WorkerAgentRuntimeBridgeTests
     public async Task AcpWithoutLoadSessionHandsOffConversationWhenReopened()
     {
         var store = new AgentThreadStore(_directory.FullName);
-        await using var runtime = new AgentRuntimeManager(new WorkerAgentRuntimeBridge(), store);
+        var bridge = new WorkerAgentRuntimeBridge();
+        await using var runtime = new AgentRuntimeManager(bridge, store);
         var session = Session(AgentProviderKind.Acp, "acp");
         var environment = new Dictionary<string, string>(session.Environment!)
         {
@@ -134,13 +132,13 @@ public sealed class WorkerAgentRuntimeBridgeTests
         var ct = _timeout.Token;
 
         var thread = await runtime.CreateThreadAsync(project, provider, "Non-resumable ACP", cancellationToken: ct);
-        await runtime.RunTurnAsync(project, thread.Id, provider, "acp handoff turn 1", session.McpServers, cancellationToken: ct);
+        await RunTurnAsync(runtime, project, thread.Id, provider, "acp handoff turn 1", session.McpServers, ct);
         Assert.That((await store.GetAsync(project, thread.Id, ct))!.ExternalSessionId, Is.Null);
 
-        await runtime.RunTurnAsync(project, thread.Id, provider, "acp handoff turn 2", session.McpServers, cancellationToken: ct);
-        await runtime.CloseSessionAsync(project, thread.Id, ct);
-        await runtime.RunTurnAsync(project, thread.Id, provider, "acp handoff turn 3", session.McpServers, cancellationToken: ct);
-        await runtime.RunTurnAsync(project, thread.Id, provider, "acp handoff turn 4", session.McpServers, cancellationToken: ct);
+        await RunTurnAsync(runtime, project, thread.Id, provider, "acp handoff turn 2", session.McpServers, ct);
+        await bridge.CloseSessionAsync(thread.Id, ct);
+        await RunTurnAsync(runtime, project, thread.Id, provider, "acp handoff turn 3", session.McpServers, ct);
+        await RunTurnAsync(runtime, project, thread.Id, provider, "acp handoff turn 4", session.McpServers, ct);
 
         var prompts = ReadMockLog().Where(line => line.StartsWith("acp-handoff=", StringComparison.Ordinal)).ToArray();
         Assert.Multiple(() =>
@@ -250,14 +248,17 @@ public sealed class WorkerAgentRuntimeBridgeTests
         var secondTurn = new AgentTurnRequest(second.Id, Guid.NewGuid(), "wait");
         var started = new ConcurrentDictionary<Guid, byte>();
         var bothStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        runtime.TimelineEventReceived += entry =>
+        var callbacks = s_callbacks with
         {
-            if (entry is AgentAssistantTextDelta { Text: "waiting" } && started.TryAdd(entry.ThreadId, 0) && started.Count == 2)
-                bothStarted.TrySetResult();
+            Timeline = entry =>
+            {
+                if (entry is AgentAssistantTextDelta { Text: "waiting" } && started.TryAdd(entry.ThreadId, 0) && started.Count == 2)
+                    bothStarted.TrySetResult();
+            }
         };
 
-        var firstRun = runtime.RunTurnAsync(project, provider, firstTurn, session.McpServers, cancellationToken: _timeout.Token);
-        var secondRun = runtime.RunTurnAsync(project, provider, secondTurn, session.McpServers, cancellationToken: _timeout.Token);
+        var firstRun = runtime.RunTurnAsync(project, provider, firstTurn, session.McpServers, callbacks, _timeout.Token);
+        var secondRun = runtime.RunTurnAsync(project, provider, secondTurn, session.McpServers, callbacks, _timeout.Token);
         await bothStarted.Task.WaitAsync(_timeout.Token);
         Assert.That(await runtime.SteerTurnAsync(firstTurn with { TurnId = secondTurn.TurnId }, _timeout.Token), Is.False);
         Assert.That(await runtime.SteerTurnAsync(firstTurn with { Text = "Focus on the opening" }, _timeout.Token), Is.True);
@@ -397,9 +398,9 @@ public sealed class WorkerAgentRuntimeBridgeTests
         string project = Path.Combine(_directory.FullName, "project.beutl");
         var ct = _timeout.Token;
         var thread = await runtime.CreateThreadAsync(project, provider, "Cut", cancellationToken: ct);
-        var first = await runtime.RunTurnAsync(project, thread.Id, provider, "phase3 metrics", session.McpServers, cancellationToken: ct);
+        var first = await RunTurnAsync(runtime, project, thread.Id, provider, "phase3 metrics", session.McpServers, ct);
         Assert.That(first.Status, Is.EqualTo(AgentTurnStatus.Completed));
-        var compacted = await runtime.CompactContextAsync(project, thread.Id, provider, session.McpServers, cancellationToken: ct);
+        var compacted = await runtime.CompactContextAsync(project, thread.Id, provider, session.McpServers, s_callbacks, ct);
         var entries = await new AgentThreadStore(_directory.FullName).ReadTimelineAsync(project, thread.Id, ct);
         var marker = entries.OfType<AgentCompactionCompleted>().Single();
         Assert.Multiple(() =>
@@ -415,14 +416,14 @@ public sealed class WorkerAgentRuntimeBridgeTests
 
         if (unsupported)
         {
-            await runtime.RunTurnAsync(project, thread.Id, provider, "phase4 handoff before clearing", session.McpServers, cancellationToken: ct);
+            await RunTurnAsync(runtime, project, thread.Id, provider, "phase4 handoff before clearing", session.McpServers, ct);
             Assert.That(ReadMockLog().Single(line => line.StartsWith("handoff=")), Does.Contain("phase3 metrics"));
         }
         var (cleared, divider) = await runtime.ClearContextAsync(project, thread.Id, ct);
         Assert.That(cleared.ExternalSessionId, Is.Null);
         Assert.That(cleared.RestorePreviousMessages, Is.False);
         Assert.That((await store.ReadTimelineAsync(project, thread.Id, ct)).Last(), Is.EqualTo(divider));
-        await runtime.RunTurnAsync(project, thread.Id, provider, "phase4 handoff after clearing", session.McpServers, cancellationToken: ct);
+        await RunTurnAsync(runtime, project, thread.Id, provider, "phase4 handoff after clearing", session.McpServers, ct);
         Assert.Multiple(() =>
         {
             Assert.That(ReadMockLog().Last(line => line.StartsWith("handoff=")), Is.EqualTo("handoff=\"phase4 handoff after clearing\""));
@@ -453,6 +454,57 @@ public sealed class WorkerAgentRuntimeBridgeTests
         Assert.That(timeline.OfType<AgentToolCallCompleted>().Single(entry => entry.ToolCallId == "visible-tool-id").Status,
             Is.EqualTo(AgentToolStatus.Cancelled));
         Assert.That(ReadMockLog(), Does.Contain("claude stop_task actual-task-id"));
+    }
+
+    [Test]
+    public async Task SkipsAnUnreadableEventAndKeepsEveryThreadRunning()
+    {
+        var diagnostics = new WorkerDiagnostics();
+        await using var bridge = new WorkerAgentRuntimeBridge(logger: diagnostics);
+        var timeline = Capture(bridge);
+        var health = await bridge.PingAsync(_timeout.Token);
+        var other = Session(AgentProviderKind.Codex, "codex");
+        await bridge.OpenSessionAsync(other, _timeout.Token);
+        var waiting = WaitForDelta(bridge, "waiting");
+        var otherTurn = Turn(other, "wait");
+        var otherRun = bridge.RunTurnAsync(otherTurn, _timeout.Token);
+        await waiting.WaitAsync(_timeout.Token);
+
+        var session = Session(AgentProviderKind.ClaudeCode, "claude");
+        await bridge.OpenSessionAsync(session, _timeout.Token);
+        var result = await bridge.RunTurnAsync(Turn(session, "unknown task status"), _timeout.Token);
+        Assert.That(result.Status, Is.EqualTo(AgentTurnStatus.Completed), result.Error);
+        Assert.That(await bridge.SteerTurnAsync(otherTurn with { Text = "Focus on the opening" }, _timeout.Token), Is.True);
+        Assert.That((await otherRun).Status, Is.EqualTo(AgentTurnStatus.Completed));
+        Assert.Multiple(() =>
+        {
+            Assert.That(timeline.OfType<AgentToolCallStarted>().Single(entry => entry.ToolCallId == "future-tool").IsBackground, Is.True);
+            Assert.That(timeline.OfType<AgentToolCallCompleted>().Where(entry => entry.ToolCallId == "future-tool"), Is.Empty);
+            Assert.That(timeline.OfType<AgentAssistantMessageCompleted>().Single(entry => entry.ThreadId == session.ThreadId).Text,
+                Is.EqualTo("Single reply after thinking"));
+            Assert.That(diagnostics.Lines, Has.Some.Contains("toolCallCompleted"));
+        });
+        Assert.That((await bridge.PingAsync(_timeout.Token)).ProcessId, Is.EqualTo(health.ProcessId));
+    }
+
+    [Test]
+    public async Task LogsAnUnreadableEventByItsTypeNameOnly()
+    {
+        var diagnostics = new WorkerDiagnostics();
+        await using var bridge = new WorkerAgentRuntimeBridge(logger: diagnostics);
+        using var named = JsonDocument.Parse("""{"type":"futureEvent","text":"private prompt"}""");
+        using var shaped = JsonDocument.Parse("""{"type":{"text":"private prompt"}}""");
+
+        bridge.OnNotification("agent/event", named.RootElement);
+        bridge.OnNotification("agent/event", shaped.RootElement);
+        var error = Assert.Catch(() => AgentJson.Read<AgentTimelineEvent>(shaped.RootElement));
+        Assert.Multiple(() =>
+        {
+            Assert.That(diagnostics.Lines, Has.Exactly(2).Contains("Skipped an agent event"));
+            Assert.That(diagnostics.Lines, Has.Some.Contains("futureEvent"));
+            Assert.That(diagnostics.Lines, Has.None.Contains("private prompt"));
+            Assert.That(error!.Message, Does.Not.Contain("private prompt"));
+        });
     }
 
     [Test]
@@ -700,8 +752,6 @@ public sealed class WorkerAgentRuntimeBridgeTests
     public async Task CrashFailsActiveTurnReapsDescendantsAndNextPingRestarts()
     {
         await using var bridge = new WorkerAgentRuntimeBridge();
-        var disconnected = new TaskCompletionSource<Exception>(TaskCreationOptions.RunContinuationsAsynchronously);
-        bridge.Disconnected += error => disconnected.TrySetResult(error);
         var health = await bridge.PingAsync(_timeout.Token);
         using var process = Process.GetProcessById(health.ProcessId);
         var session = Session(AgentProviderKind.Acp, "acp");
@@ -714,7 +764,6 @@ public sealed class WorkerAgentRuntimeBridgeTests
 
         process.Kill();
         await Assert.ThatAsync(async () => await running, Throws.TypeOf<AgentWorkerDisconnectedException>());
-        Assert.That(await disconnected.Task.WaitAsync(_timeout.Token), Is.TypeOf<AgentWorkerDisconnectedException>());
         await Task.WhenAll(provider.WaitForExitAsync(_timeout.Token), descendant.WaitForExitAsync(_timeout.Token));
         Assert.That((await bridge.PingAsync(_timeout.Token)).ProcessId, Is.Not.EqualTo(health.ProcessId));
     }
@@ -774,11 +823,7 @@ public sealed class WorkerAgentRuntimeBridgeTests
         string fixture = Path.Combine(TestContext.CurrentContext.TestDirectory, "Fixtures", "MockAgent.mjs");
         return new AgentSessionOpenRequest(
             Guid.NewGuid(), provider, node, _directory.FullName, AgentPermissionMode.Supervised,
-            [
-                new StdioMcpServerSpec("beutl", "tool-host", ["--stdio"], new Dictionary<string, string> { ["PROFILE"] = "test" }),
-                new HttpMcpServerSpec("external", new Uri("https://example.test/mcp"),
-                    new Dictionary<string, string> { ["Authorization"] = "test-token" })
-            ],
+            [new StdioMcpServerSpec("beutl", "tool-host", ["--stdio"], new Dictionary<string, string> { ["PROFILE"] = "test" })],
             [fixture, mockMode], new Dictionary<string, string> { ["CLAUDE_CONFIG_DIR"] = Path.Combine(_directory.FullName, "claude-config") });
     }
 
@@ -796,6 +841,15 @@ public sealed class WorkerAgentRuntimeBridgeTests
         var request = DiscoveryRequest(kind, mockMode);
         return new AgentComposerSuggestionRequest(kind, request.ExecutablePath, request.WorkingDirectory, request.Arguments, request.Environment);
     }
+
+    private static readonly AgentTurnCallbacks s_callbacks = new(_ => { },
+        (_, _) => Task.FromResult(AgentPermissionDecision.RejectOnce),
+        (_, _) => Task.FromResult<IReadOnlyDictionary<string, string[]>>(new Dictionary<string, string[]>()));
+
+    private static Task<AgentTurnSummary> RunTurnAsync(AgentRuntimeManager runtime, string project, Guid threadId,
+        AgentProviderDescriptor provider, string text, IReadOnlyList<McpServerSpec> mcpServers, CancellationToken cancellationToken)
+        => runtime.RunTurnAsync(project, provider, new AgentTurnRequest(threadId, Guid.NewGuid(), text), mcpServers, s_callbacks,
+            cancellationToken);
 
     private static ConcurrentQueue<AgentTimelineEvent> Capture(IAgentRuntimeBridge bridge)
     {

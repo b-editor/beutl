@@ -13,6 +13,8 @@ public sealed partial class Echo : FilterEffect
 {
     public Echo() => ScanProperties<Echo>();
 
+    internal override bool EvaluatesInput => true;
+
     [Display(Name = nameof(GraphicsStrings.Echo_Interval), Description = nameof(GraphicsStrings.Echo_Interval_Description),
         ResourceType = typeof(GraphicsStrings))]
     [Range(-60, 60)]

@@ -1,12 +1,16 @@
 ﻿using System.Text.RegularExpressions;
+using Beutl.Logging;
+using Microsoft.Extensions.Logging;
 
 namespace Beutl.Services;
 
 internal sealed class FlatpakUpdater
 {
     internal const long MaximumBundleBytes = 1024L * 1024 * 1024;
+    private readonly ILogger _logger = Log.CreateLogger<FlatpakUpdater>();
     private readonly string _appRef;
     private readonly string _appPath;
+    private readonly string _cache;
     private readonly Func<string[], CancellationToken, Task<string>> _runHost;
     private readonly Func<string, string?> _readBundleRef;
 
@@ -36,17 +40,29 @@ internal sealed class FlatpakUpdater
         string root = Unescape(instance.GetValueOrDefault("instance-path") ?? "");
         if (!Path.IsPathFullyQualified(root) || !Path.IsPathFullyQualified(_appPath) || !_appPath.EndsWith("/files", StringComparison.Ordinal))
             throw new InvalidDataException(MessageStrings.DownloadFailed);
-        string cache = Path.Combine(root, "cache");
-        Directory.CreateDirectory(cache);
-        DownloadPath = Path.Combine(cache, $"beutl-update-{Guid.NewGuid():N}.flatpak");
+        _cache = Path.Combine(root, "cache");
+        Directory.CreateDirectory(_cache);
+        DownloadDirectory = Path.Combine(_cache, "beutl-update");
     }
 
-    internal string DownloadPath { get; }
+    // Inside the instance path, which the host sees under the same name, so the host installer can read the bundle.
+    internal string DownloadDirectory { get; }
 
-    internal async Task InstallAsync(CancellationToken cancellationToken)
+    // Earlier versions gave each download a new name in the cache, where a bundle left waiting for Install stayed.
+    internal void RemoveEarlierDownloads()
+    {
+        foreach (string file in Directory.EnumerateFiles(_cache, "beutl-update-*.flatpak"))
+        {
+            try { File.Delete(file); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            { _logger.LogWarning(ex, "Could not remove the earlier update download {File}", file); }
+        }
+    }
+
+    internal async Task InstallAsync(string bundle, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (_readBundleRef(DownloadPath) != "app/" + _appRef)
+        if (_readBundleRef(bundle) != "app/" + _appRef)
             throw new InvalidDataException(MessageStrings.DownloadFailed);
         string installations = await _runHost(["flatpak", "list", "--app", "--columns=ref,installation"], cancellationToken);
         foreach (string line in installations.Split('\n'))
@@ -63,7 +79,7 @@ internal sealed class FlatpakUpdater
             string location = (await _runHost(["flatpak", "info", option, "--show-location", _appRef], cancellationToken)).Trim();
             if (Path.GetDirectoryName(location) != Path.GetDirectoryName(Path.GetDirectoryName(_appPath))) continue;
             cancellationToken.ThrowIfCancellationRequested();
-            string[] install = ["flatpak", "install", option, "--bundle", "--or-update", "--noninteractive", "--assumeyes", DownloadPath];
+            string[] install = ["flatpak", "install", option, "--bundle", "--or-update", "--noninteractive", "--assumeyes", bundle];
             // A system installation needs an administrator, whom flatpak itself cannot ask for here: up to
             // 1.18 both --noninteractive and --assumeyes forbid the polkit prompt, and without them it answers
             // its own "Proceed?" with no, having no terminal. pkexec asks instead and runs it as root.

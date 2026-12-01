@@ -2,6 +2,7 @@
 using System.Net;
 using System.Reactive;
 using System.Reactive.Subjects;
+using System.Reflection;
 using Beutl.Api;
 using Beutl.Api.Objects;
 using Beutl.Api.Services;
@@ -237,6 +238,26 @@ public sealed class AiJobMonitorTests
         await TestWait.UntilAsync(() => Volatile.Read(ref client.PageRequests) >= 3, TimeSpan.FromSeconds(5));
 
         Assert.That(service.Snapshot.Value.Error, Is.Null);
+    }
+
+    [Test]
+    public async Task ReleasingAPollingLeaseDoesNotWaitForTheSnapshotLock()
+    {
+        using var handler = new DelegateHttpHandler(_ => TestHttp.Json(HttpStatusCode.OK, "{}"));
+        using var httpClient = new HttpClient(handler);
+        await using var app = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
+        using var changes = new Subject<Unit>();
+        using var service = new AiJobMonitor(app, new RecordingJobClient(), new AiJobKindRegistry([]), changes, TimeSpan.FromSeconds(1));
+        IDisposable lease = service.AcquirePolling();
+        object stateGate = typeof(AiJobMonitor).GetField("_stateGate", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(service)!;
+
+        // Snapshot subscribers run under this lock; one that takes a lease would deadlock against a release that waits for it.
+        bool released;
+        lock (stateGate)
+        {
+            released = Task.Run(lease.Dispose).Wait(TimeSpan.FromSeconds(5));
+        }
+        Assert.That(released, Is.True);
     }
 
     [Test]

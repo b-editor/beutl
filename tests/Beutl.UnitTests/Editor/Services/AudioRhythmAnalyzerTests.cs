@@ -1,4 +1,5 @@
-﻿using Beutl.Editor.Services;
+﻿using System.Diagnostics;
+using Beutl.Editor.Services;
 using Beutl.Media.Decoding;
 using Beutl.Media.Wave;
 using NAudio.Wave;
@@ -52,6 +53,42 @@ public sealed class AudioRhythmAnalyzerTests
             Assert.That(result.BeatTimesSeconds, Is.Empty);
             Assert.That(result.StrongOnsetTimesSeconds, Is.Empty);
         });
+    }
+
+    // The phase search scanned every onset for every beat of every candidate phase, cubic in the onset count (#4924).
+    [Test]
+    public void AnalyzePcm_TwentyTimesLongerClickTrack_TakesFarLessThanCubicTime()
+    {
+        const int sampleRate = 4000;
+        float[] shortTrack = CreateClickTrack(sampleRate, durationSeconds: 60, bpm: 120);
+        float[] longTrack = CreateClickTrack(sampleRate, durationSeconds: 20 * 60, bpm: 120);
+        var analyzer = new AudioRhythmAnalyzer(new DecoderRegistry(new()));
+
+        var stopwatch = Stopwatch.StartNew();
+        analyzer.AnalyzePcm(shortTrack, sampleRate);
+        TimeSpan shortTime = stopwatch.Elapsed;
+        stopwatch.Restart();
+        AudioRhythmAnalysis result = analyzer.AnalyzePcm(longTrack, sampleRate);
+        TimeSpan longTime = stopwatch.Elapsed;
+
+        Assert.Multiple(() =>
+        {
+            // A hop is 128 ms at this rate, so only the time is asserted, not the tempo's accuracy.
+            Assert.That(result.BeatTimesSeconds, Is.Not.Empty, "The phase search ran.");
+            // A ratio, not a time limit, since coverage and slow runners slow both runs alike; linear growth is 20, cubic 8000.
+            Assert.That(longTime / shortTime, Is.LessThan(100), $"1 minute took {shortTime}, 20 minutes took {longTime}.");
+        });
+    }
+
+    [Test]
+    public void AnalyzePcm_CancelledToken_Throws()
+    {
+        float[] samples = CreateClickTrack(16000, durationSeconds: 4, bpm: 120);
+        var analyzer = new AudioRhythmAnalyzer(new DecoderRegistry(new()));
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+
+        Assert.That(() => analyzer.AnalyzePcm(samples, 16000, cancellation.Token), Throws.InstanceOf<OperationCanceledException>());
     }
 
     [TestCase(1, 0)]
