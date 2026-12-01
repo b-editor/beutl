@@ -69,7 +69,7 @@ public sealed partial class SteppedMotion : FilterEffect, ISplittable
             }
 
             // A time held on the grid of the clip this one was cut from can lie before this clip's start, where it showed.
-            Sample = input.Evaluate(heldTime, keepVisible: heldTime < input.InputStart);
+            Sample = input.Evaluate(heldTime, continuesBeforeStart: heldTime < input.InputStart);
             return true;
         }
 

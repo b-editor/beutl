@@ -700,6 +700,66 @@ public sealed class ElementSplitSpeedTests
         Assert.That(SteppedMotionSamples(times), Is.EqualTo(uncut));
     }
 
+    // A step held from before the back piece's start reads the video where the uncut clip read it, not from its end.
+    [Test]
+    public void Split_SteppedMotionOnVideo_HoldsTheSourceTimesTheUncutClipHeld()
+    {
+        var video = new SourceVideo
+        {
+            Source = { Value = TrimTestMedia.CreateVideoSource(10) },
+            FilterEffect = { Value = new SteppedMotion { FrameRate = { Value = 2f } } },
+        };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(10), video);
+        MediaTime[] times = [MediaTime.FromSeconds(1.2), MediaTime.FromSeconds(1.4), MediaTime.FromSeconds(1.6)];
+        MediaTime[] uncut = HeldVideoPositions(times);
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromSeconds(1.1));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(uncut, Is.EqualTo(new[] { MediaTime.FromSeconds(1), MediaTime.FromSeconds(1), MediaTime.FromSeconds(1.5) }));
+            Assert.That(HeldVideoPositions(times), Is.EqualTo(uncut));
+        });
+    }
+
+    // A split moves the grid only where the drawable moves with the cut: not for a child keeping its own start.
+    [Test]
+    public void Split_SteppedMotion_ShiftsTheGridOnlyWhereTheDrawableMovesWithTheCut()
+    {
+        var follower = new RectShape { FilterEffect = { Value = new SteppedMotion() } };
+        var anchored = new RectShape { FilterEffect = { Value = new SteppedMotion() } };
+        var decorated = new RectShape { FilterEffect = { Value = new SteppedMotion() } };
+        var group = new DrawableGroup { Children = { follower, anchored, new DrawableDecorator { Children = { decorated } } } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), group);
+        anchored.IsTimeAnchor.Value = true;
+        anchored.TimeRange.Value = new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(4));
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromSeconds(1.1));
+
+        var back = BackObject<DrawableGroup>(_harness.Scene.Children.Single(child => child != element));
+        Assert.Multiple(() =>
+        {
+            Assert.That(GridOffset(back.Children[0]), Is.EqualTo(MediaTime.FromSeconds(1.1)));
+            Assert.That(back.Children[1].Start, Is.EqualTo(MediaTime.Zero));
+            Assert.That(GridOffset(back.Children[1]), Is.EqualTo(MediaTime.Zero));
+            Assert.That(GridOffset(((DrawableDecorator)back.Children[2]).Children[0]), Is.EqualTo(MediaTime.FromSeconds(1.1)));
+        });
+
+        static MediaTime GridOffset(Drawable drawable) => ((SteppedMotion)drawable.FilterEffect.Value!).GridOffset.Value;
+    }
+
+    // The source time of the video sample that Stepped Motion holds at each of the times.
+    private MediaTime[] HeldVideoPositions(MediaTime[] times)
+    {
+        using SceneCompositor compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
+        return [.. times.Select(time =>
+        {
+            var video = (Drawable.Resource)compositor.EvaluateGraphics(time).Objects.Single();
+            var held = (SourceVideo.Resource)((SteppedMotion.Resource)video.FilterEffect!).Sample!.Resource!;
+            return held.RequestedPosition + held.OffsetPosition;
+        })];
+    }
+
     // The time the Stepped Motion of the clip playing at each of the times holds, and whether it shows its content.
     private (MediaTime Time, bool Visible)[] SteppedMotionSamples(MediaTime[] times)
     {

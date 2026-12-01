@@ -289,6 +289,7 @@ public sealed class ElementStructureService : IElementStructureService
     internal static List<ISplittable> OwnedSplittables(Element element)
     {
         var result = new List<ISplittable>();
+        var effects = new HashSet<FilterEffect>(ReferenceEqualityComparer.Instance);
         foreach (EngineObject obj in element.Objects) Add(obj);
         return result;
 
@@ -301,17 +302,25 @@ public sealed class ElementStructureService : IElementStructureService
                 AddEffects(drawable);
         }
 
-        // An effect that counts from its drawable's start, such as Stepped Motion, continues across the cut (#4913).
+        // An effect counting from its drawable's start continues across the cut, unless the drawable keeps its own start (#4913).
         void AddEffects(Drawable drawable)
         {
             AddEffect(drawable.FilterEffect.Value);
-            if (drawable is DrawableGroup group)
-                foreach (Drawable child in group.Children) AddEffects(child);
+            IEnumerable<Drawable> children = drawable switch
+            {
+                DrawableGroup group => group.Children,
+                DrawableDecorator decorator => decorator.Children,
+                _ => [],
+            };
+            foreach (Drawable child in children)
+            {
+                if (!child.IsTimeAnchor.Value) AddEffects(child);
+            }
         }
 
         void AddEffect(FilterEffect? effect)
         {
-            if (effect is null) return;
+            if (effect is null || !effects.Add(effect)) return;
             if (effect is ISplittable splittable) result.Add(splittable);
             foreach (FilterEffect nested in effect.GetNestedEffects()) AddEffect(nested);
         }
