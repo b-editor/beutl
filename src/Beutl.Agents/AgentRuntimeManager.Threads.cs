@@ -47,10 +47,7 @@ public sealed partial class AgentRuntimeManager
                 ?? throw new KeyNotFoundException($"Agent thread {threadId} does not exist.");
             if (current.ProviderId != providerId)
                 await CloseIdleSessionAsync(session, threadId, ct).ConfigureAwait(false);
-            var result = await _store.SetProviderAsync(projectPath, threadId, providerId, model, effort, ct).ConfigureAwait(false);
-            if (result.Change is { } change)
-                PublishTimeline(change, null);
-            return result;
+            return await _store.SetProviderAsync(projectPath, threadId, providerId, model, effort, ct).ConfigureAwait(false);
         }, cancellationToken);
 
     public Task<(AgentThreadMetadata Thread, AgentContextCleared Marker)> ClearContextAsync(
@@ -60,7 +57,6 @@ public sealed partial class AgentRuntimeManager
             await CloseIdleSessionAsync(session, threadId, ct).ConfigureAwait(false);
             var marker = new AgentContextCleared(threadId, null, DateTimeOffset.UtcNow);
             var thread = await _store.ResetContextAsync(projectPath, marker, false, ct).ConfigureAwait(false);
-            PublishTimeline(marker, null);
             return (thread, marker);
         }, cancellationToken);
 
@@ -110,10 +106,6 @@ public sealed partial class AgentRuntimeManager
             }
             return deleted;
         }, cancellationToken, cancelActive: true);
-
-    public Task CloseSessionAsync(string projectPath, Guid threadId, CancellationToken cancellationToken = default)
-        => RunWithSessionGateAsync(projectPath, threadId, failIfBusy: false,
-            (session, ct) => CloseIdleSessionAsync(session, threadId, ct), cancellationToken, cancelActive: true);
 
     public Task<AgentThreadMetadata> SetPermissionModeAsync(
         string projectPath, Guid threadId, AgentPermissionMode mode, CancellationToken cancellationToken = default)

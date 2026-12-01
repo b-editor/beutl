@@ -4,14 +4,10 @@ namespace Beutl.Agents;
 
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
 [JsonDerivedType(typeof(StdioMcpServerSpec), "stdio")]
-[JsonDerivedType(typeof(HttpMcpServerSpec), "http")]
 public abstract record McpServerSpec(string Name);
 
 public sealed record StdioMcpServerSpec(
     string Name, string Command, IReadOnlyList<string>? Args = null, IReadOnlyDictionary<string, string>? Env = null)
-    : McpServerSpec(Name);
-
-public sealed record HttpMcpServerSpec(string Name, Uri Url, IReadOnlyDictionary<string, string>? Headers = null)
     : McpServerSpec(Name);
 
 public sealed record AgentAttachedFile(string Path, string? MediaType = null);

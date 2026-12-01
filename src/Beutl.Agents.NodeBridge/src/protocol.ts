@@ -27,9 +27,7 @@ interface UserMessage {
     mentions?: unknown[];
 }
 
-export type McpSpec =
-    | { type: "stdio"; name: string; command: string; args?: string[]; env?: Record<string, string> }
-    | { type: "http"; name: string; url: string; headers?: Record<string, string> };
+export type McpSpec = { type: "stdio"; name: string; command: string; args?: string[]; env?: Record<string, string> };
 
 export interface SessionOptions {
     threadId: string;
