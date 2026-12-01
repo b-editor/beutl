@@ -18,6 +18,15 @@ public static class EditorConstants
 
     public const string ProjectPackageExtension = "beutl";
 
+    // A file kept for a project in folder under .beutl beside it, named after the project file with its extension, as a
+    // folder can hold several projects, and the scenes there keep view states of their own.
+    internal static string GetProjectSidecarPath(string projectFile, string folder, string extension)
+        => Path.Combine(
+            Path.GetDirectoryName(projectFile) ?? string.Empty,
+            BeutlFolder,
+            folder,
+            Path.GetFileName(projectFile) + extension);
+
     // Creates, when missing, the view-state folder next to the file at uri and returns its path.
     internal static string GetViewStateDirectory(Uri uri)
     {
