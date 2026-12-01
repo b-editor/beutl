@@ -42,7 +42,7 @@ public sealed class GizmoPass : GraphicsNode3D
     }
 
     /// <summary>
-    /// Gets the output texture (same as input color texture).
+    /// Gets the color texture the gizmos are drawn onto. The renderer does not read it: it hands that texture on itself.
     /// </summary>
     public ITexture2D? OutputTexture => _colorTexture;
 
@@ -74,8 +74,7 @@ public sealed class GizmoPass : GraphicsNode3D
 
     protected override void OnResize(int width, int height)
     {
-        // Framebuffer will be recreated when SetColorTexture is called
-        // Nothing to do here as we don't own the color texture
+        // The renderer makes new passes for a new size, and the color and depth textures are not this pass's own.
     }
 
     private void CreateGizmoResources()

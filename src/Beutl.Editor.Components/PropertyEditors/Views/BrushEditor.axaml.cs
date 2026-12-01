@@ -318,7 +318,7 @@ public sealed partial class BrushEditor : UserControl
 
     private Control? FlyoutPresenter => _flyout?.Popup.Child;
 
-    // Only a drag in the flyout opens a session; typed values are confirmed as before.
+    // Only a drag in the flyout opens a session; a typed value is confirmed at once.
     private Control? DragOwner => FlyoutPresenter is BrushEditorFlyoutPresenter { IsDragging: true } presenter ? presenter : null;
 
     private void StopFlyoutDrag() => (FlyoutPresenter as BrushEditorFlyoutPresenter)?.StopDrag();

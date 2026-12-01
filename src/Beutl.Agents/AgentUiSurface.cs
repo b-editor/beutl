@@ -4,6 +4,8 @@ using System.Text.Json.Serialization;
 
 namespace Beutl.Agents;
 
+// Saved cards are read with these limits and AgentUiSurfaceValidator's rules, so tightening one needs a schema version
+// bump with a migration step, or older cards show as unavailable (#4923); a fixture in Beutl.Agents.Tests pins version 1.
 public static class AgentUiSurfaceLimits
 {
     // present_ui writes only CurrentSchemaVersion. Persisted surfaces from MinSupportedSchemaVersion up to it are still

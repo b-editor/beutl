@@ -78,19 +78,19 @@ internal sealed partial class NodeGraphEditor(GraphModel root, Rational? frameRa
         string op = operation.Op?.Trim().ToLowerInvariant() ?? "";
         if (!s_fields.TryGetValue(op, out string[]? allowed))
         {
-            throw Rejected($"'{operation.Op}' is not an operation.", "Use add, update, remove, connect or disconnect.");
+            throw ReconcileException.Rejected($"'{operation.Op}' is not an operation.", hint: "Use add, update, remove, connect or disconnect.");
         }
 
         if (operation.UnknownFields is { Count: > 0 } unknown)
         {
-            throw Rejected(
+            throw ReconcileException.Rejected(
                 $"'{unknown.Keys.First()}' is not a field of an operation.",
-                $"A {op} operation takes {string.Join(", ", allowed)}.");
+                hint: $"A {op} operation takes {string.Join(", ", allowed)}.");
         }
 
         if (UsedFields(operation).FirstOrDefault(field => !allowed.Contains(field)) is { } unused)
         {
-            throw Rejected($"A {op} operation takes no '{unused}'.", $"A {op} operation takes {string.Join(", ", allowed)}.");
+            throw ReconcileException.Rejected($"A {op} operation takes no '{unused}'.", hint: $"A {op} operation takes {string.Join(", ", allowed)}.");
         }
 
         GraphModel graph = operation.Graph is { } groupToken ? ResolveInnerGraph(groupToken) : root;
@@ -133,14 +133,14 @@ internal sealed partial class NodeGraphEditor(GraphModel root, Rational? frameRa
     {
         if (string.IsNullOrWhiteSpace(operation.Type))
         {
-            throw Rejected("An add operation needs a type.", "Call list_node_types for the type names.");
+            throw ReconcileException.Rejected("An add operation needs a type.", hint: "Call list_node_types for the type names.");
         }
 
         if (NodeTypeCatalog.Resolve(operation.Type, out IReadOnlyList<NodeTypeEntry> candidates) is not { } entry)
         {
-            throw Rejected(
+            throw ReconcileException.Rejected(
                 candidates.Count > 1 ? $"'{operation.Type}' names several node types." : $"'{operation.Type}' is not a node type.",
-                candidates.Count > 0
+                hint: candidates.Count > 0
                     ? $"Use one of: {string.Join(", ", candidates.Select(candidate => candidates.Count > 1 ? candidate.Discriminator : candidate.Name))}."
                     : "Call list_node_types for the type names.");
         }
@@ -149,12 +149,12 @@ internal sealed partial class NodeGraphEditor(GraphModel root, Rational? frameRa
         {
             if (!RefPattern().IsMatch(name) || Guid.TryParse(name, out _))
             {
-                throw Rejected($"'{name}' cannot be a ref.", "Use letters, digits, '_' and '-', starting with a letter.");
+                throw ReconcileException.Rejected($"'{name}' cannot be a ref.", hint: "Use letters, digits, '_' and '-', starting with a letter.");
             }
 
             if (_refs.ContainsKey(name))
             {
-                throw Rejected($"The ref '{name}' is already taken in this call.", "Give each new node its own ref.");
+                throw ReconcileException.Rejected($"The ref '{name}' is already taken in this call.", hint: "Give each new node its own ref.");
             }
         }
 
@@ -168,9 +168,9 @@ internal sealed partial class NodeGraphEditor(GraphModel root, Rational? frameRa
         node.Position.Value = ReadPosition(operation) ?? NextPosition(graph);
         if (!NodeGraphMutationService.CanAddNode(graph, node))
         {
-            throw Rejected(
+            throw ReconcileException.Rejected(
                 $"The graph already has a {entry.Name}.",
-                "A group holds one GroupInput and one GroupOutput; connect to the existing one without a port name to add a port.");
+                hint: "A group holds one GroupInput and one GroupOutput; connect to the existing one without a port name to add a port.");
         }
 
         graph.Nodes.Add(node);
@@ -226,7 +226,7 @@ internal sealed partial class NodeGraphEditor(GraphModel root, Rational? frameRa
         (GraphNode toNode, string? toPort) = ParseEnd(RequireField(operation.To, "to"), graph);
         if (fromPort is null && toPort is null)
         {
-            throw Rejected("Name the port on at least one end.", "Write each end as '<node>.<port>'.");
+            throw ReconcileException.Rejected("Name the port on at least one end.", hint: "Write each end as '<node>.<port>'.");
         }
 
         if (fromPort is null || toPort is null)
@@ -254,18 +254,18 @@ internal sealed partial class NodeGraphEditor(GraphModel root, Rational? frameRa
         {
             throw rejection switch
             {
-                NodeConnectionRejection.SameDirection => Rejected(
+                NodeConnectionRejection.SameDirection => ReconcileException.Rejected(
                     $"'{operation.From}' and '{operation.To}' are both {(from is IInputPort ? "inputs" : "outputs")}.",
-                    "Connect an output (from) to an input (to)."),
-                NodeConnectionRejection.InputOccupied => Rejected(
+                    hint: "Connect an output (from) to an input (to)."),
+                NodeConnectionRejection.InputOccupied => ReconcileException.Rejected(
                     $"'{operation.To}' is already connected from '{Describe(FindInputConnection(graph, input!).Output.Value.Value as INodeMember)}'.",
-                    "Pass replace: true to replace that connection, or disconnect it first."),
-                NodeConnectionRejection.InputLocked => Rejected(
+                    hint: "Pass replace: true to replace that connection, or disconnect it first."),
+                NodeConnectionRejection.InputLocked => ReconcileException.Rejected(
                     $"'{Describe(input)}' cannot be connected now.",
-                    "Its property may be animated or driven by an expression, or another connected input already drives the same property."),
-                NodeConnectionRejection.WouldCloseCycle => Rejected(
+                    hint: "Its property may be animated or driven by an expression, or another connected input already drives the same property."),
+                NodeConnectionRejection.WouldCloseCycle => ReconcileException.Rejected(
                     $"Connecting '{Describe(output)}' to '{Describe(input)}' would close a cycle.",
-                    "A graph runs its nodes in the order its connections give. To feed a result back, use a ShaderRepeatNode or ShaderReplayNode."),
+                    hint: "A graph runs its nodes in the order its connections give. To feed a result back, use a ShaderRepeatNode or ShaderReplayNode."),
                 _ => throw new InvalidOperationException($"Unexpected connection rejection: {rejection}.")
             };
         }
@@ -284,28 +284,28 @@ internal sealed partial class NodeGraphEditor(GraphModel root, Rational? frameRa
         {
             throw rejection switch
             {
-                NodeConnectionRejection.NotDynamicPortNode => Rejected(
+                NodeConnectionRejection.NotDynamicPortNode => ReconcileException.Rejected(
                     $"'{Describe(node)}' does not add ports; name the port.",
-                    "Only nodes such as GroupInput, GroupOutput and the inputs and outputs of a loop body add a port for a connection."),
-                NodeConnectionRejection.SameDirection => Rejected(
+                    hint: "Only nodes such as GroupInput, GroupOutput and the inputs and outputs of a loop body add a port for a connection."),
+                NodeConnectionRejection.SameDirection => ReconcileException.Rejected(
                     $"'{Describe(mate)}' is an {(mate is IInputPort ? "input" : "output")} on the {(grownOnOutputSide ? "to" : "from")} end.",
-                    "Connect an output (from) to an input (to)."),
-                NodeConnectionRejection.WrongSide => Rejected(
+                    hint: "Connect an output (from) to an input (to)."),
+                NodeConnectionRejection.WrongSide => ReconcileException.Rejected(
                     $"'{Describe(node)}' adds {(grownOnOutputSide ? "inputs" : "outputs")} only.",
-                    grownOnOutputSide ? "Connect to it instead of from it." : "Connect from it instead of to it."),
-                NodeConnectionRejection.NoPortType => Rejected(
-                    $"'{Describe(mate)}' has no type for a new port to take.", "Name the port to connect to."),
-                NodeConnectionRejection.InputOccupied or NodeConnectionRejection.InputLocked => Rejected(
-                    $"'{Describe(mate)}' is already connected or cannot be connected now.", "Disconnect it first."),
-                NodeConnectionRejection.WouldCloseCycle => Rejected(
-                    $"A port on '{Describe(node)}' for '{Describe(mate)}' would close a cycle.", "Connect nodes in one direction only."),
+                    hint: grownOnOutputSide ? "Connect to it instead of from it." : "Connect from it instead of to it."),
+                NodeConnectionRejection.NoPortType => ReconcileException.Rejected(
+                    $"'{Describe(mate)}' has no type for a new port to take.", hint: "Name the port to connect to."),
+                NodeConnectionRejection.InputOccupied or NodeConnectionRejection.InputLocked => ReconcileException.Rejected(
+                    $"'{Describe(mate)}' is already connected or cannot be connected now.", hint: "Disconnect it first."),
+                NodeConnectionRejection.WouldCloseCycle => ReconcileException.Rejected(
+                    $"A port on '{Describe(node)}' for '{Describe(mate)}' would close a cycle.", hint: "Connect nodes in one direction only."),
                 _ => throw new InvalidOperationException($"Unexpected port addition rejection: {rejection}.")
             };
         }
 
         if (!((IDynamicPortNode)node).AddNodePort(mate, out _))
         {
-            throw Rejected($"'{Describe(node)}' could not add a port for '{Describe(mate)}'.", "Name an existing port instead.");
+            throw ReconcileException.Rejected($"'{Describe(node)}' could not add a port for '{Describe(mate)}'.", hint: "Name an existing port instead.");
         }
 
         Touch(node);
@@ -317,29 +317,29 @@ internal sealed partial class NodeGraphEditor(GraphModel root, Rational? frameRa
         {
             if (operation.From is not null || operation.To is not null)
             {
-                throw Rejected("Give either port, or from and to.", "port removes every connection of one port.");
+                throw ReconcileException.Rejected("Give either port, or from and to.", hint: "port removes every connection of one port.");
             }
 
             (GraphNode node, string? name) = ParseEnd(portText, graph);
             if (name is null)
             {
-                throw Rejected($"'{portText}' names no port.", "Write it as '<node>.<port>'.");
+                throw ReconcileException.Rejected($"'{portText}' names no port.", hint: "Write it as '<node>.<port>'.");
             }
 
             // A group shows an inner input and output under one name; which wires to cut is then the caller's to say.
             int sameName = node.EnumerateMembers().Count(member => member is INodePort && NodeGraphMembers.NameOf(node, member) == name);
             if (sameName > 1)
             {
-                throw Rejected(
+                throw ReconcileException.Rejected(
                     $"'{portText}' names {sameName} ports of '{Describe(node)}'.",
-                    "Give from and to instead: from picks the output of that name, and to the input.");
+                    hint: "Give from and to instead: from picks the output of that name, and to the input.");
             }
 
             INodePort port = FindPort(node, name, output: null);
             Connection[] connections = ConnectionsOf(graph, port);
             if (connections.Length == 0)
             {
-                throw Rejected($"'{portText}' has no connections.", "read_node_graph lists the connections.");
+                throw ReconcileException.Rejected($"'{portText}' has no connections.", hint: "read_node_graph lists the connections.");
             }
 
             foreach (Connection connection in connections)
@@ -354,7 +354,7 @@ internal sealed partial class NodeGraphEditor(GraphModel root, Rational? frameRa
         (GraphNode toNode, string? toPort) = ParseEnd(RequireField(operation.To, "to"), graph);
         if (fromPort is null || toPort is null)
         {
-            throw Rejected("Name the port on both ends.", "Write each end as '<node>.<port>', or use port to remove every connection of one port.");
+            throw ReconcileException.Rejected("Name the port on both ends.", hint: "Write each end as '<node>.<port>', or use port to remove every connection of one port.");
         }
 
         INodePort from = FindPort(fromNode, fromPort, output: true);
@@ -364,7 +364,7 @@ internal sealed partial class NodeGraphEditor(GraphModel root, Rational? frameRa
             || (connection.Output.Value.Id == to.Id.Value && connection.Input.Value.Id == from.Id.Value));
         if (found is null)
         {
-            throw Rejected($"'{operation.From}' is not connected to '{operation.To}'.", "read_node_graph lists the connections.");
+            throw ReconcileException.Rejected($"'{operation.From}' is not connected to '{operation.To}'.", hint: "read_node_graph lists the connections.");
         }
 
         graph.Disconnect(found);
@@ -428,9 +428,9 @@ internal sealed partial class NodeGraphEditor(GraphModel root, Rational? frameRa
                     .Select(member => NodeGraphMembers.NameOf(node, member))
                     .ToArray();
                 string? error = NodeGraphMembers.ReadError(node);
-                throw Rejected(
+                throw ReconcileException.Rejected(
                     $"'{Describe(node)}' has no member '{waiting[0].Key}'.",
-                    (settable.Length > 0 ? $"Its settable members are {string.Join(", ", settable)}." : "It has no settable members.")
+                    hint: (settable.Length > 0 ? $"Its settable members are {string.Join(", ", settable)}." : "It has no settable members.")
                     + (error is null ? "" : $" It reports: {error}"));
             }
 
@@ -443,7 +443,7 @@ internal sealed partial class NodeGraphEditor(GraphModel root, Rational? frameRa
         GraphNode node = ResolveNodeAnywhere(token);
         if (node is not GroupNode group)
         {
-            throw Rejected($"'{token}' is a {NodeGraphMembers.FormatType(node.GetType())}, which has no inner graph.", "Name a group or loop node.");
+            throw ReconcileException.Rejected($"'{token}' is a {NodeGraphMembers.FormatType(node.GetType())}, which has no inner graph.", hint: "Name a group or loop node.");
         }
 
         return group.Group.Value;
@@ -461,19 +461,19 @@ internal sealed partial class NodeGraphEditor(GraphModel root, Rational? frameRa
                 .ToArray();
             return matches.Length == 1
                 ? matches[0]
-                : throw Rejected(
+                : throw ReconcileException.Rejected(
                     matches.Length == 0
                         ? $"This graph has no {typeName}."
                         : $"This graph has {matches.Length} nodes of type {typeName}.",
-                    "'@Type' names the only node of a type in the graph; use a ref or an Id otherwise.");
+                    hint: "'@Type' names the only node of a type in the graph; use a ref or an Id otherwise.");
         }
 
         GraphNode node = ResolveNodeAnywhere(token);
         if (!ReferenceEquals(node.FindHierarchicalParent<GraphModel>(), graph))
         {
-            throw Rejected(
+            throw ReconcileException.Rejected(
                 $"'{token}' is in another graph than this operation edits.",
-                "Both ends of a connection are in one graph. Use the graph field for nodes inside a group or loop, and its GroupInput, GroupOutput or loop ports to cross into it.");
+                hint: "Both ends of a connection are in one graph. Use the graph field for nodes inside a group or loop, and its GroupInput, GroupOutput or loop ports to cross into it.");
         }
 
         return node;
@@ -501,9 +501,9 @@ internal sealed partial class NodeGraphEditor(GraphModel root, Rational? frameRa
             }
         }
 
-        throw Rejected(
+        throw ReconcileException.Rejected(
             $"'{trimmed}' is no node of this graph.",
-            _refs.Count > 0
+            hint: _refs.Count > 0
                 ? $"Use a node Id from read_node_graph, or a ref given earlier in this call: {string.Join(", ", _refs.Keys)}."
                 : "Use a node Id from read_node_graph, or a ref given by an earlier add in this call.");
     }
@@ -516,7 +516,7 @@ internal sealed partial class NodeGraphEditor(GraphModel root, Rational? frameRa
         string? port = dot < 0 ? null : text[(dot + 1)..];
         if (port is { Length: 0 })
         {
-            throw Rejected($"'{text}' ends in a dot.", "Write it as '<node>.<port>', or '<node>' alone to add a port.");
+            throw ReconcileException.Rejected($"'{text}' ends in a dot.", hint: "Write it as '<node>.<port>', or '<node>' alone to add a port.");
         }
 
         return (ResolveNode(node, graph), port);
@@ -537,11 +537,11 @@ internal sealed partial class NodeGraphEditor(GraphModel root, Rational? frameRa
             .Select(candidate => $"{NodeGraphMembers.NameOf(node, candidate)} ({NodeGraphMembers.KindOf(candidate)})")
             .ToArray();
         string? error = NodeGraphMembers.ReadError(node);
-        throw Rejected(
+        throw ReconcileException.Rejected(
             member is null
                 ? $"'{Describe(node)}' has no port '{name}'."
                 : $"'{name}' on '{Describe(node)}' is a {NodeGraphMembers.KindOf(member)}, not a port.",
-            (ports.Length > 0 ? $"Its ports are {string.Join(", ", ports)}." : "It has no ports.")
+            hint: (ports.Length > 0 ? $"Its ports are {string.Join(", ", ports)}." : "It has no ports.")
             + (error is null ? "" : $" It reports: {error}"));
     }
 
@@ -558,7 +558,7 @@ internal sealed partial class NodeGraphEditor(GraphModel root, Rational? frameRa
     }
 
     private static string RequireField(string? value, string name)
-        => string.IsNullOrWhiteSpace(value) ? throw Rejected($"The operation needs {name}.", "See the description of the operation's fields.") : value;
+        => string.IsNullOrWhiteSpace(value) ? throw ReconcileException.Rejected($"The operation needs {name}.", hint: "See the description of the operation's fields.") : value;
 
     private static (double X, double Y)? ReadPosition(NodeGraphOperation operation)
     {
@@ -569,7 +569,7 @@ internal sealed partial class NodeGraphEditor(GraphModel root, Rational? frameRa
 
         if (position.Length != 2 || !double.IsFinite(position[0]) || !double.IsFinite(position[1]))
         {
-            throw Rejected("position takes [x, y].", "Give two finite numbers.");
+            throw ReconcileException.Rejected("position takes [x, y].", hint: "Give two finite numbers.");
         }
 
         return (position[0], position[1]);
@@ -598,9 +598,6 @@ internal sealed partial class NodeGraphEditor(GraphModel root, Rational? frameRa
 
         return $"{Describe(node)}.{NodeGraphMembers.NameOf(node, member)}";
     }
-
-    private static ReconcileException Rejected(string message, string? hint)
-        => new(new ToolError(ErrorCode.ValidationRejected, message, null, hint));
 
     [GeneratedRegex("^[A-Za-z][A-Za-z0-9_-]*$")]
     private static partial Regex RefPattern();

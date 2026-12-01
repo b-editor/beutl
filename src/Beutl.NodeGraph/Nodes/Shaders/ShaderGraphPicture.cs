@@ -81,10 +81,12 @@ internal sealed class ShaderGraphPicture : IWirePicture
         RenderNode? source = null;
         IReadOnlyList<RenderNode> externals = [];
         _recordingFailure = null;
+        bool recorded = false;
         try
         {
             description = ShaderGraphRecordingContext.Build(image, out source, out externals);
-            if (!IsRecorded(description)) ShaderGraphPreflight.Validate(description);
+            recorded = IsRecorded(description);
+            if (!recorded) ShaderGraphPreflight.Validate(description);
         }
         catch (Exception ex)
         {
@@ -99,7 +101,7 @@ internal sealed class ShaderGraphPicture : IWirePicture
         Report(explainer);
 
         // The same graph again keeps what the renderer has cached for it.
-        if (description == null || !IsRecorded(description))
+        if (!recorded)
         {
             description?.ExecutionObserver = OnExecuted;
             _effect.Description.Value = description;
@@ -109,7 +111,7 @@ internal sealed class ShaderGraphPicture : IWirePicture
         ResourceReconciler.ReconcileResource(context, _effect, ref _effectResource, ref changed);
         _renderNode ??= new ShaderGraphRenderNode(_effectResource!);
         _renderNode.Update(_effectResource!);
-        _renderNode.SetGraph(_effect.Description.Value, _recordingFailure != null, source, externals);
+        _renderNode.SetGraph(_effect.Description.Value, source, externals);
     }
 
     private bool IsRecorded(ShaderGraphDescription description)
@@ -172,17 +174,15 @@ internal sealed class ShaderGraphPicture : IWirePicture
 internal sealed class ShaderGraphRenderNode(FilterEffect.Resource effect) : FilterEffectRenderNode(effect)
 {
     private ShaderGraphDescription? _description;
-    private bool _failed;
     private RenderNode? _source;
     private IReadOnlyList<RenderNode> _externals = [];
 
     internal ShaderGraphDescription? Description => _description;
 
-    public void SetGraph(ShaderGraphDescription? description, bool failed, RenderNode? source, IReadOnlyList<RenderNode> externals)
+    public void SetGraph(ShaderGraphDescription? description, RenderNode? source, IReadOnlyList<RenderNode> externals)
     {
-        bool changed = !ReferenceEquals(_description, description) || _failed != failed;
+        bool changed = !ReferenceEquals(_description, description);
         _description = description;
-        _failed = failed;
         if (!ReferenceEquals(_source, source) || !SamePictures(_externals, externals))
         {
             ReplacePictures(source, externals);
@@ -231,12 +231,12 @@ internal sealed class ShaderGraphRenderNode(FilterEffect.Resource effect) : Filt
 
     public override void Process(RenderNodeContext context)
     {
-        // A failure publishes nothing, so that a mistake does not pass for a working result.
-        if (_failed) return;
+        // A failure leaves no description and publishes nothing, so that a mistake does not pass for a working result.
+        if (_description is not { } description) return;
 
         Rect? frame = context.TargetDomain;
         bool generates = _source == null && frame.HasValue;
-        if (_description is not { } description || (!generates && _externals.Count == 0))
+        if (!generates && _externals.Count == 0)
         {
             base.Process(context);
             return;

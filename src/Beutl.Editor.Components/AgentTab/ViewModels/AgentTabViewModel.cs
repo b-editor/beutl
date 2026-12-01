@@ -1,4 +1,5 @@
 ﻿using System.Collections.ObjectModel;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Avalonia.Threading;
 using Beutl.Agents;
@@ -317,8 +318,20 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
             return;
         try
         {
+            AgentDraft? draft = null;
+            try
+            {
+                draft = (await _sessions.LoadDraftAsync(thread.Id, ct)).Draft;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+            {
+                s_logger.LogWarning(ex, "Could not read the draft of an agent thread being deleted; its files stay.");
+            }
             await _host.Runtime.DeleteThreadAsync(_projectPath, thread.Id, ct);
             await _sessions.RemoveAsync(thread.Id);
+            // The thread's unsent draft goes with it, and so do the files the composer saved for that draft.
+            foreach (string path in draft?.AttachmentPaths ?? [])
+                DeleteUnsentAttachment(path);
             if (_selectedThread?.Id == thread.Id)
                 await LoadThreadAsync(RecentThreads.FirstOrDefault()?.Thread, ct);
         }

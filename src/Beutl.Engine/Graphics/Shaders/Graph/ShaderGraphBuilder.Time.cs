@@ -42,9 +42,7 @@ public sealed partial class ShaderGraphBuilder
     /// <summary>The updates <see cref="Replay"/> records: fixed steps from resetTime, and, if needed, a shorter final one.</summary>
     internal static IEnumerable<ShaderTimeStep> ReplaySteps(TimeSpan time, TimeSpan step, TimeSpan resetTime = default)
     {
-        if (step.Ticks <= 0) throw new ArgumentOutOfRangeException(nameof(step));
-        long ticks = time > resetTime ? checked(time.Ticks - resetTime.Ticks) : 0;
-        long count = ticks / step.Ticks + (ticks % step.Ticks == 0 ? 0 : 1);
+        long count = CountReplaySteps(time, step, resetTime, out long ticks);
         if (count > int.MaxValue) throw new ArgumentOutOfRangeException(nameof(time));
         return Enumerate();
 
@@ -58,5 +56,13 @@ public sealed partial class ShaderGraphBuilder
                 yield return new(index, TimeSpan.FromTicks(checked(resetTime.Ticks + elapsed)), TimeSpan.FromTicks(delta));
             }
         }
+    }
+
+    // How many updates ReplaySteps gives, which a caller that stores them by index sizes its array by.
+    internal static long CountReplaySteps(TimeSpan time, TimeSpan step, TimeSpan resetTime, out long ticks)
+    {
+        if (step.Ticks <= 0) throw new ArgumentOutOfRangeException(nameof(step));
+        ticks = time > resetTime ? checked(time.Ticks - resetTime.Ticks) : 0;
+        return ticks / step.Ticks + (ticks % step.Ticks == 0 ? 0 : 1);
     }
 }

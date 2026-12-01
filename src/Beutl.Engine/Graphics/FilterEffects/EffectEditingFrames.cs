@@ -1,4 +1,6 @@
-﻿using Beutl.Composition;
+﻿using Beutl.Animation;
+using Beutl.Animation.Easings;
+using Beutl.Composition;
 using Beutl.Graphics.Rendering;
 using Beutl.Media;
 
@@ -42,6 +44,20 @@ internal sealed class EffectEditingFrames
             return _frames.TryGetValue(displayedTime, out frame);
     }
 
+    // The captured frame, else the host's bounds, else the parent drawable's measured bounds, at the displayed time.
+    public (Rect Bounds, MediaTime Time) GetEditingFrame(FilterEffect effect, MediaTime time, Rect fallbackBounds)
+    {
+        if (effect.IsEnabled.Value && TryGet(time, out var frame))
+            return frame;
+        if (HasArea(fallbackBounds))
+            return (fallbackBounds, time);
+
+        if (effect.FindHierarchicalParent<Drawable>() is not { } drawable) return (Rect.Empty, time);
+
+        using Drawable.Resource resource = drawable.ToResource(new CompositionContext(time));
+        return (new Rect(resource.Measure(Size.Infinity)), time);
+    }
+
     public void Clear()
     {
         lock (_lock)
@@ -53,6 +69,29 @@ internal sealed class EffectEditingFrames
 
     internal static bool HasArea(Rect bounds) => RenderRectValidation.IsFiniteNonNegative(bounds)
         && bounds.Width > 0 && bounds.Height > 0 && float.IsFinite(bounds.Right) && float.IsFinite(bounds.Bottom);
+
+    internal static void CaptureOnly(Pending capture, CustomFilterEffectContext context)
+    {
+        if (context is { Intent: RenderIntent.Preview, Purpose: RenderRequestPurpose.Frame })
+            capture.Capture(context.Targets.CalculateCompleteBounds());
+    }
+
+    // What a handle drag writes on an animated property: the key on the frame, or a new spline-eased key there.
+    internal static void WriteKeyFrame<T>(KeyFrameAnimation<T> animation, KeyFrame<T>? key, MediaTime keyTime, T value)
+    {
+        if (key is not null)
+        {
+            key.Value.Value = value;
+            return;
+        }
+
+        animation.KeyFrames.Add(new KeyFrame<T>
+        {
+            Easing = { Value = new SplineEasing() },
+            KeyTime = { Value = keyTime },
+            Value = { Value = value },
+        }, out _);
+    }
 
     internal readonly record struct Pending(EffectEditingFrames Frames, MediaTime DisplayedTime, MediaTime EvaluationTime)
     {
