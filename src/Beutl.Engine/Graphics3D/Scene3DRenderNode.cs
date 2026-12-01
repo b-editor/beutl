@@ -99,12 +99,12 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
         }
 
         Object3D.Resource[] objects = scene.Objects.Where(static item => item.IsEnabled).ToArray();
-        // A 2D card lays its drawables out on a canvas the size of this scene, as a 2D scene that size would.
+        // An object built from 2D drawables lays them out on a canvas the size of this scene, as a 2D scene that size
+        // would.
         var canvasSize = new Size(width, height);
         foreach (Object3D.Resource obj in EnumerateObjects(objects))
         {
-            if (obj is DrawableObject3D.Resource card)
-                card.UpdateLayout(canvasSize, workingScale);
+            obj.UpdateLayout(canvasSize, workingScale);
         }
 
         Light3D.Resource[] lights = scene.Lights.Where(static item => item.IsEnabled).ToArray();
