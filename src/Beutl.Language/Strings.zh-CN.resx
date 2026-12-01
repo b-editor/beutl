@@ -3763,6 +3763,84 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="VersionControl_RemoteCredentialsSaveFailed" xml:space="preserve">
     <value>无法保存提供的凭据。请配置可用的 Git 凭据助手后重试。</value>
   </data>
+  <data name="VersionChange_ElementAdded" xml:space="preserve">
+    <value>已添加元素</value>
+  </data>
+  <data name="VersionChange_ElementRemoved" xml:space="preserve">
+    <value>已删除元素</value>
+  </data>
+  <data name="VersionChange_Moved" xml:space="preserve">
+    <value>已移动</value>
+  </data>
+  <data name="VersionChange_MovedToLayer" xml:space="preserve">
+    <value>已移到其他图层</value>
+  </data>
+  <data name="VersionChange_TrimmedStart" xml:space="preserve">
+    <value>已修剪开头</value>
+  </data>
+  <data name="VersionChange_TrimmedEnd" xml:space="preserve">
+    <value>已修剪结尾</value>
+  </data>
+  <data name="VersionChange_ChangedFormat" xml:space="preserve">
+    <value>已更改{0}</value>
+  </data>
+  <data name="VersionChange_AddedFormat" xml:space="preserve">
+    <value>已添加{0}</value>
+  </data>
+  <data name="VersionChange_RemovedFormat" xml:space="preserve">
+    <value>已删除{0}</value>
+  </data>
+  <data name="VersionChange_ReorderedFormat" xml:space="preserve">
+    <value>已重新排序{0}</value>
+  </data>
+  <data name="VersionChange_ReplacedFormat" xml:space="preserve">
+    <value>已替换{0}</value>
+  </data>
+  <data name="VersionChange_AnimationAddedFormat" xml:space="preserve">
+    <value>已为{0}添加动画</value>
+  </data>
+  <data name="VersionChange_AnimationRemovedFormat" xml:space="preserve">
+    <value>已删除{0}的动画</value>
+  </data>
+  <data name="VersionChange_KeyFrameAdded" xml:space="preserve">
+    <value>已添加关键帧</value>
+  </data>
+  <data name="VersionChange_KeyFrameRemoved" xml:space="preserve">
+    <value>已删除关键帧</value>
+  </data>
+  <data name="VersionChange_KeyFrameMoved" xml:space="preserve">
+    <value>已移动关键帧</value>
+  </data>
+  <data name="VersionChange_KeyFrameValueChanged" xml:space="preserve">
+    <value>已更改关键帧值</value>
+  </data>
+  <data name="VersionChange_EasingChanged" xml:space="preserve">
+    <value>已更改缓动</value>
+  </data>
+  <data name="VersionChange_ExpressionSet" xml:space="preserve">
+    <value>已设置表达式</value>
+  </data>
+  <data name="VersionChange_ExpressionChanged" xml:space="preserve">
+    <value>已更改表达式</value>
+  </data>
+  <data name="VersionChange_ExpressionRemoved" xml:space="preserve">
+    <value>已删除表达式</value>
+  </data>
+  <data name="VersionChange_None" xml:space="preserve">
+    <value>无</value>
+  </data>
+  <data name="VersionChange_On" xml:space="preserve">
+    <value>开</value>
+  </data>
+  <data name="VersionChange_Off" xml:space="preserve">
+    <value>关</value>
+  </data>
+  <data name="VersionChange_Custom" xml:space="preserve">
+    <value>自定义</value>
+  </data>
+  <data name="VersionChange_Element" xml:space="preserve">
+    <value>元素</value>
+  </data>
   <data name="TabSwitcher_Title" xml:space="preserve">
     <value>切换标签页</value>
   </data>
