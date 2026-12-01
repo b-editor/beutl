@@ -362,6 +362,7 @@ public sealed class AgentComposerPromptBoxTests
             .Where(block => block.Classes.Contains("ListBlockBullet") || block.Classes.Contains("ListBlockNumber"))
             .ToArray();
         Assert.That(markers.Select(marker => marker.Text), Is.EquivalentTo(new[] { "●", "○", "●", "1.", "2." }));
+        var shifts = new List<double>();
         foreach (TextBlock marker in markers)
         {
             var grid = (Panel)marker.GetVisualParent()!;
@@ -372,9 +373,14 @@ public sealed class AgentComposerPromptBoxTests
             double textBaseline = text.TranslatePoint(
                 new Point(0, text.Padding.Top + text.TextLayout.TextLines[0].Baseline), bubble)!.Value.Y;
             Assert.That(markerBaseline, Is.EqualTo(textBaseline).Within(0.5), $"'{marker.Text}' sits on its item's baseline");
-            Assert.That(marker.RenderTransform, Is.TypeOf<TranslateTransform>().With.Property("Y").GreaterThan(1),
-                $"'{marker.Text}' had to move: LiveMarkdown sets it higher than its item's text");
+            Assert.That(marker.RenderTransform, Is.TypeOf<TranslateTransform>(), $"'{marker.Text}' is lined up with its item's text");
+            shifts.Add(((TranslateTransform)marker.RenderTransform!).Y);
         }
+
+        // How far LiveMarkdown sets the markers above their items' text depends on the fonts: more than 1 px on
+        // macOS, about 0.7 px for a bullet on Linux. Some marker still misses its baseline by more than the
+        // tolerance above without the shift, so the baselines line up because of it.
+        Assert.That(shifts.Max(), Is.GreaterThan(0.5), "LiveMarkdown sets a marker higher than its item's text");
 
         HeadlessCapture.SaveIfRequested(host.View, "agent-composer-markdown", "list-markers-bubble");
     }
