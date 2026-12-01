@@ -532,28 +532,37 @@ public sealed class SettingsSyncSectionTests
     }
 
     [AvaloniaTest]
-    public async Task Page_signed_out_says_that_sync_needs_a_sign_in()
+    public async Task Page_signed_out_says_nothing_about_settings_sync()
     {
         SettingsSyncTestEnvironment environment = Launch("PC-1");
         environment.SignOut();
         await using PageHost host = await ShowPageAsync(environment, signedIn: false, height: 560);
 
-        TextBlock note = host.Page.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "SettingsSyncNote");
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(host.Page.GetVisualDescendants().OfType<SettingsSyncSection>(), Is.Empty);
-            Assert.That(note.IsEffectivelyVisible, Is.True);
-            Assert.That(note.Text, Is.EqualTo(SettingsStrings.SettingsSync_SignInRequired));
-        }
-
+        // The screen itself is there: an empty page would have none of the texts either.
+        Assert.That(host.Page.GetVisualDescendants().OfType<SignInScreen>().Single().IsEffectivelyVisible, Is.True);
+        Assert.That(host.Page.GetVisualDescendants().OfType<SettingsSyncSection>(), Is.Empty);
+        Assert.That(SyncTexts(), Is.Empty);
         await CaptureAsync(host, "signed-out");
 
-        // Sync that is on waits for the account, and the same line says so.
+        // Sync that is on waits for the account, and the sign-in screen stays as it is.
         environment.SignIn();
         await environment.Service.EnableAsync(SettingsSyncEnableChoice.UseCloud);
         environment.SignOut();
-        await WaitUntilAsync(() => note.Text == SettingsStrings.SettingsSync_Status_SignedOut);
+        await WaitUntilAsync(() => host.Sync.State.Value == State.SignedOut);
+        HeadlessTestHelpers.Render(3);
+        Assert.That(SyncTexts(), Is.Empty);
         await CaptureAsync(host, "signed-out-sync-paused");
+
+        // The texts on screen that the section could show while signed out.
+        string?[] SyncTexts()
+            =>
+            [
+                .. host.Page.GetVisualDescendants().OfType<TextBlock>()
+                    .Where(text => text.IsEffectivelyVisible)
+                    .Select(text => text.Text)
+                    .Where(text => text == SettingsStrings.SettingsSync_SignInRequired
+                                   || text == SettingsStrings.SettingsSync_Status_SignedOut)
+            ];
     }
 
     [AvaloniaTest]
