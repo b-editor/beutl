@@ -12,11 +12,16 @@ public enum RevealMotionMode
 }
 
 // Animates a visual when its IsVisible turns from false to true while shown in a window (tool mode badges,
-// shuttle speed pills, view mode switches). Visuals that are already visible when first attached stay put.
+// shuttle speed pills, view mode switches, the content of an expander that opens). Visuals that are already visible
+// when first attached stay put.
 public static class RevealMotion
 {
     public static readonly AttachedProperty<RevealMotionMode> ModeProperty =
         AvaloniaProperty.RegisterAttached<Visual, RevealMotionMode>("Mode", typeof(RevealMotion));
+
+    // How long a reveal takes.
+    public static readonly AttachedProperty<TimeSpan> DurationProperty =
+        AvaloniaProperty.RegisterAttached<Visual, TimeSpan>("Duration", typeof(RevealMotion), UiMotion.Normal);
 
     private static readonly AttachedProperty<Tracker?> TrackerProperty =
         AvaloniaProperty.RegisterAttached<Visual, Tracker?>("Tracker", typeof(RevealMotion));
@@ -34,6 +39,10 @@ public static class RevealMotion
     public static RevealMotionMode GetMode(Visual visual) => visual.GetValue(ModeProperty);
 
     public static void SetMode(Visual visual, RevealMotionMode value) => visual.SetValue(ModeProperty, value);
+
+    public static TimeSpan GetDuration(Visual visual) => visual.GetValue(DurationProperty);
+
+    public static void SetDuration(Visual visual, TimeSpan value) => visual.SetValue(DurationProperty, value);
 
     private sealed class Tracker : IDisposable
     {
@@ -85,16 +94,17 @@ public static class RevealMotion
             if (!_attached || TopLevel.GetTopLevel(_owner) is null)
                 return;
 
+            TimeSpan duration = GetDuration(_owner);
             switch (_mode)
             {
                 case RevealMotionMode.Slide:
-                    UiMotion.Reveal(_owner, UiMotion.Normal);
+                    UiMotion.Reveal(_owner, duration);
                     break;
                 case RevealMotionMode.Fade:
-                    UiMotion.FadeIn(_owner, UiMotion.Normal);
+                    UiMotion.FadeIn(_owner, duration);
                     break;
                 case RevealMotionMode.Pop:
-                    UiMotion.Pop(_owner, UiMotion.Normal);
+                    UiMotion.Pop(_owner, duration);
                     break;
             }
         }

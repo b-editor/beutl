@@ -11,8 +11,9 @@ using Avalonia.VisualTree;
 namespace Beutl.Controls;
 
 // Moves a visual from where it was drawn to where layout now puts it, instead of letting it jump: the rows below an
-// expander that opens, the notifications that close up a gap. The compositor moves it, so layout and hit testing have
-// the new position at once and only the drawing follows.
+// expander that opens, the notifications that close up a gap. The compositor moves it, so layout has the new position at
+// once and the drawing follows. Hit testing reads back what was drawn, so a click on the way lands where the visual is
+// seen.
 //
 // Only the position is animated. Opacity and RenderTransform belong to UiMotion, which writes them on every frame, and
 // the composition size would only crop content that is already laid out at its new size.
@@ -47,7 +48,8 @@ public static partial class ImplicitMotion
         });
     }
 
-    // Whether the visual moves to a new layout position rather than jumping there.
+    // Whether the visual moves to a new layout position rather than jumping there. A move that comes with a new width
+    // from a resize of the window or of the scroll viewer it is in still jumps.
     [GeneratedAttachedProperty]
     public static partial bool GetAnimatesOffset(Visual visual);
 
@@ -170,6 +172,8 @@ public static partial class ImplicitMotion
         private bool _scheduled;
         // Whether the next check is at the start of the frame that lays out what armed it, and so has to wait one more.
         private bool _awaitingLayout;
+        // The scroll viewer it is laid out in, and its viewport's width before a layout pass that gave it a new width.
+        private (ScrollContentPresenter Presenter, double Width)? _viewport;
         private bool _disposed;
 
         public Tracker(Visual owner)
@@ -185,6 +189,8 @@ public static partial class ImplicitMotion
         {
             _disposed = true;
             Deactivate();
+            if (_viewport != null && _owner is Layoutable layoutable)
+                layoutable.LayoutUpdated -= OnLayoutUpdated;
             _owner.AttachedToVisualTree -= OnAttached;
             _owner.DetachedFromVisualTree -= OnDetached;
             _owner.PropertyChanged -= OnPropertyChanged;
@@ -251,11 +257,48 @@ public static partial class ImplicitMotion
                 // new place rather than moving from the old item's.
                 Arm();
             }
-            else if (e.Property == Visual.BoundsProperty && _active == null)
+            else if (e.Property == Visual.BoundsProperty)
             {
-                // Waiting for a first arrange it had not had yet, such as inside a panel that was hidden.
-                Schedule();
+                if (_active == null)
+                {
+                    // Waiting for a first arrange it had not had yet, such as inside a panel that was hidden.
+                    Schedule();
+                }
+                else if (e.GetOldValue<Rect>().Width != e.GetNewValue<Rect>().Width)
+                {
+                    JumpIfResized();
+                }
             }
+        }
+
+        // Lets a new width from a resize, as a window or a pane brings, take the visual straight to its place: text above
+        // it that wraps anew moves it in the same pass, and the contents that wrapped jump there too. A width of its own,
+        // as a tab whose label shows has, or one that widened content gives the rows of a list, still moves. The scroll
+        // viewer takes its new viewport after it has arranged its content, so its check waits for the end of the pass;
+        // a window has its new client size before the pass and its new bounds after it.
+        private void JumpIfResized()
+        {
+            if (_owner.FindAncestorOfType<ScrollContentPresenter>() is { } presenter)
+            {
+                if (_viewport == null && _owner is Layoutable layoutable)
+                {
+                    _viewport = (presenter, presenter.Viewport.Width);
+                    layoutable.LayoutUpdated += OnLayoutUpdated;
+                }
+            }
+            else if (TopLevel.GetTopLevel(_owner) is { } topLevel && topLevel.ClientSize.Width != topLevel.Bounds.Width)
+            {
+                Arm();
+            }
+        }
+
+        private void OnLayoutUpdated(object? sender, EventArgs e)
+        {
+            ((Layoutable)_owner).LayoutUpdated -= OnLayoutUpdated;
+            (ScrollContentPresenter presenter, double width) = _viewport!.Value;
+            _viewport = null;
+            if (_active != null && presenter.Viewport.Width != width)
+                Arm();
         }
 
         // Turns the animation off now and on again once the visual has been drawn where layout puts it, so that its

@@ -315,8 +315,18 @@
         </Panel>
         <Panel Grid.Row="1" IsVisible="{Binding ShowLocalBrowser.Value}">
             <!--  ホームビュー  -->
-            <ScrollViewer IsVisible="{Binding IsHomeView.Value}">
-                <StackPanel Background="Transparent" Spacing="0">
+            <!--  The sections below one that opens or closes move to their new place instead of jumping, on the reveal's
+                  curve, and a close near the end brings the list down with them.  -->
+            <ScrollViewer controls:ImplicitMotion.AnimatesClamps="True"
+                          controls:ImplicitMotion.Duration="{x:Static controls:UiMotion.Slow}"
+                          IsVisible="{Binding IsHomeView.Value}">
+                <StackPanel Classes="sections" Background="Transparent" Spacing="0">
+                    <StackPanel.Styles>
+                        <Style Selector="StackPanel.sections > Grid">
+                            <Setter Property="controls:ImplicitMotion.AnimatesOffset" Value="True" />
+                            <Setter Property="controls:ImplicitMotion.Duration" Value="{x:Static controls:UiMotion.Slow}" />
+                        </Style>
+                    </StackPanel.Styles>
                     <!--  お気に入りセクション  -->
                     <Grid x:Name="favoritesSection" RowDefinitions="Auto,Auto">
                         <ToggleButton x:Name="favoritesToggle"
