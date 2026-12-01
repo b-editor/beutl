@@ -73,13 +73,14 @@ public class PropertyMarkerMenuTests
 
             Popup popup = window.OpenedPopups.Single(open => open.Child is FAPickerFlyoutPresenter);
             TextBox note = popup.Child!.GetVisualDescendants().OfType<TextBox>().Single(text => text.AcceptsReturn);
+            int beforeNote = history.UndoCount;
             note.Text = "tuned on purpose";
             ElementMarkerViewTests.Confirm(popup);
 
             Assert.Multiple(() =>
             {
                 Assert.That(marker.Note.Value, Is.EqualTo("tuned on purpose"));
-                Assert.That(history.CanUndo, Is.True);
+                Assert.That(history.UndoCount, Is.EqualTo(beforeNote + 1), "the note is one entry");
                 Assert.That(badge.IsVisible, Is.True);
                 Assert.That(ToolTip.GetTip(menuView) as string, Does.Contain("tuned on purpose"));
             });

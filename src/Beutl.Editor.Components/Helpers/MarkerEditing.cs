@@ -75,26 +75,44 @@ internal static class MarkerEditing
             Placement = placementMode,
         };
 
-        void Apply(string name, string note, Avalonia.Media.Color color)
+        // What the editor last wrote to each value. It writes only a value that changed in it, so a value it leaves alone
+        // keeps what something else, such as an agent's edit, gives it while the editor is open.
+        string appliedName = initialName;
+        string appliedNote = initialNote;
+        Beutl.Media.Color appliedColor = initialColor;
+
+        void Apply(string name, string note, Beutl.Media.Color color)
         {
-            marker.Name.Value = name;
-            marker.Note.Value = note;
-            marker.Color.Value = color.ToBtlColor();
+            if (name != appliedName)
+            {
+                appliedName = name;
+                marker.Name.Value = name;
+            }
+
+            if (note != appliedNote)
+            {
+                appliedNote = note;
+                marker.Note.Value = note;
+            }
+
+            if (color != appliedColor)
+            {
+                appliedColor = color;
+                marker.Color.Value = color;
+            }
         }
 
         // A text box can report its text after the flyout has closed; what it closed with was applied then.
         flyout.ValuesChanged += (_, values) =>
         {
             if (deleted || closed) return;
-            Apply(values.Name, values.Note, values.Color);
+            Apply(values.Name, values.Note, values.Color.ToBtlColor());
         };
 
         flyout.DeleteRequested += (_, _) =>
         {
             // Changes typed before Delete are dropped, so the history holds the removal alone.
-            marker.Name.Value = initialName;
-            marker.Note.Value = initialNote;
-            marker.Color.Value = initialColor;
+            Apply(initialName, initialNote, initialColor);
             deleted = true;
             remove();
         };
@@ -104,10 +122,8 @@ internal static class MarkerEditing
             if (deleted) return;
             closed = true;
             // The values the flyout closed with: those typed when it was confirmed, the first ones when it was dismissed.
-            Apply(flyout.MarkerName, flyout.Note, flyout.Color);
-            if (marker.Name.Value != initialName
-                || marker.Note.Value != initialNote
-                || marker.Color.Value != initialColor)
+            Apply(flyout.MarkerName, flyout.Note, flyout.Color.ToBtlColor());
+            if (appliedName != initialName || appliedNote != initialNote || appliedColor != initialColor)
             {
                 history.Commit(CommandNames.EditMarker);
             }

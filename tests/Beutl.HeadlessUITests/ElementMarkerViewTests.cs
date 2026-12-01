@@ -58,7 +58,10 @@ public class ElementMarkerViewTests
             TimelineTestHost.WaitForHitTest(window, strip, center);
             // Beside the pins the clip keeps the pointer.
             Assert.That(window.InputHitTest(center + new Vector(40, 0)), Is.Not.SameAs(strip));
-            Assert.That(ElementMarkerStrip.Describe(onWidth, element), Does.Contain("width").And.Contains(" · "));
+            // The tip of a pin on a property names the property.
+            window.MouseMove(strip.TranslatePoint(strip.GetPinBounds(onWidth)!.Value.Center, window)!.Value);
+            HeadlessTestHelpers.Render();
+            Assert.That(ToolTip.GetTip(strip) as string, Does.StartWith("width").And.Contains(" · "));
             HeadlessCapture.SaveIfRequested(window, nameof(ElementMarkerViewTests), "clip-pins");
 
             window.MouseMove(center);
@@ -70,10 +73,13 @@ public class ElementMarkerViewTests
             Assert.That(name.Text, Is.EqualTo("intro"));
             int beforeEdit = history.UndoCount;
             name.Text = "renamed";
+            // Something else, such as an agent, changes a value the editor leaves alone while it is open.
+            marker.Note.Value = "changed elsewhere";
             Confirm(popup);
             Assert.Multiple(() =>
             {
                 Assert.That(marker.Name.Value, Is.EqualTo("renamed"));
+                Assert.That(marker.Note.Value, Is.EqualTo("changed elsewhere"), "closing writes only what was edited in it");
                 Assert.That(history.UndoCount, Is.EqualTo(beforeEdit + 1), "the edit is one entry");
             });
 
@@ -124,9 +130,9 @@ public class ElementMarkerViewTests
             ElementView elementView = view.GetVisualDescendants().OfType<ElementView>()
                 .Single(v => ReferenceEquals(v.DataContext, clip));
             Border border = elementView.FindControl<Border>("border")!;
-            // 2.5 s on the timeline, 1.5 s into the clip.
-            Point at = elementView.TranslatePoint(
-                new Point(MediaTime.FromSeconds(2.5).TimeToPixel(1), elementView.Bounds.Height - 6), window)!.Value;
+            // 1.5 s into the clip, measured on the clip itself, which starts 1 s into the timeline.
+            Point at = border.TranslatePoint(
+                new Point(MediaTime.FromSeconds(1.5).TimeToPixel(1), border.Bounds.Height - 6), window)!.Value;
             TimelineTestHost.WaitForHitTest(window, border, at);
             window.MouseMove(at);
             window.MouseDown(at, MouseButton.Right);

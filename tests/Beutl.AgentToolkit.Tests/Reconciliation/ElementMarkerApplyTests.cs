@@ -68,6 +68,37 @@ public sealed class ElementMarkerApplyTests
         });
     }
 
+    // A patch merges into the document, which holds the markers, so leaving them out of the patch keeps them.
+    [Test]
+    public void Apply_edit_patch_that_leaves_the_markers_out_keeps_them()
+    {
+        using var source = new FileSessionSource(TestFonts.Manager);
+        FileEditingSession session = CreateSession(source);
+        (Element element, _, ElementMarker marker) = AddMarkedElement(session);
+        var manager = new AgentSessionManager();
+        manager.UseSource(source);
+        var tools = new EditTools(manager);
+
+        JsonObject patch = new()
+        {
+            ["Elements"] = new JsonArray(new JsonObject
+            {
+                [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
+                [nameof(CoreObject.Name)] = "renamed"
+            })
+        };
+
+        ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(patch: patch, schemaVersion: SchemaVersion.Current);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
+            Assert.That(element.Name.Value, Is.EqualTo("renamed"));
+            Assert.That(element.Markers, Has.Count.EqualTo(1));
+            Assert.That(element.Markers[0], Is.SameAs(marker));
+        });
+    }
+
     [Test]
     public void Full_document_omitting_the_markers_clears_them()
     {
