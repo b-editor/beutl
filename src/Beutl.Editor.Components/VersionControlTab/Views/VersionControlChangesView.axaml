@@ -5,19 +5,16 @@
              xmlns:lang="using:Beutl.Language"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:usage="using:Beutl.Editor.Components.Helpers"
+             xmlns:views="using:Beutl.Editor.Components.VersionControlTab.Views"
              xmlns:vm="using:Beutl.Editor.Components.VersionControlTab.ViewModels"
              d:DesignHeight="480"
              d:DesignWidth="360"
              x:CompileBindings="True"
              x:DataType="vm:VersionControlTabViewModel"
              mc:Ignorable="d">
-    <Grid RowDefinitions="Auto,Auto,2*,Auto,3*" RowSpacing="6">
-        <TextBlock Margin="8,8,8,0"
-                   Classes="sectionHeader"
-                   Text="{x:Static lang:Strings.VersionControl_ChangedFiles}" />
+    <Grid RowDefinitions="Auto,Auto,Auto,*">
         <WrapPanel x:Name="SelectedCommitActionBar"
-                   Grid.Row="1"
-                   Margin="8,0"
+                   Margin="8,8,8,0"
                    IsVisible="{Binding HasSelectedCommit.Value}"
                    Orientation="Horizontal">
             <Button x:Name="RestoreButton"
@@ -31,30 +28,47 @@
                     Click="OnRestoreToNewBranchClick"
                     Content="{x:Static lang:Strings.VersionControl_RestoreToNewBranch}" />
         </WrapPanel>
-        <Grid Grid.Row="2">
-            <ListBox x:Name="ChangedFileList"
-                     ItemsSource="{Binding ChangedFiles}"
-                     Padding="8"
-                     SelectedItem="{Binding SelectedFile.Value, Mode=TwoWay}"
-                     SelectionChanged="OnChangedFileSelectionChanged">
-                <ListBox.ItemTemplate>
-                    <DataTemplate x:DataType="vm:VersionControlFileChangeViewModel">
-                        <Grid Margin="6,4"
-                              ColumnDefinitions="24,*"
-                              ColumnSpacing="4">
-                            <TextBlock VerticalAlignment="Center"
-                                       FontFamily="Consolas, Menlo, monospace"
-                                       FontWeight="Normal"
-                                       Text="{Binding StatusText}" />
-                            <TextBlock Grid.Column="1"
-                                       VerticalAlignment="Center"
-                                       Text="{Binding PathText}"
-                                       TextTrimming="CharacterEllipsis"
-                                       ToolTip.Tip="{Binding PathText}" />
-                        </Grid>
-                    </DataTemplate>
-                </ListBox.ItemTemplate>
-            </ListBox>
+        <TabStrip x:Name="CommitChangesModeStrip"
+                  Grid.Row="1"
+                  Margin="8,2,8,0"
+                  IsVisible="{Binding HasSelectedCommit.Value}"
+                  SelectedIndex="{Binding CommitChangesMode.Value, Mode=TwoWay, Converter={x:Static vm:VersionCommitChangesModes.IndexConverter}}"
+                  Theme="{DynamicResource SegmentedTabStrip}">
+            <TabStrip.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <UniformGrid Rows="1" />
+                </ItemsPanelTemplate>
+            </TabStrip.ItemsPanel>
+            <TabStrip.Styles>
+                <Style Selector="TabStripItem">
+                    <Setter Property="Padding" Value="4,2" />
+                    <Setter Property="FontSize" Value="12" />
+                </Style>
+            </TabStrip.Styles>
+            <TabStripItem x:Name="InThisVersionItem">
+                <TextBlock MaxLines="1"
+                           Text="{x:Static lang:Strings.VersionChange_InThisVersion}"
+                           TextTrimming="CharacterEllipsis"
+                           ToolTip.Tip="{x:Static lang:Strings.VersionChange_InThisVersion}" />
+            </TabStripItem>
+            <TabStripItem x:Name="FromNowItem">
+                <TextBlock MaxLines="1"
+                           Text="{x:Static lang:Strings.VersionChange_FromNow}"
+                           TextTrimming="CharacterEllipsis"
+                           ToolTip.Tip="{x:Static lang:Strings.VersionChange_FromNow}" />
+            </TabStripItem>
+        </TabStrip>
+        <TextBlock x:Name="HeadCommitNote"
+                   Grid.Row="2"
+                   Margin="8,8,8,0"
+                   Classes="secondary"
+                   IsVisible="{Binding IsHeadCommitNoteVisible.Value}"
+                   Text="{x:Static lang:Strings.VersionChange_SameAsSinceLastVersion}"
+                   TextWrapping="Wrap" />
+        <Panel Grid.Row="3">
+            <Panel IsVisible="{Binding HasSelectedCommit.Value}">
+                <views:VersionChangeListView x:Name="CommitChangeList" DataContext="{Binding CommitChanges}" />
+            </Panel>
             <TextBlock x:Name="ChangedFilesEmptyHint"
                        Margin="12"
                        HorizontalAlignment="Center"
@@ -64,49 +78,6 @@
                        Text="{x:Static lang:Strings.VersionControl_ChangedFilesEmptyHint}"
                        TextAlignment="Center"
                        TextWrapping="Wrap" />
-        </Grid>
-
-        <TextBlock Grid.Row="3"
-                   Margin="8,0"
-                   Classes="sectionHeader"
-                   Text="{x:Static lang:Strings.VersionControl_Diff}" />
-        <Grid Grid.Row="4">
-            <ItemsControl x:Name="DiffList" ItemsSource="{Binding DiffLines}">
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <VirtualizingStackPanel />
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.Template>
-                    <ControlTemplate>
-                        <ScrollViewer x:Name="PART_ScrollViewer"
-                                      Padding="8"
-                                      HorizontalScrollBarVisibility="Auto"
-                                      VerticalScrollBarVisibility="Auto">
-                            <ItemsPresenter x:Name="PART_ItemsPresenter"
-                                            ItemsPanel="{TemplateBinding ItemsPanel}" />
-                        </ScrollViewer>
-                    </ControlTemplate>
-                </ItemsControl.Template>
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:VersionControlDiffLineViewModel">
-                        <TextBlock Classes="diffLine"
-                                   Classes.added="{Binding IsAdded}"
-                                   Classes.header="{Binding IsHeader}"
-                                   Classes.removed="{Binding IsRemoved}"
-                                   Text="{Binding Text}" />
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <TextBlock x:Name="DiffEmptyHint"
-                       Margin="12"
-                       HorizontalAlignment="Center"
-                       VerticalAlignment="Center"
-                       Classes="secondary"
-                       IsVisible="{Binding !HasSelectedFile.Value}"
-                       Text="{x:Static lang:Strings.VersionControl_DiffEmptyHint}"
-                       TextAlignment="Center"
-                       TextWrapping="Wrap" />
-        </Grid>
+        </Panel>
     </Grid>
 </UserControl>

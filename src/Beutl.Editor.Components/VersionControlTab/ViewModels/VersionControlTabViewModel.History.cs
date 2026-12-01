@@ -38,7 +38,8 @@ internal partial class VersionControlTabViewModel
         }
     }
 
-    public async Task SelectCommitAsync(VersionControlCommitViewModel? commit)
+    // The change list reads the version in the background, so selecting one finishes at once.
+    public Task SelectCommitAsync(VersionControlCommitViewModel? commit)
     {
         SelectedCommit.Value = commit;
         if (commit is not null)
@@ -51,53 +52,14 @@ internal partial class VersionControlTabViewModel
             _showingDetail.Value = false;
         }
 
-        SelectedFile.Value = null;
-        ChangedFiles.Clear();
-        DiffLines.Clear();
-        CancellationToken cancellationToken = ReplaceSelectionCancellation();
-        if (_service is null || commit is null)
-        {
-            return;
-        }
-
-        IProjectVersionControlService service = _service;
-        _previewLoadToken = cancellationToken;
-        try
-        {
-            while (!cancellationToken.IsCancellationRequested)
-            {
-                int previewRevision = _previewRevision;
-                if (!_fileCache.TryGet(commit.Commit.Sha, out var files))
-                {
-                    files = await service.GetCommitFilesAsync(commit.Commit.Sha, cancellationToken);
-                    if (cancellationToken.IsCancellationRequested) return;
-                    // Keep the same selection alive, but retry against the latest metadata.
-                    if (previewRevision != _previewRevision) continue;
-                    files = files.ToArray();
-                    _fileCache.Add(commit.Commit.Sha, files,
-                        files.Sum(static item => 64L + 2L * (item.Path.Length + (item.OldPath?.Length ?? 0))));
-                }
-
-                foreach (FileChange file in files)
-                {
-                    ChangedFiles.Add(new VersionControlFileChangeViewModel(file));
-                }
-                return;
-            }
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-        }
-        finally
-        {
-            if (_previewLoadToken == cancellationToken) _previewLoadToken = null;
-        }
+        SelectCommitChanges(commit);
+        return Task.CompletedTask;
     }
 
-    internal async Task OpenCommitDetailAsync(VersionControlCommitViewModel commit)
+    internal Task OpenCommitDetailAsync(VersionControlCommitViewModel commit)
     {
         _showingDetail.Value = true;
-        await SelectCommitAsync(commit);
+        return SelectCommitAsync(commit);
     }
 
     internal void ShowSelectedCommitDetail()
@@ -111,53 +73,6 @@ internal partial class VersionControlTabViewModel
     private void ShowHistory()
     {
         _showingDetail.Value = false;
-    }
-
-    public async Task SelectFileAsync(VersionControlFileChangeViewModel? file)
-    {
-        SelectedFile.Value = file;
-        DiffLines.Clear();
-        CancellationToken cancellationToken = ReplaceSelectionCancellation();
-        if (_service is null || SelectedCommit.Value is not { } commit || file is null)
-        {
-            return;
-        }
-
-        IProjectVersionControlService service = _service;
-        _previewLoadToken = cancellationToken;
-        var cacheKey = (commit.Commit.Sha, file.Change.Path);
-        try
-        {
-            while (!cancellationToken.IsCancellationRequested)
-            {
-                int previewRevision = _previewRevision;
-                if (_diffCache.TryGet(cacheKey, out var cachedLines))
-                {
-                    DiffLines.AddRange(cachedLines);
-                    return;
-                }
-
-                string diff = await service.GetDiffAsync(commit.Commit.Sha, file.Change.Path, cancellationToken);
-                if (cancellationToken.IsCancellationRequested) return;
-                if (previewRevision != _previewRevision) continue;
-
-                IReadOnlyList<VersionControlDiffLineViewModel> lines = await Task.Run(
-                    () => VersionControlDiffLineViewModel.Parse(diff, cancellationToken), cancellationToken);
-                if (cancellationToken.IsCancellationRequested) return;
-                if (previewRevision != _previewRevision) continue;
-
-                _diffCache.Add(cacheKey, lines, lines.Sum(static line => 48L + 2L * line.Text.Length));
-                DiffLines.AddRange(lines);
-                return;
-            }
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-        }
-        finally
-        {
-            if (_previewLoadToken == cancellationToken) _previewLoadToken = null;
-        }
     }
 
     private async Task RefreshHistoryAsync(
@@ -266,10 +181,8 @@ internal partial class VersionControlTabViewModel
 
             string? selectedSha = SelectedCommit.Value?.Commit.Sha;
             _historyIdentity = null;
-            CancelSelection();
             DisposeAndClearHistoryItems();
             SelectedCommit.Value = null;
-            SelectedFile.Value = null;
             foreach (CommitInfo commit in page)
             {
                 Commits.Add(new VersionControlCommitViewModel(
@@ -296,6 +209,7 @@ internal partial class VersionControlTabViewModel
                 if (restoredCommit is null)
                 {
                     _showingDetail.Value = false;
+                    SelectCommitChanges(null);
                 }
                 else
                 {
@@ -362,8 +276,6 @@ internal partial class VersionControlTabViewModel
         }
 
         Commits.Clear();
-        ChangedFiles.Clear();
-        DiffLines.Clear();
     }
 
     private void UpdateHistoryStatusMessage()
@@ -372,45 +284,6 @@ internal partial class VersionControlTabViewModel
         StatusMessage.Value = Commits.Count == 0
             ? Strings.VersionControl_HistoryEmptyHint
             : string.Empty;
-    }
-
-    private Task RefreshDisplayedPreviewAsync()
-    {
-        if (_disposed) return Task.CompletedTask;
-        if (!_displayedPreviewRefresh.IsCompleted) return _displayedPreviewRefresh;
-        // An active selection already retries when the preview revision changes. Reuse an
-        // automatic reload across notifications without starting duplicate reads.
-        if (_previewLoadToken is not null) return Task.CompletedTask;
-
-        return _displayedPreviewRefresh = SelectedFile.Value is { } file
-            ? SelectFileAsync(file)
-            : SelectedCommit.Value is { } commit
-                ? SelectCommitAsync(commit)
-                : Task.CompletedTask;
-    }
-
-    private void InvalidatePreviewCache()
-    {
-        _previewRevision++;
-        _fileCache.Clear();
-        _diffCache.Clear();
-    }
-
-    private void CancelSelection()
-    {
-        _selectionCancellation?.Cancel();
-        _selectionCancellation?.Dispose();
-        _selectionCancellation = null;
-        // A new selection or repository state must not reuse an obsolete automatic reload.
-        _previewLoadToken = null;
-        _displayedPreviewRefresh = Task.CompletedTask;
-    }
-
-    private CancellationToken ReplaceSelectionCancellation()
-    {
-        CancelSelection();
-        _selectionCancellation = new CancellationTokenSource();
-        return _selectionCancellation.Token;
     }
 
     private readonly record struct HistoryIdentity(string? Branch, string? TipSha);

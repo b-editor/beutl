@@ -63,7 +63,7 @@ internal partial class VersionControlTabViewModel
     {
         HasWorkingChanges = new ReactivePropertySlim<bool>()
             .DisposeWith(_disposables);
-        WorkingChanges = new VersionChangeListViewModel(LocateChange, LoadWorkingChangeDiffAsync)
+        WorkingChanges = new VersionChangeListViewModel(LocateChange, LoadChangeDiffAsync)
             .DisposeWith(_disposables);
         WorkingChangesRow = new VersionControlWorkingChangesRowViewModel(WorkingChanges.Summary);
         WorkingChangesRows = [WorkingChangesRow];
@@ -101,16 +101,22 @@ internal partial class VersionControlTabViewModel
                 .Subscribe(format =>
                 {
                     _timeDisplayFormat = format;
-                    if (WorkingChanges.Content is { } content)
-                    {
-                        WorkingChanges.Show(content, CreateRowFormatter(), reformat: true);
-                    }
+                    Reformat(WorkingChanges);
+                    Reformat(CommitChanges);
                 })
                 .DisposeWith(_disposables);
         }
+
+        void Reformat(VersionChangeListViewModel list)
+        {
+            if (list.Content is { } content)
+            {
+                list.Show(content, CreateRowFormatter(), reformat: true);
+            }
+        }
     }
 
-    // The narrow layout and the status bar open the list over the history, as a version's files open.
+    // The narrow layout and the status bar open the list over the history, as a version's changes open.
     internal void OpenWorkingChangesDetail()
     {
         if (!HasWorkingChanges.Value)
@@ -133,13 +139,10 @@ internal partial class VersionControlTabViewModel
     // A version and the changes since the last one are never selected together.
     private void OnWorkingChangesSelected()
     {
-        if (SelectedCommit.Value is not null || ChangedFiles.Count > 0 || DiffLines.Count > 0)
+        if (SelectedCommit.Value is not null)
         {
-            CancelSelection();
-            SelectedFile.Value = null;
             SelectedCommit.Value = null;
-            ChangedFiles.Clear();
-            DiffLines.Clear();
+            SelectCommitChanges(null);
         }
 
         if (_workingChangesStale || WorkingChanges.Content is null)
@@ -375,11 +378,18 @@ internal partial class VersionControlTabViewModel
         }
     }
 
-    private Task<string> LoadWorkingChangeDiffAsync(
+    // A list compared from a version's first parent shows the version's own line diff; any other, the diff from the
+    // side it compared to the working tree.
+    private Task<string> LoadChangeDiffAsync(
         ProjectRevision revision,
         string path,
         CancellationToken cancellationToken)
-        => _service is IProjectRevisionReader reader
-            ? reader.GetDiffAgainstWorkingTreeAsync(revision, path, cancellationToken)
-            : Task.FromResult(string.Empty);
+        => revision switch
+        {
+            ProjectRevision.ParentOf parent when _service is { } service
+                => service.GetDiffAsync(parent.Sha, path, cancellationToken),
+            not ProjectRevision.ParentOf when _service is IProjectRevisionReader reader
+                => reader.GetDiffAgainstWorkingTreeAsync(revision, path, cancellationToken),
+            _ => Task.FromResult(string.Empty),
+        };
 }
