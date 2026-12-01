@@ -2,6 +2,7 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
@@ -27,7 +28,7 @@ using Reactive.Bindings;
 namespace Beutl.HeadlessUITests;
 
 // The Output tab's part of Export Checked Profiles: the check boxes of the profile picker, the toolbar button that
-// turns into Stop, Stop After Current Profile and the strip that follows the run.
+// turns into Stop and shows the run's progress, and Stop After Current Profile.
 [TestFixture]
 [NonParallelizable]
 public sealed class OutputBatchUiTests
@@ -222,7 +223,6 @@ public sealed class OutputBatchUiTests
                 Assert.That(count.Text, Is.EqualTo("0"));
                 Assert.That(ToolTip.GetTip(export), Is.EqualTo(Format(Strings.Output_ExportCheckedProfilesTip, 0)));
                 Assert.That(view.FindControl<Button>("StopExportingButton")!.IsVisible, Is.False);
-                Assert.That(view.FindControl<Button>("ExportingStatusButton")!.IsVisible, Is.False);
             });
 
             tab.Items[0].IsChecked.Value = true;
@@ -244,21 +244,24 @@ public sealed class OutputBatchUiTests
     }
 
     [AvaloniaTest]
-    public async Task The_strip_follows_a_run_and_stop_cancels_it()
+    public async Task The_stop_button_shows_the_progress_of_a_run_and_cancels_it()
     {
         await TestReset.ResetShellAsync();
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("batch-ui-stop");
         using var tab = new OutputTabViewModel(editor);
         FakeOutputContext[] contexts = [new("alpha"), new("beta")];
-        OutputProfileItem[] items = contexts.Select(context => AddChecked(tab, editor, context)).ToArray();
+        foreach (FakeOutputContext context in contexts)
+        {
+            AddChecked(tab, editor, context);
+        }
+
         (Window window, OutputTabView view) = Show(tab);
         try
         {
             Button export = view.FindControl<Button>("ExportCheckedButton")!;
             Button stop = view.FindControl<Button>("StopExportingButton")!;
-            Button strip = view.FindControl<Button>("ExportingStatusButton")!;
-            ContentControl content = view.FindControl<ContentControl>("contentControl")!;
-            double contentTop = content.TranslatePoint(default, view)!.Value.Y;
+            TextBlock progress = view.FindControl<TextBlock>("ExportingProgressText")!;
+            Assert.That(ToolTip.GetTip(stop), Is.EqualTo(Strings.Output_StopExporting), "No run is going yet.");
 
             ClickWhereShown(window, export);
             OutputBatchRun run = tab.CheckedRun.Value!;
@@ -269,14 +272,26 @@ public sealed class OutputBatchUiTests
             {
                 Assert.That(export.IsVisible, Is.False);
                 Assert.That(stop.IsEffectivelyVisible, Is.True);
-                Assert.That(strip.IsEffectivelyVisible, Is.True);
-                Assert.That(StripText(strip), Is.EqualTo(Format(Strings.Output_ExportingProfile, 1, 2, "alpha")));
-                Assert.That(content.TranslatePoint(default, view)!.Value.Y, Is.EqualTo(contentTop),
-                    "The strip must not push the form down.");
+                Assert.That(progress.IsEffectivelyVisible, Is.True);
+                Assert.That(progress.Text, Is.EqualTo("1/2"));
+                Assert.That(ToolTip.GetTip(stop), Is.EqualTo(StopTip(1, 2, "alpha")));
+                Assert.That(AutomationProperties.GetName(stop), Is.EqualTo(StopTip(1, 2, "alpha")));
+                Assert.That(UsageTracking.GetFeature(stop), Is.EqualTo("Output.StopExportChecked"));
             });
 
-            ClickWhereShown(window, strip);
-            Assert.That(tab.SelectedItem.Value, Is.SameAs(items[0]));
+            contexts[0].Name.Value = "gamma";
+            HeadlessTestHelpers.Render();
+            Assert.That(ToolTip.GetTip(stop), Is.EqualTo(StopTip(1, 2, "gamma")), "The tip follows a rename.");
+
+            contexts[0].Finish();
+            await contexts[1].Started.WaitAsync(s_timeout);
+            HeadlessTestHelpers.Render();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(progress.Text, Is.EqualTo("2/2"));
+                Assert.That(ToolTip.GetTip(stop), Is.EqualTo(StopTip(2, 2, "beta")));
+            });
 
             ClickWhereShown(window, stop);
             await run.Completion.WaitAsync(s_timeout);
@@ -284,12 +299,123 @@ public sealed class OutputBatchUiTests
 
             Assert.Multiple(() =>
             {
-                Assert.That(contexts[0].CancellationRequested, Is.True);
-                Assert.That(contexts[1].RunCount, Is.Zero);
-                Assert.That(strip.IsEffectivelyVisible, Is.False);
+                Assert.That(contexts[1].CancellationRequested, Is.True);
+                Assert.That(run.ExportedCount, Is.EqualTo(1));
                 Assert.That(stop.IsVisible, Is.False);
                 Assert.That(export.IsEffectivelyVisible, Is.True);
-                Assert.That(content.TranslatePoint(default, view)!.Value.Y, Is.EqualTo(contentTop));
+                Assert.That(progress.Text, Is.Null.Or.Empty);
+                Assert.That(ToolTip.GetTip(stop), Is.EqualTo(Strings.Output_StopExporting));
+            });
+        }
+        finally
+        {
+            await EndAsync(tab, contexts);
+            Close(window);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task The_form_stays_right_under_the_toolbar_with_and_without_a_run()
+    {
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("batch-ui-form");
+        using var tab = new OutputTabViewModel(editor);
+        FakeOutputContext[] contexts = [new("alpha"), new("beta")];
+        foreach (FakeOutputContext context in contexts)
+        {
+            AddChecked(tab, editor, context);
+        }
+
+        (Window window, OutputTabView view) = Show(tab);
+        try
+        {
+            Control toolBar = view.FindControl<Control>("ToolBar")!;
+            ContentControl content = view.FindControl<ContentControl>("contentControl")!;
+            double idleTop = TopOf(content, view);
+            Assert.That(idleTop, Is.EqualTo(BottomOf(toolBar, view)).Within(0.01),
+                "Nothing takes room between the toolbar and the form while no run is going.");
+
+            ClickWhereShown(window, view.FindControl<Button>("ExportCheckedButton")!);
+            await contexts[0].Started.WaitAsync(s_timeout);
+            HeadlessTestHelpers.Render();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(view.FindControl<Button>("StopExportingButton")!.IsEffectivelyVisible, Is.True);
+                Assert.That(TopOf(content, view), Is.EqualTo(BottomOf(toolBar, view)).Within(0.01),
+                    "Nothing takes room between the toolbar and the form during a run.");
+                Assert.That(TopOf(content, view), Is.EqualTo(idleTop).Within(0.01), "A run must not move the form.");
+            });
+        }
+        finally
+        {
+            await EndAsync(tab, contexts);
+            Close(window);
+        }
+    }
+
+    // Export and Stop have one fixed width, so the toolbar stays put when one turns into the other and when the
+    // numbers get longer.
+    [AvaloniaTest]
+    public async Task Export_and_stop_keep_one_width_whatever_the_numbers()
+    {
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("batch-ui-width");
+        using var tab = new OutputTabViewModel(editor);
+        // Two profiles for a first run, and ten more for a second one that reaches two digits.
+        FakeOutputContext[] contexts = Enumerable.Range(1, 12)
+            .Select(number => new FakeOutputContext($"profile-{number:00}"))
+            .ToArray();
+        OutputProfileItem[] items = contexts.Select(context => AddChecked(tab, editor, context)).ToArray();
+        foreach (OutputProfileItem item in items.Skip(2))
+        {
+            item.IsChecked.Value = false;
+        }
+
+        (Window window, OutputTabView view) = Show(tab);
+        try
+        {
+            Button export = view.FindControl<Button>("ExportCheckedButton")!;
+            Button stop = view.FindControl<Button>("StopExportingButton")!;
+            DropDownButton profiles = view.FindControl<DropDownButton>("ProfilesButton")!;
+            TextBlock count = view.FindControl<TextBlock>("CheckedCountText")!;
+            TextBlock progress = view.FindControl<TextBlock>("ExportingProgressText")!;
+            // The buttons right of the two are held by the bar's right edge, so the profile name's column is what a
+            // change of width would move.
+            var states = new List<(string? Text, double Width, double NameWidth)>();
+            void Record(Button button, TextBlock text)
+            {
+                HeadlessTestHelpers.Render();
+                states.Add((text.Text, button.Bounds.Width, profiles.Bounds.Width));
+            }
+
+            Record(export, count);
+
+            ClickWhereShown(window, export);
+            OutputBatchRun run = tab.CheckedRun.Value!;
+            await contexts[0].Started.WaitAsync(s_timeout);
+            Record(stop, progress);
+
+            ClickWhereShown(window, stop);
+            await run.Completion.WaitAsync(s_timeout);
+            for (int i = 0; i < items.Length; i++)
+            {
+                items[i].IsChecked.Value = i >= 2;
+            }
+
+            Record(export, count);
+
+            ClickWhereShown(window, export);
+            await contexts[2].Started.WaitAsync(s_timeout);
+            Record(stop, progress);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(states.Select(state => state.Text), Is.EqualTo(new[] { "2", "1/2", "10", "1/10" }));
+                Assert.That(states.Select(state => state.Width), Is.All.EqualTo(states[0].Width),
+                    "Export and Stop have one width, whatever they show.");
+                Assert.That(states.Select(state => state.NameWidth), Is.All.EqualTo(states[0].NameWidth),
+                    "The profile name beside them keeps its room.");
             });
         }
         finally
@@ -443,7 +569,15 @@ public sealed class OutputBatchUiTests
         HeadlessTestHelpers.Render();
     }
 
-    private static string? StripText(Button strip) => (strip.Content as TextBlock)?.Text;
+    // The Stop button's tip: the command, and under it what the run is exporting.
+    private static string StopTip(int number, int count, string name)
+        => $"{Strings.Output_StopExporting}\n{Format(Strings.Output_ExportingProfile, number, count, name)}";
+
+    private static double TopOf(Visual visual, Visual relativeTo)
+        => visual.TranslatePoint(default, relativeTo)!.Value.Y;
+
+    private static double BottomOf(Visual visual, Visual relativeTo)
+        => TopOf(visual, relativeTo) + visual.Bounds.Height;
 
     private static OutputProfileItem AddChecked(OutputTabViewModel tab, EditViewModel editor, FakeOutputContext context)
     {
