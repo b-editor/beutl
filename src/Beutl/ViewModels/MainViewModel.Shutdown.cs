@@ -327,6 +327,8 @@ public partial class MainViewModel
         }
         try
         {
+            // Cancels a cycle in flight; the outbox keeps what it had not pushed for the next start.
+            SettingsSync?.Dispose();
             _menuSubscriptions.Dispose();
             _projectColorPalettesSubscription.Dispose();
             _projectColorPalettesAttachment.Dispose();

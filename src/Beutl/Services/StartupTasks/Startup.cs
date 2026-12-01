@@ -1,5 +1,6 @@
 ﻿using Beutl.Api;
 using Beutl.Api.Services;
+using Beutl.Api.Services.SettingsSync;
 using Beutl.Configuration;
 using Beutl.ViewModels.ExtensionsPages;
 using Microsoft.Extensions.DependencyInjection;
@@ -69,6 +70,9 @@ public sealed class Startup
     private void RegisterAll()
     {
         Register(() => new AuthenticationTask(_apiApp, Notifications));
+        Register(() => new SettingsSyncTask(
+            GetTask<AuthenticationTask>(),
+            _editorService.AppServices.GetService<SettingsSyncService>()));
         Register(() => new ResolvePackageDependenciesTask(
             _apiApp.GetResource<InstalledPackageRepository>(),
             _apiApp.GetResource<PackageInstaller>()));

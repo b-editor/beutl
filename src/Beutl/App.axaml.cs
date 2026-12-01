@@ -14,6 +14,7 @@ using Avalonia.Styling;
 using Avalonia.Threading;
 using Beutl.Api;
 using Beutl.Api.Services;
+using Beutl.Api.Services.SettingsSync;
 using Beutl.Configuration;
 using Beutl.Controls;
 using Beutl.Controls.NativeContextMenu;
@@ -93,7 +94,9 @@ public sealed class App : Application
             .AddOwned(() => new FileThumbnailService(_decoders, _objectTemplateService))
             .Add<ITutorialService>(() => _tutorialService)
             .Add(() => _colorPalettes)
-            .Add<ProxyMediaServices>(() => _proxyMediaServices);
+            .Add<ProxyMediaServices>(() => _proxyMediaServices)
+            // Created with the main window's API application, for the Account settings page and the Settings dialog.
+            .Add<SettingsSyncService>(() => _mainViewModel?.SettingsSync);
     }
 
     public override void Initialize()

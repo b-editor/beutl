@@ -9,6 +9,7 @@ using Beutl.Agents;
 using Beutl.Api;
 using Beutl.Api.Objects;
 using Beutl.Api.Services;
+using Beutl.Api.Services.SettingsSync;
 using Beutl.Configuration;
 using Beutl.Editor;
 using Beutl.Editor.Components.AgentTab;
@@ -154,6 +155,8 @@ public sealed partial class MainViewModel : BasePageViewModel
         agentWorkspaceHost.ThreadSessions.BeginProjectActivity =
             projectFile => _editorService.ActivityOfFile(projectFile).Begin(SessionActivityKind.AgentThread);
         ContextCommandManager = _beutlClients.GetResource<ContextCommandManager>();
+        SettingsSync = SettingsSyncService.Create(
+            _beutlClients, Configuration, ContextCommandManager, BeutlEnvironment.GetHomeDirectoryPath());
         _aiJobCompletionNotifier = new AiJobCompletionNotifier(
             _beutlClients.GetResource<IAiJobMonitor>().Snapshot,
             _beutlClients.GetResource<IAiJobKindRegistry>(),
@@ -395,6 +398,10 @@ public sealed partial class MainViewModel : BasePageViewModel
     public ReadOnlyObservableCollection<ToolWindowExtension> ToolWindowExtensions { get; }
 
     public ContextCommandManager ContextCommandManager { get; }
+
+    // Settings sync of the signed-in account, which the app's services also hand out. Null when the home's sync files
+    // cannot be used.
+    internal SettingsSyncService? SettingsSync { get; }
 
     public CommandPaletteViewModel CommandPalette { get; }
     public TabSwitcherViewModel TabSwitcher { get; }
