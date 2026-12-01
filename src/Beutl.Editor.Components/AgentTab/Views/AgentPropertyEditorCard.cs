@@ -2,8 +2,6 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Threading;
-using Avalonia.VisualTree;
 using Beutl.Agents;
 using Beutl.Controls.Converters;
 using Beutl.Editor.Components.AgentTab.GenerativeUi;
@@ -19,18 +17,14 @@ namespace Beutl.Editor.Components.AgentTab.Views;
 // each. The editors exist only while the card is in the visual tree. Each time it is shown it finds the objects again by
 // id, and an object it cannot find, such as a deleted one or one in a scene this tab does not edit, shows a read-only note
 // instead.
-internal sealed class AgentPropertyEditorCard : Border
+internal sealed class AgentPropertyEditorCard : AgentLiveCard
 {
     private readonly AgentUiPropertyEditorNode _node;
     private readonly Action<AgentUiAction, Control> _invokeAction;
     private readonly StackPanel _rows = new() { Spacing = AgentCardChrome.SectionGap };
     private readonly List<AgentLivePropertyEditor> _editors = [];
-    private readonly List<IHierarchical> _watched = [];
     // The object each target last resolved to, so that undoing its removal brings the editor back.
     private readonly IHierarchical?[] _lastKnown;
-    // Watches the scene history while a target has no object to watch, so restoring that object brings its editor back.
-    private IDisposable? _historyWatch;
-    private bool _rebindPending;
 
     public AgentPropertyEditorCard(AgentUiPropertyEditorNode node, Action<AgentUiAction, Control> invokeAction)
     {
@@ -38,16 +32,9 @@ internal sealed class AgentPropertyEditorCard : Border
         _invokeAction = invokeAction;
         _lastKnown = new IHierarchical?[node.Targets.Count];
         Child = _rows;
-        BuildRows(owner: null);
     }
 
     internal IReadOnlyList<AgentLivePropertyEditor> LiveEditors => _editors;
-
-    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        base.OnAttachedToVisualTree(e);
-        BuildRows(FindOwner());
-    }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
@@ -57,11 +44,7 @@ internal sealed class AgentPropertyEditorCard : Border
         _rows.Children.Clear();
     }
 
-    private AgentTabViewModel? FindOwner()
-        => this.GetVisualAncestors().OfType<Control>().Select(control => control.DataContext)
-            .OfType<AgentTabViewModel>().FirstOrDefault();
-
-    private void BuildRows(AgentTabViewModel? owner)
+    protected override void Build(AgentTabViewModel? owner)
     {
         Release();
         _rows.Children.Clear();
@@ -103,13 +86,7 @@ internal sealed class AgentPropertyEditorCard : Border
         // Rebuilding on every history change would recreate the live editors while they are being dragged, so the rows are
         // rebuilt only once one of these targets can be found again.
         if (unwatched.Count > 0 && owner?.SceneHistoryChanged is { } historyChanged)
-        {
-            _historyWatch = historyChanged.Subscribe(_ => Dispatcher.UIThread.Post(() =>
-            {
-                if (this.IsAttachedToVisualTree() && FindOwner() is { } current && unwatched.Any(current.CanResolveLiveTarget))
-                    ScheduleRebuild();
-            }, DispatcherPriority.Background));
-        }
+            RetryOnHistory(historyChanged, () => FindOwner() is { } current && unwatched.Any(current.CanResolveLiveTarget));
     }
 
     // One group per object, in the order the targets first name them. A live object's targets share its group, and so does
@@ -163,43 +140,12 @@ internal sealed class AgentPropertyEditorCard : Border
         }
     }
 
-    private void Watch(IHierarchical item, bool attached)
-    {
-        if (attached)
-            item.AttachedToHierarchy += OnHierarchyChanged;
-        else
-            item.DetachedFromHierarchy += OnHierarchyChanged;
-        _watched.Add(item);
-    }
-
     private void Release()
     {
-        _historyWatch?.Dispose();
-        _historyWatch = null;
-        foreach (IHierarchical item in _watched)
-        {
-            item.AttachedToHierarchy -= OnHierarchyChanged;
-            item.DetachedFromHierarchy -= OnHierarchyChanged;
-        }
-        _watched.Clear();
+        Unwatch();
         foreach (AgentLivePropertyEditor editor in _editors)
             editor.Dispose();
         _editors.Clear();
-    }
-
-    // A removal or its undo can be part of a larger change, so the rows are built again once it has finished.
-    private void OnHierarchyChanged(object? sender, HierarchyAttachmentEventArgs e) => ScheduleRebuild();
-
-    private void ScheduleRebuild()
-    {
-        if (_rebindPending) return;
-        _rebindPending = true;
-        Dispatcher.UIThread.Post(() =>
-        {
-            _rebindPending = false;
-            if (this.IsAttachedToVisualTree())
-                BuildRows(FindOwner());
-        }, DispatcherPriority.Background);
     }
 
     private Control CreateGroup(TargetGroup group)

@@ -29,7 +29,7 @@ namespace Beutl.Editor.Components.AgentTab.Views;
 // the latest monitors; otherwise it shows its last frame under a button that resumes it. A target-bound tool (color
 // grading) stays on the node's target, found again by id, unless the user lets it follow the selection; a target it cannot
 // find shows a read-only note, and only a target it had found and lost is retried, when that object comes back.
-internal sealed class AgentEmbeddedToolCard : Border, IAgentLiveMonitor
+internal sealed class AgentEmbeddedToolCard : AgentLiveCard, IAgentLiveMonitor
 {
     private static readonly ILogger s_logger = Log.CreateLogger<AgentEmbeddedToolCard>();
 
@@ -38,7 +38,6 @@ internal sealed class AgentEmbeddedToolCard : Border, IAgentLiveMonitor
     private readonly AgentEmbeddableTool? _tool;
     private readonly StackPanel _content = new() { Spacing = AgentCardChrome.SectionSpacing };
     private readonly ToolBody _body = new() { ClipToBounds = true };
-    private readonly List<IHierarchical> _watched = [];
     // What the pinned target last resolved to, so that undoing its removal brings the tool back.
     private IHierarchical[] _lastKnown = [];
     // The target the user pinned the card to after following the selection. It lives as long as the card.
@@ -64,8 +63,6 @@ internal sealed class AgentEmbeddedToolCard : Border, IAgentLiveMonitor
     private bool _registered;
     private bool _live;
     private bool _releasing;
-    private IDisposable? _historyWatch;
-    private bool _rebindPending;
 
     public AgentEmbeddedToolCard(AgentUiToolNode node, Action<AgentUiAction, Control> invokeAction)
     {
@@ -77,7 +74,6 @@ internal sealed class AgentEmbeddedToolCard : Border, IAgentLiveMonitor
         // Part of the card it is on, with no frame or fill of its own.
         Child = _content;
         EffectiveViewportChanged += OnEffectiveViewportChanged;
-        Build(owner: null);
     }
 
     public long Order { get; private set; }
@@ -94,13 +90,12 @@ internal sealed class AgentEmbeddedToolCard : Border, IAgentLiveMonitor
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        base.OnAttachedToVisualTree(e);
         foreach (Visual ancestor in this.GetVisualAncestors())
         {
             _ancestorVisibility.Add(ancestor.GetPropertyChangedObservable(IsVisibleProperty)
                 .Subscribe(_ => UpdateEligibility()));
         }
-        Build(FindOwner());
+        base.OnAttachedToVisualTree(e);
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
@@ -184,11 +179,7 @@ internal sealed class AgentEmbeddedToolCard : Border, IAgentLiveMonitor
         Classes.Set("agent-tool-paused", !live);
     }
 
-    private AgentTabViewModel? FindOwner()
-        => this.GetVisualAncestors().OfType<Control>().Select(control => control.DataContext)
-            .OfType<AgentTabViewModel>().FirstOrDefault();
-
-    private void Build(AgentTabViewModel? owner)
+    protected override void Build(AgentTabViewModel? owner)
     {
         Release();
         _content.Children.Clear();
@@ -301,6 +292,7 @@ internal sealed class AgentEmbeddedToolCard : Border, IAgentLiveMonitor
             _lastKnown = owner is IHierarchical holder && !ReferenceEquals(owner, target) && target is IHierarchical effect
                 ? [holder, effect]
                 : target is IHierarchical single ? [single] : [];
+            // The tab's view model lets go of an effect that leaves the scene, so the card is built again, not pointed at it.
             if (!_follow)
             {
                 foreach (IHierarchical item in _lastKnown)
@@ -329,13 +321,7 @@ internal sealed class AgentEmbeddedToolCard : Border, IAgentLiveMonitor
                 // then, so checking after each change rebuilds nothing until the target is back.
                 if (_lastKnown.Length == 0 && (_pinnedByUser ?? _node.Target) is { } missing && _owner is { } tab
                     && _tool is { } tool && tab.SceneHistoryChanged is { } historyChanged)
-                {
-                    _historyWatch = historyChanged.Subscribe(_ => Dispatcher.UIThread.Post(() =>
-                    {
-                        if (this.IsAttachedToVisualTree() && tool.FindTarget(_owner?.FindToolTarget(missing)?.Object) is not null)
-                            ScheduleRebuild();
-                    }, DispatcherPriority.Background));
-                }
+                    RetryOnHistory(historyChanged, () => tool.FindTarget(_owner?.FindToolTarget(missing)?.Object) is not null);
             }
 
             _context.IsSelected.Value = false;
@@ -359,43 +345,6 @@ internal sealed class AgentEmbeddedToolCard : Border, IAgentLiveMonitor
         }
         if (_open is not null)
             _open.IsEnabled = target is not null;
-    }
-
-    private void Watch(IHierarchical item, bool attached)
-    {
-        if (attached)
-            item.AttachedToHierarchy += OnHierarchyChanged;
-        else
-            item.DetachedFromHierarchy += OnHierarchyChanged;
-        _watched.Add(item);
-    }
-
-    private void Unwatch()
-    {
-        _historyWatch?.Dispose();
-        _historyWatch = null;
-        foreach (IHierarchical item in _watched)
-        {
-            item.AttachedToHierarchy -= OnHierarchyChanged;
-            item.DetachedFromHierarchy -= OnHierarchyChanged;
-        }
-        _watched.Clear();
-    }
-
-    // A removal or its undo can be part of a larger change, so the tool is made again once it has finished. The tab's view
-    // model lets go of an effect that leaves the scene, so it cannot simply be pointed at the effect again.
-    private void OnHierarchyChanged(object? sender, HierarchyAttachmentEventArgs e) => ScheduleRebuild();
-
-    private void ScheduleRebuild()
-    {
-        if (_rebindPending) return;
-        _rebindPending = true;
-        Dispatcher.UIThread.Post(() =>
-        {
-            _rebindPending = false;
-            if (this.IsAttachedToVisualTree())
-                Build(FindOwner());
-        }, DispatcherPriority.Background);
     }
 
     private void Release()
