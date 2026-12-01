@@ -2,9 +2,11 @@
 using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Layout;
 using Avalonia.Rendering.Composition;
 using Avalonia.Rendering.Composition.Animations;
+using Avalonia.VisualTree;
 
 namespace Beutl.Controls;
 
@@ -42,12 +44,26 @@ public static partial class ImplicitMotion
     [GeneratedAttachedProperty]
     public static partial TimeSpan GetDuration(Visual visual);
 
+    // Lets what moves in this scroll viewer's content draw past the controls between it and the viewport. A parent
+    // that shrinks takes its new size at once, while the rows that move up inside it are still on their way: every
+    // templated control clips to its bounds, so they would be cut off at the parent's new bottom. The viewport still
+    // clips.
+    [GeneratedAttachedProperty]
+    public static partial bool GetUnclipsMoves(ScrollViewer scrollViewer);
+
     // Stops moving the visual until the result is disposed: while a drag writes its position, which must stay under
     // the pointer. Suspensions nest. A visual that was moving before moves again from the moment the last one ends, so
     // the position a drop settles on is animated from where the drag left it.
     public static IDisposable Suspend(Visual visual)
     {
         return visual.GetValue(TrackerProperty)?.Suspend() ?? Disposable.Empty;
+    }
+
+    // Lets the visual go straight to the place the next layout gives it, then move again from there. A drop that
+    // puts a dragged row where its render transform already shows it would otherwise move it from its old slot.
+    public static void SkipNextMove(Visual visual)
+    {
+        visual.GetValue(TrackerProperty)?.SkipNextMove();
     }
 
     // Whether the visual's composition visual has the move animation now. For tests.
@@ -110,6 +126,11 @@ public static partial class ImplicitMotion
         {
             if (_active is { } visual)
                 visual.ImplicitAnimations = GetCollection(visual.Compositor, Duration());
+        }
+
+        public void SkipNextMove()
+        {
+            if (_suspensions == 0) Arm();
         }
 
         public IDisposable Suspend()
@@ -234,6 +255,25 @@ public static partial class ImplicitMotion
         {
             visual.ImplicitAnimations = GetCollection(visual.Compositor, Duration());
             _active = visual;
+            Unclip();
+        }
+
+        // Turns off the clipping between the visual and the viewport of a scroll viewer that asks for it. Another
+        // scroll viewer on the way keeps its own viewport, and the controls in it keep clipping.
+        private void Unclip()
+        {
+            Visual? parent = _owner.GetVisualParent();
+            Visual? visual = parent;
+            while (visual is not null and not ScrollContentPresenter)
+                visual = visual.GetVisualParent();
+
+            if (visual is not ScrollContentPresenter { TemplatedParent: ScrollViewer scrollViewer } || !GetUnclipsMoves(scrollViewer))
+                return;
+
+            for (Visual? ancestor = parent; ancestor != visual; ancestor = ancestor.GetVisualParent())
+            {
+                if (ancestor!.ClipToBounds) ancestor.ClipToBounds = false;
+            }
         }
 
         private void Deactivate()
