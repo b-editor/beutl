@@ -62,13 +62,8 @@ internal sealed class ProjectThumbnailService
     // the picture read it again.
     internal static event Action<string>? Saved;
 
-    // Named after the project file, as a folder can hold several projects.
     internal static string GetPath(string projectFile)
-        => Path.Combine(
-            Path.GetDirectoryName(projectFile) ?? string.Empty,
-            EditorConstants.BeutlFolder,
-            FolderName,
-            Path.GetFileName(projectFile) + ".png");
+        => EditorConstants.GetProjectSidecarPath(projectFile, FolderName, ".png");
 
     internal static void Save(Bitmap frame, string projectFile)
     {
@@ -86,20 +81,6 @@ internal sealed class ProjectThumbnailService
             throw new InvalidOperationException("The thumbnail could not be encoded.");
 
         Saved?.Invoke(projectFile);
-    }
-
-    // A project deleted on its own leaves its folder behind, and a later project of the same name must not inherit
-    // the picture.
-    internal static void Delete(string projectFile)
-    {
-        try
-        {
-            File.Delete(GetPath(projectFile));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            s_logger.LogDebug(ex, "Failed to delete the thumbnail of {Project}.", projectFile);
-        }
     }
 
     private async Task OnProjectClosingAsync(
