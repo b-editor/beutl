@@ -65,7 +65,7 @@ public partial class EditViewModel : Beutl.Editor.Components.Helpers.IToolActivi
         .Add<IProjectVersionControlService>(() => Workspace.ProjectVersionControlService.Value)
         .Add<IReadOnlyReactiveProperty<IProjectVersionControlService?>>(() => Workspace.ProjectVersionControlService)
         .Add<IProjectVersionControlCoordinator>(() => Workspace.VersionControl)
-        .Add<IProjectFileWriteAdmission>(() => Workspace.Admission)
+        .Add<IProjectFileWriteAdmission>(() => Workspace)
         .Add<ITimelineOptionsProvider>(() => _timelineOptionsProvider)
         .Add<IEditorClock>(() => _editorClock)
         .Add<IEditorSelection>(() => _editorSelection)

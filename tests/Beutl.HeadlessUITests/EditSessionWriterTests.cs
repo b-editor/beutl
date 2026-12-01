@@ -110,7 +110,7 @@ public class EditSessionWriterTests
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("session-restore");
         EditSession session = editor.HistoryManager.BeginEdit("Drag");
 
-        Task waiting = TestShell.Editor.WaitForEditSessionsAsync();
+        Task waiting = TestShell.Editor.ActiveWorkspace.Value.WaitForEditSessionsAsync();
         HeadlessTestHelpers.Settle();
         Assert.That(waiting.IsCompleted, Is.False);
 

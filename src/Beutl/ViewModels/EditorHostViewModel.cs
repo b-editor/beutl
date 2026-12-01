@@ -210,12 +210,10 @@ public class EditorHostViewModel
     private async Task CloseInactiveTabsAsync(ProjectService.ProjectCloseContext closeContext, bool saveChanges)
     {
         Project project = closeContext.Session.Project;
-        if (!_editorService.HasInactiveTabs(project))
+        if (!_editorService.TryGetInactiveTabs(project, out EditorService.InactiveTabSet? toSave))
             return;
 
-        if (saveChanges
-            && _editorService.TryGetInactiveTabs(project, out EditorService.InactiveTabSet? toSave)
-            && !await _editorService.WorkspaceFor(project).SaveSceneEditorsBeforeCloseAsync(toSave.Items))
+        if (saveChanges && !await _editorService.WorkspaceFor(project).SaveSceneEditorsBeforeCloseAsync(toSave.Items))
         {
             throw new ProjectCloseAbortedException(MessageStrings.FileSaveException);
         }
