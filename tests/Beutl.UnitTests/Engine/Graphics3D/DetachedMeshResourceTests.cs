@@ -152,7 +152,8 @@ public sealed class DetachedMeshResourceTests
         {
             Assert.That(cube.VertexCount, Is.EqualTo(24));
             Assert.That(plane.VertexCount, Is.EqualTo(12));
-            Assert.That(sphere.VertexCount, Is.EqualTo(45));
+            // 8 vertices at each pole and three rows of 9 between them.
+            Assert.That(sphere.VertexCount, Is.EqualTo(43));
             // The side's two rows of 9, and a center and 8 rim vertices for each cap.
             Assert.That(cylinder.VertexCount, Is.EqualTo(36));
             // 8 apex vertices, the base row of 9, and the cap's center and 8 rim vertices.

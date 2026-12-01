@@ -1,6 +1,7 @@
 ﻿using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Engine.Expressions;
+using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
 using Beutl.UnitTests.TestInfrastructure;
 
@@ -23,8 +24,8 @@ public sealed class SceneReferenceEditTests
     {
         _harness = new SceneHistoryHarness("beutl_scene_reference", start: MediaTime.Zero, duration: Seconds(60));
         _referenced = new Scene { Duration = { Value = Seconds(5) } };
-        _slip = new ElementSlipService(_harness.History);
-        _resize = new ElementResizeService(_harness.History, new Beutl.Configuration.EditorConfig());
+        _slip = new ElementSlipService(_harness.History, new DecoderRegistry(new()));
+        _resize = new ElementResizeService(_harness.History, new Beutl.Configuration.EditorConfig(), new DecoderRegistry(new()));
     }
 
     [TearDown]

@@ -8,6 +8,7 @@ using Beutl.Graphics3D.Lighting;
 using Beutl.Graphics3D.Meshes;
 using Beutl.Graphics3D.Primitives;
 using Beutl.Media;
+using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
 
 namespace Beutl.AgentToolkit.Tests.Rendering;
@@ -149,7 +150,7 @@ public sealed class Primitive3DRenderTests
             }
 
             scene.Children.Add(element);
-            using Bitmap bitmap = await new StillRenderer().RenderBitmapAsync(
+            using Bitmap bitmap = await new StillRenderer(new DecoderRegistry(new())).RenderBitmapAsync(
                 scene, MediaTime.Zero, RenderScale, CancellationToken.None, TestFonts.Manager);
             Assert.That(bitmap.Width, Is.EqualTo(Width));
             Assert.That(bitmap.ColorType, Is.EqualTo(BitmapColorType.RgbaF16));

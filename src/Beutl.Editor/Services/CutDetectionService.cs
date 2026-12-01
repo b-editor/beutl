@@ -67,6 +67,7 @@ internal sealed class CutDetectionService(
             DrawableGroup group => group.Children.Any(ContainsEnabledTimeController),
             DrawableDecorator decorator => decorator.Children.Any(ContainsEnabledTimeController),
             DrawableObject3D object3D => object3D.Children.Any(ContainsEnabledTimeController),
+            Extrusion3D extrusion => extrusion.Children.Any(ContainsEnabledTimeController),
             SoundGroup soundGroup => soundGroup.Children.Any(ContainsEnabledTimeController),
             _ => false,
         };

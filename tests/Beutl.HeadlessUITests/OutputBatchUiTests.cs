@@ -34,18 +34,23 @@ public sealed class OutputBatchUiTests
 {
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(5);
     private string? _pinnedProfiles;
+    private bool _showPresets;
 
+    // The picker keeps its pins and the tab it showed last for the whole app, and these tests change both.
     [SetUp]
-    public void ClearPinnedProfiles()
+    public void ResetPickerPreferences()
     {
         _pinnedProfiles = Preferences.Default.Get(OutputPickerOrder.PinnedProfilesKey, "[]");
+        _showPresets = Preferences.Default.Get(OutputPickerViewModel.ShowPresetsKey, true);
         Preferences.Default.Set(OutputPickerOrder.PinnedProfilesKey, "[]");
+        Preferences.Default.Set(OutputPickerViewModel.ShowPresetsKey, true);
     }
 
     [TearDown]
-    public void RestorePinnedProfiles()
+    public void RestorePickerPreferences()
     {
         Preferences.Default.Set(OutputPickerOrder.PinnedProfilesKey, _pinnedProfiles ?? "[]");
+        Preferences.Default.Set(OutputPickerViewModel.ShowPresetsKey, _showPresets);
     }
 
     [AvaloniaTest]
@@ -363,7 +368,7 @@ public sealed class OutputBatchUiTests
         HeadlessTestHelpers.Settle();
     }
 
-    // Opens the picker on its profiles; it opens on the presets.
+    // Opens the picker and switches it to its profiles; SetUp has it open on the presets.
     private static OutputPickerFlyoutPresenter OpenPicker(Window window, OutputTabView view)
     {
         ClickWhereShown(window, view.FindControl<DropDownButton>("ProfilesButton")!);

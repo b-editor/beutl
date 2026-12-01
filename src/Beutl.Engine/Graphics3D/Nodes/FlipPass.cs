@@ -9,11 +9,9 @@ namespace Beutl.Graphics3D.Nodes;
 /// </summary>
 public sealed class FlipPass : GraphicsNode3D
 {
-    private (IPipeline3D Pipeline, IDescriptorSet Descriptors)? _singleSamplePipeline;
-    private (IPipeline3D Pipeline, IDescriptorSet Descriptors)? _multisamplePipeline;
+    private (IPipeline3D Pipeline, IDescriptorSet Descriptors, bool Multisampled)? _pipeline;
     private ISampler? _sampler;
     private ITexture2D? _inputTexture;
-    private ITexture2D? _depthTexture;
 
     public FlipPass(IGraphicsContext context, IShaderCompiler shaderCompiler)
         : base(context, shaderCompiler)
@@ -45,14 +43,13 @@ public sealed class FlipPass : GraphicsNode3D
         Framebuffer?.Dispose();
         RenderPass?.Dispose();
         OutputTexture?.Dispose();
-        _depthTexture?.Dispose();
-        DisposePipelines();
+        DisposePipeline();
 
         OutputTexture = Context.CreateTexture2D(width, height, TextureFormat.RGBA16Float);
-        _depthTexture = Context.CreateTexture2D(width, height, TextureFormat.Depth32Float);
 
-        RenderPass = Context.CreateRenderPass3D([TextureFormat.RGBA16Float], TextureFormat.Depth32Float);
-        Framebuffer = Context.CreateFramebuffer3D(RenderPass, [OutputTexture], _depthTexture);
+        // The fullscreen draw tests no depth, so the pass has no depth attachment.
+        RenderPass = Context.CreateRenderPass3D([TextureFormat.RGBA16Float], depthFormat: null);
+        Framebuffer = Context.CreateFramebuffer3D(RenderPass, [OutputTexture], depthTexture: null);
 
         _sampler = Context.CreateSampler(
             SamplerFilter.Linear,
@@ -64,10 +61,18 @@ public sealed class FlipPass : GraphicsNode3D
             pipeline.Descriptors.UpdateTexture(0, input, _sampler);
     }
 
+    // An input of another sample count replaces the pipeline rather than keeping one for each.
     private (IPipeline3D Pipeline, IDescriptorSet Descriptors) GetOrCreatePipeline(bool multisampled)
-        => multisampled
-            ? _multisamplePipeline ??= CreatePipeline(MultisampleFlipFragmentShader)
-            : _singleSamplePipeline ??= CreatePipeline(FlipFragmentShader);
+    {
+        if (_pipeline is { } current && current.Multisampled == multisampled)
+            return (current.Pipeline, current.Descriptors);
+
+        DisposeResources([_pipeline?.Descriptors, _pipeline?.Pipeline]);
+        _pipeline = null;
+        var (pipeline, descriptors) = CreatePipeline(multisampled ? MultisampleFlipFragmentShader : FlipFragmentShader);
+        _pipeline = (pipeline, descriptors, multisampled);
+        return (pipeline, descriptors);
+    }
 
     private (IPipeline3D Pipeline, IDescriptorSet Descriptors) CreatePipeline(string fragmentShader)
     {
@@ -124,8 +129,7 @@ public sealed class FlipPass : GraphicsNode3D
         if (Framebuffer == null || RenderPass == null || _inputTexture == null)
             return;
 
-        var pipeline = _inputTexture.SampleCount > 1 ? _multisamplePipeline : _singleSamplePipeline;
-        if (pipeline is not { } binding)
+        if (_pipeline is not { } binding || binding.Multisampled != _inputTexture.SampleCount > 1)
             return;
 
         Span<Color> clearColors = [new Color(0, 0, 0, 255)];
@@ -140,17 +144,13 @@ public sealed class FlipPass : GraphicsNode3D
 
     protected override void OnDispose()
     {
-        DisposeResources([_singleSamplePipeline?.Descriptors, _singleSamplePipeline?.Pipeline,
-            _multisamplePipeline?.Descriptors, _multisamplePipeline?.Pipeline, _sampler,
-            Framebuffer, RenderPass, OutputTexture, _depthTexture]);
+        DisposeResources([_pipeline?.Descriptors, _pipeline?.Pipeline, _sampler, Framebuffer, RenderPass, OutputTexture]);
     }
 
-    private void DisposePipelines()
+    private void DisposePipeline()
     {
-        DisposeResources([_singleSamplePipeline?.Descriptors, _singleSamplePipeline?.Pipeline,
-            _multisamplePipeline?.Descriptors, _multisamplePipeline?.Pipeline, _sampler]);
-        _singleSamplePipeline = null;
-        _multisamplePipeline = null;
+        DisposeResources([_pipeline?.Descriptors, _pipeline?.Pipeline, _sampler]);
+        _pipeline = null;
         _sampler = null;
     }
 

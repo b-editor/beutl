@@ -1713,6 +1713,12 @@
   <data name="DrawableObject3D" xml:space="preserve">
     <value>2D Drawable</value>
   </data>
+  <data name="Extrusion3D" xml:space="preserve">
+    <value>Extrusion</value>
+  </data>
+  <data name="Extrusion3D_SideMaterial" xml:space="preserve">
+    <value>Side Material</value>
+  </data>
   <data name="Amount" xml:space="preserve">
     <value>Amount</value>
   </data>
@@ -2528,6 +2534,9 @@
   </data>
   <data name="DrawableObject3D_LibraryDescription" xml:space="preserve">
     <value>Places 2D content on a flat card in a 3D scene (3D layer, image plane, 2.5D).</value>
+  </data>
+  <data name="Extrusion3D_LibraryDescription" xml:space="preserve">
+    <value>Extrudes the outline of the 2D shapes and text before it into a solid with depth (3D text, extrude, logo).</value>
   </data>
   <data name="DirectionalLight3D_LibraryDescription" xml:space="preserve">
     <value>Illuminates a 3D scene with parallel rays like sunlight (sun light, parallel light).</value>

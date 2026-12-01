@@ -8,7 +8,7 @@ using Beutl.Serialization;
 
 namespace Beutl.Editor.Services;
 
-public sealed partial class SilenceSplitService
+internal sealed partial class SilenceSplitService
 {
     // Called on the document's owning thread. Preparation owns a detached scene; only publication
     // touches the open document and its history. A pending edit never holds a transaction across await.

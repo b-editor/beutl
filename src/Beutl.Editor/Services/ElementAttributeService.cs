@@ -6,7 +6,7 @@ using Beutl.ProjectSystem;
 
 namespace Beutl.Editor.Services;
 
-public sealed class ElementAttributeService : IElementAttributeService
+internal sealed class ElementAttributeService : IElementAttributeService
 {
     private readonly HistoryManager _historyManager;
 

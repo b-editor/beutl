@@ -33,6 +33,10 @@ public sealed class OutputPickerFlyout(OutputPickerViewModel viewModel)
         pfp.PresetItems = ViewModel.PresetItems;
         pfp.ShowPresets = ViewModel.ShowPresets.Value;
 
+        // The observables below start with the presenter's value, so it takes the view model's selection first.
+        pfp.SelectedProfile = ViewModel.SelectedProfile.Value;
+        pfp.SelectedPreset = ViewModel.SelectedPreset.Value;
+
         pfp.GetObservable(OutputPickerFlyoutPresenter.SelectedProfileProperty)
             .Subscribe(v => ViewModel.SelectedProfile.Value = v);
         pfp.GetObservable(OutputPickerFlyoutPresenter.SelectedPresetProperty)

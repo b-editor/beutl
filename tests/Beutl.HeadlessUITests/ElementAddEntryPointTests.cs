@@ -194,6 +194,7 @@ public class ElementAddEntryPointTests
     [TestCase(typeof(DrawableDecorator))]
     [TestCase(typeof(DrawableTimeController))]
     [TestCase(typeof(DrawableObject3D))]
+    [TestCase(typeof(Extrusion3D))]
     [TestCase(typeof(SoundGroup))]
     public async Task LibraryAddFlowOperator_CreatesOneElementWithFivePortalLayers(Type type)
     {
@@ -1676,6 +1677,7 @@ public class ElementAddEntryPointTests
     [TestCase(typeof(DrawableDecorator))]
     [TestCase(typeof(DrawableTimeController))]
     [TestCase(typeof(DrawableObject3D))]
+    [TestCase(typeof(Extrusion3D))]
     [TestCase(typeof(SoundGroup))]
     [TestCase(typeof(PresetTransformFlowOperator))]
     public async Task PlayerView_FlowOperatorDrop_SetsThePortalCountAndPositionsDrawables(Type type)

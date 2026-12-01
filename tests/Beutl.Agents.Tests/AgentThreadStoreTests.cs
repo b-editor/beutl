@@ -128,6 +128,7 @@ public sealed class AgentThreadStoreTests
             string[] unreadable =
             [
                 JsonSerializer.Serialize(new { type = "futureEvent", threadId = thread.Id, turnId = turn, timestamp = now }),
+                // A status this build does not know reads as the default instead of hiding the line.
                 JsonSerializer.Serialize(new
                 {
                     type = "toolCallCompleted", threadId = thread.Id, turnId = turn, timestamp = now, toolCallId = "task", status = "killed"
@@ -141,7 +142,10 @@ public sealed class AgentThreadStoreTests
             await store.AppendAsync(project, completed);
 
             var timeline = await new AgentThreadStore(directory.FullName).ReadTimelineAsync(project, thread.Id);
-            Assert.That(timeline, Is.EqualTo(new AgentTimelineEvent[] { prompt, completed }));
+            Assert.That(timeline, Is.EqualTo(new AgentTimelineEvent[]
+            {
+                prompt, new AgentToolCallCompleted(thread.Id, turn, now, "task", default), completed
+            }));
         }
         finally
         {

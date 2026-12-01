@@ -292,7 +292,7 @@ internal sealed class AgentHistoryRecordItem(AgentTurnHistoryRecorded entry) : A
     public AgentTurnHistoryRecorded Entry { get; } = entry;
 }
 
-internal sealed class AgentHistoryItem(AgentTurnHistoryRecorded entry, Func<AgentHistoryItem, Task> revert)
+internal sealed class AgentHistoryItem(AgentTurnHistoryRecorded entry, string? scene, Func<AgentHistoryItem, Task> revert)
     : AgentTimelineItemViewModel(entry.TurnId)
 {
     public int TransactionCount => entry.TransactionCount;
@@ -312,7 +312,12 @@ internal sealed class AgentHistoryItem(AgentTurnHistoryRecorded entry, Func<Agen
     public bool HasMoreChanges => HasChanges && TransactionCount > Changes.Count;
     public string MoreChanges => string.Format(CultureInfo.CurrentCulture, AgentStrings.MoreHistoryChanges,
         TransactionCount - Changes.Count);
-    public string Summary => string.Format(CultureInfo.CurrentCulture, AgentStrings.TurnEditCount, TransactionCount);
+    // Names the scenes when the turn edited one other than the tab's.
+    public string Summary => entry.Scenes is { Count: > 0 } scenes && (scenes.Count > 1 || scenes[0].Scene != scene)
+        ? string.Format(CultureInfo.CurrentCulture, AgentStrings.TurnEditCountByScene, TransactionCount,
+            string.Join(AgentStrings.SceneListSeparator, scenes.Select(edits =>
+                string.Format(CultureInfo.CurrentCulture, AgentStrings.SceneEditCount, edits.Scene, edits.TransactionCount))))
+        : string.Format(CultureInfo.CurrentCulture, AgentStrings.TurnEditCount, TransactionCount);
     public string DisplayText => Result ?? Summary;
     public bool CanRevert
     {
