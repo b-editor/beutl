@@ -285,9 +285,9 @@ internal sealed class SettingsSyncSectionViewModel : IDisposable
     }
 
     // What "Turn on sync" turns on: every document, or after a stop the ones that were on, so that a category the user
-    // had turned off stays off.
+    // had turned off stays off. That also holds when every category was off: none is turned on then.
     private IReadOnlyCollection<string>? TurnOnDocuments()
-        => _status is { Kind: SettingsSyncStatusKind.Stopped, EnabledDocuments: { Count: > 0 } enabled } ? enabled : null;
+        => _status is { Kind: SettingsSyncStatusKind.Stopped, EnabledDocuments: { } enabled } ? enabled : null;
 
     private Task<bool> BeginEnableAsync(IReadOnlyCollection<string>? documents)
         => RunAsync(async service =>

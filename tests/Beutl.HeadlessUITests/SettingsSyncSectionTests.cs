@@ -340,6 +340,33 @@ public sealed class SettingsSyncSectionTests
         }
     }
 
+    // With every category turned off, a stop leaves none to turn on again, and nothing the user excluded goes up.
+    [AvaloniaTest]
+    public async Task A_stop_with_every_category_off_turns_on_again_without_any()
+    {
+        SettingsSyncTestEnvironment environment = Launch("PC-1");
+        SettingsSyncSectionViewModel section = Section(environment);
+        await section.BeginTurnOnAsync();
+        await WaitUntilAsync(() => section.State.Value == State.On);
+        foreach (SettingsSyncCategoryViewModel category in section.Categories)
+            await section.TurnOffAsync(category);
+        _server.DeleteAll(Account);
+
+        await section.SyncNowAsync();
+        await WaitUntilAsync(() => section.State.Value == State.Stopped);
+
+        bool asks = await section.BeginTurnOnAsync();
+        await WaitUntilAsync(() => section.State.Value == State.On);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(asks, Is.False);
+            Assert.That(environment.Status.EnabledDocuments, Is.Empty);
+            Assert.That(_server.Read(Account, Settings), Is.Null, "A category the user turned off is not uploaded.");
+            Assert.That(_server.Read(Account, Keymap), Is.Null);
+        }
+    }
+
     [AvaloniaTest]
     public async Task Environments_list_this_one_first_and_rename_and_remove_reach_the_cloud()
     {
