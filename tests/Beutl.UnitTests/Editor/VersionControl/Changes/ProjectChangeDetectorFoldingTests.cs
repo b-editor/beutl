@@ -30,7 +30,8 @@ public class ProjectChangeDetectorFoldingTests
 
         IReadOnlyList<ProjectChange> items = DetectItems(before, ToBytes(element));
 
-        if (count < ProjectChangeFolding.Threshold)
+        // Items fold from four on.
+        if (count < 4)
         {
             Assert.That(items, Has.Count.EqualTo(count));
             Assert.That(items.Select(item => item.Count), Is.All.EqualTo(1));
