@@ -716,7 +716,7 @@ public class VersionControlSaveTests
             {
                 await WaitUntilAsync(() => blocking.SaveEntered, message: "The extension save never started.");
 
-                using IDisposable? blockedMutation = TestShell.Editor.TryBeginWorktreeMutation();
+                using IDisposable? blockedMutation = TestShell.Editor.ActiveWorkspace.Value.TryBeginWorktreeMutation();
                 Assert.That(
                     blockedMutation,
                     Is.Null,
@@ -734,7 +734,7 @@ public class VersionControlSaveTests
             await WaitUntilAsync(() => save.IsCompleted, message: "The save never completed.");
             await save;
 
-            using IDisposable? mutationAfterSave = TestShell.Editor.TryBeginWorktreeMutation();
+            using IDisposable? mutationAfterSave = TestShell.Editor.ActiveWorkspace.Value.TryBeginWorktreeMutation();
             Assert.That(
                 mutationAfterSave,
                 Is.Not.Null,

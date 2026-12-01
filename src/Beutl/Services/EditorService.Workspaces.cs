@@ -22,12 +22,11 @@ public sealed partial class EditorService
     private readonly object _allRunningOutputsSync = new();
     private readonly ReactivePropertySlim<ImmutableArray<OutputProfileItem>> _allRunningOutputs = new([]);
     private readonly ProjectSessionRegistry _sessions;
-    // The work that concerns no loaded project, such as creating one; also the workspace of the editor while no
-    // project is active.
     private readonly EditorWorkspace _shellWorkspace;
     private readonly ReactivePropertySlim<EditorWorkspace> _activeWorkspace;
 
-    // The service's own workspace, for work that concerns no loaded project.
+    // The service's own workspace, for work that concerns no loaded project, such as creating one; also the workspace
+    // of the editor while no project is active.
     internal EditorWorkspace ShellWorkspace => _shellWorkspace;
 
     // The workspace of the active session, or the service's own one while no session is active.
@@ -282,16 +281,8 @@ public sealed partial class EditorService
     internal IDisposable BeginLifecycleActivity(ProjectLifecycleActivity activity)
         => _shellWorkspace.BeginLifecycleActivity(activity);
 
-    // The members below reserve the files of the project the editor shows.
-    internal bool IsWorktreeMutationActive => ActiveWorkspace.Value.IsWorktreeMutationActive;
-
-    internal IDisposable? TryBeginOutputOperation() => ActiveWorkspace.Value.TryBeginOutputOperation();
-
-    IDisposable? IOutputOperationLeaseProvider.TryBeginOutputOperation() => TryBeginOutputOperation();
-
+    // The members below act on the project the editor shows: they reserve its files or save its open editors.
     internal IDisposable? TryBeginEditorFileOpen() => ActiveWorkspace.Value.TryBeginEditorFileOpen();
-
-    internal IDisposable BeginObservedOutputOperation() => ActiveWorkspace.Value.BeginObservedOutputOperation();
 
     // The wait can span a switch to another project, so the lease is taken again on the workspace the editor shows
     // once it is held; a version-control operation that closes and reopens the project keeps its workspace.
@@ -307,19 +298,6 @@ public sealed partial class EditorService
             lease.Dispose();
         }
     }
-
-    internal IProjectFileWriteLease? TryBeginProjectFileWrite() => ActiveWorkspace.Value.TryBeginProjectFileWrite();
-
-    internal ValueTask<IProjectFileWriteLease?> TryBeginProjectFileWriteAsync(CancellationToken cancellationToken)
-        => ActiveWorkspace.Value.TryBeginProjectFileWriteAsync(cancellationToken);
-
-    internal IDisposable? TryBeginWorktreeMutation(IProjectFileWriteLease? completedWrite = null)
-        => ActiveWorkspace.Value.TryBeginWorktreeMutation(completedWrite);
-
-    // Runs an output of the active project.
-    internal IDisposable TrackRunningOutput(OutputProfileItem item) => ActiveWorkspace.Value.TrackRunningOutput(item);
-
-    IDisposable IOutputRunHost.TrackRunningOutput(OutputProfileItem item) => TrackRunningOutput(item);
 
     // Saves the scene editors of items, open tabs of the active project, before their tabs close.
     internal Task<bool> SaveSceneEditorsBeforeCloseAsync(IEnumerable<EditorTabItem> items)
