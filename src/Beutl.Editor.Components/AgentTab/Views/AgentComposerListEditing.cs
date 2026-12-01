@@ -93,13 +93,15 @@ internal abstract record AgentComposerListEnter
     }
 
     // An item with no text ends the list: its marker goes, and any quote markers before it stay. An item
-    // nested by indentation moves out instead, starting the next item of the item it was nested in.
+    // nested by indentation moves out instead, starting the next item of the item it was nested in. The
+    // indentation counts from the end of the line's quote markers, so the same holds inside a quote.
     private static Replace EndItem(AgentComposerMarkdownDocument document, AgentComposerMarker item, int lineStart, int lineEnd)
     {
         string text = document.Text;
+        int indentStart = QuoteEnd(text, lineStart, lineEnd);
         int bullet = SkipSpaces(text, item.Start, lineEnd);
-        int indent = bullet - lineStart;
-        if (!IsSpaces(text, lineStart, bullet))
+        int indent = bullet - indentStart;
+        if (!IsSpaces(text, indentStart, bullet))
             return new Replace(bullet, lineEnd, string.Empty);
 
         for (int i = document.Markers.Count - 1; i >= 0 && indent > 0; i--)
@@ -109,12 +111,16 @@ internal abstract record AgentComposerListEnter
                 continue;
 
             int parentLine = LineStart(text, parent.Start);
-            int parentBullet = SkipSpaces(text, parent.Start, LineEnd(text, parentLine));
-            if (IsSpaces(text, parentLine, parentBullet) && parentBullet - parentLine < indent)
+            int parentLineEnd = LineEnd(text, parentLine);
+            int parentIndentStart = QuoteEnd(text, parentLine, parentLineEnd);
+            int parentBullet = SkipSpaces(text, parent.Start, parentLineEnd);
+            if (IsSpaces(text, parentIndentStart, parentBullet) && parentBullet - parentIndentStart < indent)
                 return new Replace(lineStart, lineEnd, NextItemPrefix(document, parent));
         }
 
-        return new Replace(lineStart, lineEnd, string.Empty, BreaksLine: true);
+        return indentStart > lineStart
+            ? new Replace(indentStart, lineEnd, string.Empty)
+            : new Replace(lineStart, lineEnd, string.Empty, BreaksLine: true);
     }
 
     // The start of the item after the given one: the same indentation, bullet and spacing, or the next
@@ -235,17 +241,37 @@ internal readonly record struct AgentComposerListIndent(int Start, int End, stri
             return unchanged;
 
         // The lines that move: the selected ones, and after the last of them the lines nested under it. A
-        // selection that ends at the start of a line leaves that line where it is.
+        // selection that ends at the start of a line leaves that line where it is. Past a blank line, a line
+        // is nested only when it is indented to the item's text, as Markdown reads it; blank lines move only
+        // with a nested line after them.
         int last = LineStart(text, high > first && high == LineStart(text, high) ? high - 1 : high);
         int lastIndent = Indentation(text, last);
+        int nestedIndent = ItemOn(document, last) is { } lastItem ? TextColumn(text, lastItem) : lastIndent + 1;
         int end = LineEnd(text, last);
-        while (end < text.Length)
+        bool afterBlank = false;
+        for (int scan = end; scan < text.Length;)
         {
-            int next = text.IndexOf('\n', end) + 1;
-            int nextEnd = LineEnd(text, next);
-            if (IsSpaces(text, QuoteEnd(text, next, nextEnd), nextEnd) || Indentation(text, next) <= lastIndent)
+            int newline = text.IndexOf('\n', scan);
+            if (newline < 0)
                 break;
-            end = nextEnd;
+
+            int next = newline + 1;
+            int nextEnd = LineEnd(text, next);
+            if (IsSpaces(text, QuoteEnd(text, next, nextEnd), nextEnd))
+            {
+                afterBlank = true;
+            }
+            else if (Indentation(text, next) is var nextIndent && nextIndent > lastIndent && (!afterBlank || nextIndent >= nestedIndent))
+            {
+                end = nextEnd;
+                afterBlank = false;
+            }
+            else
+            {
+                break;
+            }
+
+            scan = nextEnd;
         }
 
         var builder = new StringBuilder();

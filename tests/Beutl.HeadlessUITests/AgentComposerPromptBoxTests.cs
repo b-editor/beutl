@@ -512,6 +512,25 @@ public sealed class AgentComposerPromptBoxTests
     }
 
     [AvaloniaTest]
+    public async Task A_table_grid_draws_each_cell_without_its_inline_syntax()
+    {
+        await using var host = await Host.ShowAsync();
+        // Links keep the font, so a cell is as wide as its text alone only when the link syntax is hidden.
+        const string linked =
+            "| Name | Page |\n| --- | --- |\n" +
+            "| [one](https://example.com/a/rather/long/path/one) | [two](https://example.com/a/rather/long/path/two) |\n" +
+            "| [three](https://example.com/a/rather/long/path/three) | four |";
+        const string plain = "| Name | Page |\n| --- | --- |\n| one | two |\n| three | four |";
+
+        host.SetPrompt(linked, focus: false);
+        double linkedWidth = host.Runs().OfType<AgentComposerTableRun>().Single().Size.Width;
+        host.SetPrompt(plain, focus: false);
+        double plainWidth = host.Runs().OfType<AgentComposerTableRun>().Single().Size.Width;
+
+        Assert.That(linkedWidth, Is.EqualTo(plainWidth).Within(0.5), "every cell, in every row, hides its link syntax");
+    }
+
+    [AvaloniaTest]
     public async Task Typing_markdown_keeps_the_prompt_raw_and_command_enter_sends_it()
     {
         await using var host = await Host.ShowAsync();

@@ -721,24 +721,20 @@ internal sealed class AgentComposerTableLayout
         {
             var text = new StringBuilder(cell.End - cell.Start);
             var styles = new List<AgentComposerStyle>(cell.End - cell.Start);
-            int markerIndex = 0;
+            // The cell's syntax is the markers that start in it. Markers are sorted by start, so the scan
+            // starts at the first of them, past the table's own marker and the earlier cells' markers.
             IReadOnlyList<AgentComposerMarker> markers = document.Markers;
+            int markerIndex = FirstMarkerFrom(markers, cell.Start);
+            int hiddenEnd = cell.Start;
             for (int i = cell.Start; i < cell.End; i++)
             {
-                while (markerIndex < markers.Count && markers[markerIndex].End <= i)
-                    markerIndex++;
-
-                bool hidden = false;
-                for (int m = markerIndex; m < markers.Count && markers[m].Start <= i; m++)
+                for (; markerIndex < markers.Count && markers[markerIndex].Start <= i; markerIndex++)
                 {
-                    if (markers[m].Kind != AgentComposerMarkerKind.Table && i < markers[m].End)
-                    {
-                        hidden = true;
-                        break;
-                    }
+                    if (markers[markerIndex].Kind != AgentComposerMarkerKind.Table)
+                        hiddenEnd = Math.Max(hiddenEnd, markers[markerIndex].End);
                 }
 
-                if (hidden)
+                if (i < hiddenEnd)
                     continue;
 
                 text.Append(document.Text[i]);
@@ -746,6 +742,22 @@ internal sealed class AgentComposerTableLayout
             }
 
             return new CellContent(text.ToString(), styles.ToArray(), isHeader, cell.Start);
+        }
+
+        private static int FirstMarkerFrom(IReadOnlyList<AgentComposerMarker> markers, int position)
+        {
+            int low = 0;
+            int high = markers.Count;
+            while (low < high)
+            {
+                int middle = low + (high - low) / 2;
+                if (markers[middle].Start < position)
+                    low = middle + 1;
+                else
+                    high = middle;
+            }
+
+            return low;
         }
 
         public double Measure(AgentComposerTypography typography)
