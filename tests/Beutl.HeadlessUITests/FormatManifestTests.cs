@@ -47,8 +47,9 @@ public sealed class FormatManifestTests
         Assert.Fail(
             $"""
              What first-party code writes no longer matches {path}.
-             A rename, or a change to a type's keys or to whether it is sealed, changes the format: what was saved under
-             the old names no longer resolves. If the change is intended, regenerate the file and commit it with the change:
+             A rename, a change to a type's keys or to whether it is sealed, or a change to an enum's members changes the
+             format: what was saved under the old names no longer resolves, and a renumbered member reads as another one.
+             If the change is intended, regenerate the file and commit it with the change:
 
                {UpdateVariable}=1 dotnet test tests/Beutl.HeadlessUITests/Beutl.HeadlessUITests.csproj -f net11.0 --filter "FullyQualifiedName~FormatManifestTests"
 
