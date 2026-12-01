@@ -16,7 +16,7 @@ internal sealed class ProjectSession
 
     public Project Project { get; }
 
-    // The project file, read from the project's Uri so that it follows a Save As; null for a project not in a file.
+    // The project file; null for a project not in a file.
     public string? FilePath => Project.Uri is { IsFile: true } uri ? uri.LocalPath : null;
 
     // A fork of the host's fonts with the project's bundled fonts. The editors of the project's scenes fork it in turn.

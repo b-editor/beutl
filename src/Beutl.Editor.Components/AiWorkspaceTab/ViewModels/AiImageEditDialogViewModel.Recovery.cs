@@ -1,10 +1,6 @@
 ﻿using Beutl.Api.Services;
 using Beutl.Editor.Components.AiWorkspaceTab.Services;
 using Beutl.Editor.Components.Helpers;
-using Beutl.Language;
-using Beutl.Media;
-using Beutl.Media.Source;
-using Beutl.Services;
 using Microsoft.Extensions.Logging;
 
 namespace Beutl.Editor.Components.AiWorkspaceTab.ViewModels;
@@ -48,57 +44,14 @@ internal sealed partial class AiImageEditDialogViewModel
         _runningRequest = operation;
         try
         {
-            using var account = new AiAccountJobScope(_requestRecoveryContext);
-            using CancellationTokenSource cancellation = account.Link(operation.CancellationToken);
-            CancellationToken requestToken = cancellation.Token;
-            (AiPendingJobState state, AiJob? job) = await AiPendingJobLookup.FindAsync(
-                _jobs, _jobKinds, _requestRecoveryContext, attempt, account, requestToken);
-            switch (state)
-            {
-                case AiPendingJobState.Succeeded:
-                    if (job!.ContentUri is not { } contentUri)
-                    {
-                        operation.TryPublish(() => Error.Value = Strings.AiResultUnavailable);
-                        break;
-                    }
-
-                    Ref<Bitmap> image = await account.SendAsync(
-                        token => AiImageResultDownload.DownloadBitmapAsync(_content, contentUri, token),
-                        requestToken);
-                    if (account.AccountChanged || !operation.TryPublish(() =>
-                        {
-                            ResultImage.Value?.Dispose();
-                            ResultImage.Value = image;
-                            SelectedComparisonMode.Value = ComparisonModes[0];
-                        }))
-                    {
-                        image.Dispose();
-                    }
-                    else if (!account.AccountChanged)
-                    {
-                        _recovery.TrySettle(attempt);
-                    }
-                    break;
-                case AiPendingJobState.Running:
-                    operation.TryPublish(() => Error.Value = Strings.AiRequestInProgress);
-                    break;
-                default:
-                    _recovery.TrySettle(attempt);
-                    operation.TryPublish(() => Error.Value = AiPendingJobLookup.MessageFor(state, job));
-                    break;
-            }
-        }
-        catch (Exception ex) when (AiRequestFailure.Classify(ex) is { } failure)
-        {
-            operation.TryPublish(() => Error.Value = failure.Message);
-        }
-        catch (OperationCanceledException) when (operation.CancellationToken.IsCancellationRequested)
-        {
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to recover an AI edited image.");
-            operation.TryPublish(() => Error.Value = Strings.AiUnexpectedError);
+            await AiImageResults.CollectAsync(attempt, operation, _requestRecoveryContext, _jobs, _jobKinds, _content, _recovery,
+                Error, image =>
+                {
+                    ResultImage.Value?.Dispose();
+                    ResultImage.Value = image;
+                    SelectedComparisonMode.Value = ComparisonModes[0];
+                },
+                ex => _logger.LogError(ex, "Failed to recover an AI edited image."));
         }
         finally
         {

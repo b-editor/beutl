@@ -24,7 +24,7 @@ public sealed class OutputProfileOrderTests
         editor.ExtensionProvider.AddExtensions(packageId, [extension]);
         string path = Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, EditorConstants.BeutlFolder, "output-profile.json");
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        using var template = new OutputProfileItem(new OrderOutputContext(scene, extension), editor, TestShell.Editor);
+        using var template = new OutputProfileItem(new OrderOutputContext(scene, extension), editor, TestShell.Editor.ActiveWorkspace.Value);
         string available = OutputProfileItem.ToJson(template)["Extension"]!.GetValue<string>();
         JsonObject Profile(string name, bool known) => new()
         {
