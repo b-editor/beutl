@@ -13,7 +13,7 @@ public sealed class SilenceSplitViewModel : IDisposable
 {
     private readonly Scene _scene;
     private readonly Beutl.Media.FontManager _fonts;
-    private readonly DecoderRegistry? _decoders;
+    private readonly DecoderRegistry _decoders;
     private readonly Element _element;
     private readonly SilenceSplitService _service;
     private readonly IPreviewPlayer? _player;
@@ -29,13 +29,13 @@ public sealed class SilenceSplitViewModel : IDisposable
     private bool _disposed;
     private bool _applying;
 
-    public SilenceSplitViewModel(Beutl.Media.FontManager fonts, Scene scene, Element element, HistoryManager history, EditorConfig configuration, IPreviewPlayer? player = null, DecoderRegistry? decoders = null)
+    public SilenceSplitViewModel(Beutl.Media.FontManager fonts, Scene scene, Element element, HistoryManager history, EditorConfig configuration, DecoderRegistry decoders, IPreviewPlayer? player = null)
     {
         _fonts = fonts;
         _decoders = decoders;
         _scene = scene;
         _element = element;
-        _service = new SilenceSplitService(history, configuration, player, decoders);
+        _service = new SilenceSplitService(history, configuration, decoders, player);
         _player = player;
         ClipRange = element.Range;
         HasLinkedElements = scene.Groups.Any(g => g.Contains(element.Id.Value) && g.Count > 1);

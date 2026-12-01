@@ -599,7 +599,7 @@ public sealed class MeshWarpTests
             KeyFrames = { Key(0, animated.Mesh.Value) }
         });
         var shape = new RectShape { Width = { Value = 100 }, Height = { Value = 100 }, FilterEffect = { Value = animated } };
-        animated.MoveEditingHandle("0", new Point(-10, 0), MediaTime.FromSeconds(1));
+        animated.BeginEditingHandleDrag("0", new(MediaTime.FromSeconds(1)))(new Point(-10, 0));
         var inserted = (KeyFrame<MeshWarpGrid>)animated.Mesh.GetKeyFrameAnimation()!.KeyFrames[1];
         Assert.That(inserted.Easing.Value, Is.TypeOf<Beutl.Animation.Easings.SplineEasing>());
         GC.KeepAlive(shape);
@@ -608,7 +608,7 @@ public sealed class MeshWarpTests
         MeshWarpGrid before = exprEffect.Mesh.Value;
         exprEffect.Mesh.Expression = new ConstantMeshExpression(before);
         var exprShape = new RectShape { Width = { Value = 100 }, Height = { Value = 100 }, FilterEffect = { Value = exprEffect } };
-        exprEffect.MoveEditingHandle("0", new Point(-20, 0), MediaTime.Zero);
+        exprEffect.BeginEditingHandleDrag("0", new(MediaTime.Zero))(new Point(-20, 0));
         Assert.That(exprEffect.Mesh.Value, Is.EqualTo(before));
         GC.KeepAlive(exprShape);
     }
@@ -632,7 +632,7 @@ public sealed class MeshWarpTests
         effect.Mesh.Value = effect.Mesh.Value.WithPoint(0, new Point(-0.25f, 0));
         var shape = new RectShape { Width = { Value = 100 }, Height = { Value = 64 }, FilterEffect = { Value = effect } };
 
-        Assert.That(effect.GetEditingHandles(MediaTime.Zero).Select(handle => handle.Position),
+        Assert.That(effect.GetEditingHandles(new(MediaTime.Zero)).Select(handle => handle.Position),
             Is.EqualTo(new Point[] { new(-25, 0), new(100, 0), new(0, 64), new(100, 64) }));
         GC.KeepAlive(shape);
     }

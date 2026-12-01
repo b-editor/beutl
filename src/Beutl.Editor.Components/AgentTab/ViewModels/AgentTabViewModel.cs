@@ -67,8 +67,8 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
         Disposable.Create(() => host.Runtime.ComposerSuggestionsChanged -= OnComposerSuggestionsChanged).DisposeWith(_subscriptions);
         host.FollowLiveMcpEdits.GetObservable().Subscribe(_ => Post(() => Notify(nameof(FollowLiveMcpEdits)))).DisposeWith(_subscriptions);
         IsSelected.Subscribe(OnTabSelectionChanged).DisposeWith(_subscriptions);
-        if (editor.GetService(typeof(HistoryManager)) is HistoryManager history)
-            history.StateChanged.Subscribe(_ => Post(UpdateRevertButtons)).DisposeWith(_subscriptions);
+        host.TurnHistoryChanged += OnTurnHistoryChanged;
+        Disposable.Create(() => host.TurnHistoryChanged -= OnTurnHistoryChanged).DisposeWith(_subscriptions);
     }
 
     public ToolTabExtension Extension => AgentTabExtension.Instance;

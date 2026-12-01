@@ -5,7 +5,7 @@ using Beutl.ProjectSystem;
 
 namespace Beutl.Editor.Services;
 
-public sealed class LayerAttributeService : ILayerAttributeService
+internal sealed class LayerAttributeService : ILayerAttributeService
 {
     private readonly HistoryManager _historyManager;
 

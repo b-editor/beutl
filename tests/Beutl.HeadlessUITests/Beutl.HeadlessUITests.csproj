@@ -42,6 +42,7 @@
           Link="Fixtures\deinterlace-offset-tff.mp4" CopyToOutputDirectory="PreserveNewest" />
     <!-- Agent thread JSONL written by earlier builds, restored by AgentTabGenerativeUiTests. -->
     <None Update="Fixtures\AgentThreads\*.jsonl" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Fixtures\AgentThreads\*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

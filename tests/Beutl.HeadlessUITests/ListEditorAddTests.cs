@@ -39,6 +39,7 @@ public sealed class ListEditorAddTests
     [TestCase(typeof(DrawableGroup), nameof(DrawableGroup.Children), typeof(RectShape))]
     [TestCase(typeof(DrawableDecorator), nameof(DrawableDecorator.Children), typeof(RectShape))]
     [TestCase(typeof(DrawableObject3D), nameof(DrawableObject3D.Children), typeof(RectShape))]
+    [TestCase(typeof(Extrusion3D), nameof(Extrusion3D.Children), typeof(RectShape))]
     [TestCase(typeof(SoundGroup), nameof(SoundGroup.Children), typeof(SourceSound))]
     public async Task Confirming_a_child_type_adds_it_to_the_operator_and_survives_reloading(
         Type operatorType, string propertyName, Type childType)

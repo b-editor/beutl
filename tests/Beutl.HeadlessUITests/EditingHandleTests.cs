@@ -329,16 +329,18 @@ internal sealed partial class EditingHandleTestEffect : FilterEffect, IEditingHa
 
     public IExpressionProperty<Point> Position { get; } = Property.CreateAnimatable(new Point(35, 25));
 
-    // A bound handle leaves the write to the host instead of MoveEditingHandle.
+    // A bound handle leaves the write to the host instead of BeginEditingHandleDrag.
     public bool Bound { get; set; }
 
-    public IReadOnlyList<EditingHandle> GetEditingHandles(MediaTime time)
-        => [new("point", Position.Evaluate(new EvaluationContext(time)), "Point")
+    public IReadOnlyList<EditingHandle> GetEditingHandles(EditingHandleQuery query)
+        => [new("point", Position.Evaluate(new EvaluationContext(query.Time)), "Point")
         {
             Property = Bound ? Position : null,
         }];
 
-    public void MoveEditingHandle(string id, Point position, MediaTime time) => Position.Value = position;
+    public IReadOnlyList<EditingGuideLine> GetEditingGuides(EditingHandleQuery query) => [];
+
+    public Action<Point> BeginEditingHandleDrag(string id, EditingHandleQuery query) => position => Position.Value = position;
 
     public new partial class Resource
     {
@@ -350,7 +352,11 @@ internal sealed partial class EditingHandleTestDrawable : Drawable, IEditingHand
 {
     public static readonly Point HandlePosition = new(40, 30);
 
-    public IReadOnlyList<EditingHandle> GetEditingHandles(MediaTime time) => [new("point", HandlePosition, "Point")];
+    public IReadOnlyList<EditingHandle> GetEditingHandles(EditingHandleQuery query) => [new("point", HandlePosition, "Point")];
+
+    public IReadOnlyList<EditingGuideLine> GetEditingGuides(EditingHandleQuery query) => [];
+
+    public Action<Point> BeginEditingHandleDrag(string id, EditingHandleQuery query) => static _ => { };
 
     public new partial class Resource
     {

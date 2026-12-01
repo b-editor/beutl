@@ -237,7 +237,7 @@ public class DeviceExtentLimitTests
         Mock<IGraphicsContext> device = LooseDevice(AttachmentBudget, CubeBudget);
         using var pass = new FlipPass(device.Object, Mock.Of<IShaderCompiler>());
         pass.Initialize(16, 16);
-        device.Setup(c => c.CreateTexture2D(32, 32, TextureFormat.Depth32Float))
+        device.Setup(c => c.CreateTexture2D(32, 32, TextureFormat.RGBA16Float))
             .Throws(new InvalidOperationException("the device declined"));
 
         Assert.Throws<InvalidOperationException>(() => pass.Resize(32, 32));
@@ -394,7 +394,7 @@ public class DeviceExtentLimitTests
         Mock<IGraphicsContext> device = LooseDevice(AttachmentBudget, CubeBudget);
         using var pass = new FlipPass(device.Object, Mock.Of<IShaderCompiler>());
         pass.Initialize(16, 16);
-        device.Setup(c => c.CreateTexture2D(32, 32, TextureFormat.Depth32Float))
+        device.Setup(c => c.CreateTexture2D(32, 32, TextureFormat.RGBA16Float))
             .Throws(new InvalidOperationException("the device declined"));
         Assert.Throws<InvalidOperationException>(() => pass.Resize(32, 32));
 

@@ -32,11 +32,9 @@ public sealed partial class CornerPin : FilterEffect, IEditingStageProvider
 
     string IEditingStageProvider.EditingStageHint => GraphicsStrings.CornerPin_EditingPreviewHint;
 
-    public IReadOnlyList<EditingHandle> GetEditingHandles(MediaTime time) => GetEditingHandles(time, default);
-
-    public IReadOnlyList<EditingHandle> GetEditingHandles(MediaTime time, Rect fallbackBounds)
+    public IReadOnlyList<EditingHandle> GetEditingHandles(EditingHandleQuery query)
     {
-        (Rect bounds, MediaTime evaluationTime) = _editingFrames.GetEditingFrame(this, time, fallbackBounds);
+        (Rect bounds, MediaTime evaluationTime) = _editingFrames.GetEditingFrame(this, query);
         if (!EffectEditingFrames.HasArea(bounds)) return [];
 
         Corners<Point> corners = EvaluateCorners(bounds, evaluationTime);
@@ -54,11 +52,9 @@ public sealed partial class CornerPin : FilterEffect, IEditingStageProvider
         }
     }
 
-    public IReadOnlyList<EditingGuideLine> GetEditingGuides(MediaTime time) => GetEditingGuides(time, default);
-
-    public IReadOnlyList<EditingGuideLine> GetEditingGuides(MediaTime time, Rect fallbackBounds)
+    public IReadOnlyList<EditingGuideLine> GetEditingGuides(EditingHandleQuery query)
     {
-        (Rect bounds, MediaTime evaluationTime) = _editingFrames.GetEditingFrame(this, time, fallbackBounds);
+        (Rect bounds, MediaTime evaluationTime) = _editingFrames.GetEditingFrame(this, query);
         if (!EffectEditingFrames.HasArea(bounds)) return [];
 
         Corners<Point> corners = EvaluateCorners(bounds, evaluationTime);
@@ -76,9 +72,7 @@ public sealed partial class CornerPin : FilterEffect, IEditingStageProvider
         }
     }
 
-    public Action<Point> BeginEditingHandleDrag(string id, MediaTime time) => BeginEditingHandleDrag(id, time, default);
-
-    public Action<Point> BeginEditingHandleDrag(string id, MediaTime time, Rect fallbackBounds)
+    public Action<Point> BeginEditingHandleDrag(string id, EditingHandleQuery query)
     {
         IExpressionProperty<RelativePoint>? property = id switch
         {
@@ -88,7 +82,7 @@ public sealed partial class CornerPin : FilterEffect, IEditingStageProvider
             "bottom-left" => BottomLeft,
             _ => null,
         };
-        (Rect bounds, MediaTime evaluationTime) = _editingFrames.GetEditingFrame(this, time, fallbackBounds);
+        (Rect bounds, MediaTime evaluationTime) = _editingFrames.GetEditingFrame(this, query);
         if (property is null || property.HasExpression || !EffectEditingFrames.HasArea(bounds))
             return static _ => { };
 
@@ -116,8 +110,6 @@ public sealed partial class CornerPin : FilterEffect, IEditingStageProvider
             }
         };
     }
-
-    public void MoveEditingHandle(string id, Point position, MediaTime time) => BeginEditingHandleDrag(id, time)(position);
 
     private static void SetValueAt<T>(IExpressionProperty<T> property, T value, EvaluationContext evaluation, Rational rate)
     {

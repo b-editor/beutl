@@ -18,10 +18,15 @@ public sealed record AgentThreadMetadata(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool IsArchived = false,
     DateTimeOffset? LastReadAt = null,
     DateTimeOffset? LastActivityAt = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool HasPlaceholderTitle = false)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool HasPlaceholderTitle = false,
+    int Version = AgentThreadStore.FormatVersion)
 {
     [JsonIgnore]
     public bool IsUnread => LastActivityAt is { } activity && (LastReadAt is null || activity > LastReadAt);
+
+    // Members a newer build wrote, kept so that saving the thread here does not drop them.
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? ExtensionData { get; init; }
 }
 
 public sealed record AgentThreadSearchHit(AgentThreadMetadata Thread, string MatchSnippet);
@@ -186,8 +191,12 @@ public sealed record AgentTurnFailed(Guid ThreadId, Guid? TurnId, DateTimeOffset
 public sealed record AgentTurnCancelled(Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp)
     : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
 
+// The edits a turn left in one scene's history: a turn can edit any scene, of any open project.
+public sealed record AgentTurnSceneEdits(string Scene, int TransactionCount);
+
 public sealed record AgentTurnHistoryRecorded(
-    Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, int TransactionCount, IReadOnlyList<string>? Changes = null)
+    Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, int TransactionCount, IReadOnlyList<string>? Changes = null,
+    IReadOnlyList<AgentTurnSceneEdits>? Scenes = null)
     : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
 
 public sealed record AgentSessionStateChanged(

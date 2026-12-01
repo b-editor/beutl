@@ -55,8 +55,20 @@
   <data name="Submit" xml:space="preserve"><value>Confirmar</value></data>
   <data name="Answered" xml:space="preserve"><value>Respondido</value></data>
   <data name="TurnEditCount" xml:space="preserve"><value>Ediciones de la escena en este turno: {0}</value></data>
+  <data name="TurnEditCountByScene" xml:space="preserve">
+    <value>Ediciones de la escena en este turno: {0} ({1})</value>
+  </data>
+  <data name="SceneEditCount" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="SceneListSeparator" xml:space="preserve">
+    <value>, </value>
+  </data>
   <data name="RevertTurn" xml:space="preserve"><value>Deshacer</value></data>
   <data name="TurnReverted" xml:space="preserve"><value>Se deshicieron los cambios del turno.</value></data>
+  <data name="TurnPartlyReverted" xml:space="preserve">
+    <value>Se deshicieron los cambios del turno excepto en {0}, cuyo historial cambió.</value>
+  </data>
   <data name="HistoryChanged" xml:space="preserve"><value>El historial de la escena cambió. Ya no se puede deshacer este turno en conjunto.</value></data>
   <data name="RevertUnavailable" xml:space="preserve"><value>La sesión original del editor no está disponible.</value></data>
   <data name="TurnStopped" xml:space="preserve"><value>Turno detenido.</value></data>

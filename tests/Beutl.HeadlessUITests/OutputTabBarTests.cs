@@ -6,6 +6,7 @@ using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
+using Beutl.Configuration;
 using Beutl.Controls;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.OutputTab.ViewModels;
@@ -20,6 +21,22 @@ namespace Beutl.HeadlessUITests;
 [TestFixture]
 public class OutputTabBarTests
 {
+    private bool _showPresets;
+
+    // The picker keeps the tab it showed last for the whole app, and the test below switches it.
+    [SetUp]
+    public void ResetPickerTab()
+    {
+        _showPresets = Preferences.Default.Get(OutputPickerViewModel.ShowPresetsKey, true);
+        Preferences.Default.Set(OutputPickerViewModel.ShowPresetsKey, true);
+    }
+
+    [TearDown]
+    public void RestorePickerTab()
+    {
+        Preferences.Default.Set(OutputPickerViewModel.ShowPresetsKey, _showPresets);
+    }
+
     [AvaloniaTest]
     [TestCase(320, false)]
     [TestCase(640, false)]

@@ -19,7 +19,7 @@ using Beutl.ProjectSystem;
 
 namespace Beutl.AgentToolkit.Rendering;
 
-public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry? decoders = null)
+public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry decoders)
 {
     // True only when FFmpeg is the sole encoder for this container, so a missing worker leaves no
     // fallback. AVFoundation (macOS .mp4/.mov) makes this false and the export must not preflight-reject.

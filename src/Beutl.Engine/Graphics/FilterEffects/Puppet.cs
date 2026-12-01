@@ -23,11 +23,9 @@ public sealed partial class Puppet : FilterEffect, IEditingStageProvider
     [Display(Name = nameof(GraphicsStrings.Puppet_Pins), ResourceType = typeof(GraphicsStrings))]
     public IListProperty<PuppetPin> Pins { get; } = Property.CreateList<PuppetPin>();
 
-    public IReadOnlyList<EditingHandle> GetEditingHandles(MediaTime time) => GetEditingHandles(time, default);
-
-    public IReadOnlyList<EditingHandle> GetEditingHandles(MediaTime time, Rect fallbackBounds)
+    public IReadOnlyList<EditingHandle> GetEditingHandles(EditingHandleQuery query)
     {
-        (Rect bounds, MediaTime evaluationTime) = GetEditingFrame(time, fallbackBounds);
+        (Rect bounds, MediaTime evaluationTime) = GetEditingFrame(query);
         if (!EffectEditingFrames.HasArea(bounds)) return [];
 
         var evaluation = new EvaluationContext(evaluationTime);
@@ -45,9 +43,11 @@ public sealed partial class Puppet : FilterEffect, IEditingStageProvider
         return handles;
     }
 
-    public Action<Point> BeginEditingHandleDrag(string id, MediaTime time, Rect fallbackBounds)
+    public IReadOnlyList<EditingGuideLine> GetEditingGuides(EditingHandleQuery query) => [];
+
+    public Action<Point> BeginEditingHandleDrag(string id, EditingHandleQuery query)
     {
-        (Rect bounds, MediaTime evaluationTime) = GetEditingFrame(time, fallbackBounds);
+        (Rect bounds, MediaTime evaluationTime) = GetEditingFrame(query);
         return position =>
         {
             if (!EffectEditingFrames.HasArea(bounds) || !float.IsFinite(position.X) || !float.IsFinite(position.Y)
@@ -68,10 +68,6 @@ public sealed partial class Puppet : FilterEffect, IEditingStageProvider
             }
         };
     }
-
-    public Action<Point> BeginEditingHandleDrag(string id, MediaTime time) => BeginEditingHandleDrag(id, time, default);
-
-    public void MoveEditingHandle(string id, Point position, MediaTime time) => BeginEditingHandleDrag(id, time)(position);
 
     // Each editing handle is named after its pin's Id.
     internal PuppetPin? FindPin(string handleId)
@@ -107,11 +103,11 @@ public sealed partial class Puppet : FilterEffect, IEditingStageProvider
         }
     }
 
-    private (Rect Bounds, MediaTime Time) GetEditingFrame(MediaTime time, Rect fallbackBounds)
+    private (Rect Bounds, MediaTime Time) GetEditingFrame(EditingHandleQuery query)
     {
-        if (IsEnabled.Value && _editingFrames.TryGet(time, out var frame))
+        if (IsEnabled.Value && _editingFrames.TryGet(query.Time, out var frame))
             return frame;
-        return (fallbackBounds, time);
+        return (query.FallbackBounds, query.Time);
     }
 
     protected override void OnDetachedFromHierarchy(in HierarchyAttachmentEventArgs args)

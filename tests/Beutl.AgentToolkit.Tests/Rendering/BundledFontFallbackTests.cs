@@ -4,6 +4,7 @@ using Beutl.AgentToolkit.Sessions;
 using Beutl.AgentToolkit.Tests.Helpers;
 using Beutl.Graphics.Shapes;
 using Beutl.Media;
+using Beutl.Media.Decoding;
 using Beutl.Media.TextFormatting;
 using Beutl.ProjectSystem;
 using SkiaSharp;
@@ -149,7 +150,7 @@ public sealed class BundledFontFallbackTests
         scene.Children.Add(element);
         string output = Path.Combine(dir, "bundled-fonts.png");
 
-        await new StillRenderer().RenderAsync(scene, MediaTime.Zero, output, 1, CancellationToken.None, _projectFonts);
+        await new StillRenderer(new DecoderRegistry(new())).RenderAsync(scene, MediaTime.Zero, output, 1, CancellationToken.None, _projectFonts);
 
         using SKBitmap bitmap = SKBitmap.Decode(output);
         int opaque = 0;

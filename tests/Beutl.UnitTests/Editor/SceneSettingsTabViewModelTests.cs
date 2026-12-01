@@ -363,36 +363,16 @@ public class SceneSettingsTabViewModelTests
 
         public SpeakerLayout ChannelLayout { get; private set; }
 
-        public bool Apply(
-            Scene scene, PixelSize frameSize, MediaTime start, MediaTime duration,
-            Rational frameRate, int sampleRate, SpeakerLayout channelLayout, float masterVolume)
-        {
-            FrameRate = frameRate;
-            SampleRate = sampleRate;
-            ChannelLayout = channelLayout;
-            return Apply(scene, frameSize, start, duration, channelLayout, masterVolume);
-        }
-
-        public bool Apply(
-            Scene scene, PixelSize frameSize, MediaTime start, MediaTime duration, SpeakerLayout channelLayout, float masterVolume)
-        {
-            MasterVolume = masterVolume;
-            return Apply(scene, frameSize, start, duration, channelLayout);
-        }
-
-        public bool Apply(Scene scene, PixelSize frameSize, MediaTime start, MediaTime duration, SpeakerLayout channelLayout)
-            => Apply(scene, frameSize, start, duration);
-
-        public bool Apply(
-            Scene scene,
-            PixelSize frameSize,
-            MediaTime start,
-            MediaTime duration)
+        public bool Apply(Scene scene, SceneSettings settings)
         {
             CallCount++;
-            FrameSize = frameSize;
-            Start = start;
-            Duration = duration;
+            FrameSize = settings.FrameSize;
+            Start = settings.Start;
+            Duration = settings.Duration;
+            FrameRate = settings.FrameRate;
+            SampleRate = settings.SampleRate;
+            ChannelLayout = settings.ChannelLayout;
+            MasterVolume = settings.MasterVolume;
             return true;
         }
     }

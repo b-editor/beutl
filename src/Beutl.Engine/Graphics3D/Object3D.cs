@@ -2,6 +2,7 @@
 using System.Numerics;
 using Beutl.Composition;
 using Beutl.Engine;
+using Beutl.Graphics;
 using Beutl.Graphics3D.Materials;
 using Beutl.Graphics3D.Meshes;
 using Beutl.Language;
@@ -88,6 +89,17 @@ public abstract partial class Object3D : EngineObject
         /// Whether a hit at <paramref name="localPoint"/> on the object's mesh lands on something it shows.
         /// </summary>
         internal virtual bool HitTestContent(Vector3 localPoint) => true;
+
+        /// <summary>
+        /// Lays out the 2D content the object is built from on a 2D canvas of <paramref name="canvasSize"/>, as a 2D
+        /// scene of that size would.
+        /// </summary>
+        /// <param name="canvasSize">The logical size of the 3D scene, which is the size of the 2D canvas.</param>
+        /// <param name="density">The density the scene is rendered at.</param>
+        /// <remarks>The scene calls this for every enabled object before it renders or hit tests them.</remarks>
+        internal virtual void UpdateLayout(Size canvasSize, float density)
+        {
+        }
 
         /// <summary>Whether the object casts shadows and draws something that could cast them.</summary>
         internal bool CastsVisibleShadow
