@@ -8,7 +8,8 @@ using Reactive.Bindings;
 
 namespace Beutl.Api.Services.SettingsSync;
 
-// Syncs settings.json and the keyboard shortcuts between the environments of the signed-in account (#5086).
+// Syncs settings.json, the keyboard shortcuts and the documents it is given (#5087) between the environments of the
+// signed-in account (#5086).
 //
 // An edit made here goes into an outbox in the home. A cycle takes sync.lock, reads each document, writes the outbox over
 // it, uploads it when that changed it and applies here what differs. Everything not in the outbox follows the cloud, so a
@@ -58,7 +59,8 @@ internal sealed partial class SettingsSyncService : IDisposable
         Func<Action, Task> runOnUiThread,
         TimeProvider timeProvider,
         SettingsSyncEnvironmentIdentity identity,
-        string clientVersion)
+        string clientVersion,
+        IReadOnlyList<SettingsSyncDocument>? additionalDocuments = null)
     {
         _store = store;
         _configuration = configuration;
@@ -68,9 +70,13 @@ internal sealed partial class SettingsSyncService : IDisposable
         // Before anything is recorded: a new environment drops the outbox it inherits.
         _environment = SettingsSyncEnvironmentIdentity.LoadOrCreate(store, identity);
         _settings = new SettingsSyncSettingsDocument(configuration);
-        _documents = commands is null
-            ? [_settings]
-            : [_settings, new SettingsSyncKeymapDocument(commands, _environment.Os)];
+        List<SettingsSyncDocument> documents = [_settings];
+        if (commands is not null)
+            documents.Add(new SettingsSyncKeymapDocument(commands, _environment.Os));
+
+        // Those of other assemblies, such as the prompt library's (#5087), sync after this assembly's.
+        documents.AddRange(additionalDocuments ?? []);
+        _documents = [.. documents];
         foreach (SettingsSyncDocument document in _documents)
             document.LocalChanged += OnLocalChanged;
 
@@ -116,9 +122,11 @@ internal sealed partial class SettingsSyncService : IDisposable
     }
 
     // The app's service: the signed-in account's documents on the server, this machine's home and the UI thread. Null when
-    // the home's sync files cannot be used, which leaves sync unavailable for the session.
+    // the home's sync files cannot be used, which leaves sync unavailable for the session. The additional documents are
+    // the service's from here on: it disposes them, also when it could not be created.
     internal static SettingsSyncService? Create(
-        BeutlApiApplication app, GlobalConfiguration configuration, ContextCommandManager commands, string homeDirectory)
+        BeutlApiApplication app, GlobalConfiguration configuration, ContextCommandManager commands, string homeDirectory,
+        IReadOnlyList<SettingsSyncDocument>? additionalDocuments = null)
     {
         try
         {
@@ -135,12 +143,16 @@ internal sealed partial class SettingsSyncService : IDisposable
                 RunOnUiThread,
                 TimeProvider.System,
                 SettingsSyncEnvironmentIdentity.ForThisMachine(homeDirectory),
-                version);
+                version,
+                additionalDocuments);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Log.CreateLogger<SettingsSyncService>().LogError(
                 ex, "Settings sync is unavailable, because its files in the home could not be used.");
+            foreach (SettingsSyncDocument document in additionalDocuments ?? [])
+                document.Dispose();
+
             return null;
         }
     }

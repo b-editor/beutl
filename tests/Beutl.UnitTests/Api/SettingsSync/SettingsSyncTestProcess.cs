@@ -13,12 +13,14 @@ namespace Beutl.UnitTests.Api.SettingsSync;
 // One Beutl process on a home: its own GlobalConfiguration on the home's settings.json, its own keymap store on the home's
 // keymap.json with one registered command, and a settings sync service that applies on the calling thread and keeps
 // time on a fake clock. Two of them on one home are two processes; two homes are two environments, on Windows unless
-// given another platform.
+// given another platform. It syncs settings and the shortcuts, and the documents it is given after them.
 internal sealed class SettingsSyncTestProcess : IDisposable
 {
     public const string ServerKey = "test";
 
-    public SettingsSyncTestProcess(FakeSettingsSyncServer server, string home, string machineName, OSPlatform? platform = null)
+    public SettingsSyncTestProcess(
+        FakeSettingsSyncServer server, string home, string machineName, OSPlatform? platform = null,
+        IReadOnlyList<SettingsSyncDocument>? additionalDocuments = null)
     {
         Server = server;
         Home = home;
@@ -46,7 +48,8 @@ internal sealed class SettingsSyncTestProcess : IDisposable
             },
             Time,
             SettingsSyncEnvironmentIdentity.Create(machineName, (platform ?? OSPlatform.Windows).ToString(), home),
-            "1.0.0-test");
+            "1.0.0-test",
+            additionalDocuments);
         Service.Start();
     }
 
