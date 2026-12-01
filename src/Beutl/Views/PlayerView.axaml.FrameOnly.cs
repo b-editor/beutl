@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Services.PrimitiveImpls;
 using Beutl.ViewModels;
 using Microsoft.Extensions.Logging;
@@ -128,8 +129,7 @@ public partial class PlayerView
         }
 
         // A key that steps, seeks or plays shows the bar for a moment, so the time it reached can be read.
-        if (e.Key is not (Key.LeftCtrl or Key.RightCtrl or Key.LeftShift or Key.RightShift or Key.LeftAlt
-            or Key.RightAlt or Key.LWin or Key.RWin))
+        if (!KeyGestureHelper.IsModifierKey(e.Key))
         {
             Player.RevealFooter();
         }

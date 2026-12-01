@@ -53,9 +53,8 @@ internal sealed class AgentLivePropertyEditor : IDisposable
     // The properties the Object Property tab lists, matched by name; an exact match wins over one that differs in case.
     internal static IProperty? FindProperty(CoreObject obj, string propertyName)
     {
-        IReadOnlyList<IProperty> properties = obj is EngineObject engine ? engine.GetDisplayProperties() : obj.Properties;
         IProperty? match = null;
-        foreach (IProperty property in properties)
+        foreach (IProperty property in CoreObjectHelper.DisplayedProperties(obj))
         {
             if (property.Name == nameof(CoreObject.Id))
                 continue;

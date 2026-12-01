@@ -1,5 +1,6 @@
 ﻿using System.ComponentModel;
 using Beutl.AgentToolkit.Common;
+using Beutl.AgentToolkit.Reconciliation;
 using Beutl.Editor.Services;
 using Beutl.Language;
 using Beutl.Media;
@@ -22,10 +23,10 @@ public sealed partial class TimelineEditTools
         CancellationToken cancellationToken = default)
         => EditElements(elementIds, CommandNames.DuplicateElement, (scene, history, elements) =>
         {
-            if (scene.Uri is null) throw InvalidEdit(Strings.Duplicate_ProjectNotSaved, null);
+            if (scene.Uri is null) throw ReconcileException.Rejected(Strings.Duplicate_ProjectNotSaved, null);
             long lastLayer = layer + (long)elements.Max(element => element.ZIndex.Value) - elements.Min(element => element.ZIndex.Value);
             if (layer < 0 || lastLayer >= int.MaxValue)
-                throw InvalidEdit(Strings.Duplicate_InvalidLayer, nameof(layer));
+                throw ReconcileException.Rejected(Strings.Duplicate_InvalidLayer, nameof(layer));
 
             MediaTime at = ReadFrameTime(scene, timeSeconds, nameof(timeSeconds));
             HashSet<Element> originals = [.. scene.Children];
@@ -33,7 +34,7 @@ public sealed partial class TimelineEditTools
                 .DuplicateAtClickedPosition(scene, elements, at, layer);
             // The editor service reports insertion failures as an unsuccessful outcome. Throw here so any
             // work it did before the failure is rolled back by the session transaction.
-            if (!outcome.Success) throw InvalidEdit(Strings.Duplicate_Failed, nameof(elementIds));
+            if (!outcome.Success) throw ReconcileException.Rejected(Strings.Duplicate_Failed, nameof(elementIds));
 
             return new TimelineEditResponse(true, CreatedElementIds: ElementIds(scene.Children.Where(element => !originals.Contains(element))));
         }, cancellationToken, includeLinked: true);
@@ -139,6 +140,6 @@ public sealed partial class TimelineEditTools
     {
         "start" => true,
         "end" => false,
-        _ => throw InvalidEdit("Choose 'start' or 'end'.", nameof(edge))
+        _ => throw ReconcileException.Rejected("Choose 'start' or 'end'.", nameof(edge))
     };
 }

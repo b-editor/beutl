@@ -82,7 +82,7 @@ public class FileReferenceWalkerParityTests
 
         RelocationResult result = await new ResourceRelocationService()
             .RelocateFileSourcesAsync(collected.FileSources, project, _projectDir);
-        Uri relocated = MissingMediaService.GetFileUris(scene).Single();
+        Uri relocated = MissingMediaService.GetFileUris(new MediaReferenceIndex(scene).GetReferences()).Single();
 
         Assert.Multiple(() =>
         {
@@ -98,7 +98,7 @@ public class FileReferenceWalkerParityTests
         // Lists only files outside the project folder, where the media of this test are.
         Walker.ExternalResourceCollector => ExternalResourceCollector.Collect(scene, _projectDir).FileSources
             .Select(source => source.OriginalUri),
-        Walker.MissingMediaFileUris => MissingMediaService.GetFileUris(scene),
+        Walker.MissingMediaFileUris => MissingMediaService.GetFileUris(new MediaReferenceIndex(scene).GetReferences()),
         Walker.SerializedGraphPaths => scene.Children.SelectMany(SerializedGraphPaths.EnumerateSerializedGraphDescendantPaths)
             .Select(item => item.Object).OfType<IFileSource>().Select(source => source.Uri),
         _ => SerializedGraphTraversal.Enumerate(scene).OfType<IFileSource>().Select(source => source.Uri),

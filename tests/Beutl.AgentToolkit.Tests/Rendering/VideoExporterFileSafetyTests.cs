@@ -95,7 +95,7 @@ public class VideoExporterFileSafetyTests
         bool completed = false;
 
         ExportVideoResponse response = await exporter.ExportAsync(
-            CreateScene(), _destination, new Rational(30, 1), 44100, 1, CancellationToken.None,
+            CreateScene(), _destination, new Rational(30, 1), 44100, 1, CancellationToken.None, TestFonts.Manager,
             onFrameProgress: (done, total) =>
             {
                 if (done != total) return;
@@ -130,7 +130,7 @@ public class VideoExporterFileSafetyTests
             return Task.CompletedTask;
         });
 
-        await ExportAsync(new VideoExporter(new EncoderRegistration(first, second), TestFonts.Manager));
+        await ExportAsync(new VideoExporter(new EncoderRegistration(first, second)));
 
         Assert.That(File.ReadAllText(_destination), Is.EqualTo("fallback complete"));
         Assert.That(Directory.GetDirectories(_directory), Is.Empty);
@@ -150,7 +150,7 @@ public class VideoExporterFileSafetyTests
         });
 
         Exception? failure = await Assert.CatchAsync<Exception>(async () => await exporter.ExportAsync(
-            CreateScene(), _destination, new Rational(30, 1), 44100, 1, CancellationToken.None,
+            CreateScene(), _destination, new Rational(30, 1), 44100, 1, CancellationToken.None, TestFonts.Manager,
             onFrameProgress: (done, total) => completed |= done == total));
 
         Assert.That(failure, Is.InstanceOf<IOException>().Or.InstanceOf<UnauthorizedAccessException>());
@@ -173,10 +173,10 @@ public class VideoExporterFileSafetyTests
         }
         TestGpu.RequireAnyDevice();
         using var cancellation = new CancellationTokenSource();
-        var exporter = new VideoExporter(new EncoderRegistration(new AVFEncodingExtension()), TestFonts.Manager);
+        var exporter = new VideoExporter(new EncoderRegistration(new AVFEncodingExtension()));
 
         await Assert.CatchAsync<OperationCanceledException>(async () => await exporter.ExportAsync(
-            CreateScene(), _destination, new Rational(30, 1), 44100, 1, cancellation.Token,
+            CreateScene(), _destination, new Rational(30, 1), 44100, 1, cancellation.Token, TestFonts.Manager,
             onFrameProgress: (_, _) => cancellation.Cancel()));
 
         AssertPreviousOutputAndNoStaging();
@@ -185,11 +185,11 @@ public class VideoExporterFileSafetyTests
     private static Scene CreateScene() => new(64, 64, "export") { Duration = { Value = MediaTime.FromSeconds(0.2) } };
 
     private ValueTask<ExportVideoResponse> ExportAsync(VideoExporter exporter, CancellationToken token = default)
-        => exporter.ExportAsync(CreateScene(), _destination, new Rational(30, 1), 44100, 1, token);
+        => exporter.ExportAsync(CreateScene(), _destination, new Rational(30, 1), 44100, 1, token, TestFonts.Manager);
 
     private static VideoExporter CreateExporter(
         Func<EncodingController, IFrameProvider, ISampleProvider, CancellationToken, Task> encode)
-        => new(new EncoderRegistration(new DelegateEncoder(".mp4", encode)), TestFonts.Manager);
+        => new(new EncoderRegistration(new DelegateEncoder(".mp4", encode)));
 
     private void AssertPreviousOutputAndNoStaging()
     {

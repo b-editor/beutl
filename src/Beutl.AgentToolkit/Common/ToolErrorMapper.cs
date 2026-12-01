@@ -3,6 +3,7 @@ using Beutl.AgentToolkit.Rendering;
 using Beutl.AgentToolkit.Sessions;
 using Beutl.AgentToolkit.Workspace;
 using Beutl.Editor;
+using Beutl.Editor.Services;
 using Beutl.Editor.VersionControl;
 using Beutl.Graphics.Rendering;
 using Beutl.IO;
@@ -86,6 +87,11 @@ internal static class ToolErrorMapper
                 ex.KeptPath,
                 "Close any app that has the destination open, then move the kept output there or export again."),
             CodecUnavailableException ex => new ToolError(ex.Code, ex.Message),
+            AudioRhythmException { Kind: AudioRhythmError.MediaNotFound } ex => new ToolError(
+                ErrorCode.MediaNotFound, ex.Message, ex.Target),
+            AudioRhythmException { Kind: AudioRhythmError.ValidationRejected } ex => new ToolError(
+                ErrorCode.ValidationRejected, ex.Message, ex.Target, ex.Hint),
+            AudioRhythmException ex => new ToolError(ErrorCode.CodecUnavailable, ex.Message),
             UnsupportedMediaException ex => new ToolError(ErrorCode.MediaUnsupported, ex.Message, ex.FileName),
             FileNotFoundException ex => new ToolError(ErrorCode.MediaNotFound, ex.Message, ex.FileName),
             _ => MapUnexpected(exception)

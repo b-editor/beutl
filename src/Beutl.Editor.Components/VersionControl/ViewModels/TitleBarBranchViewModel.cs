@@ -36,7 +36,6 @@ internal sealed class TitleBarBranchViewModel : IDisposable
     private bool _disposed;
     private bool _isFlyoutOpen;
     private readonly HostedGitRemoteLookup _hostedLookup = new();
-    private HostedGitRemoteUrl? _hostedRemote;
     private string? _currentWebRef;
 
     internal TitleBarBranchViewModel(INotificationService notifications,
@@ -142,8 +141,8 @@ internal sealed class TitleBarBranchViewModel : IDisposable
 
     internal async Task OpenOnWebAsync()
     {
-        if (_hostedRemote is { } remote)
-            await LaunchUriAsync(remote.GetRepositoryUri(_currentWebRef));
+        if (_hostedLookup.GetWebUri(_currentWebRef) is { } uri)
+            await LaunchUriAsync(uri);
     }
 
     internal Func<Task<string?>> RequestNewBranchNameAsync { get; set; }
@@ -449,11 +448,8 @@ internal sealed class TitleBarBranchViewModel : IDisposable
             {
                 if (refreshBranches)
                 {
-                    _hostedLookup.Update(origin, _api, _serviceBindingCancellation?.Token ?? cancellationToken, _postToUi, remote =>
-                    {
-                        _hostedRemote = remote;
-                        IsHostedGitRemote.Value = remote is not null;
-                    });
+                    _hostedLookup.Update(origin, _api, _serviceBindingCancellation?.Token ?? cancellationToken, _postToUi,
+                        remote => IsHostedGitRemote.Value = remote is not null);
                 }
                 ApplyState(status, branches);
             }
@@ -498,7 +494,7 @@ internal sealed class TitleBarBranchViewModel : IDisposable
         string branchName = status.Branch
                             ?? branches?.FirstOrDefault(branch => branch.IsCurrent)?.Name
                             ?? "—";
-        _currentWebRef = status.IsDetachedHead ? null : status.Branch;
+        _currentWebRef = HostedGitRemoteLookup.WebRefOf(status);
         _gitAvailable = true;
         IsVisible.Value = true;
         ApplyBranchSummary(branchName, status.Ahead, status.Behind);
@@ -541,7 +537,7 @@ internal sealed class TitleBarBranchViewModel : IDisposable
             _lastStatusSequence = Math.Max(_lastStatusSequence, status.NotificationSequence);
 
             Interlocked.Increment(ref _statusRevision);
-            _currentWebRef = status.IsDetachedHead ? null : status.Branch;
+            _currentWebRef = HostedGitRemoteLookup.WebRefOf(status);
             string branchName = status.Branch ?? "—";
             IsVisible.Value =
                 _gitAvailable
@@ -629,7 +625,6 @@ internal sealed class TitleBarBranchViewModel : IDisposable
     private void ResetRepositoryState()
     {
         _hostedLookup.Reset();
-        _hostedRemote = null;
         _currentWebRef = null;
         IsHostedGitRemote.Value = false;
         IsVisible.Value = false;

@@ -135,30 +135,6 @@ public partial class SourceVideo : IThumbnailsProvider
         }
     }
 
-    internal async IAsyncEnumerable<(int Index, int Count, Bitmap? Thumbnail)> GetPreviewThumbnailStripAsync(
-        FontManager fonts,
-        int count,
-        int maxHeight,
-        IReadOnlyList<int> indices,
-        IThumbnailCacheService? cacheService,
-        [EnumeratorCancellation] CancellationToken cancellationToken,
-        bool preferProxy,
-        ProxyPreset preferredProxyPreset,
-        DecoderRegistry? decoders,
-        MediaTime offsetDelta,
-        TimeRange previewLayout,
-        MediaTime startDelta,
-        MediaTime durationDelta)
-    {
-        await foreach (var (index, total, thumbnail) in GetPreviewThumbnailLeasesAsync(
-                           fonts, count, maxHeight, indices, cacheService, cancellationToken, preferProxy,
-                           preferredProxyPreset, decoders, offsetDelta, previewLayout, startDelta, durationDelta))
-        {
-            using (thumbnail)
-                yield return (index, total, thumbnail?.Value.Clone());
-        }
-    }
-
     internal IAsyncEnumerable<(int Index, int Count, Ref<Bitmap>? Thumbnail)> GetPreviewThumbnailLeasesAsync(
         FontManager fonts, int count, int height, IReadOnlyList<int> indices, IThumbnailCacheService? cache,
         CancellationToken ct, bool preferProxy, ProxyPreset preset, DecoderRegistry? decoders,

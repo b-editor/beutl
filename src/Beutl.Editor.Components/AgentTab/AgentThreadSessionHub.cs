@@ -316,7 +316,7 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
             await controller.ShutdownAsync();
             onRunningChanged?.Invoke();
         }
-        _liveDrafts.Remove(DraftKey(threadId));
+        _liveDrafts.Remove(AgentDraftStore.Key(threadId));
         MetadataChanged?.Invoke(threadId, null);
         await QueueDraftWrite(() => drafts.DeleteAsync(path, threadId));
     }
@@ -355,6 +355,10 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
         }
     }
 
+    // Whether a draft published in this session still lists the file, which deleting it would break (#4930).
+    public bool DraftsList(string path, IEqualityComparer<string> comparer)
+        => _liveDrafts.Values.Any(draft => draft?.AttachmentPaths.Contains(path, comparer) == true);
+
     public void PublishDraft(string draftKey, AgentDraft? draft, object? source = null)
     {
         _liveDrafts[draftKey] = draft;
@@ -371,16 +375,11 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
         return _liveDrafts.TryGetValue(draftKey, out var live) ? entry with { Draft = live } : entry;
     }
 
-    public Task SaveDraftAsync(Guid? threadId, AgentDraft? draft, object? source = null)
-        => SaveDraftByKeyAsync(AgentDraftStore.Key(threadId), draft, source);
-
     public Task SaveDraftByKeyAsync(string draftKey, AgentDraft? draft, object? source = null)
     {
         PublishDraft(draftKey, draft, source);
         return QueueDraftWrite(() => drafts.SaveByKeyAsync(path, draftKey, draft));
     }
-
-    private static string DraftKey(Guid? threadId) => AgentDraftStore.Key(threadId);
 
     public void RecordPrompt(Guid threadId, string prompt) =>
         _ = QueueDraftWrite(() => drafts.RecordPromptAsync(path, threadId, prompt));

@@ -7,42 +7,21 @@ namespace Beutl.Editor.Components.PropertyEditors.Views;
 
 public static class LibraryItemPickerHelper
 {
-    public static Task<object?> ShowAsync(
+    // The confirmed item as what it adds: an object to refer to, or the type for multipleTypeFormat.
+    public static async Task<object?> ShowAsync(
         Control host,
         SelectLibraryItemDialogViewModel selectVm,
         string multipleTypeFormat)
     {
-        var dialog = new LibraryItemPickerFlyout(selectVm);
-        PickerGuard.Show(host, dialog);
-        var tcs = new TaskCompletionSource<object?>();
-        dialog.Pinned += (_, item) => selectVm.Pin(item);
-        dialog.Unpinned += (_, item) => selectVm.Unpin(item);
-        dialog.Dismissed += (_, _) =>
+        PinnableLibraryItem? item = await ShowItemAsync(host, selectVm);
+        selectVm.ReleaseThumbnails();
+        return item?.UserData switch
         {
-            selectVm.ReleaseThumbnails();
-            tcs.TrySetResult(null);
+            TargetObjectInfo target => target.Object,
+            SingleTypeLibraryItem single => single.ImplementationType,
+            MultipleTypeLibraryItem multi => multi.Types.GetValueOrDefault(multipleTypeFormat),
+            _ => null,
         };
-        dialog.Confirmed += (_, _) =>
-        {
-            selectVm.ReleaseThumbnails();
-            switch (selectVm.SelectedItem.Value?.UserData)
-            {
-                case TargetObjectInfo target:
-                    tcs.TrySetResult(target.Object);
-                    break;
-                case SingleTypeLibraryItem single:
-                    tcs.TrySetResult(single.ImplementationType);
-                    break;
-                case MultipleTypeLibraryItem multi:
-                    tcs.TrySetResult(multi.Types.GetValueOrDefault(multipleTypeFormat));
-                    break;
-                default:
-                    tcs.TrySetResult(null);
-                    break;
-            }
-        };
-
-        return tcs.Task;
     }
 
     // Shows the same picker for a picker of its own, returning the item it confirmed.
@@ -51,8 +30,6 @@ public static class LibraryItemPickerHelper
         var dialog = new LibraryItemPickerFlyout(selectVm);
         PickerGuard.Show(host, dialog);
         var tcs = new TaskCompletionSource<PinnableLibraryItem?>();
-        dialog.Pinned += (_, item) => selectVm.Pin(item);
-        dialog.Unpinned += (_, item) => selectVm.Unpin(item);
         dialog.Dismissed += (_, _) =>
         {
             tcs.TrySetResult(null);

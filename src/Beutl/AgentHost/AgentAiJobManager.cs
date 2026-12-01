@@ -90,12 +90,6 @@ internal sealed class AgentAiJobManager : IDisposable
         };
     }
 
-    public string Start(
-        string operation,
-        Func<IProgress<string>, CancellationToken, Task<AgentAiJobOutput>> run,
-        Guid? sceneId = null)
-        => GetOrStart(operation, run, sceneId, requestKey: null).Job.Id;
-
     public Job? FindReplay(AgentAiRequestKey requestKey)
     {
         lock (_lifetimeSync)

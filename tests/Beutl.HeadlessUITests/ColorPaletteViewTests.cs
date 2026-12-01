@@ -164,7 +164,7 @@ public sealed class ColorPaletteViewTests
         TimelineTestHost.WaitForHitTest(host.Window, add, HeadlessTestHelpers.Center(add, host.Window));
         HeadlessTestHelpers.Click(add);
 
-        Assert.That(service.UserPalettes[0].Colors.Select(c => c.Argb),
+        Assert.That(service.GetPalettes(PaletteScope.User)[0].Colors.Select(c => c.Argb),
             Is.EqualTo(new[] { 0xFF0000FFu, s_teal.ToUInt32() }));
         Assert.That(Panels(view).Select(p => p.Children.Count), Is.EqualTo(new[] { 2, 2, 2, 140 }),
             "The view shows the color it added.");
@@ -190,7 +190,7 @@ public sealed class ColorPaletteViewTests
         host.Window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
         HeadlessTestHelpers.Render(3);
 
-        Assert.That(service.UserPalettes.Select(p => p.Name), Is.EqualTo(new[] { "Mine", "Skin tones" }));
+        Assert.That(service.GetPalettes(PaletteScope.User).Select(p => p.Name), Is.EqualTo(new[] { "Mine", "Skin tones" }));
         Assert.That(host.Window.GetVisualDescendants().OfType<TextBox>(), Is.Empty, "Enter closes the name box.");
         Assert.That(HeaderNames(view), Does.Contain("Skin tones"));
     }
@@ -211,7 +211,7 @@ public sealed class ColorPaletteViewTests
         host.Window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
         HeadlessTestHelpers.Render(3);
 
-        Assert.That(service.UserPalettes.Select(p => p.Name), Is.EqualTo(new[] { "Mine" }));
+        Assert.That(service.GetPalettes(PaletteScope.User).Select(p => p.Name), Is.EqualTo(new[] { "Mine" }));
         Assert.That(host.Window.GetVisualDescendants().OfType<TextBox>(), Is.Empty, "Cancel closes the name box.");
     }
 
@@ -229,7 +229,7 @@ public sealed class ColorPaletteViewTests
         ClickWhenReachable(host.Window, MenuItem(host.Window, Strings.RenameMenu));
         Rename(host.Window, expected: "Mine", typed: "Brand colors");
 
-        Assert.That(service.UserPalettes.Select(p => p.Name), Is.EqualTo(new[] { "Brand colors" }));
+        Assert.That(service.GetPalettes(PaletteScope.User).Select(p => p.Name), Is.EqualTo(new[] { "Brand colors" }));
         Assert.That(HeaderNames(view), Does.Contain("Brand colors"));
     }
 
@@ -249,7 +249,7 @@ public sealed class ColorPaletteViewTests
         ClickWhenReachable(host.Window, MenuItem(host.Window, Strings.RenameMenu));
         Rename(host.Window, expected: "Blue", typed: "Link");
 
-        Assert.That(service.UserPalettes[0].Colors, Is.EqualTo(new[] { new PaletteColor(0xFF0000FF, "Link") }));
+        Assert.That(service.GetPalettes(PaletteScope.User)[0].Colors, Is.EqualTo(new[] { new PaletteColor(0xFF0000FF, "Link") }));
         ColorPaletteItem renamed = Panels(view)[2].Children.OfType<ColorPaletteItem>().Single();
         Assert.That(ToolTip.GetTip(renamed), Is.EqualTo("Link\n#0000FF"));
     }

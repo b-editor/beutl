@@ -9,7 +9,7 @@ using Beutl.Editor.Components.VersionControl.ViewModels;
 using Beutl.Editor.VersionControl;
 using Beutl.Logging;
 using Beutl.Services;
-using Beutl.Views;
+using Beutl.Views.Dialogs;
 using Microsoft.Extensions.Logging;
 
 namespace Beutl.ViewModels;
@@ -186,7 +186,7 @@ internal sealed class RecentProjectsFeed : IDisposable
         try
         {
             bool deleted = false;
-            await EditorHostFallback.ShowHostedRepositoryDeletionDialogAsync(owner, repository.Name, async () =>
+            await HostedRepositoryDeletionDialog.ShowAsync(owner, repository.Name, async () =>
             {
                 if (!ReferenceEquals(_repositorySource, source))
                     return;

@@ -53,11 +53,7 @@ public partial class PackageInstaller
             try
             {
                 string archive = Path.Combine(draft, name + ".nupkg");
-                string previousArchive = Path.Combine(directory, name + ".nupkg");
-                if (File.Exists(previousArchive))
-                    File.Copy(previousArchive, archive);
-                else
-                    await DownloadExtensionArchiveAsync(candidate, release, archive, token).ConfigureAwait(false);
+                await DownloadExtensionArchiveAsync(candidate, release, archive, token).ConfigureAwait(false);
 
                 var source = _sourceRepositoryProvider.CreateRepository(new PackageSource(draft));
                 var logger = new LoggerAdapter(_logger);
@@ -149,19 +145,15 @@ public partial class PackageInstaller
         foreach (string channel in includeStandalone ? new[] { app, directory } : [app])
         {
             if (!Directory.Exists(channel)) continue;
-            foreach (string path in Directory.EnumerateFileSystemEntries(channel))
+            foreach (string feed in Directory.EnumerateDirectories(channel, "*.ready"))
             {
-                string suffix = Path.GetExtension(path);
-                // Earlier builds staged a single archive directly in the channel.
-                if (suffix is not (".ready" or ".nupkg")) continue;
-                string name = Path.GetFileNameWithoutExtension(path);
+                string name = Path.GetFileNameWithoutExtension(feed);
                 if (name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
                     && NuGetVersion.TryParse(name[prefix.Length..], out var version) && version > installed.Version
                     && (latest == null || version > latest.Package.Version)
                     && !File.Exists(Path.Combine(directory, name + ".rejected")))
                 {
-                    string feed = Path.Combine(channel, name + ".ready");
-                    latest = new(new PackageIdentity(installed.Id, version), Directory.Exists(feed) ? feed : channel, channel == app);
+                    latest = new(new PackageIdentity(installed.Id, version), feed, channel == app);
                 }
             }
         }
@@ -185,7 +177,6 @@ public partial class PackageInstaller
         {
             if (!Directory.Exists(channel)) continue;
             DeleteIfExists(Path.Combine(channel, name + ".ready"));
-            File.Delete(Path.Combine(channel, name + ".nupkg"));
         }
     }
 

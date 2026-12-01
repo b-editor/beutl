@@ -1,4 +1,5 @@
 ﻿using Beutl.Audio;
+using Beutl.Audio.Graph;
 using Beutl.Composition;
 using Beutl.Media.Decoding;
 using Beutl.Media.Source;
@@ -31,9 +32,8 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
     private const double AlignmentToleranceSeconds = 0.08;
 
     private static readonly double[] s_hannWindow = CreateHannWindow();
-    private static readonly int[] s_bitReversal = CreateBitReversal();
 
-    // Test hook: analyzes PCM samples without decoding a file.
+    // Analyzes decoded PCM samples, as the timeline's BPM estimate and the tests do.
     internal AudioRhythmAnalysis AnalyzePcm(
         ReadOnlySpan<float> monoSamples, int sampleRate, CancellationToken cancellationToken = default)
     {
@@ -182,7 +182,7 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
             energyNovelty[frame] = Math.Max(0, energy - previousEnergy);
             previousEnergy = energy;
 
-            ApplyFft(real, imaginary);
+            Fft.Forward<double>(real, imaginary);
             double flux = 0;
             for (int bin = 0; bin < previousSpectrum.Length; bin++)
             {
@@ -484,49 +484,6 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
         return aligned / (double)onsets.Count;
     }
 
-    private static void ApplyFft(double[] real, double[] imaginary)
-    {
-        for (int i = 0; i < WindowSize; i++)
-        {
-            int j = s_bitReversal[i];
-            if (j <= i)
-            {
-                continue;
-            }
-
-            (real[i], real[j]) = (real[j], real[i]);
-            (imaginary[i], imaginary[j]) = (imaginary[j], imaginary[i]);
-        }
-
-        for (int length = 2; length <= WindowSize; length <<= 1)
-        {
-            double angle = -2d * Math.PI / length;
-            double wLengthReal = Math.Cos(angle);
-            double wLengthImaginary = Math.Sin(angle);
-            for (int start = 0; start < WindowSize; start += length)
-            {
-                double wReal = 1;
-                double wImaginary = 0;
-                int half = length / 2;
-                for (int offset = 0; offset < half; offset++)
-                {
-                    int even = start + offset;
-                    int odd = even + half;
-                    double oddReal = (real[odd] * wReal) - (imaginary[odd] * wImaginary);
-                    double oddImaginary = (real[odd] * wImaginary) + (imaginary[odd] * wReal);
-                    real[odd] = real[even] - oddReal;
-                    imaginary[odd] = imaginary[even] - oddImaginary;
-                    real[even] += oddReal;
-                    imaginary[even] += oddImaginary;
-
-                    double nextReal = (wReal * wLengthReal) - (wImaginary * wLengthImaginary);
-                    wImaginary = (wReal * wLengthImaginary) + (wImaginary * wLengthReal);
-                    wReal = nextReal;
-                }
-            }
-        }
-    }
-
     private static double[] CreateHannWindow()
     {
         double[] window = new double[WindowSize];
@@ -536,24 +493,6 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
         }
 
         return window;
-    }
-
-    private static int[] CreateBitReversal()
-    {
-        int[] result = new int[WindowSize];
-        int bitCount = (int)Math.Log2(WindowSize);
-        for (int i = 0; i < WindowSize; i++)
-        {
-            int reversed = 0;
-            for (int bit = 0; bit < bitCount; bit++)
-            {
-                reversed = (reversed << 1) | ((i >> bit) & 1);
-            }
-
-            result[i] = reversed;
-        }
-
-        return result;
     }
 
     private static double NormalizeStartSeconds(double? seconds)

@@ -87,7 +87,8 @@ public sealed class ProjectAssetTests
     }
 
     private static Uri[] ReadSceneMedia(Project project, Scene original)
-        => MissingMediaService.GetFileUris(project.Items.OfType<Scene>().Single(scene => scene.Id.Value == original.Id.Value));
+        => MissingMediaService.GetFileUris(
+            new MediaReferenceIndex(project.Items.OfType<Scene>().Single(scene => scene.Id.Value == original.Id.Value)).GetReferences());
 
     [AvaloniaTest]
     public async Task Collection_preserves_saved_fingerprints_in_another_scene_with_unsaved_edits()
@@ -101,7 +102,7 @@ public sealed class ProjectAssetTests
 
         using (otherEditor.HistoryManager.SuppressRecording())
             AddImage(other, MakeImage(Path.Combine(paths.Resources, "saved.png"), SKColors.Red));
-        string savedUri = MissingMediaService.GetFileUris(other).Single().AbsoluteUri;
+        string savedUri = MissingMediaService.GetFileUris(new MediaReferenceIndex(other).GetReferences()).Single().AbsoluteUri;
         await otherEditor.FlushMediaFingerprintsAsync();
         Assert.That(await otherEditor.SaveAsync(), Is.True);
         await otherEditor.WaitForMediaFingerprintsAsync();
@@ -116,7 +117,7 @@ public sealed class ProjectAssetTests
         await otherEditor.WaitForMediaFingerprintsAsync();
 
         Scene saved = CoreSerializer.RestoreFromUri<Scene>(other.Uri!);
-        Assert.That(MissingMediaService.GetFileUris(saved).Single().AbsoluteUri, Is.EqualTo(savedUri));
+        Assert.That(MissingMediaService.GetFileUris(new MediaReferenceIndex(saved).GetReferences()).Single().AbsoluteUri, Is.EqualTo(savedUri));
         Assert.That(saved.MediaFingerprints[savedUri], Is.EqualTo(fingerprint));
     }
 
@@ -146,7 +147,7 @@ public sealed class ProjectAssetTests
         await editor.WaitForMediaFingerprintsAsync();
 
         Scene saved = CoreSerializer.RestoreFromUri<Scene>(scene.Uri!);
-        Assert.That(MissingMediaService.GetFileUris(saved), Is.EquivalentTo(new[] { collected.Uri, other.Uri }));
+        Assert.That(MissingMediaService.GetFileUris(new MediaReferenceIndex(saved).GetReferences()), Is.EquivalentTo(new[] { collected.Uri, other.Uri }));
         Assert.That(saved.MediaFingerprints.Keys, Does.Contain(other.Uri.AbsoluteUri));
     }
 

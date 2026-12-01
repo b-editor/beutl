@@ -118,21 +118,10 @@ internal sealed class DuckingNode : AudioNode
         peaks.Clear();
         if (Sidechain is not { } block) return;
 
-        long firstSample = (start - block.Start).ToSamples(block.SampleRate, MidpointRounding.ToZero);
-        double step = (double)block.SampleRate / sampleRate;
         foreach (Guid sourceId in SourceLayerIds)
         {
-            if (!block.Layers.TryGetValue(sourceId, out AudioBuffer? source)) continue;
-
-            ReadOnlySpan<float> sourcePeaks = source.GetChannelData(0);
-            for (int i = 0; i < peaks.Length; i++)
-            {
-                long index = firstSample + (long)(i * step);
-                if ((ulong)index < (ulong)sourcePeaks.Length)
-                {
-                    peaks[i] = Math.Max(peaks[i], sourcePeaks[(int)index]);
-                }
-            }
+            if (block.Layers.TryGetValue(sourceId, out AudioBuffer? source))
+                AudioMath.MaxPeaksByTime(source.GetChannelData(0), block.Start, block.SampleRate, peaks, start, sampleRate);
         }
     }
 

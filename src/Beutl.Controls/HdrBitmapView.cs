@@ -57,7 +57,7 @@ public partial class HdrBitmapView : NativeControlHost
     [GeneratedStyledProperty(DefaultValue = BitmapInterpolationMode.HighQuality)]
     public partial BitmapInterpolationMode InterpolationMode { get; set; }
 
-    // Shows the frame over the editor's checkerboard rather than black (#4066).
+    // Shows the frame over the editor's checkerboard rather than black.
     [GeneratedStyledProperty]
     internal partial bool ShowsCheckerboard { get; set; }
 
@@ -438,7 +438,7 @@ public partial class HdrBitmapView : NativeControlHost
     // A checkerboard square in fractions of the view's size, which the swapchain covers.
     private BtlSize? GetCheckerboardSquare()
     {
-        if (!ShowsCheckerboard || !(Bounds.Width > 0 && Bounds.Height > 0))
+        if (!ShowsCheckerboard)
             return null;
 
         return new BtlSize(
@@ -449,7 +449,7 @@ public partial class HdrBitmapView : NativeControlHost
     // FrameRect in fractions of the view's size.
     private BtlRect? GetDestination()
     {
-        if (FrameRect is not { } frame || !(Bounds.Width > 0 && Bounds.Height > 0))
+        if (FrameRect is not { } frame)
             return null;
 
         return new BtlRect(

@@ -186,7 +186,7 @@ internal sealed partial class GitCliVersionControlService
             await runner.RunAsync(
                 repository,
                 arguments,
-                progress is null ? GitCommandOptions.Network : s_lfsNetworkProgress with { StdoutProgress = progress },
+                NetworkOptions(progress),
                 cancellationToken,
                 progress).ConfigureAwait(false);
             IReadOnlyList<string>? pushUrls = await TryGetOriginPushUrlsBestEffortAsync(repository, runner)

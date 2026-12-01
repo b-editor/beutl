@@ -111,7 +111,6 @@ internal sealed class BpmEstimateView : UserControl
         _ring.IsIndeterminate = true;
         _statusRow.IsVisible = true;
         _status.Text = Strings.BpmEstimate_Analyzing;
-        _fields.IsVisible = true;
         _fields.IsEnabled = false;
         StateChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -129,7 +128,6 @@ internal sealed class BpmEstimateView : UserControl
         _bpm.Value = (decimal)Math.Round(bpm, 1, MidpointRounding.AwayFromZero);
         // The box shows milliseconds; keep the estimate's precision so confirm applies what was measured.
         _offset.Value = (decimal)firstBeatOffsetSeconds;
-        _fields.IsVisible = true;
         _fields.IsEnabled = true;
         StateChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -141,7 +139,6 @@ internal sealed class BpmEstimateView : UserControl
         _ring.IsIndeterminate = false;
         _statusRow.IsVisible = true;
         _status.Text = message;
-        _fields.IsVisible = true;
         _fields.IsEnabled = false;
         StateChanged?.Invoke(this, EventArgs.Empty);
     }

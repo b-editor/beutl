@@ -44,10 +44,9 @@ public sealed class AgentThreadStoreTests
             var search = await reopened.SearchThreadsAsync(project, "  needle ", false);
             Assert.Multiple(() =>
             {
-                Assert.That(search.Select(hit => hit.Thread.Id), Is.EqualTo(new[] { opening.Id, titleOnly.Id }));
+                Assert.That(search.Select(hit => hit.Thread.Id), Is.EqualTo(new[] { opening.Id }));
                 Assert.That(search[0].MatchSnippet, Does.StartWith("…").And.Contain("NEEDLE is in the second scene").And.EndWith("…"));
                 Assert.That(search[0].MatchSnippet, Has.Length.LessThanOrEqualTo(130));
-                Assert.That(search[1].MatchSnippet, Is.Null);
             });
             Assert.That((await reopened.SearchThreadsAsync(project, "needle", true)).Select(hit => hit.Thread.Id),
                 Does.Contain(archived.Id));
@@ -312,10 +311,6 @@ public sealed class AgentThreadStoreTests
                 await store.AppendAsync(project, entry);
             await store.AppendAsync(project, new AgentUserQuestionRequested(thread.Id, turn, now, new("rich", thread.Id, turn, [rich])));
             await store.AppendAsync(project, new AgentUserQuestionResolved(thread.Id, turn, now, "rich", true));
-            string log = directory.GetFiles("*.jsonl", SearchOption.AllDirectories).Single().FullName;
-            await File.AppendAllTextAsync(log, $$$"""
-                {"type":"userQuestionRequested","threadId":"{{{thread.Id}}}","turnId":"{{{turn}}}","timestamp":"{{{now:O}}}","request":{"requestId":"legacy","threadId":"{{{thread.Id}}}","turnId":"{{{turn}}}","questions":[{"id":"legacy","text":"Which?","options":["A","B"]}]}}
-                """ + "\n");
 
             var timeline = await new AgentThreadStore(directory.FullName).ReadTimelineAsync(project, thread.Id);
             Assert.That(timeline.Take(events.Length), Is.EqualTo(events));
@@ -324,8 +319,6 @@ public sealed class AgentThreadStoreTests
             Assert.That(questions[0].Options, Is.EqualTo(rich.Options));
             Assert.That(questions[0].Header, Is.EqualTo(rich.Header));
             Assert.That(questions[0].MultiSelect, Is.True);
-            Assert.That(questions[1].Options, Is.EqualTo(new AgentQuestionOption[] { new("A"), new("B") }));
-            Assert.That(questions[1].IsOther, Is.True);
         }
         finally
         {

@@ -38,12 +38,7 @@ public partial class ShaderClearImageNode : ShaderImageProducerNode
             Output = new(recording =>
             {
                 ShaderImage image = recording.Require(wire, NodeGraphStrings.ShaderPort_Image);
-                string name = recording.UniqueName("Clear");
-                if (image.Format.IsDepthFormat())
-                    recording.Builder.ClearDepth(name, image, depth, stencil);
-                else
-                    recording.Builder.Clear(name, image, ShaderImageContents.ValueOf(image.Format, value));
-                return image;
+                return ShaderImageContents.Clear(recording, image, recording.UniqueName("Clear"), value, depth, stencil);
             });
         }
     }

@@ -156,21 +156,21 @@ internal static class NodeGraphMembers
     {
         if (member is INodeMonitor || member.Property is null && member is IOutputPort)
         {
-            throw Rejected(
+            throw ReconcileException.Rejected(
                 $"'{name}' is {(member is INodeMonitor ? "a monitor" : "an output")}; it shows what the node makes and takes no value.",
-                "Set inputs and properties only. read_node_graph lists each member's kind.");
+                hint: "Set inputs and properties only. read_node_graph lists each member's kind.");
         }
 
         if (member.Property is not { IsReadOnly: false } adapter)
         {
-            throw Rejected($"'{name}' takes no value.", "Connect it instead, or set another member.");
+            throw ReconcileException.Rejected($"'{name}' takes no value.", hint: "Connect it instead, or set another member.");
         }
 
         if (json is JsonObject obj && KeyFrameShorthand.IsShorthand(obj))
         {
             if (adapter is not IAnimatablePropertyAdapter animatable)
             {
-                throw Rejected($"'{name}' cannot be animated.", "Give it a plain value instead of $kf.");
+                throw ReconcileException.Rejected($"'{name}' cannot be animated.", hint: "Give it a plain value instead of $kf.");
             }
 
             animatable.Animation = ReadKeyFrames(obj, adapter.PropertyType, name, frameRate);
@@ -262,7 +262,7 @@ internal static class NodeGraphMembers
         {
             if (type.IsValueType && Nullable.GetUnderlyingType(type) is null)
             {
-                throw Rejected($"{expected} null is not one.", "Give a value of that type.");
+                throw ReconcileException.Rejected($"{expected} null is not one.", hint: "Give a value of that type.");
             }
 
             return null;
@@ -276,14 +276,14 @@ internal static class NodeGraphMembers
         catch (Exception ex)
         {
             IReadOnlyList<string>? names = EnumJsonValueNormalizer.GetEnumNames(type);
-            throw Rejected(
+            throw ReconcileException.Rejected(
                 $"{expected} {json.ToJsonString()} is not one: {ex.Message}",
-                names is null ? "Give a value of that type." : $"Give one of {string.Join(", ", names)}.");
+                hint: names is null ? "Give a value of that type." : $"Give one of {string.Join(", ", names)}.");
         }
 
         if (value is null ? type.IsValueType && Nullable.GetUnderlyingType(type) is null : !type.IsInstanceOfType(value))
         {
-            throw Rejected($"{expected} {json.ToJsonString()} is not one.", "Give a value of that type.");
+            throw ReconcileException.Rejected($"{expected} {json.ToJsonString()} is not one.", hint: "Give a value of that type.");
         }
 
         return value;
@@ -320,7 +320,7 @@ internal static class NodeGraphMembers
         }
         catch (ReconcileException ex)
         {
-            throw Rejected($"'{name}': {ex.Error.Message}", ex.Error.Hint);
+            throw ReconcileException.Rejected($"'{name}': {ex.Error.Message}", hint: ex.Error.Hint);
         }
 
         if (expanded[nameof(IKeyFrameAnimation.KeyFrames)] is JsonArray keyFrames)
@@ -356,9 +356,9 @@ internal static class NodeGraphMembers
         }
         catch (Exception ex)
         {
-            throw Rejected(
+            throw ReconcileException.Rejected(
                 $"'{name}' takes keyframes of {FormatType(valueType)}; these did not read: {ex.Message}",
-                "Give each keyframe as [seconds, value, easing?] with a value of the member's type.");
+                hint: "Give each keyframe as [seconds, value, easing?] with a value of the member's type.");
         }
     }
 
@@ -398,7 +398,4 @@ internal static class NodeGraphMembers
             ? settings
             : JsonValue.Create(easing.GetType().Name);
     }
-
-    private static ReconcileException Rejected(string message, string? hint)
-        => new(new ToolError(ErrorCode.ValidationRejected, message, null, hint));
 }

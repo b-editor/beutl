@@ -83,7 +83,7 @@ public sealed class AgentHostProjectWorkflowTests
                 ["sceneId"] = Guid.NewGuid().ToString()
             };
             AssertError(await client.CallToolAsync("organize_project_assets", collect), ErrorCode.StaleHandle);
-            Assert.That(MissingMediaService.GetFileUris(scene).Single().LocalPath, Is.EqualTo(external));
+            Assert.That(MissingMediaService.GetFileUris(new MediaReferenceIndex(scene).GetReferences()).Single().LocalPath, Is.EqualTo(external));
             collect["sceneId"] = closed.Id.Value.ToString();
             JsonObject collected = Success(await client.CallToolAsync("organize_project_assets", collect));
             string destination = collected["files"]!.AsArray().Single()!["destination"]!.GetValue<string>();
@@ -96,8 +96,8 @@ public sealed class AgentHostProjectWorkflowTests
             {
                 Assert.That(destination, Is.EqualTo(Path.Combine(paths.Resources, "external.png")));
                 Assert.That(File.Exists(destination), Is.True);
-                Assert.That(MissingMediaService.GetFileUris(scene).Single().LocalPath, Is.EqualTo(destination));
-                Assert.That(saved.Items.OfType<Scene>().SelectMany(item => MissingMediaService.GetFileUris(item))
+                Assert.That(MissingMediaService.GetFileUris(new MediaReferenceIndex(scene).GetReferences()).Single().LocalPath, Is.EqualTo(destination));
+                Assert.That(saved.Items.OfType<Scene>().SelectMany(item => MissingMediaService.GetFileUris(new MediaReferenceIndex(item).GetReferences()))
                     .Select(uri => uri.LocalPath), Is.EqualTo(new[] { destination, destination }));
                 Assert.That(holdingPath, Does.StartWith(paths.Trash + Path.DirectorySeparatorChar));
                 Assert.That(File.Exists(holdingPath), Is.True);

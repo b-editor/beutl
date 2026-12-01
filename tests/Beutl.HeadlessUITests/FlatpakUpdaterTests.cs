@@ -122,15 +122,16 @@ public sealed class FlatpakUpdaterTests
     [TestCase("cancel")]
     public async Task UsesTheExistingDownloaderAndRejectsInvalidTransfers(string state)
     {
-        var vm = ViewModel();
         using var response = new HttpResponseMessage(state == "http-error" ? HttpStatusCode.NotFound : HttpStatusCode.OK)
         { Content = state is "unknown-length" or "large-stream" ? new UnknownLengthContent() : new ByteArrayContent([1, 2, 3, 4]) };
         if (state == "truncated") response.Content.Headers.ContentLength = 5;
         if (state == "large-header") response.Content.Headers.ContentLength = FlatpakUpdater.MaximumBundleBytes + 1;
         using var client = new HttpClient(new Handler(response));
-        string path = Path.Combine(_root, "update.flatpak");
+        var vm = ViewModel(client: client);
+        using var cache = UpdateDownloadCache.Open(Path.Combine(_root, "download"));
+        string path = Path.Combine(cache.DirectoryPath, "registered");
         if (state == "cancel") vm.Cancel();
-        string? result = await vm.DownloadFile(path, client, state == "large-stream" ? 3 : null);
+        string? result = await vm.DownloadFile(cache, state == "large-stream" ? 3 : null);
         bool success = state is "success" or "unknown-length";
         Assert.That(result, success ? Is.EqualTo(path) : Is.Null);
         if (success)

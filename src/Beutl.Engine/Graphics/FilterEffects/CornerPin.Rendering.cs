@@ -22,14 +22,13 @@ public sealed partial class CornerPin
     private static bool IsIdentity(Rect bounds, Corners<Point> corners)
         => corners == new Corners<Point>(bounds.TopLeft, bounds.TopRight, bounds.BottomRight, bounds.BottomLeft);
 
-    private static bool IsFinite(Point point) => float.IsFinite(point.X) && float.IsFinite(point.Y);
-
     internal static bool TryCreateHomography(Rect bounds, Point topLeft, Point topRight, Point bottomRight,
         Point bottomLeft, out Matrix matrix)
     {
         matrix = default;
         if (!EffectEditingFrames.HasArea(bounds)
-            || !IsFinite(topLeft) || !IsFinite(topRight) || !IsFinite(bottomRight) || !IsFinite(bottomLeft))
+            || !MeshWarpGrid.IsFinite(topLeft) || !MeshWarpGrid.IsFinite(topRight)
+            || !MeshWarpGrid.IsFinite(bottomRight) || !MeshWarpGrid.IsFinite(bottomLeft))
             return false;
 
         double d1x = (double)topRight.X - bottomRight.X;
@@ -104,7 +103,7 @@ public sealed partial class CornerPin
                 MathF.Max(MathF.Max(tl.Y, tr.Y), MathF.Max(br.Y, bl.Y))));
     }
 
-    private static Rect TransformBounds((Corners<RelativePoint> Corners, BoundsCapture? Capture) data, Rect bounds)
+    private static Rect TransformBounds((Corners<RelativePoint> Corners, EffectEditingFrames.Pending? Capture) data, Rect bounds)
     {
         if (bounds.IsInvalid) return bounds;
         if (!EffectEditingFrames.HasArea(bounds)) return Rect.Empty;
@@ -117,19 +116,11 @@ public sealed partial class CornerPin
         return EffectEditingFrames.HasArea(warped) ? warped : Rect.Empty;
     }
 
-    private readonly record struct BoundsCapture(CornerPin Owner, MediaTime DisplayTime, MediaTime EvaluationTime);
-
-    private static void CaptureOnly(BoundsCapture capture, CustomFilterEffectContext context)
-    {
-        if (context is { Intent: RenderIntent.Preview, Purpose: RenderRequestPurpose.Frame })
-            capture.Owner._editingFrames.Capture(capture.DisplayTime, context.Targets.CalculateCompleteBounds(), capture.EvaluationTime);
-    }
-
-    private static void Apply((Corners<RelativePoint> Corners, BoundsCapture? Capture) data, CustomFilterEffectContext context)
+    private static void Apply((Corners<RelativePoint> Corners, EffectEditingFrames.Pending? Capture) data, CustomFilterEffectContext context)
     {
         Rect sharedBounds = context.Targets.CalculateCompleteBounds();
         if (context is { Intent: RenderIntent.Preview, Purpose: RenderRequestPurpose.Frame } && data.Capture is { } capture)
-            capture.Owner._editingFrames.Capture(capture.DisplayTime, sharedBounds, capture.EvaluationTime);
+            capture.Capture(sharedBounds);
 
         if (!EffectEditingFrames.HasArea(sharedBounds))
         {
@@ -342,7 +333,7 @@ public sealed partial class CornerPin
         RenderTarget source = target.RenderTarget!;
         source.PrepareForSampling(RenderTargetSamplingIntent.SameContextTextureSampling(output.RenderTarget!.RawValue.Context));
         using SurfaceSnapshot.Lease snapshot = SurfaceSnapshot.Take(source.Value);
-        if (snapshot.Image is not { } image) return ReportSamplingFailure(context, target);
+        if (snapshot.Image is not { } image) return context.ReportSamplingFailure(target.Placement.DeviceBounds, s_logger);
 
         RenderPlacement src = target.Placement;
         RenderPlacement dst = output.Placement;
@@ -352,10 +343,10 @@ public sealed partial class CornerPin
         (_, PixelRect semanticSubset, Rect semanticRasterBounds) = RasterShaderMapping.ResolveSemanticSubset(
             target.Bounds, srcScale, src.DeviceBounds, src.RasterBounds);
         PixelRect subset = semanticSubset.Intersect(imageBounds);
-        if (subset.Width == 0 || subset.Height == 0) return ReportSamplingFailure(context, target);
+        if (subset.Width == 0 || subset.Height == 0) return context.ReportSamplingFailure(target.Placement.DeviceBounds, s_logger);
 
         using SKImage? cropped = subset == imageBounds ? null : RasterShaderMapping.SubsetImage(image, source.RawValue.Context, subset);
-        if (subset != imageBounds && cropped is null) return ReportSamplingFailure(context, target);
+        if (subset != imageBounds && cropped is null) return context.ReportSamplingFailure(target.Placement.DeviceBounds, s_logger);
 
         Point srcOrigin = semanticRasterBounds.Position
             + new Point((subset.X - semanticSubset.X) / srcScale, (subset.Y - semanticSubset.Y) / srcScale);
@@ -419,32 +410,23 @@ public sealed partial class CornerPin
         return SKImage.FromBitmap(bitmap);
     }
 
-    private static bool ReportSamplingFailure(CustomFilterEffectContext context, EffectTarget target)
-    {
-        CustomFilterEffectContext.ThrowIfDeliveryReadbackFailure(context.Intent, target.Placement.DeviceBounds);
-        context.RenderTargetLeaseSession?.MarkContentDropped();
-        s_logger.LogWarning("Could not sample the source surface; the preview keeps the source pixels.");
-        return false;
-    }
-
     public new partial class Resource
     {
         protected override void ApplyTo(FilterEffectContext context)
         {
-            BoundsCapture? capture = null;
+            EffectEditingFrames.Pending? capture = null;
             if (context.IsPreviewFrame && GetOriginal() is CornerPin owner)
             {
-                MediaTime displayTime = EvaluationContext?.DisplayedTime ?? MediaTime.Zero;
-                MediaTime evaluationTime = EvaluationContext?.Time ?? displayTime;
-                if (!owner._editingFrames.Capture(displayTime, context.Bounds, evaluationTime))
-                    capture = new BoundsCapture(owner, displayTime, evaluationTime);
+                EffectEditingFrames.Pending pending = owner._editingFrames.Begin(EvaluationContext);
+                if (!pending.Capture(context.Bounds))
+                    capture = pending;
             }
 
             var corners = new Corners<RelativePoint>(TopLeft, TopRight, BottomRight, BottomLeft);
             if (corners == s_defaultCorners)
             {
                 if (capture is { } pendingCapture)
-                    context.CustomEffect(pendingCapture, CaptureOnly, static (_, bounds) => bounds,
+                    context.CustomEffect(pendingCapture, EffectEditingFrames.CaptureOnly, static (_, bounds) => bounds,
                         CustomFilterEffectOptions.AcceptsMaterializedTargets);
                 return;
             }

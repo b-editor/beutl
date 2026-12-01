@@ -93,7 +93,7 @@ internal sealed class AgentHostAiTools(
         {
             string operationId = operation?.Trim() ?? string.Empty;
             if (!s_operations.Contains(operationId, StringComparer.Ordinal))
-                throw Invalid($"Unknown operation '{operation}'. Use one of: {string.Join(", ", s_operations)}.", "operation");
+                throw ReconcileException.Rejected($"Unknown operation '{operation}'. Use one of: {string.Join(", ", s_operations)}.", "operation");
             await RequireAvailableAsync(cancellationToken).ConfigureAwait(false);
             IReadOnlyList<GenerativeModelInfo> models =
                 await backend.GetModelsAsync(operationId, cancellationToken).ConfigureAwait(false);
@@ -133,7 +133,7 @@ internal sealed class AgentHostAiTools(
             string[] referencePaths = referenceImagePaths ?? [];
             // Not read past what any model takes; the executor holds them to the chosen model's limit.
             if (referencePaths.Length > AiRequestLimits.MaxImageReferences)
-                throw Invalid($"At most {AiRequestLimits.MaxImageReferences} reference pictures are accepted.", "referenceImagePaths");
+                throw ReconcileException.Rejected($"At most {AiRequestLimits.MaxImageReferences} reference pictures are accepted.", "referenceImagePaths");
             GenerativeImageInput[] references = referencePaths
                 .Select((path, index) => ReadImage(path, $"reference-{index + 1}", $"referenceImagePaths[{index}]", AiRequestLimits.MaxImageUploadBytes))
                 .ToArray();
@@ -199,16 +199,16 @@ internal sealed class AgentHostAiTools(
         {
             int index = Array.IndexOf(s_imageTasks, taskId);
             if (index < 0)
-                throw Invalid($"Unknown edit task '{task}'. Use one of: {string.Join(", ", s_imageTasks)}.", "task");
+                throw ReconcileException.Rejected($"Unknown edit task '{task}'. Use one of: {string.Join(", ", s_imageTasks)}.", "task");
             requiresPrompt = await backend.RequiresPromptAsync(taskId, token).ConfigureAwait(false);
             // The executor drops a prompt these tasks do not take; refused instead of charged for.
             if (!requiresPrompt && !string.IsNullOrWhiteSpace(prompt))
-                throw Invalid($"The task {taskId} takes no prompt.", "prompt");
+                throw ReconcileException.Rejected($"The task {taskId} takes no prompt.", "prompt");
             if (taskId == "outpaint" && !s_outpaintPercents.Contains(outpaint))
-                throw Invalid("outpaintExpansionPercent must be 10, 25 or 50.", "outpaintExpansionPercent");
+                throw ReconcileException.Rejected("outpaintExpansionPercent must be 10, 25 or 50.", "outpaintExpansionPercent");
             // Only an outpaint widens the canvas; another task would drop the value and charge anyway.
             if (taskId != "outpaint" && outpaintExpansionPercent is not null)
-                throw Invalid($"outpaintExpansionPercent is only for the outpaint task, not {taskId}.", "outpaintExpansionPercent");
+                throw ReconcileException.Rejected($"outpaintExpansionPercent is only for the outpaint task, not {taskId}.", "outpaintExpansionPercent");
         });
     }
 
@@ -244,11 +244,11 @@ internal sealed class AgentHostAiTools(
             string text = RequirePrompt(prompt);
             RequireSeed(seed, chosen?.Video?.SupportsSeed, chosen?.Id);
             if (lastFramePath is not null && firstFramePath is null)
-                throw Invalid("A last frame needs a first frame.", "lastFramePath");
+                throw ReconcileException.Rejected("A last frame needs a first frame.", "lastFramePath");
             GenerativeVideoCapabilities? offered = chosen?.Video;
             // The executor would quietly drop the sound; refused instead, so a silent clip is not paid for.
             if (generateAudio && offered is { SupportsAudio: false })
-                throw Invalid($"The model '{chosen!.Id}' does not generate sound. Leave generateAudio off, or choose a model whose supportsAudio is true.", "generateAudio");
+                throw ReconcileException.Rejected($"The model '{chosen!.Id}' does not generate sound. Leave generateAudio off, or choose a model whose supportsAudio is true.", "generateAudio");
             int duration = durationSeconds ?? DefaultDuration(offered);
             string chosenResolution = string.IsNullOrWhiteSpace(resolution)
                 ? GenerativeShapeSuggestion.SuggestResolution(
@@ -323,7 +323,7 @@ internal sealed class AgentHostAiTools(
         precheck: _ =>
         {
             if (modeId == "edit" && durationSeconds is not null)
-                throw Invalid("An edit keeps the clip's own length; durationSeconds is only for mode extend.", "durationSeconds");
+                throw ReconcileException.Rejected("An edit keeps the clip's own length; durationSeconds is only for mode extend.", "durationSeconds");
             return ValueTask.CompletedTask;
         });
     }
@@ -347,7 +347,7 @@ internal sealed class AgentHostAiTools(
         {
             string? languageCode = string.IsNullOrWhiteSpace(language) ? null : language.Trim().ToLowerInvariant();
             if (languageCode is not null && !AiRequestLimits.IsIso6391LanguageCode(languageCode))
-                throw Invalid($"'{language}' is not a two-letter ISO 639-1 language code such as ja or en.", "language");
+                throw ReconcileException.Rejected($"'{language}' is not a two-letter ISO 639-1 language code such as ja or en.", "language");
             string? modelId = NormalizeModel(model);
             AgentTranscriptionRetry? retry = requestKey is null ? null : new(requestKey, modelId);
             bool recovering = retry is { } saved && account.AccountId is { } accountId
@@ -461,7 +461,7 @@ internal sealed class AgentHostAiTools(
             }
             catch (GenerativeExecutionException ex)
             {
-                throw Invalid(ex.Message, null);
+                throw ReconcileException.Rejected(ex.Message, null);
             }
 
             executor ??= backend.CreateExecutor(scene);
@@ -512,7 +512,7 @@ internal sealed class AgentHostAiTools(
         {
             RequireWait(waitSeconds);
             if (requestKey is not null && (string.IsNullOrWhiteSpace(requestKey) || requestKey.Length > 128))
-                throw Invalid("requestKey must contain 1 to 128 characters and cannot be blank.", "requestKey");
+                throw ReconcileException.Rejected("requestKey must contain 1 to 128 characters and cannot be blank.", "requestKey");
 
             AiAccountJobScope? account = null;
             bool queued = false;
@@ -608,7 +608,7 @@ internal sealed class AgentHostAiTools(
     private static void RequireWait(int waitSeconds)
     {
         if (waitSeconds is < 0 or > MaxWaitSeconds)
-            throw Invalid($"waitSeconds must be between 0 and {MaxWaitSeconds}.", "waitSeconds");
+            throw ReconcileException.Rejected($"waitSeconds must be between 0 and {MaxWaitSeconds}.", "waitSeconds");
     }
 
     // As the executor resolves it: the named model, or the default the account can use. A named model an
@@ -630,7 +630,7 @@ internal sealed class AgentHostAiTools(
             bool refused = named is null
                 || (!named.IsAvailable && (backend.KnowsModelAvailability || !sendsNamedModel));
             if (offered.Count > 0 && refused)
-                throw Invalid($"The model '{id}' is not available for {operation}. Call list_ai_models(\"{operation}\") for the ones this account can use.", "model");
+                throw ReconcileException.Rejected($"The model '{id}' is not available for {operation}. Call list_ai_models(\"{operation}\") for the ones this account can use.", "model");
             if (named is null && !sendsNamedModel)
             {
                 throw new ReconcileException(new ToolError(
@@ -753,14 +753,14 @@ internal sealed class AgentHostAiTools(
         => string.IsNullOrWhiteSpace(model) ? null : model.Trim();
 
     private static string RequirePrompt(string? prompt)
-        => string.IsNullOrWhiteSpace(prompt) ? throw Invalid("A prompt is required.", "prompt") : prompt.Trim();
+        => string.IsNullOrWhiteSpace(prompt) ? throw ReconcileException.Rejected("A prompt is required.", "prompt") : prompt.Trim();
 
     // The executor drops a seed the model does not take; refused instead, since the caller asked
     // for a result it can reproduce.
     private static void RequireSeed(int? seed, bool? supportsSeed, string? modelId)
     {
         if (seed is not null && supportsSeed == false)
-            throw Invalid($"The model '{modelId}' does not take a seed. Omit seed, or choose a model whose supportsSeed is true.", "seed");
+            throw ReconcileException.Rejected($"The model '{modelId}' does not take a seed. Omit seed, or choose a model whose supportsSeed is true.", "seed");
     }
 
     private static string RequireFile(string? path, string target)
@@ -844,9 +844,6 @@ internal sealed class AgentHostAiTools(
             return false;
         }
     }
-
-    private static ReconcileException Invalid(string message, string? target)
-        => new(new ToolError(ErrorCode.ValidationRejected, message, target));
 
     private static ReconcileException NotFound(string jobId)
         => new(new ToolError(ErrorCode.AiJobNotFound, $"No AI job with id '{jobId}' exists in this app session.", jobId));

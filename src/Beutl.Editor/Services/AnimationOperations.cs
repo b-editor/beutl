@@ -4,7 +4,6 @@ using System.Reflection;
 using Beutl.Animation;
 using Beutl.Animation.Easings;
 using Beutl.Engine;
-using Beutl.JsonConverters;
 using Beutl.Media;
 using Beutl.ProjectSystem;
 using Beutl.Reactive;
@@ -33,7 +32,7 @@ internal static class AnimationOperations
     // The animation's key time at a time on the timeline, rounded to the frames of the scene.
     internal static MediaTime ConvertKeyTime(IKeyFrameAnimation animation, MediaTime globalkeyTime, Scene? scene,
         EngineObject? fallbackOwner = null)
-        => (globalkeyTime - GetTimeOrigin(animation, fallbackOwner)).RoundToFrame(GetFrameRate(scene), MidpointRounding.AwayFromZero);
+        => (globalkeyTime - GetTimeOrigin(animation, fallbackOwner)).RoundToFrame(scene.GetFrameRate(), MidpointRounding.AwayFromZero);
 
     internal static MediaTime GetTimeOrigin(IKeyFrameAnimation animation, EngineObject? fallbackOwner = null)
         => animation.HierarchicalParent == null && !animation.UseGlobalClock.Value
@@ -54,16 +53,6 @@ internal static class AnimationOperations
             .Select(_ => GetTimeOrigin(animation, fallbackOwner))
             .DistinctUntilChanged();
 
-    // The frame rate key times snap to: the scene's, or 30 fps outside a scene.
-    internal static Rational GetFrameRate(Scene? scene) => scene.GetFrameRate();
-
-    // The keyframe at keyTime, where a key time within a tick of a frame, as a template's can be, is at that frame.
-    internal static IKeyFrame? FindKeyFrameOnFrame(IEnumerable<IKeyFrame> keyFrames, MediaTime keyTime, Rational rate)
-    {
-        MediaTime at = MediaTimeJsonConverter.SnapToFrame(keyTime, rate);
-        return keyFrames.FirstOrDefault(k => MediaTimeJsonConverter.SnapToFrame(k.KeyTime.Value, rate) == at);
-    }
-
     // The keyframe a property editor edits with the playhead at time: the one on that frame, else the next one, else the
     // last, as the editor's keyframe index points it.
     internal static IKeyFrame? FindEditingKeyFrame(IKeyFrameAnimation animation, MediaTime time, Rational rate)
@@ -72,7 +61,7 @@ internal static class AnimationOperations
         if (keyFrames.Count == 0) return null;
 
         MediaTime keyTime = (time - GetTimeOrigin(animation)).RoundToFrame(rate, MidpointRounding.AwayFromZero);
-        return FindKeyFrameOnFrame(keyFrames, keyTime, rate)
+        return keyFrames.FindKeyFrameOnFrame(keyTime, rate)
                ?? keyFrames[Math.Clamp(keyFrames.IndexAtOrCount(keyTime), 0, keyFrames.Count - 1)];
     }
 
@@ -93,7 +82,7 @@ internal static class AnimationOperations
         keyTime = ConvertKeyTime(animation, keyTime, logger, fallbackOwner, fallbackScene);
 
         Scene? scene = FindScene(animation, fallbackOwner, fallbackScene);
-        if (FindKeyFrameOnFrame(animation.KeyFrames, keyTime, GetFrameRate(scene)) == null)
+        if (animation.KeyFrames.FindKeyFrameOnFrame(keyTime, scene.GetFrameRate()) == null)
         {
             (IKeyFrame? prevIKeyFrame, IKeyFrame? nextIKeyFrame) = animation.GetPreviousAndNextKeyFrame(keyTime);
 
@@ -134,7 +123,7 @@ internal static class AnimationOperations
     {
         keyTime = ConvertKeyTime(animation, keyTime, logger, fallbackOwner, fallbackScene);
         Scene? scene = FindScene(animation, fallbackOwner, fallbackScene);
-        return FindKeyFrameOnFrame(animation.KeyFrames, keyTime, GetFrameRate(scene));
+        return animation.KeyFrames.FindKeyFrameOnFrame(keyTime, scene.GetFrameRate());
     }
 
     public static void RemoveKeyFrame(IKeyFrameAnimation animation, IKeyFrame keyframe, ILogger logger)

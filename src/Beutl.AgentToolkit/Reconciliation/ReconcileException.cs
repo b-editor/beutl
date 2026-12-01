@@ -11,4 +11,7 @@ public sealed class ReconcileException : Exception
     }
 
     public ToolError Error { get; }
+
+    internal static ReconcileException Rejected(string message, string? target = null, string? hint = null)
+        => new(new ToolError(ErrorCode.ValidationRejected, message, target, hint));
 }

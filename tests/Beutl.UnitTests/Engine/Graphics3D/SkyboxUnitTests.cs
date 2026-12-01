@@ -216,7 +216,7 @@ public sealed class SkyboxUnitTests
 
         Uri[] expected = [faceUri, drawableUri];
         Assert.That(ProxySourceEnumerator.EnumerateFileSources(element).Select(source => source.Uri), Is.EquivalentTo(expected));
-        Assert.That(MissingMediaService.GetFileUris(scene), Is.EquivalentTo(expected));
+        Assert.That(MissingMediaService.GetFileUris(new MediaReferenceIndex(scene).GetReferences()), Is.EquivalentTo(expected));
         Assert.That(ExternalResourceCollector.Collect(element, projectDir).FileSources.Select(source => source.OriginalUri).Distinct(),
             Is.EquivalentTo(expected));
     }

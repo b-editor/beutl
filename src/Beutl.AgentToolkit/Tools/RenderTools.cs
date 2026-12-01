@@ -7,15 +7,21 @@ using Beutl.AgentToolkit.Reconciliation;
 using Beutl.AgentToolkit.Rendering;
 using Beutl.AgentToolkit.Sessions;
 using Beutl.AgentToolkit.Workspace;
+using Beutl.Editor.Services;
 using Beutl.Extensibility;
 using Beutl.Extensions.FFmpeg;
 using Beutl.Graphics.Rendering;
 using Beutl.Media;
+using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
 namespace Beutl.AgentToolkit.Tools;
+
+public sealed record AudioRhythmWindow(
+    double StartSeconds,
+    double DurationSeconds);
 
 public sealed record AnalyzeAudioRhythmResponse(
     string SchemaVersion,
@@ -33,7 +39,7 @@ public sealed partial class RenderTools(
     StillRenderer stillRenderer,
     StoryboardRenderer storyboardRenderer,
     FrameDifferenceAnalyzer frameDifferenceAnalyzer,
-    AudioRhythmAnalyzer audioRhythmAnalyzer,
+    DecoderRegistry decoders,
     VideoExporter videoExporter,
     RenderJobManager renderJobs,
     IOutputOperationLeaseProvider outputOperations) : ToolBase
@@ -48,6 +54,8 @@ public sealed partial class RenderTools(
         "Number of evenly spaced samples when timeSeconds is omitted. Clamped to 2..8.";
     private const string ConfirmOverwriteDescription =
         "Required when outputPath already exists.";
+
+    private readonly AudioRhythmAnalyzer _audioRhythmAnalyzer = new(decoders);
 
     [McpServerTool(Name = "render_still")]
     [Description("Renders a still PNG from the current scene to an absolute output path and returns image dimensions, active elements, and pixel measurements. Its warnings also name each node graph node that failed while the frame drew, such as a GPU pass the device refused. Pass returnImageContent:true to append a downscaled image/png content block for multimodal review.")]
@@ -210,7 +218,7 @@ public sealed partial class RenderTools(
     {
         return ExecuteAsync(async () =>
         {
-            AudioRhythmAnalysis analysis = await audioRhythmAnalyzer.AnalyzeFileAsync(
+            AudioRhythmAnalysis analysis = await _audioRhythmAnalyzer.AnalyzeFileAsync(
                 ToolPaths.RequireAbsolute(path, nameof(path)),
                 startSeconds,
                 durationSeconds,
@@ -221,7 +229,7 @@ public sealed partial class RenderTools(
             return new AnalyzeAudioRhythmResponse(
                 SchemaVersion.Current,
                 analysis.SampleRate,
-                analysis.AnalyzedWindow,
+                new AudioRhythmWindow(analysis.AnalyzedWindow.StartSeconds, analysis.AnalyzedWindow.DurationSeconds),
                 analysis.EstimatedBpm,
                 analysis.Confidence,
                 analysis.BeatTimesSeconds,
@@ -291,10 +299,10 @@ public sealed partial class RenderTools(
                     resolvedSampleRate,
                     renderScale,
                     token,
+                    fonts,
                     crf,
                     bitrate,
-                    (encoded, total) => progress.Report((int)Math.Min(encoded, int.MaxValue), (int)Math.Min(total, int.MaxValue), "encoding"),
-                    fonts).ConfigureAwait(false);
+                    (encoded, total) => progress.Report((int)Math.Min(encoded, int.MaxValue), (int)Math.Min(total, int.MaxValue), "encoding")).ConfigureAwait(false);
                 return exported;
             }
 

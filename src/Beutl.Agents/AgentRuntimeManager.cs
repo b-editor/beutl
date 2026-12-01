@@ -44,6 +44,8 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
     public Task<AgentProviderProbeResult> ProbeProviderAsync(AgentProviderDescriptor provider, CancellationToken cancellationToken = default)
         => _locator.ProbeAsync(provider, cancellationToken);
 
+    public void RefreshSearchPath() => _locator.RefreshSearchPath();
+
     public async Task<bool?> CheckProviderAuthenticationAsync(AgentProviderDescriptor provider, CancellationToken cancellationToken = default)
     {
         var probe = await ProbeProviderAsync(provider, cancellationToken).ConfigureAwait(false);

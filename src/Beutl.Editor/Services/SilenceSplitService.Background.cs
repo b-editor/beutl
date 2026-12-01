@@ -76,7 +76,7 @@ public sealed partial class SilenceSplitService
             Uri = scene.Uri,
             Start = { Value = scene.Start.Value },
             Duration = { Value = scene.Duration.Value },
-            FrameRate = { Value = SceneTimeRangeService.GetFrameRate(scene) },
+            FrameRate = { Value = scene.GetFrameRate() },
             SampleRate = { Value = scene.GetSampleRate() },
             ChannelLayout = { Value = scene.GetSpeakerLayout() },
         };
@@ -137,7 +137,7 @@ public sealed partial class SilenceSplitService
         public IReadOnlyList<SilenceSplitRequest> Applied { get; } = applied;
 
         public bool MatchesSceneSettings(Scene scene)
-            => snapshot.FrameRate.Value == SceneTimeRangeService.GetFrameRate(scene)
+            => snapshot.FrameRate.Value == scene.GetFrameRate()
                && snapshot.SampleRate.Value == scene.GetSampleRate()
                && snapshot.ChannelLayout.Value == scene.GetSpeakerLayout();
 

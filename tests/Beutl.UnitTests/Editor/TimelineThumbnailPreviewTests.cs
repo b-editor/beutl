@@ -227,9 +227,9 @@ public class TimelineThumbnailPreviewTests
         Assert.That(atStart.Source, Is.Null);
 
         var slots = new List<(int Index, int Count, bool HasThumbnail)>();
-        await foreach (var (index, count, thumbnail) in video.GetPreviewThumbnailStripAsync(
-                           TestFonts.Manager, count: 4, maxHeight: 25, indices: [0, 1], cacheService: null,
-                           cancellationToken: default, preferProxy: false, preferredProxyPreset: ProxyPreset.Quarter,
+        await foreach (var (index, count, thumbnail) in video.GetPreviewThumbnailLeasesAsync(
+                           TestFonts.Manager, count: 4, height: 25, indices: [0, 1], cache: null,
+                           ct: default, preferProxy: false, preset: ProxyPreset.Quarter,
                            decoders, offsetDelta: MediaTime.Zero, previewLayout: new TimeRange(MediaTime.Zero, video.Duration),
                            startDelta: delta, durationDelta: -delta))
         {

@@ -231,9 +231,9 @@ public sealed class AutomaticExtensionUpdateTests
             Assert.That(result.Remaining.Single().Package.Name, Is.EqualTo(installed.Id));
             Assert.That(PackageInstaller.FindStagedExtensionUpdate(installed, host, true), Is.Null);
 
-            // An earlier build may already have prepared the update in either on-disk layout.
-            string feed = Path.Combine(updates, installed.Version.ToNormalizedString(), host.ToNormalizedString(), "app");
-            if (licenseOnDependency) feed = Path.Combine(feed, $"{candidate.Id}.{candidate.Version}.ready");
+            // An earlier launch may already have prepared the update.
+            string feed = Path.Combine(updates, installed.Version.ToNormalizedString(), host.ToNormalizedString(), "app",
+                $"{candidate.Id}.{candidate.Version}.ready");
             Directory.CreateDirectory(feed);
             File.WriteAllBytes(Path.Combine(feed, Helper.PackagePathResolver.GetPackageFileName(candidate)), candidateBytes);
             File.Copy(dependencyFile, Path.Combine(feed, Path.GetFileName(dependencyFile)));

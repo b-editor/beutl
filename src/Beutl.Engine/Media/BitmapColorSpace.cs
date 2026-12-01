@@ -38,6 +38,26 @@ public sealed class BitmapColorSpace : IEquatable<BitmapColorSpace>
         return new BitmapColorSpace(skCs);
     }
 
+    // The seven transfer-function parameters and the nine entries of the matrix to XYZ D50 that IPC messages and proxy
+    // indexes carry for this color space.
+    internal (BitmapColorSpaceTransferFn TransferFn, float[] ToXyzD50) ToTransferAndMatrix()
+        => (GetNumericalTransferFunction(), ToColorSpaceXyz().Values.ToArray());
+
+    // The color space of those values, with sRGB and linear sRGB as their shared instances; null when Skia cannot make one.
+    internal static BitmapColorSpace? FromTransferAndMatrix(BitmapColorSpaceTransferFn transferFn, BitmapColorSpaceXyz toXyzD50)
+    {
+        if (toXyzD50 == BitmapColorSpaceXyz.Srgb)
+        {
+            if (transferFn == BitmapColorSpaceTransferFn.Srgb)
+                return Srgb;
+            if (transferFn == BitmapColorSpaceTransferFn.Linear)
+                return LinearSrgb;
+        }
+
+        SKColorSpace? skCs = SKColorSpace.CreateRgb(transferFn.ToSKTransferFn(), toXyzD50.ToSKXyz());
+        return skCs is null ? null : FromSKColorSpace(skCs);
+    }
+
     public BitmapColorSpaceTransferFn GetNumericalTransferFunction()
     {
         // HLGの時に強制的にEmptyが返るため、GetNumericalTransferFunction(): SKColorSpaceTransferFnは使わない

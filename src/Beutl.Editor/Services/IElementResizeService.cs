@@ -44,7 +44,7 @@ public interface IElementResizeService
             return false;
         }
 
-        MediaTime duration = originalDuration.RoundToFrame(SceneTimeRangeService.GetFrameRate(scene), MidpointRounding.ToNegativeInfinity);
+        MediaTime duration = originalDuration.RoundToFrame(scene.GetFrameRate(), MidpointRounding.ToNegativeInfinity);
         if (!ripple && element.GetAfter(element.ZIndex.Value, element.Range.End) is { } after)
         {
             MediaTime delta = after.Start.Value - element.Start.Value;

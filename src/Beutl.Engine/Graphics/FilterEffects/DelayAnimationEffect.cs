@@ -268,7 +268,7 @@ public partial class DelayAnimationEffect : FilterEffect
 internal static class DelayAnimationOrdering
 {
     internal static float ComputeTargetRanks(DelayAnimationOrder order, int seed, EffectTargets targets, Span<float> ranks,
-        TextAnimationUnit unit = TextAnimationUnit.Characters)
+        TextAnimationUnit unit)
     {
         if ((!ReadsBounds(order) && targets.ClippedText.Count > 0)
             || targets.Any(static target => target.TextPart.HasValue))
@@ -343,8 +343,6 @@ internal static class DelayAnimationOrdering
         }
     }
 
-    private const ulong SplitMixIncrement = 0x9E3779B97F4A7C15UL;
-
     private static void ComputeRandomRanks(int seed, Span<float> ranks)
     {
         Span<(ulong Key, int Index)> keys = ranks.Length <= 128
@@ -352,25 +350,13 @@ internal static class DelayAnimationOrdering
             : new (ulong, int)[ranks.Length];
         // Part i takes the i-th value of a SplitMix64 stream that starts from the seed's own mixed value. Mixing the
         // seed alone first keeps small seeds, 0 included, from giving the first parts the smallest keys.
-        ulong stream = Mix((uint)seed);
+        ulong stream = SplitMix64.Mix((uint)seed);
         for (int i = 0; i < keys.Length; i++)
-            keys[i] = (Mix(unchecked(stream + (ulong)i * SplitMixIncrement)), i);
+            keys[i] = (SplitMix64.Mix(unchecked(stream + (ulong)i * SplitMix64.Increment)), i);
 
         keys.Sort();
         for (int rank = 0; rank < keys.Length; rank++)
             ranks[keys[rank].Index] = rank;
-    }
-
-    // One SplitMix64 step: advance the state and finalize it.
-    private static ulong Mix(ulong value)
-    {
-        unchecked
-        {
-            value += SplitMixIncrement;
-            value = (value ^ (value >> 30)) * 0xBF58476D1CE4E5B9UL;
-            value = (value ^ (value >> 27)) * 0x94D049BB133111EBUL;
-            return value ^ (value >> 31);
-        }
     }
 
     private static void ComputePositionRanks(

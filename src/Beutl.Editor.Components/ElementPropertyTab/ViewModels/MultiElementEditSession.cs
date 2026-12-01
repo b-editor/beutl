@@ -4,6 +4,7 @@ using System.Reactive.Subjects;
 using System.Text;
 using System.Text.Json.Nodes;
 using Beutl.Animation;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PropertyEditors.Services;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
@@ -263,7 +264,7 @@ public sealed class MultiElementEditSession : IDisposable
 
             void Visit(CoreObject obj)
             {
-                foreach (IProperty property in MultiElementCorrespondence.DisplayedProperties(obj))
+                foreach (IProperty property in CoreObjectHelper.DisplayedProperties(obj))
                 {
                     text.Append(_root.Shows(obj, property) ? '1' : '0');
                     switch (property.Value)

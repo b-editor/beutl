@@ -217,12 +217,6 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
         }
 
         HashSet<string> excluded = [nameof(Scene.Children), nameof(Scene.FrameSize), "Groups", nameof(Scene.Markers)];
-        if (desired.TryGetPropertyValue(nameof(Scene.Start), out JsonNode? startNode)
-            && IsUnchangedDocumentTime(startNode, scene.Start.Value))
-        {
-            excluded.Add(nameof(Scene.Start));
-        }
-
         if (desired.TryGetPropertyValue(nameof(Scene.Duration), out JsonNode? durationNode)
             && IsUnchangedDocumentTime(durationNode, MediaTimeJsonConverter.LengthToWrite(scene.Start.Value, scene.Duration.Value)))
         {
@@ -294,12 +288,6 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
         payload.Remove("Uri");
         if (!isNew)
         {
-            if (payload.TryGetPropertyValue(nameof(Element.Start), out JsonNode? startNode)
-                && IsUnchangedDocumentTime(startNode, element.Start.Value))
-            {
-                payload.Remove(nameof(Element.Start));
-            }
-
             if (payload.TryGetPropertyValue(nameof(Element.Length), out JsonNode? lengthNode)
                 && IsUnchangedDocumentTime(lengthNode, MediaTimeJsonConverter.LengthToWrite(element.Start.Value, element.Length.Value)))
             {
