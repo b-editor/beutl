@@ -4,6 +4,87 @@ namespace Beutl.Agents.Tests;
 
 public sealed class AgentBinaryLocatorTests
 {
+    // Started from the Dock, PATH lacks what only a shell's rc file adds, so the CLI is found where installers put it (#4941).
+    [Test]
+    public async Task FindsACliInAKnownLocationAndPutsItsDirectoryFirstOnItsPath()
+    {
+        var home = Directory.CreateTempSubdirectory("beutl-agent-home-");
+        try
+        {
+            string command = $"beutl-test-agent-{Guid.NewGuid():N}";
+            WriteExecutable(Path.Combine(home.FullName, ".nvm", "versions", "node", "v9.11.2", "bin"), command);
+            string newest = WriteExecutable(Path.Combine(home.FullName, ".nvm", "versions", "node", "v20.11.1", "bin"), command);
+            var locator = new AgentBinaryLocator(probeVersions: false)
+            {
+                HomeDirectory = home.FullName,
+                ReadLoginPath = () => Task.FromResult<string?>(null),
+            };
+            var provider = AgentProviderDescriptor.ClaudeCode with { Command = command };
+
+            var nvm = await locator.ProbeAsync(provider);
+            string local = WriteExecutable(Path.Combine(home.FullName, ".local", "bin"), command);
+            var preferred = await locator.ProbeAsync(provider);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(nvm.ExecutablePath, Is.EqualTo(newest));
+                Assert.That(nvm.SearchPath!.Split(Path.PathSeparator)[0], Is.EqualTo(Path.GetDirectoryName(newest)));
+                Assert.That(preferred.ExecutablePath, Is.EqualTo(local));
+            });
+        }
+        finally
+        {
+            home.Delete(recursive: true);
+        }
+    }
+
+    // "Check again" reads the login shell's PATH again, so a CLI installed since it was read is found.
+    [Test]
+    [Platform(Exclude = "Win")]
+    public async Task CheckAgainReadsTheLoginPathAgain()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-login-");
+        try
+        {
+            string command = $"beutl-test-agent-{Guid.NewGuid():N}";
+            int reads = 0;
+            var locator = new AgentBinaryLocator(probeVersions: false)
+            {
+                HomeDirectory = "",
+                ReadLoginPath = () => Task.FromResult<string?>(++reads == 1 ? null : directory.FullName),
+            };
+            var provider = AgentProviderDescriptor.ClaudeCode with { Command = command };
+
+            var before = await locator.ProbeAsync(provider);
+            string installed = WriteExecutable(directory.FullName, command);
+            var cached = await locator.ProbeAsync(provider);
+            locator.RefreshSearchPath();
+            var after = await locator.ProbeAsync(provider);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(before.ExecutablePath, Is.Null);
+                Assert.That(cached.ExecutablePath, Is.Null, "the login PATH is read once until Check again");
+                Assert.That(after.ExecutablePath, Is.EqualTo(installed));
+                Assert.That(reads, Is.EqualTo(2));
+            });
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    private static string WriteExecutable(string directory, string command)
+    {
+        Directory.CreateDirectory(directory);
+        string path = Path.Combine(directory, OperatingSystem.IsWindows() ? command + ".cmd" : command);
+        File.WriteAllText(path, OperatingSystem.IsWindows() ? "@echo off\r\n" : "#!/bin/sh\n");
+        if (!OperatingSystem.IsWindows())
+            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        return path;
+    }
+
     [TestCase(".cmd")]
     [TestCase(".bat")]
     public async Task ReadsSupportedCliVersionAndRefreshesWhenTheExecutableChanges(string extension)
