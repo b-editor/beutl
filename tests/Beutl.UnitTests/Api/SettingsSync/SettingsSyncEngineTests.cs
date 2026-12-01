@@ -570,6 +570,81 @@ public sealed class SettingsSyncEngineTests
         Assert.That(Entry(process)["lastSyncAt"]!.GetValue<DateTimeOffset>(), Is.EqualTo(process.Time.GetUtcNow()));
     }
 
+    // Entries a stopped sync left in the outbox must not keep keys from taking the cloud's values when it is turned on
+    // again, nor split a key.
+    [Test]
+    public async Task Turning_sync_on_again_settles_by_the_choice_whatever_the_outbox_held()
+    {
+        SettingsSyncTestProcess first = Launch(NewHome(), "PC-1");
+        await first.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
+        _server.DeleteAll(Account);
+        first.Configuration.EditorConfig.SeekOnTimelineClick.Value = false;
+        first.Service.EditScope = SettingsSyncEditScope.ThisEnvironment;
+        first.Configuration.EditorConfig.ClampResizeToOriginalLength.Value = false;
+        first.Service.EditScope = SettingsSyncEditScope.Auto;
+        await first.SyncAsync();
+        Assert.That(first.Status.StopReason, Is.EqualTo(SettingsSyncStopReason.CloudDataDeleted));
+        Assert.That(first.Outbox, Has.Count.EqualTo(2));
+
+        SettingsSyncTestProcess second = Launch(NewHome(), "PC-2");
+        await second.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
+        await first.Service.EnableAsync(SettingsSyncEnableChoice.UseCloud);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(first.Configuration.EditorConfig.SeekOnTimelineClick.Value, Is.True);
+            Assert.That(first.Configuration.EditorConfig.ClampResizeToOriginalLength.Value, Is.True);
+            Assert.That(first.Outbox, Is.Empty);
+            Assert.That(first.Store.Locked(first.Store.ReadState).SplitKeys, Is.Empty);
+            Assert.That(first.Status.Kind, Is.EqualTo(SettingsSyncStatusKind.Idle));
+        });
+    }
+
+    [Test]
+    public async Task An_edit_made_while_a_push_is_in_flight_survives_it()
+    {
+        SettingsSyncTestProcess process = Launch(NewHome(), "PC-1");
+        await process.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
+        bool edited = false;
+        _server.BeforePut = (_, name) =>
+        {
+            // The key being pushed changes again, and another key changes, before the write lands.
+            if (name == Settings && !edited)
+            {
+                edited = true;
+                process.Configuration.EditorConfig.SeekOnTimelineClick.Value = true;
+                process.Configuration.EditorConfig.ClampResizeToOriginalLength.Value = false;
+            }
+
+            return Task.CompletedTask;
+        };
+
+        process.Configuration.EditorConfig.SeekOnTimelineClick.Value = false;
+        await process.SyncAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(process.Outbox.Select(entry => (entry.Key, entry.Value!.GetValue<bool>())), Is.EquivalentTo(new[]
+            {
+                ("Editor.SeekOnTimelineClick", true),
+                ("Editor.ClampResizeToOriginalLength", false),
+            }));
+            // The cloud has the value the push carried; here keeps the newer ones.
+            Assert.That(CloudDefault("Editor.SeekOnTimelineClick")!.GetValue<bool>(), Is.False);
+            Assert.That(process.Configuration.EditorConfig.SeekOnTimelineClick.Value, Is.True);
+            Assert.That(process.Configuration.EditorConfig.ClampResizeToOriginalLength.Value, Is.False);
+        });
+
+        await process.SyncAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(CloudDefault("Editor.SeekOnTimelineClick")!.GetValue<bool>(), Is.True);
+            Assert.That(CloudDefault("Editor.ClampResizeToOriginalLength")!.GetValue<bool>(), Is.False);
+            Assert.That(process.Outbox, Is.Empty);
+        });
+    }
+
     private JsonObject Entry(SettingsSyncTestProcess process)
         => _server.Read(Account, Environments)!["environments"]![process.EnvironmentId]!.AsObject();
 

@@ -235,7 +235,11 @@ internal sealed partial class SettingsSyncService
             if (outbox.Entries.RemoveAll(entry => entry.Document == document.Name && sequences.Contains(entry.Sequence)) > 0)
                 _store.WriteOutbox(outbox);
 
-            SettingsSyncOutboxEntry[] remaining = [.. outbox.Entries.Where(entry => entry.Document == document.Name)];
+            // Turning a document on settles it by the choice, and EnableAsync drops what the outbox held for it: entries
+            // left from before, such as from a sync that stopped, must not keep keys from taking the cloud's values.
+            SettingsSyncOutboxEntry[] remaining = context.IsEnabling
+                ? []
+                : [.. outbox.Entries.Where(entry => entry.Document == document.Name)];
             _store.WriteDocument(document.Name, revision, merged);
             SettingsSyncStateFile state = _store.ReadState();
             DocumentState(state, document.Name).Revision = revision;
