@@ -126,6 +126,38 @@ public class BrowserSettingsPageTests
         finally { window.Close(); if (Directory.Exists(root)) Directory.Delete(root, true); }
     }
 
+    // Settings sync (#5190) replaces the profile's settings while the page is open. A box left on the old filter lists
+    // would write them back with the next Update, as this environment's edit.
+    [AvaloniaTest]
+    public void FilterLists_FollowAReplacementAndASwitchKeepsWhatIsBeingTyped()
+    {
+        string root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        try
+        {
+            var profile = new BrowserProfile(Path.Combine(root, "profile.json"));
+            using var vm = new BrowserSettingsPageViewModel(profile, () => null);
+            const string typed = "https://lists.example/being-typed.txt";
+
+            vm.FilterListUrls.Value = typed;
+            vm.SuggestionsEnabled.Value = false;
+            Assert.That(profile.SuggestionsEnabled, Is.False);
+            Assert.That(vm.FilterListUrls.Value, Is.EqualTo(typed));
+
+            int edits = 0;
+            profile.Edited += _ => edits++;
+            profile.ReplaceSettings(BrowserSearchEngine.Bing, true, false, false,
+                ["https://lists.example/synced.txt", BrowserAdBlockFilterStore.EasyListUrl]);
+
+            Assert.That(vm.FilterListUrls.Value,
+                Is.EqualTo("https://lists.example/synced.txt" + Environment.NewLine + BrowserAdBlockFilterStore.EasyListUrl));
+            Assert.That((vm.SelectedEngineIndex.Value, vm.SuggestionsEnabled.Value, vm.RecordDownloads.Value),
+                Is.EqualTo((1, true, false)));
+            // Showing the replacement does not save it again as an edit.
+            Assert.That(edits, Is.Zero);
+        }
+        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+    }
+
     [AvaloniaTest]
     public void SettingsDialog_NavigatesDirectlyToBrowserPage()
     {
