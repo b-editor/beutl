@@ -2759,9 +2759,6 @@ Example: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   <data name="VersionControl_History" xml:space="preserve">
     <value>Version History</value>
   </data>
-  <data name="VersionControl_ChangedFiles" xml:space="preserve">
-    <value>Changed Files</value>
-  </data>
   <data name="VersionControl_CommitMessage" xml:space="preserve">
     <value>Commit message</value>
   </data>
@@ -2907,9 +2904,6 @@ Resolve the conflicts with an external Git tool before editing. The project may 
   <data name="VersionControl_LoadMore" xml:space="preserve">
     <value>Load More</value>
   </data>
-  <data name="VersionControl_Diff" xml:space="preserve">
-    <value>Diff</value>
-  </data>
   <data name="VersionControl_NoRepository" xml:space="preserve">
     <value>This project is not tracked with Git.</value>
   </data>
@@ -2921,9 +2915,6 @@ Resolve the conflicts with an external Git tool before editing. The project may 
   </data>
   <data name="VersionControl_ChangedFilesEmptyHint" xml:space="preserve">
     <value>Select a version to see its changes</value>
-  </data>
-  <data name="VersionControl_DiffEmptyHint" xml:space="preserve">
-    <value>Select a file to see its diff</value>
   </data>
   <data name="VersionControl_TimeJustNow" xml:space="preserve">
     <value>Just now</value>
@@ -3287,6 +3278,15 @@ Resolve the conflicts with an external Git tool before editing. The project may 
   </data>
   <data name="VersionChange_NothingToShow" xml:space="preserve">
     <value>No changes to show</value>
+  </data>
+  <data name="VersionChange_InThisVersion" xml:space="preserve">
+    <value>Changes in this version</value>
+  </data>
+  <data name="VersionChange_FromNow" xml:space="preserve">
+    <value>Difference from now</value>
+  </data>
+  <data name="VersionChange_SameAsSinceLastVersion" xml:space="preserve">
+    <value>This is the latest version, so it shows the same as “Changes since the last version”</value>
   </data>
   <data name="AiPromptRequired" xml:space="preserve">
     <value>Enter a prompt.</value>

@@ -137,7 +137,6 @@ public class VersionControlWorkingChangesTests
             Assert.That(viewModel.SelectedWorkingChangesRow.Value, Is.SameAs(viewModel.WorkingChangesRow));
             Assert.That(viewModel.ShowingDetail.Value, Is.True);
             Assert.That(viewModel.SelectedCommit.Value, Is.Null);
-            Assert.That(viewModel.ChangedFiles, Is.Empty);
         });
 
         // The wide history deselects its version when the pinned row takes over; the list stays open.

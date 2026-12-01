@@ -7,60 +7,12 @@ using Beutl.Editor.Components.VersionControlTab.ViewModels;
 using Beutl.Editor.Components.VersionControlTab.Views;
 using Beutl.Editor.VersionControl;
 using Beutl.Testing.Headless;
-using Moq;
 
 namespace Beutl.HeadlessUITests;
 
 [TestFixture]
 public class VersionControlDiffPerformanceTests
 {
-    [AvaloniaTest]
-    [TestCase(320)]
-    [TestCase(900)]
-    public async Task Metadata_change_replaces_visible_diff_without_reselecting_the_file(int width)
-    {
-        var commit = new CommitInfo(new string('a', 40), "aaaaaaa", "preview", "Test", DateTimeOffset.UnixEpoch, SnapshotKind.Save);
-        var file = new FileChange("project.bep", FileChangeStatus.Modified);
-        var status = new WorkspaceStatus("main", 0, 0, [], false) { HeadCommit = commit.Sha };
-        using MockedVersionControlTab tab = await MockedVersionControlTab.CreateAsync(
-            Path.GetTempPath(), [commit], [file], "+old-text", status);
-        Mock<IProjectVersionControlService> service = tab.Service;
-        VersionControlTabViewModel viewModel = tab.ViewModel;
-        var view = new VersionControlTabView { DataContext = viewModel };
-        var window = new Window { Width = width, Height = 600, Content = view };
-        try
-        {
-            window.Show();
-            HeadlessTestHelpers.Render();
-            await viewModel.OpenCommitDetailAsync(viewModel.Commits[0]);
-            HeadlessTestHelpers.Render();
-            await viewModel.SelectFileAsync(viewModel.ChangedFiles[0]);
-            HeadlessTestHelpers.Render();
-            var selection = viewModel.SelectedFile.Value;
-            var changes = view.FindControl<VersionControlChangesView>(width == 320 ? "NarrowChangesView" : "WideChangesView")!;
-            var list = changes.FindControl<ItemsControl>("DiffList")!;
-            Assert.That(list.GetVisualDescendants().OfType<TextBlock>().Any(x => x.Text == "+old-text"), Is.True);
-
-            const string binaryDiff = "Binary files a/project.bep and b/project.bep differ";
-            service.Setup(x => x.GetDiffAsync(commit.Sha, file.Path, It.IsAny<CancellationToken>())).ReturnsAsync(binaryDiff);
-            service.Raise(x => x.StatusChanged += null, service.Object,
-                status with { NotificationSequence = 1, ChangeKind = RepositoryChangeKind.Metadata });
-            await viewModel.Initialization;
-            HeadlessTestHelpers.Render();
-            Assert.Multiple(() =>
-            {
-                Assert.That(viewModel.SelectedFile.Value, Is.SameAs(selection));
-                Assert.That(viewModel.ShowingDetail.Value, Is.True);
-                Assert.That(list.GetVisualDescendants().OfType<TextBlock>().Any(x => x.Text == binaryDiff), Is.True);
-                Assert.That(list.GetVisualDescendants().OfType<TextBlock>().Any(x => x.Text == "+old-text"), Is.False);
-            });
-        }
-        finally
-        {
-            window.Close();
-        }
-    }
-
     [AvaloniaTest]
     [TestCase(320)]
     [TestCase(900)]
@@ -82,12 +34,17 @@ public class VersionControlDiffPerformanceTests
             // Select after attaching: attaching initializes the history views' selection bindings.
             await viewModel.OpenCommitDetailAsync(viewModel.Commits[0]);
             HeadlessTestHelpers.Render();
-            await viewModel.SelectFileAsync(viewModel.ChangedFiles[0]);
-            HeadlessTestHelpers.Render();
-            Assert.That(viewModel.DiffLines.Count, Is.EqualTo(30001));
-            var changes = view.FindControl<VersionControlChangesView>(
-                width == 320 ? "NarrowChangesView" : "WideChangesView")!;
-            var list = changes.FindControl<ItemsControl>("DiffList")!;
+            VersionChangeFileRowViewModel row = await OpenDiffAsync(viewModel);
+            Assert.That(row.DiffLines.Count, Is.EqualTo(30001));
+            // In the narrow layout the rows above push the diff's bottom out of the list, which scrolls to show it.
+            ScrollViewer rows = FindChangeList(view, width).GetVisualDescendants().OfType<ScrollViewer>().First();
+            for (int i = 0; i < 3; i++)
+            {
+                rows.ScrollToEnd();
+                HeadlessTestHelpers.Render();
+            }
+
+            ItemsControl list = FindDiff(view, width, row);
             var scroll = list.GetVisualDescendants().OfType<ScrollViewer>().Single();
             Assert.Multiple(() =>
             {
@@ -107,5 +64,27 @@ public class VersionControlDiffPerformanceTests
         {
             window.Close();
         }
+    }
+
+    // A version's line diff shows inside its file row of the change list.
+    private static async Task<VersionChangeFileRowViewModel> OpenDiffAsync(VersionControlTabViewModel viewModel)
+    {
+        await viewModel.CommitChangesComputation;
+        VersionChangeFileRowViewModel row = viewModel.CommitChanges.Rows.OfType<VersionChangeFileRowViewModel>().Single();
+        row.IsDiffExpanded.Value = true;
+        await row.DiffLoad;
+        HeadlessTestHelpers.Render();
+        return row;
+    }
+
+    private static ListBox FindChangeList(VersionControlTabView view, int width)
+        => view.FindControl<VersionControlChangesView>(width == 320 ? "NarrowChangesView" : "WideChangesView")!
+            .FindControl<VersionChangeListView>("CommitChangeList")!
+            .FindControl<ListBox>("ChangeList")!;
+
+    private static ItemsControl FindDiff(VersionControlTabView view, int width, VersionChangeFileRowViewModel row)
+    {
+        var container = (ListBoxItem)FindChangeList(view, width).ContainerFromItem(row)!;
+        return container.GetVisualDescendants().OfType<ItemsControl>().First(control => control.Name == "DiffLineList");
     }
 }

@@ -3017,9 +3017,6 @@ Ejemplo: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   <data name="VersionControl_History" xml:space="preserve">
     <value>Historial de versiones</value>
   </data>
-  <data name="VersionControl_ChangedFiles" xml:space="preserve">
-    <value>Archivos modificados</value>
-  </data>
   <data name="VersionControl_CommitMessage" xml:space="preserve">
     <value>Mensaje del commit</value>
   </data>
@@ -3165,9 +3162,6 @@ Resuelve los conflictos con una herramienta externa de Git antes de editar. Es p
   <data name="VersionControl_LoadMore" xml:space="preserve">
     <value>Cargar más</value>
   </data>
-  <data name="VersionControl_Diff" xml:space="preserve">
-    <value>Diferencias</value>
-  </data>
   <data name="VersionControl_NoRepository" xml:space="preserve">
     <value>Este proyecto no está gestionado con Git.</value>
   </data>
@@ -3179,9 +3173,6 @@ Resuelve los conflictos con una herramienta externa de Git antes de editar. Es p
   </data>
   <data name="VersionControl_ChangedFilesEmptyHint" xml:space="preserve">
     <value>Selecciona una versión para ver sus cambios</value>
-  </data>
-  <data name="VersionControl_DiffEmptyHint" xml:space="preserve">
-    <value>Selecciona un archivo para ver sus diferencias</value>
   </data>
   <data name="VersionControl_TimeJustNow" xml:space="preserve">
     <value>Ahora mismo</value>
@@ -4044,6 +4035,15 @@ cuando el registro del historial está activado.</value>
   </data>
   <data name="VersionChange_NothingToShow" xml:space="preserve">
     <value>No hay cambios que mostrar</value>
+  </data>
+  <data name="VersionChange_InThisVersion" xml:space="preserve">
+    <value>Cambios en esta versión</value>
+  </data>
+  <data name="VersionChange_FromNow" xml:space="preserve">
+    <value>Diferencia con lo actual</value>
+  </data>
+  <data name="VersionChange_SameAsSinceLastVersion" xml:space="preserve">
+    <value>Es la última versión, así que muestra lo mismo que «Cambios desde la última versión»</value>
   </data>
   <data name="TabSwitcher_Title" xml:space="preserve">
     <value>Cambiar de pestaña</value>
