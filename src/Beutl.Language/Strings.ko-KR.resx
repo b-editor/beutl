@@ -3814,6 +3814,12 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="AddMarkerWithName" xml:space="preserve">
     <value>마커 추가…</value>
   </data>
+  <data name="AddMarker" xml:space="preserve">
+    <value>마커 추가</value>
+  </data>
+  <data name="AddMarkerHere" xml:space="preserve">
+    <value>여기에 마커 추가</value>
+  </data>
   <data name="RenameMarker" xml:space="preserve">
     <value>마커 이름 바꾸기…</value>
   </data>

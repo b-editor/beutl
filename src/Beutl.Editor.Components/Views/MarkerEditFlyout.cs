@@ -15,11 +15,16 @@ namespace Beutl.Editor.Components.Views;
 
 public sealed partial class MarkerEditFlyout : FAPickerFlyoutBase
 {
+    private TextBlock? _captionText;
     private TextBox? _nameBox;
     private TextBox? _noteBox;
     private SimpleColorPickerButton? _colorButton;
     private Button? _deleteButton;
     private MarkerEditValues _initial;
+
+    // What the marker is on, such as a property, shown above its name; empty for none.
+    [GeneratedStyledProperty(DefaultValue = "")]
+    public partial string Caption { get; set; }
 
     [GeneratedStyledProperty(DefaultValue = "")]
     public partial string MarkerName { get; set; }
@@ -35,6 +40,13 @@ public sealed partial class MarkerEditFlyout : FAPickerFlyoutBase
 
     protected override Control CreatePresenter()
     {
+        _captionText = new TextBlock
+        {
+            TextWrapping = TextWrapping.Wrap,
+            Opacity = 0.7,
+            IsVisible = false,
+        };
+
         _nameBox = new TextBox();
         _nameBox.TextChanged += (_, _) => RaiseValuesChanged();
 
@@ -79,6 +91,7 @@ public sealed partial class MarkerEditFlyout : FAPickerFlyoutBase
             Margin = new Thickness(4),
             Children =
             {
+                _captionText,
                 new TextBlock { Text = Strings.Name },
                 _nameBox,
                 new TextBlock { Text = Strings.Color },
@@ -106,6 +119,12 @@ public sealed partial class MarkerEditFlyout : FAPickerFlyoutBase
     {
         base.OnOpening(args);
         _initial = new MarkerEditValues(MarkerName, Note, Color);
+
+        if (_captionText != null)
+        {
+            _captionText.Text = Caption;
+            _captionText.IsVisible = !string.IsNullOrEmpty(Caption);
+        }
 
         if (_nameBox != null)
             _nameBox.Text = MarkerName;

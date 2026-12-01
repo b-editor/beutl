@@ -79,6 +79,7 @@ public sealed partial class ElementView : UserControl
             handle.AddHandler(PointerReleasedEvent, OnTransitionHandleReleased);
             handle.AddHandler(PointerCaptureLostEvent, OnTransitionHandleCaptureLost);
         }
+        InitializeMarkerStrip();
         this.SubscribeDataContextChange<ElementViewModel>(OnDataContextAttached, OnDataContextDetached);
     }
 
@@ -153,6 +154,7 @@ public sealed partial class ElementView : UserControl
         delete.IsEnabled = !viewModel.IsLockedByUser.Value;
         finishEditingAnimation.IsEnabled = editable;
         rename.IsEnabled = editable;
+        addMarker.IsEnabled = editable;
         sendToAgent.IsEnabled = AgentComposerLauncher.IsAvailable(viewModel.Timeline.EditorContext);
         enableElement.IsEnabled = editable;
         changeColor.IsEnabled = editable;
