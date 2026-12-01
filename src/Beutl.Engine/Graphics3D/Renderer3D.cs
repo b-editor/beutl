@@ -312,9 +312,10 @@ internal sealed class Renderer3D : IRenderer3D
     }
 
     /// <summary>
-    /// Separates objects into opaque and transparent lists.
-    /// Transparent objects are sorted by depth along the camera's view (far to near); objects at the same depth,
-    /// such as unmoved 2D cards, keep the scene's order, as 2D drawing would.
+    /// Separates objects into opaque and transparent lists, the latter one entry per transparent part.
+    /// Transparent parts are sorted by depth along the camera's view (far to near); parts at the same depth,
+    /// such as unmoved 2D cards, keep the scene's order, as 2D drawing would. An object's parts share its depth,
+    /// so they keep their own order.
     /// </summary>
     private static void SeparateObjectsByTransparency(
         IReadOnlyList<Object3D.Resource> objects, Camera3D.Resource camera,
@@ -328,8 +329,11 @@ internal sealed class Renderer3D : IRenderer3D
 
         Object3DTraversal.ForEachEnabled(objects, (obj, world) =>
         {
-            if (IsTransparent(obj))
+            for (int part = 0; part < obj.PartCount; part++)
             {
+                if (obj.GetPartMaterial(part)?.IsTransparent != true)
+                    continue;
+
                 transparentEntries.Add(new TransparentObjectEntry
                 {
                     Object = obj,
@@ -340,6 +344,7 @@ internal sealed class Renderer3D : IRenderer3D
                         float.NegativeInfinity,
                         world.Translation),
                     Order = transparentEntries.Count,
+                    Part = part,
                 });
             }
         });
@@ -349,15 +354,6 @@ internal sealed class Renderer3D : IRenderer3D
             int byDepth = b.DistanceToCamera.CompareTo(a.DistanceToCamera);
             return byDepth != 0 ? byDepth : a.Order.CompareTo(b.Order);
         });
-    }
-
-    /// <summary>
-    /// Determines if an object uses a transparent material.
-    /// </summary>
-    private static bool IsTransparent(Object3D.Resource obj)
-    {
-        var material = obj.Material;
-        return material?.IsTransparent ?? false;
     }
 
     /// <summary>
@@ -371,22 +367,25 @@ internal sealed class Renderer3D : IRenderer3D
 
         Object3DTraversal.ForEachEnabled(objects, (obj, world) =>
         {
-            // Only shadow casters and lit receivers need to be in the shadow map; a transparent surface such
-            // as a 2D card does not sample it.
-            bool takesPartInShadows = obj.CastsVisibleShadow
-                || (obj.ReceiveShadows && obj.Material?.IsTransparent != true);
-            if (takesPartInShadows && obj.GetMesh() is { VertexCount: > 0 } mesh)
+            for (int part = 0; part < obj.PartCount; part++)
             {
-                BoundingBox box = mesh.GetBoundingBox();
-                for (int i = 0; i < 8; i++)
+                // Only shadow casters and lit receivers need to be in the shadow map; a transparent surface such
+                // as a 2D card does not sample it.
+                bool takesPartInShadows = obj.PartCastsVisibleShadow(part)
+                    || (obj.ReceiveShadows && obj.GetPartMaterial(part)?.IsTransparent != true);
+                if (takesPartInShadows && obj.GetPartMesh(part) is { VertexCount: > 0 } mesh)
                 {
-                    var corner = new Vector3(
-                        (i & 1) == 0 ? box.Min.X : box.Max.X,
-                        (i & 2) == 0 ? box.Min.Y : box.Max.Y,
-                        (i & 4) == 0 ? box.Min.Z : box.Max.Z);
-                    Vector3 transformed = Vector3.Transform(corner, world);
-                    min = Vector3.Min(min, transformed);
-                    max = Vector3.Max(max, transformed);
+                    BoundingBox box = mesh.GetBoundingBox();
+                    for (int i = 0; i < 8; i++)
+                    {
+                        var corner = new Vector3(
+                            (i & 1) == 0 ? box.Min.X : box.Max.X,
+                            (i & 2) == 0 ? box.Min.Y : box.Max.Y,
+                            (i & 4) == 0 ? box.Min.Z : box.Max.Z);
+                        Vector3 transformed = Vector3.Transform(corner, world);
+                        min = Vector3.Min(min, transformed);
+                        max = Vector3.Max(max, transformed);
+                    }
                 }
             }
         });
