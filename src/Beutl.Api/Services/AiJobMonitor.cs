@@ -97,6 +97,7 @@ internal sealed class AiJobMonitor : IAiJobMonitor, IDisposable
     public Task LoadNextPageAsync(CancellationToken cancellationToken)
         => RefreshCoreAsync(append: true, cancellationToken);
 
+    // For tests: one polling refresh under the current sign-in, as the poll timer runs it.
     internal Task RefreshPollingAsync(CancellationToken cancellationToken)
         => RefreshCoreAsync(append: false, cancellationToken, preserveLoadedTail: true);
 

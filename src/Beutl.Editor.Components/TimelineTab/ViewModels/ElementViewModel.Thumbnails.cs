@@ -976,7 +976,7 @@ public sealed partial class ElementViewModel
 
     private void PublishVideoBatch(IReadOnlyList<(int Index, int Count, Ref<Bitmap>? Thumbnail)> batch)
     {
-        if (ThumbnailBatchReady == null && ThumbnailReady == null)
+        if (ThumbnailBatchReady == null)
             return;
 
         var images = new (int Index, WriteableBitmap? Thumbnail)[batch.Count];
@@ -993,22 +993,10 @@ public sealed partial class ElementViewModel
         }
 
         ThumbnailBatchReady?.Invoke(images);
-        if (ThumbnailReady is { } ready)
-        {
-            foreach (var (index, thumbnail) in images)
-                ready(index, thumbnail);
-        }
     }
 
     private void PublishWaveformBatch(IReadOnlyList<WaveformChunk> batch)
-    {
-        WaveformBatchReady?.Invoke(batch);
-        if (WaveformChunkReady is { } ready)
-        {
-            foreach (var chunk in batch)
-                ready(chunk);
-        }
-    }
+        => WaveformBatchReady?.Invoke(batch);
 
     private static async Task PublishBatchesAsync<T>(IAsyncEnumerable<T> source, int size, CancellationToken ct,
         Action<IReadOnlyList<T>> publish, Action<T>? release = null)
