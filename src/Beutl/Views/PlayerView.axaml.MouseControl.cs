@@ -40,7 +40,7 @@ public partial class PlayerView
             MediaTime keyTime = animation.ToLocal(globalKeyTime);
             keyTime = keyTime.RoundToFrame(rate, MidpointRounding.AwayFromZero);
 
-            if (AnimationOperations.FindKeyFrameOnFrame(animation.KeyFrames, keyTime, rate) is KeyFrame<T> atFrame)
+            if (animation.KeyFrames.FindKeyFrameOnFrame(keyTime, rate) is KeyFrame<T> atFrame)
                 return new(atFrame, null);
 
             (IKeyFrame? prev, IKeyFrame? next) = animation.KeyFrames.GetPreviousAndNextKeyFrame(keyTime);
