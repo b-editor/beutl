@@ -140,9 +140,12 @@ public class RepositoryWatcherStressTests : RealGitTestRepository
         }
 
         await firstRefresh.Task.WaitAsync(TimeSpan.FromSeconds(15));
+        // A loaded machine can still be delivering the burst's events after the last write, and
+        // while they arrive the watcher refreshes once every MaximumDebounceDelay. A quiet period
+        // shorter than that falls between two of those refreshes and calls the burst settled early.
         int settledStatusCalls = await WaitForStatusCallsToSettleAsync(
             countingRunner,
-            TimeSpan.FromSeconds(1),
+            RepositoryWatcher.MaximumDebounceDelay + TimeSpan.FromSeconds(1),
             TimeSpan.FromSeconds(15));
         TestContext.Progress.WriteLine(
             $"Watcher burst: {writeCount} writes produced {settledStatusCalls} git status call(s).");
