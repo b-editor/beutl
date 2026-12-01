@@ -3204,6 +3204,78 @@ Resolve the conflicts with an external Git tool before editing. The project may 
   <data name="VersionChange_MarkerTargetChanged" xml:space="preserve">
     <value>Changed the target of a marker</value>
   </data>
+  <data name="VersionChange_SinceLastVersion" xml:space="preserve">
+    <value>Changes since the last version</value>
+  </data>
+  <data name="VersionChange_Working" xml:space="preserve">
+    <value>Working</value>
+  </data>
+  <data name="VersionChange_WorkingTree" xml:space="preserve">
+    <value>Working tree</value>
+  </data>
+  <data name="VersionChange_SceneSection" xml:space="preserve">
+    <value>Scene</value>
+  </data>
+  <data name="VersionChange_ElementsFormat" xml:space="preserve">
+    <value>Elements {0}</value>
+  </data>
+  <data name="VersionChange_MarkersFormat" xml:space="preserve">
+    <value>Markers {0}</value>
+  </data>
+  <data name="VersionChange_SceneSettingsFormat" xml:space="preserve">
+    <value>Scene settings {0}</value>
+  </data>
+  <data name="VersionChange_FilesFormat" xml:space="preserve">
+    <value>Files {0}</value>
+  </data>
+  <data name="VersionChange_OtherFilesFormat" xml:space="preserve">
+    <value>Other files {0}</value>
+  </data>
+  <data name="VersionChange_Added" xml:space="preserve">
+    <value>Added</value>
+  </data>
+  <data name="VersionChange_Removed" xml:space="preserve">
+    <value>Removed</value>
+  </data>
+  <data name="VersionChange_Modified" xml:space="preserve">
+    <value>Modified</value>
+  </data>
+  <data name="VersionChange_Deleted" xml:space="preserve">
+    <value>Deleted</value>
+  </data>
+  <data name="VersionChange_TextFile" xml:space="preserve">
+    <value>Text file</value>
+  </data>
+  <data name="VersionChange_BinaryFile" xml:space="preserve">
+    <value>Binary file</value>
+  </data>
+  <data name="VersionChange_ElementSpanFormat" xml:space="preserve">
+    <value>Layer {0} · {1}–{2}</value>
+  </data>
+  <data name="VersionChange_ToggleElementChanges" xml:space="preserve">
+    <value>Show or hide the changes of the element</value>
+  </data>
+  <data name="VersionChange_OpenInElementProperty" xml:space="preserve">
+    <value>Open in Element Property</value>
+  </data>
+  <data name="VersionChange_OpenInGraphEditor" xml:space="preserve">
+    <value>Open in Graph Editor</value>
+  </data>
+  <data name="VersionChange_ShowDiff" xml:space="preserve">
+    <value>Diff</value>
+  </data>
+  <data name="VersionChange_HideDiff" xml:space="preserve">
+    <value>Hide diff</value>
+  </data>
+  <data name="VersionChange_MoreFilesFormat" xml:space="preserve">
+    <value>{0} more files are not listed</value>
+  </data>
+  <data name="VersionChange_FileListOnly" xml:space="preserve">
+    <value>The changes could not be read, so only the changed files are listed.</value>
+  </data>
+  <data name="VersionChange_NothingToShow" xml:space="preserve">
+    <value>No changes to show</value>
+  </data>
   <data name="AiPromptRequired" xml:space="preserve">
     <value>Enter a prompt.</value>
   </data>

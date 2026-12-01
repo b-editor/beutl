@@ -36,6 +36,13 @@ internal interface IProjectRevisionReader
         ProjectRevision from,
         ProjectRevision to,
         CancellationToken cancellationToken);
+
+    // The line diff of one repository-relative path from the revision to the working tree, cut like GetDiffAsync's.
+    // An untracked file, which git diff leaves out, reads as added in full.
+    Task<string> GetDiffAgainstWorkingTreeAsync(
+        ProjectRevision revision,
+        string path,
+        CancellationToken cancellationToken);
 }
 
 internal sealed class RevisionReadLimitExceededException : InvalidOperationException

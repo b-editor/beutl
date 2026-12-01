@@ -3961,6 +3961,78 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="VersionChange_MarkerTargetChanged" xml:space="preserve">
     <value>已更改标记的目标</value>
   </data>
+  <data name="VersionChange_SinceLastVersion" xml:space="preserve">
+    <value>自上一版本以来的更改</value>
+  </data>
+  <data name="VersionChange_Working" xml:space="preserve">
+    <value>进行中</value>
+  </data>
+  <data name="VersionChange_WorkingTree" xml:space="preserve">
+    <value>工作树</value>
+  </data>
+  <data name="VersionChange_SceneSection" xml:space="preserve">
+    <value>场景</value>
+  </data>
+  <data name="VersionChange_ElementsFormat" xml:space="preserve">
+    <value>元素 {0}</value>
+  </data>
+  <data name="VersionChange_MarkersFormat" xml:space="preserve">
+    <value>标记 {0}</value>
+  </data>
+  <data name="VersionChange_SceneSettingsFormat" xml:space="preserve">
+    <value>场景设置 {0}</value>
+  </data>
+  <data name="VersionChange_FilesFormat" xml:space="preserve">
+    <value>文件 {0}</value>
+  </data>
+  <data name="VersionChange_OtherFilesFormat" xml:space="preserve">
+    <value>其他文件 {0}</value>
+  </data>
+  <data name="VersionChange_Added" xml:space="preserve">
+    <value>已添加</value>
+  </data>
+  <data name="VersionChange_Removed" xml:space="preserve">
+    <value>已删除</value>
+  </data>
+  <data name="VersionChange_Modified" xml:space="preserve">
+    <value>已修改</value>
+  </data>
+  <data name="VersionChange_Deleted" xml:space="preserve">
+    <value>已删除</value>
+  </data>
+  <data name="VersionChange_TextFile" xml:space="preserve">
+    <value>文本文件</value>
+  </data>
+  <data name="VersionChange_BinaryFile" xml:space="preserve">
+    <value>二进制文件</value>
+  </data>
+  <data name="VersionChange_ElementSpanFormat" xml:space="preserve">
+    <value>图层 {0} · {1}–{2}</value>
+  </data>
+  <data name="VersionChange_ToggleElementChanges" xml:space="preserve">
+    <value>显示或隐藏元素的更改</value>
+  </data>
+  <data name="VersionChange_OpenInElementProperty" xml:space="preserve">
+    <value>在元素属性中打开</value>
+  </data>
+  <data name="VersionChange_OpenInGraphEditor" xml:space="preserve">
+    <value>在图形编辑器中打开</value>
+  </data>
+  <data name="VersionChange_ShowDiff" xml:space="preserve">
+    <value>差异</value>
+  </data>
+  <data name="VersionChange_HideDiff" xml:space="preserve">
+    <value>隐藏差异</value>
+  </data>
+  <data name="VersionChange_MoreFilesFormat" xml:space="preserve">
+    <value>另有 {0} 个文件未列出</value>
+  </data>
+  <data name="VersionChange_FileListOnly" xml:space="preserve">
+    <value>无法读取更改内容，因此仅列出已更改的文件。</value>
+  </data>
+  <data name="VersionChange_NothingToShow" xml:space="preserve">
+    <value>没有可显示的更改</value>
+  </data>
   <data name="TabSwitcher_Title" xml:space="preserve">
     <value>切换标签页</value>
   </data>
