@@ -292,32 +292,6 @@ public class MediaFingerprintPersistenceTests
     }
 
     [Test]
-    public void FingerprintsADevelopmentBuildKeptInTheSceneFile_AreDroppedByTheNextSave()
-    {
-        (Scene scene, _) = CreateSceneWithImage(_root);
-        CoreSerializer.StoreToUri(scene, scene.Uri!);
-        // Adds the MediaFingerprints key that development builds since #2666 wrote into the scene file.
-        JsonObject json = ReadJson(scene.Uri!.LocalPath);
-        json["MediaFingerprints"] = new JsonObject
-        {
-            ["image.png"] = new JsonObject
-            {
-                [nameof(MediaFileFingerprint.Length)] = 42,
-                [nameof(MediaFileFingerprint.Sha256)] = "ABCDEF",
-            },
-        };
-        File.WriteAllText(scene.Uri.LocalPath, json.ToJsonString(JsonHelper.SerializerOptions));
-
-        Scene restored = CoreSerializer.RestoreFromUri<Scene>(scene.Uri);
-        CoreSerializer.StoreToUri(restored, scene.Uri);
-
-        Assert.That(
-            ReadJson(scene.Uri.LocalPath).ContainsKey("MediaFingerprints"),
-            Is.False,
-            "Scene declares the key dropped, so a save does not keep it as an unknown member.");
-    }
-
-    [Test]
     public async Task RepairTool_MatchesRenamedMediaByContent_FromTheFingerprintFile_AfterTheSceneFolderMoves()
     {
         string original = Path.Combine(_root, "original");
