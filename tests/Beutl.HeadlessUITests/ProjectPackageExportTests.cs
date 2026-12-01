@@ -96,7 +96,7 @@ public class ProjectPackageExportTests
         var progress = new InlineProgress(value =>
         {
             if (value.Progress != 0.1) return;
-            using IDisposable? mutation = TestShell.Editor.TryBeginWorktreeMutation();
+            using IDisposable? mutation = TestShell.Editor.ActiveWorkspace.Value.TryBeginWorktreeMutation();
             mutationRefused = mutation is null;
             close = TestShell.Project.CloseProjectAsync();
             closeWaited = !close.IsCompleted;
@@ -138,7 +138,7 @@ public class ProjectPackageExportTests
                        && ReferenceEquals(TestShell.Project.CurrentProject.Value, other);
 
             // The exported project is now in the background, idle for as long as the unloader cares to wait.
-            TimeProvider time = TestShell.Editor.TimeProvider;
+            TimeProvider time = TimeProvider.System;
             unloader.Sweep(time.GetTimestamp() + time.TimestampFrequency * 60 * 60 * 24 * 365);
             PumpUntil(() => unloader.WhenUnloadsCompleteAsync().IsCompleted, TimeSpan.FromSeconds(15));
             keptByUnloader = TestShell.Project.Sessions.Find(project) is not null;

@@ -8,7 +8,7 @@ public sealed partial class AgentRuntimeManager
 {
     public Task<AgentThreadMetadata> CompactContextAsync(
         string projectPath, Guid threadId, AgentProviderDescriptor provider, IReadOnlyList<McpServerSpec> mcpServers,
-        AgentTurnCallbacks? callbacks = null, CancellationToken cancellationToken = default)
+        AgentTurnCallbacks callbacks, CancellationToken cancellationToken = default)
         => RunWithSessionGateAsync(projectPath, threadId, failIfBusy: true, async (session, linked) =>
         {
             await FlushTimelineAsync().ConfigureAwait(false);
@@ -64,15 +64,8 @@ public sealed partial class AgentRuntimeManager
         }, cancellationToken);
 
     public Task<AgentTurnSummary> RunTurnAsync(
-        string projectPath, Guid threadId, AgentProviderDescriptor provider, string text,
-        IReadOnlyList<McpServerSpec> mcpServers, AgentContextSnapshot? context = null,
-        CancellationToken cancellationToken = default)
-        => RunTurnAsync(projectPath, provider, new AgentTurnRequest(threadId, Guid.NewGuid(), text, context),
-            mcpServers, cancellationToken: cancellationToken);
-
-    public Task<AgentTurnSummary> RunTurnAsync(
         string projectPath, AgentProviderDescriptor provider, AgentTurnRequest request,
-        IReadOnlyList<McpServerSpec> mcpServers, AgentTurnCallbacks? callbacks = null,
+        IReadOnlyList<McpServerSpec> mcpServers, AgentTurnCallbacks callbacks,
         CancellationToken cancellationToken = default)
     {
         Guid threadId = request.ThreadId;
@@ -240,14 +233,10 @@ public sealed partial class AgentRuntimeManager
         if (session.RememberedDecisions.TryGetValue(key, out var remembered))
             return remembered;
 
-        if ((turn.Callbacks?.Permission ?? PermissionHandler) is not { } handler)
-            return AgentPermissionDecision.RejectOnce;
-
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, turn.Token);
         await FlushTimelineAsync().ConfigureAwait(false);
-        if (turn.Callbacks is not null)
-            turn.PresentedPermissions.TryAdd(request.RequestId, 0);
-        var decision = await handler(request, linked.Token).WaitAsync(linked.Token).ConfigureAwait(false);
+        turn.PresentedPermissions.TryAdd(request.RequestId, 0);
+        var decision = await turn.Callbacks.Permission(request, linked.Token).WaitAsync(linked.Token).ConfigureAwait(false);
         if (decision is AgentPermissionDecision.AllowAlways or AgentPermissionDecision.RejectAlways)
             session.RememberedDecisions[key] = decision;
         return decision;
@@ -256,12 +245,11 @@ public sealed partial class AgentRuntimeManager
     private async Task<IReadOnlyDictionary<string, string[]>> AnswerQuestionAsync(
         AgentUserQuestionRequest request, CancellationToken cancellationToken)
     {
-        if (!_sessions.TryGetValue(request.ThreadId, out var session) || session.Active is not { } turn || turn.Id != request.TurnId
-            || (turn.Callbacks?.Question ?? QuestionHandler) is not { } handler)
+        if (!_sessions.TryGetValue(request.ThreadId, out var session) || session.Active is not { } turn || turn.Id != request.TurnId)
             return new Dictionary<string, string[]>();
 
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, turn.Token);
         await FlushTimelineAsync().ConfigureAwait(false);
-        return await handler(request, linked.Token).WaitAsync(linked.Token).ConfigureAwait(false);
+        return await turn.Callbacks.Question(request, linked.Token).WaitAsync(linked.Token).ConfigureAwait(false);
     }
 }

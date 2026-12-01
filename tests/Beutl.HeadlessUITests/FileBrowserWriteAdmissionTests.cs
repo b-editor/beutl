@@ -80,10 +80,10 @@ public sealed class FileBrowserWriteAdmissionTests
         var secondHost = new EditorService(TestShell.Extensions, TestShell.MainViewModel.AppServices);
 
         // The second host is free; the first, which owns the editor, is mid-mutation.
-        using (IDisposable? mutation = TestShell.Editor.TryBeginWorktreeMutation())
+        using (IDisposable? mutation = TestShell.Editor.ActiveWorkspace.Value.TryBeginWorktreeMutation())
         {
             Assert.That(mutation, Is.Not.Null);
-            Assert.That(secondHost.TryBeginWorktreeMutation(), Is.Not.Null);
+            Assert.That(secondHost.ActiveWorkspace.Value.TryBeginWorktreeMutation(), Is.Not.Null);
             await browser.TransferFilesToDirectoryAsync([(fixture.CopySource, false)], fixture.TargetDir, move: false);
         }
 
@@ -191,7 +191,7 @@ public sealed class FileBrowserWriteAdmissionTests
             Assert.That(copyStarted.Wait(TimeSpan.FromSeconds(30)), Is.True, "the copy must start");
             bool dispatched = false;
             await Dispatcher.UIThread.InvokeAsync(() => dispatched = true, DispatcherPriority.Background);
-            using IProjectFileWriteLease? writeDuringCopy = TestShell.Editor.TryBeginProjectFileWrite();
+            using IProjectFileWriteLease? writeDuringCopy = TestShell.Editor.ActiveWorkspace.Value.TryBeginProjectFileWrite();
 
             Assert.Multiple(() =>
             {
@@ -460,7 +460,7 @@ public sealed class FileBrowserWriteAdmissionTests
         using var renameItem = new FileSystemItemViewModel(TestShell.Thumbnails, fixture.RenameSource, isDirectory: false);
         using var notifications = new NotificationCapture(TestShell.Notifications);
 
-        IDisposable? mutation = TestShell.Editor.TryBeginWorktreeMutation();
+        IDisposable? mutation = TestShell.Editor.ActiveWorkspace.Value.TryBeginWorktreeMutation();
         Assert.That(mutation, Is.Not.Null, "the workspace must be free before the mutation starts");
         int rejectedWrites;
         using (mutation)
@@ -554,7 +554,7 @@ public sealed class FileBrowserWriteAdmissionTests
         {
             browser.ConfirmAsync = _ =>
             {
-                _mutation = TestShell.Editor.TryBeginWorktreeMutation();
+                _mutation = TestShell.Editor.ActiveWorkspace.Value.TryBeginWorktreeMutation();
                 Assert.That(_mutation, Is.Not.Null, "the workspace must be free while the dialog is open");
                 Confirmed = true;
                 return Task.FromResult(FAContentDialogResult.Primary);

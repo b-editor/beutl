@@ -19,13 +19,20 @@ public partial class PlayerViewModel
     // The effect at whose stage the shown frame stops, the effects after it hidden; null when the frame shows them all.
     internal ReactivePropertySlim<IEditingStageProvider?> ShownEditingStage { get; } = new();
 
+    // The Move tool's handles show while paused, and give way to the path editor's points and to the frame-only view.
+    internal ReadOnlyReactivePropertySlim<bool> AreEditingHandlesShown { get; private set; } = null!;
+
     private void InitializeEditingStage()
     {
-        // The frame-only view shows no handles, so it keeps the whole chain.
+        AreEditingHandlesShown = IsMoveMode
+            .CombineLatest(IsPlaying, PathEditor.IsVisible, IsFrameOnlyView,
+                static (move, playing, path, frameOnly) => move && !playing && !path && !frameOnly)
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_disposables);
+        // Without handles the whole chain shows.
         _editingStageEffect = _editorSelection.SelectedObject
-            .CombineLatest(IsMoveMode, IsPlaying, PathEditor.IsVisible, IsFrameOnlyView,
-                static (selected, move, playing, path, frameOnly) =>
-                    move && !playing && !path && !frameOnly ? selected as IEditingStageProvider : null)
+            .CombineLatest(AreEditingHandlesShown,
+                static (selected, shown) => shown ? selected as IEditingStageProvider : null)
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
         _editingStageEffect.Skip(1).Subscribe(_ =>

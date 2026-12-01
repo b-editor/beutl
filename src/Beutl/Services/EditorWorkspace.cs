@@ -14,7 +14,7 @@ namespace Beutl.Services;
 // version control tracking it. An editor service keeps one workspace per project file, so a session's editor state
 // is keyed by the editor service and the project's file, and it outlives a version-control operation that closes and
 // reopens the project. Work on one project neither waits for, suspends nor covers the editors of another.
-internal sealed partial class EditorWorkspace : IOutputOperationLeaseProvider
+internal sealed partial class EditorWorkspace : IOutputOperationLeaseProvider, IProjectFileWriteAdmission
 {
     private readonly ILogger _logger = Log.CreateLogger<EditorWorkspace>();
     private readonly ReactivePropertySlim<IProjectVersionControlService?> _projectVersionControlService = new();
@@ -28,13 +28,12 @@ internal sealed partial class EditorWorkspace : IOutputOperationLeaseProvider
             : null;
         LifecycleActivity = _lifecycleActivity.ToReadOnlyReactivePropertySlim();
         // The last lease on an unloaded project's work can be what kept its workspace.
-        Activity = new SessionActivityTracker(owner.TimeProvider, () =>
+        Activity = new SessionActivityTracker(idle: () =>
         {
             if (Project.Value is null)
                 Owner.ScheduleWorkspaceRelease();
         });
         ProjectVersionControlService = _projectVersionControlService.ToReadOnlyReactivePropertySlim();
-        Admission = new ProjectFileWriteAdmission(this);
     }
 
     internal EditorService Owner { get; }
@@ -42,8 +41,6 @@ internal sealed partial class EditorWorkspace : IOutputOperationLeaseProvider
     // The project file the workspace belongs to; null for the editor service's own workspace, which holds the work
     // that concerns no loaded project, such as creating one.
     internal string? ProjectFile { get; }
-
-    internal IProjectFileWriteAdmission Admission { get; }
 
     // The work running for the project's session: outputs, reservations, slow lifecycle work, auto-saves, version
     // control, AI generations, agents and playback each hold a lease while they run.
@@ -113,30 +110,8 @@ internal sealed partial class EditorWorkspace : IOutputOperationLeaseProvider
     }
 
     // Nothing holds the workspace, so the editor service can let it go once its project is unloaded.
-    internal bool IsIdle
-    {
-        get
-        {
-            if (InactiveTabs is not null || VersionControl is not null || HasRunningOutputs || Activity.HasActiveLeases)
-                return false;
-
-            lock (_workspaceOperationSync)
-            {
-                if (_worktreeMutationActive
-                    || _activeOutputOperations != 0
-                    || _activeProjectFileWrites != 0
-                    || _activeEditorFileOpens != 0)
-                {
-                    return false;
-                }
-            }
-
-            lock (_lifecycleActivitySync)
-            {
-                return _lifecycleActivities.Count == 0;
-            }
-        }
-    }
+    // Every reservation, lifecycle activity and running output holds a lease; one added without a lease belongs here.
+    internal bool IsIdle => InactiveTabs is null && VersionControl is null && !Activity.HasActiveLeases;
 
     /// <summary>
     /// Disables the editors of this project until the returned handle is disposed; the editors of other projects

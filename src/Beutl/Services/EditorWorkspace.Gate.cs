@@ -118,7 +118,7 @@ internal sealed partial class EditorWorkspace
     internal IDisposable? TryBeginOutputOperation()
     {
         // The session is busy from before the reservation until after it ends, so no moment shows it reserved but
-        // idle. The activity is taken outside the lock, since its subscribers may run synchronously.
+        // idle. The activity is taken and ended outside the lock, as ending the last lease runs the idle callback.
         IDisposable activity = Activity.Begin(SessionActivityKind.Output);
         EditorWorkspace[] workspaces = Owner.Workspaces;
         lock (_workspaceOperationSync)
@@ -264,6 +264,12 @@ internal sealed partial class EditorWorkspace
 
         return TryAdmitProjectFileWrite();
     }
+
+    IProjectFileWriteLease? IProjectFileWriteAdmission.TryBeginProjectFileWrite() => TryBeginProjectFileWrite();
+
+    ValueTask<IProjectFileWriteLease> IProjectFileWriteAdmission.BeginProjectFileWriteAsync(
+        CancellationToken cancellationToken)
+        => BeginProjectFileWriteAsync(cancellationToken);
 
     // Clipboard edits can wait behind auto-save, but must not enter a replacement worktree.
     internal async ValueTask<IProjectFileWriteLease?> TryBeginProjectFileWriteAsync(CancellationToken cancellationToken)
