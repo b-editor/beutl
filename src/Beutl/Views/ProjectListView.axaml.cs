@@ -1,4 +1,6 @@
-﻿using Avalonia.Controls;
+﻿using System.Collections.Specialized;
+using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
@@ -17,12 +19,55 @@ public partial class ProjectListView : UserControl
 {
     private ProjectListViewModel? _viewModel;
     private IDisposable? _expandedSubscription;
+    // A project the list has just moved to another place, until its row shows there.
+    private RecentProjectItem? _movedItem;
 
     public ProjectListView()
     {
         InitializeComponent();
         projectList.AddHandler(PointerPressedEvent, OnProjectListPointerPressed, RoutingStrategies.Tunnel);
         projectList.AddHandler(KeyDownEvent, OnProjectListKeyDown, RoutingStrategies.Tunnel);
+        pane.PropertyChanged += OnPanePropertyChanged;
+        projectList.ContainerPrepared += OnProjectListContainerPrepared;
+    }
+
+    // A project that moves, as to the top when it opens, is taken out of the list and put back, so its row cannot move
+    // there: it fades in where it lands while the rows it passed move from under it.
+    private void OnItemsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        _movedItem = e.Action == NotifyCollectionChangedAction.Move && pane.IsEffectivelyVisible
+            ? e.NewItems?[0] as RecentProjectItem
+            : null;
+        // Its row shows in the next layout, unless it lands out of view; scrolling to it later shows it at once.
+        projectList.LayoutUpdated -= OnProjectListLayoutUpdated;
+        if (_movedItem is not null)
+            projectList.LayoutUpdated += OnProjectListLayoutUpdated;
+    }
+
+    private void OnProjectListLayoutUpdated(object? sender, EventArgs e)
+    {
+        projectList.LayoutUpdated -= OnProjectListLayoutUpdated;
+        _movedItem = null;
+    }
+
+    private void OnProjectListContainerPrepared(object? sender, ContainerPreparedEventArgs e)
+    {
+        if (_movedItem is not null && ReferenceEquals(e.Container.DataContext, _movedItem))
+        {
+            _movedItem = null;
+            UiMotion.FadeIn(e.Container, UiMotion.Normal);
+        }
+    }
+
+    // The list keeps changing while the pane is hidden, as when a project opened from the start screen moves to the top.
+    // Its rows go straight to where they are when the pane shows again, instead of moving there from where they were.
+    private void OnPanePropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == IsVisibleProperty && e.GetNewValue<bool>())
+        {
+            foreach (Control row in projectList.GetRealizedContainers())
+                ImplicitMotion.SkipNextMove(row);
+        }
     }
 
     // Tests stand in for the file manager here.
@@ -35,13 +80,17 @@ public partial class ProjectListView : UserControl
     {
         base.OnDataContextChanged(e);
         if (_viewModel is not null)
+        {
             _viewModel.HostedRepositorySelected -= OnHostedRepositorySelected;
+            ((INotifyCollectionChanged)_viewModel.Items).CollectionChanged -= OnItemsChanged;
+        }
         _expandedSubscription?.Dispose();
         _expandedSubscription = null;
         _viewModel = DataContext as ProjectListViewModel;
         if (_viewModel is not null)
         {
             _viewModel.HostedRepositorySelected += OnHostedRepositorySelected;
+            ((INotifyCollectionChanged)_viewModel.Items).CollectionChanged += OnItemsChanged;
             // The state the pane comes with, read from the settings, shows at once; only a change afterwards moves.
             bool initial = true;
             _expandedSubscription = _viewModel.ShowsPane.Subscribe(expanded =>
