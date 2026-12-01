@@ -76,25 +76,29 @@ public sealed class CutDetectionViewModel : IDisposable
             if (_disposed || _stale || token.IsCancellationRequested) return;
             // Progress posts to the UI context and is ignored once a scene edit has made this
             // analysis stale, so a late update cannot replace the stale message.
+            int completed = 0;
             var progress = new Progress<int>(value =>
             {
-                if (_disposed || _stale || token.IsCancellationRequested) return;
+                if (_disposed || _stale || token.IsCancellationRequested || System.Threading.Volatile.Read(ref completed) != 0) return;
                 Progress.Value = value;
                 Status.Value = $"{Strings.CutDetection_Analyzing} {value}%";
             });
             CutDetectionResult result = await _service.AnalyzeAsync(_scene, _element, token, progress);
+            System.Threading.Volatile.Write(ref completed, 1);
             if (_disposed || _stale || token.IsCancellationRequested) return;
             SetResult(result);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception ex)
         {
+            System.Threading.Volatile.Write(ref completed, 1);
             if (_disposed) return;
             CanApply.Value = false;
             Status.Value = string.Format(Strings.CutDetection_Failed, ex.Message);
         }
         finally
         {
+            System.Threading.Volatile.Write(ref completed, 1);
             if (!_disposed) IsBusy.Value = false;
         }
     }
