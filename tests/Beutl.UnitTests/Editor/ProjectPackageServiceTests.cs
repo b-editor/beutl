@@ -906,6 +906,20 @@ public class ProjectPackageServiceTests
         });
     }
 
+    [Test]
+    public async Task CreateFromTemplateAsync_GivesEachProjectAnIdOfItsOwn()
+    {
+        string package = await ExportTemplateAsync();
+        Guid template = CoreSerializer.RestoreFromUri<Project>(new Uri(Path.Combine(_projectDir, "test_with_items.bep"))).Id.Value;
+
+        string first = await ProjectPackageService.Current.CreateFromTemplateAsync(package, _importDir, "First");
+        string second = await ProjectPackageService.Current.CreateFromTemplateAsync(package, _importDir, "Second");
+
+        Guid[] ids = [.. new[] { first, second }.Select(file => CoreSerializer.RestoreFromUri<Project>(new Uri(file)).Id.Value)];
+        Assert.That(ids, Is.Unique);
+        Assert.That(ids, Has.None.EqualTo(template).And.None.EqualTo(Guid.Empty));
+    }
+
     [TestCase("..")]
     [TestCase("../Escaped")]
     [TestCase("Nested/Copy")]

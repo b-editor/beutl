@@ -12,7 +12,7 @@ public sealed partial class AgentThreadStore
         if (term.Length == 0)
             return [];
         var threads = await ListAsync(projectPath, cancellationToken).ConfigureAwait(false);
-        string directory = ProjectDirectory(projectPath);
+        string directory = await OpenProjectDirectoryAsync(projectPath).ConfigureAwait(false);
         var matches = new List<AgentThreadSearchHit>();
         foreach (var thread in threads)
         {

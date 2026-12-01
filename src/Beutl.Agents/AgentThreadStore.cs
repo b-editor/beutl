@@ -249,7 +249,7 @@ public sealed partial class AgentThreadStore(string? beutlHome = null)
         if (!UpdatesIndex(entry))
         {
             // Streamed deltas make up most of a transcript, so while the thread's file exists they skip reading the index.
-            string directory = ProjectDirectory(projectPath);
+            string directory = await OpenProjectDirectoryAsync(projectPath).ConfigureAwait(false);
             await using var projectLock = await LockAsync(directory, cancellationToken).ConfigureAwait(false);
             if (File.Exists(TimelinePath(directory, entry.ThreadId)))
             {
@@ -298,7 +298,7 @@ public sealed partial class AgentThreadStore(string? beutlHome = null)
     public async Task<IReadOnlyList<AgentTimelineEvent>> ReadTimelineAsync(
         string projectPath, Guid id, CancellationToken cancellationToken = default)
     {
-        string directory = ProjectDirectory(projectPath);
+        string directory = await OpenProjectDirectoryAsync(projectPath).ConfigureAwait(false);
         await using var projectLock = await LockAsync(directory, cancellationToken).ConfigureAwait(false);
         return await ReadTimelineFileAsync(TimelinePath(directory, id), cancellationToken).ConfigureAwait(false);
     }
@@ -306,7 +306,7 @@ public sealed partial class AgentThreadStore(string? beutlHome = null)
     private async Task<T> WithIndexLockAsync<T>(
         string projectPath, Func<string, List<AgentThreadMetadata>, Task<T>> action, CancellationToken cancellationToken)
     {
-        string directory = ProjectDirectory(projectPath);
+        string directory = await OpenProjectDirectoryAsync(projectPath).ConfigureAwait(false);
         await using var projectLock = await LockAsync(directory, cancellationToken).ConfigureAwait(false);
         var threads = await ReadIndexAsync(directory, cancellationToken).ConfigureAwait(false);
         return await action(directory, threads).ConfigureAwait(false);
