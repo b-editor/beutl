@@ -567,6 +567,10 @@ internal sealed class AgentTabTestWorkspace : IAgentWorkspaceHost, IAsyncDisposa
         return Runtime.SteerTurnAsync(request, cancellationToken);
     }
 
+    public Task<AgentThreadMetadata> CompactContextAsync(
+        string projectPath, Guid threadId, AgentProviderDescriptor provider, AgentTurnCallbacks callbacks, CancellationToken cancellationToken)
+        => Runtime.CompactContextAsync(projectPath, threadId, provider, [], callbacks, cancellationToken);
+
     public Task<AgentAttachedFile> CaptureFrameAsync(IEditorContext editor, CancellationToken cancellationToken) =>
         Task.FromResult(new AgentAttachedFile(Path.Combine(Root, "frame.png"), "image/png"));
 
@@ -603,7 +607,6 @@ internal sealed class AgentTabTestWorkspace : IAgentWorkspaceHost, IAsyncDisposa
 internal sealed class AgentTabTestBridge : IAgentRuntimeBridge
 {
     public event Action<AgentTimelineEvent>? TimelineEventReceived;
-    public event Action<Exception>? Disconnected { add { } remove { } }
     public Func<AgentPermissionRequest, CancellationToken, Task<AgentPermissionDecision>>? PermissionHandler { get; set; }
     public Func<AgentUserQuestionRequest, CancellationToken, Task<IReadOnlyDictionary<string, string[]>>>? QuestionHandler { get; set; }
     public Func<AgentTurnRequest, CancellationToken, Task>? Script { get; set; }
@@ -655,7 +658,6 @@ internal sealed class AgentTabTestBridge : IAgentRuntimeBridge
         }
     }
 
-    public Task<AgentWorkerHealth> PingAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
     public Task<IReadOnlyList<AgentModelDescriptor>> ListModelsAsync(AgentModelListRequest request, CancellationToken cancellationToken = default)
         => Task.FromResult(ModelCatalog?.Invoke(request) ?? []);
     public Task<IReadOnlyList<AgentComposerSuggestion>> ListComposerSuggestionsAsync(

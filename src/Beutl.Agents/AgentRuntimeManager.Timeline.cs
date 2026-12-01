@@ -90,11 +90,11 @@ public sealed partial class AgentRuntimeManager
 
     private void PublishTimeline(AgentTimelineEvent entry, ActiveTurn? turn)
     {
+        if (turn is null || (entry.TurnId is not null && turn.Id != entry.TurnId))
+            return;
         try
         {
-            if (turn is not null && (entry.TurnId is null || turn.Id == entry.TurnId))
-                turn.Callbacks?.Timeline(entry);
-            TimelineEventReceived?.Invoke(entry);
+            turn.Callbacks.Timeline(entry);
         }
         catch (Exception ex)
         {
