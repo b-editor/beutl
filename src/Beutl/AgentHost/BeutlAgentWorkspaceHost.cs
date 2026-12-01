@@ -177,6 +177,10 @@ internal sealed partial class BeutlAgentWorkspaceHost(
     public Task<AgentAttachedFile> SavePastedTextAsync(string text, CancellationToken cancellationToken)
         => _attachmentStore.SavePastedTextAsync(text, cancellationToken);
 
+    public void MarkAttachmentsSent(IEnumerable<string> paths) => _attachmentStore.MarkSent(paths);
+
+    public void DeleteUnsentAttachment(string path) => _attachmentStore.DeleteUnsent(path);
+
     public async Task<AgentAttachedFile> CaptureFrameAsync(IEditorContext editor, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

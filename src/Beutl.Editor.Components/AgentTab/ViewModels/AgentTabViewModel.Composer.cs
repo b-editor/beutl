@@ -157,6 +157,7 @@ internal sealed partial class AgentTabViewModel
         {
             item.Dispose();
             MarkAttachmentsChanged();
+            _host.DeleteUnsentAttachment(item.Path);
         }
     }
 
@@ -245,6 +246,7 @@ internal sealed partial class AgentTabViewModel
         if (_disposed || _controller is not { CanSubmit: true } controller || SelectedProvider is not { IsAvailable: true } currentProvider)
             return;
         message.SetProvider(currentProvider.Descriptor);
+        _host.MarkAttachmentsSent(snapshots.Select(snapshot => snapshot.Path));
         Prompt = null;
         RestoreAcceptedMentions(null);
         ResetPromptHistory();
