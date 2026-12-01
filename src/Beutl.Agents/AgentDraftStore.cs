@@ -1,4 +1,5 @@
 ﻿using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Beutl.Agents;
 
@@ -10,7 +11,12 @@ public sealed record AgentDraft(
     public IReadOnlyList<AgentAttachedFile> Attachments { get; init; } = Attachments ?? [];
 }
 
-public sealed record AgentDraftEntry(AgentDraft? Draft, string[] History);
+public sealed record AgentDraftEntry(AgentDraft? Draft, string[] History, int Version = AgentThreadStore.FormatVersion)
+{
+    // Members a newer build wrote, kept so that saving the entry here does not drop them.
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? ExtensionData { get; init; }
+}
 
 public sealed class AgentDraftStore(string? beutlHome = null)
 {
@@ -56,7 +62,8 @@ public sealed class AgentDraftStore(string? beutlHome = null)
         var entry = update(previous);
         if (entry == previous)
             return;
-        if (entry.Draft is null && entry.History.Length == 0)
+        // Clearing a draft keeps the members a newer build wrote; DeleteAsync starts from an empty entry and drops them.
+        if (entry.Draft is null && entry.History.Length == 0 && entry.ExtensionData is not { Count: > 0 })
         {
             if (!entries.Remove(key))
                 return;
@@ -74,7 +81,7 @@ public sealed class AgentDraftStore(string? beutlHome = null)
         if (!File.Exists(path))
             return [];
         await using var stream = File.OpenRead(path);
-        return await JsonSerializer.DeserializeAsync<Dictionary<string, AgentDraftEntry>>(stream, AgentJson.Options, cancellationToken)
+        return await JsonSerializer.DeserializeAsync<Dictionary<string, AgentDraftEntry>>(stream, AgentJson.StoredOptions, cancellationToken)
             .ConfigureAwait(false) ?? throw new JsonException("Expected agent drafts.");
     }
 }

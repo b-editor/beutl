@@ -1712,6 +1712,12 @@
   <data name="DrawableObject3D" xml:space="preserve">
     <value>Dibujable 2D</value>
   </data>
+  <data name="Extrusion3D" xml:space="preserve">
+    <value>Extrusión</value>
+  </data>
+  <data name="Extrusion3D_SideMaterial" xml:space="preserve">
+    <value>Material lateral</value>
+  </data>
   <data name="Amount" xml:space="preserve">
     <value>Cantidad</value>
   </data>
@@ -2527,6 +2533,9 @@
   </data>
   <data name="DrawableObject3D_LibraryDescription" xml:space="preserve">
     <value>Coloca contenido 2D en una tarjeta plana dentro de una escena 3D (capa 3D, plano de imagen, 2.5D / 3D layer, image plane, 2.5D).</value>
+  </data>
+  <data name="Extrusion3D_LibraryDescription" xml:space="preserve">
+    <value>Extruye el contorno de las formas y el texto 2D anteriores para crear un sólido con profundidad (texto 3D, extrusión, logotipo / 3D text, extrude, logo).</value>
   </data>
   <data name="DirectionalLight3D_LibraryDescription" xml:space="preserve">
     <value>Ilumina una escena 3D con rayos paralelos como los del sol (luz solar, luz paralela / sun light, parallel light).</value>

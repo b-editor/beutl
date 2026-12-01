@@ -103,6 +103,9 @@ internal static class LibraryRegistrar
             .AddMultiple(GraphicsStrings.DrawableObject3D, GraphicsStrings.DrawableObject3D_LibraryDescription, m => m
                 .BindEngineObject<DrawableObject3D>()
             )
+            .AddMultiple(GraphicsStrings.Extrusion3D, GraphicsStrings.Extrusion3D_LibraryDescription, m => m
+                .BindEngineObject<Extrusion3D>()
+            )
             // Lights
             .AddMultiple(GraphicsStrings.DirectionalLight3D,
                 GraphicsStrings.DirectionalLight3D_LibraryDescription, m => m

@@ -5,9 +5,12 @@ using Beutl.Extensibility;
 using Beutl.Graphics;
 using Beutl.Graphics.Transformation;
 using Beutl.Media;
+using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
+using Beutl.Services;
 using Beutl.UnitTests.TestInfrastructure;
+using Moq;
 
 namespace Beutl.UnitTests.Editor.Services;
 
@@ -20,6 +23,7 @@ public class ElementClipboardServiceTests
     private InMemoryClipboardGateway _clipboard = null!;
     private ElementDuplicateService _duplicateService = null!;
     private ElementClipboardService _service = null!;
+    private ObjectTemplateService? _templates;
 
     [SetUp]
     public void Setup()
@@ -34,17 +38,26 @@ public class ElementClipboardServiceTests
 
     private ElementClipboardService CreateService(IElementAdder? elementAdder = null)
     {
+        SceneFileImporter? fileImporter = null;
+        if (elementAdder is not null)
+        {
+            _templates = new ObjectTemplateService(TestFonts.RenderServices, Path.Combine(_harness.BasePath, "templates"));
+            fileImporter = new SceneFileImporter(elementAdder, new DecoderRegistry(new()), _templates,
+                new NotificationService(), static () => false, Mock.Of<IEditorContext>());
+        }
+
         return new ElementClipboardService(
             _history, new Beutl.Configuration.EditorConfig(),
             _clipboard,
             _duplicateService,
             imageAccentColorFactory: () => Colors.Magenta,
-            elementAdder);
+            fileImporter, chooseCaptionTemplate: null);
     }
 
     [TearDown]
     public void TearDown()
     {
+        _templates?.Dispose();
         _harness.Dispose();
     }
 
@@ -187,7 +200,8 @@ public class ElementClipboardServiceTests
         await _service.CopyAsync([e1, e2]);
         using var other = new SceneHistoryHarness("beutl_clip_other", start: MediaTime.Zero, duration: MediaTime.FromSeconds(60));
         var service = new ElementClipboardService(
-            other.History, new Beutl.Configuration.EditorConfig(), _clipboard, new ElementDuplicateService(other.History, new Beutl.Configuration.EditorConfig()), imageAccentColorFactory: () => Colors.Magenta);
+            other.History, new Beutl.Configuration.EditorConfig(), _clipboard, new ElementDuplicateService(other.History, new Beutl.Configuration.EditorConfig()), imageAccentColorFactory: () => Colors.Magenta,
+            fileImporter: null, chooseCaptionTemplate: null);
 
         await service.PasteAsync(other.Scene, MediaTime.FromSeconds(20), 0);
 

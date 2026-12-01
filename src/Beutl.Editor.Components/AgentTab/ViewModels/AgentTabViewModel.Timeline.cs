@@ -435,7 +435,7 @@ internal sealed partial class AgentTabViewModel
 
     private AgentTimelineItemViewModel BindTimelineItem(AgentTimelineItemViewModel item) => item switch
     {
-        AgentHistoryRecordItem history => new AgentHistoryItem(history.Entry, RevertTurnAsync),
+        AgentHistoryRecordItem history => new AgentHistoryItem(history.Entry, _sceneName, RevertTurnAsync),
         AgentModelChangeItem change => BindModelChange(change.Entry),
         AgentProviderChangeItem change => new AgentTimelineDividerItem(change.TurnId,
             string.Format(CultureInfo.CurrentCulture, AgentStrings.ProviderChangeNotice,
@@ -580,6 +580,8 @@ internal sealed partial class AgentTabViewModel
         nameof(CanEditQueuedMessage),
         nameof(PromoteQueuedMessageLabel));
 
+    private void OnTurnHistoryChanged(object? sender, EventArgs args) => Post(UpdateRevertButtons);
+
     private void UpdateRevertButtons()
     {
         foreach (var item in _timeline.OfType<AgentHistoryItem>())
@@ -591,9 +593,12 @@ internal sealed partial class AgentTabViewModel
         if (IsRunning || item.TurnId is not Guid id)
             return;
 
-        item.Result = (await _host.RevertTurnAsync(_editor, id, ct)) switch
+        var revert = await _host.RevertTurnAsync(_editor, id, ct);
+        item.Result = revert.Result switch
         {
             AgentTurnRevertResult.Reverted => AgentStrings.TurnReverted,
+            AgentTurnRevertResult.PartlyReverted => string.Format(CultureInfo.CurrentCulture, AgentStrings.TurnPartlyReverted,
+                string.Join(AgentStrings.SceneListSeparator, revert.UnrevertedScenes)),
             AgentTurnRevertResult.HistoryChanged => AgentStrings.HistoryChanged,
             _ => AgentStrings.RevertUnavailable
         };

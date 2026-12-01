@@ -1712,6 +1712,12 @@
   <data name="DrawableObject3D" xml:space="preserve">
     <value>2D 드로어블</value>
   </data>
+  <data name="Extrusion3D" xml:space="preserve">
+    <value>돌출</value>
+  </data>
+  <data name="Extrusion3D_SideMaterial" xml:space="preserve">
+    <value>측면 재질</value>
+  </data>
   <data name="Amount" xml:space="preserve">
     <value>양</value>
   </data>
@@ -2527,6 +2533,9 @@
   </data>
   <data name="DrawableObject3D_LibraryDescription" xml:space="preserve">
     <value>2D 콘텐츠를 평면 카드로 3D 장면에 배치합니다 (3D 레이어, 이미지 평면, 2.5D / 3D layer, image plane, 2.5D).</value>
+  </data>
+  <data name="Extrusion3D_LibraryDescription" xml:space="preserve">
+    <value>앞에 있는 2D 도형과 텍스트의 윤곽을 돌출시켜 깊이가 있는 입체로 만듭니다 (3D 텍스트, 돌출, 로고 / 3D text, extrude, logo).</value>
   </data>
   <data name="DirectionalLight3D_LibraryDescription" xml:space="preserve">
     <value>햇빛처럼 평행한 빛으로 3D 장면을 비춥니다 (태양광, 평행광 / sun light, parallel light).</value>

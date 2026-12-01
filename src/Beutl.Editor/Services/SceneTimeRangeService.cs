@@ -4,7 +4,7 @@ using Beutl.ProjectSystem;
 
 namespace Beutl.Editor.Services;
 
-public sealed class SceneTimeRangeService : ISceneTimeRangeService
+internal sealed class SceneTimeRangeService : ISceneTimeRangeService
 {
     private readonly HistoryManager _historyManager;
 

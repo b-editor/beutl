@@ -6,6 +6,7 @@ using Beutl.Agents;
 using Beutl.AgentToolkit.Installation;
 using Beutl.AgentToolkit.Live;
 using Beutl.Configuration;
+using Beutl.Editor;
 using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.Components.AgentTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
@@ -46,6 +47,12 @@ internal sealed partial class BeutlAgentWorkspaceHost(
     {
         add => config.RuntimeSettingsChanged += value;
         remove => config.RuntimeSettingsChanged -= value;
+    }
+
+    public event EventHandler? TurnHistoryChanged
+    {
+        add => endpoint.TurnHistory.HistoryChanged += value;
+        remove => endpoint.TurnHistory.HistoryChanged -= value;
     }
 
     public IReadOnlyList<AgentProviderDescriptor> GetProviders()
@@ -120,10 +127,12 @@ internal sealed partial class BeutlAgentWorkspaceHost(
         }
         finally
         {
-            int count = await Dispatcher.UIThread.InvokeAsync(() => endpoint.TurnHistory.Finish(turn));
+            var edited = await Dispatcher.UIThread.InvokeAsync(() => endpoint.TurnHistory.Finish(turn));
+            int count = edited.Sum(edit => edit.Count);
             if (count > 0)
             {
-                var entry = new AgentTurnHistoryRecorded(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, count, turn.Changes.ToArray());
+                var entry = new AgentTurnHistoryRecorded(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, count,
+                    turn.Changes.ToArray(), [.. edited.Select(edit => new AgentTurnSceneEdits(edit.Scene, edit.Count))]);
                 try
                 {
                     await runtime.RecordTurnHistoryAsync(projectPath, entry);
@@ -192,17 +201,41 @@ internal sealed partial class BeutlAgentWorkspaceHost(
 
     public bool CanRevertTurn(IEditorContext editor, Guid turnId)
         => editor is EditViewModel { IsDisposingOrDisposed: false } edit && edit.IsEnabled.Value
-            && endpoint.TurnHistory.CanRevert(edit.HistoryManager, turnId);
+            && endpoint.TurnHistory.HistoriesToRevert(turnId).Any(target => target.History is { } history && CanRevert(history, turnId));
 
-    public async Task<AgentTurnRevertResult> RevertTurnAsync(IEditorContext editor, Guid turnId, CancellationToken cancellationToken)
+    private bool CanRevert(HistoryManager history, Guid turnId)
+        => endpoint.FindEditor(history) is { IsDisposingOrDisposed: false } owner && owner.IsEnabled.Value
+            && endpoint.TurnHistory.CanRevert(history, turnId);
+
+    // Reverts the turn in every scene whose history still allows it; the scenes it cannot reach keep the turn's edits.
+    public async Task<AgentTurnRevert> RevertTurnAsync(IEditorContext editor, Guid turnId, CancellationToken cancellationToken)
     {
         if (editor is not EditViewModel { IsDisposingOrDisposed: false } edit || !edit.IsEnabled.Value)
-            return AgentTurnRevertResult.Unavailable;
+            return new(AgentTurnRevertResult.Unavailable, []);
 
-        return await edit.ExecuteGuardedHistoryMutationAsync(
-            () => CanRevertTurn(edit, turnId),
-            () => edit.IsEnabled.Value ? endpoint.TurnHistory.Revert(edit.HistoryManager, turnId) : AgentTurnRevertResult.Unavailable,
-            cancellationToken);
+        var results = new List<(string Scene, AgentTurnRevertResult Result)>();
+        foreach (var (history, scene) in endpoint.TurnHistory.HistoriesToRevert(turnId))
+        {
+            var result = AgentTurnRevertResult.Unavailable;
+            if (history is not null && endpoint.FindEditor(history) is { IsDisposingOrDisposed: false } owner && owner.IsEnabled.Value)
+            {
+                result = await owner.ExecuteGuardedHistoryMutationAsync(
+                    () => CanRevert(history, turnId),
+                    () => owner.IsEnabled.Value ? endpoint.TurnHistory.Revert(history, turnId) : AgentTurnRevertResult.Unavailable,
+                    cancellationToken);
+            }
+            results.Add((scene, result));
+        }
+
+        string[] unreverted = [.. results.Where(item => item.Result != AgentTurnRevertResult.Reverted).Select(item => item.Scene)];
+        if (results.Count == 0)
+            return new(AgentTurnRevertResult.Unavailable, []);
+        if (unreverted.Length == 0)
+            return new(AgentTurnRevertResult.Reverted, []);
+        if (unreverted.Length < results.Count)
+            return new(AgentTurnRevertResult.PartlyReverted, unreverted);
+        return new(results.Any(item => item.Result == AgentTurnRevertResult.HistoryChanged)
+            ? AgentTurnRevertResult.HistoryChanged : AgentTurnRevertResult.Unavailable, unreverted);
     }
 
     private async Task<IReadOnlyList<McpServerSpec>> GetMcpServersAsync(

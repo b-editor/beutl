@@ -47,6 +47,25 @@ public sealed class HueRangeCurveTests
         Assert.That(shaped.Points.Count(p => p.Point.X > 0.25f && p.Point.X < 0.35f), Is.EqualTo(1), "Only the center lies inside.");
     }
 
+    // An edge inside a curved piece is cut where CurveMap.Evaluate reads the curve. Next to an upright handle x moves
+    // slowly, so a search with another tolerance than Evaluate's put the edge 3e-5 off the curve there.
+    [Test]
+    public void An_edge_inside_a_curved_piece_lies_where_Evaluate_reads_the_curve()
+    {
+        var curve = new CurveMap(
+        [
+            new CurveControlPoint(0, 0.2f),
+            new CurveControlPoint(new Point(0.2f, 0.2f), default, new Point(0, 0.6f)),
+            new CurveControlPoint(0.8f, 0.8f),
+            new CurveControlPoint(1, 0.8f),
+        ]);
+
+        CurveMap shaped = Shape(curve, 0.25f, 0.0996f, 0.5f);
+        CurveControlPoint edge = shaped.Points.Single(p => MathF.Abs(p.Point.X - 0.2002f) < 1e-5f);
+
+        Assert.That(edge.Point.Y, Is.EqualTo(curve.Evaluate(edge.Point.X)).Within(1e-6f));
+    }
+
     // On a level curve the range is a bump that falls off alike on both sides and stays within the values it joins.
     [Test]
     public void The_bump_falls_off_alike_on_both_sides()

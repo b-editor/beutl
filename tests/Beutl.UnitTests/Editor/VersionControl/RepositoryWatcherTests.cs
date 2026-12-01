@@ -34,10 +34,11 @@ public class RepositoryWatcherTests
         Assert.That(RepositoryWatcher.ShouldExcludePath(_tempDirectory, path), Is.True);
     }
 
-    [TestCase(false, RepositoryChangeKind.Worktree)]
-    [TestCase(true, RepositoryChangeKind.All)]
-    public async Task Debouncing_preserves_metadata_changes_in_a_worktree_burst(bool attributesChanged, RepositoryChangeKind expected)
+    [TestCase(false, nameof(RepositoryChangeKind.Worktree))]
+    [TestCase(true, nameof(RepositoryChangeKind.All))]
+    public async Task Debouncing_preserves_metadata_changes_in_a_worktree_burst(bool attributesChanged, string expectedKind)
     {
+        var expected = Enum.Parse<RepositoryChangeKind>(expectedKind);
         var time = new FakeTimeProvider();
         using var watcher = new RepositoryWatcher(new RepositoryInfo(_tempDirectory, _tempDirectory), time, false);
         var changed = new TaskCompletionSource<RepositoryChangeKind>(TaskCreationOptions.RunContinuationsAsynchronously);

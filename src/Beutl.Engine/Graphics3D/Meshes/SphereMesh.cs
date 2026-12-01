@@ -1,14 +1,11 @@
-﻿using System;
-using System.Collections.Generic;
-using System.ComponentModel.DataAnnotations;
-using System.Numerics;
+﻿using System.ComponentModel.DataAnnotations;
 using Beutl.Engine;
 using Beutl.Language;
 
 namespace Beutl.Graphics3D.Meshes;
 
 /// <summary>
-/// A procedural UV sphere mesh.
+/// A procedural UV sphere mesh with its poles on the Y axis and the middle of its texture toward the default camera.
 /// </summary>
 [Display(Name = nameof(GraphicsStrings.SphereMesh), ResourceType = typeof(GraphicsStrings))]
 public sealed partial class SphereMesh : Mesh
@@ -51,78 +48,30 @@ public sealed partial class SphereMesh : Mesh
     /// <summary>
     /// Generates UV sphere mesh data with the specified parameters.
     /// </summary>
+    /// <remarks>
+    /// The sphere is centered on the origin with its poles on the Y axis. The texture wraps around it once: U = 0.5
+    /// faces the default camera and grows to the right, the seam where U = 0 and U = 1 meet lies at the back, and V
+    /// runs from the top pole down to the bottom one. Each pole has one vertex per segment, so the triangles that
+    /// meet there keep their area.
+    /// </remarks>
     public static void GenerateSphere(float radius, int segments, int rings, out Vertex3D[] vertices, out uint[] indices)
     {
+        segments = Math.Max(segments, 3);
+        rings = Math.Max(rings, 2);
+        var rows = new ProfileRow[rings + 1];
+
+        // From the top pole down to the bottom one. alpha is the angle from the top pole.
+        for (int k = 0; k <= rings; k++)
+        {
+            double alpha = Math.PI * k / rings;
+            float sin = k == 0 || k == rings ? 0 : (float)Math.Sin(alpha);
+            float cos = 2 * k == rings ? 0 : (float)Math.Cos(alpha);
+            rows[k] = new ProfileRow(radius * sin, radius * cos, sin, cos, (float)k / rings);
+        }
+
         var vertexList = new List<Vertex3D>();
         var indexList = new List<uint>();
-
-        for (int ring = 0; ring <= rings; ring++)
-        {
-            float v = (float)ring / rings;
-            float phi = v * MathF.PI; // 0 to PI (top to bottom)
-
-            for (int seg = 0; seg <= segments; seg++)
-            {
-                float u = (float)seg / segments;
-                float theta = u * 2.0f * MathF.PI; // 0 to 2PI (around)
-
-                // Spherical to Cartesian coordinates
-                float sinPhi = MathF.Sin(phi);
-                float cosPhi = MathF.Cos(phi);
-                float sinTheta = MathF.Sin(theta);
-                float cosTheta = MathF.Cos(theta);
-
-                float x = sinPhi * cosTheta;
-                float y = cosPhi;
-                float z = sinPhi * sinTheta;
-
-                var position = new Vector3(x * radius, y * radius, z * radius);
-                var normal = new Vector3(x, y, z); // Normal is same as position direction for sphere
-                var texCoord = new Vector2(u, v);
-
-                // Tangent is in the direction of increasing theta (horizontal/U direction)
-                // dPosition/dTheta = (-sinPhi * sinTheta, 0, sinPhi * cosTheta)
-                // Normalized: (-sinTheta, 0, cosTheta)
-                Vector3 tangentDir;
-                if (MathF.Abs(sinPhi) > 0.0001f)
-                {
-                    tangentDir = Vector3.Normalize(new Vector3(-sinTheta, 0, cosTheta));
-                }
-                else
-                {
-                    // At poles, use arbitrary tangent perpendicular to normal
-                    tangentDir = new Vector3(1, 0, 0);
-                }
-                var tangent = new Vector4(tangentDir, 1.0f);
-
-                vertexList.Add(new Vertex3D(position, normal, texCoord, tangent));
-            }
-        }
-
-        int vertsPerRing = segments + 1;
-
-        for (int ring = 0; ring < rings; ring++)
-        {
-            for (int seg = 0; seg < segments; seg++)
-            {
-                uint current = (uint)(ring * vertsPerRing + seg);
-                uint next = current + 1;
-                uint below = (uint)((ring + 1) * vertsPerRing + seg);
-                uint belowNext = below + 1;
-
-                indexList.Add(current);
-                indexList.Add(below);
-                indexList.Add(next);
-
-                indexList.Add(next);
-                indexList.Add(below);
-                indexList.Add(belowNext);
-            }
-        }
-
-        vertices = vertexList.ToArray();
-        indices = indexList.ToArray();
-
-        CoordinateSystem3D.ConvertFromYUp(vertices);
+        RevolvedMeshBuilder.AddRevolvedSurface(vertexList, indexList, rows, segments);
+        RevolvedMeshBuilder.Finish(vertexList, indexList, out vertices, out indices);
     }
 }

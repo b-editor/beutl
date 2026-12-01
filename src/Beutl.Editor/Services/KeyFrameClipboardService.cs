@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Beutl.Editor.Services;
 
-public sealed class KeyFrameClipboardService : IKeyFrameClipboardService
+internal sealed class KeyFrameClipboardService : IKeyFrameClipboardService
 {
     private static readonly ILogger s_logger = Log.CreateLogger<KeyFrameClipboardService>();
 

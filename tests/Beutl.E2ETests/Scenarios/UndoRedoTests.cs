@@ -1,6 +1,7 @@
 ﻿using Beutl.Editor;
 using Beutl.Editor.Services;
 using Beutl.Media;
+using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
 using Beutl.UnitTests.TestInfrastructure;
 
@@ -118,7 +119,7 @@ public class UndoRedoTests
     public void JumpTo_moves_directly_across_several_entries()
     {
         var attributes = new ElementAttributeService(_history);
-        var resize = new ElementResizeService(_history, new Beutl.Configuration.EditorConfig());
+        var resize = new ElementResizeService(_history, new Beutl.Configuration.EditorConfig(), new DecoderRegistry(new()));
         Element element = _harness.AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2), 0);
         MediaTime originalLength = element.Length.Value;
 

@@ -63,8 +63,8 @@ public sealed class CornerPinEditingHandleTests
         preview.Window.MouseMove(new AvaPoint(5, 5));
         await preview.Render();
 
-        IReadOnlyList<EditingHandle> handles = effect.GetEditingHandles(MediaTime.Zero);
-        IReadOnlyList<EditingGuideLine> guides = effect.GetEditingGuides(MediaTime.Zero);
+        IReadOnlyList<EditingHandle> handles = effect.GetEditingHandles(new(MediaTime.Zero));
+        IReadOnlyList<EditingGuideLine> guides = effect.GetEditingGuides(new(MediaTime.Zero));
         Assert.That(handles, Has.Count.EqualTo(4));
         Assert.That(guides, Has.Count.EqualTo(4));
         using WriteableBitmap frame = preview.Window.CaptureRenderedFrame()!;
@@ -136,7 +136,7 @@ public sealed class CornerPinEditingHandleTests
         MediaTime start = MediaTime.FromSeconds(1);
         MediaTime time = insert ? start + MediaTime.FromFrames(23, new Rational(24)) : start;
         using Preview preview = await Open(effect, start: start, time: time);
-        Point from = effect.GetEditingHandles(time)[0].Position;
+        Point from = effect.GetEditingHandles(new(time))[0].Position;
         var to = new Point(112, 36);
         int undoCount = preview.Editor.HistoryManager.UndoCount;
         preview.Press(from);
@@ -171,21 +171,21 @@ public sealed class CornerPinEditingHandleTests
             Transform = { Value = new TranslateTransform(22, 15) },
         };
         using Preview preview = await Open(effect, rotate: true, before: prefix);
-        Point from = effect.GetEditingHandles(MediaTime.Zero)[0].Position;
+        Point from = effect.GetEditingHandles(new(MediaTime.Zero))[0].Position;
         AssertPoint(from, new Point(22, 15));
         Point first = from - new Point(40, 20);
         Point second = from - new Point(80, 36);
         preview.Press(from);
         preview.Move(first);
         await preview.Render();
-        AssertPoint(effect.GetEditingHandles(MediaTime.Zero)[0].Position, first);
+        AssertPoint(effect.GetEditingHandles(new(MediaTime.Zero))[0].Position, first);
         preview.Move(second);
         preview.Release(second);
         await preview.Render();
 
         Assert.That(effect.TopLeft.Value.Unit, Is.EqualTo(unit));
         AssertPoint(effect.TopLeft.Value.Point, unit == RelativeUnit.Absolute ? new Point(-80, -36) : new Point(-0.25f, -0.15f));
-        AssertPoint(effect.GetEditingHandles(MediaTime.Zero)[0].Position, second);
+        AssertPoint(effect.GetEditingHandles(new(MediaTime.Zero))[0].Position, second);
         Assert.That(preview.Hit(second), Is.EqualTo("top-left"));
     }
 
@@ -202,8 +202,8 @@ public sealed class CornerPinEditingHandleTests
         preview.Move(concave);
         preview.Release(concave);
         await preview.Render();
-        AssertPoint(effect.GetEditingHandles(MediaTime.Zero)[0].Position, concave);
-        Assert.That(effect.GetEditingGuides(MediaTime.Zero), Has.Count.EqualTo(4));
+        AssertPoint(effect.GetEditingHandles(new(MediaTime.Zero))[0].Position, concave);
+        Assert.That(effect.GetEditingGuides(new(MediaTime.Zero)), Has.Count.EqualTo(4));
         Assert.That(preview.Hit(concave), Is.EqualTo("top-left"));
         Assert.That((await preview.ShownAlpha(probe)).Single(), Is.Zero);
         HeadlessCapture.SaveIfRequested(preview.Window, nameof(CornerPinEditingHandleTests), "non-convex");
@@ -213,7 +213,7 @@ public sealed class CornerPinEditingHandleTests
         preview.Release(convex);
         await preview.Render();
         Assert.That((await preview.ShownAlpha(probe)).Single(), Is.GreaterThan(200));
-        AssertPoint(effect.GetEditingHandles(MediaTime.Zero)[0].Position, convex);
+        AssertPoint(effect.GetEditingHandles(new(MediaTime.Zero))[0].Position, convex);
         Assert.That(preview.Hit(convex), Is.EqualTo("top-left"));
     }
 
@@ -232,7 +232,7 @@ public sealed class CornerPinEditingHandleTests
         Assert.That(editing[0], Is.GreaterThan(200));
         Assert.That(editing[1], Is.Zero);
 
-        Point corner = effect.GetEditingHandles(MediaTime.Zero)[0].Position;
+        Point corner = effect.GetEditingHandles(new(MediaTime.Zero))[0].Position;
         byte[] aroundCorner = await preview.ShownAlpha(corner + new Point(10, 10), corner - new Point(8, 8));
         Assert.That(aroundCorner[0], Is.GreaterThan(200));
         Assert.That(aroundCorner[1], Is.Zero);
@@ -256,7 +256,7 @@ public sealed class CornerPinEditingHandleTests
         var prefix = new TransformEffect { Transform = { Value = new TranslateTransform(22, 15) } };
         using Preview preview = await Open(effect, before: prefix);
         var unrelated = new Beutl.Graphics.Rect(500, 500, 10, 10);
-        Point from = effect.GetEditingHandles(MediaTime.Zero, unrelated)[0].Position;
+        Point from = effect.GetEditingHandles(new(MediaTime.Zero) { FallbackBounds = unrelated })[0].Position;
         AssertPoint(from, warped ? new Point(62, 39) : new Point(22, 15));
 
         Point to = from - new Point(30, 12);
@@ -264,7 +264,7 @@ public sealed class CornerPinEditingHandleTests
         preview.Move(to);
         preview.Release(to);
         await preview.Render();
-        AssertPoint(effect.GetEditingHandles(MediaTime.Zero, unrelated)[0].Position, to);
+        AssertPoint(effect.GetEditingHandles(new(MediaTime.Zero) { FallbackBounds = unrelated })[0].Position, to);
         AssertPoint(effect.TopLeft.Value.Point, new Point((to.X - 22) / Width, (to.Y - 15) / Height));
     }
 

@@ -1708,6 +1708,12 @@
   <data name="DrawableObject3D" xml:space="preserve">
     <value>2D描画オブジェクト</value>
   </data>
+  <data name="Extrusion3D" xml:space="preserve">
+    <value>押し出し</value>
+  </data>
+  <data name="Extrusion3D_SideMaterial" xml:space="preserve">
+    <value>側面のマテリアル</value>
+  </data>
   <data name="Amount" xml:space="preserve">
     <value>量</value>
   </data>
@@ -2523,6 +2529,9 @@
   </data>
   <data name="DrawableObject3D_LibraryDescription" xml:space="preserve">
     <value>2Dの描画内容を平らなカードとして3Dシーンに配置します（3Dレイヤー、画像平面、2.5D / 3D layer, image plane, 2.5D）。</value>
+  </data>
+  <data name="Extrusion3D_LibraryDescription" xml:space="preserve">
+    <value>前にある2Dの図形やテキストの輪郭を押し出し、奥行きのある立体にします（3Dテキスト、押し出し、ロゴ / 3D text, extrude, logo）。</value>
   </data>
   <data name="DirectionalLight3D_LibraryDescription" xml:space="preserve">
     <value>太陽光のような平行な光で3Dシーンを照らします（太陽光、平行光源 / sun light, parallel light）。</value>

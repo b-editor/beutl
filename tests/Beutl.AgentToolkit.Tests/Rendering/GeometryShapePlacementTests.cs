@@ -3,6 +3,7 @@ using Beutl.AgentToolkit.Tests.Helpers;
 using Beutl.Graphics;
 using Beutl.Graphics.Shapes;
 using Beutl.Media;
+using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
 
 namespace Beutl.AgentToolkit.Tests.Rendering;
@@ -40,7 +41,7 @@ public sealed class GeometryShapePlacementTests
         element.AddObject(shape);
         scene.Children.Add(element);
 
-        var renderer = new StillRenderer();
+        var renderer = new StillRenderer(new DecoderRegistry(new()));
         RenderStillResponse response = await renderer.RenderAsync(
             scene,
             MediaTime.FromSeconds(1),

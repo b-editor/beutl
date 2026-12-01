@@ -143,7 +143,7 @@ public sealed partial class AgentThreadStore
         using var output = new StagedOutputFile(path);
         var options = CreatePrivateFileOptions(FileMode.CreateNew, FileAccess.Write, FileShare.None, FileOptions.Asynchronous);
         await using (var stream = new FileStream(output.TemporaryPath, options))
-            await JsonSerializer.SerializeAsync(stream, value, AgentJson.Options, cancellationToken).ConfigureAwait(false);
+            await JsonSerializer.SerializeAsync(stream, value, AgentJson.StoredOptions, cancellationToken).ConfigureAwait(false);
         output.Commit(cancellationToken);
     }
 
@@ -174,7 +174,7 @@ public sealed partial class AgentThreadStore
         if (!File.Exists(path))
             return [];
         await using var stream = File.OpenRead(path);
-        return await JsonSerializer.DeserializeAsync<List<AgentThreadMetadata>>(stream, AgentJson.Options, cancellationToken)
+        return await JsonSerializer.DeserializeAsync<List<AgentThreadMetadata>>(stream, AgentJson.StoredOptions, cancellationToken)
             .ConfigureAwait(false) ?? throw new JsonException("Expected an agent thread index.");
     }
 
@@ -194,7 +194,7 @@ public sealed partial class AgentThreadStore
             foreach (var entry in entries)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                await JsonSerializer.SerializeAsync<AgentTimelineEvent>(stream, entry, AgentJson.Options, cancellationToken)
+                await JsonSerializer.SerializeAsync<AgentTimelineEvent>(stream, entry, AgentJson.StoredOptions, cancellationToken)
                     .ConfigureAwait(false);
                 stream.WriteByte((byte)'\n');
             }
@@ -209,7 +209,7 @@ public sealed partial class AgentThreadStore
         var options = CreatePrivateFileOptions(FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Read, FileOptions.Asynchronous);
         await using var stream = new FileStream(path, options);
         RepairIncompleteLine(stream);
-        byte[] json = JsonSerializer.SerializeToUtf8Bytes(entry, AgentJson.Options);
+        byte[] json = JsonSerializer.SerializeToUtf8Bytes(entry, AgentJson.StoredOptions);
         cancellationToken.ThrowIfCancellationRequested();
         long start = stream.Position;
         try
@@ -234,7 +234,7 @@ public sealed partial class AgentThreadStore
             number++;
             try
             {
-                entries.Add(JsonSerializer.Deserialize<AgentTimelineEvent>(line, AgentJson.Options)
+                entries.Add(JsonSerializer.Deserialize<AgentTimelineEvent>(line, AgentJson.StoredOptions)
                     ?? throw new JsonException("Expected a timeline event."));
             }
             catch (Exception ex) when (ex is JsonException or NotSupportedException)

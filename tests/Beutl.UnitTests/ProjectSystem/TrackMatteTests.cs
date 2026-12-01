@@ -10,6 +10,7 @@ using Beutl.Graphics.Rendering.Requests;
 using Beutl.Graphics.Shapes;
 using Beutl.Graphics.Transitions;
 using Beutl.Media;
+using Beutl.Media.Decoding;
 using Beutl.Media.Pixel;
 using Beutl.Models;
 using Beutl.ProjectSystem;
@@ -461,7 +462,7 @@ public sealed class TrackMatteTests
             (Scene scene, Element source, Element target) = CreateScene(mode, Color.FromArgb(128, 255, 0, 0));
             var shape = (RectShape)target.Objects[0];
             using var preview = new SceneRenderer(scene, TestFonts.RenderServices, RenderIntent.Preview);
-            using SceneRenderer delivery = ExportRendererFactory.Create(scene, TestFonts.Manager, renderScale: 1);
+            using SceneRenderer delivery = ExportRendererFactory.Create(scene, TestFonts.Manager, new DecoderRegistry(new()), renderScale: 1);
             for (int frame = 0; frame < 2; frame++)
             {
                 ((RectShape)source.Objects[0]).Width.Value = frame == 0 ? Width / 2 : Width;
