@@ -64,8 +64,8 @@ public static class AgentUiEmbeddableTools
     public static bool IsTargetBound(string? toolId) => toolId is not null && s_targetBound.Contains(toolId);
 }
 
-// Bare type names of the easings Beutl ships in Beutl.Animation.Easings, the same names apply_edit's keyframe shorthand
-// takes. SplineEasing is not a preset: an easing card gives its control points instead.
+// Bare type names of the easings Beutl ships in Beutl.Animation.Easings, as apply_edit's keyframe shorthand takes them.
+// A card refuses an extension's easing, which Beutl.Agents cannot see; SplineEasing is given as control points instead.
 public static class AgentUiEasingPresets
 {
     private static readonly HashSet<string> s_names = new(StringComparer.Ordinal)
