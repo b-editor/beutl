@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Beutl.Agents;
+using Beutl.Controls;
 using Beutl.Editor.Components.AgentTab.ViewModels;
 
 namespace Beutl.Editor.Components.AgentTab.Views;
@@ -73,7 +74,11 @@ internal sealed partial class AgentComposerView
         SuggestionsCard.Width = ComposerCard.Bounds.Width;
         if (TopLevel.GetTopLevel(this) is { } top && ComposerCard.TranslatePoint(default, top) is { } anchor)
             SuggestionsList.MaxHeight = Math.Clamp(anchor.Y - 24, 70, 230);
+        // The list fades in as it moves into place when it opens; a refresh of an open list keeps it where it is.
+        bool opening = !SuggestionsPopup.IsOpen;
         SuggestionsPopup.IsOpen = true;
+        if (opening)
+            UiMotion.Reveal(SuggestionsCard, UiMotion.Normal);
     }
 
     private bool TryGetToken(out AgentComposerToken token)

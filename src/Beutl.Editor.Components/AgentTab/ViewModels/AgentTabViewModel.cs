@@ -508,6 +508,7 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
             nameof(CanChooseModel),
             nameof(CanManageContext),
             nameof(IsRunning),
+            nameof(IsTimelineLive),
             nameof(ShowEmptyState),
             nameof(PromptPlaceholder),
             nameof(CanStop));

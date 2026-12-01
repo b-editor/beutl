@@ -611,7 +611,12 @@ public sealed class AgentTabPhase4Tests
     private static T? Visible<T>(Control root, string name) where T : Control
         => root.GetVisualDescendants().OfType<T>().FirstOrDefault(control => control.Name == name && control.IsEffectivelyVisible);
 
-    private static void Click(Control control) => HeadlessTestHelpers.Click(control, move: true, ticks: 5);
+    // Waits for what moves to arrive first: a click lands where things are drawn.
+    private static void Click(Control control)
+    {
+        HeadlessTestHelpers.UntilDrawnInPlace(control);
+        HeadlessTestHelpers.Click(control, move: true, ticks: 5);
+    }
 
     private static void AssertDisclosureTransparent(ToggleButton toggle)
     {

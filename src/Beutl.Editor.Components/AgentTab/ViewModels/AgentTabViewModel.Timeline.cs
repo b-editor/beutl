@@ -32,6 +32,9 @@ internal sealed partial class AgentTabViewModel
     public bool IsCompacting => Transcript.IsCompacting;
     public bool ShowLiveStatus => IsRunning || IsCompacting;
     public bool ShowStandaloneLiveStatus => ShowLiveStatus && !_workSections.Values.Any(section => section.Header.IsRunning);
+    // Whether the agent is changing the timeline: it runs or compacts, or the turn it ran has not folded into its summary
+    // yet, which the run can end before.
+    public bool IsTimelineLive => ShowLiveStatus || _workSections.Values.Any(section => section.Header.IsRunning);
     public bool CanActOnMessages => CanManage && _controller?.CanConfigure == true;
     public AgentPermissionItem? ActivePermission => _controller?.ActivePermission;
     private int ActivePermissionIndex => _controller?.ActivePermissionIndex ?? 0;
@@ -495,7 +498,7 @@ internal sealed partial class AgentTabViewModel
             SyncItems(section.Entries, entries);
         display.RemoveAll(item => item is AgentTurnWorkItem { Header.IsRunning: false, Entries.Count: 0 });
         SyncItems(DisplayTimeline, display);
-        Notify(nameof(ShowStandaloneLiveStatus));
+        Notify(nameof(ShowStandaloneLiveStatus), nameof(IsTimelineLive));
     }
 
     private static void SyncItems(ObservableCollection<AgentTimelineItemViewModel> current, List<AgentTimelineItemViewModel> updated)
@@ -554,7 +557,7 @@ internal sealed partial class AgentTabViewModel
         {
             Notify(name);
             if (name == nameof(IsCompacting))
-                Notify(nameof(ShowLiveStatus), nameof(ShowStandaloneLiveStatus));
+                Notify(nameof(ShowLiveStatus), nameof(ShowStandaloneLiveStatus), nameof(IsTimelineLive));
         }
         else
         {
@@ -566,7 +569,8 @@ internal sealed partial class AgentTabViewModel
                 nameof(LiveStatusIcon),
                 nameof(IsCompacting),
                 nameof(ShowLiveStatus),
-                nameof(ShowStandaloneLiveStatus));
+                nameof(ShowStandaloneLiveStatus),
+                nameof(IsTimelineLive));
             NotifyContextMeter();
         }
     }
