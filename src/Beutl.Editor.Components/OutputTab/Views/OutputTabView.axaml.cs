@@ -68,13 +68,6 @@ public partial class OutputTabView : UserControl
         viewModel.StopExportingCheckedAfterCurrent();
     }
 
-    private void OnExportingStatusClick(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is not OutputTabViewModel viewModel) return;
-
-        viewModel.ShowExportingProfile();
-    }
-
     private void OnRemoveClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not OutputTabViewModel viewModel) return;
