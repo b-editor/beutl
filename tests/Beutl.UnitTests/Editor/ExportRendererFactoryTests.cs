@@ -1,5 +1,6 @@
 ﻿using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Rendering.Cache;
+using Beutl.Media.Decoding;
 using Beutl.Models;
 using Beutl.ProjectSystem;
 
@@ -12,7 +13,7 @@ public sealed class ExportRendererFactoryTests
     {
         var scene = new Scene(240, 120, "Export");
 
-        using SceneRenderer renderer = ExportRendererFactory.Create(scene, TestFonts.Manager, renderScale: 2f);
+        using SceneRenderer renderer = ExportRendererFactory.Create(scene, TestFonts.Manager, new DecoderRegistry(new()), renderScale: 2f);
 
         Assert.Multiple(() =>
         {

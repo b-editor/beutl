@@ -4,7 +4,7 @@ using Beutl.ProjectSystem;
 
 namespace Beutl.Editor.Services;
 
-public sealed class ElementGapService : IElementGapService
+internal sealed class ElementGapService : IElementGapService
 {
     private readonly HistoryManager _historyManager;
     private readonly EditorConfig _configuration;

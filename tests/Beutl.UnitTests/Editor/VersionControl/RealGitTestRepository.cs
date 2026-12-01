@@ -21,7 +21,7 @@ public abstract class RealGitTestRepository
 
     protected string GitPath { get; private set; } = "git";
 
-    protected RepositoryInfo Repository { get; private set; } = null!;
+    private protected RepositoryInfo Repository { get; private set; } = null!;
 
     private protected GitCliRunner Runner { get; private set; } = null!;
 

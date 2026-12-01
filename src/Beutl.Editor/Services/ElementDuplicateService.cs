@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Beutl.Editor.Services;
 
-public sealed class ElementDuplicateService : IElementDuplicateService
+internal sealed class ElementDuplicateService : IElementDuplicateService
 {
     private static readonly ILogger s_logger = Log.CreateLogger<ElementDuplicateService>();
 

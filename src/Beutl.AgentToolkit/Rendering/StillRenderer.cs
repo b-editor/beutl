@@ -13,7 +13,7 @@ using Beutl.ProjectSystem;
 
 namespace Beutl.AgentToolkit.Rendering;
 
-public sealed partial class StillRenderer(DecoderRegistry? decoders = null)
+public sealed partial class StillRenderer(DecoderRegistry decoders)
 {
     public async ValueTask<RenderStillResponse> RenderAsync(
         Scene scene,
@@ -112,7 +112,7 @@ public sealed partial class StillRenderer(DecoderRegistry? decoders = null)
         float normalizedScale = float.IsFinite(renderScale) && renderScale > 0f ? renderScale : 1f;
         return await RenderThread.Dispatcher.InvokeAsync(() =>
         {
-            using var renderer = ExportRendererFactory.Create(scene, fonts, normalizedScale, decoders);
+            using var renderer = ExportRendererFactory.Create(scene, fonts, decoders, normalizedScale);
 
             ThrowIfSourcesMissing(scene, time + scene.Start.Value);
             var frame = renderer.Compositor.EvaluateGraphics(time + scene.Start.Value);

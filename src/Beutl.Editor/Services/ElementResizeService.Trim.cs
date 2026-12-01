@@ -6,7 +6,7 @@ using Beutl.ProjectSystem;
 
 namespace Beutl.Editor.Services;
 
-public sealed partial class ElementResizeService
+internal sealed partial class ElementResizeService
 {
     public bool Roll(Scene scene, IReadOnlyList<ElementTrimPair> pairs, MediaTime delta)
     {

@@ -3,7 +3,7 @@ using Beutl.ProjectSystem;
 
 namespace Beutl.Editor.Services;
 
-public sealed class LayerMoveService : ILayerMoveService
+internal sealed class LayerMoveService : ILayerMoveService
 {
     private readonly HistoryManager _historyManager;
 

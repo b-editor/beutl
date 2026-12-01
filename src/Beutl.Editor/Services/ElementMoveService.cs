@@ -4,7 +4,7 @@ using Beutl.ProjectSystem;
 
 namespace Beutl.Editor.Services;
 
-public sealed class ElementMoveService : IElementMoveService
+internal sealed class ElementMoveService : IElementMoveService
 {
     private readonly HistoryManager _historyManager;
     private readonly EditorConfig _configuration;
