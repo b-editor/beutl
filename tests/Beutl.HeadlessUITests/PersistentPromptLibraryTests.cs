@@ -257,6 +257,30 @@ public sealed class PersistentPromptLibraryTests
         });
     }
 
+    // A template another PC made carries that PC's clock. Editing it on a PC whose clock is behind must not write an
+    // update time before the creation time: a load rejects such a file and sets the whole library aside as corrupt.
+    [Test]
+    public void Editing_a_template_made_under_a_later_clock_keeps_the_file_readable()
+    {
+        var now = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
+        var library = new PersistentPromptLibrary(_storagePath, timeProvider: new FakeTimeProvider(now));
+        DateTimeOffset later = now.AddMinutes(5);
+        var synced = new PromptTemplate(Guid.NewGuid(), "Synced", PromptTaskKind.Video, "a slow pan", later, later, false);
+        library.ReplacePersisted(current => new PromptLibraryPersistedEntries(current.History, [synced]));
+
+        PromptTemplate edited = library.SaveTemplate("Synced", PromptTaskKind.Video, "a faster pan");
+
+        var reloaded = new PersistentPromptLibrary(_storagePath);
+        Assert.Multiple(() =>
+        {
+            Assert.That(edited.Id, Is.EqualTo(synced.Id));
+            Assert.That(edited.UpdatedAtUtc, Is.GreaterThanOrEqualTo(edited.CreatedAtUtc));
+            Assert.That(
+                reloaded.Templates.Select(item => (item.Id, item.Prompt)),
+                Is.EqualTo(new[] { (synced.Id, "a faster pan") }));
+        });
+    }
+
     // A file a load rejects is set aside as corrupt, with everything in it, so a replacement that a load would reject
     // is refused before anything is written.
     [Test]
