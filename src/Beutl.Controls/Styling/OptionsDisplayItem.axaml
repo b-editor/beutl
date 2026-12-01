@@ -61,12 +61,18 @@
                                         HorizontalAlignment="Stretch"
                                         VerticalAlignment="Center">
 
-                                <ContentPresenter HorizontalAlignment="Stretch"
-                                                  Content="{TemplateBinding Header}"
-                                                  FontSize="14"
-                                                  FontWeight="Normal"
-                                                  TextTrimming="CharacterEllipsis"
-                                                  TextWrapping="Wrap" />
+                                <!--  The accessory follows the header on its first line; a header that fills the line wraps to leave it room.  -->
+                                <local:OptionsDisplayItemHeaderPanel Name="HeaderHost">
+                                    <ContentPresenter Content="{TemplateBinding Header}"
+                                                      FontSize="14"
+                                                      FontWeight="Normal"
+                                                      TextTrimming="CharacterEllipsis"
+                                                      TextWrapping="Wrap" />
+
+                                    <ContentPresenter Name="HeaderAccessoryHost"
+                                                      Content="{TemplateBinding HeaderAccessory}"
+                                                      IsVisible="{TemplateBinding HeaderAccessory, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                </local:OptionsDisplayItemHeaderPanel>
 
                                 <ContentPresenter HorizontalAlignment="Stretch"
                                                   Content="{TemplateBinding Description}"

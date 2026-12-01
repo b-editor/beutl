@@ -52,9 +52,13 @@ public sealed class SettingsDialogViewModel : IDisposable
         _information = new(() => new InformationPageViewModel(configuration.UpdateConfig));
         _keyMap = new(() => new KeyMapSettingsPageViewModel(clients.GetResource<ContextCommandManager>(), extensionProvider));
         _aiAgent = new(() => new AiAgentSettingsPageViewModel(configuration.AiAgentConfig, refreshAgentProviders));
+        SettingsSync = new SettingsSyncScopeViewModel(services.GetService<SettingsSyncService>(), configuration);
     }
 
     public TerminalSettingsPageViewModel Terminal { get; }
+
+    // Where the dialog's edits go while settings sync is on, and what its rows show of the other environments.
+    internal SettingsSyncScopeViewModel SettingsSync { get; }
 
     public AccountSettingsPageViewModel Account => _account.Value;
 
@@ -132,5 +136,8 @@ public sealed class SettingsDialogViewModel : IDisposable
 
         if (_information.IsValueCreated)
             _information.Value.Dispose();
+
+        // Last, so that an edit a page still writes while it closes is recorded under the dialog's scope.
+        SettingsSync.Dispose();
     }
 }

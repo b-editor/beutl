@@ -1,5 +1,6 @@
 ﻿using Avalonia;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Beutl.Controls.Navigation;
 using Beutl.Logging;
 using Beutl.Pages.SettingsPages;
@@ -19,6 +20,8 @@ public sealed partial class SettingsDialog : FAAppWindow
     private readonly PageResolver _pageResolver;
     private readonly ILogger _logger = Log.CreateLogger<SettingsDialog>();
     private object? _pendingNavigation;
+    private SettingsSyncScopeViewModel? _settingsSync;
+    private bool _isOpened;
 
     // The open dialog. The macOS application menu stays reachable behind it, so its entries must not open another.
     internal static SettingsDialog? Current { get; private set; }
@@ -30,6 +33,10 @@ public sealed partial class SettingsDialog : FAAppWindow
         {
             TitleBar.ExtendsContentIntoTitleBar = true;
             TitleBar.Height = 40;
+            // The caption buttons are drawn over the content's top right corner and reach into the right end of the
+            // pages' title row. The scope selector sits at the row's bottom there, clear of them, and still ends where
+            // the rows end.
+            SettingsSyncScopeSelector.SetSitsBelowCaptionButtons(this, true);
         }
         else if (OperatingSystem.IsMacOS())
         {
@@ -50,6 +57,7 @@ public sealed partial class SettingsDialog : FAAppWindow
 
         nav.SelectedItem = selected;
         frame.Loaded += OnFrameLoaded;
+        Activated += OnActivated;
         Closed += OnClosed;
     }
 
@@ -72,12 +80,22 @@ public sealed partial class SettingsDialog : FAAppWindow
     {
         base.OnOpened(e);
         Current = this;
+        _isOpened = true;
+        _settingsSync?.Open();
     }
+
+    // Another Settings dialog can be open, such as the one a browser tab opens. Edits made here follow this one's selector.
+    private void OnActivated(object? sender, EventArgs e) => _settingsSync?.Activate();
 
     private void OnClosed(object? sender, EventArgs e)
     {
         if (Current == this)
             Current = null;
+        _isOpened = false;
+        // The view model's owner disposes it once the dialog has closed, which puts the edit scope back after whatever the
+        // closing dialog still writes. This covers an owner that does not.
+        if (_settingsSync is { } settingsSync)
+            Dispatcher.UIThread.Post(settingsSync.Close, DispatcherPriority.Background);
         frame.Loaded -= OnFrameLoaded;
         _pendingNavigation = null;
         frame.SetNavigationState("|\n0\n0");
@@ -89,6 +107,16 @@ public sealed partial class SettingsDialog : FAAppWindow
         if (DataContext is SettingsDialogViewModel settingsPage)
         {
             settingsPage.NavigateRequested.Subscribe(OnNavigateRequested);
+        }
+
+        SettingsSyncScopeViewModel? settingsSync = (DataContext as SettingsDialogViewModel)?.SettingsSync;
+        if (!ReferenceEquals(_settingsSync, settingsSync))
+        {
+            _settingsSync?.Close();
+            _settingsSync = settingsSync;
+            SettingsSyncRow.SetSource(this, settingsSync);
+            if (_isOpened)
+                settingsSync?.Open();
         }
     }
 

@@ -4,6 +4,7 @@
              xmlns:ctrls="using:Beutl.Controls"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:lang="using:Beutl.Language"
+             xmlns:local="using:Beutl.Pages.SettingsPages"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:ui="using:FluentAvalonia.UI.Controls"
              xmlns:vm="using:Beutl.ViewModels.SettingsPages"
@@ -14,9 +15,13 @@
              mc:Ignorable="d">
     <Grid Margin="18" RowDefinitions="Auto,*">
 
-        <TextBlock Margin="10,8"
-                   Text="{x:Static lang:SettingsStrings.AiAgents}"
-                   Theme="{StaticResource SimpleLargeBreadcrumbBarTextBlock}" />
+        <!--  The title, and at its row's right end where an edit made on this page goes while settings sync is on.  -->
+        <Grid ColumnDefinitions="Auto,*">
+            <TextBlock Margin="10,8"
+                       Text="{x:Static lang:SettingsStrings.AiAgents}"
+                       Theme="{StaticResource SimpleLargeBreadcrumbBarTextBlock}" />
+            <local:SettingsSyncScopeSelector Grid.Column="1" Margin="0,0,10,0" />
+        </Grid>
 
         <ScrollViewer Grid.Row="1">
             <StackPanel Margin="10,16,10,0"
@@ -27,7 +32,7 @@
                            Theme="{StaticResource BodyStrongTextBlockStyle}" />
                 <Border Classes="options-group">
                     <ctrls:OptionsGroupPanel>
-                        <ctrls:OptionsDisplayItem Header="{x:Static lang:SettingsStrings.AiAgents_RuntimeDefaultProvider}">
+                        <ctrls:OptionsDisplayItem Header="{x:Static lang:SettingsStrings.AiAgents_RuntimeDefaultProvider}" local:SettingsSyncRow.Keys="AiAgent.DefaultRuntimeProviderId">
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <ComboBox x:Name="RuntimeDefaultProvider"
                                           MinWidth="200" MaxWidth="240"
@@ -42,7 +47,7 @@
                                 </ComboBox>
                             </ctrls:OptionsDisplayItem.ActionButton>
                         </ctrls:OptionsDisplayItem>
-                        <ctrls:OptionsDisplayItem Header="{x:Static lang:SettingsStrings.AiAgents_RuntimeDefaultPermission}">
+                        <ctrls:OptionsDisplayItem Header="{x:Static lang:SettingsStrings.AiAgents_RuntimeDefaultPermission}" local:SettingsSyncRow.Keys="AiAgent.DefaultPermissionMode">
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <ComboBox x:Name="RuntimeDefaultPermission"
                                           MinWidth="200" MaxWidth="240"
@@ -57,7 +62,7 @@
                                 </ComboBox>
                             </ctrls:OptionsDisplayItem.ActionButton>
                         </ctrls:OptionsDisplayItem>
-                        <ctrls:OptionsDisplayItem Header="{x:Static lang:SettingsStrings.AiAgents_RuntimeDefaultModel}">
+                        <ctrls:OptionsDisplayItem Header="{x:Static lang:SettingsStrings.AiAgents_RuntimeDefaultModel}" local:SettingsSyncRow.Keys="AiAgent.DefaultModel">
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <TextBox x:Name="RuntimeDefaultModel"
                                          MinWidth="200" MaxWidth="240"
@@ -66,7 +71,7 @@
                                          PlaceholderText="{x:Static lang:SettingsStrings.AiAgents_RuntimeProviderDefault}" />
                             </ctrls:OptionsDisplayItem.ActionButton>
                         </ctrls:OptionsDisplayItem>
-                        <ctrls:OptionsDisplayItem Header="{x:Static lang:SettingsStrings.AiAgents_RuntimeComposerSendKey}">
+                        <ctrls:OptionsDisplayItem Header="{x:Static lang:SettingsStrings.AiAgents_RuntimeComposerSendKey}" local:SettingsSyncRow.Keys="AiAgent.ComposerSendKey">
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <ComboBox x:Name="RuntimeComposerSendKey" MinWidth="200" MaxWidth="240"
                                           AutomationProperties.Name="{x:Static lang:SettingsStrings.AiAgents_RuntimeComposerSendKey}"
@@ -80,7 +85,7 @@
                                 </ComboBox>
                             </ctrls:OptionsDisplayItem.ActionButton>
                         </ctrls:OptionsDisplayItem>
-                        <ctrls:OptionsDisplayItem Header="{x:Static lang:AgentStrings.ActiveRunSendAction}">
+                        <ctrls:OptionsDisplayItem Header="{x:Static lang:AgentStrings.ActiveRunSendAction}" local:SettingsSyncRow.Keys="AiAgent.SteerOnSend">
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <ComboBox x:Name="RuntimeSendAction" MinWidth="200" MaxWidth="240"
                                           AutomationProperties.Name="{x:Static lang:AgentStrings.ActiveRunSendAction}"
@@ -103,7 +108,8 @@
                 <Border Classes="options-group">
                     <ctrls:OptionsGroupPanel>
                         <ctrls:OptionsDisplayItem Header="{x:Static lang:SettingsStrings.AiAgents_EnableNotifications}"
-                                                  Description="{x:Static lang:SettingsStrings.AiAgents_EnableNotifications_Description}">
+                                                  Description="{x:Static lang:SettingsStrings.AiAgents_EnableNotifications_Description}"
+                                                  local:SettingsSyncRow.Keys="AiAgent.EnableNotifications">
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <ToggleSwitch x:Name="EnableAgentNotifications" Classes="left" Theme="{StaticResource CompactToggleSwitchStyle}"
                                               AutomationProperties.Name="{x:Static lang:SettingsStrings.AiAgents_EnableNotifications}"
@@ -112,7 +118,8 @@
                         </ctrls:OptionsDisplayItem>
                         <ctrls:OptionsDisplayItem Header="{x:Static lang:SettingsStrings.AiAgents_EnableNotificationSound}"
                                                   Description="{x:Static lang:SettingsStrings.AiAgents_EnableNotificationSound_Description}"
-                                                  IsEnabled="{Binding RuntimeSettings.EnableNotifications.Value}">
+                                                  IsEnabled="{Binding RuntimeSettings.EnableNotifications.Value}"
+                                                  local:SettingsSyncRow.Keys="AiAgent.EnableNotificationSound">
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <ToggleSwitch x:Name="EnableAgentNotificationSound" Classes="left" Theme="{StaticResource CompactToggleSwitchStyle}"
                                               AutomationProperties.Name="{x:Static lang:SettingsStrings.AiAgents_EnableNotificationSound}"
@@ -353,7 +360,8 @@
                                     Severity="Warning" />
 
                         <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.AiAgents_FollowLiveMcpEdits_Description}"
-                                                  Header="{x:Static lang:SettingsStrings.AiAgents_FollowLiveMcpEdits}">
+                                                  Header="{x:Static lang:SettingsStrings.AiAgents_FollowLiveMcpEdits}"
+                                                  local:SettingsSyncRow.Keys="AiAgent.FollowLiveMcpEdits">
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <ToggleSwitch Classes="left"
                                               IsChecked="{Binding FollowLiveMcpEdits.Value}"
