@@ -827,6 +827,102 @@
     <value>AIプランを読み込んでいます…</value>
     <comment/>
   </data>
+  <data name="SettingsSync" xml:space="preserve">
+    <value>設定の同期</value>
+  </data>
+  <data name="SettingsSync_Description" xml:space="preserve">
+    <value>サインインしているすべての環境で、同じ設定を使います。</value>
+  </data>
+  <data name="SettingsSync_SignInRequired" xml:space="preserve">
+    <value>サインインすると、環境の間で設定を同期できます。</value>
+  </data>
+  <data name="SettingsSync_Unavailable" xml:space="preserve">
+    <value>Beutl フォルダー内の同期用ファイルを使用できないため、設定の同期は利用できません。</value>
+  </data>
+  <data name="SettingsSync_TurnOn" xml:space="preserve">
+    <value>同期をオンにする</value>
+  </data>
+  <data name="SettingsSync_TurnOff" xml:space="preserve">
+    <value>同期をオフにする</value>
+  </data>
+  <data name="SettingsSync_SyncNow" xml:space="preserve">
+    <value>今すぐ同期</value>
+  </data>
+  <data name="SettingsSync_UseCloud" xml:space="preserve">
+    <value>クラウドの設定を使う</value>
+  </data>
+  <data name="SettingsSync_ReplaceCloud" xml:space="preserve">
+    <value>この環境の設定でクラウドを置き換える</value>
+  </data>
+  <data name="SettingsSync_ChoiceNote" xml:space="preserve">
+    <value>ほかの環境の固有の値は変わりません。</value>
+  </data>
+  <data name="SettingsSync_DeleteCloudData" xml:space="preserve">
+    <value>クラウドの同期データを削除</value>
+  </data>
+  <data name="SettingsSync_DeleteCloudData_Confirm" xml:space="preserve">
+    <value>クラウドの同期データを削除しますか？この環境の同期はオフになります。ほかの環境は同期を停止し、設定はそのまま残ります。</value>
+  </data>
+  <data name="SettingsSync_Categories" xml:space="preserve">
+    <value>同期する項目</value>
+  </data>
+  <data name="SettingsSync_Environments" xml:space="preserve">
+    <value>環境</value>
+  </data>
+  <data name="SettingsSync_ThisEnvironment" xml:space="preserve">
+    <value>この環境</value>
+  </data>
+  <data name="SettingsSync_EnvironmentName" xml:space="preserve">
+    <value>環境の名前</value>
+  </data>
+  <data name="SettingsSync_EnvironmentNameInvalid" xml:space="preserve">
+    <value>1〜80 文字の名前を入力してください。</value>
+  </data>
+  <data name="SettingsSync_RemoveEnvironment_Confirm" xml:space="preserve">
+    <value>この環境を削除しますか？その環境の固有の値は削除されます。その PC は同期を停止し、もう一度オンにするよう求めます。</value>
+  </data>
+  <data name="SettingsSync_LastSynced" xml:space="preserve">
+    <value>最終同期: {0}</value>
+  </data>
+  <data name="SettingsSync_NeverSynced" xml:space="preserve">
+    <value>まだ同期していません</value>
+  </data>
+  <data name="SettingsSync_Status_Syncing" xml:space="preserve">
+    <value>同期しています…</value>
+  </data>
+  <data name="SettingsSync_Status_SignedOut" xml:space="preserve">
+    <value>サインアウト中は同期を一時停止しています。サインインすると再開し、ここでの変更がアップロードされます。</value>
+  </data>
+  <data name="SettingsSync_Status_Offline" xml:space="preserve">
+    <value>サーバーに接続できませんでした。次に設定を変更したときに、もう一度同期します。</value>
+  </data>
+  <data name="SettingsSync_Status_TooLarge" xml:space="preserve">
+    <value>「{0}」は大きすぎて同期できないため、オフになっています。</value>
+  </data>
+  <data name="SettingsSync_Status_DocumentLimit" xml:space="preserve">
+    <value>「{0}」をクラウドに追加できなかったため、オフになっています。</value>
+  </data>
+  <data name="SettingsSync_Status_UnsupportedSchema" xml:space="preserve">
+    <value>同期データは新しいバージョンの Beutl で書き込まれています。同期するには Beutl を更新してください。</value>
+  </data>
+  <data name="SettingsSync_Status_Failed" xml:space="preserve">
+    <value>同期に失敗しました。次に設定を変更したときに、もう一度同期します。</value>
+  </data>
+  <data name="SettingsSync_Status_CloudDataDeleted" xml:space="preserve">
+    <value>クラウドの同期データが削除されたため、同期を停止しました。再開するには、同期をもう一度オンにしてください。</value>
+  </data>
+  <data name="SettingsSync_Status_EnvironmentRemoved" xml:space="preserve">
+    <value>ほかの環境からこの環境が削除されたため、同期を停止しました。再開するには、同期をもう一度オンにしてください。</value>
+  </data>
+  <data name="SettingsSync_Action_Offline" xml:space="preserve">
+    <value>サーバーに接続できませんでした。接続を確認して、もう一度お試しください。</value>
+  </data>
+  <data name="SettingsSync_Action_Failed" xml:space="preserve">
+    <value>操作を完了できませんでした。しばらくしてから、もう一度お試しください。</value>
+  </data>
+  <data name="SettingsSync_LanguageChanged" xml:space="preserve">
+    <value>同期によって言語が変更されました。Beutl を再起動すると反映されます。</value>
+  </data>
   <data name="AiAgents_CodexHomeMustBeAbsolute" xml:space="preserve">
     <value>Codex の MCP をインストールするには、CODEX_HOME に絶対パスを指定してください。</value>
   </data>
