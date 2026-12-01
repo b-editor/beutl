@@ -122,7 +122,7 @@ public class CompressorPropertiesEditorTests
         using var host = new CompressorHost();
 
         // The number box writes through this preview, and the curve reads the same editor's shown value.
-        host.ViewModel.RatioEditor!.PreviewEdit(10f, relative: false);
+        host.ViewModel.RatioEditor!.PreviewEdit(10f, new ValueEditRequest());
         HeadlessTestHelpers.Render();
 
         Assert.That(host.Curve.Ratio, Is.EqualTo(10f).Within(1e-4f));

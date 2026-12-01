@@ -36,7 +36,7 @@ public partial class FontFamilyEditor : PropertyEditor, IValueEditorControl<Medi
         this.AddDisposableHandler(ValueChangedEvent, (_, e) =>
             {
                 if (e is PropertyEditorValueChangedEventArgs<Media.FontFamily?> args)
-                    context.PreviewEdit(args.NewValue);
+                    context.PreviewEdit(args.NewValue, new ValueEditRequest { Relative = true });
             })
             .DisposeWith(connection);
     }

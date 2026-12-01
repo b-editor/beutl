@@ -205,13 +205,13 @@ public abstract class VectorEditorBase : PropertyEditor
                 {
                     if (_valueChange is { } change && ReferenceEquals(change.Args, e))
                     {
-                        show(change.IsUnderlyingEdit
-                            ? PreviewFocusedEdit(context, args.NewValue)
-                            : PreviewEdit(context, args.NewValue, IsRelativeEdit, change.EditedComponents));
+                        show(PreviewEdit(context, args.NewValue, change.IsUnderlyingEdit
+                            ? new ValueEditRequest { Focused = true }
+                            : new ValueEditRequest { Relative = IsRelativeEdit, EditedComponents = change.EditedComponents }));
                     }
                     else
                     {
-                        show(PreviewEdit(context, args.NewValue, IsRelativeEdit));
+                        show(PreviewEdit(context, args.NewValue, new ValueEditRequest { Relative = IsRelativeEdit }));
                     }
                 }
             })

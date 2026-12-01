@@ -93,7 +93,7 @@ public sealed class CompressorPropertiesViewModel : IPropertyEditorContext, ISer
         using (_drag.Enter())
         {
             ThresholdEditor.PreviewEdit(
-                Math.Clamp(thresholdDb, MinThresholdDb, MaxThresholdDb), relative: false);
+                Math.Clamp(thresholdDb, MinThresholdDb, MaxThresholdDb), new ValueEditRequest());
         }
     }
 
@@ -103,7 +103,7 @@ public sealed class CompressorPropertiesViewModel : IPropertyEditorContext, ISer
 
         using (_drag.Enter())
         {
-            RatioEditor.PreviewEdit(Math.Clamp(ratio, MinRatio, MaxRatio), relative: false);
+            RatioEditor.PreviewEdit(Math.Clamp(ratio, MinRatio, MaxRatio), new ValueEditRequest());
         }
     }
 

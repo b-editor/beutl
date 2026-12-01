@@ -175,7 +175,7 @@ public class MultiElementPropertyTests
         var opacity = (NumberEditorViewModel<float>)Editor(tab, Copy<RectShape>(tab).Opacity);
         int before = editor.HistoryManager.UndoCount;
 
-        ((IValueEditorContext<float>)opacity).PreviewEdit(70);
+        ((IValueEditorContext<float>)opacity).PreviewEdit(70, new ValueEditRequest { Relative = true });
         Assert.That(shapes.Select(shape => shape.Opacity.Value), Is.EqualTo(new[] { 70f, 70f }), "a drag shows on each");
         ((IValueEditorContext<float>)opacity).ConfirmEdit(100, 80);
 
@@ -430,7 +430,7 @@ public class MultiElementPropertyTests
             => (IValueEditorContext<(float, float)>)Editor(tab, Copy<RectShape>(tab).Width);
         int before = editor.HistoryManager.UndoCount;
 
-        Size().PreviewEdit((130, 100), relative: false, editedComponents: 0b01);
+        Size().PreviewEdit((130, 100), new ValueEditRequest { EditedComponents = 0b01 });
         Assert.That(Sizes(shapes), Is.EqualTo(new[] { (130f, 100f), (130f, 50f) }), "a typed width shows on each");
         Size().ConfirmEdit((100, 100), (130, 100));
         Assert.Multiple(() =>
@@ -443,7 +443,7 @@ public class MultiElementPropertyTests
         HeadlessTestHelpers.Settle();
         Assert.That(Sizes(shapes), Is.EqualTo(new[] { (100f, 100f), (200f, 50f) }));
 
-        Size().PreviewEdit((100, 80), relative: true, editedComponents: 0b10);
+        Size().PreviewEdit((100, 80), new ValueEditRequest { Relative = true, EditedComponents = 0b10 });
         Assert.That(Sizes(shapes), Is.EqualTo(new[] { (100f, 80f), (200f, 80f) }), "a dragged height shows on each");
         Size().ConfirmEdit((100, 100), (100, 80));
         HeadlessTestHelpers.Settle();
@@ -452,7 +452,7 @@ public class MultiElementPropertyTests
         HeadlessTestHelpers.Settle();
         Assert.That(Sizes(shapes), Is.EqualTo(new[] { (100f, 60f), (200f, 60f) }), "a height confirmed without a preview");
 
-        Size().PreviewEdit((100, 100), relative: false, editedComponents: 0b11);
+        Size().PreviewEdit((100, 100), new ValueEditRequest { EditedComponents = 0b11 });
         Size().ConfirmEdit((100, 60), (100, 100));
         Assert.That(Sizes(shapes), Is.EqualTo(new[] { (100f, 100f), (100f, 100f) }),
             "a uniform value sets every component, also one the element shown already holds");
