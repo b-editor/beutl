@@ -220,7 +220,7 @@ public class MFReaderIntegrationTests
         };
 
         var chunks = new List<WaveformChunk>();
-        await foreach (var chunk in sound.GetWaveformChunksAsync(20, 4096, null, decoders: decoders))
+        await foreach (var chunk in sound.GetWaveformChunksAsync(decoders, 20, 4096, null))
         {
             chunks.Add(chunk);
         }
