@@ -64,17 +64,15 @@ public partial class GraphEditorView
         }
         else
         {
-            Vector plotDelta = e.Delta;
-            bool gestureAxes = target == WheelTarget.Plot && _usesGestureAxes(e);
-            if (!gestureAxes && OperatingSystem.IsWindows() && e.KeyModifiers.HasFlag(KeyModifiers.Shift))
-                plotDelta = new Vector(plotDelta.Y, plotDelta.X);
-            if (!gestureAxes && !model.EditorContext.GetRequiredService<GlobalConfiguration>().EditorConfig.SwapTimelineScrollDirection.Value)
-                plotDelta = new Vector(plotDelta.Y, plotDelta.X);
+            Vector plot = target == WheelTarget.Plot
+                ? TimelineHelper.GetScrollOffsetDelta(
+                    e, _usesGestureAxes(e), model.EditorContext.GetRequiredService<GlobalConfiguration>().EditorConfig)
+                : default;
             Vector movement = target switch
             {
                 WheelTarget.HorizontalRuler => new Vector(-delta * 50, 0),
                 WheelTarget.VerticalRuler => new Vector(0, model.AutoZoomHeight.Value ? 0 : -delta * 50),
-                _ => new Vector(-plotDelta.X * 50, model.AutoZoomHeight.Value ? 0 : -plotDelta.Y * 50)
+                _ => new Vector(plot.X, model.AutoZoomHeight.Value ? 0 : plot.Y)
             };
             SetScrollOffset(model, scroll.Offset + movement);
         }

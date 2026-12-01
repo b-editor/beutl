@@ -4,8 +4,7 @@ using FFmpeg.AutoGen.Abstractions;
 namespace Beutl.FFmpegWorker;
 
 // Thin FFmpeg layer over the shared Beutl.Media.BitmapColorSpaceMapping: it only converts between the
-// native FFmpeg color tags and Beutl tags and delegates, so the HDR luminance-scaling strategy lives in
-// exactly one place across all encode/decode backends.
+// native FFmpeg color tags and Beutl tags, and leaves building color spaces to the mapping.
 internal static class ColorSpaceHelper
 {
     public static bool IsHdrTransfer(AVColorTransferCharacteristic trc)

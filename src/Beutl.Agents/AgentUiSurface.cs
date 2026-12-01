@@ -4,6 +4,8 @@ using System.Text.Json.Serialization;
 
 namespace Beutl.Agents;
 
+// Saved cards are read with these limits and AgentUiSurfaceValidator's rules, so tightening one needs a schema version
+// bump with a migration step, or older cards show as unavailable (#4923); a fixture in Beutl.Agents.Tests pins version 1.
 public static class AgentUiSurfaceLimits
 {
     // present_ui writes only CurrentSchemaVersion. Persisted surfaces from MinSupportedSchemaVersion up to it are still
@@ -173,6 +175,14 @@ public sealed record AgentUiActionListNode(
 
 public sealed record AgentUiDividerNode() : AgentUiNode;
 
+// The ids by which a card finds a live object of the open scene; validation and the lookup read all three alike.
+public interface IAgentUiObjectTarget
+{
+    string ObjectId { get; }
+    string? ElementId { get; }
+    string? SceneId { get; }
+}
+
 // One property of a live scene object. Only these ids and names are stored; the editor binds to the object again
 // whenever the card is shown.
 public sealed record AgentUiPropertyTarget(
@@ -180,7 +190,7 @@ public sealed record AgentUiPropertyTarget(
     string PropertyName,
     string? ElementId = null,
     string? SceneId = null,
-    string? Label = null);
+    string? Label = null) : IAgentUiObjectTarget;
 
 // Embeds Beutl's own property editors for a few properties of objects in the open scene.
 public sealed record AgentUiPropertyEditorNode(
@@ -220,7 +230,7 @@ public sealed record AgentUiEasingTarget(
     string? ElementId = null,
     string? SceneId = null,
     int? KeyFrameIndex = null,
-    double? KeyTimeSeconds = null);
+    double? KeyTimeSeconds = null) : IAgentUiObjectTarget;
 
 // An easing curve: a preset name or the control points [x1, y1, x2, y2] of a spline. The curve is what the card draws
 // whenever it cannot edit the target's keyframe live, so it should be the easing that keyframe had when the card was made.
@@ -235,7 +245,7 @@ public sealed record AgentUiEasingNode(
 public sealed record AgentUiToolTarget(
     string ObjectId,
     string? ElementId = null,
-    string? SceneId = null);
+    string? SceneId = null) : IAgentUiObjectTarget;
 
 // One of Beutl's tool tabs embedded in the card, keyed by an AgentUiEmbeddableTools id. Config holds the tab's settings
 // (modes as names or numbers, and numbers), applied when the card is shown. A target-bound tool stays on Target unless
@@ -654,24 +664,9 @@ public static class AgentUiSurfaceValidator
                 continue;
             }
 
-            if (!IsId(target.ObjectId))
-                errors.Add($"{itemPath}.objectId must be a non-empty GUID.");
-            if (target.ElementId is not null && !IsId(target.ElementId))
-                errors.Add($"{itemPath}.elementId must be a non-empty GUID.");
-            if (target.SceneId is not null && !IsId(target.SceneId))
-                errors.Add($"{itemPath}.sceneId must be a non-empty GUID.");
-
-            if (string.IsNullOrWhiteSpace(target.PropertyName))
-                errors.Add($"{itemPath}.propertyName must not be empty.");
-            else if (target.PropertyName.Length > AgentUiSurfaceLimits.MaxTitleLength)
-                errors.Add($"{itemPath}.propertyName exceeds {AgentUiSurfaceLimits.MaxTitleLength} characters.");
-            else if (!IsPropertyName(target.PropertyName))
-                errors.Add($"{itemPath}.propertyName must be a property name such as \"Opacity\".");
-
-            if (target.Label is not null && string.IsNullOrWhiteSpace(target.Label))
-                errors.Add($"{itemPath}.label must not be blank.");
-            else if (target.Label is { Length: > AgentUiSurfaceLimits.MaxTitleLength })
-                errors.Add($"{itemPath}.label exceeds {AgentUiSurfaceLimits.MaxTitleLength} characters.");
+            ValidateObjectTarget(target, itemPath, errors);
+            ValidatePropertyName(target.PropertyName, itemPath, errors);
+            ValidateOptionalText(target.Label, $"{itemPath}.label", AgentUiSurfaceLimits.MaxTitleLength, errors);
         }
     }
 
@@ -754,28 +749,14 @@ public static class AgentUiSurfaceValidator
             }
         }
 
-        if (easing.Label is not null && string.IsNullOrWhiteSpace(easing.Label))
-            errors.Add($"{path}.label must not be blank.");
-        else if (easing.Label is { Length: > AgentUiSurfaceLimits.MaxTitleLength })
-            errors.Add($"{path}.label exceeds {AgentUiSurfaceLimits.MaxTitleLength} characters.");
+        ValidateOptionalText(easing.Label, $"{path}.label", AgentUiSurfaceLimits.MaxTitleLength, errors);
 
         if (easing.Target is not { } target)
             return;
 
         string targetPath = $"{path}.target";
-        if (!IsId(target.ObjectId))
-            errors.Add($"{targetPath}.objectId must be a non-empty GUID.");
-        if (target.ElementId is not null && !IsId(target.ElementId))
-            errors.Add($"{targetPath}.elementId must be a non-empty GUID.");
-        if (target.SceneId is not null && !IsId(target.SceneId))
-            errors.Add($"{targetPath}.sceneId must be a non-empty GUID.");
-
-        if (string.IsNullOrWhiteSpace(target.PropertyName))
-            errors.Add($"{targetPath}.propertyName must not be empty.");
-        else if (target.PropertyName.Length > AgentUiSurfaceLimits.MaxTitleLength)
-            errors.Add($"{targetPath}.propertyName exceeds {AgentUiSurfaceLimits.MaxTitleLength} characters.");
-        else if (!IsPropertyName(target.PropertyName))
-            errors.Add($"{targetPath}.propertyName must be a property name such as \"Opacity\".");
+        ValidateObjectTarget(target, targetPath, errors);
+        ValidatePropertyName(target.PropertyName, targetPath, errors);
 
         if (target.KeyFrameIndex is null && target.KeyTimeSeconds is null)
             errors.Add($"{targetPath} must name its keyframe with keyFrameIndex or keyTimeSeconds.");
@@ -812,12 +793,7 @@ public static class AgentUiSurfaceValidator
             string targetPath = $"{path}.target";
             if (!targetBound && AgentUiEmbeddableTools.IsKnown(tool.ToolId))
                 errors.Add($"{targetPath} is not taken by {tool.ToolId}, which shows the whole scene.");
-            if (!IsId(target.ObjectId))
-                errors.Add($"{targetPath}.objectId must be a non-empty GUID.");
-            if (target.ElementId is not null && !IsId(target.ElementId))
-                errors.Add($"{targetPath}.elementId must be a non-empty GUID.");
-            if (target.SceneId is not null && !IsId(target.SceneId))
-                errors.Add($"{targetPath}.sceneId must be a non-empty GUID.");
+            ValidateObjectTarget(target, targetPath, errors);
         }
         else if (targetBound && !tool.FollowSelection)
         {
@@ -827,10 +803,7 @@ public static class AgentUiSurfaceValidator
         if (tool.FollowSelection && !targetBound && AgentUiEmbeddableTools.IsKnown(tool.ToolId))
             errors.Add($"{path}.followSelection is not taken by {tool.ToolId}, which shows the whole scene.");
 
-        if (tool.Label is not null && string.IsNullOrWhiteSpace(tool.Label))
-            errors.Add($"{path}.label must not be blank.");
-        else if (tool.Label is { Length: > AgentUiSurfaceLimits.MaxTitleLength })
-            errors.Add($"{path}.label exceeds {AgentUiSurfaceLimits.MaxTitleLength} characters.");
+        ValidateOptionalText(tool.Label, $"{path}.label", AgentUiSurfaceLimits.MaxTitleLength, errors);
     }
 
     // A flat object of strings, numbers and booleans: the settings a tool tab saves are modes and numbers.
@@ -862,8 +835,8 @@ public static class AgentUiSurfaceValidator
 
     private static void ValidateForm(AgentUiFormNode form, string path, ValidationState state, List<string> errors)
     {
-        ValidateOptionalLabel(form.SubmitLabel, $"{path}.submitLabel", errors);
-        ValidateOptionalLabel(form.SkipLabel, $"{path}.skipLabel", errors);
+        ValidateOptionalText(form.SubmitLabel, $"{path}.submitLabel", AgentUiSurfaceLimits.MaxFormLabelLength, errors);
+        ValidateOptionalText(form.SkipLabel, $"{path}.skipLabel", AgentUiSurfaceLimits.MaxFormLabelLength, errors);
 
         if (form.Fields is null || form.Fields.Count < AgentUiSurfaceLimits.MinFormFields)
         {
@@ -1099,12 +1072,33 @@ public static class AgentUiSurfaceValidator
             errors.Add($"{path}.default must be one of the field's options.");
     }
 
-    private static void ValidateOptionalLabel(string? label, string path, List<string> errors)
+    private static void ValidateObjectTarget(IAgentUiObjectTarget target, string path, List<string> errors)
     {
-        if (label is not null && string.IsNullOrWhiteSpace(label))
+        if (!IsId(target.ObjectId))
+            errors.Add($"{path}.objectId must be a non-empty GUID.");
+        if (target.ElementId is not null && !IsId(target.ElementId))
+            errors.Add($"{path}.elementId must be a non-empty GUID.");
+        if (target.SceneId is not null && !IsId(target.SceneId))
+            errors.Add($"{path}.sceneId must be a non-empty GUID.");
+    }
+
+    private static void ValidatePropertyName(string? name, string path, List<string> errors)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            errors.Add($"{path}.propertyName must not be empty.");
+        else if (name.Length > AgentUiSurfaceLimits.MaxTitleLength)
+            errors.Add($"{path}.propertyName exceeds {AgentUiSurfaceLimits.MaxTitleLength} characters.");
+        else if (!IsPropertyName(name))
+            errors.Add($"{path}.propertyName must be a property name such as \"Opacity\".");
+    }
+
+    // An optional text may be absent but not blank, and holds at most maxLength characters.
+    private static void ValidateOptionalText(string? value, string path, int maxLength, List<string> errors)
+    {
+        if (value is not null && string.IsNullOrWhiteSpace(value))
             errors.Add($"{path} must not be blank.");
-        else if (label is { Length: > AgentUiSurfaceLimits.MaxFormLabelLength })
-            errors.Add($"{path} exceeds {AgentUiSurfaceLimits.MaxFormLabelLength} characters.");
+        else if (value is not null && value.Length > maxLength)
+            errors.Add($"{path} exceeds {maxLength} characters.");
     }
 
     private static bool IsFieldId(string? value)
@@ -1129,10 +1123,7 @@ public static class AgentUiSurfaceValidator
             return;
         }
         ValidateImage(image.Image, $"{path}.image", errors);
-        if (image.Label is not null && string.IsNullOrWhiteSpace(image.Label))
-            errors.Add($"{path}.label must not be blank.");
-        else if (image.Label is { Length: > AgentUiSurfaceLimits.MaxTitleLength })
-            errors.Add($"{path}.label exceeds {AgentUiSurfaceLimits.MaxTitleLength} characters.");
+        ValidateOptionalText(image.Label, $"{path}.label", AgentUiSurfaceLimits.MaxTitleLength, errors);
     }
 
     // The Agent tab opens the file only if it passes the same local image policy as Markdown images; this only rejects
@@ -1262,9 +1253,6 @@ public static class AgentUiSurfaceCodec
     // A surface object without a "version" property predates every schema bump.
     private const int UnversionedSchemaVersion = 1;
 
-    public static string Serialize(AgentUiSurface surface)
-        => JsonSerializer.Serialize(surface, AgentJson.Options);
-
     public static JsonElement ToJsonElement(AgentUiSurface surface)
         => JsonSerializer.SerializeToElement(surface, AgentJson.Options);
 
@@ -1274,7 +1262,8 @@ public static class AgentUiSurfaceCodec
     public static IReadOnlyList<AgentUiAction>? DeserializeActions(JsonElement element)
         => element.Deserialize<IReadOnlyList<AgentUiAction>>(AgentJson.Options);
 
-    public static bool TryDeserialize(string json, out AgentUiSurface? surface)
+    // For tests: reads a surface from its JSON text as TryDeserialize(JsonElement) does.
+    internal static bool TryDeserialize(string json, out AgentUiSurface? surface)
     {
         surface = null;
         if (string.IsNullOrWhiteSpace(json))
@@ -1349,14 +1338,8 @@ public static class AgentUiSurfaceCodec
     /// <summary>
     /// Extracts a validated <see cref="AgentUiSurface"/> from a tool output JSON string through the persisted read path
     /// (<see cref="TryReadPersisted"/>), because the same output is parsed again whenever a thread is reloaded.
-    /// Supports both Beutl <c>ToolResult</c> envelopes (<c>{ "ok": true, "data": { "surface": ... } }</c>)
-    /// and direct payloads (<c>{ "surface": ... }</c> or raw <see cref="AgentUiSurface"/>).
-    /// </summary>
-    public static bool TryParseFromToolOutput(string? text, out AgentUiSurface? surface)
-        => TryParseFromToolOutput(text, out surface, out _);
-
-    /// <summary>
-    /// Same as <see cref="TryParseFromToolOutput(string?, out AgentUiSurface?)"/>. <paramref name="hasSurfacePayload"/>
+    /// Supports Beutl's <c>ToolResult</c> envelope (<c>{ "value": { "uiVersion": 1, "surface": ... }, "isSuccess": true }</c>)
+    /// and direct payloads (<c>{ "surface": ... }</c> or raw <see cref="AgentUiSurface"/>). <paramref name="hasSurfacePayload"/>
     /// is true when a successful output carries a <c>surface</c> or <c>uiVersion</c> envelope, even one this build cannot
     /// read (a newer schema version, an unknown node kind, or invalid content).
     /// </summary>
@@ -1364,6 +1347,27 @@ public static class AgentUiSurfaceCodec
     {
         surface = null;
         hasSurfacePayload = false;
+        if (!TryReadToolValue(text, out JsonElement root))
+            return false;
+
+        bool hasUiVersion = root.TryGetProperty("uiVersion", out _);
+        bool hasSurface = root.TryGetProperty("surface", out JsonElement wrapped);
+        if (!hasUiVersion && !hasSurface)
+            return TryReadPersisted(root, out surface);
+
+        // The envelope's uiVersion must be readable too; the surface's own version picks the migration steps.
+        hasSurfacePayload = true;
+        if (hasUiVersion
+            && (ReadVersion(root, "uiVersion", UnversionedSchemaVersion) is not { } uiVersion || !IsSupportedVersion(uiVersion)))
+            return false;
+
+        return hasSurface && TryReadPersisted(wrapped, out surface);
+    }
+
+    // The value of a Beutl tool output (the whole object when it has none); false when the output failed or is no object.
+    public static bool TryReadToolValue(string? text, out JsonElement value)
+    {
+        value = default;
         if (string.IsNullOrWhiteSpace(text))
             return false;
 
@@ -1371,31 +1375,14 @@ public static class AgentUiSurfaceCodec
         {
             using var doc = JsonDocument.Parse(text);
             JsonElement root = doc.RootElement;
-            if (root.ValueKind != JsonValueKind.Object)
+            if (root.ValueKind != JsonValueKind.Object
+                || (root.TryGetProperty("isSuccess", out JsonElement isSuccess) && isSuccess.ValueKind == JsonValueKind.False))
                 return false;
 
-            if (root.TryGetProperty("isSuccess", out JsonElement isSuccess) && isSuccess.ValueKind == JsonValueKind.False)
-                return false;
-            if (root.TryGetProperty("ok", out JsonElement ok) && ok.ValueKind == JsonValueKind.False)
-                return false;
-
-            if (root.TryGetProperty("value", out JsonElement value) && value.ValueKind == JsonValueKind.Object)
-                root = value;
-            else if (root.TryGetProperty("data", out JsonElement data) && data.ValueKind == JsonValueKind.Object)
-                root = data;
-
-            bool hasUiVersion = root.TryGetProperty("uiVersion", out _);
-            bool hasSurface = root.TryGetProperty("surface", out JsonElement wrapped);
-            if (!hasUiVersion && !hasSurface)
-                return TryReadPersisted(root, out surface);
-
-            // The envelope's uiVersion must be readable too; the surface's own version picks the migration steps.
-            hasSurfacePayload = true;
-            if (hasUiVersion
-                && (ReadVersion(root, "uiVersion", UnversionedSchemaVersion) is not { } uiVersion || !IsSupportedVersion(uiVersion)))
-                return false;
-
-            return hasSurface && TryReadPersisted(wrapped, out surface);
+            if (root.TryGetProperty("value", out JsonElement inner) && inner.ValueKind == JsonValueKind.Object)
+                root = inner;
+            value = root.Clone();
+            return true;
         }
         catch (JsonException)
         {

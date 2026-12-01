@@ -23,7 +23,7 @@ public sealed record AgentThreadMetadata(
     public bool IsUnread => LastActivityAt is { } activity && (LastReadAt is null || activity > LastReadAt);
 }
 
-public sealed record AgentThreadSearchHit(AgentThreadMetadata Thread, string? MatchSnippet);
+public sealed record AgentThreadSearchHit(AgentThreadMetadata Thread, string MatchSnippet);
 
 public sealed record AgentContextUsage(
     long? UsedTokens = null, long? ContextWindowTokens = null,
@@ -197,10 +197,8 @@ public sealed record AgentErrorNotice(Guid ThreadId, Guid? TurnId, DateTimeOffse
     AgentDiagnosticKind? DiagnosticKind = null)
     : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
 
-// The user applied an option of a Generative UI card, or submitted or skipped its form. It is written when the user acts,
-// outside any provider turn, so TurnId is null; SurfaceTurnId and ToolCallId name the present_ui call whose card it
-// belongs to. An option line sets SelectedOptionId; a form line sets FormValues or FormSkipped instead, which lines
-// written before forms existed lack.
+// Written outside any turn (TurnId is null) when the user applies a Generative UI card's option or finishes its form;
+// SurfaceTurnId and ToolCallId name the present_ui call. An option sets SelectedOptionId, a form FormValues or FormSkipped.
 public sealed record AgentUiSurfaceStateChanged(
     Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, Guid? SurfaceTurnId, string ToolCallId, string SurfaceId,
     string? SelectedOptionId)

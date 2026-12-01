@@ -104,19 +104,11 @@ public sealed class EditorProjectSessionGateway(
                 throw new SessionUnavailableException();
             }
 
-            if (projectService.CurrentProject.Value is not { } project)
-            {
-                throw new SessionUnavailableException();
-            }
-
             // The caller's session must still be the one bound to the open editor project. If the user
             // switched projects (or closed and reopened one) after the session was captured, its Root
             // scene is no longer in the live project, so adding a scene to `project` would mutate a
             // different document than the client is editing.
-            if (activeSession.Root is not Scene sessionScene || !project.Items.Contains(sessionScene))
-            {
-                throw new SessionUnavailableException();
-            }
+            Project project = RequireOpenProject(activeSession);
 
             ProjectUriState uriState = ProjectOperations.CaptureUriState(project);
             Scene scene;

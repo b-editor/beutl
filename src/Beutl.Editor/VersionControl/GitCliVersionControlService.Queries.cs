@@ -280,7 +280,7 @@ internal sealed partial class GitCliVersionControlService
         }
     }
 
-    internal static async Task<IReadOnlyList<string>> GetOriginPushUrlsAsync(
+    private static async Task<IReadOnlyList<string>> GetOriginPushUrlsAsync(
         RepositoryInfo repository, IGitCliRunner runner, CancellationToken cancellationToken)
     {
         try

@@ -9,6 +9,8 @@ public sealed partial class AgentThreadStore
         string projectPath, string query, bool includeArchived, CancellationToken cancellationToken = default)
     {
         string term = OneLine(query);
+        if (term.Length == 0)
+            return [];
         var threads = await ListAsync(projectPath, cancellationToken).ConfigureAwait(false);
         string directory = ProjectDirectory(projectPath);
         var matches = new List<AgentThreadSearchHit>();
@@ -17,16 +19,10 @@ public sealed partial class AgentThreadStore
             cancellationToken.ThrowIfCancellationRequested();
             if (thread.IsArchived && !includeArchived)
                 continue;
-            if (term.Length == 0)
-            {
-                matches.Add(new(thread, null));
-                continue;
-            }
 
             // Release the project lock between transcripts so active threads can keep writing.
             await using var projectLock = await LockAsync(directory, cancellationToken).ConfigureAwait(false);
-            string? snippet = await FindSnippetAsync(TimelinePath(directory, thread.Id), term, cancellationToken).ConfigureAwait(false);
-            if (snippet is not null || thread.Title.Contains(term, StringComparison.OrdinalIgnoreCase))
+            if (await FindSnippetAsync(TimelinePath(directory, thread.Id), term, cancellationToken).ConfigureAwait(false) is { } snippet)
                 matches.Add(new(thread, snippet));
         }
         return matches;

@@ -11,13 +11,13 @@ namespace Beutl.Editor.Components.AgentTab.Views;
 internal sealed partial class AgentModelPickerView : UserControl
 {
     private AgentTabViewModel? _viewModel;
-    private bool _attached;
     private bool _syncingSelection;
 
     public AgentModelPickerView()
     {
         InitializeComponent();
         ModelSearchBox.AddHandler(KeyDownEvent, OnSearchBoxKeyDown);
+        AgentViewModelTracker.Track<AgentTabViewModel>(this, AttachViewModel);
     }
 
     internal void FocusSearch() => ModelSearchBox.Focus();
@@ -35,31 +35,8 @@ internal sealed partial class AgentModelPickerView : UserControl
         EffortPane.BorderThickness = compact ? new Thickness(0, 1, 0, 0) : new Thickness(1, 0, 0, 0);
     }
 
-    protected override void OnDataContextChanged(EventArgs e)
-    {
-        base.OnDataContextChanged(e);
-        if (_attached)
-            AttachViewModel(DataContext as AgentTabViewModel);
-    }
-
-    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        base.OnAttachedToVisualTree(e);
-        _attached = true;
-        AttachViewModel(DataContext as AgentTabViewModel);
-    }
-
-    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        _attached = false;
-        AttachViewModel(null);
-        base.OnDetachedFromVisualTree(e);
-    }
-
     private void AttachViewModel(AgentTabViewModel? viewModel)
     {
-        if (ReferenceEquals(_viewModel, viewModel))
-            return;
         if (_viewModel is not null)
             _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
         _viewModel = viewModel;

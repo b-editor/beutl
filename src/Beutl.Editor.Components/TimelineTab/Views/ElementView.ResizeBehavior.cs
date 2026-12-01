@@ -317,10 +317,8 @@ public sealed partial class ElementView
         // start. Only the pointer's final, reachable target produces alignment feedback.
         private void PreviewTrimDrag(ElementView view, MediaTime pointerFrame, float scale, bool alt, Rational rate, PointerEventArgs e)
         {
-            MediaTime pressTime = view.SnapTime(
-                _trimDrag.InitialPointerX.PixelToTime(scale), scale, alt).Time;
             SnapResult snap = view.SnapTime(pointerFrame, scale, alt);
-            MediaTime requestedDelta = (snap.Time - pressTime).RoundToFrame(rate, MidpointRounding.AwayFromZero);
+            MediaTime requestedDelta = view.GetSnappedDragDelta(_trimDrag.InitialPointerX, snap.Time, scale, alt, rate);
             MediaTime previewDelta = _trimDrag.ClampDelta(requestedDelta);
             ApplyTrimDragPreview(previewDelta, scale);
             view.UpdateSnapFeedback(snap.DidSnap && previewDelta == requestedDelta ? snap.Time : null, scale, e.Timestamp);
@@ -675,11 +673,8 @@ public sealed partial class ElementView
             float scale = viewModel.Timeline.Options.Value.Scale;
             Rational rate = viewModel.Scene.GetFrameRate();
             bool alt = _lastAlt;
-            MediaTime delta = TrimDeltaCalculator.SnappedDelta(
-                    ctx.InitialPointerX.PixelToTime(scale),
-                    _lastPosition.X.PixelToTime(scale),
-                    t => view.SnapTime(t, scale, alt).Time)
-                .RoundToFrame(rate, MidpointRounding.AwayFromZero);
+            MediaTime delta = view.GetSnappedDragDelta(
+                ctx.InitialPointerX, view.SnapTime(_lastPosition.X.PixelToTime(scale), scale, alt).Time, scale, alt, rate);
 
             RestoreTrimDragVisuals(ctx);
 

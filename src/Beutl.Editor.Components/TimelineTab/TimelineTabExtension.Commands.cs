@@ -328,7 +328,7 @@ public sealed partial class TimelineTabExtension : IContextCommandEditorStateNot
         await TemplateSaving.SaveAsync(editorContext.GetRequiredService<INotificationService>(),
             editorContext.GetRequiredService<ObjectTemplateService>(),
             editorContext.GetService<Media.FontManager>(),
-            TemplateSaving.CreateElementTemplate(scene, targets),
+            ElementTemplateResolver.CreateTemplateContent(scene, targets),
             name.Trim(),
             cancellationToken: interaction.CancellationToken);
     }

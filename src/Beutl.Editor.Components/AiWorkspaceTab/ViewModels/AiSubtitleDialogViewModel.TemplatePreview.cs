@@ -276,7 +276,7 @@ public sealed partial class AiSubtitleDialogViewModel
             {
                 foreach (Beutl.Graphics.Drawable drawable in element.Objects.OfType<Beutl.Graphics.Drawable>())
                 {
-                    Beutl.Editor.Components.Helpers.AddToGroupHelper.Add(
+                    CanonicalTransformLayout.Insert(
                         drawable.Transform,
                         new Beutl.Graphics.Transformation.TranslateTransform(position));
                 }

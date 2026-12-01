@@ -1,11 +1,73 @@
 ﻿using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using Beutl.Agents;
 
 namespace Beutl.Agents.Tests;
 
 public sealed class AgentUiSurfaceTests
 {
+    // Written at schema version 1's limits with every kind and never rewritten: a rule that rejects it needs a version bump.
+    [Test]
+    public void CardsSavedAtTheLimitsOfVersion1StillRestore()
+    {
+        string path = Path.Combine(TestContext.CurrentContext.TestDirectory, "Fixtures", "generative-ui-v1-limits.json");
+        using JsonDocument document = JsonDocument.Parse(File.ReadAllText(path));
+        var kinds = new HashSet<Type>();
+        int index = 0;
+        foreach (JsonElement element in document.RootElement.EnumerateArray())
+        {
+            Assert.That(AgentUiSurfaceCodec.TryReadPersisted(element, out AgentUiSurface? surface), Is.True, () =>
+                $"surface {index}: " + string.Join("; ", AgentUiSurfaceValidator.Validate(element.Deserialize<AgentUiSurface>(AgentJson.Options))));
+            CollectKinds(surface!, kinds);
+            index++;
+        }
+
+        Type[] all = [.. KindsOf<AgentUiNode>(), .. KindsOf<AgentUiFormField>(), .. KindsOf<AgentUiAction>()];
+        Assert.That(all.Except(kinds), Is.Empty, "add a card holding the new kind to the fixture of the version that has it");
+    }
+
+    private static void CollectKinds(AgentUiSurface surface, HashSet<Type> kinds)
+    {
+        foreach (AgentUiAction action in surface.Actions ?? [])
+            kinds.Add(action.GetType());
+        Visit(surface.Body);
+
+        void Visit(AgentUiNode node)
+        {
+            kinds.Add(node.GetType());
+            switch (node)
+            {
+                case AgentUiStackNode stack:
+                    foreach (AgentUiNode child in stack.Children)
+                        Visit(child);
+                    break;
+                case AgentUiActionListNode list:
+                    foreach (AgentUiActionListItem item in list.Items)
+                        AddAction(item.Action);
+                    break;
+                case AgentUiOptionGalleryNode gallery:
+                    foreach (AgentUiOption option in gallery.Options)
+                        AddAction(option.Action);
+                    break;
+                case AgentUiFormNode form:
+                    foreach (AgentUiFormField field in form.Fields)
+                        kinds.Add(field.GetType());
+                    break;
+            }
+        }
+
+        void AddAction(AgentUiAction? action)
+        {
+            if (action is not null)
+                kinds.Add(action.GetType());
+        }
+    }
+
+    private static IEnumerable<Type> KindsOf<T>()
+        => typeof(T).GetCustomAttributes(typeof(JsonDerivedTypeAttribute), false).Cast<JsonDerivedTypeAttribute>()
+            .Select(attribute => attribute.DerivedType);
+
     [Test]
     public void RoundTripsValidSurfaceWithAllBuiltInNodesAndActions()
     {
@@ -42,7 +104,7 @@ public sealed class AgentUiSurfaceTests
 
         Assert.That(AgentUiSurfaceValidator.Validate(surface), Is.Empty);
 
-        string json = AgentUiSurfaceCodec.Serialize(surface);
+        string json = AgentUiSurfaceCodec.ToJsonElement(surface).GetRawText();
         Assert.That(AgentUiSurfaceCodec.TryDeserialize(json, out AgentUiSurface? restored), Is.True);
         Assert.That(restored, Is.Not.Null);
         Assert.Multiple(() =>
@@ -75,7 +137,7 @@ public sealed class AgentUiSurfaceTests
             }
         });
 
-        Assert.That(AgentUiSurfaceCodec.TryParseFromToolOutput(envelope, out AgentUiSurface? parsed), Is.True);
+        Assert.That(AgentUiSurfaceCodec.TryParseFromToolOutput(envelope, out AgentUiSurface? parsed, out _), Is.True);
         Assert.That(parsed!.SurfaceId, Is.EqualTo("s-1"));
         Assert.That(parsed.Title, Is.EqualTo("Status"));
 
@@ -84,7 +146,7 @@ public sealed class AgentUiSurfaceTests
             isSuccess = false,
             error = new { code = "validation_rejected", message = "Bad schema" }
         });
-        Assert.That(AgentUiSurfaceCodec.TryParseFromToolOutput(errorEnvelope, out _), Is.False);
+        Assert.That(AgentUiSurfaceCodec.TryParseFromToolOutput(errorEnvelope, out _, out _), Is.False);
     }
 
     [TestCase("https://example.com/evil")]
@@ -130,7 +192,7 @@ public sealed class AgentUiSurfaceTests
     {
         Assert.That(AgentUiSurfaceCodec.TryDeserialize(json, out AgentUiSurface? surface), Is.False);
         Assert.That(surface, Is.Null);
-        Assert.That(AgentUiSurfaceCodec.TryParseFromToolOutput(json, out _), Is.False);
+        Assert.That(AgentUiSurfaceCodec.TryParseFromToolOutput(json, out _, out _), Is.False);
     }
 
     [Test]
@@ -306,7 +368,7 @@ public sealed class AgentUiSurfaceTests
             ]));
         Assert.That(AgentUiSurfaceValidator.Validate(surface), Is.Empty);
 
-        string json = AgentUiSurfaceCodec.Serialize(surface);
+        string json = AgentUiSurfaceCodec.ToJsonElement(surface).GetRawText();
         JsonObject body = JsonNode.Parse(json)!["body"]!.AsObject();
         Assert.Multiple(() =>
         {
@@ -324,7 +386,7 @@ public sealed class AgentUiSurfaceTests
         Assert.That(AgentUiSurfaceCodec.TryDeserialize(json, out AgentUiSurface? strict), Is.True);
         Assert.That(AgentUiSurfaceCodec.TryReadPersisted(doc.RootElement, out AgentUiSurface? persisted), Is.True);
         string envelope = $$$"""{"isSuccess":true,"value":{"uiVersion":{{{AgentUiSurfaceLimits.CurrentSchemaVersion}}},"surface":{{{json}}}}}""";
-        Assert.That(AgentUiSurfaceCodec.TryParseFromToolOutput(envelope, out AgentUiSurface? fromTool), Is.True);
+        Assert.That(AgentUiSurfaceCodec.TryParseFromToolOutput(envelope, out AgentUiSurface? fromTool, out _), Is.True);
         foreach (AgentUiSurface? restored in new[] { strict, persisted, fromTool })
         {
             var node = (AgentUiPropertyEditorNode)restored!.Body;
@@ -400,7 +462,7 @@ public sealed class AgentUiSurfaceTests
             ]));
         Assert.That(AgentUiSurfaceValidator.Validate(surface), Is.Empty);
 
-        string json = AgentUiSurfaceCodec.Serialize(surface);
+        string json = AgentUiSurfaceCodec.ToJsonElement(surface).GetRawText();
         JsonArray children = JsonNode.Parse(json)!["body"]!["children"]!.AsArray();
         Assert.Multiple(() =>
         {
@@ -416,7 +478,7 @@ public sealed class AgentUiSurfaceTests
         Assert.That(AgentUiSurfaceCodec.TryDeserialize(json, out AgentUiSurface? strict), Is.True);
         Assert.That(AgentUiSurfaceCodec.TryReadPersisted(doc.RootElement, out AgentUiSurface? persisted), Is.True);
         string envelope = $$$"""{"isSuccess":true,"value":{"uiVersion":{{{AgentUiSurfaceLimits.CurrentSchemaVersion}}},"surface":{{{json}}}}}""";
-        Assert.That(AgentUiSurfaceCodec.TryParseFromToolOutput(envelope, out AgentUiSurface? fromTool), Is.True);
+        Assert.That(AgentUiSurfaceCodec.TryParseFromToolOutput(envelope, out AgentUiSurface? fromTool, out _), Is.True);
         var expected = (AgentUiStackNode)surface.Body;
         foreach (AgentUiSurface? restored in new[] { strict, persisted, fromTool })
         {
@@ -532,7 +594,7 @@ public sealed class AgentUiSurfaceTests
             ]));
         Assert.That(AgentUiSurfaceValidator.Validate(surface), Is.Empty);
 
-        string json = AgentUiSurfaceCodec.Serialize(surface);
+        string json = AgentUiSurfaceCodec.ToJsonElement(surface).GetRawText();
         JsonArray children = JsonNode.Parse(json)!["body"]!["children"]!.AsArray();
         Assert.Multiple(() =>
         {
@@ -551,7 +613,7 @@ public sealed class AgentUiSurfaceTests
         Assert.That(AgentUiSurfaceCodec.TryDeserialize(json, out AgentUiSurface? strict), Is.True);
         Assert.That(AgentUiSurfaceCodec.TryReadPersisted(doc.RootElement, out AgentUiSurface? persisted), Is.True);
         string envelope = $$$"""{"isSuccess":true,"value":{"uiVersion":{{{AgentUiSurfaceLimits.CurrentSchemaVersion}}},"surface":{{{json}}}}}""";
-        Assert.That(AgentUiSurfaceCodec.TryParseFromToolOutput(envelope, out AgentUiSurface? fromTool), Is.True);
+        Assert.That(AgentUiSurfaceCodec.TryParseFromToolOutput(envelope, out AgentUiSurface? fromTool, out _), Is.True);
         var expected = ((AgentUiStackNode)surface.Body).Children.Cast<AgentUiEasingNode>().ToArray();
         foreach (AgentUiSurface? restored in new[] { strict, persisted, fromTool })
         {
@@ -693,7 +755,7 @@ public sealed class AgentUiSurfaceTests
             ]));
         Assert.That(AgentUiSurfaceValidator.Validate(surface), Is.Empty);
 
-        string json = AgentUiSurfaceCodec.Serialize(surface);
+        string json = AgentUiSurfaceCodec.ToJsonElement(surface).GetRawText();
         JsonArray children = JsonNode.Parse(json)!["body"]!["children"]!.AsArray();
         Assert.Multiple(() =>
         {
@@ -710,7 +772,7 @@ public sealed class AgentUiSurfaceTests
         Assert.That(AgentUiSurfaceCodec.TryDeserialize(json, out AgentUiSurface? strict), Is.True);
         Assert.That(AgentUiSurfaceCodec.TryReadPersisted(doc.RootElement, out AgentUiSurface? persisted), Is.True);
         string envelope = $$$"""{"isSuccess":true,"value":{"uiVersion":{{{AgentUiSurfaceLimits.CurrentSchemaVersion}}},"surface":{{{json}}}}}""";
-        Assert.That(AgentUiSurfaceCodec.TryParseFromToolOutput(envelope, out AgentUiSurface? fromTool), Is.True);
+        Assert.That(AgentUiSurfaceCodec.TryParseFromToolOutput(envelope, out AgentUiSurface? fromTool, out _), Is.True);
         var expected = ((AgentUiStackNode)surface.Body).Children.Cast<AgentUiToolNode>().ToArray();
         foreach (AgentUiSurface? restored in new[] { strict, persisted, fromTool })
         {
@@ -807,7 +869,7 @@ public sealed class AgentUiSurfaceTests
             [new AgentUiTextNode("Answer these."), form]));
         Assert.That(AgentUiSurfaceValidator.Validate(surface), Is.Empty);
 
-        string json = AgentUiSurfaceCodec.Serialize(surface);
+        string json = AgentUiSurfaceCodec.ToJsonElement(surface).GetRawText();
         JsonNode body = JsonNode.Parse(json)!["body"]!["children"]![1]!;
         Assert.Multiple(() =>
         {
@@ -824,10 +886,10 @@ public sealed class AgentUiSurfaceTests
         Assert.That(AgentUiSurfaceCodec.TryDeserialize(json, out AgentUiSurface? strict), Is.True);
         Assert.That(AgentUiSurfaceCodec.TryReadPersisted(doc.RootElement, out AgentUiSurface? persisted), Is.True);
         string envelope = $$$"""{"isSuccess":true,"value":{"uiVersion":{{{AgentUiSurfaceLimits.CurrentSchemaVersion}}},"surface":{{{json}}}}}""";
-        Assert.That(AgentUiSurfaceCodec.TryParseFromToolOutput(envelope, out AgentUiSurface? fromTool), Is.True);
+        Assert.That(AgentUiSurfaceCodec.TryParseFromToolOutput(envelope, out AgentUiSurface? fromTool, out _), Is.True);
         foreach (AgentUiSurface? restored in new[] { strict, persisted, fromTool })
         {
-            Assert.That(AgentUiSurfaceCodec.Serialize(restored!), Is.EqualTo(json));
+            Assert.That(AgentUiSurfaceCodec.ToJsonElement(restored!).GetRawText(), Is.EqualTo(json));
             var fields = ((AgentUiFormNode)((AgentUiStackNode)restored!.Body).Children[1]).Fields;
             Assert.That(fields.Select(field => field.GetType()), Is.EqualTo(form.Fields.Select(field => field.GetType())));
         }

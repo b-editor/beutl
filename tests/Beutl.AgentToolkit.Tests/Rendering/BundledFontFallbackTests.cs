@@ -43,7 +43,7 @@ public sealed class BundledFontFallbackTests
         _projectFonts = _source.OpenProject(path).Fonts;
 
         // As AddAgentToolkitServer does when the standalone server starts.
-        BundledFontRegistration.EnsureRegistered(TestFonts.Manager);
+        BundledFonts.Apply(TestFonts.Manager, CultureInfo.CurrentUICulture);
     }
 
     [TearDown]
@@ -60,10 +60,10 @@ public sealed class BundledFontFallbackTests
         configuration.FontDirectories.Clear();
         var first = new FontManager(configuration);
         var second = new FontManager(configuration);
-        BundledFontRegistration.EnsureRegistered(first);
-        BundledFontRegistration.EnsureRegistered(second);
+        BundledFonts.Apply(first, CultureInfo.CurrentUICulture);
+        BundledFonts.Apply(second, CultureInfo.CurrentUICulture);
         long revision = second.Revision;
-        BundledFontRegistration.EnsureRegistered(second);
+        BundledFonts.Apply(second, CultureInfo.CurrentUICulture);
         Assert.Multiple(() =>
         {
             Assert.That(first.GetTypefaces(new FontFamily("Noto Sans JP")), Is.Not.Empty);

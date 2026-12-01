@@ -764,12 +764,15 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
     }
 
     private void SetScaleAroundPlayhead(float scale)
+        => SetScaleAround(_editorClock.CurrentTime.Value.TimeToPixel(Options.Value.Scale), Options.Value.Offset, scale);
+
+    // Changes the scale keeping the content at anchor, in pixels at the current scale, where it is in a view scrolled to
+    // offset. TimelineOptions keeps the scale in range and the offset at or past zero.
+    internal void SetScaleAround(double anchor, System.Numerics.Vector2 offset, float scale)
     {
         TimelineOptions options = Options.Value;
         scale = Math.Clamp(scale, TimelineOptions.MinScale, TimelineOptions.MaxScale);
-        var offset = options.Offset;
-        offset.X = Math.Max(0, TimelineHelper.ZoomOffsetX(
-            _editorClock.CurrentTime.Value.TimeToPixel(options.Scale), offset.X, options.Scale, scale));
+        offset.X = TimelineHelper.ZoomOffsetX(anchor, offset.X, options.Scale, scale);
         Options.Value = options with { Scale = scale, Offset = offset };
     }
 

@@ -100,12 +100,10 @@ internal sealed partial class BeutlAgentWorkspaceHost(
 
     public async Task<AgentTurnSummary> RunTurnAsync(
         IEditorContext editor, string projectPath, AgentProviderDescriptor provider, AgentTurnRequest request,
-        bool includeSceneContext, IReadOnlyList<AgentAttachedFile> attachments, IReadOnlyList<AgentContextMention>? mentions,
-        AgentTurnCallbacks callbacks,
-        CancellationToken cancellationToken)
+        AgentTurnCallbacks callbacks, CancellationToken cancellationToken)
     {
         var edit = (EditViewModel)editor;
-        var prepared = await PrepareRequestAsync(edit, projectPath, request, includeSceneContext, attachments, mentions, cancellationToken);
+        var prepared = await PrepareRequestAsync(edit, projectPath, request, cancellationToken);
         IReadOnlyList<McpServerSpec> servers = await GetMcpServersAsync(request.ThreadId,
             message => callbacks.Timeline(new AgentErrorNotice(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, message,
                 AgentDiagnosticKind.McpUnavailable)),
@@ -142,20 +140,19 @@ internal sealed partial class BeutlAgentWorkspaceHost(
     }
 
     public async Task<bool> SteerTurnAsync(
-        IEditorContext editor, string projectPath, AgentTurnRequest request, bool includeSceneContext,
-        IReadOnlyList<AgentAttachedFile> attachments, IReadOnlyList<AgentContextMention>? mentions, CancellationToken cancellationToken)
+        IEditorContext editor, string projectPath, AgentTurnRequest request, CancellationToken cancellationToken)
     {
-        var prepared = await PrepareRequestAsync((EditViewModel)editor, projectPath, request, includeSceneContext, attachments, mentions, cancellationToken);
+        var prepared = await PrepareRequestAsync((EditViewModel)editor, projectPath, request, cancellationToken);
         return await runtime.SteerTurnAsync(prepared, cancellationToken);
     }
 
     private async Task<AgentTurnRequest> PrepareRequestAsync(
-        EditViewModel edit, string projectPath, AgentTurnRequest request, bool includeSceneContext,
-        IReadOnlyList<AgentAttachedFile> attachments, IReadOnlyList<AgentContextMention>? mentions,
-        CancellationToken cancellationToken)
+        EditViewModel edit, string projectPath, AgentTurnRequest request, CancellationToken cancellationToken)
     {
+        IReadOnlyList<AgentAttachedFile> attachments =
+            request.Attachments?.Select(attachment => new AgentAttachedFile(attachment.Path, attachment.MediaType)).ToArray() ?? [];
         var context = await Dispatcher.UIThread.InvokeAsync(
-            () => CaptureContext(edit, projectPath, includeSceneContext, attachments, mentions),
+            () => CaptureContext(edit, projectPath, request.IncludeSceneContext ?? true, attachments, request.Mentions),
             DispatcherPriority.Normal, cancellationToken);
         return request with
         {
@@ -176,6 +173,10 @@ internal sealed partial class BeutlAgentWorkspaceHost(
 
     public Task<AgentAttachedFile> SavePastedTextAsync(string text, CancellationToken cancellationToken)
         => _attachmentStore.SavePastedTextAsync(text, cancellationToken);
+
+    public void MarkAttachmentsSent(IEnumerable<string> paths) => _attachmentStore.MarkSent(paths);
+
+    public void DeleteUnsentAttachment(string path) => _attachmentStore.DeleteUnsent(path);
 
     public async Task<AgentAttachedFile> CaptureFrameAsync(IEditorContext editor, CancellationToken cancellationToken)
     {

@@ -25,6 +25,7 @@ public class CompositionEvaluationSession(CompositionContext context) : IDisposa
         Context.SampledDrawable = null;
         Context.InputBoundaries = source.InputBoundaries;
         Context.TimeRemappedTarget = source.TimeRemappedTarget;
+        Context.ContinuesBeforeStart = source.ContinuesBeforeStart;
         Context.ContainsScene3D = false;
         Context.DisableResourceShare = true;
         Context.Conditions = source.Conditions;
