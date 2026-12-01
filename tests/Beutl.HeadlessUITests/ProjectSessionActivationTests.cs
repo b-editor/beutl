@@ -242,8 +242,9 @@ public class ProjectSessionActivationTests
             HeadlessTestHelpers.Settle();
             ProjectSession foreground = Registry.ActiveSession.Value!;
             EditorTabItem[] foregroundTabs = [.. TestShell.Editor.TabItems];
-            var commits = new List<ProjectService.ProjectTransitionCommit>();
-            Action<ProjectService.ProjectTransitionCommit> record = commits.Add;
+            var commits = new List<(ProjectService.ProjectSessionChange Change, Project? Active)>();
+            Action<ProjectService.ProjectTransitionCommit> record =
+                commit => commits.Add((commit.Change, TestShell.Project.CurrentProject.Value));
             TestShell.Project.TransitionCommitted += record;
             try
             {
@@ -261,8 +262,8 @@ public class ProjectSessionActivationTests
                     Assert.That(backgroundEditor.IsDisposingOrDisposed, Is.True);
                     Assert.That(CoreSerializer.RestoreFromUri<Scene>(scene.Uri!).Duration.Value,
                         Is.EqualTo(MediaTime.FromSeconds(41)), "The edits were saved before the tabs were disposed.");
-                    Assert.That(commits.Select(c => (c.Change, c.ActiveSessionChanged, c.ActiveProject)),
-                        Is.EqualTo(new[] { (ProjectService.ProjectSessionChange.Closed, false, (Project?)foreground.Project) }));
+                    Assert.That(commits,
+                        Is.EqualTo(new[] { (ProjectService.ProjectSessionChange.Closed, (Project?)foreground.Project) }));
                 });
             }
             finally
@@ -287,8 +288,13 @@ public class ProjectSessionActivationTests
             await TestShell.Project.OpenProject(first);
             ProjectSession from = Registry.ActiveSession.Value!;
             var commits = new List<ProjectService.ProjectTransitionCommit>();
+            var activeProjects = new List<Project?>();
             var closeKinds = new List<ProjectService.ProjectCloseKind>();
-            Action<ProjectService.ProjectTransitionCommit> record = commits.Add;
+            Action<ProjectService.ProjectTransitionCommit> record = commit =>
+            {
+                commits.Add(commit);
+                activeProjects.Add(TestShell.Project.CurrentProject.Value);
+            };
             Func<ProjectService.ProjectCloseContext, CancellationToken, Task> observe = (context, _) =>
             {
                 closeKinds.Add(context.Kind);
@@ -317,8 +323,8 @@ public class ProjectSessionActivationTests
                     (ProjectService.ProjectSessionChange.Deactivated, from),
                     (ProjectService.ProjectSessionChange.Activated, to),
                 }));
-                Assert.That(commits[0].ActiveProject, Is.Null);
-                Assert.That(commits[1].ActiveProject, Is.SameAs(to.Project));
+                Assert.That(activeProjects[0], Is.Null);
+                Assert.That(activeProjects[1], Is.SameAs(to.Project));
             });
         }
         finally

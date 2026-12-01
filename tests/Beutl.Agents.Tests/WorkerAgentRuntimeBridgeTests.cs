@@ -823,11 +823,7 @@ public sealed class WorkerAgentRuntimeBridgeTests
         string fixture = Path.Combine(TestContext.CurrentContext.TestDirectory, "Fixtures", "MockAgent.mjs");
         return new AgentSessionOpenRequest(
             Guid.NewGuid(), provider, node, _directory.FullName, AgentPermissionMode.Supervised,
-            [
-                new StdioMcpServerSpec("beutl", "tool-host", ["--stdio"], new Dictionary<string, string> { ["PROFILE"] = "test" }),
-                new HttpMcpServerSpec("external", new Uri("https://example.test/mcp"),
-                    new Dictionary<string, string> { ["Authorization"] = "test-token" })
-            ],
+            [new StdioMcpServerSpec("beutl", "tool-host", ["--stdio"], new Dictionary<string, string> { ["PROFILE"] = "test" })],
             [fixture, mockMode], new Dictionary<string, string> { ["CLAUDE_CONFIG_DIR"] = Path.Combine(_directory.FullName, "claude-config") });
     }
 
