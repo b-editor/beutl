@@ -207,7 +207,7 @@ public sealed class HostedGitDialogsTests
         var window = new Window { Width = 440, Height = 480, RequestedThemeVariant = ThemeVariant.Light };
         int requests = 0;
         window.Show();
-        Task shown = EditorHostFallback.ShowHostedRepositoryDeletionDialogAsync(window, "Demo", () =>
+        Task shown = Beutl.Views.Dialogs.HostedRepositoryDeletionDialog.ShowAsync(window, "Demo", () =>
         {
             requests++;
             return request.Task;
