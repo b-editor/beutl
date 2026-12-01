@@ -212,147 +212,76 @@ public sealed class PackageDetailsPageViewModel : BasePageViewModel, ISupportRef
         Refresh.Execute();
     }
 
-    private async Task InstallAsync()
+    private Task InstallAsync()
     {
-        using Activity? activity = Telemetry.StartActivity("PackageDetailsPage.Install");
-        if (SelectedRelease.Value is not { } release)
-            return;
-
-        try
-        {
-            if (Package.Price.Value != null && Package.Price.Value > 0 && !Package.Owned.Value)
+        return StorePageCommand.RunAsync(_handler.Notifications,
+            IsBusy, "PackageDetailsPage.Install", _lifetimeCts.Token, _logger,
+            async activity =>
             {
-                string url = $"https://beutl.beditor.net/store/{Package.Name}";
-                Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
-                return;
-            }
+                if (SelectedRelease.Value is not { } release)
+                    return;
 
-            IsBusy.Value = true;
-            StatusText.Value = ExtensionsStrings.Installing;
-            using (await _app.Lock.LockAsync(_lifetimeCts.Token))
-            {
-                activity?.AddEvent(new("Entered_AsyncLock"));
-                await AcquirePackageAsync(_lifetimeCts.Token);
-                var packageId = new PackageIdentity(Package.Name, new NuGetVersion(release.Version.Value));
+                if (Package.Price.Value != null && Package.Price.Value > 0 && !Package.Owned.Value)
+                {
+                    string url = $"https://beutl.beditor.net/store/{Package.Name}";
+                    Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+                    return;
+                }
 
-                await _handler.InstallOrQueueAsync(release, packageId, _logger, _lifetimeCts.Token);
-            }
-        }
-        catch (OperationCanceledException) when (_lifetimeCts.IsCancellationRequested)
-        {
-        }
-        catch (Exception e)
-        {
-            activity?.SetStatus(ActivityStatusCode.Error);
-            await e.Handle(_handler.Notifications);
-            _logger.LogError(e, "An unexpected error has occurred.");
-        }
-        finally
-        {
-            StatusText.Value = null;
-            IsBusy.Value = false;
-        }
+                StatusText.Value = ExtensionsStrings.Installing;
+                using (await _app.Lock.LockAsync(_lifetimeCts.Token))
+                {
+                    activity?.AddEvent(new("Entered_AsyncLock"));
+                    await AcquirePackageAsync(_lifetimeCts.Token);
+                    var packageId = new PackageIdentity(Package.Name, new NuGetVersion(release.Version.Value));
+
+                    await _handler.InstallOrQueueAsync(release, packageId, _logger, _lifetimeCts.Token);
+                }
+            },
+            statusText: StatusText);
     }
 
-    private async Task UpdateAsync()
+    private Task UpdateAsync()
     {
-        using Activity? activity = Telemetry.StartActivity("PackageDetailsPage.Update");
-        if (SelectedRelease.Value is not { } release)
-            return;
-
-        try
-        {
-            IsBusy.Value = true;
-            if (!await _handler.EnsureProjectClosed())
-                return;
-
-            StatusText.Value = ExtensionsStrings.Updating;
-            using (await _app.Lock.LockAsync(_lifetimeCts.Token))
+        return StorePageCommand.RunAsync(_handler.Notifications,
+            IsBusy, "PackageDetailsPage.Update", _lifetimeCts.Token, _logger,
+            async activity =>
             {
-                activity?.AddEvent(new("Entered_AsyncLock"));
-                await AcquirePackageAsync(_lifetimeCts.Token);
-                var packageId = new PackageIdentity(Package.Name, new NuGetVersion(release.Version.Value));
+                if (SelectedRelease.Value is not { } release || !await _handler.EnsureProjectClosed())
+                    return;
 
-                await _handler.UpdateOrQueueAsync(
-                    Package.Name,
-                    packageId,
-                    token => _handler.DownloadAndLoadPackage(release, packageId, token),
-                    _logger,
-                    _lifetimeCts.Token);
-            }
-        }
-        catch (OperationCanceledException) when (_lifetimeCts.IsCancellationRequested)
-        {
-        }
-        catch (Exception e)
-        {
-            activity?.SetStatus(ActivityStatusCode.Error);
-            await e.Handle(_handler.Notifications);
-            _logger.LogError(e, "An unexpected error has occurred.");
-        }
-        finally
-        {
-            StatusText.Value = null;
-            IsBusy.Value = false;
-        }
+                StatusText.Value = ExtensionsStrings.Updating;
+                using (await _app.Lock.LockAsync(_lifetimeCts.Token))
+                {
+                    activity?.AddEvent(new("Entered_AsyncLock"));
+                    await AcquirePackageAsync(_lifetimeCts.Token);
+                    var packageId = new PackageIdentity(Package.Name, new NuGetVersion(release.Version.Value));
+
+                    await _handler.UpdateOrQueueAsync(
+                        Package.Name,
+                        packageId,
+                        token => _handler.DownloadAndLoadPackage(release, packageId, token),
+                        _logger,
+                        _lifetimeCts.Token);
+                }
+            },
+            statusText: StatusText);
     }
 
-    private async Task UninstallAsync()
+    private Task UninstallAsync()
     {
-        try
-        {
-            IsBusy.Value = true;
-            if (!await _handler.EnsureProjectClosed())
-                return;
-
-            StatusText.Value = ExtensionsStrings.Uninstalling;
-
-            using var lease = await _app.Lock.LockAsync(_lifetimeCts.Token);
-            // A project can open while this waits for the lock, and unloading must not race it.
-            if (!await _handler.EnsureProjectClosed())
-                return;
-
-            if (await _handler.UnloadAndUninstallAsync(Package.Name))
-            {
-                PackageNotifications.Uninstalled(_handler.Notifications, Package.Name);
-            }
-            else
-            {
-                PackageNotifications.ScheduledUninstallation(_handler.Notifications, Package.Name);
-            }
-        }
-        catch (OperationCanceledException) when (_lifetimeCts.IsCancellationRequested)
-        {
-        }
-        catch (Exception e)
-        {
-            _logger.LogWarning(e, "Immediate uninstall failed, falling back to queue.");
-            _handler.QueueUninstallAll(Package.Name);
-            PackageNotifications.ScheduledUninstallation(_handler.Notifications, Package.Name);
-        }
-        finally
-        {
-            StatusText.Value = null;
-            IsBusy.Value = false;
-        }
+        return _handler.UninstallOrQueueAsync(Package.Name, IsBusy, StatusText, null, _logger, _lifetimeCts.Token);
     }
 
-    private async Task CancelAsync()
+    private Task CancelAsync()
     {
-        try
-        {
-            IsBusy.Value = true;
-            _handler.Cancel(Package.Name);
-        }
-        catch (Exception e)
-        {
-            await e.Handle(_handler.Notifications);
-            _logger.LogError(e, "An unexpected error has occurred.");
-        }
-        finally
-        {
-            IsBusy.Value = false;
-        }
+        return StorePageCommand.RunAsync(_handler.Notifications,
+            IsBusy, null, CancellationToken.None, _logger,
+            _ =>
+            {
+                _handler.Cancel(Package.Name);
+                return Task.CompletedTask;
+            });
     }
 
     private Release? GetDefaultRelease(Release[] releases)

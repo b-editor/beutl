@@ -14,7 +14,8 @@ internal static class StorePageCommand
         string? activityName,
         CancellationToken lifetime,
         ILogger logger,
-        Func<Activity?, Task> body)
+        Func<Activity?, Task> body,
+        ReactivePropertySlim<string?>? statusText = null)
     {
         using Activity? activity = activityName is null ? null : Telemetry.StartActivity(activityName);
 
@@ -34,6 +35,7 @@ internal static class StorePageCommand
         }
         finally
         {
+            statusText?.Value = null;
             isBusy.Value = false;
         }
     }
