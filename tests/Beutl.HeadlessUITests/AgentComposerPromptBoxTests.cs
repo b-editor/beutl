@@ -577,6 +577,24 @@ public sealed class AgentComposerPromptBoxTests
     }
 
     [AvaloniaTest]
+    public async Task Typing_in_plain_text_shapes_again_only_the_line_typed_in()
+    {
+        await using var host = await Host.ShowAsync();
+        // Lines without syntax are one stretch of text in one style, which typing at its end makes longer.
+        string text = string.Concat(Enumerable.Range(0, 30).Select(i => $"Plain line {i} of a pasted log\n")) + "Question: ";
+        host.SetPrompt(text);
+        TextRun above = TextRun(host, "Plain line 0 ");
+        TextRun typedIn = TextRun(host, "Question");
+
+        host.Window.KeyTextInput("x");
+        HeadlessTestHelpers.Render(2);
+
+        Assert.That(host.Prompt.Text, Does.EndWith("Question: x"));
+        Assert.That(TextRun(host, "Plain line 0 "), Is.SameAs(above), "the lines above keep the runs shaped for them");
+        Assert.That(TextRun(host, "Question"), Is.Not.SameAs(typedIn), "the line typed in is shaped again");
+    }
+
+    [AvaloniaTest]
     public async Task Closing_a_fence_turns_the_lines_above_it_into_code()
     {
         await using var host = await Host.ShowAsync();

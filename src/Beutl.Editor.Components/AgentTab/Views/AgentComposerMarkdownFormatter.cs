@@ -557,7 +557,6 @@ internal sealed class AgentComposerTextSource(
             Segment a = mine[i];
             Segment b = theirs[i];
             bool same = a.Start == b.Start
-                && a.Length == b.Length
                 && a.Key == b.Key
                 && ReferenceEquals(a.Properties, b.Properties)
                 && (a.Run, b.Run) switch
@@ -568,6 +567,11 @@ internal sealed class AgentComposerTextSource(
                 };
             if (!same)
                 return Math.Min(a.Start, b.Start);
+
+            // Text in one style stays the same as far as the shorter stretch goes, as when typing at the end of
+            // a plain prompt makes its one stretch longer. Inline objects that draw the same have one length.
+            if (a.Length != b.Length)
+                return Math.Min(a.Start + a.Length, b.Start + b.Length);
         }
 
         if (mine.Length == theirs.Length)
