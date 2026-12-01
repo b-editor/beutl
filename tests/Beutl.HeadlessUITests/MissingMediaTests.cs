@@ -1059,7 +1059,7 @@ public partial class MissingMediaTests
         var coordinator = new Moq.Mock<Beutl.Editor.VersionControl.IProjectVersionControlCoordinator>();
         var session = coordinator.As<Beutl.Editor.VersionControl.IProjectVersionControlSession>();
         session.Setup(value => value.NotifySavedAsync(Moq.It.IsAny<Beutl.Editor.VersionControl.IProjectFileWriteLease>(), Moq.It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
-        editor.EditorService.ProjectVersionControlCoordinator = coordinator.Object;
+        editor.EditorService.ActiveWorkspace.Value.VersionControl = coordinator.Object;
         try
         {
             using var vm = new MissingMediaViewModel(editor);
@@ -1070,7 +1070,7 @@ public partial class MissingMediaTests
             // The repair's save. The replacement is hashed after it, and its fingerprint waits for the next save.
             session.Verify(value => value.NotifySavedAsync(Moq.It.Is<Beutl.Editor.VersionControl.IProjectFileWriteLease>(lease => lease != null), Moq.It.IsAny<CancellationToken>()), Moq.Times.Once());
         }
-        finally { editor.EditorService.ProjectVersionControlCoordinator = old; await TestReset.ResetShellAsync(); }
+        finally { editor.EditorService.ActiveWorkspace.Value.VersionControl = old; await TestReset.ResetShellAsync(); }
     }
 
     [AvaloniaTest]

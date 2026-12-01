@@ -205,17 +205,11 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
                 CurrentFrame, FrameRate)
             .Select(i =>
             {
-                // このDurationはSliderの最大値に使うので、一フレーム分を引く
                 var frame = MediaTime.FromFrames(1, i.Fifth);
                 return new MediaTime(Math.Max(
                     Math.Max(i.First.Flicks - frame.Flicks, i.Second.Flicks + i.Third.Flicks - frame.Flicks),
                     i.Fourth.Flicks));
             })
-            .ToReadOnlyReactiveProperty()
-            .DisposeWith(_disposables);
-
-        EndTime = Scene.Start.GetObservable()
-            .CombineLatest(Scene.Duration.GetObservable(), (start, duration) => start + duration)
             .ToReadOnlyReactiveProperty()
             .DisposeWith(_disposables);
 
@@ -226,7 +220,9 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
             .ToReadOnlyReactivePropertySlim(string.Empty)
             .DisposeWith(_disposables);
 
-        EndTimeText = EndTime
+        // Where the scene ends, which the seek slider's maximum passes when a playhead or an element lies further.
+        EndTimeText = Scene.Start.GetObservable()
+            .CombineLatest(Scene.Duration.GetObservable(), (start, duration) => start + duration)
             .CombineLatest(FrameRate, TimeDisplayFormat, TimeDisplayFormatter.Format)
             .ToReadOnlyReactivePropertySlim(string.Empty)
             .DisposeWith(_disposables);
@@ -402,8 +398,6 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
 
     public Scene? Scene { get; set; }
 
-    public Project? Project => Scene?.FindHierarchicalParent<Project>();
-
     public ReactivePropertySlim<Ref<Bitmap>?> PreviewImage { get; } = new();
 
     public IReadOnlyReactiveProperty<string?> PreviewRenderError => _previewRenderError;
@@ -439,10 +433,6 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
 
     // The last frame's time, which is the seek slider's maximum.
     public ReadOnlyReactiveProperty<MediaTime> Duration { get; }
-
-    // Where the scene ends: its length when it starts at zero. The seek slider's maximum can lie further,
-    // because it also reaches a playhead or an element past the end.
-    public ReadOnlyReactiveProperty<MediaTime> EndTime { get; }
 
     public ReadOnlyReactivePropertySlim<Rational> FrameRate { get; }
 
