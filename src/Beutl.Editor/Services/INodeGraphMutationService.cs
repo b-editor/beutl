@@ -19,12 +19,8 @@ public interface INodeGraphMutationService
     /// <paramref name="node"/>, removes it, and commits one <c>RemoveNode</c>.</summary>
     void RemoveNode(GraphModel graph, GraphNode node);
 
-    /// <summary>Removes nodes selected together, along with their connections.</summary>
-    void RemoveNode(GraphModel graph, IReadOnlyList<GraphNode> nodes)
-    {
-        foreach (GraphNode node in nodes)
-            RemoveNode(graph, node);
-    }
+    /// <summary>Removes nodes selected together, along with their connections, as one <c>RemoveNode</c>.</summary>
+    void RemoveNode(GraphModel graph, IReadOnlyList<GraphNode> nodes);
 
     /// <summary>Bulk-writes <see cref="GraphNode.Position"/> for each pair, then
     /// commits one <c>MoveNode</c>.</summary>
@@ -52,17 +48,12 @@ public interface INodeGraphMutationService
     /// <summary>Idempotent port rename.</summary>
     bool RenamePort(INodePort port, string newName);
 
-    /// <summary>Checks whether two existing ports can be connected, without changing the graph or history.</summary>
-    bool CanConnect(GraphModel graph, INodePort port1, INodePort port2);
-
     /// <summary>Checks whether <see cref="TryConnect"/> would connect the ports or add a port for one of them,
     /// without changing the graph or history. A null port is the new port that a dynamic-port node offers; a refusal
-    /// of the node's own in <see cref="IDynamicPortNode.AddNodePort"/> is not predicted. The default implementation
-    /// answers false for a null port, so an implementation that adds ports should override it.</summary>
+    /// of the node's own in <see cref="IDynamicPortNode.AddNodePort"/> is not predicted.</summary>
     bool CanConnect(GraphModel graph,
         GraphNode node1, INodePort? port1,
-        GraphNode node2, INodePort? port2)
-        => port1 != null && port2 != null && CanConnect(graph, port1, port2);
+        GraphNode node2, INodePort? port2);
 
     /// <summary>Three-way connect:
     /// <list type="bullet">

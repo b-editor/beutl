@@ -108,11 +108,13 @@ public sealed partial class SceneSettingsTabExtension
         // Switching editors while pausing cancels the command; the scene left behind stays as it was.
         if (cancellationToken.IsCancellationRequested) return;
 
-        editorContext.GetRequiredService<ISceneSettingsService>().Apply(
-            scene,
-            frameSize ?? scene.FrameSize.Value,
-            start ?? scene.Start.Value,
-            duration ?? scene.Duration.Value);
+        SceneSettings current = SceneSettings.From(scene);
+        editorContext.GetRequiredService<ISceneSettingsService>().Apply(scene, current with
+        {
+            FrameSize = frameSize ?? current.FrameSize,
+            Start = start ?? current.Start,
+            Duration = duration ?? current.Duration,
+        });
     }
 
     [GeneratedRegex(@"^\s*(\d+)\s*[xX×,]\s*(\d+)\s*$")]

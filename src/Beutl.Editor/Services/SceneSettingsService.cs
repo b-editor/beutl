@@ -1,5 +1,4 @@
 ﻿using Beutl.Language;
-using Beutl.Media;
 using Beutl.ProjectSystem;
 
 namespace Beutl.Editor.Services;
@@ -13,41 +12,30 @@ public sealed class SceneSettingsService : ISceneSettingsService
         _historyManager = historyManager ?? throw new ArgumentNullException(nameof(historyManager));
     }
 
-    public bool Apply(Scene scene, PixelSize frameSize, MediaTime start, MediaTime duration)
-        => Apply(scene, frameSize, start, duration, scene.GetSpeakerLayout());
-
-    public bool Apply(Scene scene, PixelSize frameSize, MediaTime start, MediaTime duration, SpeakerLayout channelLayout)
-        => Apply(scene, frameSize, start, duration, channelLayout, scene.MasterVolume.Value);
-
-    public bool Apply(
-        Scene scene, PixelSize frameSize, MediaTime start, MediaTime duration, SpeakerLayout channelLayout, float masterVolume)
-        => Apply(scene, frameSize, start, duration, scene.FrameRate.Value, scene.SampleRate.Value, channelLayout, masterVolume);
-
-    public bool Apply(
-        Scene scene, PixelSize frameSize, MediaTime start, MediaTime duration,
-        Rational frameRate, int sampleRate, SpeakerLayout channelLayout, float masterVolume)
+    public bool Apply(Scene scene, SceneSettings settings)
     {
         ArgumentNullException.ThrowIfNull(scene);
+        ArgumentNullException.ThrowIfNull(settings);
 
-        if (scene.FrameSize.Value == frameSize
-            && scene.Start.Value == start
-            && scene.Duration.Value == duration
-            && scene.FrameRate.Value == frameRate
-            && scene.SampleRate.Value == sampleRate
-            && scene.ChannelLayout.Value == channelLayout
-            && scene.MasterVolume.Value == masterVolume)
+        if (scene.FrameSize.Value == settings.FrameSize
+            && scene.Start.Value == settings.Start
+            && scene.Duration.Value == settings.Duration
+            && scene.FrameRate.Value == settings.FrameRate
+            && scene.SampleRate.Value == settings.SampleRate
+            && scene.ChannelLayout.Value == settings.ChannelLayout
+            && scene.MasterVolume.Value == settings.MasterVolume)
         {
             return false;
         }
 
         // These writes batch into one transaction, collapsing to a single history entry on Commit.
-        scene.FrameSize.Value = frameSize;
-        scene.Start.Value = start;
-        scene.Duration.Value = duration;
-        scene.FrameRate.Value = frameRate;
-        scene.SampleRate.Value = sampleRate;
-        scene.ChannelLayout.Value = channelLayout;
-        scene.MasterVolume.Value = masterVolume;
+        scene.FrameSize.Value = settings.FrameSize;
+        scene.Start.Value = settings.Start;
+        scene.Duration.Value = settings.Duration;
+        scene.FrameRate.Value = settings.FrameRate;
+        scene.SampleRate.Value = settings.SampleRate;
+        scene.ChannelLayout.Value = settings.ChannelLayout;
+        scene.MasterVolume.Value = settings.MasterVolume;
         _historyManager.Commit(CommandNames.ChangeSceneSettings);
         return true;
     }

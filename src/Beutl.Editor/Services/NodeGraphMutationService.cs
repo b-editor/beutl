@@ -237,9 +237,6 @@ public sealed class NodeGraphMutationService : INodeGraphMutationService
         return true;
     }
 
-    public bool CanConnect(GraphModel graph, INodePort port1, INodePort port2)
-        => IsEditable(graph) && TryGetConnectablePorts(graph, port1, port2, out _, out _);
-
     public bool CanConnect(GraphModel graph,
         GraphNode node1, INodePort? port1,
         GraphNode node2, INodePort? port2)
