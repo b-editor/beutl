@@ -1,5 +1,4 @@
-﻿using System.Text;
-using System.Text.Json;
+﻿using System.Text.Json;
 
 namespace Beutl.Agents;
 
@@ -12,7 +11,7 @@ public sealed partial class AgentThreadStore
         if (term.Length == 0)
             return [];
         var threads = await ListAsync(projectPath, cancellationToken).ConfigureAwait(false);
-        string directory = ProjectDirectory(projectPath);
+        string directory = await OpenProjectDirectoryAsync(projectPath).ConfigureAwait(false);
         var matches = new List<AgentThreadSearchHit>();
         foreach (var thread in threads)
         {
@@ -28,45 +27,33 @@ public sealed partial class AgentThreadStore
         return matches;
     }
 
+    // A finished turn keeps its streamed text in joined lines (CompactTurnAsync), so each line is searched on its own.
     private static async Task<string?> FindSnippetAsync(string path, string term, CancellationToken cancellationToken)
     {
-        var streaming = new Dictionary<(string? Turn, string? Parent, string? Message), StringBuilder>();
         await foreach (var line in ReadTimelineLinesAsync(path, cancellationToken).ConfigureAwait(false))
         {
-            using var document = JsonDocument.Parse(line);
-            var entry = document.RootElement;
-            switch (Property(entry, "type"))
+            string? text;
+            try
             {
-                case "assistantTextDelta":
-                    {
-                        var key = (Property(entry, "turnId"), Property(entry, "parentToolCallId"), Property(entry, "messageId"));
-                        if (!streaming.TryGetValue(key, out var message))
-                            streaming[key] = message = new StringBuilder();
-                        message.Append(Property(entry, "text"));
-                        break;
-                    }
-                case "assistantMessageCompleted":
-                    streaming.Remove((Property(entry, "turnId"), Property(entry, "parentToolCallId"), Property(entry, "messageId")));
-                    goto case "userMessage";
-                case "userMessage":
-                    if (MakeSnippet(Property(entry, "text"), term) is { } snippet)
-                        return snippet;
-                    break;
-                case "turnCompleted" or "turnFailed" or "turnCancelled":
-                    foreach (var key in streaming.Keys.Where(key => key.Turn == Property(entry, "turnId")).ToArray())
-                    {
-                        if (MakeSnippet(streaming[key].ToString(), term) is { } partial)
-                            return partial;
-                        streaming.Remove(key);
-                    }
-                    break;
+                using var document = JsonDocument.Parse(line);
+                var entry = document.RootElement;
+                text = Property(entry, "type") is "userMessage" or "assistantMessageCompleted" or "assistantTextDelta"
+                    ? Property(entry, "text")
+                    : null;
             }
+            catch (JsonException)
+            {
+                continue;
+            }
+            if (MakeSnippet(text, term) is { } snippet)
+                return snippet;
         }
-        return streaming.Values.Select(value => MakeSnippet(value.ToString(), term)).FirstOrDefault(value => value is not null);
+        return null;
     }
 
     private static string? Property(JsonElement element, string name)
-        => element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+        => element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out var value)
+            && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 
     internal static string OneLine(string text)
         => string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));

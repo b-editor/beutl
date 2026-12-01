@@ -79,7 +79,7 @@ internal static class NativeOAuthClient
                     DocumentationUrl = null,
                 }),
             };
-            throw await ApiException.Create(request, request.Method, invalidRefresh, new RefitSettings()).ConfigureAwait(false);
+            throw await ApiException.Create(request, request.Method, invalidRefresh, BeutlApiApplication.RefitSettings).ConfigureAwait(false);
         }
         response.EnsureSuccessStatusCode();
         using JsonDocument json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false), cancellationToken: ct).ConfigureAwait(false);

@@ -3,6 +3,8 @@ using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 using Beutl.Api.Clients;
 using Beutl.Api.Objects;
 using Beutl.Api.Services;
@@ -86,6 +88,20 @@ public partial class BeutlApiApplication : IAsyncDisposable
     private static HttpClient CreatePackageInstallerHttpClient()
         => new(new HttpClientHandler { AllowAutoRedirect = false });
 
+    // Refit 17 no longer reads numbers from strings or converts enums and object values by default. Keep the JSON
+    // Refit 16 used, which AiStreamJson matches. The explicit resolver lets an ApiException created outside a client,
+    // as NativeOAuthClient does, read its body before any client has registered Refit's reflection support.
+    internal static RefitSettings RefitSettings { get; } = CreateRefitSettings();
+
+    private static RefitSettings CreateRefitSettings()
+    {
+        JsonSerializerOptions options = SystemTextJsonContentSerializer.GetDefaultJsonSerializerOptions();
+        options.NumberHandling = JsonNumberHandling.AllowReadingFromString;
+        options.TypeInfoResolver = new DefaultJsonTypeInfoResolver();
+        options.AddReflectionConverters();
+        return new RefitSettings(new SystemTextJsonContentSerializer(options));
+    }
+
     internal BeutlApiApplication(
         HttpClient httpClient,
         ExtensionProvider extensionProvider,
@@ -115,21 +131,21 @@ public partial class BeutlApiApplication : IAsyncDisposable
         _authenticationSubscription = _authenticatedUser.Subscribe(HandleAuthenticatedUserChanged);
         _readOnlyAuthenticatedUser = new SynchronizedReadOnlyReactiveProperty<AuthenticatedUser?>(_authenticatedUser);
         _httpClient.BaseAddress = new Uri(BaseUrl);
-        App = RestService.For<IAppClient>(_httpClient);
-        Packages = RestService.For<IPackagesClient>(_httpClient);
-        Releases = RestService.For<IReleasesClient>(_httpClient);
-        Files = RestService.For<IFilesClient>(_httpClient);
-        Storage = RestService.For<IStorageClient>(_httpClient);
+        App = RestService.For<IAppClient>(_httpClient, RefitSettings);
+        Packages = RestService.For<IPackagesClient>(_httpClient, RefitSettings);
+        Releases = RestService.For<IReleasesClient>(_httpClient, RefitSettings);
+        Files = RestService.For<IFilesClient>(_httpClient, RefitSettings);
+        Storage = RestService.For<IStorageClient>(_httpClient, RefitSettings);
         SettingsSync = RestService.For<ISettingsSyncClient>(_httpClient, new RefitSettings
         {
             ContentSerializer = new SystemTextJsonContentSerializer(SettingsSyncJson.WireOptions),
         });
-        GitRepositories = RestService.For<IGitRepositoriesClient>(_httpClient);
-        Users = RestService.For<IUsersClient>(_httpClient);
-        Account = RestService.For<IAccountClient>(_httpClient);
-        Discover = RestService.For<IDiscoverClient>(_httpClient);
-        Library = RestService.For<ILibraryClient>(_httpClient);
-        Ai = RestService.For<IAiClient>(_httpClient);
+        GitRepositories = RestService.For<IGitRepositoriesClient>(_httpClient, RefitSettings);
+        Users = RestService.For<IUsersClient>(_httpClient, RefitSettings);
+        Account = RestService.For<IAccountClient>(_httpClient, RefitSettings);
+        Discover = RestService.For<IDiscoverClient>(_httpClient, RefitSettings);
+        Library = RestService.For<ILibraryClient>(_httpClient, RefitSettings);
+        Ai = RestService.For<IAiClient>(_httpClient, RefitSettings);
 
         string culture = viewConfig.UICulture.Value.Name;
         if (!string.IsNullOrWhiteSpace(culture))

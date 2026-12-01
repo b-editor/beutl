@@ -6,6 +6,7 @@ using Beutl.Api.Objects;
 using Beutl.Api.Services;
 using Beutl.UnitTests.TestInfrastructure;
 using Reactive.Bindings;
+using Refit;
 
 namespace Beutl.UnitTests.Api;
 
@@ -163,6 +164,20 @@ public sealed class BeutlApiApplicationTests
         finally
         {
             File.Delete(metadataPath);
+        }
+    }
+
+    [Test]
+    public async Task RefitSettings_ReadsAndWritesJsonAsRefit16Did()
+    {
+        // Refit 17 no longer does these by default.
+        IHttpContentSerializer serializer = BeutlApiApplication.RefitSettings.ContentSerializer;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(await serializer.FromHttpContentAsync<int>(new StringContent("\"42\"")), Is.EqualTo(42));
+            Assert.That(await serializer.FromHttpContentAsync<object>(new StringContent("42")), Is.EqualTo(42L));
+            Assert.That(await serializer.ToHttpContent(DayOfWeek.Monday).ReadAsStringAsync(), Is.EqualTo("\"monday\""));
         }
     }
 

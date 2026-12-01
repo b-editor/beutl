@@ -51,20 +51,15 @@ internal sealed unsafe partial class WindowsAdBlockBackend : IBrowserAdBlockBack
     public Task EnableAsync()
     {
         if (_webView == 0 || _subscribed) return Task.CompletedTask;
-        void* handler = ComInterfaceMarshaller<IAdBlockRequestHandler>.ConvertToUnmanaged(_handler);
         try
         {
-            long token;
-            var subscribe = (delegate* unmanaged[Stdcall]<nint, void*, long*, int>)Method(_webView, AddRequested);
-            Marshal.ThrowExceptionForHR(subscribe(_webView, handler, &token));
-            _token = token;
+            Marshal.ThrowExceptionForHR(Subscribe<IAdBlockRequestHandler>(_webView, AddRequested, _handler, out _token));
             _subscribed = true;
             // Separate HTTP filters avoid owning/removing Avalonia's '*' observer filter.
             SetFilter(AddFilter, "http://*/*");
             SetFilter(AddFilter, "https://*/*");
         }
         catch { Dispose(); throw; }
-        finally { ComInterfaceMarshaller<IAdBlockRequestHandler>.Free(handler); }
         return Task.CompletedTask;
     }
 
@@ -81,7 +76,7 @@ internal sealed unsafe partial class WindowsAdBlockBackend : IBrowserAdBlockBack
         {
             if (_subscribed)
             {
-                _ = ((delegate* unmanaged[Stdcall]<nint, long, int>)Method(_webView, RemoveRequested))(_webView, _token);
+                Unsubscribe(_webView, RemoveRequested, _token);
                 // Do not remove shared filters here: a replacement backend may already have
                 // installed the same patterns. They are harmless without our event handler.
             }
@@ -131,15 +126,14 @@ internal sealed unsafe partial class WindowsAdBlockBackend : IBrowserAdBlockBack
         public void Invoke(nint sender, nint args)
         {
             if (owner._response == 0) return;
-            nint request = 0, uriText = 0, headers = 0;
+            nint request = 0, headers = 0;
             try
             {
                 request = GetObject(args, 3);
-                uriText = GetObject(request, 3);
-                if (!Uri.TryCreate(Marshal.PtrToStringUni(uriText), UriKind.Absolute, out Uri? uri)) return;
-                int context;
-                Marshal.ThrowExceptionForHR(((delegate* unmanaged[Stdcall]<nint, int*, int>)Method(args, 7))(args, &context));
-                Uri page = ChoosePage(GetSource(sender), getPage);
+                if (!Uri.TryCreate(GetString(request, 3), UriKind.Absolute, out Uri? uri)) return;
+                int context = GetValue<int>(args, 7);
+                // ICoreWebView2::get_Source; while it fails, getPage names the page.
+                Uri page = ChoosePage(TryGetString(sender, 4), getPage);
                 headers = GetObject(request, 9);
                 if (ShouldBlockRequest(rules, uri, page, context,
                         GetHeader(headers, "Sec-Fetch-Site"), GetHeader(headers, "Sec-Fetch-Dest")))
@@ -149,18 +143,8 @@ internal sealed unsafe partial class WindowsAdBlockBackend : IBrowserAdBlockBack
             finally
             {
                 if (headers != 0) Marshal.Release(headers);
-                if (uriText != 0) Marshal.FreeCoTaskMem(uriText);
                 if (request != 0) Marshal.Release(request);
             }
-        }
-
-        // ICoreWebView2::get_Source.
-        private static string? GetSource(nint webView)
-        {
-            nint source;
-            if (((delegate* unmanaged[Stdcall]<nint, nint*, int>)Method(webView, 4))(webView, &source) < 0) return null;
-            try { return Marshal.PtrToStringUni(source); }
-            finally { Marshal.FreeCoTaskMem(source); }
         }
     }
 }

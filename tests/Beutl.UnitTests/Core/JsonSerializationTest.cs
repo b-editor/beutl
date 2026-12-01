@@ -156,7 +156,7 @@ public class JsonSerializationTest
         var proj = new Project { Uri = UriHelper.CreateFromPath(projPath) };
         var scene = new Scene { Uri = UriHelper.CreateFromPath(scenePath) };
         var elm1 = new Element { Uri = UriHelper.CreateFromPath(layerPath) };
-        scene.AddChild(elm1);
+        scene.AddChild(elm1, ElementOverlapHandling.Auto, true);
         proj.Items.Add(scene);
         app.Projects.Replace([proj]);
 
@@ -232,7 +232,7 @@ public class JsonSerializationTest
         var proj = new Project { Uri = UriHelper.CreateFromPath(projPath) };
         var scene = new Scene { Uri = UriHelper.CreateFromPath(scenePath) };
         var elm1 = new Element { Uri = UriHelper.CreateFromPath(layerPath) };
-        scene.AddChild(elm1);
+        scene.AddChild(elm1, ElementOverlapHandling.Auto, true);
         proj.Items.Add(scene);
         app.Projects.Replace([proj]);
 

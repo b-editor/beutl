@@ -18,6 +18,65 @@
                     </ControlTemplate>
                 </Setter>
             </ControlTheme>
+            <!-- The prompt keeps raw Markdown in its Text. AgentComposerTextPresenter shows it formatted and the
+                 decoration layer paints code cards, quotes and code chips behind it. The padding sits inside the
+                 scroll viewer so a code card can reach a little past the text into it. -->
+            <ControlTheme x:Key="{x:Type views:AgentComposerPromptBox}"
+                          TargetType="views:AgentComposerPromptBox"
+                          BasedOn="{StaticResource {x:Type TextBox}}">
+                <Setter Property="Template">
+                    <ControlTemplate TargetType="views:AgentComposerPromptBox">
+                        <Border Name="PART_BorderElement"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="{TemplateBinding CornerRadius}">
+                            <ScrollViewer Name="PART_ScrollViewer"
+                                          HorizontalScrollBarVisibility="{TemplateBinding (ScrollViewer.HorizontalScrollBarVisibility)}"
+                                          VerticalScrollBarVisibility="{TemplateBinding (ScrollViewer.VerticalScrollBarVisibility)}"
+                                          IsScrollChainingEnabled="{TemplateBinding (ScrollViewer.IsScrollChainingEnabled)}"
+                                          AllowAutoHide="{TemplateBinding (ScrollViewer.AllowAutoHide)}"
+                                          BringIntoViewOnFocusChange="{TemplateBinding (ScrollViewer.BringIntoViewOnFocusChange)}">
+                                <Panel Margin="{TemplateBinding Padding}">
+                                    <TextBlock Name="PART_Placeholder"
+                                               Foreground="{TemplateBinding PlaceholderForeground}"
+                                               Opacity="{DynamicResource TextControlPlaceholderOpacity}"
+                                               Text="{TemplateBinding PlaceholderText}"
+                                               TextAlignment="{TemplateBinding TextAlignment}"
+                                               TextWrapping="{TemplateBinding TextWrapping}"
+                                               HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                               VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
+                                        <TextBlock.IsVisible>
+                                            <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                                <Binding ElementName="PART_TextPresenter" Path="PreeditText" Converter="{x:Static StringConverters.IsNullOrEmpty}" />
+                                                <Binding RelativeSource="{RelativeSource TemplatedParent}" Path="Text" Converter="{x:Static StringConverters.IsNullOrEmpty}" />
+                                            </MultiBinding>
+                                        </TextBlock.IsVisible>
+                                    </TextBlock>
+                                    <views:AgentComposerDecorationLayer Presenter="{Binding ElementName=PART_TextPresenter}"
+                                                                        IsHitTestVisible="False" />
+                                    <views:AgentComposerTextPresenter Name="PART_TextPresenter"
+                                                                      Text="{TemplateBinding Text, Mode=TwoWay}"
+                                                                      IsRevealActive="{TemplateBinding IsEditing}"
+                                                                      CaretBlinkInterval="{TemplateBinding CaretBlinkInterval}"
+                                                                      CaretIndex="{TemplateBinding CaretIndex}"
+                                                                      SelectionStart="{TemplateBinding SelectionStart}"
+                                                                      SelectionEnd="{TemplateBinding SelectionEnd}"
+                                                                      TextAlignment="{TemplateBinding TextAlignment}"
+                                                                      TextWrapping="{TemplateBinding TextWrapping}"
+                                                                      LineHeight="{TemplateBinding LineHeight}"
+                                                                      LetterSpacing="{TemplateBinding LetterSpacing}"
+                                                                      SelectionBrush="{TemplateBinding SelectionBrush}"
+                                                                      SelectionForegroundBrush="{TemplateBinding SelectionForegroundBrush}"
+                                                                      CaretBrush="{TemplateBinding CaretBrush}"
+                                                                      HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                                      VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                                </Panel>
+                            </ScrollViewer>
+                        </Border>
+                    </ControlTemplate>
+                </Setter>
+            </ControlTheme>
             <ControlTheme x:Key="AgentLiteButtonTheme" TargetType="Button">
                 <Setter Property="Background" Value="Transparent" />
                 <Setter Property="BorderBrush" Value="Transparent" />

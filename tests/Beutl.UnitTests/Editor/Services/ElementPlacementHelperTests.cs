@@ -109,7 +109,7 @@ public class ElementPlacementHelperTests
         ((ListProperty<Element>)scene.Children).BeforeAccess = () => walks++;
 
         Element added = Clip(5, 1, 25);
-        scene.AddChild(added, ElementOverlapHandling.ZIndex);
+        scene.AddChild(added, ElementOverlapHandling.ZIndex, true);
 
         Assert.Multiple(() =>
         {
@@ -125,7 +125,7 @@ public class ElementPlacementHelperTests
         scene.Children.Add(Clip(0, 1, 0));
         SceneElementIndex index = scene.ElementIndex;
 
-        for (int i = 1; i < 50; i++) scene.AddChild(Clip(i, 1, 0));
+        for (int i = 1; i < 50; i++) scene.AddChild(Clip(i, 1, 0), ElementOverlapHandling.Auto, true);
 
         Assert.Multiple(() =>
         {

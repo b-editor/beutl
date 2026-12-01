@@ -7,9 +7,8 @@ namespace Beutl.Graphics3D.Nodes;
 
 internal static class MeshDrawHelper
 {
-    public static Mesh.Resource? Prepare(IGraphicsContext context, Object3D.Resource obj)
+    public static Mesh.Resource? Prepare(IGraphicsContext context, Mesh.Resource? meshResource)
     {
-        var meshResource = obj.GetMesh();
         if (meshResource == null)
             return null;
 
@@ -28,17 +27,22 @@ internal static class MeshDrawHelper
         renderPass.DrawIndexed((uint)meshResource.UploadedIndexCount);
     }
 
-    public static void DrawWithMaterial(
+    /// <summary>
+    /// Draws part <paramref name="part"/> of <paramref name="obj"/> with its material, or with
+    /// <paramref name="defaultMaterial"/> when the part has none.
+    /// </summary>
+    public static void DrawPart(
         in RenderContext3D context,
         Object3D.Resource obj,
+        int part,
         Matrix4x4 worldMatrix,
         Material3D.Resource? defaultMaterial)
     {
-        var meshResource = Prepare(context.GraphicsContext, obj);
+        var meshResource = Prepare(context.GraphicsContext, obj.GetPartMesh(part));
         if (meshResource == null)
             return;
 
-        var materialResource = obj.Material ?? defaultMaterial;
+        var materialResource = obj.GetPartMaterial(part) ?? defaultMaterial;
         if (materialResource == null)
             return;
 

@@ -1133,7 +1133,7 @@ public sealed partial class AiDialogWorkflowTests
                             {
                                 Length = { Value = MediaTime.FromSeconds(0.15) },
                                 Uri = new Uri(Path.Combine(Path.GetDirectoryName(editor.Scene.Uri!.LocalPath)!, "changed.belm")),
-                            });
+                            }, ElementOverlapHandling.Auto, true);
                         else if (sceneMix)
                             editor!.Scene.Duration.Value = MediaTime.FromSeconds(0.2);
                         else
@@ -4784,7 +4784,7 @@ public sealed partial class AiDialogWorkflowTests
                 $"scene-revision-{Guid.NewGuid():N}.belm")),
         };
 
-        editor.Scene.AddChild(element, ElementOverlapHandling.Allow);
+        editor.Scene.AddChild(element, ElementOverlapHandling.Allow, true);
 
         Assert.That(viewModel.SceneAudioRevision, Is.GreaterThan(before));
     }
@@ -4825,7 +4825,7 @@ public sealed partial class AiDialogWorkflowTests
         try
         {
             await WaitUntilAsync(() => viewModel.AudioSources.Value.Count == 1);
-            editor.Scene.AddChild(element, ElementOverlapHandling.Allow);
+            editor.Scene.AddChild(element, ElementOverlapHandling.Allow, true);
             await WaitUntilAsync(() => viewModel.AudioSources.Value.Count == 2);
             AudioSourceItem selected = viewModel.AudioSources.Value.Single(item => !item.IsSceneMix);
             viewModel.SelectedAudioSource.Value = selected;

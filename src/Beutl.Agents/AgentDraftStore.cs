@@ -3,8 +3,12 @@
 namespace Beutl.Agents;
 
 public sealed record AgentDraft(
-    string? Prompt, string[] AttachmentPaths, bool IncludeSceneContext = true, string?[]? AttachmentMediaTypes = null,
-    IReadOnlyList<AgentContextMention>? Mentions = null);
+    string? Prompt, IReadOnlyList<AgentAttachedFile> Attachments, bool IncludeSceneContext = true,
+    IReadOnlyList<AgentContextMention>? Mentions = null)
+{
+    // A saved draft without the member restores with no attachments instead of failing to load.
+    public IReadOnlyList<AgentAttachedFile> Attachments { get; init; } = Attachments ?? [];
+}
 
 public sealed record AgentDraftEntry(AgentDraft? Draft, string[] History);
 
@@ -17,7 +21,7 @@ public sealed class AgentDraftStore(string? beutlHome = null)
     public async Task<AgentDraftEntry> LoadByKeyAsync(
         string projectPath, string draftKey, CancellationToken cancellationToken = default)
     {
-        string directory = _threads.ProjectDirectory(projectPath);
+        string directory = await _threads.OpenProjectDirectoryAsync(projectPath).ConfigureAwait(false);
         await using var projectLock = await AgentThreadStore.LockAsync(directory, cancellationToken).ConfigureAwait(false);
         var entries = await ReadAsync(Path.Combine(directory, "drafts.json"), cancellationToken).ConfigureAwait(false);
         return entries.GetValueOrDefault(draftKey) ?? new(null, []);
@@ -44,7 +48,7 @@ public sealed class AgentDraftStore(string? beutlHome = null)
     private async Task UpdateAsync(
         string projectPath, string key, Func<AgentDraftEntry, AgentDraftEntry> update, CancellationToken cancellationToken)
     {
-        string directory = _threads.ProjectDirectory(projectPath);
+        string directory = await _threads.OpenProjectDirectoryAsync(projectPath).ConfigureAwait(false);
         await using var projectLock = await AgentThreadStore.LockAsync(directory, cancellationToken).ConfigureAwait(false);
         string path = Path.Combine(directory, "drafts.json");
         var entries = await ReadAsync(path, cancellationToken).ConfigureAwait(false);
@@ -65,7 +69,7 @@ public sealed class AgentDraftStore(string? beutlHome = null)
         await AgentThreadStore.WriteJsonAtomicAsync(path, entries, cancellationToken).ConfigureAwait(false);
     }
 
-    private static async Task<Dictionary<string, AgentDraftEntry>> ReadAsync(string path, CancellationToken cancellationToken)
+    internal static async Task<Dictionary<string, AgentDraftEntry>> ReadAsync(string path, CancellationToken cancellationToken)
     {
         if (!File.Exists(path))
             return [];

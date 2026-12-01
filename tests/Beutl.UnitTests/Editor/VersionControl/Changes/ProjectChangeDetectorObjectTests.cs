@@ -1,4 +1,5 @@
 ﻿using System.Text.Json.Nodes;
+using Beutl.Animation.Easings;
 using Beutl.Editor.VersionControl.Changes;
 using Beutl.Graphics;
 using Beutl.Graphics.Effects;
@@ -90,6 +91,30 @@ public class ProjectChangeDetectorObjectTests
         ProjectChangeSet changes = DetectElement(before, ToJson(element));
 
         Assert.That(changes.IsEmpty, Is.True);
+    }
+
+    // A transition saves its easing as an object of the easing's type without an Id, which is compared as a value, and
+    // both sides would show the type's name.
+    [Test]
+    public void A_value_object_with_a_changed_member_shows_its_json()
+    {
+        (Element element, _) = CreateElement();
+        var transition = new FadeTransition { Easing = { Value = new SplineEasing(0.1f, 0.2f, 0.3f, 0.4f) } };
+        element.EnterTransition.Value = transition;
+        byte[] before = ToBytes(element);
+        transition.Easing.Value = new SplineEasing(0.1f, 0.2f, 0.3f, 0.9f);
+
+        IReadOnlyList<ProjectChange> items = DetectItems(before, ToBytes(element));
+
+        Assert.That(items, Has.Count.EqualTo(1));
+        Assert.Multiple(() =>
+        {
+            Assert.That(items[0].Kind, Is.EqualTo(ProjectChangeKind.PropertyChanged));
+            Assert.That(items[0].ObjectPath, Is.EqualTo(new[] { transition.Id.Value }));
+            Assert.That(items[0].PropertyName, Is.EqualTo("Easing"));
+            Assert.That(items[0].OldValue?.Text, Does.StartWith("{").And.Contain("0.4"));
+            Assert.That(items[0].NewValue?.Text, Does.StartWith("{").And.Contain("0.9"));
+        });
     }
 
     [Test]

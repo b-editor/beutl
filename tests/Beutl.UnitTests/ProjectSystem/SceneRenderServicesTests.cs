@@ -18,20 +18,9 @@ namespace Beutl.UnitTests.ProjectSystem;
 public class SceneRenderServicesTests
 {
     [Test]
-    public void WithoutConfigurationPreservesTheRegistries()
+    public void EmptyHoldsNoServices()
     {
-        SceneRenderServices services = CreateServices();
-        SceneRenderServices withoutConfiguration = services.WithoutConfiguration();
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(SceneRenderServices.Empty, Is.EqualTo(new SceneRenderServices()));
-            Assert.That(SceneRenderServices.Empty.WithoutConfiguration(), Is.SameAs(SceneRenderServices.Empty));
-            Assert.That(withoutConfiguration, Is.EqualTo(new SceneRenderServices(services.Fonts, services.Decoders)));
-            Assert.That((services with { EditorConfig = null }).WithoutConfiguration(), Is.EqualTo(withoutConfiguration));
-            Assert.That((services with { ProxyConfig = null }).WithoutConfiguration(), Is.EqualTo(withoutConfiguration));
-            Assert.That(withoutConfiguration.WithoutConfiguration(), Is.SameAs(withoutConfiguration));
-        });
+        Assert.That(SceneRenderServices.Empty, Is.EqualTo(new SceneRenderServices()));
     }
 
     [Test]

@@ -1,5 +1,4 @@
-﻿using System.Text;
-using System.Text.Json;
+﻿using System.Text.Json;
 
 using Avalonia.Controls;
 using Avalonia.Interactivity;
@@ -22,7 +21,6 @@ internal partial class WebBrowserTabView
     private bool _openerPageCommitted;
     // The referrer WebKit computed for the latest new window request, from the page's policy and the link's rel.
     private (Uri Request, Uri? Referrer)? _nativeNewWindow;
-    private string? _expectedWebView2HtmlPayload;
 
     private bool ReportsNavigationCommits => _reportsNavigationCommits ?? _nativeBrowserHandler is MacOSBrowserDownloadHandler;
 
@@ -71,21 +69,6 @@ internal partial class WebBrowserTabView
         if (sender is NativeWebView webView && !ReferenceEquals(webView, _webView)) return;
         if (e.Cancel) return;
         Uri? request = e.Request;
-        if (_expectedWebView2HtmlPayload is { } payload && request is { Scheme: "data" })
-        {
-            ReadOnlySpan<char> address = request.OriginalString;
-            int separator = address.IndexOf(',');
-            if (separator >= 0
-                && address[..separator].StartsWith("data:text/html;", StringComparison.OrdinalIgnoreCase)
-                && address[..separator].EndsWith(";base64", StringComparison.OrdinalIgnoreCase)
-                && address[(separator + 1)..].SequenceEqual(payload))
-            {
-                // WebView2 reports about:blank as the document URL for this HTML load.
-                _expectedWebView2HtmlPayload = null;
-                request = WebBrowserTabViewModel.BlankPage;
-            }
-        }
-
         if (request is { } unsupportedRequest && unsupportedRequest != WebBrowserTabViewModel.BlankPage
             && !BrowserMediaDownload.IsHttpUri(unsupportedRequest))
         {
@@ -94,7 +77,6 @@ internal partial class WebBrowserTabView
             return;
         }
 
-        if (request != WebBrowserTabViewModel.BlankPage) _expectedWebView2HtmlPayload = null;
         SupersedeHeldAdapterAddress(request);
         _latestNavigationRequest = request;
         if (_nativeBrowserHandler is WindowsBrowserDownloadHandler windows) windows.BeginDocument(request);
@@ -338,39 +320,12 @@ internal partial class WebBrowserTabView
         return _viewModel?.TryOpenNewTab(request, referrer) == true;
     }
 
-    internal void NavigateToString(string html, Uri? baseUri = null)
-    {
-        if (_webView is not { } webView) return;
-        _openerNavigation = null;
-        // An HTML load can be queued before EnvironmentRequested. Keep it here so the
-        // adapter's blank startup navigation cannot replace it.
-        _pendingHtmlNavigation = (html, baseUri);
-        if (_pendingAdapterAddress == null && webView.TryGetPlatformHandle() != null)
-            ResumeHtmlNavigation(webView);
-    }
-
-    private void ResumeHtmlNavigation(NativeWebView webView)
-    {
-        if (_adBlockSession?.IsPreparing == true)
-            _adBlockSession.HoldNavigation(WebBrowserTabViewModel.BlankPage, replacePending: true);
-        else
-            ResumeNavigation(webView, WebBrowserTabViewModel.BlankPage);
-    }
-
     // Ad blocking holds a new tab's first navigation until its rules are in place.
     private void ResumeNavigation(NativeWebView webView, Uri uri)
     {
         // The adapter will resume the latest address entered while it was starting.
         if (_pendingAdapterAddress != null) return;
-        if (_pendingHtmlNavigation is { } html)
-        {
-            _pendingHtmlNavigation = null;
-            _expectedWebView2HtmlPayload = webView.TryGetPlatformHandle() is IWindowsWebView2PlatformHandle
-                ? Convert.ToBase64String(Encoding.UTF8.GetBytes(html.Html))
-                : null;
-            webView.NavigateToString(html.Html, html.BaseUri);
-        }
-        else if (_openerNavigation?.Uri == uri)
+        if (_openerNavigation?.Uri == uri)
         {
             _openerNavigationIssued = false;
             NavigateFromOpener(webView);

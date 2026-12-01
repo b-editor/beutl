@@ -400,7 +400,7 @@ public class ElementAdderTests
         var adder = (IElementAdder)editor.GetService(typeof(IElementAdder))!;
         var existing = new Element { Length = { Value = MediaTime.FromSeconds(100) } };
         existing.AddObject(new RectShape());
-        editor.Scene.AddChild(existing);
+        editor.Scene.AddChild(existing, ElementOverlapHandling.Auto, true);
         editor.Scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 2 }, IsLocked = { Value = true } });
         var source = new Element
         {
@@ -1135,7 +1135,7 @@ public class ElementAdderTests
             };
             using (editor.HistoryManager.SuppressRecording())
             {
-                context.Scene.AddChild(competing);
+                context.Scene.AddChild(competing, ElementOverlapHandling.Auto, true);
             }
             materialized.Id.Value = competing.Id.Value;
         });
@@ -1264,7 +1264,7 @@ public class ElementAdderTests
                     static () => { },
                     () =>
                     {
-                        editor.Scene.AddChild(materialized[1]);
+                        editor.Scene.AddChild(materialized[1], ElementOverlapHandling.Auto, true);
                         throw new InvalidOperationException("Injected rollback failure");
                     });
             }

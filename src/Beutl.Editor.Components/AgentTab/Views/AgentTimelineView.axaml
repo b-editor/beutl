@@ -26,7 +26,7 @@
             <StackPanel Classes="agent-message" HorizontalAlignment="Right" Margin="30,0,0,0" Spacing="2">
                 <Border x:Name="SentUserBubble" Classes="agent-card" HorizontalAlignment="Right" Padding="10,8">
                     <StackPanel Spacing="6">
-                        <SelectableTextBlock Text="{Binding Text}" IsVisible="{Binding HasText}" FontSize="14" TextWrapping="Wrap" />
+                        <views:AgentMarkdownRenderer x:Name="SentUserMarkdown" StaticMarkdown="{Binding Text}" IsVisible="{Binding HasText}" />
                         <ItemsControl ItemsSource="{Binding Attachments}" IsVisible="{Binding !!Attachments.Count}">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate><WrapPanel ItemSpacing="6" LineSpacing="5" /></ItemsPanelTemplate>

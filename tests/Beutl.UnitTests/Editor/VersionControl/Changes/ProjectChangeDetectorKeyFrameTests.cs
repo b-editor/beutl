@@ -139,7 +139,31 @@ public class ProjectChangeDetectorKeyFrameTests
             Assert.That(toSine[0].Time, Is.EqualTo(MediaTime.FromSeconds(3)));
             Assert.That(toSine[0].OldValue?.Text, Is.EqualTo(TypeDisplayHelpers.GetLocalizedName(typeof(LinearEasing))));
             Assert.That(toSine[0].NewValue?.Text, Is.EqualTo(TypeDisplayHelpers.GetLocalizedName(typeof(SineEaseIn))));
-            Assert.That(toSpline[0].NewValue?.Text, Is.EqualTo(Strings.VersionChange_Custom));
+            Assert.That(toSpline[0].NewValue?.Text, Does.StartWith(Strings.VersionChange_Custom + " ("));
+        });
+    }
+
+    // Both sides would read "Custom" by the name of the easing alone.
+    [Test]
+    public void A_spline_easing_changed_to_another_spline_shows_its_control_points()
+    {
+        (Element element, _, KeyFrameAnimation<float> animation) = CreateAnimatedElement();
+        IKeyFrame keyFrame = animation.KeyFrames[1];
+        keyFrame.Easing.Value = new SplineEasing(0.1f, 0.2f, 0.3f, 0.4f);
+        byte[] before = ToBytes(element);
+        keyFrame.Easing.Value = new SplineEasing(0.25f, 0.1f, 0.25f, 1f);
+
+        IReadOnlyList<ProjectChange> items = DetectItems(before, ToBytes(element));
+
+        string separator = CultureInfo.CurrentCulture.TextInfo.ListSeparator + " ";
+        string Points(params float[] points)
+            => $"{Strings.VersionChange_Custom} ({string.Join(separator, points.Select(point => point.ToString(CultureInfo.CurrentCulture)))})";
+        Assert.That(items, Has.Count.EqualTo(1));
+        Assert.Multiple(() =>
+        {
+            Assert.That(items[0].Kind, Is.EqualTo(ProjectChangeKind.KeyFrameEasingChanged));
+            Assert.That(items[0].OldValue?.Text, Is.EqualTo(Points(0.1f, 0.2f, 0.3f, 0.4f)));
+            Assert.That(items[0].NewValue?.Text, Is.EqualTo(Points(0.25f, 0.1f, 0.25f, 1f)));
         });
     }
 

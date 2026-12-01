@@ -169,7 +169,7 @@ public class AutoSaveServiceTests
             .Buffer(harness.History.StateChanged)
             .Subscribe(operations => pendingSave = SaveBatch(service, operations, asynchronous));
 
-        scene.AddChild(element);
+        scene.AddChild(element, ElementOverlapHandling.Auto, true);
         harness.History.Commit("Add element");
         await pendingSave;
         Assert.That(File.Exists(element.Uri.LocalPath), Is.True);

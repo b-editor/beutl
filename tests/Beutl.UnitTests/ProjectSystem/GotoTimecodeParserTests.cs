@@ -20,7 +20,7 @@ public class GotoTimecodeParserTests
     public void TryParse_Absolute_Succeeds(string input, int h, int m, int s, int ms)
     {
         bool ok = GotoTimecodeParser.TryParse(
-            input, FrameRate, MediaTime.Zero, EmptyMarkers, out MediaTime result, out GotoTimecodeError error);
+            input, FrameRate, MediaTime.Zero, EmptyMarkers, TimeDisplayFormat.Time, out MediaTime result, out GotoTimecodeError error);
 
         Assert.That(ok, Is.True);
         Assert.That(error, Is.EqualTo(GotoTimecodeError.None));
@@ -34,7 +34,7 @@ public class GotoTimecodeParserTests
         // Required so users can type a >=24h timecode that the current-time
         // display would render as a day-wrapped value otherwise.
         bool ok = GotoTimecodeParser.TryParse(
-            input, FrameRate, MediaTime.Zero, EmptyMarkers, out MediaTime result, out GotoTimecodeError error);
+            input, FrameRate, MediaTime.Zero, EmptyMarkers, TimeDisplayFormat.Time, out MediaTime result, out GotoTimecodeError error);
 
         Assert.That(ok, Is.True);
         Assert.That(error, Is.EqualTo(GotoTimecodeError.None));
@@ -49,7 +49,7 @@ public class GotoTimecodeParserTests
     public void TryParse_Frame_ReturnsFrameDuration(string input, int frame)
     {
         bool ok = GotoTimecodeParser.TryParse(
-            input, FrameRate, MediaTime.Zero, EmptyMarkers, out MediaTime result, out GotoTimecodeError error);
+            input, FrameRate, MediaTime.Zero, EmptyMarkers, TimeDisplayFormat.Time, out MediaTime result, out GotoTimecodeError error);
 
         Assert.That(ok, Is.True);
         Assert.That(error, Is.EqualTo(GotoTimecodeError.None));
@@ -140,7 +140,7 @@ public class GotoTimecodeParserTests
     {
         MediaTime current = MediaTime.FromSeconds(10);
         bool ok = GotoTimecodeParser.TryParse(
-            "+5s", FrameRate, current, EmptyMarkers, out MediaTime result, out _);
+            "+5s", FrameRate, current, EmptyMarkers, TimeDisplayFormat.Time, out MediaTime result, out _);
 
         Assert.That(ok, Is.True);
         Assert.That(result, Is.EqualTo(MediaTime.FromSeconds(15)));
@@ -151,7 +151,7 @@ public class GotoTimecodeParserTests
     {
         MediaTime current = MediaTime.FromSeconds(10);
         bool ok = GotoTimecodeParser.TryParse(
-            "-3s", FrameRate, current, EmptyMarkers, out MediaTime result, out _);
+            "-3s", FrameRate, current, EmptyMarkers, TimeDisplayFormat.Time, out MediaTime result, out _);
 
         Assert.That(ok, Is.True);
         Assert.That(result, Is.EqualTo(MediaTime.FromSeconds(7)));
@@ -162,7 +162,7 @@ public class GotoTimecodeParserTests
     {
         MediaTime current = MediaTime.FromSeconds(60);
         bool ok = GotoTimecodeParser.TryParse(
-            "+2m", FrameRate, current, EmptyMarkers, out MediaTime result, out _);
+            "+2m", FrameRate, current, EmptyMarkers, TimeDisplayFormat.Time, out MediaTime result, out _);
 
         Assert.That(ok, Is.True);
         Assert.That(result, Is.EqualTo(MediaTime.FromSeconds(180)));
@@ -173,7 +173,7 @@ public class GotoTimecodeParserTests
     {
         MediaTime current = MediaTime.FromFrames(30, FrameRate);
         bool ok = GotoTimecodeParser.TryParse(
-            "+15f", FrameRate, current, EmptyMarkers, out MediaTime result, out _);
+            "+15f", FrameRate, current, EmptyMarkers, TimeDisplayFormat.Time, out MediaTime result, out _);
 
         Assert.That(ok, Is.True);
         Assert.That(result, Is.EqualTo(MediaTime.FromFrames(45, FrameRate)));
@@ -184,7 +184,7 @@ public class GotoTimecodeParserTests
     {
         MediaTime current = MediaTime.FromSeconds(1);
         bool ok = GotoTimecodeParser.TryParse(
-            "-10s", FrameRate, current, EmptyMarkers, out _, out GotoTimecodeError error);
+            "-10s", FrameRate, current, EmptyMarkers, TimeDisplayFormat.Time, out _, out GotoTimecodeError error);
 
         Assert.That(ok, Is.False);
         Assert.That(error, Is.EqualTo(GotoTimecodeError.OutOfRange));
@@ -200,7 +200,7 @@ public class GotoTimecodeParserTests
         };
 
         bool ok = GotoTimecodeParser.TryParse(
-            "@outro", FrameRate, MediaTime.Zero, markers, out MediaTime result, out _);
+            "@outro", FrameRate, MediaTime.Zero, markers, TimeDisplayFormat.Time, out MediaTime result, out _);
 
         Assert.That(ok, Is.True);
         Assert.That(result, Is.EqualTo(MediaTime.FromSeconds(10)));
@@ -216,7 +216,7 @@ public class GotoTimecodeParserTests
         };
 
         bool ok = GotoTimecodeParser.TryParse(
-            "@in", FrameRate, MediaTime.Zero, markers, out MediaTime result, out _);
+            "@in", FrameRate, MediaTime.Zero, markers, TimeDisplayFormat.Time, out MediaTime result, out _);
 
         Assert.That(ok, Is.True);
         Assert.That(result, Is.EqualTo(MediaTime.FromSeconds(2)));
@@ -231,7 +231,7 @@ public class GotoTimecodeParserTests
         };
 
         bool ok = GotoTimecodeParser.TryParse(
-            "@missing", FrameRate, MediaTime.Zero, markers, out _, out GotoTimecodeError error);
+            "@missing", FrameRate, MediaTime.Zero, markers, TimeDisplayFormat.Time, out _, out GotoTimecodeError error);
 
         Assert.That(ok, Is.False);
         Assert.That(error, Is.EqualTo(GotoTimecodeError.MarkerNotFound));
@@ -249,7 +249,7 @@ public class GotoTimecodeParserTests
         };
 
         bool ok = GotoTimecodeParser.TryParse(
-            "@in", FrameRate, MediaTime.Zero, markers, out MediaTime result, out _);
+            "@in", FrameRate, MediaTime.Zero, markers, TimeDisplayFormat.Time, out MediaTime result, out _);
 
         Assert.That(ok, Is.True);
         Assert.That(result, Is.EqualTo(MediaTime.FromSeconds(10)));
@@ -263,7 +263,7 @@ public class GotoTimecodeParserTests
         var markers = new[] { new SceneMarker(MediaTime.FromSeconds(2), "Intro") };
 
         bool ok = GotoTimecodeParser.TryParse(
-            input, FrameRate, MediaTime.Zero, markers, out MediaTime result, out _);
+            input, FrameRate, MediaTime.Zero, markers, TimeDisplayFormat.Time, out MediaTime result, out _);
 
         Assert.That(ok, Is.True);
         Assert.That(result, Is.EqualTo(MediaTime.FromSeconds(2)));
@@ -279,7 +279,7 @@ public class GotoTimecodeParserTests
         };
 
         bool ok = GotoTimecodeParser.TryParse(
-            "@outro", FrameRate, MediaTime.Zero, markers, out MediaTime result, out _);
+            "@outro", FrameRate, MediaTime.Zero, markers, TimeDisplayFormat.Time, out MediaTime result, out _);
 
         Assert.That(ok, Is.True);
         Assert.That(result, Is.EqualTo(MediaTime.FromSeconds(5)));
@@ -306,7 +306,7 @@ public class GotoTimecodeParserTests
     public void TryParse_InvalidInput_ReturnsError(string input)
     {
         bool ok = GotoTimecodeParser.TryParse(
-            input, FrameRate, MediaTime.Zero, EmptyMarkers, out _, out GotoTimecodeError error);
+            input, FrameRate, MediaTime.Zero, EmptyMarkers, TimeDisplayFormat.Time, out _, out GotoTimecodeError error);
 
         Assert.That(ok, Is.False);
         Assert.That(error, Is.EqualTo(GotoTimecodeError.InvalidFormat));
@@ -316,7 +316,7 @@ public class GotoTimecodeParserTests
     public void TryParse_NullInput_ReturnsError()
     {
         bool ok = GotoTimecodeParser.TryParse(
-            null, FrameRate, MediaTime.Zero, EmptyMarkers, out _, out GotoTimecodeError error);
+            null, FrameRate, MediaTime.Zero, EmptyMarkers, TimeDisplayFormat.Time, out _, out GotoTimecodeError error);
 
         Assert.That(ok, Is.False);
         Assert.That(error, Is.EqualTo(GotoTimecodeError.InvalidFormat));
@@ -327,7 +327,7 @@ public class GotoTimecodeParserTests
     public void TryParse_NegativeFrame_ReturnsOutOfRange(string input)
     {
         bool ok = GotoTimecodeParser.TryParse(
-            input, FrameRate, MediaTime.Zero, EmptyMarkers, out _, out GotoTimecodeError error);
+            input, FrameRate, MediaTime.Zero, EmptyMarkers, TimeDisplayFormat.Time, out _, out GotoTimecodeError error);
 
         Assert.That(ok, Is.False);
         Assert.That(error, Is.EqualTo(GotoTimecodeError.OutOfRange));
@@ -341,7 +341,7 @@ public class GotoTimecodeParserTests
     public void TryParse_RelativeOutOfRange_ReturnsOutOfRangeWithoutThrowing(string input)
     {
         bool ok = GotoTimecodeParser.TryParse(
-            input, FrameRate, MediaTime.Zero, EmptyMarkers, out _, out GotoTimecodeError error);
+            input, FrameRate, MediaTime.Zero, EmptyMarkers, TimeDisplayFormat.Time, out _, out GotoTimecodeError error);
 
         Assert.That(ok, Is.False);
         Assert.That(error, Is.EqualTo(GotoTimecodeError.OutOfRange));
@@ -353,7 +353,7 @@ public class GotoTimecodeParserTests
     public void TryParse_AbsoluteBeyondTheRangeOfMediaTime_ReturnsOutOfRange(string input)
     {
         bool ok = GotoTimecodeParser.TryParse(
-            input, FrameRate, MediaTime.Zero, EmptyMarkers, out _, out GotoTimecodeError error);
+            input, FrameRate, MediaTime.Zero, EmptyMarkers, TimeDisplayFormat.Time, out _, out GotoTimecodeError error);
 
         Assert.That(ok, Is.False);
         Assert.That(error, Is.EqualTo(GotoTimecodeError.OutOfRange));
@@ -366,7 +366,7 @@ public class GotoTimecodeParserTests
         // This is a different path from the FromSeconds overflow.
         var current = new MediaTime(MediaTime.MaxValue.Flicks / 2);
         bool ok = GotoTimecodeParser.TryParse(
-            "+1e10s", FrameRate, current, EmptyMarkers, out _, out GotoTimecodeError error);
+            "+1e10s", FrameRate, current, EmptyMarkers, TimeDisplayFormat.Time, out _, out GotoTimecodeError error);
 
         Assert.That(ok, Is.False);
         Assert.That(error, Is.EqualTo(GotoTimecodeError.OutOfRange));
@@ -378,6 +378,6 @@ public class GotoTimecodeParserTests
     {
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             GotoTimecodeParser.TryParse(
-                "30f", new Rational(frameRate), MediaTime.Zero, EmptyMarkers, out _, out _));
+                "30f", new Rational(frameRate), MediaTime.Zero, EmptyMarkers, TimeDisplayFormat.Time, out _, out _));
     }
 }

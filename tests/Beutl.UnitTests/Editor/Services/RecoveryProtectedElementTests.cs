@@ -340,7 +340,7 @@ public class RecoveryProtectedElementTests
         Element protectedElement = harness.AddElement(MediaTime.FromSeconds(4), MediaTime.FromSeconds(2));
         protectedElement.SuppressedStorageSource = new SuppressedStorageSource([], protectedElement.Uri!);
 
-        harness.Scene.CloseAllGaps();
+        harness.Scene.CloseAllGaps(null, true);
 
         Assert.That(protectedElement.Start.Value, Is.EqualTo(MediaTime.FromSeconds(4)));
     }

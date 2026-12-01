@@ -65,7 +65,11 @@
             </ContentControl.ContentTemplate>
         </ContentControl>
 
-        <ScrollViewer x:Name="scrollViewer" controls:ImplicitMotion.UnclipsMoves="True">
+        <!--  A collapse near the end clamps the offset: the list comes down with the rows instead of jumping.  -->
+        <ScrollViewer x:Name="scrollViewer"
+                      controls:ImplicitMotion.AnimatesClamps="True"
+                      controls:ImplicitMotion.Duration="{x:Static pev:ExpandTransitionHelper.DefaultDuration}"
+                      controls:ImplicitMotion.UnclipsMoves="True">
             <ItemsControl x:Name="itemsControl"
                           controls:ItemsMotion.RevealsAddedItems="True"
                           ItemsSource="{Binding Items}">

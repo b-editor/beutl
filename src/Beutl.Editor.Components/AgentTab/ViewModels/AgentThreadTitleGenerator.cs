@@ -1,18 +1,9 @@
-﻿using System.Resources;
-using System.Text.RegularExpressions;
+﻿using System.Text.RegularExpressions;
 
 namespace Beutl.Editor.Components.AgentTab.ViewModels;
 
 internal static partial class AgentThreadTitleGenerator
 {
-    private static readonly HashSet<string> s_placeholderTitles = CreatePlaceholderTitles();
-
-    public static bool IsPlaceholderTitle(string text)
-        => string.IsNullOrWhiteSpace(text)
-            || text == AgentStrings.PastedText
-            || string.Equals(text, AgentStrings.NewThread, StringComparison.OrdinalIgnoreCase)
-            || s_placeholderTitles.Contains(text);
-
     public static string ForkTitle(string title)
         => string.Format(CultureInfo.CurrentCulture, AgentStrings.ForkedThreadTitle, title);
 
@@ -34,24 +25,13 @@ internal static partial class AgentThreadTitleGenerator
             line = InlineReferenceRegex().Replace(line, "");
             line = WhitespaceRegex().Replace(line.Replace("`", "").Replace("**", "").Replace("__", "").Replace("~~", ""), " ")
                 .Trim(' ', '*', '_', '-', '.', '!', '?', '。', '！', '？');
-            if (IsPlaceholderTitle(line) || GreetingTitleRegex().IsMatch(line))
+            // The text of a send with only pasted text is the PastedText label, which names nothing.
+            if (string.IsNullOrWhiteSpace(line) || line == AgentStrings.PastedText || GreetingTitleRegex().IsMatch(line))
                 continue;
             int[] characters = StringInfo.ParseCombiningCharacters(line);
             return characters.Length > 60 ? line[..characters[59]].TrimEnd() + "…" : line;
         }
         return null;
-    }
-
-    private static HashSet<string> CreatePlaceholderTitles()
-    {
-        var resources = new ResourceManager("Beutl.Language.AgentStrings", typeof(AgentStrings).Assembly);
-        var titles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (string locale in new[] { "", "ja", "es", "ko-KR", "zh-CN" })
-        {
-            if (resources.GetString(nameof(AgentStrings.NewThread), CultureInfo.GetCultureInfo(locale)) is { Length: > 0 } value)
-                titles.Add(value);
-        }
-        return titles;
     }
 
     [GeneratedRegex(@"^\s*(?:#{1,6}\s+|>\s*|[-+*]\s+|\d+[.)]\s+)+")]

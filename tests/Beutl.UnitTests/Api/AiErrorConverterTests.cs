@@ -1,6 +1,7 @@
 ﻿using System.Diagnostics;
 using System.Net;
 using System.Text;
+using Beutl.Api;
 using Beutl.Api.Clients;
 using Beutl.Api.Services;
 using Refit;
@@ -144,6 +145,6 @@ public sealed class AiErrorConverterTests
             request,
             HttpMethod.Post,
             response,
-            new RefitSettings());
+            BeutlApiApplication.RefitSettings);
     }
 }

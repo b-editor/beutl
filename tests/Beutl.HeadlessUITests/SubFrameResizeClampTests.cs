@@ -75,9 +75,9 @@ public class SubFrameResizeClampTests
         // Preconditions that used to make the crash deterministic:
         // the original duration resolves, is positive, but floors to zero frames.
         Assert.That(viewModel!.HasOriginalDuration(), Is.True);
-        Assert.That(element.TryGetOriginalDuration(out MediaTime original, TestShell.Decoders), Is.True);
+        MediaTime? original = SlippableMedia.GetOriginalDuration(element, TestShell.Decoders);
         Assert.That(original, Is.EqualTo(SubFrameAudioDuration));
-        Assert.That(original.RoundToFrame(new Rational(30), MidpointRounding.ToNegativeInfinity), Is.EqualTo(MediaTime.Zero),
+        Assert.That(original!.Value.RoundToFrame(new Rational(30), MidpointRounding.ToNegativeInfinity), Is.EqualTo(MediaTime.Zero),
             "The scenario requires an original duration shorter than one project frame.");
         Assert.That(timeline.IsRippleEnabled.Value, Is.False,
             "The telemetry crash is the non-ripple path.");

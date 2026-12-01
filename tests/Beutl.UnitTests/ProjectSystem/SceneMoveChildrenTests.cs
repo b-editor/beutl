@@ -29,7 +29,7 @@ public class SceneMoveChildrenTests
         Element[] selected = elements.Take(10000).ToArray();
         using var harness = new HistoryHarness(scene);
         var watch = System.Diagnostics.Stopwatch.StartNew();
-        scene.MoveChildren(0, MediaTime.FromSeconds(1), selected);
+        scene.MoveChildren(0, MediaTime.FromSeconds(1), selected, true);
         harness.History.Commit("Move 10000 clips");
         TestContext.Out.WriteLine($"{layers} layers (transition={withTransition}): move 10000/20000 + history {watch.Elapsed.TotalMilliseconds:F1} ms");
         Assert.That(selected.Select((element, i) => element.Start.Value == MediaTime.FromSeconds(i / layers * 4 + 1)), Has.All.True);
@@ -56,7 +56,7 @@ public class SceneMoveChildrenTests
         Element matte = AddMatte(harness, MatteSourceKind.Layer, 1);
         harness.History.Commit("Seed");
 
-        harness.Scene.MoveChildren(4, MediaTime.Zero, [source, matte]);
+        harness.Scene.MoveChildren(4, MediaTime.Zero, [source, matte], true);
         harness.History.Commit("Move");
 
         Assert.That(matte.MatteSourceZIndex.Value, Is.EqualTo(5));
@@ -78,7 +78,7 @@ public class SceneMoveChildrenTests
         Element otherTime = harness.AddElement(MediaTime.FromSeconds(3), MediaTime.FromSeconds(2), 1);
         Element matte = AddMatte(harness, MatteSourceKind.Layer, 1);
 
-        harness.Scene.MoveChildren(4, MediaTime.Zero, [otherTime, matte]);
+        harness.Scene.MoveChildren(4, MediaTime.Zero, [otherTime, matte], true);
 
         Assert.That(matte.MatteSourceZIndex.Value, Is.EqualTo(1));
     }
@@ -90,7 +90,7 @@ public class SceneMoveChildrenTests
         Element source = harness.AddElement(MediaTime.Zero, MediaTime.FromSeconds(2), 1);
         Element matte = AddMatte(harness, MatteSourceKind.Above, 1);
 
-        harness.Scene.MoveChildren(4, MediaTime.Zero, [source, matte]);
+        harness.Scene.MoveChildren(4, MediaTime.Zero, [source, matte], true);
 
         Assert.That(matte.MatteSourceZIndex.Value, Is.EqualTo(1));
     }
@@ -102,12 +102,12 @@ public class SceneMoveChildrenTests
         Element first = harness.AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(1));
         Element second = harness.AddElement(MediaTime.FromSeconds(5), MediaTime.FromSeconds(1));
         harness.AddElement(MediaTime.FromSeconds(2), MediaTime.FromSeconds(2), 1);
-        harness.Scene.MoveChildren(1, MediaTime.FromSeconds(2), [first, second]);
+        harness.Scene.MoveChildren(1, MediaTime.FromSeconds(2), [first, second], true);
         Assert.That(first.Start.Value, Is.EqualTo(MediaTime.FromSeconds(4)));
         Assert.That(second.Start.Value, Is.EqualTo(MediaTime.FromSeconds(8)));
         Assert.That(first.ZIndex.Value, Is.EqualTo(1));
 
-        harness.Scene.MoveChildren(-2, MediaTime.Zero, [first, second]);
+        harness.Scene.MoveChildren(-2, MediaTime.Zero, [first, second], true);
         Assert.That(first.ZIndex.Value, Is.EqualTo(1));
         Assert.That(first.Start.Value, Is.EqualTo(MediaTime.FromSeconds(4)));
     }
@@ -119,7 +119,7 @@ public class SceneMoveChildrenTests
         Scene scene = harness.Scene;
         Element element = harness.AddElement(MediaTime.FromSeconds(2), MediaTime.FromSeconds(1));
 
-        scene.MoveChildren(0, MediaTime.FromSeconds(1), [element]);
+        scene.MoveChildren(0, MediaTime.FromSeconds(1), [element], true);
 
         Assert.That(element.Start.Value, Is.EqualTo(MediaTime.FromSeconds(3)));
         Assert.That(element.ZIndex.Value, Is.EqualTo(0));
@@ -132,7 +132,7 @@ public class SceneMoveChildrenTests
         Scene scene = harness.Scene;
 
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => scene.MoveChildren(0, MediaTime.FromSeconds(1), []));
+            () => scene.MoveChildren(0, MediaTime.FromSeconds(1), [], true));
     }
 
     [Test]
@@ -142,7 +142,7 @@ public class SceneMoveChildrenTests
         Scene scene = harness.Scene;
         Element element = harness.AddElement(MediaTime.FromSeconds(2), MediaTime.FromSeconds(1), zIndex: 1);
 
-        scene.MoveChildren(+2, MediaTime.Zero, [element]);
+        scene.MoveChildren(+2, MediaTime.Zero, [element], true);
 
         Assert.That(element.ZIndex.Value, Is.EqualTo(3));
         Assert.That(element.Start.Value, Is.EqualTo(MediaTime.FromSeconds(2)));
@@ -158,7 +158,7 @@ public class SceneMoveChildrenTests
 
         // movable を obstacle の ZIndex に重ねようとすると衝突する。
         // 時間方向の自動補正は効かないので no-op になる契約。
-        scene.MoveChildren(+1, MediaTime.Zero, [movable]);
+        scene.MoveChildren(+1, MediaTime.Zero, [movable], true);
 
         Assert.That(movable.ZIndex.Value, Is.EqualTo(0));
         Assert.That(movable.Start.Value, Is.EqualTo(MediaTime.FromSeconds(2)));
@@ -172,7 +172,7 @@ public class SceneMoveChildrenTests
         Element a = harness.AddElement(MediaTime.FromSeconds(2), MediaTime.FromSeconds(1), zIndex: 0);
         Element b = harness.AddElement(MediaTime.FromSeconds(4), MediaTime.FromSeconds(1), zIndex: 1);
 
-        scene.MoveChildren(0, MediaTime.FromSeconds(1), [a, b]);
+        scene.MoveChildren(0, MediaTime.FromSeconds(1), [a, b], true);
 
         Assert.That(a.Start.Value, Is.EqualTo(MediaTime.FromSeconds(3)));
         Assert.That(b.Start.Value, Is.EqualTo(MediaTime.FromSeconds(5)));
