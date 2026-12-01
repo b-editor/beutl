@@ -1,6 +1,7 @@
 ﻿using Beutl.Animation;
 using Beutl.Animation.Easings;
 using Beutl.Composition;
+using Beutl.Engine;
 using Beutl.Graphics.Rendering;
 using Beutl.Media;
 
@@ -45,12 +46,13 @@ internal sealed class EffectEditingFrames
     }
 
     // The captured frame, else the host's bounds, else the parent drawable's measured bounds, at the displayed time.
-    public (Rect Bounds, MediaTime Time) GetEditingFrame(FilterEffect effect, MediaTime time, Rect fallbackBounds)
+    public (Rect Bounds, MediaTime Time) GetEditingFrame(FilterEffect effect, EditingHandleQuery query)
     {
+        MediaTime time = query.Time;
         if (effect.IsEnabled.Value && TryGet(time, out var frame))
             return frame;
-        if (HasArea(fallbackBounds))
-            return (fallbackBounds, time);
+        if (HasArea(query.FallbackBounds))
+            return (query.FallbackBounds, time);
 
         if (effect.FindHierarchicalParent<Drawable>() is not { } drawable) return (Rect.Empty, time);
 

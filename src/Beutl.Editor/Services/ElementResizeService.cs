@@ -6,15 +6,15 @@ using Beutl.ProjectSystem;
 
 namespace Beutl.Editor.Services;
 
-public sealed partial class ElementResizeService : IElementResizeService
+internal sealed partial class ElementResizeService : IElementResizeService
 {
     private readonly HistoryManager _historyManager;
-    private readonly DecoderRegistry? _decoders;
+    private readonly DecoderRegistry _decoders;
     private readonly EditorConfig _configuration;
 
     DecoderRegistry? IElementResizeService.Decoders => _decoders;
 
-    public ElementResizeService(HistoryManager historyManager, EditorConfig configuration, DecoderRegistry? decoders = null)
+    public ElementResizeService(HistoryManager historyManager, EditorConfig configuration, DecoderRegistry decoders)
     {
         _configuration = configuration;
         _decoders = decoders;

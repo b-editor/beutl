@@ -1,0 +1,29 @@
+[
+  {
+    "id": "6f1c3a52-8d0e-4f4b-9c1a-2b7d5e8f9a01",
+    "providerId": "codex",
+    "title": "Opening trim",
+    "createdAt": "2026-11-30T09:00:00+00:00",
+    "updatedAt": "2026-11-30T09:00:25+00:00",
+    "permissionMode": "autoAcceptEdits",
+    "model": "gpt-6.2-sol",
+    "externalSessionId": "session-1",
+    "reasoningEffort": "high",
+    "restorePreviousMessages": true,
+    "isPinned": true,
+    "lastReadAt": "2026-11-30T09:00:24+00:00",
+    "lastActivityAt": "2026-11-30T09:00:22+00:00",
+    "version": 1
+  },
+  {
+    "id": "7a2d4b63-9e1f-4c5a-8d2b-3c8e6f9a0b12",
+    "providerId": "claude",
+    "title": "New thread",
+    "createdAt": "2026-11-30T09:00:30+00:00",
+    "updatedAt": "2026-11-30T09:00:30+00:00",
+    "permissionMode": "supervised",
+    "isArchived": true,
+    "hasPlaceholderTitle": true,
+    "version": 1
+  }
+]

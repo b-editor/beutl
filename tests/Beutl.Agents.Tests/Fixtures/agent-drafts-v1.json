@@ -1,0 +1,39 @@
+{
+  "draft": {
+    "draft": {
+      "prompt": "Add a lower third",
+      "includeSceneContext": false,
+      "attachments": []
+    },
+    "history": [],
+    "version": 1
+  },
+  "6f1c3a52-8d0e-4f4b-9c1a-2b7d5e8f9a01": {
+    "draft": {
+      "prompt": "Now fade the title out",
+      "includeSceneContext": true,
+      "mentions": [
+        {
+          "kind": "element",
+          "name": "Title",
+          "targetId": "8b9c0d1e-2f3a-4b5c-9d6e-7f8a9b0c1d2e",
+          "token": "@Title"
+        }
+      ],
+      "attachments": [
+        {
+          "path": "/Users/editor/.beutl/agent-threads/attachments/pasted-1.txt",
+          "mediaType": "text/plain"
+        },
+        {
+          "path": "/Users/editor/Movies/logo.png"
+        }
+      ]
+    },
+    "history": [
+      "Trim the intro to two seconds and add a title.",
+      "Make the title bigger"
+    ],
+    "version": 1
+  }
+}

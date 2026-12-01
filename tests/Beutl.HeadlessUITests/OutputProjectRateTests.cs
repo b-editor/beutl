@@ -9,6 +9,7 @@ using Beutl.Editor.Services;
 using Beutl.Extensibility;
 using Beutl.Extensions.FFmpeg.Encoding;
 using Beutl.Media;
+using Beutl.Media.Decoding;
 using Beutl.Media.Encoding;
 using Beutl.Models;
 using Beutl.ProjectSystem;
@@ -156,7 +157,7 @@ public sealed class OutputProjectRateTests
         Assert.That(encoder.Channels, Is.EqualTo(6));
         Assert.That(encoder.Layout, Is.EqualTo(AudioChannelLayout.Surround51));
         Assert.That(output.Controller.Value!.AudioSettings.Channels.Value, Is.EqualTo(6));
-        using var composer = ExportRendererFactory.CreateComposer(editor.Scene, TestShell.FontManager, 48000);
+        using var composer = ExportRendererFactory.CreateComposer(editor.Scene, TestShell.FontManager, new DecoderRegistry(new()), 48000);
         Assert.That(composer.ChannelLayout, Is.EqualTo(AudioChannelLayout.Surround51));
     }
 

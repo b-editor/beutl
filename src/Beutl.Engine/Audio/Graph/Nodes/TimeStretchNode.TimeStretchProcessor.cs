@@ -21,7 +21,7 @@ public sealed partial class TimeStretchNode
             _sampleRate = sampleRate;
             _channels = channels;
             _node = node;
-            _feed = new WsolaFeed(sampleRate, channels, node._mapping.MapOutputTimeToSource);
+            _feed = new WsolaFeed(sampleRate, channels, node.Mapping.MapOutputTimeToSource);
             _stream = _feed.Stream;
             _stretcher = _feed.Stretcher;
         }
@@ -82,7 +82,7 @@ public sealed partial class TimeStretchNode
                 // Re-anchor at the playback position to discard post-trim lookahead or reopen a
                 // finished stream, since lookahead or draining may have moved the read cursor ahead.
                 BeginStream(context.TimeRange.Start.ToSeconds(),
-                    _node._mapping.MapOutputTimeToSource(context.TimeRange.Start).ToSeconds(),
+                    _node.Mapping.MapOutputTimeToSource(context.TimeRange.Start).ToSeconds(),
                     forceReanchor: true);
             }
             _feed.InputEnd = inputEnd;

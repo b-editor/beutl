@@ -91,7 +91,7 @@ public sealed class CurveMap : IEquatable<CurveMap>
         return CubicBezier(u, startPoint.Y, controlPoint1.Y, controlPoint2.Y, endPoint.Y);
     }
 
-    private static float FindBezierParameterForX(float x0, float x1, float x2, float x3, float targetX)
+    internal static float FindBezierParameterForX(float x0, float x1, float x2, float x3, float targetX)
     {
         // Binary search to find u where X(u) = targetX
         float low = 0f;

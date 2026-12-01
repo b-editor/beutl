@@ -1,0 +1,28 @@
+[
+  {
+    "id": "local-acp",
+    "displayName": "Local ACP",
+    "command": "acp",
+    "arguments": [
+      "serve",
+      "--stdio"
+    ],
+    "environment": {
+      "ACP_LOG": "warn"
+    },
+    "permissionModes": {
+      "supervised": "ask",
+      "autoAcceptEdits": "accept-edits",
+      "auto": "auto",
+      "fullAccess": "bypass"
+    }
+  },
+  {
+    "id": "minimal",
+    "displayName": "Minimal",
+    "command": "minimal-agent",
+    "arguments": [],
+    "environment": null,
+    "permissionModes": null
+  }
+]

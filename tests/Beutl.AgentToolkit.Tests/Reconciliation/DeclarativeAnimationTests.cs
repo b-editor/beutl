@@ -14,6 +14,7 @@ using Beutl.Graphics;
 using Beutl.Graphics.Shapes;
 using Beutl.Graphics.Transformation;
 using Beutl.Media;
+using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
 
@@ -632,7 +633,7 @@ public sealed class DeclarativeAnimationTests
         var transform = (TransformGroup)rect.Transform.Value!;
         var translate = (TranslateTransform)transform.Children.Single();
         string outputPath = Path.Combine(workspace, "nested-local-keyframes.png");
-        var renderer = new StillRenderer();
+        var renderer = new StillRenderer(new DecoderRegistry(new()));
 
         RenderStillResponse render = await renderer.RenderAsync(
             scene,

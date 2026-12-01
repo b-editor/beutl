@@ -99,7 +99,7 @@ public sealed class EditViewModelLiveBinding(EditViewModel editViewModel, AgentE
             if (turn is null)
                 InvokeAndFollow(action);
             else
-                turn.TrackEdit(editViewModel.HistoryManager, () => InvokeAndFollow(action));
+                turn.TrackEdit(editViewModel.HistoryManager, () => InvokeAndFollow(action), editViewModel.Scene.Name.Value);
         }
 
         if (Dispatcher.UIThread.CheckAccess())
@@ -189,12 +189,12 @@ public sealed class EditViewModelLiveBinding(EditViewModel editViewModel, AgentE
         return await Dispatcher.UIThread.InvokeAsync(async () => await ExecuteCoreAsync());
     }
 
-    private static TResult TrackEdit<TResult>(AgentTurnHistoryTracker.Turn? turn, HistoryManager history, Func<TResult> operation)
+    private TResult TrackEdit<TResult>(AgentTurnHistoryTracker.Turn? turn, HistoryManager history, Func<TResult> operation)
     {
         if (turn is null)
             return operation();
         TResult result = default!;
-        turn.TrackEdit(history, () => result = operation());
+        turn.TrackEdit(history, () => result = operation(), editViewModel.Scene.Name.Value);
         return result;
     }
 

@@ -1,0 +1,263 @@
+{
+  "value": {
+    "uiVersion": 1,
+    "surface": {
+      "surfaceId": "surface-1",
+      "title": "Title options",
+      "body": {
+        "kind": "stack",
+        "children": [
+          {
+            "kind": "text",
+            "text": "Pick a look for the title.",
+            "tone": "heading"
+          },
+          {
+            "kind": "metrics",
+            "items": [
+              {
+                "label": "Duration",
+                "value": "2.0 s",
+                "detail": "Was 3.5 s"
+              }
+            ]
+          },
+          {
+            "kind": "callout",
+            "message": "The end card overlaps the music fade.",
+            "severity": "warning",
+            "title": "Check the end"
+          },
+          {
+            "kind": "actionList",
+            "items": [
+              {
+                "title": "Jump to the title",
+                "detail": "At 1.5 s",
+                "badge": "1",
+                "action": {
+                  "type": "navigate",
+                  "uri": "beutl://time/1.5",
+                  "label": "Go",
+                  "primary": false
+                }
+              },
+              {
+                "title": "Retry with a serif font",
+                "action": {
+                  "type": "sendPrompt",
+                  "prompt": "Use a serif font for the title",
+                  "label": "Retry",
+                  "primary": false
+                }
+              },
+              {
+                "title": "Copy the title text",
+                "action": {
+                  "type": "copy",
+                  "text": "Opening",
+                  "label": "Copy",
+                  "primary": false
+                }
+              }
+            ]
+          },
+          {
+            "kind": "divider"
+          },
+          {
+            "kind": "propertyEditor",
+            "targets": [
+              {
+                "objectId": "9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e2f",
+                "propertyName": "Opacity",
+                "elementId": "8b9c0d1e-2f3a-4b5c-9d6e-7f8a9b0c1d2e",
+                "sceneId": "5a6b7c8d-1e2f-4a3b-8c9d-0e1f2a3b4c5d",
+                "label": "Title opacity"
+              }
+            ]
+          },
+          {
+            "kind": "optionGallery",
+            "options": [
+              {
+                "id": "warm",
+                "title": "Warm",
+                "image": "renders/warm.png",
+                "detail": "Orange tint",
+                "badge": "Pick",
+                "action": {
+                  "type": "sendPrompt",
+                  "prompt": "Apply the warm look",
+                  "label": "Use warm",
+                  "primary": false
+                }
+              },
+              {
+                "id": "cool",
+                "title": "Cool",
+                "image": "renders/cool.png"
+              }
+            ]
+          },
+          {
+            "kind": "compare",
+            "before": {
+              "image": "renders/before.png",
+              "label": "Before"
+            },
+            "after": {
+              "image": "renders/after.png",
+              "label": "After"
+            },
+            "mode": "sideBySide"
+          },
+          {
+            "kind": "easing",
+            "preset": "SineEaseOut",
+            "target": {
+              "objectId": "9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e2f",
+              "propertyName": "Opacity",
+              "elementId": "8b9c0d1e-2f3a-4b5c-9d6e-7f8a9b0c1d2e",
+              "sceneId": "5a6b7c8d-1e2f-4a3b-8c9d-0e1f2a3b4c5d",
+              "keyFrameIndex": 1
+            },
+            "label": "Fade easing"
+          },
+          {
+            "kind": "form",
+            "fields": [
+              {
+                "type": "choice",
+                "options": [
+                  {
+                    "id": "warm",
+                    "label": "Warm",
+                    "color": "#FF8800"
+                  },
+                  {
+                    "id": "cool",
+                    "label": "Cool",
+                    "color": "#0088FF"
+                  }
+                ],
+                "multiple": false,
+                "default": [
+                  "warm"
+                ],
+                "id": "mood",
+                "label": "Mood",
+                "required": false
+              },
+              {
+                "type": "number",
+                "min": 12,
+                "max": 96,
+                "step": 1,
+                "unit": "pt",
+                "default": 48,
+                "id": "size",
+                "label": "Size",
+                "help": "Font size",
+                "required": true
+              },
+              {
+                "type": "color",
+                "default": "#FFFFFF",
+                "id": "color",
+                "label": "Color",
+                "required": false
+              },
+              {
+                "type": "palette",
+                "default": [
+                  "#FF8800",
+                  "#222222"
+                ],
+                "maxColors": 3,
+                "id": "palette",
+                "label": "Palette",
+                "required": false
+              },
+              {
+                "type": "duration",
+                "default": 2.5,
+                "min": 0.5,
+                "max": 10,
+                "id": "duration",
+                "label": "Duration",
+                "required": false
+              },
+              {
+                "type": "font",
+                "options": [
+                  "Inter",
+                  "Noto Serif"
+                ],
+                "default": "Inter",
+                "id": "font",
+                "label": "Font",
+                "required": false
+              },
+              {
+                "type": "toggle",
+                "default": true,
+                "id": "shadow",
+                "label": "Shadow",
+                "required": false
+              },
+              {
+                "type": "text",
+                "default": "Opening",
+                "placeholder": "Title text",
+                "maxLength": 60,
+                "id": "text",
+                "label": "Text",
+                "required": false
+              }
+            ],
+            "submitLabel": "Apply",
+            "skipLabel": "Skip"
+          },
+          {
+            "kind": "tool",
+            "toolId": "color_grading",
+            "target": {
+              "objectId": "9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e2f",
+              "elementId": "8b9c0d1e-2f3a-4b5c-9d6e-7f8a9b0c1d2e",
+              "sceneId": "5a6b7c8d-1e2f-4a3b-8c9d-0e1f2a3b4c5d"
+            },
+            "followSelection": false,
+            "label": "Grade the title"
+          }
+        ],
+        "orientation": "vertical",
+        "spacing": 12
+      },
+      "subtitle": "Three looks",
+      "badge": "Draft",
+      "actions": [
+        {
+          "type": "navigate",
+          "uri": "beutl://time/1.5",
+          "label": "Show the title",
+          "primary": true
+        },
+        {
+          "type": "sendPrompt",
+          "prompt": "Show three more looks",
+          "label": "More options",
+          "primary": false
+        },
+        {
+          "type": "copy",
+          "text": "Three title looks",
+          "label": "Copy summary",
+          "primary": false
+        }
+      ],
+      "version": 1
+    }
+  },
+  "isSuccess": true
+}

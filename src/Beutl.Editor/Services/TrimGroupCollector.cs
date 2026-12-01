@@ -45,7 +45,7 @@ public static class TrimGroupCollector
     /// is aligned but immovable, so rolling the rest would desynchronize the grouped cuts;
     /// <see cref="IElementResizeService.Slide"/>'s lanes apply the same all-or-nothing rule.
     /// </summary>
-    public static IReadOnlyList<ElementTrimPair>? CollectRollPairs(
+    internal static IReadOnlyList<ElementTrimPair>? CollectRollPairs(
         Scene scene, IReadOnlyList<Element> members, MediaTime boundary)
         => CollectRollPairs(scene, members, boundary, out _);
 

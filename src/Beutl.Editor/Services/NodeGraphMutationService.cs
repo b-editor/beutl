@@ -18,7 +18,7 @@ internal enum NodeConnectionRejection
     NoPortType
 }
 
-public sealed class NodeGraphMutationService : INodeGraphMutationService
+internal sealed class NodeGraphMutationService : INodeGraphMutationService
 {
     private readonly HistoryManager _historyManager;
 
@@ -236,9 +236,6 @@ public sealed class NodeGraphMutationService : INodeGraphMutationService
         _historyManager.Commit(CommandNames.RenamePort);
         return true;
     }
-
-    public bool CanConnect(GraphModel graph, INodePort port1, INodePort port2)
-        => IsEditable(graph) && TryGetConnectablePorts(graph, port1, port2, out _, out _);
 
     public bool CanConnect(GraphModel graph,
         GraphNode node1, INodePort? port1,

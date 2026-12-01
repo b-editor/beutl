@@ -1,6 +1,6 @@
 ﻿namespace Beutl.Editor.VersionControl;
 
-public interface IProjectVersionControlService
+internal interface IProjectVersionControlService
 {
     RepositoryInfo? Repository { get; }
 

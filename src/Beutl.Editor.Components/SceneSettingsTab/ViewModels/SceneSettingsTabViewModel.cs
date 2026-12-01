@@ -112,13 +112,14 @@ public sealed class SceneSettingsTabViewModel : IToolContext
 
             _editorContext.GetRequiredService<ISceneSettingsService>().Apply(
                 _scene,
-                frameSize,
-                start,
-                duration,
-                frameRate,
-                SampleRate.Value,
-                ChannelLayout.Value,
-                MasterVolume.Value);
+                new SceneSettings(
+                    frameSize,
+                    start,
+                    duration,
+                    frameRate,
+                    SampleRate.Value,
+                    ChannelLayout.Value,
+                    MasterVolume.Value));
 
             _optionsProvider.Options.Value = _optionsProvider.Options.Value with
             {

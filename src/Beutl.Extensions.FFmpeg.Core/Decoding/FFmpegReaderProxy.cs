@@ -56,19 +56,7 @@ public sealed class FFmpegReaderProxy : MediaReader, IIdleSuspendableReader
 
         if (openResponse.HasVideo)
         {
-            var vi = openResponse;
-            VideoInfo = new VideoStreamInfo(
-                vi.VideoCodecName ?? "Unknown",
-                vi.VideoNumFrames,
-                new PixelSize(vi.VideoWidth, vi.VideoHeight),
-                new Rational(vi.FrameRateNum, vi.FrameRateDen))
-            {
-                Duration = new Rational(vi.DurationNum, vi.DurationDen),
-                ColorTags = vi.VideoColorTags,
-                HasIccProfile = vi.VideoHasIccProfile,
-                DetectedFieldOrder = vi.DetectedFieldOrder,
-                DeinterlaceStatus = vi.DeinterlaceStatus,
-            };
+            VideoInfo = ToVideoInfo(openResponse);
 
             // リングバッファ情報
             _ringSlotCount = openResponse.VideoRingBufferSlotCount;
@@ -520,22 +508,9 @@ public sealed class FFmpegReaderProxy : MediaReader, IIdleSuspendableReader
         if (original.HasVideo != reopened.HasVideo || original.HasAudio != reopened.HasAudio)
             return false;
 
-        if (original.HasVideo
-            && (original.VideoCodecName != reopened.VideoCodecName
-                || original.VideoNumFrames != reopened.VideoNumFrames
-                || original.VideoWidth != reopened.VideoWidth
-                || original.VideoHeight != reopened.VideoHeight
-                || original.FrameRateNum != reopened.FrameRateNum
-                || original.FrameRateDen != reopened.FrameRateDen
-                || original.DurationNum != reopened.DurationNum
-                || original.DurationDen != reopened.DurationDen
-                || original.VideoColorTags != reopened.VideoColorTags
-                || original.VideoHasIccProfile != reopened.VideoHasIccProfile
-                || original.DetectedFieldOrder != reopened.DetectedFieldOrder
-                || original.DeinterlaceStatus != reopened.DeinterlaceStatus))
-        {
+        // The proxy's VideoInfo is what readers see, so a field added to it is compared without another line here.
+        if (original.HasVideo && ToVideoInfo(original) != ToVideoInfo(reopened))
             return false;
-        }
 
         return !original.HasAudio
             || (original.AudioCodecName == reopened.AudioCodecName
@@ -545,6 +520,19 @@ public sealed class FFmpegReaderProxy : MediaReader, IIdleSuspendableReader
                 && original.AudioDurationNum == reopened.AudioDurationNum
                 && original.AudioDurationDen == reopened.AudioDurationDen);
     }
+
+    private static VideoStreamInfo ToVideoInfo(OpenFileResponse response) => new(
+        response.VideoCodecName ?? "Unknown",
+        response.VideoNumFrames,
+        new PixelSize(response.VideoWidth, response.VideoHeight),
+        new Rational(response.FrameRateNum, response.FrameRateDen))
+    {
+        Duration = new Rational(response.DurationNum, response.DurationDen),
+        ColorTags = response.VideoColorTags,
+        HasIccProfile = response.VideoHasIccProfile,
+        DetectedFieldOrder = response.DetectedFieldOrder,
+        DeinterlaceStatus = response.DeinterlaceStatus,
+    };
 
     // The returned task never faults; the worker answers only after disposing the reader.
     private Task CloseWorkerReader(IpcConnection connection, int readerId)

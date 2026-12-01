@@ -159,11 +159,23 @@
   <data name="TurnEditCount" xml:space="preserve">
     <value>Scene edits in this turn: {0}</value>
   </data>
+  <data name="TurnEditCountByScene" xml:space="preserve">
+    <value>Scene edits in this turn: {0} ({1})</value>
+  </data>
+  <data name="SceneEditCount" xml:space="preserve">
+    <value>{0} {1}</value>
+  </data>
+  <data name="SceneListSeparator" xml:space="preserve">
+    <value>, </value>
+  </data>
   <data name="RevertTurn" xml:space="preserve">
     <value>Undo</value>
   </data>
   <data name="TurnReverted" xml:space="preserve">
     <value>Turn reverted.</value>
+  </data>
+  <data name="TurnPartlyReverted" xml:space="preserve">
+    <value>Turn reverted except in {0}, whose history has changed.</value>
   </data>
   <data name="HistoryChanged" xml:space="preserve">
     <value>The scene history has changed. This turn can no longer be reverted as a group.</value>
