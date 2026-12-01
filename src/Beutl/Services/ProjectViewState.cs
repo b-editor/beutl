@@ -17,14 +17,8 @@ internal static class ProjectViewState
     // Each save reads the state and writes it back with one value changed; closing handlers save from several threads.
     private static readonly Lock s_writeLock = new();
 
-    // Named after the project file, as a folder can hold several projects. The name keeps the project file's
-    // extension, so a scene's view state in the same folder does not share it.
     internal static string GetPath(string projectFile)
-        => Path.Combine(
-            Path.GetDirectoryName(projectFile) ?? string.Empty,
-            EditorConstants.BeutlFolder,
-            EditorConstants.ViewStateFolder,
-            Path.GetFileName(projectFile) + ".config");
+        => EditorConstants.GetProjectSidecarPath(projectFile, EditorConstants.ViewStateFolder, ".config");
 
     internal static void SaveSelectedScene(Project project, ProjectItem scene)
     {
@@ -139,20 +133,6 @@ internal static class ProjectViewState
             // A state that cannot be read must not keep the project from opening; it opens on its last scene.
             s_logger.LogWarning(ex, "Failed to read the selected scene of {Project}.", projectFile);
             return null;
-        }
-    }
-
-    // A project deleted on its own leaves its folder behind, and a later project of the same name must not open on
-    // its scene.
-    internal static void Delete(string projectFile)
-    {
-        try
-        {
-            File.Delete(GetPath(projectFile));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            s_logger.LogDebug(ex, "Failed to delete the view state of {Project}.", projectFile);
         }
     }
 }

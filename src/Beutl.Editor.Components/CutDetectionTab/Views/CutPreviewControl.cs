@@ -34,6 +34,7 @@ public sealed class CutPreviewControl : Control
         set => SetValue(ScoreBrushProperty, value);
     }
 
+    // For tests that check what reached the drawing.
     internal IReadOnlyList<MediaTime> Cuts => _cuts;
     internal double Threshold => _threshold;
 
