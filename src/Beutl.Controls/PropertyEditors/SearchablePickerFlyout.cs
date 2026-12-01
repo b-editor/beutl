@@ -32,16 +32,7 @@ public sealed class SearchablePickerFlyout(ISearchablePickerViewModel viewModel)
 
         PreparePresenter?.Invoke(pfp);
 
-        pfp.Pinned += viewModel.Pin;
-        pfp.Unpinned += viewModel.Unpin;
-        pfp.Items = viewModel.Items;
-        pfp.SelectedItem = viewModel.SelectedItem.Value;
-        pfp.GetObservable(LibraryItemPickerFlyoutPresenter.SelectedItemProperty)
-            .Subscribe(v => viewModel.SelectedItem.Value = v);
-        // A search highlights its best match, so the selection also flows from the view model.
-        viewModel.SelectedItem.Subscribe(v => pfp.SelectedItem = v);
-        pfp.GetObservable(LibraryItemPickerFlyoutPresenter.SearchTextProperty)
-            .Subscribe(v => viewModel.SearchText.Value = v);
+        Connect(pfp, viewModel);
         // Hiding the search box drops its query, so the list never stays filtered by text nobody can see.
         pfp.GetObservable(LibraryItemPickerFlyoutPresenter.ShowSearchBoxProperty)
             .Subscribe(v =>
@@ -65,6 +56,21 @@ public sealed class SearchablePickerFlyout(ISearchablePickerViewModel viewModel)
     }
 
     protected override void FlushPendingSearch() => viewModel.FlushSearch();
+
+    // Ties a presenter to a picker's view model: the pins, the items, the selection both ways and the search text.
+    internal static void Connect(LibraryItemPickerFlyoutPresenter pfp, ISearchablePickerViewModel viewModel)
+    {
+        pfp.Pinned += viewModel.Pin;
+        pfp.Unpinned += viewModel.Unpin;
+        pfp.Items = viewModel.Items;
+        pfp.SelectedItem = viewModel.SelectedItem.Value;
+        pfp.GetObservable(LibraryItemPickerFlyoutPresenter.SelectedItemProperty)
+            .Subscribe(v => viewModel.SelectedItem.Value = v);
+        // A search highlights its best match, so the selection also flows from the view model.
+        viewModel.SelectedItem.Subscribe(v => pfp.SelectedItem = v);
+        pfp.GetObservable(LibraryItemPickerFlyoutPresenter.SearchTextProperty)
+            .Subscribe(v => viewModel.SearchText.Value = v);
+    }
 
     protected override void OnOpening(CancelEventArgs args)
     {
