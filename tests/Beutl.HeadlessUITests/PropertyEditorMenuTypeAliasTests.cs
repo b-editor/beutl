@@ -1,6 +1,6 @@
 ﻿using System.Numerics;
 using Beutl.Collections;
-using Beutl.Editor.Components.PropertyEditors.Views;
+using Beutl.Editor.Components.PropertyEditors;
 using Beutl.Graphics.Effects;
 using Beutl.Media;
 
@@ -20,6 +20,6 @@ public sealed class PropertyEditorMenuTypeAliasTests
         "System.Collections.Generic.Dictionary<string, System.Collections.Generic.List<int>>")]
     public void Types_are_named_as_in_CSharp_code(Type type, string expected)
     {
-        Assert.That(PropertyEditorMenu.GetTypeAlias(type), Is.EqualTo(expected));
+        Assert.That(PropertyPaths.GetTypeAlias(type), Is.EqualTo(expected));
     }
 }
