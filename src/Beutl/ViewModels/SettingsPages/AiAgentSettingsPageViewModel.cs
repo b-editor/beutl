@@ -16,7 +16,8 @@ public sealed class AiAgentSettingsPageViewModel : IDisposable
     private readonly AiAgentConfig _config;
     private readonly CompositeDisposable _disposables = [];
 
-    public AiAgentSettingsPageViewModel(AiAgentConfig config)
+    // refreshAgentProviders has the open Agent tabs probe their providers again when the page rechecks its own.
+    public AiAgentSettingsPageViewModel(AiAgentConfig config, Action? refreshAgentProviders = null)
     {
         _config = config;
         AgentToolkitMcpServerCommand? command = AgentToolkitMcpServerLocator.ResolveDefault();
@@ -80,7 +81,7 @@ public sealed class AiAgentSettingsPageViewModel : IDisposable
         Install = new AsyncReactiveCommand()
             .WithSubscribe(InstallAsync)
             .DisposeWith(_disposables);
-        RuntimeSettings = new AiAgentRuntimeSettingsViewModel(config).DisposeWith(_disposables);
+        RuntimeSettings = new AiAgentRuntimeSettingsViewModel(config, refreshAgentProviders).DisposeWith(_disposables);
     }
 
     public AiAgentRuntimeSettingsViewModel RuntimeSettings { get; }

@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.Threading;
 
 namespace Beutl.Controls;
 
@@ -40,7 +41,11 @@ public static partial class UiMotion
         }
 
         TimeSpan? start = null;
-        topLevel.RequestAnimationFrame(Frame);
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (IsCurrent(target, run))
+                topLevel.RequestAnimationFrame(Frame);
+        }, DispatcherPriority.Loaded);
 
         void Frame(TimeSpan now)
         {

@@ -6,6 +6,7 @@ using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
@@ -158,7 +159,8 @@ public sealed class AgentTabPhase4Tests
                 .Single(button => button.DataContext is AgentModelProviderRow row && row.Provider.Descriptor.Id == claude.Id);
             Click(option);
             var rows = Find<ListBox>(picker, "ModelRows");
-            rows.SelectedItem = first.ModelRows.Single(row => row.Model.Id == "sonnet");
+            await HeadlessTestHelpers.WaitUntilAsync(() => Row(rows, "sonnet") is not null);
+            Click(Row(rows, "sonnet")!);
             await HeadlessTestHelpers.WaitUntilAsync(() => first.CanManage && other.ProviderKind == AgentProviderKind.ClaudeCode);
             flyout.Hide();
             Assert.That(first.SelectedThread!.Model, Is.EqualTo("sonnet"));
@@ -183,6 +185,84 @@ public sealed class AgentTabPhase4Tests
             Assert.That(first.Timeline.OfType<AgentTimelineDividerItem>().Single().Text, Is.EqualTo(expected));
             Assert.That(first.DisplayTimeline.OfType<AgentTurnWorkItem>(), Is.Empty);
             Assert.That(other.SelectedThread!.Id, Is.EqualTo(source.Id));
+        }
+        finally
+        {
+            Close(window);
+        }
+    }
+
+    // Browsing the models with the arrow keys moves only the highlight; Enter saves the one model it rests on.
+    [AvaloniaTest]
+    public async Task ModelPickerArrowKeysOnlyHighlightAndEnterSavesOneModel()
+    {
+        using var ui = new JapaneseDock();
+        await using var workspace = CodexWorkspace();
+        using var model = await StartThreadAsync(workspace);
+        string? saved = model.SelectedThread!.Model;
+        var view = new AgentTabView { DataContext = model };
+        var window = Open(view);
+        try
+        {
+            var modelButton = Find<Button>(view, "ModelButton");
+            var flyout = (Flyout)modelButton.Flyout!;
+            var picker = (AgentModelPickerView)flyout.Content!;
+            Click(modelButton);
+            var search = Find<TextBox>(picker, "ModelSearchBox");
+            var rows = Find<ListBox>(picker, "ModelRows");
+            await HeadlessTestHelpers.WaitUntilAsync(() => search.IsFocused && rows.ItemCount > 2);
+            Press(window, PhysicalKey.ArrowDown);
+            Press(window, PhysicalKey.ArrowDown);
+            Assert.That(rows.SelectedIndex, Is.EqualTo(1));
+            Press(window, PhysicalKey.Escape);
+            Capture(view, "phase4-model-picker-arrow-keys");
+            Assert.That(flyout.IsOpen, Is.False);
+            Assert.That(model.SelectedThread!.Model, Is.EqualTo(saved));
+            Assert.That(model.Timeline.OfType<AgentTimelineDividerItem>(), Is.Empty);
+
+            Click(modelButton);
+            await HeadlessTestHelpers.WaitUntilAsync(() => search.IsFocused && rows.ItemCount > 2);
+            Press(window, PhysicalKey.ArrowDown);
+            var highlighted = (AgentModelRow)rows.SelectedItem!;
+            Press(window, PhysicalKey.Enter);
+            await HeadlessTestHelpers.WaitUntilAsync(() => model.CanManage && model.SelectedThread!.Model == highlighted.Model.Id);
+            Assert.That(model.Timeline.OfType<AgentTimelineDividerItem>().Count(), Is.EqualTo(1));
+        }
+        finally
+        {
+            Close(window);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task EffortRowsSaveOnAClickOrEnterAndNotOnTheArrowKeys()
+    {
+        using var ui = new JapaneseDock();
+        await using var workspace = CodexWorkspace("gpt-6.2-sol");
+        using var model = await StartThreadAsync(workspace);
+        var view = new AgentTabView { DataContext = model };
+        // Wide enough for the efforts to stand beside the models, all in view.
+        var window = AgentTabViewTests.CreateDockWindow(view, ThemeVariant.Dark, 560, 640);
+        window.Show();
+        HeadlessTestHelpers.Render(5);
+        try
+        {
+            var modelButton = Find<Button>(view, "ModelButton");
+            var picker = (AgentModelPickerView)((Flyout)modelButton.Flyout!).Content!;
+            Click(modelButton);
+            var efforts = Find<ListBox>(picker, "EffortRows");
+            await HeadlessTestHelpers.WaitUntilAsync(() => efforts.ItemCount > 3);
+            Click(efforts.GetVisualDescendants().OfType<ListBoxItem>()
+                .Single(item => item.DataContext is AgentEffortRow { Value: "high" }));
+            await HeadlessTestHelpers.WaitUntilAsync(() => model.CanManage && model.SelectedThread!.ReasoningEffort == "high");
+
+            efforts.ContainerFromIndex(efforts.SelectedIndex)!.Focus();
+            Press(window, PhysicalKey.ArrowDown);
+            Assert.That(((AgentEffortRow)efforts.SelectedItem!).Value, Is.EqualTo("xhigh"));
+            Assert.That(model.SelectedThread!.ReasoningEffort, Is.EqualTo("high"));
+            Press(window, PhysicalKey.Enter);
+            await HeadlessTestHelpers.WaitUntilAsync(() => model.CanManage && model.SelectedThread!.ReasoningEffort == "xhigh");
+            Assert.That(model.Timeline.OfType<AgentTimelineDividerItem>().Count(), Is.EqualTo(2));
         }
         finally
         {
@@ -416,6 +496,38 @@ public sealed class AgentTabPhase4Tests
 
     private static T Find<T>(Control root, string name) where T : Control
         => root.GetVisualDescendants().OfType<T>().First(control => control.Name == name);
+
+    private static AgentTabTestWorkspace CodexWorkspace(string? model = null)
+    {
+        var codex = AgentProviderDescriptor.Codex with { Command = Environment.ProcessPath! };
+        var workspace = new AgentTabTestWorkspace { ProviderDescriptors = [codex], DefaultProviderId = codex.Id, DefaultModel = model };
+        workspace.Bridge.Script = (request, _) =>
+        {
+            workspace.Bridge.Emit(new AgentAssistantMessageCompleted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow,
+                "冒頭のタイトルをセーフエリアに収めました。"));
+            return Task.CompletedTask;
+        };
+        return workspace;
+    }
+
+    private static async Task<AgentTabViewModel> StartThreadAsync(AgentTabTestWorkspace workspace)
+    {
+        var model = workspace.CreateWorkspace(workspace.Editor);
+        await model.InitializeAsync();
+        model.Prompt = "冒頭のタイトルを調整する";
+        await model.SendAsync();
+        return model;
+    }
+
+    private static ListBoxItem? Row(ListBox rows, string modelId) => rows.GetVisualDescendants().OfType<ListBoxItem>()
+        .FirstOrDefault(item => item.DataContext is AgentModelRow row && row.Model.Id == modelId);
+
+    private static void Press(Window window, PhysicalKey key)
+    {
+        window.KeyPressQwerty(key, RawInputModifiers.None);
+        window.KeyReleaseQwerty(key, RawInputModifiers.None);
+        HeadlessTestHelpers.Render(3);
+    }
 
     [AvaloniaTest]
     public void ShimmerSweepsContinuouslyAcrossMultipleWordsAndScripts()
