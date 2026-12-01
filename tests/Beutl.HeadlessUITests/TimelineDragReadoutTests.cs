@@ -147,7 +147,7 @@ public class TimelineDragReadoutTests
         var second = new Element { Start = { Value = Seconds(1) }, Length = { Value = Seconds(1) } };
         second.Uri = new Uri(host.Scene.Uri!, $"{second.Id.Value:N}.belm");
         second.AddObject(new RectShape());
-        host.Scene.AddChild(second, ElementOverlapHandling.Allow);
+        host.Scene.AddChild(second, ElementOverlapHandling.Allow, true);
         host.Scene.Groups.Add([first.Id.Value, second.Id.Value]);
         HeadlessTestHelpers.Settle();
 
