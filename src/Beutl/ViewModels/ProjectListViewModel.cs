@@ -154,8 +154,8 @@ public sealed class ProjectListViewModel : IDisposable
 
         viewConfig.RecentProjects.CollectionChanged += OnRecentProjectsChanged;
         _subscriptions.Add(Disposable.Create(() => viewConfig.RecentProjects.CollectionChanged -= OnRecentProjectsChanged));
-        // An entry shows whether its project is loaded, by path: loading, closing, unloading an idle project and
-        // Save As all change it.
+        // An entry shows whether its project is loaded, by path: loading, closing and unloading an idle project
+        // change it.
         ((INotifyCollectionChanged)projectService.Sessions.Sessions).CollectionChanged += OnLoadedProjectsChanged;
         _items.CollectionChanged += OnLoadedProjectsChanged;
         _subscriptions.Add(Disposable.Create(() =>

@@ -241,9 +241,7 @@ export class ClaudeAdapter implements Adapter {
     private options(turn: Turn): Options {
         const { mcpServers, model, reasoningEffort } = this.host.options;
         const servers = Object.fromEntries(mcpServers.map((server): [string, McpServerConfig] => [
-            server.name, server.type === "http"
-                ? { type: "http", url: server.url, headers: server.headers }
-                : { type: "stdio", command: server.command, args: server.args, env: server.env },
+            server.name, { type: "stdio", command: server.command, args: server.args, env: server.env },
         ]));
 
         const effort: Options["effort"] = reasoningEffort === "low" || reasoningEffort === "medium"
@@ -290,8 +288,8 @@ export class ClaudeAdapter implements Adapter {
             settingSources: ["user", "project"],
             strictMcpConfig: true,
             spawnClaudeCodeProcess: ({ command, args, cwd, env, signal }) => {
-                // Older SDKs may wrap a CLI path in the current JS executable. The embedded
-                // process is a .NET apphost, so always launch the explicitly resolved CLI.
+                // The SDK wraps a CLI path that is a script, such as a .js file, in the current JS executable.
+                // The embedded process is a .NET apphost, so always launch the explicitly resolved CLI.
                 const cliArgs = sameExecutable(command, executablePath) ? args
                     : args[0] && sameExecutable(args[0], executablePath) ? args.slice(1) : undefined;
                 if (!cliArgs) throw new Error("Claude SDK attempted to launch an unexpected executable.");

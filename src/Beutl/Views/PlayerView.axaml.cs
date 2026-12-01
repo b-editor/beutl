@@ -60,7 +60,6 @@ public partial class PlayerView : UserControl
         InitializeComponent();
 
         zoomComboBox.ItemsSource = s_zoomOptions;
-        SetupImageControl();
 
         ConfigureFrameContextMenu(framePanel);
         pathEditorView.SetToolbarHost(pathToolsHost);
@@ -150,7 +149,6 @@ public partial class PlayerView : UserControl
     {
         if (DataContext is not PlayerViewModel player) return;
         var config = player.EditViewModel.GetRequiredService<GlobalConfiguration>().EditorConfig;
-        _imageConfigSubscription?.Dispose();
         // A view attached again keeps its image control unless the preview mode changed while it was detached.
         if (image == null || (hdrView != null) != config.UseHdrPreview.Value)
         {
@@ -196,7 +194,7 @@ public partial class PlayerView : UserControl
         else
         {
             image = PreviewSurface.CreateImage(false, sourcePath);
-            // Insert after imageBackground, before guideOverlay
+            // Insert after imageBackground, before editingOverlays
             framePanel.Children.Insert(1, image);
         }
 
@@ -441,12 +439,9 @@ public partial class PlayerView : UserControl
 
     private void SubscribeTransformOverlay(PlayerViewModel vm)
     {
-        // RenderThread.Invoke during playback would stall frame generation, so suppress overlay
-        // updates outside Move mode + paused state. The path editor shows the shape it edits with its own points, so
-        // the handles give way to it.
-        vm.IsMoveMode.CombineLatest(vm.IsPlaying, vm.PathEditor.IsVisible, vm.IsFrameOnlyView,
-                (move, playing, editingPath, frameOnly) => move && !playing && !editingPath && !frameOnly)
-            .DistinctUntilChanged()
+        // RenderThread.Invoke during playback would stall frame generation, so the overlay updates only while the
+        // handles show.
+        vm.AreEditingHandlesShown
             .ObserveOnUIDispatcher()
             .Subscribe(visible =>
             {
@@ -462,7 +457,7 @@ public partial class PlayerView : UserControl
         if (DataContext is not PlayerViewModel vm) return;
         // The overlay is hidden during playback; skip the blocking RenderThread query.
         if (vm.IsPlaybackActive) return;
-        if (!vm.IsMoveMode.Value || vm.PathEditor.IsVisible.Value || vm.IsFrameOnlyView.Value)
+        if (!vm.AreEditingHandlesShown.Value)
         {
             ClearTransformHandleOverlay();
             return;
