@@ -1,4 +1,5 @@
 ﻿using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Beutl.Agents;
 
@@ -10,7 +11,12 @@ public sealed record AgentDraft(
     public IReadOnlyList<AgentAttachedFile> Attachments { get; init; } = Attachments ?? [];
 }
 
-public sealed record AgentDraftEntry(AgentDraft? Draft, string[] History);
+public sealed record AgentDraftEntry(AgentDraft? Draft, string[] History, int Version = AgentThreadStore.FormatVersion)
+{
+    // Members a newer build wrote, kept so that saving the entry here does not drop them.
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? ExtensionData { get; init; }
+}
 
 public sealed class AgentDraftStore(string? beutlHome = null)
 {

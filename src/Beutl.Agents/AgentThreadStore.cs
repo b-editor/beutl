@@ -2,6 +2,9 @@
 
 public sealed partial class AgentThreadStore(string? beutlHome = null)
 {
+    // Of the thread index, transcripts and drafts: version 1 is their first released form, and a change raises it.
+    internal const int FormatVersion = 1;
+
     private readonly string _root = Path.Combine(
         Path.GetFullPath(beutlHome ?? Environment.GetEnvironmentVariable("BEUTL_HOME")
             ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".beutl")),

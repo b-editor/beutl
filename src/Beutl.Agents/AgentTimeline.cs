@@ -18,10 +18,15 @@ public sealed record AgentThreadMetadata(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool IsArchived = false,
     DateTimeOffset? LastReadAt = null,
     DateTimeOffset? LastActivityAt = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool HasPlaceholderTitle = false)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool HasPlaceholderTitle = false,
+    int Version = AgentThreadStore.FormatVersion)
 {
     [JsonIgnore]
     public bool IsUnread => LastActivityAt is { } activity && (LastReadAt is null || activity > LastReadAt);
+
+    // Members a newer build wrote, kept so that saving the thread here does not drop them.
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? ExtensionData { get; init; }
 }
 
 public sealed record AgentThreadSearchHit(AgentThreadMetadata Thread, string MatchSnippet);
