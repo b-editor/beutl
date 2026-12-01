@@ -14,7 +14,59 @@ internal sealed class ExpressionEvaluationState<T>(IExpression<T> expression)
 
     public string? Error => Volatile.Read(ref _error);
 
-    public void ClearError() => Volatile.Write(ref _error, null);
+    // A property already being evaluated in the context is in a cycle, so it gives its default value.
+    public bool TryEvaluate<TProperty>(
+        TProperty property, EvaluationContext context, CoreObject? owner, string? name,
+        ref PropertyLookup? lookup, Func<TProperty, T, T> coerce, out T value)
+        where TProperty : class, IProperty<T>
+    {
+        lookup ??= new PropertyLookup(
+            (owner as IHierarchical)?.FindHierarchicalRoot() as ICoreObject ?? BeutlApplication.Current,
+            owner as IHierarchical);
+
+        ExpressionContext expressionContext;
+        if (context is ExpressionContext ec)
+        {
+            if (ec.IsEvaluating(property))
+            {
+                value = property.DefaultValue;
+                return true;
+            }
+
+            expressionContext = ec;
+        }
+        else
+        {
+            expressionContext = new ExpressionContext(context.Time, property, lookup)
+            {
+                PreviewTimeRange = context.PreviewTimeRange
+            };
+        }
+
+        IProperty previousProperty = expressionContext.CurrentProperty;
+        expressionContext.CurrentProperty = property;
+        expressionContext.BeginEvaluation(property);
+        try
+        {
+            T result = RequireFinite(Expression.Evaluate(expressionContext));
+            ClearError();
+            value = coerce(property, result);
+            return true;
+        }
+        catch (ExpressionException ex)
+        {
+            ReportFailure(name, owner, ex);
+            value = default!;
+            return false;
+        }
+        finally
+        {
+            expressionContext.EndEvaluation(property);
+            expressionContext.CurrentProperty = previousProperty;
+        }
+    }
+
+    private void ClearError() => Volatile.Write(ref _error, null);
 
     // A script can return NaN or infinity without throwing, as a division by zero does. Neither is a value a
     // property can mean, and a range validator would turn infinity into a bound that looks valid.
@@ -28,7 +80,7 @@ internal sealed class ExpressionEvaluationState<T>(IExpression<T> expression)
         return value;
     }
 
-    public void ReportFailure(string? propertyName, CoreObject? owner, ExpressionException exception)
+    private void ReportFailure(string? propertyName, CoreObject? owner, ExpressionException exception)
     {
         Volatile.Write(ref _error, exception.Message);
         if (Interlocked.Exchange(ref _reported, 1) == 0)
