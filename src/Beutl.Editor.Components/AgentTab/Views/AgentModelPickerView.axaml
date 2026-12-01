@@ -47,8 +47,7 @@
                 </TextBox>
                 <ListBox x:Name="ModelRows" Grid.Row="1" ItemsSource="{Binding ModelRows}"
                          SelectionMode="Single" Background="Transparent" BorderThickness="0" Padding="0"
-                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                         SelectionChanged="OnModelSelectionChanged">
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                     <ListBox.Styles>
                         <Style Selector="ListBoxItem" x:DataType="vm:AgentModelRow">
                             <Setter Property="IsEnabled" Value="{Binding CanSelect}" />
@@ -84,8 +83,7 @@
                                    TextWrapping="Wrap" IsVisible="{Binding !ModelEfforts.Count}" />
                         <ListBox x:Name="EffortRows" ItemsSource="{Binding ModelEfforts}"
                                  SelectionMode="Single" Background="Transparent" BorderThickness="0" Padding="0"
-                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                 SelectionChanged="OnEffortSelectionChanged">
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                             <ListBox.Styles>
                                 <Style Selector="ListBoxItem" x:DataType="vm:AgentEffortRow">
                                     <Setter Property="Padding" Value="8,4,8,4" />

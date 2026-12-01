@@ -43,10 +43,40 @@ internal sealed partial class BeutlAgentWorkspaceHost(
     public bool EnableNotifications => config.EnableNotifications.Value;
     public bool EnableNotificationSound => config.EnableNotificationSound.Value;
 
+    // The settings an Agent tab reads while it runs; a change to any other setting needs no tab to react.
+    private static readonly HashSet<string> s_runtimeSettings =
+    [
+        nameof(AiAgentConfig.DefaultRuntimeProviderId), nameof(AiAgentConfig.DefaultPermissionMode),
+        nameof(AiAgentConfig.DefaultModel), nameof(AiAgentConfig.DefaultReasoningEffort), nameof(AiAgentConfig.SteerOnSend),
+        nameof(AiAgentConfig.ComposerSendKey), nameof(AiAgentConfig.EnableNotifications),
+        nameof(AiAgentConfig.EnableNotificationSound), nameof(AiAgentConfig.ClaudeCodeExecutablePath),
+        nameof(AiAgentConfig.CodexExecutablePath), nameof(AiAgentConfig.CustomRuntimeProvidersJson)
+    ];
+    private EventHandler<PropertyChangedEventArgs>? _runtimeSettingsChanged;
+
     public event EventHandler<PropertyChangedEventArgs>? RuntimeSettingsChanged
     {
-        add => config.RuntimeSettingsChanged += value;
-        remove => config.RuntimeSettingsChanged -= value;
+        add
+        {
+            if (_runtimeSettingsChanged is null)
+                config.PropertyChanged += OnConfigPropertyChanged;
+            _runtimeSettingsChanged += value;
+        }
+        remove
+        {
+            _runtimeSettingsChanged -= value;
+            if (_runtimeSettingsChanged is null)
+                config.PropertyChanged -= OnConfigPropertyChanged;
+        }
+    }
+
+    // A change without a setting's name, which has every Agent tab probe its providers again.
+    public void RefreshProviders() => _runtimeSettingsChanged?.Invoke(this, new PropertyChangedEventArgs(null));
+
+    private void OnConfigPropertyChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName is { } name && s_runtimeSettings.Contains(name))
+            _runtimeSettingsChanged?.Invoke(this, args);
     }
 
     public event EventHandler? TurnHistoryChanged
