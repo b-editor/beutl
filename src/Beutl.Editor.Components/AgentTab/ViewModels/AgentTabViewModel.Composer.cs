@@ -157,8 +157,15 @@ internal sealed partial class AgentTabViewModel
         {
             item.Dispose();
             MarkAttachmentsChanged();
-            _host.DeleteUnsentAttachment(item.Path);
+            DeleteUnsentAttachment(item.Path);
         }
+    }
+
+    // Deletes a file the composer saved and no message sent, unless a draft still lists it (#4930).
+    private void DeleteUnsentAttachment(string path)
+    {
+        if (!_sessions.DraftsList(path, s_pathComparer))
+            _host.DeleteUnsentAttachment(path);
     }
 
     private void ClearAttachments()
@@ -192,6 +199,8 @@ internal sealed partial class AgentTabViewModel
         Guid? originalThreadId = _selectedThread?.Id;
         var originalController = _controller;
         var snapshots = _attachments.Select(attachment => attachment.Snapshot()).ToList();
+        // The message owns these files from here, even if the composer lets go of them while it waits to be sent (#4930).
+        _host.MarkAttachmentsSent([.. snapshots.Select(snapshot => snapshot.Path), .. _pendingSyncedAttachments.Select(pending => pending.Path)]);
         if (_pendingSyncedAttachments.Count > 0)
         {
             var pendingFiles = _pendingSyncedAttachments
@@ -246,7 +255,6 @@ internal sealed partial class AgentTabViewModel
         if (_disposed || _controller is not { CanSubmit: true } controller || SelectedProvider is not { IsAvailable: true } currentProvider)
             return;
         message.SetProvider(currentProvider.Descriptor);
-        _host.MarkAttachmentsSent(snapshots.Select(snapshot => snapshot.Path));
         Prompt = null;
         RestoreAcceptedMentions(null);
         ResetPromptHistory();

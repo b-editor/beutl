@@ -519,6 +519,65 @@ public sealed class AgentTabViewModelTests
             Assert.That(File.Exists(sent), Is.True, "a sent file is left for the sweep of deleted threads");
         });
     }
+
+    // A draft file that cannot be read keeps its files but not the thread.
+    [AvaloniaTest]
+    public async Task DeletesAThreadWhoseDraftFileCannotBeRead()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        using var viewModel = workspace.CreateWorkspace(workspace.Editor);
+        await viewModel.InitializeAsync();
+        viewModel.Prompt = "First conversation";
+        await viewModel.SendAsync();
+        AgentThreadMetadata thread = viewModel.SelectedThread!;
+        string timeline = Directory.GetFiles(workspace.Root, $"{thread.Id:N}.jsonl", SearchOption.AllDirectories).Single();
+        await File.WriteAllTextAsync(Path.Combine(Path.GetDirectoryName(timeline)!, "drafts.json"), "{ not json");
+
+        await viewModel.DeleteThreadAsync(thread);
+
+        var threads = await workspace.Runtime.ListThreadsAsync(workspace.ProjectPath);
+        Assert.That(threads.Select(item => item.Id), Does.Not.Contain(thread.Id));
+    }
+
+    // A file the composer lets go of while its message waits to be sent stays for that message.
+    [AvaloniaTest]
+    public async Task KeepsAFileRemovedWhileItsMessageWaitsToBeSent()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        using var viewModel = workspace.CreateWorkspace(workspace.Editor);
+        await viewModel.InitializeAsync();
+        await viewModel.PasteTextAsync("Pasted notes");
+        string pasted = viewModel.Attachments.Single().Path;
+        viewModel.Prompt = "Read the notes";
+
+        Task send = viewModel.SendAsync();
+        viewModel.Attachments.Single().Remove();
+        await send;
+
+        Assert.That(File.Exists(pasted), Is.True);
+    }
+
+    // A file another composer's draft still lists stays when one composer lets go of it.
+    [AvaloniaTest]
+    public async Task KeepsAnUnsentFileThatAnotherDraftStillLists()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        using var first = workspace.CreateWorkspace(workspace.Editor);
+        using var second = workspace.CreateWorkspace(workspace.Editor);
+        await first.InitializeAsync();
+        await second.InitializeAsync();
+        await first.PasteTextAsync("Shared notes");
+        string pasted = first.Attachments.Single().Path;
+        await second.AddFilesAsync([pasted]);
+
+        first.Attachments.Single().Remove();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(File.Exists(pasted), Is.True);
+            Assert.That(second.Attachments.Select(item => item.Path), Does.Contain(pasted));
+        });
+    }
 }
 
 internal sealed class AgentTabTestWorkspace : IAgentWorkspaceHost, IAsyncDisposable

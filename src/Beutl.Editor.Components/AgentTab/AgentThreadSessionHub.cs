@@ -355,6 +355,10 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
         }
     }
 
+    // Whether a draft published in this session still lists the file, which deleting it would break (#4930).
+    public bool DraftsList(string path, IEqualityComparer<string> comparer)
+        => _liveDrafts.Values.Any(draft => draft?.AttachmentPaths.Contains(path, comparer) == true);
+
     public void PublishDraft(string draftKey, AgentDraft? draft, object? source = null)
     {
         _liveDrafts[draftKey] = draft;
