@@ -17,8 +17,8 @@ internal sealed class SettingsSyncScopeViewModel : IDisposable
     // After an edit, the rows wait this long for the edits that follow it.
     private static readonly TimeSpan s_editRefreshDelay = TimeSpan.FromMilliseconds(100);
 
-    // The open dialogs, in the order they opened or last chose a scope. The last one with sync on decides its service's
-    // edit scope, and with none the scope is Auto. Used on the UI thread only.
+    // The open dialogs, in the order they opened, took the focus or last chose a scope. The last one with sync on decides
+    // its service's edit scope, and with none the scope is Auto. Used on the UI thread only.
     private static readonly List<SettingsSyncScopeViewModel> s_open = [];
 
     private readonly ILogger _logger = Log.CreateLogger<SettingsSyncScopeViewModel>();
@@ -101,6 +101,18 @@ internal sealed class SettingsSyncScopeViewModel : IDisposable
         SelectedOption.Value = _allEnvironments;
         ApplyEditScope();
         Refresh();
+    }
+
+    // The dialog's window took the focus, or its selector changed: its choice is the one in effect from here. Two dialogs
+    // can be open at once, and an edit must be recorded under the choice of the dialog it is made in.
+    public void Activate()
+    {
+        if (!_isOpen)
+            return;
+
+        s_open.Remove(this);
+        s_open.Add(this);
+        ApplyEditScope();
     }
 
     // The dialog closed: the edit scope goes back to the dialog that is still open, or to Auto.
@@ -205,12 +217,7 @@ internal sealed class SettingsSyncScopeViewModel : IDisposable
 
         _selected = option;
         Sentence.Value = FormatSentence();
-        if (!_isOpen)
-            return;
-
-        s_open.Remove(this);
-        s_open.Add(this);
-        ApplyEditScope();
+        Activate();
     }
 
     // The scope is the service's, and so the process's: it follows the selector only while a dialog is open with sync on,

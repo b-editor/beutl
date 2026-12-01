@@ -61,6 +61,7 @@ public sealed partial class SettingsDialog : FAAppWindow
 
         nav.SelectedItem = selected;
         frame.Loaded += OnFrameLoaded;
+        Activated += OnActivated;
         Closed += OnClosed;
     }
 
@@ -86,6 +87,9 @@ public sealed partial class SettingsDialog : FAAppWindow
         _isOpened = true;
         _settingsSync?.Open();
     }
+
+    // Another Settings dialog can be open, such as the one a browser tab opens. Edits made here follow this one's selector.
+    private void OnActivated(object? sender, EventArgs e) => _settingsSync?.Activate();
 
     private void OnClosed(object? sender, EventArgs e)
     {

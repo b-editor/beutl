@@ -200,6 +200,41 @@ public sealed class SettingsSyncScopeViewModelTests
         Assert.That(process.Service.EditScope, Is.EqualTo(SettingsSyncEditScope.Auto));
     }
 
+    // Two Settings dialogs can be open at once: the browser, cloud storage and agent paths open one without looking for
+    // another, and a dialog blocks only its owner. An edit must follow the selector of the dialog it is made in.
+    [AvaloniaTest]
+    public async Task The_dialog_that_has_the_focus_decides_the_edit_scope()
+    {
+        SettingsSyncTestProcess process = Launch("PC-1");
+        await process.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
+        SettingsSyncScopeViewModel first = Open(process);
+        await HeadlessTestHelpers.WaitUntilAsync(() => first.IsSyncOn.Value);
+        first.SelectedOption.Value = first.Options[1];
+        SettingsSyncScopeViewModel second = Open(process);
+        await HeadlessTestHelpers.WaitUntilAsync(() => second.IsSyncOn.Value);
+        Assert.That(process.Service.EditScope, Is.EqualTo(SettingsSyncEditScope.AllEnvironments), "The second opened last.");
+
+        // Back in the first dialog, which shows "This environment".
+        first.Activate();
+        Assert.That(process.Service.EditScope, Is.EqualTo(SettingsSyncEditScope.ThisEnvironment));
+
+        second.Activate();
+        Assert.That(process.Service.EditScope, Is.EqualTo(SettingsSyncEditScope.AllEnvironments));
+
+        // Closing the dialog that has the focus gives the scope back to the other one.
+        first.Activate();
+        Assert.That(process.Service.EditScope, Is.EqualTo(SettingsSyncEditScope.ThisEnvironment));
+        first.Close();
+        Assert.That(process.Service.EditScope, Is.EqualTo(SettingsSyncEditScope.AllEnvironments));
+
+        // A dialog that is closed takes nothing with the focus.
+        first.Activate();
+        Assert.That(process.Service.EditScope, Is.EqualTo(SettingsSyncEditScope.AllEnvironments));
+        second.Close();
+        first.Activate();
+        Assert.That(process.Service.EditScope, Is.EqualTo(SettingsSyncEditScope.Auto));
+    }
+
     [AvaloniaTest]
     public async Task All_environments_writes_a_shared_settings_default_and_drops_this_environments_own_value()
     {

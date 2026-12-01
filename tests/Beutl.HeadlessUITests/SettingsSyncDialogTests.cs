@@ -582,6 +582,18 @@ public sealed class SettingsSyncDialogTests
                 Assert.That(((SettingsSyncScopeOption)other.SelectedItem!).Scope, Is.EqualTo(SettingsSyncEditScope.ThisEnvironment));
                 Assert.That(here.Service.EditScope, Is.EqualTo(SettingsSyncEditScope.ThisEnvironment));
             });
+
+            // A second Settings dialog, as a browser tab opens one, takes the scope with its own choice. This dialog
+            // takes it back with the focus, so an edit here follows the selector shown here.
+            using var second = new SettingsSyncScopeViewModel(here.Service, here.Configuration);
+            second.Open();
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => here.Service.EditScope == SettingsSyncEditScope.AllEnvironments,
+                message: "The dialog opened last decides until another takes the focus.");
+            dialog.Activate();
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => here.Service.EditScope == SettingsSyncEditScope.ThisEnvironment,
+                message: "Activating the dialog makes its choice the one in effect.");
         }
         finally
         {
