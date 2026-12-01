@@ -17,10 +17,6 @@ internal readonly record struct LegacyProjectRates(
     int? SampleRate,
     SpeakerLayout? ChannelLayout);
 
-// Development builds since #4110 kept the project's color palettes in the project file under ColorPalettes. They are
-// in a file of their own now (ProjectColorPaletteFile), and a project drops that key rather than keeping it as an
-// unknown member.
-[DroppedMembers("ColorPalettes")]
 public sealed partial class Project : Hierarchical
 {
     private const string LegacyFrameRateKey = "FrameRate";
