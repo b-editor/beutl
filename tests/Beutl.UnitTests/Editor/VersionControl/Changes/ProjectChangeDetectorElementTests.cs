@@ -127,6 +127,24 @@ public class ProjectChangeDetectorElementTests
     }
 
     [Test]
+    public void Long_values_that_differ_after_the_cut_show_where_they_differ()
+    {
+        (Element element, _) = CreateElement();
+        string opening = new('a', 100);
+        element.Name.Value = opening + " alpha";
+        byte[] before = ToBytes(element);
+        element.Name.Value = opening + " omega";
+
+        ProjectChange name = DetectItems(before, ToBytes(element)).Single(item => item.PropertyName == "Name");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(name.OldValue?.Text, Does.Contain("alpha"));
+            Assert.That(name.NewValue?.Text, Does.Contain("omega"));
+        });
+    }
+
+    [Test]
     public void Other_members_of_the_element_are_settings()
     {
         (Element element, _) = CreateElement();

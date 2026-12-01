@@ -109,8 +109,25 @@ internal static class ChangeValueFormatter
             return (oldValue, newValue);
         }
 
-        return (Text(PersistedJson.ToCompactJson(oldNode)), Text(PersistedJson.ToCompactJson(newNode)));
+        string oldText = oldNode is JsonValue ? PersistedJson.ToText(oldNode) : PersistedJson.ToCompactJson(oldNode);
+        string newText = newNode is JsonValue ? PersistedJson.ToText(newNode) : PersistedJson.ToCompactJson(newNode);
+        if (Truncate(oldText) != Truncate(newText))
+        {
+            return (Text(oldText), Text(newText));
+        }
+
+        // Texts that differ only after the cut show from a little before their first difference.
+        int start = Math.Max(0, oldText.AsSpan().CommonPrefixLength(newText) - 20);
+        while (start > 0 && char.IsLowSurrogate(oldText[start]))
+        {
+            start--;
+        }
+
+        return (Text(FromIndex(oldText, start)), Text(FromIndex(newText, start)));
     }
+
+    private static string FromIndex(string text, int start)
+        => start == 0 ? text : string.Concat("…", text.AsSpan(start));
 
     // X1, Y1, X2 and Y2 in the current culture, or null when the object does not hold all four as numbers.
     private static string[]? GetControlPoints(JsonObject spline)
