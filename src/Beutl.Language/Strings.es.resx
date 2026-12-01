@@ -3991,6 +3991,9 @@ cuando el registro del historial está activado.</value>
   <data name="VersionChange_SceneSettingsFormat" xml:space="preserve">
     <value>Ajustes de escena {0}</value>
   </data>
+  <data name="VersionChange_ScenesFormat" xml:space="preserve">
+    <value>Escenas {0}</value>
+  </data>
   <data name="VersionChange_FilesFormat" xml:space="preserve">
     <value>Archivos {0}</value>
   </data>
