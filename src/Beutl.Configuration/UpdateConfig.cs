@@ -9,6 +9,8 @@ public enum ExtensionUpdateMode
     Always,
 }
 
+// How the user likes to receive updates; a user can still split it per environment.
+[SyncScope(SettingSyncScope.Shared)]
 public sealed partial class UpdateConfig : ConfigurationBase
 {
     public UpdateConfig()
