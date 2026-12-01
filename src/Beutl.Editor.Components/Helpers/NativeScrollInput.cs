@@ -15,6 +15,34 @@ internal static partial class NativeScrollInput
             ? Windows.Attach(root) : null;
     }
 
+    // Keeps the native scroll input of control's window attached while control is in a visual tree and the window is
+    // open. Tests pass attach to stand in for Attach.
+    public static void AttachWhileShown(Visual control, Func<TopLevel, IDisposable?>? attach = null)
+    {
+        attach ??= Attach;
+        TopLevel? root = null;
+        IDisposable? registration = null;
+        control.AttachedToVisualTree += (_, _) =>
+        {
+            Detach();
+            if (TopLevel.GetTopLevel(control) is not { } shownIn) return;
+            registration = attach(shownIn);
+            root = shownIn;
+            root.Closed += OnRootClosed;
+        };
+        control.DetachedFromVisualTree += (_, _) => Detach();
+
+        void OnRootClosed(object? sender, EventArgs e) => Detach();
+
+        void Detach()
+        {
+            if (root != null) root.Closed -= OnRootClosed;
+            root = null;
+            registration?.Dispose();
+            registration = null;
+        }
+    }
+
     // Call synchronously from PointerWheelChanged: both APIs describe the native
     // event currently being dispatched, not the last device used by the application.
     public static bool UsesGestureAxes(PointerWheelEventArgs e)
