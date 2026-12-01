@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel;
+using System.Globalization;
 using System.Text.Json.Nodes;
 using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
@@ -470,6 +471,30 @@ public sealed class AgentTabViewModelTests
     }
 
     [AvaloniaTest]
+    public async Task NamesEachSceneATurnEditedAndTheScenesItCouldNotRevert()
+    {
+        await using var workspace = new AgentTabTestWorkspace
+        {
+            TransactionCount = 3,
+            SceneEdits = [new("Opening", 2), new("End card", 1)]
+        };
+        using var viewModel = workspace.CreateWorkspace(workspace.Editor);
+        await viewModel.InitializeAsync();
+        viewModel.Prompt = "Match the end card to the opening";
+        await viewModel.SendAsync();
+        var history = viewModel.Timeline.OfType<AgentHistoryItem>().Single();
+        string scenes = string.Join(AgentStrings.SceneListSeparator,
+            string.Format(CultureInfo.CurrentCulture, AgentStrings.SceneEditCount, "Opening", 2),
+            string.Format(CultureInfo.CurrentCulture, AgentStrings.SceneEditCount, "End card", 1));
+        Assert.That(history.Summary, Is.EqualTo(string.Format(CultureInfo.CurrentCulture, AgentStrings.TurnEditCountByScene, 3, scenes)));
+
+        workspace.RevertResult = AgentTurnRevertResult.PartlyReverted;
+        workspace.UnrevertedScenes = ["End card"];
+        await history.RevertAsync();
+        Assert.That(history.Result, Is.EqualTo(string.Format(CultureInfo.CurrentCulture, AgentStrings.TurnPartlyReverted, "End card")));
+    }
+
+    [AvaloniaTest]
     public async Task SendsAttachmentsWithTheCurrentContextToggleAndKeepsFollowEditsInSync()
     {
         await using var workspace = new AgentTabTestWorkspace();
@@ -653,7 +678,9 @@ internal sealed class AgentTabTestWorkspace : IAgentWorkspaceHost, IAsyncDisposa
     }
     public int TransactionCount { get; init; }
     public IReadOnlyList<string>? TransactionChanges { get; init; }
+    public IReadOnlyList<AgentTurnSceneEdits>? SceneEdits { get; init; }
     public AgentTurnRevertResult RevertResult { get; set; } = AgentTurnRevertResult.Reverted;
+    public IReadOnlyList<string> UnrevertedScenes { get; set; } = [];
     public bool IncludedScene { get; private set; }
     public IReadOnlyList<AgentAttachedFile> SentAttachments { get; private set; } = [];
     public List<(string Prompt, IEditorContext Editor, bool IncludeScene, IReadOnlyList<AgentAttachedFile> Attachments)> Submissions { get; } = [];
@@ -688,7 +715,8 @@ internal sealed class AgentTabTestWorkspace : IAgentWorkspaceHost, IAsyncDisposa
         if (TransactionCount > 0)
         {
             _revertibleTurn = result.TurnId;
-            var entry = new AgentTurnHistoryRecorded(request.ThreadId, result.TurnId, DateTimeOffset.UtcNow, TransactionCount, TransactionChanges);
+            var entry = new AgentTurnHistoryRecorded(request.ThreadId, result.TurnId, DateTimeOffset.UtcNow, TransactionCount,
+                TransactionChanges, SceneEdits);
             await Runtime.RecordTurnHistoryAsync(projectPath, entry);
             callbacks.Timeline(entry);
         }
@@ -731,11 +759,11 @@ internal sealed class AgentTabTestWorkspace : IAgentWorkspaceHost, IAsyncDisposa
 
     public bool CanRevertTurn(IEditorContext editor, Guid turnId) => _revertibleTurn == turnId;
 
-    public Task<AgentTurnRevertResult> RevertTurnAsync(IEditorContext editor, Guid turnId, CancellationToken cancellationToken)
+    public Task<AgentTurnRevert> RevertTurnAsync(IEditorContext editor, Guid turnId, CancellationToken cancellationToken)
     {
         if (RevertResult == AgentTurnRevertResult.Reverted)
             _revertibleTurn = null;
-        return Task.FromResult(RevertResult);
+        return Task.FromResult(new AgentTurnRevert(RevertResult, UnrevertedScenes));
     }
 
     public async ValueTask DisposeAsync()

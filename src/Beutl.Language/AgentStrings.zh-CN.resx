@@ -55,8 +55,20 @@
   <data name="Submit" xml:space="preserve"><value>确认</value></data>
   <data name="Answered" xml:space="preserve"><value>已回答</value></data>
   <data name="TurnEditCount" xml:space="preserve"><value>本轮场景编辑：{0} 项</value></data>
+  <data name="TurnEditCountByScene" xml:space="preserve">
+    <value>本轮场景编辑：{0} 项（{1}）</value>
+  </data>
+  <data name="SceneEditCount" xml:space="preserve">
+    <value>{0} {1} 项</value>
+  </data>
+  <data name="SceneListSeparator" xml:space="preserve">
+    <value>、</value>
+  </data>
   <data name="RevertTurn" xml:space="preserve"><value>撤销</value></data>
   <data name="TurnReverted" xml:space="preserve"><value>已撤销本轮更改。</value></data>
+  <data name="TurnPartlyReverted" xml:space="preserve">
+    <value>{0} 的历史已更改，已撤销其余更改。</value>
+  </data>
   <data name="HistoryChanged" xml:space="preserve"><value>场景历史已更改，无法一次撤销本轮更改。</value></data>
   <data name="RevertUnavailable" xml:space="preserve"><value>原始编辑器会话不可用。</value></data>
   <data name="TurnStopped" xml:space="preserve"><value>本轮已停止。</value></data>

@@ -51,7 +51,7 @@ internal interface IAgentWorkspaceHost
     // is closed or busy, the ids name another scene, or nothing there has the id.
     AgentLiveObject? FindLiveObject(IEditorContext editor, Guid objectId, Guid? elementId, Guid? sceneId);
     bool CanRevertTurn(IEditorContext editor, Guid turnId);
-    Task<AgentTurnRevertResult> RevertTurnAsync(IEditorContext editor, Guid turnId, CancellationToken cancellationToken);
+    Task<AgentTurnRevert> RevertTurnAsync(IEditorContext editor, Guid turnId, CancellationToken cancellationToken);
 }
 
 internal sealed record AgentMentionCandidate(AgentContextMention Mention, string Detail);
@@ -62,6 +62,10 @@ internal sealed record AgentLiveObject(CoreObject Object, Element? Element);
 internal enum AgentTurnRevertResult
 {
     Reverted,
+    PartlyReverted,
     HistoryChanged,
     Unavailable
 }
+
+// The scenes whose edits stayed, when a turn that edited several scenes could revert only some of them.
+internal sealed record AgentTurnRevert(AgentTurnRevertResult Result, IReadOnlyList<string> UnrevertedScenes);
