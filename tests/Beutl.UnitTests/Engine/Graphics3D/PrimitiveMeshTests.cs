@@ -186,10 +186,11 @@ public class PrimitiveMeshTests
             "vertices without a twin facing the other way");
     }
 
+    // Taller than it is wide, so a cylinder lying along X or Z would have other bounds.
     [Test]
     public void Cylinder_StandsUpright_CenteredOnTheOrigin()
     {
-        AssertBounds(Cylinder(100, 200, 32, capped: true), new Vector3(100, 100, 100));
+        AssertBounds(Cylinder(60, 200, 32, capped: true), new Vector3(60, 100, 60));
     }
 
     [Test]

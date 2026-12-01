@@ -37,28 +37,40 @@ public sealed class DetachedMeshResourceTests
                 (Func<Mesh.Resource>)(() => new CylinderMesh.Resource { Radius = 2, Height = 3, Segments = 5, Capped = false }),
                 (Func<Mesh>)(() => new CylinderMesh
                 {
-                    Radius = { Value = 2 }, Height = { Value = 3 }, Segments = { Value = 5 }, Capped = { Value = false },
+                    Radius = { Value = 2 },
+                    Height = { Value = 3 },
+                    Segments = { Value = 5 },
+                    Capped = { Value = false },
                 }))
             .SetArgDisplayNames(nameof(CylinderMesh));
         yield return new TestCaseData(
                 (Func<Mesh.Resource>)(() => new ConeMesh.Resource { Radius = 2, Height = 3, Segments = 5, Capped = false }),
                 (Func<Mesh>)(() => new ConeMesh
                 {
-                    Radius = { Value = 2 }, Height = { Value = 3 }, Segments = { Value = 5 }, Capped = { Value = false },
+                    Radius = { Value = 2 },
+                    Height = { Value = 3 },
+                    Segments = { Value = 5 },
+                    Capped = { Value = false },
                 }))
             .SetArgDisplayNames(nameof(ConeMesh));
         yield return new TestCaseData(
                 (Func<Mesh.Resource>)(() => new TorusMesh.Resource { Radius = 3, TubeRadius = 1, Segments = 5, TubeSegments = 4 }),
                 (Func<Mesh>)(() => new TorusMesh
                 {
-                    Radius = { Value = 3 }, TubeRadius = { Value = 1 }, Segments = { Value = 5 }, TubeSegments = { Value = 4 },
+                    Radius = { Value = 3 },
+                    TubeRadius = { Value = 1 },
+                    Segments = { Value = 5 },
+                    TubeSegments = { Value = 4 },
                 }))
             .SetArgDisplayNames(nameof(TorusMesh));
         yield return new TestCaseData(
                 (Func<Mesh.Resource>)(() => new CapsuleMesh.Resource { Radius = 1, Height = 5, Segments = 5, Rings = 3 }),
                 (Func<Mesh>)(() => new CapsuleMesh
                 {
-                    Radius = { Value = 1 }, Height = { Value = 5 }, Segments = { Value = 5 }, Rings = { Value = 3 },
+                    Radius = { Value = 1 },
+                    Height = { Value = 5 },
+                    Segments = { Value = 5 },
+                    Rings = { Value = 3 },
                 }))
             .SetArgDisplayNames(nameof(CapsuleMesh));
     }
