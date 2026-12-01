@@ -1712,6 +1712,12 @@
   <data name="DrawableObject3D" xml:space="preserve">
     <value>2D 可绘制对象</value>
   </data>
+  <data name="Extrusion3D" xml:space="preserve">
+    <value>挤出</value>
+  </data>
+  <data name="Extrusion3D_SideMaterial" xml:space="preserve">
+    <value>侧面材质</value>
+  </data>
   <data name="Amount" xml:space="preserve">
     <value>数量</value>
   </data>
@@ -2527,6 +2533,9 @@
   </data>
   <data name="DrawableObject3D_LibraryDescription" xml:space="preserve">
     <value>把二维内容作为平面卡片放入三维场景（三维图层、图像平面、2.5D / 3D layer, image plane, 2.5D）。</value>
+  </data>
+  <data name="Extrusion3D_LibraryDescription" xml:space="preserve">
+    <value>把前面的二维图形和文字的轮廓挤出为有深度的立体（三维文字、挤出、标志 / 3D text, extrude, logo）。</value>
   </data>
   <data name="DirectionalLight3D_LibraryDescription" xml:space="preserve">
     <value>用类似太阳光的平行光线照亮三维场景（太阳光、平行光 / sun light, parallel light）。</value>
