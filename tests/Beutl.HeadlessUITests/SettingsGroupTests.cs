@@ -206,6 +206,25 @@ public class SettingsGroupTests
             await UntilMoving(below);
             Assert.That(ImplicitMotion.GetAnimatesClamps((ScrollViewer)page.Parent!), Is.True);
 
+            // Opening the card moves the rows below it with their layout: a row that went straight there would have been
+            // armed again, which takes it off the move.
+            if (blockAds.IsExpanded)
+            {
+                blockAds.IsExpanded = false;
+                HeadlessTestHelpers.Render(3);
+                await Task.Delay(400);
+                HeadlessTestHelpers.Render(3);
+            }
+            double[] before = below.Select(row => row.Bounds.Y).ToArray();
+            blockAds.IsExpanded = true;
+            HeadlessTestHelpers.Render();
+            Assert.Multiple(() =>
+            {
+                Assert.That(below.Select(row => row.Bounds.Y).Zip(before, (now, then) => now > then), Is.All.True,
+                    "The card did not push the rows below it down.");
+                Assert.That(below.Where(ImplicitMotion.IsActive), Is.EquivalentTo(below), "A row below the card jumped to its new place.");
+            });
+
             frame.Navigate(typeof(KeyMapSettingsPage), model.KeyMap, new FASuppressNavigationTransitionInfo());
             HeadlessTestHelpers.Render(3);
             var groups = (ItemsControl)((Control)frame.Content!).GetVisualDescendants().OfType<ScrollViewer>()
