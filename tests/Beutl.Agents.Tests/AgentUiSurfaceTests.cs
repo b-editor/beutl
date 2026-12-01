@@ -257,9 +257,8 @@ public sealed class AgentUiSurfaceTests
         {
             Assert.That(AgentUiSurfaceCodec.TryReadPersisted(current.RootElement, out AgentUiSurface? read), Is.True);
             Assert.That(read?.Version, Is.EqualTo(AgentUiSurfaceLimits.CurrentSchemaVersion));
-            // A surface without "version" predates every bump and is read as version 1, then upgraded.
-            Assert.That(AgentUiSurfaceCodec.TryReadPersisted(unversioned.RootElement, out AgentUiSurface? legacy), Is.True);
-            Assert.That(legacy?.Version, Is.EqualTo(AgentUiSurfaceLimits.CurrentSchemaVersion));
+            // Every build writes the version, so a surface without one is not read.
+            Assert.That(AgentUiSurfaceCodec.TryReadPersisted(unversioned.RootElement, out _), Is.False);
             Assert.That(AgentUiSurfaceCodec.TryReadPersisted(newer.RootElement, out _), Is.False);
             Assert.That(AgentUiSurfaceCodec.TryReadPersisted(older.RootElement, out _), Is.False);
             Assert.That(AgentUiSurfaceCodec.TryReadPersisted(unknownKind.RootElement, out _), Is.False);
@@ -488,11 +487,11 @@ public sealed class AgentUiSurfaceTests
             Assert.That(stack.Children[1], Is.EqualTo(expected.Children[1]));
         }
 
-        // An unversioned surface from before uiVersion existed reads the new kinds as well.
-        string unversioned = """{"surfaceId":"s","title":"T","body":{"kind":"compare","before":{"image":"/a.png"},"after":{"image":"/b.png"}}}""";
-        using var legacy = JsonDocument.Parse(unversioned);
-        Assert.That(AgentUiSurfaceCodec.TryReadPersisted(legacy.RootElement, out AgentUiSurface? legacySurface), Is.True);
-        Assert.That(((AgentUiCompareNode)legacySurface!.Body).Mode, Is.EqualTo(AgentUiCompareMode.Split));
+        // A saved surface with only the required members reads the new kinds with their defaults.
+        string minimal = """{"surfaceId":"s","title":"T","version":1,"body":{"kind":"compare","before":{"image":"/a.png"},"after":{"image":"/b.png"}}}""";
+        using var saved = JsonDocument.Parse(minimal);
+        Assert.That(AgentUiSurfaceCodec.TryReadPersisted(saved.RootElement, out AgentUiSurface? savedSurface), Is.True);
+        Assert.That(((AgentUiCompareNode)savedSurface!.Body).Mode, Is.EqualTo(AgentUiCompareMode.Split));
     }
 
     [Test]
@@ -625,11 +624,11 @@ public sealed class AgentUiSurfaceTests
             }
         }
 
-        // An unversioned surface from before uiVersion existed reads the new kind as well.
-        string unversioned = """{"surfaceId":"s","title":"T","body":{"kind":"easing","preset":"SineEaseInOut"}}""";
-        using var legacy = JsonDocument.Parse(unversioned);
-        Assert.That(AgentUiSurfaceCodec.TryReadPersisted(legacy.RootElement, out AgentUiSurface? legacySurface), Is.True);
-        Assert.That(((AgentUiEasingNode)legacySurface!.Body).Preset, Is.EqualTo("SineEaseInOut"));
+        // A saved surface with only the required members reads the new kind as well.
+        string minimal = """{"surfaceId":"s","title":"T","version":1,"body":{"kind":"easing","preset":"SineEaseInOut"}}""";
+        using var saved = JsonDocument.Parse(minimal);
+        Assert.That(AgentUiSurfaceCodec.TryReadPersisted(saved.RootElement, out AgentUiSurface? savedSurface), Is.True);
+        Assert.That(((AgentUiEasingNode)savedSurface!.Body).Preset, Is.EqualTo("SineEaseInOut"));
     }
 
     [Test]
@@ -784,11 +783,11 @@ public sealed class AgentUiSurfaceTests
             }
         }
 
-        // An unversioned surface from before uiVersion existed reads the new kind as well.
-        string unversioned = """{"surfaceId":"s","title":"T","body":{"kind":"tool","toolId":"audio_visualizer","config":{"mode":2}}}""";
-        using var legacy = JsonDocument.Parse(unversioned);
-        Assert.That(AgentUiSurfaceCodec.TryReadPersisted(legacy.RootElement, out AgentUiSurface? legacySurface), Is.True);
-        Assert.That(((AgentUiToolNode)legacySurface!.Body).Config!.Value.GetProperty("mode").GetInt32(), Is.EqualTo(2));
+        // A saved surface with only the required members reads the new kind as well.
+        string minimal = """{"surfaceId":"s","title":"T","version":1,"body":{"kind":"tool","toolId":"audio_visualizer","config":{"mode":2}}}""";
+        using var saved = JsonDocument.Parse(minimal);
+        Assert.That(AgentUiSurfaceCodec.TryReadPersisted(saved.RootElement, out AgentUiSurface? savedSurface), Is.True);
+        Assert.That(((AgentUiToolNode)savedSurface!.Body).Config!.Value.GetProperty("mode").GetInt32(), Is.EqualTo(2));
     }
 
     [Test]

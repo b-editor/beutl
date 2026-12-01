@@ -1250,17 +1250,14 @@ internal static class AgentUiSurfaceMigrations
 
 public static class AgentUiSurfaceCodec
 {
-    // A surface object without a "version" property predates every schema bump.
-    private const int UnversionedSchemaVersion = 1;
-
     public static JsonElement ToJsonElement(AgentUiSurface surface)
-        => JsonSerializer.SerializeToElement(surface, AgentJson.Options);
+        => JsonSerializer.SerializeToElement(surface, AgentJson.StoredOptions);
 
     public static AgentUiNode? DeserializeNode(JsonElement element)
-        => element.Deserialize<AgentUiNode>(AgentJson.Options);
+        => element.Deserialize<AgentUiNode>(AgentJson.StoredOptions);
 
     public static IReadOnlyList<AgentUiAction>? DeserializeActions(JsonElement element)
-        => element.Deserialize<IReadOnlyList<AgentUiAction>>(AgentJson.Options);
+        => element.Deserialize<IReadOnlyList<AgentUiAction>>(AgentJson.StoredOptions);
 
     // For tests: reads a surface from its JSON text as TryDeserialize(JsonElement) does.
     internal static bool TryDeserialize(string json, out AgentUiSurface? surface)
@@ -1292,7 +1289,7 @@ public static class AgentUiSurfaceCodec
         if (element.ValueKind != JsonValueKind.Object)
             return false;
 
-        int? version = ReadVersion(element, "version", UnversionedSchemaVersion);
+        int? version = ReadVersion(element, "version");
         if (version is not { } from || !IsSupportedVersion(from))
             return false;
         if (from == AgentUiSurfaceLimits.CurrentSchemaVersion)
@@ -1303,7 +1300,7 @@ public static class AgentUiSurfaceCodec
             JsonObject? upgraded = AgentUiSurfaceMigrations.Upgrade(
                 JsonObject.Create(element.Clone())!, from, AgentUiSurfaceLimits.CurrentSchemaVersion, AgentUiSurfaceMigrations.Steps);
             return upgraded is not null
-                && TryDeserialize(JsonSerializer.SerializeToElement(upgraded, AgentJson.Options), out surface);
+                && TryDeserialize(JsonSerializer.SerializeToElement(upgraded, AgentJson.StoredOptions), out surface);
         }
         // A step reading a value of an unexpected JSON type throws InvalidOperationException.
         catch (Exception ex) when (ex is JsonException or InvalidOperationException)
@@ -1320,7 +1317,7 @@ public static class AgentUiSurfaceCodec
 
         try
         {
-            var candidate = element.Deserialize<AgentUiSurface>(AgentJson.Options);
+            var candidate = element.Deserialize<AgentUiSurface>(AgentJson.StoredOptions);
             if (candidate is null || AgentUiSurfaceValidator.Validate(candidate).Count > 0)
                 return false;
 
@@ -1358,7 +1355,7 @@ public static class AgentUiSurfaceCodec
         // The envelope's uiVersion must be readable too; the surface's own version picks the migration steps.
         hasSurfacePayload = true;
         if (hasUiVersion
-            && (ReadVersion(root, "uiVersion", UnversionedSchemaVersion) is not { } uiVersion || !IsSupportedVersion(uiVersion)))
+            && (ReadVersion(root, "uiVersion") is not { } uiVersion || !IsSupportedVersion(uiVersion)))
             return false;
 
         return hasSurface && TryReadPersisted(wrapped, out surface);
@@ -1393,11 +1390,8 @@ public static class AgentUiSurfaceCodec
     private static bool IsSupportedVersion(int version)
         => version is >= AgentUiSurfaceLimits.MinSupportedSchemaVersion and <= AgentUiSurfaceLimits.CurrentSchemaVersion;
 
-    // Returns the integer version, the fallback when the property is absent, or null when it is not an integer.
-    private static int? ReadVersion(JsonElement obj, string propertyName, int fallback)
-    {
-        if (!obj.TryGetProperty(propertyName, out JsonElement value))
-            return fallback;
-        return value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out int version) ? version : null;
-    }
+    // Every build writes the version, so a surface without one, or with one that is no integer, is not read.
+    private static int? ReadVersion(JsonElement obj, string propertyName)
+        => obj.TryGetProperty(propertyName, out JsonElement value)
+            && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out int version) ? version : null;
 }
