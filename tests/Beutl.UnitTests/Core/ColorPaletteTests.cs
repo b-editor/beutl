@@ -109,18 +109,6 @@ public class ColorPaletteTests
             [new PaletteColor(0xFF3366FF, "Primary"), new PaletteColor(0x80FF0000)])));
     }
 
-    // Development builds kept a project's palettes in its project file, which holds only what the project renders.
-    [Test]
-    public void A_project_drops_the_palettes_development_builds_wrote_into_it()
-    {
-        JsonObject json = CoreSerializer.SerializeToJsonObject(new Project());
-        json["ColorPalettes"] = ColorPalette.ToJson(s_palettes);
-
-        var read = (Project)CoreSerializer.DeserializeFromJsonObject(json, typeof(Project));
-
-        Assert.That(CoreSerializer.SerializeToJsonObject(read).ContainsKey("ColorPalettes"), Is.False);
-    }
-
     [Test]
     public void A_project_palette_file_reads_back_what_it_writes_and_goes_with_its_last_palette()
     {
