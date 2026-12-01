@@ -174,6 +174,15 @@ public partial class OutputPickerFlyoutPresenter : DraggablePickerFlyoutPresente
         PickerListNavigation.FocusList(GetCurrentListBox());
     }
 
+    private void FocusListBoxWithoutSelecting()
+    {
+        if (GetCurrentListBox() is not { } listBox) return;
+        if (listBox.SelectedItem is { } selected && listBox.ContainerFromItem(selected) is { } container)
+            container.Focus();
+        else
+            listBox.Focus();
+    }
+
     private ListBox? GetCurrentListBox() => ShowPresets ? _presetListBox : _profileListBox;
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -200,7 +209,7 @@ public partial class OutputPickerFlyoutPresenter : DraggablePickerFlyoutPresente
         {
             case ToggleButton { Name: "PinButton", DataContext: PinnableLibraryItem item } pinButton:
                 UpdatePinState(item, pinButton.IsChecked == true);
-                FocusListBox();
+                FocusListBoxWithoutSelecting();
                 break;
             case Button { Name: "MoreItemButton", DataContext: PinnableLibraryItem item } moreButton:
                 MoreMenuRequested?.Invoke(item, moreButton);

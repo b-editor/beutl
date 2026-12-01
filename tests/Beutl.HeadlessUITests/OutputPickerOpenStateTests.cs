@@ -352,4 +352,46 @@ public sealed class OutputPickerOpenStateTests
             Close(window);
         }
     }
+
+    [AvaloniaTest]
+    public async Task Clearing_a_search_that_hid_the_selected_row_reselects_it()
+    {
+        Preferences.Default.Set(OutputPickerViewModel.ShowPresetsKey, false);
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("picker-search-clear");
+        using var tab = new OutputTabViewModel(editor);
+        OutputProfileItem current = AddProfilesWithTheCurrentOneLast(tab);
+        (Window window, OutputTabView view) = Show(tab);
+        try
+        {
+            OutputPickerFlyoutPresenter presenter = OpenPicker(window, view);
+            ListBox profileList = ListOf(presenter, "PART_ProfileListBox");
+
+            presenter.SearchText = "alpha";
+            await Task.Delay(180);
+            HeadlessTestHelpers.Render(2);
+            Assert.That(presenter.SelectedProfile, Is.Null);
+
+            presenter.SearchText = "";
+            await Task.Delay(180);
+            HeadlessTestHelpers.Render(2);
+
+            PinnableLibraryItem currentRow = presenter.ProfileItems!.Single(item => ReferenceEquals(item.UserData, current));
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(presenter.SelectedProfile, Is.SameAs(currentRow));
+                Assert.That(profileList.SelectedItem, Is.SameAs(currentRow));
+                Assert.That(IsRowSelected(profileList, currentRow), Is.True);
+
+                window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+                HeadlessTestHelpers.Render();
+                Assert.That(PickerOf(window), Is.Null);
+                Assert.That(tab.SelectedItem.Value, Is.SameAs(current));
+            }
+        }
+        finally
+        {
+            Close(window);
+        }
+    }
 }
