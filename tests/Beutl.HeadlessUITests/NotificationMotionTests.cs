@@ -1,4 +1,5 @@
-﻿using Avalonia;
+﻿using System.Diagnostics;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
@@ -52,19 +53,38 @@ public sealed class NotificationMotionTests
             int drawnTop = DrawnTop(window, marker);
             Assert.That(drawnTop, Is.GreaterThanOrEqualTo(0), "The lower notification is not drawn.");
 
-            await HeadlessTestHelpers.WaitUntilAsync(() => !above.IsOpen, message: "The upper notification did not expire.");
-            HeadlessTestHelpers.Render();
-            Assert.That(mainView.NotificationPanel.Children, Does.Contain(above), "It was removed before its exit animation.");
-            Assert.That(below.Bounds.Y, Is.EqualTo(top), "The lower notification moved during the exit animation.");
+            // Recorded as it happens, so a slow test continuation cannot miss the exit animation.
+            var exit = new Stopwatch();
+            double? topAtRemoval = null;
+            above.PropertyChanged += (_, e) =>
+            {
+                if (e.Property == FAInfoBar.IsOpenProperty && !above.IsOpen) exit.Start();
+            };
+            mainView.NotificationPanel.Children.CollectionChanged += (_, e) =>
+            {
+                if (e.OldItems?.Contains(above) != true) return;
+                exit.Stop();
+                topAtRemoval = below.Bounds.Y;
+            };
 
-            await HeadlessTestHelpers.WaitUntilAsync(() => !mainView.NotificationPanel.Children.Contains(above),
+            await HeadlessTestHelpers.WaitUntilAsync(() => topAtRemoval != null,
                 message: "The upper notification was not removed.");
+            Assert.Multiple(() =>
+            {
+                Assert.That(exit.Elapsed, Is.GreaterThanOrEqualTo(TimeSpan.FromMilliseconds(150)),
+                    "It was removed before its exit animation ended.");
+                Assert.That(topAtRemoval, Is.EqualTo(top), "The lower notification moved during the exit animation.");
+            });
+
             HeadlessTestHelpers.Render();
             double newTop = below.Bounds.Y;
             Assert.That(newTop, Is.LessThan(top));
+            // Still near its old place, neither jumped up nor moved down, and then on its way up.
             int drawn = DrawnTop(window, marker);
-            Assert.That(drawn, Is.GreaterThan(drawnTop - (top - newTop) / 2),
-                $"The lower notification jumped up: drawn at {drawn}, from {drawnTop}, laid out {top - newTop} higher.");
+            Assert.That(drawn, Is.InRange((int)(drawnTop - (top - newTop) / 2), drawnTop + 1),
+                $"The lower notification did not start from its old place: drawn at {drawn}, from {drawnTop}, laid out {top - newTop} higher.");
+            await HeadlessTestHelpers.WaitUntilAsync(() => DrawnTop(window, marker) < drawn - 2,
+                message: "The lower notification did not move up toward its new place.");
         }
         finally
         {
