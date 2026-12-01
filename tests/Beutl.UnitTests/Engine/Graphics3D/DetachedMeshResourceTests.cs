@@ -196,4 +196,26 @@ public sealed class DetachedMeshResourceTests
 
         Assert.That(mesh.BuffersDirty, Is.False);
     }
+
+    [Test]
+    public void Ensure_UploadsNewBuffers_WhenMeshVersionChangesWithoutPriorVertexRead()
+    {
+        using var mesh = new CubeMesh.Resource { Width = 1, Height = 1, Depth = 1 };
+        IGraphicsContext context = CreateBufferingContext();
+
+        MeshBufferUploadHelper.Ensure(context, mesh);
+        IBuffer? initialVertexBuffer = mesh.VertexBuffer;
+        Assert.That(mesh.BuffersDirty, Is.False);
+
+        mesh.Width = 300;
+        mesh.Version++;
+
+        MeshBufferUploadHelper.Ensure(context, mesh);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(mesh.BuffersDirty, Is.False);
+            Assert.That(mesh.VertexBuffer, Is.Not.Null);
+            Assert.That(mesh.VertexBuffer, Is.Not.SameAs(initialVertexBuffer));
+        }
+    }
 }
