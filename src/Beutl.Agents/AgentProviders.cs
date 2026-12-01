@@ -1,7 +1,4 @@
-﻿using System.Text.Json;
-using System.Text.Json.Serialization;
-
-namespace Beutl.Agents;
+﻿namespace Beutl.Agents;
 
 public enum AgentProviderKind { ClaudeCode, Codex, Acp }
 
@@ -67,7 +64,6 @@ public sealed record AgentPermissionRequest(
     string? Description = null,
     IReadOnlyList<AgentPermissionOption>? Options = null);
 
-[JsonConverter(typeof(AgentQuestionOptionConverter))]
 public sealed record AgentQuestionOption(string Label, string? Description = null);
 
 public sealed record AgentQuestion(
@@ -76,23 +72,3 @@ public sealed record AgentQuestion(
 
 public sealed record AgentUserQuestionRequest(
     string RequestId, Guid ThreadId, Guid TurnId, IReadOnlyList<AgentQuestion> Questions);
-
-internal sealed class AgentQuestionOptionConverter : JsonConverter<AgentQuestionOption>
-{
-    // Earlier timeline entries stored the option label alone.
-    public override AgentQuestionOption Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
-    {
-        if (reader.TokenType == JsonTokenType.String)
-            return new AgentQuestionOption(reader.GetString()!);
-
-        var option = JsonSerializer.Deserialize<Option>(ref reader, options);
-        return option?.Label is { } label
-            ? new AgentQuestionOption(label, option.Description)
-            : throw new JsonException("Expected a question option label.");
-    }
-
-    public override void Write(Utf8JsonWriter writer, AgentQuestionOption value, JsonSerializerOptions options)
-        => JsonSerializer.Serialize(writer, new Option(value.Label, value.Description), options);
-
-    private sealed record Option(string Label, string? Description);
-}

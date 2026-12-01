@@ -36,6 +36,7 @@ internal sealed partial class AgentTabViewModel
 
     private Task RecheckIssueAsync(AgentDiagnostic? issue) => ManageAsync(async ct =>
     {
+        _host.Runtime.RefreshSearchPath();
         await RefreshProvidersAsync();
         if (issue is not { Provider: { } provider } || !ReferenceEquals(Diagnostic?.Issue, issue)
             || _detectedProviders.FirstOrDefault(choice => choice.Descriptor.Id == provider.Id) is not { } refreshed)

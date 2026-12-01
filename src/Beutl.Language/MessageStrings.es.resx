@@ -242,6 +242,12 @@ Podrás seguir editando cuando termine.</value>
   <data name="FileSaveException" xml:space="preserve">
     <value>Se produjo una excepción al guardar el archivo.</value>
   </data>
+  <data name="CloseWithoutSaving_Title" xml:space="preserve">
+    <value>Cerrar sin guardar</value>
+  </data>
+  <data name="CloseWithoutSaving_Content" xml:space="preserve">
+    <value>No se pudo guardar el proyecto. ¿Cerrarlo sin guardar? Se perderán los cambios no guardados.</value>
+  </data>
   <data name="FilesAutoSaved" xml:space="preserve">
     <value>Los archivos se guardan automáticamente.</value>
   </data>

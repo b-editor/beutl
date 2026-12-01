@@ -113,11 +113,7 @@ internal sealed partial class GitCliVersionControlService
                     remotes[0].Name,
                     target.Reference,
                 ],
-                (progress is null ? GitCommandOptions.Network : s_lfsNetworkProgress) with
-                {
-                    MaxStdoutBytes = MaxLfsFetchOutputBytes,
-                    StdoutProgress = progress,
-                },
+                NetworkOptions(progress) with { MaxStdoutBytes = MaxLfsFetchOutputBytes },
                 cancellationToken).ConfigureAwait(false);
         }
         catch (GitOperationException ex)

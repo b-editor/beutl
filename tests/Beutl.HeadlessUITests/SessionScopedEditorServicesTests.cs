@@ -75,7 +75,7 @@ public sealed class SessionScopedEditorServicesTests
                 Assert.Multiple(() =>
                 {
                     Assert.That(mutation, Is.Not.Null);
-                    Assert.That(TestShell.Editor.IsWorktreeMutationActive, Is.True);
+                    Assert.That(TestShell.Editor.ActiveWorkspace.Value.IsWorktreeMutationActive, Is.True);
                     Assert.That(backgroundWorkspace.IsWorktreeMutationActive, Is.False);
                 });
             }
@@ -287,9 +287,9 @@ public sealed class SessionScopedEditorServicesTests
 
             Assert.Multiple(() =>
             {
-                Assert.That(backgroundAdmission, Is.SameAs(TestShell.Editor.WorkspaceFor(background).Admission));
+                Assert.That(backgroundAdmission, Is.SameAs(TestShell.Editor.WorkspaceFor(background)));
                 Assert.That(backgroundEditor.GetService(typeof(IProjectFileWriteAdmission)), Is.SameAs(backgroundAdmission));
-                Assert.That(foregroundAdmission, Is.SameAs(TestShell.Editor.ActiveWorkspace.Value.Admission));
+                Assert.That(foregroundAdmission, Is.SameAs(TestShell.Editor.ActiveWorkspace.Value));
             });
 
             using IProjectFileWriteLease foregroundWrite = await TestShell.Editor.BeginProjectFileWriteAsync(CancellationToken.None);

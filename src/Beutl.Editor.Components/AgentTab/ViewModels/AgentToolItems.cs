@@ -247,7 +247,7 @@ internal sealed class AgentToolItem : AgentTimelineItemViewModel, IDisposable
 
         if (IsSuccessful)
         {
-            var match = AgentToolSurfaceRegistry.Default.TryAdapt(ToolName, ServerName, Input, Output, Images);
+            var match = AgentToolSurfaces.TryAdapt(ToolName, ServerName, Output);
             // A nested call (for example present_ui inside a subagent) is never promoted, so keep its card inline.
             bool nested = completed.ParentToolCallId is not null || Parent is not null;
             RichSurface = match is not null && (!match.PromoteToTimeline || nested) ? match.Surface : null;
@@ -286,32 +286,32 @@ internal sealed class AgentToolItem : AgentTimelineItemViewModel, IDisposable
 internal sealed class AgentToolGroupItem(Guid? turnId) : AgentTimelineItemViewModel(turnId)
 {
     public ObservableCollection<AgentTimelineItemViewModel> Items { get; } = [];
-    public ObservableCollection<AgentToolItem> Tools { get; } = [];
+    public IEnumerable<AgentToolItem> Tools => Items.OfType<AgentToolItem>();
     public bool IsExpanded
     {
         get;
         set
         {
             if (Set(ref field, value))
-                Notify(nameof(VisibleItems), nameof(VisibleTools));
+                Notify(nameof(VisibleItems));
         }
     }
 
     public ObservableCollection<AgentTimelineItemViewModel>? VisibleItems => IsExpanded ? Items : null;
-    public ObservableCollection<AgentToolItem>? VisibleTools => IsExpanded ? Tools : null;
     public bool HasFailure => Tools.Any(tool => tool.IsFailed);
     public int ThoughtCount => Items.Count(item => item is AgentReasoningItem);
     public string Label
     {
         get
         {
-            int commands = Tools.Count(tool => tool.IsCommand);
-            string format = commands == Tools.Count ? AgentStrings.ToolGroupCommands
+            AgentToolItem[] tools = [.. Tools];
+            int commands = tools.Count(tool => tool.IsCommand);
+            string format = commands == tools.Length ? AgentStrings.ToolGroupCommands
                 : commands > 0 ? AgentStrings.ToolGroupMixed
-                : Tools.All(tool => tool.IsInspection) ? AgentStrings.ToolGroupChecks
+                : tools.All(tool => tool.IsInspection) ? AgentStrings.ToolGroupChecks
                 : AgentStrings.ToolGroupTools;
             string summary = string.Format(CultureInfo.CurrentCulture, format,
-                commands > 0 ? commands : Tools.Count, Tools.Count - commands);
+                commands > 0 ? commands : tools.Length, tools.Length - commands);
             int thoughts = ThoughtCount;
             if (thoughts == 0)
                 return summary;
@@ -328,8 +328,6 @@ internal sealed class AgentToolGroupItem(Guid? turnId) : AgentTimelineItemViewMo
         {
             SetGroup(item, this);
             Items.Add(item);
-            if (item is AgentToolItem tool)
-                Tools.Add(tool);
         }
         RefreshSummary();
     }
@@ -339,7 +337,6 @@ internal sealed class AgentToolGroupItem(Guid? turnId) : AgentTimelineItemViewMo
         foreach (var item in Items)
             SetGroup(item, null);
         Items.Clear();
-        Tools.Clear();
     }
 
     public void RefreshSummary() => Notify(nameof(Label), nameof(HasFailure), nameof(ThoughtCount));

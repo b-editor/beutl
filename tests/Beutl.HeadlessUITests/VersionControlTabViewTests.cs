@@ -330,7 +330,7 @@ public class VersionControlTabViewTests
 
             IProjectVersionControlService readyService =
                 TestShell.VersionControl.CurrentService!;
-            TestShell.Editor.PublishProjectVersionControlService(null);
+            TestShell.Editor.ActiveWorkspace.Value.PublishProjectVersionControlService(null);
             Scene scene = project.Items.OfType<Scene>().Single();
             TestShell.Editor.ActivateTabItem(scene);
             HeadlessTestHelpers.Settle();
@@ -356,7 +356,7 @@ public class VersionControlTabViewTests
                     Is.True);
             });
 
-            TestShell.Editor.PublishProjectVersionControlService(readyService);
+            TestShell.Editor.ActiveWorkspace.Value.PublishProjectVersionControlService(readyService);
             await WaitUntilAsync(
                 () => viewModel.IsTracked.Value && viewModel.Commits.Count > 0);
             HeadlessTestHelpers.Render();

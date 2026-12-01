@@ -9,7 +9,7 @@ using Reactive.Bindings.Extensions;
 
 namespace Beutl.Editor.Components.PropertyEditors.ViewModels;
 
-// A list item owns a PuppetPin, while its inline number editor edits just that pin's animated Position.
+// A list item owns a PuppetPin, while its inline point editor edits just that pin's animated Position.
 internal sealed class PuppetPinItemViewModel : PropertyEditorViewModel
 {
     public PuppetPinItemViewModel(IPropertyAdapter<PuppetPin?> item) : base(item)

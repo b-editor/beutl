@@ -11,6 +11,20 @@ internal sealed record AgentMarkdownLink(
     string? PropertyName = null,
     string? LocalPath = null)
 {
+    // The beutl://object link Parse reads back: the object, then its property, element and scene when given.
+    internal static string FormatObject(Guid objectId, Guid? elementId, string? sceneId, string? propertyName = null)
+    {
+        var query = new List<string>();
+        if (propertyName is not null)
+            query.Add($"property={Uri.EscapeDataString(propertyName)}");
+        if (elementId is { } element)
+            query.Add($"element={element:D}");
+        if (Guid.TryParse(sceneId, out Guid scene))
+            query.Add($"scene={scene:D}");
+        string uri = $"beutl://object/{objectId:D}";
+        return query.Count == 0 ? uri : $"{uri}?{string.Join('&', query)}";
+    }
+
     internal static AgentMarkdownLink? Parse(Uri? uri)
     {
         if (uri is null)

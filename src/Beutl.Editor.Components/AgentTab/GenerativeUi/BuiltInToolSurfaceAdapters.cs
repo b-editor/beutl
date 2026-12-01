@@ -1,43 +1,14 @@
 ﻿using System.Text.Json;
 using Beutl.Agents;
-using Beutl.Editor.Components.AgentTab.ViewModels;
 
 namespace Beutl.Editor.Components.AgentTab.GenerativeUi;
 
 internal static class BuiltInToolSurfaceHelpers
 {
+    internal const int PreviewLimit = 12;
+
     internal static bool IsBeutlServer(string? serverName)
         => string.IsNullOrEmpty(serverName) || string.Equals(serverName, "beutl", StringComparison.OrdinalIgnoreCase);
-
-    internal static bool TryReadToolData(string? output, out JsonElement data)
-    {
-        data = default;
-        if (string.IsNullOrWhiteSpace(output))
-            return false;
-
-        try
-        {
-            using var doc = JsonDocument.Parse(output);
-            JsonElement root = doc.RootElement;
-            if (root.ValueKind != JsonValueKind.Object)
-                return false;
-            if (root.TryGetProperty("isSuccess", out JsonElement isSuccess) && isSuccess.ValueKind == JsonValueKind.False)
-                return false;
-            if (root.TryGetProperty("ok", out JsonElement ok) && ok.ValueKind == JsonValueKind.False)
-                return false;
-            if (root.TryGetProperty("value", out JsonElement value) && value.ValueKind == JsonValueKind.Object)
-                root = value;
-            else if (root.TryGetProperty("data", out JsonElement wrapped) && wrapped.ValueKind == JsonValueKind.Object)
-                root = wrapped;
-
-            data = root.Clone();
-            return true;
-        }
-        catch (JsonException)
-        {
-            return false;
-        }
-    }
 
     internal static string FormatTimeRange(double startSeconds, double endSeconds)
         => $"{FormatTime(startSeconds)} – {FormatTime(endSeconds)}";
@@ -77,18 +48,53 @@ internal static class BuiltInToolSurfaceHelpers
     internal static string? ReadString(JsonElement obj, string propertyName)
         => obj.TryGetProperty(propertyName, out JsonElement prop) && prop.ValueKind == JsonValueKind.String
             ? prop.GetString() : null;
+
+    // A list card of at most PreviewLimit rows under its header, with a caption that counts the rows left out.
+    internal static AgentToolSurfaceMatch BuildList(string surfaceId, string title, string badge, IReadOnlyList<AgentUiNode> header,
+        List<AgentUiActionListItem> items, int total)
+    {
+        List<AgentUiNode> children = [.. header, new AgentUiActionListNode(items)];
+        if (total > PreviewLimit)
+        {
+            children.Add(new AgentUiTextNode(
+                string.Format(CultureInfo.CurrentCulture, AgentStrings.SurfaceMoreItems, total - PreviewLimit),
+                AgentUiTextTone.Caption));
+        }
+
+        return Card(surfaceId, title, badge, new AgentUiStackNode(children, AgentUiOrientation.Vertical, 6));
+    }
+
+    internal static AgentToolSurfaceMatch Card(string surfaceId, string title, string badge, AgentUiNode body)
+        => new(new AgentUiSurface(SurfaceId: surfaceId, Title: title, Badge: badge, Body: body), PromoteToTimeline: false);
 }
 
-internal sealed class PresentUiSurfaceAdapter : IAgentToolSurfaceAdapter
+internal sealed record AgentToolSurfaceMatch(AgentUiSurface Surface, bool PromoteToTimeline);
+
+// Cards are not stored: every load renders them again from the tool output kept in the thread's JSONL, so outputs are read
+// leniently, and a field an older tool version did not write (such as sceneStartSeconds) falls back to a default.
+internal static class AgentToolSurfaces
 {
     internal const string UnavailableSurfaceId = "agent-ui-unavailable";
 
-    public bool CanAdapt(string toolName, string? serverName)
-        => BuiltInToolSurfaceHelpers.IsBeutlServer(serverName)
-            && string.Equals(toolName, "present_ui", StringComparison.Ordinal);
+    // The card a Beutl tool's output shows; present_ui cards come from the codec already validated.
+    public static AgentToolSurfaceMatch? TryAdapt(string toolName, string? serverName, string? output)
+    {
+        if (!BuiltInToolSurfaceHelpers.IsBeutlServer(serverName))
+            return null;
 
-    public AgentToolSurfaceMatch? TryAdapt(
-        string toolName, string? serverName, string? input, string? output, IReadOnlyList<AgentImagePreview> images)
+        return toolName switch
+        {
+            "present_ui" => PresentUi(output),
+            "list_subtitles" => Validated(ListSubtitles(output)),
+            "find_gaps" => Validated(FindGaps(output)),
+            _ => null
+        };
+    }
+
+    private static AgentToolSurfaceMatch? Validated(AgentToolSurfaceMatch? match)
+        => match is not null && AgentUiSurfaceValidator.Validate(match.Surface).Count == 0 ? match : null;
+
+    private static AgentToolSurfaceMatch? PresentUi(string? output)
     {
         if (AgentUiSurfaceCodec.TryParseFromToolOutput(output, out AgentUiSurface? surface, out bool hasSurfacePayload)
             && surface is not null)
@@ -105,20 +111,10 @@ internal sealed class PresentUiSurfaceAdapter : IAgentToolSurfaceAdapter
         SurfaceId: UnavailableSurfaceId,
         Title: AgentStrings.SurfaceUnavailableTitle,
         Body: new AgentUiCalloutNode(AgentStrings.SurfaceUnavailableMessage, AgentUiSeverity.Info));
-}
 
-internal sealed class ListSubtitlesSurfaceAdapter : IAgentToolSurfaceAdapter
-{
-    private const int PreviewLimit = 12;
-
-    public bool CanAdapt(string toolName, string? serverName)
-        => BuiltInToolSurfaceHelpers.IsBeutlServer(serverName)
-            && string.Equals(toolName, "list_subtitles", StringComparison.Ordinal);
-
-    public AgentToolSurfaceMatch? TryAdapt(
-        string toolName, string? serverName, string? input, string? output, IReadOnlyList<AgentImagePreview> images)
+    private static AgentToolSurfaceMatch? ListSubtitles(string? output)
     {
-        if (!BuiltInToolSurfaceHelpers.TryReadToolData(output, out JsonElement data)
+        if (!AgentUiSurfaceCodec.TryReadToolValue(output, out JsonElement data)
             || !data.TryGetProperty("cues", out JsonElement cues)
             || cues.ValueKind != JsonValueKind.Array)
             return null;
@@ -130,19 +126,15 @@ internal sealed class ListSubtitlesSurfaceAdapter : IAgentToolSurfaceAdapter
 
         if (total == 0)
         {
-            var empty = new AgentUiSurface(
-                SurfaceId: "tool-list-subtitles",
-                Title: AgentStrings.SurfaceSubtitlesTitle,
-                Badge: badge,
-                Body: new AgentUiCalloutNode(AgentStrings.SurfaceSubtitlesEmpty, AgentUiSeverity.Info));
-            return new AgentToolSurfaceMatch(empty, PromoteToTimeline: false);
+            return BuiltInToolSurfaceHelpers.Card("tool-list-subtitles", AgentStrings.SurfaceSubtitlesTitle, badge,
+                new AgentUiCalloutNode(AgentStrings.SurfaceSubtitlesEmpty, AgentUiSeverity.Info));
         }
 
-        var items = new List<AgentUiActionListItem>(Math.Min(total, PreviewLimit));
+        var items = new List<AgentUiActionListItem>(Math.Min(total, BuiltInToolSurfaceHelpers.PreviewLimit));
         int index = 0;
         foreach (JsonElement cue in cues.EnumerateArray())
         {
-            if (index++ >= PreviewLimit)
+            if (index++ >= BuiltInToolSurfaceHelpers.PreviewLimit)
                 break;
             if (cue.ValueKind != JsonValueKind.Object)
                 continue;
@@ -163,35 +155,12 @@ internal sealed class ListSubtitlesSurfaceAdapter : IAgentToolSurfaceAdapter
             items.Add(new AgentUiActionListItem(text, detail, Action: action));
         }
 
-        var children = new List<AgentUiNode> { new AgentUiActionListNode(items) };
-        if (total > PreviewLimit)
-        {
-            children.Add(new AgentUiTextNode(
-                string.Format(CultureInfo.CurrentCulture, AgentStrings.SurfaceMoreItems, total - PreviewLimit),
-                AgentUiTextTone.Caption));
-        }
-
-        var surface = new AgentUiSurface(
-            SurfaceId: "tool-list-subtitles",
-            Title: AgentStrings.SurfaceSubtitlesTitle,
-            Badge: badge,
-            Body: new AgentUiStackNode(children, AgentUiOrientation.Vertical, 6));
-        return new AgentToolSurfaceMatch(surface, PromoteToTimeline: false);
+        return BuiltInToolSurfaceHelpers.BuildList("tool-list-subtitles", AgentStrings.SurfaceSubtitlesTitle, badge, [], items, total);
     }
-}
 
-internal sealed class FindGapsSurfaceAdapter : IAgentToolSurfaceAdapter
-{
-    private const int PreviewLimit = 12;
-
-    public bool CanAdapt(string toolName, string? serverName)
-        => BuiltInToolSurfaceHelpers.IsBeutlServer(serverName)
-            && string.Equals(toolName, "find_gaps", StringComparison.Ordinal);
-
-    public AgentToolSurfaceMatch? TryAdapt(
-        string toolName, string? serverName, string? input, string? output, IReadOnlyList<AgentImagePreview> images)
+    private static AgentToolSurfaceMatch? FindGaps(string? output)
     {
-        if (!BuiltInToolSurfaceHelpers.TryReadToolData(output, out JsonElement data)
+        if (!AgentUiSurfaceCodec.TryReadToolValue(output, out JsonElement data)
             || !data.TryGetProperty("gaps", out JsonElement gaps)
             || gaps.ValueKind != JsonValueKind.Array)
             return null;
@@ -201,16 +170,12 @@ internal sealed class FindGapsSurfaceAdapter : IAgentToolSurfaceAdapter
         double sceneStart = BuiltInToolSurfaceHelpers.ReadDouble(data, "sceneStartSeconds");
         if (total == 0)
         {
-            var empty = new AgentUiSurface(
-                SurfaceId: "tool-find-gaps",
-                Title: AgentStrings.SurfaceGapsTitle,
-                Badge: "0",
-                Body: new AgentUiCalloutNode(AgentStrings.SurfaceGapsEmpty, AgentUiSeverity.Success));
-            return new AgentToolSurfaceMatch(empty, PromoteToTimeline: false);
+            return BuiltInToolSurfaceHelpers.Card("tool-find-gaps", AgentStrings.SurfaceGapsTitle, "0",
+                new AgentUiCalloutNode(AgentStrings.SurfaceGapsEmpty, AgentUiSeverity.Success));
         }
 
         double totalSeconds = 0;
-        var items = new List<AgentUiActionListItem>(Math.Min(total, PreviewLimit));
+        var items = new List<AgentUiActionListItem>(Math.Min(total, BuiltInToolSurfaceHelpers.PreviewLimit));
         int index = 0;
         foreach (JsonElement gap in gaps.EnumerateArray())
         {
@@ -222,7 +187,7 @@ internal sealed class FindGapsSurfaceAdapter : IAgentToolSurfaceAdapter
             double duration = Math.Max(0, end - start);
             totalSeconds += duration;
 
-            if (index++ >= PreviewLimit)
+            if (index++ >= BuiltInToolSurfaceHelpers.PreviewLimit)
                 continue;
 
             int layer = BuiltInToolSurfaceHelpers.ReadInt(gap, "layer");
@@ -232,27 +197,15 @@ internal sealed class FindGapsSurfaceAdapter : IAgentToolSurfaceAdapter
             items.Add(new AgentUiActionListItem(title, detail, Action: action));
         }
 
-        var children = new List<AgentUiNode>
-        {
+        AgentUiNode[] header =
+        [
             new AgentUiMetricListNode(
             [
                 new AgentUiMetricItem(AgentStrings.SurfaceGapsCountLabel, total.ToString(CultureInfo.CurrentCulture)),
                 new AgentUiMetricItem(AgentStrings.SurfaceGapsTotalLabel, $"{totalSeconds:0.##}s")
-            ]),
-            new AgentUiActionListNode(items)
-        };
-        if (total > PreviewLimit)
-        {
-            children.Add(new AgentUiTextNode(
-                string.Format(CultureInfo.CurrentCulture, AgentStrings.SurfaceMoreItems, total - PreviewLimit),
-                AgentUiTextTone.Caption));
-        }
-
-        var surface = new AgentUiSurface(
-            SurfaceId: "tool-find-gaps",
-            Title: AgentStrings.SurfaceGapsTitle,
-            Badge: total.ToString(CultureInfo.CurrentCulture),
-            Body: new AgentUiStackNode(children, AgentUiOrientation.Vertical, 6));
-        return new AgentToolSurfaceMatch(surface, PromoteToTimeline: false);
+            ])
+        ];
+        return BuiltInToolSurfaceHelpers.BuildList("tool-find-gaps", AgentStrings.SurfaceGapsTitle,
+            total.ToString(CultureInfo.CurrentCulture), header, items, total);
     }
 }

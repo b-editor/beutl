@@ -390,17 +390,9 @@ public sealed class ShaderGraphDescription
                 writer.Write(image.BoundsTransforms.Length);
                 if (includeValues)
                 {
-                    writer.Write((int)image.BoundsOrigin.Unit);
-                    writer.Write(image.BoundsOrigin.Point.X); writer.Write(image.BoundsOrigin.Point.Y);
+                    WriteOrigin(image.BoundsOrigin);
                     foreach (Matrix transform in image.BoundsTransforms)
-                    {
-                        writer.Write(transform.M11); writer.Write(transform.M12);
-                        writer.Write(transform.M21); writer.Write(transform.M22);
-                        writer.Write(transform.M31); writer.Write(transform.M32);
-                    }
-                }
-                if (includeValues)
-                {
+                        WriteMatrix(transform);
                     Rect bounds = image.ExplicitBounds ?? default;
                     writer.Write(bounds.X);
                     writer.Write(bounds.Y);
@@ -442,10 +434,7 @@ public sealed class ShaderGraphDescription
                 writer.Write(constant.Offset);
                 writer.Write(constant.Image?.Id ?? -1);
                 if (includeValues && constant.Kind == ShaderRuntimeConstantKind.BoundsOrigin)
-                {
-                    writer.Write((int)constant.Origin.Unit);
-                    writer.Write(constant.Origin.Point.X); writer.Write(constant.Origin.Point.Y);
-                }
+                    WriteOrigin(constant.Origin);
             }
             writer.Write(pass.PartialRendering);
             writer.Write(pass.PartialImages);
@@ -455,9 +444,7 @@ public sealed class ShaderGraphDescription
                 writer.Write(binding);
                 if (includeValues)
                 {
-                    writer.Write(region.Transform.M11); writer.Write(region.Transform.M12);
-                    writer.Write(region.Transform.M21); writer.Write(region.Transform.M22);
-                    writer.Write(region.Transform.M31); writer.Write(region.Transform.M32);
+                    WriteMatrix(region.Transform);
                     writer.Write(region.Padding);
                 }
             }
@@ -467,14 +454,9 @@ public sealed class ShaderGraphDescription
                 writer.Write(binding);
                 writer.Write(region.Transforms.Length);
                 if (!includeValues) continue;
-                writer.Write((int)region.Origin.Unit);
-                writer.Write(region.Origin.Point.X); writer.Write(region.Origin.Point.Y);
+                WriteOrigin(region.Origin);
                 foreach (Matrix transform in region.Transforms)
-                {
-                    writer.Write(transform.M11); writer.Write(transform.M12);
-                    writer.Write(transform.M21); writer.Write(transform.M22);
-                    writer.Write(transform.M31); writer.Write(transform.M32);
-                }
+                    WriteMatrix(transform);
             }
             writer.Write(pass.Transfer is not null);
             if (pass.Transfer is { } transfer)
@@ -547,6 +529,19 @@ public sealed class ShaderGraphDescription
         if (includeValues) writer.Write((int)Output.Color);
         writer.Flush();
         return Convert.ToBase64String(stream.GetBuffer(), 0, checked((int)stream.Length));
+
+        void WriteMatrix(Matrix matrix)
+        {
+            writer.Write(matrix.M11); writer.Write(matrix.M12);
+            writer.Write(matrix.M21); writer.Write(matrix.M22);
+            writer.Write(matrix.M31); writer.Write(matrix.M32);
+        }
+
+        void WriteOrigin(RelativePoint origin)
+        {
+            writer.Write((int)origin.Unit);
+            writer.Write(origin.Point.X); writer.Write(origin.Point.Y);
+        }
     }
 
     internal static ShaderProgramIdentity GetPipelineIdentity(ShaderPassDescription pass)

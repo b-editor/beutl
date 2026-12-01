@@ -33,7 +33,7 @@ internal static class KeyFrameSelectionClipboard
                 ObjectRegenerator.Regenerate(key, key.GetType(), out var cloned);
                 var clone = (IKeyFrame)cloned;
                 clone.KeyTime.Value = start + MediaTime.FromSeconds(key.KeyTime.Value.ToSeconds() - first);
-                IKeyFrame? existing = AnimationOperations.FindKeyFrameOnFrame(animation.KeyFrames, clone.KeyTime.Value, rate);
+                IKeyFrame? existing = animation.KeyFrames.FindKeyFrameOnFrame(clone.KeyTime.Value, rate);
                 if (existing != null)
                 {
                     existing.Value = clone.Value;

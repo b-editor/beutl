@@ -210,8 +210,8 @@ internal sealed class ProjectDiskDeletion(ProjectService projectService, EditorS
         File.Delete(target.ProjectFile);
         if (!target.IsFolder)
         {
-            ProjectThumbnailService.Delete(target.ProjectFile);
-            ProjectViewState.Delete(target.ProjectFile);
+            DeleteSidecar(ProjectThumbnailService.GetPath(target.ProjectFile));
+            DeleteSidecar(ProjectViewState.GetPath(target.ProjectFile));
             return;
         }
 
@@ -223,6 +223,20 @@ internal sealed class ProjectDiskDeletion(ProjectService projectService, EditorS
         }
 
         Directory.Delete(target.Path, recursive: true);
+    }
+
+    // A project deleted on its own leaves its folder behind, and a later project of the same name must not inherit
+    // its picture or open on its scene.
+    private static void DeleteSidecar(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            s_logger.LogDebug(ex, "Failed to delete {Path}.", path);
+        }
     }
 
     // Folders a project folder must not contain, since deleting it would take them along.

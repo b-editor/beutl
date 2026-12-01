@@ -59,10 +59,10 @@ public sealed class EditorServiceTests
         using (IProjectFileWriteLease fileWrite = await editorService.BeginProjectFileWriteAsync(
                    CancellationToken.None))
         {
-            Assert.That(editorService.TryBeginWorktreeMutation(), Is.Null);
+            Assert.That(editorService.ActiveWorkspace.Value.TryBeginWorktreeMutation(), Is.Null);
         }
 
-        using (IDisposable worktreeMutation = editorService.TryBeginWorktreeMutation()!)
+        using (IDisposable worktreeMutation = editorService.ActiveWorkspace.Value.TryBeginWorktreeMutation()!)
         {
             ValueTask<IProjectFileWriteLease> pendingWrite = editorService.BeginProjectFileWriteAsync(
                 CancellationToken.None);
@@ -78,16 +78,16 @@ public sealed class EditorServiceTests
         var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), TestShell.CreateEditorServices());
         using (IDisposable open = editorService.TryBeginEditorFileOpen()!)
         using (IDisposable second = editorService.TryBeginEditorFileOpen()!)
-        using (IDisposable output = editorService.TryBeginOutputOperation()!)
+        using (IDisposable output = editorService.ActiveWorkspace.Value.TryBeginOutputOperation()!)
         using (IProjectFileWriteLease fileWrite = await editorService.BeginProjectFileWriteAsync(
                    CancellationToken.None))
         {
-            Assert.That(editorService.TryBeginWorktreeMutation(), Is.Null);
+            Assert.That(editorService.ActiveWorkspace.Value.TryBeginWorktreeMutation(), Is.Null);
             open.Dispose();
-            Assert.That(editorService.TryBeginWorktreeMutation(), Is.Null, "Every open must end first.");
+            Assert.That(editorService.ActiveWorkspace.Value.TryBeginWorktreeMutation(), Is.Null, "Every open must end first.");
         }
 
-        using (IDisposable worktreeMutation = editorService.TryBeginWorktreeMutation()!)
+        using (IDisposable worktreeMutation = editorService.ActiveWorkspace.Value.TryBeginWorktreeMutation()!)
         {
             Assert.That(editorService.TryBeginEditorFileOpen(), Is.Null);
         }
@@ -118,7 +118,7 @@ public sealed class EditorServiceTests
         IProjectFileWriteLease fileWrite = await editorService.BeginProjectFileWriteAsync(
             CancellationToken.None);
 
-        IDisposable? mutation = editorService.TryBeginWorktreeMutation(fileWrite);
+        IDisposable? mutation = editorService.ActiveWorkspace.Value.TryBeginWorktreeMutation(fileWrite);
         Assert.That(
             mutation,
             Is.Not.Null,
@@ -127,7 +127,7 @@ public sealed class EditorServiceTests
         // The handoff already consumed the write, so the caller's own dispose must not release the
         // workspace a second time.
         fileWrite.Dispose();
-        Assert.That(editorService.TryBeginProjectFileWrite(), Is.Null);
+        Assert.That(editorService.ActiveWorkspace.Value.TryBeginProjectFileWrite(), Is.Null);
 
         mutation!.Dispose();
         using IProjectFileWriteLease afterMutation = await editorService.BeginProjectFileWriteAsync(
@@ -139,11 +139,11 @@ public sealed class EditorServiceTests
     public async Task Handing_over_a_project_file_write_releases_it_even_when_the_mutation_cannot_start()
     {
         var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), TestShell.CreateEditorServices());
-        using IDisposable output = editorService.BeginObservedOutputOperation();
+        using IDisposable output = editorService.ActiveWorkspace.Value.BeginObservedOutputOperation();
         IProjectFileWriteLease fileWrite = await editorService.BeginProjectFileWriteAsync(
             CancellationToken.None);
 
-        Assert.That(editorService.TryBeginWorktreeMutation(fileWrite), Is.Null);
+        Assert.That(editorService.ActiveWorkspace.Value.TryBeginWorktreeMutation(fileWrite), Is.Null);
 
         fileWrite.Dispose();
         using IProjectFileWriteLease next = await editorService.BeginProjectFileWriteAsync(
@@ -156,25 +156,25 @@ public sealed class EditorServiceTests
     {
         var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), TestShell.CreateEditorServices());
         Assert.Throws<ArgumentException>(
-            () => editorService.TryBeginWorktreeMutation(new ForeignLease()));
+            () => editorService.ActiveWorkspace.Value.TryBeginWorktreeMutation(new ForeignLease()));
     }
 
     [Test]
     public async Task TryBeginProjectFileWrite_refuses_a_reserved_workspace()
     {
         var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), TestShell.CreateEditorServices());
-        using (IDisposable mutation = editorService.TryBeginWorktreeMutation()!)
+        using (IDisposable mutation = editorService.ActiveWorkspace.Value.TryBeginWorktreeMutation()!)
         {
-            Assert.That(editorService.TryBeginProjectFileWrite(), Is.Null);
+            Assert.That(editorService.ActiveWorkspace.Value.TryBeginProjectFileWrite(), Is.Null);
         }
 
         using (IProjectFileWriteLease held = await editorService.BeginProjectFileWriteAsync(
                    CancellationToken.None))
         {
-            Assert.That(editorService.TryBeginProjectFileWrite(), Is.Null);
+            Assert.That(editorService.ActiveWorkspace.Value.TryBeginProjectFileWrite(), Is.Null);
         }
 
-        using IProjectFileWriteLease free = editorService.TryBeginProjectFileWrite()!;
+        using IProjectFileWriteLease free = editorService.ActiveWorkspace.Value.TryBeginProjectFileWrite()!;
         Assert.That(free, Is.Not.Null);
     }
 
@@ -193,13 +193,13 @@ public sealed class EditorServiceTests
         Task<ElementPasteOutcome> paste = clipboard.PasteAsync(scene, MediaTime.Zero, 0);
         await pasteStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
-        Assert.That(editorService.TryBeginWorktreeMutation(), Is.Null);
+        Assert.That(editorService.ActiveWorkspace.Value.TryBeginWorktreeMutation(), Is.Null);
 
         releasePaste.TrySetResult();
         Assert.That(
             (await paste.WaitAsync(TimeSpan.FromSeconds(5))).Pasted,
             Is.True);
-        using IDisposable? mutation = editorService.TryBeginWorktreeMutation();
+        using IDisposable? mutation = editorService.ActiveWorkspace.Value.TryBeginWorktreeMutation();
         Assert.That(mutation, Is.Not.Null);
     }
 
@@ -236,7 +236,7 @@ public sealed class EditorServiceTests
         Assert.That(inner.CutCalls + inner.PasteCalls, Is.EqualTo(close ? 0 : 1));
         if (!cut && !close) Assert.That(inner.PastedAt, Is.EqualTo((MediaTime.FromSeconds(3), 2)));
         Assert.That(notifications.All, Is.Empty);
-        using IDisposable? mutation = editorService.TryBeginWorktreeMutation();
+        using IDisposable? mutation = editorService.ActiveWorkspace.Value.TryBeginWorktreeMutation();
         Assert.That(mutation, Is.Not.Null);
     }
 
@@ -287,7 +287,7 @@ public sealed class EditorServiceTests
         var clipboard = new ProjectFileWriteClipboardService(editorService.ActiveWorkspace.Value, inner);
         var scene = new Scene { Uri = new Uri("file:///project/main.scene") };
 
-        using IDisposable mutation = editorService.TryBeginWorktreeMutation()!;
+        using IDisposable mutation = editorService.ActiveWorkspace.Value.TryBeginWorktreeMutation()!;
         ElementPasteOutcome outcome = await clipboard.PasteAsync(scene, MediaTime.Zero, 0);
 
         Assert.Multiple(() =>
@@ -312,11 +312,11 @@ public sealed class EditorServiceTests
         Task<bool> cut = clipboard.CutAsync(scene, []);
         await cutStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
-        Assert.That(editorService.TryBeginWorktreeMutation(), Is.Null);
+        Assert.That(editorService.ActiveWorkspace.Value.TryBeginWorktreeMutation(), Is.Null);
 
         releaseCut.TrySetResult();
         Assert.That(await cut.WaitAsync(TimeSpan.FromSeconds(5)), Is.True);
-        using IDisposable? mutation = editorService.TryBeginWorktreeMutation();
+        using IDisposable? mutation = editorService.ActiveWorkspace.Value.TryBeginWorktreeMutation();
         Assert.That(mutation, Is.Not.Null);
     }
 
@@ -330,7 +330,7 @@ public sealed class EditorServiceTests
         var clipboard = new ProjectFileWriteClipboardService(editorService.ActiveWorkspace.Value, inner);
         var scene = new Scene { Uri = new Uri("file:///project/main.scene") };
 
-        using IDisposable mutation = editorService.TryBeginWorktreeMutation()!;
+        using IDisposable mutation = editorService.ActiveWorkspace.Value.TryBeginWorktreeMutation()!;
         bool cut = await clipboard.CutAsync(scene, []);
 
         Assert.Multiple(() =>
@@ -488,7 +488,7 @@ public sealed class EditorServiceTests
         var context = new StubEditorContext();
         editorService.TabItems.Add(new EditorTabItem(context));
         var outputContext = new StubOutputContext(context.Object);
-        using var output = new OutputProfileItem(outputContext, context, editorService);
+        using var output = new OutputProfileItem(outputContext, context, editorService.ActiveWorkspace.Value);
         Assert.That(output.TryStart(out Task? execution), Is.True);
         await outputContext.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
         Task<bool> save = editorService.SaveProjectFilesAsync(project, CancellationToken.None);
@@ -526,7 +526,7 @@ public sealed class EditorServiceTests
         var context = new StubEditorContext();
         editorService.TabItems.Add(new EditorTabItem(context));
         var outputContext = new StubOutputContext(context.Object);
-        var output = new OutputProfileItem(outputContext, context, editorService);
+        var output = new OutputProfileItem(outputContext, context, editorService.ActiveWorkspace.Value);
         Assert.That(output.TryStart(out Task? execution), Is.True);
         await outputContext.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
@@ -534,7 +534,7 @@ public sealed class EditorServiceTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(editorService.TryBeginWorktreeMutation(), Is.Null);
+            Assert.That(editorService.ActiveWorkspace.Value.TryBeginWorktreeMutation(), Is.Null);
             // The export renders a snapshot, so it holds the workspace but leaves the editor enabled.
             Assert.That(context.IsEnabled.Value, Is.True);
             Assert.That(outputContext.DisposeCalls, Is.Zero);
@@ -543,7 +543,7 @@ public sealed class EditorServiceTests
         outputContext.Finish();
         await execution!.WaitAsync(TimeSpan.FromSeconds(5));
 
-        using IDisposable? mutation = editorService.TryBeginWorktreeMutation();
+        using IDisposable? mutation = editorService.ActiveWorkspace.Value.TryBeginWorktreeMutation();
         Assert.Multiple(() =>
         {
             Assert.That(mutation, Is.Not.Null);
@@ -559,7 +559,7 @@ public sealed class EditorServiceTests
         var context = new StubEditorContext();
         editorService.TabItems.Add(new EditorTabItem(context));
         var outputContext = new StubOutputContext(context.Object);
-        using var output = new OutputProfileItem(outputContext, context, editorService);
+        using var output = new OutputProfileItem(outputContext, context, editorService.ActiveWorkspace.Value);
         Assert.That(editorService.RunningOutputs.Value, Is.Empty);
 
         Assert.That(output.TryStart(out Task? execution), Is.True);
@@ -578,9 +578,9 @@ public sealed class EditorServiceTests
         var context = new StubEditorContext();
         editorService.TabItems.Add(new EditorTabItem(context));
         var outputContext = new StubOutputContext(context.Object);
-        using var output = new OutputProfileItem(outputContext, context, editorService);
+        using var output = new OutputProfileItem(outputContext, context, editorService.ActiveWorkspace.Value);
 
-        using (IDisposable mutation = editorService.TryBeginWorktreeMutation()!)
+        using (IDisposable mutation = editorService.ActiveWorkspace.Value.TryBeginWorktreeMutation()!)
         {
             Assert.Multiple(() =>
             {
@@ -590,7 +590,7 @@ public sealed class EditorServiceTests
             });
         }
 
-        using IDisposable? nextMutation = editorService.TryBeginWorktreeMutation();
+        using IDisposable? nextMutation = editorService.ActiveWorkspace.Value.TryBeginWorktreeMutation();
         Assert.That(nextMutation, Is.Not.Null);
     }
 

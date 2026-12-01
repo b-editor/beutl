@@ -24,7 +24,7 @@ internal static class TestRenderTools
             stillRenderer,
             new StoryboardRenderer(),
             new FrameDifferenceAnalyzer(stillRenderer),
-            new AudioRhythmAnalyzer(decoders),
+            decoders,
             new VideoExporter(encoders ?? new EncoderRegistration(new ServiceCollection().BuildServiceProvider()), decoders),
             renderJobs ?? new RenderJobManager(),
             outputOperations ?? StandaloneOutputOperationLeaseProvider.Instance);

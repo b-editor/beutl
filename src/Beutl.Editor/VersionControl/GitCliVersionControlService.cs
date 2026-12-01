@@ -18,6 +18,9 @@ internal sealed partial class GitCliVersionControlService :
         EnvironmentOverrides = new Dictionary<string, string?> { ["GIT_LFS_FORCE_PROGRESS"] = "1" },
     };
 
+    private static GitCommandOptions NetworkOptions(IProgress<string>? progress)
+        => progress is null ? GitCommandOptions.Network : s_lfsNetworkProgress with { StdoutProgress = progress };
+
     // A repository can restrict which LFS paths are hydrated (lfs.fetchinclude / lfs.fetchexclude).
     // A clone, pull, restore or branch switch has to open the project on its real media, so the Git
     // command that rewrites the files clears those filters: an excluded pointer is copied through

@@ -93,7 +93,7 @@ public partial class PlayerView
                      && TypeFormat.ToType(traTypeName) is { } traType
                      && Activator.CreateInstance(traType) is Transform newTra)
             {
-                AddToGroupHelper.Add(drawable.Transform, newTra);
+                CanonicalTransformLayout.Insert(drawable.Transform, newTra);
             }
 
             e.Handled = true;

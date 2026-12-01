@@ -99,7 +99,7 @@ internal sealed class AgentOptionGalleryCard : Border
         UpdateChoice();
         try
         {
-            await _services.ApplyOptionAsync(tile.Option, tile.ApplyButton);
+            await _services.ApplyOptionAsync(tile.Option);
         }
         finally
         {
@@ -206,7 +206,7 @@ internal sealed class AgentOptionGalleryCard : Border
             };
             content.Children.Add(ApplyButton);
 
-            Root = new Border { Child = content, Classes = { "agent-option-tile" } };
+            Root = new Border { Child = content };
             AutomationProperties.SetName(Root, option.Title);
         }
 

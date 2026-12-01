@@ -20,16 +20,16 @@ public sealed class LutThumbnailCacheTests
                 releaseFirst.Wait(TimeSpan.FromSeconds(10));
             }
 
-            return Task.FromResult(new LutThumbnailResult(null, null));
+            return Task.FromResult<Avalonia.Media.Imaging.Bitmap?>(null);
         });
 
         try
         {
-            Task<LutThumbnailResult> first = cache.GetAsync(firstPath, CancellationToken.None);
+            Task<Avalonia.Media.Imaging.Bitmap?> first = cache.GetAsync(firstPath, CancellationToken.None);
             Assert.That(firstStarted.Wait(TimeSpan.FromSeconds(5)), Is.True, "The first load did not start.");
 
             using var cancellation = new CancellationTokenSource();
-            Task<LutThumbnailResult> cancelled = cache.GetAsync(secondPath, cancellation.Token);
+            Task<Avalonia.Media.Imaging.Bitmap?> cancelled = cache.GetAsync(secondPath, cancellation.Token);
             cancellation.Cancel();
 
             await Assert.CatchAsync<OperationCanceledException>(async () => await cancelled);
@@ -38,10 +38,10 @@ public sealed class LutThumbnailCacheTests
             releaseFirst.Set();
             await first;
 
-            LutThumbnailResult later = await cache.GetAsync(secondPath, CancellationToken.None);
+            Avalonia.Media.Imaging.Bitmap? later = await cache.GetAsync(secondPath, CancellationToken.None);
             Assert.Multiple(() =>
             {
-                Assert.That(later.Error, Is.Null);
+                Assert.That(later, Is.Null);
                 Assert.That(cache.EntryCount, Is.EqualTo(2));
             });
         }

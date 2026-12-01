@@ -71,32 +71,15 @@ public sealed partial class ConnectionLine : Line
         _strokeBinding?.Dispose();
     }
 
-    public bool Match(NodePortViewModel? port)
-    {
-        return InputPort == port || OutputPort == port;
-    }
-
-    public NodePortViewModel? GetTarget(NodePortViewModel? port)
-    {
-        return InputPort == port ? OutputPort
-            : OutputPort == port ? InputPort : null;
-    }
-
-    public bool SetNodePort(NodePortViewModel port)
+    public void SetNodePort(NodePortViewModel port)
     {
         if (port is InputPortViewModel input && InputPort == null)
         {
             InputPort = input;
-            return true;
         }
         else if (port is OutputPortViewModel output && OutputPort == null)
         {
             OutputPort = output;
-            return true;
-        }
-        else
-        {
-            return false;
         }
     }
 

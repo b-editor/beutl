@@ -191,7 +191,7 @@
                 </Button>
             </Grid>
         </Border>
-        <!-- One pixel tighter than ControlCornerRadius, so the body sits flush inside the 1px node border. -->
+        <!-- See the handle style above. -->
         <Border x:Name="nodeContent"
                 Grid.Row="1"
                 Padding="0,0,0,8"
