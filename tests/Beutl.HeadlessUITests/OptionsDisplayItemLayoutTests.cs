@@ -388,7 +388,7 @@ public class OptionsDisplayItemLayoutTests
             HeadlessTestHelpers.Render();
             ContentPresenter host = Part<ContentPresenter>(row, "HeaderAccessoryHost");
             StackPanel text = Part<StackPanel>(row, "TextHost");
-            Control header = Part<WrapPanel>(row, "HeaderHost").Children[0];
+            Control header = Part<OptionsDisplayItemHeaderPanel>(row, "HeaderHost").Children[0];
             double height = row.Bounds.Height;
             Assert.Multiple(() =>
             {
@@ -409,13 +409,20 @@ public class OptionsDisplayItemLayoutTests
             });
             AssertContained(accessory, row);
 
-            // A header that fills the line keeps its width, and the accessory goes below it.
+            // A header that fills the line wraps to leave the accessory its place: the accessory stays right of the
+            // header, on its first line, and never gets a line of its own.
             window.Width = 330;
             row.Header = "Seek to the position that is clicked on the timeline";
             HeadlessTestHelpers.Render(3);
-            Assert.That(
-                accessory.TranslatePoint(default, row)!.Value.Y,
-                Is.GreaterThanOrEqualTo(header.TranslatePoint(new Point(0, header.Bounds.Height), row)!.Value.Y - 0.5));
+            var wrapped = new Rect(header.TranslatePoint(default, row)!.Value, header.Bounds.Size);
+            var beside = new Rect(accessory.TranslatePoint(default, row)!.Value, accessory.Bounds.Size);
+            Assert.Multiple(() =>
+            {
+                Assert.That(wrapped.Height, Is.GreaterThan(beside.Height * 1.5), "The header wrapped.");
+                Assert.That(beside.Left, Is.EqualTo(wrapped.Right + 8).Within(0.5), "Right after the header.");
+                Assert.That(beside.Top, Is.GreaterThanOrEqualTo(wrapped.Top - 0.5), "On the header's first line.");
+                Assert.That(beside.Bottom, Is.LessThan(wrapped.Top + wrapped.Height / 2 + 2), "On the header's first line.");
+            });
             AssertContained(accessory, row);
             AssertContained(row.ActionButton!, row);
 

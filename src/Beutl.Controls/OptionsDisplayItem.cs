@@ -22,8 +22,8 @@ public partial class OptionsDisplayItem : TemplatedControl
     [GeneratedStyledProperty]
     public partial object? Header { get; set; }
 
-    // Shown right after the header, such as a badge or a small button. Content lower than a header line leaves the row's
-    // height as it is, so setting or clearing it does not move the rows below.
+    // Shown right after the header on its first line, such as an icon or a small button. Content lower than a line of the
+    // header leaves the row's height as it is; a header that fills its line wraps to leave it room.
     [GeneratedStyledProperty]
     public partial object? HeaderAccessory { get; set; }
 

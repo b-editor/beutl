@@ -2,6 +2,8 @@
 using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
 using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
 using Avalonia.LogicalTree;
@@ -176,7 +178,7 @@ public sealed class SettingsSyncDialogTests
             Assert.Multiple(() =>
             {
                 Assert.That(scopeBox.IsEffectivelyVisible, Is.True);
-                Assert.That(page.TranslatePoint(default, frame)!.Value, Is.EqualTo(default(Point)));
+                Assert.That(Offset(page, frame), Is.LessThan(0.5), "The page starts where the frame does.");
                 Assert.That(((SettingsSyncScopeOption)scopeBox.SelectedItem!).Scope, Is.EqualTo(SettingsSyncEditScope.AllEnvironments));
                 Assert.That(here.Service.EditScope, Is.EqualTo(SettingsSyncEditScope.AllEnvironments));
             });
@@ -277,6 +279,29 @@ public sealed class SettingsSyncDialogTests
             OptionsDisplayItem unload = Row(page, "Editor.AutoUnloadIdleProject");
             page.GetVisualDescendants().OfType<ScrollViewer>().First().ScrollToEnd();
             HeadlessTestHelpers.Render(3);
+
+            // A per-environment row has an icon where it had words, which the tooltip and assistive technology still get.
+            // Its header fills its line in Japanese; the header wraps there, and the icon stays on the header's first line.
+            OptionsDisplayItem timeout = Row(page, "Editor.IdleUnloadTimeoutMinutes");
+            Control icon = Part(timeout, "Badge");
+            Control header = timeout.GetVisualDescendants().OfType<OptionsDisplayItemHeaderPanel>().Single().Children[0];
+            Rect iconBounds = BoundsIn(icon, timeout);
+            Rect headerBounds = BoundsIn(header, timeout);
+            AutomationPeer peer = ControlAutomationPeer.CreatePeerForElement(icon);
+            Assert.Multiple(() =>
+            {
+                Assert.That(
+                    icon.GetVisualDescendants().OfType<FluentIcons.Avalonia.Fluent.FluentIcon>().Single().Icon,
+                    Is.EqualTo(FluentIcons.Common.Icon.Laptop));
+                Assert.That(icon.GetVisualDescendants().OfType<TextBlock>(), Is.Empty, "No words on the row.");
+                Assert.That(ToolTip.GetTip(icon), Is.EqualTo(SettingsStrings.SettingsScope_PerEnvironment_Tip));
+                Assert.That(peer.GetName(), Is.EqualTo(SettingsStrings.SettingsScope_PerEnvironment));
+                Assert.That(peer.IsContentElement(), Is.True);
+                Assert.That(iconBounds.Left, Is.GreaterThanOrEqualTo(headerBounds.Right - 0.5), "Right of the header.");
+                Assert.That(iconBounds.Top, Is.GreaterThanOrEqualTo(headerBounds.Top - 1), "On the header's first line.");
+                Assert.That(iconBounds.Bottom, Is.LessThanOrEqualTo(headerBounds.Top + 22), "On the header's first line.");
+                Assert.That(iconBounds.Right, Is.LessThanOrEqualTo(BoundsIn((Control)timeout.ActionButton!, timeout).Left));
+            });
             await CaptureAsync(dialog, "per-environment-rows");
             Click(Part(unload, "Mark"));
             list = Part<ItemsControl>(unload, "SectionList");
@@ -337,6 +362,7 @@ public sealed class SettingsSyncDialogTests
             TextBlock title = Title(page)!;
             Rect titleBounds = BoundsIn(title, dialog);
             Rect firstRow = BoundsIn(Row(page, "Editor.AutoAdjustSceneDuration"), dialog);
+            Rect perEnvironmentRow = BoundsIn(Row(page, "Editor.AutoUnloadIdleProject"), dialog);
             Assert.Multiple(() =>
             {
                 Assert.That(selector.IsEffectivelyVisible, Is.False);
@@ -358,6 +384,9 @@ public sealed class SettingsSyncDialogTests
                 Assert.That(Part(Row(page, "Editor.AutoUnloadIdleProject"), "Badge").IsEffectivelyVisible, Is.True);
                 Assert.That(BoundsIn(title, dialog), Is.EqualTo(titleBounds), "The selector takes no room from the title.");
                 Assert.That(BoundsIn(Row(page, "Editor.AutoAdjustSceneDuration"), dialog), Is.EqualTo(firstRow), "The page does not move.");
+                Assert.That(
+                    BoundsIn(Row(page, "Editor.AutoUnloadIdleProject"), dialog), Is.EqualTo(perEnvironmentRow),
+                    "The icon is on the header's line and leaves the row's height as it is.");
             });
         }
         finally
@@ -534,7 +563,7 @@ public sealed class SettingsSyncDialogTests
                 Assert.That(page.GetVisualDescendants().OfType<OptionsDisplayItem>(), Is.Not.Empty);
                 Assert.That(page.GetVisualDescendants().OfType<SettingsSyncScopeSelector>(), Is.Empty);
                 Assert.That(viewModel.SettingsSync.IsSelectorVisible.Value, Is.False);
-                Assert.That(page.TranslatePoint(default, frame)!.Value, Is.EqualTo(default(Point)));
+                Assert.That(Offset(page, frame), Is.LessThan(0.5), "The page starts where the frame does.");
             });
             await CaptureAsync(dialog, "page-without-synced-rows");
 
@@ -644,6 +673,13 @@ public sealed class SettingsSyncDialogTests
     // The title a page has its selector beside; the About page has none.
     private static TextBlock? Title(Control page)
         => Selector(page).Parent is Grid { Children: [TextBlock title, ..] } ? title : null;
+
+    // How far a page is from where its frame starts. A page that has just entered can be a hair off.
+    private static double Offset(Control page, FAFrame frame)
+    {
+        Point origin = page.TranslatePoint(default, frame)!.Value;
+        return Math.Max(Math.Abs(origin.X), Math.Abs(origin.Y));
+    }
 
     private static Rect BoundsIn(Visual visual, Visual relativeTo)
         => new(visual.TranslatePoint(default, relativeTo)!.Value, visual.Bounds.Size);

@@ -1,7 +1,6 @@
 <UserControl x:Class="Beutl.Pages.SettingsPages.SettingsSyncRowIndicator"
              xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:ctrls="using:Beutl.Controls"
              xmlns:icons="using:FluentIcons.Avalonia.Fluent"
              xmlns:lang="using:Beutl.Language"
              xmlns:vm="using:Beutl.ViewModels.SettingsPages"
@@ -9,13 +8,23 @@
              x:DataType="vm:SettingsSyncRowViewModel"
              IsVisible="{CompiledBinding IsVisible.Value}">
     <!--  Both parts are lower than a header line, and the mark keeps its place while there is none, so a row does not move when a mark shows.  -->
-    <StackPanel Margin="8,0,0,0"
+    <StackPanel Margin="6,0,0,0"
                 Orientation="Horizontal"
-                Spacing="6">
-        <ctrls:StatusLabel x:Name="Badge"
-                           IsVisible="{CompiledBinding IsBadgeVisible.Value}"
-                           Text="{x:Static lang:SettingsStrings.SettingsScope_PerEnvironment}"
-                           ToolTip.Tip="{x:Static lang:SettingsStrings.SettingsScope_PerEnvironment_Tip}" />
+                Spacing="4">
+        <!--  A per-environment setting: this device keeps its own value. The words are in the tooltip and in the name for assistive technology.  -->
+        <Border x:Name="Badge"
+                Width="18"
+                Height="18"
+                AutomationProperties.AccessibilityView="Content"
+                AutomationProperties.ControlTypeOverride="Image"
+                AutomationProperties.Name="{x:Static lang:SettingsStrings.SettingsScope_PerEnvironment}"
+                Background="Transparent"
+                IsVisible="{CompiledBinding IsBadgeVisible.Value}"
+                ToolTip.Tip="{x:Static lang:SettingsStrings.SettingsScope_PerEnvironment_Tip}">
+            <icons:FluentIcon FontSize="16"
+                              Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                              Icon="Laptop" />
+        </Border>
 
         <Border Width="24"
                 Height="18"
