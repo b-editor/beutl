@@ -189,6 +189,8 @@ public sealed class SettingsSyncPromptLibraryTests
         await first.SyncAsync();
         int puts = _world.Puts(PromptLibrary);
         await second.SyncAsync();
+        // Read before the next cycle, which would send a recorded apply and leave the outbox empty again.
+        IReadOnlyList<SettingsSyncOutboxEntry> recorded = second.Outbox;
         // The same content again changes nothing, so nothing is written or published.
         await second.SyncAsync();
 
@@ -201,6 +203,7 @@ public sealed class SettingsSyncPromptLibraryTests
             Assert.That(second.ReopenLibrary().History, Is.EqualTo(new[] { pinned }));
             // Open views refresh, once.
             Assert.That(published, Is.EqualTo(1));
+            Assert.That(recorded, Is.Empty);
             Assert.That(second.Outbox, Is.Empty);
             Assert.That(_world.Puts(PromptLibrary), Is.EqualTo(puts));
         });

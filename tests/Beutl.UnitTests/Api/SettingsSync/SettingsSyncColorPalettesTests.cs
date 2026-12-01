@@ -131,6 +131,8 @@ public sealed class SettingsSyncColorPalettesTests
         await first.SyncAsync();
         int puts = _world.Puts(ColorPalettes);
         await second.SyncAsync();
+        // Read before the next cycle, which would send a recorded apply and leave the outbox empty again.
+        IReadOnlyList<SettingsSyncOutboxEntry> recorded = second.Outbox;
         // The same list again changes nothing.
         await second.SyncAsync();
 
@@ -141,6 +143,7 @@ public sealed class SettingsSyncColorPalettesTests
             // Saved: a process starting now reads them from the preferences.
             Assert.That(new ColorPaletteService(second.Preferences).GetPalettes(PaletteScope.User),
                 Is.EqualTo(new[] { s_brand, s_skin }));
+            Assert.That(recorded, Is.Empty);
             Assert.That(second.Outbox, Is.Empty);
             Assert.That(_world.Puts(ColorPalettes), Is.EqualTo(puts));
         });
