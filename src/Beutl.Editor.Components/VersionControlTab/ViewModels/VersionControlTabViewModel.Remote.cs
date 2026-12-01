@@ -91,49 +91,39 @@ internal partial class VersionControlTabViewModel
         using IDisposable configuring = BeginRemoteConfiguration();
         try
         {
-            string? normalizedUrl = null;
-            if (RequestRemoteConnectionAsync is { } showDialog)
+            if (RequestRemoteConnectionAsync is not { } showDialog)
+                return false;
+
+            string? expectedOrigin = (await service.GetRemotesAsync(cancellationToken)).FirstOrDefault()?.Url;
+            if (!IsCurrentService(service, revision, cancellationToken))
+                return false;
+
+            if (publish && expectedOrigin is not null)
             {
-                string? expectedOrigin = (await service.GetRemotesAsync(cancellationToken)).FirstOrDefault()?.Url;
-                if (!IsCurrentService(service, revision, cancellationToken))
-                    return false;
-
-                if (publish && expectedOrigin is not null)
-                {
-                    SetOrigin(expectedOrigin);
-                    StatusMessage.Value = Strings.HostedGit_OriginAlreadyConfigured;
-                    return false;
-                }
-
-                Project? project = (_editorContext.Object as IHierarchical)?.FindHierarchicalParent<Project>();
-                string? projectName = project?.Name.Value;
-                if (string.IsNullOrWhiteSpace(projectName))
-                {
-                    projectName = project?.Uri is { IsFile: true } projectUri
-                        ? Path.GetFileNameWithoutExtension(projectUri.LocalPath)
-                        : Path.GetFileName(service.Repository?.ProjectRoot) ?? string.Empty;
-                }
-                var context = new ConnectRemoteContext(projectName, expectedOrigin is not null,
-                    GetRemoteUrlForPresentation(expectedOrigin), publish);
-                if (!await showDialog(context, ApplyRemoteAsync, cancellationToken))
-                    return false;
-
-                async Task ApplyRemoteAsync(GitRemoteUrl url, CancellationToken token)
-                {
-                    token.ThrowIfCancellationRequested();
-                    await coordinator.SetRemoteAsync(url, expectedOrigin, token);
-                    normalizedUrl = url.Url;
-                }
+                SetOrigin(expectedOrigin);
+                StatusMessage.Value = Strings.HostedGit_OriginAlreadyConfigured;
+                return false;
             }
-            else
-            {
-                string? remoteUrl = await RequestRemoteUrlAsync(
-                    HasRemote.Value ? RemoteUrl.Value : null, cancellationToken);
-                if (!IsCurrentService(service, revision, cancellationToken) || string.IsNullOrWhiteSpace(remoteUrl))
-                    return false;
 
-                normalizedUrl = remoteUrl.Trim();
-                await coordinator.SetRemoteAsync(normalizedUrl, cancellationToken);
+            Project? project = (_editorContext.Object as IHierarchical)?.FindHierarchicalParent<Project>();
+            string? projectName = project?.Name.Value;
+            if (string.IsNullOrWhiteSpace(projectName))
+            {
+                projectName = project?.Uri is { IsFile: true } projectUri
+                    ? Path.GetFileNameWithoutExtension(projectUri.LocalPath)
+                    : Path.GetFileName(service.Repository?.ProjectRoot) ?? string.Empty;
+            }
+            var context = new ConnectRemoteContext(projectName, expectedOrigin is not null,
+                GetRemoteUrlForPresentation(expectedOrigin), publish);
+            string? normalizedUrl = null;
+            if (!await showDialog(context, ApplyRemoteAsync, cancellationToken))
+                return false;
+
+            async Task ApplyRemoteAsync(GitRemoteUrl url, CancellationToken token)
+            {
+                token.ThrowIfCancellationRequested();
+                await coordinator.SetRemoteAsync(url, expectedOrigin, token);
+                normalizedUrl = url.Url;
             }
 
             if (!IsCurrentService(service, revision, cancellationToken))
@@ -149,8 +139,7 @@ internal partial class VersionControlTabViewModel
                 return false;
             }
 
-            if (normalizedUrl is not null && (!HasRemote.Value
-                || RequestRemoteConnectionAsync is null && GetRemoteUrlForPresentation(normalizedUrl).Length > 0))
+            if (normalizedUrl is not null && !HasRemote.Value)
             {
                 SetOrigin(normalizedUrl);
             }

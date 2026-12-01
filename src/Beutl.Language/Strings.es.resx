@@ -323,9 +323,6 @@
   <data name="Back" xml:space="preserve">
     <value>Atrás</value>
   </data>
-  <data name="Next" xml:space="preserve">
-    <value>Siguiente</value>
-  </data>
   <data name="Element" xml:space="preserve">
     <value>Elemento</value>
   </data>
@@ -373,6 +370,63 @@
   </data>
   <data name="DockLayout" xml:space="preserve">
     <value>Diseño de acoplamiento</value>
+  </data>
+  <data name="DockLayout_Landscape" xml:space="preserve">
+    <value>Horizontal</value>
+  </data>
+  <data name="DockLayout_Portrait" xml:space="preserve">
+    <value>Vertical</value>
+  </data>
+  <data name="DockLayout_Template" xml:space="preserve">
+    <value>Plantilla</value>
+  </data>
+  <data name="ProjectTemplates_Mine" xml:space="preserve">
+    <value>Mis plantillas</value>
+  </data>
+  <data name="BuiltIn" xml:space="preserve">
+    <value>Integradas</value>
+  </data>
+  <data name="ProjectTemplates_NoUserTemplates" xml:space="preserve">
+    <value>Aún no tienes plantillas propias</value>
+  </data>
+  <data name="ProjectTemplates_NoUserTemplatesDescription" xml:space="preserve">
+    <value>Abre un proyecto y elige Archivo &gt; Guardar como plantilla para añadirlo aquí.</value>
+  </data>
+  <data name="ProjectTemplates_NoMatch" xml:space="preserve">
+    <value>Ninguna plantilla coincide.</value>
+  </data>
+  <data name="ProjectTemplates_Deleted" xml:space="preserve">
+    <value>Se eliminó «{0}».</value>
+  </data>
+  <data name="ProjectTemplate_LandscapeHd" xml:space="preserve">
+    <value>Horizontal Full HD</value>
+  </data>
+  <data name="ProjectTemplate_PortraitShort" xml:space="preserve">
+    <value>Vídeo corto vertical</value>
+  </data>
+  <data name="ProjectTemplate_Square" xml:space="preserve">
+    <value>Cuadrado</value>
+  </data>
+  <data name="ProjectTemplate_Uhd4K" xml:space="preserve">
+    <value>4K UHD</value>
+  </data>
+  <data name="ProjectTemplate_Gameplay60" xml:space="preserve">
+    <value>Partidas a 60 fps</value>
+  </data>
+  <data name="ProjectTemplate_Cinema" xml:space="preserve">
+    <value>Cine 21:9</value>
+  </data>
+  <data name="ProjectTemplate_IncludesDockLayout" xml:space="preserve">
+    <value>Incluye un diseño de acoplamiento</value>
+  </data>
+  <data name="CreateNewProject_Destination" xml:space="preserve">
+    <value>Se creará en {0}</value>
+  </data>
+  <data name="SwapWidthAndHeight" xml:space="preserve">
+    <value>Intercambiar ancho y alto</value>
+  </data>
+  <data name="MoreActions" xml:space="preserve">
+    <value>Más acciones</value>
   </data>
   <data name="ApplyDockLayout" xml:space="preserve">
     <value>Aplicar diseño de acoplamiento</value>
@@ -3763,6 +3817,84 @@ cuando el registro del historial está activado.</value>
   <data name="VersionControl_RemoteCredentialsSaveFailed" xml:space="preserve">
     <value>No se pudieron guardar las credenciales proporcionadas. Configura un gestor de credenciales de Git que funcione e inténtalo de nuevo.</value>
   </data>
+  <data name="VersionChange_ElementAdded" xml:space="preserve">
+    <value>Se añadió el elemento</value>
+  </data>
+  <data name="VersionChange_ElementRemoved" xml:space="preserve">
+    <value>Se eliminó el elemento</value>
+  </data>
+  <data name="VersionChange_Moved" xml:space="preserve">
+    <value>Se movió</value>
+  </data>
+  <data name="VersionChange_MovedToLayer" xml:space="preserve">
+    <value>Se movió a otra capa</value>
+  </data>
+  <data name="VersionChange_TrimmedStart" xml:space="preserve">
+    <value>Se recortó el inicio</value>
+  </data>
+  <data name="VersionChange_TrimmedEnd" xml:space="preserve">
+    <value>Se recortó el final</value>
+  </data>
+  <data name="VersionChange_ChangedFormat" xml:space="preserve">
+    <value>Se cambió {0}</value>
+  </data>
+  <data name="VersionChange_AddedFormat" xml:space="preserve">
+    <value>Se añadió {0}</value>
+  </data>
+  <data name="VersionChange_RemovedFormat" xml:space="preserve">
+    <value>Se eliminó {0}</value>
+  </data>
+  <data name="VersionChange_ReorderedFormat" xml:space="preserve">
+    <value>Se reordenó {0}</value>
+  </data>
+  <data name="VersionChange_ReplacedFormat" xml:space="preserve">
+    <value>Se reemplazó {0}</value>
+  </data>
+  <data name="VersionChange_AnimationAddedFormat" xml:space="preserve">
+    <value>Se añadió una animación a {0}</value>
+  </data>
+  <data name="VersionChange_AnimationRemovedFormat" xml:space="preserve">
+    <value>Se eliminó la animación de {0}</value>
+  </data>
+  <data name="VersionChange_KeyFrameAdded" xml:space="preserve">
+    <value>Se añadió un fotograma clave</value>
+  </data>
+  <data name="VersionChange_KeyFrameRemoved" xml:space="preserve">
+    <value>Se eliminó un fotograma clave</value>
+  </data>
+  <data name="VersionChange_KeyFrameMoved" xml:space="preserve">
+    <value>Se movió un fotograma clave</value>
+  </data>
+  <data name="VersionChange_KeyFrameValueChanged" xml:space="preserve">
+    <value>Se cambió el valor de un fotograma clave</value>
+  </data>
+  <data name="VersionChange_EasingChanged" xml:space="preserve">
+    <value>Se cambió el suavizado</value>
+  </data>
+  <data name="VersionChange_ExpressionSet" xml:space="preserve">
+    <value>Se estableció una expresión</value>
+  </data>
+  <data name="VersionChange_ExpressionChanged" xml:space="preserve">
+    <value>Se cambió la expresión</value>
+  </data>
+  <data name="VersionChange_ExpressionRemoved" xml:space="preserve">
+    <value>Se eliminó la expresión</value>
+  </data>
+  <data name="VersionChange_None" xml:space="preserve">
+    <value>Ninguno</value>
+  </data>
+  <data name="VersionChange_On" xml:space="preserve">
+    <value>Activado</value>
+  </data>
+  <data name="VersionChange_Off" xml:space="preserve">
+    <value>Desactivado</value>
+  </data>
+  <data name="VersionChange_Custom" xml:space="preserve">
+    <value>Personalizado</value>
+  </data>
+  <data name="VersionChange_Element" xml:space="preserve">
+    <value>Elemento</value>
+  </data>
   <data name="TabSwitcher_Title" xml:space="preserve">
     <value>Cambiar de pestaña</value>
   </data>
@@ -3813,6 +3945,12 @@ cuando el registro del historial está activado.</value>
   </data>
   <data name="AddMarkerWithName" xml:space="preserve">
     <value>Agregar marcador…</value>
+  </data>
+  <data name="AddMarker" xml:space="preserve">
+    <value>Agregar marcador</value>
+  </data>
+  <data name="AddMarkerHere" xml:space="preserve">
+    <value>Agregar marcador aquí</value>
   </data>
   <data name="RenameMarker" xml:space="preserve">
     <value>Cambiar nombre del marcador…</value>

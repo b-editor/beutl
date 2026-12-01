@@ -1,4 +1,5 @@
 ﻿using Beutl.Configuration;
+using Beutl.Editor.Components.DockLayoutTab;
 using Beutl.Editor.Components.WebBrowserTab;
 using Beutl.ProjectSystem;
 using Beutl.Services;
@@ -54,9 +55,23 @@ public class BeutlDockFactory(EditViewModel editViewModel) : Factory
 
     public override IRootDock CreateLayout()
     {
-        return IsPortraitScene(editViewModel.Scene)
-            ? CreatePortraitLayout()
-            : CreateLandscapeLayout();
+        return CreateLayout(DefaultLayoutFor(editViewModel.Scene));
+    }
+
+    internal IRootDock CreateLayout(BuiltInDockLayout layout)
+    {
+        return layout switch
+        {
+            BuiltInDockLayout.Portrait => CreatePortraitLayout(),
+            BuiltInDockLayout.Agent => CreateAgentLayout(),
+            _ => CreateLandscapeLayout(),
+        };
+    }
+
+    internal static BuiltInDockLayout DefaultLayoutFor(Scene scene)
+    {
+        var frameSize = scene.FrameSize.Value;
+        return BuiltInDockLayouts.DefaultFor(frameSize.Width, frameSize.Height);
     }
 
     internal static bool IsPortraitScene(Scene scene)
@@ -135,6 +150,41 @@ public class BeutlDockFactory(EditViewModel editViewModel) : Factory
             playerDock,
             CreateProportionalDockSplitter(),
             rightColumn);
+
+        return CreateEditorRootDock(root);
+    }
+
+    private IRootDock CreateAgentLayout()
+    {
+        var leftDock = CreateAnchoredDock(DockAnchor.Left);
+        var playerDock = CreatePlayerDock();
+        var bottomDock = CreateAnchoredDock(DockAnchor.Bottom);
+        // Empty, so it takes no room until a tool opens there, such as the properties of a selected element.
+        var rightDock = CreateAnchoredDock(DockAnchor.Right);
+
+        // Preview over timeline
+        var previewColumn = CreateProportionalDock();
+        previewColumn.Id = DockIds.PreviewColumn;
+        previewColumn.Orientation = Orientation.Vertical;
+        previewColumn.VisibleDockables = CreateList<IDockable>(
+            playerDock,
+            CreateProportionalDockSplitter(),
+            bottomDock);
+
+        // Agent : preview column = 1 : 2, with the empty right dock sharing nothing while it is collapsed.
+        leftDock.Proportion = 1.0 / 3;
+        previewColumn.Proportion = 2.0 / 3;
+
+        var root = CreateProportionalDock();
+        root.Id = DockIds.RootSplit;
+        root.Orientation = Orientation.Horizontal;
+        root.IsCollapsable = false;
+        root.VisibleDockables = CreateList<IDockable>(
+            leftDock,
+            CreateProportionalDockSplitter(),
+            previewColumn,
+            CreateProportionalDockSplitter(),
+            rightDock);
 
         return CreateEditorRootDock(root);
     }

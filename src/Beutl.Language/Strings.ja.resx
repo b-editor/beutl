@@ -186,9 +186,6 @@
   <data name="CloudStorageNewFolderMenu" xml:space="preserve">
     <value>新しいフォルダー…</value>
   </data>
-  <data name="Next" xml:space="preserve">
-    <value>次へ</value>
-  </data>
   <data name="No" xml:space="preserve">
     <value>いいえ</value>
   </data>
@@ -278,6 +275,63 @@
   </data>
   <data name="DockLayout" xml:space="preserve">
     <value>ドックレイアウト</value>
+  </data>
+  <data name="DockLayout_Landscape" xml:space="preserve">
+    <value>横長</value>
+  </data>
+  <data name="DockLayout_Portrait" xml:space="preserve">
+    <value>縦長</value>
+  </data>
+  <data name="DockLayout_Template" xml:space="preserve">
+    <value>テンプレート</value>
+  </data>
+  <data name="ProjectTemplates_Mine" xml:space="preserve">
+    <value>マイテンプレート</value>
+  </data>
+  <data name="BuiltIn" xml:space="preserve">
+    <value>組み込み</value>
+  </data>
+  <data name="ProjectTemplates_NoUserTemplates" xml:space="preserve">
+    <value>マイテンプレートはまだありません</value>
+  </data>
+  <data name="ProjectTemplates_NoUserTemplatesDescription" xml:space="preserve">
+    <value>プロジェクトを開いて［ファイル］→［テンプレートとして保存］を選ぶと、ここに並びます。</value>
+  </data>
+  <data name="ProjectTemplates_NoMatch" xml:space="preserve">
+    <value>一致するテンプレートはありません</value>
+  </data>
+  <data name="ProjectTemplates_Deleted" xml:space="preserve">
+    <value>「{0}」を削除しました</value>
+  </data>
+  <data name="ProjectTemplate_LandscapeHd" xml:space="preserve">
+    <value>横長 フルHD</value>
+  </data>
+  <data name="ProjectTemplate_PortraitShort" xml:space="preserve">
+    <value>縦長 ショート</value>
+  </data>
+  <data name="ProjectTemplate_Square" xml:space="preserve">
+    <value>正方形</value>
+  </data>
+  <data name="ProjectTemplate_Uhd4K" xml:space="preserve">
+    <value>4K UHD</value>
+  </data>
+  <data name="ProjectTemplate_Gameplay60" xml:space="preserve">
+    <value>ゲーム実況 60fps</value>
+  </data>
+  <data name="ProjectTemplate_Cinema" xml:space="preserve">
+    <value>シネマ 21:9</value>
+  </data>
+  <data name="ProjectTemplate_IncludesDockLayout" xml:space="preserve">
+    <value>ドックレイアウトを含む</value>
+  </data>
+  <data name="CreateNewProject_Destination" xml:space="preserve">
+    <value>{0} に作成されます</value>
+  </data>
+  <data name="SwapWidthAndHeight" xml:space="preserve">
+    <value>幅と高さを入れ替え</value>
+  </data>
+  <data name="MoreActions" xml:space="preserve">
+    <value>その他の操作</value>
   </data>
   <data name="ApplyDockLayout" xml:space="preserve">
     <value>ドックレイアウトを適用</value>
@@ -3000,6 +3054,84 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="VersionControl_WorktreeOperationInProgress" xml:space="preserve">
     <value>バージョン管理がプロジェクトファイルを更新しています。処理の完了後に再試行してください。</value>
   </data>
+  <data name="VersionChange_ElementAdded" xml:space="preserve">
+    <value>要素を追加</value>
+  </data>
+  <data name="VersionChange_ElementRemoved" xml:space="preserve">
+    <value>要素を削除</value>
+  </data>
+  <data name="VersionChange_Moved" xml:space="preserve">
+    <value>移動</value>
+  </data>
+  <data name="VersionChange_MovedToLayer" xml:space="preserve">
+    <value>レイヤーを移動</value>
+  </data>
+  <data name="VersionChange_TrimmedStart" xml:space="preserve">
+    <value>先頭をトリム</value>
+  </data>
+  <data name="VersionChange_TrimmedEnd" xml:space="preserve">
+    <value>末尾をトリム</value>
+  </data>
+  <data name="VersionChange_ChangedFormat" xml:space="preserve">
+    <value>{0}を変更</value>
+  </data>
+  <data name="VersionChange_AddedFormat" xml:space="preserve">
+    <value>{0}を追加</value>
+  </data>
+  <data name="VersionChange_RemovedFormat" xml:space="preserve">
+    <value>{0}を削除</value>
+  </data>
+  <data name="VersionChange_ReorderedFormat" xml:space="preserve">
+    <value>{0}を並べ替え</value>
+  </data>
+  <data name="VersionChange_ReplacedFormat" xml:space="preserve">
+    <value>{0}を置き換え</value>
+  </data>
+  <data name="VersionChange_AnimationAddedFormat" xml:space="preserve">
+    <value>{0}にアニメーションを追加</value>
+  </data>
+  <data name="VersionChange_AnimationRemovedFormat" xml:space="preserve">
+    <value>{0}のアニメーションを削除</value>
+  </data>
+  <data name="VersionChange_KeyFrameAdded" xml:space="preserve">
+    <value>キーフレームを追加</value>
+  </data>
+  <data name="VersionChange_KeyFrameRemoved" xml:space="preserve">
+    <value>キーフレームを削除</value>
+  </data>
+  <data name="VersionChange_KeyFrameMoved" xml:space="preserve">
+    <value>キーフレームを移動</value>
+  </data>
+  <data name="VersionChange_KeyFrameValueChanged" xml:space="preserve">
+    <value>キーフレームの値を変更</value>
+  </data>
+  <data name="VersionChange_EasingChanged" xml:space="preserve">
+    <value>イージングを変更</value>
+  </data>
+  <data name="VersionChange_ExpressionSet" xml:space="preserve">
+    <value>式を設定</value>
+  </data>
+  <data name="VersionChange_ExpressionChanged" xml:space="preserve">
+    <value>式を変更</value>
+  </data>
+  <data name="VersionChange_ExpressionRemoved" xml:space="preserve">
+    <value>式を削除</value>
+  </data>
+  <data name="VersionChange_None" xml:space="preserve">
+    <value>なし</value>
+  </data>
+  <data name="VersionChange_On" xml:space="preserve">
+    <value>オン</value>
+  </data>
+  <data name="VersionChange_Off" xml:space="preserve">
+    <value>オフ</value>
+  </data>
+  <data name="VersionChange_Custom" xml:space="preserve">
+    <value>カスタム</value>
+  </data>
+  <data name="VersionChange_Element" xml:space="preserve">
+    <value>要素</value>
+  </data>
   <data name="AiPromptRequired" xml:space="preserve">
     <value>プロンプトを入力してください。</value>
   </data>
@@ -3811,6 +3943,12 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   </data>
   <data name="AddMarkerWithName" xml:space="preserve">
     <value>マーカーを追加…</value>
+  </data>
+  <data name="AddMarker" xml:space="preserve">
+    <value>マーカーを追加</value>
+  </data>
+  <data name="AddMarkerHere" xml:space="preserve">
+    <value>ここにマーカーを追加</value>
   </data>
   <data name="RenameMarker" xml:space="preserve">
     <value>マーカーの名前を変更…</value>

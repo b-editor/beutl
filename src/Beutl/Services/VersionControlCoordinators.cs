@@ -121,9 +121,6 @@ internal sealed class VersionControlCoordinators :
     public Task<bool> SwitchBranchAsync(string branchName, CancellationToken cancellationToken)
         => Current.SwitchBranchAsync(branchName, cancellationToken);
 
-    public Task SetRemoteAsync(string url, CancellationToken cancellationToken)
-        => Current.SetRemoteAsync(url, cancellationToken);
-
     public Task SetRemoteAsync(GitRemoteUrl remote, string? expectedOrigin, CancellationToken cancellationToken)
         => Current.SetRemoteAsync(remote, expectedOrigin, cancellationToken);
 

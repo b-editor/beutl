@@ -74,6 +74,27 @@ public partial class DockLayoutView : UserControl
         ViewModel?.ResetLayout();
     }
 
+    private void OnApplyBuiltInClick(object? sender, RoutedEventArgs e)
+    {
+        if (ViewModel is { } viewModel && (sender as Control)?.DataContext is BuiltInDockLayoutItem item)
+        {
+            viewModel.ApplyBuiltIn(item);
+        }
+    }
+
+    private void OnBuiltInDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        // A double click on the apply button has applied the layout already.
+        if (e.Source is ILogical source && source.GetSelfAndLogicalAncestors().OfType<Button>().Any())
+            return;
+
+        if (ViewModel is { } viewModel && (sender as Control)?.DataContext is BuiltInDockLayoutItem item)
+        {
+            viewModel.ApplyBuiltIn(item);
+            e.Handled = true;
+        }
+    }
+
     // The acted-on layout comes from the row's DataContext, not the list selection.
     private static DockLayoutPresetItem? ItemFrom(object? source)
     {

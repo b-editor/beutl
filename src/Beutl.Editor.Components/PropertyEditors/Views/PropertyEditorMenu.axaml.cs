@@ -52,7 +52,8 @@ public sealed partial class PropertyEditorMenu : UserControl
                         _ => null
                     })
                 : Observable.ReturnThenNever<string?>(null))
-            .Switch());
+            .Switch()
+            .CombineLatest(_markerTip, JoinTips));
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -89,10 +90,14 @@ public sealed partial class PropertyEditorMenu : UserControl
         {
             UpdateActionVisibility(null, false);
         }
+
+        SubscribeMarkers(DataContext as PropertyEditorViewModel);
     }
 
     private async void Menu_Opening(object? sender, EventArgs e)
     {
+        if (sender is FAMenuFlyout menu)
+            RefreshMarkerItems(menu);
         RefreshLutFoldersMenu();
         int probeVersion = ++_deinterlaceProbeVersion;
         deinterlaceStatusItem.IsVisible = false;

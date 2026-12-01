@@ -1,18 +1,18 @@
-<ui:FAContentDialog xmlns="https://github.com/avaloniaui"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                    xmlns:ui="using:FluentAvalonia.UI.Controls"
-                    xmlns:icons="using:FluentIcons.Avalonia.Fluent"
-                    xmlns:lang="using:Beutl.Language"
-                    xmlns:repo="using:Beutl.Editor.Components.VersionControl.Views"
-                    xmlns:vm="using:Beutl.Editor.Components.VersionControlTab.ViewModels"
-                    x:Class="Beutl.Editor.Components.VersionControlTab.Views.ConnectRemoteDialog"
-                    x:DataType="vm:ConnectRemoteDialogViewModel"
-                    x:CompileBindings="True"
-                    Title="{x:Static lang:Strings.HostedGit_ConnectRemote}"
-                    PrimaryButtonText="{Binding ButtonText.Value}"
-                    IsPrimaryButtonEnabled="{Binding CanConnect.Value}"
-                    CloseButtonText="{x:Static lang:Strings.Cancel}"
-                    DefaultButton="Primary">
+<repo:OperationDialog xmlns="https://github.com/avaloniaui"
+                      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                      xmlns:ui="using:FluentAvalonia.UI.Controls"
+                      xmlns:icons="using:FluentIcons.Avalonia.Fluent"
+                      xmlns:lang="using:Beutl.Language"
+                      xmlns:repo="using:Beutl.Editor.Components.VersionControl.Views"
+                      xmlns:vm="using:Beutl.Editor.Components.VersionControlTab.ViewModels"
+                      x:Class="Beutl.Editor.Components.VersionControlTab.Views.ConnectRemoteDialog"
+                      x:DataType="vm:ConnectRemoteDialogViewModel"
+                      x:CompileBindings="True"
+                      Title="{x:Static lang:Strings.HostedGit_ConnectRemote}"
+                      PrimaryButtonText="{Binding ButtonText.Value}"
+                      IsPrimaryButtonEnabled="{Binding CanConnect.Value}"
+                      CloseButtonText="{x:Static lang:Strings.Cancel}"
+                      DefaultButton="Primary">
     <ScrollViewer MaxHeight="410" HorizontalScrollBarVisibility="Disabled">
         <StackPanel MinWidth="280" MaxWidth="440" Spacing="12">
             <StackPanel IsEnabled="{Binding !IsBusy.Value}" Spacing="12">
@@ -79,4 +79,4 @@
                        Foreground="{DynamicResource SystemFillColorCriticalBrush}" />
         </StackPanel>
     </ScrollViewer>
-</ui:FAContentDialog>
+</repo:OperationDialog>

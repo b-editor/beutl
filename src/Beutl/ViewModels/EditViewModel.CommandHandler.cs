@@ -66,8 +66,9 @@ public partial class EditViewModel : IContextCommandStateNotifier
     {
         (Rational rate, MediaTime time, string defaultName) = GetMarkerPlacement();
 
+        // A marker pinned to a point on the frame is a note on the picture, which this key neither adds nor removes.
         SceneMarker? existing = Scene.Markers
-            .FirstOrDefault(m => m.Time.Value.RoundToFrame(rate, MidpointRounding.AwayFromZero) == time);
+            .FirstOrDefault(m => !m.IsPinned && m.Time.Value.RoundToFrame(rate, MidpointRounding.AwayFromZero) == time);
         if (existing != null)
         {
             Scene.Markers.Remove(existing);

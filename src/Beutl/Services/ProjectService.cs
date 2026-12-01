@@ -321,6 +321,72 @@ public sealed partial class ProjectService
             transition.Context);
     }
 
+    // Makes a project named name in location as a copy of the project in a template package, and opens it. As in
+    // CreateProject, the copy, beforeOpening and the open run inside one creation transition: version control can
+    // record the first version only there, and a project switch requested meanwhile comes after the new project.
+    // Failures are shown to the user.
+    internal async Task<Project?> CreateProjectFromTemplate(
+        string packagePath,
+        string name,
+        string location,
+        Func<Project, CancellationToken, Task>? beforeOpening)
+    {
+        var creation = new ProjectCreation();
+        await using ProjectTransitionScope transition = await BeginTransitionAsync(
+            ProjectTransitionPurpose.Normal,
+            creation,
+            CancellationToken.None);
+        VerifyTransition(transition.Context);
+        await App.WaitLoadingExtensions();
+
+        ProjectSession? previous = null;
+        ProjectSession? created = null;
+        try
+        {
+            string projectFile = Path.Combine(location, name, $"{name}.{EditorConstants.ProjectFileExtension}");
+            // Writing the new files would pull them from under a project that is loaded from them.
+            if (Sessions.Find(projectFile) is not null)
+                throw new InvalidOperationException(MessageStrings.AlreadyExists);
+
+            previous = Sessions.ActiveSession.Value;
+            if (previous is not null)
+                await DeactivateSessionCoreAsync(previous, transition.Context);
+
+            string file = await ProjectPackageService.Current.CreateFromTemplateAsync(packagePath, location, name);
+            Project project = CoreSerializer.RestoreFromUri<Project>(UriHelper.CreateFromPath(file));
+            if (beforeOpening is not null)
+            {
+                try
+                {
+                    await beforeOpening(project, creation.PreparationCancellation);
+                }
+                catch (OperationCanceledException) when (creation.PreparationCancellation.IsCancellationRequested)
+                {
+                    // The request that canceled the step is waiting for this transition; the project it created still
+                    // opens for that request to act on.
+                }
+            }
+
+            created = LoadSession(project);
+            transition.Context.TargetSession = created;
+            await ActivateSessionCoreAsync(created, freshlyLoaded: true);
+            _logger.LogInformation("Created a project from the template {Template}. Name: {Name}, Location: {Location}",
+                packagePath, name, location);
+            return project;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Unable to create a project from the template {Template}. Name: {Name}, Location: {Location}",
+                packagePath, name, location);
+            if (created is not null && !ReferenceEquals(Sessions.ActiveSession.Value, created))
+                Sessions.Remove(created);
+
+            await RestorePreviousSessionAsync(previous);
+            _notifications.ShowError(Strings.Error, ex.Message);
+            return null;
+        }
+    }
+
     // Loads the project at file unless a session holds it already, and activates it when activate is set. A switch
     // deactivates the active session instead of closing it. On failure the previous session is active again, with
     // the very model, tabs and history it had, and a project read here is unloaded again. showsOpening covers the

@@ -10,6 +10,8 @@ KeyFrameAnimation`1 $/property:Objects/id:00000000-0000-0000-0000-000000000001#0
 KeyFrameAnimation`1 $/property:Objects/id:00000000-0000-0000-0000-000000000001#0/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000007#0 $/property:Objects/index:0/collection:HierarchicalChildren/index:4
 FadeTransition $/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000008#0 $/collection:HierarchicalChildren/index:0
 SlideTransition $/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000009#0 $/collection:HierarchicalChildren/index:1
+ElementMarker $/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000010#0 $/collection:HierarchicalChildren/index:3
+ElementMarker $/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000011#0 $/collection:HierarchicalChildren/index:4
 
 Element $
 RectShape $/Objects[0]
@@ -24,3 +26,5 @@ KeyFrameAnimation`1 $/Objects[0]/HierarchicalChildren[3]
 KeyFrameAnimation`1 $/Objects[0]/HierarchicalChildren[4]
 FadeTransition $/HierarchicalChildren[0]
 SlideTransition $/HierarchicalChildren[1]
+ElementMarker $/HierarchicalChildren[3]
+ElementMarker $/HierarchicalChildren[4]

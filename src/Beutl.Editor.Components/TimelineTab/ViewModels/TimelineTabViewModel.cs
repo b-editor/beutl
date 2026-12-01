@@ -371,8 +371,11 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
     // Asks the view to flash an element so an edit made outside the timeline is easy to spot.
     public ReactiveCommand<Element> HighlightElement { get; } = new();
 
+    // Asks the view to flash a span on a layer, for a place whose element no longer exists.
+    public ReactiveCommand<(TimeRange Range, int Layer)> HighlightRange { get; } = new();
+
     // Other tools may take this dock before a location's timeline has been laid out.
-    internal ReactivePropertySlim<(TimeRange Range, int? ZIndex, Element? Element)?> PendingLocate { get; } = new();
+    internal ReactivePropertySlim<(TimeRange Range, int? ZIndex, Element? Element, bool FlashRange)?> PendingLocate { get; } = new();
 
     public ReactiveCommandSlim SetStartTimeToPointerPosition { get; } = new();
 

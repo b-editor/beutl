@@ -23,10 +23,6 @@ internal interface IProjectVersionControlCoordinator
         string branchName,
         CancellationToken cancellationToken);
 
-    Task SetRemoteAsync(
-        string url,
-        CancellationToken cancellationToken);
-
     Task SetRemoteAsync(GitRemoteUrl remote, string? expectedOrigin, CancellationToken cancellationToken);
 
     Task<RemoteOpResult> PushAsync(

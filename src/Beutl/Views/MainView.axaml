@@ -221,6 +221,8 @@
                     Spacing="4">
             <StackPanel.Styles>
                 <Style Selector="ui|FAInfoBar">
+                    <!-- The notifications below one that closes slide up into its place once it is removed. -->
+                    <Setter Property="(controls:ImplicitMotion.AnimatesOffset)" Value="True" />
                     <Style Selector="^">
                         <Style.Animations>
                             <Animation FillMode="Forward" Duration="00:00:00.250">

@@ -17,7 +17,8 @@ public sealed record AgentThreadMetadata(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool IsPinned = false,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool IsArchived = false,
     DateTimeOffset? LastReadAt = null,
-    DateTimeOffset? LastActivityAt = null)
+    DateTimeOffset? LastActivityAt = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool HasPlaceholderTitle = false)
 {
     [JsonIgnore]
     public bool IsUnread => LastActivityAt is { } activity && (LastReadAt is null || activity > LastReadAt);

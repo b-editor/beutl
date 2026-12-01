@@ -330,8 +330,8 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
             await _host.Runtime.DeleteThreadAsync(_projectPath, thread.Id, ct);
             await _sessions.RemoveAsync(thread.Id);
             // The thread's unsent draft goes with it, and so do the files the composer saved for that draft.
-            foreach (string path in draft?.AttachmentPaths ?? [])
-                DeleteUnsentAttachment(path);
+            foreach (var file in draft?.Attachments ?? [])
+                DeleteUnsentAttachment(file.Path);
             if (_selectedThread?.Id == thread.Id)
                 await LoadThreadAsync(RecentThreads.FirstOrDefault()?.Thread, ct);
         }

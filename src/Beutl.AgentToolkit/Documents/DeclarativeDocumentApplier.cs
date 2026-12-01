@@ -281,8 +281,29 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
 
     private void ApplyElement(Element element, JsonObject desired, bool isNew)
     {
+        // Validated before the first mutation, as the scene's markers are.
+        JsonArray? markersArray = null;
+        if (desired.TryGetPropertyValue(nameof(Element.Markers), out JsonNode? markersNode))
+        {
+            markersArray = RequireArrayMember(markersNode, nameof(Element.Markers));
+            for (int index = 0; index < markersArray.Count; index++)
+            {
+                if (markersArray[index] is not JsonObject)
+                {
+                    string entryPath = CreateIdentityListItemPath(nameof(Element.Markers), index);
+                    throw new ReconcileException(new ToolError(
+                        ErrorCode.ValidationRejected,
+                        $"List entry at '{entryPath}' is not an object.",
+                        entryPath,
+                        "Each Markers member must be a JSON object; remove null/primitive entries."));
+                }
+            }
+        }
+
         JsonObject payload = (JsonObject)desired.DeepClone();
         payload.Remove(nameof(Element.Objects));
+        // Applied by Id below, so the populate must not replace them with new objects first.
+        payload.Remove(nameof(Element.Markers));
         // Storage URIs are toolkit-managed sidecar paths; never let a desired document redirect an
         // existing element's .belm outside the project.
         payload.Remove("Uri");
@@ -312,6 +333,16 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
         else
         {
             element.Objects.Clear();
+        }
+
+        // The element saves its markers only when there are any, so a document without them means none.
+        if (markersArray is not null)
+        {
+            ApplyIdentityList(element.Markers, typeof(ElementMarker), nameof(Element.Markers), markersArray, element);
+        }
+        else
+        {
+            element.Markers.Clear();
         }
     }
 

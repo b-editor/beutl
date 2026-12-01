@@ -44,8 +44,9 @@ public partial class EditViewModel
         (Rational rate, MediaTime time, string defaultName) = GetMarkerPlacement();
 
         // A frame keeps one marker: Toggle marker removes only one of two markers sharing a frame,
-        // so an existing one is renamed instead of duplicated.
-        SceneMarker? FindMarkerOnFrame() => Scene.Markers.FirstOrDefault(m => m.Time.Value.RoundToFrame(rate, MidpointRounding.AwayFromZero) == time);
+        // so an existing one is renamed instead of duplicated. Markers pinned to the picture are not counted.
+        SceneMarker? FindMarkerOnFrame() => Scene.Markers.FirstOrDefault(
+            m => !m.IsPinned && m.Time.Value.RoundToFrame(rate, MidpointRounding.AwayFromZero) == time);
         string? name = await interaction.ShowInputAsync(new ContextCommandInputOptions
         {
             Value = FindMarkerOnFrame()?.Name.Value ?? defaultName,

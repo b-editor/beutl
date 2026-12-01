@@ -1,10 +1,9 @@
-﻿using System.ComponentModel.DataAnnotations;
-using Beutl.Language;
+﻿using Beutl.Graphics;
 using Beutl.Media;
 
 namespace Beutl.ProjectSystem;
 
-public partial class SceneMarker : Hierarchical
+public partial class SceneMarker : Marker
 {
     public SceneMarker()
     {
@@ -14,22 +13,13 @@ public partial class SceneMarker : Hierarchical
     public SceneMarker(MediaTime time, string? name = null, Color? color = null, string? note = null)
         : this()
     {
-        Time.Value = time;
-        Name.Value = name ?? string.Empty;
-        Color.Value = color ?? Colors.Yellow;
-        Note.Value = note ?? string.Empty;
+        Initialize(time, name, color, note);
     }
 
-    [Display(Name = nameof(Strings.StartTime), ResourceType = typeof(Strings))]
-    public IProperty<MediaTime> Time { get; } = new ValueOnlyProperty<MediaTime>(MediaTime.Zero)
-    {
-        Coerce = static (_, value) => value < MediaTime.Zero ? MediaTime.Zero : value
-    };
+    // A point on the frame, in the scene's pixels, where the preview pins the marker while it shows the marker's frame.
+    // Null for a marker of a time alone.
+    public IProperty<Point?> Position { get; } = Property.CreateValue<Point?>(null);
 
-    public IProperty<Color> Color { get; } = Property.CreateValue(Colors.Yellow);
-
-    public IProperty<string> Note { get; } = new ValueOnlyProperty<string>(string.Empty)
-    {
-        Coerce = static (_, value) => value ?? string.Empty
-    };
+    // Whether the marker is pinned to a point on the frame rather than marking a time alone.
+    public bool IsPinned => Position.Value.HasValue;
 }
