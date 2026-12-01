@@ -73,7 +73,6 @@ public sealed class LutLibraryStoreTests
         {
             Assert.That(file.Name, Is.EqualTo("broken.cube"));
             Assert.That(file.IsError, Is.True);
-            Assert.That(file.IsError, Is.True);
         });
     }
 
