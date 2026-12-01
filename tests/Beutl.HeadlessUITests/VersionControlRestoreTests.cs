@@ -2115,7 +2115,8 @@ public class VersionControlRestoreTests
             IProjectVersionControlService? editorServiceDuringClose =
                 session.EditorService.ProjectVersionControlService.Value;
             await Assert.ThrowsAsync<InvalidOperationException>(async () =>
-                await coordinator.SetRemoteAsync("https://example.invalid/rejected-close.git"));
+                await coordinator.SetRemoteAsync(
+                    GitRemoteUrl.Parse("https://example.invalid/rejected-close.git"), null, CancellationToken.None));
 
             RemoteOpResult rejectedPull = await coordinator.PullAsync(null, CancellationToken.None)
                 .WaitAsync(TimeSpan.FromSeconds(5));
@@ -7338,7 +7339,7 @@ public class VersionControlRestoreTests
     {
         string remoteRoot = Path.Combine(BeutlHomeIsolation.CurrentHome!, $"{name}-remote.git");
         await RunGitAsync(gitPath, projectRoot, "init", "--bare", "-b", "main", remoteRoot);
-        await TestShell.VersionControl.SetRemoteAsync(remoteRoot);
+        await TestShell.VersionControl.SetRemoteAsync(GitRemoteUrl.Parse(remoteRoot), null, CancellationToken.None);
         Assert.That(
             await TestShell.VersionControl.PushAsync(progress: null),
             Is.TypeOf<RemoteOpResult.Success>());

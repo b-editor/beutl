@@ -331,18 +331,6 @@ internal sealed partial class VersionControlCoordinator :
     }
 
     public Task SetRemoteAsync(
-        string url,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(url);
-        return RunOnUiThreadAsync(async () =>
-        {
-            using OperationLease operation = await BeginOperationAsync(cancellationToken);
-            await GetTrackedBackend().SetRemoteAsync(url.Trim(), operation.CancellationToken);
-        });
-    }
-
-    public Task SetRemoteAsync(
         GitRemoteUrl remote, string? expectedOrigin, CancellationToken cancellationToken)
         => RunOnUiThreadAsync(async () =>
         {
