@@ -360,6 +360,21 @@
   <data name="Output_ProfileRunning" xml:space="preserve">
     <value>この出力プロファイルは実行中です。完了を待つかキャンセルしてから削除してください。</value>
   </data>
+  <data name="Output_ExportCheckedCompleted" xml:space="preserve">
+    <value>チェックした {1} 個のプロファイルのうち {0} 個を書き出しました。</value>
+  </data>
+  <data name="Output_ExportCheckedFailed" xml:space="preserve">
+    <value>チェックした {1} 個のプロファイルのうち {0} 個を書き出しました。{2} 個は失敗しました。</value>
+  </data>
+  <data name="Output_ExportCheckedStopped" xml:space="preserve">
+    <value>チェックした {1} 個のプロファイルのうち {0} 個を書き出して停止しました。</value>
+  </data>
+  <data name="Output_DestinationMissing" xml:space="preserve">
+    <value>「{0}」の保存先ファイルを選択してください。</value>
+  </data>
+  <data name="Output_EncoderMissing" xml:space="preserve">
+    <value>「{0}」のエンコーダーを選択してください。</value>
+  </data>
   <data name="History" xml:space="preserve">
     <value>履歴</value>
   </data>

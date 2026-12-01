@@ -2261,6 +2261,21 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="Output_ProfileRunning" xml:space="preserve">
     <value>이 출력 프로필은 아직 실행 중입니다. 완료될 때까지 기다리거나 취소한 후 삭제하세요.</value>
   </data>
+  <data name="Output_ExportCheckedCompleted" xml:space="preserve">
+    <value>체크한 프로필 {1}개 중 {0}개를 내보냈습니다.</value>
+  </data>
+  <data name="Output_ExportCheckedFailed" xml:space="preserve">
+    <value>체크한 프로필 {1}개 중 {0}개를 내보냈습니다. {2}개는 실패했습니다.</value>
+  </data>
+  <data name="Output_ExportCheckedStopped" xml:space="preserve">
+    <value>체크한 프로필 {1}개 중 {0}개를 내보낸 후 중지했습니다.</value>
+  </data>
+  <data name="Output_DestinationMissing" xml:space="preserve">
+    <value>"{0}"의 저장 대상 파일을 선택하세요.</value>
+  </data>
+  <data name="Output_EncoderMissing" xml:space="preserve">
+    <value>"{0}"의 인코더를 선택하세요.</value>
+  </data>
   <data name="FileBrowser_WorkspaceBusy" xml:space="preserve">
     <value>프로젝트 파일이 다른 작업에 사용 중입니다. 완료된 후 다시 시도하세요.</value>
   </data>

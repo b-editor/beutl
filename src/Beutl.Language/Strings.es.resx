@@ -2261,6 +2261,21 @@ Ejemplo: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   <data name="Output_ProfileRunning" xml:space="preserve">
     <value>Este perfil de salida sigue en ejecución. Espera a que termine o cancélalo antes de eliminarlo.</value>
   </data>
+  <data name="Output_ExportCheckedCompleted" xml:space="preserve">
+    <value>Se exportaron {0} de {1} perfiles marcados.</value>
+  </data>
+  <data name="Output_ExportCheckedFailed" xml:space="preserve">
+    <value>Se exportaron {0} de {1} perfiles marcados. {2} fallaron.</value>
+  </data>
+  <data name="Output_ExportCheckedStopped" xml:space="preserve">
+    <value>Se detuvo tras exportar {0} de {1} perfiles marcados.</value>
+  </data>
+  <data name="Output_DestinationMissing" xml:space="preserve">
+    <value>Elige un archivo de destino para «{0}».</value>
+  </data>
+  <data name="Output_EncoderMissing" xml:space="preserve">
+    <value>Elige un codificador para «{0}».</value>
+  </data>
   <data name="FileBrowser_WorkspaceBusy" xml:space="preserve">
     <value>Los archivos del proyecto están ocupados con otra operación. Espera a que termine e inténtalo de nuevo.</value>
   </data>

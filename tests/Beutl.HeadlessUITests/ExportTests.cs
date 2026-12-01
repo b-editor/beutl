@@ -37,17 +37,17 @@ public class ExportTests
     {
         var reported = new InvalidOperationException("reported");
         var unrelated = new InvalidOperationException("unrelated");
-        OutputViewModel.MarkFailureAsReported(reported);
+        OutputFailureReporting.MarkFailureAsReported(reported);
 
         Assert.Multiple(() =>
         {
-            Assert.That(OutputViewModel.WasFailureReported(reported), Is.True);
-            Assert.That(OutputViewModel.WasFailureReported(unrelated), Is.False);
+            Assert.That(OutputFailureReporting.WasFailureReported(reported), Is.True);
+            Assert.That(OutputFailureReporting.WasFailureReported(unrelated), Is.False);
             Assert.That(
-                OutputViewModel.WasFailureReported(new AggregateException(reported)),
+                OutputFailureReporting.WasFailureReported(new AggregateException(reported)),
                 Is.True);
             Assert.That(
-                OutputViewModel.WasFailureReported(
+                OutputFailureReporting.WasFailureReported(
                     new AggregateException(reported, unrelated)),
                 Is.False);
         });
@@ -246,7 +246,7 @@ public class ExportTests
             rejection = ex;
         }
         Assert.That(rejection, Is.TypeOf<InvalidOperationException>());
-        Assert.That(OutputViewModel.WasFailureReported(rejection!), Is.True);
+        Assert.That(OutputFailureReporting.WasFailureReported(rejection!), Is.True);
 
         output.SupersampleFactor.Value = 1;
         HeadlessTestHelpers.Settle();
