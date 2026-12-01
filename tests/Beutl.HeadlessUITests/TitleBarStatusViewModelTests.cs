@@ -135,7 +135,7 @@ public sealed class TitleBarStatusViewModelTests
 
         startup.Value = false;
         using (OutputProfileItem output = CreateOutput(editorService))
-        using (editorService.TrackRunningOutput(output))
+        using (editorService.ActiveWorkspace.Value.TrackRunningOutput(output))
         {
             Dispatcher.UIThread.RunJobs();
             Assert.Multiple(() =>
@@ -259,7 +259,7 @@ public sealed class TitleBarStatusViewModelTests
         var context = new Mock<IOutputContext>();
         context.SetupGet(c => c.Name).Returns(new ReactivePropertySlim<string>("Default"));
         context.SetupGet(c => c.Object).Returns(new Project { Uri = new Uri("file:///work/intro.scene") });
-        return new OutputProfileItem(context.Object, TestShell.CreateEditorContextMock().Object, editorService);
+        return new OutputProfileItem(context.Object, TestShell.CreateEditorContextMock().Object, editorService.ActiveWorkspace.Value);
     }
 
     private static AiJob CreateJob(string id, string status)
