@@ -78,8 +78,8 @@ internal sealed partial class ProjectAssetService(DecoderRegistry decoders)
         var unused = new List<ProjectAssetItem>();
         if (paths.IsWritable(paths.Resources))
         {
-            var extensions = MediaFileMatcher.ImagePatterns.Concat(MediaFileMatcher.VideoExtensions(decoders))
-                .Concat(MediaFileMatcher.AudioExtensions(decoders))
+            var extensions = MediaFileMatcher.ImagePatterns.Concat(decoders.FileExtensions.RegisteredVideo)
+                .Concat(decoders.FileExtensions.RegisteredAudio)
                 .Select(pattern => Path.GetExtension(pattern))
                 .Concat(s_modelExtensions).Concat([".cube", ".mtl"]).ToHashSet(StringComparer.OrdinalIgnoreCase);
             string fonts = Path.Combine(paths.Resources, "fonts");

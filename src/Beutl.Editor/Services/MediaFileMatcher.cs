@@ -13,22 +13,7 @@ internal static class MediaFileMatcher
     ];
 
     public static bool Matches(string file, IEnumerable<string> extensions)
-    {
-        string ext = Path.GetExtension(file);
-        return extensions
-            .Select(value =>
-            {
-                int index = value.LastIndexOf('.');
-                return index >= 0 ? value[index..] : value;
-            })
-            .Contains(ext, StringComparer.OrdinalIgnoreCase);
-    }
+        => extensions.Select(DecoderFileExtensions.Normalize).Contains(Path.GetExtension(file), StringComparer.OrdinalIgnoreCase);
 
     public static bool IsImage(string file) => Matches(file, ImagePatterns);
-
-    public static IEnumerable<string> VideoExtensions(DecoderRegistry decoders)
-        => decoders.FileExtensions.RegisteredVideo;
-
-    public static IEnumerable<string> AudioExtensions(DecoderRegistry decoders)
-        => decoders.FileExtensions.RegisteredAudio;
 }
