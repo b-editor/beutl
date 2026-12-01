@@ -13,6 +13,7 @@ using Microsoft.Extensions.Logging;
 using NuGet.Packaging;
 using NuGet.Packaging.Core;
 using NuGet.Versioning;
+using Reactive.Bindings;
 
 namespace Beutl.ViewModels.ExtensionsPages;
 
@@ -361,6 +362,55 @@ internal class PackageOperationHandler
         }
 
         return await UninstallWithFallbackAsync(packageName);
+    }
+
+    public async Task UninstallOrQueueAsync(
+        string packageName,
+        ReactivePropertySlim<bool> isBusy,
+        ReactivePropertySlim<string?> statusText,
+        string? activityName,
+        ILogger logger,
+        CancellationToken cancellationToken)
+    {
+        using Activity? activity = activityName is null ? null : Telemetry.StartActivity(activityName);
+
+        try
+        {
+            isBusy.Value = true;
+            if (!await EnsureProjectClosed())
+                return;
+
+            statusText.Value = ExtensionsStrings.Uninstalling;
+
+            using var lease = await _app.Lock.LockAsync(cancellationToken);
+            // A project can open while this waits for the lock, and unloading must not race it.
+            if (!await EnsureProjectClosed())
+                return;
+
+            if (await UnloadAndUninstallAsync(packageName))
+            {
+                PackageNotifications.Uninstalled(Notifications, packageName);
+            }
+            else
+            {
+                PackageNotifications.ScheduledUninstallation(Notifications, packageName);
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+        catch (Exception e)
+        {
+            activity?.SetStatus(ActivityStatusCode.Error);
+            logger.LogWarning(e, "Immediate uninstall failed, falling back to queue.");
+            QueueUninstallAll(packageName);
+            PackageNotifications.ScheduledUninstallation(Notifications, packageName);
+        }
+        finally
+        {
+            statusText.Value = null;
+            isBusy.Value = false;
+        }
     }
 
     // Removes versions that are no longer used. One that cannot be removed only leaves files behind for a later clean-up.

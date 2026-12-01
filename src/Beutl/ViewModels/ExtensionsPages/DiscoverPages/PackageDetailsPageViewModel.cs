@@ -297,44 +297,9 @@ public sealed class PackageDetailsPageViewModel : BasePageViewModel, ISupportRef
         }
     }
 
-    private async Task UninstallAsync()
+    private Task UninstallAsync()
     {
-        try
-        {
-            IsBusy.Value = true;
-            if (!await _handler.EnsureProjectClosed())
-                return;
-
-            StatusText.Value = ExtensionsStrings.Uninstalling;
-
-            using var lease = await _app.Lock.LockAsync(_lifetimeCts.Token);
-            // A project can open while this waits for the lock, and unloading must not race it.
-            if (!await _handler.EnsureProjectClosed())
-                return;
-
-            if (await _handler.UnloadAndUninstallAsync(Package.Name))
-            {
-                PackageNotifications.Uninstalled(_handler.Notifications, Package.Name);
-            }
-            else
-            {
-                PackageNotifications.ScheduledUninstallation(_handler.Notifications, Package.Name);
-            }
-        }
-        catch (OperationCanceledException) when (_lifetimeCts.IsCancellationRequested)
-        {
-        }
-        catch (Exception e)
-        {
-            _logger.LogWarning(e, "Immediate uninstall failed, falling back to queue.");
-            _handler.QueueUninstallAll(Package.Name);
-            PackageNotifications.ScheduledUninstallation(_handler.Notifications, Package.Name);
-        }
-        finally
-        {
-            StatusText.Value = null;
-            IsBusy.Value = false;
-        }
+        return _handler.UninstallOrQueueAsync(Package.Name, IsBusy, StatusText, null, _logger, _lifetimeCts.Token);
     }
 
     private async Task CancelAsync()
