@@ -242,6 +242,12 @@ You can keep editing when this finishes.</value>
   <data name="FileSaveException" xml:space="preserve">
     <value>An exception occurred while saving the file.</value>
   </data>
+  <data name="CloseWithoutSaving_Title" xml:space="preserve">
+    <value>Close without saving</value>
+  </data>
+  <data name="CloseWithoutSaving_Content" xml:space="preserve">
+    <value>The project could not be saved. Close it without saving? Changes that were not saved will be lost.</value>
+  </data>
   <data name="FilesAutoSaved" xml:space="preserve">
     <value>Files are saved automatically.</value>
   </data>

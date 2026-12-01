@@ -54,7 +54,10 @@ public sealed class FilterEffectInputContext
     /// An absent boundary in a switched chain means that chain's complete output; an active sampling
     /// boundary always stops recursive sampling.
     /// </remarks>
-    public FilterEffectInputSample Evaluate(MediaTime time)
+    public FilterEffectInputSample Evaluate(MediaTime time) => Evaluate(time, continuesBeforeStart: false);
+
+    // continuesBeforeStart shows a time before the drawable's start as the clip it was split from showed it.
+    internal FilterEffectInputSample Evaluate(MediaTime time, bool continuesBeforeStart)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         EvaluationContext.CancellationToken.ThrowIfCancellationRequested();
@@ -70,6 +73,11 @@ public sealed class FilterEffectInputContext
             slot.Session.Update(EvaluationContext, time);
             CompositionContext context = slot.Session.Context;
             context.SampledDrawable = (Drawable)_flow.Object;
+            if (continuesBeforeStart)
+            {
+                context.TimeRemappedTarget = context.SampledDrawable;
+                context.ContinuesBeforeStart = true;
+            }
             context.InputBoundaries = [.. EvaluationContext.InputBoundaries, _boundary];
             bool visible = _flow.IsVisibleAt(context);
             if (visible)

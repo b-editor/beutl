@@ -355,12 +355,12 @@ internal sealed partial class RenderRequestExecutor
             Rect stream = default;
             foreach (MaterializedRenderValue input in inputs)
                 stream = stream.Union(input.CompleteBounds);
-            return EffectItemSamplingSupport.TryResolveRequiredInput(
+            return EffectItemSamplingSupport.TryResolveSampledInput(
                 payload.BoundsItems,
                 payload.StreamInputCount,
                 requiredRegion,
-                new EffectItemStream(stream, density),
-                out Rect read)
+                out Rect read,
+                new EffectItemStream(stream, density))
                 ? read
                 : null;
         }

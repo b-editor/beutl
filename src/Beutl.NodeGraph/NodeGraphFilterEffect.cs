@@ -13,7 +13,7 @@ namespace Beutl.NodeGraph;
 
 [Display(Name = nameof(GraphicsStrings.NodeGraphFilterEffect), ResourceType = typeof(GraphicsStrings))]
 [SuppressResourceClassGeneration]
-public sealed partial class NodeGraphFilterEffect : FilterEffect
+public sealed partial class NodeGraphFilterEffect : FilterEffect, INodeGraphHost
 {
     public NodeGraphFilterEffect()
     {

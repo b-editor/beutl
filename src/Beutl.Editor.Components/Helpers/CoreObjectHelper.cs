@@ -1,4 +1,5 @@
-﻿using Beutl.Graphics;
+﻿using Beutl.Engine;
+using Beutl.Graphics;
 using Beutl.ProjectSystem;
 using Beutl.Services;
 
@@ -19,4 +20,12 @@ internal static class CoreObjectHelper
     {
         return (obj as IHierarchical)?.FindHierarchicalParent<Element>();
     }
+
+    // The object's own name, or its type's when it has none.
+    public static string GetObjectName(CoreObject obj)
+        => string.IsNullOrWhiteSpace(obj.Name.Value) ? TypeDisplayHelpers.GetLocalizedName(obj.GetType()) : obj.Name.Value;
+
+    // The properties an editor shows of obj.
+    public static IEnumerable<IProperty> DisplayedProperties(CoreObject obj)
+        => obj is EngineObject engineObject ? engineObject.GetDisplayProperties() : obj.Properties;
 }

@@ -91,6 +91,25 @@ public sealed class SteppedMotionTests
         Assert.That(evaluated.Sample!.Time.ToSeconds(), Is.EqualTo(2 * (Math.Sqrt(2) - 1)).Within(1e-6));
     }
 
+    // The back piece of a split keeps the grid of its clip through a save, and it counts from that earlier start.
+    [Test]
+    public void TheGridOffsetASplitWroteIsSavedAndCountsFromTheEarlierStart()
+    {
+        var effect = new SteppedMotion { FrameRate = { Value = 2 }, GridOffset = { Value = MediaTime.FromSeconds(0.3) } };
+        var shape = new RectShape { FilterEffect = { Value = effect } };
+        var restored = (RectShape)CoreSerializer.DeserializeFromJsonObject(CoreSerializer.SerializeToJsonObject(shape), typeof(RectShape));
+        var restoredEffect = (SteppedMotion)restored.FilterEffect.Value!;
+        restored.FilterEffect.Value = null;
+
+        MediaTime[] held = HeldTimes(restoredEffect, MediaTime.FromSeconds(1), [MediaTime.FromSeconds(1.1), MediaTime.FromSeconds(1.25)]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(restoredEffect.GridOffset.Value, Is.EqualTo(MediaTime.FromSeconds(0.3)));
+            Assert.That(held, Is.EqualTo(new[] { MediaTime.FromSeconds(0.7), MediaTime.FromSeconds(1.2) }));
+        });
+    }
+
     // A linear rate from a to b fps over the element's first 2 s has counted a t + (b − a) t² / 4 steps by t, so
     // step k starts at 2(√(a² + (b − a) k) − a) / (b − a). At 30 fps that count is (120 a f + (b − a) f²) / 3600.
     [TestCase(24, 4)]

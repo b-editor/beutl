@@ -40,13 +40,13 @@ public sealed class SubtitleTools(
         {
             string file = ToolPaths.RequireAbsolute(path, nameof(path));
             if (!CaptionFileImport.Codecs.TryGetByFileName(file, out CaptionCodecInfo? codec) || !codec.CanDecode)
-                throw Invalid(Strings.SubtitleFile_UnsupportedFormat, nameof(path));
+                throw ReconcileException.Rejected(Strings.SubtitleFile_UnsupportedFormat, nameof(path));
 
             IEditingSession session = sessions.RequireSession();
             Scene scene = session.ReadOnSession(() => RequireSceneRoot(session));
             CaptionImportResult? import = await CaptionFileImport.ReadAsync(file, codec.Format, cancellationToken).ConfigureAwait(false);
             if (import?.Document is not { Count: > 0 } document)
-                throw Invalid(string.Format(CultureInfo.CurrentCulture, Strings.SubtitleFile_CouldNotRead, Path.GetFileName(file)), nameof(path));
+                throw ReconcileException.Rejected(string.Format(CultureInfo.CurrentCulture, Strings.SubtitleFile_CouldNotRead, Path.GetFileName(file)), nameof(path));
 
             CaptionTemplate template = ReadTemplate(templateId);
             IReadOnlyList<string> createdIds;
@@ -58,7 +58,7 @@ public sealed class SubtitleTools(
                 if (result.Failure is { } failure)
                 {
                     if (failure.Exception is ReconcileException rejected) throw rejected;
-                    throw Invalid(failure.Message, nameof(path));
+                    throw ReconcileException.Rejected(failure.Message, nameof(path));
                 }
 
                 createdIds = ElementIds(result.Elements);
@@ -137,12 +137,12 @@ public sealed class SubtitleTools(
         => ExecuteAsync(async () =>
         {
             if ((elementIds is null) == (layers is null) || elementIds is { Length: 0 } || layers is { Length: 0 })
-                throw Invalid(Strings.ExportSubtitles_SelectSource, nameof(elementIds));
+                throw ReconcileException.Rejected(Strings.ExportSubtitles_SelectSource, nameof(elementIds));
 
             string file = ToolPaths.ResolveForWrite(outputPath, nameof(outputPath));
             if (!CaptionFileImport.Codecs.TryGetByFileName(file, out CaptionCodecInfo? codec)
                 || !codec.CanEncode || !file.EndsWith(codec.FileExtensions[0], StringComparison.OrdinalIgnoreCase))
-                throw Invalid(Strings.SubtitleFile_UnsupportedFormat, nameof(outputPath));
+                throw ReconcileException.Rejected(Strings.SubtitleFile_UnsupportedFormat, nameof(outputPath));
             destructiveGuard.EnsureOverwriteAllowed(file, confirmOverwrite);
 
             IEditingSession session = sessions.RequireSession();
@@ -167,7 +167,7 @@ public sealed class SubtitleTools(
                 string message = Strings.ExportSubtitles_NoText;
                 if (skipped > 0)
                     message += Environment.NewLine + string.Format(CultureInfo.CurrentCulture, Strings.ExportSubtitles_SkippedClips, skipped);
-                throw Invalid(message, nameof(elementIds));
+                throw ReconcileException.Rejected(message, nameof(elementIds));
             }
 
             try
@@ -177,13 +177,13 @@ public sealed class SubtitleTools(
             }
             catch (CaptionExportException ex)
             {
-                throw Invalid(ex.Message, nameof(outputPath));
+                throw ReconcileException.Rejected(ex.Message, nameof(outputPath));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 // A different writer could have created the file after the first check.
                 destructiveGuard.EnsureOverwriteAllowed(file, confirmOverwrite);
-                throw Invalid(MessageStrings.UnableToSaveFile, nameof(outputPath));
+                throw ReconcileException.Rejected(MessageStrings.UnableToSaveFile, nameof(outputPath));
             }
 
             return new ExportSubtitlesResponse(file, codec.Format.Value, document.Count, skipped);
@@ -194,17 +194,14 @@ public sealed class SubtitleTools(
         if (templateId is null)
             return CaptionPresentationDefaults.CreateDefaultText(Strings.AiSubtitle_DefaultTemplate);
         if (!Guid.TryParse(templateId, out Guid id) || id == Guid.Empty)
-            throw Invalid(Strings.TemplateInvalidId, nameof(templateId));
+            throw ReconcileException.Rejected(Strings.TemplateInvalidId, nameof(templateId));
         ObjectTemplateItem template = templates.FindById(id)
             ?? throw new ReconcileException(new ToolError(ErrorCode.StaleHandle,
                 string.Format(CultureInfo.CurrentCulture, Strings.TemplateNotFound, templateId), nameof(templateId)));
         return CaptionCatalog.TryCreateTemplate(template)
-            ?? throw Invalid(Strings.SubtitleFile_UnsupportedTemplate, nameof(templateId));
+            ?? throw ReconcileException.Rejected(Strings.SubtitleFile_UnsupportedTemplate, nameof(templateId));
     }
 
     private static string[] ElementIds(IEnumerable<Element> elements)
         => elements.Select(element => element.Id.Value.ToString()).ToArray();
-
-    private static ReconcileException Invalid(string message, string target)
-        => new(new ToolError(ErrorCode.ValidationRejected, message, target));
 }

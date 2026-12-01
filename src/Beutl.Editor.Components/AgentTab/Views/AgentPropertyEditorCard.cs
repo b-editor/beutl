@@ -8,6 +8,7 @@ using Beutl.Agents;
 using Beutl.Controls.Converters;
 using Beutl.Editor.Components.AgentTab.GenerativeUi;
 using Beutl.Editor.Components.AgentTab.ViewModels;
+using Beutl.Editor.Components.Helpers;
 using Beutl.ProjectSystem;
 using FluentIcons.Common;
 using Microsoft.Extensions.DependencyInjection;
@@ -210,12 +211,15 @@ internal sealed class AgentPropertyEditorCard : Border
     {
         CoreObject obj = group.Object!;
         (AgentUiPropertyTarget firstTarget, AgentLivePropertyEditor? first) = group.Items.First(item => item.Editor is not null);
-        string objectName = GetObjectName(obj);
-        string where = first!.Element is { } owner && !ReferenceEquals(owner, obj) ? $"{objectName} · {GetObjectName(owner)}" : objectName;
+        string objectName = CoreObjectHelper.GetObjectName(obj);
+        string where = first!.Element is { } owner && !ReferenceEquals(owner, obj)
+            ? $"{objectName} · {CoreObjectHelper.GetObjectName(owner)}" : objectName;
         string title = group.Items is [{ Target.Label: { } onlyLabel }] ? onlyLabel : objectName;
 
         Button jump = AgentCardChrome.IconButton("PropertyJumpButton", Icon.ArrowForward, AgentStrings.SurfaceJump);
-        jump.Click += (_, _) => _invokeAction(new AgentUiNavigateAction(AgentStrings.SurfaceJump, CreateJumpUri(firstTarget, first)), jump);
+        // The same link the property's Markdown link would be, so the jump selects and reveals it as that does.
+        string jumpUri = AgentMarkdownLink.FormatObject(first.Object.Id.Value, first.Element?.Id.Value, firstTarget.SceneId, first.Property.Name);
+        jump.Click += (_, _) => _invokeAction(new AgentUiNavigateAction(AgentStrings.SurfaceJump, jumpUri), jump);
 
         var content = new StackPanel { Spacing = AgentCardChrome.SectionSpacing };
         content.Children.Add(AgentCardChrome.HeaderRow(AgentCardChrome.SectionHeader(title, where), jump));
@@ -272,7 +276,7 @@ internal sealed class AgentPropertyEditorCard : Border
     private static Control CreateUnavailableGroup(TargetGroup group)
     {
         string properties = string.Join(", ", group.Items.Select(item => item.Target.Label ?? item.Target.PropertyName).Distinct());
-        string title = group.Object is { } known ? GetObjectName(known) : properties;
+        string title = group.Object is { } known ? CoreObjectHelper.GetObjectName(known) : properties;
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8 };
         row.Children.Add(AgentCardChrome.SectionHeader(title, ReferenceEquals(title, properties) ? null : $"{title} · {properties}"));
         Control note = AgentCardChrome.Note("PropertyUnavailableNote", Icon.PlugDisconnected, AgentStrings.SurfaceNotFound,
@@ -290,23 +294,9 @@ internal sealed class AgentPropertyEditorCard : Border
             || string.Equals(label, property.GetAttributes()?.OfType<DisplayAttribute>().FirstOrDefault()?.GetName(),
                 StringComparison.CurrentCultureIgnoreCase);
 
-    private static string GetObjectName(CoreObject obj)
-        => string.IsNullOrWhiteSpace(obj.Name.Value) ? TypeDisplayHelpers.GetLocalizedName(obj.GetType()) : obj.Name.Value;
-
     // Key is the live object, or the id and scene of an object that is not here; Object is what names the group, when known.
     private sealed record TargetGroup(object Key, CoreObject? Object, bool IsLive)
     {
         public List<(AgentUiPropertyTarget Target, AgentLivePropertyEditor? Editor)> Items { get; } = [];
-    }
-
-    // The same link the property's Markdown link would be, so the jump selects and reveals it as that does.
-    internal static string CreateJumpUri(AgentUiPropertyTarget target, AgentLivePropertyEditor editor)
-    {
-        string uri = $"beutl://object/{editor.Object.Id.Value:D}?property={Uri.EscapeDataString(editor.Property.Name)}";
-        if (editor.Element is { } element)
-            uri += $"&element={element.Id.Value:D}";
-        if (Guid.TryParse(target.SceneId, out Guid sceneId))
-            uri += $"&scene={sceneId:D}";
-        return uri;
     }
 }

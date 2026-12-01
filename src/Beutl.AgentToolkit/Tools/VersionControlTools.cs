@@ -51,9 +51,9 @@ public sealed class VersionControlTools(
         => ExecuteAsync(() => ReadAsync(async service =>
         {
             if (skip < 0)
-                throw Invalid("The number of commits to skip must be non-negative.", nameof(skip));
+                throw ReconcileException.Rejected("The number of commits to skip must be non-negative.", nameof(skip));
             if (take is < 1 or > 100)
-                throw Invalid("Request between 1 and 100 commits.", nameof(take));
+                throw ReconcileException.Rejected("Request between 1 and 100 commits.", nameof(take));
             if (service?.Repository is null) return new VersionControlHistoryResponse([]);
 
             IReadOnlyList<CommitInfo> commits = await service.GetHistoryAsync(skip, take, cancellationToken).ConfigureAwait(false);
@@ -69,7 +69,7 @@ public sealed class VersionControlTools(
         => ExecuteAsync(async () =>
         {
             if (string.IsNullOrWhiteSpace(message))
-                throw Invalid("Supply a commit message.", nameof(message));
+                throw ReconcileException.Rejected("Supply a commit message.", nameof(message));
 
             IEditingSession session = sessions.RequireSession();
             CommitResult result;
@@ -128,7 +128,7 @@ public sealed class VersionControlTools(
         if (service?.Repository is not { } repository
             || !await service.HasVersionTrackingOptInAsync(repository, cancellationToken).ConfigureAwait(false))
         {
-            throw Invalid("Enable Beutl version tracking for this project before committing.", "project");
+            throw ReconcileException.Rejected("Enable Beutl version tracking for this project before committing.", "project");
         }
 
         // Hold the same file-session lock as save_project through publication of the snapshot.
@@ -169,7 +169,4 @@ public sealed class VersionControlTools(
 
     private static string GetProjectPath(FileEditingSession session)
         => session.Project.Uri?.LocalPath ?? throw new SessionUnavailableException();
-
-    private static ReconcileException Invalid(string message, string target)
-        => new(new ToolError(ErrorCode.ValidationRejected, message, target));
 }

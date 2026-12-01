@@ -226,16 +226,18 @@ internal static class ShaderImageContents
 
     /// <summary>Starts an image declared by a node with known contents, so a read never shows old memory.</summary>
     public static ShaderImage Clear(ShaderGraphRecordingContext recording, ShaderImage image)
+        => Clear(recording, image, recording.UniqueName($"{image.Name}.clear"), default, 1, 0);
+
+    // A depth image takes the depth and stencil, any other the value in its own numeric type.
+    public static ShaderImage Clear(ShaderGraphRecordingContext recording, ShaderImage image, string name,
+        System.Numerics.Vector4 value, float depth, uint stencil)
     {
-        string name = recording.UniqueName($"{image.Name}.clear");
         if (image.Format.IsDepthFormat())
-            recording.Builder.ClearDepth(name, image);
+            recording.Builder.ClearDepth(name, image, depth, stencil);
         else
-            recording.Builder.Clear(name, image, ZeroOf(image.Format));
+            recording.Builder.Clear(name, image, ValueOf(image.Format, value));
         return image;
     }
-
-    public static ImageClearValue ZeroOf(TextureFormat format) => ValueOf(format, default);
 
     public static ImageClearValue ValueOf(TextureFormat format, System.Numerics.Vector4 value) => format.GetNumericType() switch
     {

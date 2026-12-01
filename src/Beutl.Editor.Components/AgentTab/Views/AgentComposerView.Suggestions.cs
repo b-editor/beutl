@@ -41,7 +41,7 @@ internal sealed partial class AgentComposerView
 
     private void RefreshSuggestions()
     {
-        if (!_attached || !IsEffectivelyVisible || !PromptBox.IsFocused || _viewModel is not { CanManage: true } model
+        if (!IsEffectivelyVisible || !PromptBox.IsFocused || _viewModel is not { CanManage: true } model
             || HasActiveComposition() || !TryGetToken(out var token))
         {
             _dismissedToken = null;

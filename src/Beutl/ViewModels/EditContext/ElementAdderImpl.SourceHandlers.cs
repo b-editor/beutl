@@ -328,9 +328,9 @@ internal sealed partial class ElementAdderImpl
             string fileName = ((ElementSource.File)context.Description.Source).FileName;
             FileSourceKind kind = MediaFileMatcher.IsImage(fileName)
                 ? FileSourceKind.Image
-                : MediaFileMatcher.Matches(fileName, MediaFileMatcher.VideoExtensions(owner.Decoders))
+                : MediaFileMatcher.Matches(fileName, owner.Decoders.FileExtensions.RegisteredVideo)
                     ? FileSourceKind.Video
-                    : MediaFileMatcher.Matches(fileName, MediaFileMatcher.AudioExtensions(owner.Decoders))
+                    : MediaFileMatcher.Matches(fileName, owner.Decoders.FileExtensions.RegisteredAudio)
                         ? FileSourceKind.Audio
                         : FileSourceKind.Unsupported;
             if (kind == FileSourceKind.Unsupported)

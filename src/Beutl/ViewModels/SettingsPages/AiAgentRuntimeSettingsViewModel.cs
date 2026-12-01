@@ -44,7 +44,7 @@ public sealed class AiAgentRuntimeSettingsViewModel : IDisposable
         NewProviderArguments = new ReactivePropertySlim<string>("").DisposeWith(_disposables);
         NewProviderError = new ReactivePropertySlim<string>("").DisposeWith(_disposables);
         AddProvider = new ReactiveCommand().WithSubscribe(AddCustomProvider).DisposeWith(_disposables);
-        RecheckProviders = new ReactiveCommand().WithSubscribe(config.RequestRuntimeProviderRefresh).DisposeWith(_disposables);
+        RecheckProviders = new ReactiveCommand().WithSubscribe(Recheck).DisposeWith(_disposables);
 
         ReloadProviders(updateChoices: true);
         DefaultProvider.Skip(1).OfType<AgentRuntimeProviderOption>()
@@ -143,6 +143,13 @@ public sealed class AiAgentRuntimeSettingsViewModel : IDisposable
                 ReloadProviders(updateChoices: args.PropertyName == nameof(AiAgentConfig.CustomRuntimeProvidersJson));
                 break;
         }
+    }
+
+    // Recheck reads the login shell's PATH again, for a CLI installed since this page probed.
+    private void Recheck()
+    {
+        _locator.RefreshSearchPath();
+        _config.RequestRuntimeProviderRefresh();
     }
 
     private void SelectDefaultProvider()

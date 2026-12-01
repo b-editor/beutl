@@ -124,10 +124,7 @@ public sealed partial class FilmGrain : FilterEffect
     private static Vector3 CreateNoiseKey(int seed, long frame)
     {
         // The SplitMix64 finalizer mixes the full seed and frame before conversion to small, exact float offsets.
-        ulong key = unchecked((ulong)frame + ((ulong)(uint)seed + 1) * 0x9E3779B97F4A7C15UL);
-        key = unchecked((key ^ (key >> 30)) * 0xBF58476D1CE4E5B9UL);
-        key = unchecked((key ^ (key >> 27)) * 0x94D049BB133111EBUL);
-        key ^= key >> 31;
+        ulong key = SplitMix64.Mix(unchecked((ulong)frame + (ulong)(uint)seed * SplitMix64.Increment));
         return new Vector3(key & CellMask, (key >> CellBits) & CellMask, (key >> (2 * CellBits)) & CellMask);
     }
 

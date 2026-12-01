@@ -1,7 +1,5 @@
 ﻿using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Nodes;
-using Avalonia.Input;
-using Avalonia.Input.Platform;
 using Beutl.Editor.Components.Services;
 using Beutl.Editor.Services;
 using Beutl.Logging;
@@ -14,22 +12,11 @@ public static class CoreObjectClipboard
 {
     private static readonly ILogger s_logger = Log.CreateLogger(typeof(CoreObjectClipboard));
 
-    public static async ValueTask<bool> CopyAsync(ICoreSerializable obj, DataFormat<string> format)
-    {
-        IClipboard? clipboard = ClipboardHelper.GetClipboard();
-        if (clipboard == null) return false;
-
-        return await CopyAsync(new AvaloniaClipboardGateway(clipboard, format), obj, AvaloniaClipboardGateway.GetStringFormatName(format));
-    }
-
     internal static async ValueTask<bool> CopyAsync(IClipboardGateway clipboard, ICoreSerializable obj, string format)
     {
         string json = CoreSerializer.SerializeToJsonString(obj);
         return await clipboard.SetAsync([new(BeutlClipboardFormats.Text, json), new(format, json)]);
     }
-
-    public static ValueTask<string?> TryGetJsonAsync(IClipboard clipboard, DataFormat<string> format)
-        => TryGetJsonAsync(new AvaloniaClipboardGateway(clipboard, format), AvaloniaClipboardGateway.GetStringFormatName(format));
 
     internal static async ValueTask<string?> TryGetJsonAsync(IClipboardGateway clipboard, string format)
     {

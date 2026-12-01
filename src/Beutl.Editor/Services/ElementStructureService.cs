@@ -3,6 +3,8 @@ using Beutl.Animation;
 using Beutl.Audio;
 using Beutl.Configuration;
 using Beutl.Engine;
+using Beutl.Graphics;
+using Beutl.Graphics.Effects;
 using Beutl.Language;
 using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
@@ -287,6 +289,7 @@ public sealed class ElementStructureService : IElementStructureService
     internal static List<ISplittable> OwnedSplittables(Element element)
     {
         var result = new List<ISplittable>();
+        var effects = new HashSet<FilterEffect>(ReferenceEqualityComparer.Instance);
         foreach (EngineObject obj in element.Objects) Add(obj);
         return result;
 
@@ -295,6 +298,31 @@ public sealed class ElementStructureService : IElementStructureService
             if (obj is ISplittable splittable) result.Add(splittable);
             if (obj is SoundGroup group)
                 foreach (Sound child in group.Children) Add(child);
+            if (obj is Drawable drawable)
+                AddEffects(drawable);
+        }
+
+        // An effect counting from its drawable's start continues across the cut, unless the drawable keeps its own start (#4913).
+        void AddEffects(Drawable drawable)
+        {
+            AddEffect(drawable.FilterEffect.Value);
+            IEnumerable<Drawable> children = drawable switch
+            {
+                DrawableGroup group => group.Children,
+                DrawableDecorator decorator => decorator.Children,
+                _ => [],
+            };
+            foreach (Drawable child in children)
+            {
+                if (!child.IsTimeAnchor.Value) AddEffects(child);
+            }
+        }
+
+        void AddEffect(FilterEffect? effect)
+        {
+            if (effect is null || !effects.Add(effect)) return;
+            if (effect is ISplittable splittable) result.Add(splittable);
+            foreach (FilterEffect nested in effect.GetNestedEffects()) AddEffect(nested);
         }
     }
 
