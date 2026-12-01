@@ -683,6 +683,70 @@ public sealed class SettingsSyncEngineTests
         });
     }
 
+    // The outbox is read again right before an apply: an edit made after the push was committed is in it by then.
+    [Test]
+    public async Task An_edit_made_just_before_an_apply_survives_it()
+    {
+        SettingsSyncTestProcess process = Launch(NewHome(), "PC-1");
+        await process.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
+        bool armed = false;
+        _server.BeforePut = (_, name) =>
+        {
+            // Armed while the write is on its way, so that the edit lands on the dispatch that applies the result.
+            if (name == Settings && !armed)
+            {
+                armed = true;
+                process.BeforeNextUiAction =
+                    () => process.Configuration.EditorConfig.ClampResizeToOriginalLength.Value = false;
+            }
+
+            return Task.CompletedTask;
+        };
+
+        process.Configuration.EditorConfig.SeekOnTimelineClick.Value = false;
+        await process.SyncAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(armed, Is.True);
+            Assert.That(process.Configuration.EditorConfig.ClampResizeToOriginalLength.Value, Is.False);
+            Assert.That(
+                process.Outbox.Select(entry => entry.Key), Is.EqualTo(new[] { "Editor.ClampResizeToOriginalLength" }));
+            Assert.That(CloudDefault("Editor.ClampResizeToOriginalLength")!.GetValue<bool>(), Is.True);
+        });
+
+        await process.SyncAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(CloudDefault("Editor.ClampResizeToOriginalLength")!.GetValue<bool>(), Is.False);
+            Assert.That(process.Configuration.EditorConfig.ClampResizeToOriginalLength.Value, Is.False);
+            Assert.That(process.Outbox, Is.Empty);
+        });
+    }
+
+    // Two processes on one home share environment.json: the one that did not rename must not write its old name back.
+    [Test]
+    public async Task A_rename_holds_when_another_process_on_the_home_syncs()
+    {
+        string home = NewHome();
+        SettingsSyncTestProcess renaming = Launch(home, "PC-1");
+        SettingsSyncTestProcess other = Launch(home, "PC-1");
+        await renaming.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
+
+        await renaming.Service.RenameEnvironmentAsync("Studio");
+        Assert.That(Entry(renaming)["name"]!.GetValue<string>(), Is.EqualTo("Studio"));
+
+        await other.SyncAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(other.EnvironmentId, Is.EqualTo(renaming.EnvironmentId));
+            Assert.That(Entry(renaming)["name"]!.GetValue<string>(), Is.EqualTo("Studio"));
+            Assert.That(other.Service.EnvironmentName, Is.EqualTo("Studio"));
+        });
+    }
+
     private JsonObject Entry(SettingsSyncTestProcess process)
         => _server.Read(Account, Environments)!["environments"]![process.EnvironmentId]!.AsObject();
 
