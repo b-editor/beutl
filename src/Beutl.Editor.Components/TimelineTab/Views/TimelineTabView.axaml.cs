@@ -218,6 +218,19 @@ public sealed partial class TimelineTabView : UserControl
                 }, DispatcherPriority.Background);
             })
             .DisposeWith(_disposables);
+        // A span flashes once the scroll has stopped, so the pulse plays where the span ends up.
+        ViewModel.HighlightRange
+            .Subscribe(async span =>
+            {
+                Task scrolling = _scrollTask;
+                await scrolling;
+                await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    if (ViewModel != vm || _scrollTask != scrolling) return;
+                    FlashSpan(vm, span.Range, span.Layer);
+                }, DispatcherPriority.Background);
+            })
+            .DisposeWith(_disposables);
 
         vm.PendingLocate.CombineLatest(ContentScroll.GetObservable(ScrollViewer.ViewportProperty))
             .Subscribe(_ => TryScrollToPendingLocation(vm))
@@ -272,6 +285,28 @@ public sealed partial class TimelineTabView : UserControl
         viewModel.ScrollTo.Execute((location.Range, layer));
         if (location.Element is { } element && viewModel.Scene.Children.Contains(element))
             viewModel.HighlightElement.Execute(element);
+        else if (location.FlashRange && location.ZIndex is { } layerNumber)
+            viewModel.HighlightRange.Execute((location.Range, layerNumber));
+    }
+
+    // A span whose element is gone has no clip to outline, so a stand-in of the clip's size takes the flash.
+    private void FlashSpan(TimelineTabViewModel viewModel, Beutl.Media.TimeRange range, int layer)
+    {
+        float scale = viewModel.Options.Value.Scale;
+        var target = new Border
+        {
+            IsHitTestVisible = false,
+            Background = Brushes.Transparent,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(range.Start.TimeToPixel(scale), viewModel.CalculateLayerTop(layer), 0, 0),
+            Width = Math.Max(0, range.Duration.TimeToPixel(scale)),
+            Height = viewModel.LayerRowHeight.Value,
+        };
+        TimelinePanel.Children.Add(target);
+        EditFlash.Run(target);
+        // The outline fades out after 1.6 s, so the stand-in can go once it has.
+        DispatcherTimer.RunOnce(() => TimelinePanel.Children.Remove(target), TimeSpan.FromSeconds(1.8));
     }
 
     internal TimelineTabViewModel? ViewModel { get; private set; }
