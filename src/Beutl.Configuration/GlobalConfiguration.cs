@@ -54,6 +54,9 @@ public sealed class GlobalConfiguration
 
     public event EventHandler<ConfigurationBase>? ConfigurationChanged;
 
+    // Each section with its settings.json key, in the order Save writes them.
+    internal IEnumerable<(string Key, ConfigurationBase Config)> Sections => _sections.Select(s => (s.Key, s.Config));
+
     public GraphicsConfig GraphicsConfig { get; } = new();
 
     public FontConfig FontConfig { get; } = new();

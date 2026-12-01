@@ -1,8 +1,11 @@
 ﻿using System.Globalization;
+using System.Reactive;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization.Metadata;
 using System.Text.RegularExpressions;
 using Beutl.Animation;
 using Beutl.Api.Services;
@@ -106,7 +109,8 @@ internal static partial class FormatManifest
                 text.Line(assembly.GetName().Name!);
             }
 
-            WriteSerializableTypes(text, types);
+            List<Type> values = WriteSerializableTypes(text, types);
+            WriteValueTypes(text, values);
             WriteExtensionNames(text, types);
             return text.ToString();
         }
@@ -117,7 +121,8 @@ internal static partial class FormatManifest
         }
     }
 
-    private static void WriteSerializableTypes(ManifestText text, Type[] types)
+    // Returns the types of the values that the listed types write, for WriteValueTypes.
+    private static List<Type> WriteSerializableTypes(ManifestText text, Type[] types)
     {
         text.Section(
             "Serializable types",
@@ -135,6 +140,7 @@ internal static partial class FormatManifest
         // without one, but nothing is written to it.
         string missingDirectory = Path.Combine(Path.GetTempPath(), $"beutl-format-manifest-{Guid.NewGuid():N}");
         var entries = new SortedDictionary<string, (Type Type, string Kind, string? Keys)>(StringComparer.Ordinal);
+        var values = new List<Type>();
         var pending = new Queue<Type>(types.Where(IsSerializableClass));
         while (pending.TryDequeue(out Type? type))
         {
@@ -151,12 +157,16 @@ internal static partial class FormatManifest
             }
 
             string kind = type.IsAbstract ? "abstract" : type.IsSealed ? "sealed" : "unsealed";
-            string? keys = DescribeDefaultInstance(type, missingDirectory, out Type[] written);
+            string? keys = DescribeDefaultInstance(type, missingDirectory, out Type[] written, values);
             entries.Add(discriminator, (type, kind, keys));
             foreach (Type closed in written)
             {
                 pending.Enqueue(closed);
             }
+
+            // A closed type's arguments, the T of KeyFrame<T> or of a port, type its values even with no default instance.
+            if (type.IsConstructedGenericType)
+                values.AddRange(type.GenericTypeArguments);
         }
 
         foreach ((string discriminator, (Type _, string kind, string? keys)) in entries)
@@ -166,6 +176,8 @@ internal static partial class FormatManifest
             if (keys is not null)
                 text.Line($"  keys: {keys}");
         }
+
+        return values;
     }
 
     private static bool IsSerializableClass(Type type)
@@ -177,7 +189,8 @@ internal static partial class FormatManifest
 
     // The top-level keys of a default instance saved as the root of a file, or why there is no default instance, and
     // the closed generic types the instance writes. Null for an abstract type or a generic definition.
-    private static string? DescribeDefaultInstance(Type type, string missingDirectory, out Type[] written)
+    private static string? DescribeDefaultInstance(
+        Type type, string missingDirectory, out Type[] written, List<Type> values)
     {
         written = [];
         if (type.IsAbstract || type.ContainsGenericParameters)
@@ -213,6 +226,7 @@ internal static partial class FormatManifest
             }
 
             written = [.. AnimationTypes(instance), .. NestedGenericTypes(json, root: true)];
+            values.AddRange(WrittenValueTypes((ICoreSerializable)instance));
             string[] keys = json
                 .Select(property => property.Key)
                 .Where(key => key != "$type")
@@ -276,6 +290,129 @@ internal static partial class FormatManifest
 
                 break;
         }
+    }
+
+    // A nested ICoreSerializable writes through a context of its own, and is listed as a type of its own.
+    private static HashSet<Type> WrittenValueTypes(ICoreSerializable instance)
+    {
+        var recorder = new ValueRecorder(instance.GetType());
+        using (ThreadLocalSerializationContext.Enter(recorder))
+        {
+            instance.Serialize(recorder);
+        }
+
+        return recorder.Types;
+    }
+
+    private static void WriteValueTypes(ManifestText text, List<Type> values)
+    {
+        var enums = new SortedDictionary<string, Type>(StringComparer.Ordinal);
+        var objects = new SortedDictionary<string, JsonTypeInfo>(StringComparer.Ordinal);
+        var visited = new HashSet<Type>();
+        foreach (Type type in values)
+        {
+            AddValueType(type, enums, objects, visited);
+        }
+
+        text.Section(
+            "Enums",
+            "Every enum that the types above write values of, with what each member is written as: the enums among the",
+            "types of the values a default instance writes, the type arguments of the closed types above (the T of",
+            "KeyFrame<T> and of a node's port) and the keys of the value types below.",
+            "  numbers  A member is written as its number. Inserting or reordering members changes what files mean.",
+            "  names    A member is written as its name. Renaming a member stops saved files from loading it.",
+            "A pull request that changes this section says whether it needs a migration or a raised format floor.");
+        foreach ((string name, Type type) in enums)
+        {
+            string[] members = Enum.GetNames(type);
+            string[] written = members
+                .Select(member => JsonSerializer
+                    .SerializeToNode(Enum.Parse(type, member), type, JsonHelper.SerializerOptions)!
+                    .ToJsonString())
+                .ToArray();
+            text.Line(name);
+            text.Line(written.Any(value => value.StartsWith('"')) ? "  names" : "  numbers");
+            for (int i = 0; i < members.Length; i++)
+            {
+                text.Line($"  {members[i]} = {written[i]}");
+            }
+        }
+
+        text.Section(
+            "Value types",
+            "Every struct among those values that System.Text.Json writes as an object rather than with a converter of",
+            "its own, with the keys it writes: the names of its public properties. Renaming one renames its key.");
+        foreach ((string name, JsonTypeInfo info) in objects)
+        {
+            string[] keys = info.Properties.Select(property => property.Name).Order(StringComparer.Ordinal).ToArray();
+            text.Line(name);
+            text.Line($"  keys: {string.Join(", ", keys)}");
+        }
+    }
+
+    // Follows JsonSerializationContext.Serialize: only what it leaves to System.Text.Json is an enum or a struct here.
+    private static void AddValueType(
+        Type type,
+        SortedDictionary<string, Type> enums,
+        SortedDictionary<string, JsonTypeInfo> objects,
+        HashSet<Type> visited)
+    {
+        if (type.ContainsGenericParameters || !visited.Add(type))
+            return;
+
+        if (Nullable.GetUnderlyingType(type) is { } underlying)
+        {
+            AddValueType(underlying, enums, objects, visited);
+        }
+        else if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Optional<>))
+        {
+            AddValueType(type.GenericTypeArguments[0], enums, objects, visited);
+        }
+        else if (type.IsEnum)
+        {
+            enums.Add(Discriminator(type), type);
+        }
+        else if (type == typeof(string)
+                 || type == typeof(Unit)
+                 || typeof(ICoreSerializable).IsAssignableFrom(type)
+                 || typeof(IReference).IsAssignableFrom(type)
+                 || typeof(JsonNode).IsAssignableFrom(type)
+                 || JsonSerializationContext.HasOwnJsonConverter(type))
+        {
+        }
+        else if (ItemType(type) is { } itemType)
+        {
+            AddValueType(itemType, enums, objects, visited);
+        }
+        else if (type.IsValueType
+                 && JsonHelper.SerializerOptions.GetTypeInfo(type) is { Kind: JsonTypeInfoKind.Object } info)
+        {
+            objects.Add(Discriminator(type), info);
+            foreach (JsonPropertyInfo property in info.Properties)
+            {
+                AddValueType(property.PropertyType, enums, objects, visited);
+            }
+        }
+    }
+
+    // A dictionary keyed by strings is written as an object of its values, and other collections item by item.
+    private static Type? ItemType(Type type)
+    {
+        if (type.IsArray)
+            return type.GetElementType();
+
+        Type[] interfaces = type.IsInterface ? [type, .. type.GetInterfaces()] : type.GetInterfaces();
+        Type? dictionary = interfaces.FirstOrDefault(face =>
+            face.IsGenericType
+            && face.GetGenericTypeDefinition() is var definition
+            && (definition == typeof(IDictionary<,>) || definition == typeof(IReadOnlyDictionary<,>))
+            && face.GenericTypeArguments[0] == typeof(string));
+        if (dictionary is not null)
+            return dictionary.GenericTypeArguments[1];
+
+        return interfaces
+            .FirstOrDefault(face => face.IsGenericType && face.GetGenericTypeDefinition() == typeof(IEnumerable<>))
+            ?.GenericTypeArguments[0];
     }
 
     private static void WriteExtensionNames(ManifestText text, Type[] types)
@@ -458,6 +595,22 @@ internal static partial class FormatManifest
         if (type.IsGenericType)
         {
             builder.Append('<').AppendJoin(", ", type.GetGenericArguments().Select(FormatName)).Append('>');
+        }
+    }
+
+    // Re-implements the interface that types write through, so that code checking for a JsonSerializationContext still
+    // finds one. The runtime type is recorded too, since a value declared as object is written as its runtime type.
+    private sealed class ValueRecorder(Type ownerType) : JsonSerializationContext(ownerType), ICoreSerializationContext
+    {
+        public HashSet<Type> Types { get; } = [];
+
+        void ICoreSerializationContext.SetValue<T>(string name, T? value) where T : default
+        {
+            Types.Add(typeof(T));
+            if (value is not null)
+                Types.Add(value.GetType());
+
+            SetValue(name, value);
         }
     }
 

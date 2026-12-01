@@ -148,7 +148,7 @@ public class SceneGapTests
         Element b = harness.AddElement(MediaTime.FromSeconds(5), MediaTime.FromSeconds(2));
         Element c = harness.AddElement(MediaTime.FromSeconds(9), MediaTime.FromSeconds(2));
 
-        bool closed = scene.CloseGapAfter(a);
+        bool closed = scene.CloseGapAfter(a, true);
 
         // CloseGapAfter closes only the gap immediately after the anchor; subsequent
         // elements all shift by the same delta, so the gap between b and c is
@@ -172,7 +172,7 @@ public class SceneGapTests
         Scene scene = harness.Scene;
         Element a = harness.AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2));
 
-        bool closed = scene.CloseGapAfter(a);
+        bool closed = scene.CloseGapAfter(a, true);
 
         Assert.That(closed, Is.False);
     }
@@ -185,7 +185,7 @@ public class SceneGapTests
         Element a = harness.AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2));
         Element b = harness.AddElement(MediaTime.FromSeconds(3), MediaTime.FromSeconds(2));
 
-        bool closed = scene.CloseGapAfter(a);
+        bool closed = scene.CloseGapAfter(a, true);
 
         Assert.Multiple(() =>
         {
@@ -205,7 +205,7 @@ public class SceneGapTests
         Element b = harness.AddElement(MediaTime.FromSeconds(5), MediaTime.FromSeconds(7));
         Element c = harness.AddElement(MediaTime.FromSeconds(12), MediaTime.FromSeconds(1));
 
-        bool closed = scene.CloseGapAfter(a);
+        bool closed = scene.CloseGapAfter(a, true);
 
         Assert.Multiple(() =>
         {
@@ -226,7 +226,7 @@ public class SceneGapTests
         Element anchor = harness.AddElement(MediaTime.FromSeconds(10), MediaTime.FromSeconds(5));
         Element next = harness.AddElement(MediaTime.FromSeconds(20), MediaTime.FromSeconds(5));
 
-        bool closed = scene.CloseGapAfter(anchor);
+        bool closed = scene.CloseGapAfter(anchor, true);
 
         Assert.Multiple(() =>
         {
@@ -246,7 +246,7 @@ public class SceneGapTests
         Element mid = harness.AddElement(MediaTime.FromSeconds(12), MediaTime.FromSeconds(38));
         Element next = harness.AddElement(MediaTime.FromSeconds(60), MediaTime.FromSeconds(10));
 
-        bool closed = scene.CloseGapAfter(anchor);
+        bool closed = scene.CloseGapAfter(anchor, true);
 
         Assert.Multiple(() =>
         {
@@ -266,9 +266,9 @@ public class SceneGapTests
         Element inGap = harness.AddElement(MediaTime.FromSeconds(4), MediaTime.Zero);
         Element b = harness.AddElement(MediaTime.FromSeconds(6), MediaTime.FromSeconds(2));
 
-        bool closedAfterInGap = scene.CloseGapAfter(inGap);
+        bool closedAfterInGap = scene.CloseGapAfter(inGap, true);
         MediaTime bAfterFirstClose = b.Start.Value;
-        bool closedAfterTouching = scene.CloseGapAfter(touching);
+        bool closedAfterTouching = scene.CloseGapAfter(touching, true);
 
         Assert.Multiple(() =>
         {
@@ -290,7 +290,7 @@ public class SceneGapTests
         Scene scene = harness.Scene;
         var orphan = new Element { Start = { Value = MediaTime.FromSeconds(1) }, Length = { Value = MediaTime.FromSeconds(2) } };
 
-        bool closed = scene.CloseGapAfter(orphan);
+        bool closed = scene.CloseGapAfter(orphan, true);
 
         Assert.That(closed, Is.False);
     }
@@ -305,7 +305,7 @@ public class SceneGapTests
         harness.AddElement(MediaTime.FromSeconds(2), MediaTime.FromSeconds(1), zIndex: 1);
         harness.AddElement(MediaTime.FromSeconds(7), MediaTime.FromSeconds(1), zIndex: 1);
 
-        int closed = scene.CloseAllGaps();
+        int closed = scene.CloseAllGaps(null, true);
 
         Assert.Multiple(() =>
         {
@@ -322,7 +322,7 @@ public class SceneGapTests
         harness.AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2));
         harness.AddElement(MediaTime.FromSeconds(3), MediaTime.FromSeconds(2));
 
-        int closed = scene.CloseAllGaps();
+        int closed = scene.CloseAllGaps(null, true);
 
         Assert.That(closed, Is.EqualTo(0));
     }
@@ -334,7 +334,7 @@ public class SceneGapTests
         Scene scene = harness.Scene;
         harness.AddElement(MediaTime.FromSeconds(5), MediaTime.FromSeconds(2));
 
-        int closed = scene.CloseAllGaps();
+        int closed = scene.CloseAllGaps(null, true);
 
         Assert.Multiple(() =>
         {
@@ -352,7 +352,7 @@ public class SceneGapTests
         Element b = harness.AddElement(MediaTime.FromSeconds(4), MediaTime.FromSeconds(1));
         Element c = harness.AddElement(MediaTime.FromSeconds(8), MediaTime.FromSeconds(1));
 
-        scene.CloseAllGaps();
+        scene.CloseAllGaps(null, true);
 
         Assert.Multiple(() =>
         {
@@ -372,7 +372,7 @@ public class SceneGapTests
         Element c = harness.AddElement(MediaTime.FromSeconds(12), MediaTime.FromSeconds(1));
         Element d = harness.AddElement(MediaTime.FromSeconds(15), MediaTime.FromSeconds(1));
 
-        int closed = scene.CloseAllGaps();
+        int closed = scene.CloseAllGaps(null, true);
 
         Assert.Multiple(() =>
         {
@@ -394,7 +394,7 @@ public class SceneGapTests
         Element a = harness.AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2));
         Element b = harness.AddElement(MediaTime.FromSeconds(5), MediaTime.FromSeconds(2));
 
-        bool closed = scene.CloseGapAfter(a);
+        bool closed = scene.CloseGapAfter(a, true);
 
         Assert.Multiple(() =>
         {
@@ -415,7 +415,7 @@ public class SceneGapTests
         locked.IsLocked.Value = true;
         Element trailing = harness.AddElement(MediaTime.FromSeconds(16), MediaTime.FromSeconds(2));
 
-        bool closed = scene.CloseGapAfter(anchor);
+        bool closed = scene.CloseGapAfter(anchor, true);
 
         Assert.Multiple(() =>
         {
@@ -436,7 +436,7 @@ public class SceneGapTests
         Element open0 = harness.AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(1), zIndex: 1);
         Element open1 = harness.AddElement(MediaTime.FromSeconds(5), MediaTime.FromSeconds(1), zIndex: 1);
 
-        int closed = scene.CloseAllGaps();
+        int closed = scene.CloseAllGaps(null, true);
 
         Assert.Multiple(() =>
         {
@@ -459,7 +459,7 @@ public class SceneGapTests
         locked.IsLocked.Value = true;
         Element c = harness.AddElement(MediaTime.FromSeconds(8), MediaTime.FromSeconds(2));
 
-        int closed = scene.CloseAllGaps();
+        int closed = scene.CloseAllGaps(null, true);
 
         Assert.Multiple(() =>
         {
@@ -491,7 +491,7 @@ public class SceneGapTests
             n = harness.AddElement(MediaTime.FromSeconds(6), MediaTime.FromSeconds(3));
         }
 
-        int closed = scene.CloseAllGaps();
+        int closed = scene.CloseAllGaps(null, true);
 
         Assert.Multiple(() =>
         {
@@ -514,7 +514,7 @@ public class SceneGapTests
             element.Start.ValueChanged += (_, _) => moves++;
         }
 
-        int closed = scene.CloseAllGaps();
+        int closed = scene.CloseAllGaps(null, true);
 
         Assert.Multiple(() =>
         {
@@ -532,7 +532,7 @@ public class SceneGapTests
         Scene actual = CreateRandomScene(seed);
 
         int expectedClosed = CloseGapsOneAtATime(expected);
-        int actualClosed = actual.CloseAllGaps();
+        int actualClosed = actual.CloseAllGaps(null, true);
 
         Assert.Multiple(() =>
         {
@@ -574,7 +574,7 @@ public class SceneGapTests
         int closed = 0;
         foreach (SceneGap gap in Gaps(scene).OrderByDescending(g => g.Range.Start))
         {
-            if (scene.CloseGapAfter(gap.Anchor)) closed++;
+            if (scene.CloseGapAfter(gap.Anchor, true)) closed++;
         }
 
         return closed;
@@ -592,7 +592,7 @@ public class SceneGapTests
         Element locked = harness.AddElement(MediaTime.FromSeconds(20), MediaTime.FromSeconds(5));
         locked.IsLocked.Value = true;
 
-        int closed = scene.CloseAllGaps();
+        int closed = scene.CloseAllGaps(null, true);
 
         Assert.Multiple(() =>
         {
@@ -613,7 +613,7 @@ public class SceneGapTests
         locked.IsLocked.Value = true;
         Element last = harness.AddElement(MediaTime.FromSeconds(40), MediaTime.FromSeconds(1));
 
-        int closed = scene.CloseAllGaps();
+        int closed = scene.CloseAllGaps(null, true);
 
         Assert.Multiple(() =>
         {
@@ -638,7 +638,7 @@ public class SceneGapTests
         Element locked = harness.AddElement(MediaTime.FromSeconds(240), MediaTime.FromSeconds(20));
         locked.IsLocked.Value = true;
 
-        int closed = scene.CloseAllGaps();
+        int closed = scene.CloseAllGaps(null, true);
 
         Assert.Multiple(() =>
         {
@@ -662,7 +662,7 @@ public class SceneGapTests
         Element locked = harness.AddElement(MediaTime.FromSeconds(107), MediaTime.FromSeconds(13));
         locked.IsLocked.Value = true;
 
-        int closed = scene.CloseAllGaps();
+        int closed = scene.CloseAllGaps(null, true);
 
         Assert.Multiple(() =>
         {
@@ -687,7 +687,7 @@ public class SceneGapTests
             harness.AddElement(MediaTime.FromSeconds(20), MediaTime.FromSeconds(2));
             harness.AddElement(MediaTime.FromSeconds(30), MediaTime.FromSeconds(2));
 
-            scene.CloseAllGaps(_testConfiguration.EditorConfig.AutoAdjustSceneDuration.Value);
+            scene.CloseAllGaps(null, _testConfiguration.EditorConfig.AutoAdjustSceneDuration.Value);
 
             Assert.That(scene.Duration.Value, Is.EqualTo(MediaTime.FromSeconds(expected)));
         }
@@ -713,7 +713,7 @@ public class SceneGapTests
         Element c1 = harness.AddElement(MediaTime.FromSeconds(12), MediaTime.FromSeconds(1));
         Element c2 = harness.AddElement(MediaTime.FromSeconds(12), MediaTime.FromSeconds(4));
 
-        bool closed = scene.CloseGapAfter(anchor);
+        bool closed = scene.CloseGapAfter(anchor, true);
 
         Assert.Multiple(() =>
         {
@@ -739,7 +739,7 @@ public class SceneGapTests
         Element locked = harness.AddElement(MediaTime.FromSeconds(107), MediaTime.FromSeconds(13));
         locked.IsLocked.Value = true;
 
-        bool closed = scene.CloseGapAfter(anchor);
+        bool closed = scene.CloseGapAfter(anchor, true);
 
         Assert.Multiple(() =>
         {
@@ -982,7 +982,7 @@ public class SceneGapTests
         Element c = harness.AddElement(MediaTime.FromSeconds(9), MediaTime.FromSeconds(2));
         int beforeUndoCount = harness.History.UndoCount;
 
-        bool closed = scene.CloseGapAfter(a);
+        bool closed = scene.CloseGapAfter(a, true);
         harness.History.Commit(CommandNames.CloseGap);
 
         Assert.Multiple(() =>
@@ -1013,7 +1013,7 @@ public class SceneGapTests
         Element c = harness.AddElement(MediaTime.FromSeconds(8), MediaTime.FromSeconds(1));
         int beforeUndoCount = harness.History.UndoCount;
 
-        int closed = scene.CloseAllGaps();
+        int closed = scene.CloseAllGaps(null, true);
         harness.History.Commit(CommandNames.CloseAllGaps);
 
         Assert.Multiple(() =>

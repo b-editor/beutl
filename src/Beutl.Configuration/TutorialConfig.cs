@@ -5,7 +5,9 @@ using Beutl.Serialization;
 
 namespace Beutl.Configuration;
 
+// A tutorial finished on one machine is not offered again on another.
 [DroppedMembers("ShowTutorialsOnStartup")]
+[SyncScope(SettingSyncScope.Shared)]
 public sealed partial class TutorialConfig : ConfigurationBase
 {
     public TutorialConfig()

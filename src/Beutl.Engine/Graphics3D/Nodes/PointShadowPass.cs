@@ -369,10 +369,13 @@ void main() {
 
             Object3DTraversal.ForEachEnabled(objects, (obj, worldMatrix) =>
             {
-                // CastShadows is per object; enabled children still traverse a non-casting parent. A fully
-                // transparent material draws nothing, so it casts nothing either.
-                if (obj.CastsVisibleShadow)
-                    RenderMesh(obj, lightVP, worldMatrix);
+                // CastShadows is per object; enabled children still traverse a non-casting parent. A part whose
+                // material is fully transparent draws nothing, so it casts nothing either.
+                for (int part = 0; part < obj.PartCount; part++)
+                {
+                    if (obj.PartCastsVisibleShadow(part))
+                        RenderPart(obj, part, lightVP, worldMatrix);
+                }
             });
         }
         finally
@@ -381,14 +384,15 @@ void main() {
         }
     }
 
-    private void RenderMesh(Object3D.Resource obj, Matrix4x4 lightVP, Matrix4x4 worldMatrix)
+    private void RenderPart(Object3D.Resource obj, int part, Matrix4x4 lightVP, Matrix4x4 worldMatrix)
     {
-        var meshResource = MeshDrawHelper.Prepare(Context, obj);
+        var meshResource = MeshDrawHelper.Prepare(Context, obj.GetPartMesh(part));
         if (meshResource == null)
             return;
 
-        bool doubleSided = obj.Material?.IsDoubleSided == true;
-        if (obj.Material?.Cutout is { } cutout
+        Material3D.Resource? material = obj.GetPartMaterial(part);
+        bool doubleSided = material?.IsDoubleSided == true;
+        if (material?.Cutout is { } cutout
             && cutout.Map.GetTexture(Context, SurfaceDensity) is { } map)
         {
             var ubo = new CutoutUBO

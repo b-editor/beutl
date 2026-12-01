@@ -181,6 +181,70 @@ public sealed class AgentThreadStoreTests
     }
 
     [Test]
+    public async Task CompactingAnEndedTurnJoinsItsAdjacentDeltasAndKeepsEverythingElse()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-compact-");
+        try
+        {
+            string project = Path.Combine(directory.FullName, "project.beutl");
+            var store = new AgentThreadStore(directory.FullName);
+            var thread = await store.CreateAsync(project, "codex", "Opening", AgentPermissionMode.Auto);
+            Guid earlier = Guid.NewGuid();
+            Guid turn = Guid.NewGuid();
+            var t = DateTimeOffset.UtcNow;
+            var id = thread.Id;
+            await store.AppendAsync(project, new AgentAssistantTextDelta(id, earlier, t, "Earlier ", "old"));
+            await store.AppendAsync(project, new AgentAssistantTextDelta(id, earlier, t, "reply", "old"));
+            AgentTimelineEvent[] stream =
+            [
+                new AgentUserMessage(id, turn, t, "Trim the intro"),
+                new AgentReasoningDelta(id, turn, t.AddSeconds(1), "Checking "),
+                new AgentReasoningDelta(id, turn, t.AddSeconds(2), "the cut"),
+                new AgentAssistantTextDelta(id, turn, t.AddSeconds(3), "Trimmed ", "first"),
+                new AgentAssistantTextDelta(id, turn, t.AddSeconds(4), "the intro.", "first"),
+                new AgentToolCallStarted(id, turn, t.AddSeconds(5), "render", "render_still"),
+                new AgentAssistantTextDelta(id, turn, t.AddSeconds(6), " Done", "first"),
+                new AgentAssistantMessageCompleted(id, turn, t.AddSeconds(7), "Trimmed the intro. Done", "first"),
+                new AgentAssistantTextDelta(id, turn, t.AddSeconds(8), "Next, ", "second"),
+            ];
+            foreach (var entry in stream)
+                await store.AppendAsync(project, entry);
+            string path = Path.Combine(store.ProjectDirectory(project), $"{id:N}.jsonl");
+            string newer = $$"""{"type":"fromANewerBuild","threadId":"{{id}}","turnId":"{{turn}}"}""";
+            await File.AppendAllTextAsync(path, newer + "\n");
+            await store.AppendAsync(project, new AgentAssistantTextDelta(id, turn, t.AddSeconds(9), "the outro", "second"));
+            await store.AppendAsync(project, new AgentTurnCancelled(id, turn, t.AddSeconds(10)));
+            string[] before = await File.ReadAllLinesAsync(path);
+
+            await store.CompactTurnAsync(project, id, turn);
+
+            string[] after = await File.ReadAllLinesAsync(path);
+            Assert.That(after.Take(2), Is.EqualTo(before.Take(2)), "lines of another turn stay as written");
+            Assert.That(after, Does.Contain(newer));
+            Assert.That((await store.ReadTimelineAsync(project, id)).Skip(2), Is.EqualTo(new AgentTimelineEvent[]
+            {
+                stream[0],
+                new AgentReasoningDelta(id, turn, t.AddSeconds(1), "Checking the cut"),
+                new AgentAssistantTextDelta(id, turn, t.AddSeconds(3), "Trimmed the intro.", "first"),
+                stream[5],
+                new AgentAssistantMessageCompleted(id, turn, t.AddSeconds(6), "Trimmed the intro. Done", "first"),
+                stream[8],
+                new AgentAssistantTextDelta(id, turn, t.AddSeconds(9), "the outro", "second"),
+                new AgentTurnCancelled(id, turn, t.AddSeconds(10))
+            }));
+            Assert.That((await store.SearchThreadsAsync(project, "intro. Done", false)).Single().MatchSnippet,
+                Is.EqualTo("Trimmed the intro. Done"));
+
+            await store.CompactTurnAsync(project, id, turn);
+            Assert.That(await File.ReadAllLinesAsync(path), Is.EqualTo(after));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Test]
     public async Task ForkAndRewindSaveTheRequestedTurnBoundaryAndClearResumeState()
     {
         var directory = Directory.CreateTempSubdirectory("beutl-agent-fork-");
@@ -382,5 +446,77 @@ public sealed class AgentThreadStoreTests
         {
             directory.Delete(recursive: true);
         }
+    }
+
+    [Test]
+    public async Task ThreadsAndDraftsStayWithTheProjectWhenItsFileMoves()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-project-id-");
+        try
+        {
+            string project = Path.Combine(directory.FullName, "Opening", "Opening.bep");
+            string moved = Path.Combine(directory.FullName, "Renamed", "Final cut.bep");
+            Guid projectId = Guid.NewGuid();
+            WriteProjectFile(project, projectId);
+            var thread = await new AgentThreadStore(directory.FullName).CreateAsync(project, "codex", "Opening", AgentPermissionMode.Auto);
+            await new AgentDraftStore(directory.FullName).SaveByKeyAsync(project, AgentDraftStore.Key(thread.Id), new AgentDraft("Unsent", []));
+
+            Directory.CreateDirectory(Path.GetDirectoryName(moved)!);
+            File.Move(project, moved);
+            var reopened = new AgentThreadStore(directory.FullName);
+            Assert.That((await reopened.ListAsync(moved)).Select(item => item.Id), Is.EqualTo(new[] { thread.Id }));
+            var draft = await new AgentDraftStore(directory.FullName).LoadByKeyAsync(moved, AgentDraftStore.Key(thread.Id));
+            Assert.That(draft.Draft!.Prompt, Is.EqualTo("Unsent"));
+            Assert.That(reopened.ProjectDirectory(moved),
+                Is.EqualTo(Path.Combine(directory.FullName, "agent-threads", projectId.ToString("N"))));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Test]
+    public async Task MovesThreadsKeptUnderEachFormerPathIntoTheProjectFolder()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-project-move-");
+        try
+        {
+            // With no project file yet, the store keeps the folder named after the path, as builds before the Id did.
+            string first = Path.Combine(directory.FullName, "Opening", "Opening.bep");
+            string copy = Path.Combine(directory.FullName, "Copy", "Opening.bep");
+            var store = new AgentThreadStore(directory.FullName);
+            var drafts = new AgentDraftStore(directory.FullName);
+            var opening = await store.CreateAsync(first, "codex", "Opening", AgentPermissionMode.Auto);
+            await store.AppendAsync(first, new AgentUserMessage(opening.Id, Guid.NewGuid(), DateTimeOffset.UtcNow, "Trim the intro"));
+            await drafts.SaveByKeyAsync(first, AgentDraftStore.DefaultDraftKey, new AgentDraft("From the first path", []));
+            var cutaway = await store.CreateAsync(copy, "claude", "Cutaway", AgentPermissionMode.Auto);
+            await drafts.SaveByKeyAsync(copy, AgentDraftStore.DefaultDraftKey, new AgentDraft("From the copy", []));
+            await drafts.SaveByKeyAsync(copy, AgentDraftStore.Key(cutaway.Id), new AgentDraft("Cutaway draft", []));
+            string[] formerFolders = [store.ProjectDirectory(first), store.ProjectDirectory(copy)];
+
+            Guid projectId = Guid.NewGuid();
+            WriteProjectFile(first, projectId);
+            WriteProjectFile(copy, projectId);
+            var reopened = new AgentThreadStore(directory.FullName);
+            Assert.That((await reopened.ListAsync(first)).Select(thread => thread.Id), Is.EqualTo(new[] { opening.Id }));
+            Assert.That((await reopened.ListAsync(copy)).Select(thread => thread.Id), Is.EquivalentTo(new[] { opening.Id, cutaway.Id }));
+            Assert.That((await reopened.ReadTimelineAsync(copy, opening.Id)).OfType<AgentUserMessage>().Single().Text,
+                Is.EqualTo("Trim the intro"));
+            var reloaded = new AgentDraftStore(directory.FullName);
+            Assert.That((await reloaded.LoadByKeyAsync(copy, AgentDraftStore.DefaultDraftKey)).Draft!.Prompt, Is.EqualTo("From the first path"));
+            Assert.That((await reloaded.LoadByKeyAsync(first, AgentDraftStore.Key(cutaway.Id))).Draft!.Prompt, Is.EqualTo("Cutaway draft"));
+            Assert.That(formerFolders.Where(Directory.Exists), Is.Empty);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    private static void WriteProjectFile(string path, Guid id)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, $$"""{"Id":"{{id}}","Name":"","items":[],"$type":"[Beutl.Core]Beutl:Project"}""");
     }
 }

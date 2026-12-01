@@ -3,6 +3,8 @@ using Beutl.Serialization;
 
 namespace Beutl.Configuration;
 
+// Font folders are paths on this machine.
+[SyncScope(SettingSyncScope.NotSynced)]
 public sealed class FontConfig : ConfigurationBase
 {
     public FontConfig()

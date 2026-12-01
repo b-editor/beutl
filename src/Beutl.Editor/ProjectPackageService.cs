@@ -328,6 +328,13 @@ public sealed class ProjectPackageService
                 MoveSidecar(projectFile, renamed, EditorConstants.ViewStateFolder, ".config");
             }
 
+            // Each project made from a template gets an Id of its own, which keys what Beutl keeps for it, such as agent threads.
+            if (JsonHelper.JsonRestore(renamed) is JsonObject projectJson)
+            {
+                projectJson["Id"] = Guid.NewGuid();
+                projectJson.JsonSave(renamed);
+            }
+
             // Reading it checks the project, and that this version of Beutl can open it, before it is published.
             _ = CoreSerializer.RestoreFromUri<Project>(UriHelper.CreateFromPath(renamed));
             cancellationToken.ThrowIfCancellationRequested();

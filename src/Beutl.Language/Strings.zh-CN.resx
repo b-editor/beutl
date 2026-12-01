@@ -3922,6 +3922,57 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="VersionChange_Element" xml:space="preserve">
     <value>元素</value>
   </data>
+  <data name="VersionChange_MarkerAdded" xml:space="preserve">
+    <value>已添加标记</value>
+  </data>
+  <data name="VersionChange_MarkerRemoved" xml:space="preserve">
+    <value>已删除标记</value>
+  </data>
+  <data name="VersionChange_MarkerMoved" xml:space="preserve">
+    <value>已移动标记</value>
+  </data>
+  <data name="VersionChange_MarkerChangedFormat" xml:space="preserve">
+    <value>已更改标记的{0}</value>
+  </data>
+  <data name="VersionChange_LayerSettingChangedFormat" xml:space="preserve">
+    <value>已更改图层 {0} 的{1}</value>
+  </data>
+  <data name="VersionChange_LayerFormat" xml:space="preserve">
+    <value>图层 {0}</value>
+  </data>
+  <data name="VersionChange_VideoMute" xml:space="preserve">
+    <value>视频静音</value>
+  </data>
+  <data name="VersionChange_AudioMute" xml:space="preserve">
+    <value>音频静音</value>
+  </data>
+  <data name="VersionChange_GroupAdded" xml:space="preserve">
+    <value>已添加组</value>
+  </data>
+  <data name="VersionChange_GroupRemoved" xml:space="preserve">
+    <value>已删除组</value>
+  </data>
+  <data name="VersionChange_GroupChanged" xml:space="preserve">
+    <value>已更改组</value>
+  </data>
+  <data name="VersionChange_ElementExcludedFormat" xml:space="preserve">
+    <value>已将{0}移出场景</value>
+  </data>
+  <data name="VersionChange_ElementIncludedFormat" xml:space="preserve">
+    <value>已将{0}放回场景</value>
+  </data>
+  <data name="VersionChange_ConnectedFormat" xml:space="preserve">
+    <value>已将{0}连接到{1}</value>
+  </data>
+  <data name="VersionChange_DisconnectedFormat" xml:space="preserve">
+    <value>已断开{0}与{1}的连接</value>
+  </data>
+  <data name="VersionChange_NodesRearranged" xml:space="preserve">
+    <value>已重新排列节点</value>
+  </data>
+  <data name="VersionChange_MarkerTargetChanged" xml:space="preserve">
+    <value>已更改标记的目标</value>
+  </data>
   <data name="TabSwitcher_Title" xml:space="preserve">
     <value>切换标签页</value>
   </data>

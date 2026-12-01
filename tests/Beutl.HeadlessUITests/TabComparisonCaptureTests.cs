@@ -28,7 +28,7 @@ public class TabComparisonCaptureTests
             Name = { Value = "Interview_Take1" },
         };
         element.Objects.Add(new SourceSound { Source = { Value = new SoundSource() } });
-        scene.AddChild(element);
+        scene.AddChild(element, ElementOverlapHandling.Auto, true);
 
         using var tab = new SilenceSplitTabViewModel(editor);
         tab.Show(element);

@@ -307,7 +307,7 @@ public class ProjectPackageServiceTests
         var project = new Project { Uri = new Uri(Path.Combine(packageDir, "newer.bep")) };
         var scene = new Scene { Uri = new Uri(Path.Combine(packageDir, "scene", "scene.scene")) };
         var element = new Element { Uri = new Uri(Path.Combine(packageDir, "scene", "element.belm")) };
-        scene.AddChild(element);
+        scene.AddChild(element, ElementOverlapHandling.Auto, true);
         project.Items.Add(scene);
         CoreSerializer.StoreToUri(project, project.Uri);
         string newerFile = elementNeedsIt ? element.Uri.LocalPath : project.Uri.LocalPath;
@@ -904,6 +904,20 @@ public class ProjectPackageServiceTests
             // Nothing is left of the staging folder.
             Assert.That(Directory.GetFileSystemEntries(_importDir), Is.EqualTo(new[] { folder }));
         });
+    }
+
+    [Test]
+    public async Task CreateFromTemplateAsync_GivesEachProjectAnIdOfItsOwn()
+    {
+        string package = await ExportTemplateAsync();
+        Guid template = CoreSerializer.RestoreFromUri<Project>(new Uri(Path.Combine(_projectDir, "test_with_items.bep"))).Id.Value;
+
+        string first = await ProjectPackageService.Current.CreateFromTemplateAsync(package, _importDir, "First");
+        string second = await ProjectPackageService.Current.CreateFromTemplateAsync(package, _importDir, "Second");
+
+        Guid[] ids = [.. new[] { first, second }.Select(file => CoreSerializer.RestoreFromUri<Project>(new Uri(file)).Id.Value)];
+        Assert.That(ids, Is.Unique);
+        Assert.That(ids, Has.None.EqualTo(template).And.None.EqualTo(Guid.Empty));
     }
 
     [TestCase("..")]

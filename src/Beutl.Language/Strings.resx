@@ -3165,6 +3165,57 @@ Resolve the conflicts with an external Git tool before editing. The project may 
   <data name="VersionChange_Element" xml:space="preserve">
     <value>Element</value>
   </data>
+  <data name="VersionChange_MarkerAdded" xml:space="preserve">
+    <value>Added a marker</value>
+  </data>
+  <data name="VersionChange_MarkerRemoved" xml:space="preserve">
+    <value>Removed a marker</value>
+  </data>
+  <data name="VersionChange_MarkerMoved" xml:space="preserve">
+    <value>Moved a marker</value>
+  </data>
+  <data name="VersionChange_MarkerChangedFormat" xml:space="preserve">
+    <value>Changed {0} of a marker</value>
+  </data>
+  <data name="VersionChange_LayerSettingChangedFormat" xml:space="preserve">
+    <value>Changed {1} of layer {0}</value>
+  </data>
+  <data name="VersionChange_LayerFormat" xml:space="preserve">
+    <value>Layer {0}</value>
+  </data>
+  <data name="VersionChange_VideoMute" xml:space="preserve">
+    <value>Video mute</value>
+  </data>
+  <data name="VersionChange_AudioMute" xml:space="preserve">
+    <value>Audio mute</value>
+  </data>
+  <data name="VersionChange_GroupAdded" xml:space="preserve">
+    <value>Added a group</value>
+  </data>
+  <data name="VersionChange_GroupRemoved" xml:space="preserve">
+    <value>Removed a group</value>
+  </data>
+  <data name="VersionChange_GroupChanged" xml:space="preserve">
+    <value>Changed a group</value>
+  </data>
+  <data name="VersionChange_ElementExcludedFormat" xml:space="preserve">
+    <value>Removed {0} from the scene</value>
+  </data>
+  <data name="VersionChange_ElementIncludedFormat" xml:space="preserve">
+    <value>Returned {0} to the scene</value>
+  </data>
+  <data name="VersionChange_ConnectedFormat" xml:space="preserve">
+    <value>Connected {0} to {1}</value>
+  </data>
+  <data name="VersionChange_DisconnectedFormat" xml:space="preserve">
+    <value>Disconnected {0} from {1}</value>
+  </data>
+  <data name="VersionChange_NodesRearranged" xml:space="preserve">
+    <value>Rearranged the nodes</value>
+  </data>
+  <data name="VersionChange_MarkerTargetChanged" xml:space="preserve">
+    <value>Changed the target of a marker</value>
+  </data>
   <data name="AiPromptRequired" xml:space="preserve">
     <value>Enter a prompt.</value>
   </data>

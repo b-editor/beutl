@@ -32,45 +32,60 @@ public sealed partial class ViewConfig : ConfigurationBase
 
     // Serialize and Deserialize write and read the theme, the window bounds and the lists themselves.
     [NotAutoSerialized]
+    [SyncScope(SettingSyncScope.Shared)]
     public IProperty<string> Theme { get; } = Property.CreateValue(DefaultThemeId);
 
+    [SyncScope(SettingSyncScope.Shared)]
     public IProperty<CultureInfo> UICulture { get; } = Property.CreateValue(CultureInfo.InstalledUICulture);
 
     [NotAutoSerialized]
+    [SyncScope(SettingSyncScope.NotSynced)]
     public IProperty<(int X, int Y)?> WindowPosition { get; } = Property.CreateValue<(int X, int Y)?>(null);
 
     [NotAutoSerialized]
+    [SyncScope(SettingSyncScope.NotSynced)]
     public IProperty<(int Width, int Height)?> WindowSize { get; } = Property.CreateValue<(int Width, int Height)?>(null);
 
+    [SyncScope(SettingSyncScope.NotSynced)]
     public IProperty<bool?> IsWindowMaximized { get; } = Property.CreateValue<bool?>(null);
 
+    [SyncScope(SettingSyncScope.Shared)]
     public IProperty<bool> UseCustomAccentColor { get; } = Property.CreateValue(false);
 
+    [SyncScope(SettingSyncScope.Shared)]
     public IProperty<string?> CustomAccentColor { get; } = Property.CreateValue<string?>(null);
 
+    [SyncScope(SettingSyncScope.Shared)]
     public IProperty<RecentProjectsLayout> RecentProjectsLayout { get; } = Property.CreateValue(Configuration.RecentProjectsLayout.Grid);
 
     // Whether the project list beside the editor was open when last used; closed, the editor area takes the whole
     // width. Each project remembers its own state in its view state, and this is what a project without one opens
     // with. It starts closed, so the editor keeps its full width until the user opens the list from the title bar.
+    [SyncScope(SettingSyncScope.Shared)]
     public IProperty<bool> IsProjectListExpanded { get; } = Property.CreateValue(false);
 
     // macOS only: whether context menus and context flyouts appear as native menus.
+    [SyncScope(SettingSyncScope.Shared)]
     public IProperty<bool> UseNativeContextMenus { get; } = Property.CreateValue(true);
 
     [NotAutoSerialized]
+    [SyncScope(SettingSyncScope.NotSynced)]
     public IListProperty<string> RecentFiles { get; } = new ListProperty<string> { AffectsRender = false };
 
     [NotAutoSerialized]
+    [SyncScope(SettingSyncScope.NotSynced)]
     public IListProperty<string> RecentProjects { get; } = new ListProperty<string> { AffectsRender = false };
 
     // The tool tabs pinned to the top of the new-tab page, as extension type names in the order they were pinned.
     [NotAutoSerialized]
+    [SyncScope(SettingSyncScope.Shared)]
     public IListProperty<string> PinnedToolTabs { get; } = new ListProperty<string> { AffectsRender = false };
 
+    [SyncScope(SettingSyncScope.NotSynced)]
     public IProperty<string?> LastOpenedProjectFile { get; } = Property.CreateValue<string?>(null);
 
     // The template the last project was created from, which the new project dialog selects first.
+    [SyncScope(SettingSyncScope.Shared)]
     public IProperty<string?> LastProjectTemplate { get; } = Property.CreateValue<string?>(null);
 
     public override void Deserialize(ICoreSerializationContext context)

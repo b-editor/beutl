@@ -10,7 +10,6 @@ using Beutl.Graphics.Transitions;
 using Beutl.JsonConverters;
 using Beutl.Language;
 using Beutl.Media;
-using Beutl.Media.Decoding;
 using Beutl.Serialization;
 
 namespace Beutl.ProjectSystem;
@@ -193,29 +192,6 @@ public partial class Element : Hierarchical, INotifyEdited
             if (item is ISplittable splittable)
                 splittable.NotifySplitted(backward, startDelta, durationDelta);
         }
-    }
-
-    public bool HasOriginalDuration()
-    {
-        foreach (EngineObject item in Objects)
-        {
-            if (item is IOriginalDurationProvider provider && provider.HasOriginalDuration())
-                return true;
-        }
-
-        return false;
-    }
-
-    public bool TryGetOriginalDuration(out MediaTime timeSpan, DecoderRegistry? decoders = null)
-    {
-        foreach (EngineObject item in Objects)
-        {
-            if (item is IOriginalDurationProvider provider && provider.TryGetOriginalDuration(out timeSpan, decoders))
-                return true;
-        }
-
-        timeSpan = default;
-        return false;
     }
 
     public override void Serialize(ICoreSerializationContext context)

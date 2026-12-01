@@ -111,7 +111,7 @@ public sealed class ElementStructureService : IElementStructureService
         else
         {
             scene.MoveChild(target.ZIndex.Value, target.Start.Value, forwardDuration, target, autoAdjustDuration);
-            scene.AddChild(backward, autoAdjustDuration: autoAdjustDuration);
+            scene.AddChild(backward, ElementOverlapHandling.Auto, autoAdjustDuration);
         }
         ApplySplitSourceDeltas(backward, sources, forwardDuration, batch, decoders: decoders);
         foreach (SplitSource source in sources)

@@ -2,6 +2,7 @@
 using Beutl.Editor.VersionControl;
 using Beutl.Editor.VersionControl.Changes;
 using Beutl.ProjectSystem;
+using Beutl.Serialization;
 using static Beutl.UnitTests.Editor.VersionControl.Changes.ProjectChangeDetectorTesting;
 
 namespace Beutl.UnitTests.Editor.VersionControl.Changes;
@@ -86,14 +87,51 @@ public class ProjectChangeDetectorFileTests
     }
 
     [Test]
-    public void A_scene_file_alone_has_no_items_yet()
+    public void A_scene_file_alone_groups_its_items_under_its_scene()
     {
+        var scene = new Scene(1920, 1080, "Main") { Uri = new Uri("file:///project/scene/main.scene") };
+        byte[] before = ToBytes(CoreSerializer.SerializeToJsonObject(scene));
+        scene.Name.Value = "Edit";
+
         ProjectChangeSet changes = Detect(
-            new Dictionary<string, byte[]?> { [MainScene.ScenePath] = Encoding.UTF8.GetBytes("{\"Name\":\"a\"}") },
-            new Dictionary<string, byte[]?> { [MainScene.ScenePath] = Encoding.UTF8.GetBytes("{\"Name\":\"b\"}") },
+            new Dictionary<string, byte[]?> { [MainScene.ScenePath] = before },
+            new Dictionary<string, byte[]?> { [MainScene.ScenePath] = ToBytes(CoreSerializer.SerializeToJsonObject(scene)) },
             MainScene);
 
-        Assert.That(changes.IsEmpty, Is.True);
+        SceneChanges group = changes.Scenes.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(group.ScenePath, Is.EqualTo(MainScene.ScenePath));
+            Assert.That(group.SceneName, Is.EqualTo(MainScene.Name));
+            Assert.That(group.Elements, Is.Empty);
+            Assert.That(group.SceneItems.Select(item => (item.Kind, item.PropertyName)), Is.EqualTo(new[] { (ProjectChangeKind.SceneSettingChanged, "Name") }));
+        });
+    }
+
+    // A scene that the project does not list, such as one a later version removed, groups its own elements.
+    [Test]
+    public void A_scene_file_the_context_does_not_list_groups_under_its_own_name()
+    {
+        var scene = new Scene(1920, 1080, "Removed") { Uri = new Uri("file:///project/old/old.scene") };
+        (Element element, _) = CreateElement();
+
+        ProjectChangeSet changes = Detect(
+            new Dictionary<string, byte[]?>
+            {
+                ["old/old.scene"] = ToBytes(CoreSerializer.SerializeToJsonObject(scene)),
+                ["old/clip.belm"] = ToBytes(element),
+            },
+            new Dictionary<string, byte[]?>(),
+            MainScene);
+
+        SceneChanges group = changes.Scenes.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(group.ScenePath, Is.EqualTo("old/old.scene"));
+            Assert.That(group.SceneName, Is.EqualTo("Removed"));
+            Assert.That(group.SceneItems, Is.Empty);
+            Assert.That(group.Elements.Single().Status, Is.EqualTo(ElementChangeStatus.Removed));
+        });
     }
 
     [Test]

@@ -3922,6 +3922,57 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="VersionChange_Element" xml:space="preserve">
     <value>요소</value>
   </data>
+  <data name="VersionChange_MarkerAdded" xml:space="preserve">
+    <value>마커 추가됨</value>
+  </data>
+  <data name="VersionChange_MarkerRemoved" xml:space="preserve">
+    <value>마커 삭제됨</value>
+  </data>
+  <data name="VersionChange_MarkerMoved" xml:space="preserve">
+    <value>마커 이동됨</value>
+  </data>
+  <data name="VersionChange_MarkerChangedFormat" xml:space="preserve">
+    <value>마커의 {0} 변경됨</value>
+  </data>
+  <data name="VersionChange_LayerSettingChangedFormat" xml:space="preserve">
+    <value>레이어 {0}의 {1} 변경됨</value>
+  </data>
+  <data name="VersionChange_LayerFormat" xml:space="preserve">
+    <value>레이어 {0}</value>
+  </data>
+  <data name="VersionChange_VideoMute" xml:space="preserve">
+    <value>비디오 음소거</value>
+  </data>
+  <data name="VersionChange_AudioMute" xml:space="preserve">
+    <value>오디오 음소거</value>
+  </data>
+  <data name="VersionChange_GroupAdded" xml:space="preserve">
+    <value>그룹 추가됨</value>
+  </data>
+  <data name="VersionChange_GroupRemoved" xml:space="preserve">
+    <value>그룹 삭제됨</value>
+  </data>
+  <data name="VersionChange_GroupChanged" xml:space="preserve">
+    <value>그룹 변경됨</value>
+  </data>
+  <data name="VersionChange_ElementExcludedFormat" xml:space="preserve">
+    <value>{0}이(가) 장면에서 제외됨</value>
+  </data>
+  <data name="VersionChange_ElementIncludedFormat" xml:space="preserve">
+    <value>{0}이(가) 장면에 복귀됨</value>
+  </data>
+  <data name="VersionChange_ConnectedFormat" xml:space="preserve">
+    <value>{0}이(가) {1}에 연결됨</value>
+  </data>
+  <data name="VersionChange_DisconnectedFormat" xml:space="preserve">
+    <value>{0}과(와) {1}의 연결 해제됨</value>
+  </data>
+  <data name="VersionChange_NodesRearranged" xml:space="preserve">
+    <value>노드 재배치됨</value>
+  </data>
+  <data name="VersionChange_MarkerTargetChanged" xml:space="preserve">
+    <value>마커의 대상 변경됨</value>
+  </data>
   <data name="TabSwitcher_Title" xml:space="preserve">
     <value>탭 전환</value>
   </data>

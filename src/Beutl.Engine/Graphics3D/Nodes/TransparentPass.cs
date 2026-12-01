@@ -116,7 +116,7 @@ public sealed class TransparentPass : GraphicsNode3D
             // Already sorted far to near.
             foreach (var entry in transparentObjects)
             {
-                MeshDrawHelper.DrawWithMaterial(context3D, entry.Object, entry.WorldMatrix, null);
+                MeshDrawHelper.DrawPart(context3D, entry.Object, entry.Part, entry.WorldMatrix, null);
             }
         }
     }
