@@ -1,7 +1,6 @@
 ﻿using Beutl.Api;
 using Beutl.Api.Objects;
 using Beutl.Api.Services;
-using Beutl.Editor.Components.Helpers;
 using Beutl.Logging;
 using Beutl.Services;
 using Microsoft.Extensions.Logging;
@@ -54,64 +53,41 @@ public sealed class LocalUserPackageViewModel : IUserPackageViewModel
             .DisposeWith(_disposables);
     }
 
-    private async Task InstallAsync()
+    private Task InstallAsync()
     {
-        using Activity? activity = Telemetry.StartActivity("LocalUserPackage.Install");
+        return StorePageCommand.RunAsync(_handler.Notifications,
+            IsBusy, "LocalUserPackage.Install", CancellationToken.None, _logger,
+            async _ =>
+            {
+                StatusText.Value = ExtensionsStrings.Installing;
 
-        try
-        {
-            IsBusy.Value = true;
-
-            StatusText.Value = ExtensionsStrings.Installing;
-
-            using var lease = await _app.Lock.LockAsync();
-            await _handler.InstallOrQueueAsync(_packageIdentity, _logger, CancellationToken.None);
-        }
-        catch (Exception e)
-        {
-            activity?.SetStatus(ActivityStatusCode.Error);
-            await e.Handle(_handler.Notifications);
-            _logger.LogError(e, "An unexpected error has occurred.");
-        }
-        finally
-        {
-            StatusText.Value = null;
-            IsBusy.Value = false;
-        }
+                using var lease = await _app.Lock.LockAsync();
+                await _handler.InstallOrQueueAsync(_packageIdentity, _logger, CancellationToken.None);
+            },
+            statusText: StatusText);
     }
 
-    private async Task UpdateAsync()
+    private Task UpdateAsync()
     {
-        using Activity? activity = Telemetry.StartActivity("LocalUserPackage.Update");
+        return StorePageCommand.RunAsync(_handler.Notifications,
+            IsBusy, "LocalUserPackage.Update", CancellationToken.None, _logger,
+            async _ =>
+            {
+                if (LatestRelease.Value is not { } release || !await _handler.EnsureProjectClosed())
+                    return;
 
-        try
-        {
-            IsBusy.Value = true;
-            if (LatestRelease.Value is not { } release || !await _handler.EnsureProjectClosed())
-                return;
+                StatusText.Value = ExtensionsStrings.Updating;
+                var packageId = new PackageIdentity(Package.Name, new NuGetVersion(release.Version.Value));
 
-            StatusText.Value = ExtensionsStrings.Updating;
-            var packageId = new PackageIdentity(Package.Name, new NuGetVersion(release.Version.Value));
-
-            using var lease = await _app.Lock.LockAsync();
-            await _handler.UpdateOrQueueAsync(
-                Package.Name,
-                packageId,
-                token => _handler.DownloadAndLoadPackage(release, packageId, token),
-                _logger,
-                CancellationToken.None);
-        }
-        catch (Exception e)
-        {
-            activity?.SetStatus(ActivityStatusCode.Error);
-            await e.Handle(_handler.Notifications);
-            _logger.LogError(e, "An unexpected error has occurred.");
-        }
-        finally
-        {
-            StatusText.Value = null;
-            IsBusy.Value = false;
-        }
+                using var lease = await _app.Lock.LockAsync();
+                await _handler.UpdateOrQueueAsync(
+                    Package.Name,
+                    packageId,
+                    token => _handler.DownloadAndLoadPackage(release, packageId, token),
+                    _logger,
+                    CancellationToken.None);
+            },
+            statusText: StatusText);
     }
 
     private async Task UninstallAsync()
@@ -159,22 +135,15 @@ public sealed class LocalUserPackageViewModel : IUserPackageViewModel
         }
     }
 
-    private async Task CancelAsync()
+    private Task CancelAsync()
     {
-        try
-        {
-            IsBusy.Value = true;
-            _handler.Cancel(_packageIdentity.Id);
-        }
-        catch (Exception e)
-        {
-            await e.Handle(_handler.Notifications);
-            _logger.LogError(e, "An unexpected error has occurred.");
-        }
-        finally
-        {
-            IsBusy.Value = false;
-        }
+        return StorePageCommand.RunAsync(_handler.Notifications,
+            IsBusy, null, CancellationToken.None, _logger,
+            _ =>
+            {
+                _handler.Cancel(_packageIdentity.Id);
+                return Task.CompletedTask;
+            });
     }
 
     public LocalPackage Package { get; }

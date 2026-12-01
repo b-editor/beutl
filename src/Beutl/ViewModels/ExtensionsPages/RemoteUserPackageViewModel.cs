@@ -58,89 +58,66 @@ public sealed class RemoteUserPackageViewModel : IUserPackageViewModel
             .DisposeWith(_disposables);
     }
 
-    private async Task InstallAsync()
+    private Task InstallAsync()
     {
-        using Activity? activity = Telemetry.StartActivity("RemoteUserPackage.Install");
-
-        try
-        {
-            IsBusy.Value = true;
-
-            StatusText.Value = ExtensionsStrings.Installing;
-            using (await _app.Lock.LockAsync())
+        return StorePageCommand.RunAsync(_handler.Notifications,
+            IsBusy, "RemoteUserPackage.Install", CancellationToken.None, _logger,
+            async activity =>
             {
-                activity?.AddEvent(new("Entered_AsyncLock"));
-                if (_app.AuthenticatedUser.Value != null)
+                StatusText.Value = ExtensionsStrings.Installing;
+                using (await _app.Lock.LockAsync())
                 {
-                    await _app.AuthenticatedUser.Value.RefreshAsync(CancellationToken.None);
+                    activity?.AddEvent(new("Entered_AsyncLock"));
+                    if (_app.AuthenticatedUser.Value != null)
+                    {
+                        await _app.AuthenticatedUser.Value.RefreshAsync(CancellationToken.None);
+                    }
+
+                    Release? release = await AcquirePackage();
+                    if (release is null)
+                    {
+                        _handler.Notifications.ShowWarning(Package.Name, ExtensionsStrings.This_extension_does_not_support_your_Beutl_version);
+                        return;
+                    }
+
+                    var packageId = new PackageIdentity(Package.Name, new NuGetVersion(release.Version.Value));
+
+                    await _handler.InstallOrQueueAsync(release, packageId, _logger, CancellationToken.None);
                 }
-
-                Release? release = await AcquirePackage();
-                if (release is null)
-                {
-                    _handler.Notifications.ShowWarning(Package.Name, ExtensionsStrings.This_extension_does_not_support_your_Beutl_version);
-                    return;
-                }
-
-                var packageId = new PackageIdentity(Package.Name, new NuGetVersion(release.Version.Value));
-
-                await _handler.InstallOrQueueAsync(release, packageId, _logger, CancellationToken.None);
-            }
-        }
-        catch (Exception e)
-        {
-            activity?.SetStatus(ActivityStatusCode.Error);
-            await e.Handle(_handler.Notifications);
-            _logger.LogError(e, "An unexpected error has occurred.");
-        }
-        finally
-        {
-            StatusText.Value = null;
-            IsBusy.Value = false;
-        }
+            },
+            statusText: StatusText);
     }
 
-    private async Task UpdateAsync()
+    private Task UpdateAsync()
     {
-        using Activity? activity = Telemetry.StartActivity("RemoteUserPackage.Update");
-
-        try
-        {
-            IsBusy.Value = true;
-            if (LatestRelease.Value is not { } release || !await _handler.EnsureProjectClosed())
-                return;
-
-            StatusText.Value = ExtensionsStrings.Updating;
-            using (await _app.Lock.LockAsync())
+        return StorePageCommand.RunAsync(_handler.Notifications,
+            IsBusy, "RemoteUserPackage.Update", CancellationToken.None, _logger,
+            async activity =>
             {
-                activity?.AddEvent(new("Entered_AsyncLock"));
-                if (_app.AuthenticatedUser.Value != null)
+                if (LatestRelease.Value is not { } release || !await _handler.EnsureProjectClosed())
+                    return;
+
+                StatusText.Value = ExtensionsStrings.Updating;
+                using (await _app.Lock.LockAsync())
                 {
-                    await _app.AuthenticatedUser.Value.RefreshAsync(CancellationToken.None);
-                    await _library.Acquire(Package, CancellationToken.None);
+                    activity?.AddEvent(new("Entered_AsyncLock"));
+                    if (_app.AuthenticatedUser.Value != null)
+                    {
+                        await _app.AuthenticatedUser.Value.RefreshAsync(CancellationToken.None);
+                        await _library.Acquire(Package, CancellationToken.None);
+                    }
+
+                    var packageId = new PackageIdentity(Package.Name, new NuGetVersion(release.Version.Value));
+
+                    await _handler.UpdateOrQueueAsync(
+                        Package.Name,
+                        packageId,
+                        token => _handler.DownloadAndLoadPackage(release, packageId, token),
+                        _logger,
+                        CancellationToken.None);
                 }
-
-                var packageId = new PackageIdentity(Package.Name, new NuGetVersion(release.Version.Value));
-
-                await _handler.UpdateOrQueueAsync(
-                    Package.Name,
-                    packageId,
-                    token => _handler.DownloadAndLoadPackage(release, packageId, token),
-                    _logger,
-                    CancellationToken.None);
-            }
-        }
-        catch (Exception e)
-        {
-            activity?.SetStatus(ActivityStatusCode.Error);
-            await e.Handle(_handler.Notifications);
-            _logger.LogError(e, "An unexpected error has occurred.");
-        }
-        finally
-        {
-            StatusText.Value = null;
-            IsBusy.Value = false;
-        }
+            },
+            statusText: StatusText);
     }
 
     private async Task UninstallAsync()
@@ -183,22 +160,15 @@ public sealed class RemoteUserPackageViewModel : IUserPackageViewModel
         }
     }
 
-    private async Task CancelAsync()
+    private Task CancelAsync()
     {
-        try
-        {
-            IsBusy.Value = true;
-            _handler.Cancel(Package.Name);
-        }
-        catch (Exception e)
-        {
-            await e.Handle(_handler.Notifications);
-            _logger.LogError(e, "An unexpected error has occurred.");
-        }
-        finally
-        {
-            IsBusy.Value = false;
-        }
+        return StorePageCommand.RunAsync(_handler.Notifications,
+            IsBusy, null, CancellationToken.None, _logger,
+            _ =>
+            {
+                _handler.Cancel(Package.Name);
+                return Task.CompletedTask;
+            });
     }
 
     private async Task RemoveFromLibraryAsync()
