@@ -359,6 +359,79 @@ public class OptionsDisplayItemLayoutTests
         finally { window.Close(); }
     }
 
+    [AvaloniaTest]
+    public void A_header_accessory_follows_the_header_and_keeps_the_row_height()
+    {
+        // A badge and a small button, as the Settings dialog puts on a row for settings sync.
+        var accessory = new StackPanel
+        {
+            Orientation = Avalonia.Layout.Orientation.Horizontal,
+            Margin = new Thickness(8, 0, 0, 0),
+            Spacing = 6,
+            Children =
+            {
+                new StatusLabel { Text = "Per environment" },
+                new Button { Width = 24, Height = 18, Padding = default },
+            },
+        };
+        var row = new OptionsDisplayItem
+        {
+            Header = "Seek on click",
+            Description = "Moves the playhead to where the timeline is clicked.",
+            ActionButton = new ToggleSwitch(),
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top,
+        };
+        var window = new Window { Content = row, Width = 640, Height = 220, RequestedThemeVariant = ThemeVariant.Dark };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render();
+            ContentPresenter host = Part<ContentPresenter>(row, "HeaderAccessoryHost");
+            StackPanel text = Part<StackPanel>(row, "TextHost");
+            Control header = Part<WrapPanel>(row, "HeaderHost").Children[0];
+            double height = row.Bounds.Height;
+            Assert.Multiple(() =>
+            {
+                Assert.That(host.IsVisible, Is.False);
+                Assert.That(text.Children[0], Is.SameAs(header.Parent));
+            });
+
+            row.HeaderAccessory = accessory;
+            HeadlessTestHelpers.Render();
+            Point headerEnd = header.TranslatePoint(new Point(header.Bounds.Width, header.Bounds.Height / 2), row)!.Value;
+            Point accessoryStart = accessory.TranslatePoint(new Point(0, accessory.Bounds.Height / 2), row)!.Value;
+            Assert.Multiple(() =>
+            {
+                Assert.That(host.IsVisible, Is.True);
+                Assert.That(row.Bounds.Height, Is.EqualTo(height), "Showing the accessory must not move the rows below.");
+                Assert.That(accessoryStart.X, Is.EqualTo(headerEnd.X + 8).Within(0.5), "Right after the header.");
+                Assert.That(accessoryStart.Y, Is.EqualTo(headerEnd.Y).Within(1), "On the header's line.");
+            });
+            AssertContained(accessory, row);
+
+            // A header that fills the line keeps its width, and the accessory goes below it.
+            window.Width = 330;
+            row.Header = "Seek to the position that is clicked on the timeline";
+            HeadlessTestHelpers.Render(3);
+            Assert.That(
+                accessory.TranslatePoint(default, row)!.Value.Y,
+                Is.GreaterThanOrEqualTo(header.TranslatePoint(new Point(0, header.Bounds.Height), row)!.Value.Y - 0.5));
+            AssertContained(accessory, row);
+            AssertContained(row.ActionButton!, row);
+
+            window.Width = 640;
+            row.Header = "Seek on click";
+            row.HeaderAccessory = null;
+            HeadlessTestHelpers.Render(3);
+            Assert.Multiple(() =>
+            {
+                Assert.That(host.IsVisible, Is.False);
+                Assert.That(row.Bounds.Height, Is.EqualTo(height));
+            });
+        }
+        finally { window.Close(); }
+    }
+
     private static T Part<T>(OptionsDisplayItem row, string name) where T : Control =>
         row.GetVisualDescendants().OfType<T>().First(x => x.Name == name);
 
