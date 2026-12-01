@@ -148,7 +148,9 @@ public class SettingsGroupTests
         }
         finally { window.Close(); }
 
-        // The first pixel row of each divider at x = 160, and the top rows of the green and the blue row there.
+        // The first pixel row of each divider at x = 160, and the top rows of the green and the blue row there. The
+        // dividers stop 12 px short of the panel's sides, so x = 4 shows what is under them: a divider on its way, drawn
+        // between two pixel rows, tints each by part of its colour, which over the green row is not red enough alone.
         (int[] Lines, int Green, int Blue) Draw()
         {
             HeadlessTestHelpers.Render();
@@ -159,10 +161,12 @@ public class SettingsGroupTests
             for (int y = 0; y < frame.PixelSize.Height; y++)
             {
                 (int r, int g, int b) = HeadlessTestHelpers.ReadPixel(frame, new PixelPoint(160, y));
-                bool red = r > 200 && g < 150 && b < 150;
-                if (red && !inLine)
+                (int r0, int g0, int b0) = HeadlessTestHelpers.ReadPixel(frame, new PixelPoint(4, y));
+                int dr = r - r0, dg = g - g0, db = b - b0;
+                bool line = dr * dr + dg * dg + db * db > 90 * 90;
+                if (line && !inLine)
                     lines.Add(y);
-                inLine = red;
+                inLine = line;
                 if (green < 0 && g > 150 && r < 120 && b < 120)
                     green = y;
                 if (blue < 0 && b > 150 && r < 120 && g < 120)
