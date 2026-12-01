@@ -14,3 +14,4 @@
 [assembly: InternalsVisibleTo("Beutl.NodeGraph")]
 [assembly: InternalsVisibleTo("Beutl.Extensions.FFmpeg")]
 [assembly: InternalsVisibleTo("Beutl.Extensions.FFmpeg.Core")]
+[assembly: InternalsVisibleTo("Beutl.FFmpegIpc")]

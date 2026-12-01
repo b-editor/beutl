@@ -27,7 +27,7 @@ internal static class AgentCardChrome
 
     public static Border Divider()
     {
-        var divider = new Border { Height = 1, Classes = { "agent-card-divider" } };
+        var divider = new Border { Height = 1 };
         divider.Bind(Border.BackgroundProperty, divider.GetResourceObservable("DividerStrokeColorDefaultBrush"));
         return divider;
     }

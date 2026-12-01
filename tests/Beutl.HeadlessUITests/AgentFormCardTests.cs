@@ -522,7 +522,8 @@ public sealed class AgentFormCardTests
     [AvaloniaTest]
     public void Editors_keep_numbers_on_their_grid_answer_exact_defaults_and_leave_empty_answers_null()
     {
-        var services = new AgentUiSurfaceServices(new AgentUiSurfaceChoices(), null, (_, _) => Task.FromResult(false));
+        var services = new AgentUiSurfaceServices(new AgentUiSurfaceChoices(), null, _ => Task.FromResult(false),
+            (_, _, _) => Task.FromResult(false), () => new Rational(30, 1), null);
 
         // A grid that starts at 0.25 keeps its quarter even when Step is a whole number.
         var number = new AgentFormNumberEditor(new AgentUiNumberField("gain", "Gain", 0.25, 5.25, Step: 1, Default: 0.25));

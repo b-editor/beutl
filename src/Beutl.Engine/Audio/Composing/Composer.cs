@@ -458,26 +458,21 @@ public partial class Composer : IComposer
             foreach (var (buffer, delay, trailingSilence) in buffers)
             {
                 int sampleCount = Math.Min(mixedBuffer.SampleCount, buffer?.SampleCount ?? 0);
+                if (delay != null)
+                {
+                    int liveSamples = Math.Min(sampleCount, (buffer?.SampleCount ?? 0) - trailingSilence);
+                    delay.MixInto(buffer, sampleCount, mixedBuffer, 1f, mixedBuffer.SampleCount - liveSamples);
+                    continue;
+                }
+
                 for (int ch = 0; ch < mixedBuffer.ChannelCount; ch++)
                 {
                     Span<float> mixedChannel = mixedBuffer.GetChannelData(ch);
                     ReadOnlySpan<float> sourceChannel = buffer != null ? buffer.GetChannelData(ch)[..sampleCount] : default;
-                    if (delay != null)
-                    {
-                        delay.MixChannel(ch, sourceChannel, mixedChannel, 1f);
-                        continue;
-                    }
-
                     for (int i = 0; i < sampleCount; i++)
                     {
                         mixedChannel[i] += sourceChannel[i];
                     }
-                }
-
-                if (delay != null)
-                {
-                    int liveSamples = Math.Min(sampleCount, (buffer?.SampleCount ?? 0) - trailingSilence);
-                    delay.Advance(mixedBuffer.SampleCount, mixedBuffer.SampleCount - liveSamples);
                 }
             }
 

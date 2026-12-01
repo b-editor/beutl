@@ -242,6 +242,12 @@
   <data name="FileSaveException" xml:space="preserve">
     <value>保存文件时发生异常。</value>
   </data>
+  <data name="CloseWithoutSaving_Title" xml:space="preserve">
+    <value>不保存并关闭</value>
+  </data>
+  <data name="CloseWithoutSaving_Content" xml:space="preserve">
+    <value>无法保存项目。要不保存并关闭吗？未保存的更改将丢失。</value>
+  </data>
   <data name="FilesAutoSaved" xml:space="preserve">
     <value>文件会自动保存。</value>
   </data>

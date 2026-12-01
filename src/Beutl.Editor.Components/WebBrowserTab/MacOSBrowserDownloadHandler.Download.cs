@@ -216,7 +216,7 @@ internal sealed partial class MacOSBrowserDownloadHandler
         }
     }
 
-    private static unsafe void CompleteDestination(nint block, string? path)
+    private static void CompleteDestination(nint block, string? path)
     {
         nint url = 0;
         if (path != null)
@@ -224,8 +224,7 @@ internal sealed partial class MacOSBrowserDownloadHandler
             nint text = AutoreleasedString(path);
             url = Send(GetClass("NSURL"), Selector("fileURLWithPath:"), text);
         }
-        var callback = (delegate* unmanaged[Cdecl]<nint, nint, void>)((BlockLiteral*)block)->Invoke;
-        callback(block, url);
+        InvokeBlock(block, url);
     }
 
     [LibraryImport("/usr/lib/libSystem.B.dylib", EntryPoint = "_Block_copy")]

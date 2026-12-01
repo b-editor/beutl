@@ -37,7 +37,7 @@ internal abstract class AgentEmbeddableTool(ToolTabExtension extension)
     public virtual bool IsMonitor => false;
 
     // A target-bound tool edits one object, pinned to the node's target or following the selection.
-    public virtual bool IsTargetBound => false;
+    public bool IsTargetBound => AgentUiEmbeddableTools.IsTargetBound(ToolId);
 
     // The height the tool's view gets in a card when nothing else asks for more.
     public abstract double ViewHeight { get; }
@@ -114,9 +114,10 @@ internal abstract class AgentEmbeddableTool(ToolTabExtension extension)
 
     protected virtual IToolContext? FindOpenTab(IEditorContext editor, IToolContext embedded, JsonObject settings)
         => editor.FindToolTab<IToolContext>(tab => !ReferenceEquals(tab, embedded) && tab.Extension == Extension
-            && JsonNode.DeepEquals(Written(tab), settings));
+            && JsonNode.DeepEquals(ReadSettings(tab), settings));
 
-    private static JsonObject Written(IToolContext tab)
+    // The settings a tab writes, read back as the types it wrote, as from a saved layout.
+    internal static JsonObject ReadSettings(IToolContext tab)
     {
         var json = new JsonObject();
         tab.WriteToJson(json);
@@ -176,8 +177,6 @@ internal static class AgentEmbeddableToolRegistry
         new AudioVisualizerEmbeddableTool(),
         new ColorGradingEmbeddableTool(),
     }.ToDictionary(tool => tool.ToolId, StringComparer.Ordinal);
-
-    public static IReadOnlyCollection<AgentEmbeddableTool> Tools => s_tools.Values;
 
     public static AgentEmbeddableTool? Find(string? toolId)
         => toolId is not null && s_tools.TryGetValue(toolId, out AgentEmbeddableTool? tool) ? tool : null;
@@ -253,8 +252,6 @@ internal sealed class ColorGradingEmbeddableTool() : AgentEmbeddableTool(ColorGr
     public override string ToolId => AgentUiEmbeddableTools.ColorGrading;
 
     public override Icon Icon => Icon.ColorBackground;
-
-    public override bool IsTargetBound => true;
 
     private const double MaxViewHeight = 900;
     private const double ViewHeightStep = 30;
