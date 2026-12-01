@@ -159,6 +159,23 @@ public class CutDetectionTests
     }
 
     [Test]
+    public async Task Analyze_FrameReadFailure_LateProgressCallbacksDoNotOverwriteErrorStatus()
+    {
+        for (int i = 0; i < 20; i++)
+        {
+            using var h = new SceneHistoryHarness($"cut-detection-read-failure-{i}");
+            Element element = AddShots(h, Seconds(0), Seconds(3), Seconds(0));
+            _decoder.ReaderFactory = () => new CutTestReader(failAtFrame: 10);
+            using var model = new CutDetectionViewModel(h.Scene, element, h.History, new EditorConfig(), decoders: _decoders);
+
+            await model.AnalyzeAsync();
+            await Task.Delay(5);
+
+            Assert.That(model.Status.Value, Does.Contain(Strings.CutDetection_NoFrames));
+        }
+    }
+
+    [Test]
     public void GetCuts_MinimumIntervalKeepsTheStrongerOfTwoNearbyCuts()
     {
         var result = new CutDetectionResult(
