@@ -186,7 +186,12 @@ internal sealed class SettingsSyncEnvironmentFile
 {
     public string Id { get; set; } = "";
 
+    // For display, and what tells the machine when there is no MachineIdHash.
     public string MachineName { get; set; } = "";
+
+    // The hash of the machine's id (SettingsSyncMachineId), never the id. Null when the id could not be read, and in a
+    // file from a build that did not write it.
+    public string? MachineIdHash { get; set; }
 
     public string Os { get; set; } = "";
 

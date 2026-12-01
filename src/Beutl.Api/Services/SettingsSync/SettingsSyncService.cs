@@ -527,6 +527,7 @@ internal sealed partial class SettingsSyncService : IDisposable
             {
                 Id = _environment.Id,
                 MachineName = _environment.MachineName,
+                MachineIdHash = _environment.MachineIdHash,
                 Os = _environment.Os,
                 HomePath = _environment.HomePath,
                 Name = _environment.Name,

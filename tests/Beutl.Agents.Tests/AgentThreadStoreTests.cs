@@ -518,7 +518,7 @@ public sealed class AgentThreadStoreTests
         }
     }
 
-    private static void WriteProjectFile(string path, Guid id)
+    internal static void WriteProjectFile(string path, Guid id)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, $$"""{"Id":"{{id}}","Name":"","items":[],"$type":"[Beutl.Core]Beutl:Project"}""");

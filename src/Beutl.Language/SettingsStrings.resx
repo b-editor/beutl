@@ -867,6 +867,102 @@
     <value>Loading AI plan…</value>
     <comment/>
   </data>
+  <data name="SettingsSync" xml:space="preserve">
+    <value>Settings sync</value>
+  </data>
+  <data name="SettingsSync_Description" xml:space="preserve">
+    <value>Keep your settings the same in every environment you sign in to.</value>
+  </data>
+  <data name="SettingsSync_SignInRequired" xml:space="preserve">
+    <value>Sign in to sync your settings between environments.</value>
+  </data>
+  <data name="SettingsSync_Unavailable" xml:space="preserve">
+    <value>Settings sync is unavailable because its files in the Beutl folder can't be used.</value>
+  </data>
+  <data name="SettingsSync_TurnOn" xml:space="preserve">
+    <value>Turn on sync</value>
+  </data>
+  <data name="SettingsSync_TurnOff" xml:space="preserve">
+    <value>Turn off sync</value>
+  </data>
+  <data name="SettingsSync_SyncNow" xml:space="preserve">
+    <value>Sync now</value>
+  </data>
+  <data name="SettingsSync_UseCloud" xml:space="preserve">
+    <value>Use the cloud's settings</value>
+  </data>
+  <data name="SettingsSync_ReplaceCloud" xml:space="preserve">
+    <value>Replace the cloud with this environment's settings</value>
+  </data>
+  <data name="SettingsSync_ChoiceNote" xml:space="preserve">
+    <value>Other environments keep their own values.</value>
+  </data>
+  <data name="SettingsSync_DeleteCloudData" xml:space="preserve">
+    <value>Delete synced data in the cloud</value>
+  </data>
+  <data name="SettingsSync_DeleteCloudData_Confirm" xml:space="preserve">
+    <value>Delete the synced data from the cloud? Sync turns off here. Other environments stop syncing and keep their settings.</value>
+  </data>
+  <data name="SettingsSync_Categories" xml:space="preserve">
+    <value>What to sync</value>
+  </data>
+  <data name="SettingsSync_Environments" xml:space="preserve">
+    <value>Environments</value>
+  </data>
+  <data name="SettingsSync_ThisEnvironment" xml:space="preserve">
+    <value>This environment</value>
+  </data>
+  <data name="SettingsSync_EnvironmentName" xml:space="preserve">
+    <value>Environment name</value>
+  </data>
+  <data name="SettingsSync_EnvironmentNameInvalid" xml:space="preserve">
+    <value>Enter a name of 1 to 80 characters.</value>
+  </data>
+  <data name="SettingsSync_RemoveEnvironment_Confirm" xml:space="preserve">
+    <value>Remove this environment? Its own values are deleted, and that PC stops syncing and asks to turn sync on again.</value>
+  </data>
+  <data name="SettingsSync_LastSynced" xml:space="preserve">
+    <value>Last synced: {0}</value>
+  </data>
+  <data name="SettingsSync_NeverSynced" xml:space="preserve">
+    <value>Not synced yet</value>
+  </data>
+  <data name="SettingsSync_Status_Syncing" xml:space="preserve">
+    <value>Syncing…</value>
+  </data>
+  <data name="SettingsSync_Status_SignedOut" xml:space="preserve">
+    <value>Sync is paused while you are signed out. Sign in to resume; changes made here are uploaded then.</value>
+  </data>
+  <data name="SettingsSync_Status_Offline" xml:space="preserve">
+    <value>Couldn't reach the server. Sync tries again with the next change.</value>
+  </data>
+  <data name="SettingsSync_Status_TooLarge" xml:space="preserve">
+    <value>{0} is too large to sync, so it is turned off.</value>
+  </data>
+  <data name="SettingsSync_Status_DocumentLimit" xml:space="preserve">
+    <value>{0} could not be added to the cloud, so it is turned off.</value>
+  </data>
+  <data name="SettingsSync_Status_UnsupportedSchema" xml:space="preserve">
+    <value>The synced data was written by a newer Beutl. Update Beutl to sync.</value>
+  </data>
+  <data name="SettingsSync_Status_Failed" xml:space="preserve">
+    <value>Sync failed. It tries again with the next change.</value>
+  </data>
+  <data name="SettingsSync_Status_CloudDataDeleted" xml:space="preserve">
+    <value>Sync stopped because the synced data in the cloud was deleted. Turn sync on again to resume.</value>
+  </data>
+  <data name="SettingsSync_Status_EnvironmentRemoved" xml:space="preserve">
+    <value>Sync stopped because another environment removed this one. Turn sync on again to resume.</value>
+  </data>
+  <data name="SettingsSync_Action_Offline" xml:space="preserve">
+    <value>Couldn't reach the server. Check your connection and try again.</value>
+  </data>
+  <data name="SettingsSync_Action_Failed" xml:space="preserve">
+    <value>Couldn't finish. Try again later.</value>
+  </data>
+  <data name="SettingsSync_LanguageChanged" xml:space="preserve">
+    <value>Sync changed the language. It applies after you restart Beutl.</value>
+  </data>
   <data name="AiAgents_CodexHomeMustBeAbsolute" xml:space="preserve">
     <value>Set CODEX_HOME to an absolute path before installing Codex MCP.</value>
   </data>

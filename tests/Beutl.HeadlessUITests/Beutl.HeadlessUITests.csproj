@@ -48,6 +48,8 @@
   <ItemGroup>
     <!-- The shared GPU gate: tests say whether they need any Vulkan device or a hardware GPU. -->
     <Compile Include="..\TestGpu.cs" Link="TestGpu.cs" />
+    <!-- The in-memory settings sync server of the unit tests, for the Account page tests over the real service. -->
+    <Compile Include="..\Beutl.UnitTests\Api\SettingsSync\FakeSettingsSyncServer.cs" Link="SettingsSync\FakeSettingsSyncServer.cs" />
   </ItemGroup>
 
   <ItemGroup>
