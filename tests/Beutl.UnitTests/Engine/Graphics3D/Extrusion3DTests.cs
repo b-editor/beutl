@@ -308,6 +308,25 @@ public class Extrusion3DTests
         }
     }
 
+    // A drawable aligned to an edge of the canvas moves when the scene's size does, so the solid is built again.
+    [Test]
+    public void ChangingTheSceneSize_LaysTheDrawablesOutAgain()
+    {
+        RectShape rect = CreateRect(0, 0);
+        rect.AlignmentX.Value = AlignmentX.Left;
+        var extrusion = new Extrusion3D();
+        extrusion.Children.Add(rect);
+        using Extrusion3D.Resource resource = LayOut(extrusion, s_canvas);
+        int built = resource.GetPartMesh(0)!.Version;
+        // The rect covers x 0 to 400, so its center is 200 from the left edge of a canvas 1920 wide.
+        AssertVector(resource.ContentOffset, new Vector3(200 - 960, 0, 20), "the offset on the first canvas");
+
+        resource.UpdateLayout(new Size(640, 360), density: 1);
+
+        Assert.That(resource.GetPartMesh(0)!.Version, Is.Not.EqualTo(built));
+        AssertVector(resource.ContentOffset, new Vector3(200 - 320, 0, 20), "the offset on the smaller canvas");
+    }
+
     // Frames that change nothing the outline comes from reuse the mesh; editing the text rebuilds it.
     [Test]
     public void FramesThroughTheFlow_RebuildOnlyWhenTheTextChanges()
