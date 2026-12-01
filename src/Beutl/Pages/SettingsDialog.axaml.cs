@@ -17,12 +17,6 @@ namespace Beutl.Pages;
 
 public sealed partial class SettingsDialog : FAAppWindow
 {
-    // Avalonia 12 draws three 46 DIP caption buttons over the window's top right corner; with spacing, as MainView.
-    internal const double CaptionButtonsWidth = 140;
-
-    // What the settings pages keep free at their right end themselves: their margin of 18 and their rows' of 10.
-    private const double PageEndPadding = 28;
-
     private readonly PageResolver _pageResolver;
     private readonly ILogger _logger = Log.CreateLogger<SettingsDialog>();
     private object? _pendingNavigation;
@@ -39,8 +33,10 @@ public sealed partial class SettingsDialog : FAAppWindow
         {
             TitleBar.ExtendsContentIntoTitleBar = true;
             TitleBar.Height = 40;
-            // The caption buttons cover the right end of the pages' title row, where the scope selector is.
-            SettingsSyncScopeSelector.SetEndInset(this, CaptionButtonsWidth - PageEndPadding);
+            // The caption buttons are drawn over the content's top right corner and reach into the right end of the
+            // pages' title row. The scope selector sits at the row's bottom there, clear of them, and still ends where
+            // the rows end.
+            SettingsSyncScopeSelector.SetSitsBelowCaptionButtons(this, true);
         }
         else if (OperatingSystem.IsMacOS())
         {

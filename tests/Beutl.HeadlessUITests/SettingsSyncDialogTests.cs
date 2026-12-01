@@ -5,7 +5,9 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Avalonia.Controls.Chrome;
 using Avalonia.Headless.NUnit;
+using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using Avalonia.Styling;
 using Avalonia.Threading;
@@ -25,6 +27,7 @@ using Beutl.ViewModels.SettingsPages;
 using FluentAvalonia.UI.Controls;
 using FluentAvalonia.UI.Media.Animation;
 using Microsoft.Extensions.Time.Testing;
+using OverlayLayer = Avalonia.Controls.Primitives.OverlayLayer;
 
 namespace Beutl.HeadlessUITests;
 
@@ -423,16 +426,16 @@ public sealed class SettingsSyncDialogTests
             (Type Page, object Context)[] pages = PagesWithSyncedSettings(viewModel);
             Assert.That(pages.Select(page => page.Page), Is.EquivalentTo(s_rows.Select(rows => rows.Page)));
 
-            // With the room Windows needs for its caption buttons, and without it as on macOS and Linux.
-            foreach (double inset in new[] { WindowsEndInset, 0d })
+            // As on Windows, with its caption buttons over the top right corner, and as on macOS and Linux.
+            foreach (bool windows in new[] { true, false })
             {
-                SettingsSyncScopeSelector.SetEndInset(dialog, inset);
+                ShowAsOnWindows(dialog, windows);
                 var tops = new List<double>();
                 foreach ((Type pageType, object context) in pages)
                 {
                     Control page = Navigate(frame, pageType, context);
                     tops.Add(AssertOnTitleRow(dialog, page));
-                    string suffix = inset > 0 ? "-windows" : "";
+                    string suffix = windows ? "-windows" : "";
                     if (pageType == typeof(PreviewSettingsPage))
                         await CaptureAsync(dialog, "scope-selector-title-row" + suffix);
                     else if (pageType == typeof(InformationPage))
@@ -474,16 +477,16 @@ public sealed class SettingsSyncDialogTests
             await WaitForEntranceAsync(frame);
             (Type Page, object Context)[] pages = PagesWithSyncedSettings(viewModel);
 
-            foreach (double inset in new[] { WindowsEndInset, 0d })
+            foreach (bool windows in new[] { true, false })
             {
-                SettingsSyncScopeSelector.SetEndInset(dialog, inset);
+                ShowAsOnWindows(dialog, windows);
                 foreach ((Type pageType, object context) in pages)
                 {
                     Control page = Navigate(frame, pageType, context);
                     AssertOnTitleRow(dialog, page);
                     ComboBox scopeBox = ScopeBox(page);
                     Assert.That(scopeBox.Bounds.Width, Is.GreaterThan(40), $"{pageType.Name}: the choice stays when the words go.");
-                    string suffix = inset > 0 ? "-windows" : "";
+                    string suffix = windows ? "-windows" : "";
                     if (pageType == typeof(VersionControlSettingsPage))
                         await CaptureAsync(dialog, "scope-selector-narrow" + suffix);
                     else if (pageType == typeof(InformationPage))
@@ -491,9 +494,12 @@ public sealed class SettingsSyncDialogTests
                 }
             }
 
-            // Where the caption buttons take their room, the words give way and the choice stays, trimmed.
-            SettingsSyncScopeSelector.SetEndInset(dialog, WindowsEndInset);
+            // Narrower still, the title leaves too little room for the sentence: its words give way and the choice stays.
+            dialog.Width = 400;
+            ShowAsOnWindows(dialog, true);
             Control narrow = Navigate(frame, typeof(VersionControlSettingsPage), viewModel.VersionControl);
+            AssertOnTitleRow(dialog, narrow);
+            await CaptureAsync(dialog, "scope-selector-narrowest-windows");
             TextBlock title = Title(narrow)!;
             Rect titleBounds = BoundsIn(title, dialog);
             TextBlock words = Selector(narrow).GetVisualDescendants().OfType<TextBlock>()
@@ -661,8 +667,44 @@ public sealed class SettingsSyncDialogTests
         }
     }
 
-    // The room the dialog keeps free for the caption buttons on Windows, of which the pages keep 28 themselves.
-    private const double WindowsEndInset = SettingsDialog.CaptionButtonsWidth - 28;
+    private const string CaptionButtonsName = "CaptionButtons";
+
+    // Windows draws its caption buttons over the top right corner of the dialog's content, and there the dialog has the
+    // selector sit below them. A headless window has no such buttons, so this draws FluentAvalonia's where its window
+    // decorations have them: three of its buttons, as high as the title bar its decorations default to, which the dialog
+    // leaves as it is.
+    private static void ShowAsOnWindows(SettingsDialog dialog, bool windows)
+    {
+        SettingsSyncScopeSelector.SetSitsBelowCaptionButtons(dialog, windows);
+        ShowCaptionButtons(dialog, windows);
+    }
+
+    private static void ShowCaptionButtons(SettingsDialog dialog, bool show)
+    {
+        OverlayLayer layer = OverlayLayer.GetOverlayLayer(dialog)!;
+        if (CaptionButtons(dialog) is { } shown)
+            layer.Children.Remove(shown);
+
+        if (show)
+        {
+            var decorations = (ControlTheme)dialog.FindResource(typeof(WindowDrawnDecorations))!;
+            double height = (double)decorations.Setters.OfType<Setter>()
+                .First(setter => setter.Property == WindowDrawnDecorations.DefaultTitleBarHeightProperty).Value!;
+            var theme = (ControlTheme)dialog.FindResource("FluentDrawnCaptionButton")!;
+            var buttons = new StackPanel { Name = CaptionButtonsName, Height = height, Orientation = Orientation.Horizontal };
+            buttons.Children.Add(new Button { Theme = theme, Content = "\uE738" });
+            buttons.Children.Add(new Button { Theme = theme, Content = "\uE739" });
+            buttons.Children.Add(new Button { Theme = theme, Content = "\uE711", FontSize = 16 });
+            Canvas.SetTop(buttons, 0);
+            Canvas.SetRight(buttons, 0);
+            layer.Children.Add(buttons);
+        }
+
+        HeadlessTestHelpers.Render(3);
+    }
+
+    private static Control? CaptionButtons(SettingsDialog dialog)
+        => OverlayLayer.GetOverlayLayer(dialog)!.Children.FirstOrDefault(child => child.Name == CaptionButtonsName);
 
     private static (Type Page, object Context)[] PagesWithSyncedSettings(SettingsDialogViewModel viewModel) =>
     [
@@ -696,36 +738,51 @@ public sealed class SettingsSyncDialogTests
     private static Rect BoundsIn(Visual visual, Visual relativeTo)
         => new(visual.TranslatePoint(default, relativeTo)!.Value, visual.Bounds.Size);
 
-    // The selector is shown at the right end of the title's row: on the title's line, right of the title without covering
-    // it, ending where the page's rows end or, on Windows, where the caption buttons begin. Returns its top in the dialog.
+    private static Button CopyVersionButton(Control page)
+        => page.GetVisualDescendants().OfType<Button>().Single(button => button.GetVisualDescendants().OfType<TextBlock>()
+            .Any(text => text.Text == SettingsStrings.CopyVersionInfo));
+
+    private static SettingsSyncScopeSentencePanel Sentence(Control page)
+        => Selector(page).GetVisualDescendants().OfType<SettingsSyncScopeSentencePanel>().Single();
+
+    // The selector is shown at the right end of the title's row: in the row, right of the title without covering it, and
+    // ending where the page's rows end. It is on the title's line or, below caption buttons, at the row's bottom, clear of
+    // them. Returns its top in the dialog.
     private static double AssertOnTitleRow(SettingsDialog dialog, Control page)
     {
         string name = page.GetType().Name;
         SettingsSyncScopeSelector selector = Selector(page);
-        Rect sentence = BoundsIn(selector.GetVisualDescendants().OfType<SettingsSyncScopeSentencePanel>().Single(), dialog);
+        Rect sentence = BoundsIn(Sentence(page), dialog);
         Border rows = page.GetVisualDescendants().OfType<Border>().First(border => border.Classes.Contains("options-group"));
-        double rowsEnd = BoundsIn(rows, dialog).Right;
-        double inset = SettingsSyncScopeSelector.GetEndInset(dialog);
+        Rect row = BoundsIn((Control)selector.Parent!, dialog);
         Assert.Multiple(() =>
         {
             Assert.That(selector.IsEffectivelyVisible, Is.True, name);
             Assert.That(sentence.Width, Is.GreaterThan(0), name);
-            Assert.That(sentence.Right, Is.EqualTo(rowsEnd - inset).Within(0.5), $"{name}: the right end.");
-            if (OperatingSystem.IsWindows() && inset > 0)
+            Assert.That(sentence.Right, Is.EqualTo(BoundsIn(rows, dialog).Right).Within(0.5), $"{name}: ends where the rows end.");
+            Assert.That(sentence.Top, Is.GreaterThanOrEqualTo(row.Top - 0.5), $"{name}: in the title's row.");
+            Assert.That(sentence.Bottom, Is.LessThanOrEqualTo(row.Bottom + 0.5), $"{name}: in the title's row.");
+            if (CaptionButtons(dialog) is { } captionButtons)
             {
                 Assert.That(
-                    sentence.Right, Is.LessThanOrEqualTo(dialog.ClientSize.Width - SettingsDialog.CaptionButtonsWidth + 0.5),
-                    $"{name}: clear of the caption buttons.");
+                    sentence.Intersects(BoundsIn(captionButtons, dialog)), Is.False, $"{name}: clear of the caption buttons.");
             }
 
             if (Title(page) is { } title)
             {
                 Rect titleBounds = BoundsIn(title, dialog);
                 Assert.That(sentence.Left, Is.GreaterThanOrEqualTo(titleBounds.Right - 0.5), $"{name}: right of the title.");
-                Assert.That(sentence.Center.Y, Is.EqualTo(titleBounds.Center.Y).Within(1.5), $"{name}: on the title's line.");
+                if (!SettingsSyncScopeSelector.GetSitsBelowCaptionButtons(dialog))
+                    Assert.That(sentence.Center.Y, Is.EqualTo(titleBounds.Center.Y).Within(1.5), $"{name}: on the title's line.");
+
                 Assert.That(
                     title.Bounds.Width, Is.GreaterThanOrEqualTo(title.DesiredSize.Width - title.Margin.Left - title.Margin.Right - 0.5),
                     $"{name}: the title keeps its width.");
+            }
+            else
+            {
+                // The About page: its button to copy the version is below the selector's row.
+                Assert.That(BoundsIn(CopyVersionButton(page), dialog).Top, Is.GreaterThanOrEqualTo(row.Bottom - 0.5), $"{name}: above the copy button.");
             }
         });
         return sentence.Top;
@@ -766,15 +823,22 @@ public sealed class SettingsSyncDialogTests
             return TopLevel.GetTopLevel(list) is not null && list.GetVisualDescendants().OfType<TextBlock>().Any();
         });
 
-    // Popups fade in on real time, so a capture waits for them rather than ticking frames.
+    // Popups fade in on real time, so a capture waits for them rather than ticking frames. Where the dialog lays its pages
+    // out as on Windows, which it does when the tests run there, the picture has the caption buttons that go with it.
     private static async Task CaptureAsync(SettingsDialog dialog, string name)
     {
         if (!HeadlessCapture.IsRequested)
             return;
 
+        bool addsCaptionButtons = SettingsSyncScopeSelector.GetSitsBelowCaptionButtons(dialog) && CaptionButtons(dialog) is null;
+        if (addsCaptionButtons)
+            ShowCaptionButtons(dialog, true);
+
         await Task.Delay(500);
         HeadlessTestHelpers.Render(5);
         HeadlessCapture.SaveIfRequested(dialog, "settings-sync", name);
+        if (addsCaptionButtons)
+            ShowCaptionButtons(dialog, false);
     }
 
     // This environment with a second one on macOS. The second has its own value of the scroll direction, of the

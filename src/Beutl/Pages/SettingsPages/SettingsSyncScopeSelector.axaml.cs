@@ -1,5 +1,6 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Layout;
 using Beutl.ViewModels.SettingsPages;
 
 namespace Beutl.Pages.SettingsPages;
@@ -8,18 +9,21 @@ namespace Beutl.Pages.SettingsPages;
 // the page goes. Every page with rows of synced settings has one, and they all show the dialog's one choice.
 internal sealed partial class SettingsSyncScopeSelector : UserControl
 {
-    // How far the selector keeps from the right end of its place. The dialog sets it where its window's caption buttons
-    // cover that end of the title row, and the selectors inherit it.
-    public static readonly AttachedProperty<double> EndInsetProperty =
-        AvaloniaProperty.RegisterAttached<SettingsSyncScopeSelector, Visual, double>("EndInset", inherits: true);
+    // Whether the selector sits at the bottom of its row and not in its middle. The dialog sets it where its window draws
+    // the caption buttons over the top right corner of its content, into the right end of the title row: at the row's
+    // bottom the selector is clear of them and still ends where the rows end. The selectors inherit it.
+    public static readonly AttachedProperty<bool> SitsBelowCaptionButtonsProperty =
+        AvaloniaProperty.RegisterAttached<SettingsSyncScopeSelector, Visual, bool>("SitsBelowCaptionButtons", inherits: true);
 
     static SettingsSyncScopeSelector()
     {
         // The dialog's view model, not the page's, which is what a page's content inherits.
         SettingsSyncRow.SourceProperty.Changed.AddClassHandler<SettingsSyncScopeSelector>(
             (selector, _) => selector.DataContext = SettingsSyncRow.GetSource(selector));
-        EndInsetProperty.Changed.AddClassHandler<SettingsSyncScopeSelector>(
-            (selector, _) => selector.Padding = new Thickness(0, 0, GetEndInset(selector), 0));
+        SitsBelowCaptionButtonsProperty.Changed.AddClassHandler<SettingsSyncScopeSelector>(
+            (selector, _) => selector.VerticalAlignment = GetSitsBelowCaptionButtons(selector)
+                ? VerticalAlignment.Bottom
+                : VerticalAlignment.Center);
     }
 
     public SettingsSyncScopeSelector()
@@ -28,9 +32,10 @@ internal sealed partial class SettingsSyncScopeSelector : UserControl
         InitializeComponent();
     }
 
-    public static double GetEndInset(Visual element) => element.GetValue(EndInsetProperty);
+    public static bool GetSitsBelowCaptionButtons(Visual element) => element.GetValue(SitsBelowCaptionButtonsProperty);
 
-    public static void SetEndInset(Visual element, double value) => element.SetValue(EndInsetProperty, value);
+    public static void SetSitsBelowCaptionButtons(Visual element, bool value)
+        => element.SetValue(SitsBelowCaptionButtonsProperty, value);
 }
 
 // Lays "Apply changes to [choice]" out on one line: the words before, the choice, the words after. In a narrow place the

@@ -31,16 +31,21 @@
                     </Image.Clip>
                 </Image>
 
-                <Button Grid.Column="2"
-                        VerticalAlignment="Bottom"
-                        Click="CopyVersion_Click"
-                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                        Theme="{StaticResource TransparentButton}">
-                    <StackPanel Orientation="Horizontal" Spacing="4">
-                        <icons:FluentIcon Icon="Copy" />
-                        <TextBlock Text="{x:Static lang:SettingsStrings.CopyVersionInfo}" Theme="{StaticResource CaptionTextBlockStyle}" />
-                    </StackPanel>
-                </Button>
+                <!--  The button stays at the bottom, and below the selector's row while that shows.  -->
+                <DockPanel Grid.Column="2">
+                    <Border Height="{Binding #ScopeRow.Bounds.Height}"
+                            DockPanel.Dock="Top"
+                            IsVisible="{Binding #ScopeSelector.IsVisible}" />
+                    <Button VerticalAlignment="Bottom"
+                            Click="CopyVersion_Click"
+                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                            Theme="{StaticResource TransparentButton}">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                            <icons:FluentIcon Icon="Copy" />
+                            <TextBlock Text="{x:Static lang:SettingsStrings.CopyVersionInfo}" Theme="{StaticResource CaptionTextBlockStyle}" />
+                        </StackPanel>
+                    </Button>
+                </DockPanel>
 
                 <StackPanel Grid.Column="1"
                             Margin="12,0"
@@ -55,11 +60,22 @@
                                Theme="{StaticResource CaptionTextBlockStyle}" />
                 </StackPanel>
 
-                <!--  This page has no title, so where its edits go is on the line the other pages have theirs on: right of the name, which the left margin keeps clear, and above the button.  -->
-                <local:SettingsSyncScopeSelector Grid.Column="1"
-                                                 Grid.ColumnSpan="2"
-                                                 Margin="108,10,0,0"
-                                                 VerticalAlignment="Top" />
+                <!--  This page has no title, so where its edits go has a row as high as the other pages' title row: right of the name, which the left margin keeps clear, and above the button.  -->
+                <Panel x:Name="ScopeRow"
+                       Grid.Column="1"
+                       Grid.ColumnSpan="2"
+                       Margin="108,0,0,0"
+                       VerticalAlignment="Top"
+                       IsVisible="{Binding #ScopeSelector.IsVisible}">
+                    <!--  Not shown: a line of a page title, which gives the row a title row's height.  -->
+                    <TextBlock Margin="0,8"
+                               AutomationProperties.AccessibilityView="Raw"
+                               IsHitTestVisible="False"
+                               Opacity="0"
+                               Text=" "
+                               Theme="{StaticResource SimpleLargeBreadcrumbBarTextBlock}" />
+                    <local:SettingsSyncScopeSelector x:Name="ScopeSelector" />
+                </Panel>
             </Grid>
 
             <Border Classes="options-group">
