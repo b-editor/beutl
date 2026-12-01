@@ -186,8 +186,12 @@ public sealed record AgentTurnFailed(Guid ThreadId, Guid? TurnId, DateTimeOffset
 public sealed record AgentTurnCancelled(Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp)
     : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
 
+// The edits a turn left in one scene's history: a turn can edit any scene, of any open project.
+public sealed record AgentTurnSceneEdits(string Scene, int TransactionCount);
+
 public sealed record AgentTurnHistoryRecorded(
-    Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, int TransactionCount, IReadOnlyList<string>? Changes = null)
+    Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, int TransactionCount, IReadOnlyList<string>? Changes = null,
+    IReadOnlyList<AgentTurnSceneEdits>? Scenes = null)
     : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
 
 public sealed record AgentSessionStateChanged(
