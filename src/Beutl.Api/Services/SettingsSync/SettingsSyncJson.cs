@@ -2,7 +2,6 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Refit;
 
 namespace Beutl.Api.Services.SettingsSync;
 
@@ -18,8 +17,8 @@ internal static class SettingsSyncJson
     // A version is cut to what the server takes.
     public const int MaxClientVersionLength = 64;
 
-    // Refit's options for the settings sync client, with non-ASCII text written as it is rather than as \uXXXX, which
-    // would count six bytes per character against the size limit.
+    // The options of every other client (BeutlApiApplication.CreateJsonOptions), with non-ASCII text written as it is
+    // rather than as \uXXXX, which would count six bytes per character against the size limit.
     public static JsonSerializerOptions WireOptions { get; } = CreateWireOptions();
 
     // As the server measures content: compact UTF-8 JSON.
@@ -27,7 +26,7 @@ internal static class SettingsSyncJson
 
     private static JsonSerializerOptions CreateWireOptions()
     {
-        JsonSerializerOptions options = SystemTextJsonContentSerializer.GetDefaultJsonSerializerOptions();
+        JsonSerializerOptions options = BeutlApiApplication.CreateJsonOptions();
         options.Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping;
         options.WriteIndented = false;
         return options;

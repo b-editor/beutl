@@ -93,13 +93,17 @@ public partial class BeutlApiApplication : IAsyncDisposable
     // as NativeOAuthClient does, read its body before any client has registered Refit's reflection support.
     internal static RefitSettings RefitSettings { get; } = CreateRefitSettings();
 
-    private static RefitSettings CreateRefitSettings()
+    private static RefitSettings CreateRefitSettings() => new(new SystemTextJsonContentSerializer(CreateJsonOptions()));
+
+    // The JSON options of RefitSettings, made anew on each call: the settings sync client starts from them and adds its
+    // own, so that it reads and writes JSON as every other client does.
+    internal static JsonSerializerOptions CreateJsonOptions()
     {
         JsonSerializerOptions options = SystemTextJsonContentSerializer.GetDefaultJsonSerializerOptions();
         options.NumberHandling = JsonNumberHandling.AllowReadingFromString;
         options.TypeInfoResolver = new DefaultJsonTypeInfoResolver();
         options.AddReflectionConverters();
-        return new RefitSettings(new SystemTextJsonContentSerializer(options));
+        return options;
     }
 
     internal BeutlApiApplication(
