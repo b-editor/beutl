@@ -229,16 +229,9 @@ internal sealed class ProjectTemplateLibrary(string directoryPath)
             : string.Empty;
         string path = $"{directory}{EditorConstants.BeutlFolder}/{EditorConstants.ViewStateFolder}/"
                       + $"{Path.GetFileNameWithoutExtension(sceneEntry.Name)}.config";
-        if (zip.GetEntry(path) is not { } entry || ReadJson(entry) is not { } state)
-            return null;
-
-        var layout = new JsonObject();
-        foreach (string key in EditorConstants.DockLayoutViewStateKeys)
-        {
-            if (state[key] is { } value)
-                layout[key] = value.DeepClone();
-        }
-
-        return layout.Count > 0 ? layout : null;
+        // A package made elsewhere may still hold its tools' state, such as a folder on another machine.
+        return zip.GetEntry(path) is { } entry && ReadJson(entry) is { } state
+            ? ProjectPackageService.TemplateLayoutOf(state)
+            : null;
     }
 }

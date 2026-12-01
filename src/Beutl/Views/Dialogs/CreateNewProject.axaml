@@ -417,11 +417,13 @@
                        Margin="0,0,0,8"
                        Text="{x:Static lang:Strings.DockLayout}"
                        Theme="{StaticResource BodyStrongTextBlockStyle}" />
+            <!-- Saved layouts can take more rows than the dialog has room for, so these scroll in what is left. -->
             <ListBox x:Name="Layouts"
                      Grid.Row="10"
                      Grid.ColumnSpan="2"
                      VerticalAlignment="Top"
                      Classes="cards"
+                     ScrollViewer.VerticalScrollBarVisibility="Auto"
                      ItemsSource="{CompiledBinding LayoutOptions}"
                      SelectedItem="{CompiledBinding SelectedLayout.Value, Mode=TwoWay}">
                 <ListBox.Styles>

@@ -248,7 +248,11 @@ public sealed class CreateNewProjectViewModel : NewDocumentViewModel, IDisposabl
         TemplateDeletedMessage.Value = null;
         UpdateVisibleTemplates();
         if (_templateLibrary?.Delete(pending.Template) == false)
+        {
             Notifications.ShowError(Strings.Delete, MessageStrings.OperationFailed);
+            // The file is still there, so is the template.
+            AddUserTemplate(pending.Template, select: false);
+        }
     }
 
     public void Dispose()
@@ -380,13 +384,19 @@ public sealed class CreateNewProjectViewModel : NewDocumentViewModel, IDisposabl
 
     private async Task LoadUserTemplatesAsync(ProjectTemplateLibrary library, string? remembered)
     {
+        // The remembered template is selected only while the dialog shows what it opened with: a template, format or
+        // layout the user chose while the templates were read stays.
+        ProjectTemplateItem? selectedAtStart = SelectedTemplate.Value;
+        var formatAtStart = (Size.Value, FrameRate.Value, SampleRate.Value, ChannelLayout.Value);
         try
         {
             IReadOnlyList<ProjectTemplateItem> templates = await library.LoadAsync(CancellationToken.None);
             _userTemplates.AddRange(templates);
             UpdateVisibleTemplates();
             if (templates.FirstOrDefault(t => t.Id == remembered) is { } last
-                && SelectedTemplate.Value?.Id != remembered)
+                && ReferenceEquals(SelectedTemplate.Value, selectedAtStart)
+                && formatAtStart == (Size.Value, FrameRate.Value, SampleRate.Value, ChannelLayout.Value)
+                && !_layoutChosen)
             {
                 SelectedUserTemplate.Value = last;
             }

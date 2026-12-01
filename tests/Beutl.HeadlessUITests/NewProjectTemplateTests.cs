@@ -254,6 +254,33 @@ public class NewProjectTemplateTests
     }
 
     [AvaloniaTest]
+    public async Task A_template_picked_while_the_templates_load_stays_picked()
+    {
+        string library = NewLibraryFolder();
+        WriteTemplatePackage(Path.Combine(library, "Explainer.beutl"));
+        string? previous = TestShell.Configuration.ViewConfig.LastProjectTemplate.Value;
+        try
+        {
+            TestShell.Configuration.ViewConfig.LastProjectTemplate.Value = "user:Explainer.beutl";
+            CreateNewProjectViewModel vm = CreateViewModel(templateLibrary: new ProjectTemplateLibrary(library));
+            // Before the loading's continuation can run on this thread.
+            vm.SelectTemplate(BuiltIn(vm, "square"));
+
+            await vm.TemplatesLoading;
+            HeadlessTestHelpers.Settle();
+            Assert.Multiple(() =>
+            {
+                Assert.That(vm.SelectedTemplate.Value?.Id, Is.EqualTo("builtin:square"));
+                Assert.That(vm.VisibleUserTemplates.Select(t => t.Name), Is.EqualTo(new[] { "Explainer" }));
+            });
+        }
+        finally
+        {
+            TestShell.Configuration.ViewConfig.LastProjectTemplate.Value = previous;
+        }
+    }
+
+    [AvaloniaTest]
     public async Task A_project_made_in_the_agent_layout_opens_in_it_with_the_project_list()
     {
         await TestReset.ResetShellAsync();
@@ -307,6 +334,40 @@ public class NewProjectTemplateTests
             {
                 Assert.That(project.Uri!.LocalPath, Is.EqualTo(Path.Combine(location, "from-template", "from-template.bep")));
                 Assert.That(project.Items.OfType<Scene>().Single().FrameSize.Value, Is.EqualTo(new Beutl.Media.PixelSize(800, 600)));
+            });
+        }
+        finally
+        {
+            await TestReset.ResetShellAsync();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task A_project_from_a_template_is_prepared_inside_its_creation()
+    {
+        await TestReset.ResetShellAsync();
+        try
+        {
+            string package = Path.Combine(NewLibraryFolder(), "Sample.beutl");
+            await ExportTemplateAsync(package);
+            ProjectTransitionContext? during = null;
+
+            // Version control records the first version only inside the creation that wrote the project.
+            Project? project = await TestShell.Project.CreateProjectFromTemplate(
+                package,
+                "prepared",
+                NewLocation(),
+                (_, _) =>
+                {
+                    during = TestShell.Project.CurrentTransition;
+                    return Task.CompletedTask;
+                });
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(project, Is.Not.Null);
+                Assert.That(during?.Owner, Is.InstanceOf<ProjectService.ProjectCreation>());
+                Assert.That(TestShell.Project.CurrentProject.Value, Is.SameAs(project));
             });
         }
         finally
@@ -470,6 +531,40 @@ public class NewProjectTemplateTests
     }
 
     [AvaloniaTest]
+    public async Task Many_saved_layouts_scroll_inside_the_dialog()
+    {
+        DockLayoutPresetItem[] saved =
+        [
+            .. Enumerable.Range(1, 9).Select(i => new DockLayoutPresetItem($"Saved {i}", (JsonObject)JsonNode.Parse(ArrangedLayout())!)),
+        ];
+        var window = new Window { Width = 1000, Height = 760 };
+        window.Show();
+        var dialog = new CreateNewProject { DataContext = CreateViewModel(savedLayouts: saved) };
+        Task<FAContentDialogResult> shown = dialog.ShowAsync(window);
+        try
+        {
+            await SettleDialogAsync();
+            Border box = Part<Border>(dialog, "BackgroundElement");
+            ListBox layouts = Part<ListBox>(dialog, "Layouts");
+            ScrollViewer scroller = layouts.GetVisualDescendants().OfType<ScrollViewer>().First();
+            Assert.Multiple(() =>
+            {
+                Assert.That(scroller.Extent.Height, Is.GreaterThan(scroller.Viewport.Height), "The rows go past the room left.");
+                Assert.That(Bounds(layouts, box).Bottom, Is.LessThanOrEqualTo(box.Bounds.Height), "The list stays in the dialog.");
+            });
+
+            if (Environment.GetEnvironmentVariable("BEUTL_NEW_PROJECT_CAPTURE") is { Length: > 0 } directory)
+                await CaptureAsync(window, directory, "new-project-many-layouts");
+        }
+        finally
+        {
+            dialog.Hide();
+            await shown;
+            window.Close();
+        }
+    }
+
+    [AvaloniaTest]
     public async Task The_fields_show_their_units_and_bind_to_the_view_model()
     {
         var window = new Window { Width = 1200, Height = 800 };
@@ -600,7 +695,10 @@ public class NewProjectTemplateTests
         => vm.BuiltInTemplates.Single(t => t.Id == "builtin:" + key);
 
     private static CreateNewProjectViewModel CreateViewModel(
-        ProjectService? projectService = null, string? location = null, ProjectTemplateLibrary? templateLibrary = null)
+        ProjectService? projectService = null,
+        string? location = null,
+        ProjectTemplateLibrary? templateLibrary = null,
+        IEnumerable<DockLayoutPresetItem>? savedLayouts = null)
     {
         return new CreateNewProjectViewModel(
             projectService ?? new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications),
@@ -608,7 +706,7 @@ public class NewProjectTemplateTests
             TestShell.Configuration,
             location ?? NewLocation(),
             templateLibrary,
-            savedLayouts: []);
+            savedLayouts: savedLayouts ?? []);
     }
 
     private static string NewLocation()

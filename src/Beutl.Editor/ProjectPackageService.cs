@@ -337,6 +337,46 @@ public sealed class ProjectPackageService
         }
     }
 
+    // What a tool keeps in a dock layout to be restored as that tool. The rest of its object is the tool's own state,
+    // such as a browser's address or the folder a file browser shows, which belongs to this machine.
+    private static readonly string[] s_toolLayoutKeys = ["$type", "id", "extension"];
+
+    /// <summary>
+    /// The dock layout of a scene's view state, as a template or a package keeps it: the arrangement and the tools in
+    /// it, without each tool's own state. Null when the view state holds no layout.
+    /// </summary>
+    internal static JsonObject? TemplateLayoutOf(JsonObject viewState)
+    {
+        var layout = new JsonObject();
+        foreach (string key in EditorConstants.DockLayoutViewStateKeys)
+        {
+            if (viewState[key] is { } value)
+                layout[key] = value.DeepClone();
+        }
+
+        RemoveToolState(layout["DockLayout"]);
+        return layout.Count > 0 ? layout : null;
+    }
+
+    private static void RemoveToolState(JsonNode? node)
+    {
+        switch (node)
+        {
+            case JsonObject obj when obj["$type"] is JsonValue type && type.TryGetValue(out string? name) && name == "tool":
+                foreach (string key in obj.Select(property => property.Key).Except(s_toolLayoutKeys).ToArray())
+                    obj.Remove(key);
+                break;
+            case JsonObject obj:
+                foreach (JsonNode? child in obj.Select(property => property.Value).ToArray())
+                    RemoveToolState(child);
+                break;
+            case JsonArray array:
+                foreach (JsonNode? item in array)
+                    RemoveToolState(item);
+                break;
+        }
+    }
+
     private static void MoveSidecar(string projectFile, string renamed, string folder, string extension)
     {
         string source = EditorConstants.GetProjectSidecarPath(projectFile, folder, extension);
@@ -384,14 +424,7 @@ public sealed class ProjectPackageService
                     continue;
                 }
 
-                var layout = new JsonObject();
-                foreach (string key in EditorConstants.DockLayoutViewStateKeys)
-                {
-                    if (state[key] is { } value)
-                        layout[key] = value.DeepClone();
-                }
-
-                if (layout.Count == 0)
+                if (TemplateLayoutOf(state) is not { } layout)
                     continue;
 
                 string target = Path.Combine(tempProjectDir, Path.GetRelativePath(projectDir, viewState));

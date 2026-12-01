@@ -852,9 +852,15 @@ public class ProjectPackageServiceTests
         Directory.CreateDirectory(Path.Combine(beutl, EditorConstants.ThumbnailFolder));
         File.WriteAllBytes(Path.Combine(beutl, EditorConstants.ThumbnailFolder, "test_with_items.bep.png"), [0x89, 0x50, 0x4E, 0x47]);
         Directory.CreateDirectory(Path.Combine(beutl, EditorConstants.ViewStateFolder));
+        // A tool's own state, such as a folder or an address, is this machine's and stays out of the package.
         File.WriteAllText(
             Path.Combine(beutl, EditorConstants.ViewStateFolder, "test_scene.config"),
-            """{"_dockVersion": 2, "DockLayout": {"$type": "root"}, "current-time": "00:00:01", "scale": 2}""");
+            """
+            {"_dockVersion": 2, "current-time": "00:00:01", "scale": 2, "DockLayout": {"$type": "root", "children": [
+              {"$type": "tool_dock", "tools": [
+                {"$type": "tool", "id": "Browser", "extension": {"$type": "[Beutl]Beutl:Tool"}, "RootPath": "/Users/me/private", "Url": "https://intranet.example/"},
+                {"$type": "player"}]}]}}
+            """);
         // The project's own view state, and anything else under .beutl, stays on this machine.
         File.WriteAllText(Path.Combine(beutl, EditorConstants.ViewStateFolder, "test_with_items.bep.config"), "{}");
         File.WriteAllText(Path.Combine(beutl, "state.json"), "{}");
@@ -870,7 +876,13 @@ public class ProjectPackageServiceTests
             Is.EquivalentTo(new[] { ".beutl/thumbnails/test_with_items.bep.png", ".beutl/view-state/test_scene.config" }));
         using var reader = new StreamReader(archive.GetEntry(".beutl/view-state/test_scene.config")!.Open());
         var layout = (JsonObject)JsonNode.Parse(reader.ReadToEnd())!;
-        Assert.That(layout.Select(property => property.Key), Is.EquivalentTo(new[] { "_dockVersion", "DockLayout" }));
+        var tools = (JsonArray)layout["DockLayout"]!["children"]![0]!["tools"]!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(layout.Select(property => property.Key), Is.EquivalentTo(new[] { "_dockVersion", "DockLayout" }));
+            Assert.That(((JsonObject)tools[0]!).Select(property => property.Key), Is.EquivalentTo(new[] { "$type", "id", "extension" }));
+            Assert.That(tools[1]!.ToJsonString(), Is.EqualTo("""{"$type":"player"}"""));
+        });
     }
 
     [Test]
