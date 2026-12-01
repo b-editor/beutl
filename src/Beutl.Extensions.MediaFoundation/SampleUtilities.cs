@@ -20,7 +20,8 @@ public class SampleUtilities
     /// <param name="copyBufferSize">The number of bytes to write to <paramref name="buf"/>; a whole number of rows.</param>
     /// <param name="rowBytes">
     /// Bytes of one tightly packed row in <paramref name="buf"/>, which the caller passes (0 copies one block). The
-    /// decoder's pitch can be wider, so the rows are copied one by one through <see cref="IMF2DBuffer"/>.
+    /// decoder's pitch can be wider, so the rows are copied one by one through <see cref="IMF2DBuffer"/>; a sample
+    /// without one is copied as one block.
     /// </param>
     public static unsafe int SampleCopyToBuffer(IMFSample pSample, nint buf, int copyBufferSize, int rowBytes)
     {

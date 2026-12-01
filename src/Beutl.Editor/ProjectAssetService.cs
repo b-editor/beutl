@@ -80,7 +80,7 @@ internal sealed partial class ProjectAssetService(DecoderRegistry decoders)
         {
             var extensions = MediaFileMatcher.ImagePatterns.Concat(decoders.FileExtensions.RegisteredVideo)
                 .Concat(decoders.FileExtensions.RegisteredAudio)
-                .Select(pattern => Path.GetExtension(pattern))
+                .Select(DecoderFileExtensions.Normalize)
                 .Concat(s_modelExtensions).Concat([".cube", ".mtl"]).ToHashSet(StringComparer.OrdinalIgnoreCase);
             string fonts = Path.Combine(paths.Resources, "fonts");
             foreach (string path in ProjectAssetPaths.EnumerateFiles(paths.Resources, token))
