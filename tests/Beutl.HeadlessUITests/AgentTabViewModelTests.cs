@@ -495,6 +495,27 @@ public sealed class AgentTabViewModelTests
     }
 
     [AvaloniaTest]
+    public async Task RechecksRevertWhenAHistoryOfAnySceneTheTurnEditedChanges()
+    {
+        await using var workspace = new AgentTabTestWorkspace
+        {
+            TransactionCount = 2,
+            SceneEdits = [new("Opening", 1), new("End card", 1)]
+        };
+        using var viewModel = workspace.CreateWorkspace(workspace.Editor);
+        await viewModel.InitializeAsync();
+        viewModel.Prompt = "Match the end card to the opening";
+        await viewModel.SendAsync();
+        var history = viewModel.Timeline.OfType<AgentHistoryItem>().Single();
+        Assert.That(history.CanRevert, Is.True);
+
+        workspace.ChangeTurnHistory(revertibleTurn: null);
+        await HeadlessTestHelpers.WaitUntilAsync(() => !history.CanRevert);
+        workspace.ChangeTurnHistory(history.TurnId);
+        await HeadlessTestHelpers.WaitUntilAsync(() => history.CanRevert);
+    }
+
+    [AvaloniaTest]
     public async Task SendsAttachmentsWithTheCurrentContextToggleAndKeepsFollowEditsInSync()
     {
         await using var workspace = new AgentTabTestWorkspace();
@@ -758,6 +779,15 @@ internal sealed class AgentTabTestWorkspace : IAgentWorkspaceHost, IAsyncDisposa
     public void DeleteUnsentAttachment(string path) => _attachmentStore.DeleteUnsent(path);
 
     public bool CanRevertTurn(IEditorContext editor, Guid turnId) => _revertibleTurn == turnId;
+
+    public event EventHandler? TurnHistoryChanged;
+
+    // Stands in for an edit or undo in a scene a turn edited, after which only revertibleTurn can be reverted.
+    public void ChangeTurnHistory(Guid? revertibleTurn)
+    {
+        _revertibleTurn = revertibleTurn;
+        TurnHistoryChanged?.Invoke(this, EventArgs.Empty);
+    }
 
     public Task<AgentTurnRevert> RevertTurnAsync(IEditorContext editor, Guid turnId, CancellationToken cancellationToken)
     {

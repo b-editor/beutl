@@ -51,6 +51,8 @@ internal interface IAgentWorkspaceHost
     // is closed or busy, the ids name another scene, or nothing there has the id.
     AgentLiveObject? FindLiveObject(IEditorContext editor, Guid objectId, Guid? elementId, Guid? sceneId);
     bool CanRevertTurn(IEditorContext editor, Guid turnId);
+    // Raised when a history that holds a finished turn changes, in any scene, so a card can ask CanRevertTurn again.
+    event EventHandler? TurnHistoryChanged;
     Task<AgentTurnRevert> RevertTurnAsync(IEditorContext editor, Guid turnId, CancellationToken cancellationToken);
 }
 

@@ -580,6 +580,8 @@ internal sealed partial class AgentTabViewModel
         nameof(CanEditQueuedMessage),
         nameof(PromoteQueuedMessageLabel));
 
+    private void OnTurnHistoryChanged(object? sender, EventArgs args) => Post(UpdateRevertButtons);
+
     private void UpdateRevertButtons()
     {
         foreach (var item in _timeline.OfType<AgentHistoryItem>())

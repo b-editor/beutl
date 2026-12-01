@@ -285,5 +285,17 @@ public sealed class BeutlAgentWorkspaceHostTests
             Assert.That(endCard.Name.Value, Is.EqualTo("End card (user)"));
             Assert.That(workspace.CanRevertTurn(editor, second.TurnId), Is.False);
         });
+
+        int changes = 0;
+        workspace.TurnHistoryChanged += (_, _) => changes++;
+        endCardHistory.Undo();
+        Assert.Multiple(() =>
+        {
+            Assert.That(changes, Is.Positive);
+            Assert.That(workspace.CanRevertTurn(editor, second.TurnId), Is.True);
+        });
+        var rest = await workspace.RevertTurnAsync(editor, second.TurnId, CancellationToken.None);
+        Assert.That(rest.Result, Is.EqualTo(AgentTurnRevertResult.Reverted));
+        Assert.That(endCard.Name.Value, Is.EqualTo("End card"));
     }
 }

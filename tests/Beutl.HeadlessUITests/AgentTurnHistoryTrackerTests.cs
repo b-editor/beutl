@@ -1,4 +1,5 @@
-﻿using Avalonia.Headless.NUnit;
+﻿using System.Runtime.CompilerServices;
+using Avalonia.Headless.NUnit;
 using Beutl.AgentHost;
 using Beutl.Editor;
 using Beutl.Editor.Components.AgentTab;
@@ -132,6 +133,29 @@ public sealed class AgentTurnHistoryTrackerTests
     }
 
     [AvaloniaTest]
+    public void KeepsTheSceneOfAHistoryCollectedAfterItsEditorClosedAndReportsItsChanges()
+    {
+        using var opening = new HistoryManager(new OperationSequenceGenerator());
+        var tracker = new AgentTurnHistoryTracker();
+        int changes = 0;
+        tracker.HistoryChanged += (_, _) => changes++;
+        Guid turnId = FinishATurnThatAlsoEditedAClosedScene(tracker, opening, out var endCard);
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+
+        Assert.That(endCard.TryGetTarget(out _), Is.False);
+        Assert.That(tracker.HistoriesToRevert(turnId), Is.EqualTo(new (HistoryManager?, string)[] { (opening, "Opening"), (null, "End card") }));
+        changes = 0;
+        Assert.That(tracker.Revert(opening, turnId), Is.EqualTo(AgentTurnRevertResult.Reverted));
+        Assert.Multiple(() =>
+        {
+            Assert.That(changes, Is.Positive);
+            Assert.That(tracker.HistoriesToRevert(turnId), Is.EqualTo(new (HistoryManager?, string)[] { (null, "End card") }));
+        });
+    }
+
+    [AvaloniaTest]
     public async Task ATurnRecordsHistoryMutationsAndFollowsTheAgentsOwnUndo()
     {
         try
@@ -166,6 +190,27 @@ public sealed class AgentTurnHistoryTrackerTests
         {
             await TestReset.ResetShellAsync();
         }
+    }
+
+    // Its own frame keeps the end card's history off the test's stack, so the collector can take it once it is closed.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static Guid FinishATurnThatAlsoEditedAClosedScene(
+        AgentTurnHistoryTracker tracker, HistoryManager opening, out WeakReference<HistoryManager> closed)
+    {
+        var endCard = new HistoryManager(new OperationSequenceGenerator());
+        var turn = tracker.TryBegin(Guid.NewGuid(), Guid.NewGuid(), opening)!;
+        EditOnce(turn, opening, "Opening");
+        EditOnce(turn, endCard, "End card");
+        tracker.Finish(turn);
+        endCard.Dispose();
+        closed = new WeakReference<HistoryManager>(endCard);
+        return turn.Id;
+    }
+
+    private static void EditOnce(AgentTurnHistoryTracker.Turn turn, HistoryManager history, string scene)
+    {
+        int value = 0;
+        turn.TrackEdit(history, () => history.ExecuteInTransaction(() => Record(history, () => value, next => value = next, 1)), scene);
     }
 
     private static void Record(HistoryManager history, Func<int> get, Action<int> set, int value)

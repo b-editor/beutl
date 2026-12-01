@@ -49,6 +49,12 @@ internal sealed partial class BeutlAgentWorkspaceHost(
         remove => config.RuntimeSettingsChanged -= value;
     }
 
+    public event EventHandler? TurnHistoryChanged
+    {
+        add => endpoint.TurnHistory.HistoryChanged += value;
+        remove => endpoint.TurnHistory.HistoryChanged -= value;
+    }
+
     public IReadOnlyList<AgentProviderDescriptor> GetProviders()
     {
         try
@@ -195,7 +201,7 @@ internal sealed partial class BeutlAgentWorkspaceHost(
 
     public bool CanRevertTurn(IEditorContext editor, Guid turnId)
         => editor is EditViewModel { IsDisposingOrDisposed: false } edit && edit.IsEnabled.Value
-            && endpoint.TurnHistory.HistoriesToRevert(turnId).Any(target => CanRevert(target.History, turnId));
+            && endpoint.TurnHistory.HistoriesToRevert(turnId).Any(target => target.History is { } history && CanRevert(history, turnId));
 
     private bool CanRevert(HistoryManager history, Guid turnId)
         => endpoint.FindEditor(history) is { IsDisposingOrDisposed: false } owner && owner.IsEnabled.Value
@@ -211,7 +217,7 @@ internal sealed partial class BeutlAgentWorkspaceHost(
         foreach (var (history, scene) in endpoint.TurnHistory.HistoriesToRevert(turnId))
         {
             var result = AgentTurnRevertResult.Unavailable;
-            if (endpoint.FindEditor(history) is { IsDisposingOrDisposed: false } owner && owner.IsEnabled.Value)
+            if (history is not null && endpoint.FindEditor(history) is { IsDisposingOrDisposed: false } owner && owner.IsEnabled.Value)
             {
                 result = await owner.ExecuteGuardedHistoryMutationAsync(
                     () => CanRevert(history, turnId),
