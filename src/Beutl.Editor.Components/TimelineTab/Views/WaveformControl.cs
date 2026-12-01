@@ -68,13 +68,6 @@ public sealed partial class WaveformControl : Control
         set => SetValue(WaveformBrushProperty, value);
     }
 
-    public void SetChunk(WaveformChunk chunk)
-    {
-        _chunks.Set(chunk.Index, chunk, IsPreviewActive);
-
-        InvalidateChunks();
-    }
-
     internal void SetChunkBatch(IReadOnlyList<WaveformChunk> chunks)
     {
         foreach (var chunk in chunks)

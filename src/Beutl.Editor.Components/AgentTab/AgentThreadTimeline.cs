@@ -415,7 +415,7 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
         if (!tool.IsSuccessful || completed.ParentToolCallId is not null || tool.Parent is not null)
             return;
 
-        var match = AgentToolSurfaceRegistry.Default.TryAdapt(tool.ToolName, tool.ServerName, tool.Input, tool.Output, tool.Images);
+        var match = AgentToolSurfaces.TryAdapt(tool.ToolName, tool.ServerName, tool.Output);
         if (match is not { PromoteToTimeline: true })
             return;
 
@@ -426,7 +426,7 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
             return;
         }
 
-        var item = new AgentSurfaceItem(completed.TurnId, completed.ToolCallId, tool.ToolName, match.Surface, _projectDirectory);
+        var item = new AgentSurfaceItem(completed.TurnId, completed.ToolCallId, match.Surface, _projectDirectory);
         _surfaces[key] = item;
         _timeline.Add(item);
     }

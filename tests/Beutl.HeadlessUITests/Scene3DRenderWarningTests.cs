@@ -82,9 +82,9 @@ public class Scene3DRenderWarningTests
             Assert.That(warning.IsVisible, Is.True);
             Assert.That(warning.IsHitTestVisible, Is.False);
             Assert.That(AutomationProperties.GetLiveSetting(message), Is.EqualTo(AutomationLiveSetting.Polite));
-            Assert.That(cache.TryGet(0, out var bitmap, out string? cachedWarning), Is.True);
+            Assert.That(cache.TryGetWithDiagnostics(0, out var bitmap, out var cachedDiagnostics), Is.True);
             bitmap?.Dispose();
-            Assert.That(cachedWarning, Is.EqualTo(expected));
+            Assert.That(cachedDiagnostics.Warning, Is.EqualTo(expected));
 
             HeadlessTestHelpers.Render();
             HeadlessCapture.SaveIfRequested(warning, nameof(Scene3DRenderWarningTests), captureName);

@@ -12,12 +12,11 @@ namespace Beutl.Services;
 // Gives the color pickers a project's palettes and writes their edits at once to the project's palette file
 // (ProjectColorPaletteFile), which keeps them out of the project file: that file holds only what the project renders.
 // Each loaded project has its own, in its workspace; the color pickers are given the one of the active project.
-internal sealed class ProjectColorPaletteHost : IProjectColorPaletteHost, IDisposable
+internal sealed class ProjectColorPaletteHost : IProjectColorPaletteHost
 {
     private readonly ILogger _logger = Log.CreateLogger<ProjectColorPaletteHost>();
     private readonly Func<IProjectFileWriteLease?> _beginWrite;
     private readonly Action<string, ImmutableArray<ColorPalette>> _store;
-    private readonly IDisposable _projectSubscription;
     // The project's palette file, or null while the project is not loaded.
     private string? _path;
     private readonly INotificationService _notifications;
@@ -38,7 +37,7 @@ internal sealed class ProjectColorPaletteHost : IProjectColorPaletteHost, IDispo
         _beginWrite = beginWrite;
         _store = store;
         _notifications = notifications;
-        _projectSubscription = currentProject.Subscribe(OnProjectChanged);
+        currentProject.Subscribe(OnProjectChanged);
     }
 
     public ImmutableArray<ColorPalette>? Palettes => _path != null ? _palettes : null;
@@ -92,13 +91,6 @@ internal sealed class ProjectColorPaletteHost : IProjectColorPaletteHost, IDispo
         _palettes = palettes;
         PalettesChanged?.Invoke(this, EventArgs.Empty);
         return true;
-    }
-
-    public void Dispose()
-    {
-        _projectSubscription.Dispose();
-        _path = null;
-        _palettes = [];
     }
 
     // A pull, restore or branch switch reopens the project, and with it this read.
