@@ -1282,5 +1282,772 @@
       "spacing": 8
     },
     "version": 1
+  },
+  {
+    "surfaceId": "m",
+    "title": "M",
+    "body": {
+      "kind": "stack",
+      "children": [
+        {
+          "kind": "stack",
+          "children": [],
+          "orientation": "vertical",
+          "spacing": 8
+        },
+        {
+          "kind": "text",
+          "text": "x",
+          "tone": "default"
+        },
+        {
+          "kind": "metrics",
+          "items": [
+            {
+              "label": "L",
+              "value": "V"
+            }
+          ]
+        },
+        {
+          "kind": "callout",
+          "message": "c",
+          "severity": "info"
+        },
+        {
+          "kind": "actionList",
+          "items": []
+        },
+        {
+          "kind": "propertyEditor",
+          "targets": [
+            {
+              "objectId": "00000000-0000-4000-8000-000000000050",
+              "propertyName": "A"
+            }
+          ]
+        },
+        {
+          "kind": "optionGallery",
+          "options": [
+            {
+              "id": "a",
+              "title": "A",
+              "image": "/iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.png"
+            },
+            {
+              "id": "b",
+              "title": "B",
+              "image": "b.png"
+            }
+          ]
+        },
+        {
+          "kind": "compare",
+          "before": {
+            "image": "/iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.png"
+          },
+          "after": {
+            "image": "c.png",
+            "label": "C"
+          },
+          "mode": "split"
+        },
+        {
+          "kind": "easing",
+          "spline": [
+            0,
+            0,
+            1,
+            1
+          ],
+          "target": {
+            "objectId": "00000000-0000-4000-8000-000000000051",
+            "propertyName": "B",
+            "keyFrameIndex": 0
+          },
+          "label": "e"
+        },
+        {
+          "kind": "form",
+          "fields": [
+            {
+              "type": "choice",
+              "options": [
+                {
+                  "id": "x",
+                  "label": "X",
+                  "image": "/iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.png"
+                },
+                {
+                  "id": "y",
+                  "label": "Y"
+                }
+              ],
+              "multiple": false,
+              "id": "a",
+              "label": "A",
+              "required": false
+            }
+          ],
+          "submitLabel": "s",
+          "skipLabel": "k"
+        },
+        {
+          "kind": "tool",
+          "toolId": "audio_visualizer",
+          "config": {
+            "mode": "meter",
+            "note": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn"
+          },
+          "followSelection": false,
+          "label": "t"
+        }
+      ],
+      "orientation": "vertical",
+      "spacing": 8
+    },
+    "badge": "b",
+    "version": 1
+  },
+  {
+    "surfaceId": "limits-form-minimums",
+    "title": "Form minimums",
+    "body": {
+      "kind": "form",
+      "fields": [
+        {
+          "type": "palette",
+          "default": [
+            "#000000"
+          ],
+          "maxColors": 1,
+          "id": "p",
+          "label": "P",
+          "required": false
+        },
+        {
+          "type": "font",
+          "options": [
+            "A",
+            "B"
+          ],
+          "default": "A",
+          "id": "f",
+          "label": "F",
+          "required": false
+        },
+        {
+          "type": "text",
+          "default": "x",
+          "placeholder": "p",
+          "maxLength": 1,
+          "id": "t",
+          "label": "T",
+          "required": false
+        },
+        {
+          "type": "number",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "u",
+          "default": 1,
+          "id": "n",
+          "label": "N",
+          "required": false
+        },
+        {
+          "type": "duration",
+          "default": 0,
+          "min": 0,
+          "max": 1,
+          "id": "d",
+          "label": "D",
+          "required": false
+        },
+        {
+          "type": "choice",
+          "options": [
+            {
+              "id": "a",
+              "label": "A",
+              "color": "#000000"
+            },
+            {
+              "id": "b",
+              "label": "B",
+              "aspect": "1:1"
+            }
+          ],
+          "multiple": false,
+          "default": [
+            "a"
+          ],
+          "id": "c",
+          "label": "C",
+          "required": false
+        }
+      ]
+    },
+    "version": 1
+  },
+  {
+    "surfaceId": "limits-actions",
+    "title": "Actions",
+    "body": {
+      "kind": "actionList",
+      "items": [
+        {
+          "title": "Item 0",
+          "action": {
+            "type": "navigate",
+            "uri": "beutl://time/0",
+            "label": "n",
+            "primary": false
+          }
+        },
+        {
+          "title": "Item 1",
+          "action": {
+            "type": "sendPrompt",
+            "prompt": "p",
+            "label": "p",
+            "primary": false
+          }
+        },
+        {
+          "title": "Item 2",
+          "action": {
+            "type": "copy",
+            "text": "c",
+            "label": "c",
+            "primary": false
+          }
+        },
+        {
+          "title": "Item 3",
+          "action": {
+            "type": "navigate",
+            "uri": "beutl://time/3",
+            "label": "n",
+            "primary": false
+          }
+        },
+        {
+          "title": "Item 4",
+          "action": {
+            "type": "sendPrompt",
+            "prompt": "p",
+            "label": "p",
+            "primary": false
+          }
+        },
+        {
+          "title": "Item 5",
+          "action": {
+            "type": "copy",
+            "text": "c",
+            "label": "c",
+            "primary": false
+          }
+        },
+        {
+          "title": "Item 6",
+          "action": {
+            "type": "navigate",
+            "uri": "beutl://time/6",
+            "label": "n",
+            "primary": false
+          }
+        },
+        {
+          "title": "Item 7",
+          "action": {
+            "type": "sendPrompt",
+            "prompt": "p",
+            "label": "p",
+            "primary": false
+          }
+        },
+        {
+          "title": "Item 8",
+          "action": {
+            "type": "copy",
+            "text": "c",
+            "label": "c",
+            "primary": false
+          }
+        },
+        {
+          "title": "Item 9",
+          "action": {
+            "type": "navigate",
+            "uri": "beutl://time/9",
+            "label": "n",
+            "primary": false
+          }
+        },
+        {
+          "title": "Item 10",
+          "action": {
+            "type": "sendPrompt",
+            "prompt": "p",
+            "label": "p",
+            "primary": false
+          }
+        },
+        {
+          "title": "Item 11",
+          "action": {
+            "type": "copy",
+            "text": "c",
+            "label": "c",
+            "primary": false
+          }
+        },
+        {
+          "title": "Item 12",
+          "action": {
+            "type": "navigate",
+            "uri": "beutl://time/12",
+            "label": "n",
+            "primary": false
+          }
+        },
+        {
+          "title": "Item 13",
+          "action": {
+            "type": "sendPrompt",
+            "prompt": "p",
+            "label": "p",
+            "primary": false
+          }
+        },
+        {
+          "title": "Item 14",
+          "action": {
+            "type": "copy",
+            "text": "c",
+            "label": "c",
+            "primary": false
+          }
+        },
+        {
+          "title": "Item 15",
+          "action": {
+            "type": "navigate",
+            "uri": "beutl://time/15",
+            "label": "n",
+            "primary": false
+          }
+        },
+        {
+          "title": "Item 16",
+          "action": {
+            "type": "sendPrompt",
+            "prompt": "p",
+            "label": "p",
+            "primary": false
+          }
+        },
+        {
+          "title": "Item 17",
+          "action": {
+            "type": "copy",
+            "text": "c",
+            "label": "c",
+            "primary": false
+          }
+        },
+        {
+          "title": "Item 18",
+          "action": {
+            "type": "navigate",
+            "uri": "beutl://time/18",
+            "label": "n",
+            "primary": false
+          }
+        },
+        {
+          "title": "Item 19",
+          "action": {
+            "type": "sendPrompt",
+            "prompt": "p",
+            "label": "p",
+            "primary": false
+          }
+        },
+        {
+          "title": "Item 20",
+          "action": {
+            "type": "copy",
+            "text": "c",
+            "label": "c",
+            "primary": false
+          }
+        },
+        {
+          "title": "Item 21",
+          "action": {
+            "type": "navigate",
+            "uri": "beutl://time/21",
+            "label": "n",
+            "primary": false
+          }
+        },
+        {
+          "title": "Item 22",
+          "action": {
+            "type": "sendPrompt",
+            "prompt": "p",
+            "label": "p",
+            "primary": false
+          }
+        },
+        {
+          "title": "Item 23",
+          "action": {
+            "type": "copy",
+            "text": "c",
+            "label": "c",
+            "primary": false
+          }
+        },
+        {
+          "title": "Item 24",
+          "action": {
+            "type": "navigate",
+            "uri": "beutl://time/24",
+            "label": "n",
+            "primary": false
+          }
+        },
+        {
+          "title": "Item 25",
+          "action": {
+            "type": "sendPrompt",
+            "prompt": "p",
+            "label": "p",
+            "primary": false
+          }
+        },
+        {
+          "title": "Item 26",
+          "action": {
+            "type": "copy",
+            "text": "c",
+            "label": "c",
+            "primary": false
+          }
+        },
+        {
+          "title": "Item 27",
+          "action": {
+            "type": "navigate",
+            "uri": "beutl://time/27",
+            "label": "n",
+            "primary": false
+          }
+        },
+        {
+          "title": "Item 28",
+          "action": {
+            "type": "sendPrompt",
+            "prompt": "p",
+            "label": "p",
+            "primary": false
+          }
+        },
+        {
+          "title": "Item 29",
+          "action": {
+            "type": "copy",
+            "text": "c",
+            "label": "c",
+            "primary": false
+          }
+        },
+        {
+          "title": "Item 30",
+          "action": {
+            "type": "navigate",
+            "uri": "beutl://time/30",
+            "label": "n",
+            "primary": false
+          }
+        },
+        {
+          "title": "Item 31",
+          "action": {
+            "type": "sendPrompt",
+            "prompt": "p",
+            "label": "p",
+            "primary": false
+          }
+        },
+        {
+          "title": "Item 32",
+          "action": {
+            "type": "copy",
+            "text": "c",
+            "label": "c",
+            "primary": false
+          }
+        },
+        {
+          "title": "Item 33",
+          "action": {
+            "type": "navigate",
+            "uri": "beutl://time/33",
+            "label": "n",
+            "primary": false
+          }
+        },
+        {
+          "title": "Item 34",
+          "action": {
+            "type": "sendPrompt",
+            "prompt": "p",
+            "label": "p",
+            "primary": false
+          }
+        },
+        {
+          "title": "Item 35",
+          "action": {
+            "type": "copy",
+            "text": "c",
+            "label": "c",
+            "primary": false
+          }
+        },
+        {
+          "title": "Item 36",
+          "action": {
+            "type": "navigate",
+            "uri": "beutl://time/36",
+            "label": "n",
+            "primary": false
+          }
+        },
+        {
+          "title": "Item 37",
+          "action": {
+            "type": "sendPrompt",
+            "prompt": "p",
+            "label": "p",
+            "primary": false
+          }
+        },
+        {
+          "title": "Item 38",
+          "action": {
+            "type": "copy",
+            "text": "c",
+            "label": "c",
+            "primary": false
+          }
+        },
+        {
+          "title": "Item 39",
+          "action": {
+            "type": "navigate",
+            "uri": "beutl://time/39",
+            "label": "n",
+            "primary": false
+          }
+        },
+        {
+          "title": "Item 40",
+          "action": {
+            "type": "sendPrompt",
+            "prompt": "p",
+            "label": "p",
+            "primary": false
+          }
+        },
+        {
+          "title": "Item 41",
+          "action": {
+            "type": "copy",
+            "text": "c",
+            "label": "c",
+            "primary": false
+          }
+        },
+        {
+          "title": "Item 42",
+          "action": {
+            "type": "navigate",
+            "uri": "beutl://time/42",
+            "label": "n",
+            "primary": false
+          }
+        },
+        {
+          "title": "Item 43",
+          "action": {
+            "type": "sendPrompt",
+            "prompt": "p",
+            "label": "p",
+            "primary": false
+          }
+        },
+        {
+          "title": "Item 44",
+          "action": {
+            "type": "copy",
+            "text": "c",
+            "label": "c",
+            "primary": false
+          }
+        },
+        {
+          "title": "Item 45",
+          "action": {
+            "type": "navigate",
+            "uri": "beutl://time/45",
+            "label": "n",
+            "primary": false
+          }
+        },
+        {
+          "title": "Item 46",
+          "action": {
+            "type": "sendPrompt",
+            "prompt": "p",
+            "label": "p",
+            "primary": false
+          }
+        },
+        {
+          "title": "Item 47",
+          "action": {
+            "type": "copy",
+            "text": "c",
+            "label": "c",
+            "primary": false
+          }
+        },
+        {
+          "title": "Item 48",
+          "action": {
+            "type": "navigate",
+            "uri": "beutl://time/48",
+            "label": "n",
+            "primary": false
+          }
+        },
+        {
+          "title": "Item 49",
+          "action": {
+            "type": "sendPrompt",
+            "prompt": "p",
+            "label": "p",
+            "primary": false
+          }
+        }
+      ]
+    },
+    "actions": [
+      {
+        "type": "copy",
+        "text": "0",
+        "label": "a",
+        "primary": false
+      },
+      {
+        "type": "copy",
+        "text": "1",
+        "label": "a",
+        "primary": false
+      },
+      {
+        "type": "copy",
+        "text": "2",
+        "label": "a",
+        "primary": false
+      },
+      {
+        "type": "copy",
+        "text": "3",
+        "label": "a",
+        "primary": false
+      },
+      {
+        "type": "copy",
+        "text": "4",
+        "label": "a",
+        "primary": false
+      },
+      {
+        "type": "copy",
+        "text": "5",
+        "label": "a",
+        "primary": false
+      },
+      {
+        "type": "copy",
+        "text": "6",
+        "label": "a",
+        "primary": false
+      },
+      {
+        "type": "copy",
+        "text": "7",
+        "label": "a",
+        "primary": false
+      },
+      {
+        "type": "copy",
+        "text": "8",
+        "label": "a",
+        "primary": false
+      },
+      {
+        "type": "copy",
+        "text": "9",
+        "label": "a",
+        "primary": false
+      },
+      {
+        "type": "copy",
+        "text": "10",
+        "label": "a",
+        "primary": false
+      },
+      {
+        "type": "copy",
+        "text": "11",
+        "label": "a",
+        "primary": false
+      },
+      {
+        "type": "copy",
+        "text": "12",
+        "label": "a",
+        "primary": false
+      },
+      {
+        "type": "copy",
+        "text": "13",
+        "label": "a",
+        "primary": false
+      },
+      {
+        "type": "copy",
+        "text": "14",
+        "label": "a",
+        "primary": false
+      },
+      {
+        "type": "copy",
+        "text": "15",
+        "label": "a",
+        "primary": false
+      }
+    ],
+    "version": 1
   }
 ]
