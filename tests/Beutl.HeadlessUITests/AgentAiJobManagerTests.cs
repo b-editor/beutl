@@ -11,7 +11,7 @@ public sealed class AgentAiJobManagerTests
     public async Task AStatusIsWrittenByNameAsTheContractSays()
     {
         using var jobs = new AgentAiJobManager();
-        string jobId = jobs.Start("image.generate", (_, _) => Task.FromResult(new AgentAiJobOutput("result.png", "image", null, null)));
+        string jobId = jobs.GetOrStart("image.generate", (_, _) => Task.FromResult(new AgentAiJobOutput("result.png", "image", null, null)), null, null).Job.Id;
         AgentAiJobSnapshot snapshot = (await jobs.WaitAsync(jobId, TimeSpan.FromSeconds(10), CancellationToken.None))!;
 
         string json = JsonSerializer.Serialize(snapshot, new JsonSerializerOptions(JsonSerializerDefaults.Web));
@@ -47,13 +47,13 @@ public sealed class AgentAiJobManagerTests
         using var jobs = new AgentAiJobManager();
         var gate = new TaskCompletionSource();
         // All of them start while the earlier ones still run, so pruning at start removes none.
-        string[] ids = [.. Enumerable.Range(0, AgentAiJobManager.RetainedFinishedJobs + 2).Select(_ => jobs.Start(
+        string[] ids = [.. Enumerable.Range(0, AgentAiJobManager.RetainedFinishedJobs + 2).Select(_ => jobs.GetOrStart(
             "image.generate",
             async (_, token) =>
             {
                 await gate.Task.WaitAsync(token);
                 return new AgentAiJobOutput("result.png", "image", null, null);
-            }))];
+            }, null, null).Job.Id)];
 
         gate.SetResult();
         foreach (string id in ids)
@@ -67,19 +67,19 @@ public sealed class AgentAiJobManagerTests
     {
         using var jobs = new AgentAiJobManager();
         var gate = new TaskCompletionSource();
-        string slow = jobs.Start("video.generate", async (_, token) =>
+        string slow = jobs.GetOrStart("video.generate", async (_, token) =>
         {
             await gate.Task.WaitAsync(token);
             return new AgentAiJobOutput("slow.mp4", "video", null, null);
-        });
+        }, null, null).Job.Id;
         var key = new AgentAiRequestKey("account", "image.generate", "first");
         var (first, _) = jobs.GetOrStart(key.Operation,
             (_, _) => Task.FromResult(new AgentAiJobOutput("first.png", "image", null, null)), null, key);
         await first.WaitAsync(TimeSpan.FromSeconds(10), CancellationToken.None);
         AgentAiJobManager.Job replay = jobs.FindReplay(key)!;
-        string[] quick = [first.Id, .. Enumerable.Range(0, AgentAiJobManager.RetainedFinishedJobs - 1).Select(_ => jobs.Start(
+        string[] quick = [first.Id, .. Enumerable.Range(0, AgentAiJobManager.RetainedFinishedJobs - 1).Select(_ => jobs.GetOrStart(
             "image.generate",
-            (_, _) => Task.FromResult(new AgentAiJobOutput("quick.png", "image", null, null))))];
+            (_, _) => Task.FromResult(new AgentAiJobOutput("quick.png", "image", null, null)), null, null).Job.Id)];
         foreach (string id in quick)
             await jobs.WaitAsync(id, TimeSpan.FromSeconds(10), CancellationToken.None);
 

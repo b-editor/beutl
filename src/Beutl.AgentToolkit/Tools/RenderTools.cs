@@ -291,10 +291,10 @@ public sealed partial class RenderTools(
                     resolvedSampleRate,
                     renderScale,
                     token,
+                    fonts,
                     crf,
                     bitrate,
-                    (encoded, total) => progress.Report((int)Math.Min(encoded, int.MaxValue), (int)Math.Min(total, int.MaxValue), "encoding"),
-                    fonts).ConfigureAwait(false);
+                    (encoded, total) => progress.Report((int)Math.Min(encoded, int.MaxValue), (int)Math.Min(total, int.MaxValue), "encoding")).ConfigureAwait(false);
                 return exported;
             }
 

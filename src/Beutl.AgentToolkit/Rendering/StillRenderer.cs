@@ -13,7 +13,7 @@ using Beutl.ProjectSystem;
 
 namespace Beutl.AgentToolkit.Rendering;
 
-public sealed partial class StillRenderer(FontManager fonts, DecoderRegistry? decoders = null)
+public sealed partial class StillRenderer(DecoderRegistry? decoders = null)
 {
     public async ValueTask<RenderStillResponse> RenderAsync(
         Scene scene,
@@ -21,7 +21,7 @@ public sealed partial class StillRenderer(FontManager fonts, DecoderRegistry? de
         string outputPath,
         float renderScale,
         CancellationToken cancellationToken,
-        FontManager? snapshotFonts = null)
+        FontManager fonts)
     {
         ArgumentNullException.ThrowIfNull(scene);
         ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
@@ -39,7 +39,7 @@ public sealed partial class StillRenderer(FontManager fonts, DecoderRegistry? de
             renderScale,
             static (renderedScene, renderer, _) =>
                 (renderer.Snapshot(), NodeGraphDiagnostics.CollectRenderFailures(renderedScene)),
-            snapshotFonts,
+            fonts,
             cancellationToken).ConfigureAwait(false);
         using Bitmap snapshot = rendered;
 
@@ -64,14 +64,14 @@ public sealed partial class StillRenderer(FontManager fonts, DecoderRegistry? de
         MediaTime time,
         float renderScale,
         CancellationToken cancellationToken,
-        FontManager? snapshotFonts = null)
+        FontManager fonts)
     {
         return RenderRenderedFrameAsync(
             scene,
             time,
             renderScale,
             static (_, renderer, _) => renderer.Snapshot(),
-            snapshotFonts,
+            fonts,
             cancellationToken);
     }
 
@@ -80,7 +80,7 @@ public sealed partial class StillRenderer(FontManager fonts, DecoderRegistry? de
         MediaTime time,
         float renderScale,
         CancellationToken cancellationToken,
-        FontManager? snapshotFonts = null)
+        FontManager fonts)
     {
         return RenderRenderedFrameAsync(
             scene,
@@ -94,7 +94,7 @@ public sealed partial class StillRenderer(FontManager fonts, DecoderRegistry? de
                 IReadOnlyList<string> graphFailures = NodeGraphDiagnostics.CollectRenderFailures(renderedScene);
                 return new RenderedFrameAnalysis(renderedTime, snapshot, textBounds, graphFailures);
             },
-            snapshotFonts,
+            fonts,
             cancellationToken);
     }
 
@@ -103,18 +103,16 @@ public sealed partial class StillRenderer(FontManager fonts, DecoderRegistry? de
         MediaTime time,
         float renderScale,
         Func<Scene, SceneRenderer, MediaTime, TResult> project,
-        FontManager? snapshotFonts,
+        FontManager fonts,
         CancellationToken cancellationToken)
     {
-        // The fonts captured with the scene snapshot; the host's when the caller has none.
-        FontManager renderFonts = snapshotFonts ?? fonts;
         ArgumentNullException.ThrowIfNull(scene);
         await ThrowIfGpuContextUnavailableAsync(scene, time, cancellationToken).ConfigureAwait(false);
 
         float normalizedScale = float.IsFinite(renderScale) && renderScale > 0f ? renderScale : 1f;
         return await RenderThread.Dispatcher.InvokeAsync(() =>
         {
-            using var renderer = ExportRendererFactory.Create(scene, renderFonts, normalizedScale, decoders);
+            using var renderer = ExportRendererFactory.Create(scene, fonts, normalizedScale, decoders);
 
             ThrowIfSourcesMissing(scene, time + scene.Start.Value);
             var frame = renderer.Compositor.EvaluateGraphics(time + scene.Start.Value);
