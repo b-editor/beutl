@@ -323,9 +323,6 @@
   <data name="Back" xml:space="preserve">
     <value>返回</value>
   </data>
-  <data name="Next" xml:space="preserve">
-    <value>下一步</value>
-  </data>
   <data name="Element" xml:space="preserve">
     <value>元素</value>
   </data>
@@ -373,6 +370,63 @@
   </data>
   <data name="DockLayout" xml:space="preserve">
     <value>停靠布局</value>
+  </data>
+  <data name="DockLayout_Landscape" xml:space="preserve">
+    <value>横向</value>
+  </data>
+  <data name="DockLayout_Portrait" xml:space="preserve">
+    <value>纵向</value>
+  </data>
+  <data name="DockLayout_Template" xml:space="preserve">
+    <value>模板</value>
+  </data>
+  <data name="ProjectTemplates_Mine" xml:space="preserve">
+    <value>我的模板</value>
+  </data>
+  <data name="BuiltIn" xml:space="preserve">
+    <value>内置</value>
+  </data>
+  <data name="ProjectTemplates_NoUserTemplates" xml:space="preserve">
+    <value>还没有自己的模板</value>
+  </data>
+  <data name="ProjectTemplates_NoUserTemplatesDescription" xml:space="preserve">
+    <value>打开项目并选择“文件”&gt;“另存为模板”，即可将其添加到此处。</value>
+  </data>
+  <data name="ProjectTemplates_NoMatch" xml:space="preserve">
+    <value>没有匹配的模板。</value>
+  </data>
+  <data name="ProjectTemplates_Deleted" xml:space="preserve">
+    <value>已删除“{0}”。</value>
+  </data>
+  <data name="ProjectTemplate_LandscapeHd" xml:space="preserve">
+    <value>横向全高清</value>
+  </data>
+  <data name="ProjectTemplate_PortraitShort" xml:space="preserve">
+    <value>竖屏短视频</value>
+  </data>
+  <data name="ProjectTemplate_Square" xml:space="preserve">
+    <value>正方形</value>
+  </data>
+  <data name="ProjectTemplate_Uhd4K" xml:space="preserve">
+    <value>4K UHD</value>
+  </data>
+  <data name="ProjectTemplate_Gameplay60" xml:space="preserve">
+    <value>游戏实况 60fps</value>
+  </data>
+  <data name="ProjectTemplate_Cinema" xml:space="preserve">
+    <value>电影 21:9</value>
+  </data>
+  <data name="ProjectTemplate_IncludesDockLayout" xml:space="preserve">
+    <value>包含停靠布局</value>
+  </data>
+  <data name="CreateNewProject_Destination" xml:space="preserve">
+    <value>将创建于 {0}</value>
+  </data>
+  <data name="SwapWidthAndHeight" xml:space="preserve">
+    <value>交换宽度和高度</value>
+  </data>
+  <data name="MoreActions" xml:space="preserve">
+    <value>更多操作</value>
   </data>
   <data name="ApplyDockLayout" xml:space="preserve">
     <value>应用停靠布局</value>
@@ -3963,6 +4017,12 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   </data>
   <data name="AddMarkerWithName" xml:space="preserve">
     <value>添加标记…</value>
+  </data>
+  <data name="AddMarker" xml:space="preserve">
+    <value>添加标记</value>
+  </data>
+  <data name="AddMarkerHere" xml:space="preserve">
+    <value>在此处添加标记</value>
   </data>
   <data name="RenameMarker" xml:space="preserve">
     <value>重命名标记…</value>

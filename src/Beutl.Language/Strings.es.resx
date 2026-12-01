@@ -323,9 +323,6 @@
   <data name="Back" xml:space="preserve">
     <value>Atrás</value>
   </data>
-  <data name="Next" xml:space="preserve">
-    <value>Siguiente</value>
-  </data>
   <data name="Element" xml:space="preserve">
     <value>Elemento</value>
   </data>
@@ -373,6 +370,63 @@
   </data>
   <data name="DockLayout" xml:space="preserve">
     <value>Diseño de acoplamiento</value>
+  </data>
+  <data name="DockLayout_Landscape" xml:space="preserve">
+    <value>Horizontal</value>
+  </data>
+  <data name="DockLayout_Portrait" xml:space="preserve">
+    <value>Vertical</value>
+  </data>
+  <data name="DockLayout_Template" xml:space="preserve">
+    <value>Plantilla</value>
+  </data>
+  <data name="ProjectTemplates_Mine" xml:space="preserve">
+    <value>Mis plantillas</value>
+  </data>
+  <data name="BuiltIn" xml:space="preserve">
+    <value>Integradas</value>
+  </data>
+  <data name="ProjectTemplates_NoUserTemplates" xml:space="preserve">
+    <value>Aún no tienes plantillas propias</value>
+  </data>
+  <data name="ProjectTemplates_NoUserTemplatesDescription" xml:space="preserve">
+    <value>Abre un proyecto y elige Archivo &gt; Guardar como plantilla para añadirlo aquí.</value>
+  </data>
+  <data name="ProjectTemplates_NoMatch" xml:space="preserve">
+    <value>Ninguna plantilla coincide.</value>
+  </data>
+  <data name="ProjectTemplates_Deleted" xml:space="preserve">
+    <value>Se eliminó «{0}».</value>
+  </data>
+  <data name="ProjectTemplate_LandscapeHd" xml:space="preserve">
+    <value>Horizontal Full HD</value>
+  </data>
+  <data name="ProjectTemplate_PortraitShort" xml:space="preserve">
+    <value>Vídeo corto vertical</value>
+  </data>
+  <data name="ProjectTemplate_Square" xml:space="preserve">
+    <value>Cuadrado</value>
+  </data>
+  <data name="ProjectTemplate_Uhd4K" xml:space="preserve">
+    <value>4K UHD</value>
+  </data>
+  <data name="ProjectTemplate_Gameplay60" xml:space="preserve">
+    <value>Partidas a 60 fps</value>
+  </data>
+  <data name="ProjectTemplate_Cinema" xml:space="preserve">
+    <value>Cine 21:9</value>
+  </data>
+  <data name="ProjectTemplate_IncludesDockLayout" xml:space="preserve">
+    <value>Incluye un diseño de acoplamiento</value>
+  </data>
+  <data name="CreateNewProject_Destination" xml:space="preserve">
+    <value>Se creará en {0}</value>
+  </data>
+  <data name="SwapWidthAndHeight" xml:space="preserve">
+    <value>Intercambiar ancho y alto</value>
+  </data>
+  <data name="MoreActions" xml:space="preserve">
+    <value>Más acciones</value>
   </data>
   <data name="ApplyDockLayout" xml:space="preserve">
     <value>Aplicar diseño de acoplamiento</value>
@@ -3963,6 +4017,12 @@ cuando el registro del historial está activado.</value>
   </data>
   <data name="AddMarkerWithName" xml:space="preserve">
     <value>Agregar marcador…</value>
+  </data>
+  <data name="AddMarker" xml:space="preserve">
+    <value>Agregar marcador</value>
+  </data>
+  <data name="AddMarkerHere" xml:space="preserve">
+    <value>Agregar marcador aquí</value>
   </data>
   <data name="RenameMarker" xml:space="preserve">
     <value>Cambiar nombre del marcador…</value>

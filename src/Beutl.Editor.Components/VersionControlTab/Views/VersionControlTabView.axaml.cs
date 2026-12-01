@@ -3,8 +3,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Threading;
-using Avalonia.VisualTree;
 using Beutl.Api;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.VersionControl.Views;
@@ -155,12 +153,7 @@ internal sealed partial class VersionControlTabView : UserControl
         using var model = new ConnectRemoteDialogViewModel(
             viewModel.GetService<BeutlApiApplication>(), context, viewModel.RepositoryCreationIds, apply, cancellationToken);
         var dialog = new ConnectRemoteDialog { DataContext = model };
-        using CancellationTokenRegistration registration = cancellationToken.Register(
-            () => Dispatcher.UIThread.Post(() =>
-            {
-                if (dialog.IsAttachedToVisualTree())
-                    dialog.Hide();
-            }));
+        using CancellationTokenRegistration registration = dialog.HideWhenCanceled(cancellationToken);
         return await dialog.ShowAsync(owner) == FAContentDialogResult.Primary;
     }
 }

@@ -35,6 +35,7 @@ public partial class PropertyConversionGoldenTests
                 RecentProjects = { "/golden/p.bproj" },
                 PinnedToolTabs = { "Golden.Tab" },
                 LastOpenedProjectFile = { Value = "/golden/p.bproj" },
+                LastProjectTemplate = { Value = "builtin:square" },
             }),
             ["Telemetry"] = CoreSerializer.SerializeToJsonObject(new TelemetryConfig
             {

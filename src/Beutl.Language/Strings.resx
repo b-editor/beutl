@@ -329,9 +329,6 @@
   <data name="Back" xml:space="preserve">
     <value>Back</value>
   </data>
-  <data name="Next" xml:space="preserve">
-    <value>Next</value>
-  </data>
   <data name="Element" xml:space="preserve">
     <value>Element</value>
   </data>
@@ -379,6 +376,63 @@
   </data>
   <data name="DockLayout" xml:space="preserve">
     <value>Dock layout</value>
+  </data>
+  <data name="DockLayout_Landscape" xml:space="preserve">
+    <value>Landscape</value>
+  </data>
+  <data name="DockLayout_Portrait" xml:space="preserve">
+    <value>Portrait</value>
+  </data>
+  <data name="DockLayout_Template" xml:space="preserve">
+    <value>Template</value>
+  </data>
+  <data name="ProjectTemplates_Mine" xml:space="preserve">
+    <value>My templates</value>
+  </data>
+  <data name="BuiltIn" xml:space="preserve">
+    <value>Built-in</value>
+  </data>
+  <data name="ProjectTemplates_NoUserTemplates" xml:space="preserve">
+    <value>No templates of your own yet</value>
+  </data>
+  <data name="ProjectTemplates_NoUserTemplatesDescription" xml:space="preserve">
+    <value>Open a project and choose File &gt; Save as Template to add it here.</value>
+  </data>
+  <data name="ProjectTemplates_NoMatch" xml:space="preserve">
+    <value>No templates match.</value>
+  </data>
+  <data name="ProjectTemplates_Deleted" xml:space="preserve">
+    <value>Deleted '{0}'.</value>
+  </data>
+  <data name="ProjectTemplate_LandscapeHd" xml:space="preserve">
+    <value>Landscape Full HD</value>
+  </data>
+  <data name="ProjectTemplate_PortraitShort" xml:space="preserve">
+    <value>Vertical short</value>
+  </data>
+  <data name="ProjectTemplate_Square" xml:space="preserve">
+    <value>Square</value>
+  </data>
+  <data name="ProjectTemplate_Uhd4K" xml:space="preserve">
+    <value>4K UHD</value>
+  </data>
+  <data name="ProjectTemplate_Gameplay60" xml:space="preserve">
+    <value>Gameplay 60 fps</value>
+  </data>
+  <data name="ProjectTemplate_Cinema" xml:space="preserve">
+    <value>Cinema 21:9</value>
+  </data>
+  <data name="ProjectTemplate_IncludesDockLayout" xml:space="preserve">
+    <value>Includes a dock layout</value>
+  </data>
+  <data name="CreateNewProject_Destination" xml:space="preserve">
+    <value>Creates {0}</value>
+  </data>
+  <data name="SwapWidthAndHeight" xml:space="preserve">
+    <value>Swap width and height</value>
+  </data>
+  <data name="MoreActions" xml:space="preserve">
+    <value>More actions</value>
   </data>
   <data name="ApplyDockLayout" xml:space="preserve">
     <value>Apply Dock Layout</value>
@@ -3966,6 +4020,12 @@ when history recording is enabled.</value>
   </data>
   <data name="AddMarkerWithName" xml:space="preserve">
     <value>Add marker…</value>
+  </data>
+  <data name="AddMarker" xml:space="preserve">
+    <value>Add Marker</value>
+  </data>
+  <data name="AddMarkerHere" xml:space="preserve">
+    <value>Add Marker Here</value>
   </data>
   <data name="RenameMarker" xml:space="preserve">
     <value>Rename marker…</value>

@@ -319,14 +319,12 @@ internal sealed partial class VersionControlTabViewModel : IToolContext
 
     [MemberNotNull(
         nameof(RequestBranchNameAsync),
-        nameof(RequestRemoteUrlAsync),
         nameof(ShowRemoteResultAsync),
         nameof(RequestEnableVersionControlAsync),
         nameof(LaunchUriAsync))]
     private void SetDefaultInteractionHandlers()
     {
         RequestBranchNameAsync = static _ => Task.FromResult<string?>(null);
-        RequestRemoteUrlAsync = static (_, _) => Task.FromResult<string?>(null);
         ShowRemoteResultAsync = ShowRemoteResultNotificationAsync;
         RequestEnableVersionControlAsync = static () => Task.CompletedTask;
         LaunchUriAsync = static _ => Task.FromResult(false);
@@ -491,8 +489,6 @@ internal sealed partial class VersionControlTabViewModel : IToolContext
     public Task Initialization { get; private set; }
 
     public Func<CommitInfo, Task<string?>> RequestBranchNameAsync { get; set; }
-
-    public Func<string?, CancellationToken, Task<string?>> RequestRemoteUrlAsync { get; set; }
 
     public Func<RemoteOpResult, Task> ShowRemoteResultAsync { get; set; }
 

@@ -44,10 +44,13 @@ public sealed class ImplicitMotionTests
         public Window Window { get; }
 
         // Where the red box and the blue box are drawn in a new frame: the top row of each, or -1.
-        public (int Red, int Blue) Draw()
+        public (int Red, int Blue) Draw() => Draw(Window);
+
+        // Where a red box at the left and a blue box 40 to the right are drawn in a new frame of the window.
+        public static (int Red, int Blue) Draw(Window window)
         {
             HeadlessTestHelpers.Render();
-            using WriteableBitmap frame = Window.CaptureRenderedFrame()
+            using WriteableBitmap frame = window.CaptureRenderedFrame()
                 ?? throw new InvalidOperationException("The window has not rendered a frame.");
             return (Top(frame, 10, IsRed), Top(frame, 50, IsBlue));
         }
@@ -94,6 +97,134 @@ public sealed class ImplicitMotionTests
             }
 
             return -1;
+        }
+    }
+
+    // A column in a scroll viewer 100 tall: a spacer, a red box, a gap that can close and a blue box below it that
+    // moves with its layout, offset to the right. At the end of the column the red box is at the top of the viewport
+    // and the blue box 80 below it; closing the gap clamps the offset from 60 to 20.
+    private sealed class ClampScene : IDisposable
+    {
+        public ClampScene(bool rowsMove = true)
+        {
+            if (rowsMove)
+            {
+                ImplicitMotion.SetDuration(Below, s_slow);
+                ImplicitMotion.SetAnimatesOffset(Below, true);
+            }
+
+            Viewer = new ScrollViewer
+            {
+                Height = 100,
+                VerticalAlignment = VerticalAlignment.Top,
+                Content = new StackPanel { Children = { new Border { Height = 60 }, Scene.Box(Brushes.Red, 0), Gap, Below } },
+            };
+            ImplicitMotion.SetDuration(Viewer, s_slow);
+            ImplicitMotion.SetAnimatesClamps(Viewer, true);
+            Window = new Window { Content = Viewer, Width = 100, Height = 200, Background = Brushes.White };
+            Window.Show();
+        }
+
+        public Border Gap { get; } = new() { Height = 60 };
+
+        public Border Below { get; } = Scene.Box(Brushes.Blue, 40);
+
+        public ScrollViewer Viewer { get; }
+
+        public Window Window { get; }
+
+        public async Task ScrollToTheEnd()
+        {
+            HeadlessTestHelpers.Render();
+            Viewer.Offset = new Vector(0, 60);
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+            {
+                HeadlessTestHelpers.Render();
+                return ImplicitMotion.GetAnimatesOffset(Below) == ImplicitMotion.IsActive(Below);
+            }, message: "The blue box did not start moving with its layout.");
+            Assert.That(Scene.Draw(Window), Is.EqualTo((0, 80)));
+        }
+
+        public void Dispose() => Window.Close();
+    }
+
+    // Closing the gap at the end clamps the offset. The content comes down as far as the blue box moves up within it,
+    // so the blue box stays where it is on screen while the red box above the gap comes down, instead of the whole
+    // column jumping down and the blue box sliding back up.
+    [AvaloniaTest]
+    public async Task A_clamp_brings_the_content_down_while_the_box_below_stays()
+    {
+        using var scene = new ClampScene();
+        await scene.ScrollToTheEnd();
+
+        scene.Gap.Height = 20;
+        (int red, int blue) = Scene.Draw(scene.Window);
+        Assert.Multiple(() =>
+        {
+            Assert.That(scene.Viewer.Offset.Y, Is.EqualTo(20), "The offset did not clamp.");
+            Assert.That(red, Is.InRange(0, 19), "The content jumped to the clamped offset.");
+            Assert.That(blue, Is.InRange(79, 81), "The box below the gap moved on screen.");
+        });
+    }
+
+    // A clamp laid out outside a frame (by a forced layout pass, say) moves once the compositor takes it.
+    [AvaloniaTest]
+    public async Task A_clamp_laid_out_outside_a_frame_still_moves()
+    {
+        using var scene = new ClampScene();
+        await scene.ScrollToTheEnd();
+
+        scene.Gap.Height = 20;
+        scene.Viewer.UpdateLayout();
+        (int red, int blue) = Scene.Draw(scene.Window);
+        Assert.Multiple(() =>
+        {
+            Assert.That(red, Is.InRange(0, 19), "The content jumped to the clamped offset.");
+            Assert.That(blue, Is.InRange(79, 81), "The box below the gap moved on screen.");
+        });
+    }
+
+    // Only the clamp moves: scrolling right after it, even before the compositor has taken it, a clamp that a growing
+    // viewport causes, a clamp in content whose rows are not moving and a clamp with the option turned off all move
+    // the content at once.
+    [AvaloniaTest]
+    [TestCase("scroll")]
+    [TestCase("scroll before the frame")]
+    [TestCase("resize")]
+    [TestCase("still rows")]
+    [TestCase("off")]
+    public async Task Other_offset_changes_move_the_content_at_once(string change)
+    {
+        using var scene = new ClampScene(rowsMove: change != "still rows");
+        await scene.ScrollToTheEnd();
+
+        switch (change)
+        {
+            case "scroll":
+                scene.Gap.Height = 20;
+                Assert.That(Scene.Draw(scene.Window).Red, Is.InRange(0, 19), "The clamp did not move.");
+                scene.Viewer.Offset = default;
+                Assert.That(Scene.Draw(scene.Window).Red, Is.EqualTo(60), "The scroll after the clamp moved.");
+                break;
+            case "scroll before the frame":
+                scene.Gap.Height = 20;
+                scene.Viewer.UpdateLayout();
+                scene.Viewer.Offset = default;
+                Assert.That(Scene.Draw(scene.Window).Red, Is.EqualTo(60), "The scroll joined the clamp's move.");
+                break;
+            case "off":
+                ImplicitMotion.SetAnimatesClamps(scene.Viewer, false);
+                scene.Gap.Height = 20;
+                Assert.That(Scene.Draw(scene.Window).Red, Is.EqualTo(40), "The clamp moved with the option off.");
+                break;
+            case "resize":
+                scene.Viewer.Height = 140;
+                Assert.That(Scene.Draw(scene.Window).Red, Is.EqualTo(40), "The clamp of a growing viewport moved.");
+                break;
+            default:
+                scene.Gap.Height = 20;
+                Assert.That(Scene.Draw(scene.Window).Red, Is.EqualTo(40), "The clamp moved with no rows moving.");
+                break;
         }
     }
 

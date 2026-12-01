@@ -237,16 +237,16 @@ internal sealed partial class AgentTabViewModel
             await ManageAsync(async ct =>
             {
                 var model = EffectiveModel;
+                string? title = AgentThreadTitleGenerator.MakeTitle(text);
                 var thread = await _host.Runtime.CreateThreadAsync(_projectPath, selected.Descriptor,
-                    AgentThreadTitleGenerator.MakeTitle(text) ?? AgentStrings.NewThread,
-                    _permissionMode.Mode, model.Id, ct, model.Effort);
+                    title ?? AgentStrings.NewThread, _permissionMode.Mode, model.Id, ct, model.Effort,
+                    hasPlaceholderTitle: title is null);
                 ReplaceThread(thread);
                 await LoadThreadAsync(thread, ct, sendingDraft: true);
                 IncludeSceneContext = message.IncludeSceneContext;
             });
         }
-        else if (_selectedThread is { } thread
-            && AgentThreadTitleGenerator.IsPlaceholderTitle(thread.Title)
+        else if (_selectedThread is { HasPlaceholderTitle: true } thread
             && AgentThreadTitleGenerator.MakeTitle(text) is { } title)
         {
             await RenameThreadAsync(thread, title);

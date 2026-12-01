@@ -84,7 +84,7 @@ Beutl.Utilities
   keys: AutoCommitOnClose, AutoCommitOnSave, EnableForNewProjects, GitExecutablePath, LargeMediaWarningThresholdMb, UseLfsWhenAvailable
 [Beutl.Configuration]:ViewConfig
   sealed
-  keys: CustomAccentColor, IsProjectListExpanded, IsWindowMaximized, LastOpenedProjectFile, PinnedToolTabs, RecentFiles, RecentProjects, RecentProjectsLayout, Theme, UICulture, UseCustomAccentColor, UseNativeContextMenus
+  keys: CustomAccentColor, IsProjectListExpanded, IsWindowMaximized, LastOpenedProjectFile, LastProjectTemplate, PinnedToolTabs, RecentFiles, RecentProjects, RecentProjectsLayout, Theme, UICulture, UseCustomAccentColor, UseNativeContextMenus
 [Beutl.Core]Beutl:BeutlApplication
   unsealed
   keys: ActiveProject, Id, Name, Projects
@@ -1669,9 +1669,14 @@ Beutl.Utilities
 [Beutl.ProjectSystem]:Element
   unsealed
   keys: AccentColor, Id, IsEnabled, IsLocked, IsVisibleInOutput, Length, MatteMode, MatteSourceKind, MatteSourceZIndex, Name, Objects, Start, ZIndex
+[Beutl.ProjectSystem]:ElementMarker
+  sealed
+  keys: Color, Id, Name, Note, ObjectId, PropertyName, Time
 [Beutl.ProjectSystem]:ElementSet
   sealed
   keys: Elements, FrameSize, Groups, Id, Name
+[Beutl.ProjectSystem]:Marker
+  abstract
 [Beutl.ProjectSystem]:MediaFingerprintFile
   sealed
   keys: Fingerprints, Version
@@ -1686,7 +1691,7 @@ Beutl.Utilities
   keys: AlignmentX, AlignmentY, Animations, BlendMode, Expressions, FilterEffect, Id, IsEnabled, Name, OffsetPosition, Opacity, ReferencedScene, Transform, TransformOrigin
 [Beutl.ProjectSystem]:SceneMarker
   unsealed
-  keys: Color, Id, Name, Note, Time
+  keys: Color, Id, Name, Note, Position, Time
 [Beutl.ProjectSystem]:SceneSound
   sealed
   keys: Animations, CenterLevel, Effect, Expressions, Gain, Id, IsEnabled, LfeLevel, Name, OffsetPosition, Pan, ReferencedScene, Speed, SurroundPan

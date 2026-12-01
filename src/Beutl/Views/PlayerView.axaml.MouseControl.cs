@@ -363,6 +363,14 @@ public partial class PlayerView
                     }
 
                     AvaPoint imagePoint = e.GetCurrentPoint(image).Position;
+                    // The pins lie over the handles.
+                    if (markerOverlay.HitTest(e.GetPosition(markerOverlay)) is { } pinned)
+                    {
+                        _mouseState = new MouseControlMarkerPin(this, viewModel, pinned);
+                        _mouseState.OnPressed(e);
+                        return;
+                    }
+
                     if (transformHandlesOverlay.HitTestEditingHandle(imagePoint) is { } editingHandle)
                     {
                         _mouseState = new MouseControlEditingHandle(this, viewModel, editingHandle.Provider, editingHandle.Handle);

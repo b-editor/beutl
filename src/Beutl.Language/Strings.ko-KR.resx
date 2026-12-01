@@ -323,9 +323,6 @@
   <data name="Back" xml:space="preserve">
     <value>뒤로</value>
   </data>
-  <data name="Next" xml:space="preserve">
-    <value>다음</value>
-  </data>
   <data name="Element" xml:space="preserve">
     <value>요소</value>
   </data>
@@ -373,6 +370,63 @@
   </data>
   <data name="DockLayout" xml:space="preserve">
     <value>도킹 레이아웃</value>
+  </data>
+  <data name="DockLayout_Landscape" xml:space="preserve">
+    <value>가로</value>
+  </data>
+  <data name="DockLayout_Portrait" xml:space="preserve">
+    <value>세로</value>
+  </data>
+  <data name="DockLayout_Template" xml:space="preserve">
+    <value>템플릿</value>
+  </data>
+  <data name="ProjectTemplates_Mine" xml:space="preserve">
+    <value>내 템플릿</value>
+  </data>
+  <data name="BuiltIn" xml:space="preserve">
+    <value>기본 제공</value>
+  </data>
+  <data name="ProjectTemplates_NoUserTemplates" xml:space="preserve">
+    <value>아직 내 템플릿이 없습니다</value>
+  </data>
+  <data name="ProjectTemplates_NoUserTemplatesDescription" xml:space="preserve">
+    <value>프로젝트를 열고 [파일] &gt; [템플릿으로 저장]을 선택하면 여기에 표시됩니다.</value>
+  </data>
+  <data name="ProjectTemplates_NoMatch" xml:space="preserve">
+    <value>일치하는 템플릿이 없습니다.</value>
+  </data>
+  <data name="ProjectTemplates_Deleted" xml:space="preserve">
+    <value>'{0}'을(를) 삭제했습니다.</value>
+  </data>
+  <data name="ProjectTemplate_LandscapeHd" xml:space="preserve">
+    <value>가로 풀HD</value>
+  </data>
+  <data name="ProjectTemplate_PortraitShort" xml:space="preserve">
+    <value>세로 숏폼</value>
+  </data>
+  <data name="ProjectTemplate_Square" xml:space="preserve">
+    <value>정사각형</value>
+  </data>
+  <data name="ProjectTemplate_Uhd4K" xml:space="preserve">
+    <value>4K UHD</value>
+  </data>
+  <data name="ProjectTemplate_Gameplay60" xml:space="preserve">
+    <value>게임 플레이 60fps</value>
+  </data>
+  <data name="ProjectTemplate_Cinema" xml:space="preserve">
+    <value>시네마 21:9</value>
+  </data>
+  <data name="ProjectTemplate_IncludesDockLayout" xml:space="preserve">
+    <value>도킹 레이아웃 포함</value>
+  </data>
+  <data name="CreateNewProject_Destination" xml:space="preserve">
+    <value>{0}에 생성됩니다</value>
+  </data>
+  <data name="SwapWidthAndHeight" xml:space="preserve">
+    <value>너비와 높이 바꾸기</value>
+  </data>
+  <data name="MoreActions" xml:space="preserve">
+    <value>추가 작업</value>
   </data>
   <data name="ApplyDockLayout" xml:space="preserve">
     <value>도킹 레이아웃 적용</value>
@@ -3963,6 +4017,12 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   </data>
   <data name="AddMarkerWithName" xml:space="preserve">
     <value>마커 추가…</value>
+  </data>
+  <data name="AddMarker" xml:space="preserve">
+    <value>마커 추가</value>
+  </data>
+  <data name="AddMarkerHere" xml:space="preserve">
+    <value>여기에 마커 추가</value>
   </data>
   <data name="RenameMarker" xml:space="preserve">
     <value>마커 이름 바꾸기…</value>

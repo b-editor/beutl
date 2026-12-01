@@ -175,6 +175,16 @@
                                    IsEnabled="{Binding CanEditProperty.Value}"
                                    IsVisible="False"
                                    Text="{x:Static lang:Strings.LinkToAnotherProperty}" />
+                <!--  The markers already on the property follow this item each time the menu opens; see RefreshMarkerItems.  -->
+                <ui:FAMenuFlyoutSeparator x:Name="markerSeparator" IsVisible="False" />
+                <ui:FAMenuFlyoutItem x:Name="addMarkerItem"
+                                   Click="AddMarker_Click"
+                                   IsVisible="False"
+                                   Text="{x:Static lang:Strings.AddMarker}">
+                    <ui:FAMenuFlyoutItem.IconSource>
+                        <icons:FluentIconSource Icon="Flag" />
+                    </ui:FAMenuFlyoutItem.IconSource>
+                </ui:FAMenuFlyoutItem>
                 <ui:FAMenuFlyoutSeparator x:Name="copyPropertyPathSeparator" IsVisible="False" />
                 <ui:FAMenuFlyoutItem x:Name="copyPropertyPathItem"
                                    Click="CopyPropertyPath_Click"
@@ -230,6 +240,13 @@
                     </MultiBinding>
                 </icons:FluentIcon.IsVisible>
             </icons:FluentIcon>
+            <!--  A marker is on the property, drawn in the color of the first; the tip lists them with their notes.  -->
+            <Path x:Name="markerBadge"
+                  HorizontalAlignment="Left"
+                  VerticalAlignment="Top"
+                  Data="M 0,0 L 6,0 L 6,4 L 3,7.5 L 0,4 Z"
+                  IsHitTestVisible="False"
+                  IsVisible="False" />
             <!--  The elements the editor stands for hold different values; the button's tip lists them.  -->
             <Ellipse x:Name="valueDifferenceBadge"
                      Width="6"
