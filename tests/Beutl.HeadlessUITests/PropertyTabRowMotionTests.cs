@@ -73,6 +73,71 @@ public sealed class PropertyTabRowMotionTests
         Assert.That(row.FindAncestorOfType<ScrollContentPresenter>()!.ClipToBounds, Is.True);
     }
 
+    // A row that a filter effect list gains, loses or moves: the rows after it and the group below slide to their new
+    // places with the list's reveal, rather than jumping. ImplicitMotionTests covers a row that appears going straight
+    // to its place.
+    [AvaloniaTest]
+    public async Task Rows_after_an_added_removed_or_moved_effect_slide_to_their_new_places()
+    {
+        var effects = new FilterEffectGroup { Children = { new Blur(), new DropShadow(), new InnerShadow() } };
+        var element = new Element
+        {
+            Uri = new Uri(Path.Combine(BeutlHomeIsolation.CurrentHome!, $"list-motion-{Guid.NewGuid():N}.belm")),
+            Objects = { new RectShape { FilterEffect = { Value = effects } }, new RectShape() }
+        };
+        using var tab = new Tab(element);
+        ElementPropertyTabView view = tab.View;
+        await UntilEveryRowMoves(view);
+        FilterEffectEditor filterEditor = view.GetVisualDescendants().OfType<FilterEffectEditor>().First();
+        ((FilterEffectEditorViewModel)filterEditor.DataContext!).IsExpanded.Value = true;
+        await UntilEveryRowMoves(view);
+
+        ItemsControl groups = view.GetVisualDescendants().OfType<ItemsControl>().First(c => c.Name == "itemsControl");
+        var groupBelow = (ContentPresenter)groups.ContainerFromIndex(1)!;
+        ItemsControl list = filterEditor.GetVisualDescendants().OfType<ItemsControl>()
+            .First(c => ItemsMotion.GetRevealsAddedItems(c) && c.ItemCount == effects.Children.Count);
+
+        // Added between the first and the second.
+        (ContentPresenter second, ContentPresenter third) = (Row(list, 1), Row(list, 2));
+        (double secondY, double thirdY, double groupY) = (second.Bounds.Y, third.Bounds.Y, groupBelow.Bounds.Y);
+        effects.Children.Insert(1, new Saturate());
+        HeadlessTestHelpers.Render();
+        Assert.Multiple(() =>
+        {
+            Assert.That(second.Bounds.Y, Is.GreaterThan(secondY));
+            Assert.That(third.Bounds.Y, Is.GreaterThan(thirdY));
+            Assert.That(groupBelow.Bounds.Y, Is.GreaterThan(groupY));
+            Assert.That(new[] { second, third, groupBelow }.All(ImplicitMotion.IsActive), "A row below jumped to its place.");
+        });
+
+        // Removed again.
+        await UntilEveryRowMoves(view);
+        (secondY, groupY) = (second.Bounds.Y, groupBelow.Bounds.Y);
+        effects.Children.RemoveAt(1);
+        HeadlessTestHelpers.Render();
+        Assert.Multiple(() =>
+        {
+            Assert.That(second.Bounds.Y, Is.LessThan(secondY));
+            Assert.That(groupBelow.Bounds.Y, Is.LessThan(groupY));
+            Assert.That(new[] { second, third, groupBelow }.All(ImplicitMotion.IsActive), "A row below jumped to its place.");
+        });
+
+        // The first moved to the end: the others move up.
+        await UntilEveryRowMoves(view);
+        (secondY, thirdY) = (second.Bounds.Y, third.Bounds.Y);
+        effects.Children.Move(0, 2);
+        HeadlessTestHelpers.Render();
+        Assert.Multiple(() =>
+        {
+            Assert.That(Row(list, 0), Is.SameAs(second));
+            Assert.That(second.Bounds.Y, Is.LessThan(secondY));
+            Assert.That(third.Bounds.Y, Is.LessThan(thirdY));
+            Assert.That(new[] { second, third }.All(ImplicitMotion.IsActive), "A row that stayed jumped to its place.");
+        });
+    }
+
+    private static ContentPresenter Row(ItemsControl list, int index) => (ContentPresenter)list.ContainerFromIndex(index)!;
+
     // The element property tab showing the element, in a window.
     private sealed class Tab : IDisposable
     {
