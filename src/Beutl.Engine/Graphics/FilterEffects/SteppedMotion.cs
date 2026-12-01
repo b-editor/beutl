@@ -17,6 +17,8 @@ public sealed partial class SteppedMotion : FilterEffect
 
     public SteppedMotion() => ScanProperties<SteppedMotion>();
 
+    internal override bool EvaluatesInput => true;
+
     [Display(Name = nameof(GraphicsStrings.SteppedMotion_FrameRate),
         Description = nameof(GraphicsStrings.SteppedMotion_FrameRate_Description), ResourceType = typeof(GraphicsStrings))]
     [Range(MinimumRate, MaximumRate)]

@@ -205,7 +205,7 @@ public sealed class AgentHostAiToolsTests
 
             backend.Gate.SetResult();
             await jobs.WaitAsync(started.Value!.JobId, TimeSpan.FromSeconds(10), CancellationToken.None);
-            await own.WaitForIdleAsync().WaitAsync(TimeSpan.FromSeconds(10));
+            await HeadlessTestHelpers.WaitUntilAsync(() => !own.HasActiveLeases, TimeSpan.FromSeconds(10));
         }
         finally
         {

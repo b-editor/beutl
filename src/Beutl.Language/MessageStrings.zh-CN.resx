@@ -172,6 +172,9 @@
   <data name="RestoreFailedDeserializationError" xml:space="preserve">
     <value>无法还原，因为反序列化期间发生异常。</value>
   </data>
+  <data name="EffectDoesNothingInside" xml:space="preserve">
+    <value>此效果在{0}中不起作用。如需使用，请将其放在{0}之外。</value>
+  </data>
   <data name="UpgradeRequired" xml:space="preserve">
     <value>必须升级才能继续使用</value>
   </data>
