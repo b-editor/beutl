@@ -199,7 +199,7 @@ internal sealed partial class MacOSBrowserDownloadHandler : IDisposable
         }
         catch
         {
-            // Exceptions must not escape a native callback. The page then opens nothing, as before.
+            // Exceptions must not escape a native callback. The page then opens nothing.
         }
         return 0;
     }
