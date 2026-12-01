@@ -109,7 +109,6 @@ public class RelativeRectEditor : Vector4Editor, IValueEditorControl<Graphics.Re
                 ThirdValue = value.Rect.Width;
                 FourthValue = value.Rect.Height;
                 Unit = value.Unit;
-            },
-            reportsMismatch: false);
+            });
     }
 }

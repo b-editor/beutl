@@ -81,7 +81,6 @@ public class RelativePointEditor : Vector2Editor, IValueEditorControl<Graphics.R
                 FirstValue = value.Point.X;
                 SecondValue = value.Point.Y;
                 Unit = value.Unit;
-            },
-            reportsMismatch: false);
+            });
     }
 }

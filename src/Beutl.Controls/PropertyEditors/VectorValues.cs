@@ -12,8 +12,6 @@ namespace Beutl.Controls.PropertyEditors;
 // The values behind the text boxes of a VectorEditorBase, which calls these by component index.
 internal abstract class VectorValues
 {
-    public virtual bool CanScrub => false;
-
     public abstract void FormatTexts();
 
     public abstract void FormatText(int index, bool focused);
@@ -31,9 +29,7 @@ internal abstract class VectorValues
     public abstract bool Step(int index, string? text, PointerWheelEventArgs e);
 
     // index is -1 for what scrubs every component: the editor's header, or the one box of a uniform value.
-    public virtual void Scrub(int index, ref HeaderScrubGesture scrub, Visual header, PointerEventArgs e)
-    {
-    }
+    public abstract void Scrub(int index, ref HeaderScrubGesture scrub, Visual header, PointerEventArgs e);
 
     protected static int EditedComponents(int index, int count, bool allComponents)
         => allComponents ? (1 << count) - 1 : index >= 0 ? 1 << index : 0;
@@ -110,8 +106,6 @@ internal sealed class NumberVectorValues<TElement> : VectorValues
         Array.Fill(_values, TElement.Zero);
         Array.Fill(_oldValues, TElement.Zero);
     }
-
-    public override bool CanScrub => true;
 
     public TElement this[int index] => _values[index];
 
@@ -309,8 +303,6 @@ internal sealed class RelativeVectorValues : VectorValues
         _values = new float[properties.Length];
         _oldValues = new float[properties.Length];
     }
-
-    public override bool CanScrub => true;
 
     public float this[int index] => _values[index];
 
