@@ -41,7 +41,7 @@ public class CompositionContext(MediaTime time) : EvaluationContext(time)
     // TimeRange no longer bounds.
     internal Drawable? TimeRemappedTarget { get; set; }
 
-    // Set while an effect samples its drawable at a time before its start that the clip it was split from showed.
+    // Set while an effect or a time controller reads its drawable at a time before its start that the uncut clip showed.
     internal bool ContinuesBeforeStart { get; set; }
 
     // The scene clock time being displayed before any time controller remaps Time.
