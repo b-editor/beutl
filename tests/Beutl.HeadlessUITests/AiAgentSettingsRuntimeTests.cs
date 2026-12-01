@@ -126,6 +126,35 @@ public sealed class AiAgentSettingsRuntimeTests
         Assert.That(settings.ClaudeCodeStatus.Value, Is.EqualTo(string.Format(SettingsStrings.AiAgents_RuntimeAvailable, path)));
     }
 
+    // Recheck probes the version again, which a runtime missing from the old PATH may have failed (#4941).
+    [AvaloniaTest]
+    [Platform(Exclude = "Win")]
+    public async Task Recheck_probes_a_failed_version_again()
+    {
+        var config = new AiAgentConfig();
+        using var viewModel = new AiAgentSettingsPageViewModel(config);
+        var settings = viewModel.RuntimeSettings;
+        string runtime = Path.Combine(BeutlHomeIsolation.CurrentHome!, $"runtime-{Guid.NewGuid():N}");
+        string path = Path.Combine(BeutlHomeIsolation.CurrentHome!, $"versioned-agent-{Guid.NewGuid():N}");
+        File.WriteAllText(path, $"#!/bin/sh\n[ -f '{runtime}' ] || exit 1\nprintf '%s\\n' '2.1.332 (Claude Code)'\n");
+        if (!OperatingSystem.IsWindows())
+            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        settings.ClaudeCodeExecutablePath.Value = path;
+        await settings.PendingProbe;
+        string failed = settings.ClaudeCodeStatus.Value;
+
+        File.WriteAllText(runtime, "");
+        settings.RecheckProviders.Execute();
+        await settings.PendingProbe;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(failed, Is.EqualTo(string.Format(SettingsStrings.AiAgents_RuntimeAvailable, path)));
+            Assert.That(settings.ClaudeCodeStatus.Value,
+                Is.EqualTo(string.Format(SettingsStrings.AiAgents_RuntimeAvailableVersion, "2.1.332", path)));
+        });
+    }
+
     [AvaloniaTest]
     public async Task Custom_providers_validate_and_round_trip_arguments_and_existing_options()
     {
