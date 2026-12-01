@@ -2,17 +2,12 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
-using Beutl.Controls;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.LibraryThumbnails;
 using Beutl.Editor.Components.PropertyEditors.LutLibrary;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
-using Beutl.Media;
-using Beutl.Media.Decoding;
 using Beutl.Media.Source;
 using Beutl.Serialization;
-using Microsoft.Extensions.DependencyInjection;
-using ExtensionGuard = Beutl.Api.Services.ExtensionGuard;
 
 namespace Beutl.Editor.Components.PropertyEditors.Views;
 
@@ -132,9 +127,7 @@ public partial class CubeSourceEditor : UserControl
     // own file; outside an element they show the effect thumbnails' sample.
     private LutThumbnailCache CreateThumbnails(CubeSourceEditorViewModel viewModel)
     {
-        var renderServices = new SceneRenderServices(
-            viewModel.GetService<FontManager>() ?? ControlFonts.GetOrCreate(this),
-            ExtensionGuard.FindService<DecoderRegistry>(viewModel) ?? ControlDecoders.GetDecoders(this));
+        SceneRenderServices renderServices = CoreObjectPickerHelper.GetRenderServices(this, viewModel);
         ICoreObject? edited = viewModel.PropertyAdapter.GetEngineProperty()?.GetOwnerObject();
         return new LutThumbnailCache(renderServices, LibraryThumbnailCapture.ForObject(viewModel, edited));
     }

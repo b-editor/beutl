@@ -108,6 +108,8 @@ internal static class PropertyEditorTestHost
                 return TestShell.FontManager;
             if (type == typeof(Beutl.Configuration.GlobalConfiguration))
                 return TestShell.Configuration;
+            if (type == typeof(SceneRenderServices))
+                return TestShell.CreateRenderServices();
             if (type == typeof(Beutl.Services.LibraryService))
                 return TestShell.Library;
             if (type == typeof(Beutl.Editor.Services.ObjectTemplateService))

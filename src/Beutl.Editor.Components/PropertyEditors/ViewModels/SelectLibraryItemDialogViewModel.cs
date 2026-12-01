@@ -50,6 +50,14 @@ public class SelectLibraryItemDialogViewModel : SearchablePickerViewModel<Librar
     internal SelectLibraryItemDialogViewModel(Beutl.Media.FontManager fonts, LibraryService libraryService, string format, Type baseType,
         Task<PinnableLibraryItem[]>? itemsTask, Task<PinnableLibraryItem[]>? allItemsTask,
         Func<CancellationToken, Task<LibraryThumbnailSubject?>>? thumbnailContent = null, DecoderRegistry? decoders = null)
+        : this(new SceneRenderServices(fonts, decoders), libraryService, format, baseType, itemsTask, allItemsTask, thumbnailContent)
+    {
+    }
+
+    // renderServices draws the tiles' thumbnails.
+    internal SelectLibraryItemDialogViewModel(SceneRenderServices renderServices, LibraryService libraryService, string format,
+        Type baseType, Task<PinnableLibraryItem[]>? itemsTask, Task<PinnableLibraryItem[]>? allItemsTask,
+        Func<CancellationToken, Task<LibraryThumbnailSubject?>>? thumbnailContent)
         : base(PinnedItemsKey, s_searchDelay, static name => TypeFormat.ToType(name) is { } type ? TypeFormat.ToString(type) : null)
     {
         _libraryService = libraryService;
@@ -57,7 +65,7 @@ public class SelectLibraryItemDialogViewModel : SearchablePickerViewModel<Librar
         _baseType = baseType;
         _allItemsTask = allItemsTask;
         HasThumbnails = LibraryThumbnailRenderer.HasThumbnails(baseType);
-        Thumbnails = HasThumbnails ? new LibraryThumbnailSet(new SceneRenderServices(fonts, decoders), thumbnailContent) : null;
+        Thumbnails = HasThumbnails ? new LibraryThumbnailSet(renderServices, thumbnailContent) : null;
         ShowTiles.Value = Preferences.Default.Get(ShowTilesKey, true);
         ShowTiles.Skip(1).Subscribe(value => Preferences.Default.Set(ShowTilesKey, value));
         _effectCategories = LibraryEffectCategories.Collect(libraryService.Items, format);
