@@ -337,7 +337,7 @@ public class TimelineThumbnailPreviewTests
 
         sound.OffsetPosition.Value += delta;
         var committed = new List<WaveformChunk>();
-        await foreach (var chunk in sound.GetWaveformChunksAsync(chunkCount, samplesPerChunk, null, decoders: decoders))
+        await foreach (var chunk in sound.GetWaveformChunksAsync(decoders, chunkCount, samplesPerChunk, null))
         {
             if (requested.Contains(chunk.Index))
                 committed.Add(chunk);

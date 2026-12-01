@@ -245,7 +245,7 @@ internal static partial class SlippableMedia
         foreach (EngineObject obj in element.Objects)
         {
             if (obj is ITimeMappedSource || obj is not IOriginalDurationProvider provider) continue;
-            if (provider.HasOriginalDuration() && provider.TryGetOriginalDuration(out MediaTime value, decoders) && value >= MediaTime.Zero
+            if (provider.HasOriginalDuration() && provider.TryGetOriginalDuration(out MediaTime value, decoders!) && value >= MediaTime.Zero
                 && (duration == null || value < duration)) duration = value;
         }
         return duration;

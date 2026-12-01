@@ -18,8 +18,8 @@ public class SoundClipLayoutTests
     {
         var scene = new Scene { ChannelLayout = { Value = layout } };
         var expected = scene.GetChannelLayout();
-        Assert.That(new SoundGroup().GetClipLayout(expected, MediaTime.Zero), Is.EqualTo(expected));
-        Assert.That(new SceneSound().GetClipLayout(expected, MediaTime.Zero), Is.EqualTo(expected));
+        Assert.That(new SoundGroup().GetClipLayout(expected, MediaTime.Zero, _decoders), Is.EqualTo(expected));
+        Assert.That(new SceneSound().GetClipLayout(expected, MediaTime.Zero, _decoders), Is.EqualTo(expected));
     }
 
     [TestCase(1)]

@@ -1,5 +1,6 @@
 ﻿using Beutl.Graphics;
 using Beutl.Media;
+using Beutl.UnitTests.Engine.Graphics.Rendering;
 
 namespace Beutl.UnitTests.Engine.Graphics;
 
@@ -100,7 +101,7 @@ public class SourceVideoThumbnailStripGateTests
     {
         int count = 0;
         await foreach (var (_, _, thumbnail) in drawable.GetThumbnailStripAsync(TestFonts.Manager,
-                           maxWidth: 100, maxHeight: 25, cancellationToken: cancellationToken))
+                           TestMediaHelper.CreateRegistry(), maxWidth: 100, maxHeight: 25, cancellationToken: cancellationToken))
         {
             thumbnail.Dispose();
             count++;
