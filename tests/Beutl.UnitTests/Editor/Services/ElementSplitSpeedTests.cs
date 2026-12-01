@@ -722,6 +722,31 @@ public sealed class ElementSplitSpeedTests
         });
     }
 
+    // A clip no split continued keeps today's mapping when a time controller shifts its video back before its start.
+    [Test]
+    public void SteppedMotionOnAVideoShiftedBackByATimeController_KeepsTheEndRelativeTime()
+    {
+        var video = new SourceVideo
+        {
+            Source = { Value = TrimTestMedia.CreateVideoSource(10) },
+            FilterEffect = { Value = new SteppedMotion { FrameRate = { Value = 2f } } },
+        };
+        var controller = new DrawableTimeController { OffsetPosition = { Value = MediaTime.FromSeconds(-2) } };
+        AddElement(MediaTime.Zero, MediaTime.FromSeconds(10), video, controller);
+
+        using SceneCompositor compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
+        var controlled = compositor.EvaluateGraphics(MediaTime.FromSeconds(1.1)).Objects.OfType<DrawableTimeController.Resource>().Single();
+        var target = (SourceVideo.Resource)controlled.Target!;
+        FilterEffectInputSample sample = ((SteppedMotion.Resource)target.FilterEffect!).Sample!;
+        var held = (SourceVideo.Resource)sample.Resource!;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(sample.Time, Is.EqualTo(MediaTime.FromSeconds(-1)));
+            Assert.That(held.RequestedPosition + held.OffsetPosition, Is.EqualTo(MediaTime.FromSeconds(9)));
+        });
+    }
+
     // A split moves the grid only where the drawable moves with the cut: not for a child keeping its own start.
     [Test]
     public void Split_SteppedMotion_ShiftsTheGridOnlyWhereTheDrawableMovesWithTheCut()

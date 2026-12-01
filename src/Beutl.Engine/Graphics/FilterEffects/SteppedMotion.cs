@@ -68,8 +68,9 @@ public sealed partial class SteppedMotion : FilterEffect, ISplittable
                 heldTime = start + (time - start).RoundToFrame(rate, MidpointRounding.ToNegativeInfinity);
             }
 
-            // A time held on the grid of the clip this one was cut from can lie before this clip's start, where it showed.
-            Sample = input.Evaluate(heldTime, continuesBeforeStart: heldTime < input.InputStart);
+            // Only a held time on the stretch the clip this one was split from covered shows as that clip showed it.
+            bool continued = GridOffset > MediaTime.Zero && heldTime >= start && heldTime < input.InputStart;
+            Sample = input.Evaluate(heldTime, continuesBeforeStart: continued);
             return true;
         }
 
