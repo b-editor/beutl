@@ -192,6 +192,8 @@ public sealed class AgentComposerMarkdownDocumentTests
     [TestCase("> > ", 0, 4, "> ", false)]
     [TestCase("> - a\n>   - ", 6, 12, "> - ", false)]
     [TestCase("> - a\n>   - b\n>   - ", 14, 20, "> - ", false)]
+    [TestCase("- a\n\n>   - ", 7, 11, "", false)]
+    [TestCase("- a\n\npara\n  - ", 10, 14, "", true)]
     public void Enter_in_an_item_with_no_text_ends_the_list_or_moves_the_item_out(
         string text, int start, int end, string replacement, bool breaksLine)
     {
@@ -237,6 +239,8 @@ public sealed class AgentComposerMarkdownDocumentTests
     [TestCase("- a\n- b\n\n  more b\n- c", 7, false, "- a\n  - b\n\n    more b\n- c", 9)]
     [TestCase("- a\n  - b\n\n    - c", 9, true, "- a\n- b\n\n  - c", 7)]
     [TestCase("- a\n- b\n\n para", 7, false, "- a\n  - b\n\n para", 9)]
+    [TestCase("> - a\n> - b\n>\n>   - c", 11, false, "> - a\n>   - b\n>\n>     - c", 13)]
+    [TestCase("> - a\n> - b\n\n  outside", 11, false, "> - a\n>   - b\n\n  outside", 13)]
     public void Tab_nests_a_list_item_and_shift_tab_moves_it_out(string text, int caret, bool outdent, string expected, int expectedCaret)
     {
         AgentComposerListIndent indent = AgentComposerListIndent.For(AgentComposerMarkdownDocument.Parse(text), caret, caret, outdent)!.Value;

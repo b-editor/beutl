@@ -93,34 +93,63 @@ internal abstract record AgentComposerListEnter
     }
 
     // An item with no text ends the list: its marker goes, and any quote markers before it stay. An item
-    // nested by indentation moves out instead, starting the next item of the item it was nested in. The
-    // indentation counts from the end of the line's quote markers, so the same holds inside a quote.
+    // nested by indentation moves out instead, starting the next item of the item it is nested in. That is
+    // the innermost item on the nearest line above, in the same quote, that is indented less; when that
+    // line holds no such item, or the quote changes first, nothing holds the item and the list ends.
+    // Indentation counts from the end of the line's quote markers.
     private static Replace EndItem(AgentComposerMarkdownDocument document, AgentComposerMarker item, int lineStart, int lineEnd)
     {
         string text = document.Text;
-        int indentStart = QuoteEnd(text, lineStart, lineEnd);
+        int indentStart = QuoteEnd(text, lineStart, lineEnd, out int depth);
         int bullet = SkipSpaces(text, item.Start, lineEnd);
         int indent = bullet - indentStart;
         if (!IsSpaces(text, indentStart, bullet))
             return new Replace(bullet, lineEnd, string.Empty);
 
-        for (int i = document.Markers.Count - 1; i >= 0 && indent > 0; i--)
+        for (int line = lineStart; indent > 0 && line > 0;)
         {
-            AgentComposerMarker parent = document.Markers[i];
-            if (parent.Start >= lineStart || parent.Kind is not (AgentComposerMarkerKind.Bullet or AgentComposerMarkerKind.Number))
+            line = LineStart(text, line - 1);
+            int end = LineEnd(text, line);
+            int start = QuoteEnd(text, line, end, out int lineDepth);
+            if (lineDepth != depth)
+                break;
+
+            int content = SkipSpaces(text, start, end);
+            if (content >= end || content - start >= indent)
                 continue;
 
-            int parentLine = LineStart(text, parent.Start);
-            int parentLineEnd = LineEnd(text, parentLine);
-            int parentIndentStart = QuoteEnd(text, parentLine, parentLineEnd);
-            int parentBullet = SkipSpaces(text, parent.Start, parentLineEnd);
-            if (IsSpaces(text, parentIndentStart, parentBullet) && parentBullet - parentIndentStart < indent)
+            if (ParentOn(document, line, end, start + indent) is { } parent)
                 return new Replace(lineStart, lineEnd, NextItemPrefix(document, parent));
+            break;
         }
 
         return indentStart > lineStart
             ? new Replace(indentStart, lineEnd, string.Empty)
             : new Replace(lineStart, lineEnd, string.Empty, BreaksLine: true);
+    }
+
+    // The innermost list item on a line whose bullet is before the given column, when the line starts
+    // with an item.
+    private static AgentComposerMarker? ParentOn(AgentComposerMarkdownDocument document, int lineStart, int lineEnd, int before)
+    {
+        string text = document.Text;
+        int content = SkipSpaces(text, QuoteEnd(text, lineStart, lineEnd), lineEnd);
+        AgentComposerMarker? parent = null;
+        foreach (AgentComposerMarker marker in document.Markers)
+        {
+            if (marker.Start >= lineEnd)
+                break;
+            if (marker.Kind is AgentComposerMarkerKind.Bullet or AgentComposerMarkerKind.Number
+                && marker.Start >= lineStart
+                && SkipSpaces(text, marker.Start, lineEnd) is var markerBullet
+                && markerBullet < before
+                && (parent is not null || markerBullet == content))
+            {
+                parent = marker;
+            }
+        }
+
+        return parent;
     }
 
     // The start of the item after the given one: the same indentation, bullet and spacing, or the next
@@ -248,6 +277,7 @@ internal readonly record struct AgentComposerListIndent(int Start, int End, stri
         int lastIndent = Indentation(text, last);
         int nestedIndent = ItemOn(document, last) is { } lastItem ? TextColumn(text, lastItem) : lastIndent + 1;
         int end = LineEnd(text, last);
+        QuoteEnd(text, last, end, out int lastDepth);
         bool afterBlank = false;
         for (int scan = end; scan < text.Length;)
         {
@@ -255,9 +285,14 @@ internal readonly record struct AgentComposerListIndent(int Start, int End, stri
             if (newline < 0)
                 break;
 
+            // Nothing after the end of the item's quote, or in a quote of its own, is nested under it.
             int next = newline + 1;
             int nextEnd = LineEnd(text, next);
-            if (IsSpaces(text, QuoteEnd(text, next, nextEnd), nextEnd))
+            int nextStart = QuoteEnd(text, next, nextEnd, out int nextDepth);
+            if (nextDepth != lastDepth)
+                break;
+
+            if (IsSpaces(text, nextStart, nextEnd))
             {
                 afterBlank = true;
             }
@@ -446,9 +481,13 @@ internal static class AgentComposerListText
     public static bool IsSpaces(string text, int start, int end) => SkipSpaces(text, start, end) >= end;
 
     // Where a line's quote markers end: after each '>' and the space that may follow it.
-    public static int QuoteEnd(string text, int lineStart, int lineEnd)
+    public static int QuoteEnd(string text, int lineStart, int lineEnd) => QuoteEnd(text, lineStart, lineEnd, out _);
+
+    // The same, with the number of quote markers.
+    public static int QuoteEnd(string text, int lineStart, int lineEnd, out int depth)
     {
         int position = lineStart;
+        depth = 0;
         while (true)
         {
             int quote = position;
@@ -456,6 +495,7 @@ internal static class AgentComposerListText
                 quote++;
             if (quote >= lineEnd || text[quote] != '>')
                 return position;
+            depth++;
             position = quote + 1;
             if (position < lineEnd && text[position] == ' ')
                 position++;
