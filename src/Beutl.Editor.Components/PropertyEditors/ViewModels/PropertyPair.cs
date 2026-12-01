@@ -422,7 +422,7 @@ internal sealed class PropertyPair<T, TValue> : PropertyPair<T>
             : first.GetType() == second.GetType();
 
     private static Easing CopyOf(Easing easing)
-        => easing is SplineEasing spline ? new SplineEasing(spline.X1, spline.Y1, spline.X2, spline.Y2) : easing;
+        => easing is SplineEasing spline ? spline.Copy() : easing;
 
     // The joined value of the properties' values, in the order of the properties.
     private static TValue Compose(T[] values)

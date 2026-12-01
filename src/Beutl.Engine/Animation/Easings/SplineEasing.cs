@@ -66,6 +66,9 @@ public class SplineEasing : Easing
 
     private readonly KeySpline _internalKeySpline;
 
+    // A new easing with the same control points.
+    internal SplineEasing Copy() => new(X1, Y1, X2, Y2);
+
     public override bool TryGetOutputRange(out float minimum, out float maximum)
     {
         // KeySpline caches 3*Y1 and 3*Y2. Finite control points can still overflow those

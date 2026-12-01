@@ -18,7 +18,6 @@ internal sealed partial class AgentComposerView : UserControl
     private const double CompactPermissionThreshold = 330;
     private const double CompactPermissionThresholdWithScene = 420;
     private AgentTabViewModel? _viewModel;
-    private bool _attached;
 
     public AgentComposerView()
     {
@@ -34,6 +33,7 @@ internal sealed partial class AgentComposerView : UserControl
         ComposerCard.AddHandler(DragDrop.DragOverEvent, OnDragOver);
         ComposerCard.AddHandler(DragDrop.DragLeaveEvent, OnDragLeave);
         ComposerCard.AddHandler(DragDrop.DropEvent, OnDrop);
+        AgentViewModelTracker.Track<AgentTabViewModel>(this, AttachViewModel);
     }
 
     public bool FocusPrompt()
@@ -57,32 +57,24 @@ internal sealed partial class AgentComposerView : UserControl
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
-        if (_attached)
-            AttachViewModel(DataContext as AgentTabViewModel);
         UpdatePermissionCompact();
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        _attached = true;
-        AttachViewModel(DataContext as AgentTabViewModel);
         UpdatePermissionCompact();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        _attached = false;
         EndSuggestions();
         ComposerCard.Classes.Set("dragover", false);
-        AttachViewModel(null);
         base.OnDetachedFromVisualTree(e);
     }
 
     private void AttachViewModel(AgentTabViewModel? viewModel)
     {
-        if (ReferenceEquals(_viewModel, viewModel))
-            return;
         CloseSuggestions();
         if (_viewModel is not null)
         {

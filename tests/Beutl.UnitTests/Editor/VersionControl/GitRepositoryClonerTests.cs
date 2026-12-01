@@ -276,8 +276,8 @@ public sealed class GitRepositoryClonerTests : RealGitTestRepository
         view.RecentProjects.Add(project);
         var locator = new LocalRepositoryLocator(CreateInstalledLocator());
 
-        Assert.That(await locator.FindRecentProjectAsync(view, Guid.Parse(RepoId), CancellationToken.None), Is.EqualTo(project));
-        Assert.That(await locator.FindRecentProjectAsync(view, Guid.NewGuid(), CancellationToken.None), Is.Null);
+        Assert.That(await locator.FindProjectAsync(view.RecentProjects.ToArray(), Guid.Parse(RepoId), CancellationToken.None), Is.EqualTo(project));
+        Assert.That(await locator.FindProjectAsync(view.RecentProjects.ToArray(), Guid.NewGuid(), CancellationToken.None), Is.Null);
     }
 
     [Test]

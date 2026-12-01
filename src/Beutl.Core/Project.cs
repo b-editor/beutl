@@ -94,38 +94,9 @@ public sealed partial class Project : Hierarchical
         // Earlier versions kept audio/video settings on the project (as variables before 2.0.0-preview.9,
         // then as project members through 2.0.0-preview.16). Read them once and pass them to the scenes
         // restored below so scenes that do not record their own settings inherit them.
-        Rational? legacyFrameRate = null;
-        int? legacySampleRate = null;
-        SpeakerLayout? legacyChannelLayout = null;
-
-        bool hasFrameRateMember = context.Contains(LegacyFrameRateKey);
-        if (hasFrameRateMember)
-        {
-            Optional<Rational> value = context.GetValue<Optional<Rational>>(LegacyFrameRateKey);
-            if (value.HasValue)
-            {
-                legacyFrameRate = value.Value;
-            }
-        }
-
-        bool hasSampleRateMember = context.Contains(LegacySampleRateKey);
-        if (hasSampleRateMember)
-        {
-            Optional<int> value = context.GetValue<Optional<int>>(LegacySampleRateKey);
-            if (value.HasValue)
-            {
-                legacySampleRate = value.Value;
-            }
-        }
-
-        if (context.Contains(LegacyChannelLayoutKey))
-        {
-            Optional<SpeakerLayout> value = context.GetValue<Optional<SpeakerLayout>>(LegacyChannelLayoutKey);
-            if (value.HasValue)
-            {
-                legacyChannelLayout = value.Value;
-            }
-        }
+        bool hasFrameRateMember = ReadLegacyMember(context, LegacyFrameRateKey, out Rational? legacyFrameRate);
+        bool hasSampleRateMember = ReadLegacyMember(context, LegacySampleRateKey, out int? legacySampleRate);
+        ReadLegacyMember(context, LegacyChannelLayoutKey, out SpeakerLayout? legacyChannelLayout);
 
         if (Variables.Value.Remove(ProjectVariableKeys.FrameRate, out string? frameRate) && !hasFrameRateMember
             && Rational.TryParse(frameRate, CultureInfo.InvariantCulture, out Rational rate))
@@ -160,6 +131,20 @@ public sealed partial class Project : Hierarchical
         activity?.SetTag("appVersion", AppVersion);
         activity?.SetTag("minAppVersion", MinAppVersion);
         activity?.SetTag("itemsCount", Items.Count);
+    }
+
+    // Whether the project has the member, and its value when it holds one.
+    private static bool ReadLegacyMember<T>(ICoreSerializationContext context, string key, out T? value)
+        where T : struct
+    {
+        value = null;
+        if (!context.Contains(key))
+            return false;
+
+        Optional<T> read = context.GetValue<Optional<T>>(key);
+        if (read.HasValue)
+            value = read.Value;
+        return true;
     }
 
     // The project file's appVersion and minAppVersion are not members: the save that writes the file

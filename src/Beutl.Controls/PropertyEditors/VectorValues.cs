@@ -5,6 +5,8 @@ using Avalonia;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 
+using Beutl.Extensibility;
+
 using RelativeUnit = Beutl.Graphics.RelativeUnit;
 
 namespace Beutl.Controls.PropertyEditors;
@@ -12,8 +14,6 @@ namespace Beutl.Controls.PropertyEditors;
 // The values behind the text boxes of a VectorEditorBase, which calls these by component index.
 internal abstract class VectorValues
 {
-    public virtual bool CanScrub => false;
-
     public abstract void FormatTexts();
 
     public abstract void FormatText(int index, bool focused);
@@ -31,9 +31,7 @@ internal abstract class VectorValues
     public abstract bool Step(int index, string? text, PointerWheelEventArgs e);
 
     // index is -1 for what scrubs every component: the editor's header, or the one box of a uniform value.
-    public virtual void Scrub(int index, ref HeaderScrubGesture scrub, Visual header, PointerEventArgs e)
-    {
-    }
+    public abstract void Scrub(int index, ref HeaderScrubGesture scrub, Visual header, PointerEventArgs e);
 
     protected static int EditedComponents(int index, int count, bool allComponents)
         => allComponents ? (1 << count) - 1 : index >= 0 ? 1 << index : 0;
@@ -111,13 +109,19 @@ internal sealed class NumberVectorValues<TElement> : VectorValues
         Array.Fill(_oldValues, TElement.Zero);
     }
 
-    public override bool CanScrub => true;
-
     public TElement this[int index] => _values[index];
 
     public Func<TElement[]>? ReadIncrementValues { get; set; }
 
     public Func<TElement[]?>? ReadFocusedValues { get; set; }
+
+    // Reads the value to increment and the focused value from context; toEdit and toComponents convert to and from it.
+    public void ReadFrom<TEdit>(
+        IValueEditorContext<TEdit> context, Func<TElement[], TEdit> toEdit, Func<TEdit, TElement[]> toComponents)
+    {
+        ReadIncrementValues = () => toComponents(context.GetIncrementValue(toEdit(_values)));
+        ReadFocusedValues = () => context.TryGetFocusedEditValue(out TEdit? focused) ? toComponents(focused) : null;
+    }
 
     // A host can write the addressed component in its own units, keeping the rest of the value intact.
     public Action<int, TElement, bool>? EditUnderlyingComponent { get; set; }
@@ -310,8 +314,6 @@ internal sealed class RelativeVectorValues : VectorValues
         _oldValues = new float[properties.Length];
     }
 
-    public override bool CanScrub => true;
-
     public float this[int index] => _values[index];
 
     public RelativeUnit Unit => _unit;
@@ -319,6 +321,16 @@ internal sealed class RelativeVectorValues : VectorValues
     public Func<float[]>? ReadIncrementValues { get; set; }
 
     public Func<(float[] Values, RelativeUnit Unit)?>? ReadFocusedValues { get; set; }
+
+    // Reads the value to increment and the focused value from context; toEdit and toComponents convert to and from it.
+    public void ReadFrom<TEdit>(
+        IValueEditorContext<TEdit> context,
+        Func<float[], RelativeUnit, TEdit> toEdit,
+        Func<TEdit, (float[] Values, RelativeUnit Unit)> toComponents)
+    {
+        ReadIncrementValues = () => toComponents(context.GetIncrementValue(toEdit(_values, _unit))).Values;
+        ReadFocusedValues = () => context.TryGetFocusedEditValue(out TEdit? focused) ? toComponents(focused) : null;
+    }
 
     public void Set(int index, float value)
     {

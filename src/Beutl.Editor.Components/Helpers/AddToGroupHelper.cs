@@ -1,7 +1,5 @@
-﻿using Beutl.Editor.Services;
-using Beutl.Engine;
+﻿using Beutl.Engine;
 using Beutl.Graphics.Effects;
-using Beutl.Graphics.Transformation;
 
 namespace Beutl.Editor.Components.Helpers;
 
@@ -14,7 +12,4 @@ public static class AddToGroupHelper
             property.Value, group => property.Value = group, group => group.Children, out _);
         group.Children.Add(item);
     }
-
-    public static void Add(IProperty<Transform?> property, Transform item)
-        => CanonicalTransformLayout.Insert(property, item);
 }

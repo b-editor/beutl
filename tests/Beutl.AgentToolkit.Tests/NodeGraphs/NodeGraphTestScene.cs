@@ -1,6 +1,7 @@
 ﻿using System.Text.Json.Nodes;
 using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.NodeGraphs;
+using Beutl.AgentToolkit.Schema;
 using Beutl.AgentToolkit.Tests.Helpers;
 using Beutl.AgentToolkit.Tools;
 using Beutl.Graphics.Shapes;
@@ -8,6 +9,7 @@ using Beutl.Media;
 using Beutl.NodeGraph;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
+using Beutl.Services;
 
 namespace Beutl.AgentToolkit.Tests.NodeGraphs;
 
@@ -15,6 +17,8 @@ namespace Beutl.AgentToolkit.Tests.NodeGraphs;
 // as file sessions and the editor are: a group mirrors its inner ports only once attached.
 internal sealed class NodeGraphTestScene : IDisposable
 {
+    public static LibraryService Library { get; } = TypeRegistration.CreateLibraryService();
+
     public NodeGraphTestScene()
     {
         NodeTypeCatalog.EnsureBuiltInNodesRegistered();
@@ -45,7 +49,7 @@ internal sealed class NodeGraphTestScene : IDisposable
         Element.AddObject(Shape);
         Scene.Children.Add(Element);
         Session = new AgentToolkitTestSession(Scene);
-        Tools = new NodeGraphTools(Session.CreateManager());
+        Tools = new NodeGraphTools(Session.CreateManager(), null, Library);
     }
 
     public Scene Scene { get; }

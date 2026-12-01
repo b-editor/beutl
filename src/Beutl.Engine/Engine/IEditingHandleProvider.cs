@@ -48,7 +48,7 @@ public sealed record EditingHandle(string Id, Point Position, string Label)
     /// <summary>The property the handle edits, offset by the drag the way transform handles move their values.</summary>
     /// <remarks>
     /// When set, the host writes the property and the keyframes surrounding the current time.
-    /// Otherwise it calls <see cref="IEditingHandleProvider.MoveEditingHandle"/>.
+    /// Otherwise the host calls BeginEditingHandleDrag.
     /// </remarks>
     public IProperty<Point>? Property { get; init; }
 }

@@ -114,7 +114,7 @@ public partial class GroupNode : GraphNode
     /// <summary>Ports a subclass adds of its own, after the ones mirroring the group's boundary.</summary>
     private protected virtual int FixedPortCount => 0;
 
-    /// <summary>Mirrors the boundary nodes of a group that a constructor filled.</summary>
+    /// <summary>Mirrors the boundary nodes of a group that a constructor filled or a load populated.</summary>
     private protected void MirrorBoundaryPorts()
     {
         OnOutputChanged(Group.Value.Output.Value, null);
@@ -335,8 +335,7 @@ public partial class GroupNode : GraphNode
 
         context.Populate("node-tree", Group.Value);
 
-        OnOutputChanged(Group.Value.Output.Value, null);
-        OnInputChanged(Group.Value.Input.Value, null);
+        MirrorBoundaryPorts();
 
         if (context.GetValue<JsonArray>("Items") is { } itemsArray)
         {

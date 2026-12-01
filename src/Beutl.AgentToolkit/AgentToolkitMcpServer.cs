@@ -1,4 +1,5 @@
-﻿using Beutl.AgentToolkit.Common;
+﻿using System.Globalization;
+using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Installation;
 using Beutl.AgentToolkit.Live;
 using Beutl.AgentToolkit.NodeGraphs;
@@ -36,7 +37,8 @@ public static class AgentToolkitMcpServer
         // would render as offline media and analyze_audio_rhythm could not open any file.
         DecoderRegistration.EnsureRegistered(decoders);
         // Without the app's fallback fonts, CJK and emoji in a font that lacks them would render as boxes.
-        BundledFontRegistration.EnsureRegistered(fonts);
+        // The editor sets CurrentUICulture from its language setting; this server follows the system's, the setting's default.
+        Beutl.Media.BundledFonts.Apply(fonts, CultureInfo.CurrentUICulture);
         // The app registers its built-in nodes at startup; without them list_node_types and edit_node_graph know none.
         NodeTypeCatalog.EnsureBuiltInNodesRegistered();
 
@@ -104,7 +106,6 @@ public static class AgentToolkitMcpServer
             .AddSingleton<StillRenderer>()
             .AddSingleton<StoryboardRenderer>()
             .AddSingleton<FrameDifferenceAnalyzer>()
-            .AddSingleton<Beutl.AgentToolkit.Rendering.AudioRhythmAnalyzer>()
             .AddSingleton<EncoderRegistration>()
             .AddSingleton<VideoExporter>()
             .AddSingleton<RenderJobManager>();

@@ -201,7 +201,7 @@ public abstract class GroupableEditorViewModel<T, TGroup, TFallback> : ValueEdit
         }
     }
 
-    // Where a new item goes in the group.
+    // A new item goes at the end by default; a transform group puts each kind in its fixed place.
     protected virtual int GetInsertionIndex(IReadOnlyList<T> children, T instance) => children.Count;
 
     public void SetNull()

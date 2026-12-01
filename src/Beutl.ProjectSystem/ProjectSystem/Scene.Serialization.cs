@@ -126,46 +126,33 @@ public partial class Scene
         // Read the rates before times and elements so the scene's own frame grid applies to them,
         // falling back to legacy project-level rates when opening an older project file.
         LegacyProjectRates? legacyRates = Project.CurrentLegacyRates;
-        bool hasFrameRate = false;
-        bool inheritedLegacyRates = false;
-        if (context.Contains(nameof(FrameRate)))
-        {
-            FrameRate.DeserializeValue(context);
-            hasFrameRate = true;
-        }
-        else if (legacyRates?.FrameRate is { } legacyFrameRate)
-        {
-            FrameRate.Value = legacyFrameRate;
-            inheritedLegacyRates = true;
-            hasFrameRate = true;
-        }
-
-        if (context.Contains(nameof(SampleRate)))
-        {
-            SampleRate.DeserializeValue(context);
-        }
-        else if (legacyRates?.SampleRate is { } legacySampleRate)
-        {
-            SampleRate.Value = legacySampleRate;
-            inheritedLegacyRates = true;
-        }
-
-        if (context.Contains(nameof(ChannelLayout)))
-        {
-            ChannelLayout.DeserializeValue(context);
-        }
-        else if (legacyRates?.ChannelLayout is { } legacyChannelLayout)
-        {
-            ChannelLayout.Value = legacyChannelLayout;
-            inheritedLegacyRates = true;
-        }
-
+        bool hasFrameRate = context.Contains(nameof(FrameRate)) || legacyRates?.FrameRate is not null;
+        bool inheritedLegacyRates = ReadOrInherit(context, nameof(FrameRate), FrameRate, legacyRates?.FrameRate);
+        inheritedLegacyRates |= ReadOrInherit(context, nameof(SampleRate), SampleRate, legacyRates?.SampleRate);
+        inheritedLegacyRates |= ReadOrInherit(context, nameof(ChannelLayout), ChannelLayout, legacyRates?.ChannelLayout);
         HasUnpersistedLegacyRates = inheritedLegacyRates;
 
         using (hasFrameRate ? MediaTimeJsonConverter.ReadOnFrameGrid(ReadFrameRate(this)) : null)
         {
             DeserializeBody(context);
         }
+    }
+
+    // Reads the scene's own member, or else takes the project's legacy value; returns whether it took the legacy one.
+    private static bool ReadOrInherit<T>(ICoreSerializationContext context, string name, IProperty<T> property, T? legacy)
+        where T : struct
+    {
+        if (context.Contains(name))
+        {
+            property.DeserializeValue(context);
+            return false;
+        }
+
+        if (legacy is not { } value)
+            return false;
+
+        property.Value = value;
+        return true;
     }
 
     private void DeserializeBody(ICoreSerializationContext context)

@@ -19,10 +19,9 @@ public class SampleUtilities
     /// <param name="buf">The destination buffer.</param>
     /// <param name="copyBufferSize">The number of bytes to write to <paramref name="buf"/>; a whole number of rows.</param>
     /// <param name="rowBytes">
-    /// Bytes of one tightly packed row in <paramref name="buf"/> (width × bytes per pixel), or 0 to copy one block.
-    /// The decoder's pitch can be wider than this (e.g. YUY2 at width 1080: 2176 bytes, not 2160). Copying the whole
-    /// buffer in one go would then shift every row by the padding and shear the picture without any error, so when the
-    /// sample exposes <see cref="IMF2DBuffer"/> the rows are copied one by one using its pitch.
+    /// Bytes of one tightly packed row in <paramref name="buf"/>, which the caller passes (0 copies one block). The
+    /// decoder's pitch can be wider, so the rows are copied one by one through <see cref="IMF2DBuffer"/>; a sample
+    /// without one is copied as one block.
     /// </param>
     public static unsafe int SampleCopyToBuffer(IMFSample pSample, nint buf, int copyBufferSize, int rowBytes)
     {

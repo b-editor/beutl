@@ -104,27 +104,17 @@ internal sealed class LibraryThumbnailSubject : IDisposable
 
     /// <summary>
     /// <paramref name="element"/> on its own as it is at <paramref name="time"/>, cropped to what it draws: what a
-    /// picker for one of its effects shows them on.
+    /// picker for one of its effects shows them on. The object of <paramref name="hiddenObjectId"/> inside it is
+    /// turned off: a LUT picker leaves out the LUT effect it edits, which its tiles apply themselves.
     /// </summary>
     /// <remarks>
     /// It reads its media through the readers the preview has open, so nothing is opened again for it.
     /// </remarks>
-    public static Task<LibraryThumbnailSubject?> CaptureElementAsync(
-        SceneRenderServices services, Element element, MediaTime time, CancellationToken cancellationToken = default)
-    {
-        return CaptureElementAsync(services, element, time, hiddenObjectId: null, cancellationToken);
-    }
-
-    /// <summary>
-    /// <paramref name="element"/> as the overload without <paramref name="hiddenObjectId"/> captures it, with the
-    /// object of that id inside it turned off: a LUT picker leaves out the LUT effect it edits, which its tiles
-    /// apply themselves.
-    /// </summary>
     public static async Task<LibraryThumbnailSubject?> CaptureElementAsync(
         SceneRenderServices services,
         Element element,
         MediaTime time,
-        Guid? hiddenObjectId,
+        Guid? hiddenObjectId = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(services);

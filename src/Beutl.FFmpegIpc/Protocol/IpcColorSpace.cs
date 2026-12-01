@@ -10,8 +10,8 @@ public static class IpcColorSpace
 {
     public static (float[] TransferFn, float[] ToXyzD50) ToArrays(BitmapColorSpace colorSpace)
     {
-        BitmapColorSpaceTransferFn fn = colorSpace.GetNumericalTransferFunction();
-        return ([fn.G, fn.A, fn.B, fn.C, fn.D, fn.E, fn.F], colorSpace.ToColorSpaceXyz().Values.ToArray());
+        (BitmapColorSpaceTransferFn fn, float[] toXyzD50) = colorSpace.ToTransferAndMatrix();
+        return ([fn.G, fn.A, fn.B, fn.C, fn.D, fn.E, fn.F], toXyzD50);
     }
 
     /// <exception cref="InvalidOperationException">An array has the wrong length.</exception>
@@ -33,14 +33,7 @@ public static class IpcColorSpace
             E = transferFn[5],
             F = transferFn[6]
         };
-        var xyz = BitmapColorSpaceXyz.Create(toXyzD50);
-
-        // sRGB and linear sRGB keep their shared instances.
-        if (xyz == BitmapColorSpaceXyz.Srgb && fn == BitmapColorSpaceTransferFn.Srgb)
-            return BitmapColorSpace.Srgb;
-        if (xyz == BitmapColorSpaceXyz.Srgb && fn == BitmapColorSpaceTransferFn.Linear)
-            return BitmapColorSpace.LinearSrgb;
-
-        return BitmapColorSpace.CreateRgb(fn, xyz);
+        // The other process wrote them from a color space Skia made, so Skia can make it again.
+        return BitmapColorSpace.FromTransferAndMatrix(fn, BitmapColorSpaceXyz.Create(toXyzD50))!;
     }
 }

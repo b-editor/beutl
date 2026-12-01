@@ -31,13 +31,9 @@ internal interface IAgentWorkspaceHost
 
     Task<AgentTurnSummary> RunTurnAsync(
         IEditorContext editor, string projectPath, AgentProviderDescriptor provider, AgentTurnRequest request,
-        bool includeSceneContext, IReadOnlyList<AgentAttachedFile> attachments, IReadOnlyList<AgentContextMention>? mentions,
-        AgentTurnCallbacks callbacks,
-        CancellationToken cancellationToken);
+        AgentTurnCallbacks callbacks, CancellationToken cancellationToken);
 
-    Task<bool> SteerTurnAsync(
-        IEditorContext editor, string projectPath, AgentTurnRequest request, bool includeSceneContext,
-        IReadOnlyList<AgentAttachedFile> attachments, IReadOnlyList<AgentContextMention>? mentions, CancellationToken cancellationToken);
+    Task<bool> SteerTurnAsync(IEditorContext editor, string projectPath, AgentTurnRequest request, CancellationToken cancellationToken);
 
     Task<AgentThreadMetadata> CompactContextAsync(
         string projectPath, Guid threadId, AgentProviderDescriptor provider, AgentTurnCallbacks callbacks, CancellationToken cancellationToken);
@@ -45,6 +41,9 @@ internal interface IAgentWorkspaceHost
     Task<AgentAttachedFile> SavePastedImageAsync(Bitmap image, CancellationToken cancellationToken);
     Task<AgentAttachedFile> SavePastedTextAsync(string text, CancellationToken cancellationToken);
     Task<AgentAttachedFile> CaptureFrameAsync(IEditorContext editor, CancellationToken cancellationToken);
+    // Only a file the composer saved and no message sent is deleted when the composer lets go of it (#4930).
+    void MarkAttachmentsSent(IEnumerable<string> paths);
+    void DeleteUnsentAttachment(string path);
     Task<bool> TryOpenMarkdownLinkAsync(
         IEditorContext editor, string projectPath, AgentMarkdownLink link, CancellationToken cancellationToken);
 

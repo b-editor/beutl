@@ -3,8 +3,6 @@ using Beutl.Media;
 using Microsoft.Extensions.Logging;
 using Silk.NET.Vulkan;
 using VkAttachmentLoadOp = Silk.NET.Vulkan.AttachmentLoadOp;
-using VkBlendFactor = Silk.NET.Vulkan.BlendFactor;
-using VkBlendOp = Silk.NET.Vulkan.BlendOp;
 using VkDescriptorPoolSize = Silk.NET.Vulkan.DescriptorPoolSize;
 using VkDescriptorType = Silk.NET.Vulkan.DescriptorType;
 using VkFrontFace = Silk.NET.Vulkan.FrontFace;
@@ -175,10 +173,6 @@ internal sealed unsafe class VulkanPresentPipeline : IDisposable
                     vec3 overlayLinear = o.a > 0.0 ? srgbToLinear(o.rgb / o.a) * o.a : vec3(0.0);
                     // The UI's white, as bright as the reference white the frame is shown at.
                     rgb = overlayLinear * pc.referenceWhite + (1.0 - o.a) * rgb;
-                }
-
-                if (pc.linearToSrgb == 1) {
-                    rgb = linearToSrgb(rgb);
                 }
 
                 // A BT.2020 swapchain takes the same colors in its own primaries.
@@ -475,13 +469,7 @@ internal sealed unsafe class VulkanPresentPipeline : IDisposable
                 {
                     ColorWriteMask = ColorComponentFlags.RBit | ColorComponentFlags.GBit |
                                      ColorComponentFlags.BBit | ColorComponentFlags.ABit,
-                    BlendEnable = Vk.True,
-                    SrcColorBlendFactor = VkBlendFactor.One,
-                    DstColorBlendFactor = VkBlendFactor.OneMinusSrcAlpha,
-                    ColorBlendOp = VkBlendOp.Add,
-                    SrcAlphaBlendFactor = VkBlendFactor.One,
-                    DstAlphaBlendFactor = VkBlendFactor.OneMinusSrcAlpha,
-                    AlphaBlendOp = VkBlendOp.Add
+                    BlendEnable = Vk.False
                 };
 
                 var colorBlending = new PipelineColorBlendStateCreateInfo

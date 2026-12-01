@@ -124,7 +124,7 @@ public sealed class GeometryPass : GraphicsNode3D
             compositionContext,
             surfaceDensity);
 
-        // Clear values; LightingPass discards the background, marked by position alpha 0.
+        // Clear values; Position's alpha 0 marks the background.
         Span<Color> clearColors =
         [
             new Color(0, 0, 0, 0),       // Position (black, alpha=0 for invalid background)

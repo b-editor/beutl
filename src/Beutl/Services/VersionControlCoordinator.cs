@@ -144,8 +144,6 @@ internal sealed partial class VersionControlCoordinator :
     // activation of the created project, and another coordinator claims any other project meanwhile.
     private bool _reservedForNewProject;
 
-    internal bool IsReservedForNewProject => _reservedForNewProject;
-
     internal void ReserveForNewProject() => _reservedForNewProject = true;
 
     // Raised once a setup from BeginNewProject is disposed, whether or not its project opened.
@@ -176,13 +174,9 @@ internal sealed partial class VersionControlCoordinator :
     private bool TracksSession(ProjectSession session)
         => _workspace is not null && ReferenceEquals(_editorService.WorkspaceFor(session), _workspace);
 
-    // Starts tracking the project of session, unless this coordinator tracks another one or another coordinator
-    // tracks this one.
+    // Starts tracking the project of session, unless another coordinator tracks it or it has no project file.
     private bool TryClaim(ProjectSession session)
     {
-        if (_disposed || _workspace is not null)
-            return TracksSession(session);
-
         EditorWorkspace workspace = _editorService.WorkspaceFor(session);
         if (workspace.ProjectFile is null || workspace.VersionControl is not null)
             return false;
@@ -376,9 +370,6 @@ internal sealed partial class VersionControlCoordinator :
             return result;
         });
     }
-
-    public Task<RemoteOpResult> PullAsync(CancellationToken cancellationToken = default)
-        => PullAsync(progress: null, cancellationToken);
 
     public Task<RemoteOpResult> PullAsync(
         IProgress<string>? progress,

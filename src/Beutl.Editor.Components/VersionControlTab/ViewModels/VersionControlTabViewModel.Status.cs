@@ -1,4 +1,5 @@
 ﻿using System.Diagnostics.CodeAnalysis;
+using Beutl.Editor.Components.VersionControl.ViewModels;
 using Beutl.Editor.VersionControl;
 using Microsoft.Extensions.Logging;
 
@@ -456,7 +457,7 @@ internal partial class VersionControlTabViewModel
     {
         _lastStatusSequence = Math.Max(_lastStatusSequence, status.NotificationSequence);
         _lastStatusHead = status.HeadCommit;
-        _currentBranch = status.IsDetachedHead ? null : status.Branch;
+        _currentBranch = HostedGitRemoteLookup.WebRefOf(status);
         IsTracked.Value = _service?.Repository is not null;
         IsConflicted.Value = status.HasConflicts;
         IsDetachedHead.Value = status.IsDetachedHead;

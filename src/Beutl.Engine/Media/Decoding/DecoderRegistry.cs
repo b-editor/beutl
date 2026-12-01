@@ -85,9 +85,8 @@ public sealed class DecoderRegistry
     public MediaReader? OpenMediaFile(string file, MediaOptions options)
     {
         // Proxy is best-effort and must never break original playback: any proxy-side fault
-        // degrades to the original-decode path below. A generated proxy carries silent audio (the
-        // FFmpeg generator feeds SilentSampleProvider), so substitute it only for video-only opens;
-        // an Audio/AudioVideo request keeps reading the original audio track.
+        // degrades to the original-decode path below. A generated proxy has no audio, so substitute it
+        // only for video-only opens; an Audio/AudioVideo request keeps reading the original audio track.
         if (options.PreferProxy && options.StreamsToLoad == MediaMode.Video && ProxyResolver is { } resolver
             && TryOpenProxy(file, options, resolver) is { } proxyReader)
         {

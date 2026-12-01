@@ -83,7 +83,7 @@ internal partial class VersionControlTabViewModel
         catch (Exception ex)
         {
             _logger.LogError(ex, "The manual commit command failed.");
-            _editorContext.GetRequiredService<INotificationService>().ShowError(Strings.VersionControl_ErrorTitle, ex.Message);
+            Notifications.ShowError(Strings.VersionControl_ErrorTitle, ex.Message);
         }
     }
 
@@ -160,7 +160,7 @@ internal partial class VersionControlTabViewModel
 
     internal Task RunCommandAsync(Func<Task> operation, string commandName)
     {
-        return VersionControlCommandBoundary.RunAsync(_editorContext.GetRequiredService<INotificationService>(), operation, _logger, commandName);
+        return VersionControlCommandBoundary.RunAsync(Notifications, operation, _logger, commandName);
     }
 
     private async Task<bool> RunRestoreRequestAsync(Func<Task<bool>> operation)

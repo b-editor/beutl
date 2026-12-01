@@ -64,7 +64,7 @@ internal sealed class LibraryThumbnailSet : IDisposable
     {
         ArgumentNullException.ThrowIfNull(renderServices);
 
-        return (type, subject, stillOnly, cancellationToken) => LibraryThumbnailRenderer.RenderAsync(renderServices, type, subject, stillOnly, cancellationToken);
+        return (type, subject, stillOnly, cancellationToken) => LibraryThumbnailRenderer.RenderAsync(renderServices, type, subject, stillOnly, cancellationToken: cancellationToken);
     }
 
     // Completes once nothing is left to draw, for tests.

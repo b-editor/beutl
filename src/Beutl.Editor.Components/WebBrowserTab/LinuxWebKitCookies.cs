@@ -27,7 +27,7 @@ internal static partial class LinuxWebKitCookies
         }
         catch (Exception ex)
         {
-            // The download then goes without cookies, as Linux downloads did before WebKit was asked for them.
+            // The download then goes without cookies.
             Log.CreateLogger(typeof(LinuxWebKitCookies)).LogWarning(ex, "Could not read the WebKit cookies for a download.");
             return [];
         }
@@ -99,7 +99,7 @@ internal static partial class LinuxWebKitCookies
         }
         catch (Exception ex)
         {
-            // Cookies then last until Beutl exits, as they did before.
+            // Cookies then last until Beutl exits.
             Log.CreateLogger(typeof(LinuxWebKitCookies)).LogWarning(ex, "Could not keep WebKit cookies in {Path}.", path);
         }
     }
@@ -261,7 +261,7 @@ internal static partial class LinuxWebKitCookies
             var cookies = new List<Cookie>();
             if (list == 0)
             {
-                // The download then goes without cookies, as it did before WebKit could list them.
+                // The download then goes without cookies.
                 if (error != 0) ErrorFree(error);
                 return cookies;
             }

@@ -622,7 +622,7 @@ Beutl.Utilities
   keys: Animations, Expressions, HorizontalDivisions, HorizontalSpacing, Id, IsEnabled, Name, VerticalDivisions, VerticalSpacing
 [Beutl.Engine]Beutl.Graphics.Effects:SteppedMotion
   sealed
-  keys: Animations, Expressions, FrameRate, Id, IsEnabled, Name
+  keys: Animations, Expressions, FrameRate, GridOffset, Id, IsEnabled, Name
 [Beutl.Engine]Beutl.Graphics.Effects:StrokeEffect
   unsealed
   keys: Animations, Expressions, Id, IsEnabled, Name, Offset, Pen
@@ -851,7 +851,7 @@ Beutl.Utilities
   keys: AlignmentX, AlignmentY, Animations, BlendMode, Expressions, FilterEffect, Id, IsEnabled, Name, Opacity, Target, Transform, TransformOrigin
 [Beutl.Engine]Beutl.Graphics:DrawableTimeController
   sealed
-  keys: AdjustTimeRange, AlignmentX, AlignmentY, Animations, BlendMode, Expressions, FilterEffect, FrameRate, HoldFirstFrame, HoldLastFrame, Id, IsEnabled, Loop, Name, OffsetPosition, Opacity, Reverse, Speed, Target, Transform, TransformOrigin
+  keys: AdjustTimeRange, AlignmentX, AlignmentY, Animations, BlendMode, Expressions, FilterEffect, FrameRate, GridOffset, HoldFirstFrame, HoldLastFrame, Id, IsEnabled, Loop, Name, OffsetPosition, Opacity, Reverse, Speed, Target, Transform, TransformOrigin
 [Beutl.Engine]Beutl.Graphics:FallbackDrawable
   sealed
   keys: AlignmentX, AlignmentY, Animations, BlendMode, Expressions, FilterEffect, Id, IsEnabled, Name, Opacity, Transform, TransformOrigin

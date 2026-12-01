@@ -255,8 +255,7 @@ internal sealed class HdrOverlay : IDisposable
     }
 
     // Above the root, the copy follows where the root's ancestors and the visuals they draw after its branch lie, and
-    // what the latter draw only while their bounds meet the view's, as a window's layers do. A panel beside the view, such
-    // as the timeline, draws nothing over the frame however often it changes.
+    // what the latter draw only while their bounds meet the view's, as a window's layers do.
     private void FollowAboveRoot(bool attached)
     {
         var ancestors = new List<Visual>();

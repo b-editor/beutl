@@ -8,7 +8,7 @@ public sealed class CubeSourceEditorViewModel(IPropertyAdapter<CubeSource?> prop
 {
     private LutLibraryStore? _libraryStore;
 
-    // Tests and hosts can point the library at a folder other than <BeutlHome>/luts before it is first used.
+    // Only tests point the library at a folder other than <BeutlHome>/luts, before it is first used.
     internal string? LibraryFolderPathOverride { get; set; }
 
     internal LutLibraryStore GetLibraryStore()

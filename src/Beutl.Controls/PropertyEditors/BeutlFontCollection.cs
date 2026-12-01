@@ -169,7 +169,7 @@ internal sealed class BeutlFontCollection(Media.FontManager fonts, long maxCopie
         string hash = Convert.ToHexString(SHA256.HashData(data));
         if (!_copies.TryGetValue(hash, out CopiedFont? copy))
         {
-            // As with the original budget, the last admitted font can cross the limit.
+            // The last admitted font can cross the limit.
             if (_copiedBytes >= maxCopiedBytes) return previous;
             copy = new CopiedFont(Key);
             using var stream = new MemoryStream(data, writable: false);

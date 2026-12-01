@@ -46,7 +46,7 @@ public sealed class FrameDifferenceAnalyzer(StillRenderer stillRenderer)
         int pixelDeltaThreshold,
         int foregroundLumaThreshold,
         CancellationToken cancellationToken,
-        Media.FontManager? snapshotFonts = null)
+        Media.FontManager fonts)
     {
         ArgumentNullException.ThrowIfNull(scene);
         ArgumentNullException.ThrowIfNull(sampleTimes);
@@ -67,7 +67,7 @@ public sealed class FrameDifferenceAnalyzer(StillRenderer stillRenderer)
                         time,
                         renderScale,
                         cancellationToken,
-                        snapshotFonts).ConfigureAwait(false)));
+                        fonts).ConfigureAwait(false)));
             }
 
             return AnalyzeFrames(

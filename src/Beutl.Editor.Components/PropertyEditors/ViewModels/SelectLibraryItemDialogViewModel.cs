@@ -34,15 +34,10 @@ public class SelectLibraryItemDialogViewModel : SearchablePickerViewModel<Librar
     private bool _updatingCategories;
     private string? _appliedReferenceSearchText;
 
-    public SelectLibraryItemDialogViewModel(Beutl.Media.FontManager fonts, LibraryService libraryService, string format, Type baseType)
-        : this(fonts, libraryService, format, baseType, null, null)
-    {
-    }
-
     // `thumbnailContent` captures what the tiles show each type on: the object or edge the picked type is added to.
     // Without it, they show the samples.
     internal SelectLibraryItemDialogViewModel(Beutl.Media.FontManager fonts, LibraryService libraryService, string format, Type baseType,
-        Func<CancellationToken, Task<LibraryThumbnailSubject?>>? thumbnailContent, DecoderRegistry? decoders = null)
+        Func<CancellationToken, Task<LibraryThumbnailSubject?>>? thumbnailContent = null, DecoderRegistry? decoders = null)
         : this(fonts, libraryService, format, baseType, null, null, thumbnailContent, decoders)
     {
     }

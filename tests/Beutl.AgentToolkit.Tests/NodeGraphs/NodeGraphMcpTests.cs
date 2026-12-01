@@ -102,12 +102,13 @@ public sealed class NodeGraphMcpTests
         using var scene = new NodeGraphTestScene();
         ShaderFullscreenPassNode pass = AddFailingPass(scene.Graph, code);
 
-        RenderStillResponse response = await new StillRenderer(TestFonts.Manager).RenderAsync(
+        RenderStillResponse response = await new StillRenderer().RenderAsync(
             RenderTools.CreateSceneSnapshot(scene.Session),
             MediaTime.Zero,
             Path.Combine(TestWorkspace.CreateDirectory(), "failed.png"),
             1,
-            CancellationToken.None);
+            CancellationToken.None,
+            TestFonts.Manager);
 
         Assert.That(response.Warnings, Has.Some.Contain($"node {pass.Id.Value}"));
     }

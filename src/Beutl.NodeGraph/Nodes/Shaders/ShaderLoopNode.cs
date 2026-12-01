@@ -256,8 +256,7 @@ public partial class ShaderReplayNode : ShaderLoopNode
                 return null;
             }
 
-            long ticks = time > reset ? (time - reset).Ticks : 0;
-            long count = ticks / step.Ticks + (ticks % step.Ticks == 0 ? 0 : 1);
+            long count = ShaderGraphBuilder.CountReplaySteps(time, step, reset, out _);
             if (IsTooMany(count))
             {
                 error = TooManySteps(count);
@@ -290,18 +289,8 @@ public partial class ShaderLoopInput : GroupInput
         if (!base.AddNodePort(port, out connection)) return false;
         if (this.FindHierarchicalParent<GraphGroup>()?.Output.Value is ShaderLoopOutput output
             && Items[^1] is IOutputPort state)
-            output.AddPartner(state);
+            ShaderLoopBoundary.AddPartner(output, state, typeof(GroupOutput.GroupOutputPort<>));
         return true;
-    }
-
-    /// <summary>Adds the state that <paramref name="next"/> writes.</summary>
-    internal void AddPartner(IInputPort next)
-    {
-        Type type = typeof(GroupInputPort<>).MakeGenericType(next.AssociatedType!);
-        var state = (IOutputPort)Activator.CreateInstance(type)!;
-        state.Name.Value = next.Name.Value;
-        ((NodeMember)state).Display.Value = next.Display.Value;
-        Items.Add(state);
     }
 
     private void OnItemsChanged(object? sender, NotifyCollectionChangedEventArgs e)
@@ -325,18 +314,8 @@ public partial class ShaderLoopOutput : GroupOutput
         if (!base.AddNodePort(port, out connection)) return false;
         if (this.FindHierarchicalParent<GraphGroup>()?.Input.Value is ShaderLoopInput input
             && Items[^1] is IInputPort next)
-            input.AddPartner(next);
+            ShaderLoopBoundary.AddPartner(input, next, typeof(GroupInput.GroupInputPort<>));
         return true;
-    }
-
-    /// <summary>Adds the way out of <paramref name="state"/>.</summary>
-    internal void AddPartner(IOutputPort state)
-    {
-        Type type = typeof(GroupOutputPort<>).MakeGenericType(state.AssociatedType!);
-        var next = (IInputPort)Activator.CreateInstance(type)!;
-        next.Name.Value = state.Name.Value;
-        ((NodeMember)next).Display.Value = state.Display.Value;
-        Items.Add(next);
     }
 
     private void OnItemsChanged(object? sender, NotifyCollectionChangedEventArgs e)
@@ -349,6 +328,16 @@ public partial class ShaderLoopOutput : GroupOutput
 
 internal static class ShaderLoopBoundary
 {
+    // Adds to one boundary node the port that pairs with source on the other: the state a way out writes, or the way out
+    // of a state.
+    public static void AddPartner(GraphNode partner, INodeMember source, Type openPortType)
+    {
+        var port = (INodeMember)Activator.CreateInstance(openPortType.MakeGenericType(source.AssociatedType!))!;
+        port.Name.Value = source.Name.Value;
+        port.Display.Value = source.Display.Value;
+        partner.Items.Add(port);
+    }
+
     // The partner holds one more port than the node that lost one, unless it is the partner following.
     public static void RemovePartner(GraphGroup group, GraphNode partner, int remaining, int index)
     {

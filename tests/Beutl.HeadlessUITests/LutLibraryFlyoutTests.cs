@@ -59,7 +59,7 @@ public sealed class LutLibraryFlyoutTests
         vm.Accept(ServiceVisitor.For(history.History));
 
         var editor = (CubeSourceEditor)control;
-        editor.LibraryFolderPathOverride = library;
+        ((CubeSourceEditorViewModel)vm).LibraryFolderPathOverride = library;
         var window = new Window { Content = editor, Width = 760, Height = 520 };
         try
         {
@@ -123,7 +123,7 @@ public sealed class LutLibraryFlyoutTests
         var (vm, control) = CreateControl(adapter);
         using var viewModel = vm;
         var editor = (CubeSourceEditor)control;
-        editor.LibraryFolderPathOverride = library;
+        ((CubeSourceEditorViewModel)vm).LibraryFolderPathOverride = library;
         var window = new Window { Content = editor, Width = 760, Height = 520 };
         try
         {
@@ -174,7 +174,7 @@ public sealed class LutLibraryFlyoutTests
         var (vm, control) = CreateControl(adapter);
         using var viewModel = vm;
         var editor = (CubeSourceEditor)control;
-        editor.LibraryFolderPathOverride = library;
+        ((CubeSourceEditorViewModel)vm).LibraryFolderPathOverride = library;
         var window = new Window { Content = editor, Width = 760, Height = 520 };
         try
         {
@@ -265,7 +265,7 @@ public sealed class LutLibraryFlyoutTests
         var (vm, control) = CreateControl(adapter);
         using var viewModel = vm;
         var editor = (CubeSourceEditor)control;
-        editor.LibraryFolderPathOverride = library;
+        ((CubeSourceEditorViewModel)vm).LibraryFolderPathOverride = library;
         editor.FolderPickerOverride = () => Task.FromResult<string?>(extra);
         var window = new Window { Content = editor, Width = 760, Height = 520 };
         try
@@ -343,7 +343,7 @@ public sealed class LutLibraryFlyoutTests
         var (vm, control) = CreateControl(adapter);
         using var viewModel = vm;
         var editor = (CubeSourceEditor)control;
-        editor.LibraryFolderPathOverride = library;
+        ((CubeSourceEditorViewModel)vm).LibraryFolderPathOverride = library;
         Assert.That(((CubeSourceEditorViewModel)vm).GetLibraryStore().AddFolder(extra), Is.True);
 
         var window = new Window { Content = editor, Width = 760, Height = 160 };
@@ -407,7 +407,7 @@ public sealed class LutLibraryFlyoutTests
         vm.Accept(ServiceVisitor.For(history.History, element));
 
         var editor = (CubeSourceEditor)control;
-        editor.LibraryFolderPathOverride = library;
+        ((CubeSourceEditorViewModel)vm).LibraryFolderPathOverride = library;
         var window = new Window { Content = editor, Width = 760, Height = 520 };
         try
         {
@@ -441,7 +441,7 @@ public sealed class LutLibraryFlyoutTests
         var (vm, control) = CreateControl(adapter);
         using var viewModel = vm;
         var editor = (CubeSourceEditor)control;
-        editor.LibraryFolderPathOverride = library;
+        ((CubeSourceEditorViewModel)vm).LibraryFolderPathOverride = library;
         var window = new Window { Content = editor, Width = 760, Height = 520 };
         try
         {
@@ -547,7 +547,7 @@ public sealed class LutLibraryFlyoutTests
         using var history = new HistoryScope(element);
         vm.Accept(ServiceVisitor.For(history.History, element));
         var editor = (CubeSourceEditor)control;
-        editor.LibraryFolderPathOverride = library;
+        ((CubeSourceEditorViewModel)vm).LibraryFolderPathOverride = library;
 
         bool previousOverlays = TestAppBuilder.HeadlessOptions.OverlayPopups;
         var window = new Window { Content = editor, Width = 760, Height = 520 };

@@ -1,7 +1,6 @@
 ﻿using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Graphics;
-using Beutl.Graphics.Transformation;
 using Beutl.Graphics3D;
 using Beutl.Graphics3D.Primitives;
 using Beutl.ProjectSystem;
@@ -45,33 +44,11 @@ internal static class LibraryElementDescription
 
     private static Element CreateElement(EngineObject value, MediaTime start, MediaTime length, int layer, Point? position = null)
     {
-        Type type = value.GetType();
-        var element = new Element
-        {
-            Start = { Value = start },
-            Length = { Value = length },
-            ZIndex = { Value = layer },
-            Name = { Value = TypeDisplayHelpers.GetLocalizedName(type) },
-            AccentColor = { Value = ElementAccentColorGenerator.GenerateColor(type.FullName ?? type.Name) },
-        };
-        element.AddObject(value);
+        Element element = ElementDescriptionMaterializer.CreateElement(
+            value, TypeDisplayHelpers.GetLocalizedName(value.GetType()), start, length, layer, position);
         if (value is IFlowOperator)
         {
             element.Objects.OfType<PortalObject>().First().Count.Value = DefaultPortalCount;
-        }
-
-        TranslateTransform? translate = CanonicalTransformLayout.SeedEmptyGroup(value);
-        if (position is { } pos)
-        {
-            if (translate is not null)
-            {
-                translate.X.Value = pos.X;
-                translate.Y.Value = pos.Y;
-            }
-            else if (value is Drawable drawable)
-            {
-                AddToGroupHelper.Add(drawable.Transform, new TranslateTransform(pos));
-            }
         }
 
         return element;
