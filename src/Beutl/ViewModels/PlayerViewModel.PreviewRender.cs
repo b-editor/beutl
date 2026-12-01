@@ -279,7 +279,9 @@ public partial class PlayerViewModel
                 useCache: !useOnionSkin && disabledEffects is null && comparison is null,
                 out GraphEditingFrame? graphEditingFrame, out PreviewRenderDiagnostics diagnostics);
             Bitmap bitmap = bitmapRef.Value;
-            using Ref<Bitmap>? cleanFrame = wholeChainClean is null ? CopyCleanFrame(drawingRenderer, bitmap) : null;
+            using Ref<Bitmap>? cleanFrame = wholeChainClean is not null ? null
+                : useOnionSkin ? CopyCleanFrame(drawingRenderer, bitmap)
+                : CreatePlaybackCleanFrame(drawingRenderer, bitmapRef);
             if (useOnionSkin)
             {
                 using var canvas = new SKCanvas(bitmap.SKBitmap);
@@ -360,7 +362,7 @@ public partial class PlayerViewModel
 
         using Ref<Bitmap> wholeChain = GetPreviewFrame(renderer, cacheManager, time, frame, null, null, useCache: true,
             out _, out _);
-        return CopyCleanFrame(renderer, wholeChain.Value);
+        return CreatePlaybackCleanFrame(renderer, wholeChain);
     }
 
     private static Ref<Bitmap> GetPreviewFrame(
@@ -376,12 +378,17 @@ public partial class PlayerViewModel
         CompositionFrame compositionFrame = EvaluatePreviewFrame(renderer, time, disabledEffects);
         if (useCache && cacheManager.TryGetWithDiagnostics(frame, out var cache, out diagnostics))
         {
-            using (cache)
+            try
             {
                 renderer.UpdateFrame(compositionFrame);
-                // The caller will paint editor overlays into this image.
-                return Ref<Bitmap>.Create(cache.Value.Clone());
             }
+            catch
+            {
+                cache.Dispose();
+                throw;
+            }
+
+            return cache;
         }
 
         diagnostics = renderer.RenderWithDiagnostics(compositionFrame);
