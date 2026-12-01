@@ -51,6 +51,7 @@ public sealed partial class MainViewModel : BasePageViewModel
     private readonly AiJobResultRegistry _aiJobResultHandlers;
     private readonly AgentHostEndpoint _agentHostEndpoint;
     private readonly AgentRuntimeManager _agentRuntimeManager;
+    private readonly BeutlAgentWorkspaceHost _agentWorkspaceHost;
     private readonly IAiPlanCoordinator _aiPlanCoordinator;
     private readonly AiRequestRecoveryContext _aiRequestRecoveryContext;
     private readonly ILogger _logger = Log.CreateLogger<MainViewModel>();
@@ -146,7 +147,7 @@ public sealed partial class MainViewModel : BasePageViewModel
         var agentLogger = Log.CreateLogger<AgentRuntimeManager>();
         _agentRuntimeManager = new AgentRuntimeManager(new WorkerAgentRuntimeBridge(logger: agentLogger),
             new AgentThreadStore(beutlHome), logger: agentLogger);
-        var agentWorkspaceHost = new BeutlAgentWorkspaceHost(
+        var agentWorkspaceHost = _agentWorkspaceHost = new BeutlAgentWorkspaceHost(
             _agentRuntimeManager, _agentHostEndpoint, Configuration.AiAgentConfig, beutlHome, CreateSettingsDialog,
             appServices.GetService<IAgentNotificationSoundPlayer>());
         _editorService.AgentWorkspaceHost = agentWorkspaceHost;
@@ -404,7 +405,8 @@ public sealed partial class MainViewModel : BasePageViewModel
         return new SettingsDialogViewModel(AppServices,
             _beutlClients,
             _extensionProvider,
-            _aiPlanCoordinator);
+            _aiPlanCoordinator,
+            _agentWorkspaceHost.RefreshProviders);
     }
 
     public Startup RunStartupTask()

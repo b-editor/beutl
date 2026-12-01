@@ -116,19 +116,6 @@ public class AiAgentConfigTests
     }
 
     [Test]
-    public void Notification_changes_raise_RuntimeSettingsChanged()
-    {
-        var config = new AiAgentConfig();
-        var changes = new List<string?>();
-        config.RuntimeSettingsChanged += (_, args) => changes.Add(args.PropertyName);
-
-        config.EnableNotifications.Value = false;
-        config.EnableNotificationSound.Value = false;
-
-        Assert.That(changes, Is.EqualTo(new[] { nameof(config.EnableNotifications), nameof(config.EnableNotificationSound) }));
-    }
-
-    [Test]
     public void Property_change_raises_ConfigurationChanged()
     {
         var config = new AiAgentConfig();

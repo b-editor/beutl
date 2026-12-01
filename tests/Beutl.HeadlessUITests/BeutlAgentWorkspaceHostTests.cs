@@ -1,4 +1,5 @@
-﻿using System.Text.Json.Nodes;
+﻿using System.ComponentModel;
+using System.Text.Json.Nodes;
 using Avalonia.Headless.NUnit;
 using Beutl.AgentHost;
 using Beutl.Agents;
@@ -18,6 +19,31 @@ namespace Beutl.HeadlessUITests;
 [NonParallelizable]
 public sealed class BeutlAgentWorkspaceHostTests
 {
+    [AvaloniaTest]
+    public async Task RuntimeSettingsChangedCarriesTheTabsSettingsAndTheSettingsPagesRecheck()
+    {
+        string home = BeutlHomeIsolation.CurrentHome!;
+        var config = new AiAgentConfig();
+        await using var endpoint = new AgentHostEndpoint(TestShell.Project, TestShell.Editor,
+            UnavailableAgentAiBackend.Instance, AgentHostTestHelpers.AvailablePort(), "runtime-settings-token",
+            registryDirectory: Path.Combine(home, "runtime-settings-endpoint"));
+        await using var runtime = new AgentRuntimeManager(new AgentTabTestBridge(), new AgentThreadStore(home));
+        var workspace = new BeutlAgentWorkspaceHost(runtime, endpoint, config, home);
+        var changes = new List<string?>();
+        EventHandler<PropertyChangedEventArgs> record = (_, args) => changes.Add(args.PropertyName);
+        workspace.RuntimeSettingsChanged += record;
+        using var settings = new AiAgentSettingsPageViewModel(config, workspace.RefreshProviders);
+
+        config.EnableNotifications.Value = false;
+        config.FollowLiveMcpEdits.Value = true;
+        settings.RuntimeSettings.RecheckProviders.Execute();
+        await settings.RuntimeSettings.PendingProbe;
+        workspace.RuntimeSettingsChanged -= record;
+        config.EnableNotificationSound.Value = false;
+
+        Assert.That(changes, Is.EqualTo(new string?[] { nameof(AiAgentConfig.EnableNotifications), null }));
+    }
+
     [AvaloniaTest]
     public async Task OpenTabsRefreshProvidersAndApplyDefaultsToNewThreads()
     {
