@@ -7,10 +7,7 @@ using Beutl.ProjectSystem;
 
 namespace Beutl.Editor.Services;
 
-internal readonly record struct BpmEstimate(
-    double Bpm,
-    double FirstBeatOffsetSeconds,
-    double Confidence);
+internal readonly record struct BpmEstimate(double Bpm, double FirstBeatOffsetSeconds);
 
 // Estimates a clip's tempo from the audio its used range actually plays, so trims, speed and effects count.
 internal static class BpmEstimateService
@@ -91,7 +88,7 @@ internal static class BpmEstimateService
             double bpm = Math.Round(analysis.EstimatedBpm, 1, MidpointRounding.AwayFromZero);
             double firstBeatSceneSeconds = element.Start.Value.ToSeconds() + analysis.BeatTimesSeconds[0];
             double offset = MapOffsetSeconds(firstBeatSceneSeconds, 60d / bpm);
-            return new BpmEstimate(bpm, offset, analysis.Confidence);
+            return new BpmEstimate(bpm, offset);
         }
         finally
         {

@@ -9,192 +9,35 @@ using FluentIcons.Common;
 
 namespace Beutl.Editor.Components.AgentTab.Views;
 
-internal interface IAgentUiNodeRenderer
-{
-    bool CanRender(AgentUiNode node);
-
-    Control Render(AgentUiNode node, AgentUiRenderContext context);
-}
-
-internal sealed class AgentUiRenderContext(
-    Func<AgentUiNode, Control> renderChild, Action<AgentUiAction, Control> invokeAction, AgentUiSurfaceServices services)
-{
-    public Control RenderChild(AgentUiNode node) => renderChild(node);
-
-    public void InvokeAction(AgentUiAction action, Control source) => invokeAction(action, source);
-
-    public AgentUiSurfaceServices Services { get; } = services;
-}
-
 // Submits or skips a form: result is what the card keeps and prompt the message the agent gets. Returns false when it
 // was refused, such as while the composer holds a draft.
-internal delegate Task<bool> AgentUiCompleteForm(AgentUiFormResult result, string label, string prompt, Control source);
+internal delegate Task<bool> AgentUiCompleteForm(AgentUiFormResult result, string label, string prompt);
 
 // What node views get from the card they are on besides running plain actions: the options applied on it, where
 // relative image paths resolve, how to apply an option, and for a form how to finish it and the frame rate it reads
 // timecodes at.
-internal sealed class AgentUiSurfaceServices
+internal sealed class AgentUiSurfaceServices(
+    AgentUiSurfaceChoices choices, string? projectDirectory, Func<AgentUiOption, Task<bool>> applyOption,
+    AgentUiCompleteForm completeForm, Func<Rational> frameRate, string? surfaceTitle)
 {
-    private readonly Func<AgentUiOption, Control, Task<bool>> _applyOption;
-    private readonly AgentUiCompleteForm _completeForm;
-    private readonly Func<Rational> _frameRate;
+    public AgentUiSurfaceChoices Choices { get; } = choices;
+    public string? ProjectDirectory { get; } = projectDirectory;
+    public string? SurfaceTitle { get; } = surfaceTitle;
+    public Rational FrameRate => frameRate();
 
-    public AgentUiSurfaceServices(
-        AgentUiSurfaceChoices choices, string? projectDirectory, Func<AgentUiOption, Control, Task<bool>> applyOption)
-        : this(choices, projectDirectory, applyOption, null, null, null)
-    {
-    }
+    public Task<bool> ApplyOptionAsync(AgentUiOption option) => applyOption(option);
 
-    // Without completeForm, finishing a form only marks it; without frameRate, timecodes are read at 30 fps.
-    public AgentUiSurfaceServices(
-        AgentUiSurfaceChoices choices, string? projectDirectory, Func<AgentUiOption, Control, Task<bool>> applyOption,
-        AgentUiCompleteForm? completeForm, Func<Rational>? frameRate, string? surfaceTitle)
-    {
-        Choices = choices;
-        ProjectDirectory = projectDirectory;
-        SurfaceTitle = surfaceTitle;
-        _applyOption = applyOption;
-        _completeForm = completeForm ?? ((result, _, _, _) =>
-        {
-            choices.CompleteForm(result);
-            return Task.FromResult(true);
-        });
-        _frameRate = frameRate ?? (() => new Rational(30, 1));
-    }
-
-    public AgentUiSurfaceChoices Choices { get; }
-    public string? ProjectDirectory { get; }
-    public string? SurfaceTitle { get; }
-    public Rational FrameRate => _frameRate();
-
-    public Task<bool> ApplyOptionAsync(AgentUiOption option, Control source) => _applyOption(option, source);
-
-    public Task<bool> CompleteFormAsync(AgentUiFormResult result, string label, string prompt, Control source)
-        => _completeForm(result, label, prompt, source);
-
-    // For a card shown on its own: applying an option or finishing a form only marks it.
-    public static AgentUiSurfaceServices Standalone()
-    {
-        var choices = new AgentUiSurfaceChoices();
-        return new AgentUiSurfaceServices(choices, null, (option, _) =>
-        {
-            choices.Choose(option.Id);
-            return Task.FromResult(true);
-        });
-    }
+    public Task<bool> CompleteFormAsync(AgentUiFormResult result, string label, string prompt)
+        => completeForm(result, label, prompt);
 }
 
-internal sealed class AgentUiNodeRendererRegistry
+// The node kinds are the closed set AgentUiNode declares, so a switch picks the view of each.
+internal static class AgentUiNodeRenderer
 {
-    private readonly List<IAgentUiNodeRenderer> _renderers = [];
+    public static Control Render(AgentUiNode node, Action<AgentUiAction, Control> invokeAction, AgentUiSurfaceServices services)
+        => Render(node, new RenderContext(invokeAction, services));
 
-    public static AgentUiNodeRendererRegistry Default { get; } = CreateDefault();
-
-    public AgentUiNodeRendererRegistry(IEnumerable<IAgentUiNodeRenderer>? renderers = null)
-    {
-        if (renderers is not null)
-            _renderers.AddRange(renderers);
-    }
-
-    public void Register(IAgentUiNodeRenderer renderer)
-    {
-        ArgumentNullException.ThrowIfNull(renderer);
-        _renderers.Add(renderer);
-    }
-
-    public Control Render(AgentUiNode node, Action<AgentUiAction, Control> invokeAction)
-        => Render(node, invokeAction, AgentUiSurfaceServices.Standalone());
-
-    public Control Render(AgentUiNode node, Action<AgentUiAction, Control> invokeAction, AgentUiSurfaceServices services)
-    {
-        AgentUiRenderContext? context = null;
-        context = new AgentUiRenderContext(child => RenderCore(child, context!), invokeAction, services);
-        return RenderCore(node, context);
-    }
-
-    private Control RenderCore(AgentUiNode node, AgentUiRenderContext context)
-    {
-        foreach (var renderer in _renderers)
-        {
-            if (renderer.CanRender(node))
-                return renderer.Render(node, context);
-        }
-
-        return new TextBlock
-        {
-            Text = node.GetType().Name,
-            Classes = { "agent-caption" },
-            TextWrapping = TextWrapping.Wrap
-        };
-    }
-
-    private static AgentUiNodeRendererRegistry CreateDefault() => new(
-    [
-        new BuiltInAgentUiNodeRenderer(),
-        new AgentPropertyEditorNodeRenderer(),
-        new AgentOptionGalleryNodeRenderer(),
-        new AgentCompareNodeRenderer(),
-        new AgentEasingNodeRenderer(),
-        new AgentFormNodeRenderer(),
-        new AgentToolNodeRenderer()
-    ]);
-}
-
-internal sealed class AgentToolNodeRenderer : IAgentUiNodeRenderer
-{
-    public bool CanRender(AgentUiNode node) => node is AgentUiToolNode;
-
-    public Control Render(AgentUiNode node, AgentUiRenderContext context)
-        => new AgentEmbeddedToolCard((AgentUiToolNode)node, context.InvokeAction);
-}
-
-internal sealed class AgentFormNodeRenderer : IAgentUiNodeRenderer
-{
-    public bool CanRender(AgentUiNode node) => node is AgentUiFormNode;
-
-    public Control Render(AgentUiNode node, AgentUiRenderContext context)
-        => new AgentFormCard((AgentUiFormNode)node, context.Services);
-}
-
-internal sealed class AgentEasingNodeRenderer : IAgentUiNodeRenderer
-{
-    public bool CanRender(AgentUiNode node) => node is AgentUiEasingNode;
-
-    public Control Render(AgentUiNode node, AgentUiRenderContext context)
-        => new AgentEasingCard((AgentUiEasingNode)node, context.InvokeAction);
-}
-
-internal sealed class AgentOptionGalleryNodeRenderer : IAgentUiNodeRenderer
-{
-    public bool CanRender(AgentUiNode node) => node is AgentUiOptionGalleryNode;
-
-    public Control Render(AgentUiNode node, AgentUiRenderContext context)
-        => new AgentOptionGalleryCard((AgentUiOptionGalleryNode)node, context.Services);
-}
-
-internal sealed class AgentCompareNodeRenderer : IAgentUiNodeRenderer
-{
-    public bool CanRender(AgentUiNode node) => node is AgentUiCompareNode;
-
-    public Control Render(AgentUiNode node, AgentUiRenderContext context)
-        => new AgentCompareCard((AgentUiCompareNode)node, context.Services);
-}
-
-internal sealed class AgentPropertyEditorNodeRenderer : IAgentUiNodeRenderer
-{
-    public bool CanRender(AgentUiNode node) => node is AgentUiPropertyEditorNode;
-
-    public Control Render(AgentUiNode node, AgentUiRenderContext context)
-        => new AgentPropertyEditorCard((AgentUiPropertyEditorNode)node, context.InvokeAction);
-}
-
-internal sealed class BuiltInAgentUiNodeRenderer : IAgentUiNodeRenderer
-{
-    public bool CanRender(AgentUiNode node) => node is
-        AgentUiStackNode or AgentUiTextNode or AgentUiMetricListNode or
-        AgentUiCalloutNode or AgentUiActionListNode or AgentUiDividerNode;
-
-    public Control Render(AgentUiNode node, AgentUiRenderContext context) => node switch
+    private static Control Render(AgentUiNode node, RenderContext context) => node switch
     {
         AgentUiStackNode stack => RenderStack(stack, context),
         AgentUiTextNode text => RenderText(text),
@@ -202,8 +45,21 @@ internal sealed class BuiltInAgentUiNodeRenderer : IAgentUiNodeRenderer
         AgentUiCalloutNode callout => RenderCallout(callout),
         AgentUiActionListNode list => RenderActionList(list, context),
         AgentUiDividerNode => RenderDivider(),
-        _ => new Panel()
+        AgentUiPropertyEditorNode editor => new AgentPropertyEditorCard(editor, context.InvokeAction),
+        AgentUiOptionGalleryNode gallery => new AgentOptionGalleryCard(gallery, context.Services),
+        AgentUiCompareNode compare => new AgentCompareCard(compare, context.Services),
+        AgentUiEasingNode easing => new AgentEasingCard(easing, context.InvokeAction),
+        AgentUiFormNode form => new AgentFormCard(form, context.Services),
+        AgentUiToolNode tool => new AgentEmbeddedToolCard(tool, context.InvokeAction),
+        _ => new TextBlock
+        {
+            Text = node.GetType().Name,
+            Classes = { "agent-caption" },
+            TextWrapping = TextWrapping.Wrap
+        }
     };
+
+    private sealed record RenderContext(Action<AgentUiAction, Control> InvokeAction, AgentUiSurfaceServices Services);
 
     // A primary action is filled with the accent; the others stay transparent until hovered, so a card keeps one fill. A
     // secondary jump or copy is its icon alone, with its label as the tooltip; a prompt keeps its words, which say what it
@@ -223,7 +79,7 @@ internal sealed class BuiltInAgentUiNodeRenderer : IAgentUiNodeRenderer
         return button;
     }
 
-    private static Control RenderStack(AgentUiStackNode stack, AgentUiRenderContext context)
+    private static Control RenderStack(AgentUiStackNode stack, RenderContext context)
     {
         if (stack.Orientation == AgentUiOrientation.Horizontal)
         {
@@ -233,7 +89,7 @@ internal sealed class BuiltInAgentUiNodeRenderer : IAgentUiNodeRenderer
                 LineSpacing = stack.Spacing
             };
             foreach (var child in stack.Children)
-                wrap.Children.Add(context.RenderChild(child));
+                wrap.Children.Add(Render(child, context));
             return wrap;
         }
 
@@ -243,7 +99,7 @@ internal sealed class BuiltInAgentUiNodeRenderer : IAgentUiNodeRenderer
             Spacing = stack.Spacing
         };
         foreach (var child in stack.Children)
-            panel.Children.Add(context.RenderChild(child));
+            panel.Children.Add(Render(child, context));
         return panel;
     }
 
@@ -351,7 +207,7 @@ internal sealed class BuiltInAgentUiNodeRenderer : IAgentUiNodeRenderer
     }
 
     // Rows split by dividers, each with its own action at the end.
-    private static Control RenderActionList(AgentUiActionListNode list, AgentUiRenderContext context)
+    private static Control RenderActionList(AgentUiActionListNode list, RenderContext context)
     {
         var rows = new List<Control>();
         foreach (var item in list.Items)

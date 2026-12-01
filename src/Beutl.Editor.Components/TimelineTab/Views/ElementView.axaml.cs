@@ -578,6 +578,11 @@ public sealed partial class ElementView : UserControl
         MediaTime time, float scale, bool disabled, IEnumerable<ElementViewModel>? moving = null)
         => ViewModel.Timeline.SnapTime(time, scale, disabled, ViewModel.Model, moving);
 
+    // The delta of a slip, roll or slide drag, from the press point to the snapped current time, rounded to a frame. The
+    // press point snaps with the same function, so a click that does not move near a cut resolves to zero.
+    private MediaTime GetSnappedDragDelta(double pressX, MediaTime current, float scale, bool alt, Rational rate)
+        => (current - SnapTime(pressX.PixelToTime(scale), scale, alt).Time).RoundToFrame(rate, MidpointRounding.AwayFromZero);
+
     // Publish only the final preview, after any trim constraints have been applied.
     // Intermediate calculations and commit/undo must not produce feedback.
     private void UpdateSnapFeedback(MediaTime? target, float scale, ulong timestamp)
