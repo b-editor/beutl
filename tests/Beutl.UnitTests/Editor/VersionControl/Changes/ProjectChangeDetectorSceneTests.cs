@@ -141,6 +141,24 @@ public class ProjectChangeDetectorSceneTests
         Assert.That(items[0].ObjectPath, Is.EqualTo(new[] { layer.Id.Value }));
     }
 
+    [Test]
+    public void A_layer_entry_matched_by_its_id_is_not_taken_by_another_entry_s_layer_number()
+    {
+        Scene scene = CreateScene();
+        var moved = new TimelineLayer { ZIndex = { Value = 2 }, IsLocked = { Value = true } };
+        scene.Layers.Add(moved);
+        JsonObject before = ToJson(scene);
+        var added = new TimelineLayer { ZIndex = { Value = 2 }, IsSolo = { Value = true } };
+        scene.Layers.Insert(0, added);
+        moved.ZIndex.Value = 5;
+
+        IReadOnlyList<ProjectChange> items = DetectSceneItems(before, ToJson(scene));
+
+        Assert.That(
+            items.Select(item => (item.PropertyName, item.ObjectPath.Single())),
+            Is.EqualTo(new[] { ("IsSolo", added.Id.Value) }));
+    }
+
     // Older versions saved the row number as the name of a colored layer without one, which reads as no name.
     [Test]
     public void A_layer_name_that_is_its_row_number_is_no_name()

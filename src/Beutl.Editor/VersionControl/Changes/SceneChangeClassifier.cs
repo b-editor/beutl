@@ -202,34 +202,40 @@ internal sealed class SceneChangeClassifier
         }
     }
 
-    // Layer entries are matched by Id, else by ZIndex. An entry on one side only is a layer whose settings were all
-    // at their defaults on the other.
+    // Layer entries are matched by Id, else by ZIndex: every Id first, so that an entry's layer number does not take
+    // the entry that another matches by Id. An entry on one side only is a layer whose settings were all at their
+    // defaults on the other.
     private void CompareLayers(JsonArray? oldArray, JsonArray? newArray)
     {
         List<(Guid Id, JsonObject Item)> oldLayers = GetIdentityItems(oldArray);
         List<(Guid Id, JsonObject Item)> newLayers = GetIdentityItems(newArray);
-        var pairs = new List<(JsonObject? Old, JsonObject? New)>();
-        var unmatched = oldLayers.Select(layer => layer.Item).ToList();
-        foreach ((Guid id, JsonObject layer) in newLayers)
+        var matches = new JsonObject?[newLayers.Count];
+        var unmatched = oldLayers.ToList();
+        for (int i = 0; i < newLayers.Count; i++)
         {
-            int index = unmatched.FindIndex(old => PersistedJson.TryGetId(old, out Guid oldId) && oldId == id);
-            if (index < 0)
+            Guid id = newLayers[i].Id;
+            int index = unmatched.FindIndex(old => old.Id == id);
+            if (index >= 0)
             {
-                index = unmatched.FindIndex(old => PersistedJson.Equal(old[ZIndexKey], layer[ZIndexKey]));
-            }
-
-            if (index < 0)
-            {
-                pairs.Add((null, layer));
-            }
-            else
-            {
-                pairs.Add((unmatched[index], layer));
+                matches[i] = unmatched[index].Item;
                 unmatched.RemoveAt(index);
             }
         }
 
-        pairs.AddRange(unmatched.Select(layer => ((JsonObject?)layer, (JsonObject?)null)));
+        for (int i = 0; i < newLayers.Count; i++)
+        {
+            JsonNode? zIndex = newLayers[i].Item[ZIndexKey];
+            int index = matches[i] is null ? unmatched.FindIndex(old => PersistedJson.Equal(old.Item[ZIndexKey], zIndex)) : -1;
+            if (index >= 0)
+            {
+                matches[i] = unmatched[index].Item;
+                unmatched.RemoveAt(index);
+            }
+        }
+
+        var pairs = new List<(JsonObject? Old, JsonObject? New)>();
+        pairs.AddRange(newLayers.Select((layer, i) => (matches[i], (JsonObject?)layer.Item)));
+        pairs.AddRange(unmatched.Select(layer => ((JsonObject?)layer.Item, (JsonObject?)null)));
 
         foreach ((JsonObject? oldLayer, JsonObject? newLayer) in pairs)
         {

@@ -40,8 +40,11 @@ internal static class ProjectChangeFolding
             }
             else if (members[0] == i)
             {
+                // A path that names one of the items, such as a marker's name, does not name them all.
+                string? path = items[i].Path;
                 folded.Add(items[i] with
                 {
+                    Path = members.All(index => items[index].Path == path) ? path : null,
                     OldValue = null,
                     NewValue = null,
                     Time = members.Select(index => items[index].Time).Where(time => time is not null).Min(),

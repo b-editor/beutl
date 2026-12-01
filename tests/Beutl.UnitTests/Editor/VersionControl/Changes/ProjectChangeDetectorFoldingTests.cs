@@ -62,7 +62,7 @@ public class ProjectChangeDetectorFoldingTests
         byte[] before = ToBytes(CoreSerializer.SerializeToJsonObject(scene));
         for (int i = 4; i >= 1; i--)
         {
-            scene.Markers.Add(new SceneMarker(MediaTime.FromSeconds(i)));
+            scene.Markers.Add(new SceneMarker(MediaTime.FromSeconds(i), $"Cue {i}"));
         }
 
         ProjectChangeSet changes = Detect(
@@ -78,6 +78,8 @@ public class ProjectChangeDetectorFoldingTests
             Assert.That(items[0].Count, Is.EqualTo(4));
             Assert.That(items[0].Time, Is.EqualTo(MediaTime.FromSeconds(1)));
             Assert.That(items[0].MarkerId, Is.Null);
+            // Each marker's name is its own.
+            Assert.That(items[0].Path, Is.Null);
         });
     }
 
