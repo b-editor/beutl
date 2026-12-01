@@ -69,26 +69,22 @@ public static class HitTester3D
         if (!TryCreateSegmentFromScreen(screenPoint, width, height, camera, out var ray, out float maxDistance))
             return null;
 
-        Object3D.Resource? closestObject = null;
-        float closestDistance = float.MaxValue;
+        ObjectHit closest = ObjectHit.None;
 
         foreach (var obj in objects)
         {
-            var (hitObj, distance) = HitTestRecursive(ray, maxDistance, obj, Matrix4x4.Identity, surfaceDensity);
-            if (hitObj != null && IsCloser(hitObj, distance, closestObject, closestDistance))
-            {
-                closestDistance = distance;
-                closestObject = hitObj;
-            }
+            ObjectHit hit = HitTestRecursive(ray, maxDistance, obj, Matrix4x4.Identity, surfaceDensity);
+            if (hit.Object != null && IsCloser(hit, closest))
+                closest = hit;
         }
 
-        return closestObject;
+        return closest.Object;
     }
 
     /// <summary>
     /// Recursively performs hit testing on an object and its children.
     /// </summary>
-    private static (Object3D.Resource? obj, float distance) HitTestRecursive(
+    private static ObjectHit HitTestRecursive(
         Ray3D ray,
         float maxDistance,
         Object3D.Resource obj,
@@ -96,32 +92,27 @@ public static class HitTester3D
         float? surfaceDensity)
     {
         if (!obj.IsEnabled)
-            return (null, float.MaxValue);
+            return ObjectHit.None;
 
-        Object3D.Resource? closestObject = null;
-        float closestDistance = float.MaxValue;
+        ObjectHit closest = ObjectHit.None;
 
         var worldMatrix = obj.GetWorldMatrix() * parentMatrix;
 
         var children = obj.GetChildResources();
         foreach (var child in children)
         {
-            var (hitObj, distance) = HitTestRecursive(ray, maxDistance, child, worldMatrix, surfaceDensity);
-            if (hitObj != null && IsCloser(hitObj, distance, closestObject, closestDistance))
-            {
-                closestDistance = distance;
-                closestObject = hitObj;
-            }
+            ObjectHit hit = HitTestRecursive(ray, maxDistance, child, worldMatrix, surfaceDensity);
+            if (hit.Object != null && IsCloser(hit, closest))
+                closest = hit;
         }
 
-        if (TryHitObject(ray, maxDistance, obj, worldMatrix, surfaceDensity, out float meshDistance)
-            && meshDistance < closestDistance)
+        if (TryHitObject(ray, maxDistance, obj, worldMatrix, surfaceDensity, out ObjectHit own)
+            && own.Distance < closest.Distance)
         {
-            closestDistance = meshDistance;
-            closestObject = obj;
+            closest = own;
         }
 
-        return (closestObject, closestDistance);
+        return closest;
     }
 
     /// <summary>
@@ -241,18 +232,21 @@ public static class HitTester3D
         return true;
     }
 
+    // What the ray met: the object, how far along the ray, and the material of the part it met.
+    private readonly record struct ObjectHit(Object3D.Resource? Object, float Distance, Material3D.Resource? Material)
+    {
+        public static readonly ObjectHit None = new(null, float.MaxValue, null);
+    }
+
     // At equal depth the surface drawn first and writing depth shows, since later ones pass only when strictly
     // nearer. Opaque-pass objects are drawn first, in scene order, and write depth, so they beat everything in
     // the transparent pass and the earlier of them wins. In the transparent pass objects are drawn in scene
-    // order at equal depth: the later one shows on top unless the earlier one wrote depth.
-    private static bool IsCloser(
-        Object3D.Resource candidate,
-        float distance,
-        Object3D.Resource? current,
-        float currentDistance)
+    // order at equal depth: the later one shows on top unless the earlier one wrote depth. An object's parts can
+    // be drawn in either pass, so the materials compared are those of the parts the ray met.
+    private static bool IsCloser(in ObjectHit candidate, in ObjectHit current)
     {
-        if (distance != currentDistance || current is null)
-            return distance < currentDistance;
+        if (candidate.Distance != current.Distance || current.Object is null)
+            return candidate.Distance < current.Distance;
 
         if (current.Material?.IsTransparent != true)
             return false;
@@ -261,11 +255,12 @@ public static class HitTester3D
     }
 
     /// <summary>
-    /// Whether <paramref name="ray"/> hits the object's own mesh before the far plane, and where.
+    /// Whether <paramref name="ray"/> hits one of the object's own parts before the far plane, and which part
+    /// shows there.
     /// </summary>
     /// <remarks>
     /// The distance is measured in world space, so objects under differently scaled parents compare
-    /// correctly. The object also gets to reject a hit on a part of its mesh that shows nothing.
+    /// correctly. The object also gets to reject a hit on an area of its meshes that shows nothing.
     /// </remarks>
     private static bool TryHitObject(
         Ray3D ray,
@@ -273,34 +268,42 @@ public static class HitTester3D
         Object3D.Resource obj,
         Matrix4x4 worldMatrix,
         float? surfaceDensity,
-        out float distance)
+        out ObjectHit hit)
     {
-        distance = float.MaxValue;
-        Mesh.Resource? mesh = obj.GetMesh();
-        if (mesh == null
-            || obj.Material?.IsInvisible == true
-            || !Matrix4x4.Invert(worldMatrix, out Matrix4x4 invWorld))
-        {
+        hit = ObjectHit.None;
+        if (!Matrix4x4.Invert(worldMatrix, out Matrix4x4 invWorld))
             return false;
-        }
 
         Ray3D localRay = TransformRay(ray, invWorld);
-        if (!RayIntersectsBoundingBox(localRay, mesh.GetBoundingBox(), out _)
-            || !RayIntersectsMesh(
-                localRay,
-                mesh,
-                cullBackFaces: obj.Material?.IsDoubleSided != true,
-                mirrored: worldMatrix.GetDeterminant() < 0,
-                obj.Material?.Cutout,
-                out float localDistance,
-                surfaceDensity))
+        bool mirrored = worldMatrix.GetDeterminant() < 0;
+        // Parts are drawn in index order, so they settle ties as objects in scene order do.
+        for (int part = 0; part < obj.PartCount; part++)
         {
-            return false;
+            Mesh.Resource? mesh = obj.GetPartMesh(part);
+            Material3D.Resource? material = obj.GetPartMaterial(part);
+            if (mesh == null
+                || material?.IsInvisible == true
+                || !RayIntersectsBoundingBox(localRay, mesh.GetBoundingBox(), out _)
+                || !RayIntersectsMesh(
+                    localRay,
+                    mesh,
+                    cullBackFaces: material?.IsDoubleSided != true,
+                    mirrored,
+                    material?.Cutout,
+                    out float localDistance,
+                    surfaceDensity))
+            {
+                continue;
+            }
+
+            Vector3 localPoint = localRay.GetPoint(localDistance);
+            float distance = Vector3.Distance(ray.Origin, Vector3.Transform(localPoint, worldMatrix));
+            var partHit = new ObjectHit(obj, distance, material);
+            if (distance <= maxDistance && obj.HitTestContent(localPoint) && IsCloser(partHit, hit))
+                hit = partHit;
         }
 
-        Vector3 localPoint = localRay.GetPoint(localDistance);
-        distance = Vector3.Distance(ray.Origin, Vector3.Transform(localPoint, worldMatrix));
-        return distance <= maxDistance && obj.HitTestContent(localPoint);
+        return hit.Object != null;
     }
 
     /// <summary>

@@ -11,6 +11,10 @@ public struct TransparentObjectEntry
     public Matrix4x4 WorldMatrix;
     public float DistanceToCamera;
 
-    // Where the object came in the scene's object order; it breaks depth ties in that order.
+    // Where the entry came in the scene's object order, an object's parts in their own order; it breaks depth
+    // ties in that order.
     internal int Order;
+
+    // Which of the object's parts the entry draws.
+    internal int Part;
 }
