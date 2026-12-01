@@ -73,7 +73,7 @@ public sealed class LutLibraryStoreTests
         {
             Assert.That(file.Name, Is.EqualTo("broken.cube"));
             Assert.That(file.IsError, Is.True);
-            Assert.That(file.Error, Is.Not.Null.And.Not.Empty);
+            Assert.That(file.IsError, Is.True);
         });
     }
 
@@ -111,7 +111,7 @@ public sealed class LutLibraryStoreTests
         {
             Assert.That(viewModel.Items[0].DisplayName, Is.EqualTo("Warm"));
             Assert.That(viewModel.Items[0].IsPinned, Is.True);
-            Assert.That(store.IsFavorite(((LutLibraryPickerItem)warm.UserData).Path), Is.True);
+            Assert.That(store.Scan().Single(file => file.Name == "Warm.cube").IsFavorite, Is.True);
         });
 
         viewModel.Unpin(viewModel.Items[0]);
@@ -119,7 +119,7 @@ public sealed class LutLibraryStoreTests
         Assert.Multiple(() =>
         {
             Assert.That(viewModel.Items[0].DisplayName, Is.EqualTo("cool"));
-            Assert.That(store.IsFavorite(((LutLibraryPickerItem)warm.UserData).Path), Is.False);
+            Assert.That(store.Scan().Single(file => file.Name == "Warm.cube").IsFavorite, Is.False);
         });
     }
 
@@ -149,8 +149,8 @@ public sealed class LutLibraryStoreTests
     [Test]
     public async Task An_older_scan_that_finishes_last_does_not_replace_the_newer_files()
     {
-        LutLibraryFile[] older = [new(Path.Combine(_library, "older.cube"), "older.cube", false, null)];
-        LutLibraryFile[] newer = [new(Path.Combine(_library, "newer.cube"), "newer.cube", false, null)];
+        LutLibraryFile[] older = [new(Path.Combine(_library, "older.cube"), "older.cube", false, false)];
+        LutLibraryFile[] newer = [new(Path.Combine(_library, "newer.cube"), "newer.cube", false, false)];
         using var firstStarted = new ManualResetEventSlim();
         using var releaseFirst = new ManualResetEventSlim();
         int calls = 0;
@@ -222,7 +222,7 @@ public sealed class LutLibraryStoreTests
         LutLibraryStore restored = LutLibraryStore.GetShared(_library);
         Assert.Multiple(() =>
         {
-            Assert.That(restored.IsFavorite(favorite), Is.True);
+            Assert.That(restored.Scan().Single(file => file.Name == "favorite.cube").IsFavorite, Is.True);
             Assert.That(restored.ExtraFolders, Is.EqualTo(new[] { extra }));
             Assert.That(File.ReadAllText(restored.SettingsPath), Does.Contain("favorite.cube"));
         });
@@ -271,7 +271,7 @@ public sealed class LutLibraryStoreTests
         {
             Assert.That(restored, Is.Not.SameAs(store));
             Assert.That(restored.ExtraFolders, Is.EqualTo(new[] { extra }));
-            Assert.That(restored.IsFavorite(favorite), Is.True);
+            Assert.That(restored.Scan().Single(file => file.Name == "favorite.cube").IsFavorite, Is.True);
         });
     }
 
@@ -294,7 +294,7 @@ public sealed class LutLibraryStoreTests
 
     private sealed class NoThumbnails : ILutThumbnailSource
     {
-        public Task<LutThumbnailResult> GetAsync(string path, CancellationToken cancellationToken)
-            => Task.FromResult(new LutThumbnailResult(null, null));
+        public Task<Avalonia.Media.Imaging.Bitmap?> GetAsync(string path, CancellationToken cancellationToken)
+            => Task.FromResult<Avalonia.Media.Imaging.Bitmap?>(null);
     }
 }
