@@ -72,7 +72,7 @@ public sealed class AgentRowsTests
                 {
                     AgentRow[] children = [.. rows[i].Children.Cast<AgentRow>()];
                     Assert.That(children.Select(row => row.DataContext), Is.EqualTo(lists[i]), $"list {i}");
-                    Assert.That(children.Select(row => row.Opacity), Is.All.EqualTo(1));
+                    Assert.That(children.Select(row => (row.Opacity, row.IsHitTestVisible)), Is.All.EqualTo((1d, true)));
                     Assert.That(children.Select(row => row.Clip), Is.All.Null);
                     double top = 0;
                     foreach (AgentRow row in children)

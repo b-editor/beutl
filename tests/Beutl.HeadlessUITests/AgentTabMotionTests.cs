@@ -296,7 +296,8 @@ public sealed class AgentTabMotionTests
         Assert.That(Math.Abs(places[^1] - before), Is.GreaterThan(10));
         HeightMotionTests.AssertGlides(places, before, places[^1]);
         Assert.That(stage.LastReply, Is.Not.SameAs(above));
-        Assert.That(stage.LastReply.FindAncestorOfType<AgentRow>()!.Opacity, Is.EqualTo(1));
+        AgentRow row = stage.LastReply.FindAncestorOfType<AgentRow>()!;
+        Assert.That((row.Opacity, row.IsHitTestVisible), Is.EqualTo((1d, true)), "The reply is not there, or cannot be clicked.");
     }
 
     // The rows of one thread do not turn into those of another.

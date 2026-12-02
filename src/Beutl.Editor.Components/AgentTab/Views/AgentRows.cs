@@ -575,7 +575,12 @@ internal sealed class AgentRows : Panel
         }
 
         // One that takes the place of others lets them go first, or the text of both would be in the way of each other.
-        public void FadeIn(bool inPlace) => Fade(IsNew ? 0 : View.Opacity, 1, s_fadeIn, inPlace);
+        public void FadeIn(bool inPlace)
+        {
+            Fade(IsNew ? 0 : View.Opacity, 1, s_fadeIn, inPlace);
+            // One that comes over from another list was leaving it.
+            View.IsHitTestVisible = true;
+        }
 
         public void FadeOut()
         {
