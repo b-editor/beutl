@@ -403,6 +403,16 @@ public sealed partial class PackageManager
         }
     }
 
+    // Saves the extension's settings as they are now. Settings sync calls it after it set them (#5194): what saves them
+    // otherwise is the settings' own change event, which a settings class need not raise for every setting.
+    internal void SaveExtensionSettings(Extension extension)
+    {
+        if (extension.Settings is { } settings)
+        {
+            _settingsStore.Save(extension, settings);
+        }
+    }
+
     private void CleanupExtensionSettings(Extension extension)
     {
         if (extension.Settings is { } settings && extension.SettingsChangedHandler is { } handler)

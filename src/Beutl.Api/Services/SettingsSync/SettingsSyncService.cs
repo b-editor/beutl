@@ -98,7 +98,10 @@ internal sealed partial class SettingsSyncService : IDisposable
         documents.AddRange(additionalDocuments ?? []);
         _documents = [.. documents];
         foreach (SettingsSyncDocument document in _documents)
+        {
             document.LocalChanged += OnLocalChanged;
+            document.LocalSourceAdded += OnLocalSourceAdded;
+        }
 
         // Not armed until a cycle has ended.
         _periodicTimer = _time.CreateTimer(
@@ -245,6 +248,7 @@ internal sealed partial class SettingsSyncService : IDisposable
         foreach (SettingsSyncDocument document in _documents)
         {
             document.LocalChanged -= OnLocalChanged;
+            document.LocalSourceAdded -= OnLocalSourceAdded;
             document.Dispose();
         }
     }
