@@ -1471,8 +1471,14 @@ public sealed class AgentTabPhase3Tests
     private static async Task<AgentImageLightbox> LightboxAsync(Window owner)
     {
         await HeadlessTestHelpers.WaitUntilAsync(() => HasLightbox(owner));
-        HeadlessTestHelpers.Render(6);
-        return OverlayLayer.GetOverlayLayer(owner)!.Children.OfType<AgentImageLightbox>().Single();
+        AgentImageLightbox lightbox = OverlayLayer.GetOverlayLayer(owner)!.Children.OfType<AgentImageLightbox>().Single();
+        // Its card grows into place, which carries the buttons at its edges away from a click.
+        await HeadlessTestHelpers.WaitUntilAsync(() =>
+        {
+            HeadlessTestHelpers.Render();
+            return lightbox.Opacity >= 1;
+        });
+        return lightbox;
     }
 
     internal static string CreateFrame(string path)
