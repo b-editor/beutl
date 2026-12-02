@@ -206,7 +206,7 @@ public sealed class SettingsSyncExtensionSettingsTests
             // From what the home keeps, without a request, and as an apply: not recorded, and saved.
             Assert.That(_world.Server.Requests.Skip(mark), Is.Empty);
             Assert.That(second.Outbox, Is.Empty);
-            Assert.That(second.Saved<SyncTestExtension>(nameof(SyncTestSettings.ShowHints))!.GetValue<bool>(), Is.False);
+            Assert.That(second.Saved<SyncTestExtension>(nameof(SyncTestSettings.ShowHints))?.GetValue<bool>(), Is.False);
         });
 
         // The light cycle the load schedules reads the document although its revision is the one applied here, and
@@ -277,7 +277,7 @@ public sealed class SettingsSyncExtensionSettingsTests
         {
             Assert.That(there.Settings.ShowHints.Value, Is.False);
             Assert.That(second.Outbox, Is.Empty);
-            Assert.That(second.Saved<SyncTestExtension>(nameof(SyncTestSettings.ShowHints))!.GetValue<bool>(), Is.False);
+            Assert.That(second.Saved<SyncTestExtension>(nameof(SyncTestSettings.ShowHints))?.GetValue<bool>(), Is.False);
         });
 
         // Nothing was recorded, so nothing goes up.
@@ -306,7 +306,7 @@ public sealed class SettingsSyncExtensionSettingsTests
         {
             Assert.That(_world.CloudDefault(s_level)!.GetValue<int>(), Is.EqualTo(5));
             Assert.That(there.Settings.Level.Value, Is.EqualTo(5));
-            Assert.That(second.Saved<QuietTestExtension>(nameof(QuietTestSettings.Level))!.GetValue<int>(), Is.EqualTo(5));
+            Assert.That(second.Saved<QuietTestExtension>(nameof(QuietTestSettings.Level))?.GetValue<int>(), Is.EqualTo(5));
             Assert.That(restarted.Settings.Level.Value, Is.EqualTo(5));
         });
     }
