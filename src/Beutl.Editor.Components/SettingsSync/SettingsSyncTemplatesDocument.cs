@@ -206,10 +206,10 @@ internal sealed partial class SettingsSyncTemplatesDocument : SettingsSyncCompos
             session.EnsureCurrent();
             await pass.FollowCloudAsync().ConfigureAwait(false);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        catch
         {
-            // What was done stays done. Without it in the home's copy, a file written above would count as changed here
-            // at the next sync, and go up over a newer one from another environment.
+            // What was done stays done, also when the app is closing. Without it in the home's copy, a file written
+            // above would count as changed here at the next sync, and go up over a newer one from another environment.
             pass.TryKeep(revision);
             throw;
         }
@@ -221,21 +221,30 @@ internal sealed partial class SettingsSyncTemplatesDocument : SettingsSyncCompos
         return new SettingsSyncCompositeResult(revision, pass.Applied);
     }
 
-    private void StartWatching()
+    // Watches the template folders that exist and are not watched yet. Each sync calls it, so a folder made later is
+    // watched from the sync after that.
+    internal void StartWatching()
     {
         if (!_watch)
             return;
 
         lock (_gate)
         {
-            if (_disposed || _watchers.Count > 0)
+            if (_disposed)
                 return;
 
             foreach (TemplateFolder folder in (TemplateFolder[])[_objects, _nodes])
             {
+                // A missing folder is never made here. To the scan a folder that is gone tells nothing of its templates,
+                // while an empty one tells that all of them were removed, which a sync would then do in the cloud.
+                if (!Directory.Exists(folder.Root)
+                    || _watchers.Exists(watcher => string.Equals(watcher.Path, folder.Root, StringComparison.OrdinalIgnoreCase)))
+                {
+                    continue;
+                }
+
                 try
                 {
-                    Directory.CreateDirectory(folder.Root);
                     // The top level only: a package's folder is not synced.
                     var watcher = new FileSystemWatcher(folder.Root, "*.json")
                     {
