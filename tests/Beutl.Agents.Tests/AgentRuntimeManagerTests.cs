@@ -231,6 +231,123 @@ public sealed class AgentRuntimeManagerTests
         }
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task MissingProviderSessionResetsAndRetriesOnceWithPreviousMessages(bool failDuringOpen)
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-missing-session-");
+        try
+        {
+            var bridge = new PermissionBridge();
+            var store = new AgentThreadStore(directory.FullName);
+            await using var runtime = new AgentRuntimeManager(bridge, store);
+            var provider = (failDuringOpen ? AgentProviderDescriptor.Codex : AgentProviderDescriptor.ClaudeCode) with
+            {
+                Command = Environment.ProcessPath!
+            };
+            string project = Path.Combine(directory.FullName, "Opening.bep");
+            var thread = await runtime.CreateThreadAsync(project, provider, "Opening", AgentPermissionMode.FullAccess);
+
+            await RunTurnAsync(runtime, project, thread.Id, provider, "First prompt", []);
+            Assert.That((await store.GetAsync(project, thread.Id))!.ExternalSessionId, Is.EqualTo("saved-id"));
+
+            int openAttempts = 0;
+            int turnAttempts = 0;
+            bridge.OnOpen = request =>
+            {
+                openAttempts++;
+                if (failDuringOpen && request.ExternalSessionId == "saved-id")
+                    throw new AgentRpcException(-32603, "no rollout found for thread id saved-id");
+                return null;
+            };
+            bridge.OnRunTurn = (request, emit) =>
+            {
+                turnAttempts++;
+                if (!failDuringOpen && bridge.LastOpen?.ExternalSessionId == "saved-id")
+                {
+                    emit(new AgentTurnStarted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow));
+                    emit(new AgentUserMessage(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, request.Text));
+                    const string error = "Claude Code process exited with code 1\nNo conversation found with session ID: saved-id";
+                    emit(new AgentTurnFailed(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, error));
+                    return new AgentTurnSummary(request.TurnId, AgentTurnStatus.Failed, error);
+                }
+                return null;
+            };
+            bridge.NextSessionId = "fresh-session-id";
+
+            var observed = new List<AgentTimelineEvent>();
+            var callbacks = s_callbacks with { Timeline = observed.Add };
+            var summary = await RunTurnAsync(runtime, project, thread.Id, provider, "Second prompt", [], callbacks);
+
+            var timeline = await runtime.LoadTimelineAsync(project, thread.Id);
+            var userMessages = timeline.OfType<AgentUserMessage>().Select(m => m.Text).ToArray();
+            var notices = timeline.OfType<AgentErrorNotice>().ToArray();
+            var failures = timeline.OfType<AgentTurnFailed>().ToArray();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(summary.Status, Is.EqualTo(AgentTurnStatus.Completed));
+                Assert.That(openAttempts, Is.EqualTo(2));
+                Assert.That(turnAttempts, Is.EqualTo(failDuringOpen ? 1 : 2));
+                Assert.That(bridge.LastOpen!.ExternalSessionId, Is.Null);
+                Assert.That(bridge.LastRequest!.PreviousMessages, Is.Not.Null);
+                Assert.That(bridge.LastRequest.PreviousMessages!.Select(m => (m.Role, m.Text)),
+                    Is.EqualTo(new[] { ("user", "First prompt") }));
+                Assert.That(userMessages, Is.EqualTo(new[] { "First prompt", "Second prompt" }));
+                Assert.That(notices, Has.Length.EqualTo(1));
+                Assert.That(notices[0].DiagnosticKind, Is.Null);
+                Assert.That(failures, Is.Empty);
+                Assert.That(observed.OfType<AgentErrorNotice>().Count(), Is.EqualTo(1));
+                Assert.That(observed.OfType<AgentTurnFailed>(), Is.Empty);
+            });
+            Assert.That((await store.GetAsync(project, thread.Id))!.ExternalSessionId, Is.EqualTo("fresh-session-id"));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Test]
+    public async Task MissingProviderSessionStopsAfterOneRetry()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-missing-retry-cap-");
+        try
+        {
+            var bridge = new PermissionBridge();
+            var store = new AgentThreadStore(directory.FullName);
+            await using var runtime = new AgentRuntimeManager(bridge, store);
+            var provider = AgentProviderDescriptor.Codex with { Command = Environment.ProcessPath! };
+            string project = Path.Combine(directory.FullName, "Opening.bep");
+            var thread = await runtime.CreateThreadAsync(project, provider, "Opening", AgentPermissionMode.FullAccess);
+            await RunTurnAsync(runtime, project, thread.Id, provider, "Initial turn", []);
+
+            int openAttempts = 0;
+            bridge.OnOpen = _ =>
+            {
+                openAttempts++;
+                throw new AgentRpcException(-32603, "thread not found");
+            };
+
+            await Assert.ThatAsync(() => RunTurnAsync(runtime, project, thread.Id, provider, "Retry turn", []),
+                Throws.InstanceOf<AgentRpcException>());
+
+            var timeline = await runtime.LoadTimelineAsync(project, thread.Id);
+            var finalThread = await store.GetAsync(project, thread.Id);
+            Assert.Multiple(() =>
+            {
+                Assert.That(openAttempts, Is.EqualTo(2));
+                Assert.That(timeline.OfType<AgentTurnFailed>().Count(), Is.EqualTo(1));
+                Assert.That(finalThread!.ExternalSessionId, Is.Null);
+                Assert.That(finalThread.RestorePreviousMessages, Is.True);
+            });
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
     private static readonly AgentTurnCallbacks s_callbacks = new(_ => { },
         (_, _) => Task.FromResult(AgentPermissionDecision.RejectOnce),
         (_, _) => Task.FromResult<IReadOnlyDictionary<string, string[]>>(new Dictionary<string, string[]>()));
@@ -249,10 +366,15 @@ public sealed class AgentRuntimeManagerTests
         public AgentSessionOpenRequest? LastOpen { get; private set; }
         public AgentTurnRequest? LastRequest { get; private set; }
         public List<Guid> Closed { get; } = [];
+        public string NextSessionId { get; set; } = "saved-id";
+        public Func<AgentSessionOpenRequest, AgentSessionInfo?>? OnOpen { get; set; }
+        public Func<AgentTurnRequest, Action<AgentTimelineEvent>, AgentTurnSummary?>? OnRunTurn { get; set; }
 
         public Task<AgentSessionInfo> OpenSessionAsync(AgentSessionOpenRequest request, CancellationToken cancellationToken = default)
         {
             LastOpen = request;
+            if (OnOpen?.Invoke(request) is { } custom)
+                return Task.FromResult(custom);
             return Task.FromResult(new AgentSessionInfo(request.ExternalSessionId));
         }
 
@@ -267,8 +389,11 @@ public sealed class AgentRuntimeManagerTests
         {
             var (threadId, turnId, text, _) = request;
             LastRequest = request;
+            if (OnRunTurn?.Invoke(request, entry => TimelineEventReceived?.Invoke(entry)) is { } custom)
+                return custom;
+            TimelineEventReceived?.Invoke(new AgentTurnStarted(threadId, turnId, DateTimeOffset.UtcNow));
             TimelineEventReceived?.Invoke(new AgentUserMessage(threadId, turnId, DateTimeOffset.UtcNow, text));
-            TimelineEventReceived?.Invoke(new AgentSessionStateChanged(threadId, turnId, DateTimeOffset.UtcNow, AgentSessionState.Open, "saved-id"));
+            TimelineEventReceived?.Invoke(new AgentSessionStateChanged(threadId, turnId, DateTimeOffset.UtcNow, AgentSessionState.Open, NextSessionId));
             Decisions.Clear();
             foreach (var (name, server) in new[] { ("Beutl write", "beutl"), ("External write", "beutl-other"), ("mcp__beutl__lookalike", null) })
             {

@@ -77,6 +77,7 @@ internal sealed class AgentDiagnosticItem(AgentDiagnostic issue) : AgentBindable
         AgentDiagnosticKind.OutdatedCli => AgentStrings.DiagnosticOutdatedCli,
         AgentDiagnosticKind.RateLimited => AgentStrings.DiagnosticRateLimited,
         AgentDiagnosticKind.McpUnavailable => AgentStrings.DiagnosticMcpUnavailable,
+        AgentDiagnosticKind.SessionUnavailable => AgentStrings.DiagnosticSessionUnavailable,
         _ => AgentStrings.DiagnosticGeneric
     };
     public string Description => Issue.Kind switch
@@ -90,6 +91,7 @@ internal sealed class AgentDiagnosticItem(AgentDiagnostic issue) : AgentBindable
         AgentDiagnosticKind.OutdatedCli => string.Format(AgentStrings.DiagnosticUpdate, ProviderName),
         AgentDiagnosticKind.RateLimited => AgentStrings.DiagnosticRetryLater,
         AgentDiagnosticKind.McpUnavailable => AgentStrings.DiagnosticCheckMcp,
+        AgentDiagnosticKind.SessionUnavailable => AgentStrings.DiagnosticSessionResetHint,
         _ => AgentStrings.DiagnosticReviewDetails
     };
     private string ProviderName => Issue.Provider?.DisplayName ?? AgentStrings.Provider;

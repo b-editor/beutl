@@ -702,6 +702,15 @@
   <data name="DiagnosticMcpUnavailable" xml:space="preserve">
     <value>Beutl MCP unavailable</value>
   </data>
+  <data name="DiagnosticSessionUnavailable" xml:space="preserve">
+    <value>Conversation cannot be resumed</value>
+  </data>
+  <data name="DiagnosticSessionResetHint" xml:space="preserve">
+    <value>The provider conversation is no longer available. Run /clear to continue in a fresh session.</value>
+  </data>
+  <data name="SessionResetNotice" xml:space="preserve">
+    <value>Previous provider conversation was unavailable. Started a new session with recent conversation context.</value>
+  </data>
   <data name="DiagnosticGeneric" xml:space="preserve">
     <value>Agent error</value>
   </data>

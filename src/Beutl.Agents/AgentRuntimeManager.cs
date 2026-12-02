@@ -232,6 +232,12 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
         public ConcurrentDictionary<string, byte> PresentedPermissions { get; } = new(StringComparer.Ordinal);
         public string? Model { get; set; } = model;
         public bool TerminalEventReceived { get; set; }
+        public bool HasAssistantActivity { get; set; }
+        public bool TurnStartedRecorded { get; set; }
+        public bool UserMessageRecorded { get; set; }
+        public bool SkipNextUserMessage { get; set; }
+        public bool SuppressMissingSessionFailure { get; set; }
+        public string? SuppressedMissingSessionError { get; set; }
         public Exception? PersistenceError { get; set; }
     }
 

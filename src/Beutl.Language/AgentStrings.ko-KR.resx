@@ -514,6 +514,15 @@
   <data name="DiagnosticReviewDetails" xml:space="preserve">
     <value>기술 세부 정보를 확인한 후 다시 시도하세요.</value>
   </data>
+  <data name="DiagnosticSessionUnavailable" xml:space="preserve">
+    <value>대화를 재개할 수 없습니다</value>
+  </data>
+  <data name="DiagnosticSessionResetHint" xml:space="preserve">
+    <value>제공자 대화를 더 이상 사용할 수 없습니다. 새 세션에서 계속하려면 /clear를 실행하세요.</value>
+  </data>
+  <data name="SessionResetNotice" xml:space="preserve">
+    <value>이전 제공자 대화를 사용할 수 없어 최근 대화 컨텍스트로 새 세션을 시작했습니다.</value>
+  </data>
   <data name="DiagnosticDismiss" xml:space="preserve">
     <value>닫기</value>
   </data>

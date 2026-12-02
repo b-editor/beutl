@@ -33,7 +33,38 @@ public sealed partial class AgentRuntimeManager
             {
                 var turn = session.Active;
                 if (turn is not null && turn.Id == entry.TurnId)
+                {
+                    if (entry is AgentTurnStarted)
+                    {
+                        if (turn.TurnStartedRecorded)
+                        {
+                            item.Completion?.TrySetResult();
+                            continue;
+                        }
+                        turn.TurnStartedRecorded = true;
+                    }
+                    else if (entry is AgentUserMessage)
+                    {
+                        if (turn.SkipNextUserMessage)
+                        {
+                            turn.SkipNextUserMessage = false;
+                            item.Completion?.TrySetResult();
+                            continue;
+                        }
+                        turn.UserMessageRecorded = true;
+                    }
+                    else if (entry is AgentTurnFailed failed
+                        && turn.SuppressMissingSessionFailure
+                        && !turn.HasAssistantActivity
+                        && AgentDiagnosticClassifier.IsMissingProviderSession(failed.Error))
+                    {
+                        turn.SuppressedMissingSessionError = failed.Error;
+                        item.Completion?.TrySetResult();
+                        continue;
+                    }
+
                     entry = ApplyTurnEvent(turn, entry, item.ReceivedTimestamp);
+                }
                 try
                 {
                     await _store.AppendAsync(session.ProjectPath, entry).ConfigureAwait(false);
@@ -71,6 +102,14 @@ public sealed partial class AgentRuntimeManager
         {
             case AgentTurnStarted:
                 turn.Started.TrySetResult();
+                return entry;
+            case AgentAssistantTextDelta
+                or AgentAssistantMessageCompleted
+                or AgentReasoningDelta
+                or AgentToolCallStarted
+                or AgentToolCallUpdated
+                or AgentToolCallCompleted:
+                turn.HasAssistantActivity = true;
                 return entry;
             case AgentTurnUsageUpdated usage:
                 turn.InputTokens = usage.InputTokens ?? turn.InputTokens;

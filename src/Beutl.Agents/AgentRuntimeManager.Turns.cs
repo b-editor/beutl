@@ -27,9 +27,21 @@ public sealed partial class AgentRuntimeManager
                     var probe = await ProbeProviderAsync(provider, linked.Token).ConfigureAwait(false);
                     if (probe.ExecutablePath is { } executable)
                     {
-                        await OpenSessionAsync(session, thread, probe, executable, mcpServers, linked.Token).ConfigureAwait(false);
-                        result = await _bridge.CompactContextAsync(threadId, turn.Id, linked.Token).ConfigureAwait(false);
-                        await FlushTimelineAsync().ConfigureAwait(false);
+                        try
+                        {
+                            await OpenSessionAsync(session, thread, probe, executable, mcpServers, linked.Token).ConfigureAwait(false);
+                            result = await _bridge.CompactContextAsync(threadId, turn.Id, linked.Token).ConfigureAwait(false);
+                            await FlushTimelineAsync().ConfigureAwait(false);
+                            if (result.Status == AgentCompactionStatus.Failed
+                                && AgentDiagnosticClassifier.IsMissingProviderSession(result.Error))
+                            {
+                                result = new AgentCompactionResult(AgentCompactionStatus.Unsupported);
+                            }
+                        }
+                        catch (Exception ex) when (!linked.IsCancellationRequested && AgentDiagnosticClassifier.IsMissingProviderSession(ex.Message))
+                        {
+                            result = new AgentCompactionResult(AgentCompactionStatus.Unsupported);
+                        }
                     }
                 }
 
@@ -80,15 +92,60 @@ public sealed partial class AgentRuntimeManager
                 if (probe.ExecutablePath is not { } executable)
                     throw new FileNotFoundException(probe.Error);
 
-                var sessionInfo = await OpenSessionAsync(session, thread, probe, executable, mcpServers, linked.Token).ConfigureAwait(false);
-                if (thread.RestorePreviousMessages || (sessionInfo.IsNewSession && sessionInfo.ExternalSessionId is null))
-                    request = request with { PreviousMessages = await ReadPreviousMessagesAsync(projectPath, threadId, linked.Token).ConfigureAwait(false) };
-                var result = await _bridge.RunTurnAsync(request, linked.Token)
-                    .ConfigureAwait(false);
-                await FlushTimelineAsync().ConfigureAwait(false);
-                if (turn.PersistenceError is { } error)
-                    throw new IOException("Could not save the agent timeline.", error);
-                return result;
+                bool retried = false;
+                while (true)
+                {
+                    bool canRecoverMissingSession = !retried && thread.ExternalSessionId is not null;
+                    turn.SuppressMissingSessionFailure = canRecoverMissingSession;
+                    turn.SuppressedMissingSessionError = null;
+
+                    AgentTurnSummary result;
+                    try
+                    {
+                        var sessionInfo = await OpenSessionAsync(session, thread, probe, executable, mcpServers, linked.Token).ConfigureAwait(false);
+                        var turnRequest = request;
+                        if (thread.RestorePreviousMessages || (sessionInfo.IsNewSession && sessionInfo.ExternalSessionId is null))
+                        {
+                            turnRequest = turnRequest with
+                            {
+                                PreviousMessages = await ReadPreviousMessagesAsync(projectPath, threadId, linked.Token, excludeTurnId: turn.Id)
+                                    .ConfigureAwait(false)
+                            };
+                        }
+                        result = await _bridge.RunTurnAsync(turnRequest, linked.Token).ConfigureAwait(false);
+                        await FlushTimelineAsync().ConfigureAwait(false);
+                    }
+                    catch (Exception ex) when (canRecoverMissingSession && !linked.IsCancellationRequested
+                        && !turn.HasAssistantActivity && AgentDiagnosticClassifier.IsMissingProviderSession(ex.Message))
+                    {
+                        thread = await RecoverMissingSessionAsync(session, projectPath, threadId, turn, linked.Token).ConfigureAwait(false);
+                        retried = true;
+                        continue;
+                    }
+
+                    if (result.Status == AgentTurnStatus.Failed)
+                    {
+                        string? failureError = result.Error ?? turn.SuppressedMissingSessionError;
+                        if (canRecoverMissingSession && !linked.IsCancellationRequested
+                            && !turn.HasAssistantActivity && AgentDiagnosticClassifier.IsMissingProviderSession(failureError))
+                        {
+                            thread = await RecoverMissingSessionAsync(session, projectPath, threadId, turn, linked.Token).ConfigureAwait(false);
+                            retried = true;
+                            continue;
+                        }
+
+                        if (!turn.TerminalEventReceived && turn.SuppressedMissingSessionError is { } suppressedError)
+                        {
+                            turn.SuppressMissingSessionFailure = false;
+                            EnqueueEvent(new AgentTurnFailed(threadId, turn.Id, DateTimeOffset.UtcNow, suppressedError));
+                            await FlushTimelineAsync().ConfigureAwait(false);
+                        }
+                    }
+
+                    if (turn.PersistenceError is { } error)
+                        throw new IOException("Could not save the agent timeline.", error);
+                    return result;
+                }
             }
             catch (Exception ex)
             {
@@ -143,8 +200,21 @@ public sealed partial class AgentRuntimeManager
         }
     }
 
+    private async Task<AgentThreadMetadata> RecoverMissingSessionAsync(
+        Session session, string projectPath, Guid threadId, ActiveTurn turn, CancellationToken cancellationToken)
+    {
+        await FlushTimelineAsync().ConfigureAwait(false);
+        await CloseIdleSessionAsync(session, threadId, cancellationToken).ConfigureAwait(false);
+        var notice = new AgentErrorNotice(threadId, turn.Id, DateTimeOffset.UtcNow, AgentStrings.SessionResetNotice);
+        var updated = await _store.ResetContextAsync(projectPath, notice, restorePreviousMessages: true, cancellationToken)
+            .ConfigureAwait(false);
+        PublishTimeline(notice, turn);
+        turn.SkipNextUserMessage = turn.UserMessageRecorded;
+        return updated;
+    }
+
     private async Task<IReadOnlyList<AgentConversationMessage>?> ReadPreviousMessagesAsync(
-        string projectPath, Guid threadId, CancellationToken cancellationToken)
+        string projectPath, Guid threadId, CancellationToken cancellationToken, Guid? excludeTurnId = null)
     {
         const int messageLimit = 10;
         const int messageCharacterLimit = 600;
@@ -153,6 +223,8 @@ public sealed partial class AgentRuntimeManager
         AgentUserMessage? firstUser = null;
         for (int i = timeline.Count - 1; i >= 0 && timeline[i] is not AgentContextCleared; i--)
         {
+            if (excludeTurnId is { } excluded && timeline[i].TurnId == excluded)
+                continue;
             if (timeline[i] is AgentUserMessage userMessage && !string.IsNullOrWhiteSpace(userMessage.Text))
                 firstUser = userMessage;
             if (messages.Count >= messageLimit)

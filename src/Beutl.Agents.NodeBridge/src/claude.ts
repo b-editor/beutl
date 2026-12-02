@@ -3,9 +3,15 @@ import { randomUUID } from "node:crypto";
 import { isAbsolute, normalize } from "node:path";
 import { ClaudeEvents, claudeTokenUsage, fallbackContextWindow } from "./claudeEvents.js";
 import { ProviderProcess } from "./process.js";
-import { type Adapter, type AdapterHost, type BackgroundStopResult, type CompactionResult, type ComposerSuggestion, type ModelDescriptor, type PermissionMode, type Question, type Turn, type TurnRequest, type TurnResult, findMcpServerName, formatPrompt, isAllowed, record, withTimeout } from "./protocol.js";
+import { type Adapter, type AdapterHost, type BackgroundStopResult, type CompactionResult, type ComposerSuggestion, type ModelDescriptor, type PermissionMode, type Question, type Turn, type TurnRequest, type TurnResult, errorMessage, findMcpServerName, formatPrompt, isAllowed, record, withTimeout } from "./protocol.js";
 
 const readTools = new Set(["Read", "Glob", "Grep", "LS"]);
+
+function combineStderr(message: string, stderr: string): string {
+    if (!stderr) return message;
+    if (!message) return stderr;
+    return message.toLowerCase().includes(stderr.toLowerCase()) ? message : `${message}\n${stderr}`;
+}
 
 function sameExecutable(a: string, b: string): boolean {
     const left = normalize(a);
@@ -119,7 +125,13 @@ export class ClaudeAdapter implements Adapter {
                 }
                 translate.accept(message);
             }
-            return turn.signal.aborted ? { status: "cancelled" } : { status: "failed", error: "Claude Code ended without a result." };
+            if (turn.signal.aborted) return { status: "cancelled" };
+            const stderr = await this.process?.readRecentStderr() ?? "";
+            return { status: "failed", error: combineStderr("Claude Code ended without a result.", stderr) };
+        } catch (error) {
+            if (turn.signal.aborted) return { status: "cancelled" };
+            const stderr = await this.process?.readRecentStderr() ?? "";
+            return { status: "failed", error: combineStderr(errorMessage(error), stderr) };
         } finally {
             turn.signal.removeEventListener("abort", closeInput);
             input.close();
