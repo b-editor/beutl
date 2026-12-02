@@ -28,7 +28,7 @@ internal abstract class SettingsSyncKeyRules
 // The settings are those of the document's sections: settings objects, each with the name its keys start with. "settings"
 // has the sections of settings.json, and "extension-settings" (#5194) the settings objects of the loaded extensions. A
 // key this build does not know, or does not sync, stays in the document as it is and is never applied.
-internal abstract class SettingsSyncScopedDocument : SettingsSyncDocument
+internal abstract class SettingsSyncScopedDocument : SettingsSyncDocument, ISettingsSyncFileDocument
 {
     private const string ValuesProperty = "values";
     private const string DefaultProperty = "default";
@@ -154,6 +154,45 @@ internal abstract class SettingsSyncScopedDocument : SettingsSyncDocument
                 yield return new SettingsSyncWrite(change.Key, slot, change.Value, change.Removed);
                 break;
         }
+    }
+
+    // A file (#5196) keeps the value this environment uses of every synced setting of the sections that are here now,
+    // Shared and PerEnvironment alike, and no setting that is not synced:
+    //
+    //   { "values": { "Section.Key": value } }
+    public JsonObject? ExportToFile() => new() { [ValuesProperty] = CaptureLocal() };
+
+    public bool IsFilePart(JsonObject part) => part[ValuesProperty] is JsonObject;
+
+    // A Shared setting takes the file's value. A PerEnvironment one does only when the file was exported from this
+    // environment: it belongs to the PC, as a GPU does. A key this build does not sync is skipped, whether a newer
+    // build wrote it, its extension is not loaded here, or it never syncs.
+    public IReadOnlyList<SettingsSyncLocalChange>? ImportFromFile(JsonObject part, SettingsSyncFileImportContext context)
+    {
+        var values = new Dictionary<string, JsonNode?>(StringComparer.Ordinal);
+        foreach ((string key, JsonNode? value) in part[ValuesProperty] as JsonObject ?? [])
+        {
+            if (Rules.IsSynced(key, out SettingSyncScope scope)
+                && (scope != SettingSyncScope.PerEnvironment || context.IsSameEnvironment))
+            {
+                values[key] = value;
+            }
+        }
+
+        // What changed is told from the settings before and after, as an edit is told (OnSectionChanged), and not from
+        // the values asked for: a setting may take another value than the file's, and that one is the edit then.
+        JsonObject before = CaptureLocal();
+        ApplyValues(values);
+        JsonObject after = CaptureLocal();
+        var changes = new List<SettingsSyncLocalChange>();
+        foreach ((string key, JsonNode? value) in after)
+        {
+            // A key that was not here before belongs to a section that came meanwhile, and is no edit.
+            if (before.TryGetPropertyValue(key, out JsonNode? old) && !SettingsSyncJson.DeepEquals(old, value))
+                changes.Add(new SettingsSyncLocalChange(key, value?.DeepClone()));
+        }
+
+        return changes;
     }
 
     // The current value of a synced key here, or false for a key this build does not sync.

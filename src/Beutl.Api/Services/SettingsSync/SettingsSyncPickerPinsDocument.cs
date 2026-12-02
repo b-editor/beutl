@@ -18,7 +18,7 @@ namespace Beutl.Api.Services.SettingsSync;
 //
 // A picker reads its list when it opens and writes the whole list back on a pin or an unpin, so one that is open while
 // a sync applies writes the list it opened with.
-internal sealed class SettingsSyncPickerPinsDocument : SettingsSyncDocument
+internal sealed class SettingsSyncPickerPinsDocument : SettingsSyncDocument, ISettingsSyncFileDocument
 {
     public const string DocumentName = "picker-pins";
 
@@ -133,6 +133,36 @@ internal sealed class SettingsSyncPickerPinsDocument : SettingsSyncDocument
             _logger.LogWarning(ex, "Could not apply the synced pinned items.");
             return SettingsSyncApplyResult.None;
         }
+    }
+
+    // A file (#5196) keeps the lists as the document does: { "pins": { "FontManager.PinnedItems": ["Noto Sans JP"] } }
+    public JsonObject? ExportToFile() => new() { [PinsProperty] = CaptureLocal() };
+
+    public bool IsFilePart(JsonObject part) => part[PinsProperty] is JsonObject;
+
+    // The names here stay, in their order, and the file's names that are not here follow them.
+    public IReadOnlyList<SettingsSyncLocalChange>? ImportFromFile(JsonObject part, SettingsSyncFileImportContext context)
+    {
+        var changes = new List<SettingsSyncLocalChange>();
+        JsonObject pins = part[PinsProperty] as JsonObject ?? [];
+        foreach (string key in Keys)
+        {
+            if (pins[key] is not JsonArray list)
+                continue;
+
+            string[] local = ReadLocal(key);
+            HashSet<string> known = new(local, StringComparer.Ordinal);
+            string[] added = [.. Names(list).Where(known.Add)];
+            if (added.Length == 0)
+                continue;
+
+            // As the pickers write it, and as an apply does: saved, and not raised as an edit, which this returns.
+            string[] merged = [.. local, .. added];
+            _preferences.SetWithoutNotifying(key, JsonSerializer.Serialize(merged));
+            changes.Add(new SettingsSyncLocalChange(key, ToJson(merged)));
+        }
+
+        return changes;
     }
 
     // A write of this process's own, to any preference. An apply writes without raising this.

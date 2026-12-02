@@ -11,7 +11,7 @@ namespace Beutl.Api.Services.SettingsSync;
 // The platform is spelled as OSPlatform.ToString(). An entry missing from the cloud was reset on another environment,
 // so it is reset here too unless the outbox has it. An entry this build cannot read, or of a platform it does not
 // carry, stays in the document as it is and is never applied.
-internal sealed class SettingsSyncKeymapDocument : SettingsSyncDocument
+internal sealed class SettingsSyncKeymapDocument : SettingsSyncDocument, ISettingsSyncFileDocument
 {
     public const string DocumentName = "keymap";
 
@@ -133,6 +133,59 @@ internal sealed class SettingsSyncKeymapDocument : SettingsSyncDocument
             _lastSeen = Store.GetSyncedOverrides();
         _commands.ReapplySavedGestures();
         return new SettingsSyncApplyResult(changed);
+    }
+
+    // A file (#5196) keeps the shortcuts of this environment's platform, which its header names:
+    //
+    //   { "entries": { "<Platform>/<commandId>": ["Ctrl+S", null] } }
+    public JsonObject? ExportToFile()
+    {
+        var entries = new JsonObject();
+        foreach ((string key, JsonArray gestures) in Store.GetSyncedOverrides())
+        {
+            if (IsThisPlatform(key))
+                entries[key] = gestures;
+        }
+
+        return new JsonObject { [EntriesProperty] = entries };
+    }
+
+    public bool IsFilePart(JsonObject part) => part[EntriesProperty] is JsonObject;
+
+    // The file's shortcuts are taken only on the OS it was exported on: another OS has another keyboard, and other
+    // defaults. A shortcut changed here that the file does not mention stays as it is.
+    public IReadOnlyList<SettingsSyncLocalChange>? ImportFromFile(JsonObject part, SettingsSyncFileImportContext context)
+    {
+        var changes = new List<SettingsSyncLocalChange>();
+        if (!context.IsSameOs)
+            return changes;
+
+        Dictionary<string, JsonArray> target = Store.GetSyncedOverrides();
+        foreach ((string name, JsonNode? node) in part[EntriesProperty] as JsonObject ?? [])
+        {
+            if (!IsThisPlatform(name) || node is not JsonArray gestures || !IsReadable(gestures)
+                || !ContextCommandSettingsStore.TryParseSyncKey(name, out var platform, out string? command))
+            {
+                continue;
+            }
+
+            // The key as the store spells it, whatever the case of the platform in the file.
+            string key = ContextCommandSettingsStore.SyncKey(platform, command);
+            if (target.TryGetValue(key, out JsonArray? current) && SettingsSyncJson.DeepEquals(current, gestures))
+                continue;
+
+            target[key] = (JsonArray)gestures.DeepClone();
+            changes.Add(new SettingsSyncLocalChange(key, gestures.DeepClone()));
+        }
+
+        if (changes.Count == 0)
+            return changes;
+
+        Store.ReplaceSyncedOverrides(target);
+        lock (_gate)
+            _lastSeen = Store.GetSyncedOverrides();
+        _commands.ReapplySavedGestures();
+        return changes;
     }
 
     // A user's edit: the store raises no event for an apply.

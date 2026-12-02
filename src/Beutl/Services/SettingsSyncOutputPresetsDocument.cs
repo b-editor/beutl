@@ -18,7 +18,7 @@ namespace Beutl.Services;
 // it. A rename is a removal and an addition. Turning sync on adds the presets here that the cloud lacks; for a name
 // both have, the choice decides. A preset whose extension is not installed here, or that names an encoder or a codec
 // this PC lacks, is kept as it is, in the file and in the cloud.
-internal sealed class SettingsSyncOutputPresetsDocument : SettingsSyncDocument
+internal sealed class SettingsSyncOutputPresetsDocument : SettingsSyncDocument, ISettingsSyncFileDocument
 {
     public const string DocumentName = "output-presets";
 
@@ -192,6 +192,80 @@ internal sealed class SettingsSyncOutputPresetsDocument : SettingsSyncDocument
             _logger.LogWarning(ex, "Could not apply the synced output presets.");
             return SettingsSyncApplyResult.None;
         }
+    }
+
+    // A file (#5196) keeps the user's presets as the document does, so without a preset's destination file:
+    //
+    //   { "presets": { "preset/Web 1080p": { "Extension": "…", "Json": { … } } } }
+    //
+    // Null when the presets could not be read.
+    public JsonObject? ExportToFile()
+    {
+        if (_store.Read() is not { } entries)
+            return null;
+
+        var presets = new JsonObject();
+        foreach ((string key, JsonObject value) in OutputPresetSyncStore.SyncedPresets(entries))
+            presets[key] = value;
+
+        return new JsonObject { [PresetsProperty] = presets };
+    }
+
+    public bool IsFilePart(JsonObject part) => part[PresetsProperty] is JsonObject;
+
+    // The file's presets are added to those here, and one whose name is here takes the file's version in its place,
+    // with the destination file it had here. None here is removed. A preset this build cannot read is skipped. Null
+    // when the presets could not be read or written.
+    public IReadOnlyList<SettingsSyncLocalChange>? ImportFromFile(JsonObject part, SettingsSyncFileImportContext context)
+    {
+        if (_store.Read() is not { } current)
+            return null;
+
+        var imported = new Dictionary<string, JsonObject>(StringComparer.Ordinal);
+        foreach ((string key, JsonNode? value) in part[PresetsProperty] as JsonObject ?? [])
+        {
+            // As the document keeps a preset: a destination file that a file names all the same is not taken.
+            if (OutputPresetSyncStore.TryGetName(key, out string? name) && OutputPresetSyncStore.IsSyncValue(value))
+            {
+                imported[key] = OutputPresetSyncStore.ToSyncValue(
+                    OutputPresetSyncStore.ToEntry(name, (JsonObject)value, null));
+            }
+        }
+
+        var next = new JsonArray();
+        var changes = new List<SettingsSyncLocalChange>();
+        var here = new HashSet<string>(StringComparer.Ordinal);
+        foreach (JsonNode? node in current)
+        {
+            // A platform preset, anything that is no preset of the user's, and a later preset of a name, which is not
+            // the synced one, stay as they are.
+            if (!OutputPresetSyncStore.TryGetSyncedName(node, out string? name)
+                || !here.Add(OutputPresetSyncStore.KeyOf(name))
+                || !imported.TryGetValue(OutputPresetSyncStore.KeyOf(name), out JsonObject? value)
+                || SettingsSyncJson.DeepEquals(OutputPresetSyncStore.ToSyncValue((JsonObject)node!), value))
+            {
+                next.Add(node?.DeepClone());
+                continue;
+            }
+
+            next.Add(OutputPresetSyncStore.ToEntry(name, value, (JsonObject)node!));
+            changes.Add(new SettingsSyncLocalChange(OutputPresetSyncStore.KeyOf(name), value.DeepClone()));
+        }
+
+        foreach ((string key, JsonObject value) in imported)
+        {
+            if (here.Contains(key) || !OutputPresetSyncStore.TryGetName(key, out string? name))
+                continue;
+
+            next.Add(OutputPresetSyncStore.ToEntry(name, value, null));
+            changes.Add(new SettingsSyncLocalChange(key, value.DeepClone()));
+        }
+
+        if (changes.Count == 0)
+            return changes;
+
+        // As an apply replaces them: saved and shown, and not raised as an edit, which this returns.
+        return _store.Replace(next) ? changes : null;
     }
 
     // An edit of the user's presets. An apply replaces them without raising this.
