@@ -887,14 +887,14 @@
   <data name="SettingsSync_DeleteCloudData_Confirm" xml:space="preserve">
     <value>클라우드의 동기화 데이터를 삭제할까요? 이 환경의 동기화가 꺼집니다. 다른 환경은 동기화를 중지하고 설정을 그대로 유지합니다.</value>
   </data>
-  <data name="SettingsSync_Categories" xml:space="preserve">
-    <value>동기화할 항목</value>
-  </data>
   <data name="SettingsSync_Category_DockLayouts" xml:space="preserve">
     <value>도킹 레이아웃</value>
   </data>
   <data name="SettingsSync_Category_OutputPresets" xml:space="preserve">
     <value>출력 프리셋</value>
+  </data>
+  <data name="SettingsSync_Categories" xml:space="preserve">
+    <value>동기화할 항목</value>
   </data>
   <data name="SettingsSync_Environments" xml:space="preserve">
     <value>환경</value>

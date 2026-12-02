@@ -887,14 +887,14 @@
   <data name="SettingsSync_DeleteCloudData_Confirm" xml:space="preserve">
     <value>¿Eliminar los datos sincronizados de la nube? La sincronización se desactiva aquí. Los demás entornos dejan de sincronizar y conservan su configuración.</value>
   </data>
-  <data name="SettingsSync_Categories" xml:space="preserve">
-    <value>Qué sincronizar</value>
-  </data>
   <data name="SettingsSync_Category_DockLayouts" xml:space="preserve">
     <value>Diseños de acoplamiento</value>
   </data>
   <data name="SettingsSync_Category_OutputPresets" xml:space="preserve">
     <value>Ajustes preestablecidos de salida</value>
+  </data>
+  <data name="SettingsSync_Categories" xml:space="preserve">
+    <value>Qué sincronizar</value>
   </data>
   <data name="SettingsSync_Environments" xml:space="preserve">
     <value>Entornos</value>

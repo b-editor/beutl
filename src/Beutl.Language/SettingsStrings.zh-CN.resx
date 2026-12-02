@@ -887,14 +887,14 @@
   <data name="SettingsSync_DeleteCloudData_Confirm" xml:space="preserve">
     <value>要删除云端的同步数据吗？此环境的同步将关闭。其他环境会停止同步，并保留各自的设置。</value>
   </data>
-  <data name="SettingsSync_Categories" xml:space="preserve">
-    <value>同步内容</value>
-  </data>
   <data name="SettingsSync_Category_DockLayouts" xml:space="preserve">
     <value>停靠布局</value>
   </data>
   <data name="SettingsSync_Category_OutputPresets" xml:space="preserve">
     <value>输出预设</value>
+  </data>
+  <data name="SettingsSync_Categories" xml:space="preserve">
+    <value>同步内容</value>
   </data>
   <data name="SettingsSync_Environments" xml:space="preserve">
     <value>环境</value>
