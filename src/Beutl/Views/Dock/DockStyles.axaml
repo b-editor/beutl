@@ -226,19 +226,14 @@
                                                   Icon="Pin"
                                                   IconVariant="Filled" />
                             </Button>
-                            <!--
-                                The hover fade mask goes on this Border rather than the TextBlock: a TextBlock's
-                                mask is laid out against the glyph extents, so its fade would drift with the title
-                                length instead of staying anchored to the tab's right edge.
-                            -->
-                            <Border x:Name="PART_TabTitleHost"
-                                    MaxWidth="180"
-                                    Background="Transparent">
+                            <local:ToolTabTitleHost x:Name="PART_TabTitleHost"
+                                                    MaxWidth="180"
+                                                    Background="Transparent">
                                 <TextBlock x:Name="PART_TabTitle"
                                            Padding="{DynamicResource DockHeaderContentPadding}"
                                            Text="{Binding Title}"
                                            TextTrimming="CharacterEllipsis" />
-                            </Border>
+                            </local:ToolTabTitleHost>
                         </DockPanel>
                         <Canvas Width="0"
                                 Height="0"
@@ -574,8 +569,8 @@
             <Setter Property="CornerRadius" Value="8,8,0,0" />
         </Style>
 
-        <!--  Close button: hidden until the selected tab is hovered, then fades in like a list row's actions; the title
-              fades out underneath it.  -->
+        <!--  Close button: hidden until the selected tab is hovered, then fades in like a list row's actions as the end of
+              the title fades out underneath it.  -->
         <Style Selector="^ Button#PART_TabCloseButton">
             <Setter Property="Opacity" Value="0" />
             <Setter Property="IsHitTestVisible" Value="False" />
@@ -622,21 +617,16 @@
             <Setter Property="Opacity" Value="1" />
             <Setter Property="IsHitTestVisible" Value="True" />
         </Style>
-        <Style Selector="^:selected:pointerover Panel.closable Border#PART_TabTitleHost, ^ Panel.closable:focus-within Border#PART_TabTitleHost">
-            <Setter Property="OpacityMask">
-                <!--
-                    Absolute points are anchored to the left edge, so the brush is mirrored about its centre
-                    to measure from the right instead: fully transparent 20px from the right edge (the close
-                    button's left edge), fully opaque 46px from it.
-                -->
-                <LinearGradientBrush StartPoint="20,0" EndPoint="46,0" TransformOrigin="50%,50%">
-                    <LinearGradientBrush.Transform>
-                        <ScaleTransform ScaleX="-1" />
-                    </LinearGradientBrush.Transform>
-                    <GradientStop Offset="0" Color="Transparent" />
-                    <GradientStop Offset="1" Color="Black" />
-                </LinearGradientBrush>
+        <!--  120 ms to fade the end of the title, and 80 ms before it comes back for the title to dim: see EndFade.  -->
+        <Style Selector="^ local|ToolTabTitleHost">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="EndFade" Duration="00:00:00.200" />
+                </Transitions>
             </Setter>
+        </Style>
+        <Style Selector="^:selected:pointerover Panel.closable local|ToolTabTitleHost, ^ Panel.closable:focus-within local|ToolTabTitleHost">
+            <Setter Property="EndFade" Value="1" />
         </Style>
     </Style>
 

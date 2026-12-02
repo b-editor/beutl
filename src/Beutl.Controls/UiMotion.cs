@@ -20,14 +20,15 @@ public static partial class UiMotion
     // Fluent's decelerate curve: quick at first, settling at the end.
     public static readonly Easing Decelerate = new SplineEasing(0, 0, 0, 1);
 
+    // For what travels far, which Decelerate would send a third of the way before the first frame: it sets off softly, is
+    // soon at its fastest and settles at the end, like something pulled into place.
+    public static readonly Easing Glide = new GlideEasing();
+
     // How far, in device-independent pixels, something that appears moves into place.
     public const double RevealOffset = 4;
 
     // Starting scale of a subtle pop-in reveal (badges, status indicators).
     public const double PopStartScale = 0.92;
-
-    // How far a page that navigation brings in moves into place, as the settings pages do.
-    public const double PageOffset = 28;
 
     private static readonly ConditionalWeakTable<Visual, object> s_runs = new();
     private static readonly ConditionalWeakTable<Visual, Transform> s_transforms = new();
@@ -119,12 +120,29 @@ public static partial class UiMotion
     // where Slides is off, only fades.
     public static void Reveal(Visual target, TimeSpan duration, Action? completed = null)
     {
+        Reveal(target, new Vector(0, -RevealOffset), duration, completed);
+    }
+
+    // Fades the target in while it moves into place from the given offset, as from the edge it belongs to.
+    public static void Reveal(Visual target, Vector from, TimeSpan duration, Action? completed = null)
+    {
         Cancel(target);
-        TranslateTransform? slide = target.RenderTransform is null && GetSlides(target)
-            ? new TranslateTransform(0, -RevealOffset)
-            : null;
-        RevealWith(target, duration, slide,
-            static (transform, progress) => transform.Y = -RevealOffset * (1 - progress), completed);
+        Move(target, from, default, 0, 1, duration, completed);
+    }
+
+    // Fades the target out while it moves off to the given offset, for completed to hide it. One that is still on its
+    // way in turns back from where it is.
+    public static void Leave(Visual target, Vector to, TimeSpan duration, Action? completed = null)
+    {
+        Vector from = TakeOffset(target);
+        Move(target, from, to, target.Opacity, 0, duration, completed);
+    }
+
+    // Brings back a target that is leaving, from where it is.
+    public static void Return(Visual target, TimeSpan duration, Action? completed = null)
+    {
+        Vector from = TakeOffset(target);
+        Move(target, from, default, target.Opacity, 1, duration, completed);
     }
 
     // Fades the target in while growing gently into place. A target with a transform of its own only fades.
@@ -132,7 +150,7 @@ public static partial class UiMotion
     {
         Cancel(target);
         ScaleTransform? grow = target.RenderTransform is null ? new ScaleTransform(startScale, startScale) : null;
-        RevealWith(target, duration, grow, (transform, progress) =>
+        Fade(target, 0, 1, duration, grow, (transform, progress) =>
         {
             double scale = startScale + ((1 - startScale) * progress);
             transform.ScaleX = scale;
@@ -140,31 +158,42 @@ public static partial class UiMotion
         }, completed);
     }
 
-    // Fades the target in while it moves into place from the given offset, as a page that navigation brings in does
-    // from the side it comes from. A target with a transform of its own only fades.
-    public static void Enter(Visual target, Vector from, TimeSpan duration, Action? completed = null)
+    // Where a reveal or a leave has brought the target, which ends there.
+    private static Vector TakeOffset(Visual target)
     {
+        Vector offset = s_transforms.TryGetValue(target, out Transform? transform)
+            && transform is TranslateTransform move && ReferenceEquals(target.RenderTransform, move)
+                ? new Vector(move.X, move.Y)
+                : default;
         Cancel(target);
-        TranslateTransform? move = target.RenderTransform is null ? new TranslateTransform(from.X, from.Y) : null;
-        RevealWith(target, duration, move, (transform, progress) =>
+        return offset;
+    }
+
+    private static void Move(
+        Visual target, Vector from, Vector to, double fromOpacity, double toOpacity, TimeSpan duration, Action? completed)
+    {
+        TranslateTransform? slide = target.RenderTransform is null && from != to && GetSlides(target)
+            ? new TranslateTransform(from.X, from.Y)
+            : null;
+        Fade(target, fromOpacity, toOpacity, duration, slide, (transform, progress) =>
         {
-            transform.X = from.X * (1 - progress);
-            transform.Y = from.Y * (1 - progress);
+            transform.X = from.X + ((to.X - from.X) * progress);
+            transform.Y = from.Y + ((to.Y - from.Y) * progress);
         }, completed);
     }
 
-    // Fades the target in while update moves the transform it is given, if any, into place.
-    private static void RevealWith<T>(
-        Visual target, TimeSpan duration, T? transform, Action<T, double> update, Action? completed)
+    // Takes the target from one opacity to another while update moves the transform it is given, if any, along.
+    private static void Fade<T>(
+        Visual target, double from, double to, TimeSpan duration, T? transform, Action<T, double> update, Action? completed)
         where T : Transform
     {
         if (transform != null)
             target.RenderTransform = transform;
 
-        target.Opacity = 0;
+        target.Opacity = from;
         Run(target, duration, progress =>
         {
-            target.Opacity = progress;
+            target.Opacity = from + ((to - from) * progress);
             // Something else (a drag, say) may have taken over the transform meanwhile.
             if (transform != null && ReferenceEquals(target.RenderTransform, transform))
                 update(transform, progress);
@@ -183,6 +212,19 @@ public static partial class UiMotion
     // while it moves, such as the ports on a node's edge beside the node's rows.
     [GeneratedAttachedProperty(DefaultValue = true, Inherits = true)]
     public static partial bool GetSlides(Visual visual);
+
+    // A critically damped spring, which never passes its end.
+    private sealed class GlideEasing : Easing
+    {
+        // How many of the spring's time constants a move takes; what is left of the way after them is under 1%.
+        private const double Span = 7;
+
+        private static readonly double s_end = At(Span);
+
+        public override double Ease(double progress) => At(progress * Span) / s_end;
+
+        private static double At(double time) => 1 - ((1 + time) * Math.Exp(-time));
+    }
 
     private static bool IsCurrent(Visual target, object run)
     {

@@ -605,7 +605,7 @@ public class VersionControlTabViewTests
             });
 
             Grid wideLayout = view.FindControl<Grid>("WideLayoutRoot")!;
-            Grid narrowLayout = view.FindControl<Grid>("NarrowLayoutRoot")!;
+            var narrowLayout = view.FindControl<DrillDownPanel>("NarrowLayoutRoot")!;
             UserControl wideHistory =
                 view.FindControl<UserControl>("WideHistoryView")!;
             UserControl narrowHistory =
@@ -647,12 +647,12 @@ public class VersionControlTabViewTests
 
             ListBox commitList = narrowHistory.FindControl<ListBox>("CommitList")!;
             ListBox wideCommitList = wideHistory.FindControl<ListBox>("CommitList")!;
-            // Where the details start from as they come in.
-            double? detailFrom = null;
+            // Whether the history was still in view when the details came in.
+            bool? pushed = null;
             narrowDetail.PropertyChanged += (_, e) =>
             {
                 if (e.Property == Visual.IsVisibleProperty && e.GetNewValue<bool>())
-                    detailFrom ??= (narrowDetail.RenderTransform as TranslateTransform)?.X;
+                    pushed ??= narrowHistory.IsVisible;
             };
 
             ListBox changeList = narrowChanges.FindControl<VersionChangeListView>("CommitChangeList")!
@@ -695,6 +695,7 @@ public class VersionControlTabViewTests
                 changedFileItem = currentItem;
                 return true;
             });
+            await DrillDownPanelTests.UntilSettled(narrowLayout);
             TextBlock changePathText = changedFileItem!
                 .GetVisualDescendants()
                 .OfType<TextBlock>()
@@ -708,7 +709,7 @@ public class VersionControlTabViewTests
             {
                 Assert.That(narrowHistory.IsVisible, Is.False);
                 Assert.That(narrowDetail.IsVisible, Is.True);
-                Assert.That(detailFrom, Is.GreaterThan(0), "The details did not slide in from the right.");
+                Assert.That(pushed, Is.True, "The details took the history's place at once.");
                 Assert.That(
                     viewModel.SelectedCommit.Value?.Commit.Sha,
                     Is.EqualTo(requestedSha));
@@ -737,16 +738,9 @@ public class VersionControlTabViewTests
             });
 
             detailHeader.FindControl<Button>("BackButton")!.Command!.Execute(null);
-            // The history comes back in from the left, as a page that navigation goes back to does.
-            Assert.Multiple(() =>
-            {
-                Assert.That(narrowHistory.IsVisible, Is.True);
-                Assert.That(narrowHistory.Opacity, Is.LessThan(1), "The history did not fade in.");
-                Assert.That(
-                    (narrowHistory.RenderTransform as TranslateTransform)?.X,
-                    Is.LessThan(0),
-                    "The history did not slide in from the left.");
-            });
+            Assert.That((narrowHistory.IsVisible, narrowDetail.IsVisible), Is.EqualTo((true, true)),
+                "The history took the details' place at once.");
+            await DrillDownPanelTests.UntilSettled(narrowLayout);
             HeadlessTestHelpers.Render();
             await WaitUntilAsync(() =>
                 viewModel.SelectedCommit.Value is { } currentCommit

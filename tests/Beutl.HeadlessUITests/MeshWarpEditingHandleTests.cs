@@ -8,6 +8,7 @@ using Avalonia.Input;
 using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
 using Beutl.Animation;
+using Beutl.Controls;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.ElementPropertyTab.Views;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
@@ -359,7 +360,7 @@ public sealed class MeshWarpEditingHandleTests
                 Assert.That(preview.Editor.Player.ShownEditingStage.Value, Is.Null);
                 Assert.That(alpha[0], Is.Zero, "the shift moves the picture off the first point");
                 Assert.That(alpha[1], Is.GreaterThan(200), "the shift moves the picture onto the second point");
-                Assert.That(hint.IsVisible, Is.False);
+                Assert.That(RevealMotion.GetIsShown(hint), Is.False);
             });
         }
     }

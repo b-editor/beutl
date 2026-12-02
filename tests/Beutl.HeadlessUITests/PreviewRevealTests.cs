@@ -12,10 +12,10 @@ namespace Beutl.HeadlessUITests;
 [TestFixture]
 public sealed class PreviewRevealTests
 {
-    // The cards over the preview fade in as they move down into place, and the buttons that come with a mode only fade,
-    // beside the tool buttons that stay put.
+    // The cards over the preview come in from the edge they belong to and leave the same way, and so do the buttons that a
+    // mode brings below the tool buttons.
     [AvaloniaTest]
-    public async Task Cards_move_into_place_and_mode_buttons_fade_in()
+    public async Task Cards_and_mode_buttons_come_in_and_leave_from_their_edge()
     {
         var (_, _, editor) = await TestShell.OpenNewSceneAsync("preview-reveals", 320, 180);
         var view = new PlayerView { DataContext = editor.Player };
@@ -24,39 +24,39 @@ public sealed class PreviewRevealTests
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
+            using var clock = new FrameClock(window);
+
             Border prompt = view.FindControl<Border>("effectComparisonPrompt")!;
-            Assert.That(prompt.IsVisible, Is.False);
-
-            editor.Player.IsSelectingEffectForComparison.Value = true;
-            Assert.Multiple(() =>
-            {
-                Assert.That(prompt.IsVisible, Is.True);
-                Assert.That(prompt.Opacity, Is.LessThan(1), "The prompt did not fade in.");
-                Assert.That(prompt.RenderTransform, Is.InstanceOf<TranslateTransform>(), "The prompt did not move into place.");
-            });
-            await Settled(prompt);
-            editor.Player.IsSelectingEffectForComparison.Value = false;
-
+            AssertComesAndGoes(prompt, shown => editor.Player.IsSelectingEffectForComparison.Value = shown);
             RadioButton translate = view.GetVisualDescendants().OfType<RadioButton>()
                 .First(button => button.GroupName == "GizmoMode");
-            Assert.That(translate.IsVisible, Is.False);
-            editor.Player.IsCameraMode.Value = true;
-            Assert.Multiple(() =>
-            {
-                Assert.That(translate.IsVisible, Is.True);
-                Assert.That(translate.Opacity, Is.LessThan(1), "The camera's buttons did not fade in.");
-                Assert.That(translate.RenderTransform, Is.Null);
-            });
-            await Settled(translate);
+            AssertComesAndGoes((Visual)translate.Parent!, shown => editor.Player.IsCameraMode.Value = shown);
 
-            // The cards that only the renderer shows come in the same ways.
+            // The cards that only the renderer shows come and go in the same ways.
             Assert.Multiple(() =>
             {
-                Assert.That(Mode("puppetPlacementHint"), Is.EqualTo(RevealMotionMode.Slide));
-                Assert.That(Mode("previewRenderWarning"), Is.EqualTo(RevealMotionMode.Slide));
-                Assert.That(Mode("previewWorkingScaleIndicator"), Is.EqualTo(RevealMotionMode.Pop));
-                Assert.That(Mode("previewRenderErrorOverlay"), Is.EqualTo(RevealMotionMode.Fade));
+                Assert.That(Motion("puppetPlacementHint"), Is.EqualTo((RevealMotionMode.Slide, true)));
+                Assert.That(Motion("previewRenderWarning"), Is.EqualTo((RevealMotionMode.Slide, false)));
+                Assert.That(Motion("previewWorkingScaleIndicator").Mode, Is.EqualTo(RevealMotionMode.Pop));
+                Assert.That(Motion("previewRenderErrorOverlay").Mode, Is.EqualTo(RevealMotionMode.Fade));
             });
+
+            void AssertComesAndGoes(Visual visual, Action<bool> show)
+            {
+                Assert.That(visual.IsVisible, Is.False);
+                show(true);
+                clock.Advance(FrameClock.Frame * 4);
+                Assert.That((visual.IsVisible, visual.Opacity), Is.EqualTo((true, 0.5)).Using<(bool, double)>(PartWay), "in");
+                Assert.That(((TranslateTransform)visual.RenderTransform!).Y, Is.LessThan(-1), "It does not come from above.");
+                clock.Advance(UiMotion.Normal);
+                Assert.That((visual.IsVisible, visual.Opacity, visual.RenderTransform), Is.EqualTo((true, 1d, (ITransform?)null)));
+
+                show(false);
+                clock.Advance(FrameClock.Frame * 4);
+                Assert.That((visual.IsVisible, visual.Opacity), Is.EqualTo((true, 0.5)).Using<(bool, double)>(PartWay), "out");
+                clock.Advance(UiMotion.Fast);
+                Assert.That((visual.IsVisible, visual.Opacity, visual.RenderTransform), Is.EqualTo((false, 1d, (ITransform?)null)));
+            }
         }
         finally
         {
@@ -64,15 +64,15 @@ public sealed class PreviewRevealTests
             window.Close();
         }
 
-        RevealMotionMode Mode(string name) => RevealMotion.GetMode(view.FindControl<Border>(name)!);
-    }
+        // Whether both are in view and neither gone nor whole.
+        static bool PartWay((bool Visible, double Opacity) a, (bool Visible, double Opacity) b)
+            => a.Visible == b.Visible && a.Opacity is > 0.02 and < 0.98;
 
-    private static Task Settled(Visual visual)
-    {
-        return HeadlessTestHelpers.WaitUntilAsync(() =>
+        // How the card comes in, and whether from below.
+        (RevealMotionMode Mode, bool FromBelow) Motion(string name)
         {
-            HeadlessTestHelpers.Render();
-            return visual.Opacity == 1 && visual.RenderTransform is null;
-        }, message: "The reveal did not settle.");
+            Border card = view.FindControl<Border>(name)!;
+            return (RevealMotion.GetMode(card), RevealMotion.GetFrom(card).Y > 0);
+        }
     }
 }

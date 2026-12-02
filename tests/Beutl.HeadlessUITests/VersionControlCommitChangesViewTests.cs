@@ -7,6 +7,7 @@ using Avalonia.Headless.NUnit;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Beutl.Animation;
+using Beutl.Controls;
 using Beutl.Editor.Components.VersionControlTab.ViewModels;
 using Beutl.Editor.Components.VersionControlTab.Views;
 using Beutl.Editor.Services;
@@ -139,6 +140,9 @@ public class VersionControlCommitChangesViewTests
     // Clicks the version in the history, which the narrow layout opens over the history.
     private static async Task SelectCommitAsync(VersionControlTabView view, VersionControlTabViewModel model, int index)
     {
+        DrillDownPanel narrow = view.FindControl<DrillDownPanel>("NarrowLayoutRoot")!;
+        if (view.IsNarrowLayout)
+            await DrillDownPanelTests.UntilSettled(narrow);
         VersionControlHistoryView history = view.FindControl<VersionControlHistoryView>(
             view.IsNarrowLayout ? "NarrowHistoryRoot" : "WideHistoryView")!;
         ListBox commits = history.FindControl<ListBox>("CommitList")!;
@@ -146,16 +150,8 @@ public class VersionControlCommitChangesViewTests
         Assert.That(model.SelectedCommit.Value, Is.SameAs(model.Commits[index]));
         await model.CommitChangesComputation;
         HeadlessTestHelpers.Render(3);
-        // In the narrow layout the details slide in from the right; positions are read once they are in place.
         if (view.IsNarrowLayout)
-        {
-            Grid details = view.FindControl<Grid>("NarrowDetailRoot")!;
-            await HeadlessTestHelpers.WaitUntilAsync(() =>
-            {
-                HeadlessTestHelpers.Render();
-                return details.RenderTransform is null && details.Opacity == 1;
-            }, message: "The details did not slide into place.");
-        }
+            await DrillDownPanelTests.UntilSettled(narrow);
         Assert.Multiple(() =>
         {
             Assert.That(model.CommitChanges.IsComputing.Value, Is.False);

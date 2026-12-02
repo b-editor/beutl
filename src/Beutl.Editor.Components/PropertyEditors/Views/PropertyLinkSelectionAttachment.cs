@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using Beutl.Controls;
 
 namespace Beutl.Editor.Components.PropertyEditors.Views;
 
@@ -11,17 +12,17 @@ namespace Beutl.Editor.Components.PropertyEditors.Views;
 internal sealed class PropertyLinkSelectionAttachment : IDisposable
 {
     private readonly Control _view;
-    private readonly Control _prompt;
+    private readonly RevealHost _prompt;
     private IPropertyLinkSelection? _selection;
     private IDisposable? _subscription;
     private TopLevel? _topLevel;
     private bool _attached;
 
-    public PropertyLinkSelectionAttachment(Control view, Control prompt)
+    public PropertyLinkSelectionAttachment(Control view, RevealHost prompt)
     {
         _view = view;
         _prompt = prompt;
-        _prompt.IsVisible = false;
+        _prompt.IsOpen = false;
         _view.AddHandler(InputElement.PointerPressedEvent, OnPointerPressed, RoutingStrategies.Tunnel,
             handledEventsToo: true);
         _view.AttachedToVisualTree += OnAttachedToVisualTree;
@@ -34,7 +35,7 @@ internal sealed class PropertyLinkSelectionAttachment : IDisposable
         // Another tab replaces this one's picking rather than retargeting it.
         _selection?.CancelLinkSelection();
         _selection = (dataContext as IPropertyLinkSelectionHost)?.LinkSelection;
-        _prompt.IsVisible = false;
+        _prompt.IsOpen = false;
         if (_attached)
             Subscribe();
     }
@@ -43,7 +44,7 @@ internal sealed class PropertyLinkSelectionAttachment : IDisposable
     {
         Unsubscribe();
         if (_selection is { } selection)
-            _subscription = selection.IsSelectingLinkTarget.Subscribe(selecting => _prompt.IsVisible = selecting);
+            _subscription = selection.IsSelectingLinkTarget.Subscribe(selecting => _prompt.IsOpen = selecting);
     }
 
     private void Unsubscribe()
@@ -73,7 +74,7 @@ internal sealed class PropertyLinkSelectionAttachment : IDisposable
 
         // A detached view keeps no reference from the service, and picking ends without changes.
         Unsubscribe();
-        _prompt.IsVisible = false;
+        _prompt.IsOpen = false;
         _selection?.CancelLinkSelection();
     }
 

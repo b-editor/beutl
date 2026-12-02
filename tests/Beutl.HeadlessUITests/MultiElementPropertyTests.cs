@@ -4,6 +4,7 @@ using Avalonia.Headless.NUnit;
 using Avalonia.VisualTree;
 using Beutl.Animation;
 using Beutl.Audio;
+using Beutl.Controls;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.ElementPropertyTab.Views;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
@@ -457,10 +458,10 @@ public class MultiElementPropertyTests
         Assert.That(shapes.Select(shape => shape.Opacity.Value), Is.EqualTo(new[] { 100f, 70f, 70f }));
     }
 
-    // The banner comes in as the selection grows to several elements, over the property list, which moves down to make
-    // room instead of jumping.
+    // The note comes in as the selection grows to several elements with a locked one among them, and says what it said until
+    // it has gone again.
     [AvaloniaTest]
-    public async Task TheBannerComesInOverTheListThatMovesToMakeRoom()
+    public async Task TheNoteMovesTheListAndKeepsItsTextUntilItHasGone()
     {
         (EditViewModel editor, Element[] elements) = await OpenElements(() => new RectShape(), () => new RectShape());
         elements[1].IsLocked.Value = true;
@@ -475,33 +476,34 @@ public class MultiElementPropertyTests
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
-            var banner = view.FindControl<ContentControl>("multipleElementsBanner")!;
+            RevealHost banner = Banner(view);
             var list = view.FindControl<ScrollViewer>("scrollViewer")!;
-            Assert.That(banner.IsVisible, Is.False);
-            await HeadlessTestHelpers.WaitUntilAsync(() =>
-            {
-                HeadlessTestHelpers.Render();
-                return Beutl.Controls.ImplicitMotion.IsActive(list);
-            }, message: "The list did not start moving with its layout.");
-            double top = list.Bounds.Y;
+            Assert.That(banner.IsOpen, Is.False);
+            using var clock = new FrameClock(window);
 
             selection.SelectedElements.Add(elements[1]);
-            await HeadlessTestHelpers.WaitUntilAsync(() => banner.IsVisible, message: "The banner did not show.");
+            await HeadlessTestHelpers.WaitUntilAsync(() => banner.IsOpen, message: "The note did not show.");
+            string note = string.Format(MessageStrings.MultipleElements_LockedNote, 1);
+            clock.Advance(FrameClock.Frame * 4);
+            double partWay = list.Bounds.Y;
+            clock.Advance(UiMotion.Slow);
+            double whole = list.Bounds.Y;
             Assert.Multiple(() =>
             {
-                Assert.That(tab.MultipleElements.Value?.LockedNote.Value, Is.Not.Null);
-                Assert.That(banner.Opacity, Is.LessThan(1), "The banner did not fade in.");
-                Assert.That(
-                    banner.RenderTransform,
-                    Is.InstanceOf<Avalonia.Media.TranslateTransform>(),
-                    "The banner did not move into place.");
+                Assert.That(partWay, Is.GreaterThan(0).And.LessThan(whole), "The list jumped down.");
+                Assert.That(NoteText(view), Is.EqualTo(note));
             });
-            HeadlessTestHelpers.Render();
+
+            selection.SelectedElements.Remove(elements[1]);
+            Assert.That(banner.IsOpen, Is.False);
+            clock.Advance(FrameClock.Frame * 4);
             Assert.Multiple(() =>
             {
-                Assert.That(list.Bounds.Y, Is.GreaterThan(top));
-                Assert.That(Beutl.Controls.ImplicitMotion.IsActive(list), Is.True, "The list jumped down instead of moving.");
+                Assert.That(list.Bounds.Y, Is.GreaterThan(0).And.LessThan(whole), "The list jumped up.");
+                Assert.That(NoteText(view), Is.EqualTo(note), "The note went blank before it had gone.");
             });
+            clock.Advance(UiMotion.Slow);
+            Assert.That(list.Bounds.Y, Is.Zero);
         }
         finally
         {
@@ -612,7 +614,7 @@ public class MultiElementPropertyTests
         {
             window.Show();
             HeadlessTestHelpers.Render();
-            Assert.That(Banner(view).IsVisible, Is.False, "nothing to note while every element takes the edits");
+            Assert.That(Banner(view).IsOpen, Is.False, "nothing to note while every element takes the edits");
 
             EngineObjectPropertyView item = window.GetVisualDescendants().OfType<EngineObjectPropertyView>().Single();
             ToggleButton visibility = item.FindControl<ToggleButton>("VisibilityButton")!;
@@ -625,10 +627,8 @@ public class MultiElementPropertyTests
             HeadlessTestHelpers.Render();
             Assert.Multiple(() =>
             {
-                Assert.That(Banner(view).IsVisible, Is.True);
-                Assert.That(Banner(view).GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>()
-                        .Single(text => text.Name == "lockedNoteText").Text,
-                    Is.EqualTo(string.Format(MessageStrings.MultipleElements_LockedNote, 1)));
+                Assert.That(Banner(view).IsOpen, Is.True);
+                Assert.That(NoteText(view), Is.EqualTo(string.Format(MessageStrings.MultipleElements_LockedNote, 1)));
             });
         }
         finally { window.Close(); }
@@ -1328,9 +1328,11 @@ public class MultiElementPropertyTests
     }
 
     // The bar above the properties that notes what an edit of several elements leaves out.
-    private static Beutl.Controls.ToolTabBar Banner(ElementPropertyTabView view)
-        => view.FindControl<ContentControl>("multipleElementsBanner")!
-            .GetVisualDescendants().OfType<Beutl.Controls.ToolTabBar>().Single();
+    private static RevealHost Banner(ElementPropertyTabView view)
+        => view.FindControl<RevealHost>("multipleElementsBanner")!;
+
+    private static string? NoteText(ElementPropertyTabView view)
+        => view.FindControl<Avalonia.Controls.TextBlock>("editNoteText")!.Text;
 
     // The mark of differing values on the menu of editor's row.
     private static Avalonia.Controls.Shapes.Ellipse Badge(Window window, PropertyEditorViewModel editor)

@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:live="using:Beutl.Controls"
              xmlns:controls="using:Beutl.Controls"
+             xmlns:controlsConverters="using:Beutl.Controls.Converters"
              xmlns:converters="clr-namespace:Beutl.Converters;assembly=Beutl"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:icons="using:FluentIcons.Avalonia.Fluent"
@@ -68,91 +69,83 @@
                                          ToolTip.Tip="{x:Static lang:Strings.Camera3DControl}">
                     <icons:FluentIcon Icon="Video" />
                 </local:PreviewToolButton>
-                <!--  Gizmo Mode Selection. The camera's and the path editor's buttons fade in when they appear.  -->
-                <Border Margin="0,8,0,0"
-                        BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
-                        BorderThickness="0,1,0,0"
-                        controls:RevealMotion.Mode="Fade"
-                        IsVisible="{Binding IsCameraMode.Value}" />
-                <RadioButton Margin="0,8,0,0"
-                             GroupName="GizmoMode"
-                             IsChecked="{Binding SelectedGizmoMode.Value, Converter={x:Static converters:GizmoModeConverters.IsTranslate}}"
-                             controls:RevealMotion.Mode="Fade"
-                             IsVisible="{Binding IsCameraMode.Value}"
-                             AutomationProperties.Name="{x:Static lang:Strings.Gizmo_Translate}"
-                             ToolTip.Tip="{x:Static lang:Strings.Gizmo_Translate}">
-                    <icons:FluentIcon Icon="ArrowMove" />
-                </RadioButton>
-                <RadioButton GroupName="GizmoMode"
-                             IsChecked="{Binding SelectedGizmoMode.Value, Converter={x:Static converters:GizmoModeConverters.IsRotate}}"
-                             controls:RevealMotion.Mode="Fade"
-                             IsVisible="{Binding IsCameraMode.Value}"
-                             AutomationProperties.Name="{x:Static lang:Strings.Gizmo_Rotate}"
-                             ToolTip.Tip="{x:Static lang:Strings.Gizmo_Rotate}">
-                    <icons:FluentIcon Icon="ArrowRotateClockwise" />
-                </RadioButton>
-                <RadioButton GroupName="GizmoMode"
-                             IsChecked="{Binding SelectedGizmoMode.Value, Converter={x:Static converters:GizmoModeConverters.IsScale}}"
-                             controls:RevealMotion.Mode="Fade"
-                             IsVisible="{Binding IsCameraMode.Value}"
-                             AutomationProperties.Name="{x:Static lang:Strings.Gizmo_Scale}"
-                             ToolTip.Tip="{x:Static lang:Strings.Gizmo_Scale}">
-                    <icons:FluentIcon Icon="ArrowExpand" />
-                </RadioButton>
-                <Border Margin="0,8,0,0"
-                        BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
-                        BorderThickness="0,1,0,0"
-                        controls:RevealMotion.Mode="Fade"
-                        IsVisible="{Binding PathEditor.Context.Value, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                <RadioButton Margin="0,8,0,0"
-                             Click="ToggleDragModeClick"
-                             GroupName="PathEditor_DragMode"
-                             IsChecked="{Binding PathEditor.Symmetry.Value, Mode=OneWay}"
-                             controls:RevealMotion.Mode="Fade"
-                             IsVisible="{Binding PathEditor.Context.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
-                             Tag="Symmetry"
-                             AutomationProperties.Name="{x:Static lang:Strings.Symmetry}"
-                             ToolTip.Tip="{x:Static lang:Strings.Symmetry}">
-                    <Border VerticalAlignment="Center">
-                        <Path Width="16"
-                              VerticalAlignment="Center"
-                              Data="{StaticResource PathEditor_Symmetry}"
-                              Fill="{DynamicResource TextFillColorPrimaryBrush}"
-                              Stretch="Uniform" />
-                    </Border>
-                </RadioButton>
-                <RadioButton Click="ToggleDragModeClick"
-                             GroupName="PathEditor_DragMode"
-                             IsChecked="{Binding PathEditor.Asymmetry.Value, Mode=OneWay}"
-                             controls:RevealMotion.Mode="Fade"
-                             IsVisible="{Binding PathEditor.Context.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
-                             Tag="Asymmetry"
-                             AutomationProperties.Name="{x:Static lang:Strings.Asymmetry}"
-                             ToolTip.Tip="{x:Static lang:Strings.Asymmetry}">
-                    <Border VerticalAlignment="Center">
-                        <Path Width="16"
-                              VerticalAlignment="Center"
-                              Data="{StaticResource PathEditor_Asymmetry}"
-                              Fill="{DynamicResource TextFillColorPrimaryBrush}"
-                              Stretch="Uniform" />
-                    </Border>
-                </RadioButton>
-                <RadioButton Click="ToggleDragModeClick"
-                             GroupName="PathEditor_DragMode"
-                             IsChecked="{Binding PathEditor.Separately.Value, Mode=OneWay}"
-                             controls:RevealMotion.Mode="Fade"
-                             IsVisible="{Binding PathEditor.Context.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
-                             Tag="Separately"
-                             AutomationProperties.Name="{x:Static lang:Strings.Separately}"
-                             ToolTip.Tip="{x:Static lang:Strings.Separately}">
-                    <Border VerticalAlignment="Center">
-                        <Path Width="16"
-                              VerticalAlignment="Center"
-                              Data="{StaticResource PathEditor_Separately}"
-                              Fill="{DynamicResource TextFillColorPrimaryBrush}"
-                              Stretch="Uniform" />
-                    </Border>
-                </RadioButton>
+                <!--  The buttons that a mode brings: the camera's gizmos, and the path editor's ways to drag a handle.  -->
+                <StackPanel controls:RevealMotion.IsShown="{Binding IsCameraMode.Value}"
+                            controls:RevealMotion.From="0,-8"
+                            controls:RevealMotion.Mode="Slide">
+                    <Border Margin="0,8,0,0"
+                            BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                            BorderThickness="0,1,0,0" />
+                    <RadioButton Margin="0,8,0,0"
+                                 GroupName="GizmoMode"
+                                 IsChecked="{Binding SelectedGizmoMode.Value, Converter={x:Static converters:GizmoModeConverters.IsTranslate}}"
+                                 AutomationProperties.Name="{x:Static lang:Strings.Gizmo_Translate}"
+                                 ToolTip.Tip="{x:Static lang:Strings.Gizmo_Translate}">
+                        <icons:FluentIcon Icon="ArrowMove" />
+                    </RadioButton>
+                    <RadioButton GroupName="GizmoMode"
+                                 IsChecked="{Binding SelectedGizmoMode.Value, Converter={x:Static converters:GizmoModeConverters.IsRotate}}"
+                                 AutomationProperties.Name="{x:Static lang:Strings.Gizmo_Rotate}"
+                                 ToolTip.Tip="{x:Static lang:Strings.Gizmo_Rotate}">
+                        <icons:FluentIcon Icon="ArrowRotateClockwise" />
+                    </RadioButton>
+                    <RadioButton GroupName="GizmoMode"
+                                 IsChecked="{Binding SelectedGizmoMode.Value, Converter={x:Static converters:GizmoModeConverters.IsScale}}"
+                                 AutomationProperties.Name="{x:Static lang:Strings.Gizmo_Scale}"
+                                 ToolTip.Tip="{x:Static lang:Strings.Gizmo_Scale}">
+                        <icons:FluentIcon Icon="ArrowExpand" />
+                    </RadioButton>
+                </StackPanel>
+                <StackPanel controls:RevealMotion.IsShown="{Binding PathEditor.Context.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
+                            controls:RevealMotion.From="0,-8"
+                            controls:RevealMotion.Mode="Slide">
+                    <Border Margin="0,8,0,0"
+                            BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                            BorderThickness="0,1,0,0" />
+                    <RadioButton Margin="0,8,0,0"
+                                 Click="ToggleDragModeClick"
+                                 GroupName="PathEditor_DragMode"
+                                 IsChecked="{Binding PathEditor.Symmetry.Value, Mode=OneWay}"
+                                 Tag="Symmetry"
+                                 AutomationProperties.Name="{x:Static lang:Strings.Symmetry}"
+                                 ToolTip.Tip="{x:Static lang:Strings.Symmetry}">
+                        <Border VerticalAlignment="Center">
+                            <Path Width="16"
+                                  VerticalAlignment="Center"
+                                  Data="{StaticResource PathEditor_Symmetry}"
+                                  Fill="{DynamicResource TextFillColorPrimaryBrush}"
+                                  Stretch="Uniform" />
+                        </Border>
+                    </RadioButton>
+                    <RadioButton Click="ToggleDragModeClick"
+                                 GroupName="PathEditor_DragMode"
+                                 IsChecked="{Binding PathEditor.Asymmetry.Value, Mode=OneWay}"
+                                 Tag="Asymmetry"
+                                 AutomationProperties.Name="{x:Static lang:Strings.Asymmetry}"
+                                 ToolTip.Tip="{x:Static lang:Strings.Asymmetry}">
+                        <Border VerticalAlignment="Center">
+                            <Path Width="16"
+                                  VerticalAlignment="Center"
+                                  Data="{StaticResource PathEditor_Asymmetry}"
+                                  Fill="{DynamicResource TextFillColorPrimaryBrush}"
+                                  Stretch="Uniform" />
+                        </Border>
+                    </RadioButton>
+                    <RadioButton Click="ToggleDragModeClick"
+                                 GroupName="PathEditor_DragMode"
+                                 IsChecked="{Binding PathEditor.Separately.Value, Mode=OneWay}"
+                                 Tag="Separately"
+                                 AutomationProperties.Name="{x:Static lang:Strings.Separately}"
+                                 ToolTip.Tip="{x:Static lang:Strings.Separately}">
+                        <Border VerticalAlignment="Center">
+                            <Path Width="16"
+                                  VerticalAlignment="Center"
+                                  Data="{StaticResource PathEditor_Separately}"
+                                  Fill="{DynamicResource TextFillColorPrimaryBrush}"
+                                  Stretch="Uniform" />
+                        </Border>
+                    </RadioButton>
+                </StackPanel>
             </StackPanel>
         </Player.InnerLeftContent>
         <Player.InnerRightContent>
@@ -369,11 +362,9 @@
                     </Grid>
                 </Canvas>
 
-                <!--  The cards over the preview fade in as they move down into place when they appear, the working scale
-                      icon pops in like the playback speed badge, and an error fades in over the preview.  -->
+                <!--  The cards come in from the edge they belong to and leave the same way, and keep their text until they have.  -->
                 <Border Name="effectComparisonPrompt"
                         Margin="12"
-                        controls:RevealMotion.Mode="Slide"
                         Padding="10,7"
                         MaxWidth="420"
                         HorizontalAlignment="Center"
@@ -383,7 +374,9 @@
                         BorderThickness="1"
                         CornerRadius="{DynamicResource ControlCornerRadius}"
                         IsHitTestVisible="False"
-                        IsVisible="{Binding IsSelectingEffectForComparison.Value}">
+                        controls:RevealMotion.IsShown="{Binding IsSelectingEffectForComparison.Value}"
+                        controls:RevealMotion.From="0,-12"
+                        controls:RevealMotion.Mode="Slide">
                     <live:SafeLiveRegionTextBlock AutomationProperties.LiveSetting="Polite"
                                                   Text="{x:Static lang:Strings.ChooseFilterEffectToCompare}"
                                                   TextWrapping="Wrap" />
@@ -391,7 +384,6 @@
 
                 <Border Name="puppetPlacementHint"
                         Padding="10,6"
-                        controls:RevealMotion.Mode="Slide"
                         Margin="12"
                         MaxWidth="420"
                         HorizontalAlignment="Center"
@@ -401,7 +393,9 @@
                         BorderThickness="1"
                         CornerRadius="{DynamicResource ControlCornerRadius}"
                         IsHitTestVisible="False"
-                        IsVisible="False">
+                        controls:RevealMotion.IsShown="False"
+                        controls:RevealMotion.From="0,12"
+                        controls:RevealMotion.Mode="Slide">
                     <live:SafeLiveRegionTextBlock Name="puppetPlacementMessage"
                                AutomationProperties.LiveSetting="Polite"
                                TextWrapping="Wrap" />
@@ -409,7 +403,6 @@
 
                 <Border Name="previewRenderWarning"
                         Margin="12"
-                        controls:RevealMotion.Mode="Slide"
                         Padding="10,7"
                         MaxWidth="420"
                         HorizontalAlignment="Left"
@@ -419,19 +412,19 @@
                         BorderThickness="1"
                         CornerRadius="{DynamicResource ControlCornerRadius}"
                         IsHitTestVisible="False"
-                        IsVisible="{Binding PreviewRenderWarning.Value,
-                                            Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                        controls:RevealMotion.IsShown="{Binding PreviewRenderWarning.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                        controls:RevealMotion.From="0,-12"
+                        controls:RevealMotion.Mode="Slide">
                     <live:SafeLiveRegionTextBlock Name="previewRenderWarningMessage"
                                AutomationProperties.LiveSetting="Polite"
                                AutomationProperties.Name="{Binding PreviewRenderWarning.Value}"
                                Foreground="{DynamicResource TextFillColorPrimaryBrush}"
-                               Text="{Binding PreviewRenderWarning.Value}"
+                               Text="{Binding PreviewRenderWarning.Value, Converter={x:Static controlsConverters:KeepLastConverter.Instance}}"
                                TextWrapping="Wrap" />
                 </Border>
 
                 <Border Name="previewWorkingScaleIndicator"
                         Width="28"
-                        controls:RevealMotion.Mode="Pop"
                         Height="28"
                         Margin="12"
                         HorizontalAlignment="Right"
@@ -441,7 +434,8 @@
                         BorderThickness="1"
                         Classes.comparingEffect="{Binding #effectComparisonOverlay.IsVisible}"
                         CornerRadius="{DynamicResource ControlCornerRadius}"
-                        IsVisible="{Binding IsPreviewWorkingScaleClamped.Value, FallbackValue=False}">
+                        controls:RevealMotion.IsShown="{Binding IsPreviewWorkingScaleClamped.Value, FallbackValue=False}"
+                        controls:RevealMotion.Mode="Pop">
                     <ToolTip.Tip>
                         <TextBlock MaxWidth="260"
                                    Text="{x:Static lang:MessageStrings.PreviewWorkingScaleClamped}"
@@ -457,11 +451,10 @@
                 <!-- Keep the error outside framePanel so preview pan/zoom does not transform it. -->
                 <Border Name="previewRenderErrorOverlay"
                         Padding="24"
-                        controls:RevealMotion.Mode="Fade"
                         Background="{DynamicResource SmokeFillColorDefaultBrush}"
                         IsHitTestVisible="False"
-                        IsVisible="{Binding PreviewRenderError.Value,
-                                            Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                        controls:RevealMotion.IsShown="{Binding PreviewRenderError.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                        controls:RevealMotion.Mode="Fade">
                     <Border MaxWidth="480"
                             Padding="16"
                             HorizontalAlignment="Center"
@@ -481,7 +474,7 @@
                                        AutomationProperties.LiveSetting="Assertive"
                                        AutomationProperties.Name="{Binding PreviewRenderError.Value}"
                                        Foreground="{DynamicResource TextFillColorPrimaryBrush}"
-                                       Text="{Binding PreviewRenderError.Value}"
+                                       Text="{Binding PreviewRenderError.Value, Converter={x:Static controlsConverters:KeepLastConverter.Instance}}"
                                        TextAlignment="Center"
                                        TextWrapping="Wrap" />
                         </StackPanel>

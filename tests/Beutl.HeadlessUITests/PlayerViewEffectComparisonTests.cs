@@ -9,6 +9,7 @@ using Avalonia.Input;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Beutl.Composition;
+using Beutl.Controls;
 using Beutl.Editor.Components.ElementPropertyTab.Views;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PropertyEditors;
@@ -81,7 +82,7 @@ public sealed class PlayerViewEffectComparisonTests
         Assert.Multiple(() =>
         {
             Assert.That(player.ComparisonTarget?.Effect, Is.SameAs(blur));
-            Assert.That(view.effectComparisonPrompt.IsEffectivelyVisible, Is.False);
+            Assert.That(RevealMotion.GetIsShown(view.effectComparisonPrompt), Is.False);
             Assert.That(view.beforeEffectComparisonText.Text, Is.EqualTo(string.Format(Strings.EffectComparisonBefore, GraphicsStrings.Blur)));
             Assert.That(view.afterEffectComparisonLabel.Content, Is.EqualTo(Strings.EffectComparisonAfter));
             Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(undoCount));
@@ -623,7 +624,7 @@ public sealed class PlayerViewEffectComparisonTests
         Assert.Multiple(() =>
         {
             Assert.That(view.effectComparisonToggle.IsChecked, Is.False);
-            Assert.That(view.effectComparisonPrompt.IsEffectivelyVisible, Is.False);
+            Assert.That(RevealMotion.GetIsShown(view.effectComparisonPrompt), Is.False);
             Assert.That(view.effectComparisonOverlay.IsEffectivelyVisible, Is.False);
             Assert.That(player.EffectComparisonImage.Value, Is.Null);
             Assert.That(player.ComparisonTarget, Is.Null);
