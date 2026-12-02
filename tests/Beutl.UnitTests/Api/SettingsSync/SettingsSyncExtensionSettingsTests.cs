@@ -322,9 +322,14 @@ public sealed class SettingsSyncExtensionSettingsTests
             await _world.LaunchEnabledAsync("PC-1", SettingsSyncEnableChoice.ReplaceCloud, here);
         SettingsSyncExtensionTestProcess second =
             await _world.LaunchEnabledAsync("PC-2", SettingsSyncEnableChoice.UseCloud, there);
-        // This environment has its own value of the setting, which would hide an edit of the default from it.
+        // Both environments have their own value of the setting, as after it was PerEnvironment in an earlier version of
+        // the extension. Each would hide an edit of the default from its environment.
         _world.Server.Update(Account, Document, content =>
-            content["values"]![s_showHints]!["environments"] = new JsonObject { [first.EnvironmentId] = true });
+            content["values"]![s_showHints]!["environments"] = new JsonObject
+            {
+                [first.EnvironmentId] = true,
+                [second.EnvironmentId] = true,
+            });
         await first.SyncAsync();
 
         first.Service.EditScope = SettingsSyncEditScope.ThisEnvironment;
@@ -336,13 +341,10 @@ public sealed class SettingsSyncExtensionSettingsTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(recorded, Is.EqualTo(new[]
-            {
-                (SettingsSyncSlot.Default, false),
-                (SettingsSyncSlot.Environment, true),
-            }));
+            Assert.That(recorded, Is.EqualTo(new[] { (SettingsSyncSlot.Every, false) }));
             Assert.That(_world.CloudDefault(s_showHints)!.GetValue<bool>(), Is.False);
             Assert.That(_world.CloudHasOwn(s_showHints, first.EnvironmentId), Is.False);
+            Assert.That(_world.CloudHasOwn(s_showHints, second.EnvironmentId), Is.False);
             Assert.That(here.Settings.ShowHints.Value, Is.False);
             Assert.That(there.Settings.ShowHints.Value, Is.False);
         });
