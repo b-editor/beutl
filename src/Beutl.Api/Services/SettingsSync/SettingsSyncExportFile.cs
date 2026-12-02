@@ -1,4 +1,5 @@
-﻿using System.Globalization;
+﻿using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -193,7 +194,7 @@ internal static class SettingsSyncExportFile
         }
     }
 
-    private static bool TryGetString(JsonObject parent, string name, out string? text)
+    private static bool TryGetString(JsonObject parent, string name, [NotNullWhen(true)] out string? text)
     {
         text = null;
         return parent[name] is JsonValue value && value.TryGetValue(out text) && text is not null;
