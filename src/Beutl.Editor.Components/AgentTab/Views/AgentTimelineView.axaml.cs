@@ -17,8 +17,21 @@ internal sealed partial class AgentTimelineView : UserControl
 
     private static readonly ILogger s_logger = Log.CreateLogger<AgentTimelineView>();
 
-    // Whether the next layout is the one a click in the timeline asked for. See OnTimelineClick.
-    private bool _clickLayout;
+    // How long what a click opens takes to open, and a little more.
+    private static readonly TimeSpan s_openingTime = TimeSpan.FromMilliseconds(350);
+
+    private AgentTabViewModel? _model;
+
+    // Whether something that the user opened is still opening. See OnTimelineClick.
+    private bool _opening;
+
+    // How far the timeline still has to go to its end while it glides there. See GlideToEnd.
+    private MotionSpring _toEnd;
+    private bool _gliding;
+    private double _glideOffset;
+
+    /// <summary>The rows that have gone from a list of the timeline and may turn up in another: see <see cref="AgentRows"/>.</summary>
+    internal Dictionary<object, AgentRows> LeavingRows { get; } = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>
     /// Height of the composer deck that overlays the bottom of this view. The scrollable
@@ -35,6 +48,14 @@ internal sealed partial class AgentTimelineView : UserControl
     {
         InitializeComponent();
         AddHandler(Button.ClickEvent, OnTimelineClick, RoutingStrategies.Bubble, handledEventsToo: true);
+        // Another thread fades in as a whole.
+        TimelineRows.Replaced += () => UiMotion.FadeIn(TimelineContentColumn, UiMotion.Normal);
+        AgentViewModelTracker.Track<AgentTabViewModel>(this, model =>
+        {
+            _model?.MessageSent -= GlideToEnd;
+            _model = model;
+            _model?.MessageSent += GlideToEnd;
+        });
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -93,48 +114,94 @@ internal sealed partial class AgentTimelineView : UserControl
             await AgentImageLightbox.OpenAsync(button, preview);
     }
 
-    // A row the user opens or closes is the only change the timeline moves for; what the agent adds, folds or streams
-    // shows at once. Opening a row at the end leaves the offset where it is, so the row stays under the pointer while the
-    // rows below it move down out of view instead of the whole timeline jumping up. Closing one there brings the content
-    // down as far as the rows below it move up, so they stay on screen (AnimatesClamps), where a clamp that something
-    // else causes, as a composer that shrinks, jumps. Both hold until the frame after the one that lays the click out. Every
-    // row opens and closes with a toggle: another button, as copy, leaves the timeline following a reply that streams in.
+    // Opening a row at the end leaves the offset where it is, so the row stays under the pointer while the rows below it move
+    // down out of view, instead of the timeline following its end up. Every row opens and closes with a toggle: another
+    // button, as copy, leaves the timeline following a reply that streams in.
     private void OnTimelineClick(object? sender, RoutedEventArgs e)
     {
-        if (_clickLayout || e.Source is not ToggleButton || TopLevel.GetTopLevel(this) is not { } topLevel)
+        if (e.Source is not ToggleButton { IsChecked: true })
             return;
 
-        _clickLayout = true;
-        ImplicitMotion.SetAnimatesClamps(TimelineScroll, true);
-        topLevel.RequestAnimationFrame(_ => topLevel.RequestAnimationFrame(_ =>
-        {
-            _clickLayout = false;
-            ImplicitMotion.SetAnimatesClamps(TimelineScroll, false);
-        }));
+        _opening = true;
+        UiMotion.Run(TimelineBottomInset, s_openingTime, static _ => { }, () => _opening = false);
     }
+
+    private double EndOffset => Math.Max(TimelineScroll.Extent.Height - TimelineScroll.Viewport.Height, 0);
+
+    private double DistanceToEnd => EndOffset - TimelineScroll.Offset.Y;
 
     private void OnTimelineScrollChanged(object? sender, ScrollChangedEventArgs e)
     {
         if (!ReferenceEquals(e.Source, TimelineScroll))
             return;
 
-        if ((e.ExtentDelta.Y > 0 && !_clickLayout) || e.ViewportDelta.Y < 0)
+        bool resized = e.ExtentDelta.Y != 0 || e.ViewportDelta.Y != 0;
+        if (!resized)
+            StopGlideIfScrolled();
+
+        if (_gliding)
+        {
+            // The end may have moved in this frame.
+            SetGlideOffset();
+        }
+        else if ((e.ExtentDelta.Y > 0 && !_opening) || e.ViewportDelta.Y < 0)
         {
             double previousOffset = TimelineScroll.Offset.Y - e.OffsetDelta.Y;
             double previousBottom = TimelineScroll.Extent.Height - e.ExtentDelta.Y
                 - (TimelineScroll.Viewport.Height - e.ViewportDelta.Y);
+            // ScrollToEnd asks for an infinite offset, which would also go along with the next row that opens.
             if (previousBottom - previousOffset <= 24)
-                TimelineScroll.ScrollToEnd();
+                TimelineScroll.Offset = TimelineScroll.Offset.WithY(EndOffset);
         }
-        ScrollToBottomButton.IsVisible = TimelineScroll.Extent.Height - TimelineScroll.Viewport.Height - TimelineScroll.Offset.Y > 48;
+
+        RevealMotion.SetIsShown(ScrollToBottomButton, !_gliding && DistanceToEnd > 48);
     }
 
-    private void OnScrollToBottom(object? sender, RoutedEventArgs e)
+    private void OnScrollToBottom(object? sender, RoutedEventArgs e) => GlideToEnd();
+
+    // Scrolls to the end in a moment, wherever the end goes meanwhile, and stops where the user scrolls.
+    private void GlideToEnd()
     {
-        if (ScrollToBottomButton.IsVisible)
+        if (DistanceToEnd <= 0 || TopLevel.GetTopLevel(this) is not { } topLevel)
+            return;
+
+        bool starts = !_gliding;
+        _gliding = true;
+        // From far off it comes in over the last screen.
+        _toEnd.Set(Math.Min(DistanceToEnd, TimelineScroll.Viewport.Height));
+        SetGlideOffset();
+        RevealMotion.SetIsShown(ScrollToBottomButton, false);
+        if (!starts)
+            return;
+
+        TimeSpan? last = null;
+        topLevel.RequestAnimationFrame(OnFrame);
+
+        void OnFrame(TimeSpan now)
         {
-            TimelineScroll.ScrollToEnd();
-            ScrollToBottomButton.IsVisible = false;
+            // Ahead of the layout that would tell of it.
+            StopGlideIfScrolled();
+            if (!_gliding)
+                return;
+
+            if (last is { } previous && _toEnd.Step(0, now - previous))
+                _gliding = false;
+            last = now;
+            SetGlideOffset();
+            if (_gliding)
+                topLevel.RequestAnimationFrame(OnFrame);
         }
+    }
+
+    private void StopGlideIfScrolled()
+    {
+        if (_gliding && Math.Abs(TimelineScroll.Offset.Y - _glideOffset) > 1)
+            _gliding = false;
+    }
+
+    private void SetGlideOffset()
+    {
+        _glideOffset = Math.Max(EndOffset - Math.Round(_toEnd.Value), 0);
+        TimelineScroll.Offset = TimelineScroll.Offset.WithY(_glideOffset);
     }
 }

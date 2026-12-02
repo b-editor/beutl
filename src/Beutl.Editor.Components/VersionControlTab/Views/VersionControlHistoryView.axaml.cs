@@ -20,7 +20,9 @@ internal sealed partial class VersionControlHistoryView : UserControl
     {
         if (!IsEffectivelyVisible
             || DataContext is not VersionControlTabViewModel viewModel
-            || sender is not ListBox listBox)
+            || sender is not ListBox listBox
+            // Pushed out by the details, the history is still in view for a moment.
+            || (DrillDownOnSelection && viewModel.ShowingDetail.Value))
         {
             return;
         }
@@ -52,7 +54,7 @@ internal sealed partial class VersionControlHistoryView : UserControl
     {
         if (DrillDownOnSelection
             && IsEffectivelyVisible
-            && DataContext is VersionControlTabViewModel viewModel
+            && DataContext is VersionControlTabViewModel { ShowingDetail.Value: false } viewModel
             && sender is ListBox { SelectedItem: VersionControlWorkingChangesRowViewModel })
         {
             viewModel.OpenWorkingChangesDetail();

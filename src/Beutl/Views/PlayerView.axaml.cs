@@ -311,7 +311,7 @@ public partial class PlayerView : UserControl
         _imageConfigSubscription?.Dispose();
         _imageConfigSubscription = null;
         SetupImageControl();
-        puppetPlacementHint.IsVisible = false;
+        RevealMotion.SetIsShown(puppetPlacementHint, false);
 
         InvalidateTransformHandleResource();
         SubscribeEffectComparison(DataContext as PlayerViewModel);
@@ -417,18 +417,18 @@ public partial class PlayerView : UserControl
                 // The frame-only view takes no edits, and its pointer is the plain arrow except while it pans.
                 if (frameOnly)
                 {
-                    puppetPlacementHint.IsVisible = false;
+                    RevealMotion.SetIsShown(puppetPlacementHint, false);
                     framePanel.Cursor = null;
                     return;
                 }
 
-                puppetPlacementHint.IsVisible = puppet is not null || stage is not null;
+                RevealMotion.SetIsShown(puppetPlacementHint, puppet is not null || stage is not null);
                 if (puppet is not null)
                     puppetPlacementMessage.Text = ReferenceEquals(point?.LocalOwner, puppet)
                         ? GraphicsStrings.Puppet_PlacementHint
                         : GraphicsStrings.Puppet_PreparingPlacement;
-                else
-                    puppetPlacementMessage.Text = stage?.EditingStageHint;
+                else if (stage is not null)
+                    puppetPlacementMessage.Text = stage.EditingStageHint;
                 if (point is not null || puppet is not null)
                     framePanel.Cursor = Cursors.Cross;
                 else if (t.First)

@@ -46,6 +46,9 @@ internal sealed partial class AgentThreadController : AgentBindable
     public bool IsRunning => _active is not null;
     public bool IsSteering => _active?.Steering is not null;
     public bool IsStopping => _active?.StopRequested == true;
+
+    // The provider has ended the turn, which the run follows a moment later.
+    public bool HasTurnEnded => _active?.Ended == true;
     public bool CanConfigure => !_closed && !_configuring && !IsRunning;
     public bool CanSubmit => !_closed && !_configuring && !_project.Lifetime.IsCancellationRequested;
     public bool CanManageQueue => CanSubmit && !IsSteering;
@@ -360,10 +363,12 @@ internal sealed partial class AgentThreadController : AgentBindable
                 return true;
             }, TimeSpan.FromSeconds(1));
             var turn = new ActiveTurn(cancellation, message);
+            AgentTurnRequest request = message.CreateRequest(ThreadId, turn.Id);
             _active = turn;
             _queue.Remove(message);
             UpdateQueue();
             Diagnostic = null;
+            _transcript.ShowSending(request);
             PublishState();
 
             AgentTurnSummary? outcome = null;
@@ -374,7 +379,7 @@ internal sealed partial class AgentThreadController : AgentBindable
                     entry => EnqueueTimeline(turn, entry),
                     ShowPermissionAsync, ShowQuestionAsync);
                 outcome = await _host.RunTurnAsync(message.Editor, _project.ProjectPath, message.Provider,
-                    message.CreateRequest(ThreadId, turn.Id), callbacks, cancellation.Token);
+                    request, callbacks, cancellation.Token);
             }
             catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
             {
@@ -424,6 +429,7 @@ internal sealed partial class AgentThreadController : AgentBindable
 
         if (!turn.PromptPublished)
         {
+            _transcript.TakeBackSending();
             turn.Message.Editor = _project.ResolveEditor(turn.Message);
             _queue.Insert(0, turn.Message);
             UpdateQueue();
@@ -512,6 +518,7 @@ internal sealed partial class AgentThreadController : AgentBindable
                 _project.RecordPrompt(ThreadId, user.Text);
             }
         }
+        turn.Ended |= entry is AgentTurnCompleted or AgentTurnFailed or AgentTurnCancelled;
         RememberRequestOrder(entry);
         _transcript.ApplyEntry(entry);
         switch (entry)
@@ -581,6 +588,7 @@ internal sealed partial class AgentThreadController : AgentBindable
         public bool TerminalNotified { get; set; }
         public HashSet<(AgentThreadNotificationKind Kind, string Id)> NotifiedRequests { get; } = [];
         public bool PromptPublished { get; set; }
+        public bool Ended { get; set; }
         public bool StopRequested { get; set; }
         public Task? Steering { get; set; }
         public AgentQueuedMessage? Promoted { get; set; }

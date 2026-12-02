@@ -12,7 +12,7 @@ internal sealed partial class AgentThreadTimeline
     public AgentBackgroundWorkGroup BackgroundCommands { get; } = new(AgentStrings.BackgroundCommands, Icon.WindowConsole);
     public AgentBackgroundWorkGroup Subagents { get; } = new(AgentStrings.Subagents, Icon.People);
     public bool HasSubagents => Subagents.HasItems;
-    public bool HasBackgroundWork => BackgroundCommands.HasItems || HasSubagents;
+    public bool HasBackgroundWork { get; private set => Set(ref field, value); }
     public string BackgroundWorkCount => (BackgroundCommands.Items.Count + Subagents.Items.Count).ToString(CultureInfo.CurrentCulture);
 
     private void ResetBackgroundWork(Guid? turnId)
@@ -21,6 +21,8 @@ internal sealed partial class AgentThreadTimeline
             return;
 
         _backgroundWorkTurnId = turnId;
+        // The bar closes with what it shows, so it has to know before that goes.
+        HasBackgroundWork = false;
         BackgroundCommands.Clear();
         Subagents.Clear();
         NotifyBackgroundWork();
@@ -36,11 +38,13 @@ internal sealed partial class AgentThreadTimeline
         _backgroundWorkTurnId ??= item.TurnId;
         bool commandsChanged = BackgroundCommands.Track(item, item.IsBackground && !item.IsSubagent);
         bool subagentsChanged = Subagents.Track(item, item.IsSubagent);
-        if (commandsChanged || subagentsChanged)
-            NotifyBackgroundWork();
+        if (!commandsChanged && !subagentsChanged)
+            return;
+        HasBackgroundWork = BackgroundCommands.HasItems || HasSubagents;
+        NotifyBackgroundWork();
     }
 
-    private void NotifyBackgroundWork() => Notify(nameof(HasSubagents), nameof(HasBackgroundWork), nameof(BackgroundWorkCount));
+    private void NotifyBackgroundWork() => Notify(nameof(HasSubagents), nameof(BackgroundWorkCount));
 }
 
 internal sealed class AgentBackgroundWorkGroup(string label, Icon icon) : AgentBindable
@@ -56,6 +60,8 @@ internal sealed class AgentBackgroundWorkGroup(string label, Icon icon) : AgentB
     {
         get
         {
+            if (!HasItems)
+                return "";
             int running = _items.Count(item => item.IsInProgress);
             int count = running > 0 ? running : _items.Count(item => item.IsSuccessful);
             return $"{count}/{_items.Count}";

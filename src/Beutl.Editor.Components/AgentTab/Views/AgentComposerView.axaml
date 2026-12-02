@@ -1,6 +1,7 @@
 <UserControl x:Class="Beutl.Editor.Components.AgentTab.Views.AgentComposerView"
              xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Beutl.Controls"
              xmlns:conv="using:Avalonia.Data.Converters"
              xmlns:icons="using:FluentIcons.Avalonia.Fluent"
              xmlns:lang="using:Beutl.Language"
@@ -9,78 +10,85 @@
              x:DataType="vm:AgentTabViewModel">
     <Panel>
     <views:AgentCardSurface>
-    <Border x:Name="ComposerCard" Classes="agent-card agent-composer" Margin="10,4,10,10" Padding="0" DragDrop.AllowDrop="True">
+    <!-- Higher than what it holds as it takes the place of a card that asked something, it keeps that at its bottom. -->
+    <Border x:Name="ComposerCard" Classes="agent-card agent-composer" Margin="10,4,10,10" Padding="0" DragDrop.AllowDrop="True" ClipToBounds="True">
         <Panel>
-        <StackPanel>
-            <ScrollViewer Margin="10,10,10,0" MaxHeight="200" HorizontalScrollBarVisibility="Disabled"
-                          VerticalScrollBarVisibility="Auto" IsVisible="{Binding !!Attachments.Count}">
-                <ItemsControl x:Name="AttachmentCards" ItemsSource="{Binding Attachments}" IsEnabled="{Binding CanManage}">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate><WrapPanel ItemSpacing="7" LineSpacing="7" /></ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vm:AgentAttachment">
-                            <Grid Classes="agent-attachment-card" Classes.pasted-text="{Binding IsPastedText}" VerticalAlignment="Top">
-                                <ToolTip.Tip>
-                                    <TextBlock Text="{Binding Tooltip}" MaxWidth="300" TextWrapping="Wrap" />
-                                </ToolTip.Tip>
-                                <Border CornerRadius="{DynamicResource ControlCornerRadius}" BorderThickness="1"
-                                        BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-                                        Background="{DynamicResource SubtleFillColorSecondaryBrush}" ClipToBounds="True">
-                                    <Grid RowDefinitions="*,25">
-                                        <Button x:Name="ComposerImageThumbnail" IsVisible="{Binding HasThumbnail}" Click="OnOpenAttachmentImage"
-                                                Theme="{StaticResource TransparentButton}" Padding="0"
-                                                HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
-                                                HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
-                                                AutomationProperties.Name="{Binding Label}"
-                                                AutomationProperties.HelpText="{x:Static lang:AgentStrings.OpenImagePreview}">
-                                            <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" />
+        <StackPanel VerticalAlignment="Bottom">
+            <controls:SmoothHeight>
+                <ScrollViewer Margin="10,10,10,0" MaxHeight="200" HorizontalScrollBarVisibility="Disabled"
+                              VerticalScrollBarVisibility="Auto" IsVisible="{Binding !!Attachments.Count}">
+                    <ItemsControl x:Name="AttachmentCards" ItemsSource="{Binding Attachments}" IsEnabled="{Binding CanManage}"
+                                  controls:ItemsMotion.RevealsAddedItems="True">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><WrapPanel ItemSpacing="7" LineSpacing="7" /></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:AgentAttachment">
+                                <Grid Classes="agent-attachment-card" Classes.pasted-text="{Binding IsPastedText}" VerticalAlignment="Top">
+                                    <ToolTip.Tip>
+                                        <TextBlock Text="{Binding Tooltip}" MaxWidth="300" TextWrapping="Wrap" />
+                                    </ToolTip.Tip>
+                                    <Border CornerRadius="{DynamicResource ControlCornerRadius}" BorderThickness="1"
+                                            BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                                            Background="{DynamicResource SubtleFillColorSecondaryBrush}" ClipToBounds="True">
+                                        <Grid RowDefinitions="*,25">
+                                            <Button x:Name="ComposerImageThumbnail" IsVisible="{Binding HasThumbnail}" Click="OnOpenAttachmentImage"
+                                                    Theme="{StaticResource TransparentButton}" Padding="0"
+                                                    HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                                                    HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+                                                    AutomationProperties.Name="{Binding Label}"
+                                                    AutomationProperties.HelpText="{x:Static lang:AgentStrings.OpenImagePreview}">
+                                                <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" />
+                                            </Button>
+                                            <StackPanel Orientation="Vertical" Spacing="3" Margin="6,0"
+                                                        HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasThumbnail}">
+                                                <icons:FluentIcon Icon="{Binding Icon}" FontSize="23" HorizontalAlignment="Center"
+                                                                  Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                <TextBlock Text="{Binding Detail}" Classes="agent-caption" FontSize="10" TextTrimming="CharacterEllipsis"
+                                                           TextAlignment="Center"
+                                                           IsVisible="{Binding Detail, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}" />
+                                            </StackPanel>
+                                            <Border Grid.Row="1" Background="{DynamicResource ControlAltFillColorSecondaryBrush}" Padding="7,0">
+                                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="5">
+                                                    <icons:FluentIcon Icon="{Binding Icon}" FontSize="12" VerticalAlignment="Center"
+                                                                      Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                                                    <TextBlock Grid.Column="1" Text="{Binding Label}" FontSize="11" TextTrimming="CharacterEllipsis"
+                                                               VerticalAlignment="Center" />
+                                                </Grid>
+                                            </Border>
+                                        </Grid>
+                                    </Border>
+                                    <Border Classes="agent-attachment-remove"
+                                            HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,3,3,0"
+                                            CornerRadius="{DynamicResource ControlCornerRadius}"
+                                            Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}"
+                                            BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                                        <Button Command="{Binding Remove}" Theme="{StaticResource TransparentButton}"
+                                                Padding="0" Width="21" Height="21"
+                                                ToolTip.Tip="{Binding RemoveLabel}" AutomationProperties.Name="{Binding RemoveLabel}">
+                                            <icons:FluentIcon Icon="Dismiss" FontSize="11" />
                                         </Button>
-                                        <StackPanel Orientation="Vertical" Spacing="3" Margin="6,0"
-                                                    HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasThumbnail}">
-                                            <icons:FluentIcon Icon="{Binding Icon}" FontSize="23" HorizontalAlignment="Center"
-                                                              Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                            <TextBlock Text="{Binding Detail}" Classes="agent-caption" FontSize="10" TextTrimming="CharacterEllipsis"
-                                                       TextAlignment="Center"
-                                                       IsVisible="{Binding Detail, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}" />
-                                        </StackPanel>
-                                        <Border Grid.Row="1" Background="{DynamicResource ControlAltFillColorSecondaryBrush}" Padding="7,0">
-                                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="5">
-                                                <icons:FluentIcon Icon="{Binding Icon}" FontSize="12" VerticalAlignment="Center"
-                                                                  Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
-                                                <TextBlock Grid.Column="1" Text="{Binding Label}" FontSize="11" TextTrimming="CharacterEllipsis"
-                                                           VerticalAlignment="Center" />
-                                            </Grid>
-                                        </Border>
-                                    </Grid>
-                                </Border>
-                                <Border Classes="agent-attachment-remove"
-                                        HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,3,3,0"
-                                        CornerRadius="{DynamicResource ControlCornerRadius}"
-                                        Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}"
-                                        BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
-                                    <Button Command="{Binding Remove}" Theme="{StaticResource TransparentButton}"
-                                            Padding="0" Width="21" Height="21"
-                                            ToolTip.Tip="{Binding RemoveLabel}" AutomationProperties.Name="{Binding RemoveLabel}">
-                                        <icons:FluentIcon Icon="Dismiss" FontSize="11" />
-                                    </Button>
-                                </Border>
-                            </Grid>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </ScrollViewer>
+                                    </Border>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </controls:SmoothHeight>
 
-            <views:AgentComposerPromptBox x:Name="PromptBox" Text="{Binding Prompt, Mode=TwoWay}" IsReadOnly="{Binding !CanManage}"
-                                          PlaceholderText="{Binding PromptPlaceholder}" AutomationProperties.Name="{x:Static lang:AgentStrings.Prompt}"
-                                          AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" ScrollViewer.VerticalScrollBarVisibility="Auto"
-                                          Background="Transparent" BorderThickness="0" Padding="11,9,11,6" FontSize="14" MinHeight="45" MaxHeight="140">
-                <views:AgentComposerPromptBox.Resources>
-                    <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
-                    <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
-                    <Thickness x:Key="TextControlBorderThemeThicknessFocused">0</Thickness>
-                </views:AgentComposerPromptBox.Resources>
-            </views:AgentComposerPromptBox>
+            <!-- The card shrinks back as a message rises out of it. While one is typed it grows at once, for the line to show. -->
+            <controls:SmoothHeight Anchor="Bottom" Grows="False">
+                <views:AgentComposerPromptBox x:Name="PromptBox" Text="{Binding Prompt, Mode=TwoWay}" IsReadOnly="{Binding !CanManage}"
+                                              PlaceholderText="{Binding PromptPlaceholder}" AutomationProperties.Name="{x:Static lang:AgentStrings.Prompt}"
+                                              AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                              Background="Transparent" BorderThickness="0" Padding="11,9,11,6" FontSize="14" MinHeight="45" MaxHeight="140">
+                    <views:AgentComposerPromptBox.Resources>
+                        <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
+                        <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
+                        <Thickness x:Key="TextControlBorderThemeThicknessFocused">0</Thickness>
+                    </views:AgentComposerPromptBox.Resources>
+                </views:AgentComposerPromptBox>
+            </controls:SmoothHeight>
 
             <Grid ColumnDefinitions="Auto,*,Auto" Margin="8,2,8,8" ColumnSpacing="4">
                 <StackPanel Orientation="Horizontal" Spacing="0" VerticalAlignment="Center">
@@ -150,12 +158,14 @@
 
                 <Panel Grid.Column="2">
                     <Button x:Name="StopButton" Width="30" Height="30" Padding="0"
-                            Command="{Binding StopAsync}" IsEnabled="{Binding CanStop}" IsVisible="{Binding !ShowSendButton}"
+                            Command="{Binding StopAsync}" IsEnabled="{Binding CanStop}"
+                            controls:RevealMotion.IsShown="{Binding !ShowSendButton}" controls:RevealMotion.Mode="Pop"
                             ToolTip.Tip="{Binding StopTooltip}" AutomationProperties.Name="{x:Static lang:AgentStrings.Stop}">
                         <icons:FluentIcon Icon="Stop" IconVariant="Filled" FontSize="11" />
                     </Button>
                     <Button x:Name="SendButton" Classes="accent" Width="30" Height="30" Padding="0"
-                            Command="{Binding SendAsync}" IsEnabled="{Binding CanSend}" IsVisible="{Binding ShowSendButton}"
+                            Command="{Binding SendAsync}" IsEnabled="{Binding CanSend}"
+                            controls:RevealMotion.IsShown="{Binding ShowSendButton}" controls:RevealMotion.Mode="Pop"
                             ToolTip.Tip="{Binding SendTooltip}" AutomationProperties.Name="{Binding SendLabel}">
                         <icons:FluentIcon Icon="ArrowUp" FontSize="16" />
                     </Button>

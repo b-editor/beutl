@@ -19,6 +19,7 @@ internal sealed partial class AgentTabViewModel
     private readonly ObservableCollection<AgentTimelineItemViewModel> _timeline = [];
     private readonly Dictionary<AgentTurnStatsItem, AgentTurnWorkItem> _workSections = [];
     private readonly HashSet<(Guid ThreadId, Guid TurnId, int Segment)> _expandedWork = [];
+    private readonly AgentLiveStatusItem _liveStatus = new();
     public ObservableCollection<AgentTimelineItemViewModel> DisplayTimeline { get; } = [];
     private AgentThreadTimeline Transcript => _controller?.Transcript ?? s_emptyTranscript;
 
@@ -27,14 +28,9 @@ internal sealed partial class AgentTabViewModel
     public bool HasSubagents => Transcript.HasSubagents;
     public bool HasBackgroundWork => Transcript.HasBackgroundWork;
     public string BackgroundWorkCount => Transcript.BackgroundWorkCount;
-    public string LiveStatus => Transcript.LiveStatus;
-    public Icon LiveStatusIcon => Transcript.LiveStatusIcon;
     public bool IsCompacting => Transcript.IsCompacting;
-    public bool ShowLiveStatus => IsRunning || IsCompacting;
-    public bool ShowStandaloneLiveStatus => ShowLiveStatus && !_workSections.Values.Any(section => section.Header.IsRunning);
-    // Whether the agent is changing the timeline: it runs or compacts, or the turn it ran has not folded into its summary
-    // yet, which the run can end before.
-    public bool IsTimelineLive => ShowLiveStatus || _workSections.Values.Any(section => section.Header.IsRunning);
+    // Whether the agent works: it compacts, or it runs and has not ended its turn yet, which the run follows a moment later.
+    public bool ShowLiveStatus => IsCompacting || (IsRunning && _controller?.HasTurnEnded != true);
     public bool CanActOnMessages => CanManage && _controller?.CanConfigure == true;
     public AgentPermissionItem? ActivePermission => _controller?.ActivePermission;
     private int ActivePermissionIndex => _controller?.ActivePermissionIndex ?? 0;
@@ -49,6 +45,9 @@ internal sealed partial class AgentTabViewModel
     public bool HasActiveQuestion => ActiveQuestion is not null;
     public bool ShowQuestionCard => !HasActivePermission && HasActiveQuestion;
     public bool ShowComposer => !HasActivePermission && !HasActiveQuestion;
+
+    // What the bottom of the tab shows: a question of the agent's, or the composer.
+    public object DeckSubject => (object?)ActivePermission ?? ActiveQuestion ?? (object)this;
 
     public IReadOnlyList<AgentQueuedMessage> QueuedMessages => _controller is { } controller ? controller.QueuedMessages : [];
     public bool HasQueuedMessages => QueuedMessages.Count > 0;
@@ -475,28 +474,27 @@ internal sealed partial class AgentTabViewModel
         }
 
         foreach (var (section, entries) in work)
-            SyncItems(section.Entries, entries);
+            section.Entries.SyncWith(entries);
         display.RemoveAll(item => item is AgentTurnWorkItem { Header.IsRunning: false, Entries.Count: 0 });
-        SyncItems(DisplayTimeline, display);
-        Notify(nameof(ShowStandaloneLiveStatus), nameof(IsTimelineLive));
+        if (ShowLiveStatus)
+        {
+            if (!IsLiveStatusShown)
+                _liveStatus.Clear();
+            _liveStatus.Update(Transcript);
+            display.Add(_liveStatus);
+        }
+        DisplayTimeline.SyncWith(display);
     }
 
-    private static void SyncItems(ObservableCollection<AgentTimelineItemViewModel> current, List<AgentTimelineItemViewModel> updated)
+    private bool IsLiveStatusShown => DisplayTimeline.LastOrDefault() == _liveStatus;
+
+    // The status keeps what it said last as it goes.
+    private void SyncLiveStatus()
     {
-        int sharedStart = 0;
-        while (sharedStart < current.Count && sharedStart < updated.Count && current[sharedStart] == updated[sharedStart])
-            sharedStart++;
-        int oldEnd = current.Count;
-        int newEnd = updated.Count;
-        while (oldEnd > sharedStart && newEnd > sharedStart && current[oldEnd - 1] == updated[newEnd - 1])
-        {
-            oldEnd--;
-            newEnd--;
-        }
-        for (int i = oldEnd - 1; i >= sharedStart; i--)
-            current.RemoveAt(i);
-        for (int i = sharedStart; i < newEnd; i++)
-            current.Insert(i, updated[i]);
+        if (ShowLiveStatus != IsLiveStatusShown)
+            SyncDisplayTimeline();
+        else if (ShowLiveStatus)
+            _liveStatus.Update(Transcript);
     }
 
     private void OnControllerChanged(object? sender, PropertyChangedEventArgs e)
@@ -512,9 +510,9 @@ internal sealed partial class AgentTabViewModel
             return;
         }
         UpdateDiagnostic();
+        SyncLiveStatus();
         Notify(
             nameof(ShowLiveStatus),
-            nameof(ShowStandaloneLiveStatus),
             nameof(ActivePermission),
             nameof(PendingPermissions),
             nameof(HasActivePermission),
@@ -525,7 +523,8 @@ internal sealed partial class AgentTabViewModel
             nameof(ActiveQuestion),
             nameof(HasActiveQuestion),
             nameof(ShowQuestionCard),
-            nameof(ShowComposer));
+            nameof(ShowComposer),
+            nameof(DeckSubject));
         NotifyAvailability();
     }
 
@@ -533,11 +532,16 @@ internal sealed partial class AgentTabViewModel
     {
         if (e.PropertyName == nameof(AgentThreadTimeline.ContextUsage))
             NotifyContextMeter();
+        else if (e.PropertyName is nameof(AgentThreadTimeline.LiveStatus) or nameof(AgentThreadTimeline.LiveStatusIcon))
+            SyncLiveStatus();
         else if (e.PropertyName is { } name)
         {
             Notify(name);
             if (name == nameof(IsCompacting))
-                Notify(nameof(ShowLiveStatus), nameof(ShowStandaloneLiveStatus), nameof(IsTimelineLive));
+            {
+                SyncLiveStatus();
+                Notify(nameof(ShowLiveStatus));
+            }
         }
         else
         {
@@ -545,12 +549,8 @@ internal sealed partial class AgentTabViewModel
                 nameof(HasSubagents),
                 nameof(HasBackgroundWork),
                 nameof(BackgroundWorkCount),
-                nameof(LiveStatus),
-                nameof(LiveStatusIcon),
                 nameof(IsCompacting),
-                nameof(ShowLiveStatus),
-                nameof(ShowStandaloneLiveStatus),
-                nameof(IsTimelineLive));
+                nameof(ShowLiveStatus));
             NotifyContextMeter();
         }
     }

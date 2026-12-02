@@ -10,6 +10,9 @@ internal sealed partial class AgentTabViewModel
     private static readonly StringComparer s_pathComparer = AgentThreadSessionHub.PathComparer;
 
     internal event Action? FocusRequested;
+
+    // A message goes from this tab straight into the timeline.
+    internal event Action? MessageSent;
     internal bool HasPendingComposerFocus { get; set; }
 
     public bool IncludeSceneContext
@@ -259,6 +262,8 @@ internal sealed partial class AgentTabViewModel
         RestoreAcceptedMentions(null);
         ResetPromptHistory();
         ClearAttachments();
+        if (steer || !IsRunning)
+            MessageSent?.Invoke();
         if (steer)
             await controller.SteerAsync(message);
         else

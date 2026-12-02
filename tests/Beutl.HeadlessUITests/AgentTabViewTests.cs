@@ -273,7 +273,7 @@ public sealed class AgentTabViewTests
             window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
 
             await HeadlessTestHelpers.WaitUntilAsync(() => viewModel.HasActivePermission);
-            HeadlessTestHelpers.Render(4);
+            FrameClock.SkipMotion(window);
             var markdown = await WaitForMarkdownAsync(view);
             var thumbnail = view.GetVisualDescendants().OfType<Image>().Single(control => control.Source is not null);
             Assert.That(thumbnail.IsEffectivelyVisible, Is.True);
@@ -292,13 +292,13 @@ public sealed class AgentTabViewTests
 
             var approval = view.FindControl<AgentPermissionCard>("ActivePermissionCard")!;
             Assert.That(approval.IsEffectivelyVisible, Is.True);
-            Assert.That(Grid.GetRow(approval), Is.EqualTo(Grid.GetRow(composer)));
+            Assert.That(approval.Parent, Is.SameAs(composer.Parent));
             Assert.That(approval.DataContext, Is.SameAs(viewModel.ActivePermission));
             Assert.That(view.GetVisualDescendants().OfType<AgentPermissionCard>().Single(), Is.SameAs(approval));
             var allow = approval.FindControl<Button>("SubmitPermission")!;
             Click(window, allow);
             await HeadlessTestHelpers.WaitUntilAsync(() => viewModel.HasActiveQuestion);
-            HeadlessTestHelpers.Render(4);
+            FrameClock.SkipMotion(window);
             Assert.That(viewModel.HasActivePermission, Is.False);
             Assert.That(approval.IsEffectivelyVisible, Is.False);
             Assert.That(composer.IsEffectivelyVisible, Is.False);
@@ -325,7 +325,7 @@ public sealed class AgentTabViewTests
             var workToggle = view.GetVisualDescendants().OfType<ToggleButton>().Single(toggle => toggle.Name == "TurnStatsToggle");
             Assert.That(workToggle.IsChecked, Is.False);
             Click(window, workToggle);
-            HeadlessTestHelpers.Render(4);
+            FrameClock.SkipMotion(window);
 
             var rows = view.GetVisualDescendants().OfType<Grid>().Where(grid => grid.Classes.Contains("agent-resolution") && grid.IsEffectivelyVisible).ToArray();
             Assert.That(rows, Has.Length.EqualTo(2));
@@ -387,7 +387,7 @@ public sealed class AgentTabViewTests
             viewModel.Prompt = "Prepare a trailer with the selected sections.";
             var send = viewModel.SendAsync();
             await HeadlessTestHelpers.WaitUntilAsync(() => viewModel.HasActiveQuestion);
-            HeadlessTestHelpers.Render(4);
+            FrameClock.SkipMotion(window);
             var card = view.FindControl<AgentQuestionCard>("ActiveQuestionCard")!;
             var step = card.FindControl<TextBlock>("QuestionStep")!;
             var textbox = card.FindControl<TextBox>("AnswerBox")!;
@@ -466,7 +466,7 @@ public sealed class AgentTabViewTests
             viewModel.Prompt = "Ask two questions.";
             var send = viewModel.SendAsync();
             await HeadlessTestHelpers.WaitUntilAsync(() => viewModel.HasActiveQuestion);
-            HeadlessTestHelpers.Render(4);
+            FrameClock.SkipMotion(window);
             var card = view.FindControl<AgentQuestionCard>("ActiveQuestionCard")!;
             Click(window, card.FindControl<Button>("QuestionAdvance")!);
             HeadlessTestHelpers.Render(4);
@@ -501,7 +501,7 @@ public sealed class AgentTabViewTests
             viewModel.Prompt = "Ask for review notes.";
             var send = viewModel.SendAsync();
             await HeadlessTestHelpers.WaitUntilAsync(() => viewModel.HasActiveQuestion);
-            HeadlessTestHelpers.Render(4);
+            FrameClock.SkipMotion(window);
             Click(window, VisibleAction(view, AgentStrings.Stop)!);
             await send.WaitAsync(TimeSpan.FromSeconds(10));
             Assert.That(view.FindControl<AgentComposerView>("Composer")!.IsEffectivelyVisible, Is.True);
@@ -576,7 +576,7 @@ public sealed class AgentTabViewTests
     private static void Click(Window window, Control control)
     {
         // A click lands where things are drawn: what moves has to arrive first.
-        HeadlessTestHelpers.UntilDrawnInPlace(control);
+        FrameClock.SkipMotion(window);
         var point = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window);
         Assert.That(point, Is.Not.Null);
         window.MouseDown(point!.Value, MouseButton.Left);

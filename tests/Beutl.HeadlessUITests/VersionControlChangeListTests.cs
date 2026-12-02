@@ -7,6 +7,7 @@ using Avalonia.Input;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Beutl.Animation;
+using Beutl.Controls;
 using Beutl.Editor.Components.VersionControlTab.ViewModels;
 using Beutl.Editor.Components.VersionControlTab.Views;
 using Beutl.Editor.Services;
@@ -83,6 +84,7 @@ public class VersionControlChangeListTests
             Assert.That(list.IsEffectivelyVisible, Is.True);
             if (view.IsNarrowLayout)
             {
+                await DrillDownPanelTests.UntilSettled(view.FindControl<DrillDownPanel>("NarrowLayoutRoot")!);
                 Assert.That(model.ShowingDetail.Value, Is.True);
                 VersionControlDetailHeaderView header = view.FindControl<VersionControlDetailHeaderView>("NarrowDetailHeader")!;
                 Assert.That(header.FindControl<TextBlock>("CommitMessageText")!.Text,
@@ -148,7 +150,7 @@ public class VersionControlChangeListTests
             model.IsSelected.Value = true;
             model.OpenWorkingChangesDetail();
             await model.WorkingChangesComputation;
-            HeadlessTestHelpers.Render(3);
+            await DrillDownPanelTests.UntilSettled(view.FindControl<DrillDownPanel>("NarrowLayoutRoot")!);
             VersionChangeListView list = view.FindControl<VersionChangeListView>("NarrowWorkingChangesView")!;
             ListBox changeList = list.FindControl<ListBox>("ChangeList")!;
             VersionChangeItemRowViewModel color = FindItem(model, ProjectChangeKind.PropertyChanged);
