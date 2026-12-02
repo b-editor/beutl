@@ -230,6 +230,7 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
         public long? CachedInputTokens { get; set; }
         public AgentContextUsage? ContextUsage { get; set; }
         public ConcurrentDictionary<string, byte> PresentedPermissions { get; } = new(StringComparer.Ordinal);
+        public ConcurrentQueue<AgentTurnRequest> AcceptedSteers { get; } = new();
         public string? Model { get; set; } = model;
         public bool TerminalEventReceived { get; set; }
         public bool HasAssistantActivity { get; set; }

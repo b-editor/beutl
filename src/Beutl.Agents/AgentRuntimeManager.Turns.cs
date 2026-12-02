@@ -103,7 +103,7 @@ public sealed partial class AgentRuntimeManager
                     try
                     {
                         var sessionInfo = await OpenSessionAsync(session, thread, probe, executable, mcpServers, linked.Token).ConfigureAwait(false);
-                        var turnRequest = request;
+                        var turnRequest = retried ? MergeAcceptedSteers(request, turn) : request;
                         if (thread.RestorePreviousMessages || (sessionInfo.IsNewSession && sessionInfo.ExternalSessionId is null))
                         {
                             turnRequest = turnRequest with
@@ -279,8 +279,61 @@ public sealed partial class AgentRuntimeManager
 
         bool steered = await _bridge.SteerTurnAsync(request, cancellationToken).ConfigureAwait(false);
         if (steered)
+        {
+            turn.AcceptedSteers.Enqueue(request);
             await FlushTimelineAsync().ConfigureAwait(false);
+        }
         return steered;
+    }
+
+    private static AgentTurnRequest MergeAcceptedSteers(AgentTurnRequest request, ActiveTurn turn)
+    {
+        AgentTurnRequest[] steers = [.. turn.AcceptedSteers];
+        if (steers.Length == 0)
+            return request;
+
+        var texts = new List<string>(steers.Length + 1);
+        if (!string.IsNullOrWhiteSpace(request.Text))
+            texts.Add(request.Text);
+        foreach (AgentTurnRequest steer in steers)
+        {
+            if (!string.IsNullOrWhiteSpace(steer.Text))
+                texts.Add(steer.Text);
+        }
+
+        List<AgentUserAttachment>? attachments = request.Attachments is { Count: > 0 } ? [.. request.Attachments] : null;
+        List<AgentContextMention>? mentions = request.Mentions is { Count: > 0 } ? [.. request.Mentions] : null;
+        List<AgentSkillInstruction>? bundledSkills = request.BundledSkills is { Count: > 0 } ? [.. request.BundledSkills] : null;
+        List<string>? providerSkills = request.ProviderSkills is { Count: > 0 } ? [.. request.ProviderSkills] : null;
+        AgentContextSnapshot? context = request.Context;
+        bool? includeSceneContext = request.IncludeSceneContext;
+
+        foreach (AgentTurnRequest steer in steers)
+        {
+            if (steer.Attachments is { Count: > 0 })
+                (attachments ??= []).AddRange(steer.Attachments);
+            if (steer.Mentions is { Count: > 0 })
+                (mentions ??= []).AddRange(steer.Mentions);
+            if (steer.BundledSkills is { Count: > 0 })
+                (bundledSkills ??= []).AddRange(steer.BundledSkills);
+            if (steer.ProviderSkills is { Count: > 0 })
+                (providerSkills ??= []).AddRange(steer.ProviderSkills);
+            if (steer.Context is not null)
+                context = steer.Context;
+            if (steer.IncludeSceneContext is not null)
+                includeSceneContext = steer.IncludeSceneContext;
+        }
+
+        return request with
+        {
+            Text = string.Join("\n\n", texts),
+            Context = context,
+            Attachments = attachments,
+            Mentions = mentions,
+            BundledSkills = bundledSkills,
+            ProviderSkills = providerSkills,
+            IncludeSceneContext = includeSceneContext
+        };
     }
 
     public Task<AgentBackgroundStopResult> StopBackgroundTaskAsync(
