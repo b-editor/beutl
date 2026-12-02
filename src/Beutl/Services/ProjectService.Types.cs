@@ -134,6 +134,33 @@ public partial class ProjectService
     {
     }
 
+    // Owns an automatic background close (such as an idle unload) that yields before finalizing
+    // when a foreground transition is requested.
+    internal sealed class BackgroundClose : IDisposable
+    {
+        private readonly CancellationTokenSource _yieldCancellation = new();
+
+        internal CancellationToken YieldCancellation => _yieldCancellation.Token;
+
+        internal bool IsYieldRequested => _yieldCancellation.IsCancellationRequested;
+
+        internal void RequestYield()
+        {
+            try
+            {
+                _yieldCancellation.Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+        }
+
+        public void Dispose()
+        {
+            _yieldCancellation.Dispose();
+        }
+    }
+
     // One request to open a project file. A newer request for the same file supersedes it; a newer request for
     // another file only takes the activation from it, so both projects end up loaded.
     internal sealed class ProjectOpenAttempt(string file, long sequence)
@@ -278,8 +305,13 @@ internal enum ProjectTransitionPurpose
 
 internal sealed record ProjectTransitionContext(
     ProjectTransitionPurpose Purpose,
-    object Owner)
+    object Owner,
+    Project? ScopedProject = null)
 {
     // The session the transition loads, activates, deactivates or closes, once it is known.
     internal ProjectSession? TargetSession { get; set; }
+
+    // True when this transition can affect project (either global or scoped to that project).
+    internal bool Affects(Project? project)
+        => ScopedProject is null || ReferenceEquals(ScopedProject, project);
 }

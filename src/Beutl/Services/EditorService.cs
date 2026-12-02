@@ -246,8 +246,8 @@ public sealed partial class EditorService
         Dispatcher.UIThread.VerifyAccess();
         using var write = await WorkspaceFor(project).BeginProjectFileWriteAsync(cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        // The project need not be the active one, but it must still be loaded.
-        if (projects.CurrentTransition is not null || projects.Sessions.Find(project) is null)
+        // The project need not be the active one, but it must still be loaded and not in a transition that affects it.
+        if (projects.IsTransitionAffecting(project) || projects.Sessions.Find(project) is null)
             return SceneRemovalResult.SceneNotFound;
 
         bool dirty = WorkspaceFor(project).TabItems.FirstOrDefault(item => ReferenceEquals(item.Context.Value?.Object, scene)) is { } tab

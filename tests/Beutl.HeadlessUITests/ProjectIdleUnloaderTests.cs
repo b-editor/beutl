@@ -563,6 +563,61 @@ public sealed class ProjectIdleUnloaderTests
         }
     }
 
+    [AvaloniaTest]
+    public async Task A_foreground_project_switch_interrupts_an_idle_unload_before_finalizing()
+    {
+        await TestReset.ResetShellAsync();
+        (ProjectSession background, _, _) = await LoadBackgroundAndForegroundAsync("yield-switch");
+        string thirdFile = await CreateClosedProjectAsync("yield-switch-third");
+        SessionActivityTracker activity = Activity(background);
+
+        var unloadEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var neverRelease = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        bool handlerCancelled = false;
+        Func<ProjectService.ProjectCloseContext, CancellationToken, Task> holdUnload = async (context, ct) =>
+        {
+            if (ReferenceEquals(context.Session, background))
+            {
+                unloadEntered.TrySetResult();
+                try
+                {
+                    await neverRelease.Task.WaitAsync(ct);
+                }
+                catch (OperationCanceledException)
+                {
+                    handlerCancelled = true;
+                    throw;
+                }
+            }
+        };
+
+        TestShell.Project.ClosingPreparing += holdUnload;
+        using var unloader = CreateUnloader(new EditorConfig());
+        try
+        {
+            unloader.Sweep(Due(activity.LastIdleSince, s_timeout));
+            await unloadEntered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+
+            // Opening another project must interrupt the background idle unload rather than waiting on it.
+            await TestShell.Project.OpenProject(thirdFile).WaitAsync(TimeSpan.FromSeconds(10));
+            await unloader.WhenUnloadsCompleteAsync().WaitAsync(TimeSpan.FromSeconds(10));
+            HeadlessTestHelpers.Settle();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(handlerCancelled, Is.True, "The foreground switch should cancel the yielding idle unload.");
+                Assert.That(TestShell.Project.CurrentProject.Value?.Uri?.LocalPath, Is.EqualTo(thirdFile));
+                Assert.That(Registry.Sessions, Does.Contain(background), "The yielded background project remains loaded.");
+            });
+        }
+        finally
+        {
+            neverRelease.TrySetResult();
+            TestShell.Project.ClosingPreparing -= holdUnload;
+            await TestReset.ResetShellAsync();
+        }
+    }
+
     // An unload never asks the user anything: when the project cannot be saved for its close snapshot, the unload
     // gives up and keeps the project loaded and tracked, and the failure is shown once; a retry that fails for another
     // reason is shown again (#4845).

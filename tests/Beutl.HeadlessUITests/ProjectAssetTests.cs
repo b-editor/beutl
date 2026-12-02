@@ -86,6 +86,42 @@ public sealed class ProjectAssetTests
         }
     }
 
+    [AvaloniaTest]
+    public async Task Asset_apply_releases_transition_gate_during_file_work_while_holding_close_barrier()
+    {
+        (Project project, Scene scene, _) = await TestShell.OpenNewSceneAsync("AssetGate", width: 64, height: 64);
+        string root = Path.GetDirectoryName(project.Uri!.LocalPath)!;
+        string outside = Path.Combine(Path.GetDirectoryName(root)!, "outside-gate");
+        string image = MakeImage(Path.Combine(outside, "photo.png"), SKColors.Green);
+        AddImage(scene, image);
+        ProjectAssetPreview preview = await Assets.PreviewAsync(project, CancellationToken.None);
+        Assert.That(preview.External, Has.Length.EqualTo(1));
+
+        bool? transitionWasNullDuringWrite = null;
+        Task? barrierTaskDuringWrite = null;
+        EditorWorkspace workspace = TestShell.Editor.WorkspaceFor(project);
+        using (StorageWriteTransaction.InjectFaultsForTesting((step, _) =>
+               {
+                   if (step == StorageWriteStep.Replace && transitionWasNullDuringWrite is null)
+                   {
+                       transitionWasNullDuringWrite = TestShell.Project.CurrentTransition is null;
+                       barrierTaskDuringWrite = workspace.WaitForCloseBarriersAsync(CancellationToken.None);
+                   }
+               }))
+        {
+            await Assets.ApplyAsync(project, preview, ProjectAssetAction.Collect, preview.External, CancellationToken.None);
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(transitionWasNullDuringWrite, Is.True,
+                "File I/O in ProjectAssetCoordinator.ApplyAsync should run outside the global transition gate.");
+            Assert.That(barrierTaskDuringWrite, Is.Not.Null);
+            Assert.That(barrierTaskDuringWrite!.IsCompleted, Is.True,
+                "The workspace close barrier completes once ApplyAsync releases its guards.");
+        });
+    }
+
     private static Uri[] ReadSceneMedia(Project project, Scene original)
         => MissingMediaService.GetFileUris(
             new MediaReferenceIndex(project.Items.OfType<Scene>().Single(scene => scene.Id.Value == original.Id.Value)).GetReferences());

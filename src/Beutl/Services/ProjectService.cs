@@ -241,9 +241,16 @@ public sealed partial class ProjectService
         CancellationToken cancellationToken = default,
         Func<ProjectSession, bool>? canClose = null,
         Func<bool>? beforeFinalizing = null,
-        Func<string, bool>? reportAutomaticFailure = null)
+        Func<string, bool>? reportAutomaticFailure = null,
+        bool yieldToTransitions = false)
     {
         ArgumentNullException.ThrowIfNull(expectedProject);
+        using BackgroundClose? backgroundClose = yieldToTransitions ? new BackgroundClose() : null;
+        using CancellationTokenSource? linked = backgroundClose is not null
+            ? CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, backgroundClose.YieldCancellation)
+            : null;
+        CancellationToken closeToken = linked?.Token ?? cancellationToken;
+        object owner = backgroundClose is not null ? backgroundClose : this;
         try
         {
             // Unloading a session the editor does not show must not cancel a request to open another project. Which
@@ -251,9 +258,10 @@ public sealed partial class ProjectService
             // session, so that is decided once the transition is held.
             await using ProjectTransitionScope transition = await BeginTransitionAsync(
                 ProjectTransitionPurpose.Normal,
-                this,
-                cancellationToken,
-                cancelPendingOpens: false);
+                owner,
+                closeToken,
+                cancelPendingOpens: false,
+                scopedProject: expectedProject);
             if (Sessions.Find(expectedProject) is not { } session
                 || (canClose is not null && !canClose(session)))
             {
@@ -261,18 +269,26 @@ public sealed partial class ProjectService
             }
 
             if (ReferenceEquals(Sessions.ActiveSession.Value, session))
-                CancelPendingOpenAttemptExcept(this, cancelPendingOpens: true);
+                CancelPendingOpenAttemptExcept(owner, cancelPendingOpens: true);
+
+            Func<bool>? combinedBeforeFinalizing = backgroundClose is null
+                ? beforeFinalizing
+                : () => !backgroundClose.IsYieldRequested && (beforeFinalizing is null || beforeFinalizing());
 
             await CloseSessionCoreAsync(
                 session,
                 transition.Context,
-                cancellationToken,
+                closeToken,
                 closeIntent,
-                beforeFinalizing: beforeFinalizing,
+                beforeFinalizing: combinedBeforeFinalizing,
                 reportAutomaticFailure: reportAutomaticFailure);
             return true;
         }
         catch (ProjectCloseAbortedException)
+        {
+            return false;
+        }
+        catch (OperationCanceledException) when (backgroundClose is { IsYieldRequested: true } && !cancellationToken.IsCancellationRequested)
         {
             return false;
         }
@@ -557,10 +573,11 @@ public sealed partial class ProjectService
         }
 
         transition.TargetSession ??= session;
-        // A package export reads the project's model and fonts until it ends, and a discarding close takes no write
-        // lease that would wait for it. An export starts only within a transition, so none begins while this waits.
+        // A package export or asset apply reads or rewrites the project's model and files until it ends, and a
+        // discarding close takes no write lease that would wait for it. Both take their barrier inside a transition,
+        // so none begins while this waits.
         if (_editorService is { } editors)
-            await editors.WorkspaceFor(session).WaitForPackageExportsAsync(cancellationToken);
+            await editors.WorkspaceFor(session).WaitForCloseBarriersAsync(cancellationToken);
 
         var closeContext = new ProjectCloseContext(session, ProjectCloseKind.Close, closeIntent)
         {
