@@ -90,6 +90,8 @@ internal sealed class OutputPresetSyncStore
     {
         var value = (JsonObject)entry.DeepClone();
         value.Remove(NameProperty);
+        // One of the user's presets has no PresetKey, or one that is no text, which IsSyncValue would refuse.
+        value.Remove(PresetKeyProperty);
         (value[JsonProperty] as JsonObject)?.Remove(DestinationFileProperty);
         return value;
     }

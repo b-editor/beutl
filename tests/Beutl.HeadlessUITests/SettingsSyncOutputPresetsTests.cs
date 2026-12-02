@@ -74,6 +74,25 @@ public sealed class SettingsSyncOutputPresetsTests
         });
     }
 
+    // Only a PresetKey that is text makes a platform preset, as the load reads it. Any other is one of the user's, and
+    // goes up without the key, which no environment would take.
+    [Test]
+    public async Task A_preset_with_a_preset_key_that_is_no_text_is_the_users_and_syncs()
+    {
+        JsonObject entry = Entry("Web", "web");
+        entry["PresetKey"] = null;
+        PresetProcess first = Launch("PC-1", loaded: false, entry);
+        await first.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
+        PresetProcess second = Launch("PC-2");
+        await second.Service.EnableAsync(SettingsSyncEnableChoice.UseCloud);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(CloudPresets()["preset/Web"]!.AsObject().Select(pair => pair.Key), Is.EquivalentTo(new[] { "Extension", "Json" }));
+            Assert.That(second.UserPresets, Is.EqualTo(new[] { ("Web", "web") }));
+        });
+    }
+
     // The key behavior: what the view does to a preset on one environment is done to it on the others. The view
     // changes Items and then saves.
     [Test]
