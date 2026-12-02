@@ -185,7 +185,7 @@ public class NavigationToolTabBarTests
         var window = new Window
         {
             Content = aiView,
-            Width = 320,
+            Width = 640,
             Height = 480,
             RequestedThemeVariant = ThemeVariant.Dark
         };
@@ -196,17 +196,29 @@ public class NavigationToolTabBarTests
             TabStrip aiStrip = aiView.FindControl<TabStrip>("SectionStrip")!;
             TabStripItem[] items = aiStrip.GetLogicalDescendants().OfType<TabStripItem>().ToArray();
 
+            // Make section 0's label much wider than section 1's so collapsing section 0 on press
+            // shifts a later tab directly under the press point regardless of locale.
+            items[0].GetLogicalDescendants().OfType<TextBlock>().Single().Text = "Long initial section label";
+            items[1].GetLogicalDescendants().OfType<TextBlock>().Single().Text = "B";
+            HeadlessTestHelpers.Render();
+
             // Select section 0 first and let layout settle.
             await ClickWhereDrawn(items[0]);
             Assert.That(workspace.SelectedSection.Value, Is.SameAs(workspace.Sections[0]));
 
-            // Press on section 1, then pause while the shrinking section 0 slides section 2 under the press point.
+            // Press on section 1, then wait until the shrinking section 0 slides another tab under the press point.
             Point pressPoint = HeadlessTestHelpers.Center(items[1], window);
             window.MouseDown(pressPoint, MouseButton.Left);
             Assert.That(workspace.SelectedSection.Value, Is.SameAs(workspace.Sections[1]));
 
-            await Task.Delay(250);
-            HeadlessTestHelpers.Render(4);
+            TabStripItem? releaseTab = null;
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+            {
+                HeadlessTestHelpers.Render();
+                releaseTab = (window.InputHitTest(pressPoint) as Visual)?.FindAncestorOfType<TabStripItem>(includeSelf: true);
+                return releaseTab is not null && !ReferenceEquals(releaseTab, items[1]);
+            }, message: "Another tab did not slide under the release point after selecting section 1.");
+            Assert.That(releaseTab, Is.Not.Null.And.Not.SameAs(items[1]));
 
             // Releasing at the same coordinate must not hijack selection onto the tab that slid underneath.
             window.MouseUp(pressPoint, MouseButton.Left);

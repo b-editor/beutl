@@ -76,6 +76,7 @@ public sealed class LevelMeterControlTests
         bitmap.Render(meter);
 
         IReadOnlyList<LevelMeterControl.DbScaleLabel> labels = meter.GetDbScaleLabelsForSize(size);
+        List<(int Top, int Bottom)> renderedBands = RenderedScaleLabelBands(bitmap, scaleLeft: 320 - 20);
         Assert.Multiple(() =>
         {
             if (expectsBottomTick || expectsAllTicks)
@@ -93,6 +94,23 @@ public sealed class LevelMeterControlTests
             {
                 Assert.That(labels[i + 1].Top, Is.GreaterThanOrEqualTo(labels[i].Bottom),
                     $"Labels {labels[i].Db} dB and {labels[i + 1].Db} dB must not overlap at height {height}.");
+            }
+
+            Assert.That(renderedBands, Has.Count.EqualTo(labels.Count),
+                $"Rendered scale label bands must match laid-out labels at height {height}.");
+            for (int i = 0; i < renderedBands.Count; i++)
+            {
+                if (i < labels.Count)
+                {
+                    Assert.That(renderedBands[i].Top, Is.GreaterThanOrEqualTo((int)Math.Floor(labels[i].Top) - 1));
+                    Assert.That(renderedBands[i].Bottom, Is.LessThanOrEqualTo((int)Math.Ceiling(labels[i].Bottom) + 1));
+                }
+
+                if (i < renderedBands.Count - 1)
+                {
+                    Assert.That(renderedBands[i + 1].Top, Is.GreaterThan(renderedBands[i].Bottom),
+                        $"Rendered scale labels {i} and {i + 1} must be separated by at least one empty row at height {height}.");
+                }
             }
         });
     }
@@ -179,5 +197,51 @@ public sealed class LevelMeterControlTests
         }
 
         return centres;
+    }
+
+    private static List<(int Top, int Bottom)> RenderedScaleLabelBands(RenderTargetBitmap bitmap, int scaleLeft)
+    {
+        int width = bitmap.PixelSize.Width - scaleLeft;
+        int height = bitmap.PixelSize.Height;
+        int stride = width * 4;
+        var pixels = new byte[stride * height];
+        unsafe
+        {
+            fixed (byte* p = pixels)
+            {
+                bitmap.CopyPixels(new PixelRect(scaleLeft, 0, width, height), (nint)p, pixels.Length, stride);
+            }
+        }
+
+        var bands = new List<(int Top, int Bottom)>();
+        int start = -1;
+        for (int y = 0; y <= height; y++)
+        {
+            bool hasInk = false;
+            if (y < height)
+            {
+                int rowOffset = y * stride;
+                for (int x = 0; x < width; x++)
+                {
+                    if (pixels[rowOffset + x * 4 + 3] > 0)
+                    {
+                        hasInk = true;
+                        break;
+                    }
+                }
+            }
+
+            if (hasInk && start < 0)
+            {
+                start = y;
+            }
+            else if (!hasInk && start >= 0)
+            {
+                bands.Add((start, y - 1));
+                start = -1;
+            }
+        }
+
+        return bands;
     }
 }
