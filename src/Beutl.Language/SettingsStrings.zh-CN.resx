@@ -947,6 +947,12 @@
   <data name="SettingsSync_Status_DocumentLimit" xml:space="preserve">
     <value>无法将“{0}”添加到云端，因此已关闭。</value>
   </data>
+  <data name="SettingsSync_Status_PartsTooLarge" xml:space="preserve">
+    <value>因过大无法同步、仅保留在此环境中的{0}：{1} 个</value>
+  </data>
+  <data name="SettingsSync_Status_PartsOverLimit" xml:space="preserve">
+    <value>因云端没有空间、仅保留在此环境中的{0}：{1} 个</value>
+  </data>
   <data name="SettingsSync_Status_UnsupportedSchema" xml:space="preserve">
     <value>同步数据由更新版本的 Beutl 写入。请更新 Beutl 后再同步。</value>
   </data>
@@ -967,6 +973,9 @@
   </data>
   <data name="SettingsSync_LanguageChanged" xml:space="preserve">
     <value>同步更改了语言。重新启动 Beutl 后生效。</value>
+  </data>
+  <data name="SettingsSync_ExtensionsOnOtherEnvironments" xml:space="preserve">
+    <value>其他环境正在使用 {0} 个扩展。</value>
   </data>
   <data name="ShowPreviewGuides" xml:space="preserve">
     <value>显示参考线</value>

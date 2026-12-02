@@ -1067,6 +1067,132 @@ public sealed partial class SettingsSyncSectionTests
         Assert.That(_server.Read(Account, Settings), Is.Not.Null);
     }
 
+    // The category of #5193, under the name the template menus have.
+    [TestCase("", "Templates")]
+    [TestCase("ja", "テンプレート")]
+    [TestCase("es", "Plantillas")]
+    [TestCase("ko-KR", "템플릿")]
+    [TestCase("zh-CN", "模板")]
+    public void The_templates_are_named_in_every_language(string culture, string templates)
+    {
+        CultureInfo previous = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(culture);
+            Assert.That(SettingsSyncSectionViewModel.CategoryName("templates"), Is.EqualTo(templates));
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previous;
+        }
+    }
+
+    // Templates the server does not take stay in this environment while sync itself works (#5193). The status line
+    // then counts them under the time of the last sync, as a caution.
+    [TestCase("",
+        "Templates too large to sync, kept only in this environment: 2",
+        "Templates the cloud has no room for, kept only in this environment: 3")]
+    [TestCase("ja", "大きすぎて同期できず、この環境だけにあるテンプレート: 2 件", "クラウドに空きがなく、この環境だけにあるテンプレート: 3 件")]
+    [TestCase("es",
+        "Plantillas demasiado grandes para sincronizarse, solo en este entorno: 2",
+        "Plantillas sin sitio en la nube, solo en este entorno: 3")]
+    [TestCase("ko-KR", "너무 커서 동기화되지 않고 이 환경에만 있는 템플릿: 2개", "클라우드에 자리가 없어 이 환경에만 있는 템플릿: 3개")]
+    [TestCase("zh-CN", "因过大无法同步、仅保留在此环境中的模板：2 个", "因云端没有空间、仅保留在此环境中的模板：3 个")]
+    public void The_status_line_counts_the_templates_that_stayed_here_in_every_language(
+        string culture, string tooLarge, string overLimit)
+    {
+        var synced = new DateTimeOffset(2026, 12, 1, 3, 4, 0, TimeSpan.Zero);
+        CultureInfo previous = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(culture);
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(Describe(new SettingsSyncPartsLeftLocal("templates", 2, 3)),
+                    Is.EqualTo((string.Join(Environment.NewLine, LastSynced(synced), tooLarge, overLimit), true)));
+                Assert.That(Describe(new SettingsSyncPartsLeftLocal("templates", 2, 0)),
+                    Is.EqualTo((string.Join(Environment.NewLine, LastSynced(synced), tooLarge), true)));
+                Assert.That(Describe(new SettingsSyncPartsLeftLocal("templates", 0, 3)),
+                    Is.EqualTo((string.Join(Environment.NewLine, LastSynced(synced), overLimit), true)));
+                Assert.That(Describe(null), Is.EqualTo((LastSynced(synced), false)));
+            }
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previous;
+        }
+
+        (string, bool) Describe(SettingsSyncPartsLeftLocal? left)
+            => SettingsSyncSectionViewModel.Describe(new SettingsSyncStatus(SettingsSyncStatusKind.Idle, synced) { PartsLeftLocal = left });
+    }
+
+    // The templates (#5193) on a home where sync was already on: the category is listed last and off. One click turns it
+    // on, since the cloud has none of it, and the template files go up. One that is too large for the server stays in
+    // this environment, and the status line says so while the category stays on.
+    [AvaloniaTest]
+    public async Task Page_lists_the_templates_off_on_a_home_that_already_syncs_and_counts_what_stays_here()
+    {
+        string files = Path.Combine(BeutlHomeIsolation.CurrentHome!, $"settings-sync-templates-{Guid.NewGuid():N}");
+        string objects = Path.Combine(files, "templates");
+        Directory.CreateDirectory(objects);
+        File.WriteAllText(Path.Combine(objects, "Title.json"), ObjectTemplate("a"));
+        File.WriteAllText(Path.Combine(objects, "Huge.json"), ObjectTemplate(new string('n', 300 * 1024)));
+        var environment = new SettingsSyncTestEnvironment(_server, _time, "PC-1", additionalDocuments:
+        [
+            new SettingsSyncTemplatesDocument(objects, Path.Combine(files, "nodeTemplates"), watch: false),
+        ]);
+        _disposables.Add(environment);
+        await environment.Service.EnableAsync(SettingsSyncEnableChoice.UseCloud, [Settings, Keymap]);
+        await using PageHost host = await ShowPageAsync(environment);
+
+        CheckBox[] boxes = host.Section.GetVisualDescendants().OfType<CheckBox>().ToArray();
+        CheckBox templates = boxes[^1];
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(boxes.Select(box => (box.Content, box.IsChecked)), Is.EqualTo(new (object?, bool?)[]
+            {
+                (Strings.Settings, true), (SettingsStrings.Keymap, true), (Strings.Templates, false),
+            }));
+            Assert.That(host.StatusLine.Text, Is.EqualTo(LastSynced(_time.GetUtcNow())));
+            Assert.That(_server.Read(Account, SettingsSyncTemplatesDocument.DocumentName), Is.Null);
+        }
+
+        await CaptureAsync(host, "on-templates-off");
+
+        Click(host, templates);
+        string status = string.Join(
+            Environment.NewLine,
+            LastSynced(_time.GetUtcNow()),
+            string.Format(SettingsStrings.SettingsSync_Status_PartsTooLarge, Strings.Templates, 1));
+        await WaitUntilAsync(() => templates.IsChecked == true && host.StatusLine.Text == status);
+        HeadlessTestHelpers.Render(3);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Menus(host), Is.Empty);
+            Assert.That(environment.Status.EnabledDocuments,
+                Is.EqualTo(new[] { Settings, Keymap, SettingsSyncTemplatesDocument.DocumentName }));
+            Assert.That(
+                _server.Read(Account, SettingsSyncTemplatesDocument.DocumentName)![SettingsSyncTemplatesDocument.EntriesProperty]!
+                    .AsObject().Select(entry => entry.Value!["name"]!.GetValue<string>()),
+                Is.EqualTo(new[] { "Title" }));
+            AssertStatusColor(host, "SystemFillColorCautionBrush");
+        }
+
+        await CaptureAsync(host, "on-templates-left-here");
+
+        static string ObjectTemplate(string note)
+            => $$"""
+                {
+                  "Id": "{{Guid.NewGuid()}}",
+                  "BaseType": "[Beutl.Engine]Beutl.Graphics.Effects:FilterEffect",
+                  "ActualType": "[Beutl.Engine]Beutl.Graphics.Effects:Blur",
+                  "Json": { "Sigma": 1.0, "Note": "{{note}}" },
+                  "CategoryFormat": "Effect"
+                }
+                """;
+    }
+
     private SettingsSyncTestEnvironment Launch(
         string machineName, OSPlatform? platform = null, IReadOnlyList<SettingsSyncDocument>? additionalDocuments = null)
     {

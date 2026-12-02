@@ -12,6 +12,7 @@ internal sealed class SettingsSyncLocalStore
     private const string StateFileName = "state.json";
     private const string OutboxFileName = "outbox.json";
     private const string EnvironmentFileName = "environment.json";
+    private const string SuggestedPackagesFileName = "suggestedPackages.json";
     private const string DocumentsFolderName = "documents";
 
     private static readonly JsonSerializerOptions s_options = new(JsonSerializerDefaults.Web)
@@ -71,6 +72,13 @@ internal sealed class SettingsSyncLocalStore
     public SettingsSyncEnvironmentFile? ReadEnvironment() => Read<SettingsSyncEnvironmentFile>(EnvironmentFileName);
 
     public void WriteEnvironment(SettingsSyncEnvironmentFile environment) => Write(EnvironmentFileName, environment);
+
+    // Beside state.json and not in it, so that turning sync off, which starts the state over, keeps it.
+    public SettingsSyncSuggestedPackagesFile ReadSuggestedPackages()
+        => Read<SettingsSyncSuggestedPackagesFile>(SuggestedPackagesFileName) ?? new();
+
+    public void WriteSuggestedPackages(SettingsSyncSuggestedPackagesFile packages)
+        => Write(SuggestedPackagesFileName, packages);
 
     public SettingsSyncCachedDocument? ReadDocument(string name)
         => Read<SettingsSyncCachedDocument>(Path.Combine(DocumentsFolderName, name + ".json"));

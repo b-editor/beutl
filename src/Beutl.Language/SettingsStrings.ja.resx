@@ -959,6 +959,12 @@
   <data name="SettingsSync_Status_DocumentLimit" xml:space="preserve">
     <value>「{0}」をクラウドに追加できなかったため、オフになっています。</value>
   </data>
+  <data name="SettingsSync_Status_PartsTooLarge" xml:space="preserve">
+    <value>大きすぎて同期できず、この環境だけにある{0}: {1} 件</value>
+  </data>
+  <data name="SettingsSync_Status_PartsOverLimit" xml:space="preserve">
+    <value>クラウドに空きがなく、この環境だけにある{0}: {1} 件</value>
+  </data>
   <data name="SettingsSync_Status_UnsupportedSchema" xml:space="preserve">
     <value>同期データは新しいバージョンの Beutl で書き込まれています。同期するには Beutl を更新してください。</value>
   </data>
@@ -979,6 +985,9 @@
   </data>
   <data name="SettingsSync_LanguageChanged" xml:space="preserve">
     <value>同期によって言語が変更されました。Beutl を再起動すると反映されます。</value>
+  </data>
+  <data name="SettingsSync_ExtensionsOnOtherEnvironments" xml:space="preserve">
+    <value>他の環境で{0}個の拡張機能が使われています。</value>
   </data>
   <data name="AiAgents_CodexHomeMustBeAbsolute" xml:space="preserve">
     <value>Codex の MCP をインストールするには、CODEX_HOME に絶対パスを指定してください。</value>
