@@ -14,8 +14,7 @@ internal sealed class AgentAttachmentStore(string beutlHome)
     private static readonly ILogger s_logger = Log.CreateLogger<AgentAttachmentStore>();
 
     // What this store wrote in this session and no message has sent: a sent file belongs to its thread and forks (#4930).
-    private readonly ConcurrentDictionary<string, byte> _unsent =
-        new(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, byte> _unsent = new(AgentThreadSessionHub.PathComparer);
 
     public Task<AgentAttachedFile> SavePastedImageAsync(Bitmap image, CancellationToken cancellationToken) =>
         SaveAsync(PastedImagePrefix, ".png", "image/png", stream => image.Save(stream, PngBitmapEncoderOptions.Default),
