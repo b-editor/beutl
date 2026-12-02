@@ -33,6 +33,7 @@
                 </Style>
                 <Style Selector="ScrollViewer">
                     <Setter Property="ctrls:ImplicitMotion.AnimatesClamps" Value="True" />
+                    <Setter Property="ctrls:ImplicitMotion.UnclipsMoves" Value="True" />
                     <Setter Property="ctrls:ImplicitMotion.Duration" Value="{x:Static ctrls:UiMotion.Slow}" />
                 </Style>
             </ui:FAFrame.Styles>
