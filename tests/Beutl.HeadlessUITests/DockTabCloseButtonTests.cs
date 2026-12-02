@@ -186,8 +186,10 @@ public class DockTabCloseButtonTests
             Assert.That(resting.Sum(), Is.Not.EqualTo(hovered.Sum()), "The tab looks the same hovered and not.");
             for (int i = 0; i < frames.Count; i++)
             {
+                // Text is antialiased a little differently while the title is drawn through its mask. An end that comes back at
+                // once is 64 levels over.
                 int over = frames[i].Select((value, at) => value - Math.Max(hovered[at], resting[at])).Max();
-                Assert.That(over, Is.LessThanOrEqualTo(6), $"frame {i + 1} after the pointer left");
+                Assert.That(over, Is.LessThanOrEqualTo(16), $"frame {i + 1} after the pointer left");
             }
 
             int[] Brightness()
