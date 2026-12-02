@@ -129,8 +129,9 @@ public class NavigationToolTabBarTests
         }
     }
 
-    // Clicks the control once it (and any sibling tabs in its TabStrip) are drawn where they are laid out:
-    // a click lands where things are drawn, and tabs moved by the last selection are still animating for a moment.
+    // Clicks the control once it (and any sibling tabs in its TabStrip) are drawn within 2 px of their
+    // layout bounds: a click lands where things are drawn, and wrapped tabs moving between rows on a narrow
+    // WrapPanel can otherwise fly across the target's center during MouseDown's pre-click render tick (#5225).
     private static async Task ClickWhereDrawn(Control control)
     {
         TopLevel top = TopLevel.GetTopLevel(control)!;
@@ -138,14 +139,14 @@ public class NavigationToolTabBarTests
         await HeadlessTestHelpers.WaitUntilAsync(() =>
         {
             HeadlessTestHelpers.Render();
-            if (!HitsAtCenter(control))
+            if (!IsDrawnAtLayout(control))
                 return false;
 
             if (strip is not null)
             {
                 foreach (TabStripItem sibling in strip.GetLogicalDescendants().OfType<TabStripItem>())
                 {
-                    if (sibling.IsVisible && sibling.Bounds is { Width: > 0, Height: > 0 } && !HitsAtCenter(sibling))
+                    if (sibling.IsVisible && sibling.Bounds is { Width: > 4, Height: > 4 } && !IsDrawnAtLayout(sibling))
                         return false;
                 }
             }
@@ -154,8 +155,24 @@ public class NavigationToolTabBarTests
         }, message: "The control is not drawn where it is laid out.");
         HeadlessTestHelpers.Click(control);
 
-        bool HitsAtCenter(Control target)
-            => top.InputHitTest(HeadlessTestHelpers.Center(target, top)) is Visual hit
+        bool IsDrawnAtLayout(Control target)
+        {
+            double midX = target.Bounds.Width / 2;
+            double midY = target.Bounds.Height / 2;
+            double insetX = Math.Min(4, midX / 2);
+            double insetY = Math.Min(4, midY / 2);
+            return HitsAt(target, HeadlessTestHelpers.Center(target, top))
+                && HitsLocal(target, new Point(insetX, midY))
+                && HitsLocal(target, new Point(target.Bounds.Width - insetX, midY))
+                && HitsLocal(target, new Point(midX, insetY))
+                && HitsLocal(target, new Point(midX, target.Bounds.Height - insetY));
+        }
+
+        bool HitsLocal(Control target, Point local)
+            => target.TranslatePoint(local, top) is { } point && HitsAt(target, point);
+
+        bool HitsAt(Control target, Point point)
+            => top.InputHitTest(point) is Visual hit
                && (hit == target || target.IsVisualAncestorOf(hit));
     }
 
