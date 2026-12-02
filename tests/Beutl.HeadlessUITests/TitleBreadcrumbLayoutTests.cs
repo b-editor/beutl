@@ -1,5 +1,6 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.Layout;
@@ -141,12 +142,11 @@ public sealed class TitleBreadcrumbLayoutTests
     }
 
     [AvaloniaTest]
-    public void Hidden_breadcrumb_parts_leave_the_tab_order_and_come_back_when_shown()
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Hidden_breadcrumb_parts_leave_the_tab_order_and_come_back_when_shown(bool useMacOSTitleBar)
     {
-        // Lays the title bar out as on macOS, where the breadcrumb follows the project list toggle in the tab order.
-        // With the menu bar of Windows and Linux in between, Avalonia's tab walk leaves the menu past the rest of the
-        // title bar, so Tab never reaches the breadcrumb there at any width.
-        MainView.UseMacOSTitleBarForTesting = true;
+        MainView.UseMacOSTitleBarForTesting = useMacOSTitleBar;
         var view = new MainView { DataContext = TestShell.MainViewModel };
         var window = new Window { Width = 1280, Height = 720 };
         try
@@ -231,6 +231,85 @@ public sealed class TitleBreadcrumbLayoutTests
                 AssertShown(panel.Children[1], "Wide again, the separator is back.");
                 AssertShown(scene, "Wide again, the scene button is back.");
                 Assert.That(IsTabStop(scene), Is.True, "Wide again, Tab reaches the scene button.");
+            });
+        }
+        finally
+        {
+            view.DataContext = null;
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    [AvaloniaTest]
+    public void Windows_and_linux_title_bar_tab_order_reaches_breadcrumb_and_right_side_buttons()
+    {
+        MainView.UseMacOSTitleBarForTesting = false;
+        var view = new MainView { DataContext = TestShell.MainViewModel };
+        var window = new Window { Width = 1280, Height = 720 };
+        try
+        {
+            window.Show();
+            window.Content = view;
+            HeadlessTestHelpers.Render();
+
+            Button toggle = view.FindControl<Button>("ProjectListToggle")!;
+            Menu menuBar = view.FindControl<Menu>("MenuBar")!;
+            TitleBreadcrumbBar breadcrumb = view.GetVisualDescendants().OfType<TitleBreadcrumbBar>().Single();
+            Button fileButton = breadcrumb.FindControl<Button>("FileButton")!;
+            Button notifications = view.FindControl<Button>("OpenNotificationsButton")!;
+            StackPanel actions = view.FindControl<StackPanel>("TitlebarActions")!;
+
+            IFocusManager focus = window.FocusManager!;
+            Assert.That(toggle.Focus(), Is.True);
+
+            var forward = new List<IInputElement>();
+            var seen = new HashSet<IInputElement> { toggle };
+            while (focus.TryMoveFocus(NavigationDirection.Next) && focus.GetFocusedElement() is { } current
+                && seen.Add(current))
+            {
+                forward.Add(current);
+                if (ReferenceEquals(current, notifications))
+                    break;
+            }
+
+            int menuIndex = forward.FindIndex(el => el is MenuItem item && menuBar.GetVisualDescendants().Contains(item));
+            int breadcrumbIndex = forward.IndexOf(fileButton);
+            int rightButtonIndex = forward.FindIndex(el => el is Control c && actions.GetVisualDescendants().Contains(c));
+            int notificationsIndex = forward.IndexOf(notifications);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(menuIndex, Is.GreaterThanOrEqualTo(0), "Tab enters the menu bar after ProjectListToggle.");
+                Assert.That(breadcrumbIndex, Is.GreaterThan(menuIndex), "Tab reaches the breadcrumb button after the menu bar.");
+                Assert.That(rightButtonIndex, Is.GreaterThan(breadcrumbIndex), "Tab reaches the right-side title-bar buttons after the breadcrumb.");
+                Assert.That(notificationsIndex, Is.GreaterThanOrEqualTo(rightButtonIndex), "Tab reaches the notifications button in the title bar.");
+            });
+
+            // Reverse Shift+Tab walks back from the right-side notifications button through the breadcrumb and menu bar to ProjectListToggle.
+            Assert.That(notifications.Focus(), Is.True);
+            var backward = new List<IInputElement>();
+            var seenBack = new HashSet<IInputElement> { notifications };
+            for (int step = 0; step < 20; step++)
+            {
+                window.KeyPress(Key.Tab, RawInputModifiers.Shift, PhysicalKey.Tab, null);
+                HeadlessTestHelpers.Render();
+                if (focus.GetFocusedElement() is not { } current || !seenBack.Add(current))
+                    break;
+                backward.Add(current);
+                if (ReferenceEquals(current, toggle))
+                    break;
+            }
+
+            int backBreadcrumbIndex = backward.IndexOf(fileButton);
+            int backMenuIndex = backward.FindIndex(el => el is MenuItem item && menuBar.GetVisualDescendants().Contains(item));
+            int backToggleIndex = backward.IndexOf(toggle);
+            string backDesc = string.Join(" -> ", backward.Select(e => $"{e.GetType().Name}({(e as Control)?.Name})"));
+            Assert.Multiple(() =>
+            {
+                Assert.That(backBreadcrumbIndex, Is.GreaterThanOrEqualTo(0), $"Shift+Tab reaches breadcrumb from notifications. Actual: {backDesc}");
+                Assert.That(backMenuIndex, Is.GreaterThan(backBreadcrumbIndex), $"Shift+Tab enters the menu bar from the breadcrumb. Actual: {backDesc}");
+                Assert.That(backToggleIndex, Is.GreaterThan(backMenuIndex), $"Shift+Tab returns to ProjectListToggle after the menu bar. Actual: {backDesc}");
             });
         }
         finally

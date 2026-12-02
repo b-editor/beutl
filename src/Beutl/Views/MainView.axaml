@@ -72,6 +72,7 @@
 
             <Menu x:Name="MenuBar"
                   Grid.Column="2"
+                  IsTabStop="True"
                   WindowDecorationProperties.ElementRole="User" />
 
             <!-- Left-aligned, the star column is as wide as the breadcrumb wants and no wider than the room left
