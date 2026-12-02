@@ -16,6 +16,7 @@
     <Style Selector="TabStrip.toolTabNavigation">
         <Setter Property="Theme" Value="{StaticResource LiteNavTabStrip}" />
         <Setter Property="ItemContainerTheme" Value="{StaticResource ToolTabNavigationItemTheme}" />
+        <Setter Property="local:ToolTabNavigation.PreventReleaseReselection" Value="True" />
     </Style>
 
     <!--  Only the selected tab shows its label, so a selection widens one tab and narrows another: the tabs after

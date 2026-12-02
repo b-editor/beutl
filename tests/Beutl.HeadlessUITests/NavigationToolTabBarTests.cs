@@ -129,18 +129,77 @@ public class NavigationToolTabBarTests
         }
     }
 
-    // Clicks the control once it is drawn where it is laid out: a click lands where things are drawn, and the tabs that
-    // the last selection moved are still on their way there for a moment.
+    // Clicks the control once it (and any sibling tabs in its TabStrip) are drawn where they are laid out:
+    // a click lands where things are drawn, and tabs moved by the last selection are still animating for a moment.
     private static async Task ClickWhereDrawn(Control control)
     {
         TopLevel top = TopLevel.GetTopLevel(control)!;
+        TabStrip? strip = control.FindAncestorOfType<TabStrip>();
         await HeadlessTestHelpers.WaitUntilAsync(() =>
         {
             HeadlessTestHelpers.Render();
-            return top.InputHitTest(HeadlessTestHelpers.Center(control, top)) is Visual hit
-                && (hit == control || control.IsVisualAncestorOf(hit));
+            if (!HitsAtCenter(control))
+                return false;
+
+            if (strip is not null)
+            {
+                foreach (TabStripItem sibling in strip.GetLogicalDescendants().OfType<TabStripItem>())
+                {
+                    if (sibling.IsVisible && sibling.Bounds is { Width: > 0, Height: > 0 } && !HitsAtCenter(sibling))
+                        return false;
+                }
+            }
+
+            return true;
         }, message: "The control is not drawn where it is laid out.");
         HeadlessTestHelpers.Click(control);
+
+        bool HitsAtCenter(Control target)
+            => top.InputHitTest(HeadlessTestHelpers.Center(target, top)) is Visual hit
+               && (hit == target || target.IsVisualAncestorOf(hit));
+    }
+
+    [AvaloniaTest]
+    public async Task Pressing_and_releasing_after_tab_shift_keeps_the_pressed_section_selected()
+    {
+        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("navigation-release-shift");
+        await using AiWorkspaceViewModel workspace = TestShell.MainViewModel.CreateAiWorkspaceViewModel(editor);
+        var aiView = new AiWorkspaceView { DataContext = workspace };
+        var window = new Window
+        {
+            Content = aiView,
+            Width = 320,
+            Height = 480,
+            RequestedThemeVariant = ThemeVariant.Dark
+        };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render();
+            TabStrip aiStrip = aiView.FindControl<TabStrip>("SectionStrip")!;
+            TabStripItem[] items = aiStrip.GetLogicalDescendants().OfType<TabStripItem>().ToArray();
+
+            // Select section 0 first and let layout settle.
+            await ClickWhereDrawn(items[0]);
+            Assert.That(workspace.SelectedSection.Value, Is.SameAs(workspace.Sections[0]));
+
+            // Press on section 1, then pause while the shrinking section 0 slides section 2 under the press point.
+            Point pressPoint = HeadlessTestHelpers.Center(items[1], window);
+            window.MouseDown(pressPoint, MouseButton.Left);
+            Assert.That(workspace.SelectedSection.Value, Is.SameAs(workspace.Sections[1]));
+
+            await Task.Delay(250);
+            HeadlessTestHelpers.Render(4);
+
+            // Releasing at the same coordinate must not hijack selection onto the tab that slid underneath.
+            window.MouseUp(pressPoint, MouseButton.Left);
+            HeadlessTestHelpers.Render();
+            Assert.That(workspace.SelectedSection.Value, Is.SameAs(workspace.Sections[1]));
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     private static void CheckItems(IEnumerable<TabStripItem> items)
