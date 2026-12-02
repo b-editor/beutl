@@ -116,4 +116,49 @@ public sealed class ExtensionsPageUpdatesTests
             TestPackages.Delete(cleanup);
         }
     }
+
+    // The notice that other environments use extensions (#5195) opens the library as it is: nothing looks for updates,
+    // so a package that has one shows no update button.
+    [AvaloniaTest]
+    public async Task The_library_opens_without_an_update_check()
+    {
+        await TestReset.ResetShellAsync();
+        string name = "Outdated." + Guid.NewGuid().ToString("N");
+        var identity = new PackageIdentity(name, NuGetVersion.Parse("1.0.0"));
+        var cleanup = new List<string>();
+        using var registration = new AppRootFileBackup("installedPackages.json");
+        TestPackages.CreateExtracted(identity, data: false, cleanup: cleanup);
+        using var store = new StoreHandler(TestStore.CreatePackageResponse(name),
+            TestStore.CreateReleaseResponse("2.0.0"), TestStore.CreateReleaseResponse("1.0.0"));
+        using var http = new HttpClient(store, disposeHandler: false);
+        await using var app = new BeutlApiApplication(http, new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.Configuration.ViewConfig, TestShell.Configuration.UpdateConfig);
+        app.GetResource<InstalledPackageRepository>().UpgradePackagesAndDeferNotifications(identity)();
+        MainViewModel main = TestShell.MainViewModel;
+        using var context = new ExtensionsPageViewModel(app, main.EditorService, main.ProjectService);
+        var window = new ExtensionsPage { DataContext = context, Width = 800, Height = 600 };
+
+        try
+        {
+            window.OpenLibrary();
+            window.Show();
+            LibraryPageViewModel library = context.Library;
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => !library.IsBusy.Value && library.LocalPackages.Any(row => row.Name == name),
+                TimeSpan.FromSeconds(20));
+            HeadlessTestHelpers.Settle();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(window.FindControl<FAFrame>("frame")!.Content, Is.InstanceOf<LibraryPage>());
+                Assert.That(library.IsBusy.Value, Is.False);
+                Assert.That(library.LocalPackages.Single(row => row.Name == name).IsUpdateButtonVisible.Value, Is.False);
+            });
+        }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
+            TestPackages.Delete(cleanup);
+        }
+    }
 }

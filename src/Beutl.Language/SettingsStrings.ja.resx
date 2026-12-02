@@ -962,6 +962,9 @@
   <data name="SettingsSync_LanguageChanged" xml:space="preserve">
     <value>同期によって言語が変更されました。Beutl を再起動すると反映されます。</value>
   </data>
+  <data name="SettingsSync_ExtensionsOnOtherEnvironments" xml:space="preserve">
+    <value>他の環境で{0}個の拡張機能が使われています。</value>
+  </data>
   <data name="AiAgents_CodexHomeMustBeAbsolute" xml:space="preserve">
     <value>Codex の MCP をインストールするには、CODEX_HOME に絶対パスを指定してください。</value>
   </data>

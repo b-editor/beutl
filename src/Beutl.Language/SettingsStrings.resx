@@ -966,6 +966,9 @@
   <data name="SettingsSync_LanguageChanged" xml:space="preserve">
     <value>Sync changed the language. It applies after you restart Beutl.</value>
   </data>
+  <data name="SettingsSync_ExtensionsOnOtherEnvironments" xml:space="preserve">
+    <value>{0} extension(s) are used on your other environments.</value>
+  </data>
   <data name="AiAgents_CodexHomeMustBeAbsolute" xml:space="preserve">
     <value>Set CODEX_HOME to an absolute path before installing Codex MCP.</value>
   </data>

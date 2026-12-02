@@ -950,6 +950,9 @@
   <data name="SettingsSync_LanguageChanged" xml:space="preserve">
     <value>동기화로 언어가 변경되었습니다. Beutl을 다시 시작하면 적용됩니다.</value>
   </data>
+  <data name="SettingsSync_ExtensionsOnOtherEnvironments" xml:space="preserve">
+    <value>다른 환경에서 확장 {0}개를 사용하고 있습니다.</value>
+  </data>
   <data name="ShowPreviewGuides" xml:space="preserve">
     <value>가이드 표시</value>
   </data>
