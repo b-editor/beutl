@@ -136,7 +136,8 @@ public sealed class SettingsSyncClientTests
     }
 
     // One document is deleted by its name (b-editor/beutl-web#360). A document that is gone answers 404 with the store's
-    // code, and a server from before the route answers 404 without it: either way nothing is left to delete.
+    // code. A server from before the route answers 404 without it and keeps the document: the client can do no more
+    // there, so it takes that for done too.
     [TestCase(HttpStatusCode.NoContent, null)]
     [TestCase(HttpStatusCode.NotFound, "settingsSyncDocumentNotFound")]
     [TestCase(HttpStatusCode.NotFound, null)]

@@ -122,9 +122,18 @@ internal sealed partial class SettingsSyncTemplatesDocument
             // Turning sync on with "use the cloud's": the cloud's text replaces another one here.
             bool cloudDecides = cloud is not null && _session.EnableChoice == SettingsSyncEnableChoice.UseCloud;
             if (changed && !cloudDecides)
+            {
                 _uploads.Add(new Upload(key, local, name, cloud));
-            else
-                _follows.Add(new Follow(key, cloud, local));
+                return;
+            }
+
+            // The choice outlasts a download that does not come about, such as of a part that is being replaced, or
+            // over a file another program holds open. The file as it is now is what this home keeps: to the next sync
+            // it is then not changed, and still follows the cloud.
+            if (changed)
+                _home[key] = TemplateEntry.Create(cloud!.Name, local.Hash, cloud.Document, null).WithFile(local.Name);
+
+            _follows.Add(new Follow(key, cloud, local));
         }
 
         private void DecideWithoutFile(
@@ -369,6 +378,8 @@ internal sealed partial class SettingsSyncTemplatesDocument
             {
                 SettingsSyncRemoteDocument? part = await _session.ReadPartAsync(cloud.Document, _cancellationToken)
                     .ConfigureAwait(false);
+                // The answer may come after another account signed in, and the folders are the home's.
+                _session.EnsureCurrent();
                 if (part is null || !TryReadPartText(part.Content, out text)
                                  || !string.Equals(HashOf(text), cloud.Hash, StringComparison.Ordinal))
                 {

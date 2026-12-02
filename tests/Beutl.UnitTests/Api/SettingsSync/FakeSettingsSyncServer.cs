@@ -38,6 +38,10 @@ internal sealed class FakeSettingsSyncServer
     // documents hold at that moment.
     public Action<string, string>? AfterWrite { get; set; }
 
+    // Runs when a document was read and before the answer reaches the client, with the account and the document, such
+    // as for what happens while an answer is on its way.
+    public Action<string, string>? AfterGet { get; set; }
+
     // Every request fails as if the server could not be reached.
     public bool Offline { get; set; }
 
@@ -150,12 +154,16 @@ internal sealed class FakeSettingsSyncServer
         public Task<SettingsSyncRemoteDocument?> GetAsync(string name, CancellationToken cancellationToken)
         {
             Check($"GET {name}", name);
+            SettingsSyncRemoteDocument? remote;
             lock (server._gate)
             {
-                return Task.FromResult(server._documents.TryGetValue((account, name), out var document)
+                remote = server._documents.TryGetValue((account, name), out var document)
                     ? new SettingsSyncRemoteDocument(name, document.Revision, JsonNode.Parse(document.Content)!.AsObject())
-                    : null);
+                    : null;
             }
+
+            server.AfterGet?.Invoke(account, name);
+            return Task.FromResult(remote);
         }
 
         public async Task<long> PutAsync(

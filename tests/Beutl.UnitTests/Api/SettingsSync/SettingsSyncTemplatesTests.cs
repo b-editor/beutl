@@ -691,6 +691,42 @@ public sealed class SettingsSyncTemplatesTests
         });
     }
 
+    // Turning it on with "use the cloud's" while the cloud's text cannot be had, here during an upload elsewhere that has
+    // written the part and not yet the index. The choice outlasts that: the next sync does not send the file here over
+    // the cloud's, and the file follows the cloud once it can. An edit made here since the choice still goes up.
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task The_clouds_text_that_could_not_be_had_when_turning_it_on_is_not_replaced_by_the_one_here(bool editedSince)
+    {
+        SettingsSyncTemplatesTestProcess first = await _world.LaunchAsync("PC-1");
+        SettingsSyncTemplatesTestProcess second = await _world.LaunchAsync("PC-2");
+        first.WriteObject("Title", Object(s_title, "the cloud's"));
+        await first.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
+        string here = Object(s_title, "this environment's");
+        second.WriteObject("Title", here);
+        string newer = Object(s_title, "the cloud's, newer");
+        _world.Server.Write(Account, SettingsSyncTemplatesDocument.PartName(s_titleKey), SettingsSyncTemplatesDocument.PartContent(newer));
+
+        await second.Service.EnableAsync(SettingsSyncEnableChoice.UseCloud);
+        Assert.That(second.ReadObject("Title"), Is.EqualTo(here));
+
+        // The upload elsewhere ends: the index names the part's text.
+        _world.Server.Update(Account, Templates, content =>
+            content["entries"]![s_titleKey]!["hash"] = SettingsSyncTemplatesDocument.HashOf(newer));
+        string edited = Object(s_title, "edited since");
+        if (editedSince)
+            second.WriteObject("Title", edited);
+
+        await second.SyncAsync();
+
+        string expected = editedSince ? edited : newer;
+        Assert.Multiple(() =>
+        {
+            Assert.That(_world.CloudText(s_titleKey), Is.EqualTo(expected));
+            Assert.That(second.ReadObject("Title"), Is.EqualTo(expected));
+        });
+    }
+
     // Turning it on again does not read what the home synced before it was turned off: a template removed while it was
     // off is no removal, and comes back from the cloud.
     [Test]
@@ -934,9 +970,10 @@ public sealed class SettingsSyncTemplatesTests
         string home = _world.NewHome();
         SettingsSyncTemplatesTestProcess before = await _world.LaunchAsync(home, "PC-1", withDocument: false);
         await before.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
-        SettingsSyncTemplatesTestProcess now = await _world.LaunchAsync(home, "PC-1");
-        now.WriteObject("Title", Object(s_title));
+        // There before this build starts, so that the cycle its sign-in starts is looked at too.
+        before.WriteObject("Title", Object(s_title));
         int mark = _world.Server.Requests.Count;
+        SettingsSyncTemplatesTestProcess now = await _world.LaunchAsync(home, "PC-1");
 
         await now.SyncAsync();
         await now.NoticeAsync();
@@ -981,12 +1018,14 @@ public sealed class SettingsSyncTemplatesTests
     [Test]
     public async Task An_entry_this_build_cannot_read_is_kept_and_its_file_is_left_alone()
     {
+        const string TitleEntry = """{"name":"Title","chunks":["tpl-a","tpl-b"]}""";
+        const string LutEntry = """{"name":"A kind this build does not know"}""";
         (SettingsSyncTemplatesTestProcess first, SettingsSyncTemplatesTestProcess second) = await TwoWithTitleAndGlowAsync();
         _world.Server.Update(Account, Templates, content =>
         {
             JsonObject entries = content["entries"]!.AsObject();
-            entries[s_titleKey] = new JsonObject { ["name"] = "Title", ["chunks"] = new JsonArray("tpl-a", "tpl-b") };
-            entries["lut/abc"] = new JsonObject { ["name"] = "A kind this build does not know" };
+            entries[s_titleKey] = JsonNode.Parse(TitleEntry);
+            entries["lut/abc"] = JsonNode.Parse(LutEntry);
             content["future"] = true;
         });
 
@@ -999,8 +1038,8 @@ public sealed class SettingsSyncTemplatesTests
         Assert.Multiple(() =>
         {
             Assert.That(cloud["future"]!.GetValue<bool>(), Is.True);
-            Assert.That(cloud["entries"]!["lut/abc"], Is.Not.Null);
-            Assert.That(cloud["entries"]![s_titleKey]!["chunks"], Is.Not.Null);
+            Assert.That(cloud["entries"]!["lut/abc"]?.ToJsonString(), Is.EqualTo(LutEntry));
+            Assert.That(cloud["entries"]![s_titleKey]?.ToJsonString(), Is.EqualTo(TitleEntry));
             Assert.That(cloud["entries"]![s_otherKey], Is.Not.Null);
             Assert.That(second.ObjectNames(), Is.EqualTo(new[] { "Other", "Title" }));
         });
@@ -1023,6 +1062,34 @@ public sealed class SettingsSyncTemplatesTests
         {
             Assert.That(second.ReadObject("Title"), Is.EqualTo(before));
             Assert.That(second.Status.Kind, Is.EqualTo(SettingsSyncStatusKind.Idle));
+        });
+    }
+
+    // A part is read for the account the cycle began with. An answer that comes after another account signed in is not
+    // written into the folders, which are the home's whoever is signed in.
+    [Test]
+    public async Task A_part_that_arrives_after_another_account_signed_in_is_not_written_here()
+    {
+        (SettingsSyncTemplatesTestProcess first, SettingsSyncTemplatesTestProcess second) = await TwoEnvironmentsAsync();
+        first.WriteObject("Title", Object(s_title));
+        await first.NoticeAsync();
+        string part = SettingsSyncTemplatesDocument.PartName(s_titleKey);
+        _world.Server.AfterGet = (_, name) =>
+        {
+            if (name == part)
+            {
+                _world.Server.AfterGet = null;
+                second.Process.SignIn("user-2");
+            }
+        };
+
+        await second.SyncAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(_world.Server.Requests, Does.Contain($"GET {part}"));
+            Assert.That(second.ObjectNames(), Is.Empty);
+            Assert.That(second.Status.Kind, Is.EqualTo(SettingsSyncStatusKind.Off));
         });
     }
 
