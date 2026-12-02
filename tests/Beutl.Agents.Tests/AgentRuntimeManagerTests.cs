@@ -397,11 +397,20 @@ public sealed class AgentRuntimeManagerTests
                 return new AgentTurnSummary(req.TurnId, AgentTurnStatus.Completed);
             };
 
+            var originalFile = new AgentAttachedFile(Path.Combine(directory.FullName, "ref.png"), "image/png");
+            var originalMention = new AgentContextMention(AgentContextMentionKind.Element, "Title", "el-1");
+            var originalContext = new AgentContextSnapshot(
+                "inst-1", project, "SteerRecover", "scene-1", "Main", 1920, 1080, 30, 10, 1,
+                ["el-1"], [originalFile], [originalMention]);
+            var steerContext = new AgentContextSnapshot(
+                "inst-1", project, "SteerRecover", "scene-1", "Main", 1920, 1080, 30, 10, 2,
+                ["el-2"], [], null);
+
             Task<AgentTurnSummary> turnTask = runtime.RunTurnAsync(
-                project, provider, new AgentTurnRequest(thread.Id, turnId, "Original instruction"), [], s_callbacks);
+                project, provider, new AgentTurnRequest(thread.Id, turnId, "Original instruction", originalContext), [], s_callbacks);
             await firstAttemptStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
-            bool steered = await runtime.SteerTurnAsync(new AgentTurnRequest(thread.Id, turnId, "Added steer instruction"));
+            bool steered = await runtime.SteerTurnAsync(new AgentTurnRequest(thread.Id, turnId, "Added steer instruction", steerContext));
             AgentTurnSummary summary = await turnTask.WaitAsync(TimeSpan.FromSeconds(5));
 
             Assert.Multiple(() =>
@@ -412,6 +421,10 @@ public sealed class AgentRuntimeManagerTests
                 Assert.That(retriedRequest, Is.Not.Null);
                 Assert.That(retriedRequest!.Text, Does.Contain("Original instruction"));
                 Assert.That(retriedRequest.Text, Does.Contain("Added steer instruction"));
+                Assert.That(retriedRequest.Context, Is.Not.Null);
+                Assert.That(retriedRequest.Context!.PlayheadSeconds, Is.EqualTo(2));
+                Assert.That(retriedRequest.Context.AttachedFiles, Is.EqualTo(new[] { originalFile }));
+                Assert.That(retriedRequest.Context.Mentions, Is.EqualTo(new[] { originalMention }));
             });
         }
         finally

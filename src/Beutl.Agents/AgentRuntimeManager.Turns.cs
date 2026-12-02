@@ -307,6 +307,8 @@ public sealed partial class AgentRuntimeManager
         List<string>? providerSkills = request.ProviderSkills is { Count: > 0 } ? [.. request.ProviderSkills] : null;
         AgentContextSnapshot? context = request.Context;
         bool? includeSceneContext = request.IncludeSceneContext;
+        List<AgentAttachedFile>? contextAttachedFiles = context?.AttachedFiles is { Count: > 0 } ? [.. context.AttachedFiles] : null;
+        List<AgentContextMention>? contextMentions = context?.Mentions is { Count: > 0 } ? [.. context.Mentions] : null;
 
         foreach (AgentTurnRequest steer in steers)
         {
@@ -318,10 +320,41 @@ public sealed partial class AgentRuntimeManager
                 (bundledSkills ??= []).AddRange(steer.BundledSkills);
             if (steer.ProviderSkills is { Count: > 0 })
                 (providerSkills ??= []).AddRange(steer.ProviderSkills);
-            if (steer.Context is not null)
-                context = steer.Context;
-            if (steer.IncludeSceneContext is not null)
-                includeSceneContext = steer.IncludeSceneContext;
+            if (steer.Context is { } steerContext)
+            {
+                context = steerContext;
+                if (steerContext.AttachedFiles is { Count: > 0 })
+                {
+                    contextAttachedFiles ??= [];
+                    foreach (AgentAttachedFile file in steerContext.AttachedFiles)
+                    {
+                        if (!contextAttachedFiles.Contains(file))
+                            contextAttachedFiles.Add(file);
+                    }
+                }
+                if (steerContext.Mentions is { Count: > 0 })
+                {
+                    contextMentions ??= [];
+                    foreach (AgentContextMention mention in steerContext.Mentions)
+                    {
+                        if (!contextMentions.Contains(mention))
+                            contextMentions.Add(mention);
+                    }
+                }
+            }
+            if (steer.IncludeSceneContext is true)
+                includeSceneContext = true;
+            else
+                includeSceneContext ??= steer.IncludeSceneContext;
+        }
+
+        if (context is not null && (contextAttachedFiles is not null || contextMentions is not null))
+        {
+            context = context with
+            {
+                AttachedFiles = contextAttachedFiles ?? context.AttachedFiles,
+                Mentions = contextMentions ?? context.Mentions
+            };
         }
 
         return request with
