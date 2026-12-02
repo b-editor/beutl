@@ -161,7 +161,7 @@ public sealed class RendererResizeOwnershipTests
         Assert.That(renderer.LastSampleAllocationFailure, Is.Null);
         AllocatedTexture[] replacements = textures.Where(t => t.Width == 16).Except(committed).ToArray();
         Assert.That(replacements.Count(t => t.Mock.Object.SampleCount == 4), Is.EqualTo(6), "G-buffer, depth and lit color");
-        Assert.That(replacements.Count(t => t.Mock.Object.SampleCount == 1), Is.EqualTo(3), "resolved depth and output");
+        Assert.That(replacements.Count(t => t.Mock.Object.SampleCount == 1), Is.EqualTo(2), "flip target and output; depth resolve is allocated on demand");
         foreach (AllocatedTexture texture in committed)
             texture.Mock.Verify(t => t.Dispose(), Times.Once);
         foreach (AllocatedTexture texture in replacements)

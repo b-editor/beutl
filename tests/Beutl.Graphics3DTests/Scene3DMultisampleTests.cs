@@ -7,6 +7,7 @@ using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Rendering.Cache;
 using Beutl.Graphics3D;
 using Beutl.Graphics3D.Camera;
+using Beutl.Graphics3D.Gizmo;
 using Beutl.Graphics3D.Materials;
 using Beutl.Graphics3D.Nodes;
 using Beutl.Graphics3D.Primitives;
@@ -99,6 +100,57 @@ public sealed class Scene3DMultisampleTests
         }
 
         Assert.That(newlyCovered, Is.Positive, "Depth must pick up samples in pixels missed by the 1x center sample.");
+    }
+
+    [TestCase(AntiAliasingMode.Off)]
+    [TestCase(AntiAliasingMode.Msaa4x)]
+    public void TryCopyDepth_ReturnsSceneDepthWhenGizmoIsDrawnAndRefreshesOnNextFrame(AntiAliasingMode antiAliasing)
+    {
+        GpuTestEnvironment.EnsureAvailable();
+        (Frame withoutGizmo, Frame withGizmo, Frame movedWithoutGizmo) = GpuTestEnvironment.InvokeOnRenderThread(() =>
+        {
+            Scene3D scene = CreateCubeScene();
+            scene.AntiAliasing.Value = antiAliasing;
+            var cube = (Cube3D)scene.Objects[0];
+            CompositionContext context = CompositionContext.Default;
+            using Scene3D.Resource resource = scene.ToResource(context);
+            using var node = new Scene3DRenderNode(resource);
+            using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = new Rect(0, 0, Size, Size),
+                OutputScale = 1,
+                MaxWorkingScale = 1,
+                CacheOptions = RenderCacheOptions.Disabled,
+            });
+
+            Frame plain = Capture(renderer, resource);
+
+            scene.GizmoTarget.Value = cube.Id.Value;
+            scene.GizmoMode.Value = GizmoMode.Translate;
+            bool versionBumped = false;
+            resource.Reconcile(scene, context, ref versionBumped);
+            Assert.That(node.Update(resource), Is.True);
+            Frame gizmo = Capture(renderer, resource);
+
+            // A subsequent non-gizmo frame must not return the previous gizmo frame's cached depth snapshot.
+            scene.GizmoTarget.Value = null;
+            scene.GizmoMode.Value = GizmoMode.None;
+            cube.Position.Value = new Vector3(0, 0, -1.5f);
+            versionBumped = false;
+            resource.Reconcile(scene, context, ref versionBumped);
+            Assert.That(node.Update(resource), Is.True);
+            Frame moved = Capture(renderer, resource);
+
+            return (plain, gizmo, moved);
+        });
+
+        Assert.That(withGizmo.Color, Is.Not.EqualTo(withoutGizmo.Color), "Gizmo should actually be rendered.");
+        Assert.That(withGizmo.Depth, Is.EqualTo(withoutGizmo.Depth), "Depth must match the scene depth rather than gizmo handles.");
+
+        int center = (Size / 2) * Size + (Size / 2);
+        Assert.That(movedWithoutGizmo.Depth[center], Is.GreaterThan(withoutGizmo.Depth[center]),
+            "Moving the cube farther away without a gizmo must update the reported depth.");
     }
 
     [Test]
