@@ -68,17 +68,17 @@ public sealed partial class AiAgentConfig : ConfigurationBase
 
     // An empty provider ID selects the first detected runtime. The provider, the model and the effort are chosen from
     // what the CLIs installed on a machine offer, so only that machine sets them.
-    [SyncScope(SettingSyncScope.PerEnvironment, OwnEnvironmentOnly = true)]
+    [SyncScope(SettingSyncScope.PerEnvironment), SyncOwnEnvironmentOnly]
     public IProperty<string> DefaultRuntimeProviderId { get; } = Property.CreateValue("");
 
     // What an agent may do without asking. One machine must not loosen another, so only that machine sets it.
-    [SyncScope(SettingSyncScope.PerEnvironment, OwnEnvironmentOnly = true)]
+    [SyncScope(SettingSyncScope.PerEnvironment), SyncOwnEnvironmentOnly]
     public IProperty<string> DefaultPermissionMode { get; } = Property.CreateValue("Auto");
 
-    [SyncScope(SettingSyncScope.PerEnvironment, OwnEnvironmentOnly = true)]
+    [SyncScope(SettingSyncScope.PerEnvironment), SyncOwnEnvironmentOnly]
     public IProperty<string> DefaultModel { get; } = Property.CreateValue("");
 
-    [SyncScope(SettingSyncScope.PerEnvironment, OwnEnvironmentOnly = true)]
+    [SyncScope(SettingSyncScope.PerEnvironment), SyncOwnEnvironmentOnly]
     public IProperty<string> DefaultReasoningEffort { get; } = Property.CreateValue("");
 
     [SyncScope(SettingSyncScope.Shared)]

@@ -7,8 +7,4 @@
 internal sealed class SyncScopeAttribute(SettingSyncScope scope) : Attribute
 {
     public SettingSyncScope Scope { get; } = scope;
-
-    // Whether only the setting's own environment can set it (#5192): its choices are that machine's, or it decides what
-    // that machine allows. Another environment can show the value, and never writes it.
-    public bool OwnEnvironmentOnly { get; init; }
 }

@@ -25,25 +25,42 @@ internal static class SettingsSyncScopes
     // Whether another environment may only show the setting. Every place that writes for another environment asks here.
     public static bool IsOwnEnvironmentOnly(string key) => OwnEnvironmentOnly.Contains(key);
 
+    // The settings a settings class declares a scope for, each under the name it is saved under: every public property
+    // with a [SyncScope] of its own, or of the class that declares the property. A property with neither is left out.
+    // Read anew at every call and kept by no type, so that an extension's types can still unload.
+    public static IEnumerable<(string Name, SettingSyncScope Scope, bool OwnEnvironmentOnly)> Read(Type settingsType)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        for (Type? type = settingsType; type is not null && type != typeof(object); type = type.BaseType)
+        {
+            SyncScopeAttribute? classAttribute = type.GetCustomAttribute<SyncScopeAttribute>(inherit: false);
+            foreach (PropertyInfo property in type.GetProperties(
+                         BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
+            {
+                // A property a derived class declares again hides this one.
+                if (!seen.Add(property.Name)
+                    || (property.GetCustomAttribute<SyncScopeAttribute>() ?? classAttribute) is not { } attribute)
+                {
+                    continue;
+                }
+
+                yield return (
+                    property.Name, attribute.Scope, property.GetCustomAttribute<SyncOwnEnvironmentOnlyAttribute>() is not null);
+            }
+        }
+    }
+
     private static (FrozenDictionary<string, SettingSyncScope>, FrozenSet<string>) ReadAttributes()
     {
         var scopes = new Dictionary<string, SettingSyncScope>(StringComparer.Ordinal);
         var ownEnvironmentOnly = new HashSet<string>(StringComparer.Ordinal);
         foreach ((string section, ConfigurationBase config) in new GlobalConfiguration().Sections)
         {
-            Type type = config.GetType();
-            SyncScopeAttribute? sectionAttribute = type.GetCustomAttribute<SyncScopeAttribute>();
-
-            // Every public property a section declares is a setting, saved under its own name.
-            foreach (PropertyInfo property in type.GetProperties(
-                         BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
+            foreach ((string name, SettingSyncScope scope, bool own) in Read(config.GetType()))
             {
-                if ((property.GetCustomAttribute<SyncScopeAttribute>() ?? sectionAttribute) is not { } attribute)
-                    continue;
-
-                string key = $"{section}.{property.Name}";
-                scopes.Add(key, attribute.Scope);
-                if (attribute.OwnEnvironmentOnly)
+                string key = $"{section}.{name}";
+                scopes.Add(key, scope);
+                if (own)
                     ownEnvironmentOnly.Add(key);
             }
         }
