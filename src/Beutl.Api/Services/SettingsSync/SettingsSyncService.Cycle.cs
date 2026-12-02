@@ -164,7 +164,8 @@ internal sealed partial class SettingsSyncService
 
     // Whether a light cycle can leave "environments" alone: its listed revision is the one this process wrote to the
     // cache, so the cache holds the cloud's content, and SyncEnvironmentsAsync would write nothing over that content. It
-    // would when this process still owes its lastSyncAt (once, then hourly) or a rename has not reached the cloud.
+    // would when this process still owes its lastSyncAt (once, then hourly), a rename has not reached the cloud, or the
+    // packages installed here are not the ones the entry lists (#5195).
     // Another environment that removes this one changes the revision, so the document is then read and sync stops.
     private bool CanSkipEnvironments(Dictionary<string, long> listed)
     {
@@ -179,7 +180,8 @@ internal sealed partial class SettingsSyncService
         ReloadEnvironmentName();
         JsonObject content = SettingsSyncEnvironmentsDocument.CopyOrCreate(cached.Content);
         SettingsSyncEnvironmentsDocument.Upsert(
-            content, EnvironmentSnapshot(), _clientVersion, _time.GetUtcNow(), touch: !_environmentTouched);
+            content, EnvironmentSnapshot(), _clientVersion, _time.GetUtcNow(), touch: !_environmentTouched,
+            InstalledPackages());
         return SettingsSyncJson.DeepEquals(content, cached.Content);
     }
 
@@ -207,7 +209,8 @@ internal sealed partial class SettingsSyncService
 
             JsonObject content = SettingsSyncEnvironmentsDocument.CopyOrCreate(remote?.Content);
             SettingsSyncEnvironmentsDocument.Upsert(
-                content, environment, _clientVersion, _time.GetUtcNow(), touch: !_environmentTouched);
+                content, environment, _clientVersion, _time.GetUtcNow(), touch: !_environmentTouched,
+                InstalledPackages());
 
             long revision = remote?.Revision ?? 0;
             if (remote is null || !SettingsSyncJson.DeepEquals(content, remote.Content))
@@ -235,6 +238,7 @@ internal sealed partial class SettingsSyncService
                 _store.WriteState(state);
             });
             MarkApplied(account, Name, revision);
+            OnEnvironmentsRead();
             return;
         }
     }
