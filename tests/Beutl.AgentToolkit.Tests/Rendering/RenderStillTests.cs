@@ -12,6 +12,7 @@ using Beutl.Graphics.Shapes;
 using Beutl.Graphics.Transformation;
 using Beutl.Graphics3D;
 using Beutl.Media;
+using Beutl.Media.Decoding;
 using Beutl.Media.Source;
 using Beutl.ProjectSystem;
 using SkiaSharp;
@@ -40,8 +41,8 @@ public sealed class RenderStillTests
         string output = Path.Combine(dir, "still.png");
         Scene scene = CreateScene(dir, CreateDrawable(drawable, dir));
 
-        var renderer = new StillRenderer(TestFonts.Manager);
-        RenderStillResponse result = await renderer.RenderAsync(scene, MediaTime.Zero, output, 1, CancellationToken.None);
+        var renderer = new StillRenderer(new DecoderRegistry(new()));
+        RenderStillResponse result = await renderer.RenderAsync(scene, MediaTime.Zero, output, 1, CancellationToken.None, TestFonts.Manager);
 
         Assert.Multiple(() =>
         {
@@ -71,8 +72,8 @@ public sealed class RenderStillTests
             Uri = new Uri(Path.Combine(dir, "Scene.scene"))
         };
 
-        var renderer = new StillRenderer(TestFonts.Manager);
-        RenderStillResponse result = await renderer.RenderAsync(scene, MediaTime.Zero, output, 1, CancellationToken.None);
+        var renderer = new StillRenderer(new DecoderRegistry(new()));
+        RenderStillResponse result = await renderer.RenderAsync(scene, MediaTime.Zero, output, 1, CancellationToken.None, TestFonts.Manager);
 
         Assert.Multiple(() =>
         {
@@ -90,8 +91,8 @@ public sealed class RenderStillTests
         string output = Path.Combine(dir, "confined.png");
         Scene scene = CreateConfinedChangingScene(dir);
 
-        var renderer = new StillRenderer(TestFonts.Manager);
-        RenderStillResponse result = await renderer.RenderAsync(scene, MediaTime.FromSeconds(0.5), output, 1, CancellationToken.None);
+        var renderer = new StillRenderer(new DecoderRegistry(new()));
+        RenderStillResponse result = await renderer.RenderAsync(scene, MediaTime.FromSeconds(0.5), output, 1, CancellationToken.None, TestFonts.Manager);
 
         Assert.Multiple(() =>
         {
@@ -111,10 +112,10 @@ public sealed class RenderStillTests
         string output = Path.Combine(dir, "still-3d.png");
         Scene scene = CreateScene(dir, new Scene3D());
 
-        var renderer = new StillRenderer(TestFonts.Manager);
+        var renderer = new StillRenderer(new DecoderRegistry(new()));
         if (TestGpu.IsAvailable)
         {
-            RenderStillResponse result = await renderer.RenderAsync(scene, MediaTime.Zero, output, 1, CancellationToken.None);
+            RenderStillResponse result = await renderer.RenderAsync(scene, MediaTime.Zero, output, 1, CancellationToken.None, TestFonts.Manager);
 
             Assert.Multiple(() =>
             {
@@ -127,7 +128,7 @@ public sealed class RenderStillTests
         else
         {
             await Assert.ThrowsAsync<RenderingUnavailableException>(async () =>
-                await renderer.RenderAsync(scene, MediaTime.Zero, output, 1, CancellationToken.None));
+                await renderer.RenderAsync(scene, MediaTime.Zero, output, 1, CancellationToken.None, TestFonts.Manager));
         }
     }
 
@@ -141,21 +142,23 @@ public sealed class RenderStillTests
         string changingDir = TestWorkspace.CreateDirectory();
         Scene changingScene = CreateChangingScene(changingDir);
 
-        var analyzer = new FrameDifferenceAnalyzer(new StillRenderer(TestFonts.Manager));
+        var analyzer = new FrameDifferenceAnalyzer(new StillRenderer(new DecoderRegistry(new())));
         FrameDifferenceResponse staticResult = await analyzer.AnalyzeAsync(
             staticScene,
             [MediaTime.FromSeconds(0.5), MediaTime.FromSeconds(1.5), MediaTime.FromSeconds(2.5)],
             1,
             48,
             24,
-            CancellationToken.None);
+            CancellationToken.None,
+            TestFonts.Manager);
         FrameDifferenceResponse changingResult = await analyzer.AnalyzeAsync(
             changingScene,
             [MediaTime.FromSeconds(0.5), MediaTime.FromSeconds(1.5), MediaTime.FromSeconds(2.5)],
             1,
             48,
             24,
-            CancellationToken.None);
+            CancellationToken.None,
+            TestFonts.Manager);
 
         Assert.Multiple(() =>
         {
@@ -170,14 +173,15 @@ public sealed class RenderStillTests
         string dir = TestWorkspace.CreateDirectory();
         Scene confinedScene = CreateConfinedChangingScene(dir);
 
-        var analyzer = new FrameDifferenceAnalyzer(new StillRenderer(TestFonts.Manager));
+        var analyzer = new FrameDifferenceAnalyzer(new StillRenderer(new DecoderRegistry(new())));
         FrameDifferenceResponse result = await analyzer.AnalyzeAsync(
             confinedScene,
             [MediaTime.FromSeconds(0.5), MediaTime.FromSeconds(1.5), MediaTime.FromSeconds(2.5)],
             1,
             48,
             24,
-            CancellationToken.None);
+            CancellationToken.None,
+            TestFonts.Manager);
 
         Assert.Multiple(() =>
         {
@@ -200,14 +204,15 @@ public sealed class RenderStillTests
         AddColorRectElement(scene, dir, "20.belm", MediaTime.FromSeconds(1), MediaTime.FromSeconds(1), 160, 90, Color.FromRgb(20, 20, 20));
         AddColorRectElement(scene, dir, "64.belm", MediaTime.FromSeconds(2), MediaTime.FromSeconds(1), 160, 90, Color.FromRgb(64, 64, 64));
 
-        var analyzer = new FrameDifferenceAnalyzer(new StillRenderer(TestFonts.Manager));
+        var analyzer = new FrameDifferenceAnalyzer(new StillRenderer(new DecoderRegistry(new())));
         FrameDifferenceResponse result = await analyzer.AnalyzeAsync(
             scene,
             [MediaTime.FromSeconds(0.5), MediaTime.FromSeconds(1.5), MediaTime.FromSeconds(2.5)],
             1,
             48,
             24,
-            CancellationToken.None);
+            CancellationToken.None,
+            TestFonts.Manager);
 
         Assert.Multiple(() =>
         {
@@ -247,11 +252,11 @@ public sealed class RenderStillTests
             .OfType<TextBlock>()
             .Single(item => item.Text.Value == "Beutl motion");
 
-        var renderer = new StillRenderer(TestFonts.Manager);
-        await renderer.RenderAsync(scene, MediaTime.FromSeconds(2), withTextPath, 1, CancellationToken.None);
+        var renderer = new StillRenderer(new DecoderRegistry(new()));
+        await renderer.RenderAsync(scene, MediaTime.FromSeconds(2), withTextPath, 1, CancellationToken.None, TestFonts.Manager);
 
         title.Text.Value = string.Empty;
-        await renderer.RenderAsync(scene, MediaTime.FromSeconds(2), withoutTextPath, 1, CancellationToken.None);
+        await renderer.RenderAsync(scene, MediaTime.FromSeconds(2), withoutTextPath, 1, CancellationToken.None, TestFonts.Manager);
 
         Assert.Multiple(() =>
         {
@@ -286,9 +291,9 @@ public sealed class RenderStillTests
         element.AddObject(text);
         scene.Children.Add(element);
 
-        var renderer = new StillRenderer(TestFonts.Manager);
+        var renderer = new StillRenderer(new DecoderRegistry(new()));
         using RenderedFrameAnalysis frame = await renderer.RenderFrameAnalysisAsync(
-            scene, MediaTime.Zero, 1f, CancellationToken.None);
+            scene, MediaTime.Zero, 1f, CancellationToken.None, TestFonts.Manager);
 
         RenderedTextBounds bound = frame.TextBounds.Single();
         Assert.Multiple(() =>

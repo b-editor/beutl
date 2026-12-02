@@ -99,13 +99,6 @@ public sealed partial class FrameCacheManager : IDisposable
     public bool TryGet(int frame, [MaybeNullWhen(false)] out Ref<Bitmap> bitmap)
         => TryGetWithDiagnostics(frame, out bitmap, out _);
 
-    internal bool TryGet(int frame, [MaybeNullWhen(false)] out Ref<Bitmap> bitmap, out string? previewWarning)
-    {
-        bool found = TryGetWithDiagnostics(frame, out bitmap, out PreviewRenderDiagnostics diagnostics);
-        previewWarning = diagnostics.Warning;
-        return found;
-    }
-
     internal bool TryGetWithDiagnostics(
         int frame, [MaybeNullWhen(false)] out Ref<Bitmap> bitmap, out PreviewRenderDiagnostics diagnostics)
     {

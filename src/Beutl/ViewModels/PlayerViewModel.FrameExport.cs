@@ -60,10 +60,12 @@ public partial class PlayerViewModel
             if (Scene == null) throw new Exception("Scene is null.");
             SceneRenderer sceneRenderer = EditViewModel.Renderer.Value;
             PixelSize frameSize = sceneRenderer.FrameSize;
-            CompositionContext compositionContext = CreateSelectedDrawableCompositionContext(
-                CurrentFrame.Value,
-                frameSize,
-                sceneRenderer.Compositor.Fonts, sceneRenderer.Compositor.Decoders);
+            var compositionContext = new CompositionContext(CurrentFrame.Value)
+            {
+                Fonts = sceneRenderer.Compositor.Fonts,
+                Decoders = sceneRenderer.Compositor.Decoders,
+                TargetDomain = new Rect(default, frameSize.ToSize(1)),
+            };
             using var resource = drawable.ToResource(compositionContext);
             using var root = new DrawableRenderNode(resource);
             using (var context = new GraphicsContext2D(root, frameSize.ToSize(1), outputScale))
@@ -120,17 +122,6 @@ public partial class PlayerViewModel
             return queried.IsInvalid || queried.IsEmpty ? frame : frame.Union(queried);
         }
     }
-
-    internal static CompositionContext CreateSelectedDrawableCompositionContext(
-        MediaTime frame,
-        PixelSize frameSize,
-        FontManager? fonts, DecoderRegistry? decoders = null)
-        => new(frame)
-        {
-            Fonts = fonts,
-            Decoders = decoders,
-            TargetDomain = new Rect(default, frameSize.ToSize(1)),
-        };
 
     /// <summary>
     /// Renders the frame the start page shows for this scene on the preview renderer, without the editor's overlays:
@@ -242,7 +233,7 @@ public partial class PlayerViewModel
                     missingSources.Count));
             }
 
-            using var renderer = ExportRendererFactory.Create(Scene, EditViewModel.GetRequiredService<Beutl.Media.FontManager>(), outputScale, EditViewModel.GetRequiredService<DecoderRegistry>());
+            using var renderer = ExportRendererFactory.Create(Scene, EditViewModel.GetRequiredService<Beutl.Media.FontManager>(), EditViewModel.GetRequiredService<DecoderRegistry>(), outputScale);
 
             var compositionFrame = renderer.Compositor.EvaluateGraphics(CurrentFrame.Value);
             renderer.Render(compositionFrame);

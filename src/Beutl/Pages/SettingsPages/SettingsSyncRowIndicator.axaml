@@ -1,0 +1,156 @@
+<UserControl x:Class="Beutl.Pages.SettingsPages.SettingsSyncRowIndicator"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:icons="using:FluentIcons.Avalonia.Fluent"
+             xmlns:lang="using:Beutl.Language"
+             xmlns:vm="using:Beutl.ViewModels.SettingsPages"
+             x:CompileBindings="True"
+             x:DataType="vm:SettingsSyncRowViewModel"
+             IsVisible="{CompiledBinding IsVisible.Value}">
+    <!--  Both parts are lower than a header line, and the mark keeps its place while there is none, so a row does not move when a mark shows.  -->
+    <StackPanel Margin="6,0,0,0"
+                Orientation="Horizontal"
+                Spacing="4">
+        <!--  A per-environment setting: this device keeps its own value. The words are in the tooltip and in the name for assistive technology.  -->
+        <Border x:Name="Badge"
+                Width="18"
+                Height="18"
+                AutomationProperties.AccessibilityView="Content"
+                AutomationProperties.ControlTypeOverride="Image"
+                AutomationProperties.Name="{x:Static lang:SettingsStrings.SettingsScope_PerEnvironment}"
+                Background="Transparent"
+                IsVisible="{CompiledBinding IsBadgeVisible.Value}"
+                ToolTip.Tip="{x:Static lang:SettingsStrings.SettingsScope_PerEnvironment_Tip}">
+            <icons:FluentIcon FontSize="16"
+                              Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                              Icon="Laptop" />
+        </Border>
+
+        <Border Width="24"
+                Height="18"
+                IsVisible="{CompiledBinding !IsMarkVisible.Value}" />
+
+        <Button x:Name="Mark"
+                Width="24"
+                Height="18"
+                Padding="0"
+                VerticalAlignment="Center"
+                AutomationProperties.Name="{x:Static lang:SettingsStrings.SettingsScope_Differs}"
+                IsVisible="{CompiledBinding IsMarkVisible.Value}"
+                Theme="{StaticResource TransparentButton}"
+                ToolTip.Tip="{x:Static lang:SettingsStrings.SettingsScope_Differs}">
+            <icons:FluentIcon FontSize="16"
+                              Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                              Icon="Layer" />
+            <Button.Flyout>
+                <Flyout FlyoutPresenterTheme="{StaticResource CompactFlyoutPresenterTheme}" Placement="BottomEdgeAlignedLeft">
+                    <ItemsControl x:Name="SectionList"
+                                  MaxWidth="340"
+                                  ItemsSource="{CompiledBinding Sections.Value}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Spacing="4" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:SettingsSyncValueSection">
+                                <StackPanel Spacing="4">
+                                    <!--  A row that edits several settings names each one.  -->
+                                    <TextBlock Margin="16,4,16,0"
+                                               FontSize="11"
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                               IsVisible="{CompiledBinding HasTitle}"
+                                               Text="{CompiledBinding Title}"
+                                               TextTrimming="CharacterEllipsis" />
+
+                                    <ItemsControl ItemsSource="{CompiledBinding Groups}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:SettingsSyncValueGroup">
+                                                <StackPanel Margin="0,0,0,4">
+                                                    <!--  A Shared setting's value opens the one thing to do with it.  -->
+                                                    <Button HorizontalContentAlignment="Stretch"
+                                                            Classes="group"
+                                                            IsVisible="{CompiledBinding CanSetEveryEnvironment}"
+                                                            Theme="{StaticResource CompactFlyoutItemButtonTheme}">
+                                                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                                                            <TextBlock VerticalAlignment="Center"
+                                                                       Text="{CompiledBinding ValueText}"
+                                                                       TextTrimming="CharacterEllipsis" />
+                                                            <TextBlock Grid.Column="1"
+                                                                       VerticalAlignment="Center"
+                                                                       FontSize="11"
+                                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                                       Text="{CompiledBinding KindText}" />
+                                                            <icons:FluentIcon Grid.Column="2"
+                                                                              VerticalAlignment="Center"
+                                                                              FontSize="12"
+                                                                              Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                                              Icon="ChevronRight" />
+                                                        </Grid>
+                                                        <Button.Flyout>
+                                                            <MenuFlyout Placement="RightEdgeAlignedTop">
+                                                                <MenuItem Click="OnSetEveryEnvironmentClick" Header="{x:Static lang:SettingsStrings.SettingsScope_SetEveryEnvironment}" />
+                                                            </MenuFlyout>
+                                                        </Button.Flyout>
+                                                    </Button>
+
+                                                    <!--  A per-environment setting's values are only shown.  -->
+                                                    <Grid MinHeight="32"
+                                                          Margin="18,0,14,0"
+                                                          ColumnDefinitions="*,Auto"
+                                                          ColumnSpacing="8"
+                                                          IsVisible="{CompiledBinding !CanSetEveryEnvironment}">
+                                                        <TextBlock VerticalAlignment="Center"
+                                                                   Text="{CompiledBinding ValueText}"
+                                                                   TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Grid.Column="1"
+                                                                   VerticalAlignment="Center"
+                                                                   FontSize="11"
+                                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                                   Text="{CompiledBinding KindText}" />
+                                                    </Grid>
+
+                                                    <ItemsControl Margin="18,0,14,0" ItemsSource="{CompiledBinding Environments}">
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate x:DataType="vm:SettingsSyncGroupEnvironment">
+                                                                <Grid Margin="0,1"
+                                                                      ColumnDefinitions="Auto,*"
+                                                                      ColumnSpacing="6"
+                                                                      ToolTip.Tip="{CompiledBinding OsName}">
+                                                                    <icons:FluentIcon VerticalAlignment="Center"
+                                                                                      FontSize="14"
+                                                                                      Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                                                      Icon="{CompiledBinding Icon}" />
+                                                                    <TextBlock Grid.Column="1"
+                                                                               VerticalAlignment="Center"
+                                                                               FontSize="12"
+                                                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                                               Text="{CompiledBinding DisplayName}"
+                                                                               TextTrimming="CharacterEllipsis" />
+                                                                </Grid>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+
+                                    <Separator Height="1"
+                                               Background="{DynamicResource DividerStrokeColorDefaultBrush}"
+                                               IsVisible="{CompiledBinding CanUseDefault}" />
+
+                                    <Button Classes="use-default"
+                                            Click="OnUseDefaultClick"
+                                            Content="{x:Static lang:SettingsStrings.SettingsScope_UseDefault}"
+                                            IsVisible="{CompiledBinding CanUseDefault}"
+                                            Theme="{StaticResource CompactFlyoutItemButtonTheme}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Flyout>
+            </Button.Flyout>
+        </Button>
+    </StackPanel>
+</UserControl>

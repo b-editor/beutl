@@ -45,9 +45,10 @@ public sealed class AgentTabViewTests
             "src", "Beutl.Editor.Components", "AgentTab", "Views", "AgentTabStyles.axaml"));
         Assert.That(styles, Does.Not.Match(@"#[0-9A-Fa-f]{6,8}\b"));
         Assert.That(styles, Does.Contain("ToggleButton.agent-disclosure"));
-        Assert.That(System.Text.RegularExpressions.Regex.Matches(styles, "<ControlTheme\\b"), Has.Count.EqualTo(2));
+        Assert.That(System.Text.RegularExpressions.Regex.Matches(styles, "<ControlTheme\\b"), Has.Count.EqualTo(3));
         Assert.That(styles, Does.Contain("x:Key=\"AgentDisclosureToggleTheme\""));
         Assert.That(styles, Does.Contain("x:Key=\"AgentLiteButtonTheme\""));
+        Assert.That(styles, Does.Contain("x:Key=\"{x:Type views:AgentComposerPromptBox}\""));
     }
 
     [AvaloniaTest]
@@ -559,8 +560,8 @@ public sealed class AgentTabViewTests
     private static async Task<MarkdownRenderer> WaitForMarkdownAsync(AgentTabView view)
     {
         await HeadlessTestHelpers.WaitUntilAsync(() => view.GetVisualDescendants().OfType<MarkdownRenderer>()
-            .Any(renderer => renderer.DocumentUpdate is not null));
-        return view.GetVisualDescendants().OfType<MarkdownRenderer>().Single();
+            .Any(renderer => renderer.DataContext is AgentAssistantItem && renderer.DocumentUpdate is not null));
+        return view.GetVisualDescendants().OfType<MarkdownRenderer>().Single(renderer => renderer.DataContext is AgentAssistantItem);
     }
 
     private static Button? VisibleAction(Control view, string name) => view.GetVisualDescendants().OfType<Button>()

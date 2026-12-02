@@ -41,7 +41,7 @@ public class RelativeFileSourceApplyTests
         var manager = session.CreateManager();
         var read = new QueryTools(manager, new SchemaGenerator(_library), TestFonts.Manager).ReadDocument();
         Assert.That(read.IsSuccess, Is.True, read.Error?.Message);
-        JsonObject desired = read.Value!.Document;
+        JsonObject desired = read.Value!.Document!;
         JsonArray elements = RequireArray(desired, "Elements");
         var copy = (JsonObject)elements[0]!.DeepClone();
         CollectionReconciler.RemoveIds(copy);

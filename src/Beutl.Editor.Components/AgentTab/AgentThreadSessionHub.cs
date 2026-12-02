@@ -11,15 +11,17 @@ namespace Beutl.Editor.Components.AgentTab;
 
 internal sealed class AgentThreadSessionHub(string beutlHome, IAgentNotificationSoundPlayer? soundPlayer = null) : IAsyncDisposable
 {
+    // How the agent tab compares project and attachment paths: ignoring case on Windows only.
+    internal static readonly StringComparer PathComparer =
+        OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+
     private readonly AgentDraftStore _drafts = new(beutlHome);
     private readonly CancellationTokenSource _lifetime = new();
     private readonly BehaviorSubject<int> _runningCount = new(0);
-    private readonly Dictionary<string, AgentProjectThreadSessions> _projects =
-        new(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+    private readonly Dictionary<string, AgentProjectThreadSessions> _projects = new(PathComparer);
 
     // The leases keeping busy the session of each project with a running thread, by project path.
-    private readonly Dictionary<string, IDisposable> _projectActivities =
-        new(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+    private readonly Dictionary<string, IDisposable> _projectActivities = new(PathComparer);
 
     public IObservable<int> RunningCount => _runningCount.DistinctUntilChanged();
 
@@ -100,8 +102,12 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
     private static readonly ILogger s_logger = Log.CreateLogger<AgentProjectThreadSessions>();
     private readonly Dictionary<Guid, AgentThreadController> _controllers = [];
     private readonly Dictionary<Guid, int> _viewers = [];
+    // The tabs that show each controller. An idle controller that no tab shows is released, so its transcript can go.
+    private readonly Dictionary<Guid, int> _shown = [];
     private readonly Dictionary<string, AgentDraft?> _liveDrafts = [];
     private readonly Dictionary<string, object> _draftSlotOwners = [];
+    // The editors of the project's open Agent tabs and their scenes, oldest first. Queued messages run in one of them.
+    private readonly List<(IEditorContext Editor, object? Scene)> _editors = [];
     private Task _draftWrites = Task.CompletedTask;
     private Task _metadataWork = Task.CompletedTask;
 
@@ -125,6 +131,36 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
 
     public AgentThreadController? Find(Guid threadId) => _controllers.GetValueOrDefault(threadId);
 
+    public void AttachEditor(IEditorContext editor)
+    {
+        _editors.Add((editor, AgentQueuedMessage.SceneOf(editor)));
+        ResolveQueuedEditors();
+    }
+
+    public void DetachEditor(IEditorContext editor)
+    {
+        int index = _editors.FindIndex(entry => ReferenceEquals(entry.Editor, editor));
+        if (index >= 0)
+            _editors.RemoveAt(index);
+        ResolveQueuedEditors();
+    }
+
+    // A message keeps its editor while a tab shows it; otherwise it takes an open tab of its scene, then the newest open tab.
+    public IEditorContext ResolveEditor(AgentQueuedMessage message)
+    {
+        if (_editors.Exists(entry => ReferenceEquals(entry.Editor, message.Editor)))
+            return message.Editor;
+        if (message.Scene is { } scene && _editors.FindLast(entry => Equals(entry.Scene, scene)).Editor is { } sameScene)
+            return sameScene;
+        return _editors.Count > 0 ? _editors[^1].Editor : message.Editor;
+    }
+
+    private void ResolveQueuedEditors()
+    {
+        foreach (var controller in _controllers.Values)
+            controller.ResolveQueuedEditors();
+    }
+
     public void PublishState(Guid threadId)
     {
         onRunningChanged?.Invoke();
@@ -145,6 +181,25 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
             _viewers[threadId] = count - 1;
         else
             _viewers.Remove(threadId);
+    }
+
+    public void ShowController(Guid threadId) => _shown[threadId] = _shown.GetValueOrDefault(threadId) + 1;
+
+    public void HideController(Guid threadId)
+    {
+        if (_shown.GetValueOrDefault(threadId) is > 1 and var count)
+            _shown[threadId] = count - 1;
+        else
+            _shown.Remove(threadId);
+        ReleaseIfIdle(threadId);
+    }
+
+    public void ReleaseIfIdle(Guid threadId)
+    {
+        if (_shown.ContainsKey(threadId) || !_controllers.TryGetValue(threadId, out var controller) || !controller.IsIdle)
+            return;
+        _controllers.Remove(threadId);
+        TrackMetadataWork(controller.ShutdownAsync());
     }
 
     public void NotifyActivity(IAgentWorkspaceHost host, IEditorContext editor, Guid threadId, string title,
@@ -263,7 +318,7 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
             await controller.ShutdownAsync();
             onRunningChanged?.Invoke();
         }
-        _liveDrafts.Remove(DraftKey(threadId));
+        _liveDrafts.Remove(AgentDraftStore.Key(threadId));
         MetadataChanged?.Invoke(threadId, null);
         await QueueDraftWrite(() => drafts.DeleteAsync(path, threadId));
     }
@@ -302,6 +357,11 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
         }
     }
 
+    // Whether a draft published in this session still lists the file, which deleting it would break (#4930).
+    public bool DraftsList(string path)
+        => _liveDrafts.Values.Any(draft =>
+            draft?.Attachments.Any(file => AgentThreadSessionHub.PathComparer.Equals(file.Path, path)) == true);
+
     public void PublishDraft(string draftKey, AgentDraft? draft, object? source = null)
     {
         _liveDrafts[draftKey] = draft;
@@ -318,16 +378,11 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
         return _liveDrafts.TryGetValue(draftKey, out var live) ? entry with { Draft = live } : entry;
     }
 
-    public Task SaveDraftAsync(Guid? threadId, AgentDraft? draft, object? source = null)
-        => SaveDraftByKeyAsync(AgentDraftStore.Key(threadId), draft, source);
-
     public Task SaveDraftByKeyAsync(string draftKey, AgentDraft? draft, object? source = null)
     {
         PublishDraft(draftKey, draft, source);
         return QueueDraftWrite(() => drafts.SaveByKeyAsync(path, draftKey, draft));
     }
-
-    private static string DraftKey(Guid? threadId) => AgentDraftStore.Key(threadId);
 
     public void RecordPrompt(Guid threadId, string prompt) =>
         _ = QueueDraftWrite(() => drafts.RecordPromptAsync(path, threadId, prompt));

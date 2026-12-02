@@ -6,6 +6,7 @@ using Avalonia.Platform.Storage;
 using Beutl.Api.Services;
 using Beutl.Audio;
 using Beutl.Editor;
+using Beutl.Editor.Components.OutputTab;
 using Beutl.Editor.Services;
 using Beutl.FFmpegIpc;
 using Beutl.Graphics.Rendering;
@@ -35,7 +36,6 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset
     /// </summary>
     internal const string AppliesFrameSizeAndRatesKey = "AppliesFrameSizeAndRates";
 
-    private static readonly object s_reportedFailureKey = new();
     private readonly EditViewModel _editViewModel;
     internal INotificationService Notifications => _editViewModel.GetRequiredService<INotificationService>();
     private readonly ILogger _logger = Log.CreateLogger<OutputViewModel>();
@@ -275,6 +275,12 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset
         if (videoEnabled)
             EnsureSupersamplingFits();
 
+        // The Encode button stays disabled without them, but a run of the checked profiles can reach a profile that
+        // lacks one.
+        if (destinationFile == null)
+            throw ReportMissingSetting(Strings.Output_DestinationMissing, nameof(DestinationFile));
+        if (selectedEncoder == null)
+            throw ReportMissingSetting(Strings.Output_EncoderMissing, nameof(SelectedEncoder));
         if (settingsController == null)
             throw new InvalidOperationException(MessageStrings.UnexpectedError);
 
@@ -310,12 +316,8 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset
         string? publishedPath = null;
         try
         {
-            string destination = destinationFile
-                ?? throw new InvalidOperationException(MessageStrings.UnexpectedError);
-            ControllableEncodingExtension encoder = selectedEncoder
-                ?? throw new InvalidOperationException(MessageStrings.UnexpectedError);
-            using var output = new StagedOutputFile(destination);
-            EncodingController controller = encoder.CreateController(output.TemporaryPath);
+            using var output = new StagedOutputFile(destinationFile) { KeepsUnpublishedOutput = true };
+            EncodingController controller = selectedEncoder.CreateController(output.TemporaryPath);
             if (videoSettingsJson != null)
                 EncoderSettingsJson.Populate(controller.VideoSettings, videoSettingsJson);
             if (audioSettingsJson != null)
@@ -376,6 +378,18 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset
                 SupersampleFactor.Value, Model.FrameSize.Value);
             throw CreateReportedFailure(supersampleWarning);
         }
+    }
+
+    // Names the profile, since a run of the checked profiles can reach one that is not on show.
+    private Exception ReportMissingSetting(string format, string setting)
+    {
+        string message = string.Format(CultureInfo.CurrentCulture, format, Name.Value);
+        ProgressText.Value = message;
+        // This attempt wrote nothing, so the figures of the last run must not read as its own.
+        HasProgress.Value = false;
+        Notifications.ShowError(MessageStrings.OutputException, message);
+        _logger.LogWarning("Encoding blocked because the output profile has no {Setting}.", setting);
+        return CreateReportedFailure(message);
     }
 
     private void EnsureNoSourceIsMissing(IReadOnlyList<string> missingSources)
@@ -502,7 +516,7 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset
         ProgressText.Value = userMessage;
         ClearEstimates();
         Notifications.ShowError(MessageStrings.OutputException, userMessage);
-        MarkFailureAsReported(ex);
+        OutputFailureReporting.MarkFailureAsReported(ex);
         if (ex is FFmpegWorkerException { FFmpegErrorCode: { } ffmpegErrorCode })
         {
             _logger.LogError(
@@ -547,32 +561,10 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset
         }
     }
 
-    internal static bool WasFailureReported(Exception failure)
-    {
-        ArgumentNullException.ThrowIfNull(failure);
-        if (failure.Data.Contains(s_reportedFailureKey))
-        {
-            return true;
-        }
-
-        if (failure is not AggregateException aggregate)
-        {
-            return false;
-        }
-
-        IReadOnlyList<Exception> innerFailures = aggregate.Flatten().InnerExceptions;
-        return innerFailures.Count > 0 && innerFailures.All(WasFailureReported);
-    }
-
-    internal static void MarkFailureAsReported(Exception failure)
-    {
-        failure.Data[s_reportedFailureKey] = true;
-    }
-
     private static Exception CreateReportedFailure(string message)
     {
         var failure = new InvalidOperationException(message);
-        MarkFailureAsReported(failure);
+        OutputFailureReporting.MarkFailureAsReported(failure);
         return failure;
     }
 

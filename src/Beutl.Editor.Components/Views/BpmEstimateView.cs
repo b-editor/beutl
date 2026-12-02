@@ -42,24 +42,8 @@ internal sealed class BpmEstimateView : UserControl
             Children = { _ring, _status },
         };
         Grid.SetColumn(_status, 1);
-        _bpm = new NumericUpDown
-        {
-            Minimum = 1,
-            Maximum = 999,
-            Value = (decimal)current.Bpm,
-            Increment = 1,
-            FormatString = "F1",
-            MinWidth = 140,
-        };
-        _offset = new NumericUpDown
-        {
-            Minimum = 0,
-            Maximum = 600,
-            Value = (decimal)current.Offset.ToSeconds(),
-            Increment = 0.01m,
-            FormatString = "F3",
-            MinWidth = 140,
-        };
+        _bpm = BpmGridFlyout.CreateBpmInput((decimal)current.Bpm);
+        _offset = BpmGridFlyout.CreateOffsetInput((decimal)current.Offset.ToSeconds());
         _fields = new StackPanel
         {
             Spacing = 8,
@@ -111,7 +95,6 @@ internal sealed class BpmEstimateView : UserControl
         _ring.IsIndeterminate = true;
         _statusRow.IsVisible = true;
         _status.Text = Strings.BpmEstimate_Analyzing;
-        _fields.IsVisible = true;
         _fields.IsEnabled = false;
         StateChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -129,7 +112,6 @@ internal sealed class BpmEstimateView : UserControl
         _bpm.Value = (decimal)Math.Round(bpm, 1, MidpointRounding.AwayFromZero);
         // The box shows milliseconds; keep the estimate's precision so confirm applies what was measured.
         _offset.Value = (decimal)firstBeatOffsetSeconds;
-        _fields.IsVisible = true;
         _fields.IsEnabled = true;
         StateChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -141,7 +123,6 @@ internal sealed class BpmEstimateView : UserControl
         _ring.IsIndeterminate = false;
         _statusRow.IsVisible = true;
         _status.Text = message;
-        _fields.IsVisible = true;
         _fields.IsEnabled = false;
         StateChanged?.Invoke(this, EventArgs.Empty);
     }

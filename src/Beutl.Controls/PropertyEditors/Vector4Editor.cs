@@ -109,14 +109,10 @@ public class Vector4Editor<TElement> : Vector4Editor, IValueEditorControl<(TElem
             context,
             connection =>
             {
-                _values.ReadIncrementValues = () =>
-                {
-                    var value = context.GetIncrementValue((FirstValue, SecondValue, ThirdValue, FourthValue));
-                    return [value.Item1, value.Item2, value.Item3, value.Item4];
-                };
-                _values.ReadFocusedValues = () => context.TryGetFocusedEditValue(out var focused)
-                    ? [focused.Item1, focused.Item2, focused.Item3, focused.Item4]
-                    : null;
+                _values.ReadFrom(
+                    context,
+                    static v => (v[0], v[1], v[2], v[3]),
+                    static v => [v.Item1, v.Item2, v.Item3, v.Item4]);
                 BindComponent(FirstValueProperty, context.EditValue.Select(v => v.Item1), connection);
                 BindComponent(SecondValueProperty, context.EditValue.Select(v => v.Item2), connection);
                 BindComponent(ThirdValueProperty, context.EditValue.Select(v => v.Item3), connection);

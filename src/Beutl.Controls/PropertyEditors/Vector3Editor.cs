@@ -83,14 +83,7 @@ public class Vector3Editor<TElement> : Vector3Editor, IValueEditorControl<(TElem
             context,
             connection =>
             {
-                _values.ReadIncrementValues = () =>
-                {
-                    var value = context.GetIncrementValue((FirstValue, SecondValue, ThirdValue));
-                    return [value.Item1, value.Item2, value.Item3];
-                };
-                _values.ReadFocusedValues = () => context.TryGetFocusedEditValue(out var focused)
-                    ? [focused.Item1, focused.Item2, focused.Item3]
-                    : null;
+                _values.ReadFrom(context, static v => (v[0], v[1], v[2]), static v => [v.Item1, v.Item2, v.Item3]);
                 BindComponent(FirstValueProperty, context.EditValue.Select(v => v.Item1), connection);
                 BindComponent(SecondValueProperty, context.EditValue.Select(v => v.Item2), connection);
                 BindComponent(ThirdValueProperty, context.EditValue.Select(v => v.Item3), connection);

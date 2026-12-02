@@ -84,8 +84,20 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
         {
             ClearReplyCandidate(last);
             FinishActivity(last);
+            FinishTools(unfinished, AgentToolStatus.Cancelled);
             TurnLayoutChanged?.Invoke();
         }
+
+        // A turn the app ended during before later turns ran has no terminal event either.
+        foreach (AgentTimelineEvent end in entries
+                     .Where(entry => entry.TurnId is { } id && _turnHeaders.TryGetValue(id, out var header) && header.IsRunning)
+                     .GroupBy(entry => entry.TurnId).Select(turn => turn.Last()).ToArray())
+            FinishActivity(end);
+        Guid?[] interrupted = [.. _tools.Values.Where(tool => tool.IsInProgress).Select(tool => tool.TurnId).Distinct()];
+        foreach (Guid? turnId in interrupted)
+            FinishTools(turnId, AgentToolStatus.Cancelled);
+        if (interrupted.Length > 0)
+            TurnLayoutChanged?.Invoke();
     }
 
     public void Clear()
@@ -282,7 +294,10 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
 
     private void RecordReplyCandidate(AgentTimelineEvent entry, AgentAssistantItem message, AgentToolItem? parent)
     {
-        if (parent is null && entry.TurnId is { } turnId && !string.IsNullOrWhiteSpace(message.Text))
+        // Text copies the whole reply, so the item that already is the candidate is not read again.
+        if (parent is null && entry.TurnId is { } turnId
+            && !(_replyCandidates.TryGetValue(turnId, out var current) && ReferenceEquals(current, message))
+            && !string.IsNullOrWhiteSpace(message.Text))
             _replyCandidates[turnId] = message;
     }
 
@@ -403,7 +418,7 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
         if (!tool.IsSuccessful || completed.ParentToolCallId is not null || tool.Parent is not null)
             return;
 
-        var match = AgentToolSurfaceRegistry.Default.TryAdapt(tool.ToolName, tool.ServerName, tool.Input, tool.Output, tool.Images);
+        var match = AgentToolSurfaces.TryAdapt(tool.ToolName, tool.ServerName, tool.Output);
         if (match is not { PromoteToTimeline: true })
             return;
 
@@ -414,7 +429,7 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
             return;
         }
 
-        var item = new AgentSurfaceItem(completed.TurnId, completed.ToolCallId, tool.ToolName, match.Surface, _projectDirectory);
+        var item = new AgentSurfaceItem(completed.TurnId, completed.ToolCallId, match.Surface, _projectDirectory);
         _surfaces[key] = item;
         _timeline.Add(item);
     }

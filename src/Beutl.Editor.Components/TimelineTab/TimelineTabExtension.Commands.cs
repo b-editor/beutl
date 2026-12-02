@@ -328,7 +328,7 @@ public sealed partial class TimelineTabExtension : IContextCommandEditorStateNot
         await TemplateSaving.SaveAsync(editorContext.GetRequiredService<INotificationService>(),
             editorContext.GetRequiredService<ObjectTemplateService>(),
             editorContext.GetService<Media.FontManager>(),
-            TemplateSaving.CreateElementTemplate(scene, targets),
+            ElementTemplateResolver.CreateTemplateContent(scene, targets),
             name.Trim(),
             cancellationToken: interaction.CancellationToken);
     }
@@ -363,6 +363,6 @@ public sealed partial class TimelineTabExtension : IContextCommandEditorStateNot
     private static MediaTime GetSplitTime(IEditorContext editorContext, Scene scene)
     {
         MediaTime time = editorContext.GetService<IEditorClock>()?.CurrentTime.Value ?? MediaTime.Zero;
-        return time.RoundToFrame(SceneTimeRangeService.GetFrameRate(scene), MidpointRounding.AwayFromZero);
+        return time.RoundToFrame(scene.GetFrameRate(), MidpointRounding.AwayFromZero);
     }
 }

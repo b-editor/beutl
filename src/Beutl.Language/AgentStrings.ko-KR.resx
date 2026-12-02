@@ -55,8 +55,20 @@
   <data name="Submit" xml:space="preserve"><value>확인</value></data>
   <data name="Answered" xml:space="preserve"><value>응답함</value></data>
   <data name="TurnEditCount" xml:space="preserve"><value>이번 턴의 장면 편집: {0}개</value></data>
+  <data name="TurnEditCountByScene" xml:space="preserve">
+    <value>이번 턴의 장면 편집: {0}개 ({1})</value>
+  </data>
+  <data name="SceneEditCount" xml:space="preserve">
+    <value>{0} {1}개</value>
+  </data>
+  <data name="SceneListSeparator" xml:space="preserve">
+    <value>, </value>
+  </data>
   <data name="RevertTurn" xml:space="preserve"><value>실행 취소</value></data>
   <data name="TurnReverted" xml:space="preserve"><value>이번 턴의 변경 사항을 되돌렸습니다.</value></data>
+  <data name="TurnPartlyReverted" xml:space="preserve">
+    <value>{0}의 기록이 변경되어 나머지 변경 사항만 되돌렸습니다.</value>
+  </data>
   <data name="HistoryChanged" xml:space="preserve"><value>장면 기록이 변경되었습니다. 이번 턴을 한꺼번에 되돌릴 수 없습니다.</value></data>
   <data name="RevertUnavailable" xml:space="preserve"><value>원래 편집기 세션을 사용할 수 없습니다.</value></data>
   <data name="TurnStopped" xml:space="preserve"><value>턴을 중지했습니다.</value></data>

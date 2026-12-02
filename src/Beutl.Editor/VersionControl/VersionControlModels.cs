@@ -2,14 +2,14 @@
 
 namespace Beutl.Editor.VersionControl;
 
-public enum GitAvailabilityState
+internal enum GitAvailabilityState
 {
     Installed,
     NotInstalled,
     VersionTooOld,
 }
 
-public sealed record GitAvailability(
+internal sealed record GitAvailability(
     GitAvailabilityState State,
     string? GitPath,
     Version? Version,
@@ -22,7 +22,7 @@ public sealed record GitAvailability(
         LfsInstalled: false);
 }
 
-public sealed record RepositoryInfo
+internal sealed record RepositoryInfo
 {
     private readonly string _canonicalRepoRoot;
     private readonly string _canonicalProjectRoot;
@@ -102,7 +102,7 @@ public sealed record RepositoryInfo
     }
 }
 
-public enum SnapshotKind
+internal enum SnapshotKind
 {
     Manual,
     Save,
@@ -122,7 +122,7 @@ internal sealed record PullPreflightResult(
     // is required, because then nothing was verified to fast-forward to.
     string? UpstreamCommit);
 
-public sealed record CommitInfo(
+internal sealed record CommitInfo(
     string Sha,
     string ShortSha,
     string Subject,
@@ -130,7 +130,7 @@ public sealed record CommitInfo(
     DateTimeOffset AuthorDate,
     SnapshotKind Kind);
 
-public enum FileChangeStatus
+internal enum FileChangeStatus
 {
     Added,
     Modified,
@@ -138,20 +138,38 @@ public enum FileChangeStatus
     Renamed,
 }
 
-public sealed record FileChange(
+internal sealed record FileChange(
     string Path,
     FileChangeStatus Status,
-    string? OldPath = null);
+    string? OldPath = null)
+{
+    // A rename, such as a staged one the status lists as one change, removed one file and added another.
+    public static IEnumerable<FileChange> SplitRenames(IEnumerable<FileChange> changes)
+    {
+        foreach (FileChange change in changes)
+        {
+            if (change is { Status: FileChangeStatus.Renamed, OldPath: { } oldPath })
+            {
+                yield return new FileChange(oldPath, FileChangeStatus.Deleted);
+                yield return new FileChange(change.Path, FileChangeStatus.Added);
+            }
+            else
+            {
+                yield return change;
+            }
+        }
+    }
+}
 
 [Flags]
-public enum RepositoryChangeKind
+internal enum RepositoryChangeKind
 {
     Worktree = 1,
     Metadata = 2,
     All = Worktree | Metadata,
 }
 
-public sealed record WorkspaceStatus(
+internal sealed record WorkspaceStatus(
     string? Branch,
     int Ahead,
     int Behind,
@@ -202,11 +220,11 @@ internal abstract record RemoteOpResult
 }
 
 // IsRemote marks a branch that so far exists only on origin; switching to it creates the local branch.
-public sealed record BranchInfo(string Name, bool IsCurrent, bool IsRemote = false);
+internal sealed record BranchInfo(string Name, bool IsCurrent, bool IsRemote = false);
 
-public sealed record RemoteInfo(string Name, string Url);
+internal sealed record RemoteInfo(string Name, string Url);
 
-public sealed record GitIdentity(string Name, string Email);
+internal sealed record GitIdentity(string Name, string Email);
 
 internal abstract record VersionControlPolicyNotice
 {
@@ -275,7 +293,7 @@ internal static partial class GitDiagnosticSanitizer
     private static partial Regex UrlQueryOrFragmentRegex();
 }
 
-public sealed class GitOperationException : Exception
+internal sealed class GitOperationException : Exception
 {
     public GitOperationException(int exitCode, string stderr)
         : base(CreateMessage(exitCode, GitDiagnosticSanitizer.RedactCredentials(stderr)))

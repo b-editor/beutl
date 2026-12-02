@@ -21,19 +21,19 @@ internal sealed partial class WindowsBrowserDownloadHandler
     private void AttachNewWindowHandlers(Func<Uri, Uri?, BrowserReferrerPolicy, bool> open)
     {
         // ICoreWebView2_2::add_WebResourceResponseReceived and ICoreWebView2::add_NewWindowRequested.
-        _observingResponses = Subscribe<IDocumentResponseHandler>(61, new DocumentResponseHandler(this), out _responseToken) >= 0;
+        _observingResponses = Subscribe<IDocumentResponseHandler>(_webView, 61, new DocumentResponseHandler(this), out _responseToken) >= 0;
         // ContentLoading precedes page scripts and only fires for a new document, including on reload.
-        _observingContent = Subscribe<IContentLoadingHandler>(9, new ContentLoadingHandler(this), out _contentToken) >= 0;
-        _observingWindowMessages = Subscribe<IWindowMessageHandler>(34, new WindowMessageHandler(this), out _windowMessageToken) >= 0;
-        HandlesNewWindows = Subscribe<INewWindowHandler>(44, new NewWindowHandler(this, open), out _windowToken) >= 0;
+        _observingContent = Subscribe<IContentLoadingHandler>(_webView, 9, new ContentLoadingHandler(this), out _contentToken) >= 0;
+        _observingWindowMessages = Subscribe<IWindowMessageHandler>(_webView, 34, new WindowMessageHandler(this), out _windowMessageToken) >= 0;
+        HandlesNewWindows = Subscribe<INewWindowHandler>(_webView, 44, new NewWindowHandler(this, open), out _windowToken) >= 0;
     }
 
     private unsafe void DetachNewWindowHandlers()
     {
-        if (HandlesNewWindows) Unsubscribe(45, _windowToken);
-        if (_observingResponses) Unsubscribe(62, _responseToken);
-        if (_observingContent) Unsubscribe(10, _contentToken);
-        if (_observingWindowMessages) Unsubscribe(35, _windowMessageToken);
+        if (HandlesNewWindows) Unsubscribe(_webView, 45, _windowToken);
+        if (_observingResponses) Unsubscribe(_webView, 62, _responseToken);
+        if (_observingContent) Unsubscribe(_webView, 10, _contentToken);
+        if (_observingWindowMessages) Unsubscribe(_webView, 35, _windowMessageToken);
         _windowDecisions.Clear();
         _unmatchedWindows.Clear();
         if (_scriptId != null)

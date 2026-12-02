@@ -280,7 +280,9 @@ internal sealed partial class GitCliRunner
         int limit,
         CancellationToken cancellationToken)
     {
-        var captured = new byte[limit];
+        // Grown as output arrives: a generous limit, such as a batch read of project files, must not
+        // cost its full size on every read.
+        var captured = new byte[Math.Min(limit, 64 * 1024)];
         var buffer = new byte[8192];
         int capturedCount = 0;
         bool truncated = false;
@@ -290,6 +292,13 @@ internal sealed partial class GitCliRunner
             int copyCount = Math.Min(count, limit - capturedCount);
             if (copyCount > 0)
             {
+                if (capturedCount + copyCount > captured.Length)
+                {
+                    Array.Resize(
+                        ref captured,
+                        (int)Math.Min(limit, Math.Max(2L * captured.Length, capturedCount + copyCount)));
+                }
+
                 buffer.AsSpan(0, copyCount).CopyTo(captured.AsSpan(capturedCount));
                 capturedCount += copyCount;
             }

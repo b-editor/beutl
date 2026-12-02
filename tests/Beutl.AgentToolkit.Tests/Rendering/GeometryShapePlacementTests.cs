@@ -3,6 +3,7 @@ using Beutl.AgentToolkit.Tests.Helpers;
 using Beutl.Graphics;
 using Beutl.Graphics.Shapes;
 using Beutl.Media;
+using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
 
 namespace Beutl.AgentToolkit.Tests.Rendering;
@@ -40,13 +41,13 @@ public sealed class GeometryShapePlacementTests
         element.AddObject(shape);
         scene.Children.Add(element);
 
-        var renderer = new StillRenderer(TestFonts.Manager);
+        var renderer = new StillRenderer(new DecoderRegistry(new()));
         RenderStillResponse response = await renderer.RenderAsync(
             scene,
             MediaTime.FromSeconds(1),
             Path.Combine(dir, "placement.png"),
             renderScale: 1,
-            CancellationToken.None);
+            CancellationToken.None, fonts: TestFonts.Manager);
 
         var visibility = response.VisibilityAnalysis!;
         double centerX = (visibility.Left + visibility.Right + 1) / 2.0;

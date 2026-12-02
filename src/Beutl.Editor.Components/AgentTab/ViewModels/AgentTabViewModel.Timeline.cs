@@ -150,32 +150,12 @@ internal sealed partial class AgentTabViewModel
             text = turnUsers[0].Entry.Text;
 
         bool includeSceneContext = turnUsers.Any(user => user.Entry.IncludeSceneContext ?? true);
-        var attachments = new List<AgentUserAttachment>();
-        var seenPaths = new HashSet<string>(s_pathComparer);
-        var mentions = new List<AgentContextMention>();
-        var seenMentions = new HashSet<AgentContextMention>();
-        foreach (var user in turnUsers)
-        {
-            if (user.Entry.Attachments is { Count: > 0 } entryAttachments)
-            {
-                foreach (var attachment in entryAttachments)
-                {
-                    if (seenPaths.Add(attachment.Path))
-                        attachments.Add(attachment);
-                }
-            }
-            if (user.Entry.Mentions is { Count: > 0 } entryMentions)
-            {
-                foreach (var mention in entryMentions)
-                {
-                    if (seenMentions.Add(mention))
-                        mentions.Add(mention);
-                }
-            }
-        }
+        AgentUserAttachment[] attachments = [.. turnUsers.SelectMany(user => user.Entry.Attachments ?? [])
+            .DistinctBy(attachment => attachment.Path, s_pathComparer)];
+        AgentContextMention[] mentions = [.. turnUsers.SelectMany(user => user.Entry.Mentions ?? []).Distinct()];
 
         return new AgentQueuedMessage(_editor, provider, text, includeSceneContext,
-            attachments, GetInvokedProviderSkills(text), mentions.Count > 0 ? mentions : null);
+            attachments, GetInvokedProviderSkills(text), mentions.Length > 0 ? mentions : null);
     }
 
     internal async Task OpenMarkdownLinkAsync(AgentMarkdownLink link)
@@ -305,7 +285,7 @@ internal sealed partial class AgentTabViewModel
             : null;
 
     // Whether a target of a propertyEditor card names an object in this tab's scene now, without building its editors.
-    internal bool CanResolveLiveTarget(AgentUiPropertyTarget target) => FindLiveTarget(target) is not null;
+    internal bool CanResolveLiveTarget(AgentUiPropertyTarget target) => FindLiveObject(target) is not null;
 
     // The frame rate a form's duration fields read timecodes at: the scene's, or 30 without one.
     internal Rational SurfaceFrameRate => _editor.GetService<Scene>().GetFrameRate();
@@ -313,15 +293,12 @@ internal sealed partial class AgentTabViewModel
     // Binds one target of a propertyEditor card to the live object in this tab's scene, or null when it cannot be edited
     // here now. The caller disposes the result.
     internal AgentLivePropertyEditor? CreateLivePropertyEditor(AgentUiPropertyTarget target)
-        => FindLiveTarget(target) is { } live ? AgentLivePropertyEditor.TryCreate(_editor, live, target.PropertyName) : null;
-
-    private AgentLiveObject? FindLiveTarget(AgentUiPropertyTarget target)
-        => FindLiveObject(target.ObjectId, target.ElementId, target.SceneId);
+        => FindLiveObject(target) is { } live ? AgentLivePropertyEditor.TryCreate(_editor, live, target.PropertyName) : null;
 
     // Binds the target of an easing card to that keyframe of the live property in this tab's scene, or to pinned, the
     // keyframe the card already edits, or null when it cannot be edited here now. The caller disposes the result.
     internal AgentLiveKeyFrameEasing? CreateLiveKeyFrameEasing(AgentUiEasingTarget target, KeyFrame? pinned)
-        => FindLiveObject(target.ObjectId, target.ElementId, target.SceneId) is { } live
+        => FindLiveObject(target) is { } live
             ? AgentLiveKeyFrameEasing.TryCreate(_editor, live, target, pinned)
             : null;
 
@@ -347,12 +324,12 @@ internal sealed partial class AgentTabViewModel
         return false;
     }
 
-    private AgentLiveObject? FindLiveObject(string objectId, string? elementId, string? sceneId)
+    private AgentLiveObject? FindLiveObject(IAgentUiObjectTarget target)
     {
         if (_disposed
-            || !Guid.TryParse(objectId, out Guid id)
-            || !TryParseOptionalId(elementId, out Guid? element)
-            || !TryParseOptionalId(sceneId, out Guid? scene))
+            || !Guid.TryParse(target.ObjectId, out Guid id)
+            || !TryParseOptionalId(target.ElementId, out Guid? element)
+            || !TryParseOptionalId(target.SceneId, out Guid? scene))
         {
             return null;
         }
@@ -371,6 +348,7 @@ internal sealed partial class AgentTabViewModel
 
     private void AttachController(AgentThreadController? controller)
     {
+        var previous = _controller;
         if (_controller is not null)
         {
             _controller.PropertyChanged -= OnControllerChanged;
@@ -382,6 +360,10 @@ internal sealed partial class AgentTabViewModel
         UpdateThreadViewer();
         _timeline.Clear();
         _workSections.Clear();
+        if (controller is not null && !_disposed)
+            _sessions.ShowController(controller.ThreadId);
+        if (previous is not null)
+            _sessions.HideController(previous.ThreadId);
         if (_disposed)
             return;
         if (controller is not null)
@@ -433,7 +415,7 @@ internal sealed partial class AgentTabViewModel
 
     private AgentTimelineItemViewModel BindTimelineItem(AgentTimelineItemViewModel item) => item switch
     {
-        AgentHistoryRecordItem history => new AgentHistoryItem(history.Entry, RevertTurnAsync),
+        AgentHistoryRecordItem history => new AgentHistoryItem(history.Entry, _sceneName, RevertTurnAsync),
         AgentModelChangeItem change => BindModelChange(change.Entry),
         AgentProviderChangeItem change => new AgentTimelineDividerItem(change.TurnId,
             string.Format(CultureInfo.CurrentCulture, AgentStrings.ProviderChangeNotice,
@@ -578,6 +560,8 @@ internal sealed partial class AgentTabViewModel
         nameof(CanEditQueuedMessage),
         nameof(PromoteQueuedMessageLabel));
 
+    private void OnTurnHistoryChanged(object? sender, EventArgs args) => Post(UpdateRevertButtons);
+
     private void UpdateRevertButtons()
     {
         foreach (var item in _timeline.OfType<AgentHistoryItem>())
@@ -589,9 +573,12 @@ internal sealed partial class AgentTabViewModel
         if (IsRunning || item.TurnId is not Guid id)
             return;
 
-        item.Result = (await _host.RevertTurnAsync(_editor, id, ct)) switch
+        var revert = await _host.RevertTurnAsync(_editor, id, ct);
+        item.Result = revert.Result switch
         {
             AgentTurnRevertResult.Reverted => AgentStrings.TurnReverted,
+            AgentTurnRevertResult.PartlyReverted => string.Format(CultureInfo.CurrentCulture, AgentStrings.TurnPartlyReverted,
+                string.Join(AgentStrings.SceneListSeparator, revert.UnrevertedScenes)),
             AgentTurnRevertResult.HistoryChanged => AgentStrings.HistoryChanged,
             _ => AgentStrings.RevertUnavailable
         };

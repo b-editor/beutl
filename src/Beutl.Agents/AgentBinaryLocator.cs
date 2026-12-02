@@ -10,27 +10,61 @@ public sealed partial class AgentBinaryLocator(bool probeVersions = true)
     private static readonly string[] s_windowsExtensions = [".exe", ".cmd", ".bat"];
     private static readonly ConcurrentDictionary<string, VersionProbe> s_versions =
         new(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
-    private readonly Lazy<Task<string?>> _loginPath = new(ReadLoginPathAsync);
+    private readonly Func<Task<string?>> _readLoginPath = ReadLoginPathAsync;
+    private Lazy<Task<string?>> _loginPath = new(ReadLoginPathAsync);
+
+    // The home whose known install locations are searched; tests give their own.
+    internal string HomeDirectory { get; init; } = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+
+    // Tests read their own login PATH.
+    internal Func<Task<string?>> ReadLoginPath
+    {
+        init
+        {
+            _readLoginPath = value;
+            _loginPath = new(value);
+        }
+    }
+
+    // "Check again" reads the login PATH again and drops cached versions, which a runtime missing from the old one failed.
+    public void RefreshSearchPath()
+    {
+        Interlocked.Exchange(ref _loginPath, new Lazy<Task<string?>>(_readLoginPath));
+        s_versions.Clear();
+    }
 
     public async Task<AgentProviderProbeResult> ProbeAsync(
         AgentProviderDescriptor provider, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         string? path = Environment.GetEnvironmentVariable("PATH");
+        bool customPath = false;
         if (provider.Environment?.FirstOrDefault(pair =>
                 string.Equals(pair.Key, "PATH", OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
-            is { Value: { } customPath })
+            is { Value: { } configuredPath })
         {
-            path = customPath;
+            path = configuredPath;
+            customPath = true;
         }
         else if (!OperatingSystem.IsWindows())
         {
-            string? loginPath = await _loginPath.Value.WaitAsync(cancellationToken).ConfigureAwait(false);
+            string? loginPath = await Volatile.Read(ref _loginPath).Value.WaitAsync(cancellationToken).ConfigureAwait(false);
             if (!string.IsNullOrEmpty(loginPath) && loginPath != path)
                 path = string.IsNullOrEmpty(path) ? loginPath : loginPath + Path.PathSeparator + path;
         }
+        else
+        {
+            path = AppendRegistryPath(path);
+        }
 
         string? executable = Resolve(provider.Command, path);
+        if (!customPath)
+        {
+            executable ??= Resolve(provider.Command, string.Join(Path.PathSeparator, KnownLocations()));
+            // An npm CLI starts with "#!/usr/bin/env node", which finds the node installed beside it only this way.
+            if (Path.GetDirectoryName(executable) is { Length: > 0 } directory)
+                path = string.IsNullOrEmpty(path) ? directory : directory + Path.PathSeparator + path;
+        }
         return new AgentProviderProbeResult(provider, executable, path,
             executable == null ? $"Could not find an executable for {provider.Command}." : null,
             executable is not null && probeVersions && provider.Kind != AgentProviderKind.Acp
@@ -138,7 +172,7 @@ public sealed partial class AgentBinaryLocator(bool probeVersions = true)
             }
             finally
             {
-                TryKillProcessTree(process);
+                AgentWorkerProcess.TryKillProcessTree(process);
             }
         }
         catch (Exception ex) when (ex is InvalidOperationException or Win32Exception or IOException or OperationCanceledException)
@@ -150,19 +184,6 @@ public sealed partial class AgentBinaryLocator(bool probeVersions = true)
 
     private static Task<string> ReadOutputAsync(StreamReader reader, bool bounded, CancellationToken cancellationToken)
         => bounded ? ReadProbeOutputAsync(reader, cancellationToken) : reader.ReadToEndAsync(cancellationToken);
-
-    private static void TryKillProcessTree(Process process)
-    {
-        try
-        {
-            if (!process.HasExited)
-                process.Kill(entireProcessTree: true);
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or Win32Exception)
-        {
-            // The process exited while it was being terminated.
-        }
-    }
 
     private static async Task<string> ReadProbeOutputAsync(StreamReader reader, CancellationToken cancellationToken)
     {
@@ -230,6 +251,44 @@ public sealed partial class AgentBinaryLocator(bool probeVersions = true)
         {
             return null;
         }
+    }
+
+    // Where agent CLIs install themselves when only a shell's rc file, which Beutl does not run, puts them on PATH.
+    private IEnumerable<string> KnownLocations()
+    {
+        if (string.IsNullOrEmpty(HomeDirectory))
+            yield break;
+
+        yield return Path.Combine(HomeDirectory, ".local", "bin");
+        yield return Path.Combine(HomeDirectory, ".claude", "local");
+        yield return Path.Combine(HomeDirectory, ".volta", "bin");
+        yield return Path.Combine(HomeDirectory, ".asdf", "shims");
+        string nvm = Path.Combine(HomeDirectory, ".nvm", "versions", "node");
+        if (!Directory.Exists(nvm))
+            yield break;
+
+        foreach (string version in Directory.GetDirectories(nvm)
+                     .OrderByDescending(directory => Version.TryParse(Path.GetFileName(directory).TrimStart('v'), out Version? parsed) ? parsed : null))
+        {
+            yield return Path.Combine(version, "bin");
+        }
+    }
+
+    // The process keeps the PATH it started with; the registry has what an installer added since.
+    private static string? AppendRegistryPath(string? path)
+    {
+        var entries = new List<string>((path ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries));
+        foreach (EnvironmentVariableTarget target in new[] { EnvironmentVariableTarget.Machine, EnvironmentVariableTarget.User })
+        {
+            foreach (string entry in (Environment.GetEnvironmentVariable("PATH", target) ?? "")
+                         .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (!entries.Contains(entry, StringComparer.OrdinalIgnoreCase))
+                    entries.Add(entry);
+            }
+        }
+
+        return entries.Count == 0 ? path : string.Join(Path.PathSeparator, entries);
     }
 
     private static async Task<string?> ReadLoginPathAsync()

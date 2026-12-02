@@ -68,22 +68,11 @@ public static class BitmapColorSpaceMapping
     /// the resolved transfer + gamut match them.
     /// </summary>
     public static BitmapColorSpace BuildTargetColorSpace(BitmapColorTransfer transfer, BitmapColorPrimaries primaries)
-        => BuildTargetColorSpace(GetTransferFunction(transfer), primaries);
+        => BuildTargetColorSpace(GetTransferFunction(transfer), GetPrimaries(primaries));
 
-    internal static BitmapColorSpace BuildTargetColorSpace(BitmapColorSpaceTransferFn transferFn, BitmapColorPrimaries primaries)
-        => BuildTargetColorSpace(transferFn, GetPrimaries(primaries));
-
+    // The tag tables and existing color spaces give only values Skia can make a color space of.
     internal static BitmapColorSpace BuildTargetColorSpace(BitmapColorSpaceTransferFn transferFn, BitmapColorSpaceXyz gamut)
-    {
-
-        if (transferFn == BitmapColorSpaceTransferFn.Srgb && gamut == BitmapColorSpaceXyz.Srgb)
-            return BitmapColorSpace.Srgb;
-
-        if (transferFn == BitmapColorSpaceTransferFn.Linear && gamut == BitmapColorSpaceXyz.Srgb)
-            return BitmapColorSpace.LinearSrgb;
-
-        return BitmapColorSpace.CreateRgb(transferFn, gamut);
-    }
+        => BitmapColorSpace.FromTransferAndMatrix(transferFn, gamut)!;
 
     /// <summary>
     /// Builds the HDR color space for a transfer/primaries tag pair. Skia converts it so that internal linear 1.0 is
@@ -97,19 +86,5 @@ public static class BitmapColorSpaceMapping
             primaries = BitmapColorPrimaries.Rec2020;
 
         return BitmapColorSpace.CreateRgb(GetTransferFunction(transfer), GetPrimaries(primaries));
-    }
-
-    /// <summary>
-    /// Returns the luminance scale an HDR color space adds to Skia's conversion: 1.0 for every transfer, since Skia
-    /// already converts PQ and HLG to the 203 nit reference white.
-    /// </summary>
-    /// <remarks>
-    /// SkiaSharp 4.152 began converting PQ in units of reference white and applying HLG's OOTF with the same
-    /// normalization. The scales this used to bake into the gamut (10000/203 for PQ, the inverse of HLG's EOTF at the
-    /// reference code level) assumed a Skia that did neither, and made decoded PQ 49 and HLG about 5 times too bright.
-    /// </remarks>
-    public static float GetHdrLuminanceScale(BitmapColorTransfer transfer)
-    {
-        return 1.0f;
     }
 }

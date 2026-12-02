@@ -137,6 +137,18 @@ public abstract class GroupableEditorViewModel<T, TGroup, TFallback> : ValueEdit
         SetValue(Value.Value, instance, commandName);
     }
 
+    public void ChangeType(Type type)
+    {
+        if (Activator.CreateInstance(type) is T instance)
+            ChangeValue(instance);
+    }
+
+    public void AddItem(Type type)
+    {
+        if (Activator.CreateInstance(type) is T instance)
+            AddItem(instance);
+    }
+
     public ICoreSerializable? GetCopyTarget()
         => Value.Value is T value and not TFallback ? value : null;
 
@@ -189,7 +201,7 @@ public abstract class GroupableEditorViewModel<T, TGroup, TFallback> : ValueEdit
         }
     }
 
-    // Where a new item goes in the group.
+    // A new item goes at the end by default; a transform group puts each kind in its fixed place.
     protected virtual int GetInsertionIndex(IReadOnlyList<T> children, T instance) => children.Count;
 
     public void SetNull()

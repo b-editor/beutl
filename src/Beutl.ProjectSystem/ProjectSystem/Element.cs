@@ -10,7 +10,6 @@ using Beutl.Graphics.Transitions;
 using Beutl.JsonConverters;
 using Beutl.Language;
 using Beutl.Media;
-using Beutl.Media.Decoding;
 using Beutl.Serialization;
 
 namespace Beutl.ProjectSystem;
@@ -97,6 +96,12 @@ public partial class Element : Hierarchical, INotifyEdited
     [NotAutoSerialized]
     [Display(Name = nameof(Strings.ExitTransition), ResourceType = typeof(Strings))]
     public IProperty<ClipTransition?> ExitTransition { get; } = Property.CreateValue<ClipTransition?>(null);
+
+    // The markers on the element and on its objects' properties. They are notes for the editor and draw nothing, so
+    // changing them raises no Edited. Serialize writes them only when there are any, so other elements' files stay as
+    // they were.
+    [NotAutoSerialized]
+    public IListProperty<ElementMarker> Markers { get; } = new ListProperty<ElementMarker> { AffectsRender = false };
 
     public TimeRange Range => new(Start.Value, Length.Value);
 
@@ -189,29 +194,6 @@ public partial class Element : Hierarchical, INotifyEdited
         }
     }
 
-    public bool HasOriginalDuration()
-    {
-        foreach (EngineObject item in Objects)
-        {
-            if (item is IOriginalDurationProvider provider && provider.HasOriginalDuration())
-                return true;
-        }
-
-        return false;
-    }
-
-    public bool TryGetOriginalDuration(out MediaTime timeSpan, DecoderRegistry? decoders = null)
-    {
-        foreach (EngineObject item in Objects)
-        {
-            if (item is IOriginalDurationProvider provider && provider.TryGetOriginalDuration(out timeSpan, decoders))
-                return true;
-        }
-
-        timeSpan = default;
-        return false;
-    }
-
     public override void Serialize(ICoreSerializationContext context)
     {
         base.Serialize(context);
@@ -225,6 +207,11 @@ public partial class Element : Hierarchical, INotifyEdited
         if (ExitTransition.Value != null)
         {
             context.SetValue(nameof(ExitTransition), ExitTransition.Value);
+        }
+
+        if (Markers.Count > 0)
+        {
+            context.SetValue(nameof(Markers), Markers);
         }
     }
 
@@ -256,6 +243,13 @@ public partial class Element : Hierarchical, INotifyEdited
 
         EnterTransition.Value = context.GetValue<ClipTransition>(nameof(EnterTransition));
         ExitTransition.Value = context.GetValue<ClipTransition>(nameof(ExitTransition));
+
+        // A missing key leaves the markers as they are, as it leaves Objects: a file without markers is read into a new
+        // element, and an agent's edit of an existing one applies its markers by Id itself.
+        if (context.GetValue<ElementMarker[]>(nameof(Markers)) is { } markers)
+        {
+            Markers.Replace(markers);
+        }
     }
 
     public void CollectObjects(CompositionTarget target, IList<EngineObject> objects)

@@ -17,9 +17,9 @@ public sealed class AgentRuntimeManagerTests
             var claude = AgentProviderDescriptor.ClaudeCode with { Command = Environment.ProcessPath! };
             string project = Path.Combine(directory.FullName, "project.beutl");
             var thread = await runtime.CreateThreadAsync(project, codex, "Opening", AgentPermissionMode.FullAccess);
-            await runtime.RunTurnAsync(project, thread.Id, codex, "discard this earlier instruction", []);
+            await RunTurnAsync(runtime, project, thread.Id, codex, "discard this earlier instruction", []);
             await runtime.ClearContextAsync(project, thread.Id);
-            var turn = await runtime.RunTurnAsync(project, thread.Id, codex, "Keep the title in the safe area", []);
+            var turn = await RunTurnAsync(runtime, project, thread.Id, codex, "Keep the title in the safe area", []);
             await store.AppendAsync(project, new AgentAssistantMessageCompleted(thread.Id, turn.TurnId, DateTimeOffset.UtcNow,
                 "The updated title stays in the safe area. " + new string('a', 2_000)));
             var (switched, change) = await runtime.SetProviderAsync(project, thread.Id, claude.Id, "sonnet", "high");
@@ -31,7 +31,7 @@ public sealed class AgentRuntimeManagerTests
                 Assert.That(switched.ReasoningEffort, Is.EqualTo("high"));
                 Assert.That(change, Is.TypeOf<AgentThreadProviderChanged>());
             });
-            await runtime.RunTurnAsync(project, thread.Id, claude, "Continue with the opening", []);
+            await RunTurnAsync(runtime, project, thread.Id, claude, "Continue with the opening", []);
             var handoff = bridge.LastRequest!.PreviousMessages!;
             Assert.Multiple(() =>
             {
@@ -44,7 +44,7 @@ public sealed class AgentRuntimeManagerTests
                 Assert.That(handoff[1].Text, Does.StartWith("The updated title").And.EndsWith("…"));
                 Assert.That(handoff[1].Text, Has.Length.LessThanOrEqualTo(600));
             });
-            await runtime.RunTurnAsync(project, thread.Id, claude, "Another turn", []);
+            await RunTurnAsync(runtime, project, thread.Id, claude, "Another turn", []);
             Assert.That(bridge.LastRequest!.PreviousMessages, Is.Null);
         }
         finally
@@ -64,17 +64,17 @@ public sealed class AgentRuntimeManagerTests
             var provider = AgentProviderDescriptor.Codex with { Command = Environment.ProcessPath! };
             string project = Path.Combine(directory.FullName, "project.beutl");
             var thread = await manager.CreateThreadAsync(project, provider, "Thread", AgentPermissionMode.FullAccess);
-            await manager.RunTurnAsync(project, thread.Id, provider, "First", []);
-            var next = await manager.RunTurnAsync(project, thread.Id, provider, "Second", []);
+            await RunTurnAsync(manager, project, thread.Id, provider, "First", []);
+            var next = await RunTurnAsync(manager, project, thread.Id, provider, "Second", []);
             await manager.RewindTurnAsync(project, thread.Id, next.TurnId);
-            await manager.RunTurnAsync(project, thread.Id, provider, "Retry", []);
+            await RunTurnAsync(manager, project, thread.Id, provider, "Retry", []);
             Assert.Multiple(() =>
             {
                 Assert.That(bridge.LastOpen!.ExternalSessionId, Is.Null);
                 Assert.That(bridge.LastRequest!.PreviousMessages, Is.EqualTo(new[] { new AgentConversationMessage("user", "First") }));
             });
 
-            await manager.RunTurnAsync(project, thread.Id, provider, "Follow-up", []);
+            await RunTurnAsync(manager, project, thread.Id, provider, "Follow-up", []);
             Assert.That(bridge.LastRequest!.PreviousMessages, Is.Null);
             var completed = (await manager.LoadTimelineAsync(project, thread.Id)).OfType<AgentTurnCompleted>().Last();
             Assert.Multiple(() =>
@@ -93,6 +93,38 @@ public sealed class AgentRuntimeManagerTests
     }
 
     [Test]
+    public async Task ClosesTheLeastRecentlyUsedIdleProviderSessions()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-idle-");
+        try
+        {
+            var bridge = new PermissionBridge();
+            await using var runtime = new AgentRuntimeManager(bridge, new AgentThreadStore(directory.FullName));
+            var provider = AgentProviderDescriptor.Codex with { Command = Environment.ProcessPath! };
+            string project = Path.Combine(directory.FullName, "project.beutl");
+            var threads = new List<AgentThreadMetadata>();
+            for (int i = 0; i < 5; i++)
+            {
+                var thread = await runtime.CreateThreadAsync(project, provider, $"Thread {i}", AgentPermissionMode.FullAccess);
+                await RunTurnAsync(runtime, project, thread.Id, provider, "Review the cut", []);
+                threads.Add(thread);
+            }
+            Assert.That(bridge.Closed, Is.EqualTo(new[] { threads[0].Id }));
+
+            await RunTurnAsync(runtime, project, threads[0].Id, provider, "Review the cut again", []);
+            Assert.Multiple(() =>
+            {
+                Assert.That(bridge.LastOpen!.ThreadId, Is.EqualTo(threads[0].Id));
+                Assert.That(bridge.Closed, Is.EqualTo(new[] { threads[0].Id, threads[1].Id }));
+            });
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Test]
     public async Task PermissionModesRouteSupervisedAndFullAccess()
     {
         var directory = Directory.CreateTempSubdirectory("beutl-agent-policy-");
@@ -102,16 +134,19 @@ public sealed class AgentRuntimeManagerTests
             var store = new AgentThreadStore(directory.FullName);
             await using var manager = new AgentRuntimeManager(bridge, store);
             var seen = new List<string>();
-            manager.PermissionHandler = (request, _) =>
+            var callbacks = s_callbacks with
             {
-                seen.Add(request.ToolName);
-                return Task.FromResult(AgentPermissionDecision.RejectOnce);
+                Permission = (request, _) =>
+                {
+                    seen.Add(request.ToolName);
+                    return Task.FromResult(AgentPermissionDecision.RejectOnce);
+                }
             };
             var descriptor = AgentProviderDescriptor.Codex with { Command = Environment.ProcessPath! };
             string project = Path.Combine(directory.FullName, "project.beutl");
             var thread = await manager.CreateThreadAsync(project, descriptor, "Thread", AgentPermissionMode.Supervised);
 
-            await manager.RunTurnAsync(project, thread.Id, descriptor, "Edit the timeline", [new StdioMcpServerSpec("beutl", "beutl-mcp")]);
+            await RunTurnAsync(manager, project, thread.Id, descriptor, "Edit the timeline", [new StdioMcpServerSpec("beutl", "beutl-mcp")], callbacks);
             Assert.Multiple(() =>
             {
                 Assert.That(bridge.Decisions, Is.EqualTo(new[]
@@ -125,7 +160,7 @@ public sealed class AgentRuntimeManagerTests
 
             seen.Clear();
             await manager.SetPermissionModeAsync(project, thread.Id, AgentPermissionMode.FullAccess);
-            await manager.RunTurnAsync(project, thread.Id, descriptor, "Run from prior session", []);
+            await RunTurnAsync(manager, project, thread.Id, descriptor, "Run from prior session", [], callbacks);
             Assert.Multiple(() =>
             {
                 Assert.That(bridge.LastOpen!.ExternalSessionId, Is.EqualTo("saved-id"));
@@ -139,10 +174,74 @@ public sealed class AgentRuntimeManagerTests
         }
     }
 
+    [Test]
+    public async Task AnIdleThreadMovesToAnotherPathOfItsProjectButNotDuringATurn()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-moved-");
+        try
+        {
+            var bridge = new PermissionBridge();
+            await using var runtime = new AgentRuntimeManager(bridge, new AgentThreadStore(directory.FullName));
+            var provider = AgentProviderDescriptor.Codex with { Command = Environment.ProcessPath! };
+            string project = Path.Combine(directory.FullName, "Opening", "Opening.bep");
+            string moved = Path.Combine(directory.FullName, "Renamed", "Opening.bep");
+            Guid projectId = Guid.NewGuid();
+            AgentThreadStoreTests.WriteProjectFile(project, projectId);
+            AgentThreadStoreTests.WriteProjectFile(moved, projectId);
+            var thread = await runtime.CreateThreadAsync(project, provider, "Opening", AgentPermissionMode.Supervised);
+            await RunTurnAsync(runtime, project, thread.Id, provider, "Trim the intro", []);
+
+            await RunTurnAsync(runtime, moved, thread.Id, provider, "Trim the outro", []);
+            Assert.Multiple(() =>
+            {
+                Assert.That(bridge.Closed, Is.EqualTo(new[] { thread.Id }));
+                Assert.That(bridge.LastOpen!.WorkingDirectory, Is.EqualTo(Path.GetDirectoryName(moved)));
+            });
+
+            var asked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var answer = new TaskCompletionSource<AgentPermissionDecision>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var waiting = s_callbacks with
+            {
+                Permission = (_, _) =>
+                {
+                    asked.TrySetResult();
+                    return answer.Task;
+                }
+            };
+            var running = RunTurnAsync(runtime, moved, thread.Id, provider, "Fade the title", [], waiting);
+            await asked.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await Assert.ThatAsync(() => runtime.SetModelAsync(project, thread.Id, "other", null).WaitAsync(TimeSpan.FromSeconds(10)),
+                Throws.InstanceOf<InvalidOperationException>());
+            answer.SetResult(AgentPermissionDecision.RejectOnce);
+            Assert.That((await running).Status, Is.EqualTo(AgentTurnStatus.Completed));
+            Assert.That(bridge.Closed, Has.Count.EqualTo(1));
+
+            await RunTurnAsync(runtime, project, thread.Id, provider, "Back at the first path", []);
+            var sent = (await runtime.LoadTimelineAsync(project, thread.Id)).OfType<AgentUserMessage>().Select(message => message.Text);
+            Assert.Multiple(() =>
+            {
+                Assert.That(bridge.Closed, Is.EqualTo(new[] { thread.Id, thread.Id }));
+                Assert.That(bridge.LastOpen!.WorkingDirectory, Is.EqualTo(Path.GetDirectoryName(project)));
+                Assert.That(sent, Is.EqualTo(new[] { "Trim the intro", "Trim the outro", "Fade the title", "Back at the first path" }));
+            });
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    private static readonly AgentTurnCallbacks s_callbacks = new(_ => { },
+        (_, _) => Task.FromResult(AgentPermissionDecision.RejectOnce),
+        (_, _) => Task.FromResult<IReadOnlyDictionary<string, string[]>>(new Dictionary<string, string[]>()));
+
+    private static Task<AgentTurnSummary> RunTurnAsync(AgentRuntimeManager runtime, string project, Guid threadId,
+        AgentProviderDescriptor provider, string text, IReadOnlyList<McpServerSpec> mcpServers, AgentTurnCallbacks? callbacks = null)
+        => runtime.RunTurnAsync(project, provider, new AgentTurnRequest(threadId, Guid.NewGuid(), text), mcpServers, callbacks ?? s_callbacks);
+
     private sealed class PermissionBridge : IAgentRuntimeBridge
     {
         public event Action<AgentTimelineEvent>? TimelineEventReceived;
-        public event Action<Exception>? Disconnected { add { } remove { } }
 
         public Func<AgentPermissionRequest, CancellationToken, Task<AgentPermissionDecision>>? PermissionHandler { get; set; }
         public Func<AgentUserQuestionRequest, CancellationToken, Task<IReadOnlyDictionary<string, string[]>>>? QuestionHandler { get; set; }
@@ -150,8 +249,6 @@ public sealed class AgentRuntimeManagerTests
         public AgentSessionOpenRequest? LastOpen { get; private set; }
         public AgentTurnRequest? LastRequest { get; private set; }
         public List<Guid> Closed { get; } = [];
-
-        public Task<AgentWorkerHealth> PingAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
         public Task<AgentSessionInfo> OpenSessionAsync(AgentSessionOpenRequest request, CancellationToken cancellationToken = default)
         {
@@ -182,7 +279,12 @@ public sealed class AgentRuntimeManagerTests
             return new AgentTurnSummary(turnId, AgentTurnStatus.Completed);
         }
 
+        public Task<AgentCompactionResult> CompactContextAsync(Guid threadId, Guid turnId, CancellationToken cancellationToken = default)
+            => Task.FromResult(new AgentCompactionResult(AgentCompactionStatus.Unsupported));
         public Task<bool> SteerTurnAsync(AgentTurnRequest request, CancellationToken cancellationToken = default) => Task.FromResult(false);
+        public Task<AgentBackgroundStopResult> StopBackgroundTaskAsync(
+            Guid threadId, Guid turnId, string toolCallId, CancellationToken cancellationToken = default)
+            => Task.FromResult(AgentBackgroundStopResult.Unsupported);
         public Task CancelTurnAsync(Guid threadId, Guid turnId, CancellationToken cancellationToken = default) => Task.CompletedTask;
         public Task SetPermissionModeAsync(Guid threadId, AgentPermissionMode mode, CancellationToken cancellationToken = default) => Task.CompletedTask;
         public Task CloseSessionAsync(Guid threadId, CancellationToken cancellationToken = default)

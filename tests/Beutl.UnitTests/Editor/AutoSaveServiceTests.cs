@@ -6,6 +6,7 @@ using Beutl.Editor;
 using Beutl.Editor.Operations;
 using Beutl.Editor.Services;
 using Beutl.Engine;
+using Beutl.Media.Decoding;
 using Beutl.NodeGraph;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
@@ -70,7 +71,7 @@ public class AutoSaveServiceTests
                 {
                     await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
                     Assert.That(File.Exists(blocked.Uri.LocalPath), Is.False);
-                    new ElementStructureService(harness.History, new Beutl.Configuration.EditorConfig()).Delete(scene, [blocked, removed]);
+                    new ElementStructureService(harness.History, new Beutl.Configuration.EditorConfig(), new DecoderRegistry(new())).Delete(scene, [blocked, removed]);
                 }
             }
             finally
@@ -81,7 +82,7 @@ public class AutoSaveServiceTests
         }
         Assert.That(errors, Is.Empty);
         if (!removeWhileSaving)
-            new ElementStructureService(harness.History, new Beutl.Configuration.EditorConfig()).Delete(scene, [blocked, removed]);
+            new ElementStructureService(harness.History, new Beutl.Configuration.EditorConfig(), new DecoderRegistry(new())).Delete(scene, [blocked, removed]);
         IList<ChangeOperation> deletion = operations;
 
         // The editor serializes saves with its write lease. Fail the queued deletion only after
@@ -169,7 +170,7 @@ public class AutoSaveServiceTests
             .Buffer(harness.History.StateChanged)
             .Subscribe(operations => pendingSave = SaveBatch(service, operations, asynchronous));
 
-        scene.AddChild(element);
+        scene.AddChild(element, ElementOverlapHandling.Auto, true);
         harness.History.Commit("Add element");
         await pendingSave;
         Assert.That(File.Exists(element.Uri.LocalPath), Is.True);
@@ -177,7 +178,7 @@ public class AutoSaveServiceTests
         if (undoAddition)
             harness.History.Undo();
         else
-            new ElementStructureService(harness.History, new Beutl.Configuration.EditorConfig()).Delete(scene, [element]);
+            new ElementStructureService(harness.History, new Beutl.Configuration.EditorConfig(), new DecoderRegistry(new())).Delete(scene, [element]);
         await pendingSave;
 
         Assert.Multiple(() =>
@@ -237,7 +238,7 @@ public class AutoSaveServiceTests
             .Buffer(harness.History.StateChanged)
             .Subscribe(operations => pendingSave = SaveBatch(service, operations, asynchronous));
 
-        new ElementStructureService(harness.History, new Beutl.Configuration.EditorConfig()).Split(scene, [element], MediaTime.FromSeconds(4));
+        new ElementStructureService(harness.History, new Beutl.Configuration.EditorConfig(), new DecoderRegistry(new())).Split(scene, [element], MediaTime.FromSeconds(4));
         await pendingSave;
 
         Element back = scene.Children.Single(child => child != element);

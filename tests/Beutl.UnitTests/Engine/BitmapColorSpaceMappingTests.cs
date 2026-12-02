@@ -26,14 +26,6 @@ public class BitmapColorSpaceMappingTests
         Assert.That(BitmapColorSpaceMapping.IsHdrTransfer(transfer), Is.EqualTo(expected));
     }
 
-    // Skia already converts PQ and HLG so that 1.0 is the 203 nit reference white.
-    [TestCase(BitmapColorTransfer.Pq)]
-    [TestCase(BitmapColorTransfer.Hlg)]
-    public void GetHdrLuminanceScale_Hdr_IsOne(BitmapColorTransfer transfer)
-    {
-        Assert.That(BitmapColorSpaceMapping.GetHdrLuminanceScale(transfer), Is.EqualTo(1f));
-    }
-
     // What decoders and encoders actually get from Skia: internal linear 1.0 is reference white. A scale that assumes
     // a different PQ normalization in Skia shows up here as a factor of 49.
     [TestCase(BitmapColorTransfer.Pq, 0.58069f, 1f)]
@@ -107,14 +99,6 @@ public class BitmapColorSpaceMappingTests
         using var encoded = source.Convert(BitmapColorType.Rgba8888, BitmapAlphaType.Unpremul, colorSpace);
 
         Assert.That((int)encoded.GetPixelSpan<byte>()[1], Is.EqualTo(expectedCode).Within(1));
-    }
-
-    [TestCase(BitmapColorTransfer.Srgb)]
-    [TestCase(BitmapColorTransfer.Bt709)]
-    [TestCase(BitmapColorTransfer.Unknown)]
-    public void GetHdrLuminanceScale_NonHdr_IsOne(BitmapColorTransfer transfer)
-    {
-        Assert.That(BitmapColorSpaceMapping.GetHdrLuminanceScale(transfer), Is.EqualTo(1.0f));
     }
 
     [Test]

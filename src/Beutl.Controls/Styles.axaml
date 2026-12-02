@@ -21,6 +21,7 @@
                 <ResourceInclude Source="/Styling/ToggleButtonStyles.axaml" />
                 <ResourceInclude Source="/Styling/ToolTabBar.axaml" />
                 <ResourceInclude Source="/Styling/EmptyState.axaml" />
+                <ResourceInclude Source="/Styling/LargeContentDialog.axaml" />
                 <ResourceInclude Source="/Styling/StatusLabel.axaml" />
                 <ResourceInclude Source="/Styling/SimpleBreadcrumbBar.axaml" />
 
@@ -175,6 +176,20 @@
     <!--  A tile's thumbnail plays while the pointer is over it or it is selected, for the same reason.  -->
     <Style Selector="ListBoxItem:pointerover local|AnimatedThumbnail, ListBoxItem:selected local|AnimatedThumbnail">
         <Setter Property="IsPlaying" Value="True" />
+    </Style>
+
+    <!--  A tree node that opens reveals its children as the rows below it move down to make room, and the rows below
+          one that closes move up instead of jumping. A close near the end brings the list down with them, and rows
+          that move up draw past the nodes that hold them, which have already shrunk.  -->
+    <Style Selector="TreeViewItem">
+        <Setter Property="local:ImplicitMotion.AnimatesOffset" Value="True" />
+    </Style>
+    <Style Selector="TreeViewItem /template/ ItemsPresenter#PART_ItemsPresenter">
+        <Setter Property="local:RevealMotion.Mode" Value="Slide" />
+    </Style>
+    <Style Selector="TreeView /template/ ScrollViewer">
+        <Setter Property="local:ImplicitMotion.AnimatesClamps" Value="True" />
+        <Setter Property="local:ImplicitMotion.UnclipsMoves" Value="True" />
     </Style>
 
     <Style Selector="Border.OverlayCard">

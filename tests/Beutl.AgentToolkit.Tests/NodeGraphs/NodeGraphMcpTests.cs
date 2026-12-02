@@ -7,6 +7,7 @@ using Beutl.AgentToolkit.Tests.Helpers;
 using Beutl.AgentToolkit.Tools;
 using Beutl.Graphics.Shapes;
 using Beutl.Media;
+using Beutl.Media.Decoding;
 using Beutl.NodeGraph;
 using Beutl.NodeGraph.Nodes;
 using Beutl.NodeGraph.Nodes.Shaders;
@@ -102,12 +103,13 @@ public sealed class NodeGraphMcpTests
         using var scene = new NodeGraphTestScene();
         ShaderFullscreenPassNode pass = AddFailingPass(scene.Graph, code);
 
-        RenderStillResponse response = await new StillRenderer(TestFonts.Manager).RenderAsync(
+        RenderStillResponse response = await new StillRenderer(new DecoderRegistry(new())).RenderAsync(
             RenderTools.CreateSceneSnapshot(scene.Session),
             MediaTime.Zero,
             Path.Combine(TestWorkspace.CreateDirectory(), "failed.png"),
             1,
-            CancellationToken.None);
+            CancellationToken.None,
+            TestFonts.Manager);
 
         Assert.That(response.Warnings, Has.Some.Contain($"node {pass.Id.Value}"));
     }

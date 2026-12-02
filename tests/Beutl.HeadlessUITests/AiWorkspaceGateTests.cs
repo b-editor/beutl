@@ -712,7 +712,7 @@ public sealed class AiWorkspaceGateTests
             RequestMessage = request,
             Content = new StringContent(content, Encoding.UTF8, "application/json"),
         };
-        return await ApiException.Create(request, HttpMethod.Post, response, new RefitSettings());
+        return await ApiException.Create(request, HttpMethod.Post, response, BeutlApiApplication.RefitSettings);
     }
 
     private static AuthenticatedUser CreateUser(string id)

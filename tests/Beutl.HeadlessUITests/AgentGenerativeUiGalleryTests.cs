@@ -64,7 +64,7 @@ public sealed class AgentGenerativeUiGalleryTests
             () => !model.IsRunning && model.DisplayTimeline.OfType<AgentSurfaceItem>().Count() == cards.Length);
         // Only the card from a newer Beutl is the placeholder; every other card passed validation.
         Assert.That(model.DisplayTimeline.OfType<AgentSurfaceItem>()
-                .Where(item => item.Surface.SurfaceId == PresentUiSurfaceAdapter.UnavailableSurfaceId).Select(item => item.ToolCallId),
+                .Where(item => item.Surface.SurfaceId == AgentToolSurfaces.UnavailableSurfaceId).Select(item => item.ToolCallId),
             Is.EqualTo(new[] { "unavailable" }));
 
         // Monitors draw the editor's frames and audio, which need its view.

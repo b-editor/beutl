@@ -97,9 +97,12 @@ public class VulkanSwapchainRendererTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(newest.Take(zoomed, stamp: 2), Is.EqualTo(zoomed), "the redraw, taken first");
-            Assert.That(newest.Take(fit, stamp: 1), Is.EqualTo(zoomed), "the frame requested before it, taken later");
-            Assert.That(newest.Take(fit, stamp: 3), Is.EqualTo(fit), "a request after both");
+            newest.Take(zoomed, stamp: 2);
+            Assert.That(newest.Params, Is.EqualTo(zoomed), "the redraw, taken first");
+            newest.Take(fit, stamp: 1);
+            Assert.That(newest.Params, Is.EqualTo(zoomed), "the frame requested before it, taken later");
+            newest.Take(fit, stamp: 3);
+            Assert.That(newest.Params, Is.EqualTo(fit), "a request after both");
         });
     }
 

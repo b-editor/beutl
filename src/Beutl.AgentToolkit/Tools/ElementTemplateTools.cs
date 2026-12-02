@@ -43,7 +43,7 @@ public sealed partial class ElementTemplateTools(
                 .ConfigureAwait(false);
             return saved is not null
                 ? Summarize(saved)
-                : throw Invalid("Beutl could not save the element template.", nameof(name));
+                : throw ReconcileException.Rejected("Beutl could not save the element template.", nameof(name));
 
             ICoreSerializable ResolveContent(Scene scene)
             {
@@ -51,11 +51,11 @@ public sealed partial class ElementTemplateTools(
                     ? liveSession.Elements.GetSelectedElements()
                     : ResolveElements(scene, elementIds);
                 if (elements.Count == 0)
-                    throw Invalid("Select at least one element in the target editor or pass elementIds.", nameof(elementIds));
+                    throw ReconcileException.Rejected("Select at least one element in the target editor or pass elementIds.", nameof(elementIds));
 
                 if (elements.FirstOrDefault(element => element.IsRecoveryProtected) is { } protectedElement)
                 {
-                    throw Invalid("Repair this recovery-protected element before saving it as a template.",
+                    throw ReconcileException.Rejected("Repair this recovery-protected element before saving it as a template.",
                         protectedElement.Id.Value.ToString());
                 }
 
@@ -81,9 +81,9 @@ public sealed partial class ElementTemplateTools(
             if (matches.Length == 0)
                 throw new ReconcileException(new ToolError(ErrorCode.StaleHandle, "Element template was not found.", templateId));
             if (matches.Length > 1)
-                throw Invalid("More than one element template has this ID.", templateId);
+                throw ReconcileException.Rejected("More than one element template has this ID.", templateId);
             if (layer < 0)
-                throw Invalid("Supply a non-negative layer index.", nameof(layer));
+                throw ReconcileException.Rejected("Supply a non-negative layer index.", nameof(layer));
 
             IEditingSession session = sessions.RequireSession();
             if (session is LiveEditingSession live)
@@ -98,7 +98,7 @@ public sealed partial class ElementTemplateTools(
                 if (result.Failure is { } failure)
                 {
                     if (failure.Exception is ReconcileException protectedEdit) throw protectedEdit;
-                    throw Invalid(failure.Message, failure is LockedElementLayerFailure ? nameof(layer) : templateId);
+                    throw ReconcileException.Rejected(failure.Message, failure is LockedElementLayerFailure ? nameof(layer) : templateId);
                 }
 
                 return ToResponse(result.Elements);
@@ -126,7 +126,7 @@ public sealed partial class ElementTemplateTools(
     private IReadOnlyList<Element> AddToFileScene(Scene scene, ElementDescription description)
     {
         if (scene.IsLayerLocked(description.Layer))
-            throw Invalid($"Timeline layer {description.Layer} is locked.", "layer");
+            throw ReconcileException.Rejected($"Timeline layer {description.Layer} is locked.", "layer");
 
         bool autoAdjust = configuration.EditorConfig.AutoAdjustSceneDuration.Value;
         if (description.Source is ElementSource.ElementTemplate single)
@@ -142,10 +142,10 @@ public sealed partial class ElementTemplateTools(
         ElementSet set = ((ElementSource.ElementSetTemplate)description.Source).Factory();
         Element[] elements = [.. set.Elements];
         if (elements.Length == 0)
-            throw Invalid("The element-set template holds no elements.", "templateId");
+            throw ReconcileException.Rejected("The element-set template holds no elements.", "templateId");
 
         GroupPlacement placement = ElementPlacementHelper.FindFreePlacement(scene, elements, description.Start, description.Layer)
-            ?? throw Invalid("No free placement was found for the element-set template.", "layer");
+            ?? throw ReconcileException.Rejected("No free placement was found for the element-set template.", "layer");
         ElementPlacementHelper.MoveTogether(elements, placement.StartDelta, placement.LayerDelta);
         foreach (Element element in elements)
         {
@@ -165,35 +165,26 @@ public sealed partial class ElementTemplateTools(
     private static Element[] ResolveElements(Scene scene, string[]? elementIds)
     {
         if (elementIds is not { Length: > 0 })
-            throw Invalid("Supply at least one element ID from read_document_summary.", nameof(elementIds));
+            throw ReconcileException.Rejected("Supply at least one element ID from read_document_summary.", nameof(elementIds));
 
         var byId = scene.Children.ToLookup(element => element.Id.Value);
-        return elementIds.Select(value => ReadId(value, nameof(elementIds))).Distinct().Select(id =>
-        {
-            Element[] matches = byId[id].Take(2).ToArray();
-            return matches.Length switch
-            {
-                1 => matches[0],
-                0 => throw new ReconcileException(new ToolError(ErrorCode.StaleHandle,
-                    $"Element '{id}' was not found in the target scene.", id.ToString())),
-                _ => throw Invalid($"More than one element has ID '{id}' in the target scene.", id.ToString())
-            };
-        }).ToArray();
+        return elementIds.Select(value => ReadId(value, nameof(elementIds))).Distinct()
+            .Select(id => RequireElement(byId[id], id)).ToArray();
     }
 
     private static MediaTime ReadFrameTime(Scene scene, double seconds)
     {
         if (!double.IsFinite(seconds) || seconds < 0)
-            throw Invalid("Supply finite, non-negative seconds.", "timeSeconds");
+            throw ReconcileException.Rejected("Supply finite, non-negative seconds.", "timeSeconds");
 
         try
         {
             return MediaTime.FromSeconds(seconds).RoundToFrame(
-                SceneTimeRangeService.GetFrameRate(scene), MidpointRounding.AwayFromZero);
+                scene.GetFrameRate(), MidpointRounding.AwayFromZero);
         }
         catch (OverflowException)
         {
-            throw Invalid("The time is outside the supported timeline range.", "timeSeconds");
+            throw ReconcileException.Rejected("The time is outside the supported timeline range.", "timeSeconds");
         }
     }
 
@@ -222,18 +213,15 @@ public sealed partial class ElementTemplateTools(
         string templateName = name?.Trim() ?? string.Empty;
         return templateName.Length != 0 && ObjectTemplateService.IsValidTemplateName(templateName)
             ? templateName
-            : throw Invalid(Strings.TemplateInvalidName, nameof(name));
+            : throw ReconcileException.Rejected(Strings.TemplateInvalidName, nameof(name));
     }
 
     private static Guid ReadId(string value, string target)
-        => Guid.TryParse(value, out Guid id) && id != Guid.Empty ? id : throw Invalid(Strings.TemplateInvalidId, target);
-
-    private static ReconcileException Invalid(string message, string target)
-        => new(new ToolError(ErrorCode.ValidationRejected, message, target));
+        => Guid.TryParse(value, out Guid id) && id != Guid.Empty ? id : throw ReconcileException.Rejected(Strings.TemplateInvalidId, target);
 
     private static ElementTemplateSummary Summarize(ObjectTemplateItem template)
         => new(template.Id.ToString(), template.Name.Value, template.BaseType == typeof(ElementSet));
 
     private static AddElementFromTemplateResponse ToResponse(IEnumerable<Element> elements)
-        => new(elements.Select(element => element.Id.Value.ToString()).ToArray());
+        => new(ElementIds(elements));
 }

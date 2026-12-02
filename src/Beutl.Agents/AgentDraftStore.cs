@@ -1,12 +1,22 @@
 ﻿using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Beutl.Agents;
 
 public sealed record AgentDraft(
-    string? Prompt, string[] AttachmentPaths, bool IncludeSceneContext = true, string?[]? AttachmentMediaTypes = null,
-    IReadOnlyList<AgentContextMention>? Mentions = null);
+    string? Prompt, IReadOnlyList<AgentAttachedFile> Attachments, bool IncludeSceneContext = true,
+    IReadOnlyList<AgentContextMention>? Mentions = null)
+{
+    // A saved draft without the member restores with no attachments instead of failing to load.
+    public IReadOnlyList<AgentAttachedFile> Attachments { get; init; } = Attachments ?? [];
+}
 
-public sealed record AgentDraftEntry(AgentDraft? Draft, string[] History);
+public sealed record AgentDraftEntry(AgentDraft? Draft, string[] History, int Version = AgentThreadStore.FormatVersion)
+{
+    // Members a newer build wrote, kept so that saving the entry here does not drop them.
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? ExtensionData { get; init; }
+}
 
 public sealed class AgentDraftStore(string? beutlHome = null)
 {
@@ -14,21 +24,14 @@ public sealed class AgentDraftStore(string? beutlHome = null)
     public const string DefaultDraftKey = "draft";
     private readonly AgentThreadStore _threads = new(beutlHome);
 
-    public Task<AgentDraftEntry> LoadAsync(
-        string projectPath, Guid? threadId, CancellationToken cancellationToken = default)
-        => LoadByKeyAsync(projectPath, Key(threadId), cancellationToken);
-
     public async Task<AgentDraftEntry> LoadByKeyAsync(
         string projectPath, string draftKey, CancellationToken cancellationToken = default)
     {
-        string directory = _threads.ProjectDirectory(projectPath);
+        string directory = await _threads.OpenProjectDirectoryAsync(projectPath).ConfigureAwait(false);
         await using var projectLock = await AgentThreadStore.LockAsync(directory, cancellationToken).ConfigureAwait(false);
         var entries = await ReadAsync(Path.Combine(directory, "drafts.json"), cancellationToken).ConfigureAwait(false);
         return entries.GetValueOrDefault(draftKey) ?? new(null, []);
     }
-
-    public Task SaveAsync(string projectPath, Guid? threadId, AgentDraft? draft, CancellationToken cancellationToken = default)
-        => SaveByKeyAsync(projectPath, Key(threadId), draft, cancellationToken);
 
     public Task SaveByKeyAsync(string projectPath, string draftKey, AgentDraft? draft, CancellationToken cancellationToken = default)
         => UpdateAsync(projectPath, draftKey, entry => entry with { Draft = draft }, cancellationToken);
@@ -44,17 +47,14 @@ public sealed class AgentDraftStore(string? beutlHome = null)
             ? entry : entry with { History = [.. history.TakeLast(HistoryLimit)] }, cancellationToken);
 
     public Task DeleteAsync(string projectPath, Guid threadId, CancellationToken cancellationToken = default)
-        => DeleteByKeyAsync(projectPath, Key(threadId), cancellationToken);
-
-    public Task DeleteByKeyAsync(string projectPath, string draftKey, CancellationToken cancellationToken = default)
-        => UpdateAsync(projectPath, draftKey, _ => new(null, []), cancellationToken);
+        => UpdateAsync(projectPath, Key(threadId), _ => new(null, []), cancellationToken);
 
     public static string Key(Guid? threadId) => threadId?.ToString("D") ?? DefaultDraftKey;
 
     private async Task UpdateAsync(
         string projectPath, string key, Func<AgentDraftEntry, AgentDraftEntry> update, CancellationToken cancellationToken)
     {
-        string directory = _threads.ProjectDirectory(projectPath);
+        string directory = await _threads.OpenProjectDirectoryAsync(projectPath).ConfigureAwait(false);
         await using var projectLock = await AgentThreadStore.LockAsync(directory, cancellationToken).ConfigureAwait(false);
         string path = Path.Combine(directory, "drafts.json");
         var entries = await ReadAsync(path, cancellationToken).ConfigureAwait(false);
@@ -62,7 +62,8 @@ public sealed class AgentDraftStore(string? beutlHome = null)
         var entry = update(previous);
         if (entry == previous)
             return;
-        if (entry.Draft is null && entry.History.Length == 0)
+        // Clearing a draft keeps the members a newer build wrote; DeleteAsync starts from an empty entry and drops them.
+        if (entry.Draft is null && entry.History.Length == 0 && entry.ExtensionData is not { Count: > 0 })
         {
             if (!entries.Remove(key))
                 return;
@@ -75,12 +76,12 @@ public sealed class AgentDraftStore(string? beutlHome = null)
         await AgentThreadStore.WriteJsonAtomicAsync(path, entries, cancellationToken).ConfigureAwait(false);
     }
 
-    private static async Task<Dictionary<string, AgentDraftEntry>> ReadAsync(string path, CancellationToken cancellationToken)
+    internal static async Task<Dictionary<string, AgentDraftEntry>> ReadAsync(string path, CancellationToken cancellationToken)
     {
         if (!File.Exists(path))
             return [];
         await using var stream = File.OpenRead(path);
-        return await JsonSerializer.DeserializeAsync<Dictionary<string, AgentDraftEntry>>(stream, AgentJson.Options, cancellationToken)
+        return await JsonSerializer.DeserializeAsync<Dictionary<string, AgentDraftEntry>>(stream, AgentJson.StoredOptions, cancellationToken)
             .ConfigureAwait(false) ?? throw new JsonException("Expected agent drafts.");
     }
 }

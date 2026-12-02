@@ -172,14 +172,19 @@ public abstract class PropertyEditorViewModel<TValue> : PropertyEditorViewModel
     }
 
     internal void SetValue(TValue? oldValue, TValue? newValue, string? commandName)
+        => SetValue(oldValue, newValue, commandName, matchAll: false);
+
+    // The other elements take the components the edit changes, on their own values; matchAll gives them all of it.
+    private void SetValue(TValue? oldValue, TValue? newValue, string? commandName, bool matchAll)
     {
-        // Every element takes the value as its own editor would, from what it shows itself: the value shown is one
-        // element's, so the others can still differ from it even when it stays. Other elements keep their expressions.
         TValue? mirroredNewValue = _previewingExpression ? GetEditingValue() : newValue;
+        TValue? shownValue = GetEditingValue();
         if (MirrorsValue(
                 (editor, own) => editor.SetValue(
                     own ? oldValue : editor.GetEditingValue(),
-                    own ? newValue : CopyForOtherElement(mirroredNewValue),
+                    own ? newValue
+                        : matchAll ? CopyForOtherElement(mirroredNewValue)
+                        : ValueForOtherElement(editor, shownValue, mirroredNewValue, null),
                     commandName),
                 commitName: commandName))
         {
@@ -216,7 +221,7 @@ public abstract class PropertyEditorViewModel<TValue> : PropertyEditorViewModel
         if (IsDisposed || !CanEdit.Value) return;
 
         TValue? value = GetEditingValue();
-        SetValue(value, value, null);
+        SetValue(value, value, null, matchAll: true);
     }
 
     public void SetValue(TValue? newValue)
@@ -253,6 +258,17 @@ public abstract class PropertyEditorViewModel<TValue> : PropertyEditorViewModel
     private TValue? CopyForOtherElement(TValue? value)
         => value is null || typeof(TValue).IsValueType ? value : (TValue?)Mirror!.CopyValue(value);
 
+    // The value editor's element takes for an edit from from to to: the changed or marked components, on its own value.
+    private TValue? ValueForOtherElement(PropertyEditorViewModel<TValue> editor, TValue? from, TValue? to, int? editedComponents)
+    {
+        if (editor.GetEditingValue() is not { } value || from is null || to is null)
+            return CopyForOtherElement(to);
+
+        return CopyForOtherElement(editedComponents is { } mask
+            ? editor.ReplaceUnderExpression(value, from, to, mask)
+            : editor.ReplaceUnderExpression(value, from, to));
+    }
+
     // The value of the keyframe being edited, or of the property itself when no keyframe is.
     protected internal TValue? GetEditingValue()
         => SeparatedComponents.Value is IComponentAnimation<TValue> components ? components.GetEditingValue(CurrentTimeValue)
@@ -279,8 +295,8 @@ public abstract class PropertyEditorViewModel<TValue> : PropertyEditorViewModel
     protected virtual TValue OffsetValue(TValue value, TValue from, TValue to)
         => ComponentAnimations.OffsetValue(value, from, to);
 
-    // What typed input writes below an expression: the whole value, as a picked color or a reset does. An editor with
-    // a field per component overrides it to keep the components the user did not change.
+    // What typed input writes below an expression, and another element takes of an edit: the whole value, as a picked
+    // color or a reset does. An editor with a field per component overrides it to keep the components not changed.
     protected virtual TValue ReplaceUnderExpression(TValue underlying, TValue shown, TValue input) => input;
 
     protected virtual TValue ReplaceUnderExpression(TValue underlying, TValue shown, TValue input, int editedComponents)
@@ -305,6 +321,7 @@ public abstract class PropertyEditorViewModel<TValue> : PropertyEditorViewModel
         if (Mirror != null)
         {
             TValue? coerced = default;
+            TValue? shownValue = GetEditingValue();
             if (MirrorsValue(
                     (editor, own) =>
                     {
@@ -314,7 +331,7 @@ public abstract class PropertyEditorViewModel<TValue> : PropertyEditorViewModel
                         }
                         else
                         {
-                            editor.SetCurrentValue(CopyForOtherElement(underlying));
+                            editor.SetCurrentValue(ValueForOtherElement(editor, shownValue, underlying, editedComponents));
                         }
                     },
                     commit: false))
@@ -487,7 +504,8 @@ public abstract class PropertyEditorViewModel<TValue> : PropertyEditorViewModel
                 GetService(typeof(HistoryManager)) as HistoryManager)
             : null;
 
-    private static bool TryParseExpression(
+    // PropertyLinkExpressionWriter parses with this too, so a link parses as the editor would.
+    internal static bool TryParseExpression(
         IExpression<TValue>? current,
         string expressionString,
         [NotNullWhen(true)] out IExpression<TValue>? expression,

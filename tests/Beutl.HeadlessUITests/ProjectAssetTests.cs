@@ -87,7 +87,8 @@ public sealed class ProjectAssetTests
     }
 
     private static Uri[] ReadSceneMedia(Project project, Scene original)
-        => MissingMediaService.GetFileUris(project.Items.OfType<Scene>().Single(scene => scene.Id.Value == original.Id.Value));
+        => MissingMediaService.GetFileUris(
+            new MediaReferenceIndex(project.Items.OfType<Scene>().Single(scene => scene.Id.Value == original.Id.Value)).GetReferences());
 
     [AvaloniaTest]
     public async Task Collection_preserves_saved_fingerprints_in_another_scene_with_unsaved_edits()
@@ -101,7 +102,7 @@ public sealed class ProjectAssetTests
 
         using (otherEditor.HistoryManager.SuppressRecording())
             AddImage(other, MakeImage(Path.Combine(paths.Resources, "saved.png"), SKColors.Red));
-        string savedUri = MissingMediaService.GetFileUris(other).Single().AbsoluteUri;
+        string savedUri = MissingMediaService.GetFileUris(new MediaReferenceIndex(other).GetReferences()).Single().AbsoluteUri;
         await otherEditor.FlushMediaFingerprintsAsync();
         Assert.That(await otherEditor.SaveAsync(), Is.True);
         await otherEditor.WaitForMediaFingerprintsAsync();
@@ -116,7 +117,7 @@ public sealed class ProjectAssetTests
         await otherEditor.WaitForMediaFingerprintsAsync();
 
         Scene saved = CoreSerializer.RestoreFromUri<Scene>(other.Uri!);
-        Assert.That(MissingMediaService.GetFileUris(saved).Single().AbsoluteUri, Is.EqualTo(savedUri));
+        Assert.That(MissingMediaService.GetFileUris(new MediaReferenceIndex(saved).GetReferences()).Single().AbsoluteUri, Is.EqualTo(savedUri));
         Assert.That(saved.MediaFingerprints[savedUri], Is.EqualTo(fingerprint));
     }
 
@@ -146,7 +147,7 @@ public sealed class ProjectAssetTests
         await editor.WaitForMediaFingerprintsAsync();
 
         Scene saved = CoreSerializer.RestoreFromUri<Scene>(scene.Uri!);
-        Assert.That(MissingMediaService.GetFileUris(saved), Is.EquivalentTo(new[] { collected.Uri, other.Uri }));
+        Assert.That(MissingMediaService.GetFileUris(new MediaReferenceIndex(saved).GetReferences()), Is.EquivalentTo(new[] { collected.Uri, other.Uri }));
         Assert.That(saved.MediaFingerprints.Keys, Does.Contain(other.Uri.AbsoluteUri));
     }
 
@@ -229,6 +230,34 @@ public sealed class ProjectAssetTests
         ProjectAssetPreview missing = await Assets.PreviewAsync(project, CancellationToken.None);
         Assert.That(missing.CleanupIssue, Is.EqualTo(ProjectAssetIssue.IncompleteReferences));
         Assert.That(missing.Unused.Single(item => item.Path == unused).CanApply(ProjectAssetAction.Quarantine), Is.False);
+    }
+
+    // Another loaded project can use this project's files, such as a clip pasted from it, and the file browser already
+    // refuses to delete them for that (#4910).
+    [AvaloniaTest]
+    public async Task Cleanup_protects_files_another_loaded_project_uses()
+    {
+        (Project owner, _, _) = await TestShell.OpenNewSceneAsync("Assets owner");
+        string resources = new ProjectAssetPaths(owner).Resources;
+        string used = MakeImage(Path.Combine(resources, "used-elsewhere.png"), SKColors.Red);
+        string history = MakeImage(Path.Combine(resources, "undo-elsewhere.png"), SKColors.Blue);
+        string unused = MakeImage(Path.Combine(resources, "unused.png"), SKColors.Green);
+        (_, Scene otherScene, EditViewModel otherEditor) = await TestShell.OpenNewSceneAsync("Assets other", reset: false);
+        Assert.That(TestShell.Project.CurrentProject.Value, Is.Not.SameAs(owner));
+        AddImage(otherScene, used);
+        AddImage(otherScene, history);
+        otherEditor.HistoryManager.Commit();
+        otherScene.Children.RemoveAt(otherScene.Children.Count - 1);
+        otherEditor.HistoryManager.Commit();
+
+        ProjectAssetPreview preview = await TestShell.Editor.WorkspaceFor(owner).ProjectAssets!
+            .PreviewAsync(owner, CancellationToken.None);
+
+        Assert.That(preview.Unused.Select(item => (item.Path, item.Issue)), Is.EquivalentTo(new[]
+        {
+            (history, (ProjectAssetIssue?)ProjectAssetIssue.EditHistory),
+            (unused, null),
+        }));
     }
 
     [AvaloniaTest]

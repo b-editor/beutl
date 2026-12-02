@@ -2,6 +2,9 @@
 
 public sealed partial class AgentThreadStore(string? beutlHome = null)
 {
+    // Of the thread index, transcripts and drafts: version 1 is their first released form, and a change raises it.
+    internal const int FormatVersion = 1;
+
     private readonly string _root = Path.Combine(
         Path.GetFullPath(beutlHome ?? Environment.GetEnvironmentVariable("BEUTL_HOME")
             ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".beutl")),
@@ -18,18 +21,19 @@ public sealed partial class AgentThreadStore(string? beutlHome = null)
 
     public Task<AgentThreadMetadata> CreateAsync(
         string projectPath, string providerId, string title, AgentPermissionMode mode, string? model = null,
-        CancellationToken cancellationToken = default, string? reasoningEffort = null)
+        CancellationToken cancellationToken = default, string? reasoningEffort = null, bool hasPlaceholderTitle = false)
         => WithIndexLockAsync(projectPath, async (directory, threads) =>
         {
             var now = DateTimeOffset.UtcNow;
-            var thread = new AgentThreadMetadata(Guid.NewGuid(), providerId, title, now, now, mode, model, ReasoningEffort: reasoningEffort);
+            var thread = new AgentThreadMetadata(Guid.NewGuid(), providerId, title, now, now, mode, model,
+                ReasoningEffort: reasoningEffort, HasPlaceholderTitle: hasPlaceholderTitle);
             threads.Add(thread);
             await WriteIndexAsync(directory, threads, cancellationToken).ConfigureAwait(false);
             return thread;
         }, cancellationToken);
 
     public Task<AgentThreadMetadata> RenameAsync(string projectPath, Guid id, string title, CancellationToken cancellationToken = default)
-        => UpdateAsync(projectPath, id, thread => thread with { Title = title }, cancellationToken);
+        => UpdateAsync(projectPath, id, thread => thread with { Title = title, HasPlaceholderTitle = false }, cancellationToken);
 
     public Task<AgentThreadMetadata> SetPermissionModeAsync(
         string projectPath, Guid id, AgentPermissionMode mode, CancellationToken cancellationToken = default)
@@ -134,6 +138,7 @@ public sealed partial class AgentThreadStore(string? beutlHome = null)
             {
                 Id = Guid.NewGuid(),
                 Title = title,
+                HasPlaceholderTitle = false,
                 CreatedAt = now,
                 UpdatedAt = now,
                 ExternalSessionId = null,
@@ -244,7 +249,28 @@ public sealed partial class AgentThreadStore(string? beutlHome = null)
             return true;
         }, cancellationToken);
 
-    public Task AppendAsync(string projectPath, AgentTimelineEvent entry, CancellationToken cancellationToken = default)
+    public async Task AppendAsync(string projectPath, AgentTimelineEvent entry, CancellationToken cancellationToken = default)
+    {
+        if (!UpdatesIndex(entry))
+        {
+            // Streamed deltas make up most of a transcript, so while the thread's file exists they skip reading the index.
+            string directory = await OpenProjectDirectoryAsync(projectPath).ConfigureAwait(false);
+            await using var projectLock = await LockAsync(directory, cancellationToken).ConfigureAwait(false);
+            if (File.Exists(TimelinePath(directory, entry.ThreadId)))
+            {
+                await AppendTimelineFileAsync(directory, entry, cancellationToken).ConfigureAwait(false);
+                return;
+            }
+        }
+        await AppendWithIndexAsync(projectPath, entry, cancellationToken).ConfigureAwait(false);
+    }
+
+    // The events that AppendWithIndexAsync writes into the index; keep the two in step.
+    private static bool UpdatesIndex(AgentTimelineEvent entry)
+        => entry is AgentSessionStateChanged { ExternalSessionId.Length: > 0 } or AgentTurnCompleted or AgentTurnFailed
+            or AgentPermissionRequested or AgentUserQuestionRequested or AgentUserMessage or AgentTurnCancelled;
+
+    private Task AppendWithIndexAsync(string projectPath, AgentTimelineEvent entry, CancellationToken cancellationToken)
         => WithIndexLockAsync(projectPath, async (directory, threads) =>
         {
             int index = FindThread(threads, entry.ThreadId);
@@ -277,7 +303,7 @@ public sealed partial class AgentThreadStore(string? beutlHome = null)
     public async Task<IReadOnlyList<AgentTimelineEvent>> ReadTimelineAsync(
         string projectPath, Guid id, CancellationToken cancellationToken = default)
     {
-        string directory = ProjectDirectory(projectPath);
+        string directory = await OpenProjectDirectoryAsync(projectPath).ConfigureAwait(false);
         await using var projectLock = await LockAsync(directory, cancellationToken).ConfigureAwait(false);
         return await ReadTimelineFileAsync(TimelinePath(directory, id), cancellationToken).ConfigureAwait(false);
     }
@@ -285,7 +311,7 @@ public sealed partial class AgentThreadStore(string? beutlHome = null)
     private async Task<T> WithIndexLockAsync<T>(
         string projectPath, Func<string, List<AgentThreadMetadata>, Task<T>> action, CancellationToken cancellationToken)
     {
-        string directory = ProjectDirectory(projectPath);
+        string directory = await OpenProjectDirectoryAsync(projectPath).ConfigureAwait(false);
         await using var projectLock = await LockAsync(directory, cancellationToken).ConfigureAwait(false);
         var threads = await ReadIndexAsync(directory, cancellationToken).ConfigureAwait(false);
         return await action(directory, threads).ConfigureAwait(false);

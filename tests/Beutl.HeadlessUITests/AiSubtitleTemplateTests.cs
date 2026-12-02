@@ -672,7 +672,7 @@ public class AiSubtitleTemplateTests
     {
         (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("caption-set-locked");
         var adder = (IElementAdder)editor.GetService(typeof(IElementAdder))!;
-        editor.Scene.AddChild(CreateTextElement("Existing", 0, 10, 0, new RectShape()));
+        editor.Scene.AddChild(CreateTextElement("Existing", 0, 10, 0, new RectShape()), ElementOverlapHandling.Auto, true);
         editor.Scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 2 }, IsLocked = { Value = true } });
 
         CaptionSceneImportResult result = await CaptionSceneImporter.AddAsync(

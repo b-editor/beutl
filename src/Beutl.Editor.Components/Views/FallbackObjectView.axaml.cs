@@ -1,9 +1,9 @@
 ﻿using Avalonia;
-using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using Beutl.Controls;
+using Beutl.Editor.Components.PropertyEditors.Views;
 using Beutl.Editor.Services;
 using Beutl.Logging;
 using Beutl.Services;
@@ -15,33 +15,19 @@ public partial class FallbackObjectView : UserControl
 {
     private INotificationService Notifications => ControlNotifications.FromDataContextOrDefault(this);
 
-    private static readonly CrossFade s_transition = new(TimeSpan.FromMilliseconds(250));
-
     private readonly ILogger _logger = Log.CreateLogger<FallbackObjectView>();
-
-    private CancellationTokenSource? _lastTransitionCts;
 
     private IDisposable? _textBindingRevoker;
 
     public FallbackObjectView()
     {
         InitializeComponent();
+        // The JSON editor opens and closes like the editors in the property tab, and starts closed without any motion.
+        ExpandTransitionHelper.Attach(editJsonToggle, jsonSaveButton);
+        ExpandTransitionHelper.Attach(editJsonToggle, jsonTextBox);
         editJsonToggle.GetObservable(ToggleButton.IsCheckedProperty)
-            .Subscribe(v =>
-            {
-                _lastTransitionCts?.Cancel();
-                _lastTransitionCts = new CancellationTokenSource();
-                CancellationToken localToken = _lastTransitionCts.Token;
-
-                if (v == true)
-                {
-                    Show(localToken);
-                }
-                else
-                {
-                    Hide(localToken);
-                }
-            });
+            .Where(v => v == true)
+            .Subscribe(_ => BindJsonText());
 
         jsonSaveButton.Click += OnSaveClick;
     }
@@ -70,19 +56,12 @@ public partial class FallbackObjectView : UserControl
         _textBindingRevoker = null;
     }
 
-    private async void Show(CancellationToken cts)
+    private void BindJsonText()
     {
         if (DataContext is IFallbackObjectViewModel viewModel
             && _textBindingRevoker == null)
         {
             _textBindingRevoker = jsonTextBox.Bind(TextBox.TextProperty, viewModel.GetJsonString().ToBinding());
         }
-
-        await Task.WhenAll(s_transition.Start(null, jsonSaveButton, cts), s_transition.Start(null, jsonTextBox, cts));
-    }
-
-    private async void Hide(CancellationToken cts)
-    {
-        await Task.WhenAll(s_transition.Start(jsonSaveButton, null, cts), s_transition.Start(jsonTextBox, null, cts));
     }
 }

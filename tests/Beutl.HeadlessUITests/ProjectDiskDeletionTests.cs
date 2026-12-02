@@ -406,6 +406,40 @@ public class ProjectDiskDeletionTests
         });
     }
 
+    // Deleting a project in the background holds off only the active project's file opens, so a render of the active
+    // project does not refuse it (#4931).
+    [AvaloniaTest]
+    public async Task Deletes_a_project_in_the_background_while_the_active_project_renders()
+    {
+        await TestReset.ResetShellAsync();
+        (string projectFile, _) = await CreateClosedProjectAsync("background-deleted", NewWorkspace("background-deleted"));
+        (string activeFile, _) = await CreateClosedProjectAsync("rendering", NewWorkspace("rendering"));
+        await TestShell.Project.OpenProject(projectFile);
+        await TestShell.Project.OpenProject(activeFile);
+        HeadlessTestHelpers.Settle();
+        using var notifications = new NotificationCapture(TestShell.Notifications);
+        IDisposable render = TestShell.Editor.ActiveWorkspace.Value.TryBeginOutputOperation()!;
+        try
+        {
+            var shown = new List<FAContentDialog>();
+            await CreateDeletion(shown).DeleteAsync(projectFile, () => TestShell.Project.TryCloseProjectAsync(
+                TestShell.Project.Sessions.Find(projectFile)!.Project, ProjectService.ProjectCloseIntent.DiscardChanges));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(File.Exists(projectFile), Is.False);
+                Assert.That(TestShell.Project.CurrentProject.Value?.Uri?.LocalPath, Is.EqualTo(activeFile));
+                Assert.That(notifications.All.Select(notification => notification.Message),
+                    Does.Not.Contain(MessageStrings.ProjectBusyCannotDeleteFromDisk));
+            });
+        }
+        finally
+        {
+            render.Dispose();
+            await TestReset.ResetShellAsync();
+        }
+    }
+
     [AvaloniaTest]
     public async Task Refuses_while_an_export_that_outlived_its_project_holds_the_workspace()
     {
@@ -413,7 +447,7 @@ public class ProjectDiskDeletionTests
         (string projectFile, _) = await CreateClosedProjectAsync("exported", NewWorkspace("exporting"));
         using var notifications = new NotificationCapture(TestShell.Notifications);
         // A running export keeps its output lease after the project it renders is closed.
-        IDisposable export = TestShell.Editor.TryBeginOutputOperation()!;
+        IDisposable export = TestShell.Editor.ActiveWorkspace.Value.TryBeginOutputOperation()!;
         try
         {
             var shown = new List<FAContentDialog>();
@@ -435,7 +469,7 @@ public class ProjectDiskDeletionTests
             {
                 Assert.That(File.Exists(projectFile), Is.False);
                 // The reservation ends with the deletion.
-                Assert.That(TestShell.Editor.IsWorktreeMutationActive, Is.False);
+                Assert.That(TestShell.Editor.ActiveWorkspace.Value.IsWorktreeMutationActive, Is.False);
             });
         }
         finally
@@ -454,7 +488,7 @@ public class ProjectDiskDeletionTests
             320, 180, new Rational(30), 44100, "exported-own", NewWorkspace("exporting-own")))!;
         HeadlessTestHelpers.Settle();
         string projectFile = project.Uri!.LocalPath;
-        IDisposable export = TestShell.Editor.TryBeginOutputOperation()!;
+        IDisposable export = TestShell.Editor.ActiveWorkspace.Value.TryBeginOutputOperation()!;
         using var notifications = new NotificationCapture(TestShell.Notifications);
         try
         {
@@ -507,7 +541,7 @@ public class ProjectDiskDeletionTests
         {
             await checkStarted.Task.WaitAsync(TimeSpan.FromSeconds(10));
             bool workspaceFree;
-            using (IDisposable? output = TestShell.Editor.TryBeginOutputOperation())
+            using (IDisposable? output = TestShell.Editor.ActiveWorkspace.Value.TryBeginOutputOperation())
             {
                 workspaceFree = output is not null;
             }
@@ -599,7 +633,7 @@ public class ProjectDiskDeletionTests
         using var notifications = new NotificationCapture(TestShell.Notifications);
         // The deletion runs off the UI thread while it holds this reservation, so the start page can
         // still ask to open a scene from the folder being deleted.
-        IDisposable deletion = TestShell.Editor.TryBeginWorktreeMutation()!;
+        IDisposable deletion = TestShell.Editor.ActiveWorkspace.Value.TryBeginWorktreeMutation()!;
         try
         {
             TestShell.MainViewModel.MenuBar.OpenFileCore(sceneFile);
@@ -635,7 +669,7 @@ public class ProjectDiskDeletionTests
         // The tab is added from inside the open, after the file was read.
         void OnTabsChanged(object? sender, NotifyCollectionChangedEventArgs e)
         {
-            using IDisposable? mutation = TestShell.Editor.TryBeginWorktreeMutation();
+            using IDisposable? mutation = TestShell.Editor.ActiveWorkspace.Value.TryBeginWorktreeMutation();
             mutationAdmittedDuringOpen ??= mutation is not null;
         }
 
@@ -653,7 +687,7 @@ public class ProjectDiskDeletionTests
 
         try
         {
-            using IDisposable? afterOpen = TestShell.Editor.TryBeginWorktreeMutation();
+            using IDisposable? afterOpen = TestShell.Editor.ActiveWorkspace.Value.TryBeginWorktreeMutation();
             Assert.Multiple(() =>
             {
                 Assert.That(mutationAdmittedDuringOpen, Is.False);
@@ -677,11 +711,11 @@ public class ProjectDiskDeletionTests
         dialog.Location.Value = location;
         dialog.Name.Value = "created";
         using var notifications = new NotificationCapture(TestShell.Notifications);
-        IDisposable deletion = TestShell.Editor.TryBeginWorktreeMutation()!;
+        IDisposable deletion = TestShell.Editor.ActiveWorkspace.Value.TryBeginWorktreeMutation()!;
         bool? mutationAdmittedDuringCreate = null;
         void OnTabsChanged(object? sender, NotifyCollectionChangedEventArgs e)
         {
-            using IDisposable? mutation = TestShell.Editor.TryBeginWorktreeMutation();
+            using IDisposable? mutation = TestShell.Editor.ActiveWorkspace.Value.TryBeginWorktreeMutation();
             mutationAdmittedDuringCreate ??= mutation is not null;
         }
 

@@ -37,19 +37,19 @@ public sealed partial class TimelineEditTools
         => ExecuteAsync(async () =>
         {
             if (elementIds == null ? layers is not { Length: > 0 } : elementIds.Length == 0 || layers != null)
-                throw InvalidEdit("Supply either a non-empty elementIds array or a non-empty layers array.", nameof(elementIds));
+                throw ReconcileException.Rejected("Supply either a non-empty elementIds array or a non-empty layers array.", nameof(elementIds));
             if (!double.IsFinite(thresholdDb) || thresholdDb is < -120 or > 0)
-                throw InvalidEdit("Supply a threshold between -120 and 0 dBFS.", nameof(thresholdDb));
+                throw ReconcileException.Rejected("Supply a threshold between -120 and 0 dBFS.", nameof(thresholdDb));
             if (!double.IsFinite(minimumMilliseconds) || minimumMilliseconds is < 20 or > 3600000)
-                throw InvalidEdit("Supply a minimum silence between 20 and 3600000 milliseconds.", nameof(minimumMilliseconds));
+                throw ReconcileException.Rejected("Supply a minimum silence between 20 and 3600000 milliseconds.", nameof(minimumMilliseconds));
             if (!double.IsFinite(paddingMilliseconds) || paddingMilliseconds is < 0 or > 3600000)
-                throw InvalidEdit("Supply padding between 0 and 3600000 milliseconds.", nameof(paddingMilliseconds));
+                throw ReconcileException.Rejected("Supply padding between 0 and 3600000 milliseconds.", nameof(paddingMilliseconds));
             SilenceSplitMode splitMode = mode switch
             {
                 "split_only" => SilenceSplitMode.SplitOnly,
                 "delete_silence" => SilenceSplitMode.DeleteSilence,
                 "ripple_delete" => SilenceSplitMode.RippleDelete,
-                _ => throw InvalidEdit("Choose 'split_only', 'delete_silence', or 'ripple_delete'.", nameof(mode))
+                _ => throw ReconcileException.Rejected("Choose 'split_only', 'delete_silence', or 'ripple_delete'.", nameof(mode))
             };
 
             IEditingSession session = sessions.RequireSession();
@@ -111,8 +111,7 @@ public sealed partial class TimelineEditTools
                     TimelineSilenceRange[] removed = splitMode == SilenceSplitMode.SplitOnly ? [] : applied.SelectMany(request =>
                         request.Ranges.Select(range => new TimelineSilenceRange(request.Element.Id.Value.ToString(),
                             range.Start.ToSeconds(), range.End.ToSeconds()))).ToArray();
-                    string[] created = scene.Children.Where(element => !originals.Contains(element))
-                        .Select(element => element.Id.Value.ToString()).ToArray();
+                    string[] created = ElementIds(scene.Children.Where(element => !originals.Contains(element)));
                     return new TimelineEditResponse(applied.Count > 0, created, initial.Locked) { RemovedRanges = removed };
                 }, cancellationToken).ConfigureAwait(false);
 
@@ -212,8 +211,8 @@ public sealed partial class TimelineEditTools
         }
 
         if (targets.Count == 0 && locked.FirstOrDefault() is { } firstLocked)
-            throw new ReconcileException(Reconciler.CreateLockedElementError(scene, firstLocked, firstLocked.Id.Value.ToString()));
+            throw LockedEdit(scene, firstLocked);
 
-        return ([.. targets], locked.Count == 0 ? null : locked.Select(element => element.Id.Value.ToString()).ToArray());
+        return ([.. targets], locked.Count == 0 ? null : ElementIds(locked));
     }
 }

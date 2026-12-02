@@ -2,6 +2,7 @@
 using Beutl.Api.Clients;
 using Beutl.Api.Objects;
 using Beutl.Api.Services;
+using Beutl.Api.Services.SettingsSync;
 using Beutl.Editor.Components.AiWorkspaceTab.Services;
 using Beutl.Editor.Components.AiWorkspaceTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
@@ -34,6 +35,15 @@ public sealed class AccountSettingsPageViewModel : BasePageViewModel
     public AccountSettingsPageViewModel(INotificationService notifications,
         BeutlApiApplication clients,
         IAiPlanCoordinator aiPlanCoordinator)
+        : this(notifications, clients, aiPlanCoordinator, null)
+    {
+    }
+
+    // settingsSync is null when the home's sync files cannot be used; the section then says so.
+    internal AccountSettingsPageViewModel(INotificationService notifications,
+        BeutlApiApplication clients,
+        IAiPlanCoordinator aiPlanCoordinator,
+        SettingsSyncService? settingsSync)
     {
         _notifications = notifications;
         _clients = clients ?? throw new ArgumentNullException(nameof(clients));
@@ -66,6 +76,8 @@ public sealed class AccountSettingsPageViewModel : BasePageViewModel
         SignedIn = clients.AuthenticatedUser.Select(x => x != null)
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
+
+        SettingsSync = new SettingsSyncSectionViewModel(settingsSync, SignedIn).DisposeWith(_disposables);
 
         // Switch follows only the signed-in user's profile, so a previous account's updates stop reaching the page.
         ProfileImage = _clients.AuthenticatedUser
@@ -210,6 +222,8 @@ public sealed class AccountSettingsPageViewModel : BasePageViewModel
     public ReadOnlyReactivePropertySlim<bool> HasCancelScheduledNotice { get; }
 
     internal AiUsageViewModel Usage { get; }
+
+    internal SettingsSyncSectionViewModel SettingsSync { get; }
 
     public ReadOnlyReactivePropertySlim<string> AiPlanActionText { get; }
 

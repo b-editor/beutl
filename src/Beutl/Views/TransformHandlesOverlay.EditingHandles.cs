@@ -33,9 +33,6 @@ internal sealed partial class TransformHandlesOverlay
     private bool ShowsTransformHandles => _editingHandleProvider is not Puppet
         && (_editingHandles.Count == 0 || ReferenceEquals(_editingHandleProvider, _drawable));
 
-    public void UpdateEditingHandles(IEditingHandleProvider? provider, MediaTime time)
-        => UpdateEditingHandles(provider, time, BtlMatrix.Identity);
-
     public void UpdateEditingHandles(IEditingHandleProvider? provider, MediaTime time, BtlMatrix? downstreamTransform)
     {
         BtlMatrix matrix = downstreamTransform.GetValueOrDefault(BtlMatrix.Identity) * _userMatrix;
@@ -44,8 +41,9 @@ internal sealed partial class TransformHandlesOverlay
         // The drawable's bounds already include the downstream transforms. Only use them as a fallback
         // when the handles and the drawable share a coordinate space.
         EditingHandleBounds = downstreamTransform == BtlMatrix.Identity ? _localBounds : default;
-        EditingHandle[] handles = provider?.GetEditingHandles(time, EditingHandleBounds).ToArray() ?? [];
-        EditingGuideLine[] guides = provider?.GetEditingGuides(time, EditingHandleBounds).ToArray() ?? [];
+        var query = new EditingHandleQuery(time) { FallbackBounds = EditingHandleBounds };
+        EditingHandle[] handles = provider?.GetEditingHandles(query).ToArray() ?? [];
+        EditingGuideLine[] guides = provider?.GetEditingGuides(query).ToArray() ?? [];
         if (ReferenceEquals(_editingHandleProvider, provider) && _editingHandles.SequenceEqual(handles)
             && _editingGuides.SequenceEqual(guides) && EditingHandleMatrix == matrix) return;
         EditingHandleMatrix = matrix;

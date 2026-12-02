@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Styling;
+using Beutl.Editor.Components.Helpers;
 using Beutl.ViewModels.SettingsPages;
 using FluentAvalonia.Core;
 using FluentAvalonia.UI.Controls;
@@ -41,7 +42,7 @@ public partial class KeyMapSettingsPage : UserControl
 
     private void OnButtonKeyDown(object? sender, KeyEventArgs e)
     {
-        if (IsModifierKey(e.Key))
+        if (KeyGestureHelper.IsModifierKey(e.Key))
         {
             return;
         }
@@ -62,13 +63,6 @@ public partial class KeyMapSettingsPage : UserControl
     // A chord being assigned must not run what it is bound to, such as the window closing on Cmd+W. Keys without
     // a modifier keep their meaning, since Tab reaches the flyout's buttons.
     internal static bool IsChord(KeyEventArgs e) => (e.KeyModifiers & ~KeyModifiers.Shift) != KeyModifiers.None;
-
-    // A gesture is named by its main key; a modifier pressed on its own is still being held for one.
-    internal static bool IsModifierKey(Key key)
-    {
-        return key is Key.LeftAlt or Key.RightAlt or Key.LeftShift or Key.RightShift or Key.LeftCtrl
-            or Key.RightCtrl or Key.LWin or Key.RWin;
-    }
 }
 
 public sealed partial class KeyMapFlyout : FAPickerFlyoutBase
@@ -146,7 +140,7 @@ public sealed partial class KeyMapFlyout : FAPickerFlyoutBase
             }
             else
             {
-                if (KeyMapSettingsPage.IsModifierKey(e.Key))
+                if (KeyGestureHelper.IsModifierKey(e.Key))
                 {
                     return;
                 }

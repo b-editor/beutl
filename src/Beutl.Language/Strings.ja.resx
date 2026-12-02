@@ -186,9 +186,6 @@
   <data name="CloudStorageNewFolderMenu" xml:space="preserve">
     <value>新しいフォルダー…</value>
   </data>
-  <data name="Next" xml:space="preserve">
-    <value>次へ</value>
-  </data>
   <data name="No" xml:space="preserve">
     <value>いいえ</value>
   </data>
@@ -279,6 +276,63 @@
   <data name="DockLayout" xml:space="preserve">
     <value>ドックレイアウト</value>
   </data>
+  <data name="DockLayout_Landscape" xml:space="preserve">
+    <value>横長</value>
+  </data>
+  <data name="DockLayout_Portrait" xml:space="preserve">
+    <value>縦長</value>
+  </data>
+  <data name="DockLayout_Template" xml:space="preserve">
+    <value>テンプレート</value>
+  </data>
+  <data name="ProjectTemplates_Mine" xml:space="preserve">
+    <value>マイテンプレート</value>
+  </data>
+  <data name="BuiltIn" xml:space="preserve">
+    <value>組み込み</value>
+  </data>
+  <data name="ProjectTemplates_NoUserTemplates" xml:space="preserve">
+    <value>マイテンプレートはまだありません</value>
+  </data>
+  <data name="ProjectTemplates_NoUserTemplatesDescription" xml:space="preserve">
+    <value>プロジェクトを開いて［ファイル］→［テンプレートとして保存］を選ぶと、ここに並びます。</value>
+  </data>
+  <data name="ProjectTemplates_NoMatch" xml:space="preserve">
+    <value>一致するテンプレートはありません</value>
+  </data>
+  <data name="ProjectTemplates_Deleted" xml:space="preserve">
+    <value>「{0}」を削除しました</value>
+  </data>
+  <data name="ProjectTemplate_LandscapeHd" xml:space="preserve">
+    <value>横長 フルHD</value>
+  </data>
+  <data name="ProjectTemplate_PortraitShort" xml:space="preserve">
+    <value>縦長 ショート</value>
+  </data>
+  <data name="ProjectTemplate_Square" xml:space="preserve">
+    <value>正方形</value>
+  </data>
+  <data name="ProjectTemplate_Uhd4K" xml:space="preserve">
+    <value>4K UHD</value>
+  </data>
+  <data name="ProjectTemplate_Gameplay60" xml:space="preserve">
+    <value>ゲーム実況 60fps</value>
+  </data>
+  <data name="ProjectTemplate_Cinema" xml:space="preserve">
+    <value>シネマ 21:9</value>
+  </data>
+  <data name="ProjectTemplate_IncludesDockLayout" xml:space="preserve">
+    <value>ドックレイアウトを含む</value>
+  </data>
+  <data name="CreateNewProject_Destination" xml:space="preserve">
+    <value>{0} に作成されます</value>
+  </data>
+  <data name="SwapWidthAndHeight" xml:space="preserve">
+    <value>幅と高さを入れ替え</value>
+  </data>
+  <data name="MoreActions" xml:space="preserve">
+    <value>その他の操作</value>
+  </data>
   <data name="ApplyDockLayout" xml:space="preserve">
     <value>ドックレイアウトを適用</value>
   </data>
@@ -305,6 +359,33 @@
   </data>
   <data name="Output_ProfileRunning" xml:space="preserve">
     <value>この出力プロファイルは実行中です。完了を待つかキャンセルしてから削除してください。</value>
+  </data>
+  <data name="Output_ExportCheckedCompleted" xml:space="preserve">
+    <value>チェックした {1} 個のプロファイルのうち {0} 個を書き出しました。</value>
+  </data>
+  <data name="Output_ExportCheckedFailed" xml:space="preserve">
+    <value>チェックした {1} 個のプロファイルのうち {0} 個を書き出しました。{2} 個は失敗しました。</value>
+  </data>
+  <data name="Output_ExportCheckedStopped" xml:space="preserve">
+    <value>チェックした {1} 個のプロファイルのうち {0} 個を書き出して停止しました。</value>
+  </data>
+  <data name="Output_DestinationMissing" xml:space="preserve">
+    <value>「{0}」の保存先ファイルを選択してください。</value>
+  </data>
+  <data name="Output_EncoderMissing" xml:space="preserve">
+    <value>「{0}」のエンコーダーを選択してください。</value>
+  </data>
+  <data name="Output_ExportCheckedProfilesTip" xml:space="preserve">
+    <value>チェックしたプロファイルを書き出す ({0})</value>
+  </data>
+  <data name="Output_StopExporting" xml:space="preserve">
+    <value>書き出しを停止</value>
+  </data>
+  <data name="Output_StopAfterCurrentProfile" xml:space="preserve">
+    <value>現在のプロファイルの後で停止</value>
+  </data>
+  <data name="Output_ExportingProfile" xml:space="preserve">
+    <value>{1} 個中 {0} 個目を書き出し中: {2}</value>
   </data>
   <data name="History" xml:space="preserve">
     <value>履歴</value>
@@ -2672,9 +2753,6 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="VersionControl_History" xml:space="preserve">
     <value>バージョン履歴</value>
   </data>
-  <data name="VersionControl_ChangedFiles" xml:space="preserve">
-    <value>変更されたファイル</value>
-  </data>
   <data name="VersionControl_CommitMessage" xml:space="preserve">
     <value>コミットメッセージ</value>
   </data>
@@ -2820,9 +2898,6 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="VersionControl_LoadMore" xml:space="preserve">
     <value>さらに読み込む</value>
   </data>
-  <data name="VersionControl_Diff" xml:space="preserve">
-    <value>差分</value>
-  </data>
   <data name="VersionControl_NoRepository" xml:space="preserve">
     <value>このプロジェクトは Git で管理されていません。</value>
   </data>
@@ -2834,9 +2909,6 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   </data>
   <data name="VersionControl_ChangedFilesEmptyHint" xml:space="preserve">
     <value>変更内容を表示するバージョンを選択してください</value>
-  </data>
-  <data name="VersionControl_DiffEmptyHint" xml:space="preserve">
-    <value>差分を表示するファイルを選択してください</value>
   </data>
   <data name="VersionControl_TimeJustNow" xml:space="preserve">
     <value>たった今</value>
@@ -2999,6 +3071,225 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   </data>
   <data name="VersionControl_WorktreeOperationInProgress" xml:space="preserve">
     <value>バージョン管理がプロジェクトファイルを更新しています。処理の完了後に再試行してください。</value>
+  </data>
+  <data name="VersionChange_ElementAdded" xml:space="preserve">
+    <value>要素を追加</value>
+  </data>
+  <data name="VersionChange_ElementRemoved" xml:space="preserve">
+    <value>要素を削除</value>
+  </data>
+  <data name="VersionChange_SceneAdded" xml:space="preserve">
+    <value>シーンを追加</value>
+  </data>
+  <data name="VersionChange_SceneRemoved" xml:space="preserve">
+    <value>シーンを削除</value>
+  </data>
+  <data name="VersionChange_Moved" xml:space="preserve">
+    <value>移動</value>
+  </data>
+  <data name="VersionChange_MovedToLayer" xml:space="preserve">
+    <value>レイヤーを移動</value>
+  </data>
+  <data name="VersionChange_TrimmedStart" xml:space="preserve">
+    <value>先頭をトリム</value>
+  </data>
+  <data name="VersionChange_TrimmedEnd" xml:space="preserve">
+    <value>末尾をトリム</value>
+  </data>
+  <data name="VersionChange_ChangedFormat" xml:space="preserve">
+    <value>{0}を変更</value>
+  </data>
+  <data name="VersionChange_AddedFormat" xml:space="preserve">
+    <value>{0}を追加</value>
+  </data>
+  <data name="VersionChange_RemovedFormat" xml:space="preserve">
+    <value>{0}を削除</value>
+  </data>
+  <data name="VersionChange_ReorderedFormat" xml:space="preserve">
+    <value>{0}を並べ替え</value>
+  </data>
+  <data name="VersionChange_ReplacedFormat" xml:space="preserve">
+    <value>{0}を置き換え</value>
+  </data>
+  <data name="VersionChange_AnimationAddedFormat" xml:space="preserve">
+    <value>{0}にアニメーションを追加</value>
+  </data>
+  <data name="VersionChange_AnimationRemovedFormat" xml:space="preserve">
+    <value>{0}のアニメーションを削除</value>
+  </data>
+  <data name="VersionChange_KeyFrameAdded" xml:space="preserve">
+    <value>キーフレームを追加</value>
+  </data>
+  <data name="VersionChange_KeyFrameRemoved" xml:space="preserve">
+    <value>キーフレームを削除</value>
+  </data>
+  <data name="VersionChange_KeyFrameMoved" xml:space="preserve">
+    <value>キーフレームを移動</value>
+  </data>
+  <data name="VersionChange_KeyFrameValueChanged" xml:space="preserve">
+    <value>キーフレームの値を変更</value>
+  </data>
+  <data name="VersionChange_EasingChanged" xml:space="preserve">
+    <value>イージングを変更</value>
+  </data>
+  <data name="VersionChange_ExpressionSet" xml:space="preserve">
+    <value>式を設定</value>
+  </data>
+  <data name="VersionChange_ExpressionChanged" xml:space="preserve">
+    <value>式を変更</value>
+  </data>
+  <data name="VersionChange_ExpressionRemoved" xml:space="preserve">
+    <value>式を削除</value>
+  </data>
+  <data name="VersionChange_None" xml:space="preserve">
+    <value>なし</value>
+  </data>
+  <data name="VersionChange_On" xml:space="preserve">
+    <value>オン</value>
+  </data>
+  <data name="VersionChange_Off" xml:space="preserve">
+    <value>オフ</value>
+  </data>
+  <data name="VersionChange_Custom" xml:space="preserve">
+    <value>カスタム</value>
+  </data>
+  <data name="VersionChange_Element" xml:space="preserve">
+    <value>要素</value>
+  </data>
+  <data name="VersionChange_MarkerAdded" xml:space="preserve">
+    <value>マーカーを追加</value>
+  </data>
+  <data name="VersionChange_MarkerRemoved" xml:space="preserve">
+    <value>マーカーを削除</value>
+  </data>
+  <data name="VersionChange_MarkerMoved" xml:space="preserve">
+    <value>マーカーを移動</value>
+  </data>
+  <data name="VersionChange_MarkerChangedFormat" xml:space="preserve">
+    <value>マーカーの{0}を変更</value>
+  </data>
+  <data name="VersionChange_LayerSettingChangedFormat" xml:space="preserve">
+    <value>レイヤー {0} の{1}を変更</value>
+  </data>
+  <data name="VersionChange_LayerFormat" xml:space="preserve">
+    <value>レイヤー {0}</value>
+  </data>
+  <data name="VersionChange_VideoMute" xml:space="preserve">
+    <value>動画ミュート</value>
+  </data>
+  <data name="VersionChange_AudioMute" xml:space="preserve">
+    <value>音声ミュート</value>
+  </data>
+  <data name="VersionChange_GroupAdded" xml:space="preserve">
+    <value>グループを追加</value>
+  </data>
+  <data name="VersionChange_GroupRemoved" xml:space="preserve">
+    <value>グループを削除</value>
+  </data>
+  <data name="VersionChange_GroupChanged" xml:space="preserve">
+    <value>グループを変更</value>
+  </data>
+  <data name="VersionChange_ElementExcludedFormat" xml:space="preserve">
+    <value>{0}をシーンから除外</value>
+  </data>
+  <data name="VersionChange_ElementIncludedFormat" xml:space="preserve">
+    <value>{0}をシーンに戻す</value>
+  </data>
+  <data name="VersionChange_ConnectedFormat" xml:space="preserve">
+    <value>{0}を{1}に接続</value>
+  </data>
+  <data name="VersionChange_DisconnectedFormat" xml:space="preserve">
+    <value>{0}と{1}の接続を解除</value>
+  </data>
+  <data name="VersionChange_NodesRearranged" xml:space="preserve">
+    <value>ノードを並べ替え</value>
+  </data>
+  <data name="VersionChange_MarkerTargetChanged" xml:space="preserve">
+    <value>マーカーの対象を変更</value>
+  </data>
+  <data name="VersionChange_SinceLastVersion" xml:space="preserve">
+    <value>前回のバージョンからの変更</value>
+  </data>
+  <data name="VersionChange_Working" xml:space="preserve">
+    <value>作業中</value>
+  </data>
+  <data name="VersionChange_WorkingTree" xml:space="preserve">
+    <value>作業ツリー</value>
+  </data>
+  <data name="VersionChange_SceneSection" xml:space="preserve">
+    <value>シーン</value>
+  </data>
+  <data name="VersionChange_ElementsFormat" xml:space="preserve">
+    <value>要素 {0}</value>
+  </data>
+  <data name="VersionChange_MarkersFormat" xml:space="preserve">
+    <value>マーカー {0}</value>
+  </data>
+  <data name="VersionChange_SceneSettingsFormat" xml:space="preserve">
+    <value>シーン設定 {0}</value>
+  </data>
+  <data name="VersionChange_ScenesFormat" xml:space="preserve">
+    <value>シーン {0}</value>
+  </data>
+  <data name="VersionChange_FilesFormat" xml:space="preserve">
+    <value>ファイル {0}</value>
+  </data>
+  <data name="VersionChange_OtherFilesFormat" xml:space="preserve">
+    <value>その他のファイル {0}</value>
+  </data>
+  <data name="VersionChange_Added" xml:space="preserve">
+    <value>追加</value>
+  </data>
+  <data name="VersionChange_Removed" xml:space="preserve">
+    <value>削除</value>
+  </data>
+  <data name="VersionChange_Modified" xml:space="preserve">
+    <value>変更</value>
+  </data>
+  <data name="VersionChange_Deleted" xml:space="preserve">
+    <value>削除</value>
+  </data>
+  <data name="VersionChange_TextFile" xml:space="preserve">
+    <value>テキストファイル</value>
+  </data>
+  <data name="VersionChange_BinaryFile" xml:space="preserve">
+    <value>バイナリファイル</value>
+  </data>
+  <data name="VersionChange_ElementSpanFormat" xml:space="preserve">
+    <value>レイヤー {0} · {1}–{2}</value>
+  </data>
+  <data name="VersionChange_ToggleElementChanges" xml:space="preserve">
+    <value>要素の変更の表示を切り替える</value>
+  </data>
+  <data name="VersionChange_OpenInElementProperty" xml:space="preserve">
+    <value>要素プロパティで開く</value>
+  </data>
+  <data name="VersionChange_OpenInGraphEditor" xml:space="preserve">
+    <value>グラフエディタで開く</value>
+  </data>
+  <data name="VersionChange_ShowDiff" xml:space="preserve">
+    <value>差分</value>
+  </data>
+  <data name="VersionChange_HideDiff" xml:space="preserve">
+    <value>差分を隠す</value>
+  </data>
+  <data name="VersionChange_MoreFilesFormat" xml:space="preserve">
+    <value>ほか {0} 件のファイルは表示していません</value>
+  </data>
+  <data name="VersionChange_FileListOnly" xml:space="preserve">
+    <value>変更の内容を読み取れなかったため、変更されたファイルだけを表示しています。</value>
+  </data>
+  <data name="VersionChange_NothingToShow" xml:space="preserve">
+    <value>表示できる変更はありません</value>
+  </data>
+  <data name="VersionChange_InThisVersion" xml:space="preserve">
+    <value>このバージョンの変更</value>
+  </data>
+  <data name="VersionChange_FromNow" xml:space="preserve">
+    <value>今との差分</value>
+  </data>
+  <data name="VersionChange_SameAsSinceLastVersion" xml:space="preserve">
+    <value>最新のバージョンなので、『前回のバージョンからの変更』と同じ内容です</value>
   </data>
   <data name="AiPromptRequired" xml:space="preserve">
     <value>プロンプトを入力してください。</value>
@@ -3811,6 +4102,12 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   </data>
   <data name="AddMarkerWithName" xml:space="preserve">
     <value>マーカーを追加…</value>
+  </data>
+  <data name="AddMarker" xml:space="preserve">
+    <value>マーカーを追加</value>
+  </data>
+  <data name="AddMarkerHere" xml:space="preserve">
+    <value>ここにマーカーを追加</value>
   </data>
   <data name="RenameMarker" xml:space="preserve">
     <value>マーカーの名前を変更…</value>

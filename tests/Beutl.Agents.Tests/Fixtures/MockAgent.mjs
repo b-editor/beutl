@@ -35,9 +35,6 @@ function assertMcp(servers) {
     assert.deepEqual(servers.find(server => server.name === "beutl"), {
         name: "beutl", command: "tool-host", args: ["--stdio"], env: [{ name: "PROFILE", value: "test" }],
     });
-    assert.deepEqual(servers.find(server => server.name === "external"), {
-        name: "external", type: "http", url: "https://example.test/mcp", headers: [{ name: "Authorization", value: "test-token" }],
-    });
 }
 
 function acp(frame) {
@@ -65,7 +62,7 @@ function acp(frame) {
             assert.equal(params.clientInfo.name, "beutl");
             process.stderr.write("mock ACP initialized\n");
             mark("acp initialize");
-            reply(id, { protocolVersion: 1, agentCapabilities: { loadSession: process.env.BEUTL_MOCK_ACP_NO_LOAD !== "1", mcpCapabilities: { http: true } } });
+            reply(id, { protocolVersion: 1, agentCapabilities: { loadSession: process.env.BEUTL_MOCK_ACP_NO_LOAD !== "1" } });
             break;
         case "session/new":
         case "session/load": {
@@ -191,9 +188,6 @@ function codex(frame) {
             assert.ok(args.includes("stdio://"));
             if (!discovering) {
                 assert.ok(args.some(arg => arg.startsWith("mcp_servers.beutl=") && arg.includes('command = "tool-host"')));
-                assert.ok(args.some(arg => arg.startsWith("mcp_servers.external=") && arg.includes("env_http_headers")));
-                assert.ok(!args.some(arg => arg.includes("test-token")));
-                assert.equal(process.env.BEUTL_AGENT_MCP_HEADER_1_0, "test-token");
             }
             mark("codex initialize");
             reply(id, {});
@@ -393,9 +387,7 @@ function claude(frame) {
         if (!discovering) {
             assert.ok(args.includes("--include-partial-messages"));
             assert.equal(request.mcpServers.beutl.command, "tool-host");
-            assert.equal(request.mcpServers.external.headers.Authorization, "test-token");
         }
-        assert.ok(!args.some(arg => arg.includes("test-token")));
         assert.ok(args.includes("--strict-mcp-config"));
         assert.match(args.join(" "), /--setting-sources[ =]user,project/);
         assert.ok(process.env.CLAUDE_CONFIG_DIR);
@@ -470,6 +462,14 @@ function claude(frame) {
             backgroundPrompt = frame.uuid;
             claudeMessage("system", { subtype: "task_started", task_id: "actual-task-id", tool_use_id: "visible-tool-id",
                 task_type: "local_bash", is_backgrounded: true, description: "Render reference frames" });
+            return;
+        }
+        if (content === "unknown task status") {
+            claudeMessage("system", { subtype: "task_started", task_id: "future-task", tool_use_id: "future-tool",
+                task_type: "local_bash", is_backgrounded: true, description: "Render previews" });
+            // A newer CLI can report a task status that the app does not know.
+            claudeMessage("system", { subtype: "task_notification", task_id: "future-task", status: "killed", summary: "Stopped" });
+            claudeThinkingReply(frame.uuid);
             return;
         }
         if (captureMentionPrompt(content)) {

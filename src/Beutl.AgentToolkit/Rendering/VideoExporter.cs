@@ -19,7 +19,7 @@ using Beutl.ProjectSystem;
 
 namespace Beutl.AgentToolkit.Rendering;
 
-public sealed class VideoExporter(EncoderRegistration encoders, FontManager fonts, DecoderRegistry? decoders = null)
+public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry decoders)
 {
     // True only when FFmpeg is the sole encoder for this container, so a missing worker leaves no
     // fallback. AVFoundation (macOS .mp4/.mov) makes this false and the export must not preflight-reject.
@@ -36,13 +36,11 @@ public sealed class VideoExporter(EncoderRegistration encoders, FontManager font
         int sampleRate,
         float renderScale,
         CancellationToken cancellationToken,
+        FontManager fonts,
         int? crf = null,
         int? bitrate = null,
-        Action<long, long>? onFrameProgress = null,
-        FontManager? snapshotFonts = null)
+        Action<long, long>? onFrameProgress = null)
     {
-        // The fonts captured with the scene snapshot, so an export that outlives its session keeps them.
-        FontManager renderFonts = snapshotFonts ?? fonts;
         ArgumentNullException.ThrowIfNull(scene);
         ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
 
@@ -64,7 +62,7 @@ public sealed class VideoExporter(EncoderRegistration encoders, FontManager font
 
         async Task<ExportVideoResponse> EncodeWithAsync(ControllableEncodingExtension encoder)
         {
-            using var output = new StagedOutputFile(outputPath);
+            using var output = new StagedOutputFile(outputPath) { KeepsUnpublishedOutput = true };
             EncodingController controller = encoder.CreateController(output.TemporaryPath);
             List<string> warnings = ConfigureController(controller, scene, frameRate, normalizedSampleRate, crf, bitrate);
             // Like the editor's output panel, write only what the format holds: an audio-only file (.mp3, .wav)
@@ -86,7 +84,7 @@ public sealed class VideoExporter(EncoderRegistration encoders, FontManager font
             // The snapshot is not edited while it exports, so it is walked for its graphs once.
             IReadOnlyList<(EngineObject Owner, GraphModel Root)>? graphRoots = null;
             using var providers = ExportMediaProviders.Create(
-                scene, renderFonts,
+                scene, fonts,
                 videoEnabled,
                 audioEnabled,
                 normalizedScale,

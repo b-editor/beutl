@@ -17,7 +17,7 @@
     <ScrollViewer>
         <StackPanel>
             <controls:ToolTabBar x:Name="ToolBar">
-                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="2">
+                <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="2">
                     <DropDownButton x:Name="ProfilesButton"
                                     Margin="8,0,0,0"
                                     HorizontalAlignment="Stretch"
@@ -29,8 +29,47 @@
                                    ToolTip.Tip="{Binding SelectedItem.Value.Context.Name.Value}" />
                     </DropDownButton>
 
-                    <Button x:Name="AddProfileButton"
+                    <!--  Export and Stop share one place, so that Stop comes under the pointer that pressed Export.  -->
+                    <!--  Both have the same fixed width, so that the bar does not move when one turns into the other or  -->
+                    <!--  when the numbers change. It holds a two-digit count and "99/99" in the widest of the UI fonts,  -->
+                    <!--  Noto Sans; longer text is clipped.  -->
+                    <Button x:Name="ExportCheckedButton"
                             Grid.Column="1"
+                            Width="70"
+                            usage:UsageTracking.Feature="Output.ExportChecked"
+                            AutomationProperties.Name="{Binding ExportCheckedTip.Value}"
+                            Click="OnExportCheckedClick"
+                            IsEnabled="{Binding CanExportChecked.Value}"
+                            IsVisible="{Binding !IsExportingChecked.Value}"
+                            Theme="{StaticResource ToolTabBarIconButtonTheme}"
+                            ToolTip.ShowOnDisabled="True"
+                            ToolTip.Tip="{Binding ExportCheckedTip.Value}">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                            <icons:FluentIcon FontSize="16" Icon="ArrowExport" />
+                            <TextBlock x:Name="CheckedCountText"
+                                       VerticalAlignment="Center"
+                                       Text="{Binding CheckedCount.Value}" />
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="StopExportingButton"
+                            Grid.Column="1"
+                            Width="70"
+                            usage:UsageTracking.Feature="Output.StopExportChecked"
+                            AutomationProperties.Name="{Binding StopExportingTip.Value}"
+                            Click="OnStopExportingClick"
+                            IsVisible="{Binding IsExportingChecked.Value}"
+                            Theme="{StaticResource ToolTabBarIconButtonTheme}"
+                            ToolTip.Tip="{Binding StopExportingTip.Value}">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                            <icons:FluentIcon FontSize="16" Icon="Stop" />
+                            <TextBlock x:Name="ExportingProgressText"
+                                       VerticalAlignment="Center"
+                                       Text="{Binding ExportingProgress.Value}" />
+                        </StackPanel>
+                    </Button>
+
+                    <Button x:Name="AddProfileButton"
+                            Grid.Column="2"
                             usage:UsageTracking.Feature="Output.Add"
                             Click="OnAddClick"
                             Theme="{StaticResource ToolTabBarIconButtonTheme}"
@@ -38,7 +77,7 @@
                         <icons:FluentIcon FontSize="16" Icon="Add" />
                     </Button>
                     <Button Name="MoreButton"
-                            Grid.Column="2"
+                            Grid.Column="3"
                             Theme="{StaticResource ToolTabBarIconButtonTheme}">
                         <Button.Flyout>
                             <ui:FAMenuFlyout>
@@ -58,6 +97,11 @@
                                                      CommandParameter="{Binding SelectedItem.Value}"
                                                      IsEnabled="{Binding !!SelectedItem.Value}"
                                                      Text="{x:Static lang:Strings.Convert_to_preset}" />
+                                <ui:FAMenuFlyoutSeparator />
+                                <ui:FAMenuFlyoutItem usage:UsageTracking.Feature="Output.StopExportCheckedAfterCurrent"
+                                                     Click="OnStopAfterCurrentClick"
+                                                     IsEnabled="{Binding CanStopExportingAfterCurrent.Value}"
+                                                     Text="{x:Static lang:Strings.Output_StopAfterCurrentProfile}" />
                             </ui:FAMenuFlyout>
                         </Button.Flyout>
                         <icons:FluentIcon FontSize="16" Icon="MoreVertical" />

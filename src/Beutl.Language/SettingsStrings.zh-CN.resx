@@ -349,6 +349,42 @@
     <value>大</value>
     <comment />
   </data>
+  <data name="SettingsScope_ApplyChangesTo" xml:space="preserve">
+    <value>将更改应用于 {0}</value>
+  </data>
+  <data name="SettingsScope_AllEnvironments" xml:space="preserve">
+    <value>所有环境</value>
+  </data>
+  <data name="SettingsScope_ThisEnvironment" xml:space="preserve">
+    <value>此环境（{0}）</value>
+  </data>
+  <data name="SettingsScope_PerEnvironment" xml:space="preserve">
+    <value>按环境</value>
+  </data>
+  <data name="SettingsScope_PerEnvironment_Tip" xml:space="preserve">
+    <value>每个环境各自保存此设置的值。在此所做的更改只应用于此环境。</value>
+  </data>
+  <data name="SettingsScope_Differs" xml:space="preserve">
+    <value>各环境的值不同</value>
+  </data>
+  <data name="SettingsScope_Default" xml:space="preserve">
+    <value>默认</value>
+  </data>
+  <data name="SettingsScope_Environment" xml:space="preserve">
+    <value>环境</value>
+  </data>
+  <data name="SettingsScope_ThisEnvironmentMark" xml:space="preserve">
+    <value>{0}（此环境）</value>
+  </data>
+  <data name="SettingsScope_UseDefault" xml:space="preserve">
+    <value>在此环境使用默认值</value>
+  </data>
+  <data name="SettingsScope_SetEveryEnvironment" xml:space="preserve">
+    <value>将所有环境设为此值</value>
+  </data>
+  <data name="SettingsScope_NotSet" xml:space="preserve">
+    <value>未设置</value>
+  </data>
   <data name="Performance" xml:space="preserve">
     <value>性能</value>
   </data>
@@ -814,6 +850,102 @@
   </data>
   <data name="AiPlan_Loading" xml:space="preserve">
     <value>正在加载 AI 套餐…</value>
+  </data>
+  <data name="SettingsSync" xml:space="preserve">
+    <value>设置同步</value>
+  </data>
+  <data name="SettingsSync_Description" xml:space="preserve">
+    <value>在登录的所有环境中使用相同的设置。</value>
+  </data>
+  <data name="SettingsSync_SignInRequired" xml:space="preserve">
+    <value>登录后即可在各环境之间同步设置。</value>
+  </data>
+  <data name="SettingsSync_Unavailable" xml:space="preserve">
+    <value>无法使用 Beutl 文件夹中的同步文件，因此设置同步不可用。</value>
+  </data>
+  <data name="SettingsSync_TurnOn" xml:space="preserve">
+    <value>开启同步</value>
+  </data>
+  <data name="SettingsSync_TurnOff" xml:space="preserve">
+    <value>关闭同步</value>
+  </data>
+  <data name="SettingsSync_SyncNow" xml:space="preserve">
+    <value>立即同步</value>
+  </data>
+  <data name="SettingsSync_UseCloud" xml:space="preserve">
+    <value>使用云端的设置</value>
+  </data>
+  <data name="SettingsSync_ReplaceCloud" xml:space="preserve">
+    <value>用此环境的设置替换云端</value>
+  </data>
+  <data name="SettingsSync_ChoiceNote" xml:space="preserve">
+    <value>其他环境的专属值保持不变。</value>
+  </data>
+  <data name="SettingsSync_DeleteCloudData" xml:space="preserve">
+    <value>删除云端的同步数据</value>
+  </data>
+  <data name="SettingsSync_DeleteCloudData_Confirm" xml:space="preserve">
+    <value>要删除云端的同步数据吗？此环境的同步将关闭。其他环境会停止同步，并保留各自的设置。</value>
+  </data>
+  <data name="SettingsSync_Categories" xml:space="preserve">
+    <value>同步内容</value>
+  </data>
+  <data name="SettingsSync_Environments" xml:space="preserve">
+    <value>环境</value>
+  </data>
+  <data name="SettingsSync_ThisEnvironment" xml:space="preserve">
+    <value>此环境</value>
+  </data>
+  <data name="SettingsSync_EnvironmentName" xml:space="preserve">
+    <value>环境名称</value>
+  </data>
+  <data name="SettingsSync_EnvironmentNameInvalid" xml:space="preserve">
+    <value>请输入 1 到 80 个字符的名称。</value>
+  </data>
+  <data name="SettingsSync_RemoveEnvironment_Confirm" xml:space="preserve">
+    <value>要移除此环境吗？它的专属值将被删除，该电脑会停止同步并要求重新开启。</value>
+  </data>
+  <data name="SettingsSync_LastSynced" xml:space="preserve">
+    <value>上次同步：{0}</value>
+  </data>
+  <data name="SettingsSync_NeverSynced" xml:space="preserve">
+    <value>尚未同步</value>
+  </data>
+  <data name="SettingsSync_Status_Syncing" xml:space="preserve">
+    <value>正在同步…</value>
+  </data>
+  <data name="SettingsSync_Status_SignedOut" xml:space="preserve">
+    <value>退出登录期间同步已暂停。登录后会继续同步，并上传在此处所做的更改。</value>
+  </data>
+  <data name="SettingsSync_Status_Offline" xml:space="preserve">
+    <value>无法连接到服务器。下次更改时将重新同步。</value>
+  </data>
+  <data name="SettingsSync_Status_TooLarge" xml:space="preserve">
+    <value>“{0}”过大，无法同步，因此已关闭。</value>
+  </data>
+  <data name="SettingsSync_Status_DocumentLimit" xml:space="preserve">
+    <value>无法将“{0}”添加到云端，因此已关闭。</value>
+  </data>
+  <data name="SettingsSync_Status_UnsupportedSchema" xml:space="preserve">
+    <value>同步数据由更新版本的 Beutl 写入。请更新 Beutl 后再同步。</value>
+  </data>
+  <data name="SettingsSync_Status_Failed" xml:space="preserve">
+    <value>同步失败。下次更改时将重新同步。</value>
+  </data>
+  <data name="SettingsSync_Status_CloudDataDeleted" xml:space="preserve">
+    <value>云端的同步数据已被删除，同步已停止。请重新开启同步以继续。</value>
+  </data>
+  <data name="SettingsSync_Status_EnvironmentRemoved" xml:space="preserve">
+    <value>其他环境移除了此环境，同步已停止。请重新开启同步以继续。</value>
+  </data>
+  <data name="SettingsSync_Action_Offline" xml:space="preserve">
+    <value>无法连接到服务器。请检查网络连接后重试。</value>
+  </data>
+  <data name="SettingsSync_Action_Failed" xml:space="preserve">
+    <value>无法完成操作。请稍后重试。</value>
+  </data>
+  <data name="SettingsSync_LanguageChanged" xml:space="preserve">
+    <value>同步更改了语言。重新启动 Beutl 后生效。</value>
   </data>
   <data name="ShowPreviewGuides" xml:space="preserve">
     <value>显示参考线</value>

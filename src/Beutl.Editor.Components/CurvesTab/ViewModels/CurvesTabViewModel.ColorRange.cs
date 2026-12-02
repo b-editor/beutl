@@ -24,8 +24,6 @@ public sealed partial class CurvesTabViewModel
 {
     // Degrees across the range: by default, one of the six hues from halfway to each neighbor.
     private const float DefaultRangeWidth = 60;
-    private const float MinRangeWidth = 1;
-    private const float MaxRangeWidth = 300;
 
     private static readonly ILogger s_logger = Log.CreateLogger<CurvesTabViewModel>();
     private CancellationTokenSource? _pick;
@@ -338,6 +336,27 @@ public sealed partial class CurvesTabViewModel
 
     public void ConfirmRangeWidth(float width) => SetRangeWidth(width, commit: true);
 
+    // Notes the range before a box's scrub; the action puts it back when the scrub's session reverts the curve.
+    internal Action RememberRange()
+    {
+        RangeEdit? edit = _rangeEdit;
+        CurveMap? written = edit?.Written;
+        float editValue = edit?.Value ?? 0;
+        float width = RangeWidth.Value;
+        float value = RangeValue.Value;
+        return () =>
+        {
+            _rangeEdit = edit;
+            if (edit is not null)
+                (edit.Written, edit.Value) = (written, editValue);
+
+            RangeWidth.Value = width;
+            RangeWidth.ForceNotify();
+            RangeValue.Value = value;
+            RangeValue.ForceNotify();
+        };
+    }
+
     private void SetRangeValue(float value, bool commit)
     {
         CurveGroup group = SelectedGroup.Value;
@@ -365,7 +384,7 @@ public sealed partial class CurvesTabViewModel
     // before the first edit. Without a change to the curve yet, the width only marks the hues.
     private void SetRangeWidth(float width, bool commit)
     {
-        width = Math.Clamp(width, MinRangeWidth, MaxRangeWidth);
+        width = Math.Clamp(width, HueRangeCurve.MinWidth * 360, HueRangeCurve.MaxWidth * 360);
         if (_rangeEdit is { } edit && SelectedHueCurve() is { } curve && MarkerPosition.Value is { } position
             && edit.Continues(curve, (float)position)
             && !Shape(edit, width, commit))

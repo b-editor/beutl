@@ -7,8 +7,6 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
-using Avalonia.Media.Imaging;
-using Avalonia.Threading;
 using Beutl.Agents;
 using Beutl.Controls;
 using Beutl.Controls.PropertyEditors;
@@ -239,20 +237,13 @@ internal sealed class AgentFormChoiceEditor : AgentFormFieldEditor
     {
         if (_previews.Count == 0)
             return;
-        (int Index, string Image)[] targets = _previews.Keys.Select(index => (index, _field.Options[index].Image!)).ToArray();
-        (string? Path, Bitmap? Bitmap)[] loaded = await Task.Run(() => targets
-            .Select(target => AgentUiImageSource.Load(target.Image, projectDirectory, PreviewDecodeWidth, PreviewDecodeHeight))
-            .ToArray());
-        await Dispatcher.UIThread.InvokeAsync(() =>
+        int[] indices = _previews.Keys.ToArray();
+        string?[] images = indices.Select(index => _field.Options[index].Image).ToArray();
+        await AgentUiImageSource.LoadAsync(images, projectDirectory, PreviewDecodeWidth, PreviewDecodeHeight, ct, loaded =>
         {
-            for (int i = 0; i < targets.Length; i++)
+            for (int i = 0; i < indices.Length; i++)
             {
-                if (ct.IsCancellationRequested)
-                {
-                    loaded[i].Bitmap?.Dispose();
-                    continue;
-                }
-                (Image image, Control placeholder) = _previews[targets[i].Index];
+                (Image image, Control placeholder) = _previews[indices[i]];
                 (image.Source as IDisposable)?.Dispose();
                 image.Source = loaded[i].Bitmap;
                 placeholder.IsVisible = loaded[i].Bitmap is null;
@@ -629,7 +620,7 @@ internal sealed class AgentFormPaletteEditor : AgentFormFieldEditor
                 VerticalAlignment = VerticalAlignment.Center,
                 Content = new FluentIcon { Icon = Icon.Dismiss, FontSize = 10 }
             };
-            remove.Bind(StyledElement.ThemeProperty, remove.GetResourceObservable("TransparentButton"));
+            AgentCardChrome.UseTransparentTheme(remove);
             AutomationProperties.SetName(remove, AgentStrings.SurfaceFormPaletteRemove);
             ToolTip.SetTip(remove, AgentStrings.SurfaceFormPaletteRemove);
             remove.Click += (_, _) => RemoveColor(index);

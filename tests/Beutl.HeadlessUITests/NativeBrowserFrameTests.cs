@@ -126,28 +126,7 @@ internal static partial class NativeBrowserFrameTestHost
                 return;
             }
             using var temporary = new TemporaryDirectory();
-            var webView = new NativeWebView();
-            webView.EnvironmentRequested += (_, e) =>
-            {
-                if (e is AppleWKWebViewEnvironmentRequestedEventArgs apple) apple.NonPersistentDataStore = true;
-            };
-            bool windowsHistory = OperatingSystem.IsWindows() && scenario == "--native-browser-history";
-            // A failed startup URL creates an error page that WebView2 can retry during the history checks.
-            Uri page = windowsHistory ? WebBrowserTabViewModel.BlankPage : new Uri("https://page.example/");
-            using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(), page);
-            using var view = new WebBrowserTabView(_ => webView, () => (true, null, false)) { DataContext = vm };
-            window = new Window { Content = view, Width = 640, Height = 480, ShowActivated = false, ShowInTaskbar = false };
-            window.Show();
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(windowsHistory ? 30 : 10));
-            if (scenario == "--native-browser-history")
-            {
-                await CheckHistoryAsync(view, webView, vm, timeout.Token);
-                exitCode = 0;
-                return;
-            }
-            var loaded = new TaskCompletionSource();
-            webView.NavigationCompleted += (_, _) => loaded.TrySetResult();
-            view.NavigateToString("""
+            await using WebApplication? server = scenario == "--native-browser-history" ? null : await ServePageAsync("""
                 <script>
                     window.loadedFrames = [];
                     addEventListener('message', e => loadedFrames.push(e.data));
@@ -160,7 +139,33 @@ internal static partial class NativeBrowserFrameTestHost
                         ["<script>parent.postMessage('blob', '*')<\/script>"], {type:'text/html'}));
                     document.body.append(frame);
                 </script>
-                """, page);
+                """);
+            var webView = new NativeWebView();
+            webView.EnvironmentRequested += (_, e) =>
+            {
+                if (e is AppleWKWebViewEnvironmentRequestedEventArgs apple) apple.NonPersistentDataStore = true;
+            };
+            bool windowsHistory = OperatingSystem.IsWindows() && scenario == "--native-browser-history";
+            // A failed startup URL creates an error page that WebView2 can retry during the history checks. The frames page is on
+            // localhost: from a same-site page, WebKit can send a link's request on a connection CheckPageLoading never accepts.
+            Uri page = windowsHistory ? WebBrowserTabViewModel.BlankPage
+                : server == null ? new Uri("https://page.example/") : new UriBuilder(server.Urls.Single()) { Host = "localhost" }.Uri;
+            using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(), page);
+            using var view = new WebBrowserTabView(_ => webView, () => (true, null, false)) { DataContext = vm };
+            window = new Window { Content = view, Width = 640, Height = 480, ShowActivated = false, ShowInTaskbar = false };
+            window.Show();
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(windowsHistory ? 30 : 10));
+            if (scenario == "--native-browser-history")
+            {
+                await CheckHistoryAsync(view, webView, vm, timeout.Token);
+                exitCode = 0;
+                return;
+            }
+            var loaded = new TaskCompletionSource();
+            webView.NavigationCompleted += (_, e) =>
+            {
+                if (e.Request == page) loaded.TrySetResult();
+            };
             await loaded.Task.WaitAsync(timeout.Token);
             while (await webView.InvokeScript("window.loadedFrames?.length === 3") != "true")
                 await Task.Delay(50, timeout.Token);
@@ -259,7 +264,8 @@ internal static partial class NativeBrowserFrameTestHost
     {
         if (!OperatingSystem.IsLinux()) return false;
 
-        var page = new Uri("https://page.example/");
+        await using WebApplication server = await ServePageAsync("<html><body><input id='box' type='text'></body></html>");
+        var page = new Uri(server.Urls.Single());
         var browser = new NativeWebView();
         var loaded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         browser.NavigationCompleted += (_, e) =>
@@ -272,8 +278,6 @@ internal static partial class NativeBrowserFrameTestHost
         int leakedToWindow = 0;
         window.AddHandler(InputElement.KeyDownEvent, (_, _) => leakedToWindow++, RoutingStrategies.Bubble);
         window.Content = view;
-
-        view.NavigateToString("<html><body><input id='box' type='text'></body></html>", page);
         await loaded.Task.WaitAsync(token);
 
         IPlatformHandle? handle = browser.TryGetPlatformHandle();
@@ -366,10 +370,14 @@ internal static partial class NativeBrowserFrameTestHost
             Interlocked.Increment(ref initialRequests);
             return Results.Content("<title>Initial HTTP page</title>", "text/html");
         });
+        server.MapGet("/direct", () => Results.Content("""
+            <title>Direct page</title>
+            <script>window.addEventListener('load', () => window.invokeCSharpAction(document.title));</script>
+            """, "text/html"));
         await server.StartAsync(token);
         var origin = new Uri(server.Urls.Single());
         var initialPage = new Uri(origin, "/initial");
-        var htmlPage = new Uri(origin, "/direct");
+        var directPage = new Uri(origin, "/direct");
         var browser = new NativeWebView();
         using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(), initialPage);
         using var view = new WebBrowserTabView(uri =>
@@ -381,7 +389,7 @@ internal static partial class NativeBrowserFrameTestHost
         var loaded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         browser.WebMessageReceived += (_, e) =>
         {
-            if (e.Body == "Direct HTML") loaded.TrySetResult();
+            if (e.Body == "Direct page") loaded.TrySetResult();
         };
         browser.NavigationStarted += (_, e) =>
         {
@@ -390,15 +398,22 @@ internal static partial class NativeBrowserFrameTestHost
         browser.EnvironmentRequested += (_, e) =>
         {
             if (e is AppleWKWebViewEnvironmentRequestedEventArgs apple) apple.NonPersistentDataStore = true;
-            // WebView2 reports about:blank for both loads, so wait for a message from the HTML document.
-            view.NavigateToString("""
-                <title>Direct HTML</title>
-                <script>window.addEventListener('load', () => window.invokeCSharpAction(document.title));</script>
-                """, htmlPage);
+            vm.Address.Value = directPage.AbsoluteUri;
+            view.NavigateFromAddress();
         };
         window.Content = view;
         await loaded.Task.WaitAsync(token);
-        Assert.That(Volatile.Read(ref initialRequests), Is.Zero, "The held HTTP address was superseded by the HTML navigation.");
+        Assert.That(Volatile.Read(ref initialRequests), Is.Zero, "The held HTTP address was superseded by the address bar navigation.");
+    }
+
+    // Serves the page at the root of a local server, so the tab opens it as it opens any address.
+    private static async Task<WebApplication> ServePageAsync(string html)
+    {
+        WebApplication server = WebApplication.CreateSlimBuilder().Build();
+        server.Urls.Add("http://127.0.0.1:0");
+        server.MapGet("/", () => Results.Content(html, "text/html"));
+        await server.StartAsync();
+        return server;
     }
 
     private static Task SendX11KeyPressAsync(nint targetWindow, nuint keysym, uint state)
@@ -1594,7 +1609,7 @@ public class NativeBrowserFrameTests
     [TestCase("--native-browser-referrers", TestName = "NewTabRequestsHonorLinkAndDocumentReferrerPolicies", IncludePlatform = "Win,Linux")]
     [TestCase("--native-browser-cookie-clear", TestName = "LinuxCookieClearRemovesSessionAndPersistentCookies", IncludePlatform = "Linux")]
     [TestCase("--native-browser-linux-focus", TestName = "LinuxWebKitBlocksCoreKeyPropagationFromEmbeddedX11Window", IncludePlatform = "Linux")]
-    [TestCase("--native-browser-direct-navigation", TestName = "DirectHtmlNavigationSupersedesTheAdapterStartupAddress", IncludePlatform = "Win,MacOSX,Linux")]
+    [TestCase("--native-browser-direct-navigation", TestName = "AddressNavigationSupersedesTheAdapterStartupAddress", IncludePlatform = "Win,MacOSX,Linux")]
     [TestCase("--native-browser-download-referrers", TestName = "PageLinkDownloadsHonorTheDocumentReferrerPolicy", IncludePlatform = "Win,MacOSX,Linux")]
     [TestCase("--native-browser-adblock-reference", TestName = "WindowsAdBlockBackendKeepsTheAdaptersWebViewReference", IncludePlatform = "Win")]
     public async Task NativeNavigation(string scenario)

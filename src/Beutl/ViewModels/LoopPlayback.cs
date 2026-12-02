@@ -72,6 +72,16 @@ internal sealed class LoopPlayback
             _ended = true;
     }
 
+    // Only the audio plans passes, so a stalled device ends the loop there and playback restarts with a new device.
+    public void FinishStalledAudio()
+    {
+        lock (_passes)
+        {
+            _ended = true;
+            _reachedNaturalEnd = true;
+        }
+    }
+
     public bool TryGetPass(int position, out Pass pass)
     {
         lock (_passes)
@@ -124,7 +134,8 @@ internal sealed class LoopPlayback
     public MediaTime GetOutputTime(Pass pass, int frame)
         => MediaTime.FromSamples(pass.Sample + Math.Max(0, FrameSample(frame) - pass.SourceSample), _sampleRate);
 
-    public AudioBuffer ComposeAudio(MediaTime elapsed, int channels, Func<TimeRange, AudioBuffer?> compose)
+    // compose also receives the end of the span's pass, where the delayed samples drain before the wrap.
+    public AudioBuffer ComposeAudio(MediaTime elapsed, int channels, Func<TimeRange, MediaTime, AudioBuffer?> compose)
     {
         // The sinks queue at most two buffers ahead of playback. Trim by audio progress so a
         // blocked renderer or UI cannot keep passes alive, and keep the whole buffer being filled.
@@ -137,7 +148,8 @@ internal sealed class LoopPlayback
             int offset = 0;
             while (offset < count)
             {
-                if (!TryGetAudioSlice(start + offset, count - offset, out TimeRange range, out int length))
+                if (!TryGetAudioSlice(start + offset, count - offset, out TimeRange range, out int length,
+                        out MediaTime passEnd))
                 {
                     if (!PlanNextPass(start + offset)) break;
                     continue;
@@ -145,7 +157,7 @@ internal sealed class LoopPlayback
 
                 // Compose each contiguous span separately, with the cut at the first sample at or
                 // after the exclusive end. Queue the two sides of the cut in a single native stream.
-                using AudioBuffer? source = compose(range);
+                using AudioBuffer? source = compose(range, passEnd);
                 source?.CopyTo(buffer, offset, Math.Min(length, source.SampleCount));
                 offset += length;
             }
@@ -160,17 +172,22 @@ internal sealed class LoopPlayback
     }
 
     public bool TryGetAudioSlice(long sample, int count, out TimeRange range, out int length)
+        => TryGetAudioSlice(sample, count, out range, out length, out _);
+
+    private bool TryGetAudioSlice(long sample, int count, out TimeRange range, out int length, out MediaTime passEnd)
     {
         Pass pass = FindBySample(sample);
         if (sample < pass.Sample || sample >= pass.EndSample)
         {
             range = default;
             length = 0;
+            passEnd = default;
             return false;
         }
 
         length = (int)Math.Min(count, pass.EndSample - sample);
         range = new TimeRange(CompositionTime(pass.SourceSample + sample - pass.Sample), CompositionTime(length));
+        passEnd = CompositionTime(pass.SourceSample + pass.EndSample - pass.Sample);
         return true;
     }
 

@@ -141,5 +141,25 @@
     },
     "$type": "[Beutl.Engine]Beutl.Graphics.Transitions:SlideTransition"
   },
+  "Markers": [
+    {
+      "ObjectId": null,
+      "PropertyName": null,
+      "Time": 705600000,
+      "Color": "Blue",
+      "Note": "note",
+      "Id": "00000000-0000-0000-0000-000000000014",
+      "Name": "clip"
+    },
+    {
+      "ObjectId": "00000000-0000-0000-0000-000000000002",
+      "PropertyName": "Width",
+      "Time": 1411200000,
+      "Color": "Yellow",
+      "Note": "",
+      "Id": "00000000-0000-0000-0000-000000000015",
+      "Name": "width"
+    }
+  ],
   "$type": "[Beutl.ProjectSystem]:Element"
 }

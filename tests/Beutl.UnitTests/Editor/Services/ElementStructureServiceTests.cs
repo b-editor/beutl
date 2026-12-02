@@ -4,6 +4,7 @@ using Beutl.Editor;
 using Beutl.Editor.Services;
 using Beutl.Extensibility;
 using Beutl.Graphics.Transitions;
+using Beutl.Media.Decoding;
 using Beutl.NodeGraph;
 using Beutl.ProjectSystem;
 using Beutl.UnitTests.NodeGraph;
@@ -25,7 +26,7 @@ public class ElementStructureServiceTests
         _harness = new SceneHistoryHarness("beutl_life", start: MediaTime.Zero, duration: MediaTime.FromSeconds(60));
         _scene = _harness.Scene;
         _history = _harness.History;
-        _service = new ElementStructureService(_history, new Beutl.Configuration.EditorConfig());
+        _service = new ElementStructureService(_history, new Beutl.Configuration.EditorConfig(), new DecoderRegistry(new()));
     }
 
     [TearDown]
@@ -78,7 +79,7 @@ public class ElementStructureServiceTests
     [Test]
     public void Constructor_NullHistoryManager_Throws()
     {
-        Assert.Throws<ArgumentNullException>(() => new ElementStructureService(null!, new Beutl.Configuration.EditorConfig()));
+        Assert.Throws<ArgumentNullException>(() => new ElementStructureService(null!, new Beutl.Configuration.EditorConfig(), new DecoderRegistry(new())));
     }
 
     [Test]
@@ -235,6 +236,34 @@ public class ElementStructureServiceTests
             Assert.That(back.ExitTransition.Value, Is.TypeOf<WipeTransition>(), "the back half keeps the clip's end");
             Assert.That((back.ExitTransition.Value as WipeTransition)?.Direction.Value, Is.EqualTo(ClipTransitionDirection.TopToBottom));
         });
+    }
+
+    [Test]
+    public void Split_KeepsEachMarkerInThePieceItLiesIn()
+    {
+        Element element = AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(4));
+        var before = new ElementMarker(MediaTime.FromSeconds(1), "before");
+        var atCut = new ElementMarker(MediaTime.FromSeconds(2), "at the cut");
+        var after = new ElementMarker(MediaTime.FromSeconds(3), "after");
+        element.Markers.AddRange([before, atCut, after]);
+        _history.Commit("Add element");
+        Element[] childrenBefore = [.. _scene.Children];
+
+        _service.Split(_scene, [element], MediaTime.FromSeconds(3));
+        Element back = _scene.Children.Except(childrenBefore).Single();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(element.Markers, Is.EqualTo(new[] { before }));
+            // The back piece starts at the cut, so its markers count from there.
+            Assert.That(back.Markers.Select(m => (m.Name.Value, m.Time.Value)),
+                Is.EqualTo(new[] { ("at the cut", MediaTime.Zero), ("after", MediaTime.FromSeconds(1)) }));
+            Assert.That(back.Markers.Select(m => m.Id.Value), Has.None.EqualTo(atCut.Id.Value).And.None.EqualTo(after.Id.Value));
+        });
+
+        _history.Undo();
+
+        Assert.That(element.Markers, Is.EqualTo(new[] { before, atCut, after }));
     }
 
     [Test]

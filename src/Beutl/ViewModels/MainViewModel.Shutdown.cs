@@ -230,7 +230,7 @@ public partial class MainViewModel
             }
             else
             {
-                await _projectService.CloseAllProjectsForUpdateAsync(async () =>
+                await _projectService.CloseAllProjectsAsync(async () =>
                     await _editorService.SaveSceneEditorsBeforeCloseAsync(_editorService.TabItems.ToArray())
                     && beforeDispose());
             }
@@ -327,10 +327,13 @@ public partial class MainViewModel
         }
         try
         {
+            // Cancels a cycle in flight; the outbox keeps what it had not pushed for the next start.
+            SettingsSync?.Dispose();
             _menuSubscriptions.Dispose();
             _projectColorPalettesSubscription.Dispose();
             _projectColorPalettesAttachment.Dispose();
             _aiJobCompletionNotifier.Dispose();
+            _settingsSyncLanguageNotifier?.Dispose();
             CommandPalette.Dispose();
             TabSwitcher.Dispose();
             Status.Dispose();

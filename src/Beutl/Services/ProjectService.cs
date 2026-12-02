@@ -192,8 +192,17 @@ public sealed partial class ProjectService
     }
 
     // Closes the active session; the other sessions stay loaded.
-    internal Task CloseProjectAsync(CancellationToken cancellationToken = default)
-        => CloseProjectWithCallbackAsync(null, cancellationToken);
+    internal async Task CloseProjectAsync(CancellationToken cancellationToken = default)
+    {
+        await using ProjectTransitionScope transition = await BeginTransitionAsync(
+            ProjectTransitionPurpose.Normal,
+            this,
+            cancellationToken);
+        await CloseSessionCoreAsync(
+            Sessions.ActiveSession.Value,
+            transition.Context,
+            cancellationToken);
+    }
 
     // Closes every loaded session; beforeCommit runs before the last one, the active session, is unloaded.
     internal async Task CloseAllProjectsAsync(
@@ -212,22 +221,6 @@ public sealed partial class ProjectService
             }
         }
 
-        await CloseSessionCoreAsync(
-            Sessions.ActiveSession.Value,
-            transition.Context,
-            cancellationToken,
-            beforeCommit: beforeCommit);
-    }
-
-    internal Task CloseAllProjectsForUpdateAsync(Func<Task<bool>> beforeCommit)
-        => CloseAllProjectsAsync(beforeCommit, CancellationToken.None);
-
-    private async Task CloseProjectWithCallbackAsync(Func<Task<bool>>? beforeCommit, CancellationToken cancellationToken)
-    {
-        await using ProjectTransitionScope transition = await BeginTransitionAsync(
-            ProjectTransitionPurpose.Normal,
-            this,
-            cancellationToken);
         await CloseSessionCoreAsync(
             Sessions.ActiveSession.Value,
             transition.Context,
@@ -290,10 +283,6 @@ public sealed partial class ProjectService
         return CreateProject(width, height, framerate, samplerate, name, location, beforeOpening: null);
     }
 
-    public Task<Project?> CreateProject(int width, int height, Rational framerate, int samplerate,
-        string name, string location, SpeakerLayout channelLayout)
-        => CreateProject(width, height, framerate, samplerate, name, location, null, channelLayout);
-
     // beforeOpening runs once the project files are written and before the project opens, inside the same
     // transition, so the editor opens only after it completes. Its token is canceled when another project
     // transition is requested meanwhile; the project then opens without waiting for the rest of the step.
@@ -323,6 +312,41 @@ public sealed partial class ProjectService
             channelLayout,
             creation.PreparationCancellation,
             transition.Context);
+    }
+
+    // Makes a project named name in location as a copy of the project in a template package, and opens it. As in
+    // CreateProject, the copy, beforeOpening and the open run inside one creation transition: version control can
+    // record the first version only there, and a project switch requested meanwhile comes after the new project.
+    // Failures are shown to the user.
+    internal async Task<Project?> CreateProjectFromTemplate(
+        string packagePath,
+        string name,
+        string location,
+        Func<Project, CancellationToken, Task>? beforeOpening)
+    {
+        var creation = new ProjectCreation();
+        await using ProjectTransitionScope transition = await BeginTransitionAsync(
+            ProjectTransitionPurpose.Normal,
+            creation,
+            CancellationToken.None);
+        VerifyTransition(transition.Context);
+        await App.WaitLoadingExtensions();
+
+        return await CreateAndActivateAsync(
+            name,
+            location,
+            async () =>
+            {
+                string file = await ProjectPackageService.Current.CreateFromTemplateAsync(packagePath, location, name);
+                return CoreSerializer.RestoreFromUri<Project>(UriHelper.CreateFromPath(file));
+            },
+            beforeOpening,
+            creation.PreparationCancellation,
+            transition.Context,
+            () => _logger.LogInformation("Created a project from the template {Template}. Name: {Name}, Location: {Location}",
+                packagePath, name, location),
+            ex => _logger.LogError(ex, "Unable to create a project from the template {Template}. Name: {Name}, Location: {Location}",
+                packagePath, name, location));
     }
 
     // Loads the project at file unless a session holds it already, and activates it when activate is set. A switch
@@ -484,10 +508,7 @@ public sealed partial class ProjectService
 
     // Runs the close chain as a deactivation: the session stays loaded with its edits and the editor stops showing
     // it. A handler can veto it with ProjectCloseAbortedException, which leaves the session active.
-    private async Task DeactivateSessionCoreAsync(
-        ProjectSession session,
-        ProjectTransitionContext transition,
-        CancellationToken cancellationToken = default)
+    private async Task DeactivateSessionCoreAsync(ProjectSession session, ProjectTransitionContext transition)
     {
         VerifyTransition(transition);
         if (!ReferenceEquals(Sessions.ActiveSession.Value, session))
@@ -498,21 +519,15 @@ public sealed partial class ProjectService
         var closeContext = new ProjectCloseContext(session, ProjectCloseKind.Deactivate, ProjectCloseIntent.SaveChanges);
         try
         {
-            await InvokeCloseHandlersAsync(ClosingPreparing, closeContext, cancellationToken);
-            cancellationToken.ThrowIfCancellationRequested();
-            await InvokeCloseHandlersAsync(Closing, closeContext, cancellationToken);
-            cancellationToken.ThrowIfCancellationRequested();
+            await InvokeCloseHandlersAsync(ClosingPreparing, closeContext, CancellationToken.None);
+            await InvokeCloseHandlersAsync(Closing, closeContext, CancellationToken.None);
             await NotifyClosingFinalizingAsync(closeContext);
             if (ReferenceEquals(Sessions.ActiveSession.Value, session))
             {
                 Sessions.Activate(null);
                 Interlocked.Exchange(ref _projectNoticeDismissal, null)?.Cancel();
                 _logger.LogInformation("Deactivated project. Project: {Project}", session.Project.Uri);
-                PublishTransitionCommitted(new ProjectTransitionCommit(
-                    ProjectSessionChange.Deactivated,
-                    session,
-                    ActiveSessionChanged: true,
-                    ActiveProject: null));
+                PublishTransitionCommitted(new ProjectTransitionCommit(ProjectSessionChange.Deactivated, session));
             }
         }
         finally
@@ -560,9 +575,8 @@ public sealed partial class ProjectService
             if (beforeFinalizing is not null && !beforeFinalizing())
                 throw new ProjectCloseAbortedException(MessageStrings.OperationFailed);
             await NotifyClosingFinalizingAsync(closeContext);
-            // Keep the project published until the updater accepts the handoff. On
-            // failure, the existing aborted-close completions restore its editor tabs, and
-            // the version control tracks it again (#4807).
+            // Keep the project published until the updater accepts the handoff. On failure, the aborted-close
+            // completions restore its editor tabs and the version control.
             if (beforeCommit is not null && !await beforeCommit())
                 throw new ProjectCloseAbortedException(MessageStrings.OperationFailed);
             CloseProjectImmediately(session, closeIntent);
@@ -587,27 +601,41 @@ public sealed partial class ProjectService
 
         Project project = session.Project;
         bool wasActive = ReferenceEquals(Sessions.ActiveSession.Value, session);
+        bool wasRecoveryTarget = wasActive
+            || string.Equals(_configuration.LastOpenedProjectFile.Value, session.FilePath, StringComparison.Ordinal);
         DuplicateIds.Report(project, "close");
         Sessions.Remove(session);
         if (wasActive)
-        {
             Interlocked.Exchange(ref _projectNoticeDismissal, null)?.Cancel();
+
+        if (wasRecoveryTarget)
+        {
             try
             {
-                _configuration.LastOpenedProjectFile.Value = null;
+                // Crash recovery then offers a project still loaded, if any, rather than none.
+                _configuration.LastOpenedProjectFile.Value = FindMostRecentLoadedFile();
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "Failed to clear the last-opened project setting.");
+                _logger.LogWarning(ex, "Failed to update the last-opened project setting.");
             }
         }
 
         _logger.LogInformation("Closed project. Project: {Project}", project.Uri);
         PublishTransitionCommitted(new ProjectTransitionCommit(
             closeIntent == ProjectCloseIntent.DiscardChanges ? ProjectSessionChange.Discarded : ProjectSessionChange.Closed,
-            session,
-            ActiveSessionChanged: wasActive,
-            ActiveProject: Sessions.ActiveProject.Value));
+            session));
+    }
+
+    // The file of the loaded session shown most recently, as the recent projects order them, or null when none is.
+    private string? FindMostRecentLoadedFile()
+    {
+        string[] loaded = [.. Sessions.Sessions.Select(session => session.FilePath).OfType<string>()];
+        if (loaded.Length == 0)
+            return null;
+
+        return _configuration.RecentProjects.FirstOrDefault(recent => loaded.Contains(recent, StringComparer.Ordinal))
+               ?? loaded[^1];
     }
 
     private async Task<Project?> CreateProjectCoreAsync(
@@ -631,6 +659,74 @@ public sealed partial class ProjectService
         activity?.SetTag(nameof(height), height);
         activity?.SetTag(nameof(framerate), framerate.ToDouble());
         activity?.SetTag(nameof(samplerate), samplerate);
+        return await CreateAndActivateAsync(
+            name,
+            location,
+            () =>
+            {
+                // The logs below read the project's folder from here on.
+                location = Path.Combine(location, name);
+                var scene = new Scene(width, height, name)
+                {
+                    Uri = UriHelper.CreateFromPath(Path.Combine(location, name, $"{name}.{EditorConstants.SceneFileExtension}")),
+                    FrameRate = { Value = framerate },
+                    SampleRate = { Value = samplerate },
+                    ChannelLayout = { Value = channelLayout },
+                };
+                var project = new Project()
+                {
+                    Items = { scene },
+                    Uri = UriHelper.CreateFromPath(Path.Combine(location, $"{name}.{EditorConstants.ProjectFileExtension}")),
+                };
+
+                CoreSerializer.StoreToUri(scene, scene.Uri);
+                ProjectPersistence.PersistOrRollback(
+                    () => CoreSerializer.StoreToUri(project, project.Uri),
+                    () =>
+                    {
+                        // The project write failed, so the scene file just saved is orphaned. Delete it
+                        // (best-effort); any directories created are left in place.
+                        try
+                        {
+                            File.Delete(scene.Uri.LocalPath);
+                        }
+                        catch (Exception deleteEx)
+                        {
+                            _logger.LogWarning(deleteEx, "Failed to delete orphaned scene file: {Uri}", scene.Uri);
+                        }
+                    });
+
+                return Task.FromResult(project);
+            },
+            beforeOpening,
+            preparationCancellation,
+            transition,
+            () =>
+            {
+                _logger.LogInformation("Created new project. Name: {Name}, Location: {Location}, Width: {Width}, Height: {Height}, Framerate: {Framerate}, Samplerate: {Samplerate}", name, location, width, height, framerate, samplerate);
+
+                usage?.Complete();
+            },
+            ex =>
+            {
+                if (ex is OperationCanceledException) usage?.Complete("cancelled");
+                activity?.SetStatus(ActivityStatusCode.Error);
+                _logger.LogError(ex, "Unable to create the project. Name: {Name}, Location: {Location}", name, location);
+            });
+    }
+
+    // The steps both ways of creating a project share, inside its creation transition. writeProject writes the files
+    // once the active session is deactivated; onCreated and onFailed log, onFailed before the rollback.
+    private async Task<Project?> CreateAndActivateAsync(
+        string name,
+        string location,
+        Func<Task<Project>> writeProject,
+        Func<Project, CancellationToken, Task>? beforeOpening,
+        CancellationToken preparationCancellation,
+        ProjectTransitionContext transition,
+        Action onCreated,
+        Action<Exception> onFailed)
+    {
         ProjectSession? previous = null;
         ProjectSession? created = null;
         try
@@ -644,37 +740,7 @@ public sealed partial class ProjectService
             if (previous is not null)
                 await DeactivateSessionCoreAsync(previous, transition);
 
-            location = Path.Combine(location, name);
-            var scene = new Scene(width, height, name)
-            {
-                Uri = UriHelper.CreateFromPath(Path.Combine(location, name, $"{name}.{EditorConstants.SceneFileExtension}")),
-                FrameRate = { Value = framerate },
-                SampleRate = { Value = samplerate },
-                ChannelLayout = { Value = channelLayout },
-            };
-            var project = new Project()
-            {
-                Items = { scene },
-                Uri = UriHelper.CreateFromPath(Path.Combine(location, $"{name}.{EditorConstants.ProjectFileExtension}")),
-            };
-
-            CoreSerializer.StoreToUri(scene, scene.Uri);
-            ProjectPersistence.PersistOrRollback(
-                () => CoreSerializer.StoreToUri(project, project.Uri),
-                () =>
-                {
-                    // The project write failed, so the scene file just saved is orphaned. Delete it
-                    // (best-effort); any directories created are left in place.
-                    try
-                    {
-                        File.Delete(scene.Uri.LocalPath);
-                    }
-                    catch (Exception deleteEx)
-                    {
-                        _logger.LogWarning(deleteEx, "Failed to delete orphaned scene file: {Uri}", scene.Uri);
-                    }
-                });
-
+            Project project = await writeProject();
             if (beforeOpening is not null)
             {
                 try
@@ -691,17 +757,12 @@ public sealed partial class ProjectService
             created = LoadSession(project);
             transition.TargetSession = created;
             await ActivateSessionCoreAsync(created, freshlyLoaded: true);
-
-            _logger.LogInformation("Created new project. Name: {Name}, Location: {Location}, Width: {Width}, Height: {Height}, Framerate: {Framerate}, Samplerate: {Samplerate}", name, location, width, height, framerate, samplerate);
-
-            usage?.Complete();
+            onCreated();
             return project;
         }
         catch (Exception ex)
         {
-            if (ex is OperationCanceledException) usage?.Complete("cancelled");
-            activity?.SetStatus(ActivityStatusCode.Error);
-            _logger.LogError(ex, "Unable to create the project. Name: {Name}, Location: {Location}", name, location);
+            onFailed(ex);
             if (created is not null && !ReferenceEquals(Sessions.ActiveSession.Value, created))
                 Sessions.Remove(created);
 
@@ -770,11 +831,7 @@ public sealed partial class ProjectService
         if (session.FilePath is { } file)
             TryAddToRecentProjects(file);
 
-        PublishTransitionCommitted(new ProjectTransitionCommit(
-            ProjectSessionChange.Activated,
-            session,
-            ActiveSessionChanged: true,
-            ActiveProject: project));
+        PublishTransitionCommitted(new ProjectTransitionCommit(ProjectSessionChange.Activated, session));
     }
 
     private void ShowProjectNotices(Project project)

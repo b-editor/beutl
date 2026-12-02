@@ -1,6 +1,9 @@
-﻿using Avalonia.Media.Imaging;
+﻿using System.Collections.Concurrent;
+using Avalonia.Media.Imaging;
 using Beutl.Agents;
 using Beutl.IO;
+using Beutl.Logging;
+using Microsoft.Extensions.Logging;
 
 namespace Beutl.Editor.Components.AgentTab;
 
@@ -8,6 +11,10 @@ internal sealed class AgentAttachmentStore(string beutlHome)
 {
     internal const string PastedImagePrefix = "paste-";
     internal const string PastedTextMediaType = "text/plain";
+    private static readonly ILogger s_logger = Log.CreateLogger<AgentAttachmentStore>();
+
+    // What this store wrote in this session and no message has sent: a sent file belongs to its thread and forks (#4930).
+    private readonly ConcurrentDictionary<string, byte> _unsent = new(AgentThreadSessionHub.PathComparer);
 
     public Task<AgentAttachedFile> SavePastedImageAsync(Bitmap image, CancellationToken cancellationToken) =>
         SaveAsync(PastedImagePrefix, ".png", "image/png", stream => image.Save(stream, PngBitmapEncoderOptions.Default),
@@ -35,6 +42,29 @@ internal sealed class AgentAttachmentStore(string beutlHome)
             using (var stream = new FileStream(output.TemporaryPath, options))
                 write(stream);
             output.Commit(cancellationToken);
+            _unsent.TryAdd(path, 0);
             return new AgentAttachedFile(path, mediaType);
         }, cancellationToken);
+
+    public void MarkSent(IEnumerable<string> paths)
+    {
+        foreach (string path in paths)
+            _unsent.TryRemove(path, out _);
+    }
+
+    // Deletes a file the composer let go of, but only one this store wrote and no message sent.
+    public void DeleteUnsent(string path)
+    {
+        if (!_unsent.TryRemove(path, out _))
+            return;
+
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            s_logger.LogWarning(ex, "Could not delete an agent attachment that was never sent.");
+        }
+    }
 }

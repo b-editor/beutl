@@ -145,7 +145,9 @@ public class UpdateDialogViewModel
         {
             if (await CreateInstallerLaunchAsync(relaunch: true) is { } startInstaller)
             {
-                await LaunchInstallerAsync(startInstaller);
+                _installationStarted = await InstallAndExitAsync(startInstaller);
+                if (!_installationStarted)
+                    ProgressText.Value = MessageStrings.OperationFailed;
             }
         }
         catch (OperationCanceledException) when (_cts.IsCancellationRequested)
@@ -164,7 +166,7 @@ public class UpdateDialogViewModel
         }
     }
 
-    private async Task<bool> InstallAndExitCoreAsync(Action startInstaller)
+    private async Task<bool> InstallAndExitAsync(Action startInstaller)
     {
         _cts.Token.ThrowIfCancellationRequested();
         if (Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime lifetime
@@ -190,13 +192,6 @@ public class UpdateDialogViewModel
 
         lifetime.TryShutdown();
         return true;
-    }
-
-    private async Task LaunchInstallerAsync(Action startInstaller)
-    {
-        _installationStarted = await InstallAndExitCoreAsync(startInstaller);
-        if (!_installationStarted)
-            ProgressText.Value = MessageStrings.OperationFailed;
     }
 
     // Makes the prepared update install when Beutl quits. The application is left closed afterwards,
@@ -228,6 +223,7 @@ public class UpdateDialogViewModel
             _installOnQuit = true;
             ProgressText.Value = MessageStrings.UpdateWillInstallOnQuit;
             IsSecondaryButtonEnabled.Value = false;
+            CloseButtonText.Value = Strings.Close;
             return true;
         }
         catch (Exception e)
@@ -469,7 +465,7 @@ public class UpdateDialogViewModel
         UpdateDownloadCache? cache = UpdateDownloadCache.Open(UpdateFolders.DownloadDirectory);
         try
         {
-            _downloadFile = await DownloadFile(httpClient: _httpClient, cache: cache);
+            _downloadFile = await DownloadFile(cache);
             if (_downloadFile == null) return AppUpdatePhase.Failed;
             if (Unpacks(metadata))
             {
@@ -501,12 +497,16 @@ public class UpdateDialogViewModel
 
     private async Task<AppUpdatePhase> PrepareFlatpakUpdateAsync()
     {
-        FlatpakUpdater? flatpak = null;
+        UpdateDownloadCache? cache = null;
+        string? bundle = null;
         try
         {
-            flatpak = _flatpak ?? FlatpakUpdater.Create();
-            _downloadFile = await DownloadFile(flatpak.DownloadPath, _httpClient);
-            if (_downloadFile == null) return AppUpdatePhase.Failed;
+            FlatpakUpdater flatpak = _flatpak ?? FlatpakUpdater.Create();
+            flatpak.RemoveEarlierDownloads();
+            // A bundle still waiting for Install when Beutl quit is reused by its digest, and the others are removed.
+            cache = UpdateDownloadCache.Open(flatpak.DownloadDirectory);
+            bundle = _downloadFile = await DownloadFile(cache);
+            if (bundle == null) return AppUpdatePhase.Failed;
             await PrepareExtensionUpdatesAsync();
             _cts.Token.ThrowIfCancellationRequested();
             // Keep the bundle until the user chooses Install. Retrying an explicitly requested
@@ -526,7 +526,7 @@ public class UpdateDialogViewModel
             ProgressText.Value = ExtensionsStrings.Installing;
             IsIndeterminate.Value = true;
             Phase.Value = AppUpdatePhase.Installing;
-            await flatpak.InstallAsync(_cts.Token);
+            await flatpak.InstallAsync(bundle, _cts.Token);
             ProgressText.Value = MessageStrings.FlatpakUpdateCompleted;
             return AppUpdatePhase.Completed;
         }
@@ -543,9 +543,10 @@ public class UpdateDialogViewModel
             IsPrimaryButtonEnabled.Value = false;
             IsIndeterminate.Value = false;
             CloseButtonText.Value = Strings.Close;
-            try { if (flatpak != null) File.Delete(flatpak.DownloadPath); }
+            try { if (bundle != null) File.Delete(bundle); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             { _logger.LogWarning(ex, "Failed to remove update download"); }
+            cache?.Dispose();
         }
     }
 
@@ -602,20 +603,14 @@ public class UpdateDialogViewModel
         return scriptPath;
     }
 
-    // The file the update downloads to: the given path, or a sanitized name the server or the
-    // URL gives it in a folder of its own, which is created when missing.
-    private string ResolveDownloadTarget(HttpResponseMessage response, string? destinationPath, string? downloadDirectory)
+    // The file the update downloads to: a sanitized name the server or the URL gives it, in the cache's folder,
+    // which is created when missing.
+    private string ResolveDownloadTarget(HttpResponseMessage response, string directory)
     {
-        var directory = destinationPath != null
-            ? Path.GetDirectoryName(Path.GetFullPath(destinationPath))!
-            : downloadDirectory ?? UpdateFolders.DownloadDirectory;
         if (!Directory.Exists(directory))
         {
             Directory.CreateDirectory(directory);
         }
-
-        if (destinationPath != null)
-            return Path.GetFullPath(destinationPath);
 
         string name = UpdateDownloadCache.NormalizeFileName(response.Content.Headers.ContentDisposition?.FileName)
             ?? UpdateDownloadCache.NormalizeFileName(Uri.TryCreate(Update.DownloadUrl, UriKind.Absolute, out Uri? uri)
@@ -647,8 +642,7 @@ public class UpdateDialogViewModel
     }
 
     // Test seam: only tests pass maximumBytes.
-    internal async Task<string?> DownloadFile(string? destinationPath = null, HttpClient? httpClient = null,
-        long? maximumBytes = null, UpdateDownloadCache? cache = null)
+    internal async Task<string?> DownloadFile(UpdateDownloadCache cache, long? maximumBytes = null)
     {
         string? temporaryPath = null;
         try
@@ -664,8 +658,7 @@ public class UpdateDialogViewModel
 
             string? expectedHash = NormalizeSha256(Update.Sha256);
             long limit = maximumBytes ?? (IsFlatpak ? FlatpakUpdater.MaximumBundleBytes : long.MaxValue);
-            if (cache != null && expectedHash != null
-                && await cache.FindVerifiedAsync(expectedHash, limit, ct) is { } cachedFile)
+            if (expectedHash != null && await cache.FindVerifiedAsync(expectedHash, limit, ct) is { } cachedFile)
             {
                 _logger.LogInformation("Reusing verified update {FilePath}", cachedFile);
                 return CompleteDownload(cachedFile, cache);
@@ -673,8 +666,8 @@ public class UpdateDialogViewModel
 
             _logger.LogInformation("Downloading update from {DownloadUrl}", Update.DownloadUrl);
             // A client that was passed in outlives this attempt, so a retry can use it again.
-            using var ownedClient = httpClient == null ? new HttpClient() : null;
-            HttpClient client = httpClient ?? ownedClient!;
+            using var ownedClient = _httpClient == null ? new HttpClient() : null;
+            HttpClient client = _httpClient ?? ownedClient!;
             using var response =
                 await client.GetAsync(Update.DownloadUrl, HttpCompletionOption.ResponseHeadersRead, ct);
             response.EnsureSuccessStatusCode();
@@ -685,7 +678,7 @@ public class UpdateDialogViewModel
 
             long? contentLength = response.Content.Headers.ContentLength;
             if (contentLength > limit) throw new InvalidDataException(MessageStrings.DownloadFailed);
-            var file = ResolveDownloadTarget(response, destinationPath, cache?.DirectoryPath);
+            var file = ResolveDownloadTarget(response, cache.DirectoryPath);
 
             if (expectedHash == null)
             {
@@ -780,9 +773,9 @@ public class UpdateDialogViewModel
         }
     }
 
-    private string CompleteDownload(string file, UpdateDownloadCache? cache)
+    private string CompleteDownload(string file, UpdateDownloadCache cache)
     {
-        cache?.RemoveOtherDownloads(file);
+        cache.RemoveOtherDownloads(file);
         ProgressText.Value = MessageStrings.DownloadComplete;
         ProgressValue.Value = 1;
         IsIndeterminate.Value = false;
@@ -965,6 +958,9 @@ public class UpdateDialogViewModel
             }
         }
     }
+
+    // Whether the ready update installs when Beutl quits; closing the dialog then keeps it so.
+    internal bool IsInstallScheduledOnQuit => _installOnQuit;
 
     public void Cancel()
     {

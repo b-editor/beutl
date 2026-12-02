@@ -47,7 +47,7 @@ Use the Version Control tab for restore and branch checkout because they require
 | Duplicate timeline elements with their groups | `duplicate_elements` | Copies clips and their groups at a nearby free position and returns the new element IDs. |
 | Copy, cut, or paste timeline elements | — | No tool for the editor's timeline clipboard workflow. |
 | Save or reuse an element template | `list_element_templates`, `save_element_template`, `add_element_from_template` | Lists templates in the Beutl profile. Save by name with element IDs, or omit the IDs to use the live selection and its groups. Add by template ID, time in seconds, and zero-based layer. A set keeps relative timing, layers, and groups. Insertion has one undo step. |
-| Edit timeline markers | `apply_edit` | Edit the scene's marker list. |
+| Edit timeline markers | `apply_edit` | Edit the scene's marker list, where a `Position` pins a marker to a point of the frame, and an element's `Markers`, whose times count from the element's start and which can name a property by `ObjectId` and `PropertyName`. |
 | Analyze and split clips on silence | `split_on_silence` | Analyzes audio on the selected clips or layers and applies the Silence Split tab's split, delete, or ripple-delete mode. |
 
 For split, duplication, and ripple trim, `timeSeconds` is a position measured from timeline zero. For slip, roll, and slide, `deltaSeconds` is a signed shift. Times are rounded to the scene's frame rate. Pass all intended clip IDs explicitly for split, slip, or ripple delete. Each edit that changes the scene has one undo step. An operation that cannot make a change can return `changed: false`.

@@ -22,6 +22,11 @@ public partial class OptionsDisplayItem : TemplatedControl
     [GeneratedStyledProperty]
     public partial object? Header { get; set; }
 
+    // Shown right after the header on its first line, such as an icon or a small button. Content lower than a line of the
+    // header leaves the row's height as it is; a header that fills its line wraps to leave it room.
+    [GeneratedStyledProperty]
+    public partial object? HeaderAccessory { get; set; }
+
     [GeneratedStyledProperty]
     public partial object? Description { get; set; }
 
@@ -52,6 +57,8 @@ public partial class OptionsDisplayItem : TemplatedControl
     [GeneratedStyledProperty]
     public partial object? NavigationCommandParameter { get; set; }
 
+    // None by default: the theme reveals the expanded content as the property tab's expanders do. One set here also
+    // runs on the content.
     [GeneratedStyledProperty]
     public partial IPageTransition? ContentTransition { get; set; }
 

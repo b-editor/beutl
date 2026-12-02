@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using Beutl.Editor.Services;
 using Beutl.JsonConverters;
 using Beutl.Media;
+using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
 using Beutl.UnitTests.TestInfrastructure;
@@ -34,9 +35,9 @@ public sealed class ProjectFrameGridReadTests
     {
         (Scene scene, Rational rate) = Reopen(rateText);
         Element clip = NewElement(80, 31, rate);
-        scene.AddChild(clip);
+        scene.AddChild(clip, ElementOverlapHandling.Auto, true);
 
-        scene.MoveChild(0, MediaTime.FromFrames(30, rate), MediaTime.FromFrames(31, rate), clip);
+        scene.MoveChild(0, MediaTime.FromFrames(30, rate), MediaTime.FromFrames(31, rate), clip, true);
 
         AssertFillsTheGap(scene, clip, rate);
     }
@@ -46,9 +47,9 @@ public sealed class ProjectFrameGridReadTests
     {
         (Scene scene, Rational rate) = Reopen(rateText);
         Element clip = NewElement(80, 31, rate);
-        scene.AddChild(clip);
+        scene.AddChild(clip, ElementOverlapHandling.Auto, true);
 
-        scene.MoveChildren(0, MediaTime.FromFrames(29, rate) - clip.Start.Value, [clip]);
+        scene.MoveChildren(0, MediaTime.FromFrames(29, rate) - clip.Start.Value, [clip], true);
 
         AssertFillsTheGap(scene, clip, rate);
     }
@@ -59,7 +60,7 @@ public sealed class ProjectFrameGridReadTests
         (Scene scene, Rational rate) = Reopen(rateText);
         Element clip = NewElement(30, 31, rate);
 
-        Assert.DoesNotThrow(() => scene.AddChild(clip, ElementOverlapHandling.ThrowException));
+        Assert.DoesNotThrow(() => scene.AddChild(clip, ElementOverlapHandling.ThrowException, true));
         AssertFillsTheGap(scene, clip, rate);
     }
 
@@ -112,7 +113,7 @@ public sealed class ProjectFrameGridReadTests
         Element front = scene.Children.Single(element => element.Id.Value == moved.Id.Value);
         Element after = scene.Children.Single(element => element.Id.Value == next.Id.Value);
         using var history = new HistoryHarness(scene);
-        new ElementStructureService(history.History, new Beutl.Configuration.EditorConfig()).Split(scene, [front], MediaTime.FromFrames(3, rate));
+        new ElementStructureService(history.History, new Beutl.Configuration.EditorConfig(), new DecoderRegistry(new())).Split(scene, [front], MediaTime.FromFrames(3, rate));
 
         Assert.That(scene.Children, Has.Count.EqualTo(3));
         Element back = scene.Children.Single(element => element != front && element != after);
@@ -198,8 +199,8 @@ public sealed class ProjectFrameGridReadTests
             Length = { Value = MediaTime.FromFrames(31, rateB) },
             Uri = new Uri(Path.Combine(_directory, "sceneB", "b.belm")),
         };
-        sceneA.AddChild(elA);
-        sceneB.AddChild(elB);
+        sceneA.AddChild(elA, ElementOverlapHandling.Auto, true);
+        sceneB.AddChild(elB, ElementOverlapHandling.Auto, true);
         var project = new Project { Uri = projectUri, Items = { sceneA, sceneB } };
         using (MediaTimeJsonConverter.WriteTimeSpanStrings())
             CoreSerializer.StoreToUri(project, projectUri);
@@ -232,7 +233,7 @@ public sealed class ProjectFrameGridReadTests
         var project = new Project { Uri = uri };
         var scene = new Scene { Uri = new Uri(Path.Combine(_directory, "scene", "scene.scene")) };
         foreach (Element element in elements)
-            scene.AddChild(element);
+            scene.AddChild(element, ElementOverlapHandling.Auto, true);
         project.Items.Add(scene);
         using (MediaTimeJsonConverter.WriteTimeSpanStrings())
             CoreSerializer.StoreToUri(project, uri);

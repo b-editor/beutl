@@ -19,11 +19,20 @@ public partial class PlayerViewModel
     // The effect at whose stage the shown frame stops, the effects after it hidden; null when the frame shows them all.
     internal ReactivePropertySlim<IEditingStageProvider?> ShownEditingStage { get; } = new();
 
+    // The Move tool's handles show while paused, and give way to the path editor's points and to the frame-only view.
+    internal ReadOnlyReactivePropertySlim<bool> AreEditingHandlesShown { get; private set; } = null!;
+
     private void InitializeEditingStage()
     {
+        AreEditingHandlesShown = IsMoveMode
+            .CombineLatest(IsPlaying, PathEditor.IsVisible, IsFrameOnlyView,
+                static (move, playing, path, frameOnly) => move && !playing && !path && !frameOnly)
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_disposables);
+        // Without handles the whole chain shows.
         _editingStageEffect = _editorSelection.SelectedObject
-            .CombineLatest(IsMoveMode, IsPlaying, PathEditor.IsVisible,
-                static (selected, move, playing, path) => move && !playing && !path ? selected as IEditingStageProvider : null)
+            .CombineLatest(AreEditingHandlesShown,
+                static (selected, shown) => shown ? selected as IEditingStageProvider : null)
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
         _editingStageEffect.Skip(1).Subscribe(_ =>
@@ -43,7 +52,7 @@ public partial class PlayerViewModel
         EngineObject? graph = null;
         for (IHierarchical? parent = effect.FindHierarchicalParent<GraphModel>(); parent is not null; parent = parent.HierarchicalParent)
         {
-            if (parent is GraphModel { HierarchicalParent: EngineObject owner } && owner is NodeGraphFilterEffect or NodeGraphDrawable)
+            if (parent is GraphModel { HierarchicalParent: EngineObject owner } && owner is INodeGraphHost)
                 graph = owner;
         }
         return graph;

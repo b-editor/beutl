@@ -10,7 +10,6 @@ using Beutl.Animation;
 using Beutl.Configuration;
 using Beutl.Editor.Components.GraphEditorTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
-using Beutl.Editor.Services;
 using FluentAvalonia.UI.Controls;
 using Reactive.Bindings.Extensions;
 using Path = Avalonia.Controls.Shapes.Path;
@@ -23,9 +22,6 @@ public partial class GraphEditorView : UserControl
 {
     private readonly CompositeDisposable _disposables = [];
     private readonly Func<PointerWheelEventArgs, bool> _usesGestureAxes;
-    private readonly Func<TopLevel, IDisposable?> _attachNativeInput;
-    private TopLevel? _nativeInputRoot;
-    private IDisposable? _nativeInputRegistration;
     private TimelineHelper.MouseFlags _mouseFlag = TimelineHelper.MouseFlags.Free;
     private readonly TimelineRulerDrag _rulerDrag;
     private readonly SpacePanKey _space;
@@ -40,7 +36,7 @@ public partial class GraphEditorView : UserControl
     internal GraphEditorView(Func<PointerWheelEventArgs, bool> usesGestureAxes, Func<TopLevel, IDisposable?>? attachNativeInput = null)
     {
         _usesGestureAxes = usesGestureAxes;
-        _attachNativeInput = attachNativeInput ?? NativeScrollInput.Attach;
+        NativeScrollInput.AttachWhileShown(this, attachNativeInput);
         InitializeComponent();
         _rulerDrag = new TimelineRulerDrag(() => _mouseFlag = TimelineHelper.MouseFlags.Free);
         _space = new SpacePanKey(this);
@@ -109,34 +105,6 @@ public partial class GraphEditorView : UserControl
     }
 
     public KeyTimeMoveState? KeyTimeMoveState { get; set; }
-
-    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        base.OnAttachedToVisualTree(e);
-        DetachNativeInput();
-        if (TopLevel.GetTopLevel(this) is { } root)
-        {
-            _nativeInputRegistration = _attachNativeInput(root);
-            _nativeInputRoot = root;
-            root.Closed += OnNativeInputRootClosed;
-        }
-    }
-
-    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        DetachNativeInput();
-        base.OnDetachedFromVisualTree(e);
-    }
-
-    private void OnNativeInputRootClosed(object? sender, EventArgs e) => DetachNativeInput();
-
-    private void DetachNativeInput()
-    {
-        if (_nativeInputRoot != null) _nativeInputRoot.Closed -= OnNativeInputRootClosed;
-        _nativeInputRoot = null;
-        _nativeInputRegistration?.Dispose();
-        _nativeInputRegistration = null;
-    }
 
     private void OnContainerPrepared(object? sender, ContainerPreparedEventArgs e)
     {
@@ -220,7 +188,7 @@ public partial class GraphEditorView : UserControl
         {
             PointerPoint pointerPt = e.GetCurrentPoint(graphPanel);
             viewModel.UpdatePointerPosition(pointerPt.Position.X);
-            Rational rate = SceneTimeRangeService.GetFrameRate(viewModel.Scene);
+            Rational rate = viewModel.Scene.GetFrameRate();
             _pointerFrame = pointerPt.Position.X.PixelToTime(viewModel.Options.Value.Scale).RoundToFrame(rate, MidpointRounding.AwayFromZero);
 
             if (_pointerFrame < MediaTime.Zero)
@@ -299,7 +267,7 @@ public partial class GraphEditorView : UserControl
                 {
                     viewModel.Seek(pointerPt.Position.X
                         .PixelToTime(viewModel.Options.Value.Scale)
-                        .RoundToFrame(SceneTimeRangeService.GetFrameRate(viewModel.Scene), MidpointRounding.AwayFromZero));
+                        .RoundToFrame(viewModel.Scene.GetFrameRate(), MidpointRounding.AwayFromZero));
                 }
 
                 e.Pointer.Capture(RulerBar);

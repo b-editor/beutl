@@ -37,7 +37,7 @@ internal sealed partial class BeutlAgentWorkspaceHost
     public AgentLiveObject? FindLiveObject(IEditorContext editor, Guid objectId, Guid? elementId, Guid? sceneId)
     {
         Dispatcher.UIThread.VerifyAccess();
-        if (editor is not EditViewModel { IsDisposingOrDisposed: false } source || !source.IsEnabled.Value)
+        if (editor is not EditViewModel source || !IsAvailable(source))
             return null;
         if (source.EditorService.AppServices.GetService<ProjectService>()?.CurrentTransition is not null)
             return null;
@@ -52,7 +52,7 @@ internal sealed partial class BeutlAgentWorkspaceHost
 
     private static async Task<bool> NavigateAsync(EditViewModel source, AgentMarkdownLink link, CancellationToken cancellationToken)
     {
-        if (source.IsDisposingOrDisposed || !source.IsEnabled.Value) return false;
+        if (!IsAvailable(source)) return false;
         EditorService editors = source.EditorService;
         ProjectService? projects = editors.AppServices.GetService<ProjectService>();
         if (projects?.CurrentTransition is not null) return false;
@@ -68,7 +68,7 @@ internal sealed partial class BeutlAgentWorkspaceHost
 
         EditorTabItem? tab = editors.TryGetTabItem(scene, out var existingTab) ? existingTab
             : scene.Uri is { IsFile: true } ? editors.GetOrCreateBackgroundTabItem(scene) : null;
-        if (tab?.Context.Value is not EditViewModel editor || editor.IsDisposingOrDisposed || !editor.IsEnabled.Value)
+        if (tab?.Context.Value is not EditViewModel editor || !IsAvailable(editor))
             return false;
 
         tab.IsSelected.Value = true;
@@ -83,7 +83,7 @@ internal sealed partial class BeutlAgentWorkspaceHost
             {
                 await editor.Player.Pause();
                 cancellationToken.ThrowIfCancellationRequested();
-                if (editor.IsDisposingOrDisposed || !editor.IsEnabled.Value) return false;
+                if (!IsAvailable(editor)) return false;
             }
 
             if (target.Element is null)

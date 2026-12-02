@@ -2,6 +2,7 @@
 using System.Numerics;
 using Beutl.Composition;
 using Beutl.Engine;
+using Beutl.Graphics;
 using Beutl.Graphics3D.Materials;
 using Beutl.Graphics3D.Meshes;
 using Beutl.Language;
@@ -89,13 +90,45 @@ public abstract partial class Object3D : EngineObject
         /// </summary>
         internal virtual bool HitTestContent(Vector3 localPoint) => true;
 
-        /// <summary>Whether the object casts shadows and draws something that could cast them.</summary>
-        internal bool CastsVisibleShadow => CastShadows && Material?.IsInvisible != true;
+        /// <summary>
+        /// Lays out the 2D content the object is built from on a 2D canvas of <paramref name="canvasSize"/>, as a 2D
+        /// scene of that size would.
+        /// </summary>
+        /// <param name="canvasSize">The logical size of the 3D scene, which is the size of the 2D canvas.</param>
+        /// <param name="density">The density the scene is rendered at.</param>
+        /// <remarks>The scene calls this for every enabled object before it renders or hit tests them.</remarks>
+        internal virtual void UpdateLayout(Size canvasSize, float density)
+        {
+        }
+
+        /// <summary>
+        /// How many parts the object draws, each a mesh with its own material. Most objects are one part:
+        /// <see cref="GetMesh"/> drawn with <see cref="Material"/>.
+        /// </summary>
+        /// <remarks>Parts are drawn in index order, so of two at the same depth the earlier is drawn first.</remarks>
+        internal virtual int PartCount => 1;
+
+        /// <summary>The mesh of part <paramref name="index"/>, or null when the part draws nothing.</summary>
+        internal virtual Mesh.Resource? GetPartMesh(int index) => GetMesh();
+
+        /// <summary>
+        /// The material of part <paramref name="index"/>. A part without one is drawn with the renderer's default
+        /// opaque material.
+        /// </summary>
+        internal virtual Material3D.Resource? GetPartMaterial(int index) => Material;
+
+        /// <summary>
+        /// Whether the object casts shadows and part <paramref name="index"/> draws something that could cast them.
+        /// </summary>
+        internal bool PartCastsVisibleShadow(int index) => CastShadows && GetPartMaterial(index)?.IsInvisible != true;
 
         /// <summary>
         /// Gets the mesh resource for this object.
         /// </summary>
         /// <returns>The mesh resource, or null if not available.</returns>
+        /// <remarks>
+        /// The renderer reads meshes through <see cref="GetPartMesh"/>, whose one default part is this mesh.
+        /// </remarks>
         public abstract Mesh.Resource? GetMesh();
 
         /// <summary>

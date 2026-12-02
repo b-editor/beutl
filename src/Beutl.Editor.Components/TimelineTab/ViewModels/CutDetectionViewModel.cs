@@ -17,11 +17,8 @@ public sealed class CutDetectionViewModel : IDisposable
     private readonly IPreviewPlayer? _player;
     private readonly CancellationTokenSource _lifetime = new();
     private readonly CompositeDisposable _subscriptions = [];
+    private readonly AnalysisPreviewWindow _previewWindow;
     private CutDetectionResult? _result;
-    private int _previewStart;
-    private int _previewCount;
-    private double _previewZoomCount;
-    private double _previewOffset;
     private bool _stale;
     private bool _disposed;
     private bool _applying;
@@ -34,6 +31,7 @@ public sealed class CutDetectionViewModel : IDisposable
         _service = new CutDetectionService(history, configuration, decoders);
         _player = player;
         ClipRange = element.Range;
+        _previewWindow = new AnalysisPreviewWindow(ClipRange.Duration);
         HasLinkedElements = scene.Groups.Any(group => group.Contains(element.Id.Value) && group.Count > 1);
         Threshold.Subscribe(_ => Recalculate()).AddTo(_subscriptions);
         MinimumMilliseconds.Subscribe(_ => Recalculate()).AddTo(_subscriptions);
@@ -53,12 +51,10 @@ public sealed class CutDetectionViewModel : IDisposable
     public TimeRange ClipRange { get; }
     public IReadOnlyList<MediaTime> Candidates { get; private set; } = [];
     internal IReadOnlyList<CutFrameScore> Frames { get; private set; } = [];
-    internal CancellationToken LifetimeToken => _lifetime.Token;
-    public bool CanZoomIn => _previewCount > Math.Min(50, Frames.Count);
-    public bool CanZoomOut => _previewCount < Frames.Count;
+    public bool CanZoomIn => _previewWindow.CanZoomIn;
+    public bool CanZoomOut => _previewWindow.CanZoomOut;
     // Preview coordinates are clip-local. Zooming never changes the full-clip detection or cuts.
-    public TimeRange PreviewRange => Frames.Count == 0 ? new(MediaTime.Zero, ClipRange.Duration)
-        : TimeRange.FromRange(PreviewPosition(_previewStart), PreviewPosition(_previewStart + _previewCount));
+    public TimeRange PreviewRange => _previewWindow.Range;
     public event EventHandler? PreviewChanged;
 
     public static bool CanAnalyze(Scene scene, Element element)
@@ -71,31 +67,35 @@ public sealed class CutDetectionViewModel : IDisposable
         Progress.Value = 0;
         Status.Value = Strings.CutDetection_Analyzing;
         CancellationToken token = _lifetime.Token;
+        int completed = 0;
         try
         {
             if (_player != null) await _player.Pause();
             if (_disposed || _stale || token.IsCancellationRequested) return;
             // Progress posts to the UI context and is ignored once a scene edit has made this
-            // analysis stale, so a late update cannot replace the stale message.
+            // analysis stale or AnalyzeAsync has completed, so a late update cannot replace the final message.
             var progress = new Progress<int>(value =>
             {
-                if (_disposed || _stale || token.IsCancellationRequested) return;
+                if (_disposed || _stale || token.IsCancellationRequested || System.Threading.Volatile.Read(ref completed) != 0) return;
                 Progress.Value = value;
                 Status.Value = $"{Strings.CutDetection_Analyzing} {value}%";
             });
             CutDetectionResult result = await _service.AnalyzeAsync(_scene, _element, token, progress);
+            System.Threading.Volatile.Write(ref completed, 1);
             if (_disposed || _stale || token.IsCancellationRequested) return;
             SetResult(result);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception ex)
         {
+            System.Threading.Volatile.Write(ref completed, 1);
             if (_disposed) return;
             CanApply.Value = false;
             Status.Value = string.Format(Strings.CutDetection_Failed, ex.Message);
         }
         finally
         {
+            System.Threading.Volatile.Write(ref completed, 1);
             if (!_disposed) IsBusy.Value = false;
         }
     }
@@ -104,10 +104,7 @@ public sealed class CutDetectionViewModel : IDisposable
     {
         _result = result;
         Frames = result.Frames;
-        _previewStart = 0;
-        _previewCount = Frames.Count;
-        _previewZoomCount = _previewCount;
-        _previewOffset = 0;
+        _previewWindow.Reset(Frames.Count);
         Progress.Value = 100;
         IsBusy.Value = false;
         Recalculate();
@@ -117,43 +114,24 @@ public sealed class CutDetectionViewModel : IDisposable
 
     public void ZoomPreview(double factor, double anchor)
     {
-        if (Frames.Count == 0 || !double.IsFinite(factor) || factor <= 0 || !double.IsFinite(anchor)) return;
-        // Preserve fractional input so small touchpad deltas accumulate across samples.
-        _previewZoomCount = Math.Clamp(_previewZoomCount / factor, Math.Min(50, Frames.Count), Frames.Count);
-        int count = (int)Math.Ceiling(_previewZoomCount);
-        if (count == _previewCount) return;
-        _previewStart = Math.Clamp(_previewStart + (int)Math.Round((_previewCount - count) * Math.Clamp(anchor, 0, 1)),
-            0, Frames.Count - count);
-        _previewCount = count;
-        _previewOffset = PreviewPosition(_previewStart).ToSeconds();
-        RefreshPreview();
+        if (_previewWindow.Zoom(factor, anchor)) RefreshPreview();
     }
 
-    public void ScrollPreview(double seconds) => PanPreview(_previewOffset + seconds);
+    public void ScrollPreview(double seconds)
+    {
+        if (_previewWindow.Scroll(seconds)) RefreshPreview();
+    }
 
     public void PanPreview(double seconds)
     {
-        if (Frames.Count == 0 || !double.IsFinite(seconds)) return;
-        _previewOffset = Math.Clamp(seconds, 0, PreviewPosition(Frames.Count - _previewCount).ToSeconds());
-        int start = (int)Math.Clamp(Math.Round(_previewOffset / ClipRange.Duration.ToSeconds() * Frames.Count),
-            0, Frames.Count - _previewCount);
-        if (start == _previewStart) return;
-        _previewStart = start;
-        RefreshPreview();
+        if (_previewWindow.Pan(seconds)) RefreshPreview();
     }
 
     public void ResetPreview()
     {
-        _previewStart = 0;
-        _previewCount = Frames.Count;
-        _previewZoomCount = _previewCount;
-        _previewOffset = 0;
+        _previewWindow.Reset(Frames.Count);
         RefreshPreview();
     }
-
-    private MediaTime PreviewPosition(int index)
-        => Frames.Count == 0 ? MediaTime.Zero
-            : new MediaTime((long)((Int128)index * ClipRange.Duration.Flicks / Frames.Count));
 
     private void RefreshPreview()
     {
@@ -178,24 +156,37 @@ public sealed class CutDetectionViewModel : IDisposable
     public Task<bool> ApplyAsync()
         => ModeIndex.Value == 1 ? ApplyMarkersAsync() : ApplySplitAsync();
 
-    public async Task<bool> ApplySplitAsync()
+    public Task<bool> ApplySplitAsync() => ApplyCoreAsync(split: true,
+        token => _service.ApplySplit(_scene, _element, Candidates, IncludeLinked.Value, token) ? 1 : 0,
+        changes => changes > 0 ? Strings.Completed : Strings.CutDetection_Stale);
+
+    public Task<bool> ApplyMarkersAsync() => ApplyCoreAsync(split: false,
+        token => _service.AddMarkers(_scene, Candidates, token),
+        added => added > 0 ? string.Format(Strings.CutDetection_MarkersAdded, added) : Strings.CutDetection_None);
+
+    // apply returns how many changes it made. A split shows indeterminate progress; adding markers leaves it alone.
+    private async Task<bool> ApplyCoreAsync(bool split, Func<CancellationToken, int> apply, Func<int, string> describe)
     {
         if (!CanApply.Value || _stale || _disposed || _applying) return false;
         _applying = true;
         IsBusy.Value = true;
-        Progress.Value = 0;
-        IsProgressIndeterminate.Value = true;
+        if (split)
+        {
+            Progress.Value = 0;
+            IsProgressIndeterminate.Value = true;
+        }
+
         Status.Value = Strings.CutDetection_Applying;
         try
         {
             if (_player != null) await _player.Pause();
             if (!CanApply.Value || _stale || _disposed) return false;
-            bool applied = _service.ApplySplit(_scene, _element, Candidates, IncludeLinked.Value, _lifetime.Token);
+            int changes = apply(_lifetime.Token);
             if (_disposed) return false;
             _stale = true;
             CanApply.Value = false;
-            Status.Value = applied ? Strings.Completed : Strings.CutDetection_Stale;
-            return applied;
+            Status.Value = describe(changes);
+            return changes > 0;
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { return false; }
         catch (Exception ex)
@@ -209,39 +200,8 @@ public sealed class CutDetectionViewModel : IDisposable
             if (!_disposed)
             {
                 IsBusy.Value = false;
-                IsProgressIndeterminate.Value = false;
+                if (split) IsProgressIndeterminate.Value = false;
             }
-        }
-    }
-
-    public async Task<bool> ApplyMarkersAsync()
-    {
-        if (!CanApply.Value || _stale || _disposed || _applying) return false;
-        _applying = true;
-        IsBusy.Value = true;
-        Status.Value = Strings.CutDetection_Applying;
-        try
-        {
-            if (_player != null) await _player.Pause();
-            if (!CanApply.Value || _stale || _disposed) return false;
-            int added = _service.AddMarkers(_scene, Candidates, _lifetime.Token);
-            if (_disposed) return false;
-            _stale = true;
-            CanApply.Value = false;
-            Status.Value = added > 0 ? string.Format(Strings.CutDetection_MarkersAdded, added)
-                : Strings.CutDetection_None;
-            return added > 0;
-        }
-        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { return false; }
-        catch (Exception ex)
-        {
-            if (!_disposed) Status.Value = string.Format(Strings.CutDetection_Failed, ex.Message);
-            return false;
-        }
-        finally
-        {
-            _applying = false;
-            if (!_disposed) IsBusy.Value = false;
         }
     }
 

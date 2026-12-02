@@ -40,7 +40,7 @@ public sealed partial class ProjectWorkflowToolsTests
 
         ReadDocumentResponse read = Success(await Call<ReadDocumentResponse>(server.Client, "read_document",
             ("rootId", source.Id.Value.ToString())));
-        string brushId = read.Document["Fill"]!["Id"]!.GetValue<string>();
+        string brushId = read.Document!["Fill"]!["Id"]!.GetValue<string>();
         ObjectTemplateSummary saved = Success(await Call<ObjectTemplateSummary>(server.Client, "save_object_template",
             ("objectId", brushId), ("name", "Red fill")));
 
@@ -198,7 +198,7 @@ public sealed partial class ProjectWorkflowToolsTests
 
         ReadDocumentResponse read = Success(await Call<ReadDocumentResponse>(server.Client, "read_document",
             ("rootId", target.Id.Value.ToString())));
-        Assert.That(read.Document.ContainsKey(propertyName), Is.False);
+        Assert.That(read.Document!.ContainsKey(propertyName), Is.False);
         ObjectTemplateSummary saved = Success(await Call<ObjectTemplateSummary>(server.Client, "save_object_template",
             ("objectId", transition.Id.Value.ToString()), ("name", "Cross dissolve")));
         ToolResult<ApplyObjectTemplateResponse> unknown = await Call<ApplyObjectTemplateResponse>(server.Client, "apply_object_template",

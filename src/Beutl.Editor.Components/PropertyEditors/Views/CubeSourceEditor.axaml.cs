@@ -2,17 +2,12 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
-using Beutl.Controls;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.LibraryThumbnails;
 using Beutl.Editor.Components.PropertyEditors.LutLibrary;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
-using Beutl.Media;
-using Beutl.Media.Decoding;
 using Beutl.Media.Source;
 using Beutl.Serialization;
-using Microsoft.Extensions.DependencyInjection;
-using ExtensionGuard = Beutl.Api.Services.ExtensionGuard;
 
 namespace Beutl.Editor.Components.PropertyEditors.Views;
 
@@ -20,7 +15,6 @@ public partial class CubeSourceEditor : UserControl
 {
     private LutLibraryPickerViewModel? _picker;
     private LutThumbnailCache? _thumbnails;
-    private string? _libraryFolderPathOverride;
 
     public CubeSourceEditor()
     {
@@ -31,21 +25,6 @@ public partial class CubeSourceEditor : UserControl
             FileTypeFilter = [new FilePickerFileType("LUT File") { Patterns = ["*.cube"] }]
         };
         FileEditor.ValueConfirmed += FileEditorOnValueConfirmed;
-    }
-
-    // Tests and hosts can point the library at a folder other than <BeutlHome>/luts before it is first used.
-    internal string? LibraryFolderPathOverride
-    {
-        get => _libraryFolderPathOverride
-            ?? (DataContext as CubeSourceEditorViewModel)?.LibraryFolderPathOverride;
-        set
-        {
-            _libraryFolderPathOverride = value;
-            if (DataContext is CubeSourceEditorViewModel viewModel)
-            {
-                viewModel.LibraryFolderPathOverride = value;
-            }
-        }
     }
 
     internal LutLibraryPickerViewModel? PickerViewModel => _picker;
@@ -86,7 +65,7 @@ public partial class CubeSourceEditor : UserControl
         _thumbnails?.Dispose();
         _thumbnails = CreateThumbnails(viewModel);
         var picker = new LutLibraryPickerViewModel(
-            GetLibraryStore(viewModel),
+            viewModel.GetLibraryStore(),
             _thumbnails,
             FolderPickerOverride ?? (() => LutLibraryFolderPicker.PickAsync(this)));
         _picker = picker;
@@ -132,20 +111,8 @@ public partial class CubeSourceEditor : UserControl
     // own file; outside an element they show the effect thumbnails' sample.
     private LutThumbnailCache CreateThumbnails(CubeSourceEditorViewModel viewModel)
     {
-        var renderServices = new SceneRenderServices(
-            viewModel.GetService<FontManager>() ?? ControlFonts.GetOrCreate(this),
-            ExtensionGuard.FindService<DecoderRegistry>(viewModel) ?? ControlDecoders.GetDecoders(this));
+        SceneRenderServices renderServices = CoreObjectPickerHelper.GetRenderServices(this, viewModel);
         ICoreObject? edited = viewModel.PropertyAdapter.GetEngineProperty()?.GetOwnerObject();
         return new LutThumbnailCache(renderServices, LibraryThumbnailCapture.ForObject(viewModel, edited));
-    }
-
-    private LutLibraryStore GetLibraryStore(CubeSourceEditorViewModel viewModel)
-    {
-        if (_libraryFolderPathOverride is { Length: > 0 } path)
-        {
-            viewModel.LibraryFolderPathOverride ??= path;
-        }
-
-        return viewModel.GetLibraryStore();
     }
 }

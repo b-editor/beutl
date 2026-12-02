@@ -1,18 +1,18 @@
-<ui:FAContentDialog xmlns="https://github.com/avaloniaui"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                    xmlns:ui="using:FluentAvalonia.UI.Controls"
-                    xmlns:icons="using:FluentIcons.Avalonia.Fluent"
-                    xmlns:lang="using:Beutl.Language"
-                    xmlns:repo="using:Beutl.Editor.Components.VersionControl.Views"
-                    xmlns:vm="using:Beutl.ViewModels.Dialogs"
-                    x:Class="Beutl.Views.Dialogs.CloneRepositoryDialog"
-                    x:DataType="vm:CloneRepositoryDialogViewModel"
-                    x:CompileBindings="True"
-                    Title="{x:Static lang:Strings.HostedGit_CloneRepository}"
-                    PrimaryButtonText="{x:Static lang:Strings.HostedGit_Clone}"
-                    IsPrimaryButtonEnabled="{Binding CanClone.Value}"
-                    CloseButtonText="{x:Static lang:Strings.Cancel}"
-                    DefaultButton="Primary">
+<repo:OperationDialog xmlns="https://github.com/avaloniaui"
+                      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                      xmlns:ui="using:FluentAvalonia.UI.Controls"
+                      xmlns:icons="using:FluentIcons.Avalonia.Fluent"
+                      xmlns:lang="using:Beutl.Language"
+                      xmlns:repo="using:Beutl.Editor.Components.VersionControl.Views"
+                      xmlns:vm="using:Beutl.ViewModels.Dialogs"
+                      x:Class="Beutl.Views.Dialogs.CloneRepositoryDialog"
+                      x:DataType="vm:CloneRepositoryDialogViewModel"
+                      x:CompileBindings="True"
+                      Title="{x:Static lang:Strings.HostedGit_CloneRepository}"
+                      PrimaryButtonText="{x:Static lang:Strings.HostedGit_Clone}"
+                      IsPrimaryButtonEnabled="{Binding CanClone.Value}"
+                      CloseButtonText="{x:Static lang:Strings.Cancel}"
+                      DefaultButton="Primary">
     <ScrollViewer MaxHeight="450" HorizontalScrollBarVisibility="Disabled">
         <StackPanel MinWidth="280" MaxWidth="440" Spacing="12">
             <StackPanel Spacing="14" IsEnabled="{Binding !IsBusy.Value}">
@@ -86,4 +86,4 @@
                        Foreground="{DynamicResource SystemFillColorCriticalBrush}" />
         </StackPanel>
     </ScrollViewer>
-</ui:FAContentDialog>
+</repo:OperationDialog>

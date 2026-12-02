@@ -19,7 +19,6 @@ using Beutl.Graphics.Effects;
 using Beutl.Graphics.Rendering;
 using Beutl.Language;
 using Beutl.Logging;
-using Beutl.NodeGraph;
 using Beutl.ProjectSystem;
 using Beutl.Services.PrimitiveImpls;
 using Beutl.ViewModels;
@@ -60,7 +59,6 @@ public partial class PlayerView : UserControl
         InitializeComponent();
 
         zoomComboBox.ItemsSource = s_zoomOptions;
-        SetupImageControl();
 
         ConfigureFrameContextMenu(framePanel);
         pathEditorView.SetToolbarHost(pathToolsHost);
@@ -70,6 +68,7 @@ public partial class PlayerView : UserControl
                 vm.FrameMatrix.Value *= BtlMatrix.CreateTranslation((float)delta.X, (float)delta.Y);
         };
         SetupFrameOnlyInput();
+        SetupMarkerPins();
         framePanel.PointerPressed += OnFramePointerPressed;
         framePanel.PointerReleased += OnFramePointerReleased;
         framePanel.PointerMoved += OnFramePointerMoved;
@@ -150,7 +149,6 @@ public partial class PlayerView : UserControl
     {
         if (DataContext is not PlayerViewModel player) return;
         var config = player.EditViewModel.GetRequiredService<GlobalConfiguration>().EditorConfig;
-        _imageConfigSubscription?.Dispose();
         // A view attached again keeps its image control unless the preview mode changed while it was detached.
         if (image == null || (hdrView != null) != config.UseHdrPreview.Value)
         {
@@ -196,7 +194,7 @@ public partial class PlayerView : UserControl
         else
         {
             image = PreviewSurface.CreateImage(false, sourcePath);
-            // Insert after imageBackground, before guideOverlay
+            // Insert after imageBackground, before editingOverlays
             framePanel.Children.Insert(1, image);
         }
 
@@ -236,6 +234,8 @@ public partial class PlayerView : UserControl
                 pathEditorView.Height = bounds.Height;
                 transformHandlesOverlay.Width = bounds.Width;
                 transformHandlesOverlay.Height = bounds.Height;
+                markerOverlay.Width = bounds.Width;
+                markerOverlay.Height = bounds.Height;
                 UpdateViewportScale();
                 UpdateFrameRects();
             });
@@ -379,6 +379,7 @@ public partial class PlayerView : UserControl
 
             SubscribeTransformOverlay(vm);
             SubscribeFrameOnlyView(vm);
+            markerOverlay.Attach(vm).DisposeWith(_disposables);
         }
         else
         {
@@ -396,6 +397,7 @@ public partial class PlayerView : UserControl
                 framePanel.RenderTransform = new ImmutableTransform(matrix.ToAvaMatrix());
                 transformHandlesOverlay.SetEditingHandleZoom(matrix.M11);
                 guideOverlay.Zoom = matrix.M11;
+                markerOverlay.Zoom = matrix.M11;
                 UpdateFrameOutline(matrix.M11);
                 UpdateZoomDisplay();
                 UpdateFrameRects();
@@ -441,12 +443,9 @@ public partial class PlayerView : UserControl
 
     private void SubscribeTransformOverlay(PlayerViewModel vm)
     {
-        // RenderThread.Invoke during playback would stall frame generation, so suppress overlay
-        // updates outside Move mode + paused state. The path editor shows the shape it edits with its own points, so
-        // the handles give way to it.
-        vm.IsMoveMode.CombineLatest(vm.IsPlaying, vm.PathEditor.IsVisible, vm.IsFrameOnlyView,
-                (move, playing, editingPath, frameOnly) => move && !playing && !editingPath && !frameOnly)
-            .DistinctUntilChanged()
+        // RenderThread.Invoke during playback would stall frame generation, so the overlay updates only while the
+        // handles show.
+        vm.AreEditingHandlesShown
             .ObserveOnUIDispatcher()
             .Subscribe(visible =>
             {
@@ -462,7 +461,7 @@ public partial class PlayerView : UserControl
         if (DataContext is not PlayerViewModel vm) return;
         // The overlay is hidden during playback; skip the blocking RenderThread query.
         if (vm.IsPlaybackActive) return;
-        if (!vm.IsMoveMode.Value || vm.PathEditor.IsVisible.Value || vm.IsFrameOnlyView.Value)
+        if (!vm.AreEditingHandlesShown.Value)
         {
             ClearTransformHandleOverlay();
             return;
@@ -602,7 +601,7 @@ public partial class PlayerView : UserControl
 
         // The box is what the drawable draws (glyph extents, effects, offset geometry), measured inside its
         // transform: it turns with the drawable, and its axis-aligned extent is the boundary drawn in the frame.
-        if (renderer.GetLocalBoundary(target, allowDirectContent: allowLayoutFallback && target is NodeGraphDrawable) is { } drawn)
+        if (renderer.GetLocalBoundary(target, allowDirectContent: allowLayoutFallback) is { } drawn)
         {
             return (drawn.Bounds, drawn.Transform, pivot);
         }

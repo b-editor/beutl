@@ -1,4 +1,5 @@
-﻿using Beutl.Api;
+﻿using System.Reactive.Disposables;
+using Beutl.Api;
 using Beutl.Api.Objects;
 using Beutl.Api.Services;
 using Beutl.Editor.Components.VersionControl.ViewModels;
@@ -13,7 +14,6 @@ internal partial class VersionControlTabViewModel
 {
     private string? _currentOrigin;
     private string? _currentBranch;
-    private HostedGitRemoteUrl? _hostedRemote;
 
     internal Dictionary<(string Owner, string Name), Guid> RepositoryCreationIds { get; } = [];
     internal Func<ConnectRemoteContext, Func<GitRemoteUrl, CancellationToken, Task>, CancellationToken, Task<bool>>?
@@ -88,54 +88,42 @@ internal partial class VersionControlTabViewModel
 
         // The caller's lease keeps a remote operation from running at the same time.
         Debug.Assert(!IsRemoteOperationRunning.Value);
-        TaskCompletionSource completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _configureRemoteCompletion = completion;
-        _isConfiguringRemote.Value = true;
+        using IDisposable configuring = BeginRemoteConfiguration();
         try
         {
-            string? normalizedUrl = null;
-            if (RequestRemoteConnectionAsync is { } showDialog)
+            if (RequestRemoteConnectionAsync is not { } showDialog)
+                return false;
+
+            string? expectedOrigin = (await service.GetRemotesAsync(cancellationToken)).FirstOrDefault()?.Url;
+            if (!IsCurrentService(service, revision, cancellationToken))
+                return false;
+
+            if (publish && expectedOrigin is not null)
             {
-                string? expectedOrigin = (await service.GetRemotesAsync(cancellationToken)).FirstOrDefault()?.Url;
-                if (!IsCurrentService(service, revision, cancellationToken))
-                    return false;
-
-                if (publish && expectedOrigin is not null)
-                {
-                    SetOrigin(expectedOrigin);
-                    StatusMessage.Value = Strings.HostedGit_OriginAlreadyConfigured;
-                    return false;
-                }
-
-                Project? project = (_editorContext.Object as IHierarchical)?.FindHierarchicalParent<Project>();
-                string? projectName = project?.Name.Value;
-                if (string.IsNullOrWhiteSpace(projectName))
-                {
-                    projectName = project?.Uri is { IsFile: true } projectUri
-                        ? Path.GetFileNameWithoutExtension(projectUri.LocalPath)
-                        : Path.GetFileName(service.Repository?.ProjectRoot) ?? string.Empty;
-                }
-                var context = new ConnectRemoteContext(projectName, expectedOrigin is not null,
-                    GetRemoteUrlForPresentation(expectedOrigin), publish);
-                if (!await showDialog(context, ApplyRemoteAsync, cancellationToken))
-                    return false;
-
-                async Task ApplyRemoteAsync(GitRemoteUrl url, CancellationToken token)
-                {
-                    token.ThrowIfCancellationRequested();
-                    await coordinator.SetRemoteAsync(url, expectedOrigin, token);
-                    normalizedUrl = url.Url;
-                }
+                SetOrigin(expectedOrigin);
+                StatusMessage.Value = Strings.HostedGit_OriginAlreadyConfigured;
+                return false;
             }
-            else
-            {
-                string? remoteUrl = await RequestRemoteUrlAsync(
-                    HasRemote.Value ? RemoteUrl.Value : null, cancellationToken);
-                if (!IsCurrentService(service, revision, cancellationToken) || string.IsNullOrWhiteSpace(remoteUrl))
-                    return false;
 
-                normalizedUrl = remoteUrl.Trim();
-                await coordinator.SetRemoteAsync(normalizedUrl, cancellationToken);
+            Project? project = (_editorContext.Object as IHierarchical)?.FindHierarchicalParent<Project>();
+            string? projectName = project?.Name.Value;
+            if (string.IsNullOrWhiteSpace(projectName))
+            {
+                projectName = project?.Uri is { IsFile: true } projectUri
+                    ? Path.GetFileNameWithoutExtension(projectUri.LocalPath)
+                    : Path.GetFileName(service.Repository?.ProjectRoot) ?? string.Empty;
+            }
+            var context = new ConnectRemoteContext(projectName, expectedOrigin is not null,
+                GetRemoteUrlForPresentation(expectedOrigin), publish);
+            string? normalizedUrl = null;
+            if (!await showDialog(context, ApplyRemoteAsync, cancellationToken))
+                return false;
+
+            async Task ApplyRemoteAsync(GitRemoteUrl url, CancellationToken token)
+            {
+                token.ThrowIfCancellationRequested();
+                await coordinator.SetRemoteAsync(url, expectedOrigin, token);
+                normalizedUrl = url.Url;
             }
 
             if (!IsCurrentService(service, revision, cancellationToken))
@@ -151,8 +139,7 @@ internal partial class VersionControlTabViewModel
                 return false;
             }
 
-            if (normalizedUrl is not null && (!HasRemote.Value
-                || RequestRemoteConnectionAsync is null && GetRemoteUrlForPresentation(normalizedUrl).Length > 0))
+            if (normalizedUrl is not null && !HasRemote.Value)
             {
                 SetOrigin(normalizedUrl);
             }
@@ -164,7 +151,7 @@ internal partial class VersionControlTabViewModel
         {
             if (IsCurrentService(service, revision, cancellationToken))
             {
-                _editorContext.GetRequiredService<INotificationService>().ShowError(Strings.VersionControl_ErrorTitle, ex.Message);
+                Notifications.ShowError(Strings.VersionControl_ErrorTitle, ex.Message);
             }
             return false;
         }
@@ -181,19 +168,11 @@ internal partial class VersionControlTabViewModel
             if (IsCurrentService(service, revision, cancellationToken))
             {
                 _logger.LogError(ex, "Failed to configure the remote.");
-                _editorContext.GetRequiredService<INotificationService>().ShowError(
+                Notifications.ShowError(
                     Strings.VersionControl_ErrorTitle,
                     string.Format(Strings.VersionControl_RemoteConnectFailedFormat, ex.Message));
             }
             return false;
-        }
-        finally
-        {
-            completion.TrySetResult();
-            if (!_disposed)
-            {
-                _isConfiguringRemote.Value = false;
-            }
         }
     }
 
@@ -250,17 +229,14 @@ internal partial class VersionControlTabViewModel
         HasRemote.Value = origin is not null;
         RemoteUrl.Value = GetRemoteUrlForPresentation(origin);
         BeutlApiApplication? api = origin is null ? null : _editorContext.GetService<BeutlApiApplication>();
-        _hostedLookup.Update(origin, api, _serviceBindingCancellation?.Token ?? CancellationToken.None, _postToUi, hosted =>
-        {
-            _hostedRemote = hosted;
-            HostedRepositoryId.Value = hosted?.RepositoryId;
-        });
+        _hostedLookup.Update(origin, api, _serviceBindingCancellation?.Token ?? CancellationToken.None, _postToUi,
+            hosted => HostedRepositoryId.Value = hosted?.RepositoryId);
     }
 
     internal async Task OpenOnWebAsync(string? commit = null)
     {
-        if (_hostedRemote is { } remote)
-            await LaunchUriAsync(remote.GetRepositoryUri(commit ?? _currentBranch));
+        if (_hostedLookup.GetWebUri(commit ?? _currentBranch) is { } uri)
+            await LaunchUriAsync(uri);
     }
 
     private async Task ReconnectHostedRemoteAsync(IProjectVersionControlService expectedService, string id, AuthenticatedUser owner)
@@ -273,9 +249,7 @@ internal partial class VersionControlTabViewModel
             || TryAcquireRemoteMutation() is not { } lease)
             return;
 
-        TaskCompletionSource completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _configureRemoteCompletion = completion;
-        _isConfiguringRemote.Value = true;
+        using IDisposable configuring = BeginRemoteConfiguration();
         string? origin = _currentOrigin;
         try
         {
@@ -296,15 +270,28 @@ internal partial class VersionControlTabViewModel
         catch (Exception ex)
         {
             if (IsCurrentService(service, revision, token))
-                _editorContext.GetRequiredService<INotificationService>().ShowError(Strings.VersionControl_ErrorTitle, ex.Message);
+                Notifications.ShowError(Strings.VersionControl_ErrorTitle, ex.Message);
         }
         finally
         {
             lease.Release();
+        }
+    }
+
+    private INotificationService Notifications => _editorContext.GetRequiredService<INotificationService>();
+
+    // Shows the remote as being configured, and completes ConfigureRemoteCompletion once disposed.
+    private IDisposable BeginRemoteConfiguration()
+    {
+        TaskCompletionSource completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _configureRemoteCompletion = completion;
+        _isConfiguringRemote.Value = true;
+        return Disposable.Create(() =>
+        {
+            completion.TrySetResult();
             if (!_disposed)
                 _isConfiguringRemote.Value = false;
-            completion.TrySetResult();
-        }
+        });
     }
 
     private static string GetRemoteUrlForPresentation(string? url)
@@ -437,7 +424,7 @@ internal partial class VersionControlTabViewModel
                 return;
             }
             StatusMessage.Value = ex.Guidance;
-            _editorContext.GetRequiredService<INotificationService>().ShowError(Strings.VersionControl_ErrorTitle, ex.Guidance);
+            Notifications.ShowError(Strings.VersionControl_ErrorTitle, ex.Guidance);
         }
         catch (OperationCanceledException) when (operationCancellation.IsCancellationRequested)
         {
@@ -455,7 +442,7 @@ internal partial class VersionControlTabViewModel
             // A Git failure's message already carries its credential-redacted stderr, which says
             // what went wrong.
             _logger.LogError(ex, "The remote operation command failed.");
-            _editorContext.GetRequiredService<INotificationService>().ShowError(
+            Notifications.ShowError(
                 Strings.VersionControl_ErrorTitle,
                 string.Format(Strings.VersionControl_RemoteOperationFailedFormat, ex.Message));
         }
@@ -510,7 +497,7 @@ internal partial class VersionControlTabViewModel
             && HostedRepositoryId.Value is { } id
             && _editorContext.GetService<BeutlApiApplication>()?.AuthenticatedUser.Value is { } owner)
         {
-            _editorContext.GetRequiredService<INotificationService>().ShowError(
+            Notifications.ShowError(
                 Strings.VersionControl_ErrorTitle,
                 WithStderr($"{authFailed.Guidance} {Strings.HostedGit_ReconnectHint}", authFailed.Stderr),
                 actions: [new NotificationAction(Strings.HostedGit_Reconnect,
@@ -521,7 +508,7 @@ internal partial class VersionControlTabViewModel
         string message = GetRemoteResultMessage(result);
         if (!string.IsNullOrWhiteSpace(message))
         {
-            _editorContext.GetRequiredService<INotificationService>().ShowError(
+            Notifications.ShowError(
                 Strings.VersionControl_ErrorTitle,
                 message);
         }

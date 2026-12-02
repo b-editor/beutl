@@ -67,6 +67,7 @@ internal sealed class CutDetectionService(
             DrawableGroup group => group.Children.Any(ContainsEnabledTimeController),
             DrawableDecorator decorator => decorator.Children.Any(ContainsEnabledTimeController),
             DrawableObject3D object3D => object3D.Children.Any(ContainsEnabledTimeController),
+            Extrusion3D extrusion => extrusion.Children.Any(ContainsEnabledTimeController),
             SoundGroup soundGroup => soundGroup.Children.Any(ContainsEnabledTimeController),
             _ => false,
         };
@@ -101,7 +102,7 @@ internal sealed class CutDetectionService(
             video.Speed.Value / 100f,
             video.IsLoop.Value,
             video.GetDeinterlaceOptions(),
-            SceneTimeRangeService.GetFrameRate(scene));
+            scene.GetFrameRate());
     }
 
     private CutDetectionResult Analyze(VideoCapture capture, CancellationToken cancellationToken, IProgress<int>? progress)
@@ -327,13 +328,14 @@ internal sealed class CutDetectionService(
 
     internal int AddMarkers(Scene scene, IReadOnlyList<MediaTime> cuts, CancellationToken cancellationToken = default)
     {
-        Rational rate = SceneTimeRangeService.GetFrameRate(scene);
-        var existing = scene.Markers.Select(marker => marker.Time.Value.RoundToFrame(rate, MidpointRounding.AwayFromZero))
+        Rational rate = scene.GetFrameRate();
+        // A marker pinned to a point on the picture is a note, not a cut, so a cut on its frame still gets one.
+        var existing = scene.Markers.Where(marker => !marker.IsPinned)
+            .Select(marker => marker.Time.Value.RoundToFrame(rate, MidpointRounding.AwayFromZero))
             .ToHashSet();
         MediaTime[] markers = cuts
             .Select(cut => cut.RoundToFrame(rate, MidpointRounding.AwayFromZero))
             .Where(time => existing.Add(time))
-            .Distinct()
             .Order()
             .ToArray();
         if (markers.Length == 0) return 0;

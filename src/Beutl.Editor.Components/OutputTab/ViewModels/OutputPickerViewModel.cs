@@ -11,14 +11,22 @@ namespace Beutl.Editor.Components.OutputTab.ViewModels;
 
 public sealed class OutputPickerViewModel : IDisposable
 {
-    private const string PinnedProfilesKey = "OutputPicker.PinnedProfiles";
+    private const string PinnedProfilesKey = OutputPickerOrder.PinnedProfilesKey;
     private const string PinnedPresetsKey = "OutputPicker.PinnedPresets";
+
+    // The tab the picker showed last, kept for the whole app like the pins.
+    internal const string ShowPresetsKey = "OutputPicker.ShowPresets";
 
     private readonly ICoreList<OutputProfileItem> _profileSource;
     private readonly ICoreList<OutputPresetItem> _presetSource;
     private readonly HashSet<string> _pinnedProfiles;
     private readonly HashSet<string> _pinnedPresets;
     private readonly IDisposable _searchSubscription;
+    private readonly IDisposable _showPresetsSubscription;
+    private readonly IDisposable _selectedProfileSubscription;
+    private readonly IDisposable _selectedPresetSubscription;
+    private object? _rememberedProfile;
+    private object? _rememberedPreset;
 
     public OutputPickerViewModel(
         ICoreList<OutputProfileItem> profileSource,
@@ -27,8 +35,8 @@ public sealed class OutputPickerViewModel : IDisposable
         _profileSource = profileSource;
         _presetSource = presetSource;
 
-        _pinnedProfiles = LoadPinned(PinnedProfilesKey);
-        _pinnedPresets = LoadPinned(PinnedPresetsKey);
+        _pinnedProfiles = OutputPickerOrder.LoadPinnedNames(PinnedProfilesKey);
+        _pinnedPresets = OutputPickerOrder.LoadPinnedNames(PinnedPresetsKey);
 
         _profileSource.CollectionChanged += OnProfileSourceChanged;
         _presetSource.CollectionChanged += OnPresetSourceChanged;
@@ -42,6 +50,21 @@ public sealed class OutputPickerViewModel : IDisposable
                 RebuildProfiles();
                 RebuildPresets();
             });
+
+        // The picker opens on the tab it showed last, which is the presets until another one is shown.
+        ShowPresets.Value = Preferences.Default.Get(ShowPresetsKey, true);
+        _showPresetsSubscription = ShowPresets
+            .Skip(1)
+            .Subscribe(value => Preferences.Default.Set(ShowPresetsKey, value));
+
+        _selectedProfileSubscription = SelectedProfile.Subscribe(item =>
+        {
+            if (item?.UserData is { } data) _rememberedProfile = data;
+        });
+        _selectedPresetSubscription = SelectedPreset.Subscribe(item =>
+        {
+            if (item?.UserData is { } data) _rememberedPreset = data;
+        });
 
         RebuildProfiles();
         RebuildPresets();
@@ -62,6 +85,7 @@ public sealed class OutputPickerViewModel : IDisposable
     public void SetInitialSelection(OutputProfileItem? currentProfile)
     {
         if (currentProfile == null) return;
+        _rememberedProfile = currentProfile;
         SelectedProfile.Value = ProfileItems.FirstOrDefault(i => ReferenceEquals(i.UserData, currentProfile));
     }
 
@@ -97,6 +121,9 @@ public sealed class OutputPickerViewModel : IDisposable
         _profileSource.CollectionChanged -= OnProfileSourceChanged;
         _presetSource.CollectionChanged -= OnPresetSourceChanged;
         _searchSubscription.Dispose();
+        _showPresetsSubscription.Dispose();
+        _selectedProfileSubscription.Dispose();
+        _selectedPresetSubscription.Dispose();
     }
 
     private void OnProfileSourceChanged(object? sender, NotifyCollectionChangedEventArgs e) => RebuildProfiles();
@@ -107,16 +134,21 @@ public sealed class OutputPickerViewModel : IDisposable
         => Rebuild(
             ProfileItems,
             SelectedProfile,
+            ref _rememberedProfile,
             _profileSource
                 .Select(p => new PinnableLibraryItem(
                     p.Context.Name.Value,
                     _pinnedProfiles.Contains(p.Context.Name.Value),
-                    p)));
+                    p)
+                {
+                    IsChecked = p.IsChecked
+                }));
 
     private void RebuildPresets()
         => Rebuild(
             PresetItems,
             SelectedPreset,
+            ref _rememberedPreset,
             _presetSource
                 .Select(p => new PinnableLibraryItem(
                     p.Name.Value,
@@ -128,9 +160,11 @@ public sealed class OutputPickerViewModel : IDisposable
     private void Rebuild(
         ReactiveCollection<PinnableLibraryItem> target,
         ReactiveProperty<PinnableLibraryItem?> selection,
+        ref object? remembered,
         IEnumerable<PinnableLibraryItem> items)
     {
-        var selected = selection.Value?.UserData;
+        var selected = selection.Value?.UserData ?? remembered;
+        if (selected != null) remembered = selected;
         target.ClearOnScheduler();
 
         items = ApplyFilterAndSort(items);
@@ -158,25 +192,7 @@ public sealed class OutputPickerViewModel : IDisposable
                 segments.All(s => item.DisplayName.Contains(s, StringComparison.OrdinalIgnoreCase)));
         }
 
-        return items
-            .OrderByDescending(i => i.IsPinned)
-            .ThenBy(i => i.DisplayName, StringComparer.CurrentCultureIgnoreCase);
-    }
-
-    private static HashSet<string> LoadPinned(string key)
-    {
-        try
-        {
-            string json = Preferences.Default.Get(key, "[]");
-            string[]? names = JsonSerializer.Deserialize<string[]>(json);
-            return names == null
-                ? new HashSet<string>(StringComparer.Ordinal)
-                : new HashSet<string>(names, StringComparer.Ordinal);
-        }
-        catch (JsonException)
-        {
-            return new HashSet<string>(StringComparer.Ordinal);
-        }
+        return OutputPickerOrder.Sort(items, i => i.IsPinned, i => i.DisplayName);
     }
 
     private static void Save(string key, HashSet<string> set)

@@ -1,13 +1,12 @@
-﻿using Beutl.Editor.Components.PropertyEditors.Views;
-using Beutl.Editor.PropertyEditors;
+﻿using Beutl.Editor.PropertyEditors;
 using Beutl.Language;
 using Beutl.Services;
 using Reactive.Bindings;
 
 namespace Beutl.Editor.Components.PropertyEditors;
 
-// Links a property to another one by clicking it: the source gets the GetProperty<T> expression that reading the
-// target would take, as Copy GetProperty Code writes it. The edit commits once, so undo restores the old expression.
+// Links a property to another one by clicking it: the source gets the GetProperty<T> expression that reads the
+// target (PropertyPaths). The edit commits once, so undo restores the old expression.
 internal sealed class PropertyLinkSelectionService(INotificationService notifications) : IPropertyLinkSelection, IDisposable
 {
     private readonly ReactivePropertySlim<bool> _isSelecting = new();
@@ -68,17 +67,15 @@ internal sealed class PropertyLinkSelectionService(INotificationService notifica
 
     public bool TryChooseLinkTarget(PropertyEditorViewModel target)
     {
-        if (!CanLinkTo(target) || _source is not { } source) return false;
-
-        if (target.PropertyAdapter.GetEngineProperty() is not { } targetProperty
-            || targetProperty.GetOwnerObject() is not { } owner
-            || PropertyLinkSource.IsSameProperty(source.Property, targetProperty))
+        // CanLinkTo has checked the property and its owner; these only bind them.
+        if (!CanLinkTo(target) || _source is not { } source
+            || target.PropertyAdapter.GetEngineProperty() is not { } targetProperty
+            || targetProperty.GetOwnerObject() is not { } owner)
         {
             return false;
         }
 
-        string typeName = PropertyEditorMenu.GetTypeAlias(targetProperty.ValueType);
-        string expression = $"GetProperty<{typeName}>(\"{{{owner.Id.Value}}}.{targetProperty.Name}\")";
+        string expression = PropertyPaths.GetPropertyCode(owner, targetProperty);
 
         bool set;
         string? error;

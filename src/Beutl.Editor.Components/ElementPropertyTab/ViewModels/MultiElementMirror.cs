@@ -176,8 +176,8 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
             return s_missing;
         }
 
-        // Keyframes on the scene's clock lie at the same time in every element.
-        if (property.GetPropertyAnimation() is IKeyFrameAnimation { UseGlobalClock.Value: true })
+        // Keyframes on the scene's clock lie at the same time in every element; the element's own clock decides.
+        if (targetProperty.GetPropertyAnimation() is IKeyFrameAnimation { UseGlobalClock.Value: true })
             shift = MediaTime.Zero;
 
         return ShownValue(targetProperty, shift);
@@ -192,7 +192,7 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
         {
             IComponentAnimation components => ComponentValue(components, time),
             IKeyFrameAnimation { KeyFrames.Count: > 0 } animation
-                => AnimationOperations.FindEditingKeyFrame(animation, time, AnimationOperations.GetFrameRate(_scene))?.Value,
+                => AnimationOperations.FindEditingKeyFrame(animation, time, _scene.GetFrameRate())?.Value,
             _ => property.Value,
         };
         if (property is IExpressionProperty { HasExpression: true } expressionProperty)
@@ -288,6 +288,7 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
             IServiceProvider services)
         {
             var adapters = new List<IPropertyAdapter>(editor.EditedProperties.Count);
+            IKeyFrameAnimation? targetAnimation = null;
             foreach (IPropertyAdapter source in editor.EditedProperties)
             {
                 if (source.GetEngineProperty() is not { } property
@@ -299,10 +300,11 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
                 }
 
                 adapters.Add(PropertyAdapterFactory.CreateAdapter(targetProperty, targetOwner));
+                targetAnimation ??= targetProperty.GetPropertyAnimation() as IKeyFrameAnimation;
             }
 
-            // Keyframes on the scene's clock lie at the same time in every element.
-            MediaTime shift = editor.GetAnimation() is { UseGlobalClock.Value: true }
+            // The target's own clock decides, which a joined row's properties share: the scene's needs no shift.
+            MediaTime shift = targetAnimation is { UseGlobalClock.Value: true }
                 ? MediaTime.Zero
                 : target.Start.Value - copy.Start.Value;
             var clock = new ShiftedClock(services.GetService<IEditorClock>(), shift);

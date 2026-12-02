@@ -63,17 +63,9 @@ public sealed partial class TimelineTabView
 
     private void UpdateZoom(TimelineTabViewModel viewModel, double factor, double pointerX)
     {
-        Avalonia.Vector aOffset = ContentScroll.Offset;
-        float oldScale = viewModel.Options.Value.Scale;
-        var offset = new Vector2((float)aOffset.X, (float)aOffset.Y);
-
-        float scale = (float)Math.Clamp(
-            factor * oldScale,
-            Beutl.ProjectSystem.TimelineOptions.MinScale,
-            Beutl.ProjectSystem.TimelineOptions.MaxScale);
-
-        offset.X = TimelineHelper.ZoomOffsetX(pointerX, offset.X, oldScale, scale);
-        viewModel.Options.Value = viewModel.Options.Value with { Scale = scale, Offset = offset };
+        Avalonia.Vector offset = ContentScroll.Offset;
+        viewModel.SetScaleAround(
+            pointerX, new Vector2((float)offset.X, (float)offset.Y), (float)(factor * viewModel.Options.Value.Scale));
     }
 
     private void ContentScroll_PointerWheelChanged(object? sender, PointerWheelEventArgs e)
@@ -115,11 +107,8 @@ public sealed partial class TimelineTabView
         if (e.Source is FAMenuFlyoutItem menuItem && ViewModel != null
             && TimelineHelper.TryParseZoom(menuItem.CommandParameter, out float zoom))
         {
-            float oldScale = ViewModel.Options.Value.Scale;
-            var offset = ViewModel.Options.Value.Offset;
-            double pointerPos = _pointerFrame.TimeToPixel(ViewModel.Options.Value.Scale);
-            offset.X = TimelineHelper.ZoomOffsetX(pointerPos, offset.X, oldScale, zoom);
-            ViewModel.Options.Value = ViewModel.Options.Value with { Scale = zoom, Offset = offset };
+            Beutl.ProjectSystem.TimelineOptions options = ViewModel.Options.Value;
+            ViewModel.SetScaleAround(_pointerFrame.TimeToPixel(options.Scale), options.Offset, zoom);
         }
     }
 

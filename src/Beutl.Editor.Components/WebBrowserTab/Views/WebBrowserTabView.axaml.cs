@@ -152,8 +152,6 @@ internal partial class WebBrowserTabView : UserControl, IDisposable, IWebViewRep
         _adBlockSession = null;
         _nativeNewWindow = null;
         _openerNavigation = null;
-        _pendingHtmlNavigation = null;
-        _expectedWebView2HtmlPayload = null;
         _downloadCancellation?.Cancel();
         ClearDeferredNativeDownloads();
         ResetPageDownloadRequests();
@@ -264,7 +262,6 @@ internal partial class WebBrowserTabView : UserControl, IDisposable, IWebViewRep
     // NativeWebView issues its last address before AdapterCreated. Hold the first document until the
     // native handlers can observe its response and install the script that runs at document start.
     private Uri? _pendingAdapterAddress;
-    private (string Html, Uri? BaseUri)? _pendingHtmlNavigation;
 
     private void OnEnvironmentRequested(object? sender, WebViewEnvironmentRequestedEventArgs e)
     {
@@ -279,14 +276,11 @@ internal partial class WebBrowserTabView : UserControl, IDisposable, IWebViewRep
     {
         if (_viewModel == null) return;
         _pendingAdapterAddress = _viewModel.CurrentUri;
-        _expectedWebView2HtmlPayload = null;
         webView.Navigate(WebBrowserTabViewModel.BlankPage);
     }
 
     private bool HoldAdapterAddress(Uri uri)
     {
-        _pendingHtmlNavigation = null;
-        _expectedWebView2HtmlPayload = null;
         if (_pendingAdapterAddress == null) return false;
         _pendingAdapterAddress = uri;
         return true;
@@ -393,11 +387,7 @@ internal partial class WebBrowserTabView : UserControl, IDisposable, IWebViewRep
         // With ad blocking on, the session starts it once its rules are in place.
         Uri? pending = _pendingAdapterAddress;
         _pendingAdapterAddress = null;
-        if (_pendingHtmlNavigation != null)
-        {
-            ResumeHtmlNavigation(webView);
-        }
-        else if (_openerNavigation == null && pending != null && BrowserMediaDownload.IsHttpUri(pending))
+        if (_openerNavigation == null && pending != null && BrowserMediaDownload.IsHttpUri(pending))
         {
             if (_adBlockSession?.IsPreparing == true) _adBlockSession.HoldNavigation(pending, replacePending: true);
             else webView.Navigate(pending);
@@ -570,12 +560,7 @@ internal partial class WebBrowserTabView : UserControl, IDisposable, IWebViewRep
         }
 
         _disposed = true;
-        ResetPageDownloadRequests();
-        _pageRevision++;
-        _findRequest?.Cancel();
-        CloseBrowserPanel();
-        _downloadCancellation?.Cancel();
-        AddressTextBox.CancelSearchSuggestions();
+        ResetPageStateForRebind();
         Loaded -= OnLoaded;
         UnsubscribeFromViewModel();
         _viewModel = null;
@@ -594,8 +579,6 @@ internal partial class WebBrowserTabView : UserControl, IDisposable, IWebViewRep
         }
 
         _pendingAdapterAddress = null;
-        _pendingHtmlNavigation = null;
-        _expectedWebView2HtmlPayload = null;
         _webView.EnvironmentRequested -= OnEnvironmentRequested;
         _webView.AdapterCreated -= LinuxWebKitCookies.PersistCookies;
         _webView.AdapterCreated -= OnAdapterCreated;

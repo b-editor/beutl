@@ -38,6 +38,9 @@
   <data name="ExportProjectPartialFailure" xml:space="preserve">
     <value>导出已完成，但 {0} 个资源复制失败。导出的包可能不完整。</value>
   </data>
+  <data name="ProjectTemplateSaved" xml:space="preserve">
+    <value>已另存为模板“{0}”。</value>
+  </data>
   <data name="ConfirmDeleteFile" xml:space="preserve">
     <value>是否要删除此文件？</value>
   </data>
@@ -172,6 +175,9 @@
   <data name="RestoreFailedDeserializationError" xml:space="preserve">
     <value>无法还原，因为反序列化期间发生异常。</value>
   </data>
+  <data name="EffectDoesNothingInside" xml:space="preserve">
+    <value>此效果在{0}中不起作用。如需使用，请将其放在{0}之外。</value>
+  </data>
   <data name="UpgradeRequired" xml:space="preserve">
     <value>必须升级才能继续使用</value>
   </data>
@@ -238,6 +244,12 @@
   </data>
   <data name="FileSaveException" xml:space="preserve">
     <value>保存文件时发生异常。</value>
+  </data>
+  <data name="CloseWithoutSaving_Title" xml:space="preserve">
+    <value>不保存并关闭</value>
+  </data>
+  <data name="CloseWithoutSaving_Content" xml:space="preserve">
+    <value>无法保存项目。要不保存并关闭吗？未保存的更改将丢失。</value>
   </data>
   <data name="FilesAutoSaved" xml:space="preserve">
     <value>文件会自动保存。</value>

@@ -1,6 +1,7 @@
 ﻿using System.Collections;
 using System.Runtime.CompilerServices;
 using Beutl.Animation;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Engine;
 using Beutl.ProjectSystem;
 
@@ -50,11 +51,7 @@ internal sealed class MultiElementCorrespondence(Element copy)
 
     // Like FindProperty, among the properties an editor shows.
     public static IProperty? FindDisplayedProperty(CoreObject targetOwner, IProperty property)
-        => DisplayedProperties(targetOwner).FirstOrDefault(p => p.Name == property.Name && p.ValueType == property.ValueType);
-
-    // The properties an editor shows of obj.
-    public static IEnumerable<IProperty> DisplayedProperties(CoreObject obj)
-        => obj is EngineObject engineObject ? engineObject.GetDisplayProperties() : obj.Properties;
+        => CoreObjectHelper.DisplayedProperties(targetOwner).FirstOrDefault(p => p.Name == property.Name && p.ValueType == property.ValueType);
 
     // Pairs the items of a list of the copy, as copyItems has them, with those of the target's list at its place. The
     // list is a property of owner; copyItems can differ from what the list holds now, as when an item has just left it.

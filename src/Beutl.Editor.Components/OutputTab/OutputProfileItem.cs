@@ -12,6 +12,7 @@ namespace Beutl.Editor.Components.OutputTab;
 
 public sealed class OutputProfileItem : IDisposable, IOutputExecutionController
 {
+    private const string CheckedKey = "Checked";
     private readonly ILogger<OutputProfileItem> _logger = Log.CreateLogger<OutputProfileItem>();
     private readonly IOutputRunHost _runHost;
     private readonly object _outputOperationSync = new();
@@ -36,6 +37,9 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController
     public IEditorContext EditorContext { get; }
 
     public IReadOnlyReactiveProperty<bool> IsRunning => _isRunning;
+
+    // Whether Export Checked Profiles exports this profile. It is saved with the profile.
+    internal ReactivePropertySlim<bool> IsChecked { get; } = new();
 
     public bool TryStart([NotNullWhen(true)] out Task? execution)
     {
@@ -386,12 +390,56 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController
     {
         var ctxJson = new JsonObject();
         item.Context.WriteToJson(ctxJson);
-        return new JsonObject
+        var json = new JsonObject
         {
             ["Extension"] = TypeFormat.ToString(item.Context.Extension.GetType()),
-            ["ObjectId"] = item.Context.Object.Id.Value,
-            [nameof(Context)] = ctxJson
+            ["ObjectId"] = item.Context.Object.Id.Value
         };
+        // Written only when set, so an unchecked profile is saved as older versions save it.
+        if (item.IsChecked.Value)
+        {
+            json[CheckedKey] = true;
+        }
+
+        json[nameof(Context)] = ctxJson;
+        return json;
+    }
+
+    internal static bool TryClassifyObject(IEditorContext editorContext, JsonObject obj, out bool matchesCurrent)
+    {
+        // Resolve a legacy filename in the scene directory that contains these profiles.
+        // The directory can move, but sibling scene files must keep their own profiles.
+        if (obj.TryGetPropertyValue("ObjectId", out JsonNode? objectId))
+        {
+            if (objectId is JsonValue value)
+            {
+                if (value.TryGetValue<Guid>(out Guid guid))
+                {
+                    matchesCurrent = guid == editorContext.Object.Id.Value;
+                    return true;
+                }
+                if (value.TryGetValue<string>(out string? raw) && Guid.TryParse(raw, out Guid parsed))
+                {
+                    matchesCurrent = parsed == editorContext.Object.Id.Value;
+                    return true;
+                }
+            }
+            matchesCurrent = false;
+            return false;
+        }
+        if (obj.TryGetPropertyValue("File", out JsonNode? fileNode)
+            && fileNode is JsonValue fileValue
+            && fileValue.TryGetValue<string>(out string? file)
+            && file.Length > 0
+            && editorContext.Object.Uri is { IsFile: true } uri)
+        {
+            matchesCurrent = FilePathComparison.AreSameCanonicalPath(
+                Path.Combine(Path.GetDirectoryName(uri.LocalPath)!, Path.GetFileName(file.Replace('\\', '/'))),
+                uri.LocalPath);
+            return true;
+        }
+        matchesCurrent = false;
+        return false;
     }
 
     internal static OutputProfileItem? FromJson(IEditorContext editorContext, JsonNode json, ILogger logger,
@@ -407,15 +455,8 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController
             OutputExtension? extension = Array.Find(extensionProvider.GetExtensions<OutputExtension>(),
                 x => x.GetType() == extensionType);
 
-            // Resolve a legacy filename in the scene directory that contains these profiles.
-            // The directory can move, but sibling scene files must keep their own profiles.
-            bool matchesObject = obj.TryGetPropertyValue("ObjectId", out JsonNode? objectId)
-                ? objectId?.GetValue<Guid>() == editorContext.Object.Id.Value
-                : obj["File"]?.GetValue<string>() is { Length: > 0 } file
-                  && editorContext.Object.Uri is { IsFile: true } uri
-                  && FilePathComparison.AreSameCanonicalPath(
-                      Path.Combine(Path.GetDirectoryName(uri.LocalPath)!, Path.GetFileName(file.Replace('\\', '/'))),
-                      uri.LocalPath);
+            obj.TryGetPropertyValue("ObjectId", out JsonNode? objectId);
+            bool matchesObject = TryClassifyObject(editorContext, obj, out bool matchesCurrent) && matchesCurrent;
 
             if (contextJson != null
                 && extension != null
@@ -427,7 +468,12 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController
                 context.ReadFromJson(contextJson.AsObject());
                 logger.LogInformation("OutputProfileItem created from JSON. ObjectId: {ObjectId}, Context: {Context}",
                     context.Object.Id.Value, context);
-                return new OutputProfileItem(context, editorContext, runHost);
+                var item = new OutputProfileItem(context, editorContext, runHost);
+                item.IsChecked.Value = obj.TryGetPropertyValue(CheckedKey, out JsonNode? checkedNode)
+                                       && checkedNode is JsonValue checkedValue
+                                       && checkedValue.TryGetValue(out bool isChecked)
+                                       && isChecked;
+                return item;
             }
             else
             {

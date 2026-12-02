@@ -567,4 +567,48 @@
 
     </ControlTheme>
 
+    <!--
+        Only the two boxes, left-aligned, without the property header, the component headers or the keyframe
+        buttons: for a form that labels the value itself, such as a dialog.
+    -->
+    <ControlTheme x:Key="HeaderlessVector2EditorTheme"
+                  BasedOn="{StaticResource {x:Type local:Vector2Editor}}"
+                  TargetType="local:Vector2Editor">
+        <!--  A field in a form, without the room a property editor keeps around it in the inspector.  -->
+        <Setter Property="Margin" Value="0" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <DataValidationErrors>
+                    <Grid ColumnDefinitions="*,1,*">
+                        <Border Name="PART_BackgroundBorder"
+                                Grid.ColumnSpan="3"
+                                Background="{DynamicResource TextControlBackground}"
+                                BorderBrush="{DynamicResource TextControlBorderBrush}"
+                                BorderThickness="{DynamicResource TextControlBorderThemeThickness}"
+                                CornerRadius="{DynamicResource ControlCornerRadius}" />
+
+                        <!-- The headers are not shown, so they name the boxes for screen readers. -->
+                        <TextBox x:Name="PART_InnerFirstTextBox"
+                                 HorizontalContentAlignment="Left"
+                                 AutomationProperties.Name="{TemplateBinding FirstHeader}"
+                                 IsEnabled="{TemplateBinding IsReadOnly, Converter={x:Static BoolConverters.Not}}"
+                                 Text="{TemplateBinding FirstText, Mode=TwoWay}"
+                                 Theme="{StaticResource VectorElementTextBox}" />
+
+                        <Separator Grid.Column="1" Theme="{StaticResource VectorComponentSeparator}" />
+
+                        <TextBox x:Name="PART_InnerSecondTextBox"
+                                 Grid.Column="2"
+                                 HorizontalContentAlignment="Left"
+                                 AutomationProperties.Name="{TemplateBinding SecondHeader}"
+                                 IsEnabled="{TemplateBinding IsReadOnly, Converter={x:Static BoolConverters.Not}}"
+                                 Text="{TemplateBinding SecondText, Mode=TwoWay}"
+                                 Theme="{StaticResource VectorElementTextBox}" />
+                    </Grid>
+                </DataValidationErrors>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+
 </ResourceDictionary>

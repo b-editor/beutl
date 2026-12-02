@@ -1588,6 +1588,30 @@
   <data name="SphereMesh_Segments" xml:space="preserve">
     <value>セグメント数</value>
   </data>
+  <data name="Cylinder3D" xml:space="preserve">
+    <value>円柱</value>
+  </data>
+  <data name="CylinderMesh" xml:space="preserve">
+    <value>円柱メッシュ</value>
+  </data>
+  <data name="Cone3D" xml:space="preserve">
+    <value>円錐</value>
+  </data>
+  <data name="ConeMesh" xml:space="preserve">
+    <value>円錐メッシュ</value>
+  </data>
+  <data name="Torus3D" xml:space="preserve">
+    <value>トーラス</value>
+  </data>
+  <data name="TorusMesh" xml:space="preserve">
+    <value>トーラスメッシュ</value>
+  </data>
+  <data name="Capsule3D" xml:space="preserve">
+    <value>カプセル</value>
+  </data>
+  <data name="CapsuleMesh" xml:space="preserve">
+    <value>カプセルメッシュ</value>
+  </data>
   <data name="SpotLight3D" xml:space="preserve">
     <value>スポットライト</value>
   </data>
@@ -1684,6 +1708,12 @@
   <data name="DrawableObject3D" xml:space="preserve">
     <value>2D描画オブジェクト</value>
   </data>
+  <data name="Extrusion3D" xml:space="preserve">
+    <value>押し出し</value>
+  </data>
+  <data name="Extrusion3D_SideMaterial" xml:space="preserve">
+    <value>側面のマテリアル</value>
+  </data>
   <data name="Amount" xml:space="preserve">
     <value>量</value>
   </data>
@@ -1740,6 +1770,21 @@
   </data>
   <data name="Radius" xml:space="preserve">
     <value>半径</value>
+  </data>
+  <data name="Capped" xml:space="preserve">
+    <value>端を閉じる</value>
+  </data>
+  <data name="Rings" xml:space="preserve">
+    <value>リング数</value>
+  </data>
+  <data name="Segments" xml:space="preserve">
+    <value>セグメント数</value>
+  </data>
+  <data name="TubeRadius" xml:space="preserve">
+    <value>管の半径</value>
+  </data>
+  <data name="TubeSegments" xml:space="preserve">
+    <value>管のセグメント数</value>
   </data>
   <data name="Rotation" xml:space="preserve">
     <value>回転</value>
@@ -2467,11 +2512,26 @@
   <data name="Plane3D_LibraryDescription" xml:space="preserve">
     <value>3D空間に平らな長方形の面を追加します（3D平面、平面プリミティブ / 3D plane, surface primitive）。</value>
   </data>
+  <data name="Cylinder3D_LibraryDescription" xml:space="preserve">
+    <value>半径と高さを調整でき、端を開けて筒にもできる円柱を追加します（3D円柱、筒、円柱プリミティブ / 3D cylinder, tube, cylinder primitive）。</value>
+  </data>
+  <data name="Cone3D_LibraryDescription" xml:space="preserve">
+    <value>半径と高さを調整できる円錐を追加します（3D円錐、円錐プリミティブ / 3D cone, cone primitive）。</value>
+  </data>
+  <data name="Torus3D_LibraryDescription" xml:space="preserve">
+    <value>輪と管の太さを調整できる、カメラを向いたトーラスを追加します（3Dトーラス、リング、ドーナツ、トーラスプリミティブ / 3D torus, ring, donut primitive）。</value>
+  </data>
+  <data name="Capsule3D_LibraryDescription" xml:space="preserve">
+    <value>半径と高さを調整できる、両端の丸いカプセルを追加します（3Dカプセル、錠剤形、カプセルプリミティブ / 3D capsule, pill, capsule primitive）。</value>
+  </data>
   <data name="Model3D_LibraryDescription" xml:space="preserve">
     <value>ファイルから3Dモデルを読み込んでシーンに追加します（3Dモデル読み込み、メッシュ読み込み / 3D model import, mesh import）。</value>
   </data>
   <data name="DrawableObject3D_LibraryDescription" xml:space="preserve">
     <value>2Dの描画内容を平らなカードとして3Dシーンに配置します（3Dレイヤー、画像平面、2.5D / 3D layer, image plane, 2.5D）。</value>
+  </data>
+  <data name="Extrusion3D_LibraryDescription" xml:space="preserve">
+    <value>前にある2Dの図形やテキストの輪郭を押し出し、奥行きのある立体にします（3Dテキスト、押し出し、ロゴ / 3D text, extrude, logo）。</value>
   </data>
   <data name="DirectionalLight3D_LibraryDescription" xml:space="preserve">
     <value>太陽光のような平行な光で3Dシーンを照らします（太陽光、平行光源 / sun light, parallel light）。</value>

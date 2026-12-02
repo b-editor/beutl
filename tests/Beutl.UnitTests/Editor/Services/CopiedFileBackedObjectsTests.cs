@@ -3,6 +3,7 @@ using Beutl.Composition;
 using Beutl.Editor.Services;
 using Beutl.Engine.Expressions;
 using Beutl.Graphics.Shapes;
+using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
 using Beutl.UnitTests.TestInfrastructure;
@@ -106,7 +107,7 @@ public class CopiedFileBackedObjectsTests
     private Element Split(Element target, double seconds)
     {
         Element[] before = [.. _harness.Scene.Children];
-        new ElementStructureService(_harness.History, new Beutl.Configuration.EditorConfig()).Split(_harness.Scene, [target], MediaTime.FromSeconds(seconds));
+        new ElementStructureService(_harness.History, new Beutl.Configuration.EditorConfig(), new DecoderRegistry(new())).Split(_harness.Scene, [target], MediaTime.FromSeconds(seconds));
         return _harness.Scene.Children.Except(before).Single();
     }
 

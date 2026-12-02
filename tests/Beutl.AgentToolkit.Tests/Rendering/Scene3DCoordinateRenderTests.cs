@@ -8,6 +8,7 @@ using Beutl.Graphics3D;
 using Beutl.Graphics3D.Lighting;
 using Beutl.Graphics3D.Primitives;
 using Beutl.Media;
+using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
 
 namespace Beutl.AgentToolkit.Tests.Rendering;
@@ -145,8 +146,8 @@ public sealed class Scene3DCoordinateRenderTests
             }
 
             scene.Children.Add(element);
-            using Bitmap bitmap = await new StillRenderer(TestFonts.Manager).RenderBitmapAsync(
-                scene, MediaTime.Zero, RenderScale, CancellationToken.None);
+            using Bitmap bitmap = await new StillRenderer(new DecoderRegistry(new())).RenderBitmapAsync(
+                scene, MediaTime.Zero, RenderScale, CancellationToken.None, TestFonts.Manager);
             Assert.That(bitmap.ColorType, Is.EqualTo(BitmapColorType.RgbaF16));
             return bitmap.GetPixelSpan<Half>().ToArray().Select(static v => (float)v).ToArray();
         }

@@ -18,7 +18,7 @@ using Dispatcher = Avalonia.Threading.Dispatcher;
 
 namespace Beutl.ViewModels;
 
-public partial class EditViewModel
+public partial class EditViewModel : Beutl.Editor.Components.Helpers.IToolActivityHost
 {
     private readonly EditorServiceRegistry _services;
     private IGenerativeNodeExecutor? _generativeNodeExecutor;
@@ -26,6 +26,9 @@ public partial class EditViewModel
     private IGenerativePromptLibrary? _generativePromptLibrary;
 
     public object? GetService(Type serviceType) => _services.GetService(serviceType);
+
+    IDisposable Beutl.Editor.Components.Helpers.IToolActivityHost.BeginToolActivity()
+        => Workspace.Activity.Begin(SessionActivityKind.ToolWork);
 
     // For tests: every type the registry answers.
     internal IReadOnlyCollection<Type> ServiceTypes => _services.Types;
@@ -36,6 +39,7 @@ public partial class EditViewModel
         .Add<Beutl.Media.FontManager>(() => _fonts)
         .Add<INotificationService>(() => EditorService.AppServices.GetRequiredService<INotificationService>())
         .Add<GlobalConfiguration>(() => EditorService.AppServices.GetRequiredService<GlobalConfiguration>())
+        .AddOwned<SceneRenderServices>(CreateRenderServices)
         .Add<LibraryService>(() => EditorService.AppServices.GetRequiredService<LibraryService>())
         .Add<ObjectTemplateService>(() => EditorService.AppServices.GetRequiredService<ObjectTemplateService>())
         .Add<Beutl.Services.Tutorials.ITutorialService>(() => EditorService.AppServices.GetRequiredService<Beutl.Services.Tutorials.ITutorialService>())
@@ -62,7 +66,7 @@ public partial class EditViewModel
         .Add<IProjectVersionControlService>(() => Workspace.ProjectVersionControlService.Value)
         .Add<IReadOnlyReactiveProperty<IProjectVersionControlService?>>(() => Workspace.ProjectVersionControlService)
         .Add<IProjectVersionControlCoordinator>(() => Workspace.VersionControl)
-        .Add<IProjectFileWriteAdmission>(() => Workspace.Admission)
+        .Add<IProjectFileWriteAdmission>(() => Workspace)
         .Add<ITimelineOptionsProvider>(() => _timelineOptionsProvider)
         .Add<IEditorClock>(() => _editorClock)
         .Add<IEditorSelection>(() => _editorSelection)
@@ -76,10 +80,12 @@ public partial class EditViewModel
         .Add<Beutl.Editor.Components.Helpers.IPreviewEyedropper>(() => Player)
         .Add<Beutl.Editor.Components.Helpers.IPreviewPuppetPinEditor>(() => Player)
         .Add<Beutl.Editor.Components.Helpers.IToolDockHost>(() => DockHost)
+        .Add<Beutl.Editor.Components.Helpers.IToolActivityHost>(() => this)
         .Add<Beutl.Editor.Components.OutputTab.IOutputRunHost>(() => Workspace)
         .Add<Beutl.Editor.Components.OutputTab.IOutputPresetStore>(() => OutputPresetService.Instance)
         .Add<Beutl.Editor.Components.MissingMediaTab.IMediaRepairHost>(() => this)
         .Add<Beutl.Editor.Components.UndisplayableDataTab.IUndisplayableDataNavigator>(() => this)
+        .Add<Beutl.Editor.Services.ISceneLocator>(() => this)
         .Add<PathEditorViewModel>(() => Player?.PathEditor)
         .Add<FrameCacheManager>(() => FrameCacheManager.Value)
         .Add<IBufferStatus>(() => BufferStatus)

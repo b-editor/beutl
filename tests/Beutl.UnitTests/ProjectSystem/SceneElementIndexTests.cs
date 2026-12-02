@@ -112,7 +112,7 @@ public class SceneElementIndexTests
 
         Element added = Clip(0, 0);
         scene.Children.Add(added);
-        scene.AddChild(Clip(10, 0), ElementOverlapHandling.Allow);
+        scene.AddChild(Clip(10, 0), ElementOverlapHandling.Allow, true);
 
         Assert.Multiple(() =>
         {
@@ -228,5 +228,37 @@ public class SceneElementIndexTests
         var (before, after) = scene.ElementIndex.Neighbors(0, TimeRange.FromSeconds(3, 3));
         Assert.That(before, Is.SameAs(scene.Children[1]));
         Assert.That(after, Is.SameAs(scene.Children[3]));
+    }
+
+    // Of two clips starting at 0 before [1, 8) and two ending at 12 after it, only the later of each fits it at 3.
+    [TestCase(false)]
+    [TestCase(true)]
+    public void MoveStartsTakeTheLaterOfTiedNeighborsWithOrWithoutPriorPlacements(bool placedByTheDrag)
+    {
+        var scene = new Scene();
+        Element Add(int start, int length)
+        {
+            var element = new Element
+            {
+                Start = { Value = MediaTime.FromSeconds(start) },
+                Length = { Value = MediaTime.FromSeconds(length) },
+            };
+            scene.Children.Add(element);
+            return element;
+        }
+
+        Add(0, 2);
+        Element tiedStart = Add(placedByTheDrag ? 20 : 0, 3);
+        Add(9, 3);
+        Element tiedEnd = Add(placedByTheDrag ? 30 : 10, 2);
+        Element moved = Add(40, 1);
+        Dictionary<Element, (TimeRange Range, int Layer)>? priorPlacements = placedByTheDrag
+            ? new() { [tiedStart] = (TimeRange.FromSeconds(0, 3), 0), [tiedEnd] = (TimeRange.FromSeconds(10, 2), 0) }
+            : null;
+
+        MediaTime? start = Scene.ResolveChildMoveStart(
+            0, MediaTime.FromSeconds(1), MediaTime.FromSeconds(7), moved, priorPlacements);
+
+        Assert.That(start, Is.EqualTo(MediaTime.FromSeconds(3)));
     }
 }

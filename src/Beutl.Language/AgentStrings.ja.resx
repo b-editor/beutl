@@ -159,11 +159,23 @@
   <data name="TurnEditCount" xml:space="preserve">
     <value>このターンのシーン編集: {0} 件</value>
   </data>
+  <data name="TurnEditCountByScene" xml:space="preserve">
+    <value>このターンのシーン編集: {0} 件（{1}）</value>
+  </data>
+  <data name="SceneEditCount" xml:space="preserve">
+    <value>{0} {1} 件</value>
+  </data>
+  <data name="SceneListSeparator" xml:space="preserve">
+    <value>、</value>
+  </data>
   <data name="RevertTurn" xml:space="preserve">
     <value>元に戻す</value>
   </data>
   <data name="TurnReverted" xml:space="preserve">
     <value>ターンを元に戻しました。</value>
+  </data>
+  <data name="TurnPartlyReverted" xml:space="preserve">
+    <value>{0} は履歴が変わったため、それ以外を元に戻しました。</value>
   </data>
   <data name="HistoryChanged" xml:space="preserve">
     <value>シーンの履歴が変わったため、このターンをまとめて元に戻せません。</value>

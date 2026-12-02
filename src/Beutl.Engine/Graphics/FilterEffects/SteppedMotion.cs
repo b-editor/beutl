@@ -1,4 +1,5 @@
-﻿using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel;
+using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using Beutl.Composition;
 using Beutl.Engine;
@@ -10,17 +11,32 @@ namespace Beutl.Graphics.Effects;
 /// <summary>Holds the drawable's input between samples spaced from the drawable's start.</summary>
 [Display(Name = nameof(GraphicsStrings.SteppedMotion), Description = nameof(GraphicsStrings.SteppedMotion_Description),
     ResourceType = typeof(GraphicsStrings))]
-public sealed partial class SteppedMotion : FilterEffect
+public sealed partial class SteppedMotion : FilterEffect, ISplittable
 {
     private const double MinimumRate = 0.01;
     private const float MaximumRate = 240f;
 
-    public SteppedMotion() => ScanProperties<SteppedMotion>();
+    public SteppedMotion()
+    {
+        ScanProperties<SteppedMotion>();
+        HideProperty(GridOffset);
+    }
+
+    internal override bool EvaluatesInput => true;
 
     [Display(Name = nameof(GraphicsStrings.SteppedMotion_FrameRate),
         Description = nameof(GraphicsStrings.SteppedMotion_FrameRate_Description), ResourceType = typeof(GraphicsStrings))]
     [Range(MinimumRate, MaximumRate)]
     public IExpressionProperty<float> FrameRate { get; } = Property.CreateAnimatable(12f);
+
+    // How long before the drawable's start its step grid began: a split sets it in the back piece to continue the grid.
+    [Browsable(false)]
+    public IProperty<MediaTime> GridOffset { get; } = Property.CreateValue<MediaTime>();
+
+    void ISplittable.NotifySplitted(bool backward, MediaTime startDelta, MediaTime durationDelta)
+    {
+        if (backward) GridOffset.Value += startDelta;
+    }
 
     public new partial class Resource
     {
@@ -36,7 +52,7 @@ public sealed partial class SteppedMotion : FilterEffect
         {
             if (!float.IsFinite(FrameRate) || FrameRate <= 0) return false;
 
-            MediaTime start = input.InputStart;
+            MediaTime start = input.InputStart - GridOffset;
             MediaTime time = input.EvaluationContext.Time;
             MediaTime heldTime;
             if (GetOriginal() is SteppedMotion { FrameRate: var property }
@@ -52,7 +68,9 @@ public sealed partial class SteppedMotion : FilterEffect
                 heldTime = start + (time - start).RoundToFrame(rate, MidpointRounding.ToNegativeInfinity);
             }
 
-            Sample = input.Evaluate(heldTime);
+            // Only a held time on the stretch the clip this one was split from covered shows as that clip showed it.
+            bool continued = GridOffset > MediaTime.Zero && heldTime >= start && heldTime < input.InputStart;
+            Sample = input.Evaluate(heldTime, continuesBeforeStart: continued);
             return true;
         }
 

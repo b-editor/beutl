@@ -1,12 +1,10 @@
 ﻿using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Presenters;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
-using Avalonia.VisualTree;
 using Beutl.Configuration;
 using Beutl.Editor.Components.AgentTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
@@ -18,7 +16,6 @@ internal sealed partial class AgentComposerView : UserControl
     private const double CompactPermissionThreshold = 330;
     private const double CompactPermissionThresholdWithScene = 420;
     private AgentTabViewModel? _viewModel;
-    private bool _attached;
 
     public AgentComposerView()
     {
@@ -34,6 +31,7 @@ internal sealed partial class AgentComposerView : UserControl
         ComposerCard.AddHandler(DragDrop.DragOverEvent, OnDragOver);
         ComposerCard.AddHandler(DragDrop.DragLeaveEvent, OnDragLeave);
         ComposerCard.AddHandler(DragDrop.DropEvent, OnDrop);
+        AgentViewModelTracker.Track<AgentTabViewModel>(this, AttachViewModel);
     }
 
     public bool FocusPrompt()
@@ -46,6 +44,9 @@ internal sealed partial class AgentComposerView : UserControl
 
     internal bool IsModelPickerOpen => ModelButton.Flyout?.IsOpen == true;
 
+    // Whether the prompt has the caret in a list item, where Tab and Shift+Tab indent the item.
+    internal bool PromptTakesTab => PromptBox.IsFocused && PromptBox.TakesTabForList;
+
     internal void OpenModelPicker()
     {
         if (IsModelPickerOpen)
@@ -57,32 +58,24 @@ internal sealed partial class AgentComposerView : UserControl
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
-        if (_attached)
-            AttachViewModel(DataContext as AgentTabViewModel);
         UpdatePermissionCompact();
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        _attached = true;
-        AttachViewModel(DataContext as AgentTabViewModel);
         UpdatePermissionCompact();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        _attached = false;
         EndSuggestions();
         ComposerCard.Classes.Set("dragover", false);
-        AttachViewModel(null);
         base.OnDetachedFromVisualTree(e);
     }
 
     private void AttachViewModel(AgentTabViewModel? viewModel)
     {
-        if (ReferenceEquals(_viewModel, viewModel))
-            return;
         CloseSuggestions();
         if (_viewModel is not null)
         {
@@ -178,13 +171,11 @@ internal sealed partial class AgentComposerView : UserControl
             await viewModel.SendAsync();
     }
 
-    private TextPresenter? PromptPresenter => PromptBox.GetVisualDescendants().OfType<TextPresenter>().FirstOrDefault();
-
-    private bool HasActiveComposition() => !string.IsNullOrEmpty(PromptPresenter?.PreeditText);
+    private bool HasActiveComposition() => PromptBox.IsComposing;
 
     private bool IsAtHistoryBoundary(bool previous)
     {
-        if (PromptPresenter is not { } presenter)
+        if (PromptBox.MarkdownPresenter is not { } presenter)
             return true;
         var layout = presenter.TextLayout;
         int line = layout.GetLineIndexFromCharacterIndex(PromptBox.CaretIndex, trailingEdge: false);

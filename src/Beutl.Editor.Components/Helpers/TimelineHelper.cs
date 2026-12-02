@@ -33,9 +33,9 @@ public static class TimelineHelper
 
     internal static ReadOnlyReactivePropertySlim<Rational> ObserveFrameRate(Scene scene, CompositeDisposable disposables)
         => scene.FrameRate.GetObservable()
-            .Select(_ => SceneTimeRangeService.GetFrameRate(scene))
+            .Select(_ => scene.GetFrameRate())
             .DistinctUntilChanged()
-            .ToReadOnlyReactivePropertySlim(SceneTimeRangeService.GetFrameRate(scene))
+            .ToReadOnlyReactivePropertySlim(scene.GetFrameRate())
             .DisposeWith(disposables);
 
     // The timeline and the graph editor place the scene's start and end bars and size the panel the same way.

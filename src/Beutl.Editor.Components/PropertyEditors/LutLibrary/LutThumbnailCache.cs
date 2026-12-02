@@ -1,18 +1,15 @@
 ﻿using Avalonia.Media.Imaging;
 using Beutl.Controls;
 using Beutl.Editor.Services.LibraryThumbnails;
-using Beutl.Graphics;
 using Beutl.Graphics.Effects;
 using Beutl.Media.Source;
 using Beutl.Serialization;
 
 namespace Beutl.Editor.Components.PropertyEditors.LutLibrary;
 
-internal readonly record struct LutThumbnailResult(Bitmap? Image, string? Error);
-
 internal interface ILutThumbnailSource
 {
-    Task<LutThumbnailResult> GetAsync(string path, CancellationToken cancellationToken);
+    Task<Bitmap?> GetAsync(string path, CancellationToken cancellationToken);
 }
 
 // The tiles of one LUT picker: each file's still, drawn as the effect picker draws a LutEffect's thumbnail, with the
@@ -27,8 +24,8 @@ internal sealed class LutThumbnailCache : ILutThumbnailSource, IDisposable
 
     private readonly SemaphoreSlim _slots;
     private readonly Func<CancellationToken, Task<LibraryThumbnailSubject?>>? _capture;
-    private readonly Func<string, LibraryThumbnailSubject?, CancellationToken, Task<LutThumbnailResult>> _load;
-    private readonly Dictionary<(string Path, long Modified), Task<LutThumbnailResult>> _entries = [];
+    private readonly Func<string, LibraryThumbnailSubject?, CancellationToken, Task<Bitmap?>> _load;
+    private readonly Dictionary<(string Path, long Modified), Task<Bitmap?>> _entries = [];
     private readonly List<Task> _runs = [];
     private readonly object _gate = new();
     private readonly CancellationTokenSource _disposeCancellation = new();
@@ -47,7 +44,7 @@ internal sealed class LutThumbnailCache : ILutThumbnailSource, IDisposable
     internal LutThumbnailCache(
         int maxConcurrent,
         Func<CancellationToken, Task<LibraryThumbnailSubject?>>? capture,
-        Func<string, LibraryThumbnailSubject?, CancellationToken, Task<LutThumbnailResult>> load)
+        Func<string, LibraryThumbnailSubject?, CancellationToken, Task<Bitmap?>> load)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(maxConcurrent, 1);
         _slots = new SemaphoreSlim(maxConcurrent, maxConcurrent);
@@ -66,12 +63,12 @@ internal sealed class LutThumbnailCache : ILutThumbnailSource, IDisposable
         }
     }
 
-    public Task<LutThumbnailResult> GetAsync(string path, CancellationToken cancellationToken)
+    public Task<Bitmap?> GetAsync(string path, CancellationToken cancellationToken)
     {
         if (_disposed)
-            return Task.FromResult(new LutThumbnailResult(null, null));
+            return Task.FromResult<Bitmap?>(null);
         if (cancellationToken.IsCancellationRequested)
-            return Task.FromCanceled<LutThumbnailResult>(cancellationToken);
+            return Task.FromCanceled<Bitmap?>(cancellationToken);
 
         long modified;
         try
@@ -80,19 +77,19 @@ internal sealed class LutThumbnailCache : ILutThumbnailSource, IDisposable
         }
         catch (Exception)
         {
-            return Task.FromResult(new LutThumbnailResult(null, Strings.LutLibraryInvalidFile));
+            return Task.FromResult<Bitmap?>(null);
         }
 
         var key = (path, modified);
         lock (_gate)
         {
             if (_disposed)
-                return Task.FromResult(new LutThumbnailResult(null, null));
-            if (_entries.TryGetValue(key, out Task<LutThumbnailResult>? existing))
+                return Task.FromResult<Bitmap?>(null);
+            if (_entries.TryGetValue(key, out Task<Bitmap?>? existing))
                 return existing;
 
             _subject ??= CaptureAsync();
-            var completion = new TaskCompletionSource<LutThumbnailResult>(
+            var completion = new TaskCompletionSource<Bitmap?>(
                 TaskCreationOptions.RunContinuationsAsynchronously);
             _entries.Add(key, completion.Task);
             Task run = RunAsync(path, key, _subject, cancellationToken, completion);
@@ -133,7 +130,7 @@ internal sealed class LutThumbnailCache : ILutThumbnailSource, IDisposable
         (string Path, long Modified) key,
         Task<LibraryThumbnailSubject?> subject,
         CancellationToken requestCancellation,
-        TaskCompletionSource<LutThumbnailResult> completion)
+        TaskCompletionSource<Bitmap?> completion)
     {
         using CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(
             requestCancellation, _disposeCancellation.Token);
@@ -144,12 +141,12 @@ internal sealed class LutThumbnailCache : ILutThumbnailSource, IDisposable
             {
                 LibraryThumbnailSubject? captured = await subject.ConfigureAwait(false);
                 // A started drawing is not interrupted; only work still waiting for a slot is cancelled.
-                LutThumbnailResult result = await Task.Run(
+                Bitmap? result = await Task.Run(
                     () => _load(path, captured, CancellationToken.None)).ConfigureAwait(false);
                 if (_disposed)
                 {
-                    result.Image?.Dispose();
-                    result = new LutThumbnailResult(null, null);
+                    result?.Dispose();
+                    result = null;
                 }
 
                 completion.TrySetResult(result);
@@ -167,7 +164,7 @@ internal sealed class LutThumbnailCache : ILutThumbnailSource, IDisposable
         catch (Exception exception)
         {
             RemoveEntry(key, completion.Task);
-            completion.TrySetResult(new LutThumbnailResult(null, exception.Message));
+            completion.TrySetResult(null);
         }
     }
 
@@ -176,7 +173,7 @@ internal sealed class LutThumbnailCache : ILutThumbnailSource, IDisposable
     {
         lock (_gate)
         {
-            if (_entries.TryGetValue(key, out Task<LutThumbnailResult>? current)
+            if (_entries.TryGetValue(key, out Task<Bitmap?>? current)
                 && ReferenceEquals(current, task))
             {
                 _entries.Remove(key);
@@ -186,18 +183,11 @@ internal sealed class LutThumbnailCache : ILutThumbnailSource, IDisposable
 
     // The file is read here only to tell an unreadable one apart: a LutEffect without a LUT it can read draws the
     // content unchanged, which would pass for an identity LUT.
-    private static async Task<LutThumbnailResult> RenderAsync(
+    private static async Task<Bitmap?> RenderAsync(
         SceneRenderServices services, string path, LibraryThumbnailSubject? subject, CancellationToken cancellationToken)
     {
-        try
-        {
-            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-            CubeFile.FromStream(stream);
-        }
-        catch (Exception)
-        {
-            return new LutThumbnailResult(null, Strings.LutLibraryInvalidFile);
-        }
+        if (!LutLibraryStore.CanRead(path))
+            return null;
 
         var source = new CubeSource();
         source.ReadFrom(UriHelper.CreateFromPath(path));
@@ -208,12 +198,12 @@ internal sealed class LutThumbnailCache : ILutThumbnailSource, IDisposable
             stillOnly: true,
             effect => ((LutEffect)effect).Source.Value = source,
             cancellationToken).ConfigureAwait(false);
-        return new LutThumbnailResult(sheet?.Bitmap.ToAvaWriteableBitmap(), null);
+        return sheet?.Bitmap.ToAvaWriteableBitmap();
     }
 
     public void Dispose()
     {
-        List<Task<LutThumbnailResult>> entries;
+        List<Task<Bitmap?>> entries;
         Task[] runs;
         Task<LibraryThumbnailSubject?>? subject;
         lock (_gate)
@@ -231,11 +221,11 @@ internal sealed class LutThumbnailCache : ILutThumbnailSource, IDisposable
 
         _disposeCancellation.Cancel();
 
-        foreach (Task<LutThumbnailResult> entry in entries)
+        foreach (Task<Bitmap?> entry in entries)
         {
             if (entry.IsCompletedSuccessfully)
             {
-                entry.Result.Image?.Dispose();
+                entry.Result?.Dispose();
             }
             else
             {
@@ -243,7 +233,7 @@ internal sealed class LutThumbnailCache : ILutThumbnailSource, IDisposable
                     static task =>
                     {
                         if (task.IsCompletedSuccessfully)
-                            task.Result.Image?.Dispose();
+                            task.Result?.Dispose();
                     },
                     CancellationToken.None,
                     TaskContinuationOptions.ExecuteSynchronously,

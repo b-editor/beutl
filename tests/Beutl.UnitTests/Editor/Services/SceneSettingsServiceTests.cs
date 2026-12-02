@@ -41,15 +41,14 @@ public class SceneSettingsServiceTests
         int previousSampleRate = _scene.SampleRate.Value;
         int before = _history.UndoCount;
 
-        bool applied = _service.Apply(
-            _scene,
+        bool applied = _service.Apply(_scene, new SceneSettings(
             new PixelSize(800, 600),
             _scene.Start.Value,
             _scene.Duration.Value,
             new Rational(60),
             48000,
             SpeakerLayout.Surround51,
-            75f);
+            75f));
 
         Assert.Multiple(() =>
         {
@@ -82,15 +81,14 @@ public class SceneSettingsServiceTests
             Assert.That(_scene.MasterVolume.Value, Is.EqualTo(75f));
         });
 
-        Assert.That(_service.Apply(
-            _scene,
+        Assert.That(_service.Apply(_scene, new SceneSettings(
             _scene.FrameSize.Value,
             _scene.Start.Value,
             _scene.Duration.Value,
             new Rational(60),
             48000,
             SpeakerLayout.Surround51,
-            75f), Is.False);
+            75f)), Is.False);
     }
 
     [Test]
@@ -99,7 +97,7 @@ public class SceneSettingsServiceTests
         int before = _history.UndoCount;
 
         bool applied = _service.Apply(
-            _scene, _scene.FrameSize.Value, _scene.Start.Value, _scene.Duration.Value, SpeakerLayout.Stereo, 50f);
+            _scene, SceneSettings.From(_scene) with { ChannelLayout = SpeakerLayout.Stereo, MasterVolume = 50f });
 
         Assert.Multiple(() =>
         {
@@ -119,7 +117,7 @@ public class SceneSettingsServiceTests
         int before = _history.UndoCount;
 
         bool applied = _service.Apply(
-            _scene, _scene.FrameSize.Value, _scene.Start.Value, _scene.Duration.Value, SpeakerLayout.Stereo, 100f);
+            _scene, SceneSettings.From(_scene) with { ChannelLayout = SpeakerLayout.Stereo, MasterVolume = 100f });
 
         Assert.Multiple(() =>
         {
@@ -139,7 +137,7 @@ public class SceneSettingsServiceTests
     {
         int before = _history.UndoCount;
 
-        bool changed = _service.Apply(_scene, _scene.FrameSize.Value, _scene.Start.Value, _scene.Duration.Value);
+        bool changed = _service.Apply(_scene, SceneSettings.From(_scene));
 
         Assert.Multiple(() =>
         {
@@ -156,7 +154,7 @@ public class SceneSettingsServiceTests
         MediaTime keepDuration = _scene.Duration.Value;
         var newSize = new PixelSize(1920, 1080);
 
-        bool changed = _service.Apply(_scene, newSize, keepStart, keepDuration);
+        bool changed = _service.Apply(_scene, SceneSettings.From(_scene) with { FrameSize = newSize, Start = keepStart, Duration = keepDuration });
 
         Assert.Multiple(() =>
         {
@@ -176,7 +174,7 @@ public class SceneSettingsServiceTests
         var newStart = MediaTime.FromSeconds(3);
         var newDuration = MediaTime.FromSeconds(10);
 
-        bool changed = _service.Apply(_scene, newSize, newStart, newDuration);
+        bool changed = _service.Apply(_scene, SceneSettings.From(_scene) with { FrameSize = newSize, Start = newStart, Duration = newDuration });
 
         Assert.Multiple(() =>
         {
@@ -196,11 +194,12 @@ public class SceneSettingsServiceTests
         MediaTime originalStart = _scene.Start.Value;
         MediaTime originalDuration = _scene.Duration.Value;
 
-        _service.Apply(
-            _scene,
-            new PixelSize(1280, 720),
-            MediaTime.FromSeconds(3),
-            MediaTime.FromSeconds(10));
+        _service.Apply(_scene, SceneSettings.From(_scene) with
+        {
+            FrameSize = new PixelSize(1280, 720),
+            Start = MediaTime.FromSeconds(3),
+            Duration = MediaTime.FromSeconds(10),
+        });
         _history.Undo();
 
         Assert.Multiple(() =>
@@ -209,65 +208,5 @@ public class SceneSettingsServiceTests
             Assert.That(_scene.Start.Value, Is.EqualTo(originalStart));
             Assert.That(_scene.Duration.Value, Is.EqualTo(originalDuration));
         });
-    }
-
-    [Test]
-    public void Default_interface_Apply_rejects_rate_changes_without_mutating_scene_and_delegates_unchanged_rates()
-    {
-        var legacy = new LegacySceneSettingsService(_service);
-        ISceneSettingsService iface = legacy;
-        Rational originalFrameRate = _scene.FrameRate.Value;
-        int originalSampleRate = _scene.SampleRate.Value;
-
-        Assert.Throws<NotSupportedException>(() => iface.Apply(
-            _scene,
-            new PixelSize(1280, 720),
-            _scene.Start.Value,
-            _scene.Duration.Value,
-            new Rational(60),
-            originalSampleRate,
-            _scene.ChannelLayout.Value,
-            _scene.MasterVolume.Value));
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(_scene.FrameRate.Value, Is.EqualTo(originalFrameRate));
-            Assert.That(_scene.SampleRate.Value, Is.EqualTo(originalSampleRate));
-            Assert.That(legacy.LegacyCallCount, Is.Zero);
-        });
-
-        bool delegated = iface.Apply(
-            _scene,
-            new PixelSize(1280, 720),
-            _scene.Start.Value,
-            _scene.Duration.Value,
-            originalFrameRate,
-            originalSampleRate,
-            _scene.ChannelLayout.Value,
-            _scene.MasterVolume.Value);
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(delegated, Is.True);
-            Assert.That(legacy.LegacyCallCount, Is.EqualTo(1));
-            Assert.That(_scene.FrameSize.Value, Is.EqualTo(new PixelSize(1280, 720)));
-        });
-    }
-
-    private sealed class LegacySceneSettingsService(SceneSettingsService inner) : ISceneSettingsService
-    {
-        public int LegacyCallCount { get; private set; }
-
-        public bool Apply(Scene scene, PixelSize frameSize, MediaTime start, MediaTime duration)
-            => inner.Apply(scene, frameSize, start, duration);
-
-        public bool Apply(Scene scene, PixelSize frameSize, MediaTime start, MediaTime duration, SpeakerLayout channelLayout)
-            => inner.Apply(scene, frameSize, start, duration, channelLayout);
-
-        public bool Apply(Scene scene, PixelSize frameSize, MediaTime start, MediaTime duration, SpeakerLayout channelLayout, float masterVolume)
-        {
-            LegacyCallCount++;
-            return inner.Apply(scene, frameSize, start, duration, channelLayout, masterVolume);
-        }
     }
 }

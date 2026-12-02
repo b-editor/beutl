@@ -14,6 +14,7 @@ using Beutl.Graphics;
 using Beutl.Graphics.Shapes;
 using Beutl.Graphics.Transformation;
 using Beutl.Media;
+using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
 
@@ -632,14 +633,14 @@ public sealed class DeclarativeAnimationTests
         var transform = (TransformGroup)rect.Transform.Value!;
         var translate = (TranslateTransform)transform.Children.Single();
         string outputPath = Path.Combine(workspace, "nested-local-keyframes.png");
-        var renderer = new StillRenderer(TestFonts.Manager);
+        var renderer = new StillRenderer(new DecoderRegistry(new()));
 
         RenderStillResponse render = await renderer.RenderAsync(
             scene,
             MediaTime.FromSeconds(2.5),
             outputPath,
             renderScale: 1,
-            CancellationToken.None);
+            CancellationToken.None, fonts: TestFonts.Manager);
         float opacity = rect.Opacity.Evaluate(new CompositionContext(MediaTime.FromSeconds(2.5)) { Fonts = TestFonts.Manager });
         float translateY = translate.Y.Evaluate(new CompositionContext(MediaTime.FromSeconds(2.5)) { Fonts = TestFonts.Manager });
 

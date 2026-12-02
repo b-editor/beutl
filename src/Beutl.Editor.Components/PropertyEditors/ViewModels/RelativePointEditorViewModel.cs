@@ -5,27 +5,12 @@ using Reactive.Bindings;
 namespace Beutl.Editor.Components.PropertyEditors.ViewModels;
 
 public sealed class RelativePointEditorViewModel(IPropertyAdapter<Graphics.RelativePoint> property)
-    : ValueEditorViewModel<Graphics.RelativePoint>(property), IConfigureUniformEditor, IRelativeUnitEditor
+    : RelativeValueEditorViewModel<Graphics.RelativePoint>(property)
 {
-    protected override bool CanEditUnderExpression => true;
+    protected override Graphics.RelativeUnit GetUnit(Graphics.RelativePoint value) => value.Unit;
 
-    protected override Graphics.RelativePoint ReplaceUnderExpression(
-        Graphics.RelativePoint underlying, Graphics.RelativePoint shown, Graphics.RelativePoint input)
-        => Beutl.Animation.ComponentAnimations.ReplaceEditedComponents(underlying, shown, input);
-
-    protected override Graphics.RelativePoint ReplaceUnderExpression(
-        Graphics.RelativePoint underlying, Graphics.RelativePoint shown, Graphics.RelativePoint input, int editedComponents)
-        => Beutl.Animation.ComponentAnimations.ReplaceEditedComponents(underlying, input, editedComponents);
-
-    public ReactivePropertySlim<bool> IsUniformEditorEnabled { get; } = new();
-
-    IObservable<Graphics.RelativeUnit> IRelativeUnitEditor.Unit => Value.Select(value => value.Unit);
-
-    void IRelativeUnitEditor.SetUnit(Graphics.RelativeUnit unit)
-    {
-        Graphics.RelativePoint value = GetEditingValue();
-        SetValue(value, new Graphics.RelativePoint(value.Point, unit));
-    }
+    protected override Graphics.RelativePoint WithUnit(Graphics.RelativePoint value, Graphics.RelativeUnit unit)
+        => new(value.Point, unit);
 
     public override void Accept(IPropertyEditorContextVisitor visitor)
     {

@@ -4,6 +4,7 @@ using Beutl.Configuration;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.Services;
 using Beutl.Graphics;
+using Beutl.Graphics3D;
 using Beutl.Language;
 using Beutl.Media;
 using Beutl.Media.Decoding;
@@ -100,6 +101,19 @@ public class CutDetectionTests
         Assert.That(CutDetectionService.CanAnalyze(h.Scene, element), Is.False);
     }
 
+    // An extrusion takes its drawables from its own children too, so a controller there retimes the video as well.
+    [Test]
+    public void CanAnalyze_WithAnEnabledTimeControllerInsideAnExtrusion_IsFalse()
+    {
+        using var h = new SceneHistoryHarness("cut-detection-controller-extrusion");
+        Element element = AddShots(h, Seconds(0), Seconds(3), Seconds(0));
+        var extrusion = new Extrusion3D();
+        extrusion.Children.Add(new DrawableTimeController());
+        element.Objects.Add(extrusion);
+
+        Assert.That(CutDetectionService.CanAnalyze(h.Scene, element), Is.False);
+    }
+
     [Test]
     public void CanAnalyze_WithADisabledTimeController_IsTrue()
     {
@@ -142,6 +156,23 @@ public class CutDetectionTests
             Assert.That(model.Candidates, Is.Empty);
             Assert.That(model.Status.Value, Does.Contain(Strings.CutDetection_NoFrames));
         });
+    }
+
+    [Test]
+    public async Task Analyze_FrameReadFailure_LateProgressCallbacksDoNotOverwriteErrorStatus()
+    {
+        for (int i = 0; i < 20; i++)
+        {
+            using var h = new SceneHistoryHarness($"cut-detection-read-failure-{i}");
+            Element element = AddShots(h, Seconds(0), Seconds(3), Seconds(0));
+            _decoder.ReaderFactory = () => new CutTestReader(failAtFrame: 10);
+            using var model = new CutDetectionViewModel(h.Scene, element, h.History, new EditorConfig(), decoders: _decoders);
+
+            await model.AnalyzeAsync();
+            await Task.Delay(5);
+
+            Assert.That(model.Status.Value, Does.Contain(Strings.CutDetection_NoFrames));
+        }
     }
 
     [Test]

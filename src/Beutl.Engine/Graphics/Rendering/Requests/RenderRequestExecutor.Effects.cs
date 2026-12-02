@@ -272,12 +272,10 @@ internal sealed partial class RenderRequestExecutor
                             requiredRegion);
 
                         EffectTargets output = executor.CurrentTargets;
-                        var result = new EffectRenderValues(output.Count);
-                        IReadOnlyList<ClippedTextOccurrence> clipped = output.ClippedText;
-                        int nextClipped = 0;
+                        var result = new EffectRenderValues(output.Count, output.ClippedText);
                         for (int i = 0; i < output.Count; i++)
                         {
-                            result.CopyClippedTextAt(clipped, i, ref nextClipped);
+                            result.CopyClippedTextAt(i);
                             EffectTarget target = output[i];
                             if (target.RenderTarget is not { } renderTarget)
                                 continue;
@@ -321,7 +319,7 @@ internal sealed partial class RenderRequestExecutor
 
                             result.Add(value);
                         }
-                        result.CopyClippedTextAt(clipped, output.Count, ref nextClipped);
+                        result.CopyClippedTextAt(output.Count);
 
                         return (IReadOnlyList<MaterializedRenderValue>)result;
                     });
@@ -355,12 +353,12 @@ internal sealed partial class RenderRequestExecutor
             Rect stream = default;
             foreach (MaterializedRenderValue input in inputs)
                 stream = stream.Union(input.CompleteBounds);
-            return EffectItemSamplingSupport.TryResolveRequiredInput(
+            return EffectItemSamplingSupport.TryResolveSampledInput(
                 payload.BoundsItems,
                 payload.StreamInputCount,
                 requiredRegion,
-                new EffectItemStream(stream, density),
-                out Rect read)
+                out Rect read,
+                new EffectItemStream(stream, density))
                 ? read
                 : null;
         }
@@ -427,11 +425,19 @@ internal sealed partial class RenderRequestExecutor
         }
 
         // Clipped occurrences have an order among paint values but never own a raster.
-        private sealed class EffectRenderValues(int capacity = 0) : List<MaterializedRenderValue>(capacity)
+        // A list built while mapping a source carries the source's clipped occurrences over through CopyClippedTextAt.
+        private sealed class EffectRenderValues(int capacity = 0, IReadOnlyList<ClippedTextOccurrence>? source = null)
+            : List<MaterializedRenderValue>(capacity)
         {
+            private readonly IReadOnlyList<ClippedTextOccurrence> _source = source ?? Array.Empty<ClippedTextOccurrence>();
+            private int _nextSource;
+
             public List<ClippedTextOccurrence>? ClippedText { get; set; }
 
-            public static IReadOnlyList<ClippedTextOccurrence> GetClippedText(IReadOnlyList<MaterializedRenderValue> values)
+            public static EffectRenderValues MapFrom(IReadOnlyList<MaterializedRenderValue> inputs)
+                => new(inputs.Count, GetClippedText(inputs));
+
+            private static IReadOnlyList<ClippedTextOccurrence> GetClippedText(IReadOnlyList<MaterializedRenderValue> values)
                 => values is EffectRenderValues { ClippedText: { } clipped } ? clipped : Array.Empty<ClippedTextOccurrence>();
 
             public void Append(IReadOnlyList<MaterializedRenderValue> values)
@@ -445,10 +451,10 @@ internal sealed partial class RenderRequestExecutor
                 AddRange(values);
             }
 
-            public void CopyClippedTextAt(IReadOnlyList<ClippedTextOccurrence> clipped, int index, ref int next)
+            public void CopyClippedTextAt(int index)
             {
-                while (next < clipped.Count && clipped[next].TargetIndex == index)
-                    (ClippedText ??= []).Add(new ClippedTextOccurrence(Count, clipped[next++].Tag));
+                while (_nextSource < _source.Count && _source[_nextSource].TargetIndex == index)
+                    (ClippedText ??= []).Add(new ClippedTextOccurrence(Count, _source[_nextSource++].Tag));
             }
         }
 

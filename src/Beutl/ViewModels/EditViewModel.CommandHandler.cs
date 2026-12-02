@@ -1,4 +1,5 @@
 ﻿using System.Reactive.Subjects;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.Services;
 using Beutl.Engine;
@@ -59,15 +60,16 @@ public partial class EditViewModel : IContextCommandStateNotifier
         Rational rate = Player.GetFrameRate();
         MediaTime time = _editorClock.CurrentTime.Value.RoundToFrame(rate, MidpointRounding.AwayFromZero);
         if (time < MediaTime.Zero) time = MediaTime.Zero;
-        return (rate, time, $"Marker {Scene.Markers.Count + 1}");
+        return (rate, time, MarkerEditing.DefaultName(Scene.Markers.Count));
     }
 
     internal void ToggleMarkerAtCurrentTime()
     {
         (Rational rate, MediaTime time, string defaultName) = GetMarkerPlacement();
 
+        // A marker pinned to a point on the frame is a note on the picture, which this key neither adds nor removes.
         SceneMarker? existing = Scene.Markers
-            .FirstOrDefault(m => m.Time.Value.RoundToFrame(rate, MidpointRounding.AwayFromZero) == time);
+            .FirstOrDefault(m => !m.IsPinned && m.Time.Value.RoundToFrame(rate, MidpointRounding.AwayFromZero) == time);
         if (existing != null)
         {
             Scene.Markers.Remove(existing);

@@ -1,6 +1,7 @@
 ﻿using System.Reactive.Subjects;
 using Beutl.Api;
 using Beutl.Api.Services;
+using Beutl.Api.Services.SettingsSync;
 using Beutl.Configuration;
 using Beutl.Editor.Components.AiWorkspaceTab.Services;
 using Beutl.Services;
@@ -31,13 +32,15 @@ public sealed class SettingsDialogViewModel : IDisposable
     public SettingsDialogViewModel(IServiceProvider services,
         BeutlApiApplication clients,
         ExtensionProvider extensionProvider,
-        IAiPlanCoordinator aiPlanCoordinator)
+        IAiPlanCoordinator aiPlanCoordinator,
+        Action? refreshAgentProviders = null)
     {
         _notifications = services.GetRequiredService<INotificationService>();
         var configuration = services.GetRequiredService<GlobalConfiguration>();
         ArgumentNullException.ThrowIfNull(aiPlanCoordinator);
         Terminal = new TerminalSettingsPageViewModel(configuration.TerminalConfig);
-        _account = new(() => new AccountSettingsPageViewModel(_notifications, clients, aiPlanCoordinator));
+        _account = new(() => new AccountSettingsPageViewModel(
+            _notifications, clients, aiPlanCoordinator, services.GetService<SettingsSyncService>()));
         _editor = new(() => new EditorSettingsPageViewModel(configuration));
         _preview = new(() => new PreviewSettingsPageViewModel(configuration.EditorConfig));
         _performance = new(() => new PerformanceSettingsPageViewModel(configuration));
@@ -48,10 +51,14 @@ public sealed class SettingsDialogViewModel : IDisposable
         _extensionsPage = new(() => new ExtensionsSettingsPageViewModel(extensionProvider, services));
         _information = new(() => new InformationPageViewModel(configuration.UpdateConfig));
         _keyMap = new(() => new KeyMapSettingsPageViewModel(clients.GetResource<ContextCommandManager>(), extensionProvider));
-        _aiAgent = new(() => new AiAgentSettingsPageViewModel(configuration.AiAgentConfig));
+        _aiAgent = new(() => new AiAgentSettingsPageViewModel(configuration.AiAgentConfig, refreshAgentProviders));
+        SettingsSync = new SettingsSyncScopeViewModel(services.GetService<SettingsSyncService>(), configuration);
     }
 
     public TerminalSettingsPageViewModel Terminal { get; }
+
+    // Where the dialog's edits go while settings sync is on, and what its rows show of the other environments.
+    internal SettingsSyncScopeViewModel SettingsSync { get; }
 
     public AccountSettingsPageViewModel Account => _account.Value;
 
@@ -129,5 +136,8 @@ public sealed class SettingsDialogViewModel : IDisposable
 
         if (_information.IsValueCreated)
             _information.Value.Dispose();
+
+        // Last, so that an edit a page still writes while it closes is recorded under the dialog's scope.
+        SettingsSync.Dispose();
     }
 }

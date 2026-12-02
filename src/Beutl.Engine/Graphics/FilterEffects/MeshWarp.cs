@@ -3,11 +3,8 @@ using System.Globalization;
 
 using Beutl.Animation;
 using Beutl.Animation.Animators;
-using Beutl.Animation.Easings;
-using Beutl.Composition;
 using Beutl.Editor;
 using Beutl.Engine;
-using Beutl.JsonConverters;
 using Beutl.Language;
 using Beutl.Media;
 using Beutl.Serialization;
@@ -87,12 +84,9 @@ public sealed partial class MeshWarp : FilterEffect, IEditingStageProvider, ICom
     public void ResetMesh(MediaTime time)
         => EditMesh(ResolveEvaluationTime(time), grid => MeshWarpGrid.CreateIdentity(grid.Rows, grid.Columns));
 
-    public IReadOnlyList<EditingHandle> GetEditingHandles(MediaTime time)
-        => GetEditingHandles(time, default);
-
-    public IReadOnlyList<EditingHandle> GetEditingHandles(MediaTime time, Rect fallbackBounds)
+    public IReadOnlyList<EditingHandle> GetEditingHandles(EditingHandleQuery query)
     {
-        Rect bounds = GetEditingFrame(time, fallbackBounds, out MediaTime evaluationTime);
+        (Rect bounds, MediaTime evaluationTime) = _editingFrames.GetEditingFrame(this, query);
         if (!HasArea(bounds)) return [];
 
         MeshWarpGrid grid = GetEditingGrid(new EvaluationContext(evaluationTime));
@@ -118,12 +112,9 @@ public sealed partial class MeshWarp : FilterEffect, IEditingStageProvider, ICom
         return handles;
     }
 
-    public IReadOnlyList<EditingGuideLine> GetEditingGuides(MediaTime time)
-        => GetEditingGuides(time, default);
-
-    public IReadOnlyList<EditingGuideLine> GetEditingGuides(MediaTime time, Rect fallbackBounds)
+    public IReadOnlyList<EditingGuideLine> GetEditingGuides(EditingHandleQuery query)
     {
-        Rect bounds = GetEditingFrame(time, fallbackBounds, out MediaTime evaluationTime);
+        (Rect bounds, MediaTime evaluationTime) = _editingFrames.GetEditingFrame(this, query);
         if (!HasArea(bounds)) return [];
 
         MeshWarpGrid grid = GetEditingGrid(new EvaluationContext(evaluationTime));
@@ -152,31 +143,20 @@ public sealed partial class MeshWarp : FilterEffect, IEditingStageProvider, ICom
         }
     }
 
-    public Action<Point> BeginEditingHandleDrag(string id, MediaTime time)
-        => BeginEditingHandleDrag(id, time, default);
-
-    public Action<Point> BeginEditingHandleDrag(string id, MediaTime time, Rect fallbackBounds)
+    public Action<Point> BeginEditingHandleDrag(string id, EditingHandleQuery query)
     {
-        Rect inputBounds = GetEditingFrame(time, fallbackBounds, out MediaTime evaluationTime);
-        return position => MoveEditingHandle(id, position, evaluationTime, inputBounds);
-    }
+        (Rect bounds, MediaTime evaluationTime) = _editingFrames.GetEditingFrame(this, query);
+        return position =>
+        {
+            if (!HasArea(bounds) || !int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out int index))
+                return;
 
-    public void MoveEditingHandle(string id, Point position, MediaTime time)
-    {
-        Rect inputBounds = GetEditingFrame(time, default, out MediaTime evaluationTime);
-        MoveEditingHandle(id, position, evaluationTime, inputBounds);
+            var normalized = new Point((position.X - bounds.X) / bounds.Width, (position.Y - bounds.Y) / bounds.Height);
+            EditMesh(evaluationTime, grid => index < grid.Points.Length ? grid.WithPoint(index, normalized) : grid);
+        };
     }
 
     string IEditingStageProvider.EditingStageHint => GraphicsStrings.MeshWarp_EditingPreviewHint;
-
-    private void MoveEditingHandle(string id, Point position, MediaTime time, Rect bounds)
-    {
-        if (!HasArea(bounds) || !int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out int index))
-            return;
-
-        var normalized = new Point((position.X - bounds.X) / bounds.Width, (position.Y - bounds.Y) / bounds.Height);
-        EditMesh(time, grid => index < grid.Points.Length ? grid.WithPoint(index, normalized) : grid);
-    }
 
     private void EditMesh(MediaTime time, Func<MeshWarpGrid, MeshWarpGrid> edit)
     {
@@ -191,21 +171,12 @@ public sealed partial class MeshWarp : FilterEffect, IEditingStageProvider, ICom
 
         Rational rate = IFrameRateSource.ReadFromHierarchy(this);
         MediaTime localTime = animation.ToLocal(time).RoundToFrame(rate, MidpointRounding.AwayFromZero);
-        var key = animation.KeyFrames.OfType<KeyFrame<MeshWarpGrid>>()
-            .FirstOrDefault(key => MediaTimeJsonConverter.SnapToFrame(key.KeyTime.Value, rate) == localTime);
+        var key = animation.KeyFrames.OfType<KeyFrame<MeshWarpGrid>>().FindKeyFrameOnFrame(localTime, rate) as KeyFrame<MeshWarpGrid>;
         MeshWarpGrid current = GetEditingGrid(evaluation, key?.Value.Value);
         MeshWarpGrid updated = edit(current);
         if (current.Equals(updated)) return;
 
-        if (key is not null)
-            key.Value.Value = updated;
-        else
-            animation.KeyFrames.Add(new KeyFrame<MeshWarpGrid>
-            {
-                Easing = { Value = new SplineEasing() },
-                KeyTime = { Value = localTime },
-                Value = { Value = updated },
-            }, out _);
+        EffectEditingFrames.WriteKeyFrame(animation, key, localTime, updated);
     }
 
     // The guides and handles show the authored mesh even when animated strength is zero.
@@ -246,24 +217,6 @@ public sealed partial class MeshWarp : FilterEffect, IEditingStageProvider, ICom
         {
             active.Remove(this);
         }
-    }
-
-    private Rect GetEditingFrame(MediaTime time, Rect fallbackBounds, out MediaTime evaluationTime)
-    {
-        if (IsEnabled.Value && _editingFrames.TryGet(time, out var captured))
-        {
-            evaluationTime = captured.Time;
-            return captured.Bounds;
-        }
-
-        evaluationTime = time;
-        if (HasArea(fallbackBounds))
-            return fallbackBounds;
-
-        if (this.FindHierarchicalParent<Drawable>() is not { } drawable) return Rect.Empty;
-
-        using Drawable.Resource resource = drawable.ToResource(new CompositionContext(time));
-        return new Rect(resource.Measure(Size.Infinity));
     }
 
     private MediaTime ResolveEvaluationTime(MediaTime time)

@@ -57,7 +57,7 @@ public sealed class AgentTabEditorActionsTests
         var (opening, title) = AddClip(scene, "Opening", "Title graphic", 0, 0);
         var (accent, _) = AddClip(scene, "Opening", "Title accent", 0, 1);
         var (endCard, _) = AddClip(scene, "End card", "Credits", 2, 0);
-        await workspace.Host.ThreadSessions.ForProject(projectFile).SaveDraftAsync(null, new AgentDraft("Review opening", [], false));
+        await workspace.Host.ThreadSessions.ForProject(projectFile).SaveDraftByKeyAsync(AgentDraftStore.DefaultDraftKey, new AgentDraft("Review opening", [], false));
         var selection = editor.GetRequiredService<IEditorSelection>();
         var window = Show(new EditView { DataContext = editor }, 1440, 900);
 

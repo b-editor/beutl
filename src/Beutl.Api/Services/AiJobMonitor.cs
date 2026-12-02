@@ -97,6 +97,7 @@ internal sealed class AiJobMonitor : IAiJobMonitor, IDisposable
     public Task LoadNextPageAsync(CancellationToken cancellationToken)
         => RefreshCoreAsync(append: true, cancellationToken);
 
+    // For tests: one polling refresh under the current sign-in, as the poll timer runs it.
     internal Task RefreshPollingAsync(CancellationToken cancellationToken)
         => RefreshCoreAsync(append: false, cancellationToken, preserveLoadedTail: true);
 
@@ -401,13 +402,8 @@ internal sealed class AiJobMonitor : IAiJobMonitor, IDisposable
         }
     }
 
-    private AiJobMonitorSnapshot GetSnapshot()
-    {
-        lock (_stateGate)
-        {
-            return _snapshot.Value;
-        }
-    }
+    // Snapshot subscribers run under _stateGate, so the paths that hold _pollingGate read the immutable snapshot without it.
+    private AiJobMonitorSnapshot GetSnapshot() => _snapshot.Value;
 
     private void HandleJobsChanged(Unit value)
         => RequestRefreshForCurrentAuthentication();

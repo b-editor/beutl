@@ -1,6 +1,7 @@
 <UserControl x:Class="Beutl.Pages.SettingsDialog"
              xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctrls="using:Beutl.Controls"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:ui="using:FluentAvalonia.UI.Controls"
@@ -21,6 +22,20 @@
             </Style>
         </ui:FANavigationView.Styles>
         <!--  InvalidCastException対策に{x:Null}を指定  -->
-        <ui:FAFrame x:Name="frame" DataContext="{x:Null}" />
+        <ui:FAFrame x:Name="frame" DataContext="{x:Null}">
+            <ui:FAFrame.Styles>
+                <!--  What is below a card that opens or closes moves to its new place instead of jumping, on the curve
+                      the card's content comes in on: the cards in its group, the groups and headings of the page, and
+                      the groups of the key map. A close near the end brings the page down with them.  -->
+                <Style Selector="ScrollViewer > StackPanel > :is(Control), ScrollViewer > ItemsControl > ContentPresenter, ctrls|OptionsGroupPanel > :is(Control)">
+                    <Setter Property="ctrls:ImplicitMotion.AnimatesOffset" Value="True" />
+                    <Setter Property="ctrls:ImplicitMotion.Duration" Value="{x:Static ctrls:UiMotion.Slow}" />
+                </Style>
+                <Style Selector="ScrollViewer">
+                    <Setter Property="ctrls:ImplicitMotion.AnimatesClamps" Value="True" />
+                    <Setter Property="ctrls:ImplicitMotion.Duration" Value="{x:Static ctrls:UiMotion.Slow}" />
+                </Style>
+            </ui:FAFrame.Styles>
+        </ui:FAFrame>
     </ui:FANavigationView>
 </UserControl>

@@ -46,30 +46,13 @@ internal sealed partial class AgentTabViewModel
     private AgentDraft? CreateDraftSnapshot()
     {
         string? text = _browsedHistory is null ? Prompt : _savedPrompt;
-        var paths = new List<string>(_attachments.Count + _pendingSyncedAttachments.Count);
-        var mediaTypes = new List<string?>(_attachments.Count + _pendingSyncedAttachments.Count);
-        var seen = new HashSet<string>(s_pathComparer);
-        foreach (var item in _attachments)
-        {
-            if (seen.Add(item.Path))
-            {
-                paths.Add(item.Path);
-                mediaTypes.Add(item.File.MediaType);
-            }
-        }
-        foreach (var pending in _pendingSyncedAttachments)
-        {
-            if (seen.Add(pending.Path))
-            {
-                paths.Add(pending.Path);
-                mediaTypes.Add(pending.MediaType);
-            }
-        }
+        var files = _attachments.Select(item => item.File).Concat(_pendingSyncedAttachments)
+            .DistinctBy(file => file.Path, s_pathComparer)
+            .ToArray();
 
-        return string.IsNullOrEmpty(text) && paths.Count == 0 && IncludeSceneContext
+        return string.IsNullOrEmpty(text) && files.Length == 0 && IncludeSceneContext
             ? null
-            : new AgentDraft(text, paths.ToArray(), IncludeSceneContext,
-                mediaTypes.ToArray(), GetAcceptedMentions(text));
+            : new AgentDraft(text, files, IncludeSceneContext, GetAcceptedMentions(text));
     }
 
     private async Task SaveDraftAsync()
@@ -109,10 +92,7 @@ internal sealed partial class AgentTabViewModel
 
         var incomingFiles = draft is null
             ? []
-            : draft.AttachmentPaths
-                .Select((path, index) => new AgentAttachedFile(path, draft.AttachmentMediaTypes?.ElementAtOrDefault(index)))
-                .Where(file => !string.IsNullOrWhiteSpace(file.Path))
-                .ToArray();
+            : draft.Attachments.Where(file => !string.IsNullOrWhiteSpace(file.Path)).ToArray();
         var incomingPaths = new HashSet<string>(incomingFiles.Select(file => file.Path), s_pathComparer);
 
         _restoringDraft = true;
@@ -227,11 +207,8 @@ internal sealed partial class AgentTabViewModel
         _restoringDraft = true;
         try
         {
-            var files = draft is null
-                ? []
-                : draft.AttachmentPaths.Select((path, index) =>
-                    new AgentAttachedFile(path, draft.AttachmentMediaTypes?.ElementAtOrDefault(index)));
-            await ApplyComposerDraftAsync(draft?.Prompt, draft?.Mentions, draft?.IncludeSceneContext ?? true, files, ct, clearExisting: true);
+            await ApplyComposerDraftAsync(draft?.Prompt, draft?.Mentions, draft?.IncludeSceneContext ?? true,
+                draft?.Attachments ?? [], ct, clearExisting: true);
             _draftLoaded = true;
             _draftDirty = false;
         }

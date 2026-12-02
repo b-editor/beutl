@@ -155,6 +155,33 @@
   <data name="Output_ProfileRunning" xml:space="preserve">
     <value>This output profile is still running. Wait for it to finish or cancel it before removing the profile.</value>
   </data>
+  <data name="Output_ExportCheckedCompleted" xml:space="preserve">
+    <value>Exported {0} of {1} checked profiles.</value>
+  </data>
+  <data name="Output_ExportCheckedFailed" xml:space="preserve">
+    <value>Exported {0} of {1} checked profiles. {2} failed.</value>
+  </data>
+  <data name="Output_ExportCheckedStopped" xml:space="preserve">
+    <value>Stopped after exporting {0} of {1} checked profiles.</value>
+  </data>
+  <data name="Output_DestinationMissing" xml:space="preserve">
+    <value>Choose a destination file for "{0}".</value>
+  </data>
+  <data name="Output_EncoderMissing" xml:space="preserve">
+    <value>Choose an encoder for "{0}".</value>
+  </data>
+  <data name="Output_ExportCheckedProfilesTip" xml:space="preserve">
+    <value>Export Checked Profiles ({0})</value>
+  </data>
+  <data name="Output_StopExporting" xml:space="preserve">
+    <value>Stop Exporting</value>
+  </data>
+  <data name="Output_StopAfterCurrentProfile" xml:space="preserve">
+    <value>Stop After Current Profile</value>
+  </data>
+  <data name="Output_ExportingProfile" xml:space="preserve">
+    <value>Exporting {0} of {1}: {2}</value>
+  </data>
   <data name="History" xml:space="preserve">
     <value>History</value>
   </data>
@@ -329,9 +356,6 @@
   <data name="Back" xml:space="preserve">
     <value>Back</value>
   </data>
-  <data name="Next" xml:space="preserve">
-    <value>Next</value>
-  </data>
   <data name="Element" xml:space="preserve">
     <value>Element</value>
   </data>
@@ -379,6 +403,63 @@
   </data>
   <data name="DockLayout" xml:space="preserve">
     <value>Dock layout</value>
+  </data>
+  <data name="DockLayout_Landscape" xml:space="preserve">
+    <value>Landscape</value>
+  </data>
+  <data name="DockLayout_Portrait" xml:space="preserve">
+    <value>Portrait</value>
+  </data>
+  <data name="DockLayout_Template" xml:space="preserve">
+    <value>Template</value>
+  </data>
+  <data name="ProjectTemplates_Mine" xml:space="preserve">
+    <value>My templates</value>
+  </data>
+  <data name="BuiltIn" xml:space="preserve">
+    <value>Built-in</value>
+  </data>
+  <data name="ProjectTemplates_NoUserTemplates" xml:space="preserve">
+    <value>No templates of your own yet</value>
+  </data>
+  <data name="ProjectTemplates_NoUserTemplatesDescription" xml:space="preserve">
+    <value>Open a project and choose File &gt; Save as Template to add it here.</value>
+  </data>
+  <data name="ProjectTemplates_NoMatch" xml:space="preserve">
+    <value>No templates match.</value>
+  </data>
+  <data name="ProjectTemplates_Deleted" xml:space="preserve">
+    <value>Deleted '{0}'.</value>
+  </data>
+  <data name="ProjectTemplate_LandscapeHd" xml:space="preserve">
+    <value>Landscape Full HD</value>
+  </data>
+  <data name="ProjectTemplate_PortraitShort" xml:space="preserve">
+    <value>Vertical short</value>
+  </data>
+  <data name="ProjectTemplate_Square" xml:space="preserve">
+    <value>Square</value>
+  </data>
+  <data name="ProjectTemplate_Uhd4K" xml:space="preserve">
+    <value>4K UHD</value>
+  </data>
+  <data name="ProjectTemplate_Gameplay60" xml:space="preserve">
+    <value>Gameplay 60 fps</value>
+  </data>
+  <data name="ProjectTemplate_Cinema" xml:space="preserve">
+    <value>Cinema 21:9</value>
+  </data>
+  <data name="ProjectTemplate_IncludesDockLayout" xml:space="preserve">
+    <value>Includes a dock layout</value>
+  </data>
+  <data name="CreateNewProject_Destination" xml:space="preserve">
+    <value>Creates {0}</value>
+  </data>
+  <data name="SwapWidthAndHeight" xml:space="preserve">
+    <value>Swap width and height</value>
+  </data>
+  <data name="MoreActions" xml:space="preserve">
+    <value>More actions</value>
   </data>
   <data name="ApplyDockLayout" xml:space="preserve">
     <value>Apply Dock Layout</value>
@@ -2678,9 +2759,6 @@ Example: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   <data name="VersionControl_History" xml:space="preserve">
     <value>Version History</value>
   </data>
-  <data name="VersionControl_ChangedFiles" xml:space="preserve">
-    <value>Changed Files</value>
-  </data>
   <data name="VersionControl_CommitMessage" xml:space="preserve">
     <value>Commit message</value>
   </data>
@@ -2826,9 +2904,6 @@ Resolve the conflicts with an external Git tool before editing. The project may 
   <data name="VersionControl_LoadMore" xml:space="preserve">
     <value>Load More</value>
   </data>
-  <data name="VersionControl_Diff" xml:space="preserve">
-    <value>Diff</value>
-  </data>
   <data name="VersionControl_NoRepository" xml:space="preserve">
     <value>This project is not tracked with Git.</value>
   </data>
@@ -2840,9 +2915,6 @@ Resolve the conflicts with an external Git tool before editing. The project may 
   </data>
   <data name="VersionControl_ChangedFilesEmptyHint" xml:space="preserve">
     <value>Select a version to see its changes</value>
-  </data>
-  <data name="VersionControl_DiffEmptyHint" xml:space="preserve">
-    <value>Select a file to see its diff</value>
   </data>
   <data name="VersionControl_TimeJustNow" xml:space="preserve">
     <value>Just now</value>
@@ -3005,6 +3077,225 @@ Resolve the conflicts with an external Git tool before editing. The project may 
   </data>
   <data name="VersionControl_WorktreeOperationInProgress" xml:space="preserve">
     <value>Project files are being updated by version control. Wait for the operation to finish, then try again.</value>
+  </data>
+  <data name="VersionChange_ElementAdded" xml:space="preserve">
+    <value>Added the element</value>
+  </data>
+  <data name="VersionChange_ElementRemoved" xml:space="preserve">
+    <value>Removed the element</value>
+  </data>
+  <data name="VersionChange_SceneAdded" xml:space="preserve">
+    <value>Added the scene</value>
+  </data>
+  <data name="VersionChange_SceneRemoved" xml:space="preserve">
+    <value>Removed the scene</value>
+  </data>
+  <data name="VersionChange_Moved" xml:space="preserve">
+    <value>Moved</value>
+  </data>
+  <data name="VersionChange_MovedToLayer" xml:space="preserve">
+    <value>Moved to another layer</value>
+  </data>
+  <data name="VersionChange_TrimmedStart" xml:space="preserve">
+    <value>Trimmed the start</value>
+  </data>
+  <data name="VersionChange_TrimmedEnd" xml:space="preserve">
+    <value>Trimmed the end</value>
+  </data>
+  <data name="VersionChange_ChangedFormat" xml:space="preserve">
+    <value>Changed {0}</value>
+  </data>
+  <data name="VersionChange_AddedFormat" xml:space="preserve">
+    <value>Added {0}</value>
+  </data>
+  <data name="VersionChange_RemovedFormat" xml:space="preserve">
+    <value>Removed {0}</value>
+  </data>
+  <data name="VersionChange_ReorderedFormat" xml:space="preserve">
+    <value>Reordered {0}</value>
+  </data>
+  <data name="VersionChange_ReplacedFormat" xml:space="preserve">
+    <value>Replaced {0}</value>
+  </data>
+  <data name="VersionChange_AnimationAddedFormat" xml:space="preserve">
+    <value>Added an animation to {0}</value>
+  </data>
+  <data name="VersionChange_AnimationRemovedFormat" xml:space="preserve">
+    <value>Removed the animation of {0}</value>
+  </data>
+  <data name="VersionChange_KeyFrameAdded" xml:space="preserve">
+    <value>Added a keyframe</value>
+  </data>
+  <data name="VersionChange_KeyFrameRemoved" xml:space="preserve">
+    <value>Removed a keyframe</value>
+  </data>
+  <data name="VersionChange_KeyFrameMoved" xml:space="preserve">
+    <value>Moved a keyframe</value>
+  </data>
+  <data name="VersionChange_KeyFrameValueChanged" xml:space="preserve">
+    <value>Changed a keyframe value</value>
+  </data>
+  <data name="VersionChange_EasingChanged" xml:space="preserve">
+    <value>Changed the easing</value>
+  </data>
+  <data name="VersionChange_ExpressionSet" xml:space="preserve">
+    <value>Set an expression</value>
+  </data>
+  <data name="VersionChange_ExpressionChanged" xml:space="preserve">
+    <value>Changed the expression</value>
+  </data>
+  <data name="VersionChange_ExpressionRemoved" xml:space="preserve">
+    <value>Removed the expression</value>
+  </data>
+  <data name="VersionChange_None" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="VersionChange_On" xml:space="preserve">
+    <value>On</value>
+  </data>
+  <data name="VersionChange_Off" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="VersionChange_Custom" xml:space="preserve">
+    <value>Custom</value>
+  </data>
+  <data name="VersionChange_Element" xml:space="preserve">
+    <value>Element</value>
+  </data>
+  <data name="VersionChange_MarkerAdded" xml:space="preserve">
+    <value>Added a marker</value>
+  </data>
+  <data name="VersionChange_MarkerRemoved" xml:space="preserve">
+    <value>Removed a marker</value>
+  </data>
+  <data name="VersionChange_MarkerMoved" xml:space="preserve">
+    <value>Moved a marker</value>
+  </data>
+  <data name="VersionChange_MarkerChangedFormat" xml:space="preserve">
+    <value>Changed {0} of a marker</value>
+  </data>
+  <data name="VersionChange_LayerSettingChangedFormat" xml:space="preserve">
+    <value>Changed {1} of layer {0}</value>
+  </data>
+  <data name="VersionChange_LayerFormat" xml:space="preserve">
+    <value>Layer {0}</value>
+  </data>
+  <data name="VersionChange_VideoMute" xml:space="preserve">
+    <value>Video mute</value>
+  </data>
+  <data name="VersionChange_AudioMute" xml:space="preserve">
+    <value>Audio mute</value>
+  </data>
+  <data name="VersionChange_GroupAdded" xml:space="preserve">
+    <value>Added a group</value>
+  </data>
+  <data name="VersionChange_GroupRemoved" xml:space="preserve">
+    <value>Removed a group</value>
+  </data>
+  <data name="VersionChange_GroupChanged" xml:space="preserve">
+    <value>Changed a group</value>
+  </data>
+  <data name="VersionChange_ElementExcludedFormat" xml:space="preserve">
+    <value>Removed {0} from the scene</value>
+  </data>
+  <data name="VersionChange_ElementIncludedFormat" xml:space="preserve">
+    <value>Returned {0} to the scene</value>
+  </data>
+  <data name="VersionChange_ConnectedFormat" xml:space="preserve">
+    <value>Connected {0} to {1}</value>
+  </data>
+  <data name="VersionChange_DisconnectedFormat" xml:space="preserve">
+    <value>Disconnected {0} from {1}</value>
+  </data>
+  <data name="VersionChange_NodesRearranged" xml:space="preserve">
+    <value>Rearranged the nodes</value>
+  </data>
+  <data name="VersionChange_MarkerTargetChanged" xml:space="preserve">
+    <value>Changed the target of a marker</value>
+  </data>
+  <data name="VersionChange_SinceLastVersion" xml:space="preserve">
+    <value>Changes since the last version</value>
+  </data>
+  <data name="VersionChange_Working" xml:space="preserve">
+    <value>Working</value>
+  </data>
+  <data name="VersionChange_WorkingTree" xml:space="preserve">
+    <value>Working tree</value>
+  </data>
+  <data name="VersionChange_SceneSection" xml:space="preserve">
+    <value>Scene</value>
+  </data>
+  <data name="VersionChange_ElementsFormat" xml:space="preserve">
+    <value>Elements {0}</value>
+  </data>
+  <data name="VersionChange_MarkersFormat" xml:space="preserve">
+    <value>Markers {0}</value>
+  </data>
+  <data name="VersionChange_SceneSettingsFormat" xml:space="preserve">
+    <value>Scene settings {0}</value>
+  </data>
+  <data name="VersionChange_ScenesFormat" xml:space="preserve">
+    <value>Scenes {0}</value>
+  </data>
+  <data name="VersionChange_FilesFormat" xml:space="preserve">
+    <value>Files {0}</value>
+  </data>
+  <data name="VersionChange_OtherFilesFormat" xml:space="preserve">
+    <value>Other files {0}</value>
+  </data>
+  <data name="VersionChange_Added" xml:space="preserve">
+    <value>Added</value>
+  </data>
+  <data name="VersionChange_Removed" xml:space="preserve">
+    <value>Removed</value>
+  </data>
+  <data name="VersionChange_Modified" xml:space="preserve">
+    <value>Modified</value>
+  </data>
+  <data name="VersionChange_Deleted" xml:space="preserve">
+    <value>Deleted</value>
+  </data>
+  <data name="VersionChange_TextFile" xml:space="preserve">
+    <value>Text file</value>
+  </data>
+  <data name="VersionChange_BinaryFile" xml:space="preserve">
+    <value>Binary file</value>
+  </data>
+  <data name="VersionChange_ElementSpanFormat" xml:space="preserve">
+    <value>Layer {0} · {1}–{2}</value>
+  </data>
+  <data name="VersionChange_ToggleElementChanges" xml:space="preserve">
+    <value>Show or hide the changes of the element</value>
+  </data>
+  <data name="VersionChange_OpenInElementProperty" xml:space="preserve">
+    <value>Open in Element Property</value>
+  </data>
+  <data name="VersionChange_OpenInGraphEditor" xml:space="preserve">
+    <value>Open in Graph Editor</value>
+  </data>
+  <data name="VersionChange_ShowDiff" xml:space="preserve">
+    <value>Diff</value>
+  </data>
+  <data name="VersionChange_HideDiff" xml:space="preserve">
+    <value>Hide diff</value>
+  </data>
+  <data name="VersionChange_MoreFilesFormat" xml:space="preserve">
+    <value>{0} more files are not listed</value>
+  </data>
+  <data name="VersionChange_FileListOnly" xml:space="preserve">
+    <value>The changes could not be read, so only the changed files are listed.</value>
+  </data>
+  <data name="VersionChange_NothingToShow" xml:space="preserve">
+    <value>No changes to show</value>
+  </data>
+  <data name="VersionChange_InThisVersion" xml:space="preserve">
+    <value>Changes in this version</value>
+  </data>
+  <data name="VersionChange_FromNow" xml:space="preserve">
+    <value>Difference from now</value>
+  </data>
+  <data name="VersionChange_SameAsSinceLastVersion" xml:space="preserve">
+    <value>This is the latest version, so it shows the same as “Changes since the last version”</value>
   </data>
   <data name="AiPromptRequired" xml:space="preserve">
     <value>Enter a prompt.</value>
@@ -3816,6 +4107,12 @@ when history recording is enabled.</value>
   </data>
   <data name="AddMarkerWithName" xml:space="preserve">
     <value>Add marker…</value>
+  </data>
+  <data name="AddMarker" xml:space="preserve">
+    <value>Add Marker</value>
+  </data>
+  <data name="AddMarkerHere" xml:space="preserve">
+    <value>Add Marker Here</value>
   </data>
   <data name="RenameMarker" xml:space="preserve">
     <value>Rename marker…</value>

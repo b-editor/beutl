@@ -1,5 +1,4 @@
-﻿using Beutl.Graphics.Rendering;
-using Beutl.Logging;
+﻿using Beutl.Logging;
 using Beutl.Media;
 using Microsoft.Extensions.Logging;
 
@@ -25,20 +24,10 @@ public sealed partial class MeshWarp
         return HasArea(output) ? output : Rect.Empty;
     }
 
-    private static void CaptureOnly(EffectEditingFrames.Pending capture, CustomFilterEffectContext context)
-    {
-        if (context is { Intent: RenderIntent.Preview, Purpose: RenderRequestPurpose.Frame })
-            capture.Capture(context.Targets.CalculateCompleteBounds());
-    }
-
     private static void Apply((Tessellation Mesh, EffectEditingFrames.Pending? Capture) data, CustomFilterEffectContext context)
     {
         Rect sharedBounds = context.Targets.CalculateCompleteBounds();
-        if (context is { Intent: RenderIntent.Preview, Purpose: RenderRequestPurpose.Frame }
-            && data.Capture is { } capture)
-        {
-            capture.Capture(sharedBounds);
-        }
+        EffectEditingFrames.CaptureRendered(data.Capture, context, sharedBounds);
 
         bool sharedSpace = context.Targets.Count > 1 && HasArea(sharedBounds);
         (float[] Xs, float[] Ys)? sharedGrid = sharedSpace
@@ -422,32 +411,28 @@ public sealed partial class MeshWarp
 
         protected override void ApplyTo(FilterEffectContext context)
         {
-            EffectEditingFrames.Pending? capture = null;
-            if (context.IsPreviewFrame && GetOriginal() is MeshWarp owner)
+            EffectEditingFrames.Pending? capture = context.IsPreviewFrame && GetOriginal() is MeshWarp owner
+                ? owner._editingFrames.CaptureOrDefer(EvaluationContext, context.Bounds)
+                : null;
+
+            if (float.IsFinite(Strength) && Strength != 0 && Mesh is not null && !Mesh.IsIdentity())
             {
-                EffectEditingFrames.Pending pending = owner._editingFrames.Begin(EvaluationContext);
-                if (!pending.Capture(context.Bounds))
-                    capture = pending;
+                if (_tessellationVersion != Version)
+                {
+                    MeshWarpGrid grid = Mesh.Resample(Rows, Columns, Interpolation);
+                    _tessellation = grid.IsIdentity() ? null : Tessellation.Create(grid, Strength / 100f, Interpolation);
+                    _tessellationVersion = Version;
+                }
+
+                if (_tessellation is { } mesh)
+                {
+                    context.CustomEffect((mesh, capture), Apply, TransformBounds);
+                    return;
+                }
             }
 
-            if (!float.IsFinite(Strength) || Strength == 0 || Mesh is null || Mesh.IsIdentity())
-            {
-                if (capture is { } pendingCapture)
-                    context.CustomEffect(pendingCapture, CaptureOnly, static (_, r) => r);
-                return;
-            }
-
-            if (_tessellationVersion != Version)
-            {
-                MeshWarpGrid grid = Mesh.Resample(Rows, Columns, Interpolation);
-                _tessellation = grid.IsIdentity() ? null : Tessellation.Create(grid, Strength / 100f, Interpolation);
-                _tessellationVersion = Version;
-            }
-
-            if (_tessellation is { } mesh)
-                context.CustomEffect((mesh, capture), Apply, TransformBounds);
-            else if (capture is { } pendingCapture)
-                context.CustomEffect(pendingCapture, CaptureOnly, static (_, r) => r);
+            if (capture is { } pendingCapture)
+                context.CustomEffect(pendingCapture, EffectEditingFrames.CaptureOnly, static (_, r) => r);
         }
     }
 }

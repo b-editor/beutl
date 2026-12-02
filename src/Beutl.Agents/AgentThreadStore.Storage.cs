@@ -1,21 +1,114 @@
-﻿using System.Runtime.CompilerServices;
+﻿using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Beutl.IO;
+using Beutl.Logging;
+using Microsoft.Extensions.Logging;
 
 namespace Beutl.Agents;
 
 public sealed partial class AgentThreadStore
 {
+    private static readonly ILogger s_logger = Log.CreateLogger<AgentThreadStore>();
+    private static readonly ConcurrentDictionary<string, Task> s_folderMoves = new();
+    private readonly ConcurrentDictionary<string, ProjectFolder> _projectFolders = new();
+
+    private sealed record ProjectFolder(DateTime WriteTime, long Length, string Directory);
+
+    // Named after the Id the project's file keeps, so a moved or renamed project keeps its threads.
     internal string ProjectDirectory(string projectPath)
     {
-        string canonicalPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(projectPath));
-        if (OperatingSystem.IsWindows())
-            canonicalPath = canonicalPath.ToUpperInvariant();
+        string path = CanonicalPath(projectPath);
+        var file = new FileInfo(path);
+        _projectFolders.TryGetValue(path, out var known);
+        if (!file.Exists)
+            return known?.Directory ?? PathDirectory(path);
+        if (known is not null && known.WriteTime == file.LastWriteTimeUtc && known.Length == file.Length)
+            return known.Directory;
 
-        string hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(canonicalPath)));
-        return Path.Combine(_root, hash);
+        Guid? id;
+        try
+        {
+            id = ReadProjectId(path);
+        }
+        catch (Exception ex) when (known is not null && ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return known.Directory;
+        }
+        string directory = id is { } value ? Path.Combine(_root, value.ToString("N")) : PathDirectory(path);
+        _projectFolders[path] = new(file.LastWriteTimeUtc, file.Length, directory);
+        return directory;
+    }
+
+    // Earlier builds kept the threads in a folder named after the project's path; the first use moves them in.
+    internal async Task<string> OpenProjectDirectoryAsync(string projectPath)
+    {
+        string directory = ProjectDirectory(projectPath);
+        string former = PathDirectory(CanonicalPath(projectPath));
+        if (former != directory && Directory.Exists(former))
+            await s_folderMoves.GetOrAdd(former, _ => MoveThreadsAsync(former, directory)).ConfigureAwait(false);
+        return directory;
+    }
+
+    private static string CanonicalPath(string projectPath)
+    {
+        string path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(projectPath));
+        return OperatingSystem.IsWindows() ? path.ToUpperInvariant() : path;
+    }
+
+    private string PathDirectory(string canonicalPath)
+        => Path.Combine(_root, Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(canonicalPath))));
+
+    private static Guid? ReadProjectId(string path)
+    {
+        using var stream = File.OpenRead(path);
+        using var document = JsonDocument.Parse(stream);
+        return document.RootElement is { ValueKind: JsonValueKind.Object } root
+            && root.TryGetProperty("Id", out var id) && id.ValueKind == JsonValueKind.String && id.TryGetGuid(out Guid value)
+            ? value
+            : null;
+    }
+
+    private static async Task MoveThreadsAsync(string source, string target)
+    {
+        try
+        {
+            await using (var targetLock = await LockAsync(target, CancellationToken.None).ConfigureAwait(false))
+            await using (var sourceLock = await LockAsync(source, CancellationToken.None).ConfigureAwait(false))
+            {
+                var moved = await ReadIndexAsync(source, CancellationToken.None).ConfigureAwait(false);
+                var threads = await ReadIndexAsync(target, CancellationToken.None).ConfigureAwait(false);
+                foreach (var thread in moved)
+                {
+                    // Each step can run again after a crash: a moved transcript or a listed thread is left as it is.
+                    if (File.Exists(TimelinePath(source, thread.Id)) && !File.Exists(TimelinePath(target, thread.Id)))
+                        File.Move(TimelinePath(source, thread.Id), TimelinePath(target, thread.Id));
+                    if (!threads.Exists(existing => existing.Id == thread.Id))
+                        threads.Add(thread);
+                }
+                if (moved.Count > 0)
+                    await WriteIndexAsync(target, threads, CancellationToken.None).ConfigureAwait(false);
+
+                string sourceDrafts = Path.Combine(source, "drafts.json");
+                if (File.Exists(sourceDrafts))
+                {
+                    string targetDrafts = Path.Combine(target, "drafts.json");
+                    var drafts = await AgentDraftStore.ReadAsync(targetDrafts, CancellationToken.None).ConfigureAwait(false);
+                    foreach (var (key, entry) in await AgentDraftStore.ReadAsync(sourceDrafts, CancellationToken.None).ConfigureAwait(false))
+                        drafts.TryAdd(key, entry);
+                    await WriteJsonAtomicAsync(targetDrafts, drafts, CancellationToken.None).ConfigureAwait(false);
+                }
+                File.Delete(Path.Combine(source, "index.json"));
+                File.Delete(sourceDrafts);
+            }
+            Directory.Delete(source, recursive: true);
+        }
+        catch (Exception ex)
+        {
+            s_logger.LogWarning(ex, "Could not move the agent threads kept for a project's former location.");
+        }
     }
 
     private static string TimelinePath(string directory, Guid id) => Path.Combine(directory, $"{id:N}.jsonl");
@@ -47,10 +140,16 @@ public sealed partial class AgentThreadStore
     {
         if (Path.GetDirectoryName(path) is { Length: > 0 } directory)
             CreatePrivateDirectory(directory);
+        await WriteStagedAsync(path, stream => JsonSerializer.SerializeAsync(stream, value, AgentJson.StoredOptions, cancellationToken),
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task WriteStagedAsync(string path, Func<FileStream, Task> write, CancellationToken cancellationToken)
+    {
         using var output = new StagedOutputFile(path);
         var options = CreatePrivateFileOptions(FileMode.CreateNew, FileAccess.Write, FileShare.None, FileOptions.Asynchronous);
         await using (var stream = new FileStream(output.TemporaryPath, options))
-            await JsonSerializer.SerializeAsync(stream, value, AgentJson.Options, cancellationToken).ConfigureAwait(false);
+            await write(stream).ConfigureAwait(false);
         output.Commit(cancellationToken);
     }
 
@@ -81,7 +180,7 @@ public sealed partial class AgentThreadStore
         if (!File.Exists(path))
             return [];
         await using var stream = File.OpenRead(path);
-        return await JsonSerializer.DeserializeAsync<List<AgentThreadMetadata>>(stream, AgentJson.Options, cancellationToken)
+        return await JsonSerializer.DeserializeAsync<List<AgentThreadMetadata>>(stream, AgentJson.StoredOptions, cancellationToken)
             .ConfigureAwait(false) ?? throw new JsonException("Expected an agent thread index.");
     }
 
@@ -94,19 +193,16 @@ public sealed partial class AgentThreadStore
     {
         if (Path.GetDirectoryName(path) is { Length: > 0 } directory)
             CreatePrivateDirectory(directory);
-        using var output = new StagedOutputFile(path);
-        var options = CreatePrivateFileOptions(FileMode.CreateNew, FileAccess.Write, FileShare.None, FileOptions.Asynchronous);
-        await using (var stream = new FileStream(output.TemporaryPath, options))
+        await WriteStagedAsync(path, async stream =>
         {
             foreach (var entry in entries)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                await JsonSerializer.SerializeAsync<AgentTimelineEvent>(stream, entry, AgentJson.Options, cancellationToken)
+                await JsonSerializer.SerializeAsync<AgentTimelineEvent>(stream, entry, AgentJson.StoredOptions, cancellationToken)
                     .ConfigureAwait(false);
                 stream.WriteByte((byte)'\n');
             }
-        }
-        output.Commit(cancellationToken);
+        }, cancellationToken).ConfigureAwait(false);
     }
 
     private static async Task AppendTimelineFileAsync(string directory, AgentTimelineEvent entry, CancellationToken cancellationToken)
@@ -116,7 +212,7 @@ public sealed partial class AgentThreadStore
         var options = CreatePrivateFileOptions(FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Read, FileOptions.Asynchronous);
         await using var stream = new FileStream(path, options);
         RepairIncompleteLine(stream);
-        byte[] json = JsonSerializer.SerializeToUtf8Bytes(entry, AgentJson.Options);
+        byte[] json = JsonSerializer.SerializeToUtf8Bytes(entry, AgentJson.StoredOptions);
         cancellationToken.ThrowIfCancellationRequested();
         long start = stream.Position;
         try
@@ -135,10 +231,21 @@ public sealed partial class AgentThreadStore
     private static async Task<List<AgentTimelineEvent>> ReadTimelineFileAsync(string path, CancellationToken cancellationToken)
     {
         var entries = new List<AgentTimelineEvent>();
+        int number = 0;
         await foreach (var line in ReadTimelineLinesAsync(path, cancellationToken).ConfigureAwait(false))
         {
-            entries.Add(JsonSerializer.Deserialize<AgentTimelineEvent>(line, AgentJson.Options)
-                ?? throw new JsonException("Expected a timeline event."));
+            number++;
+            try
+            {
+                entries.Add(JsonSerializer.Deserialize<AgentTimelineEvent>(line, AgentJson.StoredOptions)
+                    ?? throw new JsonException("Expected a timeline event."));
+            }
+            catch (Exception ex) when (ex is JsonException or NotSupportedException)
+            {
+                // A line from another version, or a damaged one, must not hide the rest of the thread.
+                s_logger.LogWarning(ex, "Skipped line {Line} of agent transcript {File} that could not be read.",
+                    number, Path.GetFileName(path));
+            }
         }
         return entries;
     }

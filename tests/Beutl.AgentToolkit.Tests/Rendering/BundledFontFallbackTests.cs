@@ -4,6 +4,7 @@ using Beutl.AgentToolkit.Sessions;
 using Beutl.AgentToolkit.Tests.Helpers;
 using Beutl.Graphics.Shapes;
 using Beutl.Media;
+using Beutl.Media.Decoding;
 using Beutl.Media.TextFormatting;
 using Beutl.ProjectSystem;
 using SkiaSharp;
@@ -43,7 +44,7 @@ public sealed class BundledFontFallbackTests
         _projectFonts = _source.OpenProject(path).Fonts;
 
         // As AddAgentToolkitServer does when the standalone server starts.
-        BundledFontRegistration.EnsureRegistered(TestFonts.Manager);
+        BundledFonts.Apply(TestFonts.Manager, CultureInfo.CurrentUICulture);
     }
 
     [TearDown]
@@ -60,10 +61,10 @@ public sealed class BundledFontFallbackTests
         configuration.FontDirectories.Clear();
         var first = new FontManager(configuration);
         var second = new FontManager(configuration);
-        BundledFontRegistration.EnsureRegistered(first);
-        BundledFontRegistration.EnsureRegistered(second);
+        BundledFonts.Apply(first, CultureInfo.CurrentUICulture);
+        BundledFonts.Apply(second, CultureInfo.CurrentUICulture);
         long revision = second.Revision;
-        BundledFontRegistration.EnsureRegistered(second);
+        BundledFonts.Apply(second, CultureInfo.CurrentUICulture);
         Assert.Multiple(() =>
         {
             Assert.That(first.GetTypefaces(new FontFamily("Noto Sans JP")), Is.Not.Empty);
@@ -149,7 +150,7 @@ public sealed class BundledFontFallbackTests
         scene.Children.Add(element);
         string output = Path.Combine(dir, "bundled-fonts.png");
 
-        await new StillRenderer(TestFonts.Manager).RenderAsync(scene, MediaTime.Zero, output, 1, CancellationToken.None, _projectFonts);
+        await new StillRenderer(new DecoderRegistry(new())).RenderAsync(scene, MediaTime.Zero, output, 1, CancellationToken.None, _projectFonts);
 
         using SKBitmap bitmap = SKBitmap.Decode(output);
         int opaque = 0;

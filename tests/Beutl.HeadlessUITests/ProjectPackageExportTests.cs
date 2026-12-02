@@ -1,4 +1,5 @@
 ﻿using System.Diagnostics;
+using System.IO.Compression;
 using System.Reactive.Disposables;
 using Avalonia.Headless.NUnit;
 using Avalonia.Threading;
@@ -66,6 +67,26 @@ public class ProjectPackageExportTests
     }
 
     [AvaloniaTest]
+    public async Task Export_carries_the_frame_on_screen_as_the_project_picture()
+    {
+        (Project project, EditViewModel editor, string output) = await OpenProjectAsync();
+        var adder = (IElementAdder)editor.GetService(typeof(IElementAdder))!;
+        await adder.AddAsync([new ElementDescription(
+            Start: MediaTime.Zero, Length: MediaTime.FromSeconds(3), Layer: 0,
+            Source: new ElementSource.EngineObject(() => new RectShape()))], CancellationToken.None);
+        string projectFile = project.Uri!.LocalPath;
+        // Nothing has pictured the project before the export.
+        Assert.That(File.Exists(EditorConstants.GetProjectSidecarPath(projectFile, EditorConstants.ThumbnailFolder, ".png")), Is.False);
+
+        Assert.That((await TestShell.MainViewModel.ExportProjectAsync(project, output)).Success, Is.True);
+
+        using ZipArchive zip = ZipFile.OpenRead(output);
+        Assert.That(
+            zip.GetEntry($"{EditorConstants.BeutlFolder}/{EditorConstants.ThumbnailFolder}/{Path.GetFileName(projectFile)}.png"),
+            Is.Not.Null);
+    }
+
+    [AvaloniaTest]
     public async Task A_failed_save_preserves_the_previous_package_and_allows_retry()
     {
         (Project project, EditViewModel editor, string output) = await OpenProjectAsync();
@@ -96,7 +117,7 @@ public class ProjectPackageExportTests
         var progress = new InlineProgress(value =>
         {
             if (value.Progress != 0.1) return;
-            using IDisposable? mutation = TestShell.Editor.TryBeginWorktreeMutation();
+            using IDisposable? mutation = TestShell.Editor.ActiveWorkspace.Value.TryBeginWorktreeMutation();
             mutationRefused = mutation is null;
             close = TestShell.Project.CloseProjectAsync();
             closeWaited = !close.IsCompleted;
@@ -138,7 +159,7 @@ public class ProjectPackageExportTests
                        && ReferenceEquals(TestShell.Project.CurrentProject.Value, other);
 
             // The exported project is now in the background, idle for as long as the unloader cares to wait.
-            TimeProvider time = TestShell.Editor.TimeProvider;
+            TimeProvider time = TimeProvider.System;
             unloader.Sweep(time.GetTimestamp() + time.TimestampFrequency * 60 * 60 * 24 * 365);
             PumpUntil(() => unloader.WhenUnloadsCompleteAsync().IsCompleted, TimeSpan.FromSeconds(15));
             keptByUnloader = TestShell.Project.Sessions.Find(project) is not null;

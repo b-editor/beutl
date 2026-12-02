@@ -1,4 +1,5 @@
-﻿using Avalonia.Input;
+﻿using System.ComponentModel;
+using Avalonia.Input;
 using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Graphics.Effects;
@@ -45,6 +46,11 @@ public sealed class FilterEffectEditorViewModel : GroupableEditorViewModel<Filte
             .DisposeWith(Disposables);
 
         (IsPresenter, CurrentTargetName) = PresenterEditorHelper.ObservePresenter<FilterEffect>(Value, Disposables);
+
+        InactiveReason = Value.Select(ObserveInactiveReason)
+            .Switch()
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(Disposables);
     }
 
     protected override DataFormat<string>? PasteFormat => BeutlDataFormats.FilterEffect;
@@ -59,6 +65,9 @@ public sealed class FilterEffectEditorViewModel : GroupableEditorViewModel<Filte
     public ReadOnlyReactivePropertySlim<bool> CanSelectEffect { get; }
 
     internal ReadOnlyReactivePropertySlim<bool> CanCompareEffect { get; }
+
+    // Why the effect does nothing where it is placed, or null; the editor marks it with this.
+    public ReadOnlyReactivePropertySlim<string?> InactiveReason { get; }
 
     void ITargetPickerViewModel.SetTarget(CoreObject? target) => SetTarget(target as FilterEffect);
 
@@ -84,27 +93,61 @@ public sealed class FilterEffectEditorViewModel : GroupableEditorViewModel<Filte
         }
     }
 
-    public void ChangeFilterType(Type type)
-    {
-        if (Activator.CreateInstance(type) is FilterEffect instance)
-            ChangeValue(instance);
-    }
-
-    public void AddItem(Type type)
-    {
-        if (Activator.CreateInstance(type) is FilterEffect instance)
-            AddItem(instance);
-    }
-
-    public void AddTarget(Type presenterType, FilterEffect target)
+    public void AddTarget(FilterEffect target)
     {
         if (!IsElementEditable) return;
-        if (Activator.CreateInstance(presenterType) is IPresenter<FilterEffect> presenter)
-        {
-            PresenterEditorHelper.AssignTarget(presenter, target);
-            AddItem((FilterEffect)presenter);
-        }
+        var presenter = new FilterEffectPresenter();
+        PresenterEditorHelper.AssignTarget(presenter, target);
+        AddItem(presenter);
     }
 
     protected override IListProperty<FilterEffect> ChildrenOf(FilterEffectGroup group) => group.Children;
+
+    // Read again when the effect or one around it is reparented: a property notifies its value before reparenting it.
+    private static IObservable<string?> ObserveInactiveReason(FilterEffect? effect)
+    {
+        if (effect is not { EvaluatesInput: true }) return Observable.Return<string?>(null);
+
+        return Observable.Create<string?>(observer =>
+        {
+            var watched = new List<FilterEffect>();
+            void Watch()
+            {
+                foreach (FilterEffect item in watched) item.PropertyChanged -= OnPropertyChanged;
+                watched.Clear();
+                for (IHierarchical? item = effect; item is FilterEffect current; item = current.HierarchicalParent)
+                {
+                    current.PropertyChanged += OnPropertyChanged;
+                    watched.Add(current);
+                }
+
+                observer.OnNext(GetInactiveReason(effect));
+            }
+
+            void OnPropertyChanged(object? sender, PropertyChangedEventArgs e)
+            {
+                if (e.PropertyName == nameof(Hierarchical.HierarchicalParent)) Watch();
+            }
+
+            Watch();
+            return Disposable.Create(() =>
+            {
+                foreach (FilterEffect item in watched) item.PropertyChanged -= OnPropertyChanged;
+            });
+        });
+    }
+
+    private static string? GetInactiveReason(FilterEffect effect)
+    {
+        for (IHierarchical? parent = effect.HierarchicalParent; parent is FilterEffect container; parent = container.HierarchicalParent)
+        {
+            if (!container.NestedEffectsCanEvaluateInput)
+            {
+                return string.Format(
+                    MessageStrings.EffectDoesNothingInside, TypeDisplayHelpers.GetLocalizedName(container.GetType()));
+            }
+        }
+
+        return null;
+    }
 }

@@ -54,7 +54,7 @@ public partial class Scene
     /// acts as an immovable barrier that halts the shift. Does not commit history;
     /// the caller owns the single <c>HistoryManager.Commit</c> boundary.
     /// </summary>
-    public bool CloseGapAfter(Element anchor, bool autoAdjustDuration = true)
+    public bool CloseGapAfter(Element anchor, bool autoAdjustDuration)
     {
         ArgumentNullException.ThrowIfNull(anchor);
         if (anchor.HierarchicalParent is not Scene scene || !ReferenceEquals(scene, this))
@@ -77,17 +77,14 @@ public partial class Scene
     }
 
     /// <summary>
-    /// Closes every gap between elements on every ZIndex (the space before the
-    /// first element on a ZIndex is not closed). Returns the number of gaps
-    /// closed. Each element moves once, by the gaps closed before it. Locked layers
+    /// Closes every gap between elements on the ZIndexes in <paramref name="layers"/>, or on every ZIndex when it is
+    /// <see langword="null"/> (the space before the first element on a ZIndex is not closed). Returns the number of
+    /// gaps closed. Each element moves once, by the gaps closed before it. Locked layers
     /// are skipped and locked elements are never moved; a locked element acts as
     /// an immovable barrier that halts the shift. Does not commit history; the
     /// caller owns the single commit boundary.
     /// </summary>
-    public int CloseAllGaps(bool autoAdjustDuration = true)
-        => CloseAllGaps(null, autoAdjustDuration);
-
-    internal int CloseAllGaps(IReadOnlySet<int>? layers, bool autoAdjustDuration)
+    public int CloseAllGaps(IReadOnlySet<int>? layers, bool autoAdjustDuration)
     {
         int closed = 0;
         MediaTime? movedEnd = null;

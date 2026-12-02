@@ -58,10 +58,12 @@ internal sealed partial class ColorPaletteService
 
     public event EventHandler? Changed;
 
+    // Raised after Changed when the user's palettes changed through SetPalettes, which every edit of them goes through.
+    // Settings sync (#5087) records these as this environment's edits; ReplaceUserPalettes does not raise it.
+    internal event EventHandler? UserPalettesEdited;
+
     // The colors the pickers applied last, the newest first.
     public ImmutableArray<Color> RecentColors => _recentColors;
-
-    public ImmutableArray<ColorPalette> UserPalettes => _userPalettes;
 
     // Null when no project is open.
     public ImmutableArray<ColorPalette>? ProjectPalettes => _projectHost?.Palettes;
@@ -105,6 +107,20 @@ internal sealed partial class ColorPaletteService
             return _projectHost?.TrySetPalettes(palettes) == true;
         }
 
+        if (!ReplaceUserPalettes(palettes))
+        {
+            return false;
+        }
+
+        UserPalettesEdited?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
+
+    // Replaces the user's palettes with those settings sync brought from another environment: saved and shown as an
+    // edit's are, but not raised as an edit, which would send them back. False, and nothing changes, when the
+    // preferences could not be written.
+    internal bool ReplaceUserPalettes(ImmutableArray<ColorPalette> palettes)
+    {
         if (!Save(UserPalettesKey, ColorPalette.ToJson(palettes).ToJsonString()))
         {
             return false;
@@ -121,26 +137,25 @@ internal sealed partial class ColorPaletteService
     public bool EditPalette(PaletteScope scope, int index, Func<ColorPalette, ColorPalette> edit)
     {
         ImmutableArray<ColorPalette> palettes = GetPalettes(scope);
-        return IsAvailable(scope) && IsIndex(index, palettes.Length)
-            && SetPalettes(scope, palettes.SetItem(index, edit(palettes[index])));
+        return IsIndex(index, palettes.Length) && SetPalettes(scope, palettes.SetItem(index, edit(palettes[index])));
     }
 
     public bool AddPalette(PaletteScope scope, ColorPalette palette)
     {
-        return IsAvailable(scope) && SetPalettes(scope, GetPalettes(scope).Add(palette));
+        return SetPalettes(scope, GetPalettes(scope).Add(palette));
     }
 
     public bool RemovePalette(PaletteScope scope, int index)
     {
         ImmutableArray<ColorPalette> palettes = GetPalettes(scope);
-        return IsAvailable(scope) && IsIndex(index, palettes.Length) && SetPalettes(scope, palettes.RemoveAt(index));
+        return IsIndex(index, palettes.Length) && SetPalettes(scope, palettes.RemoveAt(index));
     }
 
     // Moves a palette to another place among the palettes of its scope.
     public bool MovePalette(PaletteScope scope, int index, int newIndex)
     {
         ImmutableArray<ColorPalette> palettes = GetPalettes(scope);
-        return IsAvailable(scope) && IsIndex(index, palettes.Length) && IsIndex(newIndex, palettes.Length)
+        return IsIndex(index, palettes.Length) && IsIndex(newIndex, palettes.Length)
             && SetPalettes(scope, palettes.RemoveAt(index).Insert(newIndex, palettes[index]));
     }
 
@@ -172,7 +187,7 @@ internal sealed partial class ColorPaletteService
 
         PaletteColor color = source[palette].Colors[index];
         return scope == newScope
-            ? IsAvailable(scope) && SetPalettes(scope, Add(Remove(source)))
+            ? SetPalettes(scope, Add(Remove(source)))
             : Transfer(scope, Remove, newScope, Add);
 
         ImmutableArray<ColorPalette> Remove(ImmutableArray<ColorPalette> palettes)
@@ -253,7 +268,7 @@ internal sealed partial class ColorPaletteService
         PaletteScope from, Func<ImmutableArray<ColorPalette>, ImmutableArray<ColorPalette>> editFrom,
         PaletteScope to, Func<ImmutableArray<ColorPalette>, ImmutableArray<ColorPalette>> editTo)
     {
-        if (!IsAvailable(from) || !IsAvailable(to) || (from == PaletteScope.Project && _preferences == null))
+        if (from == PaletteScope.Project && _preferences == null)
         {
             return false;
         }

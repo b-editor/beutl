@@ -16,7 +16,23 @@ public static class EditorConstants
 
     public const string ViewStateFolder = "view-state";
 
+    // The folder under .beutl that holds the picture the start page shows for a project.
+    public const string ThumbnailFolder = "thumbnails";
+
     public const string ProjectPackageExtension = "beutl";
+
+    // The keys of a scene's view state that hold its dock layout: the layout itself, or the built-in layout a new
+    // scene opens in. An exported package keeps these and leaves the rest of the view state out.
+    internal static readonly string[] DockLayoutViewStateKeys = ["_dockVersion", "DockLayout", "builtin-dock-layout"];
+
+    // A file kept for a project in folder under .beutl beside it, named after the project file with its extension, as a
+    // folder can hold several projects, and the scenes there keep view states of their own.
+    internal static string GetProjectSidecarPath(string projectFile, string folder, string extension)
+        => Path.Combine(
+            Path.GetDirectoryName(projectFile) ?? string.Empty,
+            BeutlFolder,
+            folder,
+            Path.GetFileName(projectFile) + extension);
 
     // Creates, when missing, the view-state folder next to the file at uri and returns its path.
     internal static string GetViewStateDirectory(Uri uri)

@@ -133,6 +133,63 @@ public sealed class MultiProjectGuardTests
         }
     }
 
+    // A background project that cannot be saved for its close snapshot stops a package change without asking, as its
+    // idle unload does, and quitting asks about it by its file (#4925).
+    [AvaloniaTest]
+    public async Task A_background_project_whose_close_snapshot_fails_is_named_and_not_asked_about_for_a_package()
+    {
+        await using RealGitScope git = await RealGitScope.StartAsync(autoCommitOnClose: true);
+        Project tracked = await git.CreateProjectAsync("snapshot-package-background", "snapshot-package-background");
+        string trackedFile = tracked.Uri!.LocalPath;
+        string other = await CreateClosedProjectAsync("snapshot-package-active");
+        await TestShell.Project.OpenProject(other);
+        HeadlessTestHelpers.Settle();
+        Project active = TestShell.Project.CurrentProject.Value!;
+        ProjectSession background = Registry.Find(trackedFile)!;
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => TestShell.Project.CurrentTransition is null
+                  && Registry.Sessions.All(s => !TestShell.Editor.WorkspaceFor(s).Activity.HasActiveLeases),
+            message: "The loaded projects did not settle.");
+        var coordinator = (VersionControlCoordinator)TestShell.Editor.WorkspaceFor(background).VersionControl!;
+        Assert.That(coordinator.IsTracked.Value, Is.True);
+        var asked = new List<string>();
+        coordinator.ConfirmCloseWithoutSnapshotAsync = (project, _) =>
+        {
+            asked.Add(project);
+            return Task.FromResult(true);
+        };
+        var handler = new PackageOperationHandler(
+            TestShell.MainViewModel._beutlClients, TestShell.Editor, TestShell.Project);
+        using var notifications = new NotificationCapture(TestShell.Notifications);
+
+        using (StorageWriteTransaction.InjectFaultsForTesting((step, path) =>
+               {
+                   if (step == StorageWriteStep.Replace && path == trackedFile)
+                       throw new IOException("Injected close-snapshot save failure.");
+               }))
+        {
+            bool closed = await handler.HandleProjectCloseChoice(FAContentDialogResult.Primary, active);
+            HeadlessTestHelpers.Settle();
+            Assert.Multiple(() =>
+            {
+                Assert.That(closed, Is.False);
+                Assert.That(asked, Is.Empty, "A package change asks only about the active project.");
+                Assert.That(Registry.Sessions, Does.Contain(background));
+                Assert.That(notifications.All.Where(n => n.Type == NotificationType.Warning).Select(n => n.Message),
+                    Has.Some.Contains(trackedFile));
+            });
+
+            await TestShell.Project.CloseAllProjectsAsync();
+            HeadlessTestHelpers.Settle();
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(asked, Is.EqualTo(new[] { trackedFile }));
+            Assert.That(Registry.Sessions, Is.Empty);
+        });
+    }
+
     private static async Task<string> CreateClosedProjectAsync(string name)
     {
         Project project = (await TestShell.Project.CreateProject(

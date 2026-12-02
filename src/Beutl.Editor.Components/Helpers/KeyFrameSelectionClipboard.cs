@@ -24,7 +24,7 @@ internal static class KeyFrameSelectionClipboard
         if (copied.Length == 0) return [];
         if (start < MediaTime.Zero) start = MediaTime.Zero;
         double first = copied.Min(x => x.KeyTime.Value.ToSeconds());
-        Rational rate = AnimationOperations.GetFrameRate(animation.FindHierarchicalParent<Scene>());
+        Rational rate = (animation.FindHierarchicalParent<Scene>()).GetFrameRate();
         var pasted = new List<IKeyFrame>();
         history.ExecuteInTransaction(() =>
         {
@@ -33,7 +33,7 @@ internal static class KeyFrameSelectionClipboard
                 ObjectRegenerator.Regenerate(key, key.GetType(), out var cloned);
                 var clone = (IKeyFrame)cloned;
                 clone.KeyTime.Value = start + MediaTime.FromSeconds(key.KeyTime.Value.ToSeconds() - first);
-                IKeyFrame? existing = AnimationOperations.FindKeyFrameOnFrame(animation.KeyFrames, clone.KeyTime.Value, rate);
+                IKeyFrame? existing = animation.KeyFrames.FindKeyFrameOnFrame(clone.KeyTime.Value, rate);
                 if (existing != null)
                 {
                     existing.Value = clone.Value;

@@ -59,10 +59,8 @@ public sealed class SessionActivityTrackerTests
         long created = time.GetTimestamp();
         Assert.Multiple(() =>
         {
-            Assert.That(tracker.IsBusy.Value, Is.False);
             Assert.That(tracker.HasActiveLeases, Is.False);
             Assert.That(tracker.LastIdleSince, Is.EqualTo(created));
-            Assert.That(tracker.TimeProvider, Is.SameAs(time));
         });
 
         IDisposable output = tracker.Begin(SessionActivityKind.Output);
@@ -70,7 +68,7 @@ public sealed class SessionActivityTrackerTests
         IDisposable autoSave = tracker.Begin(SessionActivityKind.AutoSave);
         Assert.Multiple(() =>
         {
-            Assert.That(tracker.IsBusy.Value, Is.True);
+            Assert.That(tracker.HasActiveLeases, Is.True);
             Assert.That(tracker.CountOf(SessionActivityKind.Output), Is.EqualTo(1));
             Assert.That(tracker.CountOf(SessionActivityKind.AutoSave), Is.EqualTo(1));
         });
@@ -80,7 +78,7 @@ public sealed class SessionActivityTrackerTests
         time.Advance(TimeSpan.FromSeconds(3));
         Assert.Multiple(() =>
         {
-            Assert.That(tracker.IsBusy.Value, Is.True, "Another lease is still held.");
+            Assert.That(tracker.HasActiveLeases, Is.True, "Another lease is still held.");
             Assert.That(tracker.CountOf(SessionActivityKind.Output), Is.Zero, "A lease disposed twice ends once.");
             Assert.That(tracker.LastIdleSince, Is.EqualTo(created));
             Assert.That(idled, Is.Zero);
@@ -89,38 +87,11 @@ public sealed class SessionActivityTrackerTests
         autoSave.Dispose();
         Assert.Multiple(() =>
         {
-            Assert.That(tracker.IsBusy.Value, Is.False);
+            Assert.That(tracker.HasActiveLeases, Is.False);
             Assert.That(tracker.LastIdleSince, Is.EqualTo(time.GetTimestamp()), "The idle time starts when the last lease ends.");
             Assert.That(idled, Is.EqualTo(1));
         });
         Assert.Throws<ArgumentOutOfRangeException>(() => tracker.Begin((SessionActivityKind)int.MaxValue));
-    }
-
-    [AvaloniaTest]
-    public async Task Waiting_for_idle_drains_every_lease_and_can_be_canceled()
-    {
-        var tracker = new SessionActivityTracker();
-        Assert.That(tracker.WaitForIdleAsync().IsCompleted, Is.True, "An idle session needs no wait.");
-
-        IDisposable first = tracker.Begin(SessionActivityKind.Output);
-        IDisposable second = tracker.Begin(SessionActivityKind.VersionControl);
-        Task idle = tracker.WaitForIdleAsync();
-        Task othersEnded = tracker.WaitForIdleAsync(ignoredLeases: 1);
-        using var cancellation = new CancellationTokenSource();
-        Task canceled = tracker.WaitForIdleAsync(cancellation.Token);
-
-        first.Dispose();
-        await othersEnded.WaitAsync(s_timeout);
-        Assert.That(idle.IsCompleted, Is.False, "One lease is still held.");
-
-        await cancellation.CancelAsync();
-        await Assert.ThrowsAsync<TaskCanceledException>(() => canceled.WaitAsync(s_timeout));
-        Assert.That(tracker.HasActiveLeases, Is.True, "Canceling a wait leaves the leases alone.");
-
-        second.Dispose();
-        await idle.WaitAsync(s_timeout);
-        Assert.That(tracker.IsBusy.Value, Is.False);
-        Assert.Throws<ArgumentOutOfRangeException>(() => tracker.WaitForIdleAsync(ignoredLeases: -1));
     }
 
     [AvaloniaTest]
@@ -134,54 +105,33 @@ public sealed class SessionActivityTrackerTests
         completing.OnNext(true);
         Assert.That(tracker.CountOf(SessionActivityKind.AiGeneration), Is.EqualTo(1), "A flag set twice holds one lease.");
         completing.OnNext(false);
-        Assert.That(tracker.IsBusy.Value, Is.False);
+        Assert.That(tracker.HasActiveLeases, Is.False);
         completing.OnNext(true);
-        Assert.That(tracker.IsBusy.Value, Is.True);
+        Assert.That(tracker.HasActiveLeases, Is.True);
         completing.OnCompleted();
-        Assert.That(tracker.IsBusy.Value, Is.False, "A flag that completes while set ends its hold.");
+        Assert.That(tracker.HasActiveLeases, Is.False, "A flag that completes while set ends its hold.");
 
         var failing = new Subject<bool>();
         tracker.HoldWhile(failing, SessionActivityKind.AiGeneration);
         failing.OnNext(true);
         failing.OnError(new InvalidOperationException());
-        Assert.That(tracker.IsBusy.Value, Is.False, "A flag that fails ends its hold.");
+        Assert.That(tracker.HasActiveLeases, Is.False, "A flag that fails ends its hold.");
 
         var dropped = new BehaviorSubject<bool>(true);
         IDisposable hold = tracker.HoldWhile(dropped, SessionActivityKind.AiGeneration);
-        Assert.That(tracker.IsBusy.Value, Is.True, "A flag already set holds at once.");
+        Assert.That(tracker.HasActiveLeases, Is.True, "A flag already set holds at once.");
         hold.Dispose();
         dropped.OnNext(false);
         dropped.OnNext(true);
         Assert.Multiple(() =>
         {
-            Assert.That(tracker.IsBusy.Value, Is.False, "A dropped hold no longer follows its flag.");
+            Assert.That(tracker.HasActiveLeases, Is.False, "A dropped hold no longer follows its flag.");
             Assert.That(dropped.HasObservers, Is.False);
         });
 
         // An observable that completes while it is subscribed leaves nothing behind.
         tracker.HoldWhile(System.Reactive.Linq.Observable.Return(true), SessionActivityKind.AiGeneration);
         Assert.That(tracker.HasActiveLeases, Is.False);
-    }
-
-    [AvaloniaTest]
-    public async Task A_lease_ended_on_another_thread_is_published_on_the_ui_thread()
-    {
-        var tracker = new SessionActivityTracker();
-        var seen = new List<bool>();
-        using IDisposable subscription = tracker.IsBusy.Subscribe(seen.Add);
-        IDisposable lease = await Task.Run(() => tracker.Begin(SessionActivityKind.AgentAiJob));
-        Assert.That(tracker.HasActiveLeases, Is.True);
-        HeadlessTestHelpers.Settle();
-        Assert.That(tracker.IsBusy.Value, Is.True);
-
-        await Task.Run(lease.Dispose);
-        Assert.That(tracker.HasActiveLeases, Is.False, "The count changes at once on any thread.");
-        HeadlessTestHelpers.Settle();
-        Assert.Multiple(() =>
-        {
-            Assert.That(tracker.IsBusy.Value, Is.False);
-            Assert.That(seen, Is.EqualTo(new[] { false, true, false }));
-        });
     }
 
     [AvaloniaTest]
@@ -192,7 +142,7 @@ public sealed class SessionActivityTrackerTests
             (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("activity-reservations");
             EditorWorkspace workspace = editor.Workspace;
             SessionActivityTracker activity = workspace.Activity;
-            await activity.WaitForIdleAsync().WaitAsync(s_timeout);
+            await HeadlessTestHelpers.WaitUntilAsync(() => !activity.HasActiveLeases, s_timeout);
 
             using (workspace.TryBeginOutputOperation())
                 AssertBusyWith(activity, SessionActivityKind.Output);
@@ -204,31 +154,30 @@ public sealed class SessionActivityTrackerTests
                 AssertBusyWith(activity, SessionActivityKind.ProjectFileWrite);
             using (workspace.BeginLifecycleActivity(ProjectLifecycleActivity.ClosingProject))
                 AssertBusyWith(activity, SessionActivityKind.Lifecycle);
-            Assert.That(activity.IsBusy.Value, Is.False);
+            Assert.That(activity.HasActiveLeases, Is.False);
 
-            // A write folded into a worktree mutation hands its lease over without a moment of idleness.
-            var seen = new List<bool>();
-            using (activity.IsBusy.Subscribe(seen.Add))
+            // A write folded into a worktree mutation hands its lease over without a moment of idleness, which would
+            // have moved LastIdleSince.
+            IProjectFileWriteLease write = workspace.TryBeginProjectFileWrite()!;
+            long idleSince = activity.LastIdleSince;
+            using (IDisposable? mutation = workspace.TryBeginWorktreeMutation(write))
             {
-                IProjectFileWriteLease write = workspace.TryBeginProjectFileWrite()!;
-                using (IDisposable? mutation = workspace.TryBeginWorktreeMutation(write))
-                {
-                    Assert.That(mutation, Is.Not.Null);
-                    write.Dispose();
-                    AssertBusyWith(activity, SessionActivityKind.WorktreeMutation);
-                    Assert.That(activity.CountOf(SessionActivityKind.ProjectFileWrite), Is.Zero);
+                Assert.That(mutation, Is.Not.Null);
+                write.Dispose();
+                AssertBusyWith(activity, SessionActivityKind.WorktreeMutation);
+                Assert.That(activity.CountOf(SessionActivityKind.ProjectFileWrite), Is.Zero);
+                Assert.That(activity.LastIdleSince, Is.EqualTo(idleSince));
 
-                    // Work refused while the mutation runs leaves no lease behind.
-                    Assert.That(workspace.TryBeginOutputOperation(), Is.Null);
-                    Assert.That(workspace.TryBeginEditorFileOpen(), Is.Null);
-                    Assert.That(workspace.TryBeginProjectFileWrite(), Is.Null);
-                    Assert.That(activity.CountOf(SessionActivityKind.Output), Is.Zero);
-                    Assert.That(activity.CountOf(SessionActivityKind.EditorFileOpen), Is.Zero);
-                    Assert.That(activity.CountOf(SessionActivityKind.ProjectFileWrite), Is.Zero);
-                }
+                // Work refused while the mutation runs leaves no lease behind.
+                Assert.That(workspace.TryBeginOutputOperation(), Is.Null);
+                Assert.That(workspace.TryBeginEditorFileOpen(), Is.Null);
+                Assert.That(workspace.TryBeginProjectFileWrite(), Is.Null);
+                Assert.That(activity.CountOf(SessionActivityKind.Output), Is.Zero);
+                Assert.That(activity.CountOf(SessionActivityKind.EditorFileOpen), Is.Zero);
+                Assert.That(activity.CountOf(SessionActivityKind.ProjectFileWrite), Is.Zero);
             }
 
-            Assert.That(seen, Is.EqualTo(new[] { false, true, false }));
+            Assert.That(activity.LastIdleSince, Is.Not.EqualTo(idleSince), "The mutation's end makes the session idle.");
 
             // A mutation refused while an output runs leaves no lease behind either.
             using (workspace.TryBeginOutputOperation())
@@ -237,7 +186,7 @@ public sealed class SessionActivityTrackerTests
                 Assert.That(activity.CountOf(SessionActivityKind.WorktreeMutation), Is.Zero);
             }
 
-            Assert.That(activity.IsBusy.Value, Is.False);
+            Assert.That(activity.HasActiveLeases, Is.False);
         }
         finally
         {
@@ -274,7 +223,6 @@ public sealed class SessionActivityTrackerTests
             }
 
             await HeadlessTestHelpers.WaitUntilAsync(() => !workspace.Activity.HasActiveLeases, s_timeout);
-            Assert.That(workspace.Activity.IsBusy.Value, Is.False);
         }
         finally
         {
@@ -456,21 +404,21 @@ public sealed class SessionActivityTrackerTests
         await job.Task!.WaitAsync(s_timeout);
         Assert.That(tracker.HasActiveLeases, Is.False);
 
-        string failed = jobs.Start("generate_image", (_, _) => Task.FromException<AgentAiJobOutput>(new InvalidOperationException()));
+        string failed = jobs.GetOrStart("generate_image", (_, _) => Task.FromException<AgentAiJobOutput>(new InvalidOperationException()), null, null).Job.Id;
         await jobs.WaitAsync(failed, s_timeout, CancellationToken.None);
-        await tracker.WaitForIdleAsync().WaitAsync(s_timeout);
+        await HeadlessTestHelpers.WaitUntilAsync(() => !tracker.HasActiveLeases, s_timeout);
 
-        string canceled = jobs.Start("generate_image", async (_, token) =>
+        string canceled = jobs.GetOrStart("generate_image", async (_, token) =>
         {
             await Task.Delay(Timeout.InfiniteTimeSpan, token);
             return new AgentAiJobOutput(null, null, null, null);
-        });
+        }, null, null).Job.Id;
         Assert.That(tracker.HasActiveLeases, Is.True);
         Assert.That(jobs.Cancel(canceled), Is.True);
-        await tracker.WaitForIdleAsync().WaitAsync(s_timeout);
+        await HeadlessTestHelpers.WaitUntilAsync(() => !tracker.HasActiveLeases, s_timeout);
 
         jobs.Dispose();
-        Assert.Throws<ObjectDisposedException>(() => jobs.Start("generate_image", (_, _) => finish.Task));
+        Assert.Throws<ObjectDisposedException>(() => jobs.GetOrStart("generate_image", (_, _) => finish.Task, null, null));
         Assert.That(tracker.HasActiveLeases, Is.False, "A job refused after disposal ends its lease.");
     }
 
@@ -684,7 +632,7 @@ public sealed class SessionActivityTrackerTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(activity.IsBusy.Value, Is.True, $"{kind} keeps the session busy.");
+            Assert.That(activity.HasActiveLeases, Is.True, $"{kind} keeps the session busy.");
             Assert.That(activity.CountOf(kind), Is.EqualTo(1), $"{kind} holds one lease.");
         });
     }

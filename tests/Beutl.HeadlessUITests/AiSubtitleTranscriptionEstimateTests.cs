@@ -98,8 +98,8 @@ public sealed partial class AiDialogWorkflowTests
 
         try
         {
-            editor.Scene.AddChild(element, ElementOverlapHandling.Allow);
-            editor.Scene.AddChild(other, ElementOverlapHandling.Allow);
+            editor.Scene.AddChild(element, ElementOverlapHandling.Allow, true);
+            editor.Scene.AddChild(other, ElementOverlapHandling.Allow, true);
             await WaitUntilAsync(() => viewModel.AudioSources.Value.Count == 2);
             viewModel.SelectedAudioSource.Value = viewModel.AudioSources.Value.Single(item => !item.IsSceneMix);
             await WaitUntilAsync(() => LastTranscriptionSeconds() is > 9.99 and < 10.01);

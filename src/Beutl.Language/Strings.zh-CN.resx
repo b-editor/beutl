@@ -323,9 +323,6 @@
   <data name="Back" xml:space="preserve">
     <value>返回</value>
   </data>
-  <data name="Next" xml:space="preserve">
-    <value>下一步</value>
-  </data>
   <data name="Element" xml:space="preserve">
     <value>元素</value>
   </data>
@@ -373,6 +370,63 @@
   </data>
   <data name="DockLayout" xml:space="preserve">
     <value>停靠布局</value>
+  </data>
+  <data name="DockLayout_Landscape" xml:space="preserve">
+    <value>横向</value>
+  </data>
+  <data name="DockLayout_Portrait" xml:space="preserve">
+    <value>纵向</value>
+  </data>
+  <data name="DockLayout_Template" xml:space="preserve">
+    <value>模板</value>
+  </data>
+  <data name="ProjectTemplates_Mine" xml:space="preserve">
+    <value>我的模板</value>
+  </data>
+  <data name="BuiltIn" xml:space="preserve">
+    <value>内置</value>
+  </data>
+  <data name="ProjectTemplates_NoUserTemplates" xml:space="preserve">
+    <value>还没有自己的模板</value>
+  </data>
+  <data name="ProjectTemplates_NoUserTemplatesDescription" xml:space="preserve">
+    <value>打开项目并选择“文件”&gt;“另存为模板”，即可将其添加到此处。</value>
+  </data>
+  <data name="ProjectTemplates_NoMatch" xml:space="preserve">
+    <value>没有匹配的模板。</value>
+  </data>
+  <data name="ProjectTemplates_Deleted" xml:space="preserve">
+    <value>已删除“{0}”。</value>
+  </data>
+  <data name="ProjectTemplate_LandscapeHd" xml:space="preserve">
+    <value>横向全高清</value>
+  </data>
+  <data name="ProjectTemplate_PortraitShort" xml:space="preserve">
+    <value>竖屏短视频</value>
+  </data>
+  <data name="ProjectTemplate_Square" xml:space="preserve">
+    <value>正方形</value>
+  </data>
+  <data name="ProjectTemplate_Uhd4K" xml:space="preserve">
+    <value>4K UHD</value>
+  </data>
+  <data name="ProjectTemplate_Gameplay60" xml:space="preserve">
+    <value>游戏实况 60fps</value>
+  </data>
+  <data name="ProjectTemplate_Cinema" xml:space="preserve">
+    <value>电影 21:9</value>
+  </data>
+  <data name="ProjectTemplate_IncludesDockLayout" xml:space="preserve">
+    <value>包含停靠布局</value>
+  </data>
+  <data name="CreateNewProject_Destination" xml:space="preserve">
+    <value>将创建于 {0}</value>
+  </data>
+  <data name="SwapWidthAndHeight" xml:space="preserve">
+    <value>交换宽度和高度</value>
+  </data>
+  <data name="MoreActions" xml:space="preserve">
+    <value>更多操作</value>
   </data>
   <data name="ApplyDockLayout" xml:space="preserve">
     <value>应用停靠布局</value>
@@ -2207,6 +2261,33 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="Output_ProfileRunning" xml:space="preserve">
     <value>此输出配置仍在运行。请等待完成或取消后再删除配置。</value>
   </data>
+  <data name="Output_ExportCheckedCompleted" xml:space="preserve">
+    <value>已导出 {1} 个已勾选配置中的 {0} 个。</value>
+  </data>
+  <data name="Output_ExportCheckedFailed" xml:space="preserve">
+    <value>已导出 {1} 个已勾选配置中的 {0} 个。{2} 个失败。</value>
+  </data>
+  <data name="Output_ExportCheckedStopped" xml:space="preserve">
+    <value>导出 {1} 个已勾选配置中的 {0} 个后已停止。</value>
+  </data>
+  <data name="Output_DestinationMissing" xml:space="preserve">
+    <value>请为“{0}”选择保存目标文件。</value>
+  </data>
+  <data name="Output_EncoderMissing" xml:space="preserve">
+    <value>请为“{0}”选择编码器。</value>
+  </data>
+  <data name="Output_ExportCheckedProfilesTip" xml:space="preserve">
+    <value>导出已勾选的配置（{0}）</value>
+  </data>
+  <data name="Output_StopExporting" xml:space="preserve">
+    <value>停止导出</value>
+  </data>
+  <data name="Output_StopAfterCurrentProfile" xml:space="preserve">
+    <value>当前配置完成后停止</value>
+  </data>
+  <data name="Output_ExportingProfile" xml:space="preserve">
+    <value>正在导出第 {0} 个，共 {1} 个：{2}</value>
+  </data>
   <data name="FileBrowser_WorkspaceBusy" xml:space="preserve">
     <value>项目文件正被另一项操作占用。请等待完成后重试。</value>
   </data>
@@ -2936,9 +3017,6 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="VersionControl_History" xml:space="preserve">
     <value>版本历史记录</value>
   </data>
-  <data name="VersionControl_ChangedFiles" xml:space="preserve">
-    <value>已更改的文件</value>
-  </data>
   <data name="VersionControl_CommitMessage" xml:space="preserve">
     <value>提交信息</value>
   </data>
@@ -3084,9 +3162,6 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="VersionControl_LoadMore" xml:space="preserve">
     <value>加载更多</value>
   </data>
-  <data name="VersionControl_Diff" xml:space="preserve">
-    <value>差异</value>
-  </data>
   <data name="VersionControl_NoRepository" xml:space="preserve">
     <value>此项目未使用 Git 跟踪。</value>
   </data>
@@ -3098,9 +3173,6 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   </data>
   <data name="VersionControl_ChangedFilesEmptyHint" xml:space="preserve">
     <value>选择一个版本以查看其更改</value>
-  </data>
-  <data name="VersionControl_DiffEmptyHint" xml:space="preserve">
-    <value>选择一个文件以查看其差异</value>
   </data>
   <data name="VersionControl_TimeJustNow" xml:space="preserve">
     <value>刚刚</value>
@@ -3763,6 +3835,225 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="VersionControl_RemoteCredentialsSaveFailed" xml:space="preserve">
     <value>无法保存提供的凭据。请配置可用的 Git 凭据助手后重试。</value>
   </data>
+  <data name="VersionChange_ElementAdded" xml:space="preserve">
+    <value>已添加元素</value>
+  </data>
+  <data name="VersionChange_ElementRemoved" xml:space="preserve">
+    <value>已删除元素</value>
+  </data>
+  <data name="VersionChange_SceneAdded" xml:space="preserve">
+    <value>已添加场景</value>
+  </data>
+  <data name="VersionChange_SceneRemoved" xml:space="preserve">
+    <value>已删除场景</value>
+  </data>
+  <data name="VersionChange_Moved" xml:space="preserve">
+    <value>已移动</value>
+  </data>
+  <data name="VersionChange_MovedToLayer" xml:space="preserve">
+    <value>已移到其他图层</value>
+  </data>
+  <data name="VersionChange_TrimmedStart" xml:space="preserve">
+    <value>已修剪开头</value>
+  </data>
+  <data name="VersionChange_TrimmedEnd" xml:space="preserve">
+    <value>已修剪结尾</value>
+  </data>
+  <data name="VersionChange_ChangedFormat" xml:space="preserve">
+    <value>已更改{0}</value>
+  </data>
+  <data name="VersionChange_AddedFormat" xml:space="preserve">
+    <value>已添加{0}</value>
+  </data>
+  <data name="VersionChange_RemovedFormat" xml:space="preserve">
+    <value>已删除{0}</value>
+  </data>
+  <data name="VersionChange_ReorderedFormat" xml:space="preserve">
+    <value>已重新排序{0}</value>
+  </data>
+  <data name="VersionChange_ReplacedFormat" xml:space="preserve">
+    <value>已替换{0}</value>
+  </data>
+  <data name="VersionChange_AnimationAddedFormat" xml:space="preserve">
+    <value>已为{0}添加动画</value>
+  </data>
+  <data name="VersionChange_AnimationRemovedFormat" xml:space="preserve">
+    <value>已删除{0}的动画</value>
+  </data>
+  <data name="VersionChange_KeyFrameAdded" xml:space="preserve">
+    <value>已添加关键帧</value>
+  </data>
+  <data name="VersionChange_KeyFrameRemoved" xml:space="preserve">
+    <value>已删除关键帧</value>
+  </data>
+  <data name="VersionChange_KeyFrameMoved" xml:space="preserve">
+    <value>已移动关键帧</value>
+  </data>
+  <data name="VersionChange_KeyFrameValueChanged" xml:space="preserve">
+    <value>已更改关键帧值</value>
+  </data>
+  <data name="VersionChange_EasingChanged" xml:space="preserve">
+    <value>已更改缓动</value>
+  </data>
+  <data name="VersionChange_ExpressionSet" xml:space="preserve">
+    <value>已设置表达式</value>
+  </data>
+  <data name="VersionChange_ExpressionChanged" xml:space="preserve">
+    <value>已更改表达式</value>
+  </data>
+  <data name="VersionChange_ExpressionRemoved" xml:space="preserve">
+    <value>已删除表达式</value>
+  </data>
+  <data name="VersionChange_None" xml:space="preserve">
+    <value>无</value>
+  </data>
+  <data name="VersionChange_On" xml:space="preserve">
+    <value>开</value>
+  </data>
+  <data name="VersionChange_Off" xml:space="preserve">
+    <value>关</value>
+  </data>
+  <data name="VersionChange_Custom" xml:space="preserve">
+    <value>自定义</value>
+  </data>
+  <data name="VersionChange_Element" xml:space="preserve">
+    <value>元素</value>
+  </data>
+  <data name="VersionChange_MarkerAdded" xml:space="preserve">
+    <value>已添加标记</value>
+  </data>
+  <data name="VersionChange_MarkerRemoved" xml:space="preserve">
+    <value>已删除标记</value>
+  </data>
+  <data name="VersionChange_MarkerMoved" xml:space="preserve">
+    <value>已移动标记</value>
+  </data>
+  <data name="VersionChange_MarkerChangedFormat" xml:space="preserve">
+    <value>已更改标记的{0}</value>
+  </data>
+  <data name="VersionChange_LayerSettingChangedFormat" xml:space="preserve">
+    <value>已更改图层 {0} 的{1}</value>
+  </data>
+  <data name="VersionChange_LayerFormat" xml:space="preserve">
+    <value>图层 {0}</value>
+  </data>
+  <data name="VersionChange_VideoMute" xml:space="preserve">
+    <value>视频静音</value>
+  </data>
+  <data name="VersionChange_AudioMute" xml:space="preserve">
+    <value>音频静音</value>
+  </data>
+  <data name="VersionChange_GroupAdded" xml:space="preserve">
+    <value>已添加组</value>
+  </data>
+  <data name="VersionChange_GroupRemoved" xml:space="preserve">
+    <value>已删除组</value>
+  </data>
+  <data name="VersionChange_GroupChanged" xml:space="preserve">
+    <value>已更改组</value>
+  </data>
+  <data name="VersionChange_ElementExcludedFormat" xml:space="preserve">
+    <value>已将{0}移出场景</value>
+  </data>
+  <data name="VersionChange_ElementIncludedFormat" xml:space="preserve">
+    <value>已将{0}放回场景</value>
+  </data>
+  <data name="VersionChange_ConnectedFormat" xml:space="preserve">
+    <value>已将{0}连接到{1}</value>
+  </data>
+  <data name="VersionChange_DisconnectedFormat" xml:space="preserve">
+    <value>已断开{0}与{1}的连接</value>
+  </data>
+  <data name="VersionChange_NodesRearranged" xml:space="preserve">
+    <value>已重新排列节点</value>
+  </data>
+  <data name="VersionChange_MarkerTargetChanged" xml:space="preserve">
+    <value>已更改标记的目标</value>
+  </data>
+  <data name="VersionChange_SinceLastVersion" xml:space="preserve">
+    <value>自上一版本以来的更改</value>
+  </data>
+  <data name="VersionChange_Working" xml:space="preserve">
+    <value>进行中</value>
+  </data>
+  <data name="VersionChange_WorkingTree" xml:space="preserve">
+    <value>工作树</value>
+  </data>
+  <data name="VersionChange_SceneSection" xml:space="preserve">
+    <value>场景</value>
+  </data>
+  <data name="VersionChange_ElementsFormat" xml:space="preserve">
+    <value>元素 {0}</value>
+  </data>
+  <data name="VersionChange_MarkersFormat" xml:space="preserve">
+    <value>标记 {0}</value>
+  </data>
+  <data name="VersionChange_SceneSettingsFormat" xml:space="preserve">
+    <value>场景设置 {0}</value>
+  </data>
+  <data name="VersionChange_ScenesFormat" xml:space="preserve">
+    <value>场景 {0}</value>
+  </data>
+  <data name="VersionChange_FilesFormat" xml:space="preserve">
+    <value>文件 {0}</value>
+  </data>
+  <data name="VersionChange_OtherFilesFormat" xml:space="preserve">
+    <value>其他文件 {0}</value>
+  </data>
+  <data name="VersionChange_Added" xml:space="preserve">
+    <value>已添加</value>
+  </data>
+  <data name="VersionChange_Removed" xml:space="preserve">
+    <value>已删除</value>
+  </data>
+  <data name="VersionChange_Modified" xml:space="preserve">
+    <value>已修改</value>
+  </data>
+  <data name="VersionChange_Deleted" xml:space="preserve">
+    <value>已删除</value>
+  </data>
+  <data name="VersionChange_TextFile" xml:space="preserve">
+    <value>文本文件</value>
+  </data>
+  <data name="VersionChange_BinaryFile" xml:space="preserve">
+    <value>二进制文件</value>
+  </data>
+  <data name="VersionChange_ElementSpanFormat" xml:space="preserve">
+    <value>图层 {0} · {1}–{2}</value>
+  </data>
+  <data name="VersionChange_ToggleElementChanges" xml:space="preserve">
+    <value>显示或隐藏元素的更改</value>
+  </data>
+  <data name="VersionChange_OpenInElementProperty" xml:space="preserve">
+    <value>在元素属性中打开</value>
+  </data>
+  <data name="VersionChange_OpenInGraphEditor" xml:space="preserve">
+    <value>在图形编辑器中打开</value>
+  </data>
+  <data name="VersionChange_ShowDiff" xml:space="preserve">
+    <value>差异</value>
+  </data>
+  <data name="VersionChange_HideDiff" xml:space="preserve">
+    <value>隐藏差异</value>
+  </data>
+  <data name="VersionChange_MoreFilesFormat" xml:space="preserve">
+    <value>另有 {0} 个文件未列出</value>
+  </data>
+  <data name="VersionChange_FileListOnly" xml:space="preserve">
+    <value>无法读取更改内容，因此仅列出已更改的文件。</value>
+  </data>
+  <data name="VersionChange_NothingToShow" xml:space="preserve">
+    <value>没有可显示的更改</value>
+  </data>
+  <data name="VersionChange_InThisVersion" xml:space="preserve">
+    <value>此版本中的更改</value>
+  </data>
+  <data name="VersionChange_FromNow" xml:space="preserve">
+    <value>与当前的差异</value>
+  </data>
+  <data name="VersionChange_SameAsSinceLastVersion" xml:space="preserve">
+    <value>这是最新版本，因此内容与“自上一版本以来的更改”相同</value>
+  </data>
   <data name="TabSwitcher_Title" xml:space="preserve">
     <value>切换标签页</value>
   </data>
@@ -3813,6 +4104,12 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   </data>
   <data name="AddMarkerWithName" xml:space="preserve">
     <value>添加标记…</value>
+  </data>
+  <data name="AddMarker" xml:space="preserve">
+    <value>添加标记</value>
+  </data>
+  <data name="AddMarkerHere" xml:space="preserve">
+    <value>在此处添加标记</value>
   </data>
   <data name="RenameMarker" xml:space="preserve">
     <value>重命名标记…</value>

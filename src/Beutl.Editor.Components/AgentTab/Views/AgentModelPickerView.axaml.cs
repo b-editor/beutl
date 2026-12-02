@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.AgentTab.ViewModels;
 
 namespace Beutl.Editor.Components.AgentTab.Views;
@@ -11,13 +12,14 @@ namespace Beutl.Editor.Components.AgentTab.Views;
 internal sealed partial class AgentModelPickerView : UserControl
 {
     private AgentTabViewModel? _viewModel;
-    private bool _attached;
-    private bool _syncingSelection;
 
     public AgentModelPickerView()
     {
         InitializeComponent();
         ModelSearchBox.AddHandler(KeyDownEvent, OnSearchBoxKeyDown);
+        PickerListNavigation.ConfirmOnClickOrEnter(ModelRows, OnModelConfirmed);
+        PickerListNavigation.ConfirmOnClickOrEnter(EffortRows, OnEffortConfirmed);
+        AgentViewModelTracker.Track<AgentTabViewModel>(this, AttachViewModel);
     }
 
     internal void FocusSearch() => ModelSearchBox.Focus();
@@ -35,31 +37,8 @@ internal sealed partial class AgentModelPickerView : UserControl
         EffortPane.BorderThickness = compact ? new Thickness(0, 1, 0, 0) : new Thickness(1, 0, 0, 0);
     }
 
-    protected override void OnDataContextChanged(EventArgs e)
-    {
-        base.OnDataContextChanged(e);
-        if (_attached)
-            AttachViewModel(DataContext as AgentTabViewModel);
-    }
-
-    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        base.OnAttachedToVisualTree(e);
-        _attached = true;
-        AttachViewModel(DataContext as AgentTabViewModel);
-    }
-
-    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        _attached = false;
-        AttachViewModel(null);
-        base.OnDetachedFromVisualTree(e);
-    }
-
     private void AttachViewModel(AgentTabViewModel? viewModel)
     {
-        if (ReferenceEquals(_viewModel, viewModel))
-            return;
         if (_viewModel is not null)
             _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
         _viewModel = viewModel;
@@ -80,16 +59,8 @@ internal sealed partial class AgentModelPickerView : UserControl
 
     private void SyncSelections()
     {
-        _syncingSelection = true;
-        try
-        {
-            ModelRows.SelectedItem = _viewModel?.SelectedModelRow;
-            EffortRows.SelectedItem = _viewModel?.SelectedEffortRow;
-        }
-        finally
-        {
-            _syncingSelection = false;
-        }
+        ModelRows.SelectedItem = _viewModel?.SelectedModelRow;
+        EffortRows.SelectedItem = _viewModel?.SelectedEffortRow;
     }
 
     private async void OnBrowseProvider(object? sender, RoutedEventArgs e)
@@ -102,31 +73,18 @@ internal sealed partial class AgentModelPickerView : UserControl
         }
     }
 
-    private async void OnModelSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    private async void OnModelConfirmed(object item)
     {
-        if (_syncingSelection || DataContext is not AgentTabViewModel viewModel)
-            return;
-
-        if (ModelRows.SelectedItem is AgentModelRow row)
+        if (item is AgentModelRow row && DataContext is AgentTabViewModel viewModel)
         {
-            if (row.CanSelect && !row.IsSelected)
-            {
-                await viewModel.ChooseModelAsync(row);
-                SyncSelections();
-            }
-            else if (!row.CanSelect)
-            {
-                SyncSelections();
-            }
+            await viewModel.ChooseModelAsync(row);
+            SyncSelections();
         }
     }
 
-    private async void OnEffortSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    private async void OnEffortConfirmed(object item)
     {
-        if (_syncingSelection || DataContext is not AgentTabViewModel viewModel)
-            return;
-
-        if (EffortRows.SelectedItem is AgentEffortRow row && !row.IsSelected)
+        if (item is AgentEffortRow row && DataContext is AgentTabViewModel viewModel)
         {
             await viewModel.ChooseEffortAsync(row);
             SyncSelections();
@@ -142,31 +100,19 @@ internal sealed partial class AgentModelPickerView : UserControl
         }
     }
 
-    private async void OnSearchBoxKeyDown(object? sender, KeyEventArgs e)
+    private void OnSearchBoxKeyDown(object? sender, KeyEventArgs e)
     {
         if (DataContext is not AgentTabViewModel viewModel || e.KeyModifiers != KeyModifiers.None || AgentTabView.IsComposing(e))
             return;
 
         if (e.Key is Key.Up or Key.Down && ModelRows.ItemCount > 0)
         {
-            int delta = e.Key == Key.Down ? 1 : -1;
-            int index = ModelRows.SelectedIndex;
-            int next = index < 0
-                ? (delta > 0 ? 0 : ModelRows.ItemCount - 1)
-                : Math.Clamp(index + delta, 0, ModelRows.ItemCount - 1);
-            if (next != index)
-            {
-                ModelRows.SelectedIndex = next;
-                ModelRows.ScrollIntoView(next);
-            }
-            e.Handled = true;
+            PickerListNavigation.MoveSelection(ModelRows, e);
         }
         else if (e.Key == Key.Enter && viewModel.ModelRows.FirstOrDefault(row => row.CanSelect) is { } first)
         {
-            var target = ModelRows.SelectedItem is AgentModelRow { CanSelect: true } selected ? selected : first;
             e.Handled = true;
-            await viewModel.ChooseModelAsync(target);
-            SyncSelections();
+            OnModelConfirmed(ModelRows.SelectedItem is AgentModelRow { CanSelect: true } selected ? selected : first);
         }
     }
 }

@@ -6,12 +6,21 @@
              xmlns:icons="using:FluentIcons.Avalonia.Fluent"
              xmlns:lang="using:Beutl.Language"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:pev="using:Beutl.Editor.Components.PropertyEditors.Views"
              xmlns:usage="using:Beutl.Editor.Components.Helpers"
              xmlns:viewModel="using:Beutl.Editor.Components.ObjectPropertyTab.ViewModels"
              d:DesignHeight="450"
              d:DesignWidth="800"
              x:DataType="viewModel:ObjectPropertyTabViewModel"
              mc:Ignorable="d">
+    <UserControl.Styles>
+        <!--  The rows and groups below an expander that opens or closes, and below a row added or removed, move to
+              their new place instead of jumping, on the reveal's curve.  -->
+        <Style Selector="ItemsControl > ContentPresenter">
+            <Setter Property="(controls:ImplicitMotion.AnimatesOffset)" Value="True" />
+            <Setter Property="(controls:ImplicitMotion.Duration)" Value="{x:Static pev:ExpandTransitionHelper.DefaultDuration}" />
+        </Style>
+    </UserControl.Styles>
     <DockPanel>
         <!--  Says what a click does while a property waits for the one it should follow.  -->
         <Border x:Name="linkSelectionPrompt"
@@ -24,7 +33,10 @@
             <TextBlock Text="{x:Static lang:Strings.LinkToAnotherProperty_Prompt}" TextWrapping="Wrap" />
         </Border>
 
-        <ScrollViewer>
+        <!--  A collapse near the end clamps the offset: the list comes down with the rows instead of jumping.  -->
+        <ScrollViewer controls:ImplicitMotion.AnimatesClamps="True"
+                      controls:ImplicitMotion.Duration="{x:Static pev:ExpandTransitionHelper.DefaultDuration}"
+                      controls:ImplicitMotion.UnclipsMoves="True">
             <StackPanel>
                 <controls:ToolTabBar x:Name="ToolBar">
                     <Button x:Name="BackButton"

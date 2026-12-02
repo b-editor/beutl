@@ -262,7 +262,7 @@ public sealed class NodeGraphFilterEffectTests
             await RenderPreview(editor);
 
             PuppetPin pin = puppet.Pins.Single();
-            var handle = puppet.GetEditingHandles(MediaTime.Zero).Single();
+            var handle = puppet.GetEditingHandles(new(MediaTime.Zero)).Single();
             Assert.That(player.transformHandlesOverlay.HitTestEditingHandle(ToPreview(clicked))?.Handle.Id, Is.EqualTo(handle.Id));
             Point target = clicked + new Point(34, -24);
             var oldEdge = new Point(10, 100);
@@ -472,10 +472,10 @@ public sealed class NodeGraphFilterEffectTests
                 Assert.That(alpha, Is.InRange(125, 130), "The downstream opacity should still render while editing.");
                 HeadlessCapture.SaveIfRequested(window, nameof(NodeGraphFilterEffectTests), "mesh-warp-downstream-opacity");
             }
-            EditingHandle handle = effect.GetEditingHandles(MediaTime.Zero).First();
+            EditingHandle handle = effect.GetEditingHandles(new(MediaTime.Zero)).First();
             if (downstream == Downstream.Warp)
             {
-                foreach (EditingHandle item in effect.GetEditingHandles(MediaTime.Zero))
+                foreach (EditingHandle item in effect.GetEditingHandles(new(MediaTime.Zero)))
                     Assert.That(overlay.HitTestEditingHandle(PreviewPoint(item.Position)), Is.Null);
 
                 graph.Disconnect(outputConnection);
@@ -531,7 +531,7 @@ public sealed class NodeGraphFilterEffectTests
         var member = model.Nodes.Single().Items.Single(item => item.Model?.Name.Value == nameof(DelayAnimationEffect.Effect));
         Assert.That(member.PropertyEditorContext, Is.TypeOf<FilterEffectEditorViewModel>());
         var effectEditor = (FilterEffectEditorViewModel)member.PropertyEditorContext!;
-        effectEditor.ChangeFilterType(typeof(OpacityEffect));
+        effectEditor.ChangeType(typeof(OpacityEffect));
         Assert.That(delay.Object.Value.Effect.Value, Is.TypeOf<OpacityEffect>());
     }
 

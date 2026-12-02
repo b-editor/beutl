@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.Threading;
 
 namespace Beutl.Controls;
 
@@ -12,6 +13,9 @@ public static partial class UiMotion
 {
     public static readonly TimeSpan Fast = TimeSpan.FromMilliseconds(83);
     public static readonly TimeSpan Normal = TimeSpan.FromMilliseconds(167);
+
+    // Content that an expander opens, and what moves out of its way.
+    public static readonly TimeSpan Slow = TimeSpan.FromMilliseconds(250);
 
     // Fluent's decelerate curve: quick at first, settling at the end.
     public static readonly Easing Decelerate = new SplineEasing(0, 0, 0, 1);
@@ -40,7 +44,11 @@ public static partial class UiMotion
         }
 
         TimeSpan? start = null;
-        topLevel.RequestAnimationFrame(Frame);
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (IsCurrent(target, run))
+                topLevel.RequestAnimationFrame(Frame);
+        }, DispatcherPriority.Loaded);
 
         void Frame(TimeSpan now)
         {
@@ -80,7 +88,6 @@ public static partial class UiMotion
     // Fades the target in without moving it.
     public static void FadeIn(Visual target, TimeSpan duration, Action? completed = null)
     {
-        Cancel(target);
         target.Opacity = 0;
         Run(target, duration, progress => target.Opacity = progress, completed);
     }

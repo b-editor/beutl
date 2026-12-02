@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Threading;
 using Beutl.Editor.Components.AgentTab.ViewModels;
 using FluentIcons.Avalonia.Fluent;
 using FluentIcons.Common;
@@ -34,6 +35,26 @@ internal static class AgentUiImageSource
         }
     }
 
+    // Decodes the images off the UI thread, then applies them on it, or disposes them if ct was cancelled meanwhile.
+    public static async Task LoadAsync(
+        IReadOnlyList<string?> images, string? projectDirectory, int maxWidth, int maxHeight, CancellationToken ct,
+        Action<(string? Path, Bitmap? Bitmap)[]> apply)
+    {
+        (string? Path, Bitmap? Bitmap)[] loaded = await Task.Run(() => images
+            .Select(image => Load(image, projectDirectory, maxWidth, maxHeight))
+            .ToArray());
+        await Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            if (ct.IsCancellationRequested)
+            {
+                foreach ((_, Bitmap? bitmap) in loaded)
+                    bitmap?.Dispose();
+                return;
+            }
+            apply(loaded);
+        });
+    }
+
     public static Task OpenLightboxAsync(Control source, string caption, string path)
         => AgentImageLightbox.OpenAsync(source, caption, path,
             () => AgentMarkdownLocalPath.IsLocalImageFile(path) ? AgentImagePreview.LoadFile(path) : null);
@@ -46,7 +67,6 @@ internal static class AgentUiImageSource
             Spacing = 4,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
-            Classes = { "agent-image-placeholder" },
             Children =
             {
                 new FluentIcon

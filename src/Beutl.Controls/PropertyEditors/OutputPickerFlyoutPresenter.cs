@@ -85,6 +85,8 @@ public partial class OutputPickerFlyoutPresenter : DraggablePickerFlyoutPresente
 
         _presetListBox?.AddDisposableHandler(KeyDownEvent, OnListBoxKeyDown, RoutingStrategies.Tunnel)
             .DisposeWith(_keyboardDisposables);
+
+        SyncTabButtons();
     }
 
     private void OnPresenterKeyDown(object? sender, KeyEventArgs e)
@@ -109,6 +111,16 @@ public partial class OutputPickerFlyoutPresenter : DraggablePickerFlyoutPresente
     {
         if (sender is not ListBox listBox) return;
 
+        // Space checks the selected row when it can be checked, as a click on its check box does: the selection
+        // stays and the picker stays open.
+        if (e is { Key: Key.Space, KeyModifiers: KeyModifiers.None }
+            && listBox.SelectedItem is PinnableLibraryItem { IsChecked: { } check })
+        {
+            check.Value = !check.Value;
+            e.Handled = true;
+            return;
+        }
+
         PickerListNavigation.MoveSelection(listBox, e);
 
         FocusListBox();
@@ -117,11 +129,23 @@ public partial class OutputPickerFlyoutPresenter : DraggablePickerFlyoutPresente
     private void OnProfilesTabClick(object? sender, RoutedEventArgs e)
     {
         ShowPresets = false;
+        SyncTabButtons();
+        FocusListBox();
     }
 
     private void OnPresetsTabClick(object? sender, RoutedEventArgs e)
     {
         ShowPresets = true;
+        SyncTabButtons();
+        FocusListBox();
+    }
+
+    private void SyncTabButtons()
+    {
+        if (_profilesTabButton != null)
+            _profilesTabButton.IsChecked = !ShowPresets;
+        if (_presetsTabButton != null)
+            _presetsTabButton.IsChecked = ShowPresets;
     }
 
     private void OnSearchBoxKeyDown(object? sender, KeyEventArgs e)
@@ -150,6 +174,13 @@ public partial class OutputPickerFlyoutPresenter : DraggablePickerFlyoutPresente
         PickerListNavigation.FocusList(GetCurrentListBox());
     }
 
+    // Unlike FocusListBox, this does not select the first row when no row is selected. The list itself takes the focus,
+    // not the selected row: a focused row handles Enter itself, so Enter would no longer confirm the picker.
+    private void FocusListBoxWithoutSelecting()
+    {
+        GetCurrentListBox()?.Focus();
+    }
+
     private ListBox? GetCurrentListBox() => ShowPresets ? _presetListBox : _profileListBox;
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -166,6 +197,7 @@ public partial class OutputPickerFlyoutPresenter : DraggablePickerFlyoutPresente
         else if (change.Property == ShowPresetsProperty)
         {
             PseudoClasses.Set(ShowPresetsPseudoClass, ShowPresets);
+            SyncTabButtons();
         }
     }
 
@@ -175,6 +207,7 @@ public partial class OutputPickerFlyoutPresenter : DraggablePickerFlyoutPresente
         {
             case ToggleButton { Name: "PinButton", DataContext: PinnableLibraryItem item } pinButton:
                 UpdatePinState(item, pinButton.IsChecked == true);
+                FocusListBoxWithoutSelecting();
                 break;
             case Button { Name: "MoreItemButton", DataContext: PinnableLibraryItem item } moreButton:
                 MoreMenuRequested?.Invoke(item, moreButton);

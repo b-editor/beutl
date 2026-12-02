@@ -44,7 +44,7 @@ internal sealed partial class WindowsBrowserDownloadHandler : IDisposable
             var iid = new Guid("20D02D59-6DF2-42DC-BD06-F98A694B1302"); // ICoreWebView2_4
             Marshal.ThrowExceptionForHR(Marshal.QueryInterface(coreWebView, in iid, out _webView));
             // ICoreWebView2_4::add_DownloadStarting.
-            Marshal.ThrowExceptionForHR(Subscribe<IDownloadStartingHandler>(75, _handler, out _token));
+            Marshal.ThrowExceptionForHR(Subscribe<IDownloadStartingHandler>(_webView, 75, _handler, out _token));
             _subscribed = true;
             AttachNewWindowHandlers(onWindowOpened);
             AttachNavigationHandlers(onNavigationCompleted, onHistoryChanged);
@@ -55,22 +55,6 @@ internal sealed partial class WindowsBrowserDownloadHandler : IDisposable
             throw;
         }
     }
-
-    private unsafe int Subscribe<T>(int slot, T handler, out long token) where T : class
-    {
-        void* callback = ComInterfaceMarshaller<T>.ConvertToUnmanaged(handler);
-        try
-        {
-            long nativeToken = 0;
-            int hr = ((delegate* unmanaged[Stdcall]<nint, void*, long*, int>)Method(_webView, slot))(_webView, callback, &nativeToken);
-            token = nativeToken;
-            return hr;
-        }
-        finally { ComInterfaceMarshaller<T>.Free(callback); }
-    }
-
-    private unsafe void Unsubscribe(int slot, long token) =>
-        _ = ((delegate* unmanaged[Stdcall]<nint, long, int>)Method(_webView, slot))(_webView, token);
 
     internal static WindowsBrowserDownloadHandler? TryAttach(IPlatformHandle? handle,
         Action<Uri, string, IBrowserDownloadSource> onDownload, Action<Uri?, string, IBrowserDownloadSource, Uri?> onGeneratedDownload,
@@ -211,27 +195,12 @@ internal sealed partial class WindowsBrowserDownloadHandler : IDisposable
         DetachNewWindowHandlers();
         if (_subscribed)
         {
-            Unsubscribe(76, _token);
+            Unsubscribe(_webView, 76, _token);
             _subscribed = false;
         }
         foreach (NativeDownload download in _downloads.ToArray()) download.Dispose();
         Marshal.Release(_webView);
         _webView = 0;
-    }
-
-    private static string? GetString(nint instance, int slot)
-    {
-        nint value = GetObject(instance, slot);
-        try { return Marshal.PtrToStringUni(value); }
-        finally { if (value != 0) Marshal.FreeCoTaskMem(value); }
-    }
-
-    // Calls a getter that hands a number or a flag back through an out pointer, throwing on a failed HRESULT.
-    private static unsafe T GetValue<T>(nint instance, int slot) where T : unmanaged
-    {
-        T value;
-        Marshal.ThrowExceptionForHR(((delegate* unmanaged[Stdcall]<nint, void*, int>)Method(instance, slot))(instance, &value));
-        return value;
     }
 
     [GeneratedComClass]

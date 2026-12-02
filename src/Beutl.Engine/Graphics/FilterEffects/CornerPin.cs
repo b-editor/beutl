@@ -1,10 +1,7 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using Beutl.Animation;
-using Beutl.Animation.Easings;
-using Beutl.Composition;
 using Beutl.Editor;
 using Beutl.Engine;
-using Beutl.JsonConverters;
 using Beutl.Language;
 using Beutl.Media;
 
@@ -35,11 +32,9 @@ public sealed partial class CornerPin : FilterEffect, IEditingStageProvider
 
     string IEditingStageProvider.EditingStageHint => GraphicsStrings.CornerPin_EditingPreviewHint;
 
-    public IReadOnlyList<EditingHandle> GetEditingHandles(MediaTime time) => GetEditingHandles(time, default);
-
-    public IReadOnlyList<EditingHandle> GetEditingHandles(MediaTime time, Rect fallbackBounds)
+    public IReadOnlyList<EditingHandle> GetEditingHandles(EditingHandleQuery query)
     {
-        (Rect bounds, MediaTime evaluationTime) = GetEditingFrame(time, fallbackBounds);
+        (Rect bounds, MediaTime evaluationTime) = _editingFrames.GetEditingFrame(this, query);
         if (!EffectEditingFrames.HasArea(bounds)) return [];
 
         Corners<Point> corners = EvaluateCorners(bounds, evaluationTime);
@@ -52,16 +47,14 @@ public sealed partial class CornerPin : FilterEffect, IEditingStageProvider
 
         void AddHandle(string id, Point position, string label)
         {
-            if (IsFinite(position))
+            if (MeshWarpGrid.IsFinite(position))
                 handles.Add(new EditingHandle(id, position, label));
         }
     }
 
-    public IReadOnlyList<EditingGuideLine> GetEditingGuides(MediaTime time) => GetEditingGuides(time, default);
-
-    public IReadOnlyList<EditingGuideLine> GetEditingGuides(MediaTime time, Rect fallbackBounds)
+    public IReadOnlyList<EditingGuideLine> GetEditingGuides(EditingHandleQuery query)
     {
-        (Rect bounds, MediaTime evaluationTime) = GetEditingFrame(time, fallbackBounds);
+        (Rect bounds, MediaTime evaluationTime) = _editingFrames.GetEditingFrame(this, query);
         if (!EffectEditingFrames.HasArea(bounds)) return [];
 
         Corners<Point> corners = EvaluateCorners(bounds, evaluationTime);
@@ -74,14 +67,12 @@ public sealed partial class CornerPin : FilterEffect, IEditingStageProvider
 
         void AddGuide(Point start, Point end)
         {
-            if (IsFinite(start) && IsFinite(end))
+            if (MeshWarpGrid.IsFinite(start) && MeshWarpGrid.IsFinite(end))
                 guides.Add(new EditingGuideLine(start, end));
         }
     }
 
-    public Action<Point> BeginEditingHandleDrag(string id, MediaTime time) => BeginEditingHandleDrag(id, time, default);
-
-    public Action<Point> BeginEditingHandleDrag(string id, MediaTime time, Rect fallbackBounds)
+    public Action<Point> BeginEditingHandleDrag(string id, EditingHandleQuery query)
     {
         IExpressionProperty<RelativePoint>? property = id switch
         {
@@ -91,7 +82,7 @@ public sealed partial class CornerPin : FilterEffect, IEditingStageProvider
             "bottom-left" => BottomLeft,
             _ => null,
         };
-        (Rect bounds, MediaTime evaluationTime) = GetEditingFrame(time, fallbackBounds);
+        (Rect bounds, MediaTime evaluationTime) = _editingFrames.GetEditingFrame(this, query);
         if (property is null || property.HasExpression || !EffectEditingFrames.HasArea(bounds))
             return static _ => { };
 
@@ -106,7 +97,7 @@ public sealed partial class CornerPin : FilterEffect, IEditingStageProvider
             Point value = unit == RelativeUnit.Absolute
                 ? offset
                 : new Point(offset.X / bounds.Width, offset.Y / bounds.Height);
-            if (!IsFinite(value)) return;
+            if (!MeshWarpGrid.IsFinite(value)) return;
 
             if (property.GetPropertyAnimation() is ComponentAnimation<RelativePoint, float> components)
             {
@@ -120,8 +111,6 @@ public sealed partial class CornerPin : FilterEffect, IEditingStageProvider
         };
     }
 
-    public void MoveEditingHandle(string id, Point position, MediaTime time) => BeginEditingHandleDrag(id, time)(position);
-
     private static void SetValueAt<T>(IExpressionProperty<T> property, T value, EvaluationContext evaluation, Rational rate)
     {
         if (property.HasExpression) return;
@@ -133,21 +122,9 @@ public sealed partial class CornerPin : FilterEffect, IEditingStageProvider
         }
 
         MediaTime localTime = animation.ToLocal(evaluation.Time).RoundToFrame(rate, MidpointRounding.AwayFromZero);
-        var key = animation.KeyFrames.OfType<KeyFrame<T>>()
-            .FirstOrDefault(key => MediaTimeJsonConverter.SnapToFrame(key.KeyTime.Value, rate) == localTime);
-        if (key is not null)
-        {
-            key.Value.Value = value;
-        }
-        else if (!EqualityComparer<T>.Default.Equals(property.Evaluate(evaluation), value))
-        {
-            animation.KeyFrames.Add(new KeyFrame<T>
-            {
-                Easing = { Value = new SplineEasing() },
-                KeyTime = { Value = localTime },
-                Value = { Value = value },
-            }, out _);
-        }
+        var key = animation.KeyFrames.OfType<KeyFrame<T>>().FindKeyFrameOnFrame(localTime, rate) as KeyFrame<T>;
+        if (key is not null || !EqualityComparer<T>.Default.Equals(property.Evaluate(evaluation), value))
+            EffectEditingFrames.WriteKeyFrame(animation, key, localTime, value);
     }
 
     private Corners<Point> EvaluateCorners(Rect bounds, MediaTime time)
@@ -155,19 +132,6 @@ public sealed partial class CornerPin : FilterEffect, IEditingStageProvider
         var evaluation = new EvaluationContext(time);
         return ResolveCorners(bounds, new Corners<RelativePoint>(TopLeft.Evaluate(evaluation), TopRight.Evaluate(evaluation),
             BottomRight.Evaluate(evaluation), BottomLeft.Evaluate(evaluation)));
-    }
-
-    private (Rect Bounds, MediaTime Time) GetEditingFrame(MediaTime time, Rect fallbackBounds)
-    {
-        if (IsEnabled.Value && _editingFrames.TryGet(time, out var frame))
-            return frame;
-        if (EffectEditingFrames.HasArea(fallbackBounds))
-            return (fallbackBounds, time);
-
-        if (this.FindHierarchicalParent<Drawable>() is not { } drawable) return (Rect.Empty, time);
-
-        using Drawable.Resource resource = drawable.ToResource(new CompositionContext(time));
-        return (new Rect(resource.Measure(Size.Infinity)), time);
     }
 
     protected override void OnDetachedFromHierarchy(in HierarchyAttachmentEventArgs args)

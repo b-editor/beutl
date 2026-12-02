@@ -20,11 +20,11 @@ internal sealed record SceneFileImportResult(
 
 internal sealed class SceneFileImporter(
     IElementAdder adder,
-    DecoderRegistry? decoders = null,
-    ObjectTemplateService? templates = null,
-    INotificationService? notifications = null,
-    Func<bool>? hasFileSourceOverride = null,
-    IEditorContext? editor = null)
+    DecoderRegistry decoders,
+    ObjectTemplateService templates,
+    INotificationService notifications,
+    Func<bool> hasFileSourceOverride,
+    IEditorContext editor)
 {
     private static readonly MediaTime s_defaultLength = MediaTime.FromSeconds(5);
 
@@ -48,11 +48,11 @@ internal sealed class SceneFileImporter(
         CaptionTemplate? captionTemplate = null;
         if (captions.Length > 0)
         {
-            if (chooseCaptionTemplate is not null && templates is not null)
+            if (chooseCaptionTemplate is not null)
             {
                 IReadOnlyList<CaptionTemplate> choices = CaptionFileImport.GetTemplates(templates);
                 captionTemplate = choices.Count == 1 ? choices[0] : await chooseCaptionTemplate(choices);
-                if (captionTemplate is null || editor?.IsEnabled.Value == false) return null;
+                if (captionTemplate is null || !editor.IsEnabled.Value) return null;
             }
             else
             {
@@ -85,7 +85,7 @@ internal sealed class SceneFileImporter(
     {
         foreach (string file in files)
         {
-            notifications?.ShowWarning(
+            notifications.ShowWarning(
                 Strings.AddElement,
                 string.Format(CultureInfo.CurrentCulture, Strings.SubtitleFile_SomeSkipped, Path.GetFileName(file)));
         }
@@ -96,20 +96,20 @@ internal sealed class SceneFileImporter(
     {
         var clips = new List<(string File, ObjectTemplateItem? Template)>();
         var sounds = new List<string>();
-        var video = decoders is null ? [] : MediaFileMatcher.VideoExtensions(decoders);
-        var audio = decoders is null ? [] : MediaFileMatcher.AudioExtensions(decoders);
-        bool includeUnmatchedFiles = hasFileSourceOverride?.Invoke() == true;
+        IReadOnlyList<string> video = decoders.FileExtensions.RegisteredVideo;
+        IReadOnlyList<string> audio = decoders.FileExtensions.RegisteredAudio;
+        bool includeUnmatchedFiles = hasFileSourceOverride();
         int clipLayerCount = 0;
         foreach (string file in files)
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (string.Equals(Path.GetExtension(file), ".json", StringComparison.OrdinalIgnoreCase)
-                && templates?.TryLoadFromFile(file) is { } template
+                && templates.TryLoadFromFile(file) is { } template
                 && ElementTemplateResolver.CanCreateDescription(template))
             {
                 clips.Add((file, template));
             }
-            else if (decoders is null || MediaFileMatcher.IsImage(file))
+            else if (MediaFileMatcher.IsImage(file))
             {
                 clips.Add((file, null));
             }

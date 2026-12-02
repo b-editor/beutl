@@ -140,8 +140,6 @@ public sealed class MissingMediaService
         }).OrderBy(item => item.Kind).ThenBy(item => item.Name, StringComparer.OrdinalIgnoreCase).ToArray();
     }
 
-    internal static Uri[] GetFileUris(Scene scene) => GetFileUris(EnumerateReferences(scene));
-
     internal static Uri[] GetFileUris(IEnumerable<MediaReference> references) => references
         .Select(reference => GetUri(reference.Value)).OfType<Uri>().Where(uri => uri.IsFile).Distinct().ToArray();
 

@@ -69,20 +69,21 @@ public sealed partial class SourceSound : IThumbnailsProvider
 
     public async IAsyncEnumerable<(int Index, int Count, Bitmap Thumbnail)> GetThumbnailStripAsync(
         FontManager fonts,
+        DecoderRegistry decoders,
         int maxWidth,
         int maxHeight,
         IThumbnailCacheService? cacheService,
         [EnumeratorCancellation] CancellationToken cancellationToken = default,
         int startIndex = 0,
-        int endIndex = -1, DecoderRegistry? decoders = null)
+        int endIndex = -1)
     {
         await Task.CompletedTask;
         yield break;
     }
 
     public IAsyncEnumerable<WaveformChunk> GetWaveformChunksAsync(
-        int chunkCount, int samplesPerChunk, IThumbnailCacheService? cacheService,
-        CancellationToken cancellationToken = default, DecoderRegistry? decoders = null)
+        DecoderRegistry decoders, int chunkCount, int samplesPerChunk, IThumbnailCacheService? cacheService,
+        CancellationToken cancellationToken = default)
         => GetWaveformChunksAsync(chunkCount, samplesPerChunk, cacheService, null, cancellationToken, decoders);
 
     internal async IAsyncEnumerable<WaveformChunk> GetWaveformChunksAsync(
@@ -98,11 +99,7 @@ public sealed partial class SourceSound : IThumbnailsProvider
         {
             bool stateful = HasEnabledEffect(Effect.Value) || Speed.Value != 100 || AnimationSampler.IsAnimated(Speed);
             bool canCache = cacheService != null && IsEnabled.Value && !Properties.Any(AnimationSampler.IsAnimated) && !HasEnabledEffect(Effect.Value);
-            ProxyFingerprint? sourceFile = null;
-            if (Source.Value is { HasUri: true } source
-                && await Task.Run(() => ProxyFingerprint.TryFromFile(source.Uri.LocalPath, out var fingerprint)
-                    ? fingerprint : (ProxyFingerprint?)null, cancellationToken).ConfigureAwait(false) is { } file)
-                sourceFile = file;
+            ProxyFingerprint? sourceFile = await GetSourceFingerprintAsync(cancellationToken).ConfigureAwait(false);
 
             string? key = canCache && decoders != null && sourceFile is { } identity
                 ? FormattableString.Invariant(
@@ -126,27 +123,20 @@ public sealed partial class SourceSound : IThumbnailsProvider
 
             if (decoders != null && sourceFile is { } fingerprint && CanUseAudioPeaks())
             {
-                var mix = new AudioPeakReader.Mix(ChannelMap.Value, Gain.Value, Pan.Value);
-                using var peaks = new AudioPeakReader(decoders, fingerprint, mix);
-                var metadata = await Task.Run(peaks.GetMetadata, cancellationToken).ConfigureAwait(false);
-                if (metadata is { Rate: > 0, Samples: > 0 and <= int.MaxValue })
+                var remaining = new List<int>();
+                var layout = new TimeRange(MediaTime.Zero, range.Duration);
+                await foreach (var result in ReadPeaksAsync(decoders, fingerprint, layout, MediaTime.Zero, chunkCount, misses, cancellationToken)
+                                   .ConfigureAwait(false))
                 {
-                    var remaining = new List<int>();
-                    var layout = new TimeRange(MediaTime.Zero, range.Duration);
-                    var offset = OffsetPosition.Value;
-                    await foreach (var result in ReadPeakChunksAsync(peaks, layout, offset, metadata, chunkCount, misses, cancellationToken)
-                                       .ConfigureAwait(false))
+                    if (result.Peak is { } chunk)
                     {
-                        if (result.Peak is { } chunk)
-                        {
-                            Save(chunk);
-                            yield return chunk;
-                        }
-                        else
-                            remaining.Add(result.Index);
+                        Save(chunk);
+                        yield return chunk;
                     }
-                    misses = remaining;
+                    else
+                        remaining.Add(result.Index);
                 }
+                misses = remaining;
             }
 
             if (misses.Count == 0)
@@ -248,6 +238,33 @@ public sealed partial class SourceSound : IThumbnailsProvider
         => IsEnabled.Value && Speed.Value == 100 && !HasEnabledEffect(Effect.Value)
             && !Properties.Any(AnimationSampler.IsAnimated);
 
+    private Task<ProxyFingerprint?> GetSourceFingerprintAsync(CancellationToken cancellationToken)
+        => Source.Value is { HasUri: true } source
+            ? Task.Run(() => ProxyFingerprint.TryFromFile(source.Uri.LocalPath, out var fingerprint)
+                ? fingerprint : (ProxyFingerprint?)null, cancellationToken)
+            : Task.FromResult<ProxyFingerprint?>(null);
+
+    // The chunks' peaks from the peak reader of file, in order. A chunk it cannot measure comes back without a peak, and
+    // so does every chunk when the file has no usable length.
+    private async IAsyncEnumerable<(int Index, WaveformChunk? Peak)> ReadPeaksAsync(
+        DecoderRegistry decoders, ProxyFingerprint file, TimeRange layout, MediaTime offsetDelta, int chunkCount,
+        IReadOnlyList<int> indices, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        using var peaks = new AudioPeakReader(decoders, file, new AudioPeakReader.Mix(ChannelMap.Value, Gain.Value, Pan.Value));
+        var metadata = await Task.Run(peaks.GetMetadata, cancellationToken).ConfigureAwait(false);
+        if (metadata is not { Rate: > 0, Samples: > 0 and <= int.MaxValue })
+        {
+            foreach (int index in indices)
+                yield return (index, null);
+            yield break;
+        }
+
+        await foreach (var result in ReadPeakChunksAsync(
+                           peaks, layout, OffsetPosition.Value + offsetDelta, metadata, chunkCount, indices, cancellationToken)
+                           .ConfigureAwait(false))
+            yield return result;
+    }
+
     private static async IAsyncEnumerable<(int Index, WaveformChunk? Peak)> ReadPeakChunksAsync(
         AudioPeakReader peaks, TimeRange layout, MediaTime offset, (int Rate, long Samples) metadata,
         int chunkCount, IReadOnlyList<int> indices, [EnumeratorCancellation] CancellationToken ct)
@@ -265,8 +282,8 @@ public sealed partial class SourceSound : IThumbnailsProvider
                 {
                     ct.ThrowIfCancellationRequested();
                     int index = batch[i];
-                    long first = Position(index);
-                    long length = Position(index + 1) - first;
+                    long first = ChunkSamplePosition(index, totalSamples, chunkCount);
+                    long length = ChunkSamplePosition(index + 1, totalSamples, chunkCount) - first;
                     MediaTime time = MediaTime.FromSamples(origin + first, sampleRate) + offset;
                     long start = time.ToSamples(sampleRate, MidpointRounding.ToZero);
                     var peak = length > 0 ? peaks.Measure(start, length, sampleRate, sourceSamples, ct) : (0f, 0f);
@@ -277,12 +294,13 @@ public sealed partial class SourceSound : IThumbnailsProvider
             foreach (var chunk in chunks)
                 yield return chunk;
         }
-
-        long Position(int index)
-            => index >= 0 && index <= chunkCount
-                ? GetWaveformChunkSamplePosition(index, totalSamples, chunkCount)
-                : (long)Math.Floor((double)index * totalSamples / chunkCount);
     }
+
+    // Where chunk index starts among totalSamples; past either end the chunks keep their spacing.
+    private static long ChunkSamplePosition(int index, long totalSamples, int chunkCount)
+        => index >= 0 && index <= chunkCount
+            ? GetWaveformChunkSamplePosition(index, totalSamples, chunkCount)
+            : (long)Math.Floor((double)index * totalSamples / chunkCount);
 
     internal async IAsyncEnumerable<WaveformChunk> GetPreviewWaveformChunksAsync(
         int baseChunkCount,
@@ -306,27 +324,21 @@ public sealed partial class SourceSound : IThumbnailsProvider
             if (layout.Duration <= MediaTime.Zero)
                 yield break;
 
-            if (decoders != null && CanUseAudioPeaks() && Source.Value is { HasUri: true } authored
-                && await Task.Run(() => ProxyFingerprint.TryFromFile(authored.Uri.LocalPath, out var fingerprint)
-                    ? fingerprint : (ProxyFingerprint?)null, cancellationToken).ConfigureAwait(false) is { } file)
+            if (decoders != null && CanUseAudioPeaks()
+                && await GetSourceFingerprintAsync(cancellationToken).ConfigureAwait(false) is { } file)
             {
-                using var peaks = new AudioPeakReader(decoders, file, new(ChannelMap.Value, Gain.Value, Pan.Value));
-                var metadata = await Task.Run(peaks.GetMetadata, cancellationToken).ConfigureAwait(false);
-                if (metadata is { Rate: > 0, Samples: > 0 and <= int.MaxValue })
+                var remaining = new List<int>();
+                await foreach (var result in ReadPeaksAsync(decoders, file, layout, offsetDelta, baseChunkCount, indices, cancellationToken)
+                                   .ConfigureAwait(false))
                 {
-                    var remaining = new List<int>();
-                    await foreach (var result in ReadPeakChunksAsync(peaks, layout, OffsetPosition.Value + offsetDelta,
-                                       metadata, baseChunkCount, indices, cancellationToken).ConfigureAwait(false))
-                    {
-                        if (result.Peak is { } chunk)
-                            yield return chunk;
-                        else
-                            remaining.Add(result.Index);
-                    }
-                    if (remaining.Count == 0)
-                        yield break;
-                    indices = remaining;
+                    if (result.Peak is { } chunk)
+                        yield return chunk;
+                    else
+                        remaining.Add(result.Index);
                 }
+                if (remaining.Count == 0)
+                    yield break;
+                indices = remaining;
             }
 
             using var resource = await ComposeThread.Dispatcher.InvokeAsync(
@@ -375,13 +387,7 @@ public sealed partial class SourceSound : IThumbnailsProvider
                         using var buffer = Process(output, start, count);
                         if (index.HasValue)
                         {
-                            for (int ch = 0; ch < buffer.ChannelCount; ch++)
-                            {
-                                var data = buffer.GetChannelData(ch);
-                                AudioMath.ApplyLimiter(data);
-                                AudioMath.ClampToFullScale(data);
-                            }
-
+                            Composer.ApplyMasterStage(buffer, 1f, clampToFullScale: true);
                             var (min, max) = MeasureMonoRange(buffer, count);
                             values.Add(new WaveformChunk(index.Value, min, max));
                         }
@@ -426,8 +432,8 @@ public sealed partial class SourceSound : IThumbnailsProvider
                 foreach (int index in indices)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    long firstSample = GetSamplePosition(index);
-                    int count = (int)Math.Min(GetSamplePosition(index + 1) - firstSample, samplesPerChunk);
+                    long firstSample = ChunkSamplePosition(index, totalSamples, baseChunkCount);
+                    int count = (int)Math.Min(ChunkSamplePosition(index + 1, totalSamples, baseChunkCount) - firstSample, samplesPerChunk);
                     long start = firstSample + origin;
                     if (count <= 0 || output == null || finiteEndSample is { } end && start >= end)
                     {
@@ -458,7 +464,7 @@ public sealed partial class SourceSound : IThumbnailsProvider
                 while (firstStart > earliest)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    long precedingStart = origin + GetSamplePosition(first - 1);
+                    long precedingStart = origin + ChunkSamplePosition(first - 1, totalSamples, baseChunkCount);
                     if (firstStart - precedingStart > samplesPerChunk)
                         break;
 
@@ -481,18 +487,13 @@ public sealed partial class SourceSound : IThumbnailsProvider
 
                 for (int slot = first; slot < index; slot++)
                 {
-                    long next = origin + GetSamplePosition(slot + 1);
+                    long next = origin + ChunkSamplePosition(slot + 1, totalSamples, baseChunkCount);
                     long from = Math.Max(firstStart, earliest);
                     if (next > from)
                         yield return (from, (int)(next - from));
                     firstStart = next;
                 }
             }
-
-            long GetSamplePosition(int index)
-                => index >= 0 && index <= baseChunkCount
-                    ? GetWaveformChunkSamplePosition(index, totalSamples, baseChunkCount)
-                    : (long)Math.Floor((double)index * totalSamples / baseChunkCount);
         }
         finally
         {

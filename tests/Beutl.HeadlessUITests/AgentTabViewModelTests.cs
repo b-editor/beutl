@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel;
+using System.Globalization;
 using System.Text.Json.Nodes;
 using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
@@ -67,6 +68,52 @@ public sealed class AgentTabViewModelTests
             Assert.That(viewModel.Timeline.OfType<AgentToolItem>().Single().ServerName, Is.EqualTo("beutl"));
             Assert.That(viewModel.Timeline.OfType<AgentPlanItem>().Single().Steps.Single().IsCompleted, Is.True);
         });
+    }
+
+    [AvaloniaTest]
+    public async Task ReopeningAnEndedTurnShowsWhatItsStreamShowedFromAJoinedTranscript()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        using var viewModel = workspace.CreateWorkspace(workspace.Editor);
+        await viewModel.InitializeAsync();
+        workspace.Bridge.Script = (request, _) =>
+        {
+            var (thread, turn, _, _) = request;
+            var t = DateTimeOffset.UtcNow;
+            workspace.Bridge.Emit(new AgentReasoningDelta(thread, turn, t, "Checking "));
+            workspace.Bridge.Emit(new AgentReasoningDelta(thread, turn, t.AddSeconds(1), "the cut"));
+            workspace.Bridge.Emit(new AgentAssistantTextDelta(thread, turn, t.AddSeconds(3), "Trimmed ", "first"));
+            workspace.Bridge.Emit(new AgentAssistantTextDelta(thread, turn, t.AddSeconds(4), "the intro.", "first"));
+            workspace.Bridge.Emit(new AgentToolCallStarted(thread, turn, t.AddSeconds(5), "agent", "Agent", Subagent: new("reviewer", "Review")));
+            workspace.Bridge.Emit(new AgentAssistantTextDelta(thread, turn, t.AddSeconds(6), "Looks ", "child", "agent"));
+            workspace.Bridge.Emit(new AgentAssistantTextDelta(thread, turn, t.AddSeconds(7), "good", "child", "agent"));
+            workspace.Bridge.Emit(new AgentAssistantMessageCompleted(thread, turn, t.AddSeconds(8), "Looks good", "child", "agent"));
+            workspace.Bridge.Emit(new AgentToolCallCompleted(thread, turn, t.AddSeconds(9), "agent", AgentToolStatus.Completed));
+            workspace.Bridge.Emit(new AgentAssistantTextDelta(thread, turn, t.AddSeconds(10), " Done", "first"));
+            workspace.Bridge.Emit(new AgentAssistantMessageCompleted(thread, turn, t.AddSeconds(11), "Trimmed the intro. Done", "first"));
+            workspace.Bridge.Emit(new AgentAssistantTextDelta(thread, turn, t.AddSeconds(12), "Next, ", "second"));
+            workspace.Bridge.Emit(new AgentAssistantTextDelta(thread, turn, t.AddSeconds(13), "the outro", "second"));
+            return Task.CompletedTask;
+        };
+        viewModel.Prompt = "Trim the intro";
+        await viewModel.SendAsync();
+
+        var saved = await workspace.Runtime.LoadTimelineAsync(workspace.ProjectPath, viewModel.SelectedThread!.Id);
+        Assert.That(saved.OfType<AgentReasoningDelta>().Select(entry => entry.Text), Is.EqualTo(new[] { "Checking the cut" }));
+        Assert.That(saved.OfType<AgentAssistantTextDelta>().Select(entry => entry.Text), Is.EqualTo(new[] { "Trimmed the intro.", "Next, the outro" }));
+        using var reopened = workspace.CreateWorkspace(workspace.Editor);
+        await reopened.InitializeAsync();
+        Assert.That(Describe(reopened), Is.EqualTo(Describe(viewModel)));
+
+        static string[] Describe(AgentTabViewModel model) => [.. model.Timeline.Select(item => item switch
+        {
+            AgentUserItem user => $"user {user.Text}",
+            AgentReasoningItem reasoning => $"reasoning {reasoning.Text} ({reasoning.Summary})",
+            AgentAssistantItem assistant => $"assistant {assistant.Text} copy={assistant.CanCopy}",
+            AgentToolItem tool => $"tool {tool.ToolName} {tool.WorkPreview} "
+                + string.Join(" | ", tool.Children.OfType<AgentAssistantItem>().Select(child => child.Text)),
+            _ => item.GetType().Name
+        })];
     }
 
     [AvaloniaTest]
@@ -286,6 +333,64 @@ public sealed class AgentTabViewModelTests
     }
 
     [AvaloniaTest]
+    public async Task NamesAPlaceholderThreadFromTheNextMessageButKeepsANameTheUserGave()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        using var viewModel = workspace.CreateWorkspace(workspace.Editor);
+        await viewModel.InitializeAsync();
+        viewModel.Prompt = "Hi";
+        await viewModel.SendAsync();
+        Assert.That(viewModel.SelectedThread!.Title, Is.EqualTo(AgentStrings.NewThread));
+        Assert.That(viewModel.SelectedThread.HasPlaceholderTitle, Is.True);
+        viewModel.Prompt = "Trim the opening";
+        await viewModel.SendAsync();
+        Assert.That(viewModel.SelectedThread!.Title, Is.EqualTo("Trim the opening"));
+        Assert.That(viewModel.SelectedThread.HasPlaceholderTitle, Is.False);
+
+        await viewModel.NewThreadAsync();
+        viewModel.Prompt = "Hello";
+        await viewModel.SendAsync();
+        await viewModel.RenameThreadAsync(viewModel.SelectedThread!, AgentStrings.NewThread);
+        viewModel.Prompt = "Add a title card";
+        await viewModel.SendAsync();
+        Assert.That(viewModel.SelectedThread!.Title, Is.EqualTo(AgentStrings.NewThread));
+        Assert.That(viewModel.SelectedThread.HasPlaceholderTitle, Is.False);
+    }
+
+    [AvaloniaTest]
+    public async Task ReleasesAThreadControllerOnceNoTabShowsItAndItIsIdle()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        var sessions = workspace.ThreadSessions.ForProject(workspace.ProjectPath);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        workspace.Bridge.Script = async (request, ct) =>
+        {
+            if (request.Text == "Keep working")
+                await release.Task.WaitAsync(ct);
+        };
+        using var viewModel = workspace.CreateWorkspace(workspace.Editor);
+        await viewModel.InitializeAsync();
+        viewModel.Prompt = "First conversation";
+        await viewModel.SendAsync();
+        var first = viewModel.SelectedThread!;
+
+        await viewModel.NewThreadAsync();
+        Assert.That(sessions.Find(first.Id), Is.Null);
+        await viewModel.SelectThreadAsync(first);
+        Assert.That(viewModel.Timeline.OfType<AgentUserItem>().Single().Text, Is.EqualTo("First conversation"));
+
+        // A running turn keeps its controller until it ends, even with no tab showing it.
+        viewModel.Prompt = "Keep working";
+        Task run = viewModel.SendAsync();
+        await HeadlessTestHelpers.WaitUntilAsync(() => viewModel.IsRunning);
+        await viewModel.NewThreadAsync();
+        Assert.That(sessions.Find(first.Id), Is.Not.Null);
+        release.SetResult();
+        await run.WaitAsync(TimeSpan.FromSeconds(10));
+        await HeadlessTestHelpers.WaitUntilAsync(() => sessions.Find(first.Id) is null);
+    }
+
+    [AvaloniaTest]
     public async Task FiltersProjectThreadsAndKeepsTheSelectionWhenEditingAnotherConversation()
     {
         await using var workspace = new AgentTabTestWorkspace();
@@ -412,6 +517,51 @@ public sealed class AgentTabViewModelTests
     }
 
     [AvaloniaTest]
+    public async Task NamesEachSceneATurnEditedAndTheScenesItCouldNotRevert()
+    {
+        await using var workspace = new AgentTabTestWorkspace
+        {
+            TransactionCount = 3,
+            SceneEdits = [new("Opening", 2), new("End card", 1)]
+        };
+        using var viewModel = workspace.CreateWorkspace(workspace.Editor);
+        await viewModel.InitializeAsync();
+        viewModel.Prompt = "Match the end card to the opening";
+        await viewModel.SendAsync();
+        var history = viewModel.Timeline.OfType<AgentHistoryItem>().Single();
+        string scenes = string.Join(AgentStrings.SceneListSeparator,
+            string.Format(CultureInfo.CurrentCulture, AgentStrings.SceneEditCount, "Opening", 2),
+            string.Format(CultureInfo.CurrentCulture, AgentStrings.SceneEditCount, "End card", 1));
+        Assert.That(history.Summary, Is.EqualTo(string.Format(CultureInfo.CurrentCulture, AgentStrings.TurnEditCountByScene, 3, scenes)));
+
+        workspace.RevertResult = AgentTurnRevertResult.PartlyReverted;
+        workspace.UnrevertedScenes = ["End card"];
+        await history.RevertAsync();
+        Assert.That(history.Result, Is.EqualTo(string.Format(CultureInfo.CurrentCulture, AgentStrings.TurnPartlyReverted, "End card")));
+    }
+
+    [AvaloniaTest]
+    public async Task RechecksRevertWhenAHistoryOfAnySceneTheTurnEditedChanges()
+    {
+        await using var workspace = new AgentTabTestWorkspace
+        {
+            TransactionCount = 2,
+            SceneEdits = [new("Opening", 1), new("End card", 1)]
+        };
+        using var viewModel = workspace.CreateWorkspace(workspace.Editor);
+        await viewModel.InitializeAsync();
+        viewModel.Prompt = "Match the end card to the opening";
+        await viewModel.SendAsync();
+        var history = viewModel.Timeline.OfType<AgentHistoryItem>().Single();
+        Assert.That(history.CanRevert, Is.True);
+
+        workspace.ChangeTurnHistory(revertibleTurn: null);
+        await HeadlessTestHelpers.WaitUntilAsync(() => !history.CanRevert);
+        workspace.ChangeTurnHistory(history.TurnId);
+        await HeadlessTestHelpers.WaitUntilAsync(() => history.CanRevert);
+    }
+
+    [AvaloniaTest]
     public async Task SendsAttachmentsWithTheCurrentContextToggleAndKeepsFollowEditsInSync()
     {
         await using var workspace = new AgentTabTestWorkspace();
@@ -431,6 +581,119 @@ public sealed class AgentTabViewModelTests
         Assert.That(workspace.IncludedScene, Is.False);
         Assert.That(workspace.SentAttachments.Single().MediaType, Is.EqualTo("image/png"));
         Assert.That(viewModel.Attachments, Is.Empty);
+    }
+
+    // The composer deletes a file it saved once the file leaves it unsent; a sent file stays with its thread (#4930).
+    [AvaloniaTest]
+    public async Task DeletesAPastedFileRemovedBeforeItIsSentAndKeepsSentAndUserFiles()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        using var viewModel = workspace.CreateWorkspace(workspace.Editor);
+        await viewModel.InitializeAsync();
+        string userFile = Path.Combine(workspace.Root, "notes.txt");
+        await File.WriteAllTextAsync(userFile, "Notes");
+
+        await viewModel.PasteTextAsync("Discarded paste");
+        string discarded = viewModel.Attachments.Single().Path;
+        viewModel.Attachments.Single().Remove();
+
+        await viewModel.PasteTextAsync("Sent paste");
+        string sent = viewModel.Attachments.Single().Path;
+        viewModel.Prompt = "Read the paste";
+        await viewModel.SendAsync();
+        // As "Edit" on a sent message does, the sent file and a file of the user's come back and are removed again.
+        await viewModel.AddFilesAsync([sent, userFile]);
+        foreach (var attachment in viewModel.Attachments.ToArray())
+            attachment.Remove();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(File.Exists(discarded), Is.False);
+            Assert.That(File.Exists(sent), Is.True);
+            Assert.That(File.Exists(userFile), Is.True);
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task DeletingAThreadDeletesTheFilesOfItsUnsentDraft()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        using var viewModel = workspace.CreateWorkspace(workspace.Editor);
+        await viewModel.InitializeAsync();
+        await viewModel.PasteTextAsync("Sent paste");
+        string sent = viewModel.Attachments.Single().Path;
+        viewModel.Prompt = "Read the paste";
+        await viewModel.SendAsync();
+        AgentThreadMetadata thread = viewModel.SelectedThread!;
+        await viewModel.PasteTextAsync("Draft paste");
+        string draft = viewModel.Attachments.Single().Path;
+
+        await viewModel.DeleteThreadAsync(thread);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(File.Exists(draft), Is.False);
+            Assert.That(File.Exists(sent), Is.True, "a sent file is left for the sweep of deleted threads");
+        });
+    }
+
+    // A draft file that cannot be read keeps its files but not the thread.
+    [AvaloniaTest]
+    public async Task DeletesAThreadWhoseDraftFileCannotBeRead()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        using var viewModel = workspace.CreateWorkspace(workspace.Editor);
+        await viewModel.InitializeAsync();
+        viewModel.Prompt = "First conversation";
+        await viewModel.SendAsync();
+        AgentThreadMetadata thread = viewModel.SelectedThread!;
+        string timeline = Directory.GetFiles(workspace.Root, $"{thread.Id:N}.jsonl", SearchOption.AllDirectories).Single();
+        await File.WriteAllTextAsync(Path.Combine(Path.GetDirectoryName(timeline)!, "drafts.json"), "{ not json");
+
+        await viewModel.DeleteThreadAsync(thread);
+
+        var threads = await workspace.Runtime.ListThreadsAsync(workspace.ProjectPath);
+        Assert.That(threads.Select(item => item.Id), Does.Not.Contain(thread.Id));
+    }
+
+    // A file the composer lets go of while its message waits to be sent stays for that message.
+    [AvaloniaTest]
+    public async Task KeepsAFileRemovedWhileItsMessageWaitsToBeSent()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        using var viewModel = workspace.CreateWorkspace(workspace.Editor);
+        await viewModel.InitializeAsync();
+        await viewModel.PasteTextAsync("Pasted notes");
+        string pasted = viewModel.Attachments.Single().Path;
+        viewModel.Prompt = "Read the notes";
+
+        Task send = viewModel.SendAsync();
+        viewModel.Attachments.Single().Remove();
+        await send;
+
+        Assert.That(File.Exists(pasted), Is.True);
+    }
+
+    // A file another composer's draft still lists stays when one composer lets go of it.
+    [AvaloniaTest]
+    public async Task KeepsAnUnsentFileThatAnotherDraftStillLists()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        using var first = workspace.CreateWorkspace(workspace.Editor);
+        using var second = workspace.CreateWorkspace(workspace.Editor);
+        await first.InitializeAsync();
+        await second.InitializeAsync();
+        await first.PasteTextAsync("Shared notes");
+        string pasted = first.Attachments.Single().Path;
+        await second.AddFilesAsync([pasted]);
+
+        first.Attachments.Single().Remove();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(File.Exists(pasted), Is.True);
+            Assert.That(second.Attachments.Select(item => item.Path), Does.Contain(pasted));
+        });
     }
 }
 
@@ -482,7 +745,9 @@ internal sealed class AgentTabTestWorkspace : IAgentWorkspaceHost, IAsyncDisposa
     }
     public int TransactionCount { get; init; }
     public IReadOnlyList<string>? TransactionChanges { get; init; }
+    public IReadOnlyList<AgentTurnSceneEdits>? SceneEdits { get; init; }
     public AgentTurnRevertResult RevertResult { get; set; } = AgentTurnRevertResult.Reverted;
+    public IReadOnlyList<string> UnrevertedScenes { get; set; } = [];
     public bool IncludedScene { get; private set; }
     public IReadOnlyList<AgentAttachedFile> SentAttachments { get; private set; } = [];
     public List<(string Prompt, IEditorContext Editor, bool IncludeScene, IReadOnlyList<AgentAttachedFile> Attachments)> Submissions { get; } = [];
@@ -507,19 +772,18 @@ internal sealed class AgentTabTestWorkspace : IAgentWorkspaceHost, IAsyncDisposa
 
     public async Task<AgentTurnSummary> RunTurnAsync(
         IEditorContext editor, string projectPath, AgentProviderDescriptor provider, AgentTurnRequest request,
-        bool includeSceneContext, IReadOnlyList<AgentAttachedFile> attachments, IReadOnlyList<AgentContextMention>? mentions,
-        AgentTurnCallbacks callbacks,
-        CancellationToken cancellationToken)
+        AgentTurnCallbacks callbacks, CancellationToken cancellationToken)
     {
-        IncludedScene = includeSceneContext;
-        SentAttachments = attachments;
-        Submissions.Add((request.Text, editor, includeSceneContext, attachments));
+        IncludedScene = request.IncludeSceneContext ?? true;
+        SentAttachments = AttachedFiles(request);
+        Submissions.Add((request.Text, editor, IncludedScene, SentAttachments));
         var result = await Runtime.RunTurnAsync(projectPath, provider, request,
             [new StdioMcpServerSpec("beutl", "test")], callbacks, cancellationToken);
         if (TransactionCount > 0)
         {
             _revertibleTurn = result.TurnId;
-            var entry = new AgentTurnHistoryRecorded(request.ThreadId, result.TurnId, DateTimeOffset.UtcNow, TransactionCount, TransactionChanges);
+            var entry = new AgentTurnHistoryRecorded(request.ThreadId, result.TurnId, DateTimeOffset.UtcNow, TransactionCount,
+                TransactionChanges, SceneEdits);
             await Runtime.RecordTurnHistoryAsync(projectPath, entry);
             callbacks.Timeline(entry);
         }
@@ -527,12 +791,18 @@ internal sealed class AgentTabTestWorkspace : IAgentWorkspaceHost, IAsyncDisposa
     }
 
     public Task<bool> SteerTurnAsync(IEditorContext editor, string projectPath, AgentTurnRequest request,
-        bool includeSceneContext, IReadOnlyList<AgentAttachedFile> attachments, IReadOnlyList<AgentContextMention>? mentions,
         CancellationToken cancellationToken)
     {
-        Submissions.Add((request.Text, editor, includeSceneContext, attachments));
+        Submissions.Add((request.Text, editor, request.IncludeSceneContext ?? true, AttachedFiles(request)));
         return Runtime.SteerTurnAsync(request, cancellationToken);
     }
+
+    public Task<AgentThreadMetadata> CompactContextAsync(
+        string projectPath, Guid threadId, AgentProviderDescriptor provider, AgentTurnCallbacks callbacks, CancellationToken cancellationToken)
+        => Runtime.CompactContextAsync(projectPath, threadId, provider, [], callbacks, cancellationToken);
+
+    private static IReadOnlyList<AgentAttachedFile> AttachedFiles(AgentTurnRequest request)
+        => request.Attachments?.Select(attachment => new AgentAttachedFile(attachment.Path, attachment.MediaType)).ToArray() ?? [];
 
     public Task<AgentAttachedFile> CaptureFrameAsync(IEditorContext editor, CancellationToken cancellationToken) =>
         Task.FromResult(new AgentAttachedFile(Path.Combine(Root, "frame.png"), "image/png"));
@@ -550,13 +820,26 @@ internal sealed class AgentTabTestWorkspace : IAgentWorkspaceHost, IAsyncDisposa
     public Task<AgentAttachedFile> SavePastedTextAsync(string text, CancellationToken cancellationToken) =>
         _attachmentStore.SavePastedTextAsync(text, cancellationToken);
 
+    public void MarkAttachmentsSent(IEnumerable<string> paths) => _attachmentStore.MarkSent(paths);
+
+    public void DeleteUnsentAttachment(string path) => _attachmentStore.DeleteUnsent(path);
+
     public bool CanRevertTurn(IEditorContext editor, Guid turnId) => _revertibleTurn == turnId;
 
-    public Task<AgentTurnRevertResult> RevertTurnAsync(IEditorContext editor, Guid turnId, CancellationToken cancellationToken)
+    public event EventHandler? TurnHistoryChanged;
+
+    // Stands in for an edit or undo in a scene a turn edited, after which only revertibleTurn can be reverted.
+    public void ChangeTurnHistory(Guid? revertibleTurn)
+    {
+        _revertibleTurn = revertibleTurn;
+        TurnHistoryChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public Task<AgentTurnRevert> RevertTurnAsync(IEditorContext editor, Guid turnId, CancellationToken cancellationToken)
     {
         if (RevertResult == AgentTurnRevertResult.Reverted)
             _revertibleTurn = null;
-        return Task.FromResult(RevertResult);
+        return Task.FromResult(new AgentTurnRevert(RevertResult, UnrevertedScenes));
     }
 
     public async ValueTask DisposeAsync()
@@ -570,7 +853,6 @@ internal sealed class AgentTabTestWorkspace : IAgentWorkspaceHost, IAsyncDisposa
 internal sealed class AgentTabTestBridge : IAgentRuntimeBridge
 {
     public event Action<AgentTimelineEvent>? TimelineEventReceived;
-    public event Action<Exception>? Disconnected { add { } remove { } }
     public Func<AgentPermissionRequest, CancellationToken, Task<AgentPermissionDecision>>? PermissionHandler { get; set; }
     public Func<AgentUserQuestionRequest, CancellationToken, Task<IReadOnlyDictionary<string, string[]>>>? QuestionHandler { get; set; }
     public Func<AgentTurnRequest, CancellationToken, Task>? Script { get; set; }
@@ -622,7 +904,6 @@ internal sealed class AgentTabTestBridge : IAgentRuntimeBridge
         }
     }
 
-    public Task<AgentWorkerHealth> PingAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
     public Task<IReadOnlyList<AgentModelDescriptor>> ListModelsAsync(AgentModelListRequest request, CancellationToken cancellationToken = default)
         => Task.FromResult(ModelCatalog?.Invoke(request) ?? []);
     public Task<IReadOnlyList<AgentComposerSuggestion>> ListComposerSuggestionsAsync(

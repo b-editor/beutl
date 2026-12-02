@@ -371,8 +371,11 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
     // Asks the view to flash an element so an edit made outside the timeline is easy to spot.
     public ReactiveCommand<Element> HighlightElement { get; } = new();
 
+    // Asks the view to flash a span on a layer, for a place whose element no longer exists.
+    public ReactiveCommand<(TimeRange Range, int Layer)> HighlightRange { get; } = new();
+
     // Other tools may take this dock before a location's timeline has been laid out.
-    internal ReactivePropertySlim<(TimeRange Range, int? ZIndex, Element? Element)?> PendingLocate { get; } = new();
+    internal ReactivePropertySlim<(TimeRange Range, int? ZIndex, Element? Element, bool FlashRange)?> PendingLocate { get; } = new();
 
     public ReactiveCommandSlim SetStartTimeToPointerPosition { get; } = new();
 
@@ -674,7 +677,7 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
         }
 
         return SnapHelper.Snap(
-            time, candidates, Options.Value.BpmGrid, SceneTimeRangeService.GetFrameRate(Scene), scale);
+            time, candidates, Options.Value.BpmGrid, Scene.GetFrameRate(), scale);
     }
 
     private void ReplaceInlines(PropertyPair pair, Element element)
@@ -764,12 +767,15 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
     }
 
     private void SetScaleAroundPlayhead(float scale)
+        => SetScaleAround(_editorClock.CurrentTime.Value.TimeToPixel(Options.Value.Scale), Options.Value.Offset, scale);
+
+    // Changes the scale keeping the content at anchor, in pixels at the current scale, where it is in a view scrolled to
+    // offset. TimelineOptions keeps the scale in range and the offset at or past zero.
+    internal void SetScaleAround(double anchor, System.Numerics.Vector2 offset, float scale)
     {
         TimelineOptions options = Options.Value;
         scale = Math.Clamp(scale, TimelineOptions.MinScale, TimelineOptions.MaxScale);
-        var offset = options.Offset;
-        offset.X = Math.Max(0, TimelineHelper.ZoomOffsetX(
-            _editorClock.CurrentTime.Value.TimeToPixel(options.Scale), offset.X, options.Scale, scale));
+        offset.X = TimelineHelper.ZoomOffsetX(anchor, offset.X, options.Scale, scale);
         Options.Value = options with { Scale = scale, Offset = offset };
     }
 

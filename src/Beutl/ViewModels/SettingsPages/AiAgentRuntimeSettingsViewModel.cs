@@ -21,10 +21,12 @@ public sealed class AiAgentRuntimeSettingsViewModel : IDisposable
     private readonly AgentBinaryLocator _locator = new();
     private readonly CompositeDisposable _disposables = [];
     private readonly SerialDisposable _probe = new();
+    private readonly Action? _refreshAgentProviders;
 
-    internal AiAgentRuntimeSettingsViewModel(AiAgentConfig config)
+    internal AiAgentRuntimeSettingsViewModel(AiAgentConfig config, Action? refreshAgentProviders = null)
     {
         _config = config;
+        _refreshAgentProviders = refreshAgentProviders;
         _probe.DisposeWith(_disposables);
         DefaultModel = BindText(config.DefaultModel);
         ClaudeCodeExecutablePath = BindText(config.ClaudeCodeExecutablePath);
@@ -44,13 +46,13 @@ public sealed class AiAgentRuntimeSettingsViewModel : IDisposable
         NewProviderArguments = new ReactivePropertySlim<string>("").DisposeWith(_disposables);
         NewProviderError = new ReactivePropertySlim<string>("").DisposeWith(_disposables);
         AddProvider = new ReactiveCommand().WithSubscribe(AddCustomProvider).DisposeWith(_disposables);
-        RecheckProviders = new ReactiveCommand().WithSubscribe(config.RequestRuntimeProviderRefresh).DisposeWith(_disposables);
+        RecheckProviders = new ReactiveCommand().WithSubscribe(Recheck).DisposeWith(_disposables);
 
         ReloadProviders(updateChoices: true);
         DefaultProvider.Skip(1).OfType<AgentRuntimeProviderOption>()
             .Subscribe(value => config.DefaultRuntimeProviderId.Value = value.Id).DisposeWith(_disposables);
-        config.RuntimeSettingsChanged += OnRuntimeSettingsChanged;
-        Disposable.Create(() => config.RuntimeSettingsChanged -= OnRuntimeSettingsChanged).DisposeWith(_disposables);
+        config.PropertyChanged += OnConfigPropertyChanged;
+        Disposable.Create(() => config.PropertyChanged -= OnConfigPropertyChanged).DisposeWith(_disposables);
     }
 
     public IReadOnlyList<AgentRuntimePermissionOption> PermissionChoices { get; } =
@@ -112,11 +114,11 @@ public sealed class AiAgentRuntimeSettingsViewModel : IDisposable
         return choice;
     }
 
-    private void OnRuntimeSettingsChanged(object? sender, PropertyChangedEventArgs args)
+    private void OnConfigPropertyChanged(object? sender, PropertyChangedEventArgs args)
     {
         if (!Dispatcher.UIThread.CheckAccess())
         {
-            Dispatcher.UIThread.Post(() => OnRuntimeSettingsChanged(sender, args));
+            Dispatcher.UIThread.Post(() => OnConfigPropertyChanged(sender, args));
             return;
         }
         if (_disposables.IsDisposed)
@@ -139,10 +141,17 @@ public sealed class AiAgentRuntimeSettingsViewModel : IDisposable
             case nameof(AiAgentConfig.ClaudeCodeExecutablePath):
             case nameof(AiAgentConfig.CodexExecutablePath):
             case nameof(AiAgentConfig.CustomRuntimeProvidersJson):
-            case null or "":
                 ReloadProviders(updateChoices: args.PropertyName == nameof(AiAgentConfig.CustomRuntimeProvidersJson));
                 break;
         }
+    }
+
+    // Recheck reads the login shell's PATH again, for a CLI installed since this page probed.
+    private void Recheck()
+    {
+        _locator.RefreshSearchPath();
+        ReloadProviders(updateChoices: false);
+        _refreshAgentProviders?.Invoke();
     }
 
     private void SelectDefaultProvider()

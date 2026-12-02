@@ -2,6 +2,7 @@
 using System.Text.Json;
 using Beutl.Agents;
 using Beutl.AgentToolkit.Common;
+using Beutl.AgentToolkit.Reconciliation;
 using Beutl.AgentToolkit.Tools;
 using ModelContextProtocol.Server;
 
@@ -13,6 +14,8 @@ public sealed record PresentUiResponse(int UiVersion, JsonElement Surface);
 public sealed class AgentHostUiTools : ToolBase
 {
     public const string PresentUiToolName = "present_ui";
+    private const string BodyHint =
+        "Provide a node object with a supported \"kind\" (stack, text, metrics, callout, actionList, divider, propertyEditor, optionGallery, compare, easing, form, tool).";
 
     [McpServerTool(Name = PresentUiToolName, ReadOnly = true)]
     [Description(
@@ -38,7 +41,8 @@ public sealed class AgentHostUiTools : ToolBase
         + "\"easing\" ({kind, preset? | spline?: [x1, y1, x2, y2], label?, target?: {objectId, propertyName, elementId?, sceneId?, "
         + "keyFrameIndex? | keyTimeSeconds?}}) draws an easing curve. Give exactly one of preset, a bare easing type name such as "
         + "LinearEasing, HoldEasing, SineEaseOut, CubicEaseInOut, BackEaseOut, ElasticEaseOut or BounceEaseOut (the names the "
-        + "keyframe shorthand takes), or spline, the control points of a cubic Bezier with x1 and x2 between 0 and 1. With a "
+        + "keyframe shorthand takes; easings that extensions add are not accepted), or spline, the control points of a cubic "
+        + "Bezier with x1 and x2 between 0 and 1. With a "
         + "target naming a keyframe of an animated property (its zero-based position in the property's keyframes, or its key "
         + "time in seconds as the keyframe shorthand gives it), the card edits that keyframe's easing live: the user can pick another "
         + "preset or drag the spline handles as ordinary undoable edits, jump to the keyframe and open the Graph Editor. A "
@@ -99,21 +103,19 @@ public sealed class AgentHostUiTools : ToolBase
             // A node without "kind" throws NotSupportedException (abstract target), not JsonException.
             catch (Exception ex) when (ex is JsonException or NotSupportedException)
             {
-                throw Invalid($"Invalid body node JSON: {ex.Message}", nameof(body),
-                    "Provide a node object with a supported \"kind\" (stack, text, metrics, callout, actionList, divider, propertyEditor, optionGallery, compare, easing, form, tool).");
+                throw ReconcileException.Rejected($"Invalid body node JSON: {ex.Message}", nameof(body), BodyHint);
             }
 
             if (parsedBody is null)
             {
-                throw Invalid("body must be a valid declarative UI node object.", nameof(body),
-                    "Provide a node object with a supported \"kind\" (stack, text, metrics, callout, actionList, divider, propertyEditor, optionGallery, compare, easing, form, tool).");
+                throw ReconcileException.Rejected("body must be a valid declarative UI node object.", nameof(body), BodyHint);
             }
 
             IReadOnlyList<AgentUiAction>? parsedActions = null;
             if (actions is { ValueKind: not JsonValueKind.Null and not JsonValueKind.Undefined } actionsElement)
             {
                 if (actionsElement.ValueKind != JsonValueKind.Array)
-                    throw Invalid("actions must be a JSON array.", nameof(actions));
+                    throw ReconcileException.Rejected("actions must be a JSON array.", nameof(actions));
 
                 try
                 {
@@ -121,7 +123,7 @@ public sealed class AgentHostUiTools : ToolBase
                 }
                 catch (Exception ex) when (ex is JsonException or NotSupportedException)
                 {
-                    throw Invalid($"Invalid actions JSON: {ex.Message}", nameof(actions),
+                    throw ReconcileException.Rejected($"Invalid actions JSON: {ex.Message}", nameof(actions),
                         "Provide action objects with \"type\" set to navigate, sendPrompt, or copy.");
                 }
             }
@@ -139,7 +141,7 @@ public sealed class AgentHostUiTools : ToolBase
             IReadOnlyList<string> errors = AgentUiSurfaceValidator.Validate(surface);
             if (errors.Count > 0)
             {
-                throw Invalid(
+                throw ReconcileException.Rejected(
                     string.Join(" ", errors),
                     nameof(body),
                     "Fix the reported schema violations and call present_ui again.");
@@ -149,8 +151,4 @@ public sealed class AgentHostUiTools : ToolBase
                 AgentUiSurfaceLimits.CurrentSchemaVersion,
                 AgentUiSurfaceCodec.ToJsonElement(surface));
         });
-
-    private static Beutl.AgentToolkit.Reconciliation.ReconcileException Invalid(
-        string message, string? target = null, string? hint = null)
-        => new(new ToolError(ErrorCode.ValidationRejected, message, target, hint));
 }

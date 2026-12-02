@@ -7,7 +7,6 @@ using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
@@ -330,7 +329,7 @@ public class VersionControlTabViewTests
 
             IProjectVersionControlService readyService =
                 TestShell.VersionControl.CurrentService!;
-            TestShell.Editor.PublishProjectVersionControlService(null);
+            TestShell.Editor.ActiveWorkspace.Value.PublishProjectVersionControlService(null);
             Scene scene = project.Items.OfType<Scene>().Single();
             TestShell.Editor.ActivateTabItem(scene);
             HeadlessTestHelpers.Settle();
@@ -356,7 +355,7 @@ public class VersionControlTabViewTests
                     Is.True);
             });
 
-            TestShell.Editor.PublishProjectVersionControlService(readyService);
+            TestShell.Editor.ActiveWorkspace.Value.PublishProjectVersionControlService(readyService);
             await WaitUntilAsync(
                 () => viewModel.IsTracked.Value && viewModel.Commits.Count > 0);
             HeadlessTestHelpers.Render();
@@ -631,9 +630,6 @@ public class VersionControlTabViewTests
                     wideChanges.FindControl<TextBlock>("ChangedFilesEmptyHint")!.Text,
                     Is.EqualTo(
                         narrowChanges.FindControl<TextBlock>("ChangedFilesEmptyHint")!.Text));
-                Assert.That(
-                    wideChanges.FindControl<TextBlock>("DiffEmptyHint")!.Text,
-                    Is.EqualTo(narrowChanges.FindControl<TextBlock>("DiffEmptyHint")!.Text));
             });
 
             window.Width = 500;
@@ -652,12 +648,9 @@ public class VersionControlTabViewTests
             ListBox commitList = narrowHistory.FindControl<ListBox>("CommitList")!;
             ListBox wideCommitList = wideHistory.FindControl<ListBox>("CommitList")!;
 
-            ListBox changedFileList =
-                narrowChanges.FindControl<ListBox>("ChangedFileList")!;
-            ItemsControl diffList = narrowChanges.FindControl<ItemsControl>("DiffList")!;
-            diffList.ApplyTemplate();
-            ScrollViewer diffScrollViewer = diffList.GetVisualDescendants().OfType<ScrollViewer>().Single();
-            VersionControlFileChangeViewModel? changedFile = null;
+            ListBox changeList = narrowChanges.FindControl<VersionChangeListView>("CommitChangeList")!
+                .FindControl<ListBox>("ChangeList")!;
+            VersionChangeFileRowViewModel? changedFile = null;
             ListBoxItem? changedFileItem = null;
             await WaitUntilAsync(() =>
             {
@@ -678,11 +671,13 @@ public class VersionControlTabViewTests
                     return false;
                 }
 
+                // The first version of a project adds its files, which the list shows under "Other files".
                 if (!viewModel.ShowingDetail.Value
                     || !ReferenceEquals(viewModel.SelectedCommit.Value, currentCommit)
-                    || viewModel.ChangedFiles.FirstOrDefault() is not { } currentFile
-                    || changedFileList.ContainerFromIndex(0) is not ListBoxItem currentItem
-                    || !ReferenceEquals(currentItem.DataContext, currentFile)
+                    || viewModel.CommitChanges.IsComputing.Value
+                    || viewModel.CommitChanges.Rows.OfType<VersionChangeFileRowViewModel>().FirstOrDefault()
+                        is not { } currentFile
+                    || changeList.ContainerFromItem(currentFile) is not ListBoxItem currentItem
                     || !ReferenceEquals(commitList.SelectedItem, currentCommit)
                     || !ReferenceEquals(wideCommitList.SelectedItem, currentCommit))
                 {
@@ -693,14 +688,11 @@ public class VersionControlTabViewTests
                 changedFileItem = currentItem;
                 return true;
             });
-            TextBlock changeStatusText = changedFileItem!
-                .GetVisualDescendants()
-                .OfType<TextBlock>()
-                .Single(textBlock => textBlock.Text == changedFile!.StatusText);
             TextBlock changePathText = changedFileItem!
                 .GetVisualDescendants()
                 .OfType<TextBlock>()
-                .Single(textBlock => textBlock.Text == changedFile!.PathText);
+                .Single(textBlock => textBlock.Text == changedFile!.Path);
+            TabStrip modeStrip = narrowChanges.FindControl<TabStrip>("CommitChangesModeStrip")!;
             Button restoreButton =
                 narrowChanges.FindControl<Button>("RestoreButton")!;
             Button restoreToNewBranchButton =
@@ -720,10 +712,10 @@ public class VersionControlTabViewTests
                 Assert.That(narrowHistory.Margin, Is.EqualTo(default(Thickness)));
                 Assert.That(narrowChanges.Margin, Is.EqualTo(default(Thickness)));
                 Assert.That(commitList.Padding, Is.EqualTo(new Thickness(8)));
-                Assert.That(changedFileList.Padding, Is.EqualTo(new Thickness(8)));
-                Assert.That(diffScrollViewer.Padding, Is.EqualTo(new Thickness(8)));
-                Assert.That(changeStatusText.VerticalAlignment, Is.EqualTo(VerticalAlignment.Center));
-                Assert.That(changePathText.VerticalAlignment, Is.EqualTo(VerticalAlignment.Center));
+                Assert.That(modeStrip.IsEffectivelyVisible, Is.True);
+                Assert.That(modeStrip.SelectedIndex, Is.Zero);
+                Assert.That(changedFile!.StatusText, Is.EqualTo("A"));
+                Assert.That(changePathText.IsEffectivelyVisible, Is.True);
                 Assert.That(
                     narrowChanges.FindControl<WrapPanel>("SelectedCommitActionBar")!.IsVisible,
                     Is.True);

@@ -112,13 +112,14 @@ public sealed class SceneSettingsTabViewModel : IToolContext
 
             _editorContext.GetRequiredService<ISceneSettingsService>().Apply(
                 _scene,
-                frameSize,
-                start,
-                duration,
-                frameRate,
-                SampleRate.Value,
-                ChannelLayout.Value,
-                MasterVolume.Value);
+                new SceneSettings(
+                    frameSize,
+                    start,
+                    duration,
+                    frameRate,
+                    SampleRate.Value,
+                    ChannelLayout.Value,
+                    MasterVolume.Value));
 
             _optionsProvider.Options.Value = _optionsProvider.Options.Value with
             {
@@ -222,7 +223,7 @@ public sealed class SceneSettingsTabViewModel : IToolContext
         Rational? parsedRate = FrameRateText.Parse(FrameRateInput.Value);
         bool hasValidRate = parsedRate is { Numerator: > 0, Denominator: > 0 };
         frameRate = hasValidRate ? parsedRate!.Value : default;
-        Rational effectiveRate = hasValidRate ? frameRate : SceneTimeRangeService.GetFrameRate(_scene);
+        Rational effectiveRate = hasValidRate ? frameRate : _scene.GetFrameRate();
         bool hasStart = TimeText.TryParse(StartInput.Value, _scene.Start.Value, effectiveRate, out start);
         bool hasDuration = TimeText.TryParse(DurationInput.Value, _scene.Duration.Value, effectiveRate, out duration);
         return Width.Value > 0

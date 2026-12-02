@@ -144,8 +144,6 @@ internal sealed partial class VersionControlCoordinator :
     // activation of the created project, and another coordinator claims any other project meanwhile.
     private bool _reservedForNewProject;
 
-    internal bool IsReservedForNewProject => _reservedForNewProject;
-
     internal void ReserveForNewProject() => _reservedForNewProject = true;
 
     // Raised once a setup from BeginNewProject is disposed, whether or not its project opened.
@@ -176,13 +174,9 @@ internal sealed partial class VersionControlCoordinator :
     private bool TracksSession(ProjectSession session)
         => _workspace is not null && ReferenceEquals(_editorService.WorkspaceFor(session), _workspace);
 
-    // Starts tracking the project of session, unless this coordinator tracks another one or another coordinator
-    // tracks this one.
+    // Starts tracking the project of session, unless another coordinator tracks it or it has no project file.
     private bool TryClaim(ProjectSession session)
     {
-        if (_disposed || _workspace is not null)
-            return TracksSession(session);
-
         EditorWorkspace workspace = _editorService.WorkspaceFor(session);
         if (workspace.ProjectFile is null || workspace.VersionControl is not null)
             return false;
@@ -244,7 +238,8 @@ internal sealed partial class VersionControlCoordinator :
 
     internal Func<string, Task> WarnConflictMarkersAsync { get; set; }
 
-    internal Func<CancellationToken, Task<bool>> ConfirmCloseWithoutSnapshotAsync { get; set; }
+    // Asks whether to close the project at the given file without its close snapshot.
+    internal Func<string, CancellationToken, Task<bool>> ConfirmCloseWithoutSnapshotAsync { get; set; }
 
     internal Func<CancellationToken, Task<GitIdentity?>> RequestIdentityAsync { get; set; }
 
@@ -336,18 +331,6 @@ internal sealed partial class VersionControlCoordinator :
     }
 
     public Task SetRemoteAsync(
-        string url,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(url);
-        return RunOnUiThreadAsync(async () =>
-        {
-            using OperationLease operation = await BeginOperationAsync(cancellationToken);
-            await GetTrackedBackend().SetRemoteAsync(url.Trim(), operation.CancellationToken);
-        });
-    }
-
-    public Task SetRemoteAsync(
         GitRemoteUrl remote, string? expectedOrigin, CancellationToken cancellationToken)
         => RunOnUiThreadAsync(async () =>
         {
@@ -375,9 +358,6 @@ internal sealed partial class VersionControlCoordinator :
             return result;
         });
     }
-
-    public Task<RemoteOpResult> PullAsync(CancellationToken cancellationToken = default)
-        => PullAsync(progress: null, cancellationToken);
 
     public Task<RemoteOpResult> PullAsync(
         IProgress<string>? progress,
@@ -412,8 +392,8 @@ internal sealed partial class VersionControlCoordinator :
     }
 
     // Moves a caller on another thread to the UI thread, and counts the operation as running work until
-    // it finishes.
-    private Task RunOnUiThreadAsync(Func<Task> operation)
+    // it finishes. When concerns answers false there, the operation does not run and counts as no work.
+    private Task RunOnUiThreadAsync(Func<Task> operation, Func<bool>? concerns = null)
     {
         return _dispatcher.CheckAccess()
             ? RunAsync()
@@ -421,6 +401,10 @@ internal sealed partial class VersionControlCoordinator :
 
         async Task RunAsync()
         {
+            // Work leases this coordinator's project, so an event about another project must take none.
+            if (concerns?.Invoke() == false)
+                return;
+
             using RunningWork work = BeginWork();
             await operation();
         }

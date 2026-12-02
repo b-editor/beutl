@@ -26,7 +26,7 @@ public class ClipboardPipelineTests
             _history, new Beutl.Configuration.EditorConfig(),
             _clipboard,
             new ElementDuplicateService(_history, new Beutl.Configuration.EditorConfig()),
-            imageAccentColorFactory: () => Colors.Magenta);
+            imageAccentColorFactory: () => Colors.Magenta, fileImporter: null, chooseCaptionTemplate: null);
     }
 
     [TearDown]

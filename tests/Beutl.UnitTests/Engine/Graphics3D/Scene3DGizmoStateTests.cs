@@ -11,6 +11,7 @@ using Beutl.Graphics3D;
 using Beutl.Graphics3D.Gizmo;
 using Beutl.Graphics3D.Primitives;
 using Beutl.Media;
+using Beutl.Media.Decoding;
 using Beutl.Models;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
@@ -109,12 +110,12 @@ public sealed class Scene3DGizmoStateTests
             scene.Children.Add(element);
 
             string previewWithout = RenderAndHash(new SceneRenderer(scene, TestFonts.RenderServices, RenderIntent.Preview));
-            string exportWithout = RenderAndHash(ExportRendererFactory.Create(scene, TestFonts.Manager));
+            string exportWithout = RenderAndHash(ExportRendererFactory.Create(scene, TestFonts.Manager, new DecoderRegistry(new())));
 
             scene3D.GizmoTarget.Value = cube.Id.Value;
             scene3D.GizmoMode.Value = GizmoMode.Translate;
             string previewWith = RenderAndHash(new SceneRenderer(scene, TestFonts.RenderServices, RenderIntent.Preview));
-            string exportWith = RenderAndHash(ExportRendererFactory.Create(scene, TestFonts.Manager));
+            string exportWith = RenderAndHash(ExportRendererFactory.Create(scene, TestFonts.Manager, new DecoderRegistry(new())));
 
             Assert.Multiple(() =>
             {

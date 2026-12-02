@@ -6,7 +6,6 @@ using Avalonia.Threading;
 using Beutl.Configuration;
 using Beutl.Editor.Components.GraphEditorTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
-using Beutl.Editor.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Vector = Avalonia.Vector;
 
@@ -65,17 +64,15 @@ public partial class GraphEditorView
         }
         else
         {
-            Vector plotDelta = e.Delta;
-            bool gestureAxes = target == WheelTarget.Plot && _usesGestureAxes(e);
-            if (!gestureAxes && OperatingSystem.IsWindows() && e.KeyModifiers.HasFlag(KeyModifiers.Shift))
-                plotDelta = new Vector(plotDelta.Y, plotDelta.X);
-            if (!gestureAxes && !model.EditorContext.GetRequiredService<GlobalConfiguration>().EditorConfig.SwapTimelineScrollDirection.Value)
-                plotDelta = new Vector(plotDelta.Y, plotDelta.X);
+            Vector plot = target == WheelTarget.Plot
+                ? TimelineHelper.GetScrollOffsetDelta(
+                    e, _usesGestureAxes(e), model.EditorContext.GetRequiredService<GlobalConfiguration>().EditorConfig)
+                : default;
             Vector movement = target switch
             {
                 WheelTarget.HorizontalRuler => new Vector(-delta * 50, 0),
                 WheelTarget.VerticalRuler => new Vector(0, model.AutoZoomHeight.Value ? 0 : -delta * 50),
-                _ => new Vector(-plotDelta.X * 50, model.AutoZoomHeight.Value ? 0 : -plotDelta.Y * 50)
+                _ => new Vector(plot.X, model.AutoZoomHeight.Value ? 0 : plot.Y)
             };
             SetScrollOffset(model, scroll.Offset + movement);
         }
@@ -162,7 +159,7 @@ public partial class GraphEditorView
             {
                 double first = keys.Min(x => x.Model.KeyTime.Value.ToSeconds());
                 double last = keys.Max(x => x.Model.KeyTime.Value.ToSeconds());
-                double duration = Math.Max(last - first, 1d / SceneTimeRangeService.GetFrameRate(model.Scene).ToDouble());
+                double duration = Math.Max(last - first, 1d / model.Scene.GetFrameRate().ToDouble());
                 float scale = (float)Math.Clamp(Math.Max(1, scroll.Viewport.Width - padding * 2)
                     / MediaTime.FromSeconds(duration).TimeToPixel(1), 0.001, 100);
                 model.Options.Value = model.Options.Value with { Scale = scale };

@@ -10,14 +10,12 @@ internal interface IAgentLiveMonitor
 
 // The monitor cards of one Agent tab that may compute at once: of those in sight, only the latest Capacity stay live, and
 // older ones pause until they are resumed or a later one leaves.
-internal sealed class AgentEmbeddedToolLiveSlots(int capacity = AgentEmbeddedToolLiveSlots.DefaultCapacity)
+internal sealed class AgentEmbeddedToolLiveSlots
 {
-    public const int DefaultCapacity = 2;
+    private const int Capacity = 2;
 
     private static long s_nextOrder;
     private readonly List<IAgentLiveMonitor> _eligible = [];
-
-    public int Capacity { get; } = capacity;
 
     public static long NextOrder() => ++s_nextOrder;
 

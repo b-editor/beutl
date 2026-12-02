@@ -87,13 +87,13 @@ internal sealed partial class AgentSurfaceView : UserControl
         string? projectDirectory = item?.ProjectDirectory ?? (DataContext as AgentToolItem)?.ProjectDirectory;
         var services = new AgentUiSurfaceServices(CurrentChoices, projectDirectory, ApplyOptionAsync,
             CompleteFormAsync, GetFrameRate, surface.Title);
-        BodyHost.Content = AgentUiNodeRendererRegistry.Default.Render(surface.Body, OnActionInvoked, services);
+        BodyHost.Content = AgentUiNodeRenderer.Render(surface.Body, OnActionInvoked, services);
 
         ActionsPanel.Children.Clear();
         if (surface.Actions is { Count: > 0 } actions)
         {
             foreach (var action in actions)
-                ActionsPanel.Children.Add(BuiltInAgentUiNodeRenderer.CreateActionButton(action, OnActionInvoked));
+                ActionsPanel.Children.Add(AgentUiNodeRenderer.CreateActionButton(action, OnActionInvoked));
             ActionsPanel.IsVisible = true;
         }
         else
@@ -102,7 +102,7 @@ internal sealed partial class AgentSurfaceView : UserControl
         }
     }
 
-    private async Task<bool> ApplyOptionAsync(AgentUiOption option, Control source)
+    private async Task<bool> ApplyOptionAsync(AgentUiOption option)
     {
         try
         {
@@ -125,7 +125,7 @@ internal sealed partial class AgentSurfaceView : UserControl
         }
     }
 
-    private async Task<bool> CompleteFormAsync(AgentUiFormResult result, string label, string prompt, Control source)
+    private async Task<bool> CompleteFormAsync(AgentUiFormResult result, string label, string prompt)
     {
         try
         {
@@ -164,10 +164,7 @@ internal sealed partial class AgentSurfaceView : UserControl
                     _ => null
                 } is { Icon: Icon.Copy } icon)
                 {
-                    icon.Icon = Icon.Checkmark;
-                    await Task.Delay(TimeSpan.FromSeconds(1));
-                    if (icon.Icon == Icon.Checkmark)
-                        icon.Icon = Icon.Copy;
+                    await AgentClipboardHelper.ShowCopiedAsync(icon);
                 }
                 return;
             }

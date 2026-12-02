@@ -1,4 +1,5 @@
-﻿using System.Runtime.InteropServices;
+﻿using System.Diagnostics.CodeAnalysis;
+using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
 using Avalonia.Input;
 using Beutl.Collections;
@@ -58,7 +59,7 @@ public class ContextCommandManager(ContextCommandSettingsStore settingsStore, IN
                 => new ContextCommandEntry(
                     extensionType,
                     def,
-                    new(def.KeyGestures?.Select(ParseKeyGesture).Where(i => i != null!) ?? [])))
+                    new(DefaultGestures(def))))
             .ToArray();
 
         Restore(definitions);
@@ -67,7 +68,11 @@ public class ContextCommandManager(ContextCommandSettingsStore settingsStore, IN
         GesturesChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    // A gesture without a platform yields null, which Register filters out.
+    // The gestures the definition declares, before the saved ones apply.
+    private IEnumerable<ContextCommandParsedKeyGesture> DefaultGestures(ContextCommandDefinition definition)
+        => definition.KeyGestures?.Select(ParseKeyGesture).Where(i => i != null!) ?? [];
+
+    // A gesture without a platform yields null, which DefaultGestures filters out.
     private ContextCommandParsedKeyGesture ParseKeyGesture(ContextCommandKeyGesture g)
     {
         if (!g.Platform.HasValue)
@@ -178,28 +183,58 @@ public class ContextCommandManager(ContextCommandSettingsStore settingsStore, IN
         GesturesChanged?.Invoke(this, EventArgs.Empty);
     }
 
+    internal ContextCommandSettingsStore SettingsStore => settingsStore;
+
+    /// <summary>
+    /// Applies the saved gestures again to every registered command, after settings sync replaced the saved gestures
+    /// with another environment's. They are otherwise read only when a command registers.
+    /// </summary>
+    internal void ReapplySavedGestures()
+    {
+        bool changed = false;
+        foreach (ContextCommandEntry[] entries in _entries.Values)
+        {
+            foreach (ContextCommandEntry entry in entries)
+            {
+                var gestures = new List<ContextCommandParsedKeyGesture>(DefaultGestures(entry.Definition));
+                ApplySaved(gestures, entry.Definition.Id);
+                if (entry.KeyGestures.SequenceEqual(gestures))
+                    continue;
+
+                entry.KeyGestures.Replace(gestures);
+                changed = true;
+            }
+        }
+
+        if (changed)
+            GesturesChanged?.Invoke(this, EventArgs.Empty);
+    }
+
     private void Restore(ContextCommandEntry[] entries)
     {
         foreach (ContextCommandEntry entry in entries)
+            ApplySaved(entry.KeyGestures, entry.Definition.Id);
+    }
+
+    private void ApplySaved(IList<ContextCommandParsedKeyGesture> slots, string id)
+    {
+        foreach ((OSPlatform platform, IReadOnlyList<KeyGesture?> gestures) in settingsStore.Restore(id))
         {
-            foreach ((OSPlatform platform, IReadOnlyList<KeyGesture?> gestures) in settingsStore.Restore(entry.Definition.Id))
+            // Overwrite the default gestures slot-by-slot with the persisted list; slots
+            // beyond a shorter persisted list keep their defaults.
+            int seen = 0;
+            for (int index = 0; index < slots.Count && seen < gestures.Count; index++)
             {
-                // Overwrite the default gestures slot-by-slot with the persisted list; slots
-                // beyond a shorter persisted list keep their defaults.
-                int seen = 0;
-                for (int index = 0; index < entry.KeyGestures.Count && seen < gestures.Count; index++)
-                {
-                    if (entry.KeyGestures[index].Platform != platform) continue;
+                if (slots[index].Platform != platform) continue;
 
-                    entry.KeyGestures[index] = new ContextCommandParsedKeyGesture(gestures[seen], platform);
-                    seen++;
-                }
+                slots[index] = new ContextCommandParsedKeyGesture(gestures[seen], platform);
+                seen++;
+            }
 
-                // Slots the defaults do not have are appended
-                for (; seen < gestures.Count; seen++)
-                {
-                    entry.KeyGestures.Add(new ContextCommandParsedKeyGesture(gestures[seen], platform));
-                }
+            // Slots the defaults do not have are appended
+            for (; seen < gestures.Count; seen++)
+            {
+                slots.Add(new ContextCommandParsedKeyGesture(gestures[seen], platform));
             }
         }
     }
@@ -307,12 +342,23 @@ public sealed class ContextCommandSettingsStore : IBeutlApiResource
 {
     private const string KeymapFileName = "keymap.json";
 
+    // The platforms whose gestures settings sync carries: the ones Restore reads.
+    internal static readonly OSPlatform[] SyncedPlatforms = [OSPlatform.Windows, OSPlatform.Linux, OSPlatform.OSX];
+
     private readonly ILogger _logger = Log.CreateLogger<ContextCommandSettingsStore>();
-    private readonly bool _persist = true;
+    // Null when nothing is written to disk.
+    private readonly string? _filePath;
     private JsonObject _json = [];
 
     public ContextCommandSettingsStore()
+        : this(Path.Combine(Helper.AppRoot, KeymapFileName))
     {
+    }
+
+    // Reads and writes the keymap.json at filePath, such as one in a test's home.
+    internal ContextCommandSettingsStore(string filePath)
+    {
+        _filePath = filePath;
         RestoreAll();
         if (MigrateLegacyKeys())
             SaveAll();
@@ -322,10 +368,16 @@ public sealed class ContextCommandSettingsStore : IBeutlApiResource
     internal ContextCommandSettingsStore(JsonObject json, bool persist)
     {
         _json = json;
-        _persist = persist;
+        _filePath = persist ? Path.Combine(Helper.AppRoot, KeymapFileName) : null;
         if (MigrateLegacyKeys())
             SaveAll();
     }
+
+    /// <summary>
+    /// Raised after <see cref="Save"/> or <see cref="Clear"/> changed the saved gestures, on the thread that called it,
+    /// so that settings sync can record the edit.
+    /// </summary>
+    internal event EventHandler? OverridesChanged;
 
     // Moves gestures saved before command ids to the ids, where saved ones win, and drops removed commands' gestures.
     private bool MigrateLegacyKeys()
@@ -333,7 +385,7 @@ public sealed class ContextCommandSettingsStore : IBeutlApiResource
         bool migrated = false;
         foreach ((string platform, JsonNode? node) in _json)
         {
-            if (!ValidateKey(platform) || node is not JsonObject commands)
+            if (ToSyncedPlatform(platform) is null || node is not JsonObject commands)
                 continue;
 
             foreach ((string legacyKey, string id) in ContextCommandLegacyKeys.Ids)
@@ -372,6 +424,7 @@ public sealed class ContextCommandSettingsStore : IBeutlApiResource
         obj[name] = array;
 
         SaveAll();
+        OverridesChanged?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>Removes the saved gestures for a command on one platform so its defaults apply again.</summary>
@@ -388,7 +441,6 @@ public sealed class ContextCommandSettingsStore : IBeutlApiResource
         try
         {
             SaveAll();
-            return true;
         }
         catch
         {
@@ -396,6 +448,113 @@ public sealed class ContextCommandSettingsStore : IBeutlApiResource
                 section[name] = gestures;
             throw;
         }
+
+        OverridesChanged?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
+
+    /// <summary>
+    /// The saved gestures of the synced platforms, keyed by <c>"&lt;Platform&gt;/&lt;commandId&gt;"</c> with the platform
+    /// spelled as <see cref="OSPlatform.ToString"/>. Each value is the gesture array keymap.json stores, a cleared slot
+    /// being null; an entry older files wrote as one gesture becomes an array of it. Where an older file spells one
+    /// platform twice, the later section wins, as in <see cref="Restore"/>.
+    /// </summary>
+    internal Dictionary<string, JsonArray> GetSyncedOverrides()
+    {
+        var overrides = new Dictionary<string, JsonArray>(StringComparer.Ordinal);
+        foreach ((string key, JsonNode? node) in _json)
+        {
+            if (node is not JsonObject commands || ToSyncedPlatform(key) is not { } platform)
+                continue;
+
+            foreach ((string command, JsonNode? gestures) in commands)
+            {
+                JsonArray array;
+                if (gestures is JsonArray saved)
+                {
+                    array = (JsonArray)saved.DeepClone();
+                }
+                else
+                {
+                    array = [];
+                    array.Add(gestures?.DeepClone());
+                }
+
+                overrides[SyncKey(platform, command)] = array;
+            }
+        }
+
+        return overrides;
+    }
+
+    /// <summary>
+    /// Replaces the saved gestures of the synced platforms with <paramref name="overrides"/>, keyed as
+    /// <see cref="GetSyncedOverrides"/> returns them, and saves keymap.json. Other platforms' gestures stay. It raises no
+    /// <see cref="OverridesChanged"/>: settings sync calls it to apply another environment's gestures, which is no edit
+    /// made here.
+    /// </summary>
+    internal void ReplaceSyncedOverrides(IReadOnlyDictionary<string, JsonArray> overrides)
+    {
+        var json = new JsonObject();
+        foreach ((string key, JsonNode? node) in _json)
+        {
+            if (ToSyncedPlatform(key) is null)
+                json[key] = node?.DeepClone();
+        }
+
+        foreach ((string key, JsonArray gestures) in overrides.OrderBy(pair => pair.Key, StringComparer.Ordinal))
+        {
+            if (!TryParseSyncKey(key, out OSPlatform platform, out string? command))
+                continue;
+
+            string section = platform.ToString();
+            if (json[section] is not JsonObject commands)
+                json[section] = commands = [];
+
+            commands[command] = gestures.DeepClone();
+        }
+
+        JsonObject previous = _json;
+        _json = json;
+        try
+        {
+            SaveAll();
+        }
+        catch
+        {
+            _json = previous;
+            throw;
+        }
+    }
+
+    internal static string SyncKey(OSPlatform platform, string command) => $"{platform}/{command}";
+
+    // The platform part is read in any case, like the sections of older files; a command id may itself hold a slash.
+    internal static bool TryParseSyncKey(
+        string key, out OSPlatform platform, [NotNullWhen(true)] out string? command)
+    {
+        int slash = key.IndexOf('/');
+        if (slash > 0 && slash < key.Length - 1 && ToSyncedPlatform(key[..slash]) is { } parsed)
+        {
+            platform = parsed;
+            command = key[(slash + 1)..];
+            return true;
+        }
+
+        platform = default;
+        command = null;
+        return false;
+    }
+
+    private static OSPlatform? ToSyncedPlatform(string key)
+    {
+        foreach (OSPlatform platform in SyncedPlatforms)
+        {
+            if (string.Equals(platform.ToString(), key, StringComparison.OrdinalIgnoreCase))
+                return platform;
+        }
+
+        return null;
     }
 
     internal bool Contains(string name, OSPlatform os)
@@ -404,13 +563,6 @@ public sealed class ContextCommandSettingsStore : IBeutlApiResource
     private IEnumerable<JsonObject> PlatformSections(OSPlatform os)
         => _json.Where(pair => string.Equals(pair.Key, os.ToString(), StringComparison.OrdinalIgnoreCase))
             .Select(pair => pair.Value).OfType<JsonObject>();
-
-    private static bool ValidateKey(string key)
-    {
-        return key.Equals("Windows", StringComparison.OrdinalIgnoreCase)
-               || key.Equals("Linux", StringComparison.OrdinalIgnoreCase)
-               || key.Equals("OSX", StringComparison.OrdinalIgnoreCase);
-    }
 
     /// <summary>
     /// The persisted per-platform gesture lists for a command, slot order preserved. A null
@@ -422,7 +574,7 @@ public sealed class ContextCommandSettingsStore : IBeutlApiResource
     {
         foreach (var (key, node) in _json)
         {
-            if (!ValidateKey(key)) continue;
+            if (ToSyncedPlatform(key) is null) continue;
             if (node is not JsonObject obj || !obj.TryGetPropertyValue(name, out JsonNode? value)) continue;
 
             List<KeyGesture?> gestures = value is JsonArray array
@@ -457,17 +609,15 @@ public sealed class ContextCommandSettingsStore : IBeutlApiResource
 
     private void SaveAll()
     {
-        if (!_persist) return;
+        if (_filePath is not { } fileName) return;
 
-        string fileName = Path.Combine(Helper.AppRoot, KeymapFileName);
         _json.JsonSave(fileName);
         _logger.LogInformation("Saved keymap to {FileName}", fileName);
     }
 
     private void RestoreAll()
     {
-        string fileName = Path.Combine(Helper.AppRoot, KeymapFileName);
-        if (JsonHelper.JsonRestore(fileName) is JsonObject obj)
+        if (_filePath is { } fileName && JsonHelper.JsonRestore(fileName) is JsonObject obj)
         {
             _json = obj;
         }

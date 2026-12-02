@@ -1,4 +1,5 @@
 ﻿using System.Diagnostics.CodeAnalysis;
+using Beutl.Editor.Components.VersionControl.ViewModels;
 using Beutl.Editor.VersionControl;
 using Microsoft.Extensions.Logging;
 
@@ -60,14 +61,13 @@ internal partial class VersionControlTabViewModel
 
     private void ResetRepositoryState()
     {
-        InvalidatePreviewCache();
         _statusRefreshCancellation?.Cancel();
-        CancelSelection();
+        ResetWorkingChanges();
+        ResetCommitChanges();
         TryCancel(Volatile.Read(ref _remoteOperationCancellation));
 
         DisposeAndClearHistoryItems();
         SelectedCommit.Value = null;
-        SelectedFile.Value = null;
         _showingDetail.Value = false;
         _nextHistoryOffset = 0;
         _historyIdentity = null;
@@ -334,19 +334,15 @@ internal partial class VersionControlTabViewModel
                 return;
             }
 
-            InvalidatePreviewCache();
-
             int statusRefreshRevision =
                 Interlocked.Increment(ref _statusRefreshRevision);
             ApplyStatus(status);
-            Initialization = RunLatestStatusRefreshAsync(cancellationToken => Task.WhenAll(
-                RefreshAfterStatusChangedAsync(
-                    eventService,
-                    status.Branch,
-                    refreshHistory: !status.HasConflicts && !status.IsDetachedHead,
-                    statusRefreshRevision,
-                    cancellationToken),
-                RefreshDisplayedPreviewAsync()));
+            Initialization = RunLatestStatusRefreshAsync(cancellationToken => RefreshAfterStatusChangedAsync(
+                eventService,
+                status.Branch,
+                refreshHistory: !status.HasConflicts && !status.IsDetachedHead,
+                statusRefreshRevision,
+                cancellationToken));
         });
     }
 
@@ -456,7 +452,7 @@ internal partial class VersionControlTabViewModel
     {
         _lastStatusSequence = Math.Max(_lastStatusSequence, status.NotificationSequence);
         _lastStatusHead = status.HeadCommit;
-        _currentBranch = status.IsDetachedHead ? null : status.Branch;
+        _currentBranch = HostedGitRemoteLookup.WebRefOf(status);
         IsTracked.Value = _service?.Repository is not null;
         IsConflicted.Value = status.HasConflicts;
         IsDetachedHead.Value = status.IsDetachedHead;
@@ -491,5 +487,7 @@ internal partial class VersionControlTabViewModel
                 Strings.VersionControl_DirtySummaryFormat,
                 status.Changes.Count);
         UpdatePrimaryAction();
+        UpdateWorkingChanges(status);
+        UpdateCommitChanges();
     }
 }

@@ -7,6 +7,8 @@ using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Engine.Expressions;
 using Beutl.Graphics;
+using Beutl.Graphics.Effects;
+using Beutl.Graphics.Shapes;
 using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.Media.Source;
@@ -670,20 +672,175 @@ public sealed class ElementSplitSpeedTests
         Assert.That(ComposedPosition(later).ToSeconds(), Is.EqualTo(uncut.ToSeconds()).Within(0.01));
     }
 
-    // The back piece counts its frames from its own start, with a stored rate as with an expression, so this position is
-    // a frame behind the uncut clip's 4 s (#3894).
+    // The back piece holds and shows what the uncut clip did, with a fixed rate or key frames on it (#4913).
     [TestCase(false)]
     [TestCase(true)]
-    public void Split_ControllerFrameRate_CountsFramesFromTheBackPiecesStart(bool expression)
+    public void Split_SteppedMotion_HoldsTheTimesTheUncutClipHeld(bool keyframed)
     {
-        var controller = new DrawableTimeController { Speed = { Value = 200f } };
-        if (expression) controller.FrameRate.Expression = Expression.Create<float>("0.75");
-        else controller.FrameRate.Value = 0.75f;
+        // Key frames count from their element's start only in a scene of a project, as in the app.
+        var project = new Project();
+        new TestHierarchicalRoot().HierarchicalChildren.Add(project);
+        project.Items.Add(_harness.Scene);
+        var effect = new SteppedMotion { FrameRate = { Value = 12f } };
+        if (keyframed)
+        {
+            var animation = new KeyFrameAnimation<float>();
+            animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 12f }, Easing = { Value = new LinearEasing() } });
+            animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(3) }, Value = { Value = 5f }, Easing = { Value = new LinearEasing() } });
+            effect.FrameRate.SetKeyFrameAnimation(animation);
+        }
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), new RectShape { FilterEffect = { Value = effect } });
+        var rate = new Rational(30);
+        MediaTime[] times = [.. Enumerable.Range(31, 89).Select(frame => MediaTime.FromFrames(frame, rate))];
+        (MediaTime, bool)[] uncut = SteppedMotionSamples(times);
+
+        // 1.033 s is off the 12 fps grid.
+        _service.Split(_harness.Scene, [element], MediaTime.FromFrames(31, rate));
+
+        Assert.That(SteppedMotionSamples(times), Is.EqualTo(uncut));
+    }
+
+    // A step held from before the back piece's start reads the video where the uncut clip read it, not from its end.
+    [Test]
+    public void Split_SteppedMotionOnVideo_HoldsTheSourceTimesTheUncutClipHeld()
+    {
+        var video = new SourceVideo
+        {
+            Source = { Value = TrimTestMedia.CreateVideoSource(10) },
+            FilterEffect = { Value = new SteppedMotion { FrameRate = { Value = 2f } } },
+        };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(10), video);
+        MediaTime[] times = [MediaTime.FromSeconds(1.2), MediaTime.FromSeconds(1.4), MediaTime.FromSeconds(1.6)];
+        MediaTime[] uncut = HeldVideoPositions(times);
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromSeconds(1.1));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(uncut, Is.EqualTo(new[] { MediaTime.FromSeconds(1), MediaTime.FromSeconds(1), MediaTime.FromSeconds(1.5) }));
+            Assert.That(HeldVideoPositions(times), Is.EqualTo(uncut));
+        });
+    }
+
+    // A clip no split continued keeps today's mapping when a time controller shifts its video back before its start.
+    [Test]
+    public void SteppedMotionOnAVideoShiftedBackByATimeController_KeepsTheEndRelativeTime()
+    {
+        var video = new SourceVideo
+        {
+            Source = { Value = TrimTestMedia.CreateVideoSource(10) },
+            FilterEffect = { Value = new SteppedMotion { FrameRate = { Value = 2f } } },
+        };
+        var controller = new DrawableTimeController { OffsetPosition = { Value = MediaTime.FromSeconds(-2) } };
+        AddElement(MediaTime.Zero, MediaTime.FromSeconds(10), video, controller);
+
+        using SceneCompositor compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
+        var controlled = compositor.EvaluateGraphics(MediaTime.FromSeconds(1.1)).Objects.OfType<DrawableTimeController.Resource>().Single();
+        var target = (SourceVideo.Resource)controlled.Target!;
+        FilterEffectInputSample sample = ((SteppedMotion.Resource)target.FilterEffect!).Sample!;
+        var held = (SourceVideo.Resource)sample.Resource!;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(sample.Time, Is.EqualTo(MediaTime.FromSeconds(-1)));
+            Assert.That(held.RequestedPosition + held.OffsetPosition, Is.EqualTo(MediaTime.FromSeconds(9)));
+        });
+    }
+
+    // A split moves the grid only where the drawable moves with the cut: not for a child keeping its own start.
+    [Test]
+    public void Split_SteppedMotion_ShiftsTheGridOnlyWhereTheDrawableMovesWithTheCut()
+    {
+        var follower = new RectShape { FilterEffect = { Value = new SteppedMotion() } };
+        var anchored = new RectShape { FilterEffect = { Value = new SteppedMotion() } };
+        var decorated = new RectShape { FilterEffect = { Value = new SteppedMotion() } };
+        var group = new DrawableGroup { Children = { follower, anchored, new DrawableDecorator { Children = { decorated } } } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), group);
+        anchored.IsTimeAnchor.Value = true;
+        anchored.TimeRange.Value = new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(4));
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromSeconds(1.1));
+
+        var back = BackObject<DrawableGroup>(_harness.Scene.Children.Single(child => child != element));
+        Assert.Multiple(() =>
+        {
+            Assert.That(GridOffset(back.Children[0]), Is.EqualTo(MediaTime.FromSeconds(1.1)));
+            Assert.That(back.Children[1].Start, Is.EqualTo(MediaTime.Zero));
+            Assert.That(GridOffset(back.Children[1]), Is.EqualTo(MediaTime.Zero));
+            Assert.That(GridOffset(((DrawableDecorator)back.Children[2]).Children[0]), Is.EqualTo(MediaTime.FromSeconds(1.1)));
+        });
+
+        static MediaTime GridOffset(Drawable drawable) => ((SteppedMotion)drawable.FilterEffect.Value!).GridOffset.Value;
+    }
+
+    // The source time of the video sample that Stepped Motion holds at each of the times.
+    private MediaTime[] HeldVideoPositions(MediaTime[] times)
+    {
+        using SceneCompositor compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
+        return [.. times.Select(time =>
+        {
+            var video = (Drawable.Resource)compositor.EvaluateGraphics(time).Objects.Single();
+            var held = (SourceVideo.Resource)((SteppedMotion.Resource)video.FilterEffect!).Sample!.Resource!;
+            return held.RequestedPosition + held.OffsetPosition;
+        })];
+    }
+
+    // The time the Stepped Motion of the clip playing at each of the times holds, and whether it shows its content.
+    private (MediaTime Time, bool Visible)[] SteppedMotionSamples(MediaTime[] times)
+    {
+        using SceneCompositor compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
+        return [.. times.Select(time =>
+        {
+            var shape = (Drawable.Resource)compositor.EvaluateGraphics(time).Objects.Single();
+            FilterEffectInputSample sample = ((SteppedMotion.Resource)shape.FilterEffect!).Sample!;
+            return (sample.Time, sample.IsVisible);
+        })];
+    }
+
+    // The back piece's controller counts frames where the uncut clip's did, stored or expression rate, forward or reversed (#3894).
+    [TestCase(false, "0.75", 30, false)]
+    [TestCase(true, "0.75", 30, false)]
+    [TestCase(false, "10", 31, false)]
+    [TestCase(true, "10", 31, false)]
+    [TestCase(false, "10", 31, true)]
+    public void Split_ControllerFrameRate_ShowsTheFramesTheUncutClipShowed(bool expression, string frameRate, int cutFrame, bool reverse)
+    {
+        var controller = new DrawableTimeController { Speed = { Value = 200f }, Reverse = { Value = reverse } };
+        if (expression) controller.FrameRate.Expression = Expression.Create<float>(frameRate);
+        else controller.FrameRate.Value = float.Parse(frameRate, System.Globalization.CultureInfo.InvariantCulture);
         Element element = AddVideoUnder(controller);
+        var rate = new Rational(30);
+        // Played in reverse at 200%, the 4 s clip reaches the video's start at 2 s, past which the uncut clip reads the end.
+        int end = reverse ? 60 : 120;
+        MediaTime[] times = [.. Enumerable.Range(cutFrame, end - cutFrame).Select(frame => MediaTime.FromFrames(frame, rate))];
+        double[] uncut = ComposedPositions(times);
 
-        _service.Split(_harness.Scene, [element], MediaTime.FromSeconds(1));
+        _service.Split(_harness.Scene, [element], MediaTime.FromFrames(cutFrame, rate));
 
-        Assert.That(ComposedPosition(MediaTime.FromSeconds(2)).ToSeconds(), Is.EqualTo(2.667).Within(0.01));
+        Assert.That(ComposedPositions(times), Is.EqualTo(uncut).Within(1e-6));
+    }
+
+    // A clip no split touched keeps today's frames, also where its controller plays from before its start.
+    [Test]
+    public void ControllerFrameRate_OnAnUnsplitClipShiftedBack_KeepsTodaysFrames()
+    {
+        AddVideoUnder(new DrawableTimeController { OffsetPosition = { Value = MediaTime.FromSeconds(-2) }, FrameRate = { Value = 2f } });
+
+        Assert.That(ComposedPositions([MediaTime.FromSeconds(1.1), MediaTime.FromSeconds(2.6)]), Is.EqualTo(new[] { 59, 0.5 }).Within(1e-6));
+    }
+
+    // The source position, in seconds, that the clip playing at each of the times shows.
+    private double[] ComposedPositions(MediaTime[] times)
+    {
+        using SceneCompositor compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
+        return [.. times.Select(time =>
+        {
+            EngineObject.Resource resource = compositor.EvaluateGraphics(time).Objects.Single();
+            while (resource is DrawableTimeController.Resource controller)
+                resource = controller.Target!;
+            var video = (SourceVideo.Resource)resource;
+            return (video.RequestedPosition + video.OffsetPosition).ToSeconds();
+        })];
     }
 
     // The outer controller plays second 1 at 200%, and so the inner one reads its expression at second 2, not at second 1.

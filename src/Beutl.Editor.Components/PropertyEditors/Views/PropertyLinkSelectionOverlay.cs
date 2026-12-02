@@ -96,8 +96,7 @@ internal sealed class PropertyLinkSelectionOverlay : Border
             return;
 
         // A click on a row that cannot be the target changes nothing, and one that can ends the selection.
-        if (_selection.CanLinkTo(_editor))
-            _selection.TryChooseLinkTarget(_editor);
+        _selection.TryChooseLinkTarget(_editor);
     }
 
     private void UpdateState()

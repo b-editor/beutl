@@ -17,8 +17,7 @@ using Reactive.Bindings;
 namespace Beutl.Services;
 
 public sealed partial class EditorService
-    : Beutl.Editor.Components.OutputTab.IOutputRunHost,
-        Beutl.Editor.Services.IEditorFileUsage,
+    : Beutl.Editor.Services.IEditorFileUsage,
         IProjectFileWriteAdmissionHost
 {
     public bool IsFileInUse(string path, bool isDirectory) => IsAnyFileInUse([(path, isDirectory)]);
@@ -95,24 +94,22 @@ public sealed partial class EditorService
 
     internal IServiceProvider AppServices { get; }
 
-    internal TimeProvider TimeProvider { get; }
-
     public EditorService(ExtensionProvider extensionProvider, IServiceProvider appServices)
         : this(
             extensionProvider,
-            static (project, uri) => CoreSerializer.StoreToUri(project, uri),
+            // The project file alone: the editors that hold edits save their scenes.
+            static (project, uri) => CoreSerializer.StoreToUri(project, uri, CoreSerializationMode.Write),
             appServices)
     {
     }
 
     // sessions are the loaded projects whose editors this service holds, ProjectSessionRegistry.Current unless a
-    // test gives its own. timeProvider times the activity of each project's session.
+    // test gives its own.
     internal EditorService(
         ExtensionProvider extensionProvider,
         Action<Project, Uri> serializeProject,
         IServiceProvider appServices,
-        ProjectSessionRegistry? sessions = null,
-        TimeProvider? timeProvider = null)
+        ProjectSessionRegistry? sessions = null)
     {
         ArgumentNullException.ThrowIfNull(extensionProvider);
         ArgumentNullException.ThrowIfNull(serializeProject);
@@ -123,7 +120,6 @@ public sealed partial class EditorService
         _serializeProject = serializeProject;
         _tabItems = new() { ResetBehavior = ResetBehavior.Remove };
         _sessions = sessions ?? ProjectSessionRegistry.Current;
-        TimeProvider = timeProvider ?? TimeProvider.System;
         _shellWorkspace = new EditorWorkspace(this, projectFile: null);
         _activeWorkspace = new ReactivePropertySlim<EditorWorkspace>(_shellWorkspace);
         // Follows the active session from the moment it changes, so the open tabs and the workspace that owns them
@@ -143,13 +139,13 @@ public sealed partial class EditorService
         foreach (EditorTabItem item in _tabItems)
         {
             if (ReferenceEquals(item.Context.Value, context))
-                return ActiveWorkspace.Value.Admission;
+                return ActiveWorkspace.Value;
         }
 
         foreach (EditorWorkspace workspace in Workspaces)
         {
             if (workspace.InactiveTabs is { } tabs && tabs.Items.Any(item => ReferenceEquals(item.Context.Value, context)))
-                return workspace.Admission;
+                return workspace;
         }
 
         return null;
@@ -174,23 +170,13 @@ public sealed partial class EditorService
     { get; }
 
     // The version control tracking the active project.
-    internal IProjectVersionControlCoordinator? ProjectVersionControlCoordinator
-    {
-        get => ActiveWorkspace.Value.VersionControl;
-        set => ActiveWorkspace.Value.VersionControl = value;
-    }
+    internal IProjectVersionControlCoordinator? ProjectVersionControlCoordinator => ActiveWorkspace.Value.VersionControl;
 
     // The fonts a scene editor forks: the fork of its project's session while the project is loaded, else the host's.
     internal Func<Project?, Beutl.Media.FontManager>? ProjectFonts { get; set; }
 
     internal IProjectVersionControlSession? ProjectVersionControlSession
         => ProjectVersionControlCoordinator as IProjectVersionControlSession;
-
-    internal void PublishProjectVersionControlService(
-        IProjectVersionControlService? service)
-    {
-        ActiveWorkspace.Value.PublishProjectVersionControlService(service);
-    }
 
     internal static ValueTask<bool> SaveEditorInReservedWorkspaceAsync(ISavableEditorContext editor)
         => editor is EditViewModel sceneEditor ? sceneEditor.SaveInReservedWorkspaceAsync() : editor.SaveAsync();
@@ -230,7 +216,14 @@ public sealed partial class EditorService
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (item.Context.Value is EditViewModel sceneEditor)
+            {
+                // An unedited copy writes nothing: another loaded project can have saved a scene both contain since.
+                if (!sceneEditor.IsDisposingOrDisposed && !sceneEditor.HasUnsavedSceneChanges)
+                    continue;
+
                 await sceneEditor.FlushMediaFingerprintsAsync();
+            }
+
             if (item.Context.Value is ISavableEditorContext editor && !await SaveEditorInReservedWorkspaceAsync(editor))
             {
                 return false;
@@ -267,8 +260,43 @@ public sealed partial class EditorService
 
     internal void ActivateNewScene(Scene scene) => ActivateTabItem(scene, inheritDockLayout: true);
 
+    // Makes a loaded project the active one, false when it could not; the shell sets it.
+    internal Func<Project, Task<bool>>? ActivateLoadedProject { get; set; }
+
+    // Selects obj's tab in its own project, which becomes the active one first when it is in the background.
+    internal async Task<bool> ShowTabItemAsync(CoreObject obj)
+    {
+        Dispatcher.UIThread.VerifyAccess();
+        if (FindBackgroundSession(obj) is { } session
+            && (ActivateLoadedProject is not { } activate
+                || !await activate(session.Project)
+                || !ReferenceEquals(_sessions.ActiveSession.Value, session)
+                || !ReferenceEquals((obj as IHierarchical)?.FindHierarchicalParent<Project>(), session.Project)))
+        {
+            return false;
+        }
+
+        ActivateTabItem(obj);
+        return true;
+    }
+
+    // The loaded session that holds obj while the editor shows another one.
+    private ProjectSession? FindBackgroundSession(CoreObject obj)
+        => (obj as IHierarchical)?.FindHierarchicalParent<Project>() is { } project
+           && _sessions.Find(project) is { } session
+           && !ReferenceEquals(_sessions.ActiveSession.Value, session)
+            ? session
+            : null;
+
     private void ActivateTabItem(CoreObject obj, bool inheritDockLayout)
     {
+        // Its project keeps its tabs aside; a second editor among another project's tabs would edit it beside them.
+        if (FindBackgroundSession(obj) is not null)
+        {
+            _logger.LogInformation("Did not open a tab for {File}, whose project is in the background.", obj.Uri?.LocalPath);
+            return;
+        }
+
         ViewConfig viewConfig = AppServices.GetRequiredService<GlobalConfiguration>().ViewConfig;
         string path = obj.Uri!.LocalPath;
         viewConfig.UpdateRecentFile(path);

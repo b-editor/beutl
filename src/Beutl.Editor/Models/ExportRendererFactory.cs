@@ -21,7 +21,7 @@ public static class ExportRendererFactory
     /// </summary>
     /// <param name="scene">The scene to render.</param>
     /// <param name="renderScale">Output scale in device px per logical unit.</param>
-    public static SceneRenderer Create(Scene scene, FontManager fonts, float renderScale = 1f, DecoderRegistry? decoders = null)
+    public static SceneRenderer Create(Scene scene, FontManager fonts, DecoderRegistry decoders, float renderScale = 1f)
     {
         ArgumentNullException.ThrowIfNull(scene);
 
@@ -51,7 +51,7 @@ public static class ExportRendererFactory
     /// </summary>
     /// <param name="scene">The scene to compose.</param>
     /// <param name="sampleRate">Output sample rate in Hz.</param>
-    public static SceneComposer CreateComposer(Scene scene, FontManager fonts, int sampleRate, DecoderRegistry? decoders = null)
+    public static SceneComposer CreateComposer(Scene scene, FontManager fonts, DecoderRegistry decoders, int sampleRate)
     {
         return new SceneComposer(scene, new SceneRenderServices(fonts, decoders), disableResourceShare: true, forceOriginalSource: true)
         {

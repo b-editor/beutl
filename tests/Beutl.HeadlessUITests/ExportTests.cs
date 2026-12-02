@@ -37,17 +37,17 @@ public class ExportTests
     {
         var reported = new InvalidOperationException("reported");
         var unrelated = new InvalidOperationException("unrelated");
-        OutputViewModel.MarkFailureAsReported(reported);
+        OutputFailureReporting.MarkFailureAsReported(reported);
 
         Assert.Multiple(() =>
         {
-            Assert.That(OutputViewModel.WasFailureReported(reported), Is.True);
-            Assert.That(OutputViewModel.WasFailureReported(unrelated), Is.False);
+            Assert.That(OutputFailureReporting.WasFailureReported(reported), Is.True);
+            Assert.That(OutputFailureReporting.WasFailureReported(unrelated), Is.False);
             Assert.That(
-                OutputViewModel.WasFailureReported(new AggregateException(reported)),
+                OutputFailureReporting.WasFailureReported(new AggregateException(reported)),
                 Is.True);
             Assert.That(
-                OutputViewModel.WasFailureReported(
+                OutputFailureReporting.WasFailureReported(
                     new AggregateException(reported, unrelated)),
                 Is.False);
         });
@@ -246,7 +246,7 @@ public class ExportTests
             rejection = ex;
         }
         Assert.That(rejection, Is.TypeOf<InvalidOperationException>());
-        Assert.That(OutputViewModel.WasFailureReported(rejection!), Is.True);
+        Assert.That(OutputFailureReporting.WasFailureReported(rejection!), Is.True);
 
         output.SupersampleFactor.Value = 1;
         HeadlessTestHelpers.Settle();
@@ -692,7 +692,7 @@ public class ExportTests
         output.DestinationFile.Value = Path.Combine(TestShell.NewWorkspace("export-built-in-cancel"), "out.mp4");
         output.SelectedEncoder.Value = extension;
         HeadlessTestHelpers.Settle();
-        var item = new OutputProfileItem(output, editor, TestShell.Editor);
+        var item = new OutputProfileItem(output, editor, TestShell.Editor.ActiveWorkspace.Value);
         Task execution = StartOutput(item);
 
         try
@@ -762,7 +762,7 @@ public class ExportTests
         {
             RunEntered = () => leaseHeldAtEntry = !CanBeginWorkspaceMutation()
         };
-        var item = new OutputProfileItem(context, editor, TestShell.Editor);
+        var item = new OutputProfileItem(context, editor, TestShell.Editor.ActiveWorkspace.Value);
         Task execution = StartOutput(item);
 
         try
@@ -804,8 +804,8 @@ public class ExportTests
         await TestReset.ResetShellAsync();
         EditViewModel editor = await OpenEditorWithRectangle("export-refused");
         var context = new TestOutputContext("export-refused.scene");
-        var item = new OutputProfileItem(context, editor, TestShell.Editor);
-        using IDisposable mutation = TestShell.Editor.TryBeginWorktreeMutation()!;
+        var item = new OutputProfileItem(context, editor, TestShell.Editor.ActiveWorkspace.Value);
+        using IDisposable mutation = TestShell.Editor.ActiveWorkspace.Value.TryBeginWorktreeMutation()!;
 
         try
         {
@@ -863,7 +863,7 @@ public class ExportTests
         {
             IgnoreCancellation = true
         };
-        var item = new OutputProfileItem(context, editor, TestShell.Editor);
+        var item = new OutputProfileItem(context, editor, TestShell.Editor.ActiveWorkspace.Value);
         Task execution = StartOutput(item);
 
         try
@@ -892,7 +892,7 @@ public class ExportTests
         await TestReset.ResetShellAsync();
         EditViewModel editor = await OpenEditorWithRectangle("export-cooperative-cancel");
         var context = new TestOutputContext("export-cooperative-cancel.scene");
-        var item = new OutputProfileItem(context, editor, TestShell.Editor);
+        var item = new OutputProfileItem(context, editor, TestShell.Editor.ActiveWorkspace.Value);
         Task execution = StartOutput(item);
 
         try
@@ -924,7 +924,7 @@ public class ExportTests
         await TestReset.ResetShellAsync();
         EditViewModel editor = await OpenEditorWithRectangle("export-double-start");
         var context = new TestOutputContext("export-double-start.scene");
-        var item = new OutputProfileItem(context, editor, TestShell.Editor);
+        var item = new OutputProfileItem(context, editor, TestShell.Editor.ActiveWorkspace.Value);
 
         bool firstStarted = item.TryStart(out Task? first);
         bool secondStarted = item.TryStart(out Task? second);
@@ -958,8 +958,8 @@ public class ExportTests
         EditViewModel editor = await OpenEditorWithRectangle("export-overlapping-profiles");
         var firstContext = new TestOutputContext("export-overlapping-profiles-first.scene");
         var secondContext = new TestOutputContext("export-overlapping-profiles-second.scene");
-        var firstItem = new OutputProfileItem(firstContext, editor, TestShell.Editor);
-        var secondItem = new OutputProfileItem(secondContext, editor, TestShell.Editor);
+        var firstItem = new OutputProfileItem(firstContext, editor, TestShell.Editor.ActiveWorkspace.Value);
+        var secondItem = new OutputProfileItem(secondContext, editor, TestShell.Editor.ActiveWorkspace.Value);
         Task firstExecution = StartOutput(firstItem);
         Task secondExecution = StartOutput(secondItem);
 
@@ -999,7 +999,7 @@ public class ExportTests
         {
             IgnoreCancellation = true
         };
-        var item = new OutputProfileItem(context, editor, TestShell.Editor);
+        var item = new OutputProfileItem(context, editor, TestShell.Editor.ActiveWorkspace.Value);
         Task execution = StartOutput(item);
 
         try
@@ -1042,7 +1042,7 @@ public class ExportTests
             DisposeStarted = disposeStarted,
             DisposeRelease = releaseDispose.Task
         };
-        var item = new OutputProfileItem(context, editor, TestShell.Editor);
+        var item = new OutputProfileItem(context, editor, TestShell.Editor.ActiveWorkspace.Value);
         Task execution = StartOutput(item);
 
         try
@@ -1095,7 +1095,7 @@ public class ExportTests
             DisposeStarted = disposeStarted,
             DisposeRelease = releaseDispose.Task,
         };
-        var item = new OutputProfileItem(context, editor, TestShell.Editor);
+        var item = new OutputProfileItem(context, editor, TestShell.Editor.ActiveWorkspace.Value);
         bool observedRunning = false;
         using IDisposable subscription = item.IsRunning.Subscribe(isRunning =>
         {
@@ -1161,7 +1161,7 @@ public class ExportTests
         {
             DisposeFailure = expected
         };
-        var item = new OutputProfileItem(context, editor, TestShell.Editor);
+        var item = new OutputProfileItem(context, editor, TestShell.Editor.ActiveWorkspace.Value);
         Task execution = StartOutput(item);
         await context.Started.WaitAsync(TimeSpan.FromSeconds(5));
 
@@ -1193,7 +1193,7 @@ public class ExportTests
         EditViewModel editor = await OpenEditorWithRectangle("export-remove-active");
         var viewModel = new OutputTabViewModel(editor);
         var context = new TestOutputContext("export-remove-active.scene");
-        var item = new OutputProfileItem(context, editor, TestShell.Editor);
+        var item = new OutputProfileItem(context, editor, TestShell.Editor.ActiveWorkspace.Value);
         viewModel.Items.Add(item);
         viewModel.SelectedItem.Value = item;
         Task execution = StartOutput(item);
@@ -1244,8 +1244,8 @@ public class ExportTests
             DisposeFailure = expected
         };
         var nextContext = new TestOutputContext("export-remove-dispose-next.scene");
-        var failingItem = new OutputProfileItem(failingContext, editor, TestShell.Editor);
-        var nextItem = new OutputProfileItem(nextContext, editor, TestShell.Editor);
+        var failingItem = new OutputProfileItem(failingContext, editor, TestShell.Editor.ActiveWorkspace.Value);
+        var nextItem = new OutputProfileItem(nextContext, editor, TestShell.Editor.ActiveWorkspace.Value);
         viewModel.Items.Add(failingItem);
         viewModel.Items.Add(nextItem);
         viewModel.SelectedItem.Value = failingItem;
@@ -1279,8 +1279,8 @@ public class ExportTests
         var viewModel = new OutputTabViewModel(editor);
         var removedContext = new TestOutputContext("export-remove-observer-failure.scene");
         var nextContext = new TestOutputContext("export-remove-observer-next.scene");
-        var removedItem = new OutputProfileItem(removedContext, editor, TestShell.Editor);
-        var nextItem = new OutputProfileItem(nextContext, editor, TestShell.Editor);
+        var removedItem = new OutputProfileItem(removedContext, editor, TestShell.Editor.ActiveWorkspace.Value);
+        var nextItem = new OutputProfileItem(nextContext, editor, TestShell.Editor.ActiveWorkspace.Value);
         viewModel.Items.Add(removedItem);
         viewModel.Items.Add(nextItem);
         viewModel.SelectedItem.Value = removedItem;
@@ -1322,7 +1322,7 @@ public class ExportTests
         await TestReset.ResetShellAsync();
         EditViewModel editor = await OpenEditorWithRectangle("export-dispose-race");
         var context = new TestOutputContext("export-dispose-race.scene");
-        var item = new OutputProfileItem(context, editor, TestShell.Editor);
+        var item = new OutputProfileItem(context, editor, TestShell.Editor.ActiveWorkspace.Value);
         using var gate = new ManualResetEventSlim();
         Task execution = StartOutput(item);
         await context.Started.WaitAsync(TimeSpan.FromSeconds(5));
@@ -1353,7 +1353,7 @@ public class ExportTests
         await TestReset.ResetShellAsync();
         EditViewModel editor = await OpenEditorWithRectangle("export-dispose-idle");
         var context = new TestOutputContext("export-dispose-idle.scene");
-        var item = new OutputProfileItem(context, editor, TestShell.Editor);
+        var item = new OutputProfileItem(context, editor, TestShell.Editor.ActiveWorkspace.Value);
 
         item.Dispose();
         item.Dispose();
@@ -1376,8 +1376,8 @@ public class ExportTests
         {
             Extension = extension
         };
-        var firstItem = new OutputProfileItem(firstContext, editor, TestShell.Editor);
-        var secondItem = new OutputProfileItem(secondContext, editor, TestShell.Editor);
+        var firstItem = new OutputProfileItem(firstContext, editor, TestShell.Editor.ActiveWorkspace.Value);
+        var secondItem = new OutputProfileItem(secondContext, editor, TestShell.Editor.ActiveWorkspace.Value);
         var outputTab = new OutputTabView();
         ContentControl contentControl = outputTab.FindControl<ContentControl>("contentControl")!;
 
@@ -1407,7 +1407,7 @@ public class ExportTests
         TestOutputContext context,
         Exception expected)
     {
-        var item = new OutputProfileItem(context, editor, TestShell.Editor);
+        var item = new OutputProfileItem(context, editor, TestShell.Editor.ActiveWorkspace.Value);
         Exception? actual = null;
         try
         {
@@ -1444,7 +1444,7 @@ public class ExportTests
 
     private static bool CanBeginWorkspaceMutation()
     {
-        using IDisposable? operation = TestShell.Editor.TryBeginWorktreeMutation();
+        using IDisposable? operation = TestShell.Editor.ActiveWorkspace.Value.TryBeginWorktreeMutation();
         return operation is not null;
     }
 

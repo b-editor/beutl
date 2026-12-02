@@ -71,11 +71,11 @@ public class ThumbnailSchedulingTests
         using var decoder = new DecoderScope(blockOpen: false);
         using var cancellation = new CancellationTokenSource();
         await using var first = CreateProvider(decoder.Path, video: false)
-            .GetWaveformChunksAsync(2, 4096, null, decoders: decoder.Decoders).GetAsyncEnumerator();
+            .GetWaveformChunksAsync(decoder.Decoders, 2, 4096, null).GetAsyncEnumerator();
         await using var second = CreateProvider(decoder.Path, video: false)
-            .GetWaveformChunksAsync(2, 4096, null, decoders: decoder.Decoders).GetAsyncEnumerator();
+            .GetWaveformChunksAsync(decoder.Decoders, 2, 4096, null).GetAsyncEnumerator();
         await using var waiting = CreateProvider(decoder.Path, video: false)
-            .GetWaveformChunksAsync(2, 4096, null, cancellation.Token, decoders: decoder.Decoders).GetAsyncEnumerator();
+            .GetWaveformChunksAsync(decoder.Decoders, 2, 4096, null, cancellation.Token).GetAsyncEnumerator();
 
         Assert.That(await first.MoveNextAsync().AsTask().WaitAsync(s_timeout), Is.True);
         Assert.That(await second.MoveNextAsync().AsTask().WaitAsync(s_timeout), Is.True);
@@ -90,7 +90,7 @@ public class ThumbnailSchedulingTests
         await first.DisposeAsync();
         Assert.That(decoder.Readers.Count(r => !r.IsDisposed), Is.EqualTo(1), "the second strip remains open");
         await using (var resumed = CreateProvider(decoder.Path, video: false)
-                         .GetWaveformChunksAsync(1, 4096, null, decoders: decoder.Decoders).GetAsyncEnumerator())
+                         .GetWaveformChunksAsync(decoder.Decoders, 1, 4096, null).GetAsyncEnumerator())
         {
             Assert.That(await resumed.MoveNextAsync().AsTask().WaitAsync(s_timeout), Is.True);
         }
@@ -122,7 +122,7 @@ public class ThumbnailSchedulingTests
         {
             // Exercise decoder initialization and cleanup without requiring GPU rasterization.
             await foreach (var (_, _, thumbnail) in provider.GetThumbnailStripAsync(TestFonts.Manager,
-                               100, 25, null, token, startIndex: 1, endIndex: 0, decoders: decoders))
+                               decoders, 100, 25, null, token, startIndex: 1, endIndex: 0))
             {
                 thumbnail.Dispose();
                 count++;
@@ -130,7 +130,7 @@ public class ThumbnailSchedulingTests
         }
         else
         {
-            await foreach (var _ in provider.GetWaveformChunksAsync(1, 4096, null, token, decoders: decoders))
+            await foreach (var _ in provider.GetWaveformChunksAsync(decoders, 1, 4096, null, token))
                 count++;
         }
 

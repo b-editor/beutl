@@ -10,12 +10,9 @@ internal static class FontFamilyNames
     // The legacy family name of a font file can name a single weight ("Noto Sans CJK JP Medium"), so only
     // the name record the family is grouped under is used.
     public static string GetDisplayName(FontManager? fonts, FontFamily family)
-        => GetDisplayName(fonts, family, CultureInfo.CurrentUICulture);
-
-    public static string GetDisplayName(FontManager? fonts, FontFamily family, CultureInfo culture)
     {
-        return TryGetFontName(fonts, family) is { } name
-            && FontName.Localize(name.GetFamilySpellings(family.Name), culture) is { Length: > 0 } localized
+        return fonts?.GetFontName(family) is { } name
+            && FontName.Localize(name.GetFamilySpellings(family.Name), CultureInfo.CurrentUICulture) is { Length: > 0 } localized
             ? localized
             : family.Name;
     }
@@ -29,17 +26,12 @@ internal static class FontFamilyNames
     public static IEnumerable<string> GetSearchNames(FontManager? fonts, FontFamily family)
     {
         yield return family.Name;
-        if (TryGetFontName(fonts, family) is { } name)
+        if (fonts?.GetFontName(family) is { } name)
         {
             foreach (FamilyNameRecord record in name.GetFamilySpellings(family.Name))
             {
                 yield return record.Value;
             }
         }
-    }
-
-    private static FontName? TryGetFontName(FontManager? fonts, FontFamily family)
-    {
-        return fonts?.GetFontName(family);
     }
 }

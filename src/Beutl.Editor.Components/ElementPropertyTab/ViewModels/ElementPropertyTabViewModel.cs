@@ -29,7 +29,7 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
     private IEditorContext _editorContext;
     private IDisposable? _disposable1;
     private Element? _oldElement;
-    // The element whose view state the shown items keep: the selected one for the copy of several elements.
+    // The element whose view state the shown items keep; none for the copy of several, whose rows differ from each one's.
     private Element? _stateOwner;
     private bool _isDisposed;
 
@@ -136,7 +136,7 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
             SaveState(_stateOwner);
         }
         _stateOwner = MultipleElements.Value is { } multiple && ReferenceEquals(element, multiple.Copy.Value)
-            ? multiple.Shown
+            ? null
             : element;
 
         _disposable1?.Dispose();

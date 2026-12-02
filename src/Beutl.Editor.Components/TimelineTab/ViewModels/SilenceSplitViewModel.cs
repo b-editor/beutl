@@ -13,31 +13,29 @@ public sealed class SilenceSplitViewModel : IDisposable
 {
     private readonly Scene _scene;
     private readonly Beutl.Media.FontManager _fonts;
-    private readonly DecoderRegistry? _decoders;
+    private readonly DecoderRegistry _decoders;
     private readonly Element _element;
     private readonly SilenceSplitService _service;
     private readonly IPreviewPlayer? _player;
     private readonly CancellationTokenSource _lifetime = new();
     private readonly System.Reactive.Disposables.CompositeDisposable _subscriptions = [];
     private readonly HashSet<Scene> _observedScenes = [];
+    private readonly AnalysisPreviewWindow _previewWindow;
     private WaveformChunk[] _chunks = [];
-    private int _previewStart;
-    private int _previewCount;
-    private double _previewZoomCount;
-    private double _previewOffset;
     private bool _stale;
     private bool _disposed;
     private bool _applying;
 
-    public SilenceSplitViewModel(Beutl.Media.FontManager fonts, Scene scene, Element element, HistoryManager history, EditorConfig configuration, IPreviewPlayer? player = null, DecoderRegistry? decoders = null)
+    public SilenceSplitViewModel(Beutl.Media.FontManager fonts, Scene scene, Element element, HistoryManager history, EditorConfig configuration, DecoderRegistry decoders, IPreviewPlayer? player = null)
     {
         _fonts = fonts;
         _decoders = decoders;
         _scene = scene;
         _element = element;
-        _service = new SilenceSplitService(history, configuration, player, decoders);
+        _service = new SilenceSplitService(history, configuration, decoders, player);
         _player = player;
         ClipRange = element.Range;
+        _previewWindow = new AnalysisPreviewWindow(ClipRange.Duration);
         HasLinkedElements = scene.Groups.Any(g => g.Contains(element.Id.Value) && g.Count > 1);
         ThresholdDb.Subscribe(_ => Recalculate()).AddTo(_subscriptions);
         MinimumMilliseconds.Subscribe(_ => Recalculate()).AddTo(_subscriptions);
@@ -59,11 +57,10 @@ public sealed class SilenceSplitViewModel : IDisposable
     public TimeRange ClipRange { get; }
     public IReadOnlyList<TimeRange> Ranges { get; private set; } = [];
     public IReadOnlyList<WaveformChunk> PreviewChunks { get; private set; } = [];
-    public bool CanZoomIn => _previewCount > Math.Min(50, _chunks.Length);
-    public bool CanZoomOut => _previewCount < _chunks.Length;
+    public bool CanZoomIn => _previewWindow.CanZoomIn;
+    public bool CanZoomOut => _previewWindow.CanZoomOut;
     // Preview coordinates are clip-local. Zooming never changes the full-clip detection or cuts.
-    public TimeRange PreviewRange => _chunks.Length == 0 ? new(MediaTime.Zero, ClipRange.Duration)
-        : TimeRange.FromRange(PreviewPosition(_previewStart), PreviewPosition(_previewStart + _previewCount));
+    public TimeRange PreviewRange => _previewWindow.Range;
     public event EventHandler? PreviewChanged;
     internal CancellationToken LifetimeToken => _lifetime.Token;
 
@@ -118,10 +115,7 @@ public sealed class SilenceSplitViewModel : IDisposable
     internal void SetWaveform(WaveformChunk[] chunks)
     {
         _chunks = chunks;
-        _previewStart = 0;
-        _previewCount = chunks.Length;
-        _previewZoomCount = _previewCount;
-        _previewOffset = 0;
+        _previewWindow.Reset(chunks.Length);
         BuildPreview();
         Progress.Value = 100;
         IsBusy.Value = false;
@@ -132,40 +126,24 @@ public sealed class SilenceSplitViewModel : IDisposable
 
     public void ZoomPreview(double factor, double anchor)
     {
-        if (_chunks.Length == 0 || !double.IsFinite(factor) || factor <= 0 || !double.IsFinite(anchor)) return;
-        // Preserve fractional input so small touchpad deltas accumulate across 20 ms bins.
-        _previewZoomCount = Math.Clamp(_previewZoomCount / factor, Math.Min(50, _chunks.Length), _chunks.Length);
-        int count = (int)Math.Ceiling(_previewZoomCount);
-        if (count == _previewCount) return;
-        _previewStart = Math.Clamp(_previewStart + (int)Math.Round((_previewCount - count) * Math.Clamp(anchor, 0, 1)),
-            0, _chunks.Length - count);
-        _previewCount = count;
-        _previewOffset = PreviewPosition(_previewStart).ToSeconds();
-        RefreshPreview();
+        if (_previewWindow.Zoom(factor, anchor)) RefreshPreview();
     }
 
-    public void ScrollPreview(double seconds) => PanPreview(_previewOffset + seconds);
+    public void ScrollPreview(double seconds)
+    {
+        if (_previewWindow.Scroll(seconds)) RefreshPreview();
+    }
 
     public void PanPreview(double seconds)
     {
-        if (_chunks.Length == 0 || !double.IsFinite(seconds)) return;
-        _previewOffset = Math.Clamp(seconds, 0, PreviewPosition(_chunks.Length - _previewCount).ToSeconds());
-        int start = (int)Math.Clamp(Math.Round(_previewOffset / ClipRange.Duration.ToSeconds() * _chunks.Length), 0, _chunks.Length - _previewCount);
-        if (start == _previewStart) return;
-        _previewStart = start;
-        RefreshPreview();
+        if (_previewWindow.Pan(seconds)) RefreshPreview();
     }
 
     public void ResetPreview()
     {
-        _previewStart = 0;
-        _previewCount = _chunks.Length;
-        _previewZoomCount = _previewCount;
-        _previewOffset = 0;
+        _previewWindow.Reset(_chunks.Length);
         RefreshPreview();
     }
-
-    private MediaTime PreviewPosition(int index) => SilenceDetector.BinStart(ClipRange.Duration, index, _chunks.Length);
 
     private void RefreshPreview()
     {
@@ -176,13 +154,15 @@ public sealed class SilenceSplitViewModel : IDisposable
     private void BuildPreview()
     {
         // Only the visible window is reduced, with bounded drawing cost at every zoom level.
-        int count = Math.Min(_previewCount, 1200);
+        int windowStart = _previewWindow.Start;
+        int windowCount = _previewWindow.Count;
+        int count = Math.Min(windowCount, 1200);
         var preview = new WaveformChunk[count];
         for (int i = 0; i < count; i++)
         {
             float min = 0, max = 0;
-            int start = _previewStart + (int)((long)i * _previewCount / count);
-            int end = _previewStart + (int)((long)(i + 1) * _previewCount / count);
+            int start = windowStart + (int)((long)i * windowCount / count);
+            int end = windowStart + (int)((long)(i + 1) * windowCount / count);
             for (int j = start; j < end; j++)
             {
                 if (!float.IsFinite(_chunks[j].MinValue) || !float.IsFinite(_chunks[j].MaxValue)) continue;

@@ -154,8 +154,8 @@ public sealed class ProjectListViewModel : IDisposable
 
         viewConfig.RecentProjects.CollectionChanged += OnRecentProjectsChanged;
         _subscriptions.Add(Disposable.Create(() => viewConfig.RecentProjects.CollectionChanged -= OnRecentProjectsChanged));
-        // An entry shows whether its project is loaded, by path: loading, closing, unloading an idle project and
-        // Save As all change it.
+        // An entry shows whether its project is loaded, by path: loading, closing and unloading an idle project
+        // change it.
         ((INotifyCollectionChanged)projectService.Sessions.Sessions).CollectionChanged += OnLoadedProjectsChanged;
         _items.CollectionChanged += OnLoadedProjectsChanged;
         _subscriptions.Add(Disposable.Create(() =>
@@ -229,8 +229,8 @@ public sealed class ProjectListViewModel : IDisposable
             SelectedItem.Value = item;
     }
 
-    // Deletes the project of the entry from disk, as the start screen does, after asking. A loaded project is closed
-    // first, once the deletion is confirmed, through the normal close; a close that is vetoed or fails deletes nothing.
+    // Deletes the project of the entry from disk, for the sidebar and the start screen, after asking. A loaded project
+    // is closed first, once the deletion is confirmed, discarding its unsaved edits; a vetoed close deletes nothing.
     internal Task DeleteFromDiskAsync(RecentProjectItem item)
     {
         if (_owner is not { } owner || item.IsRemoteOnly)
@@ -244,11 +244,14 @@ public sealed class ProjectListViewModel : IDisposable
     // The session is looked up again after the confirmation: the project may have been closed meanwhile.
     private async Task<bool> CloseForDeletionAsync(RecentProjectItem item)
         => _projectService.Sessions.Find(item.FullName) is null
-           || (await CloseAsync(item) && _projectService.Sessions.Find(item.FullName) is null);
+           || (await CloseAsync(item, ProjectService.ProjectCloseIntent.DiscardChanges)
+               && _projectService.Sessions.Find(item.FullName) is null);
 
     // Unloads the project of the entry and keeps the entry. Returns false when the close is vetoed or fails, or the
     // project is not loaded.
-    internal async Task<bool> CloseAsync(RecentProjectItem item)
+    internal Task<bool> CloseAsync(RecentProjectItem item) => CloseAsync(item, ProjectService.ProjectCloseIntent.SaveChanges);
+
+    private async Task<bool> CloseAsync(RecentProjectItem item, ProjectService.ProjectCloseIntent closeIntent)
     {
         ArgumentNullException.ThrowIfNull(item);
         if (_disposed || item.IsRemoteOnly || _projectService.Sessions.Find(item.FullName) is not { } session)
@@ -256,7 +259,7 @@ public sealed class ProjectListViewModel : IDisposable
 
         try
         {
-            return await _projectService.TryCloseProjectAsync(session.Project, ProjectService.ProjectCloseIntent.SaveChanges);
+            return await _projectService.TryCloseProjectAsync(session.Project, closeIntent);
         }
         catch (Exception ex)
         {
@@ -405,8 +408,31 @@ public sealed class ProjectListViewModel : IDisposable
         if (_disposed)
             return;
 
+        // IsLoaded's comparisons in Find's order, but one context resolves each file once and lists each folder once.
+        IReadOnlyList<ProjectSession> sessions = _projectService.Sessions.Sessions;
+        var canonicalSessions = new string?[sessions.Count];
+        FilePathComparison.ResolutionContext? paths = null;
         foreach (RecentProjectItem item in _items)
-            item.IsLoaded.Value = IsLoaded(item);
+            item.IsLoaded.Value = !item.IsRemoteOnly && IsLoadedFile(item.FullName);
+
+        bool IsLoadedFile(string file)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(file);
+            string? canonicalFile = null;
+            for (int i = 0; i < sessions.Count; i++)
+            {
+                if (sessions[i].FilePath is not { } path)
+                    continue;
+
+                paths ??= FilePathComparison.CreateResolutionContext();
+                canonicalSessions[i] ??= paths.ResolveCanonicalPath(path);
+                canonicalFile ??= paths.ResolveCanonicalPath(file);
+                if (string.Equals(canonicalSessions[i], canonicalFile, StringComparison.Ordinal))
+                    return true;
+            }
+
+            return false;
+        }
     }
 
     private void SyncSelection()

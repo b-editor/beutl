@@ -1,4 +1,6 @@
-﻿using System.Text.Json.Nodes;
+﻿using System.Reactive;
+using System.Reactive.Subjects;
+using System.Text.Json.Nodes;
 using Beutl.Api.Services;
 using Beutl.Logging;
 using Beutl.ProjectSystem;
@@ -9,29 +11,52 @@ using Reactive.Bindings;
 
 namespace Beutl.Editor.Components.OutputTab;
 
-public sealed class OutputService(IEditorContext editorContext) : IDisposable
+public sealed class OutputService : IDisposable
 {
+    private readonly IEditorContext _editorContext;
     private readonly CoreList<OutputProfileItem> _items = [];
     private readonly ReactivePropertySlim<OutputProfileItem?> _selectedItem = new();
-    private readonly IOutputRunHost _runHost = editorContext.GetRequiredService<IOutputRunHost>();
-    private readonly ExtensionProvider _extensionProvider = editorContext.GetRequiredService<ExtensionProvider>();
-
-    private readonly string _filePath = Path.Combine(
-        Path.GetDirectoryName(editorContext.GetRequiredService<Scene>().Uri!.LocalPath)!,
-        EditorConstants.BeutlFolder, "output-profile.json");
-
+    private readonly IOutputRunHost _runHost;
+    private readonly ExtensionProvider _extensionProvider;
+    private readonly string _filePath;
     private readonly ILogger _logger = Log.CreateLogger<OutputService>();
+    private readonly Dictionary<OutputProfileItem, IDisposable> _checkSubscriptions = [];
+    private readonly ReactivePropertySlim<int> _checkedCount = new();
+    private readonly Subject<Unit> _checksChanged = new();
+    private readonly ReactivePropertySlim<OutputBatchRun?> _checkedRun = new();
     private bool _isRestored;
+    private bool _disposed;
+
+    public OutputService(IEditorContext editorContext)
+    {
+        _editorContext = editorContext;
+        _runHost = editorContext.GetRequiredService<IOutputRunHost>();
+        _extensionProvider = editorContext.GetRequiredService<ExtensionProvider>();
+        _filePath = Path.Combine(
+            Path.GetDirectoryName(editorContext.GetRequiredService<Scene>().Uri!.LocalPath)!,
+            EditorConstants.BeutlFolder, "output-profile.json");
+        _items.Attached += OnItemAttached;
+        _items.Detached += OnItemDetached;
+    }
 
     public ICoreList<OutputProfileItem> Items => _items;
 
     public IReactiveProperty<OutputProfileItem?> SelectedItem => _selectedItem;
 
+    internal IReadOnlyReactiveProperty<int> CheckedCount => _checkedCount;
+
+    // Notified when a listed profile is checked or unchecked, and on nothing else: not when profiles are added,
+    // removed or restored.
+    internal IObservable<Unit> ChecksChanged => _checksChanged;
+
+    // The run of the checked profiles that is going on, or null.
+    internal IReadOnlyReactiveProperty<OutputBatchRun?> CheckedRun => _checkedRun;
+
     public void AddItem(string file, OutputExtension extension)
     {
         if (ExtensionGuard.Call(
-                extension, editorContext.GetService<INotificationService>(),
-                () => extension.TryCreateContext(editorContext, out IOutputContext? created) ? created : null,
+                extension, _editorContext.GetService<INotificationService>(),
+                () => extension.TryCreateContext(_editorContext, out IOutputContext? created) ? created : null,
                 out bool declined)
             is not { } context)
         {
@@ -44,7 +69,7 @@ public sealed class OutputService(IEditorContext editorContext) : IDisposable
         }
 
         context.Name.Value = Items.Count == 0 ? "Default" : $"Profile {Items.Count}";
-        var item = new OutputProfileItem(context, editorContext, _runHost);
+        var item = new OutputProfileItem(context, _editorContext, _runHost);
         Items.Add(item);
         SelectedItem.Value = item;
         _logger.LogInformation("Added new OutputProfileItem. File: {File}, Context: {Context}", file, context);
@@ -57,6 +82,89 @@ public sealed class OutputService(IEditorContext editorContext) : IDisposable
             .Where(x => x.IsSupported(type)).ToArray();
     }
 
+    // Exports the checked profiles in the order the picker lists them. While a run is going, that run is returned
+    // instead. Returns null when no profile is checked, or when the workspace is busy, which the run has warned of.
+    internal OutputBatchRun? StartCheckedRun()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_checkedRun.Value is { } active)
+        {
+            return active;
+        }
+
+        OutputProfileItem[] profiles = OutputPickerOrder.SortProfiles(_items.Where(item => item.IsChecked.Value));
+        if (profiles.Length == 0)
+        {
+            return null;
+        }
+
+        var run = new OutputBatchRun(profiles, _runHost, _editorContext.GetRequiredService<INotificationService>());
+        if (!run.TryBegin())
+        {
+            return null;
+        }
+
+        // Published before the run starts, as it can end before RunAsync returns.
+        _checkedRun.Value = run;
+        _ = RunCheckedAsync(run);
+        return run;
+    }
+
+    private async Task RunCheckedAsync(OutputBatchRun run)
+    {
+        try
+        {
+            await run.RunAsync();
+        }
+        finally
+        {
+            try
+            {
+                if (!_disposed && ReferenceEquals(_checkedRun.Value, run))
+                {
+                    _checkedRun.Value = null;
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Clearing the ended run of the checked output profiles failed.");
+            }
+        }
+    }
+
+    private void OnItemAttached(OutputProfileItem item)
+    {
+        if (!_checkSubscriptions.ContainsKey(item))
+        {
+            // Skips the value replayed on subscribing, so that only a check or an uncheck counts as a change.
+            _checkSubscriptions.Add(item, item.IsChecked.Skip(1).Subscribe(_ => OnCheckChanged()));
+        }
+
+        UpdateCheckedCount();
+    }
+
+    private void OnItemDetached(OutputProfileItem item)
+    {
+        // A profile listed twice stays tracked until its last entry is removed.
+        if (!_items.Contains(item) && _checkSubscriptions.Remove(item, out IDisposable? subscription))
+        {
+            subscription.Dispose();
+        }
+
+        UpdateCheckedCount();
+    }
+
+    private void OnCheckChanged()
+    {
+        UpdateCheckedCount();
+        _checksChanged.OnNext(Unit.Default);
+    }
+
+    private void UpdateCheckedCount()
+    {
+        _checkedCount.Value = _items.Count(item => item.IsChecked.Value);
+    }
+
     private readonly List<(OutputProfileItem? Item, JsonNode? Unavailable)> _restoredProfileOrder = [];
 
     public void SaveItems()
@@ -67,10 +175,20 @@ public sealed class OutputService(IEditorContext editorContext) : IDisposable
         var current = _items.ToHashSet();
         var before = new Dictionary<OutputProfileItem, List<JsonNode>>();
         var pending = new List<JsonNode>();
+        if (!TryReadSiblingSceneEntries(out List<JsonNode>? diskSiblingEntries))
+        {
+            return;
+        }
         foreach (var slot in _restoredProfileOrder)
         {
             if (slot.Unavailable is { } unavailable)
+            {
+                if (diskSiblingEntries != null && IsOtherSceneEntry(unavailable))
+                {
+                    continue;
+                }
                 pending.Add(unavailable);
+            }
             else if (slot.Item is { } item && current.Contains(item))
             {
                 before[item] = pending;
@@ -90,9 +208,55 @@ public sealed class OutputService(IEditorContext editorContext) : IDisposable
             if (ReferenceEquals(item, lastRestored))
                 foreach (JsonNode unavailable in pending) array.Add(unavailable.DeepClone());
         }
+        if (diskSiblingEntries != null)
+        {
+            foreach (JsonNode sibling in diskSiblingEntries)
+                array.Add(sibling);
+        }
+
         array.JsonSave(_filePath);
         _logger.LogInformation("Saved {Count} OutputProfileItems to file: {FilePath}", _items.Count, _filePath);
     }
+
+    private bool TryReadSiblingSceneEntries(out List<JsonNode>? siblings)
+    {
+        if (!File.Exists(_filePath))
+        {
+            siblings = null;
+            return true;
+        }
+        try
+        {
+            using FileStream stream = File.OpenRead(_filePath);
+            if (JsonNode.Parse(stream) is not JsonArray diskArray)
+            {
+                _logger.LogWarning("Could not re-read sibling scene output profiles from {FilePath}: expected JSON array", _filePath);
+                siblings = null;
+                return false;
+            }
+            siblings = new List<JsonNode>();
+            foreach (JsonNode? entry in diskArray)
+            {
+                if (entry != null && IsOtherSceneEntry(entry))
+                {
+                    siblings.Add(entry.DeepClone());
+                }
+            }
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not re-read sibling scene output profiles from {FilePath}", _filePath);
+            siblings = null;
+            return false;
+        }
+    }
+
+    // A profile of another scene that keeps its profiles in the same file.
+    private bool IsOtherSceneEntry(JsonNode entry)
+        => entry is JsonObject obj
+           && OutputProfileItem.TryClassifyObject(_editorContext, obj, out bool matchesCurrent)
+           && !matchesCurrent;
 
     public void RestoreItems()
     {
@@ -131,7 +295,7 @@ public sealed class OutputService(IEditorContext editorContext) : IDisposable
             {
                 if (jsonItem == null) continue;
 
-                var item = OutputProfileItem.FromJson(editorContext, jsonItem, _logger, _extensionProvider, _runHost);
+                var item = OutputProfileItem.FromJson(_editorContext, jsonItem, _logger, _extensionProvider, _runHost);
                 if (item != null)
                 {
                     _items.Add(item);
@@ -157,7 +321,25 @@ public sealed class OutputService(IEditorContext editorContext) : IDisposable
 
     public void Dispose()
     {
+        if (_disposed)
+            return;
+
         _logger.LogInformation("Disposing OutputService.");
+        _disposed = true;
+
+        // Asked before the profiles are disposed. The profile exporting now keeps running, as an export does when its
+        // tab closes, and the run ends after it, releasing its lease then.
+        _checkedRun.Value?.StopAfterCurrent();
+        _checkedRun.Dispose();
+
+        _items.Attached -= OnItemAttached;
+        _items.Detached -= OnItemDetached;
+        foreach (IDisposable subscription in _checkSubscriptions.Values)
+        {
+            subscription.Dispose();
+        }
+
+        _checkSubscriptions.Clear();
 
         var items = _items.ToArray();
         _items.Clear();
@@ -168,6 +350,8 @@ public sealed class OutputService(IEditorContext editorContext) : IDisposable
             item.Dispose();
         }
 
+        _checksChanged.Dispose();
+        _checkedCount.Dispose();
         _logger.LogInformation("OutputService disposed.");
     }
 }

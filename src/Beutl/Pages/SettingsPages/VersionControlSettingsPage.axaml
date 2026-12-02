@@ -3,20 +3,26 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ctrls="using:Beutl.Controls"
              xmlns:lang="using:Beutl.Language"
+             xmlns:local="using:Beutl.Pages.SettingsPages"
              xmlns:vm="using:Beutl.ViewModels.SettingsPages"
              x:CompileBindings="True"
              x:DataType="vm:VersionControlSettingsPageViewModel">
     <Grid Margin="18" RowDefinitions="Auto,*">
-        <TextBlock Margin="10,8"
-                   Text="{x:Static lang:Strings.VersionControl}"
-                   Theme="{StaticResource SimpleLargeBreadcrumbBarTextBlock}" />
+        <!--  The title, and at its row's right end where an edit made on this page goes while settings sync is on.  -->
+        <Grid ColumnDefinitions="Auto,*">
+            <TextBlock Margin="10,8"
+                       Text="{x:Static lang:Strings.VersionControl}"
+                       Theme="{StaticResource SimpleLargeBreadcrumbBarTextBlock}" />
+            <local:SettingsSyncScopeSelector Grid.Column="1" Margin="0,0,10,0" />
+        </Grid>
 
         <ScrollViewer Grid.Row="1">
             <StackPanel Margin="10,16,10,0" Spacing="4">
                 <Border Classes="options-group">
                     <ctrls:OptionsGroupPanel>
                         <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.VersionControl_EnableForNewProjects_Description}"
-                                                  Header="{x:Static lang:SettingsStrings.VersionControl_EnableForNewProjects}">
+                                                  Header="{x:Static lang:SettingsStrings.VersionControl_EnableForNewProjects}"
+                                                  local:SettingsSyncRow.Keys="VersionControl.EnableForNewProjects">
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <ToggleSwitch Classes="left"
                                               IsChecked="{CompiledBinding EnableVersionControlForNewProjects.Value}"
@@ -25,7 +31,8 @@
                         </ctrls:OptionsDisplayItem>
 
                         <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.VersionControl_AutoCommitOnSave_Description}"
-                                                  Header="{x:Static lang:SettingsStrings.VersionControl_AutoCommitOnSave}">
+                                                  Header="{x:Static lang:SettingsStrings.VersionControl_AutoCommitOnSave}"
+                                                  local:SettingsSyncRow.Keys="VersionControl.AutoCommitOnSave">
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <ToggleSwitch Classes="left"
                                               IsChecked="{CompiledBinding AutoCommitOnSave.Value}"
@@ -34,7 +41,8 @@
                         </ctrls:OptionsDisplayItem>
 
                         <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.VersionControl_AutoCommitOnClose_Description}"
-                                                  Header="{x:Static lang:SettingsStrings.VersionControl_AutoCommitOnClose}">
+                                                  Header="{x:Static lang:SettingsStrings.VersionControl_AutoCommitOnClose}"
+                                                  local:SettingsSyncRow.Keys="VersionControl.AutoCommitOnClose">
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <ToggleSwitch Classes="left"
                                               IsChecked="{CompiledBinding AutoCommitOnClose.Value}"
@@ -53,7 +61,8 @@
                         </ctrls:OptionsDisplayItem>
 
                         <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.VersionControl_UseLfsWhenAvailable_Description}"
-                                                  Header="{x:Static lang:SettingsStrings.VersionControl_UseLfsWhenAvailable}">
+                                                  Header="{x:Static lang:SettingsStrings.VersionControl_UseLfsWhenAvailable}"
+                                                  local:SettingsSyncRow.Keys="VersionControl.UseLfsWhenAvailable">
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <ToggleSwitch Classes="left"
                                               IsChecked="{CompiledBinding UseLfsWhenAvailable.Value}"
@@ -62,7 +71,8 @@
                         </ctrls:OptionsDisplayItem>
 
                         <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.VersionControl_LargeMediaWarningThresholdMb_Description}"
-                                                  Header="{x:Static lang:SettingsStrings.VersionControl_LargeMediaWarningThresholdMb}">
+                                                  Header="{x:Static lang:SettingsStrings.VersionControl_LargeMediaWarningThresholdMb}"
+                                                  local:SettingsSyncRow.Keys="VersionControl.LargeMediaWarningThresholdMb">
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <NumericUpDown MinWidth="250"
                                                FormatString="F0"

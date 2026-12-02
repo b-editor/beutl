@@ -1,4 +1,5 @@
 ﻿using System.Collections.ObjectModel;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Avalonia.Threading;
 using Beutl.Agents;
@@ -39,6 +40,7 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
         _host = host;
         _editor = editor;
         _sessions = host.ThreadSessions.ForProject(projectPath);
+        _sessions.AttachEditor(editor);
         _projectPath = _sessions.ProjectPath;
         _permissionMode = PermissionModes.First(item => item.Mode == host.DefaultPermissionMode);
         var scene = editor.Object as Scene;
@@ -65,8 +67,8 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
         Disposable.Create(() => host.Runtime.ComposerSuggestionsChanged -= OnComposerSuggestionsChanged).DisposeWith(_subscriptions);
         host.FollowLiveMcpEdits.GetObservable().Subscribe(_ => Post(() => Notify(nameof(FollowLiveMcpEdits)))).DisposeWith(_subscriptions);
         IsSelected.Subscribe(OnTabSelectionChanged).DisposeWith(_subscriptions);
-        if (editor.GetService(typeof(HistoryManager)) is HistoryManager history)
-            history.StateChanged.Subscribe(_ => Post(UpdateRevertButtons)).DisposeWith(_subscriptions);
+        host.TurnHistoryChanged += OnTurnHistoryChanged;
+        Disposable.Create(() => host.TurnHistoryChanged -= OnTurnHistoryChanged).DisposeWith(_subscriptions);
     }
 
     public ToolTabExtension Extension => AgentTabExtension.Instance;
@@ -113,7 +115,6 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
             Notify(
                 nameof(CanSend),
                 nameof(ProviderName),
-                nameof(ProviderIsAvailable),
                 nameof(ProviderStatusLabel),
                 nameof(ModelPickerTooltip));
             UpdateDiagnostic();
@@ -122,7 +123,6 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
     }
 
     public string ProviderName => SelectedProvider?.Name ?? AgentStrings.Provider;
-    public bool ProviderIsAvailable => SelectedProvider?.IsAvailable == true;
     public string ProviderStatusLabel => SelectedProvider is { } provider
         ? $"{provider.Name} · {provider.Availability}" : AgentStrings.NoProvider;
 
@@ -316,8 +316,20 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
             return;
         try
         {
+            AgentDraft? draft = null;
+            try
+            {
+                draft = (await _sessions.LoadDraftAsync(thread.Id, ct)).Draft;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+            {
+                s_logger.LogWarning(ex, "Could not read the draft of an agent thread being deleted; its files stay.");
+            }
             await _host.Runtime.DeleteThreadAsync(_projectPath, thread.Id, ct);
             await _sessions.RemoveAsync(thread.Id);
+            // The thread's unsent draft goes with it, and so do the files the composer saved for that draft.
+            foreach (var file in draft?.Attachments ?? [])
+                DeleteUnsentAttachment(file.Path);
             if (_selectedThread?.Id == thread.Id)
                 await LoadThreadAsync(RecentThreads.FirstOrDefault()?.Thread, ct);
         }
@@ -401,19 +413,12 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
             json["AgentThreadId"] = draftKey ?? AgentDraftStore.DefaultDraftKey;
         if (id.HasValue && draftKey is not null && draftKey != AgentDraftStore.DefaultDraftKey)
             json["AgentNewThreadDraftKey"] = draftKey;
-        else
-            json.Remove("AgentNewThreadDraftKey");
-        json.Remove("AgentCollapsedWork");
         if (_expandedWork.Count > 0)
         {
             var sections = new JsonArray();
             foreach (var (threadId, turnId, segment) in _expandedWork)
                 sections.Add(new JsonObject { ["ThreadId"] = threadId, ["TurnId"] = turnId, ["Segment"] = segment });
             json["AgentExpandedWork"] = sections;
-        }
-        else
-        {
-            json.Remove("AgentExpandedWork");
         }
     }
 
@@ -434,6 +439,7 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
         _sessions.ActivityNotified -= OnActivityNotified;
         _sessions.DraftChanged -= OnDraftChanged;
         _sessions.FlushingDrafts -= FlushDraft;
+        _sessions.DetachEditor(_editor);
         CancelDraftSync();
         CancelThreadBodySearch();
         _lifetime.Cancel();

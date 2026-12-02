@@ -192,17 +192,12 @@ public sealed partial class TimelineEditTools(
             TimelineEditResponse result = new(false);
             history.ExecuteInTransaction(() =>
             {
-                var checkTransitions = scene.HasTransitions
-                    ? Reconciler.CaptureLockedTransitionCheck(scene, [.. scene.Children.Where(scene.IsElementLockedByUser)])
-                    : null;
+                Action? validate = scene.HasTransitions ? CaptureLockedTransitionValidation(scene) : null;
                 // The session records the mutation. An unsubscribed history lets services issue their
                 // own commits while the session can still roll back a rejected edit.
                 using var serviceHistory = new HistoryManager(new OperationSequenceGenerator());
                 result = edit(scene, serviceHistory);
-                if (result.Changed && checkTransitions?.Invoke(scene) is { } error)
-                {
-                    throw new ReconcileException(error);
-                }
+                if (result.Changed) validate?.Invoke();
             }, commandName, cancellationToken: cancellationToken);
             if (result.Changed) session.MarkDirtyIfFileSession();
             return result;
@@ -212,7 +207,7 @@ public sealed partial class TimelineEditTools(
     private static Guid ReadElementId(string value)
         => Guid.TryParse(value, out Guid id) && id != Guid.Empty
             ? id
-            : throw InvalidEdit("Supply a valid element ID from read_document_summary.", value);
+            : throw ReconcileException.Rejected("Supply a valid element ID from read_document_summary.", value);
 
     private static Element ReadElement(Scene scene, string elementId)
     {
@@ -223,7 +218,7 @@ public sealed partial class TimelineEditTools(
     internal static Element[] ReadElements(Scene scene, string[] elementIds, bool includeLinked)
     {
         if (elementIds is not { Length: > 0 })
-            throw InvalidEdit("Supply at least one element ID.", nameof(elementIds));
+            throw ReconcileException.Rejected("Supply at least one element ID.", nameof(elementIds));
 
         var byId = scene.Children.ToLookup(element => element.Id.Value);
         Guid[] ids = elementIds.Select(ReadElementId).Distinct().ToArray();
@@ -240,42 +235,22 @@ public sealed partial class TimelineEditTools(
         return members;
     }
 
-    private static Element RequireElement(IEnumerable<Element> matches, Guid id)
-    {
-        using IEnumerator<Element> candidates = matches.GetEnumerator();
-        if (!candidates.MoveNext())
-            throw new ReconcileException(new ToolError(ErrorCode.StaleHandle,
-                $"Element '{id}' was not found in the target scene.", id.ToString()));
-
-        Element element = candidates.Current;
-        if (candidates.MoveNext())
-            throw InvalidEdit($"More than one element has ID '{id}' in the target scene.", id.ToString());
-
-        return element;
-    }
-
     private static MediaTime ReadFrameTime(Scene scene, double seconds, string target, bool signed = false)
     {
         if (!double.IsFinite(seconds) || (!signed && seconds < 0))
-            throw InvalidEdit(signed ? "Supply a finite number of seconds." : "Supply finite, non-negative seconds.", target);
+            throw ReconcileException.Rejected(signed ? "Supply a finite number of seconds." : "Supply finite, non-negative seconds.", target);
 
         try
         {
             return MediaTime.FromSeconds(seconds).RoundToFrame(
-                SceneTimeRangeService.GetFrameRate(scene), MidpointRounding.AwayFromZero);
+                scene.GetFrameRate(), MidpointRounding.AwayFromZero);
         }
         catch (OverflowException)
         {
-            throw InvalidEdit("The time in seconds is outside the supported timeline range.", target);
+            throw ReconcileException.Rejected("The time in seconds is outside the supported timeline range.", target);
         }
     }
 
-    private static ReconcileException InvalidEdit(string message, string? target)
-        => new(new ToolError(ErrorCode.ValidationRejected, message, target));
-
     private static ReconcileException LockedEdit(Scene scene, Element element)
         => new(Reconciler.CreateLockedElementError(scene, element, element.Id.Value.ToString()));
-
-    private static string[] ElementIds(IEnumerable<Element> elements)
-        => elements.Select(element => element.Id.Value.ToString()).ToArray();
 }

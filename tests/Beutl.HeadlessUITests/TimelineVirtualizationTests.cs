@@ -937,7 +937,7 @@ public sealed class TimelineVirtualizationTests
             for (int i = 0; i < model.VideoThumbnailCount.Value; i++)
             {
                 if (i != 1 && i != 3)
-                    strip.SetThumbnail(i, null);
+                    strip.SetThumbnails([(i, null)]);
             }
             int refresh = source.RequestedVideoRanges.Count;
             model.OnVisibleRangeChanged(0, 4);
@@ -977,9 +977,9 @@ public sealed class TimelineVirtualizationTests
             return HoldRequests ? Task.Delay(Timeout.Infinite, cancellationToken) : Task.CompletedTask;
         }
 
-        public async IAsyncEnumerable<WaveformChunk> GetWaveformChunksAsync(int chunkCount, int samplesPerChunk,
-            IThumbnailCacheService? cacheService,
-            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default, Beutl.Media.Decoding.DecoderRegistry? decoders = null)
+        public async IAsyncEnumerable<WaveformChunk> GetWaveformChunksAsync(Beutl.Media.Decoding.DecoderRegistry decoders,
+            int chunkCount, int samplesPerChunk, IThumbnailCacheService? cacheService,
+            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default)
         {
             await BeginRequest(cancellationToken);
             for (int i = 0; i < chunkCount; i++)
@@ -992,10 +992,10 @@ public sealed class TimelineVirtualizationTests
         }
 
         public async IAsyncEnumerable<(int Index, int Count, Beutl.Media.Bitmap Thumbnail)> GetThumbnailStripAsync(
-            Beutl.Media.FontManager fonts,
+            Beutl.Media.FontManager fonts, Beutl.Media.Decoding.DecoderRegistry decoders,
             int maxWidth, int maxHeight, IThumbnailCacheService? cacheService = null,
             [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default,
-            int startIndex = 0, int endIndex = -1, Beutl.Media.Decoding.DecoderRegistry? decoders = null)
+            int startIndex = 0, int endIndex = -1)
         {
             LastRequestedHeight = maxHeight;
             LastRequestedStart = startIndex;

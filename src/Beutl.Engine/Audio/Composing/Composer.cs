@@ -112,12 +112,12 @@ public partial class Composer : IComposer
                 foreach (var resource in frame.Objects)
                 {
                     if (resource is Sound.Resource sound)
-                        ComposeSound(sound, timeRange);
+                        ComposeSound(sound);
                 }
 
                 _alignmentLatency = playbackLatency ?? GetAlignmentTarget();
                 result = BuildFinalOutput(timeRange, playbackLatency.HasValue);
-                PromoteEntries(timeRange, contiguous);
+                PromoteEntries(timeRange);
 
                 return result;
             }
@@ -279,11 +279,18 @@ public partial class Composer : IComposer
             }
             else
             {
+                // Group taps record every block even when nothing reads them; starting the block releases the old ones.
                 foreach (var item in _currentEntry)
+                {
+                    BeginTapBlock(item, range);
                     ProcessEntry(item, processContext, isPlayback, buffers);
+                }
 
                 foreach (var entry in tails)
+                {
+                    BeginTapBlock(entry, range);
                     DrainEntryTails(entry, entry.OutputNodes!, processContext, sampleCount, buffers);
+                }
             }
 
             mixedBuffer = MixBuffers(buffers, sampleCount);
@@ -352,7 +359,7 @@ public partial class Composer : IComposer
         => !_currentEntry.Contains(entry) && CanFlushEntry(entry)
             && entry.SoundRange.End - previousEnd <= AudioProcessContext.TimestampQuantizationTolerance;
 
-    private void PromoteEntries(TimeRange timeRange, bool contiguous)
+    private void PromoteEntries(TimeRange timeRange)
     {
         var previous = _previousEntry.ToArray();
         _previousEntry.Clear();
@@ -367,8 +374,8 @@ public partial class Composer : IComposer
             if (_currentEntry.Contains(entry))
                 continue;
 
-            if (contiguous
-                && CanFlushEntry(entry)
+            // A window that is not contiguous has already discarded every previous entry.
+            if (CanFlushEntry(entry)
                 && entry.OutputNodes is { } outputNodes
                 && GetEntryLatency(entry, outputNodes, SampleRate) > 0)
             {
@@ -451,26 +458,21 @@ public partial class Composer : IComposer
             foreach (var (buffer, delay, trailingSilence) in buffers)
             {
                 int sampleCount = Math.Min(mixedBuffer.SampleCount, buffer?.SampleCount ?? 0);
+                if (delay != null)
+                {
+                    int liveSamples = Math.Min(sampleCount, (buffer?.SampleCount ?? 0) - trailingSilence);
+                    delay.MixInto(buffer, sampleCount, mixedBuffer, 1f, mixedBuffer.SampleCount - liveSamples);
+                    continue;
+                }
+
                 for (int ch = 0; ch < mixedBuffer.ChannelCount; ch++)
                 {
                     Span<float> mixedChannel = mixedBuffer.GetChannelData(ch);
                     ReadOnlySpan<float> sourceChannel = buffer != null ? buffer.GetChannelData(ch)[..sampleCount] : default;
-                    if (delay != null)
-                    {
-                        delay.MixChannel(ch, sourceChannel, mixedChannel, 1f);
-                        continue;
-                    }
-
                     for (int i = 0; i < sampleCount; i++)
                     {
                         mixedChannel[i] += sourceChannel[i];
                     }
-                }
-
-                if (delay != null)
-                {
-                    int liveSamples = Math.Min(sampleCount, (buffer?.SampleCount ?? 0) - trailingSilence);
-                    delay.Advance(mixedBuffer.SampleCount, mixedBuffer.SampleCount - liveSamples);
                 }
             }
 
@@ -484,8 +486,11 @@ public partial class Composer : IComposer
     }
 
     private void ApplyMasterEffects(AudioBuffer buffer)
+        => ApplyMasterStage(buffer, MasterGain, ClampsToFullScale);
+
+    // The master stage of a mix, also applied by waveform previews that process a sound without a composer.
+    internal static void ApplyMasterStage(AudioBuffer buffer, float gain, bool clampToFullScale)
     {
-        float gain = MasterGain;
         // Apply master limiter to prevent clipping
         for (int ch = 0; ch < buffer.ChannelCount; ch++)
         {
@@ -499,7 +504,7 @@ public partial class Composer : IComposer
             AudioMath.ApplyLimiter(channelData, 1.0f, 10.0f);
             // The limiter's soft ratio still lets a loud mix, such as a large gain or a delay fed back at
             // 100%, far past full scale, and it lets NaN through.
-            if (ClampsToFullScale)
+            if (clampToFullScale)
                 AudioMath.ClampToFullScale(channelData);
         }
     }
@@ -522,10 +527,7 @@ public partial class Composer : IComposer
         ResetWindowState();
     }
 
-    /// <summary>
-    /// Composes a sound with caching support and differential updates.
-    /// </summary>
-    protected void ComposeSound(Sound.Resource resource, TimeRange timeRange)
+    private void ComposeSound(Sound.Resource resource)
     {
         var entry = GetOrUpdateEntry(resource);
         entry.SoundRange = entry.Sound.TimeRange.Value;
@@ -593,25 +595,6 @@ public partial class Composer : IComposer
         if (_audioCache.TryGetValue(sound, out var entry))
         {
             entry.IsDirty = true;
-        }
-    }
-
-    /// <summary>
-    /// Cleans up cache entries for the given sounds.
-    /// </summary>
-    protected void CleanupSoundHandlers(IEnumerable<Sound> sounds)
-    {
-        foreach (var sound in sounds)
-        {
-            if (_audioCache.TryGetValue(sound, out var entry))
-            {
-                if (entry.EditedHandler != null)
-                {
-                    sound.Edited -= entry.EditedHandler;
-                }
-
-                _audioCache.Remove(sound);
-            }
         }
     }
 

@@ -26,7 +26,7 @@ internal sealed class LutLibraryStore
 
     private readonly List<string> _extraFolders = [];
     private readonly HashSet<string> _favorites = new(s_pathComparer);
-    private readonly Dictionary<(string Path, long Modified), string?> _validation = [];
+    private readonly Dictionary<(string Path, long Modified), bool> _validation = [];
     private readonly object _gate = new();
     private readonly object _validationGate = new();
 
@@ -99,7 +99,7 @@ internal sealed class LutLibraryStore
         var files = new List<LutLibraryFile>(paths.Count);
         foreach (string path in paths)
         {
-            files.Add(new LutLibraryFile(path, Path.GetFileName(path), favorites.Contains(path), Validate(path)));
+            files.Add(new LutLibraryFile(path, Path.GetFileName(path), favorites.Contains(path), IsUnreadable(path)));
         }
 
         files.Sort(static (x, y) =>
@@ -149,18 +149,6 @@ internal sealed class LutLibraryStore
         return removed;
     }
 
-    public bool IsFavorite(string path)
-    {
-        string? full = NormalizeOrNull(path);
-        if (full is null)
-            return false;
-
-        lock (_gate)
-        {
-            return _favorites.Contains(full);
-        }
-    }
-
     public void SetFavorite(string path, bool favorite)
     {
         string? full = NormalizeOrNull(path);
@@ -202,36 +190,27 @@ internal sealed class LutLibraryStore
         }
     }
 
-    // The error a file reports when read as a LUT, or null when it is usable. The last read per write time is
-    // kept because opening the picker again should not parse every LUT a second time.
-    private string? Validate(string path)
+    // Whether a file cannot be read as a LUT. The last read per write time is kept because opening the picker again
+    // should not parse every LUT a second time.
+    private bool IsUnreadable(string path)
     {
         long modified;
         try
         {
             modified = File.GetLastWriteTimeUtc(path).Ticks;
         }
-        catch (Exception e)
+        catch (Exception)
         {
-            return e.Message;
+            return true;
         }
 
         lock (_validationGate)
         {
-            if (_validation.TryGetValue((path, modified), out string? cached))
+            if (_validation.TryGetValue((path, modified), out bool cached))
                 return cached;
         }
 
-        string? error = null;
-        try
-        {
-            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-            CubeFile.FromStream(stream);
-        }
-        catch (Exception e)
-        {
-            error = e.Message;
-        }
+        bool error = !CanRead(path);
 
         lock (_validationGate)
         {
@@ -244,6 +223,21 @@ internal sealed class LutLibraryStore
         }
 
         return error;
+    }
+
+    // Whether the file can be read as a LUT.
+    internal static bool CanRead(string path)
+    {
+        try
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            CubeFile.FromStream(stream);
+            return true;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
     }
 
     private static string? NormalizeOrNull(string? path)

@@ -62,7 +62,9 @@ public sealed class SceneComposer : Composer
         return ComposeRaw(timeRange, playbackLatency: null);
     }
 
-    internal AudioBuffer? ComposePlayback(TimeRange range, MediaTime sceneEnd, int? generation = null)
+    // A loop's first slice after a wrap can be a few samples long, so the loop passes its buffer length.
+    internal AudioBuffer? ComposePlayback(TimeRange range, MediaTime sceneEnd, int? generation = null,
+        MediaTime? inputBlockDuration = null)
     {
         if (range.Duration == MediaTime.Zero)
             return new AudioBuffer(SampleRate, ChannelLayout.ChannelCount, 0);
@@ -81,7 +83,7 @@ public sealed class SceneComposer : Composer
                 _hasComposed = false;
             }
             _nextInputTime = range.Start;
-            _inputBlockDuration = range.Duration;
+            _inputBlockDuration = inputBlockDuration ?? range.Duration;
             _playbackEnd = sceneEnd;
             _playbackVersion = version;
             _playbackGeneration = generation;
@@ -101,6 +103,22 @@ public sealed class SceneComposer : Composer
         if (result != null)
             _nextOutputTime = range.End;
         return result;
+    }
+
+    // A window that no later request continues reads on past its end only as far as the latency of what it reads: a
+    // lookahead then sees the sound that follows the window, and nothing further is built.
+    internal AudioBuffer? ComposeWindow(TimeRange range, MediaTime sceneEnd)
+    {
+        for (int latency = 0; ;)
+        {
+            MediaTime past = range.End + AudioProcessContext.GetDurationForSampleCount(latency, SampleRate);
+            MediaTime end = past < sceneEnd ? past : sceneEnd;
+            int found = range.Start < end ? GetPlaybackLatency(_compositor.EvaluateAudio(TimeRange.FromRange(range.Start, end)), _isEmbedded) : 0;
+            if (found <= latency)
+                return ComposePlayback(range, end);
+
+            latency = found;
+        }
     }
 
     private AudioBuffer? ReadAligned(TimeRange range)

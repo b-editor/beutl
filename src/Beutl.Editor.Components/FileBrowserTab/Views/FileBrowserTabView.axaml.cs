@@ -1,8 +1,6 @@
 ﻿using System.Collections.ObjectModel;
 using Avalonia;
-using Avalonia.Animation;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -13,6 +11,7 @@ using Beutl.Controls;
 using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.Components.FileBrowserTab.Services;
 using Beutl.Editor.Components.FileBrowserTab.ViewModels;
+using Beutl.Editor.Components.PropertyEditors.Views;
 using Beutl.Services;
 using FluentAvalonia.UI.Controls;
 
@@ -22,8 +21,6 @@ public partial class FileBrowserTabView : UserControl
 {
     private INotificationService Notifications => ControlNotifications.FromDataContextOrDefault(this);
 
-    private static readonly CrossFade s_transition = new(TimeSpan.FromMilliseconds(250));
-    private readonly Dictionary<Control, CancellationTokenSource> _sectionTransitionCts = [];
     private IDisposable? _projectAssetsMenuBinding;
 
     public FileBrowserTabView()
@@ -35,30 +32,10 @@ public partial class FileBrowserTabView : UserControl
         AddHandler(DragDrop.DropEvent, OnDrop);
         AddHandler(DragDrop.DragOverEvent, OnDragOver);
 
-        SetupSectionToggle(favoritesToggle, favoritesContent);
-        SetupSectionToggle(projectDirToggle, projectDirContent);
-        SetupSectionToggle(mediaFilesToggle, mediaFilesContent);
-    }
-
-    private void SetupSectionToggle(ToggleButton toggle, Control content)
-    {
-        toggle.GetObservable(ToggleButton.IsCheckedProperty)
-            .Subscribe(async v =>
-            {
-                if (_sectionTransitionCts.TryGetValue(content, out var oldCts))
-                {
-                    oldCts.Cancel();
-                    oldCts.Dispose();
-                }
-
-                var cts = new CancellationTokenSource();
-                _sectionTransitionCts[content] = cts;
-                var token = cts.Token;
-                if (v == true)
-                    await s_transition.Start(null, content, token);
-                else
-                    await s_transition.Start(content, null, token);
-            });
+        // The sections open and close like the editors in the property tab, and the sections below move out of the way.
+        ExpandTransitionHelper.Attach(favoritesToggle, favoritesContent);
+        ExpandTransitionHelper.Attach(projectDirToggle, projectDirContent);
+        ExpandTransitionHelper.Attach(mediaFilesToggle, mediaFilesContent);
     }
 
     private FileBrowserTabViewModel? ViewModel => DataContext as FileBrowserTabViewModel;

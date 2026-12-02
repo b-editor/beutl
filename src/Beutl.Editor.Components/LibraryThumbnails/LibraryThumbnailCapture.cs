@@ -1,11 +1,7 @@
-﻿using Beutl.Configuration;
-using Beutl.Editor.Services;
+﻿using Beutl.Editor.Services;
 using Beutl.Editor.Services.LibraryThumbnails;
-using Beutl.Media;
-using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
 using Microsoft.Extensions.DependencyInjection;
-using ExtensionGuard = Beutl.Api.Services.ExtensionGuard;
 
 namespace Beutl.Editor.Components.LibraryThumbnails;
 
@@ -14,12 +10,8 @@ namespace Beutl.Editor.Components.LibraryThumbnails;
 // preview's frame through LibraryPreviewCapture.
 internal static class LibraryThumbnailCapture
 {
-    // The element the edited property belongs to, at the playhead, or null outside an element.
-    public static Func<CancellationToken, Task<LibraryThumbnailSubject?>>? ForObject(IServiceProvider? editor)
-        => ForObject(editor, hidden: null);
-
-    // As above, with `hidden` turned off in what is captured, so the object the picker edits does not show twice.
-    public static Func<CancellationToken, Task<LibraryThumbnailSubject?>>? ForObject(IServiceProvider? editor, ICoreObject? hidden)
+    // The edited property's element at the playhead without `hidden`, the object the picker edits; null outside one.
+    public static Func<CancellationToken, Task<LibraryThumbnailSubject?>>? ForObject(IServiceProvider? editor, ICoreObject? hidden = null)
     {
         if (editor?.GetService(typeof(Element)) is not Element element)
             return null;
@@ -27,7 +19,7 @@ internal static class LibraryThumbnailCapture
         var clock = editor.GetService(typeof(IEditorClock)) as IEditorClock;
         Guid? hiddenId = hidden?.Id.Value;
         return cancellationToken => LibraryThumbnailSubject.CaptureElementAsync(
-            CreateRenderServices(editor), element, clock?.CurrentTime.Value ?? element.Start.Value, hiddenId, cancellationToken);
+            editor.GetRequiredService<SceneRenderServices>(), element, clock?.CurrentTime.Value ?? element.Start.Value, hiddenId, cancellationToken);
     }
 
     // Both sides of an element's edge.
@@ -36,16 +28,6 @@ internal static class LibraryThumbnailCapture
         if (element == null)
             return null;
 
-        return cancellationToken => LibraryThumbnailSubject.CaptureEdgeAsync(CreateRenderServices(editor), element, edge, cancellationToken);
-    }
-
-    private static SceneRenderServices CreateRenderServices(IServiceProvider editor)
-    {
-        var configuration = editor.GetRequiredService<GlobalConfiguration>();
-        return new SceneRenderServices(
-            editor.GetRequiredService<FontManager>(),
-            ExtensionGuard.FindService<DecoderRegistry>(editor),
-            configuration.EditorConfig,
-            configuration.ProxyStoreConfig);
+        return cancellationToken => LibraryThumbnailSubject.CaptureEdgeAsync(editor.GetRequiredService<SceneRenderServices>(), element, edge, cancellationToken);
     }
 }

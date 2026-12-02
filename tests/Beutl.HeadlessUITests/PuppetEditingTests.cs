@@ -27,6 +27,7 @@ using Beutl.Graphics.Shapes;
 using Beutl.Graphics.Transformation;
 using Beutl.Language;
 using Beutl.Media;
+using Beutl.Media.Decoding;
 using Beutl.Media.Source;
 using Beutl.Models;
 using Beutl.ProjectSystem;
@@ -55,7 +56,7 @@ public sealed class PuppetEditingTests
         var overlay = new TransformHandlesOverlay();
         var viewport = PlayerViewportTransform.Create(new Avalonia.Size(200, 200), new Beutl.Media.PixelSize(200, 200))!;
         overlay.Update(new RectShape(), null, new Beutl.Graphics.Rect(0, 0, 200, 200), Beutl.Graphics.Matrix.Identity, default, viewport);
-        overlay.UpdateEditingHandles(puppet, MediaTime.Zero);
+        overlay.UpdateEditingHandles(puppet, MediaTime.Zero, Beutl.Graphics.Matrix.Identity);
         overlay.SetSelectedPuppetPin(first.Id.Value.ToString());
 
         Assert.That(overlay.HitTestEditingHandle(new AvaPoint(106, 100))?.Handle.Id, Is.EqualTo(first.Id.Value.ToString()));
@@ -139,8 +140,8 @@ public sealed class PuppetEditingTests
                 .Single(button => AutomationProperties.GetName(button) == GraphicsStrings.Puppet_RemovePin);
             var effectRow = listControl.FindAncestorOfType<FilterEffectListItemEditor>()!;
             var effectHeader = (Grid)effectRow.FindControl<Button>("selectEffectButton")!.Parent!;
-            var visibility = effectHeader.Children.OfType<ToggleButton>().Single(button => Grid.GetColumn(button) == 2);
-            var deleteEffect = effectHeader.Children.OfType<Button>().Single(button => Grid.GetColumn(button) == 3);
+            var visibility = effectHeader.Children.OfType<ToggleButton>().Single(button => Grid.GetColumn(button) == 3);
+            var deleteEffect = effectHeader.Children.OfType<Button>().Single(button => Grid.GetColumn(button) == 4);
             AvaPoint addCenter = HeadlessTestHelpers.Center(add, window);
             AvaPoint removeCenter = HeadlessTestHelpers.Center(remove, window);
             AvaPoint rightEdge = remove.TranslatePoint(new AvaPoint(remove.Bounds.Width, 0), listControl)!.Value;
@@ -316,7 +317,7 @@ public sealed class PuppetEditingTests
             animation = (KeyFrameAnimation<Point>)moving.Position.GetKeyFrameAnimation()!;
 
             await Render();
-            Point from = effect.GetEditingHandles(MediaTime.Zero).Single(handle => handle.Id == moving.Id.Value.ToString()).Position;
+            Point from = effect.GetEditingHandles(new(MediaTime.Zero)).Single(handle => handle.Id == moving.Id.Value.ToString()).Position;
             Point to = from + new Point(24, -54);
             int beforeDrag = editor.HistoryManager.UndoCount;
             // The hit target is kept in screen pixels. This press is outside the old zoomed marker radius.
@@ -367,7 +368,7 @@ public sealed class PuppetEditingTests
                 preview = AlphaOf(displayed.Value);
             }
             Scene snapshot = SceneSnapshot.Create(scene);
-            using (SceneRenderer renderer = ExportRendererFactory.Create(snapshot, TestShell.FontManager,
+            using (SceneRenderer renderer = ExportRendererFactory.Create(snapshot, TestShell.FontManager, new DecoderRegistry(new()),
                        editor.Renderer.Value.OutputScale))
             using (var progress = new Subject<MediaTime>())
             using (var provider = new FrameProviderImpl(snapshot, new Rational(24), renderer, progress))
@@ -429,7 +430,7 @@ public sealed class PuppetEditingTests
             Assert.That(effect.Pins.Select(pin => pin.Id.Value), Is.EqualTo(new[] { fixedPin.Id.Value, moving.Id.Value }));
 
             await StartAdding(add);
-            ClickLocal(effect.GetEditingHandles(MediaTime.Zero)[0].Position);
+            ClickLocal(effect.GetEditingHandles(new(MediaTime.Zero))[0].Position);
             await HeadlessTestHelpers.WaitUntilAsync(() => PlacementEnded(add));
 
             await StartAdding(add);

@@ -1,6 +1,6 @@
 ﻿namespace Beutl.Editor.VersionControl;
 
-public interface IProjectVersionControlService
+internal interface IProjectVersionControlService
 {
     RepositoryInfo? Repository { get; }
 
@@ -90,6 +90,7 @@ internal interface IProjectVersionControlBackend :
         CancellationToken cancellationToken);
     Task<CommitResult> CommitNonInteractiveAsync(string message, CancellationToken cancellationToken);
 
+    // Test setup only: unlike the GitRemoteUrl overload, this replaces the origin without checking it.
     Task SetRemoteAsync(string url, CancellationToken cancellationToken);
 
     Task SetRemoteAsync(GitRemoteUrl remote, string? expectedOrigin, CancellationToken cancellationToken);

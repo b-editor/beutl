@@ -84,7 +84,7 @@ Beutl.Utilities
   keys: AutoCommitOnClose, AutoCommitOnSave, EnableForNewProjects, GitExecutablePath, LargeMediaWarningThresholdMb, UseLfsWhenAvailable
 [Beutl.Configuration]:ViewConfig
   sealed
-  keys: CustomAccentColor, IsProjectListExpanded, IsWindowMaximized, LastOpenedProjectFile, PinnedToolTabs, RecentFiles, RecentProjects, RecentProjectsLayout, Theme, UICulture, UseCustomAccentColor, UseNativeContextMenus
+  keys: CustomAccentColor, IsProjectListExpanded, IsWindowMaximized, LastOpenedProjectFile, LastProjectTemplate, PinnedToolTabs, RecentFiles, RecentProjects, RecentProjectsLayout, Theme, UICulture, UseCustomAccentColor, UseNativeContextMenus
 [Beutl.Core]Beutl:BeutlApplication
   unsealed
   keys: ActiveProject, Id, Name, Projects
@@ -622,7 +622,7 @@ Beutl.Utilities
   keys: Animations, Expressions, HorizontalDivisions, HorizontalSpacing, Id, IsEnabled, Name, VerticalDivisions, VerticalSpacing
 [Beutl.Engine]Beutl.Graphics.Effects:SteppedMotion
   sealed
-  keys: Animations, Expressions, FrameRate, Id, IsEnabled, Name
+  keys: Animations, Expressions, FrameRate, GridOffset, Id, IsEnabled, Name
 [Beutl.Engine]Beutl.Graphics.Effects:StrokeEffect
   unsealed
   keys: Animations, Expressions, Id, IsEnabled, Name, Offset, Pen
@@ -776,9 +776,18 @@ Beutl.Utilities
 [Beutl.Engine]Beutl.Graphics3D.Materials:UnlitMaterial
   sealed
   keys: AlphaCutoff, AlphaMode, Animations, Color, ColorMap, Expressions, Id, IsEnabled, Name, Opacity
+[Beutl.Engine]Beutl.Graphics3D.Meshes:CapsuleMesh
+  sealed
+  keys: Animations, Expressions, Height, Id, IsEnabled, Name, Radius, Rings, Segments
+[Beutl.Engine]Beutl.Graphics3D.Meshes:ConeMesh
+  sealed
+  keys: Animations, Capped, Expressions, Height, Id, IsEnabled, Name, Radius, Segments
 [Beutl.Engine]Beutl.Graphics3D.Meshes:CubeMesh
   sealed
   keys: Animations, Depth, Expressions, Height, Id, IsEnabled, Name, Width
+[Beutl.Engine]Beutl.Graphics3D.Meshes:CylinderMesh
+  sealed
+  keys: Animations, Capped, Expressions, Height, Id, IsEnabled, Name, Radius, Segments
 [Beutl.Engine]Beutl.Graphics3D.Meshes:Mesh
   abstract
 [Beutl.Engine]Beutl.Graphics3D.Meshes:PlaneMesh
@@ -787,6 +796,9 @@ Beutl.Utilities
 [Beutl.Engine]Beutl.Graphics3D.Meshes:SphereMesh
   sealed
   keys: Animations, Expressions, Id, IsEnabled, Name, Radius, Rings, Segments
+[Beutl.Engine]Beutl.Graphics3D.Meshes:TorusMesh
+  sealed
+  keys: Animations, Expressions, Id, IsEnabled, Name, Radius, Segments, TubeRadius, TubeSegments
 [Beutl.Engine]Beutl.Graphics3D.Models:MeshObject3D
   sealed
   keys: Animations, CastShadows, Expressions, Id, IsEnabled, Material, Mesh, Name, Position, ReceiveShadows, Rotation, Scale
@@ -799,15 +811,27 @@ Beutl.Utilities
 [Beutl.Engine]Beutl.Graphics3D.Models:ModelSource
   unsealed
   keys: Animations, Expressions, Id, IsEnabled, Name
+[Beutl.Engine]Beutl.Graphics3D.Primitives:Capsule3D
+  sealed
+  keys: Animations, CastShadows, Expressions, Height, Id, IsEnabled, Material, Name, Position, Radius, ReceiveShadows, Rings, Rotation, Scale, Segments
+[Beutl.Engine]Beutl.Graphics3D.Primitives:Cone3D
+  sealed
+  keys: Animations, Capped, CastShadows, Expressions, Height, Id, IsEnabled, Material, Name, Position, Radius, ReceiveShadows, Rotation, Scale, Segments
 [Beutl.Engine]Beutl.Graphics3D.Primitives:Cube3D
   sealed
   keys: Animations, CastShadows, Depth, Expressions, Height, Id, IsEnabled, Material, Name, Position, ReceiveShadows, Rotation, Scale, Width
+[Beutl.Engine]Beutl.Graphics3D.Primitives:Cylinder3D
+  sealed
+  keys: Animations, Capped, CastShadows, Expressions, Height, Id, IsEnabled, Material, Name, Position, Radius, ReceiveShadows, Rotation, Scale, Segments
 [Beutl.Engine]Beutl.Graphics3D.Primitives:Plane3D
   sealed
   keys: Animations, CastShadows, Expressions, Height, HeightSegments, Id, IsEnabled, Material, Name, Position, ReceiveShadows, Rotation, Scale, Width, WidthSegments
 [Beutl.Engine]Beutl.Graphics3D.Primitives:Sphere3D
   sealed
   keys: Animations, CastShadows, Expressions, Id, IsEnabled, Material, Name, Position, Radius, ReceiveShadows, Rings, Rotation, Scale, Segments
+[Beutl.Engine]Beutl.Graphics3D.Primitives:Torus3D
+  sealed
+  keys: Animations, CastShadows, Expressions, Id, IsEnabled, Material, Name, Position, Radius, ReceiveShadows, Rotation, Scale, Segments, TubeRadius, TubeSegments
 [Beutl.Engine]Beutl.Graphics3D.Skyboxes:CubemapSkybox
   sealed
   keys: Animations, Expressions, Id, Intensity, IsEnabled, Name, NegativeX, NegativeY, NegativeZ, Opacity, PositiveX, PositiveY, PositiveZ, Rotation, Tint
@@ -830,6 +854,9 @@ Beutl.Utilities
 [Beutl.Engine]Beutl.Graphics3D:DrawableObject3D
   sealed
   keys: Animations, CastShadows, Children, Expressions, Id, IsEnabled, Material, Name, Position, ReceiveShadows, Rotation, Scale
+[Beutl.Engine]Beutl.Graphics3D:Extrusion3D
+  sealed
+  keys: Animations, CastShadows, Children, Depth, Expressions, Id, IsEnabled, Material, Name, Position, ReceiveShadows, Rotation, Scale, SideMaterial
 [Beutl.Engine]Beutl.Graphics3D:Group3D
   unsealed
   keys: Animations, CastShadows, Children, Expressions, Id, IsEnabled, Material, Name, Position, ReceiveShadows, Rotation, Scale
@@ -851,7 +878,7 @@ Beutl.Utilities
   keys: AlignmentX, AlignmentY, Animations, BlendMode, Expressions, FilterEffect, Id, IsEnabled, Name, Opacity, Target, Transform, TransformOrigin
 [Beutl.Engine]Beutl.Graphics:DrawableTimeController
   sealed
-  keys: AdjustTimeRange, AlignmentX, AlignmentY, Animations, BlendMode, Expressions, FilterEffect, FrameRate, HoldFirstFrame, HoldLastFrame, Id, IsEnabled, Loop, Name, OffsetPosition, Opacity, Reverse, Speed, Target, Transform, TransformOrigin
+  keys: AdjustTimeRange, AlignmentX, AlignmentY, Animations, BlendMode, Expressions, FilterEffect, FrameRate, GridOffset, HoldFirstFrame, HoldLastFrame, Id, IsEnabled, Loop, Name, OffsetPosition, Opacity, Reverse, Speed, Target, Transform, TransformOrigin
 [Beutl.Engine]Beutl.Graphics:FallbackDrawable
   sealed
   keys: AlignmentX, AlignmentY, Animations, BlendMode, Expressions, FilterEffect, Id, IsEnabled, Name, Opacity, Transform, TransformOrigin
@@ -1669,9 +1696,14 @@ Beutl.Utilities
 [Beutl.ProjectSystem]:Element
   unsealed
   keys: AccentColor, Id, IsEnabled, IsLocked, IsVisibleInOutput, Length, MatteMode, MatteSourceKind, MatteSourceZIndex, Name, Objects, Start, ZIndex
+[Beutl.ProjectSystem]:ElementMarker
+  sealed
+  keys: Color, Id, Name, Note, ObjectId, PropertyName, Time
 [Beutl.ProjectSystem]:ElementSet
   sealed
   keys: Elements, FrameSize, Groups, Id, Name
+[Beutl.ProjectSystem]:Marker
+  abstract
 [Beutl.ProjectSystem]:MediaFingerprintFile
   sealed
   keys: Fingerprints, Version
@@ -1686,7 +1718,7 @@ Beutl.Utilities
   keys: AlignmentX, AlignmentY, Animations, BlendMode, Expressions, FilterEffect, Id, IsEnabled, Name, OffsetPosition, Opacity, ReferencedScene, Transform, TransformOrigin
 [Beutl.ProjectSystem]:SceneMarker
   unsealed
-  keys: Color, Id, Name, Note, Time
+  keys: Color, Id, Name, Note, Position, Time
 [Beutl.ProjectSystem]:SceneSound
   sealed
   keys: Animations, CenterLevel, Effect, Expressions, Gain, Id, IsEnabled, LfeLevel, Name, OffsetPosition, Pan, ReferencedScene, Speed, SurroundPan
@@ -1696,6 +1728,861 @@ Beutl.Utilities
 [Beutl.ProjectSystem]Beutl.Audio.Effects:DuckingEffect
   sealed
   keys: Animations, Attack, Expressions, Id, IsEnabled, Name, Reduction, Release, SourceLayers, Threshold
+
+## Enums
+# Every enum that the types above write values of, with what each member is written as: the enums among the
+# types of the values a default instance writes, the type arguments of the closed types above (the T of
+# KeyFrame<T> and of a node's port) and the keys of the value types below.
+#   numbers  A member is written as its number. Inserting or reordering members changes what files mean.
+#   names    A member is written as its name. Renaming a member stops saved files from loading it.
+# A pull request that changes this section says whether it needs a migration or a raised format floor.
+
+[Beutl.Configuration]:AgentComposerSendKey
+  names
+  Enter = "Enter"
+  CtrlEnter = "CtrlEnter"
+[Beutl.Configuration]:ExtensionUpdateMode
+  numbers
+  NotifyOnly = 0
+  WithAppUpdate = 1
+  Always = 2
+[Beutl.Configuration]:FrameCacheConfigColorType
+  numbers
+  RGBA = 0
+  YUV = 1
+[Beutl.Configuration]:FrameCacheConfigScale
+  numbers
+  Original = 0
+  FitToPreviewer = 1
+  Half = 2
+  Quarter = 3
+[Beutl.Configuration]:LibraryTabDisplayMode
+  numbers
+  Show = 0
+  Hide = 1
+[Beutl.Configuration]:PreviewGuideKinds
+  numbers
+  None = 0
+  TitleSafe = 1
+  ActionSafe = 2
+  RuleOfThirds = 4
+  CenterCross = 8
+  Diagonals = 16
+  CustomGrid = 32
+  AspectRatio = 64
+[Beutl.Configuration]:PreviewSourceMode
+  numbers
+  PreferProxy = 0
+  ForceOriginal = 1
+[Beutl.Configuration]:RecentProjectsLayout
+  numbers
+  Grid = 0
+  List = 1
+[Beutl.Configuration]:TerminalColorScheme
+  numbers
+  FollowApplication = 0
+  Dark = 1
+  Light = 2
+[Beutl.Configuration]:TimeDisplayFormat
+  numbers
+  Time = 0
+  Timecode = 1
+  Frames = 2
+[Beutl.Configuration]:TimelineAutoScrollMode
+  numbers
+  None = 0
+  AlwaysFollow = 1
+  PageScroll = 2
+[Beutl.Configuration]:TimelineLayerSize
+  numbers
+  Small = 25
+  Medium = 40
+  Large = 64
+[Beutl.Configuration]:UIToneMappingOperator
+  numbers
+  Auto = 0
+  Reinhard = 1
+  ACES = 2
+  Hable = 3
+  FitToDisplay = 4
+  None = 5
+[Beutl.Core]Beutl:SpeakerLayout
+  numbers
+  Mono = 0
+  Stereo = 1
+  Surround51 = 2
+  Surround71 = 3
+[Beutl.Embedding.MediaFoundation].Encoding:MFAudioBitDepth
+  numbers
+  Bit8 = 8
+  Bit16 = 16
+  Bit24 = 24
+  Bit32 = 32
+[Beutl.Embedding.MediaFoundation].Encoding:MFAudioCodec
+  numbers
+  Auto = 0
+  AAC = 1
+  MP3 = 2
+  WMA = 3
+  WMAPro = 4
+  FLAC = 5
+  ALAC = 6
+  PCM = 7
+  Float = 8
+  None = 9
+[Beutl.Embedding.MediaFoundation].Encoding:MFVideoCodec
+  numbers
+  Auto = 0
+  H264 = 1
+  HEVC = 2
+  WMV7 = 3
+  WMV8 = 4
+  WMV9 = 5
+  VC1 = 6
+  RGB32 = 7
+  None = 8
+[Beutl.Engine]Beutl.Audio.Effects.Equalizer:BandCountPreset
+  numbers
+  Bands5 = 5
+  Bands10 = 10
+  Bands15 = 15
+  Bands31 = 31
+[Beutl.Engine]Beutl.Audio.Effects.Equalizer:BiQuadFilterType
+  numbers
+  LowPass = 0
+  HighPass = 1
+  BandPass = 2
+  Notch = 3
+  Peak = 4
+  LowShelf = 5
+  HighShelf = 6
+[Beutl.Engine]Beutl.Audio.Effects:ResamplingMethod
+  numbers
+  Hold = 0
+  Linear = 1
+  CatmullRom = 2
+  Lagrange = 3
+  Sinc16 = 4
+  Sinc64 = 5
+[Beutl.Engine]Beutl.Graphics.AudioVisualizers:DotsWaveformMode
+  numbers
+  MinMax = 0
+  Center = 1
+[Beutl.Engine]Beutl.Graphics.AudioVisualizers:FrequencyScale
+  numbers
+  Linear = 0
+  Logarithmic = 1
+  Mel = 2
+[Beutl.Engine]Beutl.Graphics.AudioVisualizers:RadialSpectrumDirection
+  numbers
+  Outward = 0
+  Inward = 1
+[Beutl.Engine]Beutl.Graphics.Backend:AttachmentLoadOp
+  numbers
+  Load = 0
+  Clear = 1
+  DontCare = 2
+[Beutl.Engine]Beutl.Graphics.Backend:BlendFactor
+  numbers
+  Zero = 0
+  One = 1
+  SrcColor = 2
+  OneMinusSrcColor = 3
+  DstColor = 4
+  OneMinusDstColor = 5
+  SrcAlpha = 6
+  OneMinusSrcAlpha = 7
+  DstAlpha = 8
+  OneMinusDstAlpha = 9
+[Beutl.Engine]Beutl.Graphics.Backend:BlendOp
+  numbers
+  Add = 0
+  Subtract = 1
+  ReverseSubtract = 2
+  Min = 3
+  Max = 4
+[Beutl.Engine]Beutl.Graphics.Backend:CompareFunction
+  numbers
+  Less = 0
+  LessOrEqual = 1
+  Equal = 2
+  GreaterOrEqual = 3
+  Greater = 4
+  NotEqual = 5
+  Always = 6
+  Never = 7
+[Beutl.Engine]Beutl.Graphics.Backend:CullMode
+  numbers
+  None = 0
+  Front = 1
+  Back = 2
+[Beutl.Engine]Beutl.Graphics.Backend:FrontFace
+  numbers
+  CounterClockwise = 0
+  Clockwise = 1
+[Beutl.Engine]Beutl.Graphics.Backend:IndexFormat
+  numbers
+  UInt16 = 0
+  UInt32 = 1
+[Beutl.Engine]Beutl.Graphics.Backend:PrimitiveTopology
+  numbers
+  TriangleList = 0
+  TriangleStrip = 1
+  TriangleFan = 2
+  LineList = 3
+  LineStrip = 4
+  PointList = 5
+  PatchList = 6
+  LineListAdjacency = 7
+  LineStripAdjacency = 8
+  TriangleListAdjacency = 9
+  TriangleStripAdjacency = 10
+[Beutl.Engine]Beutl.Graphics.Backend:SamplerAddressMode
+  numbers
+  Repeat = 0
+  MirroredRepeat = 1
+  ClampToEdge = 2
+  ClampToBorder = 3
+[Beutl.Engine]Beutl.Graphics.Backend:SamplerFilter
+  numbers
+  Nearest = 0
+  Linear = 1
+[Beutl.Engine]Beutl.Graphics.Backend:StencilOperation
+  numbers
+  Keep = 0
+  Zero = 1
+  Replace = 2
+  IncrementClamp = 3
+  DecrementClamp = 4
+  Invert = 5
+  IncrementWrap = 6
+  DecrementWrap = 7
+[Beutl.Engine]Beutl.Graphics.Backend:TextureFormat
+  numbers
+  RGBA8Unorm = 0
+  BGRA8Unorm = 1
+  RGBA16Float = 2
+  RGBA32Float = 3
+  R8Unorm = 4
+  R16Float = 5
+  R32Float = 6
+  Depth32Float = 7
+  Depth24Stencil8 = 8
+  RG32Float = 9
+  R32SInt = 10
+  R32UInt = 11
+  RGBA32SInt = 12
+  RGBA32UInt = 13
+  Depth32FloatStencil8 = 14
+[Beutl.Engine]Beutl.Graphics.Backend:VertexFormat
+  numbers
+  Float = 0
+  Float2 = 1
+  Float3 = 2
+  Float4 = 3
+  Int = 4
+  Int2 = 5
+  Int3 = 6
+  Int4 = 7
+  UInt = 8
+  UInt2 = 9
+  UInt3 = 10
+  UInt4 = 11
+[Beutl.Engine]Beutl.Graphics.Backend:VertexInputRate
+  numbers
+  Vertex = 0
+  Instance = 1
+[Beutl.Engine]Beutl.Graphics.Effects:BokehQuality
+  numbers
+  Low = 0
+  Medium = 1
+  High = 2
+[Beutl.Engine]Beutl.Graphics.Effects:BokehShape
+  numbers
+  Circle = 0
+  Polygon = 1
+[Beutl.Engine]Beutl.Graphics.Effects:DelayAnimationMode
+  numbers
+  PerStep = 0
+  Total = 1
+[Beutl.Engine]Beutl.Graphics.Effects:DelayAnimationOrder
+  numbers
+  Forward = 0
+  Reverse = 1
+  FromCenter = 2
+  Random = 3
+  LeftToRight = 4
+  RightToLeft = 5
+  TopToBottom = 6
+  BottomToTop = 7
+[Beutl.Engine]Beutl.Graphics.Effects:DisplacementMapChannel
+  numbers
+  Alpha = 0
+  Luminance = 1
+  Red = 2
+  Green = 3
+  Blue = 4
+[Beutl.Engine]Beutl.Graphics.Effects:EchoBlendMode
+  numbers
+  NewestOnTop = 0
+  Add = 1
+[Beutl.Engine]Beutl.Graphics.Effects:EdgeDetectionOriginal
+  numbers
+  Hidden = 0
+  Behind = 1
+  InFront = 2
+[Beutl.Engine]Beutl.Graphics.Effects:EdgeDetectionTarget
+  numbers
+  Luminance = 0
+  Alpha = 1
+  Color = 2
+[Beutl.Engine]Beutl.Graphics.Effects:HighContrastInvertStyle
+  numbers
+  NoInvert = 0
+  InvertBrightness = 1
+  InvertLightness = 2
+[Beutl.Engine]Beutl.Graphics.Effects:MeshWarpInterpolation
+  numbers
+  Linear = 0
+  Smooth = 1
+[Beutl.Engine]Beutl.Graphics.Effects:PixelSortDirection
+  numbers
+  Horizontal = 0
+  Vertical = 1
+[Beutl.Engine]Beutl.Graphics.Effects:PixelSortKey
+  numbers
+  Luminance = 0
+  Hue = 1
+  Saturation = 2
+  Red = 3
+  Green = 4
+  Blue = 5
+[Beutl.Engine]Beutl.Graphics.Effects:PolarCoordinatesDirection
+  numbers
+  RectangularToPolar = 0
+  PolarToRectangular = 1
+[Beutl.Engine]Beutl.Graphics.Effects:PolarCoordinatesEdgeMode
+  numbers
+  Transparent = 0
+  Clamp = 1
+  Repeat = 2
+  Mirror = 3
+[Beutl.Engine]Beutl.Graphics.Effects:RadialBlurMode
+  numbers
+  Zoom = 0
+  Spin = 1
+[Beutl.Engine]Beutl.Graphics.Effects:RangeAnimatorShape
+  numbers
+  Square = 0
+  RampUp = 1
+  RampDown = 2
+  Triangle = 3
+  Round = 4
+  Smooth = 5
+[Beutl.Engine]Beutl.Graphics.Effects:RepeatEffectMirror
+  numbers
+  None = 0
+  Columns = 1
+  Rows = 2
+  Both = 3
+[Beutl.Engine]Beutl.Graphics.Effects:ShutterPosition
+  numbers
+  Center = 0
+  Start = 1
+  End = 2
+[Beutl.Engine]Beutl.Graphics.Effects:TextAnimationUnit
+  numbers
+  Characters = 0
+  Words = 1
+  Lines = 2
+[Beutl.Engine]Beutl.Graphics.Particles:EmitterShape
+  numbers
+  Point = 0
+  Line = 1
+  Circle = 2
+  Box = 3
+[Beutl.Engine]Beutl.Graphics.Shaders:ColorEncoding
+  numbers
+  LinearPremultiplied = 0
+  LinearStraight = 1
+  SrgbPremultiplied = 2
+  SrgbStraight = 3
+[Beutl.Engine]Beutl.Graphics.Shaders:ImageKind
+  numbers
+  Image2D = 0
+  Image2DArray = 1
+  Image3D = 2
+  Cube = 3
+  CubeArray = 4
+[Beutl.Engine]Beutl.Graphics.Transitions:ClipTransitionDirection
+  numbers
+  LeftToRight = 0
+  RightToLeft = 1
+  TopToBottom = 2
+  BottomToTop = 3
+[Beutl.Engine]Beutl.Graphics.Transitions:ClipTransitionOrientation
+  numbers
+  Horizontal = 0
+  Vertical = 1
+[Beutl.Engine]Beutl.Graphics.Transitions:IrisTransitionDirection
+  numbers
+  In = 0
+  Out = 1
+[Beutl.Engine]Beutl.Graphics.Transitions:WipeTransitionShape
+  numbers
+  Linear = 0
+  Box = 1
+  Diamond = 2
+  Clock = 3
+[Beutl.Engine]Beutl.Graphics.Transitions:ZoomTransitionDirection
+  numbers
+  In = 0
+  Out = 1
+[Beutl.Engine]Beutl.Graphics3D.Materials:AlphaMode
+  numbers
+  Auto = 0
+  Opaque = 1
+  Mask = 2
+  Blend = 3
+[Beutl.Engine]Beutl.Graphics3D:AntiAliasingMode
+  numbers
+  Off = 0
+  Msaa2x = 1
+  Msaa4x = 2
+  Msaa8x = 3
+[Beutl.Engine]Beutl.Graphics:BlendMode
+  numbers
+  Clear = 0
+  Src = 1
+  Dst = 2
+  SrcOver = 3
+  DstOver = 4
+  SrcIn = 5
+  DstIn = 6
+  SrcOut = 7
+  DstOut = 8
+  SrcATop = 9
+  DstATop = 10
+  Xor = 11
+  Plus = 12
+  Modulate = 13
+  Screen = 14
+  Overlay = 15
+  Darken = 16
+  Lighten = 17
+  ColorDodge = 18
+  ColorBurn = 19
+  HardLight = 20
+  SoftLight = 21
+  Difference = 22
+  Exclusion = 23
+  Multiply = 24
+  Hue = 25
+  Saturation = 26
+  Color = 27
+  Luminosity = 28
+[Beutl.Engine]Beutl.Graphics:MatteMode
+  numbers
+  None = 0
+  Alpha = 1
+  Luma = 2
+  InvertedAlpha = 3
+  InvertedLuma = 4
+[Beutl.Engine]Beutl.Graphics:RelativeUnit
+  numbers
+  Relative = 0
+  Absolute = 1
+[Beutl.Engine]Beutl.Media.Decoding:DeinterlaceFieldOrder
+  numbers
+  Auto = 0
+  TopFieldFirst = 1
+  BottomFieldFirst = 2
+[Beutl.Engine]Beutl.Media.Decoding:DeinterlaceFrameRateMode
+  numbers
+  Frame = 0
+  Field = 1
+[Beutl.Engine]Beutl.Media.Decoding:DeinterlaceMethod
+  numbers
+  Bwdif = 0
+  Yadif = 1
+[Beutl.Engine]Beutl.Media.Decoding:DeinterlaceMode
+  numbers
+  Off = 0
+  Auto = 1
+  On = 2
+[Beutl.Engine]Beutl.Media:AlignmentX
+  numbers
+  Left = 0
+  Center = 1
+  Right = 2
+[Beutl.Engine]Beutl.Media:AlignmentY
+  numbers
+  Top = 0
+  Center = 1
+  Bottom = 2
+[Beutl.Engine]Beutl.Media:BitmapInterpolationMode
+  numbers
+  Default = 0
+  LowQuality = 1
+  MediumQuality = 2
+  HighQuality = 3
+[Beutl.Engine]Beutl.Media:FontStyle
+  numbers
+  Normal = 0
+  Italic = 1
+  Oblique = 2
+[Beutl.Engine]Beutl.Media:FontWeight
+  numbers
+  Thin = 100
+  UltraLight = 200
+  Light = 300
+  SemiLight = 350
+  Regular = 400
+  Medium = 500
+  SemiBold = 600
+  Bold = 700
+  UltraBold = 800
+  Black = 900
+  UltraBlack = 950
+[Beutl.Engine]Beutl.Media:GradientInterpolationSpace
+  numbers
+  LinearSrgb = 0
+  Srgb = 1
+  Oklab = 2
+[Beutl.Engine]Beutl.Media:GradientSpreadMethod
+  numbers
+  Pad = 0
+  Reflect = 1
+  Repeat = 2
+  Decal = 3
+[Beutl.Engine]Beutl.Media:PathFillType
+  numbers
+  Winding = 0
+  EvenOdd = 1
+[Beutl.Engine]Beutl.Media:PerlinNoiseType
+  numbers
+  Turbulence = 0
+  Fractal = 1
+[Beutl.Engine]Beutl.Media:Stretch
+  numbers
+  None = 0
+  Fill = 1
+  Uniform = 2
+  UniformToFill = 3
+[Beutl.Engine]Beutl.Media:StrokeAlignment
+  numbers
+  Center = 0
+  Inside = 1
+  Outside = 2
+[Beutl.Engine]Beutl.Media:StrokeCap
+  numbers
+  Flat = 0
+  Round = 1
+  Square = 2
+[Beutl.Engine]Beutl.Media:StrokeJoin
+  numbers
+  Miter = 0
+  Round = 1
+  Bevel = 2
+[Beutl.Engine]Beutl.Media:StrokeOrder
+  numbers
+  AboveFill = 0
+  BelowFill = 1
+[Beutl.Engine]Beutl.Media:TextAlignment
+  numbers
+  Start = 0
+  Center = 1
+  End = 2
+[Beutl.Engine]Beutl.Media:TileMode
+  numbers
+  None = 0
+  FlipX = 1
+  FlipY = 2
+  FlipXY = 3
+  Tile = 4
+[Beutl.Engine]Beutl.Media:VideoTransferInterpretation
+  numbers
+  Auto = 0
+  QuickTime = 1
+  Bt1886 = 2
+  Srgb = 3
+  Bt709Scene = 4
+[Beutl.Engine]Beutl.Media:WritingMode
+  numbers
+  HorizontalTb = 0
+  VerticalRl = 1
+[Beutl.Extensions.AVFoundation].Encoding:AVFAudioEncoderSettings:AudioFormatType
+  numbers
+  MPEGLayer1 = 778924081
+  MPEGLayer2 = 778924082
+  MPEGLayer3 = 778924083
+  Audible = 1096107074
+  MACE3 = 1296122675
+  MACE6 = 1296122678
+  QDesign2 = 1363430706
+  QDesign = 1363430723
+  QUALCOMM = 1365470320
+  MPEG4AAC = 1633772320
+  MPEG4AAC_ELD = 1633772389
+  MPEG4AAC_ELD_SBR = 1633772390
+  MPEG4AAC_ELD_V2 = 1633772391
+  MPEG4AAC_HE = 1633772392
+  MPEG4AAC_LD = 1633772396
+  MPEG4AAC_HE_V2 = 1633772400
+  MPEG4AAC_Spatial = 1633772403
+  AC3 = 1633889587
+  AES3 = 1634038579
+  AppleLossless = 1634492771
+  ALaw = 1634492791
+  ParameterValueStream = 1634760307
+  CAC3 = 1667326771
+  MPEG4CELP = 1667591280
+  MPEG4HVXC = 1752594531
+  iLBC = 1768710755
+  AppleIMA4 = 1768775988
+  LinearPCM = 1819304813
+  MIDIStream = 1835623529
+  DVIIntelIMA = 1836253201
+  MicrosoftGSM = 1836253233
+  AMR = 1935764850
+  TimeCode = 1953066341
+  MPEG4TwinVQ = 1953986161
+  ULaw = 1970037111
+[Beutl.Extensions.AVFoundation].Encoding:AVFAudioEncoderSettings:AudioQuality
+  numbers
+  Min = 0
+  Low = 32
+  Medium = 64
+  High = 96
+  Max = 127
+  Default = -1
+[Beutl.Extensions.AVFoundation].Encoding:AVFAudioEncoderSettings:BitDepth
+  numbers
+  Bits8 = 8
+  Bits16 = 16
+  Bits24 = 24
+  Bits32 = 32
+[Beutl.Extensions.AVFoundation].Encoding:AVFVideoEncoderSettings:ColorPrimariesType
+  numbers
+  Default = 0
+  Bt709 = 2
+  Smpte170M = 5
+  Rec2020 = 8
+  Dcip3 = 11
+[Beutl.Extensions.AVFoundation].Encoding:AVFVideoEncoderSettings:ColorTransferCharacteristic
+  numbers
+  Default = 0
+  Srgb = 1
+  Linear = 2
+  Bt709 = 3
+  Pq = 4
+  Hlg = 5
+  Smpte240M = 9
+[Beutl.Extensions.AVFoundation].Encoding:AVFVideoEncoderSettings:VideoCodec
+  numbers
+  Default = 0
+  H264 = 1
+  JPEG = 2
+  HEVC = 3
+[Beutl.Extensions.AVFoundation].Encoding:AVFVideoEncoderSettings:VideoProfileLevelH264
+  numbers
+  Default = 0
+  Baseline30 = 1
+  Baseline31 = 2
+  Baseline41 = 3
+  Main30 = 4
+  Main31 = 5
+  Main32 = 6
+  Main41 = 7
+[Beutl.Extensions.AVFoundation].Encoding:AVFVideoEncoderSettings:YCbCrMatrixType
+  numbers
+  Default = 0
+  Bt709 = 1
+  Bt601 = 2
+  Rec2020 = 3
+  Smpte240M = 4
+[Beutl.Extensions.FFmpeg.Core]Beutl.Extensions.FFmpeg.Decoding:FFmpegDecodingSettings:AccelerationOptions
+  numbers
+  Software = 0
+  Auto = 1
+  VDPAU = 2
+  CUDA = 3
+  VAAPI = 4
+  DXVA2 = 5
+  QSV = 6
+  VideoToolbox = 7
+  D3D11VA = 8
+  DRM = 9
+  OpenCL = 10
+  MediaCodec = 11
+  Vulkan = 12
+[Beutl.Extensions.FFmpeg.Core]Beutl.Extensions.FFmpeg.Encoding:FFmpegAudioEncoderSettings:AudioFormat
+  numbers
+  U8 = 0
+  S16 = 1
+  S32 = 2
+  Flt = 3
+  Dbl = 4
+  U8p = 5
+  S16p = 6
+  S32p = 7
+  Fltp = 8
+  Dblp = 9
+  S64 = 10
+  S64p = 11
+  Default = -1
+[Beutl.Extensions.FFmpeg.Core]Beutl.Extensions.FFmpeg.Encoding:FFmpegEncodingSettings:AccelerationOptions
+  numbers
+  Software = 0
+  Auto = 1
+  VDPAU = 2
+  CUDA = 3
+  VAAPI = 4
+  DXVA2 = 5
+  QSV = 6
+  VideoToolbox = 7
+  D3D11VA = 8
+  DRM = 9
+  OpenCL = 10
+  MediaCodec = 11
+  Vulkan = 12
+[Beutl.FFmpegIpc]:FFColorPrimaries
+  numbers
+  BT709 = 1
+  UNSPECIFIED = 2
+  BT470M = 4
+  BT470BG = 5
+  SMPTE170M = 6
+  SMPTE240M = 7
+  FILM = 8
+  BT2020 = 9
+  SMPTE428 = 10
+  SMPTEST428_1 = 10
+  SMPTE431 = 11
+  SMPTE432 = 12
+  EBU3213 = 22
+  JEDEC_P22 = 22
+[Beutl.FFmpegIpc]:FFColorRange
+  numbers
+  UNSPECIFIED = 0
+  MPEG = 1
+  JPEG = 2
+[Beutl.FFmpegIpc]:FFColorSpace
+  numbers
+  RGB = 0
+  BT709 = 1
+  UNSPECIFIED = 2
+  FCC = 4
+  BT470BG = 5
+  SMPTE170M = 6
+  SMPTE240M = 7
+  YCGCO = 8
+  YCOCG = 8
+  BT2020_NCL = 9
+  BT2020_CL = 10
+  SMPTE2085 = 11
+  CHROMA_DERIVED_NCL = 12
+  CHROMA_DERIVED_CL = 13
+  ICTCP = 14
+  IPT_C2 = 15
+  YCGCO_RE = 16
+  YCGCO_RO = 17
+[Beutl.FFmpegIpc]:FFColorTransfer
+  numbers
+  BT709 = 1
+  UNSPECIFIED = 2
+  GAMMA22 = 4
+  GAMMA28 = 5
+  SMPTE170M = 6
+  SMPTE240M = 7
+  LINEAR = 8
+  LOG = 9
+  LOG_SQRT = 10
+  IEC61966_2_4 = 11
+  BT1361_ECG = 12
+  IEC61966_2_1 = 13
+  BT2020_10 = 14
+  BT2020_12 = 15
+  SMPTE2084 = 16
+  SMPTEST2084 = 16
+  SMPTE428 = 17
+  SMPTEST428_1 = 17
+  ARIB_STD_B67 = 18
+[Beutl.NodeGraph].Generative:AiImageEditTask
+  numbers
+  RemoveBackground = 0
+  Upscale = 1
+  Restyle = 2
+  RemoveObject = 3
+  Outpaint = 4
+[Beutl.NodeGraph].Generative:AiMotionOrientation
+  numbers
+  Video = 0
+  Image = 1
+[Beutl.NodeGraph].Generative:AiMotionQuality
+  numbers
+  Standard = 0
+  Pro = 1
+[Beutl.NodeGraph].Generative:AiOutpaintExpansion
+  numbers
+  Percent10 = 0
+  Percent25 = 1
+  Percent50 = 2
+[Beutl.NodeGraph].Generative:AiVideoEditMode
+  numbers
+  Edit = 0
+  Extend = 1
+  Motion = 2
+[Beutl.NodeGraph].Nodes.Generative:GenerativeSeedControl
+  numbers
+  Fixed = 0
+  Increment = 1
+  Randomize = 2
+  ModelDefault = 3
+[Beutl.NodeGraph].Nodes.Shaders:ShaderDataType
+  numbers
+  Float32 = 0
+  Int32 = 1
+  UInt32 = 2
+  Float64 = 3
+  Int64 = 4
+  UInt64 = 5
+  HexBytes = 6
+[Beutl.NodeGraph].Nodes.Shaders:ShaderDispatchMode
+  numbers
+  Image = 0
+  Workgroups = 1
+  Invocations = 2
+  Indirect = 3
+[Beutl.NodeGraph].Nodes.Shaders:ShaderDrawMode
+  numbers
+  Vertices = 0
+  Indexed = 1
+  Indirect = 2
+  IndexedIndirect = 3
+[Beutl.NodeGraph]:ConnectionStatus
+  numbers
+  Disconnected = 1
+  Connected = 2
+  Success = 6
+  Convert = 10
+  Error = 18
+[Beutl.ProjectSystem]:MatteSourceKind
+  numbers
+  Layer = 0
+  Above = 1
+  Below = 2
+
+## Value types
+# Every struct among those values that System.Text.Json writes as an object rather than with a converter of
+# its own, with the keys it writes: the names of its public properties. Renaming one renames its key.
+
+[Beutl.Engine]Beutl.Graphics.Backend:StencilFaceState
+  keys: Compare, CompareMask, DepthFail, Fail, Pass, Reference, WriteMask
+[Beutl.Engine]Beutl.Graphics.Backend:VertexAttributeDescription
+  keys: Binding, Format, Location, Offset
+[Beutl.NodeGraph]:NodeEditorSize
+  keys: CodeEditorHeight, Width
 
 ## Tool tabs
 # Every ToolTabExtension, by the $type a dock layout writes for it (tools[].extension in the view state of

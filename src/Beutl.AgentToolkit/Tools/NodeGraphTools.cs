@@ -59,13 +59,8 @@ public sealed record EditNodeGraphResponse(
 
 // Builds and edits node graphs, the declarative way to compose GPU shader passes and other node-based content.
 [McpServerToolType]
-public sealed class NodeGraphTools(AgentSessionManager sessions, DecoderRegistry? decoders, LibraryService? library) : ToolBase
+public sealed class NodeGraphTools(AgentSessionManager sessions, DecoderRegistry? decoders, LibraryService library) : ToolBase
 {
-    public NodeGraphTools(AgentSessionManager sessions, DecoderRegistry? decoders = null)
-        : this(sessions, decoders, null)
-    {
-    }
-
     // What undo and read_history call one edit_node_graph call.
     public const string HistoryEntryName = "Agent node graph edit";
 
@@ -183,20 +178,31 @@ public sealed class NodeGraphTools(AgentSessionManager sessions, DecoderRegistry
     }
 
     [McpServerTool(Name = "edit_node_graph")]
-    [Description("Edits a node graph with a list of operations (add, update, remove, connect, disconnect), applied in order as one undoable history entry. Operations run on a copy of the scene first: an operation that cannot apply is refused with its index, and an edit that brings an error the graph did not have, such as GLSL that does not compile (returned with its stage and line), a value that does not convert or a missing connection, is not applied. The response lists the new nodes' Ids, the diagnostics (isNew marks what the edit brought) and the ports of the nodes it touched. Pass validateOnly:true to check without applying. get_node_graph_guide has the contract and examples. In live MCP, pass sceneId on each call.")]
+    [Description("Edits a node graph with a list of operations (add, update, remove, connect, disconnect), applied in order as one undoable history entry. Supply operations inline or operationsPath pointing to a UTF-8 JSON file containing the operations array. Operations run on a copy of the scene first: an operation that cannot apply is refused with its index, and an edit that brings an error the graph did not have, such as GLSL that does not compile (returned with its stage and line), a value that does not convert or a missing connection, is not applied. The response lists the new nodes' Ids, the diagnostics (isNew marks what the edit brought) and the ports of the nodes it touched. Pass validateOnly:true to check without applying. get_node_graph_guide has the contract and examples. In live MCP, pass sceneId on each call.")]
     public ToolResult<EditNodeGraphResponse> EditNodeGraph(
         [Description("The Id of a NodeGraphFilterEffect, a NodeGraphDrawable, or a group or loop node inside one.")]
         string graphId,
-        [Description("The operations, in order.")]
-        IReadOnlyList<NodeGraphOperation> operations,
+        [Description("The operations, in order. Mutually exclusive with operationsPath.")]
+        IReadOnlyList<NodeGraphOperation>? operations = null,
         [Description("Check the operations on a copy and report, without applying them.")]
         bool validateOnly = false,
+        [Description("Absolute path to a UTF-8 JSON file containing the operations array. Mutually exclusive with operations.")]
+        string? operationsPath = null,
         CancellationToken cancellationToken = default)
     {
         return Execute(() =>
         {
             IEditingSession session = sessions.RequireSession();
-            IReadOnlyList<NodeGraphOperation> steps = operations ?? [];
+            if ((operations is not null) == (operationsPath is not null))
+            {
+                throw ReconcileException.Rejected(
+                    "Supply exactly one of operations or operationsPath.",
+                    operationsPath is not null ? nameof(operationsPath) : nameof(operations));
+            }
+
+            IReadOnlyList<NodeGraphOperation> steps = operationsPath is not null
+                ? ToolJsonFiles.ReadOperations(operationsPath, nameof(operationsPath))
+                : operations!;
             return session.EditOnSession(() =>
             {
                 Scene scene = RequireSceneRoot(session);

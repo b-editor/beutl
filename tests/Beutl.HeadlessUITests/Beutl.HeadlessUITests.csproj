@@ -42,11 +42,20 @@
           Link="Fixtures\deinterlace-offset-tff.mp4" CopyToOutputDirectory="PreserveNewest" />
     <!-- Agent thread JSONL written by earlier builds, restored by AgentTabGenerativeUiTests. -->
     <None Update="Fixtures\AgentThreads\*.jsonl" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Fixtures\AgentThreads\*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
     <!-- The shared GPU gate: tests say whether they need any Vulkan device or a hardware GPU. -->
     <Compile Include="..\TestGpu.cs" Link="TestGpu.cs" />
+    <!-- The in-memory settings sync server of the unit tests, for the Account page tests over the real service. -->
+    <Compile Include="..\Beutl.UnitTests\Api\SettingsSync\FakeSettingsSyncServer.cs" Link="SettingsSync\FakeSettingsSyncServer.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The in-memory settings sync server and a process on a home, shared with the engine's tests. -->
+    <Compile Include="..\Beutl.UnitTests\Api\SettingsSync\SettingsSyncTestCommands.cs" Link="SettingsSync\SettingsSyncTestCommands.cs" />
+    <Compile Include="..\Beutl.UnitTests\Api\SettingsSync\SettingsSyncTestProcess.cs" Link="SettingsSync\SettingsSyncTestProcess.cs" />
   </ItemGroup>
 
   <ItemGroup>

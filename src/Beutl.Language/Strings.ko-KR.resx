@@ -323,9 +323,6 @@
   <data name="Back" xml:space="preserve">
     <value>뒤로</value>
   </data>
-  <data name="Next" xml:space="preserve">
-    <value>다음</value>
-  </data>
   <data name="Element" xml:space="preserve">
     <value>요소</value>
   </data>
@@ -373,6 +370,63 @@
   </data>
   <data name="DockLayout" xml:space="preserve">
     <value>도킹 레이아웃</value>
+  </data>
+  <data name="DockLayout_Landscape" xml:space="preserve">
+    <value>가로</value>
+  </data>
+  <data name="DockLayout_Portrait" xml:space="preserve">
+    <value>세로</value>
+  </data>
+  <data name="DockLayout_Template" xml:space="preserve">
+    <value>템플릿</value>
+  </data>
+  <data name="ProjectTemplates_Mine" xml:space="preserve">
+    <value>내 템플릿</value>
+  </data>
+  <data name="BuiltIn" xml:space="preserve">
+    <value>기본 제공</value>
+  </data>
+  <data name="ProjectTemplates_NoUserTemplates" xml:space="preserve">
+    <value>아직 내 템플릿이 없습니다</value>
+  </data>
+  <data name="ProjectTemplates_NoUserTemplatesDescription" xml:space="preserve">
+    <value>프로젝트를 열고 [파일] &gt; [템플릿으로 저장]을 선택하면 여기에 표시됩니다.</value>
+  </data>
+  <data name="ProjectTemplates_NoMatch" xml:space="preserve">
+    <value>일치하는 템플릿이 없습니다.</value>
+  </data>
+  <data name="ProjectTemplates_Deleted" xml:space="preserve">
+    <value>'{0}'을(를) 삭제했습니다.</value>
+  </data>
+  <data name="ProjectTemplate_LandscapeHd" xml:space="preserve">
+    <value>가로 풀HD</value>
+  </data>
+  <data name="ProjectTemplate_PortraitShort" xml:space="preserve">
+    <value>세로 숏폼</value>
+  </data>
+  <data name="ProjectTemplate_Square" xml:space="preserve">
+    <value>정사각형</value>
+  </data>
+  <data name="ProjectTemplate_Uhd4K" xml:space="preserve">
+    <value>4K UHD</value>
+  </data>
+  <data name="ProjectTemplate_Gameplay60" xml:space="preserve">
+    <value>게임 플레이 60fps</value>
+  </data>
+  <data name="ProjectTemplate_Cinema" xml:space="preserve">
+    <value>시네마 21:9</value>
+  </data>
+  <data name="ProjectTemplate_IncludesDockLayout" xml:space="preserve">
+    <value>도킹 레이아웃 포함</value>
+  </data>
+  <data name="CreateNewProject_Destination" xml:space="preserve">
+    <value>{0}에 생성됩니다</value>
+  </data>
+  <data name="SwapWidthAndHeight" xml:space="preserve">
+    <value>너비와 높이 바꾸기</value>
+  </data>
+  <data name="MoreActions" xml:space="preserve">
+    <value>추가 작업</value>
   </data>
   <data name="ApplyDockLayout" xml:space="preserve">
     <value>도킹 레이아웃 적용</value>
@@ -2207,6 +2261,33 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="Output_ProfileRunning" xml:space="preserve">
     <value>이 출력 프로필은 아직 실행 중입니다. 완료될 때까지 기다리거나 취소한 후 삭제하세요.</value>
   </data>
+  <data name="Output_ExportCheckedCompleted" xml:space="preserve">
+    <value>체크한 프로필 {1}개 중 {0}개를 내보냈습니다.</value>
+  </data>
+  <data name="Output_ExportCheckedFailed" xml:space="preserve">
+    <value>체크한 프로필 {1}개 중 {0}개를 내보냈습니다. {2}개는 실패했습니다.</value>
+  </data>
+  <data name="Output_ExportCheckedStopped" xml:space="preserve">
+    <value>체크한 프로필 {1}개 중 {0}개를 내보낸 후 중지했습니다.</value>
+  </data>
+  <data name="Output_DestinationMissing" xml:space="preserve">
+    <value>"{0}"의 저장 대상 파일을 선택하세요.</value>
+  </data>
+  <data name="Output_EncoderMissing" xml:space="preserve">
+    <value>"{0}"의 인코더를 선택하세요.</value>
+  </data>
+  <data name="Output_ExportCheckedProfilesTip" xml:space="preserve">
+    <value>체크한 프로필 내보내기 ({0})</value>
+  </data>
+  <data name="Output_StopExporting" xml:space="preserve">
+    <value>내보내기 중지</value>
+  </data>
+  <data name="Output_StopAfterCurrentProfile" xml:space="preserve">
+    <value>현재 프로필 후 중지</value>
+  </data>
+  <data name="Output_ExportingProfile" xml:space="preserve">
+    <value>{1}개 중 {0}번째 내보내는 중: {2}</value>
+  </data>
   <data name="FileBrowser_WorkspaceBusy" xml:space="preserve">
     <value>프로젝트 파일이 다른 작업에 사용 중입니다. 완료된 후 다시 시도하세요.</value>
   </data>
@@ -2936,9 +3017,6 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="VersionControl_History" xml:space="preserve">
     <value>버전 기록</value>
   </data>
-  <data name="VersionControl_ChangedFiles" xml:space="preserve">
-    <value>변경된 파일</value>
-  </data>
   <data name="VersionControl_CommitMessage" xml:space="preserve">
     <value>커밋 메시지</value>
   </data>
@@ -3084,9 +3162,6 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="VersionControl_LoadMore" xml:space="preserve">
     <value>더 불러오기</value>
   </data>
-  <data name="VersionControl_Diff" xml:space="preserve">
-    <value>차이</value>
-  </data>
   <data name="VersionControl_NoRepository" xml:space="preserve">
     <value>이 프로젝트는 Git으로 관리되지 않습니다.</value>
   </data>
@@ -3098,9 +3173,6 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   </data>
   <data name="VersionControl_ChangedFilesEmptyHint" xml:space="preserve">
     <value>변경 사항을 보려면 버전을 선택하세요</value>
-  </data>
-  <data name="VersionControl_DiffEmptyHint" xml:space="preserve">
-    <value>차이를 보려면 파일을 선택하세요</value>
   </data>
   <data name="VersionControl_TimeJustNow" xml:space="preserve">
     <value>방금</value>
@@ -3763,6 +3835,225 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="VersionControl_RemoteCredentialsSaveFailed" xml:space="preserve">
     <value>입력한 자격 증명을 저장하지 못했습니다. 정상 작동하는 Git 자격 증명 도우미를 설정한 후 다시 시도하세요.</value>
   </data>
+  <data name="VersionChange_ElementAdded" xml:space="preserve">
+    <value>요소 추가됨</value>
+  </data>
+  <data name="VersionChange_ElementRemoved" xml:space="preserve">
+    <value>요소 삭제됨</value>
+  </data>
+  <data name="VersionChange_SceneAdded" xml:space="preserve">
+    <value>장면 추가됨</value>
+  </data>
+  <data name="VersionChange_SceneRemoved" xml:space="preserve">
+    <value>장면 삭제됨</value>
+  </data>
+  <data name="VersionChange_Moved" xml:space="preserve">
+    <value>이동됨</value>
+  </data>
+  <data name="VersionChange_MovedToLayer" xml:space="preserve">
+    <value>다른 레이어로 이동됨</value>
+  </data>
+  <data name="VersionChange_TrimmedStart" xml:space="preserve">
+    <value>시작 부분 트리밍됨</value>
+  </data>
+  <data name="VersionChange_TrimmedEnd" xml:space="preserve">
+    <value>끝 부분 트리밍됨</value>
+  </data>
+  <data name="VersionChange_ChangedFormat" xml:space="preserve">
+    <value>{0} 변경됨</value>
+  </data>
+  <data name="VersionChange_AddedFormat" xml:space="preserve">
+    <value>{0} 추가됨</value>
+  </data>
+  <data name="VersionChange_RemovedFormat" xml:space="preserve">
+    <value>{0} 삭제됨</value>
+  </data>
+  <data name="VersionChange_ReorderedFormat" xml:space="preserve">
+    <value>{0} 순서 변경됨</value>
+  </data>
+  <data name="VersionChange_ReplacedFormat" xml:space="preserve">
+    <value>{0} 교체됨</value>
+  </data>
+  <data name="VersionChange_AnimationAddedFormat" xml:space="preserve">
+    <value>{0}에 애니메이션 추가됨</value>
+  </data>
+  <data name="VersionChange_AnimationRemovedFormat" xml:space="preserve">
+    <value>{0}의 애니메이션 삭제됨</value>
+  </data>
+  <data name="VersionChange_KeyFrameAdded" xml:space="preserve">
+    <value>키프레임 추가됨</value>
+  </data>
+  <data name="VersionChange_KeyFrameRemoved" xml:space="preserve">
+    <value>키프레임 삭제됨</value>
+  </data>
+  <data name="VersionChange_KeyFrameMoved" xml:space="preserve">
+    <value>키프레임 이동됨</value>
+  </data>
+  <data name="VersionChange_KeyFrameValueChanged" xml:space="preserve">
+    <value>키프레임 값 변경됨</value>
+  </data>
+  <data name="VersionChange_EasingChanged" xml:space="preserve">
+    <value>이징 변경됨</value>
+  </data>
+  <data name="VersionChange_ExpressionSet" xml:space="preserve">
+    <value>식 설정됨</value>
+  </data>
+  <data name="VersionChange_ExpressionChanged" xml:space="preserve">
+    <value>식 변경됨</value>
+  </data>
+  <data name="VersionChange_ExpressionRemoved" xml:space="preserve">
+    <value>식 삭제됨</value>
+  </data>
+  <data name="VersionChange_None" xml:space="preserve">
+    <value>없음</value>
+  </data>
+  <data name="VersionChange_On" xml:space="preserve">
+    <value>켜짐</value>
+  </data>
+  <data name="VersionChange_Off" xml:space="preserve">
+    <value>꺼짐</value>
+  </data>
+  <data name="VersionChange_Custom" xml:space="preserve">
+    <value>사용자 지정</value>
+  </data>
+  <data name="VersionChange_Element" xml:space="preserve">
+    <value>요소</value>
+  </data>
+  <data name="VersionChange_MarkerAdded" xml:space="preserve">
+    <value>마커 추가됨</value>
+  </data>
+  <data name="VersionChange_MarkerRemoved" xml:space="preserve">
+    <value>마커 삭제됨</value>
+  </data>
+  <data name="VersionChange_MarkerMoved" xml:space="preserve">
+    <value>마커 이동됨</value>
+  </data>
+  <data name="VersionChange_MarkerChangedFormat" xml:space="preserve">
+    <value>마커의 {0} 변경됨</value>
+  </data>
+  <data name="VersionChange_LayerSettingChangedFormat" xml:space="preserve">
+    <value>레이어 {0}의 {1} 변경됨</value>
+  </data>
+  <data name="VersionChange_LayerFormat" xml:space="preserve">
+    <value>레이어 {0}</value>
+  </data>
+  <data name="VersionChange_VideoMute" xml:space="preserve">
+    <value>비디오 음소거</value>
+  </data>
+  <data name="VersionChange_AudioMute" xml:space="preserve">
+    <value>오디오 음소거</value>
+  </data>
+  <data name="VersionChange_GroupAdded" xml:space="preserve">
+    <value>그룹 추가됨</value>
+  </data>
+  <data name="VersionChange_GroupRemoved" xml:space="preserve">
+    <value>그룹 삭제됨</value>
+  </data>
+  <data name="VersionChange_GroupChanged" xml:space="preserve">
+    <value>그룹 변경됨</value>
+  </data>
+  <data name="VersionChange_ElementExcludedFormat" xml:space="preserve">
+    <value>{0}이(가) 장면에서 제외됨</value>
+  </data>
+  <data name="VersionChange_ElementIncludedFormat" xml:space="preserve">
+    <value>{0}이(가) 장면에 복귀됨</value>
+  </data>
+  <data name="VersionChange_ConnectedFormat" xml:space="preserve">
+    <value>{0}이(가) {1}에 연결됨</value>
+  </data>
+  <data name="VersionChange_DisconnectedFormat" xml:space="preserve">
+    <value>{0}과(와) {1}의 연결 해제됨</value>
+  </data>
+  <data name="VersionChange_NodesRearranged" xml:space="preserve">
+    <value>노드 재배치됨</value>
+  </data>
+  <data name="VersionChange_MarkerTargetChanged" xml:space="preserve">
+    <value>마커의 대상 변경됨</value>
+  </data>
+  <data name="VersionChange_SinceLastVersion" xml:space="preserve">
+    <value>마지막 버전 이후의 변경 사항</value>
+  </data>
+  <data name="VersionChange_Working" xml:space="preserve">
+    <value>작업 중</value>
+  </data>
+  <data name="VersionChange_WorkingTree" xml:space="preserve">
+    <value>작업 트리</value>
+  </data>
+  <data name="VersionChange_SceneSection" xml:space="preserve">
+    <value>장면</value>
+  </data>
+  <data name="VersionChange_ElementsFormat" xml:space="preserve">
+    <value>요소 {0}</value>
+  </data>
+  <data name="VersionChange_MarkersFormat" xml:space="preserve">
+    <value>마커 {0}</value>
+  </data>
+  <data name="VersionChange_SceneSettingsFormat" xml:space="preserve">
+    <value>장면 설정 {0}</value>
+  </data>
+  <data name="VersionChange_ScenesFormat" xml:space="preserve">
+    <value>장면 {0}</value>
+  </data>
+  <data name="VersionChange_FilesFormat" xml:space="preserve">
+    <value>파일 {0}</value>
+  </data>
+  <data name="VersionChange_OtherFilesFormat" xml:space="preserve">
+    <value>기타 파일 {0}</value>
+  </data>
+  <data name="VersionChange_Added" xml:space="preserve">
+    <value>추가됨</value>
+  </data>
+  <data name="VersionChange_Removed" xml:space="preserve">
+    <value>삭제됨</value>
+  </data>
+  <data name="VersionChange_Modified" xml:space="preserve">
+    <value>수정됨</value>
+  </data>
+  <data name="VersionChange_Deleted" xml:space="preserve">
+    <value>삭제됨</value>
+  </data>
+  <data name="VersionChange_TextFile" xml:space="preserve">
+    <value>텍스트 파일</value>
+  </data>
+  <data name="VersionChange_BinaryFile" xml:space="preserve">
+    <value>바이너리 파일</value>
+  </data>
+  <data name="VersionChange_ElementSpanFormat" xml:space="preserve">
+    <value>레이어 {0} · {1}–{2}</value>
+  </data>
+  <data name="VersionChange_ToggleElementChanges" xml:space="preserve">
+    <value>요소의 변경 사항 표시 또는 숨기기</value>
+  </data>
+  <data name="VersionChange_OpenInElementProperty" xml:space="preserve">
+    <value>요소 속성에서 열기</value>
+  </data>
+  <data name="VersionChange_OpenInGraphEditor" xml:space="preserve">
+    <value>그래프 편집기에서 열기</value>
+  </data>
+  <data name="VersionChange_ShowDiff" xml:space="preserve">
+    <value>차이</value>
+  </data>
+  <data name="VersionChange_HideDiff" xml:space="preserve">
+    <value>차이 숨기기</value>
+  </data>
+  <data name="VersionChange_MoreFilesFormat" xml:space="preserve">
+    <value>그 밖의 파일 {0}개는 표시하지 않았습니다</value>
+  </data>
+  <data name="VersionChange_FileListOnly" xml:space="preserve">
+    <value>변경 내용을 읽을 수 없어 변경된 파일만 표시합니다.</value>
+  </data>
+  <data name="VersionChange_NothingToShow" xml:space="preserve">
+    <value>표시할 변경 사항이 없습니다</value>
+  </data>
+  <data name="VersionChange_InThisVersion" xml:space="preserve">
+    <value>이 버전의 변경 사항</value>
+  </data>
+  <data name="VersionChange_FromNow" xml:space="preserve">
+    <value>현재와의 차이</value>
+  </data>
+  <data name="VersionChange_SameAsSinceLastVersion" xml:space="preserve">
+    <value>최신 버전이므로 '마지막 버전 이후의 변경 사항'과 같은 내용입니다</value>
+  </data>
   <data name="TabSwitcher_Title" xml:space="preserve">
     <value>탭 전환</value>
   </data>
@@ -3813,6 +4104,12 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   </data>
   <data name="AddMarkerWithName" xml:space="preserve">
     <value>마커 추가…</value>
+  </data>
+  <data name="AddMarker" xml:space="preserve">
+    <value>마커 추가</value>
+  </data>
+  <data name="AddMarkerHere" xml:space="preserve">
+    <value>여기에 마커 추가</value>
   </data>
   <data name="RenameMarker" xml:space="preserve">
     <value>마커 이름 바꾸기…</value>

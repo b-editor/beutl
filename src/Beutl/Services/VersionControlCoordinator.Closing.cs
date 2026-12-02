@@ -10,7 +10,9 @@ internal partial class VersionControlCoordinator
         ProjectService.ProjectCloseContext closeContext,
         CancellationToken cancellationToken)
     {
-        return RunOnUiThreadAsync(() => PrepareProjectClosingCoreAsync(closeContext, cancellationToken));
+        return RunOnUiThreadAsync(
+            () => PrepareProjectClosingCoreAsync(closeContext, cancellationToken),
+            () => TracksSession(closeContext.Session));
     }
 
     // From here until the close completes or is aborted, no operation can start: the one running is
@@ -28,14 +30,14 @@ internal partial class VersionControlCoordinator
             return;
         }
 
-        if (closeContext.Kind == ProjectService.ProjectCloseKind.Deactivate && !IsInternalVersionControlTransition())
-        {
-            return;
-        }
-
         if (IsInternalVersionControlTransition())
         {
             AdvanceProjectServiceEpoch();
+            return;
+        }
+
+        if (closeContext.Kind == ProjectService.ProjectCloseKind.Deactivate)
+        {
             return;
         }
 
@@ -112,7 +114,7 @@ internal partial class VersionControlCoordinator
 
     // What an automatic close reports when the project could not be saved for its close snapshot, followed by the
     // exception when the save threw one.
-    internal const string CloseSnapshotSaveFailure = "The project could not be saved for the close snapshot.";
+    private const string CloseSnapshotSaveFailure = "The project could not be saved for the close snapshot.";
 
     // The close snapshot runs from ClosingFinalizing, by which point the editor host has disposed
     // every tab, so in-memory edits can only reach disk from this earlier ClosingPreparing phase.
@@ -136,7 +138,7 @@ internal partial class VersionControlCoordinator
         if (!await TrySaveOpenProjectAsync(project, cancellationToken, ex => saveError = ex))
         {
             // A close no user asked for asks nothing: it keeps the project loaded with its edits, still tracked, as a
-            // declined close does, and leaves showing the failure to the one that started it (#4845).
+            // declined close does, and leaves showing the failure to the one that started it.
             if (close.Context.ReportAutomaticCloseFailure is { } report)
             {
                 _logger.LogInformation("Aborted an automatic close: the project could not be saved for the close snapshot.");
@@ -149,13 +151,13 @@ internal partial class VersionControlCoordinator
                     PublishNotification(() =>
                         _notifications.ShowWarning(
                             Strings.VersionControl,
-                            MessageStrings.OperationFailed));
+                            $"{MessageStrings.OperationFailed}\n{GetProjectFile(close)}"));
                 }
 
                 throw new ProjectCloseAbortedException(MessageStrings.OperationFailed);
             }
 
-            if (await ConfirmCloseWithoutSnapshotAsync(cancellationToken))
+            if (await ConfirmCloseWithoutSnapshotAsync(GetProjectFile(close), cancellationToken))
             {
                 close.SnapshotDeclined = true;
                 close.Context.PreparedEditorService = _editorService;
@@ -171,6 +173,10 @@ internal partial class VersionControlCoordinator
 
         close.Context.PreparedEditorService = _editorService;
     }
+
+    // The file of the closing project, or its name when it has none, for the messages about its close.
+    private static string GetProjectFile(PreparedClose close)
+        => close.Context.Session.FilePath ?? close.Context.Session.Project.Name.Value;
 
     // Runs once the close finishes or is aborted: the editors come back before operations can start
     // again, and the close stays on screen until both are done.
@@ -194,7 +200,7 @@ internal partial class VersionControlCoordinator
             else if (close.RetiredService && !_disposed && TrackedProject is not null && _state.OwnedService is null)
             {
                 // The close was aborted after ClosingFinalizing let go of the backend, as an update that refuses the
-                // handover does once the project is finalized (#4807). The project stays loaded, so it is tracked
+                // handover does once the project is finalized. The project stays loaded, so it is tracked
                 // again as it was: the activation below finds its repository once the operation gate is free.
                 _rediscoveryRequested = true;
             }
@@ -235,7 +241,7 @@ internal partial class VersionControlCoordinator
                 closeContext.CloseIntent,
                 allowCloseSnapshot: !close.SnapshotDeclined,
                 cancellationToken);
-        });
+        }, () => TracksSession(closeContext.Session));
     }
 
     private async Task NotifyClosingCoreAsync(

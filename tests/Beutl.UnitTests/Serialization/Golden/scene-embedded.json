@@ -28,6 +28,7 @@
   ],
   "Markers": [
     {
+      "Position": null,
       "Time": 2116800000,
       "Color": "Green",
       "Note": "note",
@@ -180,6 +181,26 @@
         },
         "$type": "[Beutl.Engine]Beutl.Graphics.Transitions:SlideTransition"
       },
+      "Markers": [
+        {
+          "ObjectId": null,
+          "PropertyName": null,
+          "Time": 705600000,
+          "Color": "Blue",
+          "Note": "note",
+          "Id": "00000000-0000-0000-0000-000000000018",
+          "Name": "clip"
+        },
+        {
+          "ObjectId": "00000000-0000-0000-0000-000000000006",
+          "PropertyName": "Width",
+          "Time": 1411200000,
+          "Color": "Yellow",
+          "Note": "",
+          "Id": "00000000-0000-0000-0000-000000000019",
+          "Name": "width"
+        }
+      ],
       "$type": "[Beutl.ProjectSystem]:Element",
       "Uri": "file:///golden/scene/first.belm"
     },

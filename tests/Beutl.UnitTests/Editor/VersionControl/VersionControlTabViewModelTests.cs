@@ -15,237 +15,132 @@ namespace Beutl.UnitTests.Editor.VersionControl;
 [TestFixture]
 public class VersionControlTabViewModelTests
 {
-    [TestCase(false)]
-    [TestCase(true)]
-    public async Task Metadata_change_reloads_a_completed_preview_and_preserves_selection(bool diff)
-    {
-        var (service, commit, file) = CreatePreviewService();
-        using VersionControlTabViewModel viewModel = CreateViewModel(service.Object);
-        await viewModel.Initialization;
-        await viewModel.OpenCommitDetailAsync(viewModel.Commits[0]);
-        if (diff) await viewModel.SelectFileAsync(viewModel.ChangedFiles[0]);
-        var selectedCommit = viewModel.SelectedCommit.Value;
-        var selectedFile = viewModel.SelectedFile.Value;
-        var files = new TaskCompletionSource<IReadOnlyList<FileChange>>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var text = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var currentFile = file with { Status = FileChangeStatus.Added };
-        if (diff)
-            service.Setup(x => x.GetDiffAsync(commit.Sha, file.Path, It.IsAny<CancellationToken>())).Returns(text.Task);
-        else
-            service.Setup(x => x.GetCommitFilesAsync(commit.Sha, It.IsAny<CancellationToken>())).Returns(files.Task);
-
-        RaisePreviewMetadata(service, commit, 1);
-        try
-        {
-            Assert.That(diff ? viewModel.DiffLines.Count : viewModel.ChangedFiles.Count, Is.Zero,
-                "Invalidated content must disappear while the replacement is loading.");
-        }
-        finally
-        {
-            files.TrySetResult([currentFile]);
-            text.TrySetResult("Binary files a/project.bep and b/project.bep differ");
-        }
-        await viewModel.Initialization;
-        Assert.Multiple(() =>
-        {
-            Assert.That(viewModel.SelectedCommit.Value, Is.SameAs(selectedCommit));
-            Assert.That(viewModel.ShowingDetail.Value, Is.True);
-            if (diff)
-            {
-                Assert.That(viewModel.SelectedFile.Value, Is.SameAs(selectedFile));
-                Assert.That(viewModel.DiffLines.Single().Text, Does.StartWith("Binary files"));
-            }
-            else
-            {
-                Assert.That(viewModel.ChangedFiles.Single().Change, Is.EqualTo(currentFile));
-            }
-        });
-    }
-
+    // A version read from a service that was replaced meanwhile never reaches the list.
     [Test]
-    public async Task Metadata_burst_shares_a_displayed_preview_reload_and_publishes_the_latest_result()
+    public async Task Changes_read_from_a_replaced_service_do_not_reach_the_list()
     {
-        var (service, commit, file) = CreatePreviewService();
-        using VersionControlTabViewModel viewModel = CreateViewModel(service.Object);
-        await viewModel.Initialization;
-        await viewModel.SelectCommitAsync(viewModel.Commits[0]);
-        await viewModel.SelectFileAsync(viewModel.ChangedFiles[0]);
-        var obsolete = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        service.SetupSequence(x => x.GetDiffAsync(commit.Sha, file.Path, It.IsAny<CancellationToken>()))
-            .Returns(obsolete.Task).ReturnsAsync("+latest");
-        RaisePreviewMetadata(service, commit, 1);
-        Task firstRefresh = viewModel.Initialization;
-        RaisePreviewMetadata(service, commit, 2);
-        RaisePreviewMetadata(service, commit, 3);
-        try
-        {
-            service.Verify(x => x.GetDiffAsync(commit.Sha, file.Path, It.IsAny<CancellationToken>()), Times.Exactly(2));
-            Assert.That(viewModel.Initialization.IsCompleted, Is.False);
-        }
-        finally
-        {
-            obsolete.TrySetResult("+obsolete");
-        }
-        await viewModel.Initialization;
-        await firstRefresh;
-        Assert.That(viewModel.DiffLines.Single().Text, Is.EqualTo("+latest"));
-        await viewModel.SelectFileAsync(viewModel.ChangedFiles[0]);
-        service.Verify(x => x.GetDiffAsync(commit.Sha, file.Path, It.IsAny<CancellationToken>()), Times.Exactly(3));
-    }
-
-    [Test]
-    public async Task A_new_selection_refresh_does_not_wait_for_an_obsolete_automatic_reload()
-    {
-        var (service, commit, file) = CreatePreviewService();
-        var other = new FileChange("other.bep", FileChangeStatus.Modified);
-        service.Setup(x => x.GetCommitFilesAsync(commit.Sha, It.IsAny<CancellationToken>())).ReturnsAsync([file, other]);
-        service.SetupSequence(x => x.GetDiffAsync(commit.Sha, other.Path, It.IsAny<CancellationToken>()))
-            .ReturnsAsync("+other-before").ReturnsAsync("+other-after");
-        using VersionControlTabViewModel viewModel = CreateViewModel(service.Object);
-        await viewModel.Initialization;
-        await viewModel.SelectCommitAsync(viewModel.Commits[0]);
-        await viewModel.SelectFileAsync(viewModel.ChangedFiles[0]);
-        var obsolete = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        service.Setup(x => x.GetDiffAsync(commit.Sha, file.Path, It.IsAny<CancellationToken>())).Returns(obsolete.Task);
-        RaisePreviewMetadata(service, commit, 1);
-        Task firstRefresh = viewModel.Initialization;
-        try
-        {
-            await viewModel.SelectFileAsync(viewModel.ChangedFiles[1]);
-            RaisePreviewMetadata(service, commit, 2);
-            await viewModel.Initialization.WaitAsync(TimeSpan.FromSeconds(2));
-            Assert.That(viewModel.DiffLines.Single().Text, Is.EqualTo("+other-after"));
-        }
-        finally
-        {
-            obsolete.TrySetResult("+obsolete");
-        }
-        await firstRefresh;
-        Assert.That(viewModel.DiffLines.Single().Text, Is.EqualTo("+other-after"));
-        Assert.That(viewModel.SelectedFile.Value?.Change.Path, Is.EqualTo(other.Path));
-    }
-
-    [Test]
-    public async Task Service_rebind_does_not_reuse_an_old_automatic_preview_reload()
-    {
-        var (oldService, commit, file) = CreatePreviewService();
-        var (service, _, _) = CreatePreviewService();
+        CommitInfo commit = CreateCommit(1, SnapshotKind.Save);
+        (Mock<IProjectVersionControlService> oldService, Mock<IProjectRevisionReader> oldReader) = CreateReaderService(commit);
+        (Mock<IProjectVersionControlService> service, Mock<IProjectRevisionReader> reader) = CreateReaderService(commit);
+        var obsolete = new TaskCompletionSource<IReadOnlyList<FileChange>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        oldReader.Setup(x => x.GetChangesBetweenAsync(
+                It.IsAny<ProjectRevision>(), It.IsAny<ProjectRevision>(), It.IsAny<CancellationToken>()))
+            .Returns(obsolete.Task);
+        reader.Setup(x => x.GetChangesBetweenAsync(
+                It.IsAny<ProjectRevision>(), It.IsAny<ProjectRevision>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new FileChange("new.bep", FileChangeStatus.Modified)]);
         using var source = CreateServiceSource(oldService.Object);
         using var viewModel = new VersionControlTabViewModel(Mock.Of<ToolTabExtension>(), Mock.Of<IEditorContext>(context => context.GetService(typeof(Beutl.Services.INotificationService)) == new Beutl.Services.NotificationService()),
             source, null, action => action());
         await viewModel.Initialization;
         await viewModel.SelectCommitAsync(viewModel.Commits[0]);
-        await viewModel.SelectFileAsync(viewModel.ChangedFiles[0]);
-        var obsolete = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        oldService.Setup(x => x.GetDiffAsync(commit.Sha, file.Path, It.IsAny<CancellationToken>())).Returns(obsolete.Task);
-        RaisePreviewMetadata(oldService, commit, 1);
-        Task oldRefresh = viewModel.Initialization;
+        Task obsoleteComputation = viewModel.CommitChangesComputation;
         try
         {
             source.Value = service.Object;
             await viewModel.Initialization;
             await viewModel.SelectCommitAsync(viewModel.Commits[0]);
-            await viewModel.SelectFileAsync(viewModel.ChangedFiles[0]);
-            service.Setup(x => x.GetDiffAsync(commit.Sha, file.Path, It.IsAny<CancellationToken>())).ReturnsAsync("+new-service");
-            RaisePreviewMetadata(service, commit, 1);
-            await viewModel.Initialization.WaitAsync(TimeSpan.FromSeconds(2));
+            await viewModel.CommitChangesComputation.WaitAsync(TimeSpan.FromSeconds(2));
         }
         finally
         {
-            obsolete.TrySetResult("+old-service");
+            obsolete.TrySetResult([new FileChange("old.bep", FileChangeStatus.Modified)]);
         }
-        await oldRefresh;
-        Assert.That(viewModel.DiffLines.Single().Text, Is.EqualTo("+new-service"));
+
+        await obsoleteComputation;
+        Assert.That(viewModel.CommitChanges.Rows.OfType<VersionChangeFileRowViewModel>().Select(row => row.Path),
+            Is.EqualTo(new[] { "new.bep" }));
     }
 
+    // A difference from now that could not be read lists no edits, and the next notification reads it again.
     [Test]
-    public async Task Removing_the_selected_commit_does_not_wait_for_its_old_automatic_reload()
+    public async Task A_difference_from_now_that_failed_is_read_again_on_the_next_notification()
     {
-        var (service, commit, file) = CreatePreviewService();
-        using VersionControlTabViewModel viewModel = CreateViewModel(service.Object);
-        await viewModel.Initialization;
-        await viewModel.SelectCommitAsync(viewModel.Commits[0]);
-        await viewModel.SelectFileAsync(viewModel.ChangedFiles[0]);
-        var obsolete = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        service.Setup(x => x.GetDiffAsync(commit.Sha, file.Path, It.IsAny<CancellationToken>())).Returns(obsolete.Task);
-        RaisePreviewMetadata(service, commit, 1);
-        Task oldRefresh = viewModel.Initialization;
-        try
-        {
-            CommitInfo replacement = CreateCommit(2, SnapshotKind.Save);
-            service.Setup(x => x.GetHistoryAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync([replacement]);
-            RaisePreviewMetadata(service, replacement, 2);
-            await viewModel.Initialization.WaitAsync(TimeSpan.FromSeconds(2));
-            Assert.That(viewModel.SelectedCommit.Value, Is.Null);
-        }
-        finally
-        {
-            obsolete.TrySetResult("+obsolete");
-        }
-        await oldRefresh;
-        Assert.That(viewModel.DiffLines, Is.Empty);
-    }
-
-    [Test]
-    public async Task A_failed_displayed_preview_reload_is_retried_on_the_next_metadata_change()
-    {
-        var (service, commit, file) = CreatePreviewService();
-        using VersionControlTabViewModel viewModel = CreateViewModel(service.Object);
-        await viewModel.Initialization;
-        await viewModel.SelectCommitAsync(viewModel.Commits[0]);
-        await viewModel.SelectFileAsync(viewModel.ChangedFiles[0]);
-        service.SetupSequence(x => x.GetDiffAsync(commit.Sha, file.Path, It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new IOException("preview failed")).ReturnsAsync("+recovered");
-        RaisePreviewMetadata(service, commit, 1);
-        await Assert.ThrowsAsync<IOException>(async () => await viewModel.Initialization);
-        Assert.That(viewModel.DiffLines, Is.Empty);
-        RaisePreviewMetadata(service, commit, 2);
-        await viewModel.Initialization;
-        Assert.That(viewModel.DiffLines.Single().Text, Is.EqualTo("+recovered"));
-    }
-
-    [Test]
-    public async Task Worktree_only_changes_do_not_reload_a_completed_preview()
-    {
-        var (service, commit, file) = CreatePreviewService();
-        using VersionControlTabViewModel viewModel = CreateViewModel(service.Object);
-        await viewModel.Initialization;
-        await viewModel.SelectCommitAsync(viewModel.Commits[0]);
-        await viewModel.SelectFileAsync(viewModel.ChangedFiles[0]);
-        service.Raise(x => x.StatusChanged += null, service.Object,
-            new WorkspaceStatus("main", 0, 0, [], false)
-            {
-                HeadCommit = commit.Sha,
-                NotificationSequence = 1,
-                ChangeKind = RepositoryChangeKind.Worktree,
-            });
-        await viewModel.Initialization;
-        service.Verify(x => x.GetDiffAsync(commit.Sha, file.Path, It.IsAny<CancellationToken>()), Times.Once);
-    }
-
-    private static (Mock<IProjectVersionControlService> Service, CommitInfo Commit, FileChange File) CreatePreviewService()
-    {
-        var service = CreateServiceMock();
         CommitInfo commit = CreateCommit(1, SnapshotKind.Save);
-        var file = new FileChange("project.bep", FileChangeStatus.Modified);
+        (Mock<IProjectVersionControlService> service, Mock<IProjectRevisionReader> reader) = CreateReaderService(commit);
+        reader.SetupSequence(x => x.GetChangesAgainstWorkingTreeAsync(It.IsAny<ProjectRevision>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new IOException("diff failed"))
+            .ReturnsAsync([new FileChange("project.bep", FileChangeStatus.Modified)]);
+        using VersionControlTabViewModel viewModel = CreateViewModel(service.Object);
+        await viewModel.Initialization;
+        viewModel.IsSelected.Value = true;
+        viewModel.CommitChangesMode.Value = VersionCommitChangesMode.FromNow;
+        await viewModel.SelectCommitAsync(viewModel.Commits[0]);
+        await viewModel.CommitChangesComputation;
+        Assert.Multiple(() =>
+        {
+            Assert.That(viewModel.CommitChanges.Content?.IsFileListOnly, Is.True);
+            Assert.That(viewModel.CommitChanges.Rows.OfType<VersionChangeFileRowViewModel>(), Is.Empty);
+        });
+
+        RaiseStatus(service, commit, 1, RepositoryChangeKind.Worktree);
+        await viewModel.CommitChangesComputation;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(viewModel.CommitChanges.Content?.IsFileListOnly, Is.False);
+            Assert.That(viewModel.CommitChanges.Rows.OfType<VersionChangeFileRowViewModel>().Select(row => row.Path),
+                Is.EqualTo(new[] { "project.bep" }));
+        });
+    }
+
+    // A version's own changes never change, so no notification reads them again.
+    [Test]
+    public async Task Notifications_do_not_read_a_version_s_own_changes_again()
+    {
+        CommitInfo commit = CreateCommit(1, SnapshotKind.Save);
+        (Mock<IProjectVersionControlService> service, Mock<IProjectRevisionReader> reader) = CreateReaderService(commit);
+        reader.Setup(x => x.GetChangesBetweenAsync(
+                It.IsAny<ProjectRevision>(), It.IsAny<ProjectRevision>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new FileChange("project.bep", FileChangeStatus.Modified)]);
+        using VersionControlTabViewModel viewModel = CreateViewModel(service.Object);
+        await viewModel.Initialization;
+        viewModel.IsSelected.Value = true;
+        await viewModel.SelectCommitAsync(viewModel.Commits[0]);
+        await viewModel.CommitChangesComputation;
+        Task computation = viewModel.CommitChangesComputation;
+
+        RaiseStatus(service, commit, 1, RepositoryChangeKind.Worktree);
+        RaiseStatus(service, commit, 2, RepositoryChangeKind.Metadata);
+        await viewModel.Initialization;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(viewModel.CommitChangesComputation, Is.SameAs(computation));
+            Assert.That(viewModel.CommitChanges.Rows.OfType<VersionChangeFileRowViewModel>().Select(row => row.Path),
+                Is.EqualTo(new[] { "project.bep" }));
+        });
+        reader.Verify(x => x.GetChangesBetweenAsync(
+            It.IsAny<ProjectRevision>(), It.IsAny<ProjectRevision>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    // A service that reads revisions, whose history lists the commit as the checked-out one.
+    private static (Mock<IProjectVersionControlService> Service, Mock<IProjectRevisionReader> Reader) CreateReaderService(
+        CommitInfo commit)
+    {
+        Mock<IProjectVersionControlService> service = CreateServiceMock();
+        Mock<IProjectRevisionReader> reader = service.As<IProjectRevisionReader>();
         service.Setup(x => x.GetStatusAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(new WorkspaceStatus("main", 0, 0, [], false) { HeadCommit = commit.Sha });
         service.Setup(x => x.GetHistoryAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync([commit]);
-        service.Setup(x => x.GetCommitFilesAsync(commit.Sha, It.IsAny<CancellationToken>())).ReturnsAsync([file]);
-        service.Setup(x => x.GetDiffAsync(commit.Sha, file.Path, It.IsAny<CancellationToken>())).ReturnsAsync("+before");
-        return (service, commit, file);
+        reader.Setup(x => x.ReadFilesAsync(
+                It.IsAny<ProjectRevision>(), It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((ProjectRevision _, IReadOnlyCollection<string> paths, CancellationToken _) =>
+                (IReadOnlyDictionary<string, byte[]?>)paths.ToDictionary(
+                    path => path, _ => (byte[]?)null, StringComparer.Ordinal));
+        return (service, reader);
     }
 
-    private static void RaisePreviewMetadata(Mock<IProjectVersionControlService> service, CommitInfo commit, long sequence)
+    private static void RaiseStatus(
+        Mock<IProjectVersionControlService> service, CommitInfo commit, long sequence, RepositoryChangeKind kind)
     {
         service.Raise(x => x.StatusChanged += null, service.Object,
             new WorkspaceStatus("main", 0, 0, [], false)
             {
                 HeadCommit = commit.Sha,
                 NotificationSequence = sequence,
-                ChangeKind = RepositoryChangeKind.Metadata,
+                ChangeKind = kind,
             });
     }
 
@@ -263,100 +158,6 @@ public class VersionControlTabViewModelTests
         using VersionControlTabViewModel viewModel = CreateViewModel(service.Object);
         await viewModel.Initialization;
         Assert.That(viewModel.IsConflicted.Value, Is.False);
-    }
-
-    [TestCase(false)]
-    [TestCase(true)]
-    public async Task Invalidated_preview_reloads_the_current_selection_without_publishing_stale_data(bool diff)
-    {
-        CommitInfo commit = CreateCommit(1, SnapshotKind.Save);
-        var file = new FileChange("project.bep", FileChangeStatus.Modified);
-        var currentFile = new FileChange("current.bep", FileChangeStatus.Added);
-        Mock<IProjectVersionControlService> service = CreateServiceMock();
-        service.Setup(x => x.GetHistoryAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync([commit]);
-        service.Setup(x => x.GetCommitFilesAsync(commit.Sha, It.IsAny<CancellationToken>())).ReturnsAsync([file]);
-        var files = new TaskCompletionSource<IReadOnlyList<FileChange>>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var text = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        using VersionControlTabViewModel viewModel = CreateViewModel(service.Object);
-        await viewModel.Initialization;
-        if (diff)
-        {
-            await viewModel.SelectCommitAsync(viewModel.Commits[0]);
-            service.SetupSequence(x => x.GetDiffAsync(commit.Sha, file.Path, It.IsAny<CancellationToken>()))
-                .Returns(text.Task).ReturnsAsync("+current\n");
-        }
-        else
-        {
-            service.SetupSequence(x => x.GetCommitFilesAsync(commit.Sha, It.IsAny<CancellationToken>()))
-                .Returns(files.Task).ReturnsAsync([currentFile]);
-        }
-        Task load = diff ? viewModel.SelectFileAsync(viewModel.ChangedFiles[0])
-            : viewModel.SelectCommitAsync(viewModel.Commits[0]);
-        service.Raise(x => x.StatusChanged += null, service.Object, new WorkspaceStatus("main", 0, 0, [], false));
-        await viewModel.Initialization;
-        files.TrySetResult([file]);
-        text.TrySetResult("+stale\n");
-        await load;
-        Assert.That(viewModel.SelectedCommit.Value?.Commit.Sha, Is.EqualTo(commit.Sha));
-        if (diff)
-        {
-            Assert.That(viewModel.DiffLines.Select(line => line.Text), Does.Contain("+current").And.Not.Contain("+stale"));
-            await viewModel.SelectFileAsync(viewModel.ChangedFiles[0]);
-            service.Verify(x => x.GetDiffAsync(commit.Sha, file.Path, It.IsAny<CancellationToken>()), Times.Exactly(2));
-        }
-        else
-        {
-            Assert.That(viewModel.ChangedFiles.Select(item => item.Change.Path), Is.EqualTo(new[] { currentFile.Path }));
-            await viewModel.SelectCommitAsync(viewModel.Commits[0]);
-            service.Verify(x => x.GetCommitFilesAsync(commit.Sha, It.IsAny<CancellationToken>()), Times.Exactly(2));
-        }
-    }
-
-    [TestCase(false, false)]
-    [TestCase(true, false)]
-    [TestCase(false, true)]
-    [TestCase(true, true)]
-    public async Task Invalidated_preview_does_not_restart_after_selection_cancellation(bool diff, bool dispose)
-    {
-        CommitInfo commit = CreateCommit(1, SnapshotKind.Save);
-        var file = new FileChange("project.bep", FileChangeStatus.Modified);
-        Mock<IProjectVersionControlService> service = CreateServiceMock();
-        service.Setup(x => x.GetHistoryAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync([commit]);
-        service.Setup(x => x.GetCommitFilesAsync(commit.Sha, It.IsAny<CancellationToken>())).ReturnsAsync([file]);
-        var files = new TaskCompletionSource<IReadOnlyList<FileChange>>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var text = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        using VersionControlTabViewModel viewModel = CreateViewModel(service.Object);
-        await viewModel.Initialization;
-        if (diff)
-        {
-            await viewModel.SelectCommitAsync(viewModel.Commits[0]);
-            service.Setup(x => x.GetDiffAsync(commit.Sha, file.Path, It.IsAny<CancellationToken>())).Returns(text.Task);
-        }
-        else
-        {
-            service.Setup(x => x.GetCommitFilesAsync(commit.Sha, It.IsAny<CancellationToken>())).Returns(files.Task);
-        }
-        Task load = diff ? viewModel.SelectFileAsync(viewModel.ChangedFiles[0])
-            : viewModel.SelectCommitAsync(viewModel.Commits[0]);
-        service.Raise(x => x.StatusChanged += null, service.Object, new WorkspaceStatus("main", 0, 0, [], false));
-        await viewModel.Initialization;
-        if (dispose) viewModel.Dispose();
-        else await viewModel.SelectCommitAsync(null);
-        files.SetResult([file]);
-        text.SetResult("+stale\n");
-        await load;
-        Assert.That(viewModel.DiffLines, Is.Empty);
-        if (diff)
-        {
-            service.Verify(x => x.GetDiffAsync(commit.Sha, file.Path, It.IsAny<CancellationToken>()), Times.Once);
-        }
-        else
-        {
-            Assert.That(viewModel.ChangedFiles, Is.Empty);
-            service.Verify(x => x.GetCommitFilesAsync(commit.Sha, It.IsAny<CancellationToken>()), Times.Once);
-        }
     }
 
     [Test]
@@ -433,7 +234,6 @@ public class VersionControlTabViewModelTests
             Assert.That(viewModel.CanEnableVersionControl.Value, Is.True);
             Assert.That(viewModel.IsHistoryEmpty.Value, Is.True);
             Assert.That(viewModel.HasSelectedCommit.Value, Is.False);
-            Assert.That(viewModel.HasSelectedFile.Value, Is.False);
             Assert.That(viewModel.StatusMessage.Value, Is.EqualTo(Strings.VersionControl_NoRepository));
         });
     }
@@ -1537,76 +1337,7 @@ public class VersionControlTabViewModelTests
     }
 
     [Test]
-    public async Task Revisiting_a_preview_uses_cache_until_a_metadata_notification()
-    {
-        CommitInfo commit = CreateCommit(1, SnapshotKind.Save);
-        var file = new FileChange("project.bep", FileChangeStatus.Modified);
-        Mock<IProjectVersionControlService> service = CreateServiceMock();
-        service.Setup(x => x.GetHistoryAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync([commit]);
-        service.Setup(x => x.GetCommitFilesAsync(commit.Sha, It.IsAny<CancellationToken>())).ReturnsAsync([file]);
-        service.Setup(x => x.GetDiffAsync(commit.Sha, file.Path, It.IsAny<CancellationToken>())).ReturnsAsync("+before\n");
-        using VersionControlTabViewModel viewModel = CreateViewModel(service.Object);
-        await viewModel.Initialization;
-        for (int i = 0; i < 3; i++)
-        {
-            await viewModel.SelectCommitAsync(viewModel.Commits[0]);
-            await viewModel.SelectFileAsync(viewModel.ChangedFiles[0]);
-        }
-        service.Verify(x => x.GetCommitFilesAsync(commit.Sha, It.IsAny<CancellationToken>()), Times.Once);
-        service.Verify(x => x.GetDiffAsync(commit.Sha, file.Path, It.IsAny<CancellationToken>()), Times.Once);
-        service.Setup(x => x.GetDiffAsync(commit.Sha, file.Path, It.IsAny<CancellationToken>())).ReturnsAsync("+after\n");
-        service.Raise(x => x.StatusChanged += null, service.Object, new WorkspaceStatus("main", 0, 0, [], false));
-        await viewModel.Initialization;
-        await viewModel.SelectCommitAsync(viewModel.Commits[0]);
-        await viewModel.SelectFileAsync(viewModel.ChangedFiles[0]);
-        service.Verify(x => x.GetDiffAsync(commit.Sha, file.Path, It.IsAny<CancellationToken>()), Times.Exactly(2));
-        Assert.That(viewModel.DiffLines[0].Text, Is.EqualTo("+after"));
-    }
-
-    [Test]
-    public void Preview_cache_bounds_memory_and_expires_unobserved_configuration_changes()
-    {
-        var clock = new FakeTimeProvider();
-        var cache = new VersionControlPreviewCache<string, string>(2, 10, clock);
-        cache.Add("a", "a", 4);
-        cache.Add("b", "b", 4);
-        Assert.That(cache.TryGet("a", out _), Is.True);
-        cache.Add("c", "c", 4);
-        Assert.That(cache.TryGet("b", out _), Is.False);
-        cache.Add("large", "large", 11);
-        Assert.That(cache.TryGet("large", out _), Is.False);
-        clock.Advance(TimeSpan.FromSeconds(31));
-        Assert.That(cache.TryGet("a", out _), Is.False);
-        Assert.That(cache.TryGet("c", out _), Is.False);
-    }
-
-    [Test]
-    public async Task Large_diff_is_published_in_one_batch()
-    {
-        CommitInfo commit = CreateCommit(1, SnapshotKind.Save);
-        var file = new FileChange("project.bep", FileChangeStatus.Modified);
-        Mock<IProjectVersionControlService> service = CreateServiceMock();
-        service.Setup(x => x.GetHistoryAsync(0, 50, It.IsAny<CancellationToken>())).ReturnsAsync([commit]);
-        service.Setup(x => x.GetCommitFilesAsync(commit.Sha, It.IsAny<CancellationToken>())).ReturnsAsync([file]);
-        service.Setup(x => x.GetDiffAsync(commit.Sha, file.Path, It.IsAny<CancellationToken>()))
-            .ReturnsAsync("@@ -0,0 +1,30000 @@\n" + string.Concat(Enumerable.Repeat("+value\n", 30000)));
-        using VersionControlTabViewModel viewModel = CreateViewModel(service.Object);
-        await viewModel.Initialization;
-        await viewModel.SelectCommitAsync(viewModel.Commits[0]);
-        int notifications = 0;
-        viewModel.DiffLines.CollectionChanged += (_, _) => notifications++;
-        await viewModel.SelectFileAsync(viewModel.ChangedFiles[0]);
-        Assert.Multiple(() =>
-        {
-            Assert.That(viewModel.DiffLines.Count, Is.EqualTo(30002));
-            Assert.That(notifications, Is.EqualTo(1));
-            Assert.That(viewModel.DiffLines[1].IsAdded, Is.True);
-        });
-    }
-
-    [Test]
-    public async Task Selecting_commit_and_file_loads_changes_and_classifies_diff_lines()
+    public async Task Selecting_a_commit_lists_its_changes_and_classifies_a_file_s_diff_lines()
     {
         CommitInfo commit = CreateCommit(1, SnapshotKind.Restore);
         var file = new FileChange("project.bep", FileChangeStatus.Modified);
@@ -1635,44 +1366,35 @@ public class VersionControlTabViewModelTests
         {
             Assert.That(viewModel.IsHistoryEmpty.Value, Is.False);
             Assert.That(viewModel.HasSelectedCommit.Value, Is.False);
-            Assert.That(viewModel.HasSelectedFile.Value, Is.False);
         });
 
         await viewModel.SelectCommitAsync(commitViewModel);
-        Assert.Multiple(() =>
-        {
-            Assert.That(viewModel.HasSelectedCommit.Value, Is.True);
-            Assert.That(viewModel.HasSelectedFile.Value, Is.False);
-            Assert.That(viewModel.ShowingDetail.Value, Is.False);
-        });
-
-        await viewModel.SelectFileAsync(viewModel.ChangedFiles.Single());
+        await viewModel.CommitChangesComputation;
+        VersionChangeFileRowViewModel row = viewModel.CommitChanges.Rows.OfType<VersionChangeFileRowViewModel>().Single();
+        row.IsDiffExpanded.Value = true;
+        await row.DiffLoad;
 
         Assert.Multiple(() =>
         {
             Assert.That(commitViewModel.KindText, Is.EqualTo(Strings.VersionControl_SnapshotRestore));
             Assert.That(viewModel.HasSelectedCommit.Value, Is.True);
-            Assert.That(viewModel.HasSelectedFile.Value, Is.True);
-            Assert.That(viewModel.ChangedFiles.Single().PathText, Is.EqualTo("project.bep"));
+            Assert.That(viewModel.ShowingDetail.Value, Is.False);
+            Assert.That(viewModel.CommitChanges.Content?.Revision, Is.EqualTo(new ProjectRevision.ParentOf(commit.Sha)));
+            Assert.That(row.Path, Is.EqualTo("project.bep"));
             Assert.That(
-                viewModel.DiffLines.Count(x => x.Kind == VersionControlDiffLineKind.Header),
+                row.DiffLines.Count(x => x.Kind == VersionControlDiffLineKind.Header),
                 Is.EqualTo(2));
             Assert.That(
-                viewModel.DiffLines.Any(line => line.Text == "-old" && line.IsRemoved),
+                row.DiffLines.Any(line => line.Text == "-old" && line.IsRemoved),
                 Is.True);
             Assert.That(
-                viewModel.DiffLines.Any(line => line.Text == "+new" && line.IsAdded),
+                row.DiffLines.Any(line => line.Text == "+new" && line.IsAdded),
                 Is.True);
         });
 
-        await viewModel.SelectFileAsync(null);
         await viewModel.SelectCommitAsync(null);
 
-        Assert.Multiple(() =>
-        {
-            Assert.That(viewModel.HasSelectedCommit.Value, Is.False);
-            Assert.That(viewModel.HasSelectedFile.Value, Is.False);
-        });
+        Assert.That(viewModel.HasSelectedCommit.Value, Is.False);
     }
 
     [Test]
@@ -1732,16 +1454,17 @@ public class VersionControlTabViewModelTests
         await viewModel.Initialization;
 
         Task firstSelection = viewModel.SelectCommitAsync(viewModel.Commits[0]);
+        Task firstComputation = viewModel.CommitChangesComputation;
         await firstRequestStarted.Task;
         Task secondSelection = viewModel.SelectCommitAsync(viewModel.Commits[1]);
 
-        await Assert.DoesNotThrowAsync(async () =>
-            await Task.WhenAll(firstSelection, secondSelection));
+        await Assert.DoesNotThrowAsync(async () => await Task.WhenAll(
+            firstSelection, firstComputation, secondSelection, viewModel.CommitChangesComputation));
         Assert.Multiple(() =>
         {
             Assert.That(viewModel.SelectedCommit.Value, Is.SameAs(viewModel.Commits[1]));
-            Assert.That(viewModel.ChangedFiles, Has.Count.EqualTo(1));
-            Assert.That(viewModel.ChangedFiles[0].PathText, Is.EqualTo(secondFile.Path));
+            Assert.That(viewModel.CommitChanges.Rows.OfType<VersionChangeFileRowViewModel>().Select(row => row.Path),
+                Is.EqualTo(new[] { secondFile.Path }));
         });
     }
 
@@ -1765,12 +1488,14 @@ public class VersionControlTabViewModelTests
         VersionControlCommitViewModel selected = viewModel.Commits.Single();
 
         await viewModel.OpenCommitDetailAsync(selected);
+        await viewModel.CommitChangesComputation;
+        string[] files = [file.Path];
 
         Assert.Multiple(() =>
         {
             Assert.That(viewModel.ShowingDetail.Value, Is.True);
             Assert.That(viewModel.SelectedCommit.Value, Is.SameAs(selected));
-            Assert.That(viewModel.ChangedFiles, Has.Count.EqualTo(1));
+            Assert.That(ListedFiles(viewModel), Is.EqualTo(files));
             Assert.That(viewModel.BackToHistoryCommand.CanExecute(), Is.True);
         });
 
@@ -1780,7 +1505,7 @@ public class VersionControlTabViewModelTests
         {
             Assert.That(viewModel.ShowingDetail.Value, Is.False);
             Assert.That(viewModel.SelectedCommit.Value, Is.SameAs(selected));
-            Assert.That(viewModel.ChangedFiles, Has.Count.EqualTo(1));
+            Assert.That(ListedFiles(viewModel), Is.EqualTo(files));
             Assert.That(viewModel.BackToHistoryCommand.CanExecute(), Is.False);
         });
 
@@ -1790,8 +1515,11 @@ public class VersionControlTabViewModelTests
         {
             Assert.That(viewModel.ShowingDetail.Value, Is.True);
             Assert.That(viewModel.SelectedCommit.Value, Is.SameAs(selected));
-            Assert.That(viewModel.ChangedFiles, Has.Count.EqualTo(1));
+            Assert.That(ListedFiles(viewModel), Is.EqualTo(files));
         });
+
+        static IEnumerable<string> ListedFiles(VersionControlTabViewModel viewModel)
+            => viewModel.CommitChanges.Rows.OfType<VersionChangeFileRowViewModel>().Select(row => row.Path);
     }
 
     [Test]
@@ -2714,14 +2442,13 @@ public class VersionControlTabViewModelTests
         Mock<IProjectVersionControlService> service = CreateServiceMock();
         var coordinator = new Mock<IProjectVersionControlCoordinator>();
         coordinator.Setup(x => x.SetRemoteAsync(
-                It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                It.IsAny<GitRemoteUrl>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
         coordinator.Setup(x => x.PushAsync(
                 It.IsAny<IProgress<string>>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("push fault"));
         using var viewModel = CreateViewModel(service.Object, coordinator.Object);
-        viewModel.RequestRemoteUrlAsync = (_, _) =>
-            Task.FromResult<string?>("https://example.invalid/repo.git");
+        viewModel.RequestRemoteConnectionAsync = ConnectTo("https://example.invalid/repo.git");
         await viewModel.Initialization;
 
         viewModel.PublishBranchCommand.Execute(null);
@@ -2736,20 +2463,31 @@ public class VersionControlTabViewModelTests
     }
 
     [Test]
-    public async Task Set_remote_prompt_prefills_the_current_url_and_updates_origin()
+    public async Task Set_remote_dialog_shows_the_current_url_and_updates_origin()
     {
+        const string oldUrl = "https://example.invalid/old.git";
+        const string newUrl = "https://example.invalid/new.git";
         Mock<IProjectVersionControlService> service = CreateServiceMock();
         service.Setup(x => x.GetRemotesAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync([new RemoteInfo("origin", "https://example.invalid/old.git")]);
+            .ReturnsAsync([new RemoteInfo("origin", oldUrl)]);
         var coordinator = new Mock<IProjectVersionControlCoordinator>();
+        coordinator.Setup(x => x.SetRemoteAsync(
+                It.IsAny<GitRemoteUrl>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .Returns<GitRemoteUrl, string?, CancellationToken>((remote, _, _) =>
+            {
+                service.Setup(x => x.GetRemotesAsync(It.IsAny<CancellationToken>()))
+                    .ReturnsAsync([new RemoteInfo("origin", remote.Url)]);
+                return Task.CompletedTask;
+            });
         using VersionControlTabViewModel viewModel = CreateViewModel(
             service.Object,
             coordinator.Object);
-        string? prefilledUrl = null;
-        viewModel.RequestRemoteUrlAsync = (currentUrl, _) =>
+        ConnectRemoteContext? shown = null;
+        viewModel.RequestRemoteConnectionAsync = async (context, apply, token) =>
         {
-            prefilledUrl = currentUrl;
-            return Task.FromResult<string?>(" https://example.invalid/new.git ");
+            shown = context;
+            await apply(GitRemoteUrl.Parse(newUrl), token);
+            return true;
         };
         await viewModel.Initialization;
 
@@ -2757,21 +2495,21 @@ public class VersionControlTabViewModelTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(prefilledUrl, Is.EqualTo("https://example.invalid/old.git"));
-            Assert.That(
-                viewModel.RemoteUrl.Value,
-                Is.EqualTo("https://example.invalid/new.git"));
+            Assert.That(shown?.HasOrigin, Is.True);
+            Assert.That(shown?.CurrentUrl, Is.EqualTo(oldUrl));
+            Assert.That(viewModel.RemoteUrl.Value, Is.EqualTo(newUrl));
             Assert.That(viewModel.HasRemote.Value, Is.True);
         });
         coordinator.Verify(
             x => x.SetRemoteAsync(
-                "https://example.invalid/new.git",
+                It.Is<GitRemoteUrl>(remote => remote.Url == newUrl),
+                oldUrl,
                 It.IsAny<CancellationToken>()),
             Times.Once);
     }
 
     [Test]
-    public async Task Set_remote_hides_a_new_http_url_that_carries_a_user_name()
+    public async Task Set_remote_hides_a_connected_http_url_that_carries_a_user_name()
     {
         const string remoteUrl = "https://ghp_exampletoken@github.com/owner/repository.git";
         Mock<IProjectVersionControlService> service = CreateServiceMock();
@@ -2779,21 +2517,25 @@ public class VersionControlTabViewModelTests
             .ReturnsAsync([]);
         var coordinator = new Mock<IProjectVersionControlCoordinator>();
         coordinator.Setup(x => x.SetRemoteAsync(
-                It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .Returns<string, CancellationToken>((url, _) =>
+                It.IsAny<GitRemoteUrl>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .Returns<GitRemoteUrl, string?, CancellationToken>((_, _, _) =>
             {
                 service.Setup(x => x.GetRemotesAsync(It.IsAny<CancellationToken>()))
-                    .ReturnsAsync([new RemoteInfo("origin", url)]);
+                    .ReturnsAsync([new RemoteInfo("origin", remoteUrl)]);
                 return Task.CompletedTask;
             });
         using VersionControlTabViewModel viewModel = CreateViewModel(
             service.Object,
             coordinator.Object);
-        var prefilledUrls = new List<string?>();
-        viewModel.RequestRemoteUrlAsync = (currentUrl, _) =>
+        var shown = new List<(bool HasOrigin, string CurrentUrl)>();
+        viewModel.RequestRemoteConnectionAsync = async (context, apply, token) =>
         {
-            prefilledUrls.Add(currentUrl);
-            return Task.FromResult<string?>(prefilledUrls.Count == 1 ? remoteUrl : null);
+            shown.Add((context.HasOrigin, context.CurrentUrl));
+            if (context.HasOrigin)
+                return false;
+
+            await apply(GitRemoteUrl.Parse("https://github.com/owner/repository.git"), token);
+            return true;
         };
         await viewModel.Initialization;
 
@@ -2804,11 +2546,11 @@ public class VersionControlTabViewModelTests
         {
             Assert.That(viewModel.HasRemote.Value, Is.True);
             Assert.That(viewModel.RemoteUrl.Value, Is.Empty);
-            // The user name can be an access token, so the next prompt starts empty too.
-            Assert.That(prefilledUrls, Is.EqualTo(new string?[] { null, string.Empty }));
+            // The user name can be an access token, so the next dialog starts empty too.
+            Assert.That(shown, Is.EqualTo(new[] { (false, string.Empty), (true, string.Empty) }));
         });
         coordinator.Verify(
-            x => x.SetRemoteAsync(remoteUrl, It.IsAny<CancellationToken>()),
+            x => x.SetRemoteAsync(It.IsAny<GitRemoteUrl>(), null, It.IsAny<CancellationToken>()),
             Times.Once);
     }
 
@@ -2820,19 +2562,24 @@ public class VersionControlTabViewModelTests
         Mock<IProjectVersionControlService> service = CreateServiceMock();
         service.Setup(x => x.GetRemotesAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
         var coordinator = new Mock<IProjectVersionControlCoordinator>();
-        coordinator.Setup(x => x.SetRemoteAsync(inputUrl, It.IsAny<CancellationToken>()))
-            .Returns<string, CancellationToken>((_, _) =>
+        coordinator.Setup(x => x.SetRemoteAsync(
+                It.IsAny<GitRemoteUrl>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .Returns<GitRemoteUrl, string?, CancellationToken>((remote, _, _) =>
             {
                 service.Setup(x => x.GetRemotesAsync(It.IsAny<CancellationToken>()))
-                    .ReturnsAsync([new RemoteInfo("origin", remoteUrl)]);
+                    .ReturnsAsync([new RemoteInfo("origin", remote.Url)]);
                 return Task.CompletedTask;
             });
         using VersionControlTabViewModel viewModel = CreateViewModel(service.Object, coordinator.Object);
-        string? prefilledUrl = null;
-        viewModel.RequestRemoteUrlAsync = (currentUrl, _) =>
+        string? shownUrl = null;
+        viewModel.RequestRemoteConnectionAsync = async (context, apply, token) =>
         {
-            prefilledUrl = currentUrl;
-            return Task.FromResult<string?>(currentUrl is null ? inputUrl : null);
+            shownUrl = context.CurrentUrl;
+            if (context.HasOrigin)
+                return false;
+
+            await apply(GitRemoteUrl.Parse(inputUrl), token);
+            return true;
         };
         await viewModel.Initialization;
 
@@ -2843,7 +2590,7 @@ public class VersionControlTabViewModelTests
         {
             Assert.That(viewModel.HasRemote.Value, Is.True);
             Assert.That(viewModel.RemoteUrl.Value, Is.EqualTo(remoteUrl));
-            Assert.That(prefilledUrl, Is.EqualTo(remoteUrl));
+            Assert.That(shownUrl, Is.EqualTo(remoteUrl));
         });
     }
 
@@ -2852,11 +2599,11 @@ public class VersionControlTabViewModelTests
     {
         Mock<IProjectVersionControlService> service = CreateServiceMock();
         var coordinator = new Mock<IProjectVersionControlCoordinator>();
-        coordinator.Setup(x => x.SetRemoteAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+        coordinator.Setup(x => x.SetRemoteAsync(
+                It.IsAny<GitRemoteUrl>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new GitCredentialStorageException());
         using VersionControlTabViewModel viewModel = CreateViewModel(service.Object, coordinator.Object);
-        viewModel.RequestRemoteUrlAsync = (_, _) =>
-            Task.FromResult<string?>("https://user:secret@example.invalid/repository.git");
+        viewModel.RequestRemoteConnectionAsync = ConnectTo("https://user:secret@example.invalid/repository.git");
         await viewModel.Initialization;
 
         await viewModel.SetRemoteAsync();
@@ -2878,11 +2625,11 @@ public class VersionControlTabViewModelTests
             255,
             "error: could not lock config file .git/config: Permission denied");
         var coordinator = new Mock<IProjectVersionControlCoordinator>();
-        coordinator.Setup(x => x.SetRemoteAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+        coordinator.Setup(x => x.SetRemoteAsync(
+                It.IsAny<GitRemoteUrl>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(failure);
         using VersionControlTabViewModel viewModel = CreateViewModel(service.Object, coordinator.Object, notifications: notifications);
-        viewModel.RequestRemoteUrlAsync = (_, _) =>
-            Task.FromResult<string?>("https://example.invalid/repository.git");
+        viewModel.RequestRemoteConnectionAsync = ConnectTo("https://example.invalid/repository.git");
         await viewModel.Initialization;
 
         await viewModel.SetRemoteAsync();
@@ -2908,15 +2655,15 @@ public class VersionControlTabViewModelTests
         Mock<IProjectVersionControlService> service = CreateServiceMock();
         service.Setup(x => x.GetRemotesAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync([]);
-        var promptStarted = new TaskCompletionSource(
+        var dialogStarted = new TaskCompletionSource(
             TaskCreationOptions.RunContinuationsAsynchronously);
-        var releasePrompt = new TaskCompletionSource<string?>(
+        var releaseDialog = new TaskCompletionSource(
             TaskCreationOptions.RunContinuationsAsynchronously);
         var coordinator = new Mock<IProjectVersionControlCoordinator>();
         int setRemoteCalls = 0;
         coordinator.Setup(x => x.SetRemoteAsync(
-                It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .Returns<string, CancellationToken>((_, _) =>
+                It.IsAny<GitRemoteUrl>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .Returns<GitRemoteUrl, string?, CancellationToken>((_, _, _) =>
             {
                 Interlocked.Increment(ref setRemoteCalls);
                 return Task.CompletedTask;
@@ -2927,15 +2674,17 @@ public class VersionControlTabViewModelTests
             CreateServiceSource(service.Object),
             coordinator.Object,
             action => action());
-        viewModel.RequestRemoteUrlAsync = (_, _) =>
+        viewModel.RequestRemoteConnectionAsync = async (_, apply, token) =>
         {
-            promptStarted.TrySetResult();
-            return releasePrompt.Task;
+            dialogStarted.TrySetResult();
+            await releaseDialog.Task;
+            await apply(GitRemoteUrl.Parse("https://example.invalid/new.git"), token);
+            return true;
         };
         await viewModel.Initialization;
 
         Task first = viewModel.SetRemoteAsync();
-        await promptStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await dialogStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
         Task duplicate = viewModel.SetRemoteAsync();
         Task blockedPush = viewModel.PushAsync();
 
@@ -2946,7 +2695,7 @@ public class VersionControlTabViewModelTests
             Assert.That(blockedPush.IsCompleted, Is.True);
         });
 
-        releasePrompt.TrySetResult("https://example.invalid/new.git");
+        releaseDialog.TrySetResult();
         await first.WaitAsync(TimeSpan.FromSeconds(2));
         await duplicate.WaitAsync(TimeSpan.FromSeconds(2));
 
@@ -2961,7 +2710,9 @@ public class VersionControlTabViewModelTests
             TaskCreationOptions.RunContinuationsAsynchronously);
         var releaseRefresh = new TaskCompletionSource<IReadOnlyList<RemoteInfo>>(
             TaskCreationOptions.RunContinuationsAsynchronously);
+        // The first lookup is the initial refresh, the second the origin the dialog starts from.
         service.SetupSequence(x => x.GetRemotesAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync([])
             .ReturnsAsync([])
             .Returns(() =>
             {
@@ -2970,14 +2721,13 @@ public class VersionControlTabViewModelTests
             });
         var coordinator = new Mock<IProjectVersionControlCoordinator>();
         coordinator.Setup(x => x.SetRemoteAsync(
-                It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                It.IsAny<GitRemoteUrl>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
         coordinator.Setup(x => x.PushAsync(
                 It.IsAny<IProgress<string>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new RemoteOpResult.Success());
         using var viewModel = CreateViewModel(service.Object, coordinator.Object);
-        viewModel.RequestRemoteUrlAsync = (_, _) =>
-            Task.FromResult<string?>("https://example.invalid/new.git");
+        viewModel.RequestRemoteConnectionAsync = ConnectTo("https://example.invalid/new.git");
         await viewModel.Initialization;
 
         Task publish = viewModel.PublishBranchAsync();
@@ -2996,7 +2746,8 @@ public class VersionControlTabViewModelTests
         await duplicatePush;
         coordinator.Verify(
             x => x.SetRemoteAsync(
-                "https://example.invalid/new.git",
+                It.Is<GitRemoteUrl>(remote => remote.Url == "https://example.invalid/new.git"),
+                null,
                 It.IsAny<CancellationToken>()),
             Times.Once);
         coordinator.Verify(
@@ -3012,7 +2763,7 @@ public class VersionControlTabViewModelTests
     [TestCase("https://user@example.invalid/repository.git")]
     [TestCase("http://user@example.invalid/repository.git")]
     [TestCase("https://ghp_exampletoken@github.com/owner/repository.git")]
-    public async Task Set_remote_prompt_omits_unsafe_existing_url(string remoteUrl)
+    public async Task Set_remote_dialog_omits_unsafe_existing_url(string remoteUrl)
     {
         Mock<IProjectVersionControlService> service = CreateServiceMock();
         service.Setup(x => x.GetRemotesAsync(It.IsAny<CancellationToken>()))
@@ -3021,11 +2772,11 @@ public class VersionControlTabViewModelTests
         using VersionControlTabViewModel viewModel = CreateViewModel(
             service.Object,
             coordinator.Object);
-        string? prefilledUrl = "not requested";
-        viewModel.RequestRemoteUrlAsync = (currentUrl, _) =>
+        ConnectRemoteContext? shown = null;
+        viewModel.RequestRemoteConnectionAsync = (context, _, _) =>
         {
-            prefilledUrl = currentUrl;
-            return Task.FromResult<string?>(null);
+            shown = context;
+            return Task.FromResult(false);
         };
         await viewModel.Initialization;
 
@@ -3035,18 +2786,20 @@ public class VersionControlTabViewModelTests
         {
             Assert.That(viewModel.HasRemote.Value, Is.True);
             Assert.That(viewModel.RemoteUrl.Value, Is.Empty);
-            Assert.That(prefilledUrl, Is.Empty);
+            Assert.That(shown?.HasOrigin, Is.True);
+            Assert.That(shown?.CurrentUrl, Is.Empty);
         });
         coordinator.Verify(
             x => x.SetRemoteAsync(
-                It.IsAny<string>(),
+                It.IsAny<GitRemoteUrl>(),
+                It.IsAny<string?>(),
                 It.IsAny<CancellationToken>()),
             Times.Never);
     }
 
     [TestCase("ssh://git@example.invalid/repository.git")]
     [TestCase("git+ssh://git@example.invalid/repository.git")]
-    public async Task Set_remote_prompt_preserves_an_ssh_user_name(string remoteUrl)
+    public async Task Set_remote_dialog_preserves_an_ssh_user_name(string remoteUrl)
     {
         Mock<IProjectVersionControlService> service = CreateServiceMock();
         service.Setup(x => x.GetRemotesAsync(It.IsAny<CancellationToken>()))
@@ -3055,11 +2808,11 @@ public class VersionControlTabViewModelTests
         using VersionControlTabViewModel viewModel = CreateViewModel(
             service.Object,
             coordinator.Object);
-        string? prefilledUrl = null;
-        viewModel.RequestRemoteUrlAsync = (currentUrl, _) =>
+        string? shownUrl = null;
+        viewModel.RequestRemoteConnectionAsync = (context, _, _) =>
         {
-            prefilledUrl = currentUrl;
-            return Task.FromResult<string?>(null);
+            shownUrl = context.CurrentUrl;
+            return Task.FromResult(false);
         };
         await viewModel.Initialization;
 
@@ -3068,26 +2821,27 @@ public class VersionControlTabViewModelTests
         Assert.Multiple(() =>
         {
             Assert.That(viewModel.RemoteUrl.Value, Is.EqualTo(remoteUrl));
-            Assert.That(prefilledUrl, Is.EqualTo(remoteUrl));
+            Assert.That(shownUrl, Is.EqualTo(remoteUrl));
         });
     }
 
     [TestCase(
         false,
-        TestName = "Set_remote_rejects_prompt_result_after_service_rebind")]
+        TestName = "Set_remote_rejects_dialog_result_after_service_rebind")]
     [TestCase(
         true,
-        TestName = "Set_remote_rejects_prompt_result_after_disposal")]
-    public async Task Set_remote_rejects_prompt_result_after_generation_ends(
+        TestName = "Set_remote_rejects_dialog_result_after_disposal")]
+    public async Task Set_remote_rejects_dialog_result_after_generation_ends(
         bool disposeViewModel)
     {
         Mock<IProjectVersionControlService> originatingService = CreateServiceMock();
         Mock<IProjectVersionControlService> replacementService = CreateServiceMock();
         var coordinator = new Mock<IProjectVersionControlCoordinator>();
-        var promptStarted = new TaskCompletionSource(
+        var dialogStarted = new TaskCompletionSource(
             TaskCreationOptions.RunContinuationsAsynchronously);
-        var promptCompletion = new TaskCompletionSource<string?>(
+        var releaseDialog = new TaskCompletionSource(
             TaskCreationOptions.RunContinuationsAsynchronously);
+        bool applyCanceled = false;
         using var serviceSource =
             new ReactivePropertySlim<IProjectVersionControlService?>(originatingService.Object);
         using var viewModel = new VersionControlTabViewModel(
@@ -3097,16 +2851,27 @@ public class VersionControlTabViewModelTests
             coordinator.Object,
             action => action())
         {
-            RequestRemoteUrlAsync = (_, _) =>
+            RequestRemoteConnectionAsync = async (_, apply, token) =>
             {
-                promptStarted.TrySetResult();
-                return promptCompletion.Task;
+                dialogStarted.TrySetResult();
+                await releaseDialog.Task;
+                try
+                {
+                    await apply(GitRemoteUrl.Parse("https://example.invalid/new.git"), token);
+                }
+                catch (OperationCanceledException)
+                {
+                    applyCanceled = true;
+                    return false;
+                }
+
+                return true;
             },
         };
         await viewModel.Initialization;
 
         Task configure = viewModel.SetRemoteAsync();
-        await promptStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await dialogStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
         if (disposeViewModel)
         {
             viewModel.Dispose();
@@ -3117,74 +2882,77 @@ public class VersionControlTabViewModelTests
             await viewModel.Initialization;
         }
 
-        promptCompletion.TrySetResult("https://example.invalid/new.git");
+        releaseDialog.TrySetResult();
         await configure.WaitAsync(TimeSpan.FromSeconds(2));
 
         Assert.Multiple(() =>
         {
+            Assert.That(applyCanceled, Is.True);
             Assert.That(viewModel.RemoteUrl.Value, Is.Not.EqualTo("https://example.invalid/new.git"));
             Assert.That(viewModel.HasRemote.Value, Is.False);
         });
         coordinator.Verify(
             x => x.SetRemoteAsync(
-                It.IsAny<string>(),
+                It.IsAny<GitRemoteUrl>(),
+                It.IsAny<string?>(),
                 It.IsAny<CancellationToken>()),
             Times.Never);
     }
 
     [Test]
-    public async Task Set_remote_cancels_prompt_on_dispose_and_completes_operation()
+    public async Task Set_remote_cancels_dialog_on_dispose_and_completes_operation()
     {
         Mock<IProjectVersionControlService> service = CreateServiceMock();
         var coordinator = new Mock<IProjectVersionControlCoordinator>();
-        var promptStarted = new TaskCompletionSource(
+        var dialogStarted = new TaskCompletionSource(
             TaskCreationOptions.RunContinuationsAsynchronously);
-        var promptCanceled = new TaskCompletionSource(
+        var dialogCanceled = new TaskCompletionSource(
             TaskCreationOptions.RunContinuationsAsynchronously);
-        var prompt = new TaskCompletionSource<string?>(
+        var dialog = new TaskCompletionSource<bool>(
             TaskCreationOptions.RunContinuationsAsynchronously);
         using var viewModel = CreateViewModel(service.Object, coordinator.Object);
-        viewModel.RequestRemoteUrlAsync = (_, cancellationToken) =>
+        viewModel.RequestRemoteConnectionAsync = (_, _, cancellationToken) =>
         {
-            promptStarted.TrySetResult();
+            dialogStarted.TrySetResult();
             cancellationToken.Register(() =>
             {
-                promptCanceled.TrySetResult();
-                prompt.TrySetCanceled(cancellationToken);
+                dialogCanceled.TrySetResult();
+                dialog.TrySetCanceled(cancellationToken);
             });
-            return prompt.Task;
+            return dialog.Task;
         };
         await viewModel.Initialization;
 
         Task configure = viewModel.SetRemoteAsync();
-        await promptStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await dialogStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
         viewModel.Dispose();
 
-        await promptCanceled.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await dialogCanceled.Task.WaitAsync(TimeSpan.FromSeconds(2));
         await configure.WaitAsync(TimeSpan.FromSeconds(2));
         await viewModel.RemoteOperationCompletion.WaitAsync(TimeSpan.FromSeconds(2));
         coordinator.Verify(
             x => x.SetRemoteAsync(
-                It.IsAny<string>(),
+                It.IsAny<GitRemoteUrl>(),
+                It.IsAny<string?>(),
                 It.IsAny<CancellationToken>()),
             Times.Never);
     }
 
     [Test]
-    public async Task Set_remote_cancels_prompt_on_rebind_and_releases_mutation_for_replacement()
+    public async Task Set_remote_cancels_dialog_on_rebind_and_releases_mutation_for_replacement()
     {
         Mock<IProjectVersionControlService> service = CreateServiceMock();
         Mock<IProjectVersionControlService> replacement = CreateServiceMock();
         var coordinator = new Mock<IProjectVersionControlCoordinator>();
-        var promptStarted = new TaskCompletionSource(
+        var dialogStarted = new TaskCompletionSource(
             TaskCreationOptions.RunContinuationsAsynchronously);
-        var promptCanceled = new TaskCompletionSource(
+        var dialogCanceled = new TaskCompletionSource(
             TaskCreationOptions.RunContinuationsAsynchronously);
-        var prompt = new TaskCompletionSource<string?>(
+        var dialog = new TaskCompletionSource<bool>(
             TaskCreationOptions.RunContinuationsAsynchronously);
-        int promptCount = 0;
+        int dialogCount = 0;
         coordinator.Setup(x => x.SetRemoteAsync(
-                It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                It.IsAny<GitRemoteUrl>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
         using var source = new ReactivePropertySlim<IProjectVersionControlService?>(service.Object);
         using var viewModel = new VersionControlTabViewModel(
@@ -3194,55 +2962,56 @@ public class VersionControlTabViewModelTests
             coordinator.Object,
             action => action())
         {
-            RequestRemoteUrlAsync = (_, cancellationToken) =>
+            RequestRemoteConnectionAsync = async (_, apply, cancellationToken) =>
             {
-                if (Interlocked.Increment(ref promptCount) > 1)
+                if (Interlocked.Increment(ref dialogCount) > 1)
                 {
-                    return Task.FromResult<string?>(
-                        "https://example.invalid/replacement.git");
+                    await apply(GitRemoteUrl.Parse("https://example.invalid/replacement.git"), cancellationToken);
+                    return true;
                 }
 
-                promptStarted.TrySetResult();
+                dialogStarted.TrySetResult();
                 cancellationToken.Register(() =>
                 {
-                    promptCanceled.TrySetResult();
-                    prompt.TrySetCanceled(cancellationToken);
+                    dialogCanceled.TrySetResult();
+                    dialog.TrySetCanceled(cancellationToken);
                 });
-                return prompt.Task;
+                return await dialog.Task;
             },
         };
         await viewModel.Initialization;
 
         Task configure = viewModel.SetRemoteAsync();
-        await promptStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await dialogStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
         source.Value = replacement.Object;
         await viewModel.Initialization;
-        await promptCanceled.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await dialogCanceled.Task.WaitAsync(TimeSpan.FromSeconds(2));
         await configure.WaitAsync(TimeSpan.FromSeconds(2));
 
         await viewModel.SetRemoteAsync();
 
         coordinator.Verify(
             x => x.SetRemoteAsync(
-                "https://example.invalid/replacement.git",
+                It.Is<GitRemoteUrl>(remote => remote.Url == "https://example.invalid/replacement.git"),
+                null,
                 It.IsAny<CancellationToken>()),
             Times.Once);
     }
 
     [Test]
-    public async Task Set_remote_keeps_replacement_blocked_until_canceled_prompt_unwinds()
+    public async Task Set_remote_keeps_replacement_blocked_until_canceled_dialog_unwinds()
     {
         Mock<IProjectVersionControlService> service = CreateServiceMock();
         Mock<IProjectVersionControlService> replacement = CreateServiceMock();
         var coordinator = new Mock<IProjectVersionControlCoordinator>();
-        var promptStarted = new TaskCompletionSource(
+        var dialogStarted = new TaskCompletionSource(
             TaskCreationOptions.RunContinuationsAsynchronously);
         var cancellationObserved = new TaskCompletionSource(
             TaskCreationOptions.RunContinuationsAsynchronously);
-        var releasePrompt = new TaskCompletionSource<string?>(
+        var releaseDialog = new TaskCompletionSource<bool>(
             TaskCreationOptions.RunContinuationsAsynchronously);
         coordinator.Setup(x => x.SetRemoteAsync(
-                It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                It.IsAny<GitRemoteUrl>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
         using var source = new ReactivePropertySlim<IProjectVersionControlService?>(service.Object);
         using var viewModel = new VersionControlTabViewModel(
@@ -3252,17 +3021,17 @@ public class VersionControlTabViewModelTests
             coordinator.Object,
             action => action())
         {
-            RequestRemoteUrlAsync = (_, cancellationToken) =>
+            RequestRemoteConnectionAsync = (_, _, cancellationToken) =>
             {
-                promptStarted.TrySetResult();
+                dialogStarted.TrySetResult();
                 cancellationToken.Register(() => cancellationObserved.TrySetResult());
-                return releasePrompt.Task;
+                return releaseDialog.Task;
             },
         };
         await viewModel.Initialization;
 
         Task configure = viewModel.SetRemoteAsync();
-        await promptStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await dialogStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
         source.Value = replacement.Object;
         await viewModel.Initialization;
         await cancellationObserved.Task.WaitAsync(TimeSpan.FromSeconds(2));
@@ -3271,16 +3040,18 @@ public class VersionControlTabViewModelTests
         Assert.That(blockedReplacement.IsCompleted, Is.True);
         coordinator.Verify(
             x => x.SetRemoteAsync(
-                It.IsAny<string>(),
+                It.IsAny<GitRemoteUrl>(),
+                It.IsAny<string?>(),
                 It.IsAny<CancellationToken>()),
             Times.Never);
 
-        releasePrompt.TrySetResult(null);
+        releaseDialog.TrySetResult(false);
         await configure.WaitAsync(TimeSpan.FromSeconds(2));
         await viewModel.SetRemoteAsync();
         coordinator.Verify(
             x => x.SetRemoteAsync(
-                It.IsAny<string>(),
+                It.IsAny<GitRemoteUrl>(),
+                It.IsAny<string?>(),
                 It.IsAny<CancellationToken>()),
             Times.Never);
     }
@@ -3296,7 +3067,7 @@ public class VersionControlTabViewModelTests
             TaskCreationOptions.RunContinuationsAsynchronously);
         var coordinator = new Mock<IProjectVersionControlCoordinator>();
         coordinator.Setup(x => x.SetRemoteAsync(
-                It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                It.IsAny<GitRemoteUrl>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .Returns(async () =>
             {
                 setRemoteStarted.TrySetResult();
@@ -3309,8 +3080,7 @@ public class VersionControlTabViewModelTests
             source,
             coordinator.Object,
             action => action());
-        viewModel.RequestRemoteUrlAsync = (_, _) =>
-            Task.FromResult<string?>("https://example.invalid/new.git");
+        viewModel.RequestRemoteConnectionAsync = ConnectTo("https://example.invalid/new.git");
         await viewModel.Initialization;
 
         Task configure = viewModel.SetRemoteAsync();
@@ -3341,11 +3111,12 @@ public class VersionControlTabViewModelTests
         using VersionControlTabViewModel viewModel = CreateViewModel(
             service.Object,
             coordinator.Object);
-        string? prefilledUrl = "not requested";
-        viewModel.RequestRemoteUrlAsync = (currentUrl, _) =>
+        ConnectRemoteContext? shown = null;
+        viewModel.RequestRemoteConnectionAsync = async (context, apply, token) =>
         {
-            prefilledUrl = currentUrl;
-            return Task.FromResult<string?>("https://example.invalid/new.git");
+            shown = context;
+            await apply(GitRemoteUrl.Parse("https://example.invalid/new.git"), token);
+            return true;
         };
         await viewModel.Initialization;
 
@@ -3353,12 +3124,15 @@ public class VersionControlTabViewModelTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(prefilledUrl, Is.Null);
+            Assert.That(shown?.Publish, Is.True);
+            Assert.That(shown?.HasOrigin, Is.False);
+            Assert.That(shown?.CurrentUrl, Is.Empty);
             Assert.That(viewModel.IsRemoteOperationRunning.Value, Is.False);
         });
         coordinator.Verify(
             x => x.SetRemoteAsync(
-                "https://example.invalid/new.git",
+                It.Is<GitRemoteUrl>(remote => remote.Url == "https://example.invalid/new.git"),
+                null,
                 It.IsAny<CancellationToken>()),
             Times.Once);
         coordinator.Verify(
@@ -3467,18 +3241,21 @@ public class VersionControlTabViewModelTests
         var invoked = new TaskCompletionSource(
             TaskCreationOptions.RunContinuationsAsynchronously);
         coordinator.Setup(x => x.SetRemoteAsync(
-                It.IsAny<string>(),
+                It.IsAny<GitRemoteUrl>(),
+                It.IsAny<string?>(),
                 It.IsAny<CancellationToken>()))
-            .Returns<string, CancellationToken>((_, _) =>
-            {
-                invoked.TrySetResult();
-                return Task.FromException(new ArgumentException(
-                    "Remote URLs must not embed credentials."));
-            });
+            .Returns(Task.FromException(new ArgumentException(
+                "Remote URLs must not embed credentials.")));
         using VersionControlTabViewModel viewModel = CreateViewModel(
             service.Object,
             coordinator.Object);
-        viewModel.RequestRemoteUrlAsync = (_, _) => Task.FromResult<string?>(remoteUrl);
+        // Parsing rejects the query, and the stubbed backend rejects the credentials.
+        viewModel.RequestRemoteConnectionAsync = async (_, apply, token) =>
+        {
+            invoked.TrySetResult();
+            await apply(GitRemoteUrl.Parse(remoteUrl), token);
+            return true;
+        };
         await viewModel.Initialization;
 
         viewModel.SetRemoteCommand.Execute();
@@ -3497,16 +3274,19 @@ public class VersionControlTabViewModelTests
     public async Task Set_remote_command_handles_refresh_failure_without_publishing_stale_state()
     {
         Mock<IProjectVersionControlService> service = CreateServiceMock();
+        // The first lookup is the initial refresh, the second the origin the dialog starts from.
         service.SetupSequence(x => x.GetRemotesAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync([])
             .ReturnsAsync([])
             .ThrowsAsync(new InvalidOperationException("refresh failed"));
         var coordinator = new Mock<IProjectVersionControlCoordinator>();
         var setRemoteInvoked = new TaskCompletionSource(
             TaskCreationOptions.RunContinuationsAsynchronously);
         coordinator.Setup(x => x.SetRemoteAsync(
-                It.IsAny<string>(),
+                It.IsAny<GitRemoteUrl>(),
+                It.IsAny<string?>(),
                 It.IsAny<CancellationToken>()))
-            .Returns<string, CancellationToken>((_, _) =>
+            .Returns<GitRemoteUrl, string?, CancellationToken>((_, _, _) =>
             {
                 setRemoteInvoked.TrySetResult();
                 return Task.CompletedTask;
@@ -3514,8 +3294,7 @@ public class VersionControlTabViewModelTests
         using VersionControlTabViewModel viewModel = CreateViewModel(
             service.Object,
             coordinator.Object);
-        viewModel.RequestRemoteUrlAsync = (_, _) =>
-            Task.FromResult<string?>("https://example.invalid/new.git");
+        viewModel.RequestRemoteConnectionAsync = ConnectTo("https://example.invalid/new.git");
         await viewModel.Initialization;
 
         viewModel.SetRemoteCommand.Execute();
@@ -3540,7 +3319,9 @@ public class VersionControlTabViewModelTests
             TaskCreationOptions.RunContinuationsAsynchronously);
         var refreshCompletion = new TaskCompletionSource<IReadOnlyList<RemoteInfo>>(
             TaskCreationOptions.RunContinuationsAsynchronously);
+        // The first lookup is the initial refresh, the second the origin the dialog starts from.
         service.SetupSequence(x => x.GetRemotesAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync([])
             .ReturnsAsync([])
             .Returns(() =>
             {
@@ -3549,7 +3330,8 @@ public class VersionControlTabViewModelTests
             });
         var coordinator = new Mock<IProjectVersionControlCoordinator>();
         coordinator.Setup(x => x.SetRemoteAsync(
-                It.IsAny<string>(),
+                It.IsAny<GitRemoteUrl>(),
+                It.IsAny<string?>(),
                 It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
         using var serviceSource =
@@ -3560,8 +3342,7 @@ public class VersionControlTabViewModelTests
             serviceSource,
             coordinator.Object,
             action => action());
-        viewModel.RequestRemoteUrlAsync = (_, _) =>
-            Task.FromResult<string?>("https://example.invalid/new.git");
+        viewModel.RequestRemoteConnectionAsync = ConnectTo("https://example.invalid/new.git");
         await viewModel.Initialization;
 
         viewModel.SetRemoteCommand.Execute();
@@ -3584,7 +3365,10 @@ public class VersionControlTabViewModelTests
     [TestCase(true)]
     public async Task Hosted_origin_opens_the_branch_and_commit_on_the_web(bool detached)
     {
-        var (service, commit, _) = CreatePreviewService();
+        CommitInfo commit = CreateCommit(1, SnapshotKind.Save);
+        Mock<IProjectVersionControlService> service = CreateServiceMock();
+        service.Setup(x => x.GetHistoryAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([commit]);
         const string branch = "feature/fix";
         string origin = HostedGitRepositoryServiceTests.Repository().Url;
         string dashboard = $"{BeutlApiApplication.BaseUrl}/dashboard/repositories/{HostedGitRepositoryServiceTests.RepositoryId}";
@@ -3769,8 +3553,8 @@ public class VersionControlTabViewModelTests
             [], (_, _) => ++setups == 1 ? Task.FromException(new GitCredentialStorageException()) : Task.CompletedTask,
             CancellationToken.None);
 
-        Assert.That(await vm.ConnectAsync(), Is.False);
-        Assert.That(await vm.ConnectAsync(), Is.True);
+        Assert.That(await vm.RunAsync(), Is.False);
+        Assert.That(await vm.RunAsync(), Is.True);
         Assert.That(ids, Has.Count.EqualTo(2));
         Assert.That(Guid.TryParse(ids[0], out _), Is.True);
         Assert.That(ids[1], Is.EqualTo(ids[0]));
@@ -3789,6 +3573,17 @@ public class VersionControlTabViewModelTests
 
             await Task.Delay(10);
         }
+    }
+
+    // Stands in for the connect dialog: applies url, as its custom URL tab does, and reports the connection.
+    private static Func<ConnectRemoteContext, Func<GitRemoteUrl, CancellationToken, Task>, CancellationToken, Task<bool>>
+        ConnectTo(string url)
+    {
+        return async (_, apply, token) =>
+        {
+            await apply(GitRemoteUrl.Parse(url), token);
+            return true;
+        };
     }
 
     private static VersionControlTabViewModel CreateViewModel(

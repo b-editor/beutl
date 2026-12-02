@@ -6,15 +6,15 @@ using Beutl.ProjectSystem;
 
 namespace Beutl.Editor.Services;
 
-public sealed partial class ElementResizeService : IElementResizeService
+internal sealed partial class ElementResizeService : IElementResizeService
 {
     private readonly HistoryManager _historyManager;
-    private readonly DecoderRegistry? _decoders;
+    private readonly DecoderRegistry _decoders;
     private readonly EditorConfig _configuration;
 
     DecoderRegistry? IElementResizeService.Decoders => _decoders;
 
-    public ElementResizeService(HistoryManager historyManager, EditorConfig configuration, DecoderRegistry? decoders = null)
+    public ElementResizeService(HistoryManager historyManager, EditorConfig configuration, DecoderRegistry decoders)
     {
         _configuration = configuration;
         _decoders = decoders;
@@ -95,7 +95,7 @@ public sealed partial class ElementResizeService : IElementResizeService
     // One frame, but never empty: at a rate of more than a frame a flick, a frame rounds to zero.
     private static MediaTime GetMinimumLength(Scene scene)
     {
-        MediaTime frame = MediaTime.FromFrames(1, SceneTimeRangeService.GetFrameRate(scene));
+        MediaTime frame = MediaTime.FromFrames(1, scene.GetFrameRate());
         return frame > MediaTime.Zero ? frame : new MediaTime(1);
     }
 

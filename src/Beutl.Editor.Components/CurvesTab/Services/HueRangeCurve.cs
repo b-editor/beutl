@@ -249,33 +249,8 @@ internal static class HueRangeCurve
             return (new Cubic(P0, a, d, middle), new Cubic(middle, e, c, P3));
         }
 
-        // The parameter where the curve reaches x, found as CurveMap.Evaluate finds it.
-        public float ParameterAtX(float x)
-        {
-            float low = 0;
-            float high = 1;
-            float middle = 0.5f;
-            for (int i = 0; i < 30; i++)
-            {
-                middle = (low + high) / 2;
-                float at = XAt(middle);
-                if (MathF.Abs(at - x) < 1e-7f)
-                    break;
-
-                if (at < x)
-                    low = middle;
-                else
-                    high = middle;
-            }
-
-            return middle;
-        }
-
-        private float XAt(float t)
-        {
-            float u = 1 - t;
-            return u * u * u * P0.X + 3 * u * u * t * P1.X + 3 * u * t * t * P2.X + t * t * t * P3.X;
-        }
+        // The parameter CurveMap.Evaluate reads at x, so the cut lands where the curve it evaluates reaches x.
+        public float ParameterAtX(float x) => CurveMap.FindBezierParameterForX(P0.X, P1.X, P2.X, P3.X, x);
 
         private static Point Lerp(Point a, Point b, float t) => a + (b - a) * t;
     }

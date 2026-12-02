@@ -14,10 +14,13 @@ public sealed class TerminalTabViewModel : IToolContext
     private readonly TerminalConfig _settings;
     internal TerminalConfig Settings => _settings;
     private readonly ReadOnlyReactivePropertySlim<string> _header;
+    private readonly IEditorContext _editorContext;
+    private IDisposable? _shellActivity;
     private bool _disposed;
 
     public TerminalTabViewModel(IEditorContext editorContext)
     {
+        _editorContext = editorContext;
         _settings = editorContext.GetRequiredService<GlobalConfiguration>().TerminalConfig;
         WorkingDirectory = EditorContextDirectories.GetProjectOrSceneDirectory(editorContext);
         LangFallback = ResolveLangFallback(
@@ -48,6 +51,19 @@ public sealed class TerminalTabViewModel : IToolContext
     public string? LangFallback { get; }
 
     public ReactivePropertySlim<bool> IsProcessExited { get; } = new();
+
+    // A running shell keeps the project loaded, because unloading it would end the shell's commands.
+    internal void SetShellRunning(bool running)
+    {
+        if (running && !_disposed)
+        {
+            _shellActivity ??= IToolActivityHost.Begin(_editorContext);
+            return;
+        }
+
+        _shellActivity?.Dispose();
+        _shellActivity = null;
+    }
 
     internal (string Path, string[] Args) GetShellCommand()
         => ResolveShell(_settings.ShellPath.Value, _settings.ShellArguments.Value);
@@ -112,6 +128,7 @@ public sealed class TerminalTabViewModel : IToolContext
         }
 
         _disposed = true;
+        SetShellRunning(false);
         IsSelected.Dispose();
         IsProcessExited.Dispose();
         _header.Dispose();

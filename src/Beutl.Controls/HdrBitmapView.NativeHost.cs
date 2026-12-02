@@ -1,6 +1,7 @@
 ﻿using System.Runtime.InteropServices;
 using Avalonia.Platform;
 using Beutl.Media;
+using static Beutl.Controls.ObjCRuntime;
 
 namespace Beutl.Controls;
 
@@ -120,12 +121,12 @@ public partial class HdrBitmapView
     private static IPlatformHandle CreateMacOSControl(IPlatformHandle parent)
     {
         // [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 1, 1)]
-        var nsViewClass = objc_getClass("NSView");
-        var allocSel = sel_getUid("alloc");
-        var initWithFrameSel = sel_getUid("initWithFrame:");
+        var nsViewClass = GetClass("NSView");
+        var allocSel = Selector("alloc");
+        var initWithFrameSel = Selector("initWithFrame:");
 
-        var nsView = objc_msgSend_IntPtr(nsViewClass, allocSel);
-        nsView = objc_msgSend_NSRect(nsView, initWithFrameSel, new NSRect(0, 0, 1, 1));
+        var nsView = Send(nsViewClass, allocSel);
+        nsView = Send(nsView, initWithFrameSel, new NSRect(0, 0, 1, 1));
 
         if (nsView == IntPtr.Zero)
             throw new InvalidOperationException("Failed to create NSView");
@@ -135,14 +136,14 @@ public partial class HdrBitmapView
 
     private static IntPtr RetainMacOSObject(IntPtr obj)
     {
-        return obj != IntPtr.Zero ? objc_msgSend_IntPtr(obj, sel_getUid("retain")) : IntPtr.Zero;
+        return obj != IntPtr.Zero ? Send(obj, Selector("retain")) : IntPtr.Zero;
     }
 
     private static void ReleaseMacOSObject(IntPtr obj)
     {
         if (obj != IntPtr.Zero)
         {
-            objc_msgSend_void(obj, sel_getUid("release"));
+            SendVoid(obj, Selector("release"));
         }
     }
 
@@ -152,7 +153,7 @@ public partial class HdrBitmapView
     // [nsView layer]: the CAMetalLayer the Vulkan surface presents to.
     private static IntPtr GetMacOSLayer(IntPtr nsView)
     {
-        return objc_msgSend_IntPtr(nsView, sel_getUid("layer"));
+        return Send(nsView, Selector("layer"));
     }
 
     // layer.contentsScale = scale. MoltenVK reports the layer's bounds times this as the surface's size and the
@@ -160,7 +161,7 @@ public partial class HdrBitmapView
     internal static void SetMacOSContentsScale(IntPtr layer, double scale)
     {
         if (layer != IntPtr.Zero)
-            objc_msgSend_void_double(layer, sel_getUid("setContentsScale:"), scale);
+            SendVoid(layer, Selector("setContentsScale:"), scale);
     }
 
     // layer.EDRMetadata = [CAEDRMetadata HDR10MetadataWithMinLuminance:maxLuminance:opticalOutputScale:], or nil to
@@ -172,32 +173,32 @@ public partial class HdrBitmapView
             return;
 
         var metadata = IntPtr.Zero;
-        var metadataClass = objc_getClass("CAEDRMetadata");
+        var metadataClass = GetClass("CAEDRMetadata");
         if (toneMap && metadataClass != IntPtr.Zero)
         {
-            metadata = objc_msgSend_float3(
+            metadata = Send(
                 metadataClass,
-                sel_getUid("HDR10MetadataWithMinLuminance:maxLuminance:opticalOutputScale:"),
+                Selector("HDR10MetadataWithMinLuminance:maxLuminance:opticalOutputScale:"),
                 MasteringBlackNits,
                 PreviewDisplayMapping.ContentPeakNits,
                 PreviewDisplayMapping.ReferenceWhiteNits);
         }
 
-        objc_msgSend_void_IntPtr(layer, sel_getUid("setEDRMetadata:"), metadata);
+        SendVoid(layer, Selector("setEDRMetadata:"), metadata);
     }
 
     // [[nsView window] screen]: the NSScreen the view is on, or IntPtr.Zero while the view has no window or the window no
     // screen.
     private static IntPtr GetMacOSScreen(IntPtr nsView)
     {
-        IntPtr window = objc_msgSend_IntPtr(nsView, sel_getUid("window"));
-        return window != IntPtr.Zero ? objc_msgSend_IntPtr(window, sel_getUid("screen")) : IntPtr.Zero;
+        IntPtr window = Send(nsView, Selector("window"));
+        return window != IntPtr.Zero ? Send(window, Selector("screen")) : IntPtr.Zero;
     }
 
     // [screen colorSpace]: the NSColorSpace of a screen.
     private static IntPtr GetMacOSScreenColorSpace(IntPtr screen)
     {
-        return objc_msgSend_IntPtr(screen, sel_getUid("colorSpace"));
+        return Send(screen, Selector("colorSpace"));
     }
 
     // [screen maximumPotentialExtendedDynamicRangeColorComponentValue]: the most a screen can show in units of SDR white
@@ -205,7 +206,7 @@ public partial class HdrBitmapView
     internal static double GetMacOSScreenHeadroom(IntPtr screen)
     {
         return screen != IntPtr.Zero
-            ? objc_msgSend_double(screen, sel_getUid("maximumPotentialExtendedDynamicRangeColorComponentValue"))
+            ? SendDouble(screen, Selector("maximumPotentialExtendedDynamicRangeColorComponentValue"))
             : 1.0;
     }
 
@@ -215,7 +216,7 @@ public partial class HdrBitmapView
     internal static unsafe DisplayPrimaries? GetMacOSPrimaries(IntPtr nsColorSpace)
     {
         IntPtr colorSpace = nsColorSpace != IntPtr.Zero
-            ? objc_msgSend_IntPtr(nsColorSpace, sel_getUid("CGColorSpace"))
+            ? Send(nsColorSpace, Selector("CGColorSpace"))
             : IntPtr.Zero;
         if (colorSpace == IntPtr.Zero || CGColorSpaceGetModel(colorSpace) != ColorSpaceModelRgb
             || s_extendedLinearSrgb.Value == IntPtr.Zero)
@@ -286,39 +287,6 @@ public partial class HdrBitmapView
 
     [DllImport(CoreGraphicsLibrary)]
     private static extern void CGColorRelease(IntPtr color);
-
-    [DllImport("/usr/lib/libobjc.dylib")]
-    private static extern IntPtr objc_getClass(string className);
-
-    [DllImport("/usr/lib/libobjc.dylib")]
-    private static extern IntPtr sel_getUid(string selector);
-
-    [DllImport("/usr/lib/libobjc.dylib", EntryPoint = "objc_msgSend")]
-    private static extern IntPtr objc_msgSend_IntPtr(IntPtr receiver, IntPtr selector);
-
-    [DllImport("/usr/lib/libobjc.dylib", EntryPoint = "objc_msgSend")]
-    private static extern void objc_msgSend_void(IntPtr receiver, IntPtr selector);
-
-    [DllImport("/usr/lib/libobjc.dylib", EntryPoint = "objc_msgSend")]
-    private static extern void objc_msgSend_void_IntPtr(IntPtr receiver, IntPtr selector, IntPtr arg);
-
-    // Float arguments travel in floating-point registers on arm64 and x86_64 alike, so plain objc_msgSend serves.
-    [DllImport("/usr/lib/libobjc.dylib", EntryPoint = "objc_msgSend")]
-    private static extern void objc_msgSend_void_double(IntPtr receiver, IntPtr selector, double arg);
-
-    // A double comes back in a floating-point register on both too; only a long double would need objc_msgSend_fpret.
-    [DllImport("/usr/lib/libobjc.dylib", EntryPoint = "objc_msgSend")]
-    private static extern double objc_msgSend_double(IntPtr receiver, IntPtr selector);
-
-    [DllImport("/usr/lib/libobjc.dylib", EntryPoint = "objc_msgSend")]
-    private static extern IntPtr objc_msgSend_float3(IntPtr receiver, IntPtr selector, float arg1, float arg2, float arg3);
-
-    [StructLayout(LayoutKind.Sequential)]
-    private readonly record struct NSRect(double X, double Y, double Width, double Height);
-
-    // By value, because x86-64 passes a struct this large on the stack rather than in floating-point registers.
-    [DllImport("/usr/lib/libobjc.dylib", EntryPoint = "objc_msgSend")]
-    private static extern IntPtr objc_msgSend_NSRect(IntPtr receiver, IntPtr selector, NSRect frame);
 
     // Linux
     private static IPlatformHandle CreateLinuxControl(IPlatformHandle parent)

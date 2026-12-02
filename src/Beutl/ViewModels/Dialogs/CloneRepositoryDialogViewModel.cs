@@ -10,7 +10,7 @@ using Reactive.Bindings.Extensions;
 
 namespace Beutl.ViewModels.Dialogs;
 
-internal sealed class CloneRepositoryDialogViewModel : IDisposable
+internal sealed class CloneRepositoryDialogViewModel : IOperationDialogViewModel, IDisposable
 {
     private readonly GitRepositoryCloner _cloner;
     private readonly RepositoryOpenRequest? _request;
@@ -75,7 +75,7 @@ internal sealed class CloneRepositoryDialogViewModel : IDisposable
     public ReadOnlyReactivePropertySlim<string?> Destination { get; }
     public ReadOnlyReactivePropertySlim<bool> CanClone { get; }
     public string? ClonedPath { get; private set; }
-    public bool CancelRequested { get; private set; }
+    public bool IsCanceled { get; private set; }
 
     public async Task CheckGitAsync()
     {
@@ -111,7 +111,7 @@ internal sealed class CloneRepositoryDialogViewModel : IDisposable
         }
     }
 
-    public async Task<bool> CloneAsync()
+    public async Task<bool> RunAsync()
     {
         if (_disposed || !CanClone.Value || Destination.Value is not { } destination)
             return false;
@@ -119,7 +119,7 @@ internal sealed class CloneRepositoryDialogViewModel : IDisposable
         using var operation = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
         _operation = operation;
         IsBusy.Value = true;
-        CancelRequested = false;
+        IsCanceled = false;
         Progress.Value = Strings.HostedGit_Cloning;
         Error.Value = string.Empty;
         CancellationToken token = operation.Token;
@@ -155,7 +155,7 @@ internal sealed class CloneRepositoryDialogViewModel : IDisposable
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
-            CancelRequested = true;
+            IsCanceled = true;
             return false;
         }
         catch (Exception ex)
@@ -178,9 +178,9 @@ internal sealed class CloneRepositoryDialogViewModel : IDisposable
         }
     }
 
-    public void CancelClone()
+    public void Cancel()
     {
-        CancelRequested = true;
+        IsCanceled = true;
         Progress.Value = Strings.HostedGit_Canceling;
         _operation?.Cancel();
     }

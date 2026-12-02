@@ -8,11 +8,10 @@ namespace Beutl.UnitTests.Engine.Graphics3D;
 [TestFixture]
 public sealed class RendererResizeOwnershipTests
 {
-    private const int SingleSampleTextureCount = 9;
+    private const int SingleSampleTextureCount = 8;
 
     [TestCase(1)]
     [TestCase(6)]
-    [TestCase(8)]
     [TestCase(SingleSampleTextureCount)]
     public void AFailedResize_KeepsTheCommittedTexturesAndReleasesItsReplacements(int failedAllocation)
     {
@@ -162,7 +161,7 @@ public sealed class RendererResizeOwnershipTests
         Assert.That(renderer.LastSampleAllocationFailure, Is.Null);
         AllocatedTexture[] replacements = textures.Where(t => t.Width == 16).Except(committed).ToArray();
         Assert.That(replacements.Count(t => t.Mock.Object.SampleCount == 4), Is.EqualTo(6), "G-buffer, depth and lit color");
-        Assert.That(replacements.Count(t => t.Mock.Object.SampleCount == 1), Is.EqualTo(4), "resolved depth and output");
+        Assert.That(replacements.Count(t => t.Mock.Object.SampleCount == 1), Is.EqualTo(3), "resolved depth and output");
         foreach (AllocatedTexture texture in committed)
             texture.Mock.Verify(t => t.Dispose(), Times.Once);
         foreach (AllocatedTexture texture in replacements)

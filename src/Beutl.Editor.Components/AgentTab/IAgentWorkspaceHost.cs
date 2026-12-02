@@ -31,21 +31,19 @@ internal interface IAgentWorkspaceHost
 
     Task<AgentTurnSummary> RunTurnAsync(
         IEditorContext editor, string projectPath, AgentProviderDescriptor provider, AgentTurnRequest request,
-        bool includeSceneContext, IReadOnlyList<AgentAttachedFile> attachments, IReadOnlyList<AgentContextMention>? mentions,
-        AgentTurnCallbacks callbacks,
-        CancellationToken cancellationToken);
+        AgentTurnCallbacks callbacks, CancellationToken cancellationToken);
 
-    Task<bool> SteerTurnAsync(
-        IEditorContext editor, string projectPath, AgentTurnRequest request, bool includeSceneContext,
-        IReadOnlyList<AgentAttachedFile> attachments, IReadOnlyList<AgentContextMention>? mentions, CancellationToken cancellationToken);
+    Task<bool> SteerTurnAsync(IEditorContext editor, string projectPath, AgentTurnRequest request, CancellationToken cancellationToken);
 
     Task<AgentThreadMetadata> CompactContextAsync(
-        string projectPath, Guid threadId, AgentProviderDescriptor provider, AgentTurnCallbacks callbacks, CancellationToken cancellationToken)
-        => Runtime.CompactContextAsync(projectPath, threadId, provider, [], callbacks, cancellationToken);
+        string projectPath, Guid threadId, AgentProviderDescriptor provider, AgentTurnCallbacks callbacks, CancellationToken cancellationToken);
 
     Task<AgentAttachedFile> SavePastedImageAsync(Bitmap image, CancellationToken cancellationToken);
     Task<AgentAttachedFile> SavePastedTextAsync(string text, CancellationToken cancellationToken);
     Task<AgentAttachedFile> CaptureFrameAsync(IEditorContext editor, CancellationToken cancellationToken);
+    // Only a file the composer saved and no message sent is deleted when the composer lets go of it (#4930).
+    void MarkAttachmentsSent(IEnumerable<string> paths);
+    void DeleteUnsentAttachment(string path);
     Task<bool> TryOpenMarkdownLinkAsync(
         IEditorContext editor, string projectPath, AgentMarkdownLink link, CancellationToken cancellationToken);
 
@@ -53,7 +51,9 @@ internal interface IAgentWorkspaceHost
     // is closed or busy, the ids name another scene, or nothing there has the id.
     AgentLiveObject? FindLiveObject(IEditorContext editor, Guid objectId, Guid? elementId, Guid? sceneId);
     bool CanRevertTurn(IEditorContext editor, Guid turnId);
-    Task<AgentTurnRevertResult> RevertTurnAsync(IEditorContext editor, Guid turnId, CancellationToken cancellationToken);
+    // Raised when a history that holds a finished turn changes, in any scene, so a card can ask CanRevertTurn again.
+    event EventHandler? TurnHistoryChanged;
+    Task<AgentTurnRevert> RevertTurnAsync(IEditorContext editor, Guid turnId, CancellationToken cancellationToken);
 }
 
 internal sealed record AgentMentionCandidate(AgentContextMention Mention, string Detail);
@@ -64,6 +64,10 @@ internal sealed record AgentLiveObject(CoreObject Object, Element? Element);
 internal enum AgentTurnRevertResult
 {
     Reverted,
+    PartlyReverted,
     HistoryChanged,
     Unavailable
 }
+
+// The scenes whose edits stayed, when a turn that edited several scenes could revert only some of them.
+internal sealed record AgentTurnRevert(AgentTurnRevertResult Result, IReadOnlyList<string> UnrevertedScenes);

@@ -39,6 +39,42 @@ public abstract class GraphicsNode3D : RenderNode3D
             ? Context.CreateRenderPass3D(colorFormats, depthFormat, colorLoadOp, depthLoadOp, sampleCount)
             : Context.CreateRenderPass3D(colorFormats, depthFormat, colorLoadOp, depthLoadOp);
 
+    // A vertex-input-free pipeline on RenderPass that samples one texture at binding 0, with its descriptor set.
+    private protected (IPipeline3D Pipeline, IDescriptorSet Descriptors) CreateSingleTexturePipeline(
+        string vertexShader, string fragmentShader, PipelineOptions options)
+    {
+        var vertexSpirv = ShaderCompiler.CompileToSpirv(vertexShader, ShaderStage.Vertex);
+        var fragmentSpirv = ShaderCompiler.CompileToSpirv(fragmentShader, ShaderStage.Fragment);
+
+        var descriptorBindings = new DescriptorBinding[]
+        {
+            new(0, DescriptorType.CombinedImageSampler, 1, ShaderStage.Fragment)
+        };
+
+        IPipeline3D pipeline = Context.CreatePipeline3D(
+            RenderPass!,
+            vertexSpirv,
+            fragmentSpirv,
+            descriptorBindings,
+            VertexInputDescription.Empty,
+            options);
+
+        var poolSizes = new DescriptorPoolSize[]
+        {
+            new(DescriptorType.CombinedImageSampler, 1)
+        };
+
+        try
+        {
+            return (pipeline, Context.CreateDescriptorSet(pipeline, poolSizes));
+        }
+        catch
+        {
+            pipeline.Dispose();
+            throw;
+        }
+    }
+
     /// <summary>
     /// Begins the render pass with the specified clear colors.
     /// </summary>

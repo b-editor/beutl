@@ -205,7 +205,7 @@ public sealed class AgentHostAiToolsTests
 
             backend.Gate.SetResult();
             await jobs.WaitAsync(started.Value!.JobId, TimeSpan.FromSeconds(10), CancellationToken.None);
-            await own.WaitForIdleAsync().WaitAsync(TimeSpan.FromSeconds(10));
+            await HeadlessTestHelpers.WaitUntilAsync(() => !own.HasActiveLeases, TimeSpan.FromSeconds(10));
         }
         finally
         {
@@ -776,7 +776,7 @@ public sealed class AgentHostAiToolsTests
     public async Task AFileThatCannotBeDecodedIsUnsupportedMediaNotAFailedGeneration()
     {
         using var recovery = AiRetryTestContext.CreateForm();
-        var backend = new AgentHostAiBackend(recovery, null!, null!, null!, () => null!, _ => null!, null!, new DecoderRegistry(new()));
+        var backend = new AgentHostAiBackend(recovery, null!, null!, null!, () => null!, _ => null!, null!, new DecoderRegistry(new()), null!);
         string path = WriteFile("noise.wav");
 
         AgentAiException? error = await Assert.ThrowsAsync<AgentAiException>(

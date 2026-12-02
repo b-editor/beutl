@@ -111,7 +111,7 @@ public sealed partial class EditViewModel
                 (Scene.GetSampleRate(), Scene.GetChannelLayout()))
             .DisposeWith(_disposables);
         Composer = scene.FrameSize.GetObservable().CombineLatest(audioFormat)
-            .Select(t => new SceneComposer(Scene, CreateRenderServices())
+            .Select(t => new SceneComposer(Scene, this.GetRequiredService<SceneRenderServices>())
             {
                 SampleRate = t.Second.SampleRate,
                 ChannelLayout = t.Second.ChannelLayout
@@ -246,7 +246,7 @@ public sealed partial class EditViewModel
     private void NotifyRecoveryProtectedElements()
     {
         if (Beutl.Editor.Services.RecoveryProtectionNotice.Create(
-                Scene, _autoSaveCancellation.Token, ActivateAndOpenUndisplayableData) is { } notice)
+                Scene, _autoSaveCancellation.Token, () => _ = ActivateAndOpenUndisplayableDataAsync()) is { } notice)
         {
             this.GetRequiredService<INotificationService>().Show(notice);
         }
@@ -266,7 +266,7 @@ public sealed partial class EditViewModel
     internal SceneRenderer CreatePreviewRenderer(Scene scene, float scale, bool disableResourceShare = false)
     {
         return new SceneRenderer(
-            scene, CreateRenderServices(), RenderIntent.Preview, scale,
+            scene, this.GetRequiredService<SceneRenderServices>(), RenderIntent.Preview, scale,
             disableResourceShare: disableResourceShare,
             maxWorkingScale: WorkingScaleCeiling.Preview(scale));
     }

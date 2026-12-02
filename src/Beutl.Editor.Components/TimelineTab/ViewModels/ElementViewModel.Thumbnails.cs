@@ -654,7 +654,7 @@ public sealed partial class ElementViewModel
                 await PublishBatchesAsync(stream, 32, ct, batch =>
                 {
                     if (PrepareToPublish())
-                        PublishWaveformBatch(batch);
+                        WaveformBatchReady?.Invoke(batch);
                 });
             }
         }
@@ -809,7 +809,7 @@ public sealed partial class ElementViewModel
 
             ApplyLayout(batch[0].Count);
             PublishVideoBatch(batch);
-            MarkLoadedVideoSlots(ct, batch);
+            MarkLoadedSlots(ct, batch, static item => item.Index);
         }, static item => item.Thumbnail?.Dispose());
 
         if (CanPublish(layoutVersion, ct))
@@ -859,7 +859,7 @@ public sealed partial class ElementViewModel
         foreach (var (start, end) in GetRanges())
         {
             await foreach (var (index, count, thumbnail) in provider.GetThumbnailStripAsync(
-                               fonts, width, height, _thumbnailCacheService, ct, start, end, decoders))
+                               fonts, decoders!, width, height, _thumbnailCacheService, ct, start, end))
                 yield return (index, count, Ref<Bitmap>.Create(thumbnail));
         }
 
@@ -917,7 +917,7 @@ public sealed partial class ElementViewModel
         var decoders = ExtensionGuard.FindService<DecoderRegistry>(Timeline.EditorContext);
         var stream = provider is Beutl.Audio.SourceSound sound
             ? sound.GetWaveformChunksAsync(count, MaxWaveformSamplesPerChunk, _thumbnailCacheService, missing, ct, decoders)
-            : provider.GetWaveformChunksAsync(count, MaxWaveformSamplesPerChunk, _thumbnailCacheService, ct, decoders);
+            : provider.GetWaveformChunksAsync(decoders!, count, MaxWaveformSamplesPerChunk, _thumbnailCacheService, ct);
         try
         {
             await PublishBatchesAsync(stream, 32, ct, batch =>
@@ -925,8 +925,8 @@ public sealed partial class ElementViewModel
                 if (!CanPublish(layoutVersion, ct))
                     return;
                 ApplyLayout();
-                PublishWaveformBatch(batch);
-                MarkLoadedWaveformSlots(ct, batch);
+                WaveformBatchReady?.Invoke(batch);
+                MarkLoadedSlots(ct, batch, static chunk => chunk.Index);
             });
         }
         finally
@@ -956,27 +956,18 @@ public sealed partial class ElementViewModel
             _loadingMediaSlots = null;
     }
 
-    private void MarkLoadedVideoSlots(CancellationToken ct, IReadOnlyList<(int Index, int Count, Ref<Bitmap>? Thumbnail)> batch)
+    private void MarkLoadedSlots<T>(CancellationToken ct, IReadOnlyList<T> batch, Func<T, int> index)
     {
         if (_loadingMediaSlots is { } loading && loading.Token == ct)
         {
             foreach (var item in batch)
-                loading.Indices.Remove(item.Index);
-        }
-    }
-
-    private void MarkLoadedWaveformSlots(CancellationToken ct, IReadOnlyList<WaveformChunk> batch)
-    {
-        if (_loadingMediaSlots is { } loading && loading.Token == ct)
-        {
-            foreach (var chunk in batch)
-                loading.Indices.Remove(chunk.Index);
+                loading.Indices.Remove(index(item));
         }
     }
 
     private void PublishVideoBatch(IReadOnlyList<(int Index, int Count, Ref<Bitmap>? Thumbnail)> batch)
     {
-        if (ThumbnailBatchReady == null && ThumbnailReady == null)
+        if (ThumbnailBatchReady == null)
             return;
 
         var images = new (int Index, WriteableBitmap? Thumbnail)[batch.Count];
@@ -993,21 +984,6 @@ public sealed partial class ElementViewModel
         }
 
         ThumbnailBatchReady?.Invoke(images);
-        if (ThumbnailReady is { } ready)
-        {
-            foreach (var (index, thumbnail) in images)
-                ready(index, thumbnail);
-        }
-    }
-
-    private void PublishWaveformBatch(IReadOnlyList<WaveformChunk> batch)
-    {
-        WaveformBatchReady?.Invoke(batch);
-        if (WaveformChunkReady is { } ready)
-        {
-            foreach (var chunk in batch)
-                ready(chunk);
-        }
     }
 
     private static async Task PublishBatchesAsync<T>(IAsyncEnumerable<T> source, int size, CancellationToken ct,

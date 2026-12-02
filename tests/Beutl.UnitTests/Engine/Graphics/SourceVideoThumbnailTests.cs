@@ -135,7 +135,7 @@ public class SourceVideoThumbnailTests
         {
             video.TransferInterpretation.Value = interpretation;
             await foreach (var (_, _, thumbnail) in video.GetThumbnailStripAsync(
-                               TestFonts.Manager, 128, 30, cache, endIndex: 0, decoders: decoder.Decoders))
+                               TestFonts.Manager, decoder.Decoders, 128, 30, cache, endIndex: 0))
             {
                 using (thumbnail)
                     return thumbnail.GetRow<Bgra8888>(0)[0].G;

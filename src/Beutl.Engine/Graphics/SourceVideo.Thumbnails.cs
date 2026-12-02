@@ -100,62 +100,25 @@ public partial class SourceVideo : IThumbnailsProvider
     internal bool RequiresResampledTrimPreview
         => Speed.GetKeyFrameAnimation() is { KeyFrames.Count: > 0, UseGlobalClock.Value: false };
 
-    public IAsyncEnumerable<(int Index, int Count, Bitmap Thumbnail)> GetThumbnailStripAsync(
+    public async IAsyncEnumerable<(int Index, int Count, Bitmap Thumbnail)> GetThumbnailStripAsync(
         FontManager fonts,
+        DecoderRegistry decoders,
         int maxWidth,
         int maxHeight,
         IThumbnailCacheService? cacheService = null,
-        CancellationToken cancellationToken = default,
+        [EnumeratorCancellation] CancellationToken cancellationToken = default,
         int startIndex = 0,
-        int endIndex = -1, DecoderRegistry? decoders = null)
-        => GetThumbnailStripAsync(fonts, maxWidth, maxHeight, cacheService, cancellationToken, startIndex, endIndex,
-            preferProxy: false,
-            preferredProxyPreset: ProxyPreset.Quarter, decoders: decoders);
-
-    public async IAsyncEnumerable<(int Index, int Count, Bitmap Thumbnail)> GetThumbnailStripAsync(
-        FontManager fonts,
-        int maxWidth,
-        int maxHeight,
-        IThumbnailCacheService? cacheService,
-        [EnumeratorCancellation] CancellationToken cancellationToken,
-        int startIndex,
-        int endIndex,
-        bool preferProxy,
-        ProxyPreset preferredProxyPreset = ProxyPreset.Quarter, DecoderRegistry? decoders = null)
+        int endIndex = -1)
     {
         await foreach (var (index, count, thumbnail) in GetThumbnailStripCoreAsync(
                            fonts, maxWidth, maxHeight, cacheService, cancellationToken, startIndex, endIndex,
-                           preferProxy, preferredProxyPreset, decoders))
+                           preferProxy: false, ProxyPreset.Quarter, decoders))
         {
             using (thumbnail)
             {
                 if (thumbnail != null)
                     yield return (index, count, thumbnail.Value.Clone());
             }
-        }
-    }
-
-    internal async IAsyncEnumerable<(int Index, int Count, Bitmap? Thumbnail)> GetPreviewThumbnailStripAsync(
-        FontManager fonts,
-        int count,
-        int maxHeight,
-        IReadOnlyList<int> indices,
-        IThumbnailCacheService? cacheService,
-        [EnumeratorCancellation] CancellationToken cancellationToken,
-        bool preferProxy,
-        ProxyPreset preferredProxyPreset,
-        DecoderRegistry? decoders,
-        MediaTime offsetDelta,
-        TimeRange previewLayout,
-        MediaTime startDelta,
-        MediaTime durationDelta)
-    {
-        await foreach (var (index, total, thumbnail) in GetPreviewThumbnailLeasesAsync(
-                           fonts, count, maxHeight, indices, cacheService, cancellationToken, preferProxy,
-                           preferredProxyPreset, decoders, offsetDelta, previewLayout, startDelta, durationDelta))
-        {
-            using (thumbnail)
-                yield return (index, total, thumbnail?.Value.Clone());
         }
     }
 
@@ -441,10 +404,11 @@ public partial class SourceVideo : IThumbnailsProvider
     }
 
     public async IAsyncEnumerable<WaveformChunk> GetWaveformChunksAsync(
+        DecoderRegistry decoders,
         int chunkCount,
         int samplesPerChunk,
         IThumbnailCacheService? cacheService,
-        [EnumeratorCancellation] CancellationToken cancellationToken = default, DecoderRegistry? decoders = null)
+        [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         await Task.CompletedTask;
         yield break;

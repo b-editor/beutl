@@ -45,8 +45,23 @@ public sealed partial class AgentRuntimeManager
                     _logger.LogError(ex, "Could not persist agent timeline for {ThreadId}.", entry.ThreadId);
                 }
                 PublishTimeline(entry, turn);
+                if (entry is AgentTurnCompleted or AgentTurnFailed or AgentTurnCancelled && entry.TurnId is { } ended)
+                    await CompactTurnAsync(session.ProjectPath, entry.ThreadId, ended).ConfigureAwait(false);
             }
             item.Completion?.TrySetResult();
+        }
+    }
+
+    private async Task CompactTurnAsync(string projectPath, Guid threadId, Guid turnId)
+    {
+        try
+        {
+            await _store.CompactTurnAsync(projectPath, threadId, turnId).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            // The transcript is whole without it; the turn just keeps its deltas.
+            _logger.LogWarning(ex, "Could not compact the transcript of agent thread {ThreadId}.", threadId);
         }
     }
 
@@ -90,11 +105,11 @@ public sealed partial class AgentRuntimeManager
 
     private void PublishTimeline(AgentTimelineEvent entry, ActiveTurn? turn)
     {
+        if (turn is null || (entry.TurnId is not null && turn.Id != entry.TurnId))
+            return;
         try
         {
-            if (turn is not null && (entry.TurnId is null || turn.Id == entry.TurnId))
-                turn.Callbacks?.Timeline(entry);
-            TimelineEventReceived?.Invoke(entry);
+            turn.Callbacks.Timeline(entry);
         }
         catch (Exception ex)
         {

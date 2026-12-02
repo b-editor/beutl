@@ -13,6 +13,7 @@ using Microsoft.Extensions.Logging;
 using NuGet.Packaging;
 using NuGet.Packaging.Core;
 using NuGet.Versioning;
+using Reactive.Bindings;
 
 namespace Beutl.ViewModels.ExtensionsPages;
 
@@ -279,11 +280,9 @@ internal class PackageOperationHandler
     internal async Task ActivateInstalledPackageAsync(PackageIdentity packageId, CancellationToken cancellationToken,
         bool loadExtension = true, bool allowReplacement = true)
     {
-        string directory = Helper.PackagePathResolver.GetInstalledPath(packageId)
-                           ?? throw new InvalidOperationException(
-                               $"Package '{packageId}' was not found under the install directory after installation.");
-        using PackageFolderReader reader = new(directory);
-        var localPackage = new LocalPackage(reader.NuspecReader) { InstalledPath = directory };
+        LocalPackage localPackage = PackageManager.ReadInstalledPackage(packageId)
+                                    ?? throw new InvalidOperationException(
+                                        $"Package '{packageId}' was not found under the install directory after installation.");
 
         bool isExtension = localPackage.Tags.GetPackageKind() == PackageKind.Extension;
         if (isExtension && !loadExtension)
@@ -349,7 +348,6 @@ internal class PackageOperationHandler
         }
 
         GC.Collect();
-        GC.WaitForFullGCComplete(-1);
         GC.WaitForPendingFinalizers();
 
         return result;
@@ -364,6 +362,55 @@ internal class PackageOperationHandler
         }
 
         return await UninstallWithFallbackAsync(packageName);
+    }
+
+    public async Task UninstallOrQueueAsync(
+        string packageName,
+        ReactivePropertySlim<bool> isBusy,
+        ReactivePropertySlim<string?> statusText,
+        string? activityName,
+        ILogger logger,
+        CancellationToken cancellationToken)
+    {
+        using Activity? activity = activityName is null ? null : Telemetry.StartActivity(activityName);
+
+        try
+        {
+            isBusy.Value = true;
+            if (!await EnsureProjectClosed())
+                return;
+
+            statusText.Value = ExtensionsStrings.Uninstalling;
+
+            using var lease = await _app.Lock.LockAsync(cancellationToken);
+            // A project can open while this waits for the lock, and unloading must not race it.
+            if (!await EnsureProjectClosed())
+                return;
+
+            if (await UnloadAndUninstallAsync(packageName))
+            {
+                PackageNotifications.Uninstalled(Notifications, packageName);
+            }
+            else
+            {
+                PackageNotifications.ScheduledUninstallation(Notifications, packageName);
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+        catch (Exception e)
+        {
+            activity?.SetStatus(ActivityStatusCode.Error);
+            logger.LogWarning(e, "Immediate uninstall failed, falling back to queue.");
+            QueueUninstallAll(packageName);
+            PackageNotifications.ScheduledUninstallation(Notifications, packageName);
+        }
+        finally
+        {
+            statusText.Value = null;
+            isBusy.Value = false;
+        }
     }
 
     // Removes versions that are no longer used. One that cannot be removed only leaves files behind for a later clean-up.
@@ -528,14 +575,9 @@ internal class PackageOperationHandler
             }
         }
 
-        if (result == FAContentDialogResult.Primary)
-        {
-            return await _projectService.TryCloseProjectAsync(
-                expectedProject,
-                ProjectService.ProjectCloseIntent.DiscardChanges);
-        }
-
-        return false;
+        return await _projectService.TryCloseProjectAsync(
+            expectedProject,
+            ProjectService.ProjectCloseIntent.DiscardChanges);
     }
 
     // Closes the projects loaded in the background, saving their edits as an idle unload does: the user is asked only
@@ -554,7 +596,8 @@ internal class PackageOperationHandler
             bool closed = await _projectService.TryCloseProjectAsync(
                 session.Project,
                 ProjectService.ProjectCloseIntent.SaveChanges,
-                canClose: target => !ReferenceEquals(_projectService.Sessions.ActiveSession.Value, target));
+                canClose: target => !ReferenceEquals(_projectService.Sessions.ActiveSession.Value, target),
+                reportAutomaticFailure: _ => true);
             if (!closed && _projectService.Sessions.Find(session.Project) is not null)
                 return false;
         }

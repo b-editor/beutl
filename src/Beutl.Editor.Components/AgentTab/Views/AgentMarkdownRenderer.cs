@@ -1,6 +1,10 @@
 ﻿using System.Diagnostics;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Interactivity;
+using Avalonia.Media;
+using Avalonia.Media.TextFormatting;
 using Avalonia.VisualTree;
 using Beutl.Logging;
 using Beutl.Utilities;
@@ -9,6 +13,7 @@ using FluentIcons.Avalonia.Fluent;
 using FluentIcons.Common;
 using LiveMarkdown.Avalonia;
 using Markdig;
+using Markdig.Extensions.TaskLists;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
 using Microsoft.Extensions.Logging;
@@ -18,6 +23,24 @@ namespace Beutl.Editor.Components.AgentTab.Views;
 
 internal sealed class AgentMarkdownRenderer : MarkdownRenderer
 {
+    // Markdown that never changes, such as a sent prompt. It is parsed on the UI thread when it is set,
+    // so the text is there in the first frame; streamed Markdown goes through MarkdownBuilder instead,
+    // which LiveMarkdown parses off the UI thread.
+    public static readonly StyledProperty<string?> StaticMarkdownProperty =
+        AvaloniaProperty.Register<AgentMarkdownRenderer, string?>(nameof(StaticMarkdown));
+
+    // Set on a task box that takes the place of its item's bullet, on that bullet and on the paragraph that
+    // holds the box. AgentMarkdownStyles then leaves the bullet undrawn and moves the box into its column,
+    // as the composer draws such an item.
+    private const string TaskBulletClass = "task-bullet";
+
+    // The text block a list's bullet or number lines up with: the first block of the marker's item.
+    private static readonly AttachedProperty<TextBlock?> MarkerTextProperty =
+        AvaloniaProperty.RegisterAttached<AgentMarkdownRenderer, TextBlock, TextBlock?>("MarkerText");
+
+    private const int BaselineCacheLimit = 64;
+    private static readonly Dictionary<(Typeface Typeface, double Size, double LineHeight, string Text), double> s_baselines = [];
+
     private static readonly MarkdownPipeline s_pipeline = CreatePipeline();
     private static readonly ILogger s_logger = Log.CreateLogger<AgentMarkdownRenderer>();
 
@@ -28,9 +51,132 @@ internal sealed class AgentMarkdownRenderer : MarkdownRenderer
         UpdateProducer = new MarkdownUpdateProducer { Pipeline = s_pipeline };
         AddHandler(CodeBlock.CopyingToClipboardEvent, OnCopyCode);
         LinkClick += OnLinkClick;
+        ActualThemeVariantChanged += (_, _) => UpdateCodeTheme();
+        NodeHooks.Register<ListBlockNode>(afterUpdate: UpdateListItems);
+        NodeHooks.Register<TaskListNode>(afterUpdate: MarkTaskBox);
+    }
+
+    public string? StaticMarkdown
+    {
+        get => GetValue(StaticMarkdownProperty);
+        set => SetValue(StaticMarkdownProperty, value);
     }
 
     protected override Type StyleKeyOverride => typeof(MarkdownRenderer);
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == StaticMarkdownProperty)
+            UpdateProducer = new StaticProducer(change.GetNewValue<string?>() ?? string.Empty);
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        UpdateCodeTheme();
+    }
+
+    // Code takes the composer's colors, so a prompt's code looks the same before and after it is sent.
+    private void UpdateCodeTheme() => CodeBlockColorTheme = AgentComposerCodeHighlighter.ThemeFor(ActualThemeVariant);
+
+    // A list lays its items out in two columns, in each item's row: the bullet or number in column 0, and
+    // the item's blocks in column 1, its first paragraph first.
+    private static void UpdateListItems(NodeAfterUpdateContext<ListBlockNode> context)
+    {
+        if (context.Result != NodeUpdateResult.Applied
+            || context.Update.MarkdownObject is not ListBlock list
+            || context.Element is not Panel grid)
+            return;
+
+        var markers = new TextBlock?[list.Count];
+        var texts = new MarkdownTextBlock?[list.Count];
+        foreach (Control child in grid.Children)
+        {
+            int row = Grid.GetRow(child);
+            if (row >= list.Count)
+                continue;
+
+            if (Grid.GetColumn(child) == 0)
+                markers[row] = child as TextBlock;
+            else if (child is Panel { Children: [MarkdownTextBlock text, ..] })
+                texts[row] = text;
+        }
+
+        for (int row = 0; row < list.Count; row++)
+        {
+            // A task box that opens the item takes its bullet's place. The paragraph that holds the box is
+            // marked too: the box is drawn outside it, and a text block clips to its bounds.
+            bool isTaskBullet = list[row] is ListItemBlock { Count: > 0 } item
+                && item[0] is ParagraphBlock { Inline.FirstChild: TaskList task }
+                && AgentComposerMarkdownDocument.IsTaskBullet(task);
+            texts[row]?.Classes.Set(TaskBulletClass, isTaskBullet);
+            if (markers[row] is { } marker)
+            {
+                marker.Classes.Set(TaskBulletClass, isTaskBullet);
+                AlignMarker(marker, texts[row]);
+            }
+        }
+    }
+
+    // LiveMarkdown sets a bullet or number in its own font at the top of the item's row, while the item's
+    // text is centered lower in its taller line. The marker is moved down until its baseline is the text's,
+    // which also centers a bullet on the text's lowercase letters. The fonts are known once the marker is
+    // styled, so a marker that has not loaded yet is lined up when it loads.
+    private static void AlignMarker(TextBlock marker, TextBlock? text)
+    {
+        marker.SetValue(MarkerTextProperty, text);
+        marker.Loaded -= OnMarkerLoaded;
+        marker.Loaded += OnMarkerLoaded;
+        if (marker.IsLoaded)
+            AlignMarker(marker);
+    }
+
+    private static void OnMarkerLoaded(object? sender, RoutedEventArgs e)
+    {
+        if (sender is TextBlock marker)
+            AlignMarker(marker);
+    }
+
+    private static void AlignMarker(TextBlock marker)
+    {
+        if (marker.GetValue(MarkerTextProperty) is not { } text || marker.Text is not { Length: > 0 } glyphs)
+        {
+            marker.RenderTransform = null;
+            return;
+        }
+
+        double offset = text.Margin.Top + FirstBaseline(text, "x") - marker.Margin.Top - FirstBaseline(marker, glyphs);
+        if (marker.RenderTransform is not TranslateTransform { X: 0 } current || current.Y != offset)
+            marker.RenderTransform = new TranslateTransform(0, offset);
+    }
+
+    // Where the first line's baseline sits in a text block, as its own layout would put it.
+    private static double FirstBaseline(TextBlock block, string text)
+    {
+        var typeface = new Typeface(block.FontFamily, block.FontStyle, block.FontWeight, block.FontStretch);
+        var key = (typeface, block.FontSize, block.LineHeight, text);
+        if (!s_baselines.TryGetValue(key, out double baseline))
+        {
+            using var layout = new TextLayout(text, typeface, block.FontSize, lineHeight: block.LineHeight);
+            baseline = layout.TextLines[0].Baseline;
+            if (s_baselines.Count >= BaselineCacheLimit)
+                s_baselines.Clear();
+            s_baselines[key] = baseline;
+        }
+
+        return block.Padding.Top + baseline;
+    }
+
+    private static void MarkTaskBox(NodeAfterUpdateContext<TaskListNode> context)
+    {
+        if (context.Result == NodeUpdateResult.Applied
+            && context.Update.MarkdownObject is TaskList task
+            && context.Element is InlineUIContainer { Child: { } box })
+        {
+            box.Classes.Set(TaskBulletClass, AgentComposerMarkdownDocument.IsTaskBullet(task));
+        }
+    }
 
     private async void OnLinkClick(object? sender, LinkClickedEventArgs e)
     {
@@ -81,12 +227,32 @@ internal sealed class AgentMarkdownRenderer : MarkdownRenderer
             return;
 
         if (block.GetVisualDescendants().OfType<Button>().FirstOrDefault(button => button.Name == "PART_CopyButton")
-            is { Content: FluentIcon { Icon: Icon.Copy } icon } copy)
+            is { Content: FluentIcon { Icon: Icon.Copy } icon })
         {
-            icon.Icon = Icon.Checkmark;
-            await Task.Delay(TimeSpan.FromSeconds(1));
-            if (copy.Content == icon)
-                icon.Icon = Icon.Copy;
+            await AgentClipboardHelper.ShowCopiedAsync(icon);
+        }
+    }
+
+    // Hands the renderer one parsed document as soon as it subscribes.
+    private sealed class StaticProducer(string markdown) : IMarkdownUpdateProducer
+    {
+        private MarkdownDocumentUpdate? _update;
+
+        public ObservableStringBuilder? MarkdownBuilder
+        {
+            get => null;
+            set
+            {
+                if (value is not null)
+                    throw new NotSupportedException("Static Markdown has no builder.");
+            }
+        }
+
+        public IDisposable Subscribe(IObserver<MarkdownDocumentUpdate> observer)
+        {
+            _update ??= new MarkdownDocumentUpdate.Full(Markdown.Parse(markdown, s_pipeline));
+            observer.OnNext(_update);
+            return System.Reactive.Disposables.Disposable.Empty;
         }
     }
 

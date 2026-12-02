@@ -12,12 +12,12 @@ internal enum ShaderScalarKind { Boolean, SignedInteger, UnsignedInteger, Floati
 /// <summary>A declared value and its actual SPIR-V memory layout.</summary>
 internal sealed record ShaderValueLayout(
     string Name, ShaderScalarKind ScalarKind, int BitWidth, int Rows, int Columns,
-    int Offset, int Size, int ArrayLength, int ArrayStride, int MatrixStride, bool RowMajor,
+    int Offset, int Size, int ArrayLength, int MatrixStride, bool RowMajor,
     ImmutableArray<ShaderValueLayout> Members);
 
 /// <summary>A shader descriptor, with members for buffers and a stable numeric binding.</summary>
 internal sealed record ShaderDescriptorLayout(
-    string Name, int Binding, DescriptorType Type, int MinimumSize, bool ReadOnly,
+    string Name, int Binding, DescriptorType Type, int MinimumSize,
     ImmutableArray<ShaderValueLayout> Members)
 {
     public ResourceAccess Access { get; init; }
@@ -43,17 +43,15 @@ internal sealed record ShaderSpecializationLayout(
 
 /// <summary>Authoring metadata from the same interface reader used by renderer validation.</summary>
 internal sealed record ShaderAuthoringInterface(
-    ShaderStage Stage, ImmutableArray<ShaderDescriptorLayout> Descriptors,
+    ImmutableArray<ShaderDescriptorLayout> Descriptors,
     string? PushConstantName, ImmutableArray<ShaderValueLayout> PushConstants, int PushConstantSize,
     ImmutableArray<ShaderColorOutputLayout> ColorOutputs,
     ImmutableArray<ShaderSpecializationLayout> SpecializationConstants)
 {
-    /// <summary>Compiles declarations without requiring a GPU or removing unused authored inputs.</summary>
-    public static ShaderAuthoringInterface Compile(ShaderSource source, ShaderStage stage,
-        ImmutableArray<SpecializationConstant> specializationConstants = default)
-        => Read(CompileSpirv(source, stage), stage, specializationConstants);
-
-    /// <summary>The bytes <see cref="Compile"/> reads, to read them again under other specialization values.</summary>
+    /// <summary>
+    /// Compiles declarations without requiring a GPU or removing unused authored inputs, for <see cref="Read"/> to read
+    /// under any specialization values.
+    /// </summary>
     public static byte[] CompileSpirv(ShaderSource source, ShaderStage stage)
     {
         ArgumentNullException.ThrowIfNull(source);
@@ -107,7 +105,7 @@ internal sealed partial class ShaderInterface
                     || _types[type].Op == 30 && _types[type].Args.Length > 0
                     && _types[type].Args.Select((_, member) => _members.ContainsKey((type, (uint)member, 25u))).All(v => v);
                 descriptors.Add(new(VariableName(id, type, $"binding{slot}"), binding.Slot,
-                    binding.Type, binding.MinimumSize, binding.ReadOnly,
+                    binding.Type, binding.MinimumSize,
                     _types[type].Op == 30 ? ReadMembers(type) : [])
                 {
                     Access = binding.ReadOnly ? ResourceAccess.Read : writeOnly ? ResourceAccess.Write : ResourceAccess.ReadWrite,
@@ -124,7 +122,7 @@ internal sealed partial class ShaderInterface
                 _names.GetValueOrDefault(c.Id, $"constant{c.ConstantId}"), c.ConstantId,
                 ScalarKindOf(c.Type), BitWidthOf(c.Type), c.Bits))
             .ToImmutableArray();
-        return new(stage, descriptors.ToImmutable(), pushConstantName, constants.ToImmutable(), PushConstantSize,
+        return new(descriptors.ToImmutable(), pushConstantName, constants.ToImmutable(), PushConstantSize,
             outputs.ToImmutable(), specializations);
     }
 
@@ -179,12 +177,10 @@ internal sealed partial class ShaderInterface
     {
         uint element = type;
         int length = 0;
-        int arrayStride = 0;
         if (_types[element].Op is 28 or 29)
         {
             var array = _types[element];
             length = array.Op == 28 ? checked((int)Constant(array.Args[1])) : -1;
-            arrayStride = checked((int)_decorations.GetValueOrDefault((element, 6u)));
             element = array.Args[0];
         }
         int columns = 1;
@@ -201,7 +197,7 @@ internal sealed partial class ShaderInterface
             scalar = _types[scalar].Args[0];
         }
         return new(name, ScalarKindOf(scalar), BitWidthOf(scalar),
-            rows, columns, offset, SizeOf(type, matrixStride, rowMajor), length, arrayStride, matrixStride,
+            rows, columns, offset, SizeOf(type, matrixStride, rowMajor), length, matrixStride,
             rowMajor, _types[element].Op == 30 ? ReadMembers(element) : []);
     }
 }

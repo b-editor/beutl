@@ -6,4 +6,15 @@
     <UseResXGenerator>true</UseResXGenerator>
   </PropertyGroup>
 
+  <!-- Unshipped feature tables stay internal, so that removing one of their strings is not a public API change. -->
+  <ItemGroup>
+    <EmbeddedResource Update="AgentStrings.resx" PublicClass="false" />
+    <EmbeddedResource Update="ProjectAssetsStrings.resx" PublicClass="false" />
+    <InternalsVisibleTo Include="Beutl" />
+    <InternalsVisibleTo Include="Beutl.Agents" />
+    <InternalsVisibleTo Include="Beutl.AgentToolkit" />
+    <InternalsVisibleTo Include="Beutl.Editor.Components" />
+    <InternalsVisibleTo Include="Beutl.HeadlessUITests" />
+  </ItemGroup>
+
 </Project>

@@ -349,6 +349,42 @@
     <value>Grande</value>
     <comment />
   </data>
+  <data name="SettingsScope_ApplyChangesTo" xml:space="preserve">
+    <value>Aplicar los cambios a {0}</value>
+  </data>
+  <data name="SettingsScope_AllEnvironments" xml:space="preserve">
+    <value>Todos los entornos</value>
+  </data>
+  <data name="SettingsScope_ThisEnvironment" xml:space="preserve">
+    <value>Este entorno ({0})</value>
+  </data>
+  <data name="SettingsScope_PerEnvironment" xml:space="preserve">
+    <value>Por entorno</value>
+  </data>
+  <data name="SettingsScope_PerEnvironment_Tip" xml:space="preserve">
+    <value>Cada entorno conserva su propio valor de este ajuste. Un cambio aquí solo se aplica a este entorno.</value>
+  </data>
+  <data name="SettingsScope_Differs" xml:space="preserve">
+    <value>Difiere entre entornos</value>
+  </data>
+  <data name="SettingsScope_Default" xml:space="preserve">
+    <value>Predeterminado</value>
+  </data>
+  <data name="SettingsScope_Environment" xml:space="preserve">
+    <value>Entorno</value>
+  </data>
+  <data name="SettingsScope_ThisEnvironmentMark" xml:space="preserve">
+    <value>{0} (este entorno)</value>
+  </data>
+  <data name="SettingsScope_UseDefault" xml:space="preserve">
+    <value>Usar el valor predeterminado en este entorno</value>
+  </data>
+  <data name="SettingsScope_SetEveryEnvironment" xml:space="preserve">
+    <value>Establecer este valor en todos los entornos</value>
+  </data>
+  <data name="SettingsScope_NotSet" xml:space="preserve">
+    <value>Sin definir</value>
+  </data>
   <data name="Performance" xml:space="preserve">
     <value>Rendimiento</value>
   </data>
@@ -814,6 +850,102 @@
   </data>
   <data name="AiPlan_Loading" xml:space="preserve">
     <value>Cargando el plan de IA…</value>
+  </data>
+  <data name="SettingsSync" xml:space="preserve">
+    <value>Sincronización de la configuración</value>
+  </data>
+  <data name="SettingsSync_Description" xml:space="preserve">
+    <value>Mantén la misma configuración en todos los entornos en los que inicies sesión.</value>
+  </data>
+  <data name="SettingsSync_SignInRequired" xml:space="preserve">
+    <value>Inicia sesión para sincronizar tu configuración entre entornos.</value>
+  </data>
+  <data name="SettingsSync_Unavailable" xml:space="preserve">
+    <value>La sincronización de la configuración no está disponible porque no se pueden usar sus archivos en la carpeta de Beutl.</value>
+  </data>
+  <data name="SettingsSync_TurnOn" xml:space="preserve">
+    <value>Activar la sincronización</value>
+  </data>
+  <data name="SettingsSync_TurnOff" xml:space="preserve">
+    <value>Desactivar la sincronización</value>
+  </data>
+  <data name="SettingsSync_SyncNow" xml:space="preserve">
+    <value>Sincronizar ahora</value>
+  </data>
+  <data name="SettingsSync_UseCloud" xml:space="preserve">
+    <value>Usar la configuración de la nube</value>
+  </data>
+  <data name="SettingsSync_ReplaceCloud" xml:space="preserve">
+    <value>Reemplazar la nube con la configuración de este entorno</value>
+  </data>
+  <data name="SettingsSync_ChoiceNote" xml:space="preserve">
+    <value>Los demás entornos conservan sus valores propios.</value>
+  </data>
+  <data name="SettingsSync_DeleteCloudData" xml:space="preserve">
+    <value>Eliminar los datos sincronizados de la nube</value>
+  </data>
+  <data name="SettingsSync_DeleteCloudData_Confirm" xml:space="preserve">
+    <value>¿Eliminar los datos sincronizados de la nube? La sincronización se desactiva aquí. Los demás entornos dejan de sincronizar y conservan su configuración.</value>
+  </data>
+  <data name="SettingsSync_Categories" xml:space="preserve">
+    <value>Qué sincronizar</value>
+  </data>
+  <data name="SettingsSync_Environments" xml:space="preserve">
+    <value>Entornos</value>
+  </data>
+  <data name="SettingsSync_ThisEnvironment" xml:space="preserve">
+    <value>Este entorno</value>
+  </data>
+  <data name="SettingsSync_EnvironmentName" xml:space="preserve">
+    <value>Nombre del entorno</value>
+  </data>
+  <data name="SettingsSync_EnvironmentNameInvalid" xml:space="preserve">
+    <value>Escribe un nombre de 1 a 80 caracteres.</value>
+  </data>
+  <data name="SettingsSync_RemoveEnvironment_Confirm" xml:space="preserve">
+    <value>¿Quitar este entorno? Sus valores propios se eliminan, y ese PC deja de sincronizar y pide volver a activar la sincronización.</value>
+  </data>
+  <data name="SettingsSync_LastSynced" xml:space="preserve">
+    <value>Última sincronización: {0}</value>
+  </data>
+  <data name="SettingsSync_NeverSynced" xml:space="preserve">
+    <value>Aún no se ha sincronizado</value>
+  </data>
+  <data name="SettingsSync_Status_Syncing" xml:space="preserve">
+    <value>Sincronizando…</value>
+  </data>
+  <data name="SettingsSync_Status_SignedOut" xml:space="preserve">
+    <value>La sincronización está en pausa mientras no hayas iniciado sesión. Inicia sesión para reanudarla; los cambios hechos aquí se subirán entonces.</value>
+  </data>
+  <data name="SettingsSync_Status_Offline" xml:space="preserve">
+    <value>No se pudo conectar con el servidor. La sincronización se reintentará con el próximo cambio.</value>
+  </data>
+  <data name="SettingsSync_Status_TooLarge" xml:space="preserve">
+    <value>{0} es demasiado grande para sincronizarse, por lo que está desactivado.</value>
+  </data>
+  <data name="SettingsSync_Status_DocumentLimit" xml:space="preserve">
+    <value>No se pudo añadir {0} a la nube, por lo que está desactivado.</value>
+  </data>
+  <data name="SettingsSync_Status_UnsupportedSchema" xml:space="preserve">
+    <value>Una versión más reciente de Beutl escribió los datos sincronizados. Actualiza Beutl para sincronizar.</value>
+  </data>
+  <data name="SettingsSync_Status_Failed" xml:space="preserve">
+    <value>La sincronización falló. Se reintentará con el próximo cambio.</value>
+  </data>
+  <data name="SettingsSync_Status_CloudDataDeleted" xml:space="preserve">
+    <value>La sincronización se detuvo porque se eliminaron los datos sincronizados de la nube. Vuelve a activarla para reanudarla.</value>
+  </data>
+  <data name="SettingsSync_Status_EnvironmentRemoved" xml:space="preserve">
+    <value>La sincronización se detuvo porque otro entorno quitó este. Vuelve a activarla para reanudarla.</value>
+  </data>
+  <data name="SettingsSync_Action_Offline" xml:space="preserve">
+    <value>No se pudo conectar con el servidor. Comprueba la conexión e inténtalo de nuevo.</value>
+  </data>
+  <data name="SettingsSync_Action_Failed" xml:space="preserve">
+    <value>No se pudo completar. Inténtalo de nuevo más tarde.</value>
+  </data>
+  <data name="SettingsSync_LanguageChanged" xml:space="preserve">
+    <value>La sincronización cambió el idioma. Se aplicará cuando reinicies Beutl.</value>
   </data>
   <data name="ShowPreviewGuides" xml:space="preserve">
     <value>Mostrar guías</value>

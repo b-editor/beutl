@@ -393,7 +393,6 @@ public sealed partial class ElementViewModel : IDisposable
 
     public ReadOnlyReactivePropertySlim<string> ProxyIndicatorTooltip { get; }
 
-    public event Action<int, WriteableBitmap?>? ThumbnailReady;
     internal event Action<IReadOnlyList<(int Index, WriteableBitmap? Thumbnail)>>? ThumbnailBatchReady;
 
     public event Action? ThumbnailsClear;
@@ -402,7 +401,6 @@ public sealed partial class ElementViewModel : IDisposable
 
     internal event Action? MediaPreviewCommitted;
 
-    public event Action<WaveformChunk>? WaveformChunkReady;
     internal event Action<IReadOnlyList<WaveformChunk>>? WaveformBatchReady;
 
     public event Action? WaveformClear;
@@ -681,7 +679,7 @@ public sealed partial class ElementViewModel : IDisposable
 
     private void SplitCore(Element[] targets, MediaTime timeSpan)
     {
-        Rational rate = SceneTimeRangeService.GetFrameRate(Scene);
+        Rational rate = Scene.GetFrameRate();
         MediaTime at = timeSpan.RoundToFrame(rate, MidpointRounding.AwayFromZero);
 
         Timeline.EditorContext.GetRequiredService<IElementStructureService>().Split(Scene, targets, at);

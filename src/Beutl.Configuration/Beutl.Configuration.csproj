@@ -8,6 +8,10 @@
     <ProjectReference Include="..\Beutl.Engine.SourceGenerators\Beutl.Engine.SourceGenerators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Beutl.Api" />
     <InternalsVisibleTo Include="Beutl.UnitTests" />
+    <!-- The Settings dialog reads each setting's sync scope (#5089). -->
+    <InternalsVisibleTo Include="Beutl" />
+    <InternalsVisibleTo Include="Beutl.HeadlessUITests" />
   </ItemGroup>
 </Project>

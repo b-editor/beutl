@@ -39,7 +39,7 @@ internal static class LinuxReferrerNavigation
                 (nint webkit, nint soup) = LoadWithSoup(wpe);
                 return new Api(webkit, soup);
             }
-            // Without these exports the tab navigates without the referrer, as before.
+            // Without these exports the tab navigates without the referrer.
             catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException) { return null; }
         }
 

@@ -177,19 +177,14 @@ internal sealed class ProxyTools(AgentSessionManager sessions, EditorService edi
     {
         string[] paths = (mediaPaths ?? []).Select(path => MissingMediaTools.ReadAbsolutePath(path, nameof(mediaPaths))).ToArray();
         Guid[] ids = (elementIds ?? []).Select(value => Guid.TryParse(value, out Guid id) && id != Guid.Empty
-            ? id : throw InvalidInput("Supply element IDs from read_document_summary.", nameof(elementIds))).Distinct().ToArray();
+            ? id : throw ReconcileException.Rejected("Supply element IDs from read_document_summary.", nameof(elementIds))).Distinct().ToArray();
         if (ids.Length == 0 && paths.Length == 0 && !includeAll) return [];
 
         var (selected, sceneSources) = session.ReadOnSession(() =>
         {
             Scene scene = RequireSceneRoot(session);
             var byId = scene.Children.ToLookup(element => element.Id.Value);
-            Element[] elements = ids.Select(id => byId[id].Take(2).ToArray() switch
-            {
-                [Element element] => element,
-                [] => throw new ReconcileException(new ToolError(ErrorCode.StaleHandle, $"Element '{id}' was not found in the target scene.", id.ToString())),
-                _ => throw InvalidInput($"More than one element has ID '{id}' in the target scene.", id.ToString())
-            }).ToArray();
+            Element[] elements = ids.Select(id => RequireElement(byId[id], id)).ToArray();
 
             return (EnumerateSources(elements), paths.Length > 0 || (includeAll && ids.Length == 0)
                 ? EnumerateSources(scene.Children) : []);
@@ -277,17 +272,14 @@ internal sealed class ProxyTools(AgentSessionManager sessions, EditorService edi
         "half" => ProxyPreset.Half,
         "quarter" => ProxyPreset.Quarter,
         "eighth" => ProxyPreset.Eighth,
-        _ => throw InvalidInput("Choose half, quarter, or eighth.", "preset")
+        _ => throw ReconcileException.Rejected("Choose half, quarter, or eighth.", "preset")
     };
 
     private static void RequireSelection(string[]? elementIds, string[]? mediaPaths)
     {
         if (elementIds is not { Length: > 0 } && mediaPaths is not { Length: > 0 })
-            throw InvalidInput("Supply at least one element ID or media path.", "elementIds");
+            throw ReconcileException.Rejected("Supply at least one element ID or media path.", "elementIds");
     }
-
-    private static ReconcileException InvalidInput(string message, string target)
-        => new(new ToolError(ErrorCode.ValidationRejected, message, target));
 
     internal sealed class JobHistory
     {

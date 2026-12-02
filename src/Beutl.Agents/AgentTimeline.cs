@@ -17,13 +17,19 @@ public sealed record AgentThreadMetadata(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool IsPinned = false,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool IsArchived = false,
     DateTimeOffset? LastReadAt = null,
-    DateTimeOffset? LastActivityAt = null)
+    DateTimeOffset? LastActivityAt = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool HasPlaceholderTitle = false,
+    int Version = AgentThreadStore.FormatVersion)
 {
     [JsonIgnore]
     public bool IsUnread => LastActivityAt is { } activity && (LastReadAt is null || activity > LastReadAt);
+
+    // Members a newer build wrote, kept so that saving the thread here does not drop them.
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? ExtensionData { get; init; }
 }
 
-public sealed record AgentThreadSearchHit(AgentThreadMetadata Thread, string? MatchSnippet);
+public sealed record AgentThreadSearchHit(AgentThreadMetadata Thread, string MatchSnippet);
 
 public sealed record AgentContextUsage(
     long? UsedTokens = null, long? ContextWindowTokens = null,
@@ -185,8 +191,12 @@ public sealed record AgentTurnFailed(Guid ThreadId, Guid? TurnId, DateTimeOffset
 public sealed record AgentTurnCancelled(Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp)
     : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
 
+// The edits a turn left in one scene's history: a turn can edit any scene, of any open project.
+public sealed record AgentTurnSceneEdits(string Scene, int TransactionCount);
+
 public sealed record AgentTurnHistoryRecorded(
-    Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, int TransactionCount, IReadOnlyList<string>? Changes = null)
+    Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, int TransactionCount, IReadOnlyList<string>? Changes = null,
+    IReadOnlyList<AgentTurnSceneEdits>? Scenes = null)
     : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
 
 public sealed record AgentSessionStateChanged(
@@ -197,10 +207,8 @@ public sealed record AgentErrorNotice(Guid ThreadId, Guid? TurnId, DateTimeOffse
     AgentDiagnosticKind? DiagnosticKind = null)
     : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
 
-// The user applied an option of a Generative UI card, or submitted or skipped its form. It is written when the user acts,
-// outside any provider turn, so TurnId is null; SurfaceTurnId and ToolCallId name the present_ui call whose card it
-// belongs to. An option line sets SelectedOptionId; a form line sets FormValues or FormSkipped instead, which lines
-// written before forms existed lack.
+// Written outside any turn (TurnId is null) when the user applies a Generative UI card's option or finishes its form;
+// SurfaceTurnId and ToolCallId name the present_ui call. An option sets SelectedOptionId, a form FormValues or FormSkipped.
 public sealed record AgentUiSurfaceStateChanged(
     Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, Guid? SurfaceTurnId, string ToolCallId, string SurfaceId,
     string? SelectedOptionId)

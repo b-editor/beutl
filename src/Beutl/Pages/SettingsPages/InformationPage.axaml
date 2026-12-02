@@ -5,6 +5,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:icons="using:FluentIcons.Avalonia.Fluent"
              xmlns:lang="using:Beutl.Language"
+             xmlns:local="using:Beutl.Pages.SettingsPages"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:ui="using:FluentAvalonia.UI.Controls"
              xmlns:viewModel="using:Beutl.ViewModels.SettingsPages"
@@ -18,10 +19,9 @@
                     VerticalAlignment="Stretch"
                     Orientation="Vertical"
                     Spacing="4">
-            <DockPanel Margin="0,0,0,16">
+            <Grid Margin="0,0,0,16" ColumnDefinitions="Auto,*,Auto">
                 <Image Width="78"
                        Height="78"
-                       DockPanel.Dock="Left"
                        RenderOptions.BitmapInterpolationMode="HighQuality"
                        Source="avares://Beutl.Controls/Assets/logo.png">
                     <Image.Clip>
@@ -31,18 +31,24 @@
                     </Image.Clip>
                 </Image>
 
-                <Button VerticalAlignment="Bottom"
-                        Click="CopyVersion_Click"
-                        DockPanel.Dock="Right"
-                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                        Theme="{StaticResource TransparentButton}">
-                    <StackPanel Orientation="Horizontal" Spacing="4">
-                        <icons:FluentIcon Icon="Copy" />
-                        <TextBlock Text="{x:Static lang:SettingsStrings.CopyVersionInfo}" Theme="{StaticResource CaptionTextBlockStyle}" />
-                    </StackPanel>
-                </Button>
+                <!--  The button stays at the bottom, and below the selector's row while that shows.  -->
+                <DockPanel Grid.Column="2">
+                    <Border Height="{Binding #ScopeRow.Bounds.Height}"
+                            DockPanel.Dock="Top"
+                            IsVisible="{Binding #ScopeSelector.IsVisible}" />
+                    <Button VerticalAlignment="Bottom"
+                            Click="CopyVersion_Click"
+                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                            Theme="{StaticResource TransparentButton}">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                            <icons:FluentIcon Icon="Copy" />
+                            <TextBlock Text="{x:Static lang:SettingsStrings.CopyVersionInfo}" Theme="{StaticResource CaptionTextBlockStyle}" />
+                        </StackPanel>
+                    </Button>
+                </DockPanel>
 
-                <StackPanel Margin="12,0"
+                <StackPanel Grid.Column="1"
+                            Margin="12,0"
                             VerticalAlignment="Center"
                             Spacing="0">
                     <TextBlock Text="Beutl" Theme="{StaticResource TitleTextBlockStyle}" />
@@ -53,13 +59,31 @@
                                Text="{Binding BuildMetadata}"
                                Theme="{StaticResource CaptionTextBlockStyle}" />
                 </StackPanel>
-            </DockPanel>
+
+                <!--  This page has no title, so where its edits go has a row as high as the other pages' title row: right of the name, which the left margin keeps clear, and above the button.  -->
+                <Panel x:Name="ScopeRow"
+                       Grid.Column="1"
+                       Grid.ColumnSpan="2"
+                       Margin="108,0,0,0"
+                       VerticalAlignment="Top"
+                       IsVisible="{Binding #ScopeSelector.IsVisible}">
+                    <!--  Not shown: a line of a page title, which gives the row a title row's height.  -->
+                    <TextBlock Margin="0,8"
+                               AutomationProperties.AccessibilityView="Raw"
+                               IsHitTestVisible="False"
+                               Opacity="0"
+                               Text=" "
+                               Theme="{StaticResource SimpleLargeBreadcrumbBarTextBlock}" />
+                    <local:SettingsSyncScopeSelector x:Name="ScopeSelector" />
+                </Panel>
+            </Grid>
 
             <Border Classes="options-group">
                 <ctrls:OptionsGroupPanel>
                     <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.AutoDownloadUpdates_Description}"
                                               Header="{x:Static lang:SettingsStrings.AutoDownloadUpdates}"
-                                              IsVisible="{Binding CanDownloadUpdatesAutomatically}">
+                                              IsVisible="{Binding CanDownloadUpdatesAutomatically}"
+                                              local:SettingsSyncRow.Keys="Update.AutoDownload">
                         <ctrls:OptionsDisplayItem.Icon>
                             <icons:FluentIcon Icon="ArrowDownload" />
                         </ctrls:OptionsDisplayItem.Icon>

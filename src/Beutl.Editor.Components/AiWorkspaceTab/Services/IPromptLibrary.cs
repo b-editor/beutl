@@ -33,41 +33,44 @@ internal interface IPromptLibraryChangeSource
 internal static class PromptLibraryChangeHub
 {
     private static event Action<string>? Changed;
+    private static event Action<string, PromptLibraryEdit>? Edited;
 
     public static IDisposable Subscribe(Action<string> callback)
     {
         ArgumentNullException.ThrowIfNull(callback);
         Changed += callback;
-        return new Subscription(callback);
+        return Disposable.Create(() => Changed -= callback);
     }
 
-    public static void Publish(string storagePath)
+    // Observes what the writers of this process change among the entries a library file keeps. Settings sync (#5087)
+    // records these; what it applies is published as a change only, never as an edit.
+    public static IDisposable SubscribeEdits(Action<string, PromptLibraryEdit> callback)
     {
-        foreach (Action<string> callback in Changed?.GetInvocationList().Cast<Action<string>>()
-            ?? Array.Empty<Action<string>>())
+        ArgumentNullException.ThrowIfNull(callback);
+        Edited += callback;
+        return Disposable.Create(() => Edited -= callback);
+    }
+
+    public static void PublishEdit(string storagePath, PromptLibraryEdit edit)
+        => InvokeEach(Edited, callback => callback(storagePath, edit), "A prompt-library edit observer failed: {0}");
+
+    public static void Publish(string storagePath)
+        => InvokeEach(Changed, callback => callback(storagePath), "A prompt-library change observer failed: {0}");
+
+    // Calls every observer; one that throws is traced with failure and does not stop the rest.
+    private static void InvokeEach<T>(T? observers, Action<T> invoke, string failure)
+        where T : Delegate
+    {
+        foreach (T callback in observers?.GetInvocationList().Cast<T>() ?? [])
         {
             try
             {
-                callback(storagePath);
+                invoke(callback);
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Trace.TraceWarning(
-                    "A prompt-library change observer failed: {0}",
-                    ex.Message);
+                System.Diagnostics.Trace.TraceWarning(failure, ex.Message);
             }
-        }
-    }
-
-    private sealed class Subscription(Action<string> callback) : IDisposable
-    {
-        private Action<string>? _callback = callback;
-
-        public void Dispose()
-        {
-            Action<string>? callback = Interlocked.Exchange(ref _callback, null);
-            if (callback is not null)
-                Changed -= callback;
         }
     }
 }

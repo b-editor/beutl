@@ -133,6 +133,13 @@ public class GraphEditorTreeTests
         color.IsExpanded.Value = true;
         HeadlessTestHelpers.Render(3);
         var tree = scope.View.FindControl<TreeView>("PropertiesTree")!;
+        // The children of the nodes just opened move into place before the rows are measured.
+        await HeadlessTestHelpers.WaitUntilAsync(() =>
+        {
+            HeadlessTestHelpers.Render();
+            return tree.GetVisualDescendants().OfType<Avalonia.Controls.Presenters.ItemsPresenter>()
+                .All(presenter => presenter.RenderTransform is null);
+        }, message: "The children of the opened nodes did not settle.");
         var headers = tree.GetVisualDescendants().OfType<Border>()
             .Where(x => x.Name == "PART_LayoutRoot" && x.IsEffectivelyVisible).ToArray();
         Assert.That(headers.Length, Is.GreaterThan(8));

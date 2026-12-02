@@ -8,6 +8,9 @@ internal static class MeshBufferUploadHelper
 {
     public static void Ensure(IGraphicsContext context, Mesh.Resource meshResource)
     {
+        // Ensure cached geometry and BuffersDirty reflect any mesh version bumps
+        // even when nothing read vertices, indices, or bounds before drawing.
+        _ = meshResource.VertexCount;
         if (!meshResource.BuffersDirty)
             return;
 

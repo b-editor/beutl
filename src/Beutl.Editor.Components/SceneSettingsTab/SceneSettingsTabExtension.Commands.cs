@@ -52,7 +52,7 @@ public sealed partial class SceneSettingsTabExtension
             Validate = SceneSettingsTabViewModel.StartValidator
         });
         if (input is not null
-            && TimeText.TryParse(input, shown, SceneTimeRangeService.GetFrameRate(scene), out MediaTime start))
+            && TimeText.TryParse(input, shown, scene.GetFrameRate(), out MediaTime start))
             await ApplyAsync(editorContext, scene, interaction.CancellationToken, start: start);
     }
 
@@ -67,7 +67,7 @@ public sealed partial class SceneSettingsTabExtension
         });
         // A time under two ticks snaps to frame zero, which is no duration, as the scene settings tab refuses it.
         if (input is not null
-            && TimeText.TryParse(input, shown, SceneTimeRangeService.GetFrameRate(scene), out MediaTime duration)
+            && TimeText.TryParse(input, shown, scene.GetFrameRate(), out MediaTime duration)
             && duration > MediaTime.Zero)
             await ApplyAsync(editorContext, scene, interaction.CancellationToken, duration: duration);
     }
@@ -108,11 +108,13 @@ public sealed partial class SceneSettingsTabExtension
         // Switching editors while pausing cancels the command; the scene left behind stays as it was.
         if (cancellationToken.IsCancellationRequested) return;
 
-        editorContext.GetRequiredService<ISceneSettingsService>().Apply(
-            scene,
-            frameSize ?? scene.FrameSize.Value,
-            start ?? scene.Start.Value,
-            duration ?? scene.Duration.Value);
+        SceneSettings current = SceneSettings.From(scene);
+        editorContext.GetRequiredService<ISceneSettingsService>().Apply(scene, current with
+        {
+            FrameSize = frameSize ?? current.FrameSize,
+            Start = start ?? current.Start,
+            Duration = duration ?? current.Duration,
+        });
     }
 
     [GeneratedRegex(@"^\s*(\d+)\s*[xX×,]\s*(\d+)\s*$")]
