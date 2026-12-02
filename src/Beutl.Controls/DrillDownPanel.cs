@@ -69,7 +69,7 @@ public sealed partial class DrillDownPanel : Panel
 
         (Control shown, Control left) = IsPageOpen ? (page, list) : (list, page);
         // A push turned back halfway goes on from where both are. Otherwise what comes in has to wait at its edge.
-        if (!IsEffectivelyVisible || TopLevel.GetTopLevel(this) is null
+        if (!IsEffectivelyVisible || TopLevel.GetTopLevel(this) is not { } topLevel
             || ElementComposition.GetElementVisual(shown) is not { } incoming
             || ElementComposition.GetElementVisual(left) is not { } outgoing
             || (!_moving && incoming.Translation == default))
@@ -79,9 +79,11 @@ public sealed partial class DrillDownPanel : Panel
         }
 
         shown.IsVisible = true;
-        // Only what comes in takes clicks while both are in view.
+        // Only what comes in takes input while both are in view. Hiding the other would take the focus out of it only then.
         shown.IsHitTestVisible = true;
         left.IsHitTestVisible = false;
+        if (left.IsKeyboardFocusWithin)
+            topLevel.FocusManager?.Focus(null);
         Move(incoming, default);
         Move(outgoing, Edge(left));
         _moving = true;

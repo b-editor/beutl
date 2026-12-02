@@ -122,6 +122,36 @@ public sealed class DrillDownPanelTests
         Assert.That(scene.List.IsHitTestVisible, Is.True, "The list does not take clicks when it comes back.");
     }
 
+    // An arrow key held down in the history opened a version, and the next ones went on changing which one was selected while
+    // its details came in.
+    [AvaloniaTest]
+    public void What_goes_out_takes_no_keys_on_the_way()
+    {
+        using var scene = new Scene();
+        var row = new Button();
+        scene.List.Child = row;
+        var back = new Button();
+        scene.Page.Child = back;
+        scene.Clock.NextFrame();
+
+        foreach ((Button leaving, bool open) in new[] { (row, true), (back, false) })
+        {
+            Assert.That(leaving.Focus(), Is.True);
+            scene.Panel.IsPageOpen = open;
+            scene.Clock.Advance(FrameClock.Frame * 2);
+            Assert.That((scene.List.IsVisible, scene.Page.IsVisible), Is.EqualTo((true, true)));
+            Assert.That(scene.Window.FocusManager!.GetFocusedElement(), Is.Null);
+            scene.Clock.Advance(DrillDownPanel.Duration + FrameClock.Frame * 3);
+        }
+
+        // What comes in keeps the focus that it gets on the way.
+        scene.Panel.IsPageOpen = true;
+        scene.Clock.Advance(FrameClock.Frame * 2);
+        back.Focus();
+        scene.Clock.Advance(DrillDownPanel.Duration + FrameClock.Frame * 3);
+        Assert.That(back.IsFocused, Is.True);
+    }
+
     [AvaloniaTest]
     public void A_push_turned_back_halfway_goes_on_from_where_it_is()
     {
