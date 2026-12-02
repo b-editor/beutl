@@ -61,6 +61,7 @@ public sealed partial class MainViewModel : BasePageViewModel
     private readonly AiJobCompletionNotifier _aiJobCompletionNotifier;
     private readonly Action<BeutlApiApplication> _shutdownHandoff;
     private readonly SettingsSyncLanguageNotifier? _settingsSyncLanguageNotifier;
+    private readonly SettingsSyncExtensionsNotifier? _settingsSyncExtensionsNotifier;
     private readonly Func<TimeSpan, Task>? _waitForPackageInstallerIdle;
     private PackageInstaller? _packageInstallerForShutdown;
     private readonly object _disposeGate = new();
@@ -225,6 +226,8 @@ public sealed partial class MainViewModel : BasePageViewModel
         if (SettingsSync is { } settingsSync)
         {
             _settingsSyncLanguageNotifier = new SettingsSyncLanguageNotifier(
+                settingsSync, appServices.GetRequiredService<INotificationService>());
+            _settingsSyncExtensionsNotifier = new SettingsSyncExtensionsNotifier(
                 settingsSync, appServices.GetRequiredService<INotificationService>());
         }
 

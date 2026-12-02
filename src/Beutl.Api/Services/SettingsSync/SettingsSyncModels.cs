@@ -140,7 +140,11 @@ internal sealed record SettingsSyncEnvironmentInfo(
     string? ClientVersion,
     DateTimeOffset? RegisteredAt,
     DateTimeOffset? LastSyncAt,
-    bool IsThisEnvironment);
+    bool IsThisEnvironment)
+{
+    // The packages the environment has installed (#5195). None for one whose build does not list them.
+    public IReadOnlyList<SettingsSyncEnvironmentPackage> Packages { get; init; } = [];
+}
 
 // The local files. state.json, outbox.json and environment.json are plain JSON that only settings sync reads; they are
 // no settings.json section, so CoreSerializer never sees them.

@@ -21,7 +21,7 @@ internal sealed class SettingsSyncTestEnvironment : IDisposable
 
     public SettingsSyncTestEnvironment(
         FakeSettingsSyncServer server, FakeTimeProvider time, string machineName, OSPlatform? platform = null,
-        IReadOnlyList<SettingsSyncDocument>? additionalDocuments = null)
+        IReadOnlyList<SettingsSyncDocument>? additionalDocuments = null, ISettingsSyncPackageSource? packages = null)
     {
         Server = server;
         Home = Path.Combine(BeutlHomeIsolation.CurrentHome!, $"settings-sync-{Guid.NewGuid():N}");
@@ -38,7 +38,8 @@ internal sealed class SettingsSyncTestEnvironment : IDisposable
             time,
             SettingsSyncEnvironmentIdentity.Create(machineName, (platform ?? OSPlatform.Windows).ToString(), Home),
             "1.0.0-test",
-            additionalDocuments);
+            additionalDocuments,
+            packages);
         Service.Start();
         SignIn();
     }

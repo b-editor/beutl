@@ -80,13 +80,15 @@ internal sealed partial class SettingsSyncService : IDisposable
         TimeProvider timeProvider,
         SettingsSyncEnvironmentIdentity identity,
         string clientVersion,
-        IReadOnlyList<SettingsSyncDocument>? additionalDocuments = null)
+        IReadOnlyList<SettingsSyncDocument>? additionalDocuments = null,
+        ISettingsSyncPackageSource? packages = null)
     {
         _store = store;
         _configuration = configuration;
         _runOnUiThread = runOnUiThread;
         _time = timeProvider;
         _clientVersion = clientVersion;
+        _packages = packages;
         // Before anything is recorded: a new environment drops the outbox it inherits.
         _environment = SettingsSyncEnvironmentIdentity.LoadOrCreate(store, identity);
         _settings = new SettingsSyncSettingsDocument(configuration);
@@ -167,7 +169,8 @@ internal sealed partial class SettingsSyncService : IDisposable
                 TimeProvider.System,
                 SettingsSyncEnvironmentIdentity.ForThisMachine(homeDirectory),
                 version,
-                additionalDocuments);
+                additionalDocuments,
+                new ApiSettingsSyncPackageSource(app));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -292,6 +295,8 @@ internal sealed partial class SettingsSyncService : IDisposable
         try
         {
             await RunCycleAsync(full, _lifetime.Token).ConfigureAwait(false);
+            // After the cycle released sync.lock, so that another process on the home is not kept waiting.
+            await SuggestPackagesAsync(Volatile.Read(ref _account), _lifetime.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
         {

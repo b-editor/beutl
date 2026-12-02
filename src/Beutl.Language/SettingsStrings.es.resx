@@ -965,6 +965,9 @@
   <data name="SettingsSync_LanguageChanged" xml:space="preserve">
     <value>La sincronización cambió el idioma. Se aplicará cuando reinicies Beutl.</value>
   </data>
+  <data name="SettingsSync_ExtensionsOnOtherEnvironments" xml:space="preserve">
+    <value>Tus otros entornos usan {0} extensión(es).</value>
+  </data>
   <data name="ShowPreviewGuides" xml:space="preserve">
     <value>Mostrar guías</value>
   </data>
