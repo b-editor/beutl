@@ -2,6 +2,7 @@
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json.Nodes;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
 using Avalonia.Media;
@@ -54,7 +55,7 @@ public sealed partial class SettingsSyncSectionTests
     {
         byte[] file = await ExportFromAnotherPcAsync();
         SettingsSyncTestEnvironment environment = Launch("PC-1");
-        await using PageHost host = await ShowPageAsync(environment, height: 760);
+        await using PageHost host = await ShowPageAsync(environment, height: 620);
         UsePickers(host, open: (FileName, file));
 
         FAMenuFlyoutItem[] items = await OpenMoreMenuAsync(host);
@@ -69,6 +70,11 @@ public sealed partial class SettingsSyncSectionTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(host.Named("ConfirmImportButton").IsEffectivelyVisible, Is.True);
+            // The confirmation opens below what this window shows of the page, and the page scrolls to it.
+            Button confirm = host.Named("ConfirmImportButton");
+            Assert.That(
+                confirm.TranslatePoint(new Point(0, confirm.Bounds.Height), host.Window)!.Value.Y,
+                Is.LessThanOrEqualTo(host.Window.ClientSize.Height));
             Assert.That(host.Item.IsExpanded, Is.True);
             Assert.That(host.Section.FindControl<ItemsControl>("CategoryList")!.IsEffectivelyVisible, Is.False);
             Assert.That(
@@ -280,6 +286,22 @@ public sealed partial class SettingsSyncSectionTests
             Assert.That(host.Sync.IsConfirmingImport.Value, Is.False);
             Assert.That(host.Sync.IsBusy.Value, Is.False);
         }
+    }
+
+    // The file the picker returns may be one that exists, and longer than what is written.
+    [AvaloniaTest]
+    public async Task An_export_leaves_nothing_of_what_the_file_held()
+    {
+        SettingsSyncTestEnvironment environment = Launch("PC-1");
+        SettingsSyncSectionViewModel section = Section(environment);
+        byte[] expected = (await environment.Service.ExportAsync()).Content;
+        var file = new MemoryStream();
+        file.Write(new byte[expected.Length + 4096]);
+        file.Position = 0;
+
+        await section.ExportAsync(() => Task.FromResult<Stream>(file), FileName);
+
+        Assert.That(file.ToArray(), Is.EqualTo(expected));
     }
 
     [AvaloniaTest]
