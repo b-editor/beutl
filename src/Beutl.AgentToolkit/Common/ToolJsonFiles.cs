@@ -1,6 +1,7 @@
 ﻿using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Unicode;
 using Beutl.AgentToolkit.NodeGraphs;
 using Beutl.AgentToolkit.Reconciliation;
 using Beutl.AgentToolkit.Workspace;
@@ -169,6 +170,11 @@ internal static class ToolJsonFiles
         }
 
         ReadOnlySpan<byte> payload = StripUtf8Bom(utf8Bytes);
+        if (!Utf8.IsValid(payload))
+        {
+            throw ReconcileException.Rejected($"'{target}' is not valid UTF-8.", target);
+        }
+
         try
         {
             return JsonNode.Parse(payload, nodeOptions: null, s_parseOptions);

@@ -338,6 +338,9 @@ public sealed class ToolJsonFilePathsTests
         string malformedPath = Path.Combine(dir, "bad.json");
         File.WriteAllText(malformedPath, "{ invalid", Encoding.UTF8);
 
+        string invalidUtf8Path = Path.Combine(dir, "invalid-utf8.json");
+        File.WriteAllBytes(invalidUtf8Path, [.. "{\"a"u8, 0xFF, .. "\":1}"u8]);
+
         string missingPath = Path.Combine(dir, "missing.json");
 
         ToolResult<ApplyEditResponse> none = edits.ApplyEdit(schemaVersion: SchemaVersion.Current);
@@ -364,6 +367,9 @@ public sealed class ToolJsonFilePathsTests
         ToolResult<ApplyEditResponse> malformed = edits.ApplyEdit(
             desiredPath: malformedPath,
             schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> invalidUtf8 = edits.ApplyEdit(
+            patchPath: invalidUtf8Path,
+            schemaVersion: SchemaVersion.Current);
 
         Assert.Multiple(() =>
         {
@@ -375,6 +381,8 @@ public sealed class ToolJsonFilePathsTests
             Assert.That(directory.Error?.Code, Is.EqualTo(ErrorCode.ValidationRejected));
             Assert.That(wrongRoot.Error?.Code, Is.EqualTo(ErrorCode.ValidationRejected));
             Assert.That(malformed.Error?.Code, Is.EqualTo(ErrorCode.ValidationRejected));
+            Assert.That(invalidUtf8.Error?.Code, Is.EqualTo(ErrorCode.ValidationRejected));
+            Assert.That(invalidUtf8.Error?.Target, Is.EqualTo("patchPath"));
         });
     }
 
