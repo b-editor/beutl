@@ -43,15 +43,37 @@ public sealed partial class QueryTools
     }
 
     [McpServerTool(Name = "read_document")]
-    [Description("Reads the current declarative document, or a subtree selected by rootId. This can be large; use read_document_summary for progress checks. In live MCP, pass sceneId on each call; in the stdio host, call open_project or create_project first.")]
-    public ToolResult<ReadDocumentResponse> ReadDocument(string? rootId = null)
+    [Description("Reads the current declarative document, or a subtree selected by rootId. This can be large; use read_document_summary for progress checks, or pass outputPath to write the JSON to disk and return compact metadata instead of the inline document. In live MCP, pass sceneId on each call; in the stdio host, call open_project or create_project first.")]
+    public ToolResult<ReadDocumentResponse> ReadDocument(
+        [Description("Optional entity Id to read only that subtree. Omit to read the full scene document.")]
+        string? rootId = null,
+        [Description("Optional absolute output path to write the declarative document JSON instead of returning it inline. Existing files require confirmOverwrite.")]
+        string? outputPath = null,
+        [Description("Required when outputPath already exists.")]
+        bool confirmOverwrite = false,
+        CancellationToken cancellationToken = default)
     {
         return Execute(() =>
         {
             IEditingSession session = sessions.RequireSession();
+            string? resolvedOutputPath = outputPath is not null
+                ? ToolJsonFiles.PrepareWrite(outputPath, nameof(outputPath), _destructiveGuard, confirmOverwrite)
+                : null;
             // Live sessions own their scene on the UI thread, so read and serialize on the dispatcher.
             JsonObject document = session.ReadOnSession(() => ReadDocumentBody(session, rootId));
-            return new ReadDocumentResponse(document, SchemaVersion.Current);
+            if (resolvedOutputPath is null)
+            {
+                return new ReadDocumentResponse(document, SchemaVersion.Current);
+            }
+
+            long byteCount = ToolJsonFiles.WriteObject(
+                resolvedOutputPath,
+                document,
+                nameof(outputPath),
+                _destructiveGuard,
+                confirmOverwrite,
+                cancellationToken);
+            return new ReadDocumentResponse(null, SchemaVersion.Current, resolvedOutputPath, byteCount);
         });
     }
 

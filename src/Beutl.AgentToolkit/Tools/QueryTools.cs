@@ -1,10 +1,12 @@
 ﻿using System.Collections.Immutable;
 using System.ComponentModel;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Reconciliation;
 using Beutl.AgentToolkit.Schema;
 using Beutl.AgentToolkit.Sessions;
+using Beutl.AgentToolkit.Workspace;
 using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
@@ -12,7 +14,14 @@ using ModelContextProtocol.Server;
 
 namespace Beutl.AgentToolkit.Tools;
 
-public sealed record ReadDocumentResponse(JsonObject Document, string SchemaVersion);
+public sealed record ReadDocumentResponse(
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    JsonObject? Document,
+    string SchemaVersion,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? OutputPath = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    long? ByteCount = null);
 
 public sealed record RecommendedSkill(
     string Name,
@@ -43,12 +52,13 @@ public sealed record ObjectTransformMatrix(
 [McpServerToolType]
 public sealed partial class QueryTools(
     AgentSessionManager sessions, SchemaGenerator schemaGenerator, FontManager fonts, DecoderRegistry? decoders = null,
-    IOpenProjectFonts? openProject = null) : ToolBase
+    IOpenProjectFonts? openProject = null, DestructiveGuard? destructiveGuard = null) : ToolBase
 {
     private const string RawHttpNote = "Raw HTTP MCP responses are Server-Sent Events. Read the JSON from the data: line, then decode result.content[0].text as the tool JSON payload. When returnImageContent=true, subsequent content blocks may include image/png data for visual review. notifications/initialized may return no body.";
 
     private readonly SchemaGenerator _schemaGenerator = schemaGenerator;
     private readonly CompositionTemplateCatalog _compositionCatalog = new();
+    private readonly DestructiveGuard _destructiveGuard = destructiveGuard ?? new DestructiveGuard();
 
     private static IReadOnlyList<RecommendedSkill> CreateRecommendedSkills()
         =>
@@ -69,8 +79,8 @@ public sealed partial class QueryTools(
             SchemaVersion.Current,
             [
                 "In live MCP, call list_instances and list_scenes, then pass instanceId and sceneId on each scene tool call. The visible editor selection stays unchanged; no attach is required. In stdio MCP, create_project/open_project starts a file session. read_operation_status reports persistence behavior.",
-                "Read read_document_summary for scene and element handles; read_document returns the editable data. Use get_schema(type=...) for the specific types and properties needed by the edit.",
-                "Use apply_edit with schemaVersion=1 and an Id-based merge patch. Unmentioned siblings are preserved; full desired documents are authoritative. undo/redo operate on the session history.",
+                "Read read_document_summary for scene and element handles; read_document returns the editable data (or writes it to outputPath to keep responses compact). Use get_schema(type=...) for the specific types and properties needed by the edit.",
+                "Use apply_edit with schemaVersion=1 and an Id-based merge patch (inline or via patchPath/desiredPath for large script-generated JSON files). Unmentioned siblings are preserved; full desired documents are authoritative. undo/redo operate on the session history.",
                 "Give every object its own Element, even when there are over a hundred, so a person can select and retime it on the timeline. When a flow operator takes several inputs, put them on separate rows with a PortalObject instead of listing them in its Element.",
                 "Use natural, content-based element names in the user's language and compact ZIndex values. PortalObject.Count is a relative inclusive layer span and must remain consistent when layers move.",
                 "For a dissolve, wipe, push or dip at a clip boundary, set Element.EnterTransition or ExitTransition to a ClipTransition from get_schema(category=transition); null clears a side. Adjacent Elements on a layer blend through the boundary without overlapping.",
