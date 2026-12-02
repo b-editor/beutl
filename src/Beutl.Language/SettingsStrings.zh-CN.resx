@@ -896,6 +896,60 @@
   <data name="SettingsSync_DeleteCloudData_Confirm" xml:space="preserve">
     <value>要删除云端的同步数据吗？此环境的同步将关闭。其他环境会停止同步，并保留各自的设置。</value>
   </data>
+  <data name="SettingsSync_ExportToFile" xml:space="preserve">
+    <value>导出到文件…</value>
+  </data>
+  <data name="SettingsSync_ImportFromFile" xml:space="preserve">
+    <value>从文件导入…</value>
+  </data>
+  <data name="SettingsSync_FileType" xml:space="preserve">
+    <value>Beutl 设置文件</value>
+  </data>
+  <data name="SettingsSync_Export_Done" xml:space="preserve">
+    <value>已将设置导出到“{0}”。</value>
+  </data>
+  <data name="SettingsSync_Export_Partial" xml:space="preserve">
+    <value>已将设置导出到“{0}”，但不包含无法读取的以下项目：{1}</value>
+  </data>
+  <data name="SettingsSync_Export_Failed" xml:space="preserve">
+    <value>无法将设置导出到“{0}”。</value>
+  </data>
+  <data name="SettingsSync_Import_Confirm" xml:space="preserve">
+    <value>要导入“{0}”中的设置吗？当前设置将被覆盖。预设、书签等列表会添加文件中的项目，现有项目不会被删除。</value>
+  </data>
+  <data name="SettingsSync_Import_OtherEnvironment" xml:space="preserve">
+    <value>此文件来自其他环境，因此不会导入 GPU、缓存大小等每台电脑各自的设置。</value>
+  </data>
+  <data name="SettingsSync_Import_SameEnvironment" xml:space="preserve">
+    <value>此文件来自此环境，因此也会导入 GPU、缓存大小、AI 代理的默认权限模式等此电脑的设置。</value>
+  </data>
+  <data name="SettingsSync_Import_OtherOs" xml:space="preserve">
+    <value>此文件是在 {0} 上导出的，因此不会导入其中的键盘快捷键。</value>
+  </data>
+  <data name="SettingsSync_Import_Done" xml:space="preserve">
+    <value>已导入“{0}”中的设置。</value>
+  </data>
+  <data name="SettingsSync_Import_Partial" xml:space="preserve">
+    <value>已导入“{0}”中的设置，但以下项目无法更改：{1}</value>
+  </data>
+  <data name="SettingsSync_Import_Failed" xml:space="preserve">
+    <value>无法导入“{0}”中的设置。</value>
+  </data>
+  <data name="SettingsSync_Import_NotSettingsFile" xml:space="preserve">
+    <value>“{0}”不是 Beutl 设置文件。未做任何更改。</value>
+  </data>
+  <data name="SettingsSync_Import_NewerFormat" xml:space="preserve">
+    <value>“{0}”是由更新版本的 Beutl 导出的。请更新 Beutl 后再导入。未做任何更改。</value>
+  </data>
+  <data name="SettingsSync_Import_Malformed" xml:space="preserve">
+    <value>“{0}”已损坏或不完整，因此未导入。未做任何更改。</value>
+  </data>
+  <data name="SettingsSync_Import_TooLarge" xml:space="preserve">
+    <value>“{0}”过大，不是有效的设置文件。未做任何更改。</value>
+  </data>
+  <data name="SettingsSync_Import_Unreadable" xml:space="preserve">
+    <value>无法读取“{0}”。未做任何更改。</value>
+  </data>
   <data name="SettingsSync_Category_DockLayouts" xml:space="preserve">
     <value>停靠布局</value>
   </data>
