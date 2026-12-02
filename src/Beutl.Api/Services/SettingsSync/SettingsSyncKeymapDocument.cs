@@ -89,16 +89,7 @@ internal sealed class SettingsSyncKeymapDocument : SettingsSyncDocument
             }
         }
 
-        foreach (SettingsSyncOutboxEntry entry in pending.OrderBy(entry => entry.Sequence))
-        {
-            if (entry.Slot != SettingsSyncSlot.Default || !ContextCommandSettingsStore.TryParseSyncKey(entry.Key, out _, out _))
-                continue;
-
-            if (entry.Removed)
-                entries.Remove(entry.Key);
-            else
-                entries[entry.Key] = entry.Value?.DeepClone();
-        }
+        OverlayDefaults(entries, pending, key => ContextCommandSettingsStore.TryParseSyncKey(key, out _, out _));
 
         return content;
     }
