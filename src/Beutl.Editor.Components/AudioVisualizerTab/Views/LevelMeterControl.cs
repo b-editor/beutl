@@ -332,6 +332,8 @@ public sealed class LevelMeterControl : AudioVisualizerControlBase
 
     private void DrawChannel(DrawingContext context, double x, double y, double w, double h, float rms, float peak)
     {
+        if (h <= 0) return;
+
         var bg = new SolidColorBrush(Color.FromArgb(40, 255, 255, 255));
         context.FillRectangle(bg, new Rect(x, y, w, h));
 
@@ -358,8 +360,60 @@ public sealed class LevelMeterControl : AudioVisualizerControlBase
         context.FillRectangle(bg, new Rect(x, y, w, h));
     }
 
+    internal readonly record struct DbScaleLabel(float Db, double Top, double Bottom);
+
+    internal IReadOnlyList<DbScaleLabel> GetDbScaleLabelsForSize(Size size)
+    {
+        BarMetrics bars = MeasureBars(new Rect(size));
+        if (bars.ScaleWidth <= 0 || bars.BarHeight <= 0)
+            return [];
+
+        return LayoutDbScaleLabels(bars.TopInset, bars.BarHeight, MeasureTextHeight("0", LabelFontSize));
+    }
+
+    // Keeps 0 dB and the bottom label when they fit, and skips intermediate labels whose text would overlap.
+    internal static List<DbScaleLabel> LayoutDbScaleLabels(double y, double h, double labelHeight)
+    {
+        const double minGap = 1.0;
+        var result = new List<DbScaleLabel>(s_dbTicks.Length);
+        if (h <= 0 || labelHeight <= 0 || h < labelHeight)
+            return result;
+
+        double topBottom = y + labelHeight;
+        result.Add(new DbScaleLabel(s_dbTicks[0], y, topBottom));
+
+        double bottomTop = y + h - labelHeight;
+        bool includeBottom = bottomTop >= topBottom + minGap;
+
+        double lastBottom = topBottom;
+        for (int i = 1; i < s_dbTicks.Length - 1; i++)
+        {
+            float db = s_dbTicks[i];
+            double tickY = y + h - NormalizeDb(db) * h;
+            double top = tickY - labelHeight / 2;
+            double bottom = top + labelHeight;
+
+            if (top < lastBottom + minGap)
+                continue;
+            if (includeBottom && bottom + minGap > bottomTop)
+                continue;
+
+            result.Add(new DbScaleLabel(db, top, bottom));
+            lastBottom = bottom;
+        }
+
+        if (includeBottom)
+        {
+            result.Add(new DbScaleLabel(s_dbTicks[^1], bottomTop, y + h));
+        }
+
+        return result;
+    }
+
     private void DrawDbScale(DrawingContext context, double x, double y, double w, double h, double tickStart, double tickEnd)
     {
+        if (h <= 0) return;
+
         var tickPen = new Pen(new SolidColorBrush(Colors.Gray, 0.4), 0.5);
 
         foreach (float db in s_dbTicks)
@@ -368,8 +422,12 @@ public sealed class LevelMeterControl : AudioVisualizerControlBase
             double tickY = y + h - frac * h;
 
             context.DrawLine(tickPen, new Point(tickStart, tickY), new Point(tickEnd - 2, tickY));
+        }
 
-            string label = db.ToString("0", CultureInfo.InvariantCulture);
+        double labelHeight = MeasureTextHeight("0", LabelFontSize);
+        foreach (DbScaleLabel entry in LayoutDbScaleLabels(y, h, labelHeight))
+        {
+            string label = entry.Db.ToString("0", CultureInfo.InvariantCulture);
             var formatted = new FormattedText(
                 label,
                 CultureInfo.CurrentCulture,
@@ -377,13 +435,7 @@ public sealed class LevelMeterControl : AudioVisualizerControlBase
                 Typeface.Default,
                 LabelFontSize,
                 Brushes.LightGray);
-            // Center label on tick when possible; at edges anchor the label so its
-            // top (top tick) or bottom (bottom tick) sits on the tick line —
-            // otherwise the label appears visibly offset from its tick.
-            double labelY = tickY - formatted.Height / 2;
-            if (labelY < y) labelY = tickY;
-            else if (labelY + formatted.Height > y + h) labelY = tickY - formatted.Height;
-            context.DrawText(formatted, new Point(x + w - formatted.Width - 1, labelY));
+            context.DrawText(formatted, new Point(x + w - formatted.Width - 1, entry.Top));
         }
     }
 

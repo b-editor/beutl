@@ -58,6 +58,45 @@ public sealed class LevelMeterControlTests
         SaveIfRequested(bitmap, name);
     }
 
+    [AvaloniaTest]
+    [TestCase(800, true, true)]
+    [TestCase(300, false, true)]
+    [TestCase(240, false, true)]
+    [TestCase(140, false, true)]
+    [TestCase(80, false, false)]
+    public void DbScaleLabelsDoNotOverlapAtShortHeights(double height, bool expectsAllTicks, bool expectsBottomTick)
+    {
+        var ring = new AudioSampleRingBuffer();
+        ring.WriteInterleaved(Sine(2, [0.5f, 0.5f]), 2, SampleRate, MediaTime.Zero);
+        var meter = new LevelMeterControl { RingBuffer = ring, PlayheadTime = MediaTime.FromSamples(Frames, SampleRate) };
+        var size = new Size(320, height);
+        meter.Measure(size);
+        meter.Arrange(new Rect(size));
+        using var bitmap = new RenderTargetBitmap(new PixelSize(320, (int)height));
+        bitmap.Render(meter);
+
+        IReadOnlyList<LevelMeterControl.DbScaleLabel> labels = meter.GetDbScaleLabelsForSize(size);
+        Assert.Multiple(() =>
+        {
+            if (expectsBottomTick || expectsAllTicks)
+            {
+                Assert.That(labels, Is.Not.Empty);
+                Assert.That(labels[0].Db, Is.EqualTo(0f), "0 dB top label is always kept when at least one label fits.");
+                Assert.That(labels[^1].Db, Is.EqualTo(-60f), "Bottom -60 dB label is kept when it fits.");
+            }
+            if (expectsAllTicks)
+                Assert.That(labels, Has.Count.EqualTo(8));
+            else
+                Assert.That(labels.Select(l => l.Db), Does.Not.Contain(-3f), "Crowded -3 dB label is omitted at short heights.");
+
+            for (int i = 0; i < labels.Count - 1; i++)
+            {
+                Assert.That(labels[i + 1].Top, Is.GreaterThanOrEqualTo(labels[i].Bottom),
+                    $"Labels {labels[i].Db} dB and {labels[i + 1].Db} dB must not overlap at height {height}.");
+            }
+        });
+    }
+
     private static void SaveIfRequested(RenderTargetBitmap bitmap, string name)
     {
         if (Environment.GetEnvironmentVariable("BEUTL_HEADLESS_CAPTURE_DIR") is not { Length: > 0 } root) return;
