@@ -254,6 +254,33 @@ public sealed class TextPartTagTests
         Assert.That(merged.Tags, Is.EqualTo(new TextPartTag?[] { sameCharacter ? tags[0] : null }));
     }
 
+    [Test]
+    public void OneByOneSplitPreservesTextTagsWhileMultiTileSplitDropsThem()
+    {
+        var before = new TagProbe();
+        var afterOneByOne = new TagProbe();
+        var oneByOne = new SplitEffect
+        {
+            HorizontalDivisions = { Value = 1 },
+            VerticalDivisions = { Value = 1 },
+            HorizontalSpacing = { Value = 12 },
+            VerticalSpacing = { Value = 8 },
+        };
+        Render(CreateText("AB", Chain(before.Effect, oneByOne, afterOneByOne.Effect)));
+        Assert.That(afterOneByOne.Tags, Is.EqualTo(before.Tags));
+        Assert.That(GetTextTags(afterOneByOne).Select(tag => tag.Indices.Character), Is.EqualTo(new[] { 0, 1 }));
+
+        var afterMultiTile = new TagProbe();
+        var twoByOne = new SplitEffect
+        {
+            HorizontalDivisions = { Value = 2 },
+            VerticalDivisions = { Value = 1 },
+        };
+        Render(CreateText("AB", Chain(twoByOne, afterMultiTile.Effect)));
+        Assert.That(afterMultiTile.Tags, Has.Length.EqualTo(4));
+        Assert.That(afterMultiTile.Tags, Is.All.Null);
+    }
+
     private static readonly TextPartTag SampleTag = new(
         100, 1, new TextPartIndices(0, 0, 0), new TextPartCounts(2, 2, 1), WritingMode.HorizontalTb);
 

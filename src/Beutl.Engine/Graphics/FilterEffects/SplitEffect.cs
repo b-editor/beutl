@@ -131,6 +131,9 @@ public partial class SplitEffect : FilterEffect
     {
         protected override void ApplyTo(FilterEffectContext context)
         {
+            if (HorizontalDivisions == 1 && VerticalDivisions == 1)
+                return;
+
             context.CustomEffect(
                 (HorizontalDivisions, VerticalDivisions, HorizontalSpacing, VerticalSpacing),
                 SplitTargets,
