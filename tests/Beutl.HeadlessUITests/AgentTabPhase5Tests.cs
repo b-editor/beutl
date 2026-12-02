@@ -14,6 +14,7 @@ using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Beutl.Agents;
 using Beutl.Configuration;
+using Beutl.Controls;
 using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.Components.AgentTab.ViewModels;
 using Beutl.Editor.Components.AgentTab.Views;
@@ -82,7 +83,7 @@ public sealed class AgentTabPhase5Tests
             Assert.That(view.GetVisualDescendants().OfType<ScrollViewer>().Any(sv => sv.Name == "ToolDetailsScroll" && sv.IsEffectivelyVisible), Is.False);
             var cmdToggle = view.GetVisualDescendants().OfType<ToggleButton>()
                 .Single(toggle => toggle.Name == "ToolToggle" && toggle.DataContext is AgentToolItem { ToolCallId: "cmd1" });
-            Assert.That(cmdToggle.FindAncestorOfType<AgentToolView>()!.FindControl<ContentControl>("InlineDetailsHost")!.Content, Is.Null);
+            Assert.That(cmdToggle.FindAncestorOfType<AgentToolView>()!.FindControl<RevealHost>("InlineDetails")!.Child, Is.Null);
             Click(cmdToggle);
             HeadlessTestHelpers.Render(4);
             var detailsScroll = view.GetVisualDescendants().OfType<ScrollViewer>().Single(sv => sv.Name == "ToolDetailsScroll" && sv.IsEffectivelyVisible);
@@ -97,7 +98,9 @@ public sealed class AgentTabPhase5Tests
             // 3. Work section auto-collapses when finished and lazily unloads its children.
             var workSection = model.DisplayTimeline.OfType<AgentTurnWorkItem>().Single();
             Assert.That(workSection.IsExpanded, Is.False);
-            Assert.That(workSection.VisibleEntries, Is.Null);
+            var workBody = Find<RevealHost>(view, "TurnWorkBody", workSection);
+            await RevealHostTests.UntilSettled(view);
+            Assert.That(workBody.Child, Is.Null);
 
             // 4. Markdown body line-height is comfortably spaced and links open with confirmation dialog.
             var renderer = view.GetVisualDescendants().OfType<AgentMarkdownRenderer>()
@@ -268,12 +271,12 @@ public sealed class AgentTabPhase5Tests
                 Assert.That(first.IsExpanded, Is.False);
                 Assert.That(second.Header.IsRunning, Is.True);
                 Assert.That(second.IsExpanded, Is.True);
-                Assert.That(model.ShowStandaloneLiveStatus, Is.False);
+                Assert.That(model.DisplayTimeline.Last(), Is.InstanceOf<AgentLiveStatusItem>());
             });
             continueWork.SetResult();
             await HeadlessTestHelpers.WaitUntilAsync(() => second.Entries.Count == 1);
             Assert.That(first.IsExpanded, Is.False);
-            Assert.That(Visible<AgentShimmerTextBlock>(Find<StackPanel>(view, "TurnWorkBody", second), "LiveTurnStatus"), Is.Not.Null);
+            Assert.That(Visible<AgentShimmerTextBlock>(view, "LiveTurnStatus"), Is.Not.Null);
             finish.SetResult();
             await turn.WaitAsync(TimeSpan.FromSeconds(10));
             Assert.That(model.DisplayTimeline.Last(), Is.InstanceOf<AgentAssistantItem>().With.Property(nameof(AgentAssistantItem.IsFinalTurnResponse)).True);
@@ -720,7 +723,7 @@ public sealed class AgentTabPhase5Tests
     // Waits for what moves to arrive first: a click lands where things are drawn.
     private static void Click(Control control)
     {
-        HeadlessTestHelpers.UntilDrawnInPlace(control);
+        FrameClock.SkipMotion(TopLevel.GetTopLevel(control)!);
         HeadlessTestHelpers.Click(control, move: true, ticks: 4);
     }
 

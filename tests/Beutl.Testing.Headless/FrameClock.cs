@@ -37,6 +37,13 @@ public sealed class FrameClock : IDisposable
             watch.Stop();
     }
 
+    // Draws the frames that the motion under way still takes, for a test that looks at what comes of it.
+    public static void SkipMotion(TopLevel topLevel)
+    {
+        using var clock = new FrameClock(topLevel);
+        clock.Advance(TimeSpan.FromMilliseconds(500));
+    }
+
     // Draws the next frame.
     public void NextFrame()
     {

@@ -1,5 +1,6 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 
 namespace Beutl.Controls;
 
@@ -32,6 +33,10 @@ public static class RevealMotion
     // then. Its content should stay until it has (see KeepLastConverter).
     public static readonly AttachedProperty<bool> IsShownProperty =
         AvaloniaProperty.RegisterAttached<Visual, bool>("IsShown", typeof(RevealMotion), true);
+
+    // Whether IsShown took the input away from a visual on its way out, for it to have it back.
+    private static readonly AttachedProperty<bool> TakesNoInputProperty =
+        AvaloniaProperty.RegisterAttached<Visual, bool>("TakesNoInput", typeof(RevealMotion));
 
     private static readonly AttachedProperty<Tracker?> TrackerProperty =
         AvaloniaProperty.RegisterAttached<Visual, Tracker?>("Tracker", typeof(RevealMotion));
@@ -67,6 +72,7 @@ public static class RevealMotion
     {
         if (shown)
         {
+            GiveInputBack(visual);
             // Still on its way out, it comes back from where it is; hidden, its tracker reveals it.
             if (visual.IsVisible)
                 UiMotion.Return(visual, GetDuration(visual));
@@ -80,9 +86,24 @@ public static class RevealMotion
         else
         {
             Vector to = GetMode(visual) == RevealMotionMode.Slide ? GetFrom(visual) : default;
+            // A second click should not press what the first one made go.
+            if (visual is InputElement { IsHitTestVisible: true } input)
+            {
+                input.IsHitTestVisible = false;
+                input.SetValue(TakesNoInputProperty, true);
+            }
+
             // Hiding it settles its opacity.
             UiMotion.Leave(visual, to, UiMotion.Fast, () => visual.IsVisible = false);
         }
+    }
+
+    private static void GiveInputBack(Visual visual)
+    {
+        if (visual is not InputElement input || !input.GetValue(TakesNoInputProperty)) return;
+
+        input.ClearValue(TakesNoInputProperty);
+        input.IsHitTestVisible = true;
     }
 
     private sealed class Tracker : IDisposable

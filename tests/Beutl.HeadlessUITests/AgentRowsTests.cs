@@ -1,0 +1,160 @@
+﻿using System.Collections.ObjectModel;
+using Avalonia.Controls;
+using Avalonia.Controls.Templates;
+using Avalonia.Headless.NUnit;
+using Beutl.Editor.Components.AgentTab.Views;
+using Beutl.Testing.Headless;
+
+namespace Beutl.HeadlessUITests;
+
+[TestFixture]
+public sealed class AgentRowsTests
+{
+    // In the last two, a row comes in between others that have a frame left to go, and one that moves has content that changes.
+    private static IEnumerable<int> Seeds => [.. Enumerable.Range(1, 40), 374, 808];
+
+    private sealed class Item(double height, int frame)
+    {
+        public double Height => View.Height;
+
+        // The frame that it came in, and the last one that it did or went over to the other list.
+        public int Came { get; } = frame;
+
+        public int Moved { get; set; } = frame;
+
+        public Border View { get; } = new() { Height = height };
+    }
+
+    // Two lists of one timeline, as the rows of a turn and those below it are, change at random while their rows still move: rows
+    // come, go, take the place of others and go over from one list to the other.
+    //
+    // All heights follow the same spring, however the rows are put together on the way. What the lists still have to grow or
+    // shrink by is therefore what is left of each change after the time since it, and anything else is a jump. What changes in a
+    // row that is there, as the rows of a turn do, moves by itself: the list goes along at once.
+    [AvaloniaTest]
+    public void However_lists_change_their_rows_glide_and_end_up_in_order([ValueSource(nameof(Seeds))] int seed)
+    {
+        var random = new Random(seed);
+        int frame = 0;
+        // Space between rows comes and goes at once with the first row of a list.
+        double spacing = seed % 2 * 6;
+        ObservableCollection<object>[] lists = [[], []];
+        foreach (ObservableCollection<object> list in lists)
+        {
+            for (int i = 0; i < 4; i++) list.Add(NewItem());
+        }
+
+        AgentRows[] rows = [.. lists.Select(list => new AgentRows { ItemsSource = list, Spacing = spacing })];
+        var stack = new StackPanel();
+        stack.Children.AddRange(rows);
+        // A row that goes over is found through the timeline.
+        var timeline = new AgentTimelineView { Content = stack };
+        timeline.DataTemplates.Insert(0, new FuncDataTemplate<Item>((item, _) => item.View));
+        var window = new Window { Content = timeline, Width = 200, Height = 600 };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(2);
+            using var clock = new FrameClock(window);
+            List<(int Frame, double Height)> changes = [];
+            for (int update = 0; update < 60; update++)
+            {
+                for (int change = random.Next(1, 4); change > 0; change--)
+                    changes.AddRange(Change().Select(height => (frame, height)));
+                for (int frames = random.Next(1, 9); frames > 0; frames--)
+                    Draw();
+            }
+
+            for (int i = 0; i < 40; i++) Draw();
+            Assert.Multiple(() =>
+            {
+                for (int i = 0; i < 2; i++)
+                {
+                    AgentRow[] children = [.. rows[i].Children.Cast<AgentRow>()];
+                    Assert.That(children.Select(row => row.DataContext), Is.EqualTo(lists[i]), $"list {i}");
+                    Assert.That(children.Select(row => row.Opacity), Is.All.EqualTo(1));
+                    Assert.That(children.Select(row => row.Clip), Is.All.Null);
+                    double top = 0;
+                    foreach (AgentRow row in children)
+                    {
+                        Assert.That(row.Bounds.Y, Is.EqualTo(top).Within(0.01), $"list {i}");
+                        top += row.Bounds.Height + spacing;
+                    }
+
+                    Assert.That(rows[i].Bounds.Height, Is.EqualTo(Math.Max(top - spacing, 0)).Within(0.01), $"list {i}");
+                }
+            });
+
+            void Draw()
+            {
+                clock.NextFrame();
+                frame++;
+                changes.RemoveAll(change => frame - change.Frame > 25);
+                if (spacing > 0) return;
+
+                double height = lists.SelectMany(list => list).Cast<Item>().Sum(item => item.Height);
+                // A row that joins others on their way, or goes over while it is on its own, sets off up to two frames sooner or
+                // later. Each is rounded to a pixel.
+                double tolerance = 1;
+                foreach ((int at, double change) in changes)
+                {
+                    double left = Left(frame - at);
+                    height -= change * left;
+                    tolerance += (Math.Abs(change) * Math.Max(left - Left(frame - at + 2), Left(frame - at - 2) - left)) + 1;
+                }
+
+                Assert.That(rows.Sum(list => list.Bounds.Height), Is.EqualTo(height).Within(tolerance), $"frame {frame}");
+            }
+        }
+        finally
+        {
+            window.Close();
+        }
+
+        // What is left of a change after the given number of frames. A height sets off in the third, as the first may have come
+        // after a slow layout.
+        static double Left(int frames)
+        {
+            double time = Math.Max(frames - 2, 0) * FrameClock.Frame.TotalSeconds * 30;
+            return (1 + time) * Math.Exp(-time);
+        }
+
+        Item NewItem() => new(random.Next(1, 9) * 8, frame);
+
+        // What a row goes from, which is not what it was given since the last frame.
+        double Shown(Item item) => item.Came == frame ? item.Height : item.View.Bounds.Height;
+
+        // Returns the heights that come and go.
+        double[] Change()
+        {
+            int from = random.Next(2);
+            ObservableCollection<object> list = lists[from];
+            int index = random.Next(list.Count + 1);
+            switch (random.Next(5))
+            {
+                case 0 when index < list.Count:
+                    var gone = (Item)list[index];
+                    list.RemoveAt(index);
+                    return [-Shown(gone)];
+                case 1 when index < list.Count:
+                    (Item old, Item item) = ((Item)list[index], NewItem());
+                    list[index] = item;
+                    return [-Shown(old), item.Height];
+                case 2 when index < list.Count:
+                    var moved = (Item)list[index];
+                    moved.Moved = frame;
+                    list.RemoveAt(index);
+                    ObservableCollection<object> other = lists[1 - from];
+                    other.Insert(random.Next(other.Count + 1), moved);
+                    return [];
+                case 3 when index < list.Count && list[index] is Item changed && frame - changed.Moved > 20:
+                    changed.View.Height = random.Next(1, 9) * 8;
+                    return [];
+                default:
+                    Item added = NewItem();
+                    list.Insert(index, added);
+                    return [added.Height];
+            }
+        }
+    }
+}

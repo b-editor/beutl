@@ -1,5 +1,6 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Media;
@@ -81,9 +82,7 @@ public sealed class RevealHostTests
         return HeadlessTestHelpers.WaitUntilAsync(() =>
         {
             HeadlessTestHelpers.Render();
-            return scope.GetVisualDescendants().OfType<RevealHost>().All(host => host.IsOpen
-                ? host.Bounds.Height > 0 && host.Bounds.Height >= host.Child!.Bounds.Height
-                : !host.Child!.IsVisible);
+            return scope.GetVisualDescendants().OfType<HeightMotionHost>().All(host => host is { IsMoving: false, IsMeasureValid: true });
         }, message: "A banner did not arrive.");
     }
 
@@ -131,11 +130,94 @@ public sealed class RevealHostTests
         Assert.That(height, Is.InRange(4, BannerHeight - 4));
 
         scene.Host.IsOpen = false;
-        scene.Clock.NextFrame();
-        scene.Clock.NextFrame();
-        Assert.That(scene.Host.Bounds.Height, Is.InRange(1, height));
-        scene.Clock.Advance(UiMotion.Slow + FrameClock.Frame * 3);
+        for (TimeSpan at = TimeSpan.Zero; at < UiMotion.Slow * 2; at += FrameClock.Frame)
+        {
+            scene.Clock.NextFrame();
+            Assert.That(scene.Host.Bounds.Height, Is.EqualTo(height).Within(BannerHeight / 4), "It jumped as it turned back.");
+            height = scene.Host.Bounds.Height;
+        }
+
         Assert.That(scene.Rows(), Is.EqualTo((0, 0, 200)));
+    }
+
+    // As the rows of a turn do when the reply goes over to the list below them.
+    [AvaloniaTest]
+    public void A_banner_that_loses_half_its_height_as_it_closes_goes_on_like_one_that_never_had_it()
+    {
+        var upper = new Border { Height = BannerHeight };
+        var host = new RevealHost { IsOpen = true, Child = new StackPanel { Children = { upper, new Border { Height = BannerHeight } } } };
+        var other = new RevealHost { IsOpen = true, Child = new Border { Height = BannerHeight } };
+        var window = new Window { Content = new StackPanel { Children = { host, other } }, Width = 60, Height = 200 };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render();
+            using var clock = new FrameClock(window);
+            host.IsOpen = other.IsOpen = false;
+            clock.Advance(FrameClock.Frame * 4);
+            Assert.That(host.Bounds.Height, Is.EqualTo(2 * other.Bounds.Height).Within(1));
+            Assert.That(other.Bounds.Height, Is.InRange(BannerHeight / 4, BannerHeight * 3 / 4));
+
+            upper.Height = 0;
+            for (TimeSpan at = TimeSpan.Zero; at < UiMotion.Slow * 2; at += FrameClock.Frame)
+            {
+                clock.NextFrame();
+                Assert.That(host.Bounds.Height, Is.EqualTo(other.Bounds.Height).Within(1), $"after {at}");
+            }
+
+            Assert.That(host.Bounds.Height, Is.Zero);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    // What costs something while nobody sees it is there only while the host is open, or on its way.
+    [AvaloniaTest]
+    public void A_child_from_a_template_is_built_as_the_host_opens_and_goes_once_it_has_closed()
+    {
+        int built = 0;
+        var host = new RevealHost
+        {
+            DataContext = "Looking at the scene",
+            ChildTemplate = new FuncTemplate<Control?>(() =>
+            {
+                built++;
+                return new Border { Height = BannerHeight };
+            }),
+        };
+        var window = new Window { Content = new StackPanel { Children = { host } }, Width = 60, Height = 200 };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render();
+            Assert.That((host.Child, built), Is.EqualTo(((Control?)null, 0)));
+
+            using var clock = new FrameClock(window);
+            host.IsOpen = true;
+            clock.Advance(FrameClock.Frame * 4);
+            Control child = host.Child!;
+            Assert.That(child.DataContext, Is.EqualTo("Looking at the scene"));
+            Assert.That(host.Bounds.Height, Is.InRange(1, BannerHeight - 1));
+
+            // One that turns back on its way keeps it.
+            host.IsOpen = false;
+            clock.NextFrame();
+            host.IsOpen = true;
+            clock.Advance(UiMotion.Slow * 2);
+            Assert.That((host.Child, built, host.Bounds.Height), Is.EqualTo((child, 1, (double)BannerHeight)));
+
+            host.IsOpen = false;
+            clock.Advance(FrameClock.Frame * 4);
+            Assert.That(host.Child, Is.SameAs(child), "The host closed empty.");
+            clock.Advance(UiMotion.Slow * 2);
+            Assert.That((host.Child, host.Bounds.Height), Is.EqualTo(((Control?)null, 0d)));
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]

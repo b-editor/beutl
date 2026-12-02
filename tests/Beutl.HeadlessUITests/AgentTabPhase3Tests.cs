@@ -9,11 +9,11 @@ using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Input.Raw;
-using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Beutl.Agents;
+using Beutl.Controls;
 using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.Components.AgentTab.ViewModels;
 using Beutl.Editor.Components.AgentTab.Views;
@@ -77,7 +77,7 @@ public sealed class AgentTabPhase3Tests
             window.Show();
             await model.CaptureFrameAsync();
             await model.AddFilesAsync([notesPath]);
-            HeadlessTestHelpers.Render(5);
+            FrameClock.SkipMotion(window);
             Click(Find<Button>(view, "ComposerImageThumbnail"));
             var preview = await LightboxAsync(window);
             Assert.That(Find<Border>(preview, "Backdrop").Bounds.Size, Is.EqualTo(window.ClientSize));
@@ -116,12 +116,14 @@ public sealed class AgentTabPhase3Tests
             Assert.That(toggle.IsChecked, Is.Not.True);
             Assert.That(Find<Button>(view, "ToolImageThumbnail").IsEffectivelyVisible, Is.True);
             Click(toggle);
+            FrameClock.SkipMotion(window);
             Assert.That(view.GetVisualDescendants().OfType<AgentToolView>().Count(tool => tool.IsEffectivelyVisible), Is.EqualTo(4));
             Click(toggle);
 
             var history = Find<ToggleButton>(view, "HistoryToggle");
             Assert.That(VisibleText(view, "Move opening title into the safe area"), Is.False);
             Click(history);
+            FrameClock.SkipMotion(window);
             Assert.That(VisibleText(view, "Move opening title into the safe area"), Is.True);
             Assert.That(view.GetVisualDescendants().OfType<Button>().Any(button => button.IsEffectivelyVisible
                 && AutomationProperties.GetName(button) == AgentStrings.RevertTurn), Is.True);
@@ -457,314 +459,6 @@ public sealed class AgentTabPhase3Tests
         }
     }
 
-    // A turn that opens fades its rows in as they move into place, and the reply below moves down instead of jumping.
-    [AvaloniaTest]
-    public async Task OpeningATurnRevealsItsRowsAndMovesTheReplyBelow()
-    {
-        using var theme = AgentTabViewTests.UseDockTheme(ThemeVariant.Dark);
-        await using var workspace = new AgentTabTestWorkspace();
-        using var model = workspace.CreateWorkspace(workspace.Editor);
-        await model.InitializeAsync();
-        workspace.Bridge.Script = (request, _) =>
-        {
-            var (thread, turn, _, _) = request;
-            var now = DateTimeOffset.UtcNow;
-            workspace.Bridge.Emit(new AgentToolCallStarted(thread, turn, now, "exec-1", "execute", Input: JsonDocument.Parse("{\"step\":1}").RootElement));
-            workspace.Bridge.Emit(new AgentToolCallCompleted(thread, turn, now.AddSeconds(1), "exec-1", AgentToolStatus.Completed, [new AgentToolOutput("text", "Step 1 done")]));
-            workspace.Bridge.Emit(new AgentAssistantMessageCompleted(thread, turn, now.AddSeconds(2), "The step finished."));
-            return Task.CompletedTask;
-        };
-
-        var view = new AgentTabView { DataContext = model };
-        var window = AgentTabViewTests.CreateDockWindow(view, ThemeVariant.Dark, 560, 760);
-        try
-        {
-            window.Show();
-            HeadlessTestHelpers.Render(4);
-            model.Prompt = "Run the step.";
-            await model.SendAsync();
-            await HeadlessTestHelpers.WaitUntilAsync(() =>
-                !model.IsRunning && TryFind<ToggleButton>(view, "TurnStatsToggle") is { IsEffectivelyVisible: true });
-            HeadlessTestHelpers.Render(4);
-            var scroll = Find<ScrollViewer>(view, "TimelineScroll");
-            Assert.Multiple(() =>
-            {
-                Assert.That(Beutl.Controls.ImplicitMotion.GetAnimatesClamps(scroll), Is.False,
-                    "A clamp that no click asked for moves the timeline.");
-                Assert.That(Beutl.Controls.ImplicitMotion.GetUnclipsMoves(scroll), Is.True);
-            });
-
-            ItemsControl rows = view.GetVisualDescendants().OfType<ItemsControl>().First(list => list.Classes.Contains("agent-rows"));
-            Control reply = rows.GetRealizedContainers().Last();
-            await HeadlessTestHelpers.WaitUntilAsync(() =>
-            {
-                HeadlessTestHelpers.Render();
-                return Beutl.Controls.ImplicitMotion.IsActive(reply);
-            }, message: "The reply did not start moving with its layout.");
-            double before = reply.Bounds.Y;
-
-            Find<ToggleButton>(view, "TurnStatsToggle").IsChecked = true;
-            var body = Find<StackPanel>(view, "TurnWorkBody");
-            Assert.Multiple(() =>
-            {
-                Assert.That(body.IsVisible, Is.True);
-                Assert.That(body.RenderTransform, Is.InstanceOf<Avalonia.Media.TranslateTransform>(), "The turn's rows did not move into place.");
-            });
-            HeadlessTestHelpers.Render();
-            Assert.Multiple(() =>
-            {
-                Assert.That(reply.Bounds.Y, Is.GreaterThan(before));
-                Assert.That(Beutl.Controls.ImplicitMotion.IsActive(reply), Is.True, "The reply jumped down instead of moving.");
-            });
-        }
-        finally
-        {
-            window.Close();
-            HeadlessTestHelpers.Settle();
-        }
-    }
-
-    // While the agent works, its rows grow with every token: the rows below one go straight to where layout puts them
-    // instead of trailing the stream, and move again once the turn ends.
-    [AvaloniaTest]
-    public async Task RowsDoNotTrailTheStreamWhileTheAgentWorks()
-    {
-        using var theme = AgentTabViewTests.UseDockTheme(ThemeVariant.Dark);
-        await using var workspace = new AgentTabTestWorkspace();
-        using var model = workspace.CreateWorkspace(workspace.Editor);
-        await model.InitializeAsync();
-        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        workspace.Bridge.Script = async (request, ct) =>
-        {
-            workspace.Bridge.Emit(new AgentAssistantTextDelta(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow,
-                "I’m checking the timing of the opening title.", "reply"));
-            await release.Task.WaitAsync(ct);
-        };
-
-        var view = new AgentTabView { DataContext = model };
-        var window = AgentTabViewTests.CreateDockWindow(view, ThemeVariant.Dark, 560, 760);
-        try
-        {
-            window.Show();
-            HeadlessTestHelpers.Render(4);
-            model.Prompt = "Review the opening cut";
-            Task run = model.SendAsync();
-            await HeadlessTestHelpers.WaitUntilAsync(() => model.IsRunning && model.Timeline.OfType<AgentAssistantItem>().Any());
-            HeadlessTestHelpers.Render(4);
-            ItemsControl rows = view.GetVisualDescendants().OfType<ItemsControl>().First(list => list.Classes.Contains("agent-rows"));
-            Assert.That(rows.GetRealizedContainers().Where(Beutl.Controls.ImplicitMotion.GetAnimatesOffset), Is.Empty,
-                "A row moves while the agent works.");
-
-            release.SetResult();
-            await run;
-            await HeadlessTestHelpers.WaitUntilAsync(() => !model.IsTimelineLive);
-            HeadlessTestHelpers.Render();
-            Assert.That(rows.GetRealizedContainers().All(Beutl.Controls.ImplicitMotion.GetAnimatesOffset), Is.True,
-                "The rows do not move again after the turn.");
-        }
-        finally
-        {
-            release.TrySetResult();
-            window.Close();
-            HeadlessTestHelpers.Settle();
-        }
-    }
-
-    // What the agent adds shows at once, like the rows it pushes down, and stop and send take each other's place at once:
-    // a row or a button that faded in would leave a gap where it is about to be.
-    [AvaloniaTest]
-    public async Task RowsTheAgentAddsAndTheSendAndStopButtonsShowAtOnce()
-    {
-        using var theme = AgentTabViewTests.UseDockTheme(ThemeVariant.Dark);
-        await using var workspace = new AgentTabTestWorkspace();
-        using var model = workspace.CreateWorkspace(workspace.Editor);
-        await model.InitializeAsync();
-        var next = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        workspace.Bridge.Script = async (request, ct) =>
-        {
-            workspace.Bridge.Emit(new AgentToolCallStarted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, "read", "read_document"));
-            await next.Task.WaitAsync(ct);
-            workspace.Bridge.Emit(new AgentToolCallStarted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, "render", "render_still"));
-            await release.Task.WaitAsync(ct);
-            workspace.Bridge.Emit(new AgentAssistantMessageCompleted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow,
-                "The opening title is on time.", "reply"));
-        };
-
-        var view = new AgentTabView { DataContext = model };
-        var window = AgentTabViewTests.CreateDockWindow(view, ThemeVariant.Dark, 560, 760);
-        try
-        {
-            window.Show();
-            HeadlessTestHelpers.Render(4);
-            var stop = Find<Button>(view, "StopButton");
-            var send = Find<Button>(view, "SendButton");
-            model.Prompt = "Check the opening title";
-            Task run = model.SendAsync();
-            await HeadlessTestHelpers.WaitUntilAsync(() => model.IsRunning && model.Timeline.OfType<AgentToolItem>().Any());
-            HeadlessTestHelpers.Render();
-            Assert.Multiple(() =>
-            {
-                Assert.That(stop.IsVisible, Is.True);
-                Assert.That(stop.Opacity, Is.EqualTo(1), "The stop button faded in.");
-                Assert.That(stop.RenderTransform, Is.Null, "The stop button grew into place.");
-            });
-
-            // A row that comes on its own into a turn already shown.
-            next.SetResult();
-            await HeadlessTestHelpers.WaitUntilAsync(() => model.Timeline.OfType<AgentToolItem>().Count() == 2);
-            HeadlessTestHelpers.Render();
-            Control tool = Find<StackPanel>(view, "TurnWorkBody").GetVisualDescendants().OfType<ItemsControl>().First()
-                .GetRealizedContainers().Single(container => container.DataContext is AgentToolItem { ToolName: "render_still" });
-            Assert.Multiple(() =>
-            {
-                Assert.That(tool.Opacity, Is.EqualTo(1), "The row the agent added faded in.");
-                Assert.That(tool.RenderTransform, Is.Null, "The row the agent added moved into place.");
-            });
-
-            release.SetResult();
-            await run;
-            await HeadlessTestHelpers.WaitUntilAsync(() => !model.IsTimelineLive);
-            HeadlessTestHelpers.Render();
-            Assert.Multiple(() =>
-            {
-                Assert.That(send.IsVisible, Is.True);
-                Assert.That(send.Opacity, Is.EqualTo(1), "The send button faded in.");
-                Assert.That(send.RenderTransform, Is.Null, "The send button grew into place.");
-            });
-        }
-        finally
-        {
-            next.TrySetResult();
-            release.TrySetResult();
-            window.Close();
-            HeadlessTestHelpers.Settle();
-        }
-    }
-
-    // At the end of a long timeline, a turn the user opens stays under the pointer while the reply below it moves down out
-    // of view, rather than the whole timeline jumping up to keep the end in view; closing it again brings the timeline
-    // down as far as the reply moves up, so the reply stays where it is on screen.
-    [AvaloniaTest]
-    public async Task ATurnOpenedAtTheEndStaysUnderThePointerAndClosingItBringsTheTimelineDown()
-    {
-        using var theme = AgentTabViewTests.UseDockTheme(ThemeVariant.Dark);
-        await using var workspace = new AgentTabTestWorkspace();
-        using var model = workspace.CreateWorkspace(workspace.Editor);
-        await model.InitializeAsync();
-        workspace.Bridge.Script = (request, _) =>
-        {
-            var (thread, turn, _, _) = request;
-            var now = DateTimeOffset.UtcNow;
-            workspace.Bridge.Emit(new AgentToolCallStarted(thread, turn, now, "read-" + turn, "read_document"));
-            workspace.Bridge.Emit(new AgentToolCallCompleted(thread, turn, now, "read-" + turn, AgentToolStatus.Completed,
-                [new AgentToolOutput("text", "3 elements")]));
-            workspace.Bridge.Emit(new AgentAssistantMessageCompleted(thread, turn, now, "The step finished.", "reply-" + turn));
-            return Task.CompletedTask;
-        };
-
-        var view = new AgentTabView { DataContext = model };
-        var window = AgentTabViewTests.CreateDockWindow(view, ThemeVariant.Dark, 560, 520);
-        try
-        {
-            window.Show();
-            HeadlessTestHelpers.Render(4);
-            for (int i = 0; i < 6; i++)
-            {
-                model.Prompt = $"Run step {i}.";
-                await model.SendAsync();
-                await HeadlessTestHelpers.WaitUntilAsync(() => !model.IsTimelineLive);
-                HeadlessTestHelpers.Render(2);
-            }
-
-            var scroll = Find<ScrollViewer>(view, "TimelineScroll");
-            ItemsControl rows = view.GetVisualDescendants().OfType<ItemsControl>().First(list => list.Classes.Contains("agent-rows"));
-            Control reply = rows.GetRealizedContainers().Last();
-            await HeadlessTestHelpers.WaitUntilAsync(() =>
-            {
-                HeadlessTestHelpers.Render();
-                return Beutl.Controls.ImplicitMotion.IsActive(reply);
-            }, message: "The rows did not start moving with their layout.");
-            double end = scroll.Extent.Height - scroll.Viewport.Height;
-            Assert.That(end, Is.GreaterThan(0), "The timeline does not scroll.");
-            Assert.That(scroll.Offset.Y, Is.EqualTo(end).Within(0.5), "The timeline is not at its end.");
-
-            ToggleButton toggle = view.GetVisualDescendants().OfType<ToggleButton>().Last(button => button.Name == "TurnStatsToggle");
-            Point before = toggle.TranslatePoint(default, window)!.Value;
-            double replyBefore = reply.Bounds.Y;
-            HeadlessTestHelpers.Click(toggle, move: true, ticks: 1);
-            Assert.Multiple(() =>
-            {
-                Assert.That(toggle.IsChecked, Is.True);
-                Assert.That(scroll.Offset.Y, Is.EqualTo(end).Within(0.5), "The timeline followed its end up.");
-                Assert.That(toggle.TranslatePoint(default, window)!.Value.Y, Is.EqualTo(before.Y).Within(0.5),
-                    "The turn moved away from the pointer.");
-                Assert.That(reply.Bounds.Y, Is.GreaterThan(replyBefore));
-                Assert.That(Beutl.Controls.ImplicitMotion.IsActive(reply), Is.True, "The reply jumped down instead of moving.");
-            });
-
-            // Whether the timeline's content was moving as the clamp brought its offset down: the move starts there.
-            Control content = scroll.Presenter!.Child!;
-            AgentTimelineView timeline = view.GetVisualDescendants().OfType<AgentTimelineView>().Single();
-            async Task<bool?> CloseAtTheEnd(Action close, bool byClick)
-            {
-                scroll.ScrollToEnd();
-                HeadlessTestHelpers.Render(2);
-                await Task.Delay(300);
-                HeadlessTestHelpers.Render(2);
-                bool? moving = null;
-                void OnOffset(object? sender, AvaloniaPropertyChangedEventArgs e)
-                {
-                    if (e.Property == ScrollViewer.OffsetProperty && e.GetNewValue<Vector>().Y < e.GetOldValue<Vector>().Y)
-                        moving ??= Beutl.Controls.ImplicitMotion.IsActive(content);
-                }
-                // Watched from after the timeline's own click handler, which starts the watch that moves the content.
-                void OnClick(object? sender, RoutedEventArgs e) => scroll.PropertyChanged += OnOffset;
-                if (byClick)
-                    timeline.AddHandler(Button.ClickEvent, OnClick, RoutingStrategies.Bubble, handledEventsToo: true);
-                else
-                    scroll.PropertyChanged += OnOffset;
-                close();
-                HeadlessTestHelpers.Render();
-                timeline.RemoveHandler(Button.ClickEvent, OnClick);
-                scroll.PropertyChanged -= OnOffset;
-                await Task.Delay(300);
-                HeadlessTestHelpers.Render(2);
-                return moving;
-            }
-
-            Assert.That(await CloseAtTheEnd(() => HeadlessTestHelpers.Click(toggle, move: true, ticks: 0), byClick: true), Is.True,
-                "The timeline jumped down to its new end instead of coming down with the reply.");
-            Assert.Multiple(() =>
-            {
-                Assert.That(toggle.IsChecked, Is.False);
-                Assert.That(Beutl.Controls.ImplicitMotion.GetAnimatesClamps(scroll), Is.False,
-                    "Clamps still move the timeline after the click's frame.");
-            });
-
-            // A clamp that no click asked for, as a composer that shrinks back to one line causes, goes at once: no row
-            // moves for it.
-            model.Prompt = "Trim the intro.\nKeep the music.\nFade the title.\nMatch the colors.\nExport a draft.";
-            HeadlessTestHelpers.Render(3);
-            Assert.That(await CloseAtTheEnd(() => model.Prompt = string.Empty, byClick: false), Is.False,
-                "A clamp that no click asked for moved the timeline.");
-
-            // Another button, as copy, opens nothing: the timeline goes on following a reply that grows in the same frame.
-            Button copy = view.GetVisualDescendants().OfType<Button>()
-                .Last(button => AutomationProperties.GetName(button) == AgentStrings.CopyResponse && button.IsEffectivelyVisible);
-            copy.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            timeline.BottomInset += 60;
-            HeadlessTestHelpers.Render();
-            Assert.That(scroll.Offset.Y, Is.EqualTo(scroll.Extent.Height - scroll.Viewport.Height).Within(0.5),
-                "The timeline stopped following its end for a click that opens nothing.");
-        }
-        finally
-        {
-            window.Close();
-            HeadlessTestHelpers.Settle();
-        }
-    }
-
     [AvaloniaTest]
     public async Task ToolGroupExpansionRendersInterleavedToolsAndThoughtsInOrder()
     {
@@ -801,7 +495,7 @@ public sealed class AgentTabPhase3Tests
             HeadlessTestHelpers.Render(4);
 
             Click(Find<ToggleButton>(view, "TurnStatsToggle"));
-            HeadlessTestHelpers.Render(4);
+            FrameClock.SkipMotion(window);
 
             var group = model.Timeline.OfType<AgentToolGroupItem>().Single();
             var toggle = Find<ToggleButton>(view, "ToolGroupToggle");
@@ -811,7 +505,7 @@ public sealed class AgentTabPhase3Tests
             Capture(view, window, "phase3-step-group-collapsed");
 
             Click(toggle);
-            HeadlessTestHelpers.Render(4);
+            FrameClock.SkipMotion(window);
             Assert.That(view.GetVisualDescendants().OfType<AgentToolView>().Count(tool => tool.IsEffectivelyVisible), Is.EqualTo(3));
             var thoughts = view.GetVisualDescendants().OfType<ToggleButton>()
                 .Where(button => button.Name == "ThinkingToggle" && button.IsEffectivelyVisible)
@@ -820,7 +514,7 @@ public sealed class AgentTabPhase3Tests
             Capture(view, window, "phase3-step-group-expanded");
 
             Click(thoughts[0]);
-            HeadlessTestHelpers.Render(4);
+            FrameClock.SkipMotion(window);
             Assert.That(VisibleText(view, "Checking intermediate scene state."), Is.True);
         }
         finally
@@ -872,6 +566,7 @@ public sealed class AgentTabPhase3Tests
                 string.Format(AgentStrings.TurnDurationMinutes, 2, 11))), Is.True);
             Capture(view, window, "phase3-scroll-to-bottom");
             Click(button);
+            FrameClock.SkipMotion(window);
             Assert.That(scroll.Extent.Height - scroll.Viewport.Height - scroll.Offset.Y, Is.LessThan(1));
             Assert.That(button.IsEffectivelyVisible, Is.False);
         }
@@ -984,7 +679,6 @@ public sealed class AgentTabPhase3Tests
             window.Show();
             HeadlessTestHelpers.Render(5);
             var scroll = Find<ScrollViewer>(view, "TimelineScroll");
-            var composer = view.FindControl<AgentComposerView>("Composer")!;
             // Report every card that lets text through, not just the first.
             using var cards = Assert.EnterMultipleScope();
             AssertCardIsOpaque(window, view, scroll, Find<Border>(view, "ComposerCard"), "composer");
@@ -1003,16 +697,14 @@ public sealed class AgentTabPhase3Tests
             ];
             foreach (var other in others)
             {
-                composer.IsVisible = other is not (AgentPermissionCard or AgentQuestionCard);
+                foreach (Control card in others[0].FindAncestorOfType<Grid>()!.GetVisualDescendants().OfType<SwapPanel>().Single().Children)
+                    SwapPanel.SetIsCurrent(card, card == other || (card is AgentComposerView && other.Parent is not SwapPanel));
                 foreach (var control in others)
-                    control.IsVisible = control == other;
-                HeadlessTestHelpers.Render(5);
-                // A bar fades in as it moves into place first.
-                await HeadlessTestHelpers.WaitUntilAsync(() =>
                 {
-                    HeadlessTestHelpers.Render();
-                    return other.Opacity == 1 && other.RenderTransform is null;
-                }, message: $"The {other.GetType().Name} did not settle.");
+                    if (control.FindAncestorOfType<RevealHost>() is { } bar)
+                        bar.IsOpen = control == other;
+                }
+                FrameClock.SkipMotion(window);
                 var surface = other as AgentCardSurface ?? other.GetVisualDescendants().OfType<AgentCardSurface>().Single();
                 AssertCardIsOpaque(window, view, scroll, (Border)surface.Child!,
                     other is AgentCardSurface ? "escape stop hint" : other.GetType().Name);
@@ -1226,29 +918,30 @@ public sealed class AgentTabPhase3Tests
             await HeadlessTestHelpers.WaitUntilAsync(() => TryFind<TextBlock>(view, "TurnWorkTime") is { IsEffectivelyVisible: true }
                 && view.GetVisualDescendants().OfType<TextBlock>()
                     .Any(text => text.Name == "LiveTurnStatus" && text.IsEffectivelyVisible));
-            var live = view.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "LiveTurnStatus" && text.IsEffectivelyVisible);
+            // Each phase has a line of its own, which rolls in over the one before.
+            TextBlock? Live() => view.GetVisualDescendants().OfType<TextBlock>()
+                .LastOrDefault(text => text.Name == "LiveTurnStatus" && text.IsEffectivelyVisible);
             var workTime = Find<TextBlock>(view, "TurnWorkTime");
-            await HeadlessTestHelpers.WaitUntilAsync(() => live.IsEffectivelyVisible && live.Text == AgentStrings.ThinkingInProgress);
+            await HeadlessTestHelpers.WaitUntilAsync(() => Live()?.Text == AgentStrings.ThinkingInProgress);
             string? workStarted = workTime.Text;
             Assert.That(workStarted, Is.Not.Null.And.Not.Empty);
             var now = DateTimeOffset.UtcNow;
             workspace.Bridge.Emit(new AgentReasoningDelta(thread, turn, now, "Check the title and edit points."));
-            await HeadlessTestHelpers.WaitUntilAsync(() => live.Text is { } text && text.Any(char.IsDigit),
+            await HeadlessTestHelpers.WaitUntilAsync(() => Live()?.Text is { } text && text.Any(char.IsDigit),
                 message: "The live thinking phase did not show elapsed time.");
             workspace.Bridge.Emit(new AgentToolCallStarted(thread, turn, now.AddSeconds(2), "inspect", "get_scene", "beutl"));
-            await HeadlessTestHelpers.WaitUntilAsync(() => live.Text == string.Format(AgentStrings.RunningTool, "get_scene"));
+            await HeadlessTestHelpers.WaitUntilAsync(() => Live()?.Text == string.Format(AgentStrings.RunningTool, "get_scene"));
             workspace.Bridge.Emit(new AgentToolCallCompleted(thread, turn, now.AddSeconds(2), "inspect", AgentToolStatus.Completed));
             workspace.Bridge.Emit(new AgentTurnPhaseChanged(thread, turn, now, AgentTurnPhase.Compacting));
-            await HeadlessTestHelpers.WaitUntilAsync(() => live.Text == AgentStrings.CompactingContext);
-            HeadlessTestHelpers.Render(5);
-            Assert.That(live.IsEffectivelyVisible, Is.True);
-            Assert.That(live.HorizontalAlignment, Is.EqualTo(Avalonia.Layout.HorizontalAlignment.Left));
+            await HeadlessTestHelpers.WaitUntilAsync(() => Live()?.Text == AgentStrings.CompactingContext);
+            FrameClock.SkipMotion(window);
+            Assert.That(Live()?.HorizontalAlignment, Is.EqualTo(Avalonia.Layout.HorizontalAlignment.Left));
             Capture(view, window, "phase3-compacting");
             workspace.Bridge.Emit(new AgentContextCompacted(thread, turn, now));
             await HeadlessTestHelpers.WaitUntilAsync(() => !model.IsCompacting);
             Assert.That(model.Timeline.OfType<AgentTimelineDividerItem>().Single().Text, Is.EqualTo(AgentStrings.ContextCompacted));
             workspace.Bridge.Emit(new AgentTurnPhaseChanged(thread, turn, now, AgentTurnPhase.Retrying));
-            await HeadlessTestHelpers.WaitUntilAsync(() => live.Text == AgentStrings.RetryingTurn);
+            await HeadlessTestHelpers.WaitUntilAsync(() => Live()?.Text == AgentStrings.RetryingTurn);
             string? retryElapsed = workTime.Text;
             Assert.That(retryElapsed, Is.Not.EqualTo(workStarted));
             await HeadlessTestHelpers.WaitUntilAsync(() => workTime.Text != retryElapsed);
@@ -1256,10 +949,10 @@ public sealed class AgentTabPhase3Tests
             workspace.Bridge.Emit(new AgentTurnUsageUpdated(thread, turn, now, 800, 400, 200, "Claude Sonnet"));
             finish.SetResult();
             await run.WaitAsync(TimeSpan.FromSeconds(10));
-            HeadlessTestHelpers.Render(5);
-            Assert.That(live.IsEffectivelyVisible, Is.False);
+            FrameClock.SkipMotion(window);
+            Assert.That(Live(), Is.Null);
             Click(Find<ToggleButton>(view, "TurnStatsToggle"));
-            HeadlessTestHelpers.Render(4);
+            FrameClock.SkipMotion(window);
             Assert.That(Find<ToggleButton>(view, "ThinkingToggle").Content, Is.Not.Null);
             var thought = model.Timeline.OfType<AgentReasoningItem>().Single();
             Assert.That(thought.IsFinished, Is.True);
@@ -1380,7 +1073,7 @@ public sealed class AgentTabPhase3Tests
             model.Prompt = "Render reference frames and check the opening.";
             Task run = model.SendAsync();
             await HeadlessTestHelpers.WaitUntilAsync(() => model.HasSubagents && model.BackgroundCommands.HasItems);
-            HeadlessTestHelpers.Render(5);
+            FrameClock.SkipMotion(window);
             var composerStop = Find<Button>(view, "StopButton");
             var composerSend = Find<Button>(view, "SendButton");
             Assert.That(composerStop.IsEffectivelyVisible, Is.True);
@@ -1388,7 +1081,7 @@ public sealed class AgentTabPhase3Tests
             Capture(view, window, "phase3-composer-stop");
 
             model.Prompt = "Check the margin on the end card too.";
-            HeadlessTestHelpers.Render(5);
+            FrameClock.SkipMotion(window);
             Assert.That(composerStop.IsEffectivelyVisible, Is.False);
             Assert.That(composerSend.IsEffectivelyVisible, Is.True);
 
@@ -1454,7 +1147,7 @@ public sealed class AgentTabPhase3Tests
     // Waits for what moves to arrive first: a click lands where things are drawn.
     private static void Click(Control control)
     {
-        HeadlessTestHelpers.UntilDrawnInPlace(control);
+        FrameClock.SkipMotion(TopLevel.GetTopLevel(control)!);
         HeadlessTestHelpers.Click(control, move: true, ticks: 4);
     }
 

@@ -386,13 +386,13 @@ public sealed class UiMotionTests
             Assert.That(State(), Is.EqualTo((1, 0)));
 
             RevealMotion.SetIsShown(card, false);
-            Assert.That(card.IsVisible, Is.True, "It went at once.");
+            Assert.That((card.IsVisible, card.IsHitTestVisible), Is.EqualTo((true, false)), "It went at once, or can still be clicked.");
             clock.Advance(underWay);
             (opacity, offset) = State();
             Assert.That((opacity > 0, opacity < 1, offset > 0, offset < 12), Is.EqualTo((true, true, true, true)));
 
             RevealMotion.SetIsShown(card, true);
-            Assert.That(State(), Is.EqualTo((opacity, offset)), "It jumped as it turned back.");
+            Assert.That((State(), card.IsHitTestVisible), Is.EqualTo(((opacity, offset), true)), "It jumped as it turned back.");
             clock.Advance(underWay + UiMotion.Normal);
             Assert.That(State(), Is.EqualTo((1, 0)));
 

@@ -2,6 +2,7 @@
              xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="using:Beutl.Controls"
+             xmlns:converters="using:Beutl.Controls.Converters"
              xmlns:icons="using:FluentIcons.Avalonia.Fluent"
              xmlns:lang="using:Beutl.Language"
              xmlns:views="using:Beutl.Editor.Components.AgentTab.Views"
@@ -31,12 +32,12 @@
              same area: it stays fixed while the content scrolls behind it. BottomInset reserves
              enough space at the end of the scrollable content for the deck. -->
         <Grid Grid.Row="2">
-            <!-- The timeline and the empty state take each other's place by fading in. -->
+            <!-- The timeline and the empty state fade over each other as they take each other's place. -->
             <views:AgentTimelineView BottomInset="{Binding #BottomDeck.Bounds.Height}"
-                                     controls:RevealMotion.Mode="Fade"
-                                     IsVisible="{Binding !ShowEmptyState}" />
+                                     controls:RevealMotion.IsShown="{Binding !ShowEmptyState}" controls:RevealMotion.Mode="Fade" />
 
-            <Border Classes="agent-wide-gutter" controls:RevealMotion.Mode="Fade" IsVisible="{Binding ShowEmptyState}">
+            <Border Classes="agent-wide-gutter"
+                    controls:RevealMotion.IsShown="{Binding ShowEmptyState}" controls:RevealMotion.Mode="Fade">
                 <Grid RowDefinitions="*,Auto">
                     <ScrollViewer x:Name="EmptyStateScroll" Grid.RowSpan="2" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
                         <StackPanel MaxWidth="740" Margin="18,18,18,24" Spacing="12" VerticalAlignment="Center" HorizontalAlignment="Center">
@@ -68,7 +69,8 @@
                         </StackPanel>
                     </ScrollViewer>
 
-                    <Grid x:Name="EmptyStateFooter" Grid.Row="1" RowDefinitions="Auto,Auto">
+                    <!-- Goes at once: the thread that a first message starts would come into the list as it fades out. -->
+                    <Grid x:Name="EmptyStateFooter" Grid.Row="1" RowDefinitions="Auto,Auto" IsVisible="{Binding ShowEmptyState}">
                         <!-- The starter prompts scroll behind this list, so it gets the opaque dock surface too. -->
                         <views:AgentCardSurface IsVisible="{Binding !!RecentThreads.Count}">
                         <Border x:Name="RecentThreadsPanel" MaxWidth="740" Padding="10,0,10,6">
@@ -108,28 +110,32 @@
             </Border>
 
             <Border Classes="agent-wide-gutter" VerticalAlignment="Bottom">
-                <!-- The bars above the composer fade in as they move down into place when they appear. -->
+                <!-- The bars rise from behind the composer. The composer and the cards that ask something fade over each other,
+                     and the deck goes from the height of one to that of the other. The timeline goes along with its height. -->
                 <Grid x:Name="BottomDeck" MaxWidth="740" RowDefinitions="Auto,Auto,Auto,Auto">
-                    <views:AgentBackgroundWorkBar Margin="10,0,10,4" controls:RevealMotion.Mode="Slide" IsVisible="{Binding HasBackgroundWork}" />
-                    <views:AgentQueuedMessagesBar Grid.Row="1" Margin="10,0,10,4" controls:RevealMotion.Mode="Slide"
-                                                  IsVisible="{Binding HasQueuedMessages}" />
-                    <views:AgentCardSurface Grid.Row="2" Margin="14,0,14,4" HorizontalAlignment="Right"
-                                            controls:RevealMotion.Mode="Slide"
-                                            IsVisible="{Binding ShowEscapeStopHint}">
-                        <Border>
-                            <TextBlock x:Name="EscapeStopHint" Classes="agent-caption"
-                                       Text="{x:Static lang:AgentStrings.EscapeStopHint}" />
-                        </Border>
-                    </views:AgentCardSurface>
-                    <Panel Grid.Row="3">
-                        <views:AgentComposerView x:Name="Composer" IsVisible="{Binding ShowComposer}" />
+                    <controls:RevealHost From="Bottom" IsOpen="{Binding HasBackgroundWork}">
+                        <views:AgentBackgroundWorkBar Margin="10,0,10,4" />
+                    </controls:RevealHost>
+                    <controls:RevealHost Grid.Row="1" From="Bottom" IsOpen="{Binding HasQueuedMessages}">
+                        <views:AgentQueuedMessagesBar Margin="10,0,10,4" />
+                    </controls:RevealHost>
+                    <controls:RevealHost Grid.Row="2" From="Bottom" IsOpen="{Binding ShowEscapeStopHint}">
+                        <views:AgentCardSurface Margin="14,0,14,4" HorizontalAlignment="Right">
+                            <Border>
+                                <TextBlock x:Name="EscapeStopHint" Classes="agent-caption"
+                                           Text="{x:Static lang:AgentStrings.EscapeStopHint}" />
+                            </Border>
+                        </views:AgentCardSurface>
+                    </controls:RevealHost>
+                    <controls:SwapPanel Grid.Row="3" Subject="{Binding DeckSubject}">
+                        <views:AgentComposerView x:Name="Composer" controls:SwapPanel.IsCurrent="{Binding ShowComposer}" />
                         <views:AgentPermissionCard x:Name="ActivePermissionCard" Margin="10,4,10,10"
-                                                   DataContext="{Binding ActivePermission}"
-                                                   IsVisible="{Binding $parent[views:AgentTabView].((vm:AgentTabViewModel)DataContext).HasActivePermission}" />
+                                                   DataContext="{Binding ActivePermission, Converter={x:Static converters:KeepLastConverter.Instance}}"
+                                                   controls:SwapPanel.IsCurrent="{Binding $parent[views:AgentTabView].((vm:AgentTabViewModel)DataContext).HasActivePermission}" />
                         <views:AgentQuestionCard x:Name="ActiveQuestionCard" Margin="10,4,10,10"
-                                                 DataContext="{Binding ActiveQuestion}"
-                                                 IsVisible="{Binding $parent[views:AgentTabView].((vm:AgentTabViewModel)DataContext).ShowQuestionCard}" />
-                    </Panel>
+                                                 DataContext="{Binding ActiveQuestion, Converter={x:Static converters:KeepLastConverter.Instance}}"
+                                                 controls:SwapPanel.IsCurrent="{Binding $parent[views:AgentTabView].((vm:AgentTabViewModel)DataContext).ShowQuestionCard}" />
+                    </controls:SwapPanel>
                 </Grid>
             </Border>
         </Grid>

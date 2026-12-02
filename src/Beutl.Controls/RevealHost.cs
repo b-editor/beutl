@@ -1,21 +1,27 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Layout;
+using Avalonia.Styling;
 
 namespace Beutl.Controls;
 
 // Opens a gap for its child and closes it again, in place of showing and hiding the child: the child slides in from an
 // edge as the gap opens, so it and what is laid out next to it move together on every frame, and they move back together
 // as it closes. Nothing is drawn over anything else on the way, and no hole is left where the child was.
-public sealed partial class RevealHost : Decorator
+//
+// Open, it goes along with the child's height at once.
+public sealed partial class RevealHost : HeightMotionHost
 {
-    // How much of the child's height the gap is open by, from 0 to 1.
-    private double _progress;
+    // Whether the host has been laid out. What it starts with shows at once.
+    private bool _laidOut;
+
+    // Whether it has opened or closed in view since it was laid out.
+    private bool _turned;
+
+    private double _childHeight;
 
     static RevealHost()
     {
-        ClipToBoundsProperty.OverrideDefaultValue<RevealHost>(true);
-        ChildProperty.Changed.AddClassHandler<RevealHost>((host, _) => host.UpdateChildVisibility());
+        ChildProperty.Changed.AddClassHandler<RevealHost>((host, _) => host.UpdateChild());
     }
 
     [GeneratedStyledProperty]
@@ -26,61 +32,64 @@ public sealed partial class RevealHost : Decorator
     [GeneratedStyledProperty(DefaultValue = Dock.Top)]
     public partial Dock From { get; set; }
 
+    // Builds the child when the host opens, for one that costs something while nobody sees it. It goes when the host has
+    // closed.
+    [GeneratedStyledProperty]
+    public partial ITemplate<Control?>? ChildTemplate { get; set; }
+
+    private protected override bool KeepsBottom => From == Dock.Top;
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
         if (change.Property == IsOpenProperty)
-            Animate(change.GetNewValue<bool>());
-    }
-
-    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        base.OnDetachedFromVisualTree(e);
-        // The frames stop with the window, perhaps halfway.
-        UiMotion.Cancel(this);
-        SetProgress(IsOpen ? 1 : 0);
+        {
+            // Out of sight there is nothing to see on the way.
+            _turned = _laidOut && Motion.CanMove;
+            UpdateChild();
+            InvalidateMeasure();
+        }
+        else if (change.Property == ChildTemplateProperty)
+        {
+            UpdateChild();
+        }
     }
 
     protected override Size MeasureOverride(Size availableSize)
     {
-        if (_progress <= 0) return default;
+        bool moves = _turned || (IsMoving && Motion.CanMove);
+        _laidOut = true;
+        if (!IsOpen && !moves) return default(Size).WithHeight(Motion.SetTo(0));
 
-        Size natural = LayoutHelper.MeasureChild(Child, availableSize.WithHeight(double.PositiveInfinity), Padding);
-        return natural.WithHeight(natural.Height * _progress);
+        Size natural = MeasureChild(availableSize);
+        // A child that changes as the host turns, as a list that a row goes out of does, is not held to its old height.
+        if (moves && _childHeight > 0 && _childHeight != natural.Height)
+            Motion.Rescale(natural.Height / _childHeight);
+        _childHeight = natural.Height;
+        double target = IsOpen ? natural.Height : 0;
+        Size size = natural.WithHeight(moves ? Motion.MoveTo(target) : Motion.SetTo(target));
+        _turned = false;
+        // Opened and closed again before it was laid out.
+        if (!IsOpen && !IsMoving) UpdateChild();
+        return size;
     }
 
-    protected override Size ArrangeOverride(Size finalSize)
-    {
-        if (Child is { } child)
-        {
-            double height = Math.Max(child.DesiredSize.Height + Padding.Top + Padding.Bottom, finalSize.Height);
-            double top = From == Dock.Top ? finalSize.Height - height : 0;
-            child.Arrange(new Rect(0, top, finalSize.Width, height).Deflate(Padding));
-        }
-
-        return finalSize;
-    }
-
-    private void Animate(bool open)
-    {
-        double from = _progress;
-        double to = open ? 1 : 0;
-        // Out of sight there is nothing to see on the way.
-        UiMotion.Run(this, IsEffectivelyVisible ? UiMotion.Slow : TimeSpan.Zero,
-            progress => SetProgress(from + ((to - from) * progress)));
-        UpdateChildVisibility();
-    }
-
-    private void SetProgress(double progress)
-    {
-        _progress = progress;
-        UpdateChildVisibility();
-        InvalidateMeasure();
-    }
+    private protected override void OnArrived() => UpdateChild();
 
     // A closed child takes no focus and is not read out.
-    private void UpdateChildVisibility()
+    private void UpdateChild()
     {
-        if (Child is { } child) child.IsVisible = IsOpen || _progress > 0;
+        bool shows = IsOpen || IsMoving || _turned;
+        if (ChildTemplate is { } template)
+        {
+            if (shows)
+                Child ??= template.Build();
+            else
+                Child = null;
+        }
+        else if (Child is { } child)
+        {
+            child.IsVisible = shows;
+        }
     }
 }

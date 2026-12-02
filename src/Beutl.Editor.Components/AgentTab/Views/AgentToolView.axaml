@@ -40,7 +40,7 @@
             </StackPanel>
         </DataTemplate>
     </UserControl.DataTemplates>
-    <StackPanel Spacing="4">
+    <StackPanel>
         <ToggleButton x:Name="ToolToggle" Classes="agent-disclosure" IsVisible="{Binding !IsBackgroundWork}"
                       HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" MinHeight="26" Padding="4,3"
                       IsCheckedChanged="OnInlineExpandChanged"
@@ -97,33 +97,43 @@
             <ContentControl x:Name="WorkDetailsHost" ContentTemplate="{StaticResource ToolDetails}" Margin="12,6,4,4" />
         </Expander>
 
-        <ItemsControl ItemsSource="{Binding Images}" Margin="23,0,0,2" IsVisible="{Binding !!Images.Count}">
-            <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate><WrapPanel ItemSpacing="5" LineSpacing="5" /></ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-            <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:AgentImagePreview">
-                    <Button x:Name="ToolImageThumbnail" Theme="{StaticResource TransparentButton}" Padding="0" HorizontalAlignment="Left"
-                            Click="OnOpenToolImage" ToolTip.Tip="{x:Static lang:AgentStrings.OpenImagePreview}"
-                            AutomationProperties.Name="{x:Static lang:AgentStrings.OpenImagePreview}">
-                        <Border CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" ClipToBounds="True">
-                            <Image Source="{Binding Thumbnail}" Stretch="Uniform" StretchDirection="DownOnly" MaxHeight="156" />
-                        </Border>
-                    </Button>
-                </DataTemplate>
-            </ItemsControl.ItemTemplate>
-        </ItemsControl>
+        <!-- What the tool returns opens a gap for itself. -->
+        <controls:SmoothHeight>
+            <StackPanel>
+                <ItemsControl ItemsSource="{Binding Images}" Margin="23,4,0,2" IsVisible="{Binding !!Images.Count}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><WrapPanel ItemSpacing="5" LineSpacing="5" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:AgentImagePreview">
+                            <Button x:Name="ToolImageThumbnail" Theme="{StaticResource TransparentButton}" Padding="0" HorizontalAlignment="Left"
+                                    Click="OnOpenToolImage" ToolTip.Tip="{x:Static lang:AgentStrings.OpenImagePreview}"
+                                    AutomationProperties.Name="{x:Static lang:AgentStrings.OpenImagePreview}">
+                                <Border CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" ClipToBounds="True">
+                                    <Image Source="{Binding Thumbnail}" Stretch="Uniform" StretchDirection="DownOnly" MaxHeight="156" />
+                                </Border>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
 
-        <views:AgentSurfaceView x:Name="ToolRichSurface" Margin="23,0,0,2"
-                                IsVisible="{Binding HasRichSurface}"
-                                Surface="{Binding RichSurface}" />
+                <views:AgentSurfaceView x:Name="ToolRichSurface" Margin="23,4,0,2"
+                                        IsVisible="{Binding HasRichSurface}"
+                                        Surface="{Binding RichSurface}" />
+            </StackPanel>
+        </controls:SmoothHeight>
 
-        <!-- Fades in as it moves down into place when it opens, as the property tab's editors do. -->
-        <Border x:Name="InlineDetailsBorder" IsVisible="False" controls:RevealMotion.Mode="Slide" Margin="9,0,0,2" Padding="9,6"
-                CornerRadius="{DynamicResource ControlCornerRadius}" Background="{DynamicResource ControlAltFillColorSecondaryBrush}">
-            <ScrollViewer x:Name="ToolDetailsScroll" MaxHeight="260" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-                <ContentControl x:Name="InlineDetailsHost" ContentTemplate="{StaticResource ToolDetails}" />
-            </ScrollViewer>
-        </Border>
+        <controls:RevealHost x:Name="InlineDetails">
+            <controls:RevealHost.ChildTemplate>
+                <Template>
+                    <Border Margin="9,4,0,2" Padding="9,6" CornerRadius="{DynamicResource ControlCornerRadius}"
+                            Background="{DynamicResource ControlAltFillColorSecondaryBrush}">
+                        <ScrollViewer x:Name="ToolDetailsScroll" MaxHeight="260" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ToolDetails}" />
+                        </ScrollViewer>
+                    </Border>
+                </Template>
+            </controls:RevealHost.ChildTemplate>
+        </controls:RevealHost>
     </StackPanel>
 </UserControl>
