@@ -36,10 +36,21 @@ internal sealed class SettingsSyncRowViewModel
     // The settings whose values differ between the environments, which the mark's flyout lists.
     public ReactivePropertySlim<IReadOnlyList<SettingsSyncValueSection>> Sections { get; } = new([]);
 
+    // What the badge's tooltip says: whose value a change of a per-environment setting made here is.
+    public ReactivePropertySlim<string> BadgeTip { get; } = new(SettingsStrings.SettingsScope_PerEnvironment_Tip);
+
+    // How the row shows while another environment is chosen (#5192): as it is, with its value as text in place of its
+    // editor, or not at all. A row without a synced setting has this too.
+    public ReactivePropertySlim<SettingsSyncRowPresentation> Presentation { get; } = new(SettingsSyncRowPresentation.Editable);
+
     // A row follows the syncs only while it is attached, so that the pages not shown cost nothing.
     public void Attach() => _owner.Attach(this);
 
-    public void Detach() => _owner.Detach(this);
+    public void Detach()
+    {
+        _owner.Detach(this);
+        Presentation.Value = SettingsSyncRowPresentation.Editable;
+    }
 
     public Task UseDefaultAsync(SettingsSyncValueSection section) => _owner.UseDefaultAsync(section.Key);
 
@@ -48,16 +59,21 @@ internal sealed class SettingsSyncRowViewModel
 
     internal void Clear() => Show(false, false, []);
 
+    // edited is the other environment the dialog shows, when one is chosen in its selector.
     internal void Update(
-        IReadOnlyList<SettingsSyncEnvironmentInfo> environments, Func<string, SettingsSyncKeyValues?> readKey)
+        IReadOnlyList<SettingsSyncEnvironmentInfo> environments, Func<string, SettingsSyncKeyValues?> readKey,
+        SettingsSyncEnvironmentInfo? edited = null)
     {
         var sections = new List<SettingsSyncValueSection>();
         foreach (string key in Keys)
         {
-            if (readKey(key) is { } values && BuildSection(values, environments, Keys.Count > 1) is { } section)
+            if (readKey(key) is { } values && BuildSection(values, environments, Keys.Count > 1, edited) is { } section)
                 sections.Add(section);
         }
 
+        BadgeTip.Value = edited is null
+            ? SettingsStrings.SettingsScope_PerEnvironment_Tip
+            : string.Format(SettingsStrings.SettingsScope_PerEnvironment_TipFor, edited.Name);
         Show(Keys.Count > 0, _isPerEnvironment, sections);
     }
 
@@ -70,8 +86,10 @@ internal sealed class SettingsSyncRowViewModel
     }
 
     // The groups of a setting, or null while fewer than two environments have a value or all of them use the same one.
+    // "Use the default" is offered for the environment the dialog shows: edited, or else this one.
     internal static SettingsSyncValueSection? BuildSection(
-        SettingsSyncKeyValues values, IReadOnlyList<SettingsSyncEnvironmentInfo> environments, bool withTitle)
+        SettingsSyncKeyValues values, IReadOnlyList<SettingsSyncEnvironmentInfo> environments, bool withTitle,
+        SettingsSyncEnvironmentInfo? edited = null)
     {
         // An environment without a value, such as one that has not uploaded a per-environment setting yet, is left out.
         var users = new List<(SettingsSyncEnvironmentInfo Environment, JsonNode? Value, bool IsOwn)>();
@@ -127,16 +145,38 @@ internal sealed class SettingsSyncRowViewModel
             values.Key,
             withTitle ? SettingsSyncValueFormatter.GetLabel(values.Key) : null,
             ordered,
-            isShared && values.HasOwnValue);
+            isShared && (edited is null ? values.HasOwnValue : values.EnvironmentValues.ContainsKey(edited.Id)),
+            edited is null
+                ? SettingsStrings.SettingsScope_UseDefault
+                : string.Format(SettingsStrings.SettingsScope_UseDefaultOn, edited.Name));
     }
 }
 
-// A setting whose value differs between the environments, with a group per value. CanUseDefault is whether this
-// environment has its own value of a Shared setting, which it can give up for the default.
+// A setting whose value differs between the environments, with a group per value. CanUseDefault is whether the
+// environment the dialog shows has its own value of a Shared setting, which it can give up for the default;
+// UseDefaultText names that environment.
 internal sealed record SettingsSyncValueSection(
-    string Key, string? Title, IReadOnlyList<SettingsSyncValueGroup> Groups, bool CanUseDefault)
+    string Key, string? Title, IReadOnlyList<SettingsSyncValueGroup> Groups, bool CanUseDefault, string UseDefaultText)
 {
     public bool HasTitle => Title is not null;
+}
+
+internal enum SettingsSyncRowMode
+{
+    Editable,
+
+    // The value as text in place of the editor: a setting of another environment that only its own PC sets.
+    ReadOnly,
+
+    // Not shown: this PC does not know the other environment's value.
+    Hidden,
+}
+
+internal sealed record SettingsSyncRowPresentation(SettingsSyncRowMode Mode, string? ValueText = null, string? ToolTip = null)
+{
+    public static SettingsSyncRowPresentation Editable { get; } = new(SettingsSyncRowMode.Editable);
+
+    public static SettingsSyncRowPresentation Hidden { get; } = new(SettingsSyncRowMode.Hidden);
 }
 
 // The environments that use one value: the default's users, or those that have the value as their own. Every

@@ -20,7 +20,7 @@
                 AutomationProperties.Name="{x:Static lang:SettingsStrings.SettingsScope_PerEnvironment}"
                 Background="Transparent"
                 IsVisible="{CompiledBinding IsBadgeVisible.Value}"
-                ToolTip.Tip="{x:Static lang:SettingsStrings.SettingsScope_PerEnvironment_Tip}">
+                ToolTip.Tip="{CompiledBinding BadgeTip.Value}">
             <icons:FluentIcon FontSize="16"
                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                               Icon="Laptop" />
@@ -142,7 +142,7 @@
 
                                     <Button Classes="use-default"
                                             Click="OnUseDefaultClick"
-                                            Content="{x:Static lang:SettingsStrings.SettingsScope_UseDefault}"
+                                            Content="{CompiledBinding UseDefaultText}"
                                             IsVisible="{CompiledBinding CanUseDefault}"
                                             Theme="{StaticResource CompactFlyoutItemButtonTheme}" />
                                 </StackPanel>

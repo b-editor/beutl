@@ -20,6 +20,7 @@ public sealed partial class SettingsDialog : FAAppWindow
     private readonly PageResolver _pageResolver;
     private readonly ILogger _logger = Log.CreateLogger<SettingsDialog>();
     private object? _pendingNavigation;
+    private SettingsDialogViewModel? _viewModel;
     private SettingsSyncScopeViewModel? _settingsSync;
     private bool _isOpened;
 
@@ -51,6 +52,7 @@ public sealed partial class SettingsDialog : FAAppWindow
         nav.MenuItemsSource = items;
         FANavigationViewItem selected = items[0];
 
+        frame.Navigating += Frame_Navigating;
         frame.Navigated += Frame_Navigated;
         nav.ItemInvoked += Nav_ItemInvoked;
         nav.BackRequested += Nav_BackRequested;
@@ -92,6 +94,8 @@ public sealed partial class SettingsDialog : FAAppWindow
         if (Current == this)
             Current = null;
         _isOpened = false;
+        // What the pages write while they are taken down is no edit of another environment.
+        _settingsSync?.StopRecording();
         // The view model's owner disposes it once the dialog has closed, which puts the edit scope back after whatever the
         // closing dialog still writes. This covers an owner that does not.
         if (_settingsSync is { } settingsSync)
@@ -104,9 +108,14 @@ public sealed partial class SettingsDialog : FAAppWindow
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
-        if (DataContext is SettingsDialogViewModel settingsPage)
+        if (_viewModel is not null)
+            _viewModel.SyncedPagesReplaced -= OnSyncedPagesReplaced;
+
+        _viewModel = DataContext as SettingsDialogViewModel;
+        if (_viewModel is { } settingsPage)
         {
             settingsPage.NavigateRequested.Subscribe(OnNavigateRequested);
+            settingsPage.SyncedPagesReplaced += OnSyncedPagesReplaced;
         }
 
         SettingsSyncScopeViewModel? settingsSync = (DataContext as SettingsDialogViewModel)?.SettingsSync;
@@ -138,14 +147,16 @@ public sealed partial class SettingsDialog : FAAppWindow
 
     // Each settings page with the type name of its view model and its place in the navigation pane; pages that
     // share an order select the same item. A sub page is opened from another page. The pane's own pages also
-    // have the item to show and the view model to open them with.
+    // have the item to show and the view model to open them with. A page that follows the scope has synced settings: its
+    // view model is built over the configuration of the environment the scope selector names.
     private sealed record SettingsPageEntry(
         Type PageType,
         string ContextTypeName,
         int Order,
         bool IsSubPage = false,
         Func<FANavigationViewItem>? CreateItem = null,
-        Func<SettingsDialogViewModel, object?>? GetContext = null);
+        Func<SettingsDialogViewModel, object?>? GetContext = null,
+        bool FollowsScope = false);
 
     private static readonly SettingsPageEntry[] s_pages =
     [
@@ -158,27 +169,32 @@ public sealed partial class SettingsDialog : FAAppWindow
             CreateItem: () => NavigationItem(
                 Strings.View, typeof(ViewSettingsPage),
                 new FluentIconSource { Icon = FluentIcons.Common.Icon.Eye }),
-            GetContext: settings => settings.View),
+            GetContext: settings => settings.View,
+            FollowsScope: true),
         new(typeof(EditorSettingsPage), nameof(EditorSettingsPageViewModel), 2,
             CreateItem: () => NavigationItem(
                 Strings.Editor, typeof(EditorSettingsPage),
                 new FluentIconSource { Icon = FluentIcons.Common.Icon.Edit }),
-            GetContext: settings => settings.Editor),
+            GetContext: settings => settings.Editor,
+            FollowsScope: true),
         new(typeof(PreviewSettingsPage), nameof(PreviewSettingsPageViewModel), 3,
             CreateItem: () => NavigationItem(
                 Strings.Preview, typeof(PreviewSettingsPage),
                 new FluentIconSource { Icon = FluentIcons.Common.Icon.Video }),
-            GetContext: settings => settings.Preview),
+            GetContext: settings => settings.Preview,
+            FollowsScope: true),
         new(typeof(PerformanceSettingsPage), nameof(PerformanceSettingsPageViewModel), 4,
             CreateItem: () => NavigationItem(
                 SettingsStrings.Performance, typeof(PerformanceSettingsPage),
                 new FluentIconSource { Icon = FluentIcons.Common.Icon.TopSpeed }),
-            GetContext: settings => settings.Performance),
+            GetContext: settings => settings.Performance,
+            FollowsScope: true),
         new(typeof(VersionControlSettingsPage), nameof(VersionControlSettingsPageViewModel), 5,
             CreateItem: () => NavigationItem(
                 Strings.VersionControl, typeof(VersionControlSettingsPage),
                 new FluentIconSource { Icon = FluentIcons.Common.Icon.BranchFork }),
-            GetContext: settings => settings.VersionControl),
+            GetContext: settings => settings.VersionControl,
+            FollowsScope: true),
         new(typeof(KeyMapSettingsPage), "KeyMapSettingsPageViewModel", 6,
             CreateItem: () => NavigationItem(
                 SettingsStrings.Keymap, typeof(KeyMapSettingsPage),
@@ -193,7 +209,8 @@ public sealed partial class SettingsDialog : FAAppWindow
             CreateItem: () => NavigationItem(
                 Strings.Extensions, typeof(ExtensionsSettingsPage),
                 new FluentIconSource { Icon = FluentIcons.Common.Icon.PuzzlePiece }),
-            GetContext: settings => settings.ExtensionsPage),
+            GetContext: settings => settings.ExtensionsPage,
+            FollowsScope: true),
         new(typeof(EditorExtensionPriorityPage), "EditorExtensionPriorityPageViewModel", 8, IsSubPage: true),
         new(typeof(DecoderPriorityPage), "DecoderPriorityPageViewModel", 8, IsSubPage: true),
         new(typeof(AnExtensionSettingsPage), "AnExtensionSettingsPageViewModel", 8, IsSubPage: true),
@@ -201,7 +218,8 @@ public sealed partial class SettingsDialog : FAAppWindow
             CreateItem: () => NavigationItem(
                 SettingsStrings.AiAgents, typeof(AiAgentSettingsPage),
                 new FluentIcons.Avalonia.Fluent.SymbolIconSource { Symbol = FluentIcons.Common.Symbol.Chat }),
-            GetContext: settings => settings.AiAgent),
+            GetContext: settings => settings.AiAgent,
+            FollowsScope: true),
         new(typeof(BrowserSettingsPage), "BrowserSettingsPageViewModel", 10,
             CreateItem: () => NavigationItem(
                 Strings.WebBrowser, typeof(BrowserSettingsPage),
@@ -211,7 +229,8 @@ public sealed partial class SettingsDialog : FAAppWindow
             CreateItem: () => NavigationItem(
                 Strings.Terminal, typeof(TerminalSettingsPage),
                 new FluentIconSource { Icon = FluentIcons.Common.Icon.WindowConsole }),
-            GetContext: settings => settings.Terminal),
+            GetContext: settings => settings.Terminal,
+            FollowsScope: true),
         new(typeof(PrivacySettingsPage), nameof(PrivacySettingsPageViewModel), 12,
             CreateItem: () => NavigationItem(
                 SettingsStrings.Privacy, typeof(PrivacySettingsPage),
@@ -221,7 +240,8 @@ public sealed partial class SettingsDialog : FAAppWindow
             CreateItem: () => NavigationItem(
                 Strings.Info, typeof(InformationPage),
                 new FluentIconSource { Icon = FluentIcons.Common.Icon.Info }),
-            GetContext: settings => settings.Information),
+            GetContext: settings => settings.Information,
+            FollowsScope: true),
     ];
 
     private static FANavigationViewItem NavigationItem(string content, Type pageType, FAIconSource icon)
@@ -254,6 +274,39 @@ public sealed partial class SettingsDialog : FAAppWindow
 
             frame.Navigate(typ, parameter, transitionInfo);
         }
+    }
+
+    // A page writes settings while it is created, loaded and left, without the user's doing: a box puts a number back
+    // into its range, a list that lacks the value clears its selection. Over another environment's configuration none
+    // of that is an edit, so nothing is recorded for it until what the navigation started has run.
+    private void Frame_Navigating(object sender, FANavigatingCancelEventArgs e)
+    {
+        if (_settingsSync is not { IsEditingOtherEnvironment: true } settingsSync)
+            return;
+
+        IDisposable suspension = settingsSync.SuspendRecording();
+        Dispatcher.UIThread.Post(suspension.Dispose, DispatcherPriority.Background);
+    }
+
+    // The scope selector now names another environment, or this PC again. The frame keeps one page of each kind and
+    // shows it again when asked for that kind, and each of those pages showed, or could go back to, a view model that
+    // was just replaced. Handing a shown page another view model would have its boxes write into both while they move
+    // from one to the other. So the pages go, with the way back to them, and the page shown is built again over its new
+    // view model, without a transition, since it is the same page.
+    private void OnSyncedPagesReplaced(object? sender, EventArgs e)
+    {
+        if (!_isOpened || sender is not SettingsDialogViewModel viewModel || !ReferenceEquals(viewModel, DataContext))
+            return;
+
+        Type? shown = frame.Content?.GetType();
+        frame.SetNavigationState("|\n0\n0");
+        // A sub page was opened from a page that was replaced, so its place is taken by that page.
+        SettingsPageEntry? entry = s_pages.FirstOrDefault(page => page.PageType == shown);
+        if (entry is { IsSubPage: true })
+            entry = s_pages.FirstOrDefault(page => page.Order == entry.Order && page.GetContext is not null);
+
+        if (entry is { GetContext: { } getContext })
+            frame.Navigate(entry.PageType, getContext(viewModel), new FASuppressNavigationTransitionInfo());
     }
 
     private void Frame_Navigated(object sender, FANavigationEventArgs e)

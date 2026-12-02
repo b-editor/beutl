@@ -360,6 +360,12 @@
   <data name="SettingsScope_PerEnvironment_Tip" xml:space="preserve">
     <value>この設定は環境ごとに値を持ちます。ここでの変更は、この環境にだけ反映されます。</value>
   </data>
+  <data name="SettingsScope_PerEnvironment_TipFor" xml:space="preserve">
+    <value>この設定は環境ごとに値を持ちます。ここでの変更は、{0} にだけ反映されます。</value>
+  </data>
+  <data name="SettingsScope_OnlyOnItsEnvironment" xml:space="preserve">
+    <value>この設定は {0} でのみ変更できます。</value>
+  </data>
   <data name="SettingsScope_Differs" xml:space="preserve">
     <value>環境によって値が異なります</value>
   </data>
@@ -374,6 +380,9 @@
   </data>
   <data name="SettingsScope_UseDefault" xml:space="preserve">
     <value>この環境を既定に戻す</value>
+  </data>
+  <data name="SettingsScope_UseDefaultOn" xml:space="preserve">
+    <value>{0} を既定に戻す</value>
   </data>
   <data name="SettingsScope_SetEveryEnvironment" xml:space="preserve">
     <value>すべての環境をこの値にそろえる</value>
