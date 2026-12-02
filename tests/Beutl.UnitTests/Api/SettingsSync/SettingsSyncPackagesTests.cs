@@ -477,6 +477,62 @@ public sealed class SettingsSyncPackagesTests
         Assert.That(second.Suggestions, Is.EqualTo(new[] { new[] { "Alpha" } }));
     }
 
+    // The app starts to listen a moment after the service starts. What a cycle finds until then is not used up.
+    [Test]
+    public async Task Without_a_listener_nothing_is_looked_for_and_the_first_listener_gets_the_set()
+    {
+        _library.Add("Alpha");
+        await LaunchEnabledAsync("PC-1", "Alpha");
+        FakeSettingsSyncPackages packages = NewPackages();
+        var process = new SettingsSyncTestProcess(_server, NewHome(), "PC-2", packages: packages);
+        _processes.Add(process);
+        process.SignIn(Account);
+        await process.Service.EnableAsync(SettingsSyncEnableChoice.UseCloud);
+        Assert.That(packages.LibraryRequests, Is.Zero);
+
+        var pc = new Pc(process, packages);
+        process.Service.PackagesSuggested += (_, names) => pc.Suggest(names);
+        int mark = _server.Requests.Count;
+        await TimerAsync(pc);
+
+        Assert.Multiple(() =>
+        {
+            // The light cycle reads no document: the look was still owed.
+            Assert.That(_server.Requests.Skip(mark), Is.EqualTo(new[] { List }));
+            Assert.That(pc.Suggestions, Is.EqualTo(new[] { new[] { "Alpha" } }));
+            Assert.That(packages.LibraryRequests, Is.EqualTo(1));
+        });
+    }
+
+    // Quitting while the library is asked must not use the set up for a notification nobody sees.
+    [Test]
+    public async Task An_answer_that_arrives_after_the_app_quit_is_dropped()
+    {
+        _library.Add("Alpha");
+        await LaunchEnabledAsync("PC-1", "Alpha");
+        Pc second = Launch(NewHome(), "PC-2", NewPackages());
+        var asked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var answer = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        second.Packages.BeforeLibraryAnswers = async () =>
+        {
+            asked.TrySetResult();
+            await answer.Task;
+        };
+
+        Task enabling = EnableAsync(second);
+        await asked.Task;
+        second.Packages.BeforeLibraryAnswers = null;
+        second.Process.Dispose();
+        answer.SetResult();
+        await enabling;
+        Assert.That(second.Suggestions, Is.Empty);
+
+        // Nothing was recorded, so the next start suggests the package.
+        Pc restarted = Launch(second.Process.Home, "PC-2", second.Packages);
+        await restarted.Service.LastTriggeredSync;
+        Assert.That(restarted.Suggestions, Is.EqualTo(new[] { new[] { "Alpha" } }));
+    }
+
     // The timer's light cycle, ten minutes after the last cycle ended.
     private static async Task TimerAsync(Pc pc)
     {

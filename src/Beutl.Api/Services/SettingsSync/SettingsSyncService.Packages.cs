@@ -49,7 +49,8 @@ internal sealed partial class SettingsSyncService
     // the library. A look that fails is logged and waits for the next read of "environments"; it never fails a cycle.
     private async Task SuggestPackagesAsync(SettingsSyncAccount? account, CancellationToken cancellationToken)
     {
-        if (_packages is not { } source || account is null)
+        // While nobody listens, as before the app subscribes, the look stays owed: a set must not be used up unseen.
+        if (_packages is not { } source || account is null || PackagesSuggested is null)
             return;
 
         lock (_gate)
@@ -102,7 +103,9 @@ internal sealed partial class SettingsSyncService
             HashSet<string> library = new(
                 await source.GetLibraryAsync(account.Id, cancellationToken).ConfigureAwait(false),
                 StringComparer.OrdinalIgnoreCase);
-            // The answer is the library of the account that asked, which may have signed out since.
+            // The answer may arrive after the app quit, when nobody would see the suggestion. It is the library of the
+            // account that asked, which may have signed out since.
+            cancellationToken.ThrowIfCancellationRequested();
             if (Volatile.Read(ref _account)?.Id != account.Id)
                 return;
 
