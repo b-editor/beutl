@@ -88,11 +88,7 @@ public class DockTabCloseButtonTests
                 Assert.That(TitleOf(secondTab).OpacityMask, Is.Null);
             });
 
-            window.MouseMove(HeadlessTestHelpers.Center(tab, window));
-            HeadlessTestHelpers.Settle();
-            HeadlessTestHelpers.Render();
-            Assert.That(close.Opacity, Is.LessThan(1), "The close button did not fade in.");
-            await DockTabAddButtonTests.UntilOpacity(close, 1);
+            DockTabAddButtonTests.AssertFadesInOnHover(close, tab, window);
 
             Point? closeRight = close.TranslatePoint(new Point(close.Bounds.Width, 0), tab);
             Point? titleRight = title.TranslatePoint(new Point(title.Bounds.Width, 0), tab);

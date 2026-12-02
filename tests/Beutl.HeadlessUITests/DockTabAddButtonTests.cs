@@ -86,11 +86,7 @@ public class DockTabAddButtonTests
                 Assert.That(button.IsTabStop, Is.True);
             });
 
-            window.MouseMove(HeadlessTestHelpers.Center(header, window));
-            HeadlessTestHelpers.Settle();
-
-            Assert.That(button.Opacity, Is.LessThan(1), "The button did not fade in.");
-            await UntilOpacity(button, 1);
+            AssertFadesInOnHover(button, header, window);
             Assert.That(button.IsHitTestVisible, Is.True);
 
             window.MouseMove(HeadlessTestHelpers.Center(button, window));
@@ -274,10 +270,7 @@ public class DockTabAddButtonTests
             // The pointer finds what has been drawn, and the page is new and taller than the dock.
             historyRow.BringIntoView();
             HeadlessTestHelpers.Render(3);
-            window.MouseMove(HeadlessTestHelpers.Center(historyRow, window));
-            HeadlessTestHelpers.Settle();
-            Assert.That(pin.Opacity, Is.LessThan(1), "The pin did not fade in.");
-            await UntilOpacity(pin, 1);
+            AssertFadesInOnHover(pin, historyRow, window);
 
             historyButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             HeadlessTestHelpers.Settle();
@@ -940,6 +933,18 @@ public class DockTabAddButtonTests
         bool opened = editor.DockHost.OpenToolTabFromExtension(new NullContextToolTabExtension(), target);
 
         Assert.That(opened, Is.False);
+    }
+
+    // Hovers the target and checks that the visual fades in for it. The clock stands still in between, as a slow machine takes
+    // longer to get from the move to the check than the fade lasts.
+    internal static void AssertFadesInOnHover(Visual visual, Visual target, Window window)
+    {
+        using var clock = new FrameClock(window);
+        window.MouseMove(HeadlessTestHelpers.Center(target, window));
+        clock.Advance(TimeSpan.FromMilliseconds(50));
+        Assert.That(visual.Opacity, Is.InRange(0.02, 0.98), "It did not fade in.");
+        clock.Advance(TimeSpan.FromMilliseconds(300));
+        Assert.That(visual.Opacity, Is.EqualTo(1));
     }
 
     // Renders frames until the visual's opacity, which fades like a list row's actions, reaches the given value.
