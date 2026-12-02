@@ -751,7 +751,7 @@ public sealed class AgentTabPhase3Tests
 
             // Another button, as copy, opens nothing: the timeline goes on following a reply that grows in the same frame.
             Button copy = view.GetVisualDescendants().OfType<Button>()
-                .Last(button => button.Classes.Contains("agent-message-action") && button.IsEffectivelyVisible);
+                .Last(button => AutomationProperties.GetName(button) == AgentStrings.CopyResponse && button.IsEffectivelyVisible);
             copy.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             timeline.BottomInset += 60;
             HeadlessTestHelpers.Render();
