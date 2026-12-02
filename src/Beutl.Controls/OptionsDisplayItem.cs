@@ -81,6 +81,14 @@ public partial class OptionsDisplayItem : TemplatedControl
             {
                 PseudoClasses.Set(":grouped", boolChanges.NewValue.GetValueOrDefault<bool>());
             }
+            else if (change.Property == OptionsGroupPanel.IsFirstInGroupProperty)
+            {
+                PseudoClasses.Set(":first-in-group", boolChanges.NewValue.GetValueOrDefault<bool>());
+            }
+            else if (change.Property == OptionsGroupPanel.IsLastInGroupProperty)
+            {
+                PseudoClasses.Set(":last-in-group", boolChanges.NewValue.GetValueOrDefault<bool>());
+            }
             else if (change.Property == NavigatesProperty)
             {
                 if (Expands)

@@ -41,11 +41,15 @@ public sealed partial class ExtensionsPage : Window
             _pendingPackage = navigation;
     }
 
-    // Opens on the library and checks its packages for updates. Call it before the window loads, since
-    // OnFirstLoaded is what navigates to the selected item.
+    // Opens on the library. Call it before the window loads, since OnFirstLoaded is what navigates to the selected
+    // item.
+    internal void OpenLibrary()
+        => nav.SelectedItem = _navigationItems.Single(item => item.Tag as Type == typeof(LibraryPage));
+
+    // Opens on the library and checks its packages for updates. Call it before the window loads, as OpenLibrary.
     internal void OpenLibraryWithUpdates()
     {
-        nav.SelectedItem = _navigationItems.Single(item => item.Tag as Type == typeof(LibraryPage));
+        OpenLibrary();
         if (DataContext is ExtensionsPageViewModel viewModel)
         {
             _ = viewModel.Library.CheckUpdateAfterRefreshAsync();

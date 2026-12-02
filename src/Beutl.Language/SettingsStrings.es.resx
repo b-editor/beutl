@@ -364,6 +364,12 @@
   <data name="SettingsScope_PerEnvironment_Tip" xml:space="preserve">
     <value>Cada entorno conserva su propio valor de este ajuste. Un cambio aquí solo se aplica a este entorno.</value>
   </data>
+  <data name="SettingsScope_PerEnvironment_TipFor" xml:space="preserve">
+    <value>Cada entorno conserva su propio valor de este ajuste. Un cambio aquí solo se aplica a {0}.</value>
+  </data>
+  <data name="SettingsScope_OnlyOnItsEnvironment" xml:space="preserve">
+    <value>Este ajuste solo se puede cambiar en {0}.</value>
+  </data>
   <data name="SettingsScope_Differs" xml:space="preserve">
     <value>Difiere entre entornos</value>
   </data>
@@ -378,6 +384,9 @@
   </data>
   <data name="SettingsScope_UseDefault" xml:space="preserve">
     <value>Usar el valor predeterminado en este entorno</value>
+  </data>
+  <data name="SettingsScope_UseDefaultOn" xml:space="preserve">
+    <value>Usar el valor predeterminado en {0}</value>
   </data>
   <data name="SettingsScope_SetEveryEnvironment" xml:space="preserve">
     <value>Establecer este valor en todos los entornos</value>
@@ -887,6 +896,12 @@
   <data name="SettingsSync_DeleteCloudData_Confirm" xml:space="preserve">
     <value>¿Eliminar los datos sincronizados de la nube? La sincronización se desactiva aquí. Los demás entornos dejan de sincronizar y conservan su configuración.</value>
   </data>
+  <data name="SettingsSync_Category_DockLayouts" xml:space="preserve">
+    <value>Diseños de acoplamiento</value>
+  </data>
+  <data name="SettingsSync_Category_OutputPresets" xml:space="preserve">
+    <value>Ajustes preestablecidos de salida</value>
+  </data>
   <data name="SettingsSync_Categories" xml:space="preserve">
     <value>Qué sincronizar</value>
   </data>
@@ -929,6 +944,12 @@
   <data name="SettingsSync_Status_DocumentLimit" xml:space="preserve">
     <value>No se pudo añadir {0} a la nube, por lo que está desactivado.</value>
   </data>
+  <data name="SettingsSync_Status_PartsTooLarge" xml:space="preserve">
+    <value>{0} demasiado grandes para sincronizarse, solo en este entorno: {1}</value>
+  </data>
+  <data name="SettingsSync_Status_PartsOverLimit" xml:space="preserve">
+    <value>{0} sin sitio en la nube, solo en este entorno: {1}</value>
+  </data>
   <data name="SettingsSync_Status_UnsupportedSchema" xml:space="preserve">
     <value>Una versión más reciente de Beutl escribió los datos sincronizados. Actualiza Beutl para sincronizar.</value>
   </data>
@@ -949,6 +970,9 @@
   </data>
   <data name="SettingsSync_LanguageChanged" xml:space="preserve">
     <value>La sincronización cambió el idioma. Se aplicará cuando reinicies Beutl.</value>
+  </data>
+  <data name="SettingsSync_ExtensionsOnOtherEnvironments" xml:space="preserve">
+    <value>Tus otros entornos usan {0} extensión(es).</value>
   </data>
   <data name="ShowPreviewGuides" xml:space="preserve">
     <value>Mostrar guías</value>

@@ -364,6 +364,12 @@
   <data name="SettingsScope_PerEnvironment_Tip" xml:space="preserve">
     <value>每个环境各自保存此设置的值。在此所做的更改只应用于此环境。</value>
   </data>
+  <data name="SettingsScope_PerEnvironment_TipFor" xml:space="preserve">
+    <value>每个环境各自保存此设置的值。在此所做的更改只应用于 {0}。</value>
+  </data>
+  <data name="SettingsScope_OnlyOnItsEnvironment" xml:space="preserve">
+    <value>此设置只能在 {0} 上更改。</value>
+  </data>
   <data name="SettingsScope_Differs" xml:space="preserve">
     <value>各环境的值不同</value>
   </data>
@@ -378,6 +384,9 @@
   </data>
   <data name="SettingsScope_UseDefault" xml:space="preserve">
     <value>在此环境使用默认值</value>
+  </data>
+  <data name="SettingsScope_UseDefaultOn" xml:space="preserve">
+    <value>在 {0} 使用默认值</value>
   </data>
   <data name="SettingsScope_SetEveryEnvironment" xml:space="preserve">
     <value>将所有环境设为此值</value>
@@ -887,6 +896,12 @@
   <data name="SettingsSync_DeleteCloudData_Confirm" xml:space="preserve">
     <value>要删除云端的同步数据吗？此环境的同步将关闭。其他环境会停止同步，并保留各自的设置。</value>
   </data>
+  <data name="SettingsSync_Category_DockLayouts" xml:space="preserve">
+    <value>停靠布局</value>
+  </data>
+  <data name="SettingsSync_Category_OutputPresets" xml:space="preserve">
+    <value>输出预设</value>
+  </data>
   <data name="SettingsSync_Categories" xml:space="preserve">
     <value>同步内容</value>
   </data>
@@ -929,6 +944,12 @@
   <data name="SettingsSync_Status_DocumentLimit" xml:space="preserve">
     <value>无法将“{0}”添加到云端，因此已关闭。</value>
   </data>
+  <data name="SettingsSync_Status_PartsTooLarge" xml:space="preserve">
+    <value>因过大无法同步、仅保留在此环境中的{0}：{1} 个</value>
+  </data>
+  <data name="SettingsSync_Status_PartsOverLimit" xml:space="preserve">
+    <value>因云端没有空间、仅保留在此环境中的{0}：{1} 个</value>
+  </data>
   <data name="SettingsSync_Status_UnsupportedSchema" xml:space="preserve">
     <value>同步数据由更新版本的 Beutl 写入。请更新 Beutl 后再同步。</value>
   </data>
@@ -949,6 +970,9 @@
   </data>
   <data name="SettingsSync_LanguageChanged" xml:space="preserve">
     <value>同步更改了语言。重新启动 Beutl 后生效。</value>
+  </data>
+  <data name="SettingsSync_ExtensionsOnOtherEnvironments" xml:space="preserve">
+    <value>其他环境正在使用 {0} 个扩展。</value>
   </data>
   <data name="ShowPreviewGuides" xml:space="preserve">
     <value>显示参考线</value>

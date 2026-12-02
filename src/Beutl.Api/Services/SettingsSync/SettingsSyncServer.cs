@@ -58,7 +58,7 @@ internal sealed record SettingsSyncDocumentInfo(
     }
 }
 
-// The document store settings sync talks to: the server, or a fake in tests. There is no per-document delete.
+// The document store settings sync talks to: the server, or a fake in tests.
 internal interface ISettingsSyncServer
 {
     Task<IReadOnlyList<SettingsSyncDocumentInfo>> ListAsync(CancellationToken cancellationToken);
@@ -69,6 +69,9 @@ internal interface ISettingsSyncServer
     // Writes the document only when its revision is baseRevision, or when it does not exist and baseRevision is null,
     // and returns the new revision. Anything else throws a Conflict.
     Task<long> PutAsync(string name, long? baseRevision, JsonObject content, CancellationToken cancellationToken);
+
+    // Deletes one document. One that does not exist is not an error: it is gone either way.
+    Task DeleteAsync(string name, CancellationToken cancellationToken);
 
     Task DeleteAllAsync(CancellationToken cancellationToken);
 }
@@ -159,6 +162,22 @@ internal sealed class ApiSettingsSyncServer(
             .ConfigureAwait(false);
         return response.Revision;
     }
+
+    public Task DeleteAsync(string name, CancellationToken cancellationToken)
+        => SendAsync(async (auth, token) =>
+        {
+            try
+            {
+                await app.SettingsSync.Delete(auth, name, token).ConfigureAwait(false);
+            }
+            // Any 404: the document is gone already, or the server is from before it could delete one document
+            // (b-editor/beutl-web#360) and has no such route. Neither leaves anything to do here.
+            catch (ApiException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+            {
+            }
+
+            return true;
+        }, name, cancellationToken);
 
     public Task DeleteAllAsync(CancellationToken cancellationToken)
         => SendAsync(async (auth, token) =>

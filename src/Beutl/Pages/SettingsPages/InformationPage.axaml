@@ -36,7 +36,9 @@
                     <Border Height="{Binding #ScopeRow.Bounds.Height}"
                             DockPanel.Dock="Top"
                             IsVisible="{Binding #ScopeSelector.IsVisible}" />
+                    <!--  This PC's build, which is not what another environment runs.  -->
                     <Button VerticalAlignment="Bottom"
+                            local:SettingsSyncRow.ThisEnvironmentOnly="True"
                             Click="CopyVersion_Click"
                             Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                             Theme="{StaticResource TransparentButton}">

@@ -1,4 +1,5 @@
 ﻿using System.Text.Json.Nodes;
+using Beutl.Api.Services.SettingsSync;
 using Beutl.Configuration;
 using Beutl.Editor.Components.OutputTab;
 using Beutl.Extensions.FFmpeg.Encoding;
@@ -19,8 +20,14 @@ public sealed class OutputPresetService : IOutputPresetStore
     // Set once the saved presets were matched to the platform presets by name, which only those saved before PresetKey need.
     internal const string PlatformPresetNamesMatchedKey = "OutputPresetService.PlatformPresetNamesMatched";
 
+    internal const string FileName = "output-presets.json";
+
     public static readonly OutputPresetService Instance = new();
     private readonly CoreList<OutputPresetItem> _items = [];
+    // The entries of the file that did not load, such as a preset of an extension that is not installed here, each with
+    // its place among the file's entries. They are written back as they are: a save here must not delete what another
+    // PC, or this one after the extension is installed, can load.
+    private readonly List<(int Index, JsonNode Entry)> _unloaded = [];
 
     private readonly string _filePath;
     private readonly IPreferences _preferences;
@@ -30,8 +37,18 @@ public sealed class OutputPresetService : IOutputPresetStore
     private bool _matchesPlatformPresetNames;
 
     private OutputPresetService()
-        : this(Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "output-presets.json"), Preferences.Default)
+        : this(Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), FileName), Preferences.Default)
     {
+        try
+        {
+            // From here on settings sync goes through the presets in memory rather than the file.
+            OutputPresetSyncStore.App.Attach(this);
+        }
+        catch (Exception ex)
+        {
+            // The presets must load whatever becomes of their sync.
+            _logger.LogError(ex, "Could not attach the output presets to settings sync.");
+        }
     }
 
     // Tests restore presets and preferences of their own.
@@ -44,6 +61,10 @@ public sealed class OutputPresetService : IOutputPresetStore
 
     public ICoreList<OutputPresetItem> Items => _items;
 
+    // Raised after SaveItems wrote the presets, which every edit of the user's ends with: the view changes Items and
+    // then saves. Settings sync (#5191) finds the edit from it; ReplaceEntries does not raise it.
+    internal event Action? Saved;
+
     public void AddItem(IOutputContext context, string name)
     {
         if (context is not ISupportOutputPreset outputPreset) return;
@@ -54,17 +75,140 @@ public sealed class OutputPresetService : IOutputPresetStore
 
     public void SaveItems()
     {
-        if (!_isRestored) return;
+        if (WriteItems())
+        {
+            Saved?.Invoke();
+        }
+    }
 
-        var array = new JsonArray();
+    // False when the file was not read, and is therefore not written.
+    private bool WriteItems()
+    {
+        if (!_isRestored) return false;
+
+        ToEntries().JsonSave(_filePath);
+        _logger.LogInformation("Saved {Count} OutputPresetItem to file: {FilePath}", _items.Count, _filePath);
+        return true;
+    }
+
+    // The file's entries: the presets, and among them the entries that did not load, each where the file had it.
+    private JsonArray ToEntries()
+    {
+        var entries = new List<JsonNode?>(_items.Count + _unloaded.Count);
         foreach (OutputPresetItem item in _items)
         {
-            JsonNode json = OutputPresetItem.ToJson(item);
-            array.Add(json);
+            entries.Add(OutputPresetItem.ToJson(item));
         }
 
-        array.JsonSave(_filePath);
-        _logger.LogInformation("Saved {Count} OutputPresetItem to file: {FilePath}", _items.Count, _filePath);
+        foreach ((int index, JsonNode entry) in _unloaded)
+        {
+            entries.Insert(Math.Min(index, entries.Count), entry.DeepClone());
+        }
+
+        return new JsonArray([.. entries]);
+    }
+
+    // The file's entries as this process has them, or null when the file could not be read.
+    internal JsonArray? ReadEntries()
+    {
+        return _isRestored ? ToEntries() : null;
+    }
+
+    // Replaces the file's entries with those settings sync made of them: saved and shown as an edit's are, but not
+    // raised as one, which would send them back. A preset whose entry did not change stays the same object, so a list
+    // showing it keeps its selection. False, and nothing changes, when the file could not be written.
+    internal bool ReplaceEntries(JsonArray entries)
+    {
+        if (!_isRestored) return false;
+
+        OutputPresetItem[] previousItems = [.. _items];
+        (int Index, JsonNode Entry)[] previousUnloaded = [.. _unloaded];
+        var reusable = previousItems.Select(item => (Item: item, Json: OutputPresetItem.ToJson(item))).ToList();
+        var items = new List<OutputPresetItem>(entries.Count);
+        var unloaded = new List<(int Index, JsonNode Entry)>();
+        for (int i = 0; i < entries.Count; i++)
+        {
+            if (entries[i] is not { } entry) continue;
+
+            int index = reusable.FindIndex(pair => SettingsSyncJson.DeepEquals(pair.Json, entry));
+            OutputPresetItem? item = null;
+            // An entry that did not load when the file was read is not tried again, which would only log it again.
+            if (index < 0 && !previousUnloaded.Any(pair => SettingsSyncJson.DeepEquals(pair.Entry, entry)))
+            {
+                item = OutputPresetItem.FromJson(entry.DeepClone(), _logger);
+            }
+
+            if (item != null)
+            {
+                // An entry may differ from a preset here only in how it is written, such as by a type's former name.
+                JsonNode loaded = OutputPresetItem.ToJson(item);
+                index = reusable.FindIndex(pair => SettingsSyncJson.DeepEquals(pair.Json, loaded));
+            }
+
+            if (index >= 0)
+            {
+                items.Add(reusable[index].Item);
+                reusable.RemoveAt(index);
+            }
+            else if (item != null)
+            {
+                items.Add(item);
+            }
+            else
+            {
+                unloaded.Add((i, entry.DeepClone()));
+            }
+        }
+
+        if (items.SequenceEqual(previousItems)
+            && unloaded.Count == previousUnloaded.Length
+            && unloaded.Zip(previousUnloaded).All(pair => pair.First.Index == pair.Second.Index
+                                                          && SettingsSyncJson.DeepEquals(pair.First.Entry, pair.Second.Entry)))
+        {
+            return true;
+        }
+
+        SetEntries(items, unloaded);
+        try
+        {
+            if (WriteItems()) return true;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "An exception has occurred while saving the synced output presets.");
+        }
+
+        SetEntries(previousItems, previousUnloaded);
+        return false;
+    }
+
+    private void SetEntries(IReadOnlyList<OutputPresetItem> items, IReadOnlyList<(int Index, JsonNode Entry)> unloaded)
+    {
+        for (int i = _items.Count - 1; i >= 0; i--)
+        {
+            if (!items.Contains(_items[i]))
+            {
+                _items.RemoveAt(i);
+            }
+        }
+
+        for (int i = 0; i < items.Count; i++)
+        {
+            if (i < _items.Count && ReferenceEquals(_items[i], items[i])) continue;
+
+            int index = _items.IndexOf(items[i]);
+            if (index >= 0)
+            {
+                _items.Move(index, i);
+            }
+            else
+            {
+                _items.Insert(i, items[i]);
+            }
+        }
+
+        _unloaded.Clear();
+        _unloaded.AddRange(unloaded);
     }
 
     public void RestoreItems()
@@ -87,17 +231,23 @@ public sealed class OutputPresetService : IOutputPresetStore
             }
 
             _items.Clear();
+            _unloaded.Clear();
 
             _items.EnsureCapacity(jsonArray.Count);
 
-            foreach (JsonNode? jsonItem in jsonArray)
+            for (int i = 0; i < jsonArray.Count; i++)
             {
+                JsonNode? jsonItem = jsonArray[i];
                 if (jsonItem == null) continue;
 
                 var item = OutputPresetItem.FromJson(jsonItem, _logger);
                 if (item != null)
                 {
                     _items.Add(item);
+                }
+                else
+                {
+                    _unloaded.Add((i, jsonItem.DeepClone()));
                 }
             }
 
@@ -318,9 +468,10 @@ public sealed class OutputPresetService : IOutputPresetStore
             // バックフィル / 新規追加を即時永続化しないと、ユーザーが何も操作せず
             // 終了した後にロケールを切り替えて再起動した場合、前回のマイグレーションが
             // 失われて重複登録が再発する。
+            // Written without raising Saved: this is not an edit of the user's.
             try
             {
-                SaveItems();
+                WriteItems();
             }
             catch (Exception ex)
             {

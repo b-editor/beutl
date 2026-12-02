@@ -124,12 +124,13 @@
         <Style Selector="^ /template/ icons|FluentIcon#Chevron">
             <Setter Property="IsVisible" Value="False" />
         </Style>
-        <!--  Opens like the expanders in the property tab: the content fades in as it moves down into place, and hides
-              at once when it closes.  -->
+        <!--  Opens and closes like the expanders in the property tab: the content fades in as it moves down into
+              place, and fades out quickly before it hides.  -->
         <Style Selector="^ /template/ ContentPresenter#ExpandedContentPresenter">
             <Setter Property="IsVisible" Value="False" />
             <Setter Property="local:RevealMotion.Mode" Value="Slide" />
             <Setter Property="local:RevealMotion.Duration" Value="{x:Static local:UiMotion.Slow}" />
+            <Setter Property="local:RevealMotion.FadesOnHide" Value="True" />
             <Setter Property="Padding" Value="{TemplateBinding Padding}" />
             <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
         </Style>
@@ -202,6 +203,30 @@
                 <Setter Property="BorderThickness" Value="0" />
                 <Setter Property="CornerRadius" Value="0" />
             </Style>
+        </Style>
+        <Style Selector="^:grouped:first-in-group">
+            <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
+            <Style Selector="^ /template/ Border#LayoutRoot">
+                <Setter Property="CornerRadius" Value="{Binding CornerRadius, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource TopCornerRadiusFilterConverter}}" />
+            </Style>
+        </Style>
+        <Style Selector="^:grouped:last-in-group">
+            <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
+            <Style Selector="^ /template/ Border#LayoutRoot">
+                <Setter Property="CornerRadius" Value="{Binding CornerRadius, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BottomCornerRadiusFilterConverter}}" />
+            </Style>
+        </Style>
+        <Style Selector="^:grouped:first-in-group:last-in-group /template/ Border#LayoutRoot">
+            <Setter Property="CornerRadius" Value="{Binding CornerRadius, RelativeSource={RelativeSource TemplatedParent}}" />
+        </Style>
+        <Style Selector="^:grouped:last-in-group:expands:expanded /template/ Border#LayoutRoot">
+            <Setter Property="CornerRadius" Value="0" />
+        </Style>
+        <Style Selector="^:grouped:first-in-group:last-in-group:expands:expanded /template/ Border#LayoutRoot">
+            <Setter Property="CornerRadius" Value="{Binding CornerRadius, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource TopCornerRadiusFilterConverter}}" />
+        </Style>
+        <Style Selector="^:grouped:last-in-group:expands:expanded /template/ ContentPresenter#ExpandedContentPresenter">
+            <Setter Property="CornerRadius" Value="{Binding CornerRadius, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BottomCornerRadiusFilterConverter}}" />
         </Style>
         <Style Selector="^:grouped:expands:expanded /template/ Border#ExpandedSeparator">
             <Setter Property="IsVisible" Value="True" />

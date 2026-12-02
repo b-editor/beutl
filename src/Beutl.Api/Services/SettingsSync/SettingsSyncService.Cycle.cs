@@ -39,7 +39,7 @@ internal sealed partial class SettingsSyncService
             if (listed is null || !CanSkipEnvironments(listed))
                 await SyncEnvironmentsAsync(account, enabling: false, cancellationToken).ConfigureAwait(false);
 
-            var context = new SettingsSyncMergeContext(_environment.Id);
+            var context = new SettingsSyncMergeContext(_environment.Id) { Environments = ListedEnvironmentIds() };
             foreach (SettingsSyncDocument document in _documents)
             {
                 if (!IsDocumentEnabled(state, document.Name))
@@ -50,7 +50,8 @@ internal sealed partial class SettingsSyncService
                 }
 
                 if (listed is not null && IsAppliedRevision(document.Name, listed)
-                    && ReadPending(document.Name, account.Id).Count == 0)
+                    && ReadPending(document.Name, account.Id).Count == 0
+                    && !HasUnrecordedChanges(document))
                 {
                     continue;
                 }
@@ -164,7 +165,8 @@ internal sealed partial class SettingsSyncService
 
     // Whether a light cycle can leave "environments" alone: its listed revision is the one this process wrote to the
     // cache, so the cache holds the cloud's content, and SyncEnvironmentsAsync would write nothing over that content. It
-    // would when this process still owes its lastSyncAt (once, then hourly) or a rename has not reached the cloud.
+    // would when this process still owes its lastSyncAt (once, then hourly), a rename has not reached the cloud, or the
+    // packages installed here are not the ones the entry lists (#5195).
     // Another environment that removes this one changes the revision, so the document is then read and sync stops.
     private bool CanSkipEnvironments(Dictionary<string, long> listed)
     {
@@ -179,7 +181,8 @@ internal sealed partial class SettingsSyncService
         ReloadEnvironmentName();
         JsonObject content = SettingsSyncEnvironmentsDocument.CopyOrCreate(cached.Content);
         SettingsSyncEnvironmentsDocument.Upsert(
-            content, EnvironmentSnapshot(), _clientVersion, _time.GetUtcNow(), touch: !_environmentTouched);
+            content, EnvironmentSnapshot(), _clientVersion, _time.GetUtcNow(), touch: !_environmentTouched,
+            InstalledPackages());
         return SettingsSyncJson.DeepEquals(content, cached.Content);
     }
 
@@ -207,7 +210,8 @@ internal sealed partial class SettingsSyncService
 
             JsonObject content = SettingsSyncEnvironmentsDocument.CopyOrCreate(remote?.Content);
             SettingsSyncEnvironmentsDocument.Upsert(
-                content, environment, _clientVersion, _time.GetUtcNow(), touch: !_environmentTouched);
+                content, environment, _clientVersion, _time.GetUtcNow(), touch: !_environmentTouched,
+                InstalledPackages());
 
             long revision = remote?.Revision ?? 0;
             if (remote is null || !SettingsSyncJson.DeepEquals(content, remote.Content))
@@ -235,6 +239,7 @@ internal sealed partial class SettingsSyncService
                 _store.WriteState(state);
             });
             MarkApplied(account, Name, revision);
+            OnEnvironmentsRead();
             return;
         }
     }
@@ -257,6 +262,13 @@ internal sealed partial class SettingsSyncService
         SettingsSyncAccount account, SettingsSyncDocument document, SettingsSyncMergeContext context,
         CancellationToken cancellationToken)
     {
+        // One that keeps parts beside its own document syncs itself (SettingsSyncService.Composite.cs).
+        if (document is SettingsSyncCompositeDocument composite)
+        {
+            await SyncCompositeAsync(account, composite, context, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
         for (int attempt = 0; ; attempt++)
         {
             SettingsSyncRemoteDocument? remote = await account.Server.GetAsync(document.Name, cancellationToken)
@@ -301,6 +313,10 @@ internal sealed partial class SettingsSyncService
                 {
                     RaiseUICultureChanged();
                 }
+
+                // What the Settings dialog shows of another environment follows the document too.
+                if (ReferenceEquals(document, _settings))
+                    RefreshEditSessions();
             }).ConfigureAwait(false);
             // Only now: a cycle that failed before the apply must read the document again.
             MarkApplied(account, document.Name, revision);
@@ -329,12 +345,14 @@ internal sealed partial class SettingsSyncService
                 : [];
         });
 
-    // The keys the outbox has entries for, which an apply leaves as they are here until they go up. None while a
-    // document is turned on: it settles by the choice, and EnableAsync drops what the outbox held for it.
+    // The keys the outbox has entries for, which an apply leaves as they are here until they go up. An entry for
+    // another environment changes nothing here, so its key is not one of them. None while a document is turned on: it
+    // settles by the choice, and EnableAsync drops what the outbox held for it.
     private IReadOnlySet<string> PendingKeys(string document, string accountId, SettingsSyncMergeContext context)
         => context.IsEnabling
             ? new HashSet<string>(StringComparer.Ordinal)
-            : ReadPending(document, accountId).Select(entry => entry.Key).ToHashSet(StringComparer.Ordinal);
+            : ReadPending(document, accountId).Where(entry => entry.EnvironmentId is null)
+                .Select(entry => entry.Key).ToHashSet(StringComparer.Ordinal);
 
     // The server has the merged content: drops the outbox entries it carries and keeps what this home now knows of it.
     private void Commit(
@@ -363,7 +381,7 @@ internal sealed partial class SettingsSyncService
             {
                 List<string> splitKeys = [.. SettingsSyncSettingsDocument.SplitKeysOf(merged, context.EnvironmentId)];
                 UpdateSplitKeys(splitKeys, remaining.Select(entry =>
-                    new SettingsSyncWrite(entry.Key, entry.Slot, entry.Value, entry.Removed)));
+                    new SettingsSyncWrite(entry.Key, entry.Slot, entry.Value, entry.Removed, entry.EnvironmentId)));
                 state.SplitKeys = splitKeys;
             }
 

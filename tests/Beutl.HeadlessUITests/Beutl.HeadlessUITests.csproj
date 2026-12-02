@@ -56,6 +56,8 @@
     <!-- The in-memory settings sync server and a process on a home, shared with the engine's tests. -->
     <Compile Include="..\Beutl.UnitTests\Api\SettingsSync\SettingsSyncTestCommands.cs" Link="SettingsSync\SettingsSyncTestCommands.cs" />
     <Compile Include="..\Beutl.UnitTests\Api\SettingsSync\SettingsSyncTestProcess.cs" Link="SettingsSync\SettingsSyncTestProcess.cs" />
+    <!-- The packages of a home and the account's library, for the notice about extensions on other environments. -->
+    <Compile Include="..\Beutl.UnitTests\Api\SettingsSync\FakeSettingsSyncPackages.cs" Link="SettingsSync\FakeSettingsSyncPackages.cs" />
   </ItemGroup>
 
   <ItemGroup>

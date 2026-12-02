@@ -14,7 +14,8 @@ public enum RevealMotionMode
 
 // Animates a visual when its IsVisible turns from false to true while shown in a window (tool mode badges,
 // shuttle speed pills, view mode switches, the content of an expander that opens). Visuals that are already visible
-// when first attached stay put. Hidden by IsVisible it goes at once; driven by IsShown it leaves the way it came.
+// when first attached stay put. Hidden by IsVisible it goes at once, or fades out first where FadesOnHide is set; driven by
+// IsShown it leaves the way it came.
 public static class RevealMotion
 {
     public static readonly AttachedProperty<RevealMotionMode> ModeProperty =
@@ -23,6 +24,10 @@ public static class RevealMotion
     // How long a reveal takes.
     public static readonly AttachedProperty<TimeSpan> DurationProperty =
         AvaloniaProperty.RegisterAttached<Visual, TimeSpan>("Duration", typeof(RevealMotion), UiMotion.Normal);
+
+    // When true, a style-driven hide fades the visual out over UiMotion.Fast before hiding it.
+    public static readonly AttachedProperty<bool> FadesOnHideProperty =
+        AvaloniaProperty.RegisterAttached<Visual, bool>("FadesOnHide", typeof(RevealMotion));
 
     // Where a Slide comes from, and goes back to when IsShown hides it: just above, or past the edge that a card over
     // something belongs to.
@@ -59,6 +64,10 @@ public static class RevealMotion
     public static TimeSpan GetDuration(Visual visual) => visual.GetValue(DurationProperty);
 
     public static void SetDuration(Visual visual, TimeSpan value) => visual.SetValue(DurationProperty, value);
+
+    public static bool GetFadesOnHide(Visual visual) => visual.GetValue(FadesOnHideProperty);
+
+    public static void SetFadesOnHide(Visual visual, bool value) => visual.SetValue(FadesOnHideProperty, value);
 
     public static Vector GetFrom(Visual visual) => visual.GetValue(FromProperty);
 
@@ -111,6 +120,8 @@ public static class RevealMotion
         private readonly Visual _owner;
         private readonly RevealMotionMode _mode;
         private bool _attached;
+        private bool _hiding;
+        private bool _suppressVisibilityChange;
 
         public Tracker(Visual owner, RevealMotionMode mode)
         {
@@ -145,14 +156,57 @@ public static class RevealMotion
 
         private void OnPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
         {
-            if (e.Property != Visual.IsVisibleProperty)
+            if (e.Property != Visual.IsVisibleProperty || _suppressVisibilityChange)
                 return;
 
             bool visible = e.GetNewValue<bool>();
             if (!visible)
             {
+                if (!_hiding && GetFadesOnHide(_owner) && _attached && TopLevel.GetTopLevel(_owner) is not null)
+                {
+                    _hiding = true;
+                    _suppressVisibilityChange = true;
+                    try
+                    {
+                        _owner.SetCurrentValue(Visual.IsVisibleProperty, true);
+                    }
+                    finally
+                    {
+                        _suppressVisibilityChange = false;
+                    }
+                    UiMotion.FadeOut(_owner, UiMotion.Fast, () =>
+                    {
+                        if (!_hiding) return;
+                        _hiding = false;
+                        _suppressVisibilityChange = true;
+                        try
+                        {
+                            _owner.ClearValue(Visual.IsVisibleProperty);
+                            _owner.Opacity = 1;
+                        }
+                        finally
+                        {
+                            _suppressVisibilityChange = false;
+                        }
+                    });
+                    return;
+                }
                 Settle();
                 return;
+            }
+
+            if (_hiding)
+            {
+                _hiding = false;
+                _suppressVisibilityChange = true;
+                try
+                {
+                    _owner.ClearValue(Visual.IsVisibleProperty);
+                }
+                finally
+                {
+                    _suppressVisibilityChange = false;
+                }
             }
 
             if (!_attached || TopLevel.GetTopLevel(_owner) is null)
@@ -176,6 +230,19 @@ public static class RevealMotion
         // Stops a reveal and leaves the visual fully opaque.
         private void Settle()
         {
+            if (_hiding)
+            {
+                _hiding = false;
+                _suppressVisibilityChange = true;
+                try
+                {
+                    _owner.ClearValue(Visual.IsVisibleProperty);
+                }
+                finally
+                {
+                    _suppressVisibilityChange = false;
+                }
+            }
             UiMotion.Cancel(_owner);
             if (_owner.Opacity < 1)
                 _owner.Opacity = 1;

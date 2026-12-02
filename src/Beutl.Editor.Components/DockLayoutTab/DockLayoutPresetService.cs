@@ -54,6 +54,9 @@ public sealed class DockLayoutPresetItem(string name, JsonObject layout)
     }
 }
 
+// What an edit of the presets changed: the name a preset no longer has, the preset as it is now, or both for a rename.
+internal readonly record struct DockLayoutPresetEdit(string? RemovedName, DockLayoutPresetItem? Saved);
+
 /// <summary>
 /// Stores named dock layouts in <c>$BEUTL_HOME/dock-layout-presets.json</c> so they can be
 /// applied to any scene, in any project.
@@ -80,6 +83,13 @@ public sealed class DockLayoutPresetService
     }
 
     public ICoreList<DockLayoutPresetItem> Items => _items;
+
+    // Raised after Save, Remove or Rename wrote the store, which every edit of the presets goes through. Settings sync
+    // (#5191) records these as this environment's edits; ReplaceItems does not raise it.
+    internal event Action<DockLayoutPresetEdit>? Edited;
+
+    // False when the store's file could not be read: the presets here are then not all there are, and nothing is saved.
+    internal bool IsRestored => _isRestored;
 
     private string FilePath => _filePathOverride
                                ?? Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "dock-layout-presets.json");
@@ -111,6 +121,7 @@ public sealed class DockLayoutPresetService
             }
 
             _logger.LogInformation("Overwrote dock layout preset '{Name}'.", name);
+            Edited?.Invoke(new DockLayoutPresetEdit(null, replacement));
             return replacement;
         }
 
@@ -123,6 +134,7 @@ public sealed class DockLayoutPresetService
         }
 
         _logger.LogInformation("Added dock layout preset '{Name}'.", name);
+        Edited?.Invoke(new DockLayoutPresetEdit(null, item));
         return item;
     }
 
@@ -139,6 +151,7 @@ public sealed class DockLayoutPresetService
         }
 
         _logger.LogInformation("Removed dock layout preset '{Name}'.", item.Name.Value);
+        Edited?.Invoke(new DockLayoutPresetEdit(item.Name.Value, null));
         return true;
     }
 
@@ -152,10 +165,49 @@ public sealed class DockLayoutPresetService
         // The name is put back when the store cannot be written.
         string previousName = item.Name.Value;
         item.Name.Value = newName;
-        if (SaveItems()) return true;
+        if (SaveItems())
+        {
+            if (!string.Equals(previousName, newName, StringComparison.Ordinal))
+                Edited?.Invoke(new DockLayoutPresetEdit(previousName, item));
+
+            return true;
+        }
 
         item.Name.Value = previousName;
         return false;
+    }
+
+    // Replaces the presets with those settings sync brought from another environment: saved and shown as an edit's are,
+    // but not raised as an edit, which would send them back. A preset that is in both lists stays the same object, so
+    // a list showing it keeps it. False, and nothing changes, when the store could not be written.
+    internal bool ReplaceItems(IReadOnlyList<DockLayoutPresetItem> items)
+    {
+        DockLayoutPresetItem[] previous = [.. _items];
+        Reconcile(items);
+        if (SaveItems()) return true;
+
+        Reconcile(previous);
+        return false;
+    }
+
+    private void Reconcile(IReadOnlyList<DockLayoutPresetItem> target)
+    {
+        for (int i = _items.Count - 1; i >= 0; i--)
+        {
+            if (!target.Contains(_items[i]))
+                _items.RemoveAt(i);
+        }
+
+        for (int i = 0; i < target.Count; i++)
+        {
+            if (i < _items.Count && ReferenceEquals(_items[i], target[i])) continue;
+
+            int index = _items.IndexOf(target[i]);
+            if (index >= 0)
+                _items.Move(index, i);
+            else
+                _items.Insert(i, target[i]);
+        }
     }
 
     public DockLayoutPresetItem? Find(string name)

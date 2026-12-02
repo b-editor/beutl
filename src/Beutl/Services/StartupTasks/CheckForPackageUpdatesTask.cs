@@ -167,7 +167,11 @@ public sealed class CheckForPackageUpdatesTask : StartupTask
         }
     }
 
-    private static async void OpenExtensionsPage(INotificationService notifications)
+    private static void OpenExtensionsPage(INotificationService notifications)
+        => OpenLibrary(notifications, checkUpdates: true);
+
+    // Opens the Extensions window on its Library page, which lists the account's packages with what is installed here.
+    internal static async void OpenLibrary(INotificationService notifications, bool checkUpdates)
     {
         try
         {
@@ -184,7 +188,10 @@ public sealed class CheckForPackageUpdatesTask : StartupTask
                     return;
                 if (window is Pages.ExtensionsPage page)
                 {
-                    page.OpenLibraryWithUpdates();
+                    if (checkUpdates)
+                        page.OpenLibraryWithUpdates();
+                    else
+                        page.OpenLibrary();
                 }
 
                 try
