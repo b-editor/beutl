@@ -533,6 +533,7 @@ public sealed class UiMotionTests
 
             card.IsExpanded = false;
             HeadlessTestHelpers.Render(1);
+            Assert.That(presenter.IsVisible, Is.True);
             await Task.Delay(150);
             HeadlessTestHelpers.Render(4);
             Assert.That(presenter.IsVisible, Is.False);

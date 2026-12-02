@@ -58,7 +58,7 @@ public static class RevealMotion
         private readonly RevealMotionMode _mode;
         private bool _attached;
         private bool _hiding;
-        private bool _completingHide;
+        private bool _suppressVisibilityChange;
 
         public Tracker(Visual owner, RevealMotionMode mode)
         {
@@ -91,21 +91,29 @@ public static class RevealMotion
 
         private void OnPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
         {
-            if (e.Property != Visual.IsVisibleProperty)
+            if (e.Property != Visual.IsVisibleProperty || _suppressVisibilityChange)
                 return;
 
             bool visible = e.GetNewValue<bool>();
             if (!visible)
             {
-                if (!_completingHide && !_hiding && GetFadesOnHide(_owner) && _attached && TopLevel.GetTopLevel(_owner) is not null)
+                if (!_hiding && GetFadesOnHide(_owner) && _attached && TopLevel.GetTopLevel(_owner) is not null)
                 {
                     _hiding = true;
-                    _owner.SetCurrentValue(Visual.IsVisibleProperty, true);
+                    _suppressVisibilityChange = true;
+                    try
+                    {
+                        _owner.SetCurrentValue(Visual.IsVisibleProperty, true);
+                    }
+                    finally
+                    {
+                        _suppressVisibilityChange = false;
+                    }
                     UiMotion.FadeOut(_owner, UiMotion.Fast, () =>
                     {
                         if (!_hiding) return;
                         _hiding = false;
-                        _completingHide = true;
+                        _suppressVisibilityChange = true;
                         try
                         {
                             _owner.ClearValue(Visual.IsVisibleProperty);
@@ -113,7 +121,7 @@ public static class RevealMotion
                         }
                         finally
                         {
-                            _completingHide = false;
+                            _suppressVisibilityChange = false;
                         }
                     });
                     return;
@@ -125,7 +133,15 @@ public static class RevealMotion
             if (_hiding)
             {
                 _hiding = false;
-                _owner.ClearValue(Visual.IsVisibleProperty);
+                _suppressVisibilityChange = true;
+                try
+                {
+                    _owner.ClearValue(Visual.IsVisibleProperty);
+                }
+                finally
+                {
+                    _suppressVisibilityChange = false;
+                }
             }
 
             if (!_attached || TopLevel.GetTopLevel(_owner) is null)
@@ -152,14 +168,14 @@ public static class RevealMotion
             if (_hiding)
             {
                 _hiding = false;
-                _completingHide = true;
+                _suppressVisibilityChange = true;
                 try
                 {
                     _owner.ClearValue(Visual.IsVisibleProperty);
                 }
                 finally
                 {
-                    _completingHide = false;
+                    _suppressVisibilityChange = false;
                 }
             }
             UiMotion.Cancel(_owner);
