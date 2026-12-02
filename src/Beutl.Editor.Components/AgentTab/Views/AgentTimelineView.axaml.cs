@@ -104,6 +104,10 @@ internal sealed partial class AgentTimelineView : UserControl
         if (_clickLayout || e.Source is not ToggleButton || TopLevel.GetTopLevel(this) is not { } topLevel)
             return;
 
+        // Materialize the finite scroll offset before the toggle expands Extent: ScrollViewer.ScrollToEnd()
+        // stores (NegativeInfinity, PositiveInfinity) as the uncoerced base value of OffsetProperty, which
+        // Avalonia re-coerces to the new bottom on any Extent increase even when OnTimelineScrollChanged skips it.
+        TimelineScroll.SetCurrentValue(ScrollViewer.OffsetProperty, TimelineScroll.Offset);
         _clickLayout = true;
         ImplicitMotion.SetAnimatesClamps(TimelineScroll, true);
         topLevel.RequestAnimationFrame(_ => topLevel.RequestAnimationFrame(_ =>
@@ -124,7 +128,7 @@ internal sealed partial class AgentTimelineView : UserControl
             double previousBottom = TimelineScroll.Extent.Height - e.ExtentDelta.Y
                 - (TimelineScroll.Viewport.Height - e.ViewportDelta.Y);
             if (previousBottom - previousOffset <= 24)
-                TimelineScroll.ScrollToEnd();
+                ScrollToEnd();
         }
         ScrollToBottomButton.IsVisible = TimelineScroll.Extent.Height - TimelineScroll.Viewport.Height - TimelineScroll.Offset.Y > 48;
     }
@@ -133,8 +137,16 @@ internal sealed partial class AgentTimelineView : UserControl
     {
         if (ScrollToBottomButton.IsVisible)
         {
-            TimelineScroll.ScrollToEnd();
+            ScrollToEnd();
             ScrollToBottomButton.IsVisible = false;
         }
+    }
+
+    // Writes a finite bottom offset instead of calling ScrollViewer.ScrollToEnd(), whose uncoerced
+    // PositiveInfinity value would silently pull Offset down whenever Extent later grows (e.g. expanding a turn).
+    private void ScrollToEnd()
+    {
+        double bottom = Math.Max(TimelineScroll.Extent.Height - TimelineScroll.Viewport.Height, 0);
+        TimelineScroll.Offset = new Vector(TimelineScroll.Offset.X, bottom);
     }
 }

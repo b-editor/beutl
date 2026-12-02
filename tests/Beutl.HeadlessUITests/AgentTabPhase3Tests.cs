@@ -765,6 +765,66 @@ public sealed class AgentTabPhase3Tests
         }
     }
 
+    // Calling ScrollViewer.ScrollToEnd() before opening a turn leaves PositiveInfinity as the uncoerced
+    // Offset base value; opening the turn at the end must still keep the offset and toggle pinned (#5220).
+    [AvaloniaTest]
+    public async Task ATurnOpenedAtTheEndStaysUnderThePointerAfterScrollToEnd()
+    {
+        using var theme = AgentTabViewTests.UseDockTheme(ThemeVariant.Dark);
+        await using var workspace = new AgentTabTestWorkspace();
+        using var model = workspace.CreateWorkspace(workspace.Editor);
+        await model.InitializeAsync();
+        workspace.Bridge.Script = (request, _) =>
+        {
+            var (thread, turn, _, _) = request;
+            var now = DateTimeOffset.UtcNow;
+            workspace.Bridge.Emit(new AgentToolCallStarted(thread, turn, now, "read-" + turn, "read_document"));
+            workspace.Bridge.Emit(new AgentToolCallCompleted(thread, turn, now, "read-" + turn, AgentToolStatus.Completed,
+                [new AgentToolOutput("text", "3 elements")]));
+            workspace.Bridge.Emit(new AgentAssistantMessageCompleted(thread, turn, now, "The step finished.", "reply-" + turn));
+            return Task.CompletedTask;
+        };
+
+        var view = new AgentTabView { DataContext = model };
+        var window = AgentTabViewTests.CreateDockWindow(view, ThemeVariant.Dark, 560, 520);
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(4);
+            for (int i = 0; i < 6; i++)
+            {
+                model.Prompt = $"Run step {i}.";
+                await model.SendAsync();
+                await HeadlessTestHelpers.WaitUntilAsync(() => !model.IsTimelineLive);
+                HeadlessTestHelpers.Render(2);
+            }
+
+            var scroll = Find<ScrollViewer>(view, "TimelineScroll");
+            scroll.ScrollToEnd();
+            HeadlessTestHelpers.Render(2);
+            double end = scroll.Extent.Height - scroll.Viewport.Height;
+            Assert.That(end, Is.GreaterThan(0));
+            Assert.That(scroll.Offset.Y, Is.EqualTo(end).Within(0.5));
+
+            ToggleButton toggle = view.GetVisualDescendants().OfType<ToggleButton>().Last(button => button.Name == "TurnStatsToggle");
+            Point before = toggle.TranslatePoint(default, window)!.Value;
+            HeadlessTestHelpers.Click(toggle, move: true, ticks: 1);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(toggle.IsChecked, Is.True);
+                Assert.That(scroll.Offset.Y, Is.EqualTo(end).Within(0.5), "The timeline followed its end up.");
+                Assert.That(toggle.TranslatePoint(default, window)!.Value.Y, Is.EqualTo(before.Y).Within(0.5),
+                    "The turn moved away from the pointer.");
+            });
+        }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
     [AvaloniaTest]
     public async Task ToolGroupExpansionRendersInterleavedToolsAndThoughtsInOrder()
     {
