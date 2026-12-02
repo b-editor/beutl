@@ -748,6 +748,15 @@ public sealed class AgentTabPhase3Tests
             HeadlessTestHelpers.Render(3);
             Assert.That(await CloseAtTheEnd(() => model.Prompt = string.Empty, byClick: false), Is.False,
                 "A clamp that no click asked for moved the timeline.");
+
+            // Another button, as copy, opens nothing: the timeline goes on following a reply that grows in the same frame.
+            Button copy = view.GetVisualDescendants().OfType<Button>()
+                .Last(button => button.Classes.Contains("agent-message-action") && button.IsEffectivelyVisible);
+            copy.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            timeline.BottomInset += 60;
+            HeadlessTestHelpers.Render();
+            Assert.That(scroll.Offset.Y, Is.EqualTo(scroll.Extent.Height - scroll.Viewport.Height).Within(0.5),
+                "The timeline stopped following its end for a click that opens nothing.");
         }
         finally
         {

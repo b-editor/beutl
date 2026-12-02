@@ -1,5 +1,6 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Beutl.Controls;
@@ -96,10 +97,11 @@ internal sealed partial class AgentTimelineView : UserControl
     // shows at once. Opening a row at the end leaves the offset where it is, so the row stays under the pointer while the
     // rows below it move down out of view instead of the whole timeline jumping up. Closing one there brings the content
     // down as far as the rows below it move up, so they stay on screen (AnimatesClamps), where a clamp that something
-    // else causes, as a composer that shrinks, jumps. Both hold until the frame after the one that lays the click out.
+    // else causes, as a composer that shrinks, jumps. Both hold until the frame after the one that lays the click out. Every
+    // row opens and closes with a toggle: another button, as copy, leaves the timeline following a reply that streams in.
     private void OnTimelineClick(object? sender, RoutedEventArgs e)
     {
-        if (_clickLayout || TopLevel.GetTopLevel(this) is not { } topLevel)
+        if (_clickLayout || e.Source is not ToggleButton || TopLevel.GetTopLevel(this) is not { } topLevel)
             return;
 
         _clickLayout = true;
