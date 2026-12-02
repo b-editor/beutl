@@ -14,6 +14,8 @@ public sealed class BrowserSettingsPageViewModel : IDisposable, INotifyPropertyC
     private readonly Func<Func<Task>?> _getClearCookies;
     private bool _canClearCookies;
     private readonly CancellationTokenSource _lifetime = new();
+    // The profile's filter lists as the box last took them.
+    private string[] _shownListUrls;
 
     public BrowserSettingsPageViewModel() : this(BrowserProfile.Default, BrowserWebViewRegistry.CreateCookieClearAction) { }
 
@@ -25,7 +27,8 @@ public sealed class BrowserSettingsPageViewModel : IDisposable, INotifyPropertyC
         SuggestionsEnabled = new(profile.SuggestionsEnabled);
         RecordDownloads = new(profile.RecordDownloads);
         BlockAds = new(profile.BlockAds);
-        FilterListUrls = new(string.Join(Environment.NewLine, profile.AdBlockListUrls));
+        _shownListUrls = profile.AdBlockListUrls;
+        FilterListUrls = new(string.Join(Environment.NewLine, _shownListUrls));
         Feedback.Value = profile.Error;
         _subscriptions.Add(SelectedEngineIndex.Skip(1).Subscribe(_ => Save()));
         _subscriptions.Add(SuggestionsEnabled.Skip(1).Subscribe(_ => Save()));
@@ -85,6 +88,13 @@ public sealed class BrowserSettingsPageViewModel : IDisposable, INotifyPropertyC
             SuggestionsEnabled.Value = _profile.SuggestionsEnabled;
             RecordDownloads.Value = _profile.RecordDownloads;
             BlockAds.Value = _profile.BlockAds;
+            // Only when the lists themselves changed, as when settings sync brought them: a switch above must not
+            // take back what is being typed in the box.
+            if (!_profile.AdBlockListUrls.SequenceEqual(_shownListUrls))
+            {
+                _shownListUrls = _profile.AdBlockListUrls;
+                FilterListUrls.Value = string.Join(Environment.NewLine, _shownListUrls);
+            }
         }
         finally { _updating = false; }
     }
