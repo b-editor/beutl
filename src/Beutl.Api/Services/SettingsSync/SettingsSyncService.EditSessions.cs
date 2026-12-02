@@ -1,4 +1,5 @@
 ﻿using System.Text.Json.Nodes;
+using Microsoft.Extensions.Logging;
 
 namespace Beutl.Api.Services.SettingsSync;
 
@@ -76,7 +77,8 @@ internal sealed partial class SettingsSyncService
             _editSessions.Remove(session);
     }
 
-    // Called on the UI thread once a cycle has applied the settings document here.
+    // Called on the UI thread once a cycle has applied the settings document here. What a session's listeners do with
+    // the news must not fail the cycle.
     private void RefreshEditSessions()
     {
         SettingsSyncEnvironmentEditSession[] sessions;
@@ -84,7 +86,16 @@ internal sealed partial class SettingsSyncService
             sessions = [.. _editSessions];
 
         foreach (SettingsSyncEnvironmentEditSession session in sessions)
-            session.Refresh();
+        {
+            try
+            {
+                session.Refresh();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Could not bring another environment's settings up to date in the Settings dialog.");
+            }
+        }
     }
 
     // The environments as this home last synced them, which a cycle has just done when it asks.
