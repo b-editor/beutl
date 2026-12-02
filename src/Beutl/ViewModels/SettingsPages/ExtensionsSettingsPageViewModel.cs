@@ -21,9 +21,16 @@ public sealed class ExtensionsSettingsPageViewModel : PageContext, IDisposable
     private readonly DecoderRegistry _decoders;
 
     public ExtensionsSettingsPageViewModel(ExtensionProvider extensionProvider, IServiceProvider services)
+        : this(extensionProvider, services, services.GetRequiredService<GlobalConfiguration>())
+    {
+    }
+
+    // Over a configuration other than the app's: the copy that holds another environment's settings (#5192).
+    internal ExtensionsSettingsPageViewModel(
+        ExtensionProvider extensionProvider, IServiceProvider services, GlobalConfiguration configuration)
     {
         _decoders = services.GetRequiredService<DecoderRegistry>();
-        _configuration = services.GetRequiredService<GlobalConfiguration>();
+        _configuration = configuration;
         _extensionProvider = extensionProvider;
 
         NavigateToEditorPriority = new AsyncReactiveCommand()

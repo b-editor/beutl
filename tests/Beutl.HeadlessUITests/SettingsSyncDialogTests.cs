@@ -34,7 +34,7 @@ namespace Beutl.HeadlessUITests;
 // The Settings dialog with settings sync on (#5089): the scope selector, the rows' badges and marks, and the mark's
 // flyout, driven with real clicks against the real service and the in-memory server.
 [TestFixture, NonParallelizable]
-public sealed class SettingsSyncDialogTests
+public sealed partial class SettingsSyncDialogTests
 {
     private const string Account = "user-1";
     private const string Settings = SettingsSyncSettingsDocument.DocumentName;
@@ -911,10 +911,12 @@ public sealed class SettingsSyncDialogTests
     {
         public DialogEnvironment(FakeSettingsSyncServer server, string home, string machineName)
         {
+            Home = home;
             Directory.CreateDirectory(home);
             Configuration.Save(Path.Combine(home, "settings.json"));
+            Store = new SettingsSyncLocalStore(home, SettingsSyncTestProcess.ServerKey);
             Service = new SettingsSyncService(
-                new SettingsSyncLocalStore(home, SettingsSyncTestProcess.ServerKey),
+                Store,
                 Configuration,
                 null,
                 Accounts,
@@ -927,13 +929,20 @@ public sealed class SettingsSyncDialogTests
             Service.Start();
         }
 
+        public string Home { get; }
+
         public GlobalConfiguration Configuration { get; } = new();
 
         public BehaviorSubject<SettingsSyncAccount?> Accounts { get; } = new(null);
 
         public FakeTimeProvider Time { get; } = new(new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero));
 
+        public SettingsSyncLocalStore Store { get; }
+
         public SettingsSyncService Service { get; }
+
+        // The edits not pushed yet.
+        public IReadOnlyList<SettingsSyncOutboxEntry> Outbox => Store.Locked(() => Store.ReadOutbox().Entries);
 
         // Opens the window that follows an edit and waits for the cycle it starts.
         public async Task PushEditsAsync()

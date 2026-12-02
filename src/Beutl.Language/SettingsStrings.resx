@@ -364,6 +364,12 @@
   <data name="SettingsScope_PerEnvironment_Tip" xml:space="preserve">
     <value>Each environment keeps its own value of this setting. A change here applies to this environment only.</value>
   </data>
+  <data name="SettingsScope_PerEnvironment_TipFor" xml:space="preserve">
+    <value>Each environment keeps its own value of this setting. A change here applies to {0} only.</value>
+  </data>
+  <data name="SettingsScope_OnlyOnItsEnvironment" xml:space="preserve">
+    <value>This setting can only be changed on {0}.</value>
+  </data>
   <data name="SettingsScope_Differs" xml:space="preserve">
     <value>Differs between environments</value>
   </data>
@@ -378,6 +384,9 @@
   </data>
   <data name="SettingsScope_UseDefault" xml:space="preserve">
     <value>Use the default on this environment</value>
+  </data>
+  <data name="SettingsScope_UseDefaultOn" xml:space="preserve">
+    <value>Use the default on {0}</value>
   </data>
   <data name="SettingsScope_SetEveryEnvironment" xml:space="preserve">
     <value>Set every environment to this value</value>

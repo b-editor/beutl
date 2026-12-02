@@ -1,4 +1,5 @@
 ﻿using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using Beutl.Configuration;
 
 namespace Beutl.Api.Services.SettingsSync;
@@ -9,7 +10,7 @@ internal enum SettingsSyncSlot
     // The default, which every environment without its own value uses.
     Default,
 
-    // This environment's own value.
+    // An environment's own value: this environment's, or that of the environment the entry names.
     Environment,
 
     // The default, with every environment's own value removed. Shared keys only.
@@ -83,17 +84,25 @@ internal sealed record SettingsSyncAccount(string Id, ISettingsSyncServer Server
 // A local edit a document found: the new value of a key, or that the key is gone.
 internal sealed record SettingsSyncLocalChange(string Key, JsonNode? Value, bool Removed = false);
 
-// A local edit waiting to be pushed. The outbox keeps the last one per document, key and slot.
+// A local edit waiting to be pushed. The outbox keeps the last one per document, key, slot and environment.
+// EnvironmentId is null for an edit of this home's environment, and names the environment of an edit made here for
+// another one (#5192), whose slot is then that environment's own value.
 internal sealed record SettingsSyncOutboxEntry(
-    string Document, string Key, SettingsSyncSlot Slot, JsonNode? Value, bool Removed, long Sequence);
+    string Document, string Key, SettingsSyncSlot Slot, JsonNode? Value, bool Removed, long Sequence,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? EnvironmentId = null);
 
 // What an outbox entry will write, before it has a sequence number.
-internal readonly record struct SettingsSyncWrite(string Key, SettingsSyncSlot Slot, JsonNode? Value, bool Removed = false);
+internal readonly record struct SettingsSyncWrite(
+    string Key, SettingsSyncSlot Slot, JsonNode? Value, bool Removed = false, string? EnvironmentId = null);
 
 // How a merge treats the cloud's content: a regular cycle, or turning a document on with a choice.
 internal sealed record SettingsSyncMergeContext(string EnvironmentId, SettingsSyncEnableChoice? EnableChoice = null)
 {
     public bool IsEnabling => EnableChoice is not null;
+
+    // The environments the account lists, as the cycle just synced them. An edit made here for one that has left is not
+    // pushed. Null where the list is not known, which leaves no such edit out.
+    public IReadOnlySet<string>? Environments { get; init; }
 }
 
 // The keys an apply changed here.
@@ -179,7 +188,26 @@ internal sealed class SettingsSyncOutboxFile
 
     public long NextSequence { get; set; } = 1;
 
+    // Every pending entry: this environment's, and those made here for other environments.
+    [JsonIgnore]
     public List<SettingsSyncOutboxEntry> Entries { get; set; } = [];
+
+    // On disk the entries are two lists. A build from before #5192 reads "entries" only and takes each of them for its
+    // own environment's, so an entry for another environment is kept out of that list: such a build never sees it, and
+    // drops it the next time it writes the file.
+    [JsonPropertyName("entries")]
+    public IEnumerable<SettingsSyncOutboxEntry> OwnEntries
+    {
+        get => Entries.Where(entry => entry.EnvironmentId is null);
+        set => Entries.AddRange(value.Where(entry => entry.EnvironmentId is null));
+    }
+
+    [JsonPropertyName("otherEnvironmentEntries")]
+    public IEnumerable<SettingsSyncOutboxEntry> OtherEnvironmentEntries
+    {
+        get => Entries.Where(entry => entry.EnvironmentId is not null);
+        set => Entries.AddRange(value.Where(entry => entry.EnvironmentId is not null));
+    }
 }
 
 internal sealed class SettingsSyncEnvironmentFile

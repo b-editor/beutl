@@ -63,11 +63,14 @@
                         </ctrls:OptionsDisplayItem>
                     </ctrls:OptionsGroupPanel>
                 </Border>
+                <!--  The shell is a program of this PC, so its section is not shown for another environment.  -->
                 <TextBlock Margin="0,14,0,0" Text="{x:Static lang:SettingsStrings.TerminalShell}"
+                           local:SettingsSyncRow.ThisEnvironmentOnly="True"
                            Theme="{StaticResource BodyStrongTextBlockStyle}" />
                 <TextBlock Text="{x:Static lang:SettingsStrings.TerminalShellDescription}" TextWrapping="Wrap"
+                           local:SettingsSyncRow.ThisEnvironmentOnly="True"
                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                <Border Classes="options-group">
+                <Border Classes="options-group" local:SettingsSyncRow.ThisEnvironmentOnly="True">
                     <ctrls:OptionsGroupPanel>
                         <ctrls:OptionsDisplayItem Header="{x:Static lang:SettingsStrings.TerminalShellPath}">
                             <ctrls:OptionsDisplayItem.ActionButton>

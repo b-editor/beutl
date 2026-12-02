@@ -55,14 +55,29 @@ public sealed class PreviewSettingsPageViewModel : IDisposable
     // Windows only: Core Animation fits macOS's preview to the display itself, and elsewhere its white is not known.
     public bool IsDisplayPeakLuminanceSupported { get; internal init; } = OperatingSystem.IsWindows();
 
+    // Whether the page says what the display the settings are on reports. Not for the settings of another environment
+    // (#5192): the display this dialog is on is not that environment's, so it is neither read nor described.
+    public bool ShowsReportedDisplay
+    {
+        get;
+        internal init
+        {
+            field = value;
+            DisplayPeakLuminanceDescription.Value = DescribeDisplayPeakLuminance(null);
+        }
+    } = true;
+
     // Shows what the display the settings are on reports, for judging whether its peak needs overriding.
     internal void ShowReportedDisplay(HdrDisplayReport? report)
     {
         DisplayPeakLuminanceDescription.Value = DescribeDisplayPeakLuminance(report);
     }
 
-    private static string DescribeDisplayPeakLuminance(HdrDisplayReport? report)
+    private string DescribeDisplayPeakLuminance(HdrDisplayReport? report)
     {
+        if (!ShowsReportedDisplay)
+            return SettingsStrings.DisplayPeakLuminance_Description;
+
         string reported = report is { } r
             ? string.Format(SettingsStrings.DisplayPeakLuminance_Reported, r.PeakNits, r.SdrWhiteNits)
             : SettingsStrings.DisplayPeakLuminance_NotHdr;
