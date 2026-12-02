@@ -157,6 +157,13 @@ public sealed partial class SettingsSyncDialogTests
             SetOwn(values, "Editor.ToneMappingMode", mac.EnvironmentId, 99);
             SetOwn(values, "ProxyStore.DefaultPreset", mac.EnvironmentId, 99);
             SetOwn(values, "ProxyStore.MaxTotalBytes", mac.EnvironmentId, 1);
+            // Values the pages' boxes put back into their own ranges once they are loaded: a maximum below its
+            // minimum, and values beyond what a slider or a number box takes.
+            SetOwn(values, "Editor.NodeCacheMaxPixels", mac.EnvironmentId, 10);
+            SetOwn(values, "Editor.NodeCacheMinPixels", mac.EnvironmentId, 500);
+            SetOwn(values, "Editor.ToneMappingExposure", mac.EnvironmentId, 9);
+            SetOwn(values, "Editor.DisplayPeakLuminance", mac.EnvironmentId, 20000);
+            SetOwn(values, "Editor.PreviewGuideOpacity", mac.EnvironmentId, 3);
             SetOwn(values, GpuKey, mac.EnvironmentId, "A GPU this PC does not have");
             SetOwn(values, "AiAgent.DefaultRuntimeProviderId", mac.EnvironmentId, "a-cli-this-pc-does-not-have");
             SetOwn(values, "Terminal.FontFamily", mac.EnvironmentId, "A font this PC does not have");
