@@ -77,6 +77,7 @@ internal abstract class SettingsSyncCompositeSession
     public abstract void EnsureCurrent();
 }
 
-// How a composite document's sync ended: the revision of its document that is now here, and whether all of it is. When
-// not all of it is, such as after a part that could not be read, the next cycle syncs the document again.
+// How a composite document's sync ended: the revision of its document that was synced, and whether a cycle may leave
+// the document alone while that revision stays. False when another try could do more though nothing changed, such as
+// after a file that could not be written here: the next cycle then syncs the document again.
 internal readonly record struct SettingsSyncCompositeResult(long Revision, bool Applied);

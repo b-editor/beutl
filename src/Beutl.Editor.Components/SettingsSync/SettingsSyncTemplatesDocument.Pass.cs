@@ -384,7 +384,8 @@ internal sealed partial class SettingsSyncTemplatesDocument
                                  || !string.Equals(HashOf(text), cloud.Hash, StringComparison.Ordinal))
                 {
                     // Not the text the index names: the part is missing, from a newer build, or being replaced right
-                    // now. The index changes when that is done, and the cycle after that reads the part again.
+                    // now. The index changes when that is done, and the cycle after that reads the part again. Until
+                    // then another try would read the same, so the pass still counts as applied.
                     _logger.LogWarning("The part {Part} does not hold the text the index names; it is not written here.", cloud.Document);
                     return;
                 }

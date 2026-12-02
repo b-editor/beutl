@@ -1053,8 +1053,9 @@ public sealed class SettingsSyncTemplatesTests
         // An upload elsewhere that has written the part and not yet the index.
         first.WriteObject("Title", Object(s_title, "changed"));
         await first.NoticeAsync();
+        string halfWay = Object(s_title, "half way");
         _world.Server.Write(Account, SettingsSyncTemplatesDocument.PartName(s_titleKey),
-            SettingsSyncTemplatesDocument.PartContent(Object(s_title, "half way")));
+            SettingsSyncTemplatesDocument.PartContent(halfWay));
 
         await second.SyncAsync();
 
@@ -1063,6 +1064,17 @@ public sealed class SettingsSyncTemplatesTests
             Assert.That(second.ReadObject("Title"), Is.EqualTo(before));
             Assert.That(second.Status.Kind, Is.EqualTo(SettingsSyncStatusKind.Idle));
         });
+
+        // Another try would read the same part, so a light cycle does not ask for it while the index stays.
+        int mark = _world.Server.Requests.Count;
+        await second.ActivateAsync();
+        Assert.That(_world.RequestsSince(mark), Is.EqualTo(new[] { List }));
+
+        // The upload elsewhere ends. The index's change is what a light cycle sees, and it reads the part then.
+        _world.Server.Update(Account, Templates, content =>
+            content["entries"]![s_titleKey]!["hash"] = SettingsSyncTemplatesDocument.HashOf(halfWay));
+        await second.ActivateAsync();
+        Assert.That(second.ReadObject("Title"), Is.EqualTo(halfWay));
     }
 
     // A part is read for the account the cycle began with. An answer that comes after another account signed in is not
