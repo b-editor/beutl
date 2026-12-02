@@ -1026,6 +1026,54 @@ public sealed class SettingsSyncTemplatesTests
         });
     }
 
+    // An index that is gone is the cloud's data deleted, as for every other document: sync stops. It is not an index
+    // without entries, which would remove every template here.
+    [Test]
+    public async Task An_index_gone_from_the_cloud_stops_sync_and_removes_no_file()
+    {
+        (SettingsSyncTemplatesTestProcess first, _) = await TwoWithTitleAndGlowAsync();
+        _world.Server.Delete(Account, Templates);
+        int mark = _world.Server.Requests.Count;
+
+        await first.SyncAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(first.Status.StopReason, Is.EqualTo(SettingsSyncStopReason.CloudDataDeleted));
+            Assert.That(first.ObjectNames().Concat(first.NodeNames()), Is.EqualTo(new[] { "Title", "Glow" }));
+            Assert.That(_world.RequestsSince(mark).Where(IsAWrite), Is.Empty);
+            Assert.That(_world.Parts(), Has.Length.EqualTo(2));
+        });
+    }
+
+    // A newer build's index is not read at all: neither the files here nor the cloud change.
+    [Test]
+    public async Task An_index_of_a_newer_format_is_left_alone_and_removes_no_file()
+    {
+        (SettingsSyncTemplatesTestProcess first, _) = await TwoWithTitleAndGlowAsync();
+        _world.Server.Update(Account, Templates, content =>
+        {
+            content["schema"] = 2;
+            content["entries"] = new JsonArray();
+        });
+        int mark = _world.Server.Requests.Count;
+
+        await first.SyncAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(first.Status.Error, Is.EqualTo(SettingsSyncErrorKind.UnsupportedSchema));
+            Assert.That(first.Status.ErrorDocument, Is.EqualTo(Templates));
+            Assert.That(first.ObjectNames().Concat(first.NodeNames()), Is.EqualTo(new[] { "Title", "Glow" }));
+            Assert.That(_world.RequestsSince(mark).Where(IsAWrite), Is.Empty);
+            Assert.That(_world.Server.Read(Account, Templates)!["entries"], Is.InstanceOf<JsonArray>());
+            Assert.That(_world.Parts(), Has.Length.EqualTo(2));
+        });
+    }
+
+    private static bool IsAWrite(string request)
+        => request.StartsWith("PUT ", StringComparison.Ordinal) || request.StartsWith("DELETE ", StringComparison.Ordinal);
+
     private static string Object(Guid id, string note = "a", string? preview = null)
         => SettingsSyncTemplatesTestProcess.ObjectText(id, note, preview);
 
