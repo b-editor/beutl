@@ -63,8 +63,12 @@ public sealed partial class PreviewSettingsPage : UserControl
 
     private void ShowDisplay()
     {
-        if (!OperatingSystem.IsWindows() || _display == null || DataContext is not PreviewSettingsPageViewModel viewModel)
+        // Another environment's settings say nothing of this display, which is then not read.
+        if (!OperatingSystem.IsWindows() || _display == null
+            || DataContext is not PreviewSettingsPageViewModel { ShowsReportedDisplay: true } viewModel)
+        {
             return;
+        }
 
         _display.Refresh();
         viewModel.ShowReportedDisplay(_display.Report);

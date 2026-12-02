@@ -18,6 +18,13 @@ public sealed class AiAgentSettingsPageViewModel : IDisposable
 
     // refreshAgentProviders has the open Agent tabs probe their providers again when the page rechecks its own.
     public AiAgentSettingsPageViewModel(AiAgentConfig config, Action? refreshAgentProviders = null)
+        : this(config, refreshAgentProviders, probesProviders: true)
+    {
+    }
+
+    // probesProviders is false for the settings of another environment (#5192): its providers are not this PC's CLIs,
+    // so none is probed here. The Settings dialog hides what the page has for installing and for this PC's providers.
+    internal AiAgentSettingsPageViewModel(AiAgentConfig config, Action? refreshAgentProviders, bool probesProviders)
     {
         _config = config;
         AgentToolkitMcpServerCommand? command = AgentToolkitMcpServerLocator.ResolveDefault();
@@ -81,7 +88,8 @@ public sealed class AiAgentSettingsPageViewModel : IDisposable
         Install = new AsyncReactiveCommand()
             .WithSubscribe(InstallAsync)
             .DisposeWith(_disposables);
-        RuntimeSettings = new AiAgentRuntimeSettingsViewModel(config, refreshAgentProviders).DisposeWith(_disposables);
+        RuntimeSettings = new AiAgentRuntimeSettingsViewModel(config, refreshAgentProviders, probesProviders)
+            .DisposeWith(_disposables);
     }
 
     public AiAgentRuntimeSettingsViewModel RuntimeSettings { get; }
