@@ -400,7 +400,10 @@ public sealed class AgentTabPhase4Tests
                 && Visible<Button>(view, "ToolImageThumbnail") is not null);
             var header = Find<TextBlock>(view, "TurnWorkTime");
             var section = model.DisplayTimeline.OfType<AgentTurnWorkItem>().Single();
-            Assert.That(model.DisplayTimeline, Is.EqualTo(new AgentTimelineItemViewModel[] { model.Timeline.OfType<AgentUserItem>().Single(), section }));
+            Assert.That(model.DisplayTimeline.SkipLast(1), Is.EqualTo(new AgentTimelineItemViewModel[] { model.Timeline.OfType<AgentUserItem>().Single(), section }));
+            Assert.That(model.DisplayTimeline.Last(), Is.InstanceOf<AgentLiveStatusItem>());
+            // The status of the phase before rolls out for a moment.
+            FrameClock.SkipMotion(window);
             var live = Visible<AgentShimmerTextBlock>(view, "LiveTurnStatus")!;
             var gradient = live.ShimmerMaskBrush!;
             double previous = gradient.StartPoint.Point.X;
@@ -432,6 +435,7 @@ public sealed class AgentTabPhase4Tests
             finish.TrySetResult();
             await running.WaitAsync(TimeSpan.FromSeconds(10));
             await HeadlessTestHelpers.WaitUntilAsync(() => Visible<StackPanel>(view, "AssistantFooter")?.DataContext is AgentAssistantItem { IsFinalTurnResponse: true });
+            FrameClock.SkipMotion(window);
             var summary = (AgentAssistantItem)model.DisplayTimeline.Last();
             Assert.That(summary.IsFinalTurnResponse, Is.True);
             Assert.That(summary.CanCopy, Is.True);
@@ -614,7 +618,7 @@ public sealed class AgentTabPhase4Tests
     // Waits for what moves to arrive first: a click lands where things are drawn.
     private static void Click(Control control)
     {
-        HeadlessTestHelpers.UntilDrawnInPlace(control);
+        FrameClock.SkipMotion(TopLevel.GetTopLevel(control)!);
         HeadlessTestHelpers.Click(control, move: true, ticks: 5);
     }
 

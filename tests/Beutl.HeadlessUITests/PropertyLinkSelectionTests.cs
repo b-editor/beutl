@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
+using Beutl.Controls;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.ElementPropertyTab.Views;
@@ -151,7 +152,7 @@ public sealed class PropertyLinkSelectionTests
         var (window, editor, _, source, _, _, view) = host;
         PropertyEditor row = await ScrollToRowAsync(view, source.Opacity);
         var sourceEditor = (PropertyEditorViewModel)row.DataContext!;
-        Border prompt = view.FindControl<Border>("linkSelectionPrompt")!;
+        RevealHost prompt = view.FindControl<RevealHost>("linkSelectionPrompt")!;
         IPropertyLinkSelection selection = Selection(editor);
 
         // The tab keeps its editors while it is away, so the picking can name a property of it.
@@ -159,14 +160,14 @@ public sealed class PropertyLinkSelectionTests
         HeadlessTestHelpers.Render(3);
         selection.BeginLinkSelection(sourceEditor);
         HeadlessTestHelpers.Render();
-        Assert.That(prompt.IsVisible, Is.False, "A detached view no longer follows the service.");
+        Assert.That(prompt.IsOpen, Is.False, "A detached view no longer follows the service.");
         selection.CancelLinkSelection();
 
         window.Content = view;
         HeadlessTestHelpers.Render(3);
         selection.BeginLinkSelection(sourceEditor);
         HeadlessTestHelpers.Render();
-        Assert.That(prompt.IsVisible, Is.True, "Showing the tab again subscribes it again.");
+        Assert.That(prompt.IsOpen, Is.True, "Showing the tab again subscribes it again.");
         selection.CancelLinkSelection();
     }
 
@@ -223,11 +224,11 @@ public sealed class PropertyLinkSelectionTests
         int before = editor.HistoryManager.UndoCount;
 
         await StartLinkAsync(window, source.Opacity);
-        Border prompt = view.FindControl<Border>("linkSelectionPrompt")!;
+        RevealHost prompt = view.FindControl<RevealHost>("linkSelectionPrompt")!;
         Assert.Multiple(() =>
         {
             Assert.That(Selection(editor).IsSelectingLinkTarget.Value, Is.True);
-            Assert.That(prompt.IsEffectivelyVisible, Is.True);
+            Assert.That(prompt.IsOpen, Is.True);
             Assert.That(OverlayOf(RowOf(window, source.Opacity)).IsEffectivelyVisible, Is.True);
             Assert.That(OverlayOf(RowOf(window, source.Opacity)).IsCandidate, Is.False,
                 "The property itself is not a target.");
@@ -237,7 +238,7 @@ public sealed class PropertyLinkSelectionTests
         Assert.Multiple(() =>
         {
             Assert.That(Selection(editor).IsSelectingLinkTarget.Value, Is.False);
-            Assert.That(prompt.IsEffectivelyVisible, Is.False);
+            Assert.That(prompt.IsOpen, Is.False);
             Assert.That(source.Opacity.Expression, Is.Null);
             Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(before));
         });
@@ -352,18 +353,18 @@ public sealed class PropertyLinkSelectionTests
         editor.GetRequiredService<IEditorSelection>().Select(targetElement);
         HeadlessTestHelpers.Settle();
 
-        Border prompt = view.FindControl<Border>("linkSelectionPrompt")!;
+        RevealHost prompt = view.FindControl<RevealHost>("linkSelectionPrompt")!;
         Assert.Multiple(() =>
         {
             Assert.That(Selection(editor).IsSelectingLinkTarget.Value, Is.True);
-            Assert.That(prompt.IsEffectivelyVisible, Is.True, "The prompt stays while another element is shown.");
+            Assert.That(prompt.IsOpen, Is.True, "The prompt stays while another element is shown.");
         });
 
         PressEscape(window);
         Assert.Multiple(() =>
         {
             Assert.That(Selection(editor).IsSelectingLinkTarget.Value, Is.False);
-            Assert.That(prompt.IsEffectivelyVisible, Is.False);
+            Assert.That(prompt.IsOpen, Is.False);
             Assert.That(source.Opacity.Expression, Is.Null);
             Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(before));
         });
@@ -609,6 +610,45 @@ public sealed class PropertyLinkSelectionTests
         }
     }
 
+    // The prompt pushes the list down as it comes in and lets it back up as it goes, instead of covering it or leaving a gap.
+    [AvaloniaTest]
+    public async Task The_prompt_and_the_list_below_move_as_one()
+    {
+        using LinkHost host = await LinkHost.OpenAsync();
+        var (window, editor, _, source, _, _, view) = host;
+        PropertyEditor row = await ScrollToRowAsync(view, source.Opacity);
+        var sourceEditor = (PropertyEditorViewModel)row.DataContext!;
+        RevealHost prompt = view.FindControl<RevealHost>("linkSelectionPrompt")!;
+        ScrollViewer list = view.FindControl<ScrollViewer>("scrollViewer")!;
+        using var clock = new FrameClock(window);
+
+        Selection(editor).BeginLinkSelection(sourceEditor);
+        List<double> down = Tops();
+        Selection(editor).CancelLinkSelection();
+        List<double> up = Tops();
+        Assert.Multiple(() =>
+        {
+            Assert.That(down, Is.Ordered.Ascending);
+            Assert.That(down.Distinct().Count(), Is.GreaterThan(6), "The list jumped down.");
+            Assert.That(up, Is.Ordered.Descending);
+            Assert.That(up.Distinct().Count(), Is.GreaterThan(6), "The list jumped up.");
+            Assert.That(up[^1], Is.Zero);
+        });
+
+        List<double> Tops()
+        {
+            List<double> tops = [];
+            for (TimeSpan at = TimeSpan.Zero; at < UiMotion.Slow + FrameClock.Frame * 3; at += FrameClock.Frame)
+            {
+                clock.NextFrame();
+                Assert.That(prompt.Bounds.Height, Is.EqualTo(list.Bounds.Y), "The prompt is not right above the list.");
+                tops.Add(list.Bounds.Y);
+            }
+
+            return tops;
+        }
+    }
+
     private static IPropertyLinkSelection Selection(EditViewModel editor)
         => (IPropertyLinkSelection)editor.GetService(typeof(IPropertyLinkSelection))!;
 
@@ -660,7 +700,8 @@ public sealed class PropertyLinkSelectionTests
         Assert.That(item.IsVisible, Is.True, "The menu offers linking where it offers an expression.");
         item.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
         flyout.Hide();
-        HeadlessTestHelpers.Render(2);
+        // The prompt pushes the list down, so the clicks that follow wait for it.
+        await RevealHostTests.UntilSettled(scope);
     }
 
     private static async Task LinkAsync(Visual scope, IProperty sourceProperty, IProperty targetProperty)

@@ -70,6 +70,57 @@ public sealed class AgentTabViewModelTests
         });
     }
 
+    // The provider echoes a message once its session is open. What it echoes is the message that shows already.
+    [AvaloniaTest]
+    public async Task ShowsAMessageFromWhenItIsSent()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        using var viewModel = workspace.CreateWorkspace(workspace.Editor);
+        await viewModel.InitializeAsync();
+        var opening = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        workspace.Bridge.SessionOpening = opening.Task;
+
+        viewModel.Prompt = "Trim the intro";
+        Task sending = viewModel.SendAsync();
+        await HeadlessTestHelpers.WaitUntilAsync(() => workspace.Bridge.OpenedSession is not null);
+        AgentUserItem message = viewModel.Timeline.OfType<AgentUserItem>().Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(message.Text, Is.EqualTo("Trim the intro"));
+            Assert.That(viewModel.ShowEmptyState, Is.False);
+            Assert.That(viewModel.DisplayTimeline.First(), Is.SameAs(message));
+            Assert.That(viewModel.DisplayTimeline.Last(), Is.InstanceOf<AgentLiveStatusItem>());
+        });
+
+        opening.SetResult();
+        await sending.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.That(viewModel.Timeline.OfType<AgentUserItem>().Single(), Is.SameAs(message));
+        Assert.That(viewModel.DisplayTimeline, Has.None.InstanceOf<AgentLiveStatusItem>());
+    }
+
+    [AvaloniaTest]
+    public async Task TakesAMessageBackIntoTheQueueWhoseTurnDoesNotStart()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        using var viewModel = workspace.CreateWorkspace(workspace.Editor);
+        await viewModel.InitializeAsync();
+        var opening = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        workspace.Bridge.SessionOpening = opening.Task;
+
+        viewModel.Prompt = "Trim the intro";
+        Task sending = viewModel.SendAsync();
+        await HeadlessTestHelpers.WaitUntilAsync(() => viewModel.Timeline.OfType<AgentUserItem>().Any());
+        Assert.That(viewModel.QueuedMessages, Is.Empty);
+
+        opening.SetException(new IOException("The provider did not answer."));
+        await sending.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Multiple(() =>
+        {
+            Assert.That(viewModel.Timeline.OfType<AgentUserItem>(), Is.Empty);
+            Assert.That(viewModel.QueuedMessages.Single().Text, Is.EqualTo("Trim the intro"));
+        });
+    }
+
     [AvaloniaTest]
     public async Task ReopeningAnEndedTurnShowsWhatItsStreamShowedFromAJoinedTranscript()
     {
@@ -860,6 +911,8 @@ internal sealed class AgentTabTestBridge : IAgentRuntimeBridge
     public Func<Guid, Guid, string, AgentBackgroundStopResult>? StopTask { get; set; }
     public Func<Guid, Guid, CancellationToken, Task<AgentCompactionResult>>? Compact { get; set; }
     public AgentSessionOpenRequest? OpenedSession { get; private set; }
+    // What a session waits for to be open. A provider takes a while.
+    public Task SessionOpening { get; set; } = Task.CompletedTask;
     public Func<AgentModelListRequest, IReadOnlyList<AgentModelDescriptor>>? ModelCatalog { get; set; }
     public Func<AgentComposerSuggestionRequest, IReadOnlyList<AgentComposerSuggestion>>? SuggestionCatalog { get; set; }
 
@@ -909,10 +962,11 @@ internal sealed class AgentTabTestBridge : IAgentRuntimeBridge
     public Task<IReadOnlyList<AgentComposerSuggestion>> ListComposerSuggestionsAsync(
         AgentComposerSuggestionRequest request, CancellationToken cancellationToken = default)
         => Task.FromResult(SuggestionCatalog?.Invoke(request) ?? []);
-    public Task<AgentSessionInfo> OpenSessionAsync(AgentSessionOpenRequest request, CancellationToken cancellationToken = default)
+    public async Task<AgentSessionInfo> OpenSessionAsync(AgentSessionOpenRequest request, CancellationToken cancellationToken = default)
     {
         OpenedSession = request;
-        return Task.FromResult(new AgentSessionInfo(request.ExternalSessionId));
+        await SessionOpening.WaitAsync(cancellationToken);
+        return new AgentSessionInfo(request.ExternalSessionId);
     }
     public Task<bool> SteerTurnAsync(AgentTurnRequest request, CancellationToken cancellationToken = default)
     {

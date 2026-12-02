@@ -8,7 +8,8 @@
              xmlns:vm="using:Beutl.Editor.Components.AgentTab.ViewModels"
              x:DataType="vm:AgentPermissionItem">
     <views:AgentCardSurface>
-    <Border Classes="agent-card" Padding="9,8">
+    <!-- It can be less high than what it shows as it takes the composer's place, and shows that from its top. -->
+    <Border Classes="agent-card" Padding="9,8" ClipToBounds="True">
         <StackPanel Spacing="7">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
                 <TextBlock Text="{Binding ApprovalQuestion}" FontSize="14" FontWeight="SemiBold"

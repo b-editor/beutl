@@ -2,6 +2,7 @@
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
+using Beutl.Controls;
 using Beutl.Editor.Services;
 using Beutl.Extensibility;
 using Beutl.Graphics;
@@ -341,7 +342,7 @@ public class PreviewRenderErrorTests
             RenderThreadDrain.Drain(TimeSpan.FromSeconds(10));
             HeadlessTestHelpers.Render();
 
-            Assert.That(overlay.IsVisible, Is.False);
+            Assert.That(RevealMotion.GetIsShown(overlay), Is.False);
         }
         finally
         {

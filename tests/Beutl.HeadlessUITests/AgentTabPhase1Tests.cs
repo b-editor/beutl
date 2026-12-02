@@ -287,12 +287,14 @@ public sealed class AgentTabPhase1Tests
             model.Prompt = "Review the opening cut";
             Task run = model.SendAsync();
             await HeadlessTestHelpers.WaitUntilAsync(() => model.IsRunning && model.Timeline.OfType<AgentAssistantItem>().Any());
+            FrameClock.SkipMotion(window);
             Assert.That(prompt.IsReadOnly, Is.False);
             Assert.That(stop.IsEffectivelyVisible, Is.True);
             Assert.That(send.IsEffectivelyVisible, Is.False);
 
             composer.FocusPrompt();
             window.KeyTextInput("Keep the title above the lower-third throughout the opening sequence.");
+            FrameClock.SkipMotion(window);
             Assert.That(stop.IsEffectivelyVisible, Is.False);
             Assert.That(send.IsEffectivelyVisible, Is.True);
             Assert.That(AutomationProperties.GetName(send), Is.EqualTo(AgentStrings.QueueMessage));
@@ -303,12 +305,13 @@ public sealed class AgentTabPhase1Tests
             Click(send);
             Assert.That(model.QueuedMessages, Has.Count.EqualTo(2));
             var queue = view.GetVisualDescendants().OfType<AgentQueuedMessagesBar>().Single();
+            FrameClock.SkipMotion(window);
             Assert.That(queue.TranslatePoint(default, window)!.Value.Y, Is.LessThan(composer.TranslatePoint(default, window)!.Value.Y));
             Assert.That(stop.IsEffectivelyVisible, Is.True);
             model.Prompt = "Keep the lower third clear.";
             Capture(view, window, "phase1-queue-dock");
             model.Prompt = null;
-            HeadlessTestHelpers.Render(4);
+            FrameClock.SkipMotion(window);
 
             var earlier = model.QueuedMessages[0];
             var later = model.QueuedMessages[1];
@@ -354,6 +357,7 @@ public sealed class AgentTabPhase1Tests
                 AutomationProperties.GetName(send) == AgentStrings.SteerNow);
             composer.FocusPrompt();
             window.KeyTextInput("Keep the same color.");
+            FrameClock.SkipMotion(window);
             Assert.That(stop.IsEffectivelyVisible, Is.False);
             Assert.That(send.IsEffectivelyVisible, Is.True);
             string shortcut = OperatingSystem.IsMacOS() ? "⌘+Enter" : "Ctrl+Enter";
@@ -414,6 +418,7 @@ public sealed class AgentTabPhase1Tests
             var counter = card.FindControl<TextBlock>("PermissionQueueCounter")!;
             var composer = view.GetVisualDescendants().OfType<AgentComposerView>().Single();
             await HeadlessTestHelpers.WaitUntilAsync(() => model.PendingPermissions.Count == 2 && counter.IsEffectivelyVisible);
+            FrameClock.SkipMotion(window);
             Assert.That(counter.Text, Is.EqualTo("1 / 2"));
             Assert.That(composer.IsEffectivelyVisible, Is.False);
             Capture(view, window, "phase1-approval-queue");
@@ -684,7 +689,7 @@ public sealed class AgentTabPhase1Tests
     // Waits for what moves to arrive first: a click lands where things are drawn.
     private static void Click(Control control)
     {
-        HeadlessTestHelpers.UntilDrawnInPlace(control);
+        FrameClock.SkipMotion(TopLevel.GetTopLevel(control)!);
         HeadlessTestHelpers.Click(control, move: true, ticks: 4);
     }
 

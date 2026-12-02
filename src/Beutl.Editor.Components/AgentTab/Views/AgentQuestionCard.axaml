@@ -7,7 +7,8 @@
              xmlns:vm="using:Beutl.Editor.Components.AgentTab.ViewModels"
              x:DataType="vm:AgentQuestionItem">
     <views:AgentCardSurface>
-    <Border Classes="agent-card" Padding="9,8">
+    <!-- It can be less high than what it shows as it takes the composer's place, and shows that from its top. -->
+    <Border Classes="agent-card" Padding="9,8" ClipToBounds="True">
         <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="7">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                 <Border HorizontalAlignment="Left" Padding="7,3" CornerRadius="4"

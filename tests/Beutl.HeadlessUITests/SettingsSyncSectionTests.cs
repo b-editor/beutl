@@ -1050,6 +1050,9 @@ public sealed partial class SettingsSyncSectionTests
 
         Click(host, host.Named("SyncNowButton"));
         await WaitUntilAsync(() => host.Sync.State.Value == State.Stopped);
+        // The folded details fade out before they hide.
+        await WaitUntilAsync(()
+            => !host.Section.GetVisualDescendants().OfType<CheckBox>().Any(box => box.IsEffectivelyVisible));
         HeadlessTestHelpers.Render(3);
 
         using (Assert.EnterMultipleScope())

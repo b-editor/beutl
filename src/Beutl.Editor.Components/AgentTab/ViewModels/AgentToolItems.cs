@@ -287,17 +287,8 @@ internal sealed class AgentToolGroupItem(Guid? turnId) : AgentTimelineItemViewMo
 {
     public ObservableCollection<AgentTimelineItemViewModel> Items { get; } = [];
     public IEnumerable<AgentToolItem> Tools => Items.OfType<AgentToolItem>();
-    public bool IsExpanded
-    {
-        get;
-        set
-        {
-            if (Set(ref field, value))
-                Notify(nameof(VisibleItems));
-        }
-    }
+    public bool IsExpanded { get; set => Set(ref field, value); }
 
-    public ObservableCollection<AgentTimelineItemViewModel>? VisibleItems => IsExpanded ? Items : null;
     public bool HasFailure => Tools.Any(tool => tool.IsFailed);
     public int ThoughtCount => Items.Count(item => item is AgentReasoningItem);
     public string Label
@@ -323,12 +314,11 @@ internal sealed class AgentToolGroupItem(Guid? turnId) : AgentTimelineItemViewMo
 
     public void SetItems(IReadOnlyList<AgentTimelineItemViewModel> items)
     {
-        ClearItems();
+        foreach (var item in Items)
+            SetGroup(item, null);
         foreach (var item in items)
-        {
             SetGroup(item, this);
-            Items.Add(item);
-        }
+        Items.SyncWith(items);
         RefreshSummary();
     }
 

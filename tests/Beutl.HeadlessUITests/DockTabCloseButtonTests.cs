@@ -88,9 +88,7 @@ public class DockTabCloseButtonTests
                 Assert.That(TitleOf(secondTab).OpacityMask, Is.Null);
             });
 
-            window.MouseMove(HeadlessTestHelpers.Center(tab, window));
-            HeadlessTestHelpers.Settle();
-            HeadlessTestHelpers.Render();
+            DockTabAddButtonTests.AssertFadesInOnHover(close, tab, window);
 
             Point? closeRight = close.TranslatePoint(new Point(close.Bounds.Width, 0), tab);
             Point? titleRight = title.TranslatePoint(new Point(title.Bounds.Width, 0), tab);
@@ -101,27 +99,29 @@ public class DockTabCloseButtonTests
                 Assert.That(close.Bounds.Width, Is.EqualTo(20));
                 Assert.That(tab.Bounds.Width, Is.EqualTo(widthBefore));
                 Assert.That(closeRight!.Value.X, Is.EqualTo(titleRight!.Value.X).Within(0.5));
-                Assert.That(title.OpacityMask, Is.InstanceOf<LinearGradientBrush>());
+                Assert.That(title.OpacityMask, Is.InstanceOf<ILinearGradientBrush>());
             });
 
             window.MouseMove(new Point(1, window.Bounds.Height - 1));
             HeadlessTestHelpers.Settle();
 
-            Assert.Multiple(() =>
+            await DockTabAddButtonTests.UntilOpacity(close, 0);
+            Assert.That(close.IsHitTestVisible, Is.False);
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
             {
-                Assert.That(close.Opacity, Is.EqualTo(0));
-                Assert.That(close.IsHitTestVisible, Is.False);
-                Assert.That(title.OpacityMask, Is.Null);
-            });
+                HeadlessTestHelpers.Render();
+                return title.OpacityMask is null;
+            }, message: "The title did not become whole again.");
 
             Assert.That(close.Focus(NavigationMethod.Tab), Is.True);
             HeadlessTestHelpers.Settle();
 
+            await DockTabAddButtonTests.UntilOpacity(close, 1);
             Assert.Multiple(() =>
             {
                 Assert.That(close.Opacity, Is.EqualTo(1), "Keyboard focus reveals the close button.");
                 Assert.That(close.IsHitTestVisible, Is.True);
-                Assert.That(title.OpacityMask, Is.InstanceOf<LinearGradientBrush>());
+                Assert.That(title.OpacityMask, Is.InstanceOf<ILinearGradientBrush>());
             });
 
             window.MouseMove(new Point(1, window.Bounds.Height - 1));
@@ -140,6 +140,69 @@ public class DockTabCloseButtonTests
                 Assert.That(CloseButtonOf(playerTab).IsVisible, Is.False);
                 Assert.That(TitleOf(playerTab).OpacityMask, Is.Null);
             });
+        }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    // A title is at its brightest while its tab is hovered. The end of it, which the close button hides, comes back only once
+    // it has dimmed: no frame on the way out is brighter anywhere than the tab was hovered or than it rests.
+    [AvaloniaTest]
+    public async Task The_title_does_not_flash_as_the_pointer_leaves()
+    {
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("dock-tab-title-flash");
+        var view = new EditView { DataContext = editor };
+        var window = new Window { Content = view, Width = 900, Height = 700, RequestedThemeVariant = ThemeVariant.Dark };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(3);
+            IToolDock leftDock = editor.DockHost.Factory.GetAnchoredDock(DockAnchor.Left)!;
+            ToolTabStripItem tab = TabFor(view, leftDock.VisibleDockables![0]);
+            Point corner = tab.TranslatePoint(default, window)!.Value;
+            var area = new PixelRect((int)corner.X, (int)corner.Y, (int)tab.Bounds.Width, (int)tab.Bounds.Height);
+            using var clock = new FrameClock(window);
+
+            window.MouseMove(HeadlessTestHelpers.Center(tab, window));
+            clock.Advance(TimeSpan.FromMilliseconds(300));
+            int[] hovered = Brightness();
+            window.MouseMove(new Point(window.Bounds.Width - 1, window.Bounds.Height - 1));
+            List<int[]> frames = [];
+            for (int i = 0; i < 20; i++)
+            {
+                clock.NextFrame();
+                frames.Add(Brightness());
+            }
+
+            int[] resting = frames[^1];
+            Assert.That(resting.Sum(), Is.Not.EqualTo(hovered.Sum()), "The tab looks the same hovered and not.");
+            for (int i = 0; i < frames.Count; i++)
+            {
+                // Text is antialiased a little differently while the title is drawn through its mask. An end that comes back at
+                // once is 64 levels over.
+                int over = frames[i].Select((value, at) => value - Math.Max(hovered[at], resting[at])).Max();
+                Assert.That(over, Is.LessThanOrEqualTo(16), $"frame {i + 1} after the pointer left");
+            }
+
+            int[] Brightness()
+            {
+                (byte[] pixels, int rowBytes, _) = HeadlessTestHelpers.CaptureFramePixels(window);
+                var brightness = new int[area.Width * area.Height];
+                for (int y = 0; y < area.Height; y++)
+                {
+                    for (int x = 0; x < area.Width; x++)
+                    {
+                        int at = ((area.Y + y) * rowBytes) + ((area.X + x) * 4);
+                        brightness[(y * area.Width) + x] = (pixels[at] + pixels[at + 1] + pixels[at + 2]) / 3;
+                    }
+                }
+
+                return brightness;
+            }
         }
         finally
         {

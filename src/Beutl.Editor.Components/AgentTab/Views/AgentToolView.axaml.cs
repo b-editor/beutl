@@ -31,8 +31,7 @@ internal sealed partial class AgentToolView : UserControl
     {
         var item = DataContext as AgentToolItem;
         bool showInline = item is { IsBackgroundWork: false } && ToolToggle.IsChecked == true;
-        InlineDetailsBorder.IsVisible = showInline;
-        InlineDetailsHost.Content = showInline ? item : null;
+        InlineDetails.IsOpen = showInline;
 
         bool showWork = item is { IsBackgroundWork: true } && WorkExpander.IsExpanded;
         WorkDetailsHost.Content = showWork ? item : null;
