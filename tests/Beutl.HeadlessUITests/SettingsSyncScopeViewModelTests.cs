@@ -400,6 +400,48 @@ public sealed class SettingsSyncScopeViewModelTests
         Assert.That(_server.PutCount, Is.EqualTo(puts), "The fake clock has not opened the push window.");
     }
 
+    // A refresh runs on the UI thread, about every 100 ms while a slider is dragged. Reading each setting by itself took
+    // the home's state lock and parsed its files once per setting (#5166).
+    [AvaloniaTest]
+    public async Task A_refresh_reads_the_homes_files_once_for_all_its_rows()
+    {
+        (SettingsSyncTestProcess first, _) = await LaunchTwoAsync();
+        SettingsSyncScopeViewModel scope = Open(first);
+        await HeadlessTestHelpers.WaitUntilAsync(() => scope.IsSyncOn.Value);
+        Row(scope, SharedKey);
+        Row(scope, PerEnvironmentKey);
+        Row(scope, "View.UseCustomAccentColor", "View.CustomAccentColor");
+        SettingsSyncRowViewModel layerSize = Row(scope, "Editor.TimelineLayerSize");
+
+        // An edit that is still in the outbox, which the refresh has to show.
+        scope.SelectedOption.Value = scope.Options[1];
+        first.Configuration.EditorConfig.TimelineLayerSize.Value = TimelineLayerSize.Large;
+        Assert.That(layerSize.IsMarkVisible.Value, Is.False, "The rows wait for the edits that follow.");
+
+        var reads = new List<string>();
+        first.Store.BeforeRead = reads.Add;
+        try
+        {
+            scope.Refresh();
+        }
+        finally
+        {
+            first.Store.BeforeRead = null;
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(reads, Is.EquivalentTo(new[]
+            {
+                "state.json",
+                "outbox.json",
+                Path.Combine("documents", "settings.json"),
+                Path.Combine("documents", "environments.json"),
+            }));
+            Assert.That(layerSize.IsMarkVisible.Value, Is.True);
+        });
+    }
+
     [AvaloniaTest]
     public async Task The_flyout_groups_the_environments_by_default_and_own_values()
     {

@@ -1,4 +1,5 @@
-﻿using System.Net;
+﻿using System.Globalization;
+using System.Net;
 using System.Reactive.Linq;
 using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
@@ -14,9 +15,13 @@ using Beutl.Api.Services;
 using Beutl.Api.Services.SettingsSync;
 using Beutl.Configuration;
 using Beutl.Controls;
+using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.AiWorkspaceTab.Services;
+using Beutl.Editor.Components.SettingsSync;
+using Beutl.Editor.Components.WebBrowserTab;
 using Beutl.Language;
 using Beutl.Pages.SettingsPages;
+using Beutl.Services;
 using Beutl.Testing.Headless;
 using Beutl.UnitTests.Api.SettingsSync;
 using Beutl.ViewModels.SettingsPages;
@@ -35,6 +40,8 @@ public sealed class SettingsSyncSectionTests
     private const string Settings = SettingsSyncSettingsDocument.DocumentName;
     private const string Keymap = SettingsSyncKeymapDocument.DocumentName;
     private const string Environments = SettingsSyncEnvironmentsDocument.DocumentName;
+    private const string PickerPins = SettingsSyncPickerPinsDocument.DocumentName;
+    private const string Browser = SettingsSyncBrowserDocument.DocumentName;
 
     private readonly List<IDisposable> _disposables = [];
     private FakeSettingsSyncServer _server = null!;
@@ -374,6 +381,8 @@ public sealed class SettingsSyncSectionTests
         first.Configuration.EditorConfig.FrameCacheMaxSize.Value = 1234;
         await first.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
         SettingsSyncSectionViewModel firstSection = Section(first);
+        // The first environment is away for two hours. One that keeps running syncs by itself in that time (#5189).
+        first.SignOut();
         _time.Advance(TimeSpan.FromHours(2));
         SettingsSyncTestEnvironment second = Launch("MacBook", OSPlatform.OSX);
         await second.Service.EnableAsync(SettingsSyncEnableChoice.UseCloud);
@@ -438,6 +447,7 @@ public sealed class SettingsSyncSectionTests
         }
 
         // The removed environment stops at its next sync and asks to be turned on again.
+        first.SignIn();
         await firstSection.SyncNowAsync();
         await WaitUntilAsync(() => firstSection.State.Value == State.Stopped);
         Assert.That(firstSection.StatusText.Value, Is.EqualTo(SettingsStrings.SettingsSync_Status_EnvironmentRemoved));
@@ -491,7 +501,37 @@ public sealed class SettingsSyncSectionTests
             Assert.That(SettingsSyncSectionViewModel.CategoryName("prompt-library"),
                 Is.EqualTo(NodeGraphStrings.Generative_PromptLibrary));
             Assert.That(SettingsSyncSectionViewModel.CategoryName("color-palettes"), Is.EqualTo(SettingsStrings.ColorPalette));
+            Assert.That(SettingsSyncSectionViewModel.CategoryName("picker-pins"), Is.EqualTo(SettingsStrings.SettingsSync_PinnedItems));
+            Assert.That(SettingsSyncSectionViewModel.CategoryName("browser"), Is.EqualTo(Strings.WebBrowser));
+            Assert.That(SettingsSyncSectionViewModel.CategoryName(SettingsSyncDockLayoutsDocument.DocumentName),
+                Is.EqualTo(SettingsStrings.SettingsSync_Category_DockLayouts));
+            Assert.That(SettingsSyncSectionViewModel.CategoryName(SettingsSyncOutputPresetsDocument.DocumentName),
+                Is.EqualTo(SettingsStrings.SettingsSync_Category_OutputPresets));
             Assert.That(SettingsSyncSectionViewModel.CategoryName("something-new"), Is.EqualTo("something-new"));
+        }
+    }
+
+    // The two categories of #5190. "Browser" is the browser tab's own name.
+    [TestCase("", "Pinned items", "Browser")]
+    [TestCase("ja", "ピン留めした項目", "ブラウザ")]
+    [TestCase("es", "Elementos fijados", "Navegador")]
+    [TestCase("ko-KR", "고정한 항목", "브라우저")]
+    [TestCase("zh-CN", "已固定的项目", "浏览器")]
+    public void The_pinned_items_and_the_browser_are_named_in_every_language(string culture, string pinnedItems, string browser)
+    {
+        CultureInfo previous = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(culture);
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(SettingsSyncSectionViewModel.CategoryName("picker-pins"), Is.EqualTo(pinnedItems));
+                Assert.That(SettingsSyncSectionViewModel.CategoryName("browser"), Is.EqualTo(browser));
+            }
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previous;
         }
     }
 
@@ -656,6 +696,8 @@ public sealed class SettingsSyncSectionTests
     {
         SettingsSyncTestEnvironment first = Launch("PC-1");
         await first.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
+        // The first environment is away for three hours. One that keeps running syncs by itself in that time (#5189).
+        first.SignOut();
         _time.Advance(TimeSpan.FromHours(3));
         SettingsSyncTestEnvironment second = Launch("MacBook", OSPlatform.OSX);
         await second.Service.EnableAsync(SettingsSyncEnableChoice.UseCloud);
@@ -707,6 +749,118 @@ public sealed class SettingsSyncSectionTests
         Click(host, MenuItems(host)[1]);
         await WaitUntilAsync(() => keymap.IsChecked == true);
         Assert.That(second.Status.EnabledDocuments, Is.EquivalentTo(new[] { Settings, Keymap }));
+    }
+
+    // The documents the app registers beside the engine's two, with the pinned items and the browser (#5190) last.
+    [AvaloniaTest]
+    public async Task Page_on_lists_the_pinned_items_and_the_browser_among_the_categories()
+    {
+        SettingsSyncTestEnvironment environment = LaunchWithTheAppsDocuments("PC-1");
+        await environment.Service.EnableAsync(SettingsSyncEnableChoice.UseCloud);
+        await using PageHost host = await ShowPageAsync(environment);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(
+                host.Section.GetVisualDescendants().OfType<CheckBox>().Select(box => (box.Content, box.IsChecked)),
+                Is.EqualTo(new (object?, bool?)[]
+                {
+                    (Strings.Settings, true),
+                    (SettingsStrings.Keymap, true),
+                    (NodeGraphStrings.Generative_PromptLibrary, true),
+                    (SettingsStrings.ColorPalette, true),
+                    (SettingsStrings.SettingsSync_PinnedItems, true),
+                    (Strings.WebBrowser, true),
+                }));
+            Assert.That(_server.Read(Account, PickerPins), Is.Not.Null);
+            Assert.That(_server.Read(Account, Browser), Is.Not.Null);
+        }
+
+        await CaptureAsync(host, "on-pinned-items-and-browser");
+    }
+
+    // A home where sync was on before a build added a document has no state for it, as here, where only the older
+    // documents were turned on. The category then shows as off, and one click turns it on: the cloud has none of it.
+    [AvaloniaTest]
+    public async Task Page_shows_a_category_this_home_never_turned_on_as_off_and_one_click_turns_it_on()
+    {
+        SettingsSyncTestEnvironment environment = LaunchWithTheAppsDocuments("PC-1");
+        string[] older = [Settings, Keymap, SettingsSyncPromptLibraryDocument.DocumentName, SettingsSyncColorPalettesDocument.DocumentName];
+        await environment.Service.EnableAsync(SettingsSyncEnableChoice.UseCloud, older);
+        Assert.That(environment.Store.Locked(environment.Store.ReadState).Documents.Keys,
+            Has.None.EqualTo(PickerPins).And.None.EqualTo(Browser));
+        await using PageHost host = await ShowPageAsync(environment);
+
+        CheckBox[] boxes = host.Section.GetVisualDescendants().OfType<CheckBox>().ToArray();
+        CheckBox pinnedItems = boxes[4];
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(boxes.Select(box => box.IsChecked), Is.EqualTo(new bool?[] { true, true, true, true, false, false }));
+            Assert.That((pinnedItems.Content, boxes[5].Content),
+                Is.EqualTo(((object?)SettingsStrings.SettingsSync_PinnedItems, (object?)Strings.WebBrowser)));
+            Assert.That(host.Sync.State.Value, Is.EqualTo(State.On));
+            Assert.That(_server.Read(Account, PickerPins), Is.Null);
+        }
+
+        await CaptureAsync(host, "on-new-categories-off");
+
+        Click(host, pinnedItems);
+        await WaitUntilAsync(() => pinnedItems.IsChecked == true);
+        HeadlessTestHelpers.Render(3);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Menus(host), Is.Empty);
+            Assert.That(environment.Status.EnabledDocuments, Is.EqualTo(older.Append(PickerPins)));
+            Assert.That(_server.Read(Account, PickerPins), Is.Not.Null);
+            Assert.That(_server.Read(Account, Browser), Is.Null);
+            Assert.That(boxes[5].IsChecked, Is.False);
+        }
+
+        await CaptureAsync(host, "on-pinned-items-turned-on");
+    }
+
+    // The dock layouts and the output presets (#5191) are categories like the others. On a home that turned sync on
+    // before they existed they have no state, so they show as off, and one click turns one on: the cloud has nothing
+    // of it to choose against.
+    [AvaloniaTest]
+    public async Task Page_shows_the_dock_layouts_and_the_output_presets_as_categories()
+    {
+        SettingsSyncTestEnvironment environment = Launch("PC-1", additionalDocuments:
+        [
+            new SettingsSyncDockLayoutsDocument(DockLayoutPresetTests.NewService()),
+            new SettingsSyncOutputPresetsDocument(SettingsSyncOutputPresetsTests.NewFileStore()),
+        ]);
+        await environment.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud, [Settings, Keymap]);
+        await using PageHost host = await ShowPageAsync(environment);
+
+        CheckBox[] boxes = host.Section.GetVisualDescendants().OfType<CheckBox>().ToArray();
+        Assert.That(boxes.Select(box => (box.Content, box.IsChecked)), Is.EqualTo(new (object?, bool?)[]
+        {
+            (Strings.Settings, true),
+            (SettingsStrings.Keymap, true),
+            (SettingsStrings.SettingsSync_Category_DockLayouts, false),
+            (SettingsStrings.SettingsSync_Category_OutputPresets, false),
+        }));
+        await CaptureAsync(host, "on-layout-and-preset-categories-off");
+
+        Click(host, boxes[2]);
+        await WaitUntilAsync(() => boxes[2].IsChecked == true);
+        Click(host, boxes[3]);
+        await WaitUntilAsync(() => boxes[3].IsChecked == true);
+        HeadlessTestHelpers.Render(3);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(environment.Status.EnabledDocuments, Is.EqualTo(new[]
+            {
+                Settings, Keymap, SettingsSyncDockLayoutsDocument.DocumentName, SettingsSyncOutputPresetsDocument.DocumentName,
+            }));
+            Assert.That(_server.Read(Account, SettingsSyncDockLayoutsDocument.DocumentName), Is.Not.Null);
+            Assert.That(_server.Read(Account, SettingsSyncOutputPresetsDocument.DocumentName), Is.Not.Null);
+        }
+
+        await CaptureAsync(host, "on-dock-layouts-and-output-presets");
     }
 
     [AvaloniaTest]
@@ -854,7 +1008,8 @@ public sealed class SettingsSyncSectionTests
             arrived.TrySetResult();
             return release.Task;
         };
-        _time.Advance(TimeSpan.FromMinutes(10));
+        // Less than the ten minutes after which a cycle starts by itself (#5189): the held request is "Sync now"'s.
+        _time.Advance(TimeSpan.FromMinutes(5));
         Button syncNow = host.Named("SyncNowButton");
         Point onButton = HeadlessTestHelpers.Center(syncNow, host.Window);
 
@@ -910,9 +1065,27 @@ public sealed class SettingsSyncSectionTests
         Assert.That(_server.Read(Account, Settings), Is.Not.Null);
     }
 
-    private SettingsSyncTestEnvironment Launch(string machineName, OSPlatform? platform = null)
+    private SettingsSyncTestEnvironment Launch(
+        string machineName, OSPlatform? platform = null, IReadOnlyList<SettingsSyncDocument>? additionalDocuments = null)
     {
-        var environment = new SettingsSyncTestEnvironment(_server, _time, machineName, platform);
+        var environment = new SettingsSyncTestEnvironment(_server, _time, machineName, platform, additionalDocuments);
+        _disposables.Add(environment);
+        return environment;
+    }
+
+    // An environment with the documents MainViewModel registers, each on files of its own.
+    private SettingsSyncTestEnvironment LaunchWithTheAppsDocuments(string machineName)
+    {
+        string files = Path.Combine(BeutlHomeIsolation.CurrentHome!, $"settings-sync-documents-{Guid.NewGuid():N}");
+        var preferences = new DefaultPreferences(Path.Combine(files, "preferences.json"));
+        var library = new PersistentPromptLibrary(Path.Combine(files, "ai-prompts", "account.json"));
+        var environment = new SettingsSyncTestEnvironment(_server, _time, machineName, additionalDocuments:
+        [
+            new SettingsSyncPromptLibraryDocument(() => library),
+            new SettingsSyncColorPalettesDocument(new ColorPaletteService(preferences)),
+            new SettingsSyncPickerPinsDocument(preferences),
+            new SettingsSyncBrowserDocument(new BrowserProfile(Path.Combine(files, "browser", "profile.json"))),
+        ]);
         _disposables.Add(environment);
         return environment;
     }

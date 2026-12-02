@@ -31,10 +31,12 @@
              same area: it stays fixed while the content scrolls behind it. BottomInset reserves
              enough space at the end of the scrollable content for the deck. -->
         <Grid Grid.Row="2">
+            <!-- The timeline and the empty state take each other's place by fading in. -->
             <views:AgentTimelineView BottomInset="{Binding #BottomDeck.Bounds.Height}"
+                                     controls:RevealMotion.Mode="Fade"
                                      IsVisible="{Binding !ShowEmptyState}" />
 
-            <Border Classes="agent-wide-gutter" IsVisible="{Binding ShowEmptyState}">
+            <Border Classes="agent-wide-gutter" controls:RevealMotion.Mode="Fade" IsVisible="{Binding ShowEmptyState}">
                 <Grid RowDefinitions="*,Auto">
                     <ScrollViewer x:Name="EmptyStateScroll" Grid.RowSpan="2" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
                         <StackPanel MaxWidth="740" Margin="18,18,18,24" Spacing="12" VerticalAlignment="Center" HorizontalAlignment="Center">
@@ -106,10 +108,13 @@
             </Border>
 
             <Border Classes="agent-wide-gutter" VerticalAlignment="Bottom">
+                <!-- The bars above the composer fade in as they move down into place when they appear. -->
                 <Grid x:Name="BottomDeck" MaxWidth="740" RowDefinitions="Auto,Auto,Auto,Auto">
-                    <views:AgentBackgroundWorkBar Margin="10,0,10,4" IsVisible="{Binding HasBackgroundWork}" />
-                    <views:AgentQueuedMessagesBar Grid.Row="1" Margin="10,0,10,4" IsVisible="{Binding HasQueuedMessages}" />
+                    <views:AgentBackgroundWorkBar Margin="10,0,10,4" controls:RevealMotion.Mode="Slide" IsVisible="{Binding HasBackgroundWork}" />
+                    <views:AgentQueuedMessagesBar Grid.Row="1" Margin="10,0,10,4" controls:RevealMotion.Mode="Slide"
+                                                  IsVisible="{Binding HasQueuedMessages}" />
                     <views:AgentCardSurface Grid.Row="2" Margin="14,0,14,4" HorizontalAlignment="Right"
+                                            controls:RevealMotion.Mode="Slide"
                                             IsVisible="{Binding ShowEscapeStopHint}">
                         <Border>
                             <TextBlock x:Name="EscapeStopHint" Classes="agent-caption"

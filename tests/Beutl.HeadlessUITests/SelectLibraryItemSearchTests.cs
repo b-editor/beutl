@@ -1,4 +1,5 @@
-﻿using Avalonia.Controls;
+﻿using System.Text.Json;
+using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
@@ -164,6 +165,53 @@ public sealed class SelectLibraryItemSearchTests
         {
             Preferences.Default.Set(key, savedPins);
         }
+    }
+
+    // Settings sync (#5190) shares the list between environments. A pin of a type that is not loaded here, such as one
+    // of an extension installed only on another PC, must stay in the list this picker saves, in its place: without it
+    // the next sync would unpin the item everywhere.
+    [AvaloniaTest]
+    public async Task A_pin_of_a_type_that_is_not_loaded_stays_in_the_saved_list()
+    {
+        const string key = "LibraryService.PinnedItems";
+        const string notLoaded = "[Not.Installed.Extension]Not.Installed.Extension:GlowEffect";
+        string rect = TypeFormat.ToString(typeof(RectShape));
+        string ellipse = TypeFormat.ToString(typeof(EllipseShape));
+        string savedPins = Preferences.Default.Get(key, "[]");
+        try
+        {
+            Preferences.Default.Set(key, JsonSerializer.Serialize(new[] { rect, notLoaded }));
+            Task<PinnableLibraryItem[]> catalog = Task.FromResult(new[]
+            {
+                CreateItem(typeof(RectShape), "Rectangle"),
+                CreateItem(typeof(EllipseShape), "Ellipse"),
+            });
+            var picker = CreateViewModel(catalog, catalog);
+            using var showAll = picker.ShowAll;
+            using var searchText = picker.SearchText;
+            await picker.SearchTask;
+            Assert.That(picker.Items.Select(item => (item.DisplayName, item.IsPinned)),
+                Is.EqualTo(new[] { ("Rectangle", true), ("Ellipse", false) }));
+
+            picker.Pin(picker.Items.Single(item => item.DisplayName == "Ellipse"));
+            Assert.That(SavedPins(), Is.EqualTo(new[] { rect, notLoaded, ellipse }));
+
+            picker.Unpin(picker.Items.Single(item => item.DisplayName == "Rectangle"));
+            Assert.That(SavedPins(), Is.EqualTo(new[] { notLoaded, ellipse }));
+
+            var reopened = CreateViewModel(catalog, catalog);
+            using var reopenedShowAll = reopened.ShowAll;
+            using var reopenedSearchText = reopened.SearchText;
+            await reopened.SearchTask;
+            reopened.Unpin(reopened.Items.Single(item => item.DisplayName == "Ellipse"));
+            Assert.That(SavedPins(), Is.EqualTo(new[] { notLoaded }));
+        }
+        finally
+        {
+            Preferences.Default.Set(key, savedPins);
+        }
+
+        static string[] SavedPins() => JsonSerializer.Deserialize<string[]>(Preferences.Default.Get(key, "[]"))!;
     }
 
     // The editor creates the chosen type with its parameterless constructor.

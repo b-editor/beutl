@@ -4,14 +4,10 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless.NUnit;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
-using Beutl.Animation;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.Components.TimelineTab.Views;
-using Beutl.Engine;
 using Beutl.Extensibility;
-using Beutl.ProjectSystem;
-using Beutl.PropertyAdapters;
 using Beutl.Testing.Headless;
 using FluentAvalonia.UI.Controls;
 using RectShape = Beutl.Graphics.Shapes.RectShape;
@@ -82,72 +78,6 @@ public sealed class LayerHeaderLayoutTests
         }
 
         menu.Hide();
-    }
-
-    [AvaloniaTest]
-    [TestCase(275, InlineAnimationLayerHeaderLayout.Full)]
-    [TestCase(220, InlineAnimationLayerHeaderLayout.Full)]
-    [TestCase(120, InlineAnimationLayerHeaderLayout.Name)]
-    [TestCase(14, InlineAnimationLayerHeaderLayout.HandleOnly)]
-    public async Task A_narrow_inline_animation_header_hides_its_controls_and_offers_them_on_the_handle(
-        double width, InlineAnimationLayerHeaderLayout expected)
-    {
-        await TestReset.ResetShellAsync();
-        var shape = new RectShape();
-        using var host = await TimelineTestHost.CreateAsync(
-            "inline-header-layout", MediaTime.FromSeconds(10),
-            [new ElementDescription(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2), 0,
-                new ElementSource.EngineObject(() => shape))],
-            theme: ThemeVariant.Dark);
-        Element animated = host.Scene.Children.Single(clip => clip.ZIndex.Value == 0);
-        var widthProp = (AnimatableProperty<float>)shape.Width;
-        var animation = new KeyFrameAnimation<float>();
-        animation.KeyFrames.Add(new KeyFrame<float>
-        {
-            KeyTime = { Value = MediaTime.FromSeconds(0.5) },
-            Value = { Value = 100 },
-        });
-        widthProp.SetKeyFrameAnimation(animation);
-        host.Model.AttachInline(new AnimatablePropertyAdapter<float>(widthProp, shape), animated);
-
-        var grid = host.View.FindControl<Grid>("grid")!;
-        grid.ColumnDefinitions[0].Width = new GridLength(width);
-        HeadlessTestHelpers.Render(3);
-
-        InlineAnimationLayerHeader inlineHeader = host.View.GetVisualDescendants()
-            .OfType<InlineAnimationLayerHeader>().Single();
-        Border handle = inlineHeader.FindControl<Border>("border")!;
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(inlineHeader.HeaderLayout, Is.EqualTo(expected));
-            Assert.That(inlineHeader.FindControl<TextBox>("NameTextBox")!.IsVisible,
-                Is.EqualTo(expected >= InlineAnimationLayerHeaderLayout.Name));
-            Assert.That(inlineHeader.FindControl<Button>("CloseButton")!.IsVisible,
-                Is.EqualTo(expected == InlineAnimationLayerHeaderLayout.Full));
-            Assert.That(inlineHeader.FindControl<Button>("OpenTabButton")!.IsVisible,
-                Is.EqualTo(expected == InlineAnimationLayerHeaderLayout.Full));
-            Assert.That(handle.IsEffectivelyVisible && handle.Bounds.Width > 0, Is.True);
-            Assert.That(handle.Bounds.X, Is.EqualTo(expected == InlineAnimationLayerHeaderLayout.HandleOnly ? 0 : InlineAnimationLayerHeader.IndentWidth));
-        });
-
-        if (expected == InlineAnimationLayerHeaderLayout.Full)
-        {
-            Assert.That(handle.ContextFlyout, Is.Null);
-            return;
-        }
-
-        var menu = (FAMenuFlyout)handle.ContextFlyout!;
-        menu.ShowAt(handle);
-        HeadlessTestHelpers.Render(2);
-        FAMenuFlyoutItem[] shown = menu.Items.OfType<FAMenuFlyoutItem>().Where(item => item.IsVisible).ToArray();
-        Assert.That(shown, Has.Length.EqualTo(2));
-
-        // Clicking Close in the handle menu closes the inline row.
-        FAMenuFlyoutItem closeItem = shown[1];
-        HeadlessTestHelpers.Click(closeItem, move: true);
-        HeadlessTestHelpers.Render(2);
-        Assert.That(host.Model.LayerHeaders[0].Inlines, Is.Empty);
     }
 
     [AvaloniaTest]

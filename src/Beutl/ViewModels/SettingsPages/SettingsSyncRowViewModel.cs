@@ -48,14 +48,19 @@ internal sealed class SettingsSyncRowViewModel
 
     internal void Clear() => Show(false, false, []);
 
+    // The values hold the row's settings among those its owner read together.
     internal void Update(
-        IReadOnlyList<SettingsSyncEnvironmentInfo> environments, Func<string, SettingsSyncKeyValues?> readKey)
+        IReadOnlyList<SettingsSyncEnvironmentInfo> environments,
+        IReadOnlyDictionary<string, SettingsSyncKeyValues> values)
     {
         var sections = new List<SettingsSyncValueSection>();
         foreach (string key in Keys)
         {
-            if (readKey(key) is { } values && BuildSection(values, environments, Keys.Count > 1) is { } section)
+            if (values.TryGetValue(key, out SettingsSyncKeyValues? keyValues)
+                && BuildSection(keyValues, environments, Keys.Count > 1) is { } section)
+            {
                 sections.Add(section);
+            }
         }
 
         Show(Keys.Count > 0, _isPerEnvironment, sections);

@@ -585,6 +585,78 @@ public sealed class SettingsSyncEngineTests
         });
     }
 
+    // The Settings dialog reads the settings of a page together (#5166): the outbox is laid over all of them at once,
+    // which must give each key what a read of that key alone gives.
+    [Test]
+    public async Task Reading_keys_together_returns_what_reading_each_key_alone_returns()
+    {
+        const string DefaultKey = "Editor.SeekOnTimelineClick";
+        const string OwnKey = "Editor.ClampResizeToOriginalLength";
+        const string EveryKey = "Editor.AutoAdjustSceneDuration";
+        const string GivenUpKey = "Editor.SwapTimelineScrollDirection";
+        const string PerEnvironmentKey = "Editor.FrameCacheMaxSize";
+        SettingsSyncTestProcess first = Launch(NewHome(), "PC-1");
+        await first.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
+        SettingsSyncTestProcess second = Launch(NewHome(), "PC-2");
+        await second.Service.EnableAsync(SettingsSyncEnableChoice.UseCloud);
+        // In the cloud: the second environment's own value of two keys, and the first's own value of a third.
+        await second.Service.SplitForThisEnvironmentAsync(DefaultKey);
+        await second.Service.SplitForThisEnvironmentAsync(EveryKey);
+        await first.Service.SplitForThisEnvironmentAsync(GivenUpKey);
+
+        // Signed out, the edits stay in the outbox: one in each slot, and one that removes an own value.
+        first.SignOut();
+        first.Configuration.EditorConfig.SeekOnTimelineClick.Value = false;
+        first.Service.EditScope = SettingsSyncEditScope.ThisEnvironment;
+        first.Configuration.EditorConfig.ClampResizeToOriginalLength.Value = false;
+        first.Service.EditScope = SettingsSyncEditScope.Auto;
+        first.Configuration.EditorConfig.FrameCacheMaxSize.Value = 4321;
+        await first.Service.SetEveryEnvironmentAsync(EveryKey, false);
+        await first.Service.UseDefaultAsync(GivenUpKey);
+        Assert.That(first.Outbox.Select(entry => (entry.Key, entry.Slot, entry.Removed)), Is.EquivalentTo(new[]
+        {
+            (DefaultKey, SettingsSyncSlot.Default, false),
+            (OwnKey, SettingsSyncSlot.Environment, false),
+            (PerEnvironmentKey, SettingsSyncSlot.Environment, false),
+            (EveryKey, SettingsSyncSlot.Every, false),
+            (GivenUpKey, SettingsSyncSlot.Environment, true),
+        }));
+
+        // Every setting of this build, synced or not, and one it does not know.
+        string[] keys = [.. SettingsSyncScopes.All.Keys, "Editor.NoSuchSetting"];
+        IReadOnlyDictionary<string, SettingsSyncKeyValues> together = first.Service.GetKeyValues(keys);
+
+        Assert.Multiple(() =>
+        {
+            foreach (string key in keys)
+            {
+                SettingsSyncKeyValues? alone = first.Service.GetKeyValues(key);
+                Assert.That(
+                    together.TryGetValue(key, out SettingsSyncKeyValues? value) ? Describe(value) : null,
+                    Is.EqualTo(alone is null ? null : Describe(alone)), key);
+            }
+
+            Assert.That(together, Has.Count.EqualTo(
+                SettingsSyncScopes.All.Values.Count(scope => scope != SettingSyncScope.NotSynced)));
+            Assert.That(together.ContainsKey("Editor.LastMediaDirectory"), Is.False, "Not synced.");
+
+            // The pending default, beside the own value the other environment has in the cloud.
+            Assert.That(together[DefaultKey].Default!.GetValue<bool>(), Is.False);
+            Assert.That(together[DefaultKey].EnvironmentValues.Keys, Is.EqualTo(new[] { second.EnvironmentId }));
+            // This environment's pending own value, over the default it leaves alone.
+            Assert.That(together[OwnKey].Default!.GetValue<bool>(), Is.True);
+            Assert.That(together[OwnKey].EnvironmentValues[first.EnvironmentId]!.GetValue<bool>(), Is.False);
+            Assert.That(together[PerEnvironmentKey].HasDefault, Is.False);
+            Assert.That(together[PerEnvironmentKey].EnvironmentValues[first.EnvironmentId]!.GetValue<double>(), Is.EqualTo(4321));
+            // The pending value for every environment drops the other environment's own value.
+            Assert.That(together[EveryKey].Default!.GetValue<bool>(), Is.False);
+            Assert.That(together[EveryKey].EnvironmentValues, Is.Empty);
+            // The own value this environment gave up.
+            Assert.That(together[GivenUpKey].HasDefault, Is.True);
+            Assert.That(together[GivenUpKey].EnvironmentValues, Is.Empty);
+        });
+    }
+
     [Test]
     public async Task Renaming_this_environment_reaches_the_cloud_and_lastSyncAt_is_written_hourly()
     {
@@ -802,6 +874,13 @@ public sealed class SettingsSyncEngineTests
 
     private JsonObject Entry(SettingsSyncTestProcess process)
         => _server.Read(Account, Environments)!["environments"]![process.EnvironmentId]!.AsObject();
+
+    // A key's values as text: the nodes of two reads are never the same objects.
+    private static string Describe(SettingsSyncKeyValues values)
+        => $"{values.Key} {values.Scope} {values.ThisEnvironmentId} "
+           + $"default={(values.HasDefault ? values.Default?.ToJsonString() ?? "null" : "none")} "
+           + string.Join(", ", values.EnvironmentValues.OrderBy(pair => pair.Key, StringComparer.Ordinal)
+               .Select(pair => $"{pair.Key}={pair.Value?.ToJsonString() ?? "null"}"));
 
     private SettingsSyncTestProcess Launch(string home, string machineName, OSPlatform? platform = null)
     {

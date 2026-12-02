@@ -16,35 +16,38 @@
              d:DesignWidth="800"
              x:DataType="vm:InlineAnimationLayerViewModel"
              mc:Ignorable="d">
+    <!--
+        The handle, Close, Open and the name. A narrow header drops the indent first, then Open, then Close,
+        then the name (see InlineAnimationLayerHeader.ApplyLayout), and the handle's right-click menu offers
+        whatever it dropped.
+    -->
     <Grid x:Name="RootGrid" ColumnDefinitions="14,Auto,Auto,Auto,*">
 
         <Border x:Name="border"
                 Grid.Column="1"
-                Background="Transparent"
-                CornerRadius="{DynamicResource ControlCornerRadius}"
-                Cursor="SizeNorthSouth"
-                ToolTip.Tip="{CompiledBinding Header}">
+                CornerRadius="{DynamicResource ControlCornerRadius}">
             <Border.Styles>
                 <Style Selector="Border#border:pointerover">
                     <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                    <Setter Property="Cursor" Value="SizeNorthSouth" />
                 </Style>
             </Border.Styles>
             <Border.ContextFlyout>
                 <ui:FAMenuFlyout Opening="HandleMenu_Opening">
-                    <ui:FAMenuFlyoutItem x:Name="OpenTabMenuItem"
-                                         usage:UsageTracking.Feature="Timeline.OpenTab"
-                                         Click="OpenTab_Click"
-                                         Text="{x:Static lang:Strings.OpenInTab}">
-                        <ui:FAMenuFlyoutItem.IconSource>
-                            <icons:FluentIconSource Icon="Open" />
-                        </ui:FAMenuFlyoutItem.IconSource>
-                    </ui:FAMenuFlyoutItem>
                     <ui:FAMenuFlyoutItem x:Name="CloseMenuItem"
                                          usage:UsageTracking.Feature="Timeline.Close"
                                          Command="{CompiledBinding Close}"
                                          Text="{x:Static lang:Strings.Close}">
                         <ui:FAMenuFlyoutItem.IconSource>
                             <icons:FluentIconSource Icon="Dismiss" />
+                        </ui:FAMenuFlyoutItem.IconSource>
+                    </ui:FAMenuFlyoutItem>
+                    <ui:FAMenuFlyoutItem x:Name="OpenMenuItem"
+                                         usage:UsageTracking.Feature="Timeline.OpenTab"
+                                         Click="OpenTab_Click"
+                                         Text="{x:Static lang:Strings.OpenInTab}">
+                        <ui:FAMenuFlyoutItem.IconSource>
+                            <icons:FluentIconSource Icon="Open" />
                         </ui:FAMenuFlyoutItem.IconSource>
                     </ui:FAMenuFlyoutItem>
                 </ui:FAMenuFlyout>
@@ -61,19 +64,17 @@
                 VerticalAlignment="Center"
                 usage:UsageTracking.Feature="Timeline.Close"
                 Command="{CompiledBinding Close}"
-                ToolTip.Tip="{x:Static lang:Strings.Close}"
                 Theme="{StaticResource LayerHeaderButtonTheme}">
             <icons:FluentIcon Icon="Dismiss" />
         </Button>
 
-        <Button x:Name="OpenTabButton"
+        <Button x:Name="OpenButton"
                 Grid.Column="3"
                 Width="30"
                 Height="{DynamicResource LayerHeight}"
                 VerticalAlignment="Center"
                 usage:UsageTracking.Feature="Timeline.OpenTab"
                 Click="OpenTab_Click"
-                ToolTip.Tip="{x:Static lang:Strings.OpenInTab}"
                 Theme="{StaticResource LayerHeaderButtonTheme}">
             <icons:FluentIcon Icon="Open" />
         </Button>
