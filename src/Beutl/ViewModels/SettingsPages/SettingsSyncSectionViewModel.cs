@@ -37,7 +37,7 @@ internal enum SettingsSyncEnvironmentRowMode
 //
 // Turning sync on, or one category back on, takes two steps when the cloud already has data: BeginTurnOnAsync reads the
 // cloud and answers whether a choice is needed, and the view then asks through a menu and calls TurnOnAsync.
-internal sealed class SettingsSyncSectionViewModel : IDisposable
+internal sealed partial class SettingsSyncSectionViewModel : IDisposable
 {
     internal const int MaxEnvironmentNameLength = 80;
 
@@ -59,6 +59,7 @@ internal sealed class SettingsSyncSectionViewModel : IDisposable
         CanTurnOff = State
             .Select(state => state is SettingsSyncSectionState.On or SettingsSyncSectionState.Stopped)
             .ToReadOnlyReactivePropertySlim();
+        HasDetails = IsOn.CombineLatest(IsConfirmingImport, (on, confirming) => on || confirming).ToReadOnlyReactivePropertySlim();
 
         if (service is null)
         {
@@ -209,6 +210,7 @@ internal sealed class SettingsSyncSectionViewModel : IDisposable
         IsOn.Dispose();
         CanTurnOn.Dispose();
         CanTurnOff.Dispose();
+        HasDetails.Dispose();
     }
 
     // Any document not named here is shown as it is.

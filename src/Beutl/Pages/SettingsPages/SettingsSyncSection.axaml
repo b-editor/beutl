@@ -24,7 +24,7 @@
         </Style>
     </UserControl.Styles>
 
-    <ctrls:OptionsDisplayItem x:Name="Item" Expands="{Binding IsOn.Value}">
+    <ctrls:OptionsDisplayItem x:Name="Item" Expands="{Binding HasDetails.Value}">
         <ctrls:OptionsDisplayItem.Icon>
             <icons:FluentIcon Icon="ArrowSync" />
         </ctrls:OptionsDisplayItem.Icon>
@@ -38,6 +38,14 @@
                                                Classes="sync-secondary"
                                                Classes.caution="{Binding IsStatusCaution.Value}"
                                                Text="{Binding StatusText.Value}" />
+                <!--  What the last export or import did, or why a file was refused.  -->
+                <ctrls:SafeLiveRegionTextBlock x:Name="FileLine"
+                                               AutomationProperties.LiveSetting="Polite"
+                                               AutomationProperties.Name="{Binding FileMessage.Value}"
+                                               Classes="sync-secondary"
+                                               Classes.caution="{Binding IsFileMessageCaution.Value}"
+                                               IsVisible="{Binding FileMessage.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                               Text="{Binding FileMessage.Value}" />
             </StackPanel>
         </ctrls:OptionsDisplayItem.Header>
 
@@ -60,16 +68,22 @@
                             IsVisible="{Binding IsOn.Value}" />
                     <Button x:Name="MoreButton"
                             AutomationProperties.Name="{x:Static lang:Strings.MoreActions}"
-                            IsVisible="{Binding CanTurnOff.Value}"
+                            IsVisible="{Binding CanUseFiles}"
                             Theme="{StaticResource TransparentButton}"
                             ToolTip.Tip="{x:Static lang:Strings.MoreActions}">
                         <icons:FluentIcon FontSize="20" Icon="MoreHorizontal" />
                         <Button.Flyout>
                             <ui:FAMenuFlyout Placement="BottomEdgeAlignedRight">
-                                <ui:FAMenuFlyoutItem Click="OnTurnOffClick" Text="{x:Static lang:SettingsStrings.SettingsSync_TurnOff}" />
+                                <ui:FAMenuFlyoutItem Click="OnTurnOffClick"
+                                                     IsVisible="{Binding CanTurnOff.Value}"
+                                                     Text="{x:Static lang:SettingsStrings.SettingsSync_TurnOff}" />
                                 <ui:FAMenuFlyoutItem Click="OnDeleteCloudDataClick"
                                                      IsVisible="{Binding IsOn.Value}"
                                                      Text="{x:Static lang:SettingsStrings.SettingsSync_DeleteCloudData}" />
+                                <!--  The file actions work whatever the state of sync, so they are all the menu has while it is off.  -->
+                                <ui:FAMenuFlyoutSeparator IsVisible="{Binding CanTurnOff.Value}" />
+                                <ui:FAMenuFlyoutItem Click="OnExportToFileClick" Text="{x:Static lang:SettingsStrings.SettingsSync_ExportToFile}" />
+                                <ui:FAMenuFlyoutItem Click="OnImportFromFileClick" Text="{x:Static lang:SettingsStrings.SettingsSync_ImportFromFile}" />
                             </ui:FAMenuFlyout>
                         </Button.Flyout>
                     </Button>
@@ -96,8 +110,30 @@
                     </ui:FAInfoBar.ActionButton>
                 </ui:FAInfoBar>
 
-                <TextBlock Text="{x:Static lang:SettingsStrings.SettingsSync_Categories}" Theme="{StaticResource BodyStrongTextBlockStyle}" />
-                <ItemsControl x:Name="CategoryList" ItemsSource="{Binding Categories}">
+                <!--  Shown with sync off too: the rest of the details are then hidden, and this is all that unfolds.  -->
+                <ui:FAInfoBar x:Name="ImportConfirmation"
+                              IsClosable="False"
+                              IsOpen="{Binding IsConfirmingImport.Value}"
+                              Message="{Binding ImportConfirmation.Value}"
+                              Severity="Warning">
+                    <ui:FAInfoBar.ActionButton>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button x:Name="ConfirmImportButton"
+                                    Click="OnConfirmImportClick"
+                                    Content="{x:Static lang:Strings.Import}" />
+                            <Button x:Name="CancelImportButton"
+                                    Click="OnCancelImportClick"
+                                    Content="{x:Static lang:Strings.Cancel}" />
+                        </StackPanel>
+                    </ui:FAInfoBar.ActionButton>
+                </ui:FAInfoBar>
+
+                <TextBlock IsVisible="{Binding IsOn.Value}"
+                           Text="{x:Static lang:SettingsStrings.SettingsSync_Categories}"
+                           Theme="{StaticResource BodyStrongTextBlockStyle}" />
+                <ItemsControl x:Name="CategoryList"
+                              IsVisible="{Binding IsOn.Value}"
+                              ItemsSource="{Binding Categories}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <WrapPanel Orientation="Horizontal" />
@@ -114,9 +150,10 @@
                 </ItemsControl>
 
                 <TextBlock Margin="0,8,0,0"
+                           IsVisible="{Binding IsOn.Value}"
                            Text="{x:Static lang:SettingsStrings.SettingsSync_Environments}"
                            Theme="{StaticResource BodyStrongTextBlockStyle}" />
-                <Border Classes="options-group">
+                <Border Classes="options-group" IsVisible="{Binding IsOn.Value}">
                     <ItemsControl x:Name="EnvironmentList" ItemsSource="{Binding Environments}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
