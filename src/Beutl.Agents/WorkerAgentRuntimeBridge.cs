@@ -1,5 +1,4 @@
-﻿using System.ComponentModel;
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
@@ -348,15 +347,7 @@ public sealed class WorkerAgentRuntimeBridge(ILogger? logger = null) : IAgentRun
 
             job?.Dispose();
             AgentWorkerProcess.KillUnixGroup(_processId);
-            try
-            {
-                if (!Process.HasExited)
-                    Process.Kill(entireProcessTree: true);
-            }
-            catch (Exception ex) when (ex is InvalidOperationException or Win32Exception)
-            {
-                // The worker exited while it was being reaped.
-            }
+            AgentWorkerProcess.TryKillProcessTree(Process);
         }
     }
 }
