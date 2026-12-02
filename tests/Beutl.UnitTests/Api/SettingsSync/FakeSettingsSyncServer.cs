@@ -74,6 +74,13 @@ internal sealed class FakeSettingsSyncServer
         Write(account, name, content);
     }
 
+    // The server has no request that deletes one document; this is one going missing all the same.
+    public void Delete(string account, string name)
+    {
+        lock (_gate)
+            _documents.Remove((account, name));
+    }
+
     public void DeleteAll(string account)
     {
         lock (_gate)
