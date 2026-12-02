@@ -203,6 +203,30 @@
                 <Setter Property="CornerRadius" Value="0" />
             </Style>
         </Style>
+        <Style Selector="^:grouped:first-in-group">
+            <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
+            <Style Selector="^ /template/ Border#LayoutRoot">
+                <Setter Property="CornerRadius" Value="{Binding CornerRadius, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource TopCornerRadiusFilterConverter}}" />
+            </Style>
+        </Style>
+        <Style Selector="^:grouped:last-in-group">
+            <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
+            <Style Selector="^ /template/ Border#LayoutRoot">
+                <Setter Property="CornerRadius" Value="{Binding CornerRadius, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BottomCornerRadiusFilterConverter}}" />
+            </Style>
+        </Style>
+        <Style Selector="^:grouped:first-in-group:last-in-group /template/ Border#LayoutRoot">
+            <Setter Property="CornerRadius" Value="{Binding CornerRadius, RelativeSource={RelativeSource TemplatedParent}}" />
+        </Style>
+        <Style Selector="^:grouped:last-in-group:expands:expanded /template/ Border#LayoutRoot">
+            <Setter Property="CornerRadius" Value="0" />
+        </Style>
+        <Style Selector="^:grouped:first-in-group:last-in-group:expands:expanded /template/ Border#LayoutRoot">
+            <Setter Property="CornerRadius" Value="{Binding CornerRadius, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource TopCornerRadiusFilterConverter}}" />
+        </Style>
+        <Style Selector="^:grouped:last-in-group:expands:expanded /template/ ContentPresenter#ExpandedContentPresenter">
+            <Setter Property="CornerRadius" Value="{Binding CornerRadius, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BottomCornerRadiusFilterConverter}}" />
+        </Style>
         <Style Selector="^:grouped:expands:expanded /template/ Border#ExpandedSeparator">
             <Setter Property="IsVisible" Value="True" />
         </Style>

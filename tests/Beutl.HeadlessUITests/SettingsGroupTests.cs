@@ -382,6 +382,43 @@ public class SettingsGroupTests
         }
     }
 
+    [AvaloniaTest]
+    public void GroupedItemsMarkFirstAndLastForOuterCornerRounding()
+    {
+        var first = new OptionsDisplayItem { Header = "First" };
+        var middle = new OptionsDisplayItem { Header = "Middle" };
+        var last = new OptionsDisplayItem { Header = "Last" };
+        var panel = new OptionsGroupPanel { Children = { first, middle, last } };
+        var group = new Border { Classes = { "options-group" }, Child = panel };
+        var window = new Window { Width = 600, Height = 400, Content = group };
+        window.Show();
+        try
+        {
+            HeadlessTestHelpers.Render(2);
+            Assert.Multiple(() =>
+            {
+                Assert.That(OptionsGroupPanel.GetIsFirstInGroup(first), Is.True);
+                Assert.That(OptionsGroupPanel.GetIsLastInGroup(first), Is.False);
+                Assert.That(OptionsGroupPanel.GetIsFirstInGroup(middle), Is.False);
+                Assert.That(OptionsGroupPanel.GetIsLastInGroup(middle), Is.False);
+                Assert.That(OptionsGroupPanel.GetIsFirstInGroup(last), Is.False);
+                Assert.That(OptionsGroupPanel.GetIsLastInGroup(last), Is.True);
+                Border firstRoot = first.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "LayoutRoot");
+                Border middleRoot = middle.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "LayoutRoot");
+                Border lastRoot = last.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "LayoutRoot");
+                Assert.That(firstRoot.CornerRadius.TopLeft, Is.GreaterThan(0));
+                Assert.That(firstRoot.CornerRadius.BottomLeft, Is.EqualTo(0));
+                Assert.That(middleRoot.CornerRadius, Is.EqualTo(default(CornerRadius)));
+                Assert.That(lastRoot.CornerRadius.TopLeft, Is.EqualTo(0));
+                Assert.That(lastRoot.CornerRadius.BottomLeft, Is.GreaterThan(0));
+            });
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     private static void Capture(Window window, string name)
     {
         if (Environment.GetEnvironmentVariable("BEUTL_SETTINGS_GROUP_CAPTURE") is not { Length: > 0 } directory) return;
