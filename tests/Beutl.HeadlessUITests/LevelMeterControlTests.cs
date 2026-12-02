@@ -97,6 +97,28 @@ public sealed class LevelMeterControlTests
         });
     }
 
+    [AvaloniaTest]
+    public void DbScaleLabelsStayInsideBarWhenBottomLabelDoesNotFit()
+    {
+        // At h == 2 * labelHeight (30 vs 15), the bottom -60 dB label is omitted because of minGap,
+        // and intermediate labels must still stay within [y, y + h].
+        List<LevelMeterControl.DbScaleLabel> labels = LevelMeterControl.LayoutDbScaleLabels(y: 10, h: 30, labelHeight: 15);
+        Assert.Multiple(() =>
+        {
+            Assert.That(labels, Is.Not.Empty);
+            Assert.That(labels[0].Db, Is.EqualTo(0f));
+            foreach (LevelMeterControl.DbScaleLabel label in labels)
+            {
+                Assert.That(label.Top, Is.GreaterThanOrEqualTo(10));
+                Assert.That(label.Bottom, Is.LessThanOrEqualTo(40));
+            }
+            for (int i = 0; i < labels.Count - 1; i++)
+            {
+                Assert.That(labels[i + 1].Top, Is.GreaterThanOrEqualTo(labels[i].Bottom));
+            }
+        });
+    }
+
     private static void SaveIfRequested(RenderTargetBitmap bitmap, string name)
     {
         if (Environment.GetEnvironmentVariable("BEUTL_HEADLESS_CAPTURE_DIR") is not { Length: > 0 } root) return;

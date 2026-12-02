@@ -80,11 +80,12 @@ internal sealed class ProjectAssetCoordinator(ProjectService projects, EditorWor
         EditViewModel[] openEditors = [];
         ProjectAssetPaths? paths = null;
         ProjectAssetReferences? references = null;
+        bool runOutsideGate = action == ProjectAssetAction.Collect;
         try
         {
-            // Hold the transition gate only during setup so other projects can be switched to or edited via MCP
-            // while asset analysis and file I/O run. Per-workspace guards keep this project's files, editors and
-            // close lifecycle protected until the operation finishes.
+            // For Collect, hold the transition gate only during setup so other projects can be switched to or edited
+            // while large files are copied. Cleanup actions (Quarantine/Restore/Delete) stay inside the gate so no
+            // newly opened project can reference a file after Capture checked loaded-project references.
             await projects.RunExclusiveOfTransitionsAsync(async () =>
             {
                 VerifyCurrentProject(project);
@@ -102,8 +103,23 @@ internal sealed class ProjectAssetCoordinator(ProjectService projects, EditorWor
 
                 paths = new ProjectAssetPaths(project);
                 references = Capture(project, token);
+                if (!runOutsideGate)
+                    await ExecuteApplyAsync();
             }, token);
 
+            if (runOutsideGate)
+                await ExecuteApplyAsync();
+        }
+        catch (Exception failure)
+        {
+            MainViewModel.ReleaseExportGuards(guards, failure, _logger);
+            throw;
+        }
+
+        MainViewModel.ReleaseExportGuards(guards, null, _logger);
+
+        async Task ExecuteApplyAsync()
+        {
             var current = await Task.Run(() => _assets.Analyze(paths!, references!, preview.Batch, token), token);
             using var suppressRecording = new CompositeDisposable(openEditors.Where(IsTabOpen)
                 .Select(editor => editor.HistoryManager.SuppressRecording()));
@@ -118,13 +134,6 @@ internal sealed class ProjectAssetCoordinator(ProjectService projects, EditorWor
             }
             AssetsChanged?.Invoke();
         }
-        catch (Exception failure)
-        {
-            MainViewModel.ReleaseExportGuards(guards, failure, _logger);
-            throw;
-        }
-
-        MainViewModel.ReleaseExportGuards(guards, null, _logger);
     }
 
     // The editor still has its tab, open or put aside with its project.

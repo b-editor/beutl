@@ -132,12 +132,22 @@ internal sealed class Renderer3D : IRenderer3D
         _viewport?.EnsureSkyboxTarget();
     }
 
-    private void ReplaceResources(int width, int height, int requested, bool initializeShadows)
+    private void ReplaceResources(
+        int width,
+        int height,
+        int requested,
+        bool initializeShadows,
+        int? maxSampleCount = null,
+        bool allocateDepthResolve = false,
+        Exception? priorFailure = null)
     {
         int sampleCount = requested > 1
             ? Math.Max(1, _context.GetSupportedSampleCount(requested, s_sampledAttachmentFormats))
             : 1;
-        Exception? sampleAllocationFailure = null;
+        if (maxSampleCount is { } cap)
+            sampleCount = Math.Max(1, Math.Min(sampleCount, cap));
+
+        Exception? sampleAllocationFailure = priorFailure;
         ViewportResources? viewport = null;
         ShadowManager? shadows = null;
         try
@@ -153,7 +163,7 @@ internal sealed class Renderer3D : IRenderer3D
                 viewport = new ViewportResources(_context, _shaderCompiler);
                 try
                 {
-                    viewport.Initialize(width, height, sampleCount);
+                    viewport.Initialize(width, height, sampleCount, allocateDepthResolve);
                     break;
                 }
                 catch (Exception failure) when (sampleCount > 1)
@@ -262,8 +272,35 @@ internal sealed class Renderer3D : IRenderer3D
         if (gizmoTarget != null && gizmoMode != GizmoMode.None)
         {
             // Snapshot scene depth before GizmoPass clears Geometry.DepthTexture for its handles.
-            viewport.ResolveDepth();
-            _hasResolvedDepth = true;
+            try
+            {
+                viewport.ResolveDepth();
+                _hasResolvedDepth = true;
+            }
+            catch (Exception failure) when (SampleCount > 1 && viewport.DepthResolve == null)
+            {
+                _context.WaitIdle();
+                ReplaceResources(
+                    Width,
+                    Height,
+                    RequestedSampleCount,
+                    initializeShadows: false,
+                    maxSampleCount: SampleCount / 2,
+                    allocateDepthResolve: true,
+                    priorFailure: LastSampleAllocationFailure ?? failure);
+                Render(
+                    compositionContext,
+                    camera,
+                    objects,
+                    lights,
+                    backgroundColor,
+                    ambientColor,
+                    ambientIntensity,
+                    gizmoTarget,
+                    gizmoMode,
+                    skybox);
+                return;
+            }
 
             viewport.Gizmo.Execute(
                 camera,
@@ -501,8 +538,24 @@ internal sealed class Renderer3D : IRenderer3D
         }
         else if (SampleCount > 1)
         {
-            depth = viewport.ResolveDepth();
-            _hasResolvedDepth = true;
+            try
+            {
+                depth = viewport.ResolveDepth();
+                _hasResolvedDepth = true;
+            }
+            catch (Exception failure) when (viewport.DepthResolve == null)
+            {
+                _context.WaitIdle();
+                ReplaceResources(
+                    Width,
+                    Height,
+                    RequestedSampleCount,
+                    initializeShadows: false,
+                    maxSampleCount: SampleCount / 2,
+                    allocateDepthResolve: true,
+                    priorFailure: LastSampleAllocationFailure ?? failure);
+                return false;
+            }
         }
         else
         {
@@ -587,7 +640,7 @@ internal sealed class Renderer3D : IRenderer3D
         public DepthResolvePass? DepthResolve { get; private set; }
         public ITexture2D Output { get; private set; } = null!;
 
-        public void Initialize(int width, int height, int sampleCount)
+        public void Initialize(int width, int height, int sampleCount, bool allocateDepthResolve = false)
         {
             Geometry = new GeometryPass(context, compiler, sampleCount);
             Geometry.Initialize(width, height);
@@ -610,28 +663,36 @@ internal sealed class Renderer3D : IRenderer3D
             Flip.Initialize(width, height);
 
             Output = context.CreateTexture2D(width, height, TextureFormat.RGBA16Float);
+
+            if (allocateDepthResolve)
+                EnsureDepthResolve();
+        }
+
+        private DepthResolvePass EnsureDepthResolve()
+        {
+            if (DepthResolve != null)
+                return DepthResolve;
+
+            var pass = new DepthResolvePass(context, compiler, Geometry.DepthTexture!);
+            try
+            {
+                pass.Initialize(Output.Width, Output.Height);
+            }
+            catch
+            {
+                pass.Dispose();
+                throw;
+            }
+
+            DepthResolve = pass;
+            return pass;
         }
 
         public ITexture2D ResolveDepth()
         {
-            if (DepthResolve == null)
-            {
-                var pass = new DepthResolvePass(context, compiler, Geometry.DepthTexture!);
-                try
-                {
-                    pass.Initialize(Output.Width, Output.Height);
-                }
-                catch
-                {
-                    pass.Dispose();
-                    throw;
-                }
-
-                DepthResolve = pass;
-            }
-
-            DepthResolve.Execute();
-            return DepthResolve.OutputTexture!;
+            DepthResolvePass pass = EnsureDepthResolve();
+            pass.Execute();
+            return pass.OutputTexture!;
         }
 
         public bool HasSkyboxTarget => _skybox != null;

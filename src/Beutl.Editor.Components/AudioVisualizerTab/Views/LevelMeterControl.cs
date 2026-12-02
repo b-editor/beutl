@@ -395,7 +395,7 @@ public sealed class LevelMeterControl : AudioVisualizerControlBase
 
             if (top < lastBottom + minGap)
                 continue;
-            if (includeBottom && bottom + minGap > bottomTop)
+            if (includeBottom ? bottom + minGap > bottomTop : bottom > y + h)
                 continue;
 
             result.Add(new DbScaleLabel(db, top, bottom));

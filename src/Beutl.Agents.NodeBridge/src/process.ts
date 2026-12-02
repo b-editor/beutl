@@ -1,5 +1,6 @@
 import type { ChildProcessByStdio } from "node:child_process";
 import type { Readable, Writable } from "node:stream";
+import { StringDecoder } from "node:string_decoder";
 import spawn from "cross-spawn";
 import { type AdapterHost, errorMessage, withTimeout } from "./protocol.js";
 
@@ -8,6 +9,7 @@ export class ProviderProcess {
     readonly child: ChildProcessByStdio<Writable, Readable, Readable>;
     readonly closed: Promise<string>;
     private readonly stderrEnded: Promise<void>;
+    private readonly stderrDecoder = new StringDecoder("utf8");
     private stderrTail = "";
     private stopping?: Promise<void>;
 
@@ -21,21 +23,30 @@ export class ProviderProcess {
         const child = this.child = spawn.spawn(command, args, { cwd, env, stdio: "pipe", windowsHide: true, shell: false });
         child.stderr.on("data", (data: Buffer) => {
             process.stderr.write(data);
-            const text = this.stderrTail + data.toString("utf8");
-            this.stderrTail = text.length > ProviderProcess.maxStderrChars
-                ? text.slice(text.length - ProviderProcess.maxStderrChars)
-                : text;
+            this.appendStderr(this.stderrDecoder.write(data));
         });
         this.stderrEnded = new Promise(resolve => {
-            child.stderr.once("end", resolve);
-            child.stderr.once("close", resolve);
-            child.stderr.once("error", resolve);
+            const finish = () => {
+                this.appendStderr(this.stderrDecoder.end());
+                resolve();
+            };
+            child.stderr.once("end", finish);
+            child.stderr.once("close", finish);
+            child.stderr.once("error", finish);
         });
         child.stdin.on("error", () => { /* a closed child is reported through closed */ });
         this.closed = new Promise(resolve => {
             child.once("error", error => resolve(error.message));
             child.once("exit", (code, signal) => resolve("Agent process exited (" + (signal ?? code ?? "unknown") + ")."));
         });
+    }
+
+    private appendStderr(chunk: string): void {
+        if (!chunk) return;
+        const text = this.stderrTail + chunk;
+        this.stderrTail = text.length > ProviderProcess.maxStderrChars
+            ? text.slice(text.length - ProviderProcess.maxStderrChars)
+            : text;
     }
 
     async readRecentStderr(timeoutMs = 250): Promise<string> {
