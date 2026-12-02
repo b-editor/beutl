@@ -240,7 +240,8 @@ public sealed partial class SettingsSyncDialogTests
         try
         {
             FAFrame frame = await ShowAsync(dialog, viewModel);
-            Control page = Navigate(frame, typeof(EditorSettingsPage), viewModel.Editor);
+            // The other environment is chosen on the page whose boxes choose from lists.
+            Control page = Navigate(frame, typeof(ViewSettingsPage), viewModel.View);
 
             // This PC as it is before the other environment is chosen: the configuration the dialog's pages were given,
             // the app's own, what is on disk, and what the app shows by.
@@ -294,8 +295,9 @@ public sealed partial class SettingsSyncDialogTests
                 }
             }
 
-            // The test app has one theme, so its list has nothing else to choose.
-            Assert.That(nothingToChoose, Is.SubsetOf(new[] { "View.Theme" }));
+            // The test app has one theme, and a machine without monospace fonts has one terminal font, so those lists
+            // can have nothing else to choose.
+            Assert.That(nothingToChoose, Is.SubsetOf(new[] { "View.Theme", "Terminal.FontFamily" }));
 
             IReadOnlyList<SettingsSyncOutboxEntry> recorded = here.Outbox;
             Assert.Multiple(() =>
@@ -326,8 +328,8 @@ public sealed partial class SettingsSyncDialogTests
                 Assert.That(CultureInfo.CurrentUICulture, Is.EqualTo(culture));
             });
 
-            // Nor does going back to this PC change it, on the page whose boxes choose from lists.
-            page = Navigate(frame, typeof(ViewSettingsPage), viewModel.View);
+            // Nor does going back to this PC change it, on a page whose boxes are bound to the configuration itself.
+            page = Navigate(frame, typeof(TerminalSettingsPage), viewModel.Terminal);
             page = await ChooseAsync(frame, null, SettingsSyncEditScope.AllEnvironments);
             foreach ((Type pageType, Func<SettingsDialogViewModel, object> context) in s_syncedPages)
                 Navigate(frame, pageType, context(viewModel));
@@ -366,7 +368,6 @@ public sealed partial class SettingsSyncDialogTests
             Control page = Navigate(frame, typeof(PerformanceSettingsPage), viewModel.Performance);
             OptionsDisplayItem gpu = Row(page, GpuKey);
             Control gpuEditor = gpu.ActionButton!;
-            Rect gpuRow = gpu.Bounds;
             Assert.Multiple(() =>
             {
                 Assert.That(gpuEditor, Is.InstanceOf<ComboBox>());
@@ -384,7 +385,8 @@ public sealed partial class SettingsSyncDialogTests
                     ToolTip.GetTip(gpu.ActionButton!),
                     Is.EqualTo(string.Format(SettingsStrings.SettingsScope_OnlyOnItsEnvironment, "MacBook Air")));
                 Assert.That(gpu.IsEffectivelyVisible, Is.True);
-                Assert.That(gpu.Bounds.Height, Is.EqualTo(gpuRow.Height).Within(0.5), "The row keeps its height.");
+                // As wide as the box it stands in for at least, so that the row's words wrap as they do beside the box.
+                Assert.That(gpu.ActionButton!.MinWidth, Is.EqualTo(gpuEditor.MinWidth).And.GreaterThan(0));
                 // The proxy folder is a path of this PC.
                 Assert.That(UnsyncedRows(page), Is.Not.Empty);
                 Assert.That(UnsyncedRows(page).Where(row => row.IsEffectivelyVisible), Is.Empty);
@@ -646,6 +648,54 @@ public sealed partial class SettingsSyncDialogTests
                 Assert.That(Selector((Control)frame.Content!).IsEffectivelyVisible, Is.False);
                 Assert.That(here.Service.EditScope, Is.EqualTo(SettingsSyncEditScope.Auto));
             });
+        }
+        finally
+        {
+            dialog.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    // A sync can bring the environment a value the page shown does not take as it is: a slider puts an exposure beyond
+    // its range back into it. That is the page's doing while the sync's values go in, and no edit.
+    [AvaloniaTest]
+    public async Task What_a_sync_brings_for_the_environment_is_not_recorded_where_the_page_shown_puts_it_into_its_range()
+    {
+        await TestReset.ResetShellAsync();
+        (DialogEnvironment here, SettingsSyncTestProcess mac, _) = await LaunchThreeEnvironmentsAsync();
+        using SettingsDialogViewModel viewModel = CreateDialogViewModel(here);
+        SettingsDialog dialog = CreateDialog(viewModel);
+        try
+        {
+            FAFrame frame = await ShowAsync(dialog, viewModel);
+            Control page = Navigate(frame, typeof(PreviewSettingsPage), viewModel.Preview);
+            page = await ChooseAsync(frame, mac.EnvironmentId);
+            Slider exposure = Row(page, "Editor.ToneMappingExposure").ActionButton!.GetVisualDescendants().OfType<Slider>().Single();
+            Assert.That(exposure.Value, Is.Zero);
+
+            // As that environment, or a newer build on it, wrote them.
+            _server.Update(Account, Settings, content =>
+            {
+                JsonObject values = content["values"]!.AsObject();
+                SetOwn(values, "Editor.ToneMappingExposure", mac.EnvironmentId, 9);
+                SetOwn(values, "Editor.PreviewGuideOpacity", mac.EnvironmentId, 3);
+                SetOwn(values, "Editor.DisplayPeakLuminance", mac.EnvironmentId, 20000);
+            });
+            await here.Service.SyncNowAsync();
+            HeadlessTestHelpers.Render(3);
+            await Task.Delay(100);
+            HeadlessTestHelpers.Render(3);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(exposure.Value, Is.EqualTo(exposure.Maximum), "The page shows what its slider can.");
+                Assert.That(here.Outbox, Is.Empty);
+                Assert.That(CloudOwnValue("Editor.ToneMappingExposure", mac.EnvironmentId)!.GetValue<double>(), Is.EqualTo(9));
+            });
+
+            // The page still records the user's edits.
+            HeadlessTestHelpers.Click(Toggle(page, "Editor.UseHdrPreview"), move: true, ticks: 3);
+            Assert.That(here.Outbox.Select(entry => entry.Key), Is.EqualTo(new[] { "Editor.UseHdrPreview" }));
         }
         finally
         {
