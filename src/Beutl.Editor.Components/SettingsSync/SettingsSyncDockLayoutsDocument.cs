@@ -101,6 +101,10 @@ internal sealed class SettingsSyncDockLayoutsDocument : SettingsSyncDocument
     {
         try
         {
+            // A store that could not be read is not written, and the presets here are not all it has.
+            if (!_service.IsRestored)
+                return SettingsSyncApplyResult.None;
+
             var cloud = new Dictionary<string, DockLayoutPresetItem>(StringComparer.Ordinal);
             // The keys of presets this build cannot read, which stay as they are here.
             var unreadable = new HashSet<string>(StringComparer.Ordinal);

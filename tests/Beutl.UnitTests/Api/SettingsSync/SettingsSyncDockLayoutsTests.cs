@@ -405,6 +405,40 @@ public sealed class SettingsSyncDockLayoutsTests
         });
     }
 
+    // A store that could not be read is not written either, so a sync has nothing to change in it: the presets this
+    // process knows stay as they are, and a list showing them does not change and change back.
+    [Test]
+    public async Task A_sync_leaves_a_store_that_could_not_be_read_alone()
+    {
+        string home = NewHome();
+        LayoutProcess first = Launch(home, "PC-1");
+        first.Layouts.Save("Editing", Layout("editing"));
+        await first.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
+        first.Dispose();
+        _server.Update(Account, DockLayouts, content =>
+            content["presets"]!["preset/GRADING"] = new JsonObject { ["Name"] = "Grading", ["Layout"] = Layout("grading") });
+
+        LayoutProcess unread;
+        using (new FileStream(first.LayoutsPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            unread = Launch(home, "PC-1");
+        }
+
+        int changes = 0;
+        unread.Layouts.Items.CollectionChanged += (_, _) => changes++;
+        await unread.SyncAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(unread.Layouts.IsRestored, Is.False);
+            Assert.That(unread.Status.Kind, Is.EqualTo(SettingsSyncStatusKind.Idle));
+            Assert.That(changes, Is.Zero);
+            Assert.That(unread.Names, Is.Empty);
+            Assert.That(unread.Reopen().Items.Select(item => item.Name.Value), Is.EqualTo(new[] { "Editing" }));
+            Assert.That(CloudPresets().Select(pair => pair.Key), Is.EquivalentTo(new[] { "preset/EDITING", "preset/GRADING" }));
+        });
+    }
+
     private static JsonObject Layout(string id)
         => new() { ["DockLayout"] = new JsonObject { ["$type"] = "root", ["id"] = id } };
 
