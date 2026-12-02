@@ -47,6 +47,9 @@ internal sealed partial class SettingsSyncSectionViewModel
                 await using (Stream stream = await openWrite())
                 {
                     await stream.WriteAsync(export.Content);
+                    // A file that was there before may have been longer than this one.
+                    if (stream.CanSeek)
+                        stream.SetLength(stream.Position);
                 }
 
                 if (export.LeftOut.Count == 0)
