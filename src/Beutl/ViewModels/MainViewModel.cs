@@ -167,6 +167,7 @@ public sealed partial class MainViewModel : BasePageViewModel
                 new SettingsSyncColorPalettesDocument(colorPalettes),
                 new SettingsSyncPickerPinsDocument(Preferences.DefaultStore),
                 new SettingsSyncBrowserDocument(Beutl.Editor.Components.WebBrowserTab.BrowserProfile.Default),
+                new SettingsSyncExtensionSettingsDocument(_beutlClients.GetResource<PackageManager>()),
             ]);
         _aiJobCompletionNotifier = new AiJobCompletionNotifier(
             _beutlClients.GetResource<IAiJobMonitor>().Snapshot,

@@ -33,7 +33,7 @@ namespace Beutl.HeadlessUITests;
 // The "Settings sync" section of the Account settings page (#5088), over the real service and the in-memory server.
 // With BEUTL_HEADLESS_CAPTURE_DIR set, the page tests save each state as settings-sync/<name>.png.
 [TestFixture, NonParallelizable]
-public sealed class SettingsSyncSectionTests
+public sealed partial class SettingsSyncSectionTests
 {
     private const string Account = SettingsSyncTestEnvironment.Account;
     private const string Settings = SettingsSyncSettingsDocument.DocumentName;
@@ -502,6 +502,8 @@ public sealed class SettingsSyncSectionTests
             Assert.That(SettingsSyncSectionViewModel.CategoryName("color-palettes"), Is.EqualTo(SettingsStrings.ColorPalette));
             Assert.That(SettingsSyncSectionViewModel.CategoryName("picker-pins"), Is.EqualTo(SettingsStrings.SettingsSync_PinnedItems));
             Assert.That(SettingsSyncSectionViewModel.CategoryName("browser"), Is.EqualTo(Strings.WebBrowser));
+            Assert.That(SettingsSyncSectionViewModel.CategoryName("extension-settings"),
+                Is.EqualTo(SettingsStrings.SettingsSync_ExtensionSettings));
             Assert.That(SettingsSyncSectionViewModel.CategoryName("something-new"), Is.EqualTo("something-new"));
         }
     }

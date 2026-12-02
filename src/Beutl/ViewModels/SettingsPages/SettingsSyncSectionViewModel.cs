@@ -221,6 +221,7 @@ internal sealed class SettingsSyncSectionViewModel : IDisposable
             SettingsSyncColorPalettesDocument.DocumentName => SettingsStrings.ColorPalette,
             SettingsSyncPickerPinsDocument.DocumentName => SettingsStrings.SettingsSync_PinnedItems,
             SettingsSyncBrowserDocument.DocumentName => Strings.WebBrowser,
+            SettingsSyncExtensionSettingsDocument.DocumentName => SettingsStrings.SettingsSync_ExtensionSettings,
             _ => document,
         };
 
