@@ -7,6 +7,7 @@ using Avalonia.Input;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 
 namespace Beutl.Testing.Headless;
 
@@ -62,6 +63,25 @@ public static class HeadlessTestHelpers
     public static Point Center(Visual visual, Visual relativeTo)
         => visual.TranslatePoint(new Point(visual.Bounds.Width / 2, visual.Bounds.Height / 2), relativeTo)
             ?? throw new InvalidOperationException("The visuals are not in the same visual tree.");
+
+    // Renders frames, for at most the longest UI motion, until the point of the control (its center unless given) is
+    // drawn where layout puts it. A click lands where things are drawn, and a control on its way to a new place, as a
+    // row that ImplicitMotion moves is, is not there yet. A control that another one covers on purpose is clicked anyway.
+    public static void UntilDrawnInPlace(Control control, Point? local = null)
+    {
+        if (TopLevel.GetTopLevel(control) is not { } topLevel)
+            return;
+
+        var watch = Stopwatch.StartNew();
+        while (watch.ElapsedMilliseconds < 500)
+        {
+            Point? point = local is { } position ? control.TranslatePoint(position, topLevel) : Center(control, topLevel);
+            if (point is { } at && topLevel.InputHitTest(at) is Visual hit && (hit == control || control.IsVisualAncestorOf(hit)))
+                return;
+
+            Render();
+        }
+    }
 
     // Clicks the control at local, its center unless given, through the top level that shows it (a popup's own
     // top level for a control in a popup), moving the pointer there first when move is true, and then renders

@@ -339,7 +339,14 @@ public sealed class AgentComposerPromptBoxTests
             Assert.That(paragraph.ClipToBounds, Is.False, "the paragraph does not cut off the box it holds outside itself");
         }
 
-        // Laid out is not drawn: the checked box's fill has to reach the frame.
+        // Laid out is not drawn: the checked box's fill has to reach the frame, once the timeline has faded in in place
+        // of the empty state.
+        AgentTimelineView timeline = host.View.GetVisualDescendants().OfType<AgentTimelineView>().Single();
+        await HeadlessTestHelpers.WaitUntilAsync(() =>
+        {
+            HeadlessTestHelpers.Render();
+            return timeline.Opacity == 1;
+        }, message: "The timeline did not fade in.");
         Point fill = boxes[1].TranslatePoint(new Point(boxes[1].Bounds.Width / 2, 3), host.Window)!.Value;
         using (var frame = host.Window.CaptureRenderedFrame()!)
         {
