@@ -120,6 +120,12 @@ internal sealed class SettingsSyncTestEnvironment : IDisposable
             return await inner.PutAsync(name, baseRevision, content, cancellationToken).ConfigureAwait(false);
         }
 
+        public async Task DeleteAsync(string name, CancellationToken cancellationToken)
+        {
+            await HoldAsync().ConfigureAwait(false);
+            await inner.DeleteAsync(name, cancellationToken).ConfigureAwait(false);
+        }
+
         public async Task DeleteAllAsync(CancellationToken cancellationToken)
         {
             await HoldAsync().ConfigureAwait(false);

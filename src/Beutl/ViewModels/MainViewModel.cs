@@ -171,6 +171,8 @@ public sealed partial class MainViewModel : BasePageViewModel
                 new SettingsSyncBrowserDocument(Beutl.Editor.Components.WebBrowserTab.BrowserProfile.Default),
                 new SettingsSyncDockLayoutsDocument(DockLayoutPresetService.Instance),
                 new SettingsSyncOutputPresetsDocument(OutputPresetSyncStore.App),
+                new SettingsSyncTemplatesDocument(
+                    _objectTemplateService.DirectoryPath, Beutl.NodeGraph.Nodes.Group.GroupNodeTemplates.Default.Directory),
             ]);
         _aiJobCompletionNotifier = new AiJobCompletionNotifier(
             _beutlClients.GetResource<IAiJobMonitor>().Snapshot,

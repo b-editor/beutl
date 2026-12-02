@@ -506,7 +506,7 @@ public sealed class SettingsSyncEngineTests
     {
         SettingsSyncTestProcess process = Launch(NewHome(), "PC-1");
         await process.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
-        _server.MaxContentBytes = _server.Read(Account, Settings)!.ToJsonString().Length + 1;
+        _server.MaxContentBytes = SettingsSyncJson.ContentBytes(_server.Read(Account, Settings)!) + 1;
 
         process.Configuration.ViewConfig.CustomAccentColor.Value = new string('a', 64);
         process.Commands.ChangeKeyGesture(process.Command, KeyGesture.Parse("Ctrl+J"), OSPlatform.Windows);

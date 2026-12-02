@@ -944,6 +944,12 @@
   <data name="SettingsSync_Status_DocumentLimit" xml:space="preserve">
     <value>No se pudo añadir {0} a la nube, por lo que está desactivado.</value>
   </data>
+  <data name="SettingsSync_Status_PartsTooLarge" xml:space="preserve">
+    <value>{0} demasiado grandes para sincronizarse, solo en este entorno: {1}</value>
+  </data>
+  <data name="SettingsSync_Status_PartsOverLimit" xml:space="preserve">
+    <value>{0} sin sitio en la nube, solo en este entorno: {1}</value>
+  </data>
   <data name="SettingsSync_Status_UnsupportedSchema" xml:space="preserve">
     <value>Una versión más reciente de Beutl escribió los datos sincronizados. Actualiza Beutl para sincronizar.</value>
   </data>

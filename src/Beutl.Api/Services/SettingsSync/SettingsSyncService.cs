@@ -98,9 +98,14 @@ internal sealed partial class SettingsSyncService : IDisposable
 
         // Those of other assemblies, such as the prompt library's (#5087), sync after this assembly's.
         documents.AddRange(additionalDocuments ?? []);
+        CheckPartPrefixes(documents);
         _documents = [.. documents];
         foreach (SettingsSyncDocument document in _documents)
+        {
             document.LocalChanged += OnLocalChanged;
+            if (document is SettingsSyncCompositeDocument composite)
+                composite.LocalChangeSuspected += OnLocalChangeSuspected;
+        }
 
         // Not armed until a cycle has ended.
         _periodicTimer = _time.CreateTimer(
@@ -248,6 +253,9 @@ internal sealed partial class SettingsSyncService : IDisposable
         foreach (SettingsSyncDocument document in _documents)
         {
             document.LocalChanged -= OnLocalChanged;
+            if (document is SettingsSyncCompositeDocument composite)
+                composite.LocalChangeSuspected -= OnLocalChangeSuspected;
+
             document.Dispose();
         }
     }
@@ -619,7 +627,10 @@ internal sealed partial class SettingsSyncService : IDisposable
             }
         }
 
-        return new SettingsSyncStatus(SettingsSyncStatusKind.Idle, state.LastSyncAt, EnabledDocuments: enabled);
+        return new SettingsSyncStatus(SettingsSyncStatusKind.Idle, state.LastSyncAt, EnabledDocuments: enabled)
+        {
+            PartsLeftLocal = PartsLeftLocal(state),
+        };
     }
 
     private async Task<T> OnUiThreadAsync<T>(Func<T> function)

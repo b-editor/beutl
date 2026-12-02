@@ -50,7 +50,8 @@ internal sealed partial class SettingsSyncService
                 }
 
                 if (listed is not null && IsAppliedRevision(document.Name, listed)
-                    && ReadPending(document.Name, account.Id).Count == 0)
+                    && ReadPending(document.Name, account.Id).Count == 0
+                    && !HasUnrecordedChanges(document))
                 {
                     continue;
                 }
@@ -261,6 +262,13 @@ internal sealed partial class SettingsSyncService
         SettingsSyncAccount account, SettingsSyncDocument document, SettingsSyncMergeContext context,
         CancellationToken cancellationToken)
     {
+        // One that keeps parts beside its own document syncs itself (SettingsSyncService.Composite.cs).
+        if (document is SettingsSyncCompositeDocument composite)
+        {
+            await SyncCompositeAsync(account, composite, context, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
         for (int attempt = 0; ; attempt++)
         {
             SettingsSyncRemoteDocument? remote = await account.Server.GetAsync(document.Name, cancellationToken)
