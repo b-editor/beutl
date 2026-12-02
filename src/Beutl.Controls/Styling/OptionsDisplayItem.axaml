@@ -124,8 +124,8 @@
         <Style Selector="^ /template/ icons|FluentIcon#Chevron">
             <Setter Property="IsVisible" Value="False" />
         </Style>
-        <!--  Opens like the expanders in the property tab: the content fades in as it moves down into place, and hides
-              at once when it closes.  -->
+        <!--  Opens and closes like the expanders in the property tab: the content fades in as it moves down into
+              place, and fades out quickly before it hides.  -->
         <Style Selector="^ /template/ ContentPresenter#ExpandedContentPresenter">
             <Setter Property="IsVisible" Value="False" />
             <Setter Property="local:RevealMotion.Mode" Value="Slide" />
