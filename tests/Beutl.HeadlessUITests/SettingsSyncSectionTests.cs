@@ -21,6 +21,7 @@ using Beutl.Editor.Components.SettingsSync;
 using Beutl.Editor.Components.WebBrowserTab;
 using Beutl.Language;
 using Beutl.Pages.SettingsPages;
+using Beutl.Services;
 using Beutl.Testing.Headless;
 using Beutl.UnitTests.Api.SettingsSync;
 using Beutl.ViewModels.SettingsPages;
@@ -502,6 +503,10 @@ public sealed class SettingsSyncSectionTests
             Assert.That(SettingsSyncSectionViewModel.CategoryName("color-palettes"), Is.EqualTo(SettingsStrings.ColorPalette));
             Assert.That(SettingsSyncSectionViewModel.CategoryName("picker-pins"), Is.EqualTo(SettingsStrings.SettingsSync_PinnedItems));
             Assert.That(SettingsSyncSectionViewModel.CategoryName("browser"), Is.EqualTo(Strings.WebBrowser));
+            Assert.That(SettingsSyncSectionViewModel.CategoryName(SettingsSyncDockLayoutsDocument.DocumentName),
+                Is.EqualTo(SettingsStrings.SettingsSync_Category_DockLayouts));
+            Assert.That(SettingsSyncSectionViewModel.CategoryName(SettingsSyncOutputPresetsDocument.DocumentName),
+                Is.EqualTo(SettingsStrings.SettingsSync_Category_OutputPresets));
             Assert.That(SettingsSyncSectionViewModel.CategoryName("something-new"), Is.EqualTo("something-new"));
         }
     }
@@ -815,6 +820,49 @@ public sealed class SettingsSyncSectionTests
         await CaptureAsync(host, "on-pinned-items-turned-on");
     }
 
+    // The dock layouts and the output presets (#5191) are categories like the others. On a home that turned sync on
+    // before they existed they have no state, so they show as off, and one click turns one on: the cloud has nothing
+    // of it to choose against.
+    [AvaloniaTest]
+    public async Task Page_shows_the_dock_layouts_and_the_output_presets_as_categories()
+    {
+        SettingsSyncTestEnvironment environment = Launch("PC-1", additionalDocuments:
+        [
+            new SettingsSyncDockLayoutsDocument(DockLayoutPresetTests.NewService()),
+            new SettingsSyncOutputPresetsDocument(SettingsSyncOutputPresetsTests.NewFileStore()),
+        ]);
+        await environment.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud, [Settings, Keymap]);
+        await using PageHost host = await ShowPageAsync(environment);
+
+        CheckBox[] boxes = host.Section.GetVisualDescendants().OfType<CheckBox>().ToArray();
+        Assert.That(boxes.Select(box => (box.Content, box.IsChecked)), Is.EqualTo(new (object?, bool?)[]
+        {
+            (Strings.Settings, true),
+            (SettingsStrings.Keymap, true),
+            (SettingsStrings.SettingsSync_Category_DockLayouts, false),
+            (SettingsStrings.SettingsSync_Category_OutputPresets, false),
+        }));
+        await CaptureAsync(host, "on-layout-and-preset-categories-off");
+
+        Click(host, boxes[2]);
+        await WaitUntilAsync(() => boxes[2].IsChecked == true);
+        Click(host, boxes[3]);
+        await WaitUntilAsync(() => boxes[3].IsChecked == true);
+        HeadlessTestHelpers.Render(3);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(environment.Status.EnabledDocuments, Is.EqualTo(new[]
+            {
+                Settings, Keymap, SettingsSyncDockLayoutsDocument.DocumentName, SettingsSyncOutputPresetsDocument.DocumentName,
+            }));
+            Assert.That(_server.Read(Account, SettingsSyncDockLayoutsDocument.DocumentName), Is.Not.Null);
+            Assert.That(_server.Read(Account, SettingsSyncOutputPresetsDocument.DocumentName), Is.Not.Null);
+        }
+
+        await CaptureAsync(host, "on-dock-layouts-and-output-presets");
+    }
+
     [AvaloniaTest]
     public async Task Page_renames_this_environment_inline_and_removes_another_after_a_confirmation()
     {
@@ -1017,9 +1065,10 @@ public sealed class SettingsSyncSectionTests
         Assert.That(_server.Read(Account, Settings), Is.Not.Null);
     }
 
-    private SettingsSyncTestEnvironment Launch(string machineName, OSPlatform? platform = null)
+    private SettingsSyncTestEnvironment Launch(
+        string machineName, OSPlatform? platform = null, IReadOnlyList<SettingsSyncDocument>? additionalDocuments = null)
     {
-        var environment = new SettingsSyncTestEnvironment(_server, _time, machineName, platform);
+        var environment = new SettingsSyncTestEnvironment(_server, _time, machineName, platform, additionalDocuments);
         _disposables.Add(environment);
         return environment;
     }

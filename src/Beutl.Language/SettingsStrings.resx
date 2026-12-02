@@ -903,6 +903,12 @@
   <data name="SettingsSync_DeleteCloudData_Confirm" xml:space="preserve">
     <value>Delete the synced data from the cloud? Sync turns off here. Other environments stop syncing and keep their settings.</value>
   </data>
+  <data name="SettingsSync_Category_DockLayouts" xml:space="preserve">
+    <value>Dock layouts</value>
+  </data>
+  <data name="SettingsSync_Category_OutputPresets" xml:space="preserve">
+    <value>Output presets</value>
+  </data>
   <data name="SettingsSync_Categories" xml:space="preserve">
     <value>What to sync</value>
   </data>
