@@ -84,8 +84,9 @@ internal sealed class ProjectAssetCoordinator(ProjectService projects, EditorWor
         try
         {
             // For Collect, hold the transition gate only during setup so other projects can be switched to or edited
-            // while large files are copied. Cleanup actions (Quarantine/Restore/Delete) stay inside the gate so no
-            // newly opened project can reference a file after Capture checked loaded-project references.
+            // while large files are copied. Cleanup actions (Quarantine/Restore/Delete) stay inside the gate and also
+            // suspend other loaded workspaces so no newly opened project or live session can add a reference after
+            // Capture checks loaded-project references.
             await projects.RunExclusiveOfTransitionsAsync(async () =>
             {
                 VerifyCurrentProject(project);
@@ -96,8 +97,31 @@ internal sealed class ProjectAssetCoordinator(ProjectService projects, EditorWor
                 VerifyCurrentProject(project);
                 await workspace.WaitForEditSessionsAsync().WaitAsync(token);
 
+                EditorWorkspace[] otherWorkspaces = !runOutsideGate
+                    ? [.. projects.Sessions.Sessions
+                        .Select(session => session.Project)
+                        .Where(other => !ReferenceEquals(other, project))
+                        .Select(editors.WorkspaceFor)]
+                    : [];
+                foreach (EditorWorkspace otherWorkspace in otherWorkspaces)
+                {
+                    guards.Push(otherWorkspace.SuspendEditors());
+                    guards.Push(otherWorkspace.TryHoldEditorFileOpens() ?? throw new ProjectAssetPlanChangedException());
+                }
+
+                foreach (EditorWorkspace otherWorkspace in otherWorkspaces)
+                    await otherWorkspace.WaitForEditSessionsAsync().WaitAsync(token);
+
                 openEditors = [.. workspace.TabItems.Select(item => item.Context.Value).OfType<EditViewModel>()];
                 foreach (EditViewModel editor in openEditors) editor.HistoryManager.FlushPendingMutations();
+                foreach (EditViewModel otherEditor in otherWorkspaces
+                    .SelectMany(otherWorkspace => otherWorkspace.TabItems)
+                    .Select(item => item.Context.Value)
+                    .OfType<EditViewModel>())
+                {
+                    otherEditor.HistoryManager.FlushPendingMutations();
+                }
+
                 if (action == ProjectAssetAction.Collect)
                     await Task.WhenAll(openEditors.Select(editor => editor.Player.Pause()));
 

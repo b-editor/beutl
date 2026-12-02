@@ -2,6 +2,7 @@
 using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
 using Avalonia.VisualTree;
+using Beutl.AgentHost;
 using Beutl.Editor;
 using Beutl.Editor.Components.FileBrowserTab;
 using Beutl.Editor.Components.FileBrowserTab.ViewModels;
@@ -294,6 +295,56 @@ public sealed class ProjectAssetTests
             (history, (ProjectAssetIssue?)ProjectAssetIssue.EditHistory),
             (unused, null),
         }));
+    }
+
+    [AvaloniaTest]
+    public async Task Cleanup_suspends_other_loaded_projects_so_live_sessions_cannot_add_references_during_apply()
+    {
+        (Project owner, _, _) = await TestShell.OpenNewSceneAsync("Assets owner cleanup lock");
+        string resources = new ProjectAssetPaths(owner).Resources;
+        string unused = MakeImage(Path.Combine(resources, "unused-lock.png"), SKColors.Green);
+        (_, _, EditViewModel otherEditor) = await TestShell.OpenNewSceneAsync("Assets other cleanup lock", reset: false);
+        await TestShell.Project.OpenProject(owner.Uri!.LocalPath);
+        Assert.That(TestShell.Project.CurrentProject.Value, Is.SameAs(owner));
+
+        var otherBinding = new EditViewModelLiveBinding(otherEditor);
+        Assert.That(otherBinding.IsAlive, Is.True);
+
+        bool sawOtherDisabledDuringQuarantine = false;
+        using (otherEditor.IsEnabled.Subscribe(enabled =>
+        {
+            if (!enabled && !otherBinding.IsAlive)
+                sawOtherDisabledDuringQuarantine = true;
+        }))
+        {
+            ProjectAssetPreview preview = await Assets.PreviewAsync(owner, CancellationToken.None);
+            ProjectAssetItem item = preview.Unused.Single(entry => entry.Path == unused);
+            await Assets.ApplyAsync(owner, preview, ProjectAssetAction.Quarantine, [item], CancellationToken.None);
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(sawOtherDisabledDuringQuarantine, Is.True);
+            Assert.That(otherBinding.IsAlive, Is.True);
+        });
+
+        bool sawOtherDisabledDuringDelete = false;
+        using (otherEditor.IsEnabled.Subscribe(enabled =>
+        {
+            if (!enabled && !otherBinding.IsAlive)
+                sawOtherDisabledDuringDelete = true;
+        }))
+        {
+            ProjectAssetPreview trashPreview = await Assets.PreviewAsync(owner, CancellationToken.None);
+            ProjectAssetItem trashed = trashPreview.Quarantined.Single();
+            await Assets.ApplyAsync(owner, trashPreview, ProjectAssetAction.Delete, [trashed], CancellationToken.None);
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(sawOtherDisabledDuringDelete, Is.True);
+            Assert.That(otherBinding.IsAlive, Is.True);
+        });
     }
 
     [AvaloniaTest]

@@ -1,6 +1,12 @@
-﻿using Beutl.Graphics.Backend;
+﻿using Beutl.Composition;
+using Beutl.Graphics.Backend;
 using Beutl.Graphics3D;
+using Beutl.Graphics3D.Camera;
+using Beutl.Graphics3D.Gizmo;
+using Beutl.Graphics3D.Primitives;
+using Beutl.Media;
 using Moq;
+using SkiaSharp;
 using static Beutl.UnitTests.Engine.Graphics3D.Graphics3DTestDevices;
 
 namespace Beutl.UnitTests.Engine.Graphics3D;
@@ -233,6 +239,191 @@ public sealed class RendererResizeOwnershipTests
         context.Verify(c => c.GetSupportedSampleCount(It.IsAny<int>(), It.IsAny<IReadOnlyList<TextureFormat>>()), Times.Never);
         context.Verify(c => c.CreateTexture2D(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<TextureFormat>(), It.IsAny<int>()), Times.Never);
         context.Verify(c => c.CreateTexture2D(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<TextureFormat>()), Times.Never);
+    }
+
+    [Test]
+    public void LazyDepthResolveFailureUnderTightBudget_ReleasesCurrentViewportBeforeSteppingDownAndRerenders()
+    {
+        // 4x viewport without depth resolve uses 6*4 + 2*1 = 26 sample units; adding depth resolve needs 27.
+        // 2x viewport + depth resolve uses 6*2 + 3*1 = 15 sample units, which fits only after releasing 4x first.
+        const int budget = 26;
+        var budgetFailure = new InvalidOperationException("budget exhausted");
+        var renderedOutputs = new HashSet<ITexture2D>(ReferenceEqualityComparer.Instance);
+        Mock<IGraphicsContext> context = CreateBudgetedContext(budget, budgetFailure, renderedOutputs);
+
+        using var renderer = new Renderer3D(context.Object, sampleCount: 4);
+        renderer.Initialize(16, 16);
+        Assert.That(renderer.SampleCount, Is.EqualTo(4));
+
+        var compositionContext = new CompositionContext(MediaTime.Zero);
+        using var camera = new PerspectiveCamera().ToResource(compositionContext);
+        using var cube = new Cube3D().ToResource(compositionContext);
+
+        renderer.Render(
+            compositionContext,
+            camera,
+            [cube],
+            [],
+            Colors.Black,
+            Colors.White,
+            0.2f,
+            gizmoTarget: cube,
+            gizmoMode: GizmoMode.Translate);
+
+        var depth = new float[16 * 16];
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(renderer.SampleCount, Is.EqualTo(2));
+            Assert.That(renderer.RequestedSampleCount, Is.EqualTo(4));
+            Assert.That(renderer.LastSampleAllocationFailure, Is.SameAs(budgetFailure));
+            Assert.That(renderedOutputs, Has.Count.EqualTo(1), "recovered viewport must render before returning");
+            Assert.That(renderer.TryCopyDepth(depth, out PixelSize size), Is.True);
+            Assert.That(size, Is.EqualTo(new PixelSize(16, 16)));
+        }
+    }
+
+    [Test]
+    public void TryCopyDepthFailureUnderTightBudget_PreservesRenderedOutputAndRecoversOnNextRender()
+    {
+        const int budget = 26;
+        var budgetFailure = new InvalidOperationException("budget exhausted");
+        var renderedOutputs = new HashSet<ITexture2D>(ReferenceEqualityComparer.Instance);
+        Mock<IGraphicsContext> context = CreateBudgetedContext(budget, budgetFailure, renderedOutputs);
+
+        using var renderer = new Renderer3D(context.Object, sampleCount: 4);
+        renderer.Initialize(16, 16);
+
+        var compositionContext = new CompositionContext(MediaTime.Zero);
+        using var camera = new PerspectiveCamera().ToResource(compositionContext);
+        using var cube = new Cube3D().ToResource(compositionContext);
+
+        renderer.Render(compositionContext, camera, [cube], [], Colors.Black, Colors.White, 0.2f);
+        byte[] renderedColor = renderer.DownloadPixels();
+
+        var depth = new float[16 * 16];
+        Assert.That(renderer.TryCopyDepth(depth, out _), Is.False);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(renderer.SampleCount, Is.EqualTo(4), "committed viewport stays alive so rendered color stays valid");
+            Assert.That(renderer.DownloadPixels(), Is.EqualTo(renderedColor));
+        }
+
+        renderer.Render(compositionContext, camera, [cube], [], Colors.Black, Colors.White, 0.2f);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(renderer.SampleCount, Is.EqualTo(2));
+            Assert.That(renderer.RequestedSampleCount, Is.EqualTo(4));
+            Assert.That(renderer.LastSampleAllocationFailure, Is.SameAs(budgetFailure));
+            Assert.That(renderedOutputs, Has.Count.EqualTo(2));
+            Assert.That(renderer.TryCopyDepth(depth, out PixelSize size), Is.True);
+            Assert.That(size, Is.EqualTo(new PixelSize(16, 16)));
+        }
+    }
+
+    private static Mock<IGraphicsContext> CreateBudgetedContext(
+        int sampleUnitBudget,
+        Exception budgetFailure,
+        HashSet<ITexture2D> renderedOutputs)
+    {
+        int liveSampleUnits = 0;
+
+        ITexture2D AllocateBudgeted(int width, int height, TextureFormat format, int sampleCount)
+        {
+            bool counted = width == 16 && height == 16;
+            if (counted && liveSampleUnits + sampleCount > sampleUnitBudget)
+                throw budgetFailure;
+
+            if (counted)
+                liveSampleUnits += sampleCount;
+
+            return new StubTexture2D(
+                width,
+                height,
+                format,
+                sampleCount,
+                onDispose: () =>
+                {
+                    if (counted)
+                        liveSampleUnits -= sampleCount;
+                },
+                downloadPixels: texture =>
+                {
+                    if (format == TextureFormat.R32Float || format == TextureFormat.Depth32Float)
+                        return new byte[width * height * sizeof(float)];
+                    return renderedOutputs.Contains(texture) ? [1, 2, 3, 4] : [];
+                });
+        }
+
+        Mock<IGraphicsContext> context = CreateContext((w, h, f) => AllocateBudgeted(w, h, f, 1));
+        context.Setup(c => c.CreateRenderPass3D(
+                It.IsAny<IReadOnlyList<TextureFormat>>(),
+                It.IsAny<TextureFormat?>(),
+                It.IsAny<AttachmentLoadOp>(),
+                It.IsAny<AttachmentLoadOp>()))
+            .Returns(() => new StubRenderPass3D(1));
+        context.Setup(c => c.CreateRenderPass3D(
+                It.IsAny<IReadOnlyList<TextureFormat>>(),
+                It.IsAny<TextureFormat?>(),
+                It.IsAny<AttachmentLoadOp>(),
+                It.IsAny<AttachmentLoadOp>(),
+                It.IsAny<int>()))
+            .Returns((IReadOnlyList<TextureFormat> _, TextureFormat? _, AttachmentLoadOp _, AttachmentLoadOp _, int samples)
+                => new StubRenderPass3D(samples));
+        context.Setup(c => c.GetSupportedSampleCount(It.IsAny<int>(), It.IsAny<IReadOnlyList<TextureFormat>>()))
+            .Returns((int requested, IReadOnlyList<TextureFormat> _) => requested);
+        context.Setup(c => c.CreateTexture2D(16, 16, It.IsAny<TextureFormat>(), It.IsAny<int>()))
+            .Returns((int w, int h, TextureFormat f, int s) => AllocateBudgeted(w, h, f, s));
+        context.Setup(c => c.CopyTexture(It.IsAny<ITexture2D>(), It.IsAny<ITexture2D>()))
+            .Callback((ITexture2D _, ITexture2D dst) => renderedOutputs.Add(dst));
+        return context;
+    }
+
+    private sealed class StubTexture2D(
+        int width,
+        int height,
+        TextureFormat format,
+        int sampleCount,
+        Action onDispose,
+        Func<ITexture2D, byte[]> downloadPixels) : ITexture2D
+    {
+        private bool _disposed;
+        public int Width => width;
+        public int Height => height;
+        public TextureFormat Format => format;
+        public int SampleCount => sampleCount;
+        public IntPtr NativeHandle => IntPtr.Zero;
+        public IntPtr NativeViewHandle => IntPtr.Zero;
+        public bool RequiresSkiaFlushForBackendInterop => false;
+        public void Upload(ReadOnlySpan<byte> data) { }
+        public byte[] DownloadPixels() => downloadPixels(this);
+        public SKSurface CreateSkiaSurface() => throw new NotSupportedException();
+        public void PrepareForRender() { }
+        public void PrepareForSampling() { }
+        public void PrepareForSkiaRendering() { }
+        public void PrepareForSkiaSampling(bool requireCompletion) { }
+        public void Dispose()
+        {
+            if (!_disposed)
+            {
+                _disposed = true;
+                onDispose();
+            }
+        }
+    }
+
+    private sealed class StubRenderPass3D(int sampleCount) : IRenderPass3D
+    {
+        public int SampleCount => sampleCount;
+        public void Begin(IFramebuffer3D framebuffer, ReadOnlySpan<Color> clearColors, float clearDepth = 1.0f) { }
+        public void BindPipeline(IPipeline3D pipeline) { }
+        public void End() { }
+        public void BindVertexBuffer(IBuffer buffer) { }
+        public void BindIndexBuffer(IBuffer buffer) { }
+        public void BindDescriptorSet(IPipeline3D pipeline, IDescriptorSet descriptorSet) { }
+        public void DrawIndexed(uint indexCount, uint instanceCount = 1, uint firstIndex = 0, int vertexOffset = 0, uint firstInstance = 0) { }
+        public void Draw(uint vertexCount, uint instanceCount = 1, uint firstVertex = 0, uint firstInstance = 0) { }
+        public void SetPushConstants<T>(T data) where T : unmanaged { }
+        public void Dispose() { }
     }
 
     private static ITexture2D AllocateTexture(

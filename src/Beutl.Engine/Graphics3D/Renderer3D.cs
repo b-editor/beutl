@@ -32,6 +32,7 @@ internal sealed class Renderer3D : IRenderer3D
 
     private bool _hasRenderedDepth;
     private bool _hasResolvedDepth;
+    private (int MaxSampleCount, Exception Failure)? _pendingDepthResolveFallback;
     private Camera3D.Resource? _lastCamera;
     private IReadOnlyList<Object3D.Resource>? _lastObjects;
 
@@ -139,13 +140,27 @@ internal sealed class Renderer3D : IRenderer3D
         bool initializeShadows,
         int? maxSampleCount = null,
         bool allocateDepthResolve = false,
-        Exception? priorFailure = null)
+        Exception? priorFailure = null,
+        bool releaseExistingFirst = false)
     {
-        int sampleCount = requested > 1
-            ? Math.Max(1, _context.GetSupportedSampleCount(requested, s_sampledAttachmentFormats))
+        int targetSampleCount = maxSampleCount is { } cap
+            ? Math.Max(1, Math.Min(requested, cap))
+            : requested;
+        int sampleCount = targetSampleCount > 1
+            ? Math.Max(1, _context.GetSupportedSampleCount(targetSampleCount, s_sampledAttachmentFormats))
             : 1;
-        if (maxSampleCount is { } cap)
-            sampleCount = Math.Max(1, Math.Min(sampleCount, cap));
+
+        if (releaseExistingFirst && _viewport is { } existingViewport)
+        {
+            _viewport = null;
+            _hasRenderedDepth = false;
+            _hasResolvedDepth = false;
+            _pendingDepthResolveFallback = null;
+            Width = 0;
+            Height = 0;
+            RenderNode3D.DisposeResources([existingViewport]);
+            _context.WaitIdle();
+        }
 
         Exception? sampleAllocationFailure = priorFailure;
         ViewportResources? viewport = null;
@@ -197,6 +212,7 @@ internal sealed class Renderer3D : IRenderer3D
         LastSampleAllocationFailure = sampleAllocationFailure;
         _hasRenderedDepth = false;
         _hasResolvedDepth = false;
+        _pendingDepthResolveFallback = null;
 
         RenderNode3D.DisposeResources([oldViewport, oldShadows]);
     }
@@ -232,6 +248,22 @@ internal sealed class Renderer3D : IRenderer3D
         _hasResolvedDepth = false;
         if (_viewport is not { } viewport || _shadowManager == null)
             return;
+
+        if (_pendingDepthResolveFallback is { } pending)
+        {
+            _pendingDepthResolveFallback = null;
+            _context.WaitIdle();
+            ReplaceResources(
+                Width,
+                Height,
+                RequestedSampleCount,
+                initializeShadows: false,
+                maxSampleCount: pending.MaxSampleCount,
+                allocateDepthResolve: true,
+                priorFailure: pending.Failure,
+                releaseExistingFirst: true);
+            viewport = _viewport!;
+        }
 
         _lastCamera = camera;
         _lastObjects = objects;
@@ -287,7 +319,8 @@ internal sealed class Renderer3D : IRenderer3D
                     initializeShadows: false,
                     maxSampleCount: SampleCount / 2,
                     allocateDepthResolve: true,
-                    priorFailure: LastSampleAllocationFailure ?? failure);
+                    priorFailure: LastSampleAllocationFailure ?? failure,
+                    releaseExistingFirst: true);
                 Render(
                     compositionContext,
                     camera,
@@ -538,6 +571,9 @@ internal sealed class Renderer3D : IRenderer3D
         }
         else if (SampleCount > 1)
         {
+            if (_pendingDepthResolveFallback != null)
+                return false;
+
             try
             {
                 depth = viewport.ResolveDepth();
@@ -545,15 +581,9 @@ internal sealed class Renderer3D : IRenderer3D
             }
             catch (Exception failure) when (viewport.DepthResolve == null)
             {
-                _context.WaitIdle();
-                ReplaceResources(
-                    Width,
-                    Height,
-                    RequestedSampleCount,
-                    initializeShadows: false,
-                    maxSampleCount: SampleCount / 2,
-                    allocateDepthResolve: true,
-                    priorFailure: LastSampleAllocationFailure ?? failure);
+                // Keep the already-rendered viewport intact so CreateSkiaSurface/DownloadPixels stay valid
+                // for this frame, and step down sample count with DepthResolve on the next Render.
+                _pendingDepthResolveFallback = (SampleCount / 2, LastSampleAllocationFailure ?? failure);
                 return false;
             }
         }
