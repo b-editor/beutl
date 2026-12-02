@@ -81,9 +81,11 @@ public class NodeGraphFallbackDisplayTests
     }
 
     [AvaloniaTest]
-    public async Task WarningLineContextMenuCutsAConnectionBetweenUnavailableNodes()
+    [TestCase(24)]
+    [TestCase(360)]
+    public async Task WarningLineContextMenuCutsAConnectionBetweenUnavailableNodes(double outputY)
     {
-        GraphModel graph = RestoreGraph(failed: false, bothUnavailable: true);
+        GraphModel graph = RestoreGraph(failed: false, bothUnavailable: true, outputY: outputY);
         var sequence = new OperationSequenceGenerator();
         using var history = new HistoryManager(sequence);
         using var observer = new CoreObjectOperationObserver(null, graph, sequence);
@@ -240,14 +242,14 @@ public class NodeGraphFallbackDisplayTests
         return null;
     }
 
-    private static GraphModel RestoreGraph(bool failed, bool list = false, bool bothUnavailable = false)
+    private static GraphModel RestoreGraph(bool failed, bool list = false, bool bothUnavailable = false, double outputY = 24)
     {
         var graph = new GraphModel();
         var source = new RandomSingleNode { Name = { Value = "Unavailable node" }, Position = { Value = (24, 24) } };
         graph.Nodes.Add(source);
         if (list)
         {
-            var output = new ExpressionNode { Position = { Value = (360, 24) } };
+            var output = new ExpressionNode { Position = { Value = (360, outputY) } };
             var other = new RandomSingleNode { Position = { Value = (24, 190) } };
             graph.Nodes.AddRange([output, other]);
             graph.Connect(output.InputPort, source.Value);
@@ -255,7 +257,7 @@ public class NodeGraphFallbackDisplayTests
         }
         else
         {
-            var output = new OutputNode { Position = { Value = (360, 24) } };
+            var output = new OutputNode { Position = { Value = (360, outputY) } };
             graph.Nodes.Add(output);
             graph.Connect(output.InputPort, source.Value);
         }
