@@ -1,6 +1,7 @@
 ﻿using System.Collections.ObjectModel;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Data;
 using Avalonia.Headless;
@@ -8,6 +9,7 @@ using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 using Beutl.Controls;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.NodeGraphTab.Views;
@@ -505,6 +507,39 @@ public sealed class UiMotionTests
             HeadlessTestHelpers.Render(2);
             Assert.That(clicks, Is.EqualTo(1));
             Assert.That(swatch.Classes.Contains(":pressed"), Is.False);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task RevealMotion_FadesOnHide_FadesOutBeforeHidingExpandedSettingsCard()
+    {
+        var card = new OptionsDisplayItem
+        {
+            Header = "Card",
+            Expands = true,
+            IsExpanded = true,
+            Content = new TextBlock { Text = "Body" },
+        };
+        var window = new Window { Width = 480, Height = 320, Content = card };
+        window.Show();
+        try
+        {
+            HeadlessTestHelpers.Render(2);
+            var presenter = card.GetVisualDescendants().OfType<ContentPresenter>()
+                .Single(p => p.Name == "ExpandedContentPresenter");
+            Assert.That(presenter.IsVisible, Is.True);
+
+            card.IsExpanded = false;
+            HeadlessTestHelpers.Render(1);
+            Assert.That(presenter.IsVisible, Is.True);
+            await Task.Delay(150);
+            HeadlessTestHelpers.Render(4);
+            Assert.That(presenter.IsVisible, Is.False);
+            Assert.That(presenter.Opacity, Is.EqualTo(1));
         }
         finally
         {
