@@ -135,6 +135,44 @@ public sealed class SettingsSyncClientTests
         });
     }
 
+    // One document is deleted by its name (b-editor/beutl-web#360). A document that is gone answers 404 with the store's
+    // code, and a server from before the route answers 404 without it: either way nothing is left to delete.
+    [TestCase(HttpStatusCode.NoContent, null)]
+    [TestCase(HttpStatusCode.NotFound, "settingsSyncDocumentNotFound")]
+    [TestCase(HttpStatusCode.NotFound, null)]
+    public async Task A_delete_of_one_document_names_it_and_takes_a_missing_one_for_gone(HttpStatusCode status, string? code)
+    {
+        var requests = new List<string>();
+        using var http = new HttpClient(new DelegateHttpHandler(request =>
+        {
+            requests.Add($"{request.Method} {request.RequestUri!.AbsolutePath}");
+            return status == HttpStatusCode.NoContent ? new HttpResponseMessage(status) : Error(status, code);
+        }));
+        await using BeutlApiApplication app = CreateApp(http);
+        var server = new ApiSettingsSyncServer(app, ApiTestAuthentication.SignIn(app), "PC-1", "1.0.0");
+
+        await server.DeleteAsync("tpl-abc", CancellationToken.None);
+
+        Assert.That(requests, Is.EqualTo(new[] { "DELETE /api/v3/settings-sync/tpl-abc" }));
+    }
+
+    [Test]
+    public async Task A_delete_the_server_fails_is_an_error()
+    {
+        using var http = new HttpClient(new DelegateHttpHandler(_ => Error(HttpStatusCode.InternalServerError, null)));
+        await using BeutlApiApplication app = CreateApp(http);
+        var server = new ApiSettingsSyncServer(app, ApiTestAuthentication.SignIn(app), "PC-1", "1.0.0");
+
+        SettingsSyncException? failure = await Assert.ThrowsAsync<SettingsSyncException>(
+            () => server.DeleteAsync("tpl-abc", CancellationToken.None));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(failure!.Kind, Is.EqualTo(SettingsSyncErrorKind.ServerError));
+            Assert.That(failure.Document, Is.EqualTo("tpl-abc"));
+        });
+    }
+
     [TestCase("{\"documents\":[{0}]}")]
     [TestCase("[{0}]")]
     public async Task The_list_is_read(string shape)

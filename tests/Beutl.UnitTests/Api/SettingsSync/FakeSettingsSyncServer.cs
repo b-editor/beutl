@@ -15,12 +15,28 @@ internal sealed class FakeSettingsSyncServer
     private readonly List<string> _requests = [];
     private readonly Random _random = new(5086);
 
+    // The documents whose name starts with this are counted by themselves (b-editor/beutl-web#360).
+    public const string PartPrefix = "tpl-";
+
     public int MaxDocuments { get; set; } = 16;
 
+    // How many documents under PartPrefix an account may have. Null is a server from before it counted them apart: they
+    // share MaxDocuments with every other document.
+    public int? MaxPartDocuments { get; set; } = 200;
+
+    // False is a server from before it could delete one document: it has no such route, which the client reads as the
+    // document being gone, and the document stays.
+    public bool SupportsDelete { get; set; } = true;
+
+    // As the server measures it: compact UTF-8 JSON, with only what JSON itself needs escaped.
     public int MaxContentBytes { get; set; } = 256 * 1024;
 
     // Runs before a write is checked, with the account and the document, such as to make a competing write.
     public Func<string, string, Task>? BeforePut { get; set; }
+
+    // Runs after every write and delete of one document, with the account and the request, such as to check what the
+    // documents hold at that moment.
+    public Action<string, string>? AfterWrite { get; set; }
 
     // Every request fails as if the server could not be reached.
     public bool Offline { get; set; }
@@ -67,6 +83,18 @@ internal sealed class FakeSettingsSyncServer
     // Callers hold the gate.
     private long NewRevision() => _random.NextInt64(2, (1L << 30) + 1);
 
+    // Whether the account has no place for a new document of this name. Callers hold the gate.
+    private bool IsFull(string account, string name)
+    {
+        IEnumerable<string> names = _documents.Keys.Where(key => key.Account == account).Select(key => key.Name);
+        if (MaxPartDocuments is not { } maxParts)
+            return names.Count() >= MaxDocuments;
+
+        bool isPart = name.StartsWith(PartPrefix, StringComparison.Ordinal);
+        return names.Count(other => other.StartsWith(PartPrefix, StringComparison.Ordinal) == isPart)
+               >= (isPart ? maxParts : MaxDocuments);
+    }
+
     public void Update(string account, string name, Action<JsonObject> change)
     {
         JsonObject content = Read(account, name) ?? throw new InvalidOperationException($"{name} does not exist.");
@@ -74,11 +102,17 @@ internal sealed class FakeSettingsSyncServer
         Write(account, name, content);
     }
 
-    // The server has no request that deletes one document; this is one going missing all the same.
+    // A document going missing without a request from the client under test.
     public void Delete(string account, string name)
     {
         lock (_gate)
             _documents.Remove((account, name));
+    }
+
+    public IReadOnlyList<string> NamesOf(string account)
+    {
+        lock (_gate)
+            return [.. _documents.Keys.Where(key => key.Account == account).Select(key => key.Name).Order(StringComparer.Ordinal)];
     }
 
     public void DeleteAll(string account)
@@ -132,22 +166,37 @@ internal sealed class FakeSettingsSyncServer
                 await beforePut(account, name);
 
             string text = content.ToJsonString();
+            long revision;
             lock (server._gate)
             {
                 bool exists = server._documents.TryGetValue((account, name), out var current);
                 if (baseRevision is null ? exists : !exists || current.Revision != baseRevision)
                     throw new SettingsSyncException(SettingsSyncErrorKind.Conflict, name);
 
-                if (Encoding.UTF8.GetByteCount(text) > server.MaxContentBytes)
+                if (SettingsSyncJson.ContentBytes(content) > server.MaxContentBytes)
                     throw new SettingsSyncException(SettingsSyncErrorKind.TooLarge, name);
 
-                if (!exists && server._documents.Keys.Count(key => key.Account == account) >= server.MaxDocuments)
+                if (!exists && server.IsFull(account, name))
                     throw new SettingsSyncException(SettingsSyncErrorKind.DocumentLimitReached, name);
 
-                long revision = exists ? current.Revision + 1 : server.NewRevision();
+                revision = exists ? current.Revision + 1 : server.NewRevision();
                 server._documents[(account, name)] = (revision, text);
-                return revision;
             }
+
+            server.AfterWrite?.Invoke(account, $"PUT {name}");
+            return revision;
+        }
+
+        public Task DeleteAsync(string name, CancellationToken cancellationToken)
+        {
+            Check($"DELETE {name}", name);
+            if (server.SupportsDelete)
+            {
+                server.Delete(account, name);
+                server.AfterWrite?.Invoke(account, $"DELETE {name}");
+            }
+
+            return Task.CompletedTask;
         }
 
         public Task DeleteAllAsync(CancellationToken cancellationToken)

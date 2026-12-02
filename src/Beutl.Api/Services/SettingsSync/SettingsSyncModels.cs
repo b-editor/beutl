@@ -75,7 +75,14 @@ internal sealed record SettingsSyncStatus(
     IReadOnlyList<string>? EnabledDocuments = null)
 {
     public static SettingsSyncStatus Off { get; } = new(SettingsSyncStatusKind.Off);
+
+    // The parts of a document that stayed here at its last sync, when some did. Only with Idle: sync itself works.
+    public SettingsSyncPartsLeftLocal? PartsLeftLocal { get; init; }
 }
+
+// How many parts of a composite document, such as templates, are only here: too large for the server, or more than it
+// keeps for one account.
+internal sealed record SettingsSyncPartsLeftLocal(string Document, int TooLarge, int OverLimit);
 
 // The signed-in account sync talks to the server as.
 internal sealed record SettingsSyncAccount(string Id, ISettingsSyncServer Server);
@@ -170,6 +177,12 @@ internal sealed class SettingsSyncDocumentState
 
     // Why sync turned the document off by itself (TooLarge, DocumentLimitReached), until the user turns it on again.
     public SettingsSyncErrorKind? StopReason { get; set; }
+
+    // Of a composite document: how many of its parts stayed here at its last sync, too large for the server or more
+    // than it keeps. The document itself stays on.
+    public int PartsTooLarge { get; set; }
+
+    public int PartsOverLimit { get; set; }
 }
 
 internal sealed class SettingsSyncOutboxFile
