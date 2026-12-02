@@ -215,20 +215,14 @@ public sealed class ProjectPackageService
             destinationDirectory = Path.GetFullPath(destinationDirectory);
             Directory.CreateDirectory(destinationDirectory);
             stagingDirectory = Path.Combine(destinationDirectory, $".beutl-import-{Guid.NewGuid():N}");
-            if (OperatingSystem.IsWindows())
-                Directory.CreateDirectory(stagingDirectory);
-            else
-                Directory.CreateDirectory(stagingDirectory, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            CreatePrivateDirectory(stagingDirectory);
 
-            // Keep untrusted contents private until extraction, sanitization and validation finish.
             string projectDir = Path.Combine(stagingDirectory, "project");
             progress?.Report((Strings.ImportingProject, 0.3));
-            await ZipFile.ExtractToDirectoryAsync(packagePath, projectDir, cancellationToken);
-            await Task.Run(() => RemoveGitMetadata(projectDir, cancellationToken), cancellationToken);
+            await ExtractWithoutGitAsync(packagePath, projectDir, cancellationToken);
 
             progress?.Report((Strings.ImportingProject, 0.6));
-            string? projectFile = Directory.GetFiles(projectDir, $"*.{EditorConstants.ProjectFileExtension}", SearchOption.TopDirectoryOnly)
-                .FirstOrDefault();
+            string? projectFile = FindProjectFile(projectDir);
 
             if (projectFile == null)
             {
@@ -306,19 +300,12 @@ public sealed class ProjectPackageService
         string stagingDirectory = Path.Combine(location, $".beutl-template-{Guid.NewGuid():N}");
         try
         {
-            // Private until the copy is checked, as an import keeps it.
-            if (OperatingSystem.IsWindows())
-                Directory.CreateDirectory(stagingDirectory);
-            else
-                Directory.CreateDirectory(stagingDirectory, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            CreatePrivateDirectory(stagingDirectory);
 
             string projectDir = Path.Combine(stagingDirectory, "project");
-            await ZipFile.ExtractToDirectoryAsync(packagePath, projectDir, cancellationToken);
-            await Task.Run(() => RemoveGitMetadata(projectDir, cancellationToken), cancellationToken);
+            await ExtractWithoutGitAsync(packagePath, projectDir, cancellationToken);
 
-            string projectFile = Directory.GetFiles(projectDir, $"*.{EditorConstants.ProjectFileExtension}", SearchOption.TopDirectoryOnly)
-                                     .FirstOrDefault()
-                                 ?? throw new IOException("The package holds no project file.");
+            string projectFile = FindProjectFile(projectDir) ?? throw new IOException("The package holds no project file.");
             string renamed = Path.Combine(projectDir, $"{name}.{EditorConstants.ProjectFileExtension}");
             if (!string.Equals(projectFile, renamed, StringComparison.Ordinal))
             {
@@ -468,6 +455,25 @@ public sealed class ProjectPackageService
             }
         }
     }
+
+    // Keep untrusted contents private until extraction, sanitization and validation finish.
+    private static void CreatePrivateDirectory(string path)
+    {
+        if (OperatingSystem.IsWindows())
+            Directory.CreateDirectory(path);
+        else
+            Directory.CreateDirectory(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+    }
+
+    private static async Task ExtractWithoutGitAsync(string packagePath, string projectDir, CancellationToken cancellationToken)
+    {
+        await ZipFile.ExtractToDirectoryAsync(packagePath, projectDir, cancellationToken);
+        await Task.Run(() => RemoveGitMetadata(projectDir, cancellationToken), cancellationToken);
+    }
+
+    private static string? FindProjectFile(string projectDir)
+        => Directory.GetFiles(projectDir, $"*.{EditorConstants.ProjectFileExtension}", SearchOption.TopDirectoryOnly)
+            .FirstOrDefault();
 
     private static void RemoveGitMetadata(string directory, CancellationToken cancellationToken)
     {

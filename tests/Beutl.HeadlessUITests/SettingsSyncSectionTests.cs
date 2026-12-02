@@ -376,6 +376,8 @@ public sealed class SettingsSyncSectionTests
         first.Configuration.EditorConfig.FrameCacheMaxSize.Value = 1234;
         await first.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
         SettingsSyncSectionViewModel firstSection = Section(first);
+        // The first environment is away for two hours. One that keeps running syncs by itself in that time (#5189).
+        first.SignOut();
         _time.Advance(TimeSpan.FromHours(2));
         SettingsSyncTestEnvironment second = Launch("MacBook", OSPlatform.OSX);
         await second.Service.EnableAsync(SettingsSyncEnableChoice.UseCloud);
@@ -440,6 +442,7 @@ public sealed class SettingsSyncSectionTests
         }
 
         // The removed environment stops at its next sync and asks to be turned on again.
+        first.SignIn();
         await firstSection.SyncNowAsync();
         await WaitUntilAsync(() => firstSection.State.Value == State.Stopped);
         Assert.That(firstSection.StatusText.Value, Is.EqualTo(SettingsStrings.SettingsSync_Status_EnvironmentRemoved));
@@ -662,6 +665,8 @@ public sealed class SettingsSyncSectionTests
     {
         SettingsSyncTestEnvironment first = Launch("PC-1");
         await first.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
+        // The first environment is away for three hours. One that keeps running syncs by itself in that time (#5189).
+        first.SignOut();
         _time.Advance(TimeSpan.FromHours(3));
         SettingsSyncTestEnvironment second = Launch("MacBook", OSPlatform.OSX);
         await second.Service.EnableAsync(SettingsSyncEnableChoice.UseCloud);
@@ -903,7 +908,8 @@ public sealed class SettingsSyncSectionTests
             arrived.TrySetResult();
             return release.Task;
         };
-        _time.Advance(TimeSpan.FromMinutes(10));
+        // Less than the ten minutes after which a cycle starts by itself (#5189): the held request is "Sync now"'s.
+        _time.Advance(TimeSpan.FromMinutes(5));
         Button syncNow = host.Named("SyncNowButton");
         Point onButton = HeadlessTestHelpers.Center(syncNow, host.Window);
 

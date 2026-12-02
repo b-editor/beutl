@@ -34,11 +34,6 @@
         <Setter Property="BorderThickness" Value="{DynamicResource ButtonBorderThemeThickness}" />
         <Setter Property="Padding" Value="12" />
         <Setter Property="CornerRadius" Value="{StaticResource ControlCornerRadius}" />
-        <Setter Property="ContentTransition">
-            <Setter.Value>
-                <CrossFade Duration="00:00:00.25" />
-            </Setter.Value>
-        </Setter>
         <Setter Property="Template">
             <ControlTemplate>
                 <StackPanel>
@@ -129,8 +124,12 @@
         <Style Selector="^ /template/ icons|FluentIcon#Chevron">
             <Setter Property="IsVisible" Value="False" />
         </Style>
+        <!--  Opens like the expanders in the property tab: the content fades in as it moves down into place, and hides
+              at once when it closes.  -->
         <Style Selector="^ /template/ ContentPresenter#ExpandedContentPresenter">
             <Setter Property="IsVisible" Value="False" />
+            <Setter Property="local:RevealMotion.Mode" Value="Slide" />
+            <Setter Property="local:RevealMotion.Duration" Value="{x:Static local:UiMotion.Slow}" />
             <Setter Property="Padding" Value="{TemplateBinding Padding}" />
             <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
         </Style>

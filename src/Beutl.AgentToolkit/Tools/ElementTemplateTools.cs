@@ -168,17 +168,8 @@ public sealed partial class ElementTemplateTools(
             throw ReconcileException.Rejected("Supply at least one element ID from read_document_summary.", nameof(elementIds));
 
         var byId = scene.Children.ToLookup(element => element.Id.Value);
-        return elementIds.Select(value => ReadId(value, nameof(elementIds))).Distinct().Select(id =>
-        {
-            Element[] matches = byId[id].Take(2).ToArray();
-            return matches.Length switch
-            {
-                1 => matches[0],
-                0 => throw new ReconcileException(new ToolError(ErrorCode.StaleHandle,
-                    $"Element '{id}' was not found in the target scene.", id.ToString())),
-                _ => throw ReconcileException.Rejected($"More than one element has ID '{id}' in the target scene.", id.ToString())
-            };
-        }).ToArray();
+        return elementIds.Select(value => ReadId(value, nameof(elementIds))).Distinct()
+            .Select(id => RequireElement(byId[id], id)).ToArray();
     }
 
     private static MediaTime ReadFrameTime(Scene scene, double seconds)
@@ -232,5 +223,5 @@ public sealed partial class ElementTemplateTools(
         => new(template.Id.ToString(), template.Name.Value, template.BaseType == typeof(ElementSet));
 
     private static AddElementFromTemplateResponse ToResponse(IEnumerable<Element> elements)
-        => new(elements.Select(element => element.Id.Value.ToString()).ToArray());
+        => new(ElementIds(elements));
 }

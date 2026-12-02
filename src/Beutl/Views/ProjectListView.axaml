@@ -20,11 +20,18 @@
             <Setter Property="Height" Value="28" />
             <Setter Property="Padding" Value="0" />
         </Style>
+        <!-- The rows that a project opened or removed displaces move to their new place instead of jumping. The
+             project that moves to the top is taken out and put back, so it appears there at once. -->
         <Style Selector="ListBox#projectList ListBoxItem">
             <Setter Property="Padding" Value="8,0" />
             <Setter Property="Margin" Value="4,1" />
             <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="controls:ImplicitMotion.AnimatesOffset" Value="True" />
+        </Style>
+        <!-- A removal near the end clamps the offset: the list comes down with the rows. -->
+        <Style Selector="ListBox#projectList /template/ ScrollViewer">
+            <Setter Property="controls:ImplicitMotion.AnimatesClamps" Value="True" />
         </Style>
         <!-- A project that is not loaded in memory is dimmed, thumbnail and text together. Pointed at or selected,
              which loads it, it reads clearly again. A missing file dims its thumbnail further on top of that. -->

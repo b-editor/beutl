@@ -140,10 +140,16 @@ public sealed partial class AgentThreadStore
     {
         if (Path.GetDirectoryName(path) is { Length: > 0 } directory)
             CreatePrivateDirectory(directory);
+        await WriteStagedAsync(path, stream => JsonSerializer.SerializeAsync(stream, value, AgentJson.StoredOptions, cancellationToken),
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task WriteStagedAsync(string path, Func<FileStream, Task> write, CancellationToken cancellationToken)
+    {
         using var output = new StagedOutputFile(path);
         var options = CreatePrivateFileOptions(FileMode.CreateNew, FileAccess.Write, FileShare.None, FileOptions.Asynchronous);
         await using (var stream = new FileStream(output.TemporaryPath, options))
-            await JsonSerializer.SerializeAsync(stream, value, AgentJson.StoredOptions, cancellationToken).ConfigureAwait(false);
+            await write(stream).ConfigureAwait(false);
         output.Commit(cancellationToken);
     }
 
@@ -187,9 +193,7 @@ public sealed partial class AgentThreadStore
     {
         if (Path.GetDirectoryName(path) is { Length: > 0 } directory)
             CreatePrivateDirectory(directory);
-        using var output = new StagedOutputFile(path);
-        var options = CreatePrivateFileOptions(FileMode.CreateNew, FileAccess.Write, FileShare.None, FileOptions.Asynchronous);
-        await using (var stream = new FileStream(output.TemporaryPath, options))
+        await WriteStagedAsync(path, async stream =>
         {
             foreach (var entry in entries)
             {
@@ -198,8 +202,7 @@ public sealed partial class AgentThreadStore
                     .ConfigureAwait(false);
                 stream.WriteByte((byte)'\n');
             }
-        }
-        output.Commit(cancellationToken);
+        }, cancellationToken).ConfigureAwait(false);
     }
 
     private static async Task AppendTimelineFileAsync(string directory, AgentTimelineEvent entry, CancellationToken cancellationToken)

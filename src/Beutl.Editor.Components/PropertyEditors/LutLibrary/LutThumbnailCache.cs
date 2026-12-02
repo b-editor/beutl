@@ -1,7 +1,6 @@
 ﻿using Avalonia.Media.Imaging;
 using Beutl.Controls;
 using Beutl.Editor.Services.LibraryThumbnails;
-using Beutl.Graphics;
 using Beutl.Graphics.Effects;
 using Beutl.Media.Source;
 using Beutl.Serialization;
@@ -187,15 +186,8 @@ internal sealed class LutThumbnailCache : ILutThumbnailSource, IDisposable
     private static async Task<Bitmap?> RenderAsync(
         SceneRenderServices services, string path, LibraryThumbnailSubject? subject, CancellationToken cancellationToken)
     {
-        try
-        {
-            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-            CubeFile.FromStream(stream);
-        }
-        catch (Exception)
-        {
+        if (!LutLibraryStore.CanRead(path))
             return null;
-        }
 
         var source = new CubeSource();
         source.ReadFrom(UriHelper.CreateFromPath(path));

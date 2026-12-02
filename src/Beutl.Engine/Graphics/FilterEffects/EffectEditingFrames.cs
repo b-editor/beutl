@@ -39,6 +39,13 @@ internal sealed class EffectEditingFrames
         return new Pending(this, displayedTime, evaluation?.Time ?? displayedTime);
     }
 
+    // Captures the frame now, or returns the pending capture when the bounds are known only once it renders.
+    public Pending? CaptureOrDefer(CompositionContext? evaluation, Rect bounds)
+    {
+        Pending pending = Begin(evaluation);
+        return pending.Capture(bounds) ? null : pending;
+    }
+
     public bool TryGet(MediaTime displayedTime, out (Rect Bounds, MediaTime Time) frame)
     {
         lock (_lock)
@@ -76,6 +83,12 @@ internal sealed class EffectEditingFrames
     {
         if (context is { Intent: RenderIntent.Preview, Purpose: RenderRequestPurpose.Frame })
             capture.Capture(context.Targets.CalculateCompleteBounds());
+    }
+
+    internal static void CaptureRendered(Pending? capture, CustomFilterEffectContext context, Rect bounds)
+    {
+        if (context is { Intent: RenderIntent.Preview, Purpose: RenderRequestPurpose.Frame } && capture is { } pending)
+            pending.Capture(bounds);
     }
 
     // What a handle drag writes on an animated property: the key on the frame, or a new spline-eased key there.

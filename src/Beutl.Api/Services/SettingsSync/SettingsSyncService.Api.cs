@@ -106,6 +106,7 @@ internal sealed partial class SettingsSyncService
                     documentState.Enabled = false;
                     documentState.StopReason = null;
                     outbox.Entries.RemoveAll(entry => entry.Document == document.Name);
+                    ForgetAppliedRevisions(document.Name);
                 }
 
                 _store.WriteState(state);
@@ -171,7 +172,11 @@ internal sealed partial class SettingsSyncService
 
     // A synced key's default and each environment's own value, as this home last synced them with the edits not pushed
     // yet over them. Null for a key that is not synced.
-    public SettingsSyncKeyValues? GetKeyValues(string key)
+    public SettingsSyncKeyValues? GetKeyValues(string key) => GetKeyValues([key]).GetValueOrDefault(key);
+
+    // The same for several keys, from one read of the home's files under one state lock: the Settings dialog refreshes
+    // the rows of a page together, on the UI thread (#5166). A key that is not synced is left out.
+    public IReadOnlyDictionary<string, SettingsSyncKeyValues> GetKeyValues(IReadOnlyCollection<string> keys)
     {
         (SettingsSyncCachedDocument? cached, SettingsSyncOutboxEntry[] pending) = _store.Locked(() =>
         {
@@ -183,7 +188,7 @@ internal sealed partial class SettingsSyncService
                     : []);
         });
 
-        return SettingsSyncSettingsDocument.ReadKey(cached?.Content, pending, key, _environment.Id);
+        return SettingsSyncSettingsDocument.ReadKeys(cached?.Content, pending, keys, _environment.Id);
     }
 
     // Gives this environment its own value of a Shared key: the value it uses now.

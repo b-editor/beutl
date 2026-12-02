@@ -7,7 +7,7 @@ namespace Beutl.Editor.Components.AgentTab.ViewModels;
 
 internal sealed partial class AgentTabViewModel
 {
-    private static readonly StringComparer s_pathComparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+    private static readonly StringComparer s_pathComparer = AgentThreadSessionHub.PathComparer;
 
     internal event Action? FocusRequested;
     internal bool HasPendingComposerFocus { get; set; }
@@ -164,7 +164,7 @@ internal sealed partial class AgentTabViewModel
     // Deletes a file the composer saved and no message sent, unless a draft still lists it (#4930).
     private void DeleteUnsentAttachment(string path)
     {
-        if (!_sessions.DraftsList(path, s_pathComparer))
+        if (!_sessions.DraftsList(path))
             _host.DeleteUnsentAttachment(path);
     }
 

@@ -90,31 +90,41 @@ public sealed partial class EditTools(AgentSessionManager sessions) : ToolBase
     private readonly CompositionTemplateCatalog _compositionCatalog = new();
 
     [McpServerTool(Name = "apply_edit")]
-    [Description("Atomically applies a declarative desired document or JSON Merge Patch through Beutl history. In live MCP, pass sceneId on each call; the visible editor selection stays unchanged. Supply exactly one of desired or patch; prefer patch for targeted edits. Locks are honored as in the timeline: an Element with IsLocked=true, or whose ZIndex has a Layers entry with IsLocked=true, cannot be changed, moved, deleted, grouped or ungrouped, and no element can be inserted or moved onto a locked layer. Agents may set IsLocked to true on an element or a layer but cannot unlock either; only the user can. For file-backed sessions, call save_project after each major successful apply_edit. The response is compact by default: appliedChangeSet plus createdIds for follow-up edits. createdIds lists only entities you can address later — animations and keyframes are reached through their owning property, never by Id, so they are excluded; pass quiet:true to narrow it further to named entities. createdIdCount always carries the true total. Set includeDocument=true only when you need the full updated document. Keyframes accept a shorthand: Animations.<Property> = {\"$kf\": [[seconds, value, easing?], ...]} or [{\"t\": seconds, \"v\": value, \"easing\": name}, ...]. The animation and keyframe $type discriminators are inferred from the property's value type and the easing takes a bare name such as CubicEaseOut. Sibling members (UseGlobalClock, Id) still apply; the explicit form is also accepted.")]
+    [Description("Atomically applies a declarative desired document or JSON Merge Patch through Beutl history. In live MCP, pass sceneId on each call; the visible editor selection stays unchanged. Supply exactly one of desired, patch, desiredPath, or patchPath; prefer patch (or patchPath for large script-generated patches) for targeted edits. Locks are honored as in the timeline: an Element with IsLocked=true, or whose ZIndex has a Layers entry with IsLocked=true, cannot be changed, moved, deleted, grouped or ungrouped, and no element can be inserted or moved onto a locked layer. Agents may set IsLocked to true on an element or a layer but cannot unlock either; only the user can. For file-backed sessions, call save_project after each major successful apply_edit. The response is compact by default: appliedChangeSet plus createdIds for follow-up edits. createdIds lists only entities you can address later — animations and keyframes are reached through their owning property, never by Id, so they are excluded; pass quiet:true to narrow it further to named entities. createdIdCount always carries the true total. Set includeDocument=true only when you need the full updated document. Keyframes accept a shorthand: Animations.<Property> = {\"$kf\": [[seconds, value, easing?], ...]} or [{\"t\": seconds, \"v\": value, \"easing\": name}, ...]. The animation and keyframe $type discriminators are inferred from the property's value type and the easing takes a bare name such as CubicEaseOut. Sibling members (UseGlobalClock, Id) still apply; the explicit form is also accepted.")]
     public ToolResult<ApplyEditResponse> ApplyEdit(
         [Description("Full desired declarative document. Uses PascalCase properties, $type discriminators, stable Id fields, typed properties for transforms/geometry/pens/brushes/effects, Animations.<Property>.KeyFrames for keyframes, and schemaVersion. Full desired documents are authoritative: omitted child arrays such as Elements or Objects can delete existing content, so use patch for partial edits.")]
         JsonObject? desired = null,
         [Description("JSON Merge Patch. Objects follow RFC 7396; Id-bearing arrays such as Elements, Objects, GradientStops, transform/effect Children, audio effect Children, and KeyFrames are merged by Id. Omit Id to insert; use {Id,$delete:true} to delete; use $index/$after/$before to reorder non-keyframe arrays. Unmentioned siblings are preserved. To wholesale-replace an Id-bearing array (e.g. swap a FilterEffectGroup.Children chain) instead of merging into it, make the FIRST array element the sentinel {\"$replace\":true}; the remaining elements rebuild the array in order (they may omit Id to be minted fresh, or reuse an Id to keep that child), and an array of just [{\"$replace\":true}] clears it. Replacement elements cannot also carry $delete or $index/$after/$before.")]
         JsonObject? patch = null,
-        [Description("Declarative document schema version. Required for patch; for desired, pass it here or include schemaVersion in the document. Mismatches are rejected instead of silently dropping content.")]
+        [Description("Declarative document schema version. Required for patch/patchPath; for desired/desiredPath, pass it here or include schemaVersion in the document. Mismatches are rejected instead of silently dropping content.")]
         string? schemaVersion = null,
         [Description("Return the full updated document. Defaults to false to keep apply_edit responses compact; prefer createdIds or read_document_summary for follow-up edits.")]
         bool includeDocument = false,
         [Description("When true, return only validity, operation/validation counts, and the named entries of createdIds. Set false when you need detailed changes, validation, or appliedChangeSet. createdIdCount always reports how many entities were created, so a trimmed list never hides the total.")]
         bool quiet = false,
+        [Description("Absolute path to a UTF-8 JSON file containing the full desired declarative document object. Mutually exclusive with desired, patch, and patchPath.")]
+        string? desiredPath = null,
+        [Description("Absolute path to a UTF-8 JSON file containing a JSON Merge Patch object. Mutually exclusive with desired, patch, and desiredPath.")]
+        string? patchPath = null,
         CancellationToken cancellationToken = default)
     {
         return Execute(() =>
         {
             IEditingSession session = sessions.RequireSession();
-            RequireExactlyOneEdit(desired, patch);
-            ReconcileResult result = desired is not null
-                ? ReconcilerFor(session).Apply(session, ResolveDesiredEdit(desired, schemaVersion), cancellationToken: cancellationToken)
+            RequireExactlyOneEdit(desired, patch, desiredPath, patchPath);
+            JsonObject? desiredDocument = desiredPath is not null
+                ? ToolJsonFiles.ReadObject(desiredPath, nameof(desiredPath))
+                : desired;
+            JsonObject? patchDocument = patchPath is not null
+                ? ToolJsonFiles.ReadObject(patchPath, nameof(patchPath))
+                : patch;
+            ReconcileResult result = desiredDocument is not null
+                ? ReconcilerFor(session).Apply(session, ResolveDesiredEdit(desiredDocument, schemaVersion), cancellationToken: cancellationToken)
                 // Resolve the patch inside the reconcile dispatch so the read + merge is atomic with
                 // the mutation on a live session (see Reconciler.ApplyFromCurrent).
                 : ReconcilerFor(session).ApplyFromCurrent(session, current =>
                 {
-                    ResolvedEdit resolved = ResolvePatchEdit(current, patch!, schemaVersion);
+                    ResolvedEdit resolved = ResolvePatchEdit(current, patchDocument!, schemaVersion);
                     return (resolved.Document, resolved.KnownNewIds);
                 }, cancellationToken);
 
@@ -122,13 +132,17 @@ public sealed partial class EditTools(AgentSessionManager sessions) : ToolBase
         });
     }
 
-    private static void RequireExactlyOneEdit(JsonObject? desired, JsonObject? patch)
+    private static void RequireExactlyOneEdit(JsonObject? desired, JsonObject? patch, string? desiredPath, string? patchPath)
     {
-        if ((desired is null) == (patch is null))
+        int supplied = (desired is not null ? 1 : 0)
+                       + (patch is not null ? 1 : 0)
+                       + (desiredPath is not null ? 1 : 0)
+                       + (patchPath is not null ? 1 : 0);
+        if (supplied != 1)
         {
             throw new ReconcileException(new ToolError(
                 ErrorCode.ValidationRejected,
-                "Supply exactly one of desired or patch."));
+                "Supply exactly one of desired, patch, desiredPath, or patchPath."));
         }
     }
 

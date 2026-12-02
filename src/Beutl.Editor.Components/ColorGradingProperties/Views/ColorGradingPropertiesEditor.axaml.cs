@@ -1,42 +1,24 @@
-﻿using Avalonia;
-using Avalonia.Animation;
-using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
+﻿using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Beutl.Controls.Converters;
 using Beutl.Editor.Components.ColorGradingProperties.ViewModels;
 using Beutl.Editor.Components.ColorGradingTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Components.PropertyEditors.Views;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Beutl.Editor.Components.ColorGradingProperties.Views;
 
 public sealed partial class ColorGradingPropertiesEditor : UserControl
 {
-    private static readonly CrossFade s_transition = new(TimeSpan.FromMilliseconds(250));
-    private CancellationTokenSource? _lastTransitionCts;
-
     public ColorGradingPropertiesEditor()
     {
         Resources["ViewModelToViewConverter"] = PropertyEditorContextToViewConverter.Instance;
         InitializeComponent();
 
-        expandProps.GetObservable(ToggleButton.IsCheckedProperty)
-            .Subscribe(async v =>
-            {
-                _lastTransitionCts?.Cancel();
-                _lastTransitionCts = new CancellationTokenSource();
-                CancellationToken localToken = _lastTransitionCts.Token;
-
-                if (v == true)
-                {
-                    await s_transition.Start(null, propsItemsControl, localToken);
-                }
-                else
-                {
-                    await s_transition.Start(propsItemsControl, null, localToken);
-                }
-            });
+        // Opens and closes like the other editors in the property tab, and takes its first state, before the
+        // IsExpanded binding has a data context, without any motion.
+        ExpandTransitionHelper.Attach(expandProps, propsItemsControl);
     }
 
     private void OpenTabClick(object? sender, RoutedEventArgs e)

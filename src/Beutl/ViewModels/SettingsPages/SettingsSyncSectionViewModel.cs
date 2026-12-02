@@ -1,5 +1,6 @@
 ﻿using System.Collections.ObjectModel;
 using Beutl.Api.Services.SettingsSync;
+using Beutl.Editor.Components.SettingsSync;
 using Beutl.Helpers;
 using Beutl.Logging;
 using Microsoft.Extensions.Logging;
@@ -39,10 +40,6 @@ internal enum SettingsSyncEnvironmentRowMode
 internal sealed class SettingsSyncSectionViewModel : IDisposable
 {
     internal const int MaxEnvironmentNameLength = 80;
-
-    // The documents #5087 adds. Any other name is shown as it is.
-    private const string PromptLibraryDocument = "prompt-library";
-    private const string ColorPalettesDocument = "color-palettes";
 
     private readonly ILogger _logger = Log.CreateLogger<SettingsSyncSectionViewModel>();
     private readonly SettingsSyncService? _service;
@@ -214,15 +211,16 @@ internal sealed class SettingsSyncSectionViewModel : IDisposable
         CanTurnOff.Dispose();
     }
 
+    // Any document not named here is shown as it is.
     internal static string CategoryName(string document)
         => document switch
         {
             SettingsSyncSettingsDocument.DocumentName => Strings.Settings,
             SettingsSyncKeymapDocument.DocumentName => SettingsStrings.Keymap,
-            PromptLibraryDocument => NodeGraphStrings.Generative_PromptLibrary,
-            ColorPalettesDocument => SettingsStrings.ColorPalette,
-            "dock-layouts" => SettingsStrings.SettingsSync_Category_DockLayouts,
-            "output-presets" => SettingsStrings.SettingsSync_Category_OutputPresets,
+            SettingsSyncPromptLibraryDocument.DocumentName => NodeGraphStrings.Generative_PromptLibrary,
+            SettingsSyncColorPalettesDocument.DocumentName => SettingsStrings.ColorPalette,
+            SettingsSyncDockLayoutsDocument.DocumentName => SettingsStrings.SettingsSync_Category_DockLayouts,
+            Beutl.Services.SettingsSyncOutputPresetsDocument.DocumentName => SettingsStrings.SettingsSync_Category_OutputPresets,
             _ => document,
         };
 

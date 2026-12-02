@@ -233,6 +233,9 @@ public sealed class App : Application
 
             HostServices.SetFrom(desktop.MainWindow, _appServices);
             desktop.MainWindow.Opened += (_, _) => _windowOpenTcs.SetResult();
+            // Coming back to Beutl fetches what other environments changed (#5189). The service is looked up each time:
+            // it is null when the home's sync files cannot be used.
+            desktop.MainWindow.Activated += (_, _) => _mainViewModel?.SettingsSync?.OnMainWindowActivated();
             desktop.Exit += (_, _) =>
             {
                 _activationCts.Cancel();

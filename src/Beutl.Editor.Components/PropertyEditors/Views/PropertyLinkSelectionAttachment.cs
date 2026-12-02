@@ -90,8 +90,7 @@ internal sealed class PropertyLinkSelectionAttachment : IDisposable
         if (_selection is not { IsSelectingLinkTarget.Value: true }) return;
         // The rows' overlays take their own presses, and their menus must stay usable to cancel.
         if (e.Source is Visual source
-            && (source.GetSelfAndVisualAncestors().OfType<PropertyLinkSelectionOverlay>().Any()
-                || source.GetSelfAndVisualAncestors().OfType<PropertyEditorMenu>().Any()))
+            && source.GetSelfAndVisualAncestors().Any(v => v is PropertyLinkSelectionOverlay or PropertyEditorMenu))
         {
             return;
         }

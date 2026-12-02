@@ -387,13 +387,7 @@ public sealed partial class SourceSound : IThumbnailsProvider
                         using var buffer = Process(output, start, count);
                         if (index.HasValue)
                         {
-                            for (int ch = 0; ch < buffer.ChannelCount; ch++)
-                            {
-                                var data = buffer.GetChannelData(ch);
-                                AudioMath.ApplyLimiter(data);
-                                AudioMath.ClampToFullScale(data);
-                            }
-
+                            Composer.ApplyMasterStage(buffer, 1f, clampToFullScale: true);
                             var (min, max) = MeasureMonoRange(buffer, count);
                             values.Add(new WaveformChunk(index.Value, min, max));
                         }

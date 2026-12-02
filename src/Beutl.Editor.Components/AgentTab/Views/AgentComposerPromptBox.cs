@@ -34,7 +34,7 @@ internal sealed class AgentComposerPromptBox : TextBox
         => Text is { Length: > 0 } text && !IsComposing
             && AgentComposerListIndent.AppliesTo(CurrentDocument(text), SelectionStart, SelectionEnd);
 
-    private bool IsComposing => !string.IsNullOrEmpty(_presenter?.PreeditText);
+    internal bool IsComposing => !string.IsNullOrEmpty(_presenter?.PreeditText);
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
