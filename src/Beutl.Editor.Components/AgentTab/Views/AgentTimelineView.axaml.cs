@@ -1,7 +1,9 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using Beutl.Controls;
 using Beutl.Editor.Components.AgentTab.ViewModels;
 using Beutl.Logging;
 using Microsoft.Extensions.Logging;
@@ -14,6 +16,9 @@ internal sealed partial class AgentTimelineView : UserControl
         AvaloniaProperty.Register<AgentTimelineView, double>(nameof(BottomInset));
 
     private static readonly ILogger s_logger = Log.CreateLogger<AgentTimelineView>();
+
+    // Whether the next layout is the one a click in the timeline asked for. See OnTimelineClick.
+    private bool _clickLayout;
 
     /// <summary>
     /// Height of the composer deck that overlays the bottom of this view. The scrollable
@@ -29,6 +34,7 @@ internal sealed partial class AgentTimelineView : UserControl
     public AgentTimelineView()
     {
         InitializeComponent();
+        AddHandler(Button.ClickEvent, OnTimelineClick, RoutingStrategies.Bubble, handledEventsToo: true);
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -87,12 +93,32 @@ internal sealed partial class AgentTimelineView : UserControl
             await AgentImageLightbox.OpenAsync(button, preview);
     }
 
+    // A row the user opens or closes is the only change the timeline moves for; what the agent adds, folds or streams
+    // shows at once. Opening a row at the end leaves the offset where it is, so the row stays under the pointer while the
+    // rows below it move down out of view instead of the whole timeline jumping up. Closing one there brings the content
+    // down as far as the rows below it move up, so they stay on screen (AnimatesClamps), where a clamp that something
+    // else causes, as a composer that shrinks, jumps. Both hold until the frame after the one that lays the click out. Every
+    // row opens and closes with a toggle: another button, as copy, leaves the timeline following a reply that streams in.
+    private void OnTimelineClick(object? sender, RoutedEventArgs e)
+    {
+        if (_clickLayout || e.Source is not ToggleButton || TopLevel.GetTopLevel(this) is not { } topLevel)
+            return;
+
+        _clickLayout = true;
+        ImplicitMotion.SetAnimatesClamps(TimelineScroll, true);
+        topLevel.RequestAnimationFrame(_ => topLevel.RequestAnimationFrame(_ =>
+        {
+            _clickLayout = false;
+            ImplicitMotion.SetAnimatesClamps(TimelineScroll, false);
+        }));
+    }
+
     private void OnTimelineScrollChanged(object? sender, ScrollChangedEventArgs e)
     {
         if (!ReferenceEquals(e.Source, TimelineScroll))
             return;
 
-        if (e.ExtentDelta.Y > 0 || e.ViewportDelta.Y < 0)
+        if ((e.ExtentDelta.Y > 0 && !_clickLayout) || e.ViewportDelta.Y < 0)
         {
             double previousOffset = TimelineScroll.Offset.Y - e.OffsetDelta.Y;
             double previousBottom = TimelineScroll.Extent.Height - e.ExtentDelta.Y

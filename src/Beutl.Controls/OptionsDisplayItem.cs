@@ -57,6 +57,8 @@ public partial class OptionsDisplayItem : TemplatedControl
     [GeneratedStyledProperty]
     public partial object? NavigationCommandParameter { get; set; }
 
+    // None by default: the theme reveals the expanded content as the property tab's expanders do. One set here also
+    // runs on the content.
     [GeneratedStyledProperty]
     public partial IPageTransition? ContentTransition { get; set; }
 

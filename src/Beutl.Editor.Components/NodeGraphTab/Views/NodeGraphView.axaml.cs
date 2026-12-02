@@ -7,6 +7,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Beutl.Controls;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.NodeGraphTab.ViewModels;
 using Beutl.Editor.Services;
@@ -28,6 +29,8 @@ public partial class NodeGraphView : UserControl
     private bool _rangeSelectionPressed;
     private readonly List<(GraphNodeView GraphNode, bool IsSelectedOriginal)> _rangeSelection = [];
     private bool _matrixUpdating;
+    // While the canvas takes in what a graph has, which appears as it is; what is added afterwards fades in.
+    private bool _populating;
     private FAMenuFlyout? _portDropMenu;
     private int _addNodeMenuRefreshQueued;
 
@@ -447,6 +450,28 @@ public partial class NodeGraphView : UserControl
         return line;
     }
 
+    // A reset takes everything in again, as when the graph opens.
+    private void PopulateUntilIdle()
+    {
+        _populating = true;
+        Dispatcher.UIThread.Post(() => _populating = false, DispatcherPriority.Background);
+    }
+
+    private bool HasNodeComingIn(ConnectionViewModel connVM)
+    {
+        foreach (Control child in canvas.Children)
+        {
+            if (child is GraphNodeView { DataContext: GraphNodeViewModel nodeVM, Opacity: < 1 }
+                && (nodeVM == connVM.InputPortVM.Value?.GraphNodeViewModel || nodeVM.GraphNode == connVM.FallbackInput
+                    || nodeVM == connVM.OutputPortVM.Value?.GraphNodeViewModel || nodeVM.GraphNode == connVM.FallbackOutput))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private void InitializeConnectionPositions(ConnectionViewModel connVM)
     {
         foreach (Control child in canvas.Children)
@@ -467,11 +492,14 @@ public partial class NodeGraphView : UserControl
 
     private void OnDataContextAttached(NodeGraphViewModel obj)
     {
+        _populating = true;
         obj.Nodes.ForEachItem(
                 node =>
                 {
                     var control = new GraphNodeView() { DataContext = node };
                     canvas.Children.Add(control);
+                    if (!_populating)
+                        UiMotion.FadeIn(control, UiMotion.Normal);
                 },
                 node =>
                 {
@@ -481,7 +509,11 @@ public partial class NodeGraphView : UserControl
                         canvas.Children.Remove(control);
                     }
                 },
-                () => RemoveCanvasChildren<GraphNodeView>())
+                () =>
+                {
+                    RemoveCanvasChildren<GraphNodeView>();
+                    PopulateUntilIdle();
+                })
             .DisposeWith(_disposables);
 
         obj.AllConnections.ForEachItem(
@@ -490,6 +522,10 @@ public partial class NodeGraphView : UserControl
                     ConnectionLine line = CreateLine(connVM);
                     canvas.Children.Insert(0, line);
                     InitializeConnectionPositions(connVM);
+                    // A connection comes in with a node it brings in, which also hides an end the node has not laid out
+                    // yet. A wire drawn between nodes that were already there shows as it was drawn.
+                    if (!_populating && HasNodeComingIn(connVM))
+                        UiMotion.FadeIn(line, UiMotion.Normal);
                 },
                 connVM =>
                 {
@@ -502,8 +538,13 @@ public partial class NodeGraphView : UserControl
                         }
                     }
                 },
-                () => RemoveCanvasChildren<ConnectionLine>())
+                () =>
+                {
+                    RemoveCanvasChildren<ConnectionLine>();
+                    PopulateUntilIdle();
+                })
             .DisposeWith(_disposables);
+        _populating = false;
 
         obj.Matrix.Where(_ => !_matrixUpdating)
             .Subscribe(m => zoomBorder.SetMatrix(m, true))

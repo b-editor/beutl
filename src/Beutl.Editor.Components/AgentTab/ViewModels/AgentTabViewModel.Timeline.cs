@@ -32,6 +32,9 @@ internal sealed partial class AgentTabViewModel
     public bool IsCompacting => Transcript.IsCompacting;
     public bool ShowLiveStatus => IsRunning || IsCompacting;
     public bool ShowStandaloneLiveStatus => ShowLiveStatus && !_workSections.Values.Any(section => section.Header.IsRunning);
+    // Whether the agent is changing the timeline: it runs or compacts, or the turn it ran has not folded into its summary
+    // yet, which the run can end before.
+    public bool IsTimelineLive => ShowLiveStatus || _workSections.Values.Any(section => section.Header.IsRunning);
     public bool CanActOnMessages => CanManage && _controller?.CanConfigure == true;
     public AgentPermissionItem? ActivePermission => _controller?.ActivePermission;
     private int ActivePermissionIndex => _controller?.ActivePermissionIndex ?? 0;
@@ -150,32 +153,12 @@ internal sealed partial class AgentTabViewModel
             text = turnUsers[0].Entry.Text;
 
         bool includeSceneContext = turnUsers.Any(user => user.Entry.IncludeSceneContext ?? true);
-        var attachments = new List<AgentUserAttachment>();
-        var seenPaths = new HashSet<string>(s_pathComparer);
-        var mentions = new List<AgentContextMention>();
-        var seenMentions = new HashSet<AgentContextMention>();
-        foreach (var user in turnUsers)
-        {
-            if (user.Entry.Attachments is { Count: > 0 } entryAttachments)
-            {
-                foreach (var attachment in entryAttachments)
-                {
-                    if (seenPaths.Add(attachment.Path))
-                        attachments.Add(attachment);
-                }
-            }
-            if (user.Entry.Mentions is { Count: > 0 } entryMentions)
-            {
-                foreach (var mention in entryMentions)
-                {
-                    if (seenMentions.Add(mention))
-                        mentions.Add(mention);
-                }
-            }
-        }
+        AgentUserAttachment[] attachments = [.. turnUsers.SelectMany(user => user.Entry.Attachments ?? [])
+            .DistinctBy(attachment => attachment.Path, s_pathComparer)];
+        AgentContextMention[] mentions = [.. turnUsers.SelectMany(user => user.Entry.Mentions ?? []).Distinct()];
 
         return new AgentQueuedMessage(_editor, provider, text, includeSceneContext,
-            attachments, GetInvokedProviderSkills(text), mentions.Count > 0 ? mentions : null);
+            attachments, GetInvokedProviderSkills(text), mentions.Length > 0 ? mentions : null);
     }
 
     internal async Task OpenMarkdownLinkAsync(AgentMarkdownLink link)
@@ -495,7 +478,7 @@ internal sealed partial class AgentTabViewModel
             SyncItems(section.Entries, entries);
         display.RemoveAll(item => item is AgentTurnWorkItem { Header.IsRunning: false, Entries.Count: 0 });
         SyncItems(DisplayTimeline, display);
-        Notify(nameof(ShowStandaloneLiveStatus));
+        Notify(nameof(ShowStandaloneLiveStatus), nameof(IsTimelineLive));
     }
 
     private static void SyncItems(ObservableCollection<AgentTimelineItemViewModel> current, List<AgentTimelineItemViewModel> updated)
@@ -554,7 +537,7 @@ internal sealed partial class AgentTabViewModel
         {
             Notify(name);
             if (name == nameof(IsCompacting))
-                Notify(nameof(ShowLiveStatus), nameof(ShowStandaloneLiveStatus));
+                Notify(nameof(ShowLiveStatus), nameof(ShowStandaloneLiveStatus), nameof(IsTimelineLive));
         }
         else
         {
@@ -566,7 +549,8 @@ internal sealed partial class AgentTabViewModel
                 nameof(LiveStatusIcon),
                 nameof(IsCompacting),
                 nameof(ShowLiveStatus),
-                nameof(ShowStandaloneLiveStatus));
+                nameof(ShowStandaloneLiveStatus),
+                nameof(IsTimelineLive));
             NotifyContextMeter();
         }
     }

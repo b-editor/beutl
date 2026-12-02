@@ -14,11 +14,21 @@ namespace Beutl.Api.Services.SettingsSync;
 // An edit made here goes into an outbox in the home. A cycle takes sync.lock, reads each document, writes the outbox over
 // it, uploads it when that changed it and applies here what differs. Everything not in the outbox follows the cloud, so a
 // process with stale values, such as a second Beutl on the same home, catches up on its next cycle instead of pushing
-// them. A cycle runs at startup, about two seconds after an edit, on SyncNowAsync, when sync is turned on and when the
-// account signs in again; there is no polling.
+// them.
+//
+// A full cycle reads every document. It runs at startup, on SyncNowAsync, when sync is turned on and when the account
+// signs in again. A light cycle (#5189) first asks the server for the documents' revisions, and leaves alone each
+// document whose revision is the one this process last applied and that the outbox has nothing for. It runs about two
+// seconds after an edit, when the main window becomes active and ten minutes after the last cycle ended.
 internal sealed partial class SettingsSyncService : IDisposable
 {
     internal static readonly TimeSpan DebounceDelay = TimeSpan.FromSeconds(2);
+
+    // The main window becoming active starts a cycle only when the last one ended longer ago than this.
+    internal static readonly TimeSpan ActivationFloor = TimeSpan.FromSeconds(30);
+
+    // A cycle starts this long after the last one ended, for as long as Beutl runs.
+    internal static readonly TimeSpan PeriodicInterval = TimeSpan.FromMinutes(10);
 
     // A write that conflicts with another environment's is retried from the read this many times.
     internal const int MaxConflictRetries = 3;
@@ -40,8 +50,18 @@ internal sealed partial class SettingsSyncService : IDisposable
     private readonly object _gate = new();
     private readonly object _statusGate = new();
     private readonly IDisposable _accountSubscription;
+    // The revision of each document this process last applied here, and of "environments" the one it last wrote to the
+    // cache. Kept in memory and not taken from state.json, which every Beutl on the home shares: a second process must
+    // still apply a revision the first one fetched. Guarded by _gate.
+    private readonly Dictionary<string, long> _appliedRevisions = new(StringComparer.Ordinal);
+    // Fires PeriodicInterval after a cycle ended. Every cycle's end arms it again, so cycles never pile up.
+    private readonly ITimer _periodicTimer;
     private SettingsSyncAccount? _account;
     private TaskCompletionSource? _queuedCycle;
+    // Whether the waiting cycle is a full one. A full request that joins a waiting light cycle makes it full.
+    private bool _queuedCycleIsFull;
+    // When the last cycle ended, as a timestamp of _time. Null until the first one has, which is the startup's.
+    private long? _lastCycleEnded;
     private ITimer? _debounceTimer;
     private Task _triggeredSync = Task.CompletedTask;
     private bool _started;
@@ -80,6 +100,9 @@ internal sealed partial class SettingsSyncService : IDisposable
         foreach (SettingsSyncDocument document in _documents)
             document.LocalChanged += OnLocalChanged;
 
+        // Not armed until a cycle has ended.
+        _periodicTimer = _time.CreateTimer(
+            _ => Trigger(full: false), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         PublishStatus();
         _accountSubscription = accounts.Subscribe(OnAccountChanged);
     }
@@ -110,8 +133,8 @@ internal sealed partial class SettingsSyncService : IDisposable
         set => _editScope = value;
     }
 
-    // The cycle the last trigger started (an edit's window closing, or a sign-in), for tests that advance a fake clock or
-    // sign in.
+    // The cycle the last trigger started (an edit's window closing, a sign-in, the main window becoming active, or the
+    // timer), for tests that advance a fake clock, sign in or activate.
     internal Task LastTriggeredSync
     {
         get
@@ -182,25 +205,25 @@ internal sealed partial class SettingsSyncService : IDisposable
         _ = SyncNowAsync();
     }
 
-    // Runs a cycle after the one running, if any; requests made while one waits share it. It completes when the cycle
-    // has, and never throws: errors go to Status.
-    public Task SyncNowAsync()
+    // Runs a full cycle after the one running, if any; requests made while one waits share it. It completes when the
+    // cycle has, and never throws: errors go to Status.
+    public Task SyncNowAsync() => QueueCycle(full: true);
+
+    // The main window became active (#5189): a light cycle fetches what other environments changed, unless a cycle is
+    // waiting or running or the last one ended within ActivationFloor. Called on the UI thread, so this touches neither
+    // the home's files nor the network: the cycle starts on the thread pool.
+    public void OnMainWindowActivated()
     {
-        TaskCompletionSource queued;
         lock (_gate)
         {
-            if (_disposed)
-                return Task.CompletedTask;
-
-            if (_queuedCycle is { } waiting)
-                return waiting.Task;
-
-            queued = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            _queuedCycle = queued;
+            if (_disposed || _queuedCycle is not null || _cycleGate.CurrentCount == 0
+                || _lastCycleEnded is not { } ended || _time.GetElapsedTime(ended) <= ActivationFloor)
+            {
+                return;
+            }
         }
 
-        _ = RunQueuedCycleAsync(queued);
-        return queued.Task;
+        Trigger(full: false, onThreadPool: true);
     }
 
     public void Dispose()
@@ -213,6 +236,7 @@ internal sealed partial class SettingsSyncService : IDisposable
             _disposed = true;
             _debounceTimer?.Dispose();
             _debounceTimer = null;
+            _periodicTimer.Dispose();
         }
 
         // A running cycle is canceled rather than waited for: it may be waiting for the UI thread that disposes this.
@@ -223,6 +247,31 @@ internal sealed partial class SettingsSyncService : IDisposable
             document.LocalChanged -= OnLocalChanged;
             document.Dispose();
         }
+    }
+
+    // Queues a cycle after the one running, if any. Requests made while one waits share it, and it is a full one when
+    // any of them asked for one. onThreadPool starts it there, for a caller that must not wait for the home's files.
+    private Task QueueCycle(bool full, bool onThreadPool = false)
+    {
+        TaskCompletionSource queued;
+        lock (_gate)
+        {
+            if (_disposed)
+                return Task.CompletedTask;
+
+            if (_queuedCycle is { } waiting)
+            {
+                _queuedCycleIsFull |= full;
+                return waiting.Task;
+            }
+
+            queued = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _queuedCycle = queued;
+            _queuedCycleIsFull = full;
+        }
+
+        _ = onThreadPool ? Task.Run(() => RunQueuedCycleAsync(queued)) : RunQueuedCycleAsync(queued);
+        return queued.Task;
     }
 
     private async Task RunQueuedCycleAsync(TaskCompletionSource queued)
@@ -239,10 +288,10 @@ internal sealed partial class SettingsSyncService : IDisposable
         }
 
         // From here, a new request queues the next cycle.
-        ClearQueued(queued);
+        bool full = ClearQueued(queued);
         try
         {
-            await RunCycleAsync(_lifetime.Token).ConfigureAwait(false);
+            await RunCycleAsync(full, _lifetime.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
         {
@@ -253,23 +302,46 @@ internal sealed partial class SettingsSyncService : IDisposable
         }
         finally
         {
+            // Before the gate opens, so that an activation never finds neither a running cycle nor one that just ended.
+            OnCycleEnded();
             _cycleGate.Release();
             queued.TrySetResult();
         }
     }
 
-    private void ClearQueued(TaskCompletionSource queued)
+    // Takes the cycle off the queue, and tells whether it is a full one.
+    private bool ClearQueued(TaskCompletionSource queued)
     {
         lock (_gate)
         {
             if (_queuedCycle == queued)
                 _queuedCycle = null;
+
+            return _queuedCycleIsFull;
+        }
+    }
+
+    // The end of every cycle, also of one that found sync off or failed: the activation floor counts from here, and the
+    // timer is armed again.
+    private void OnCycleEnded()
+    {
+        lock (_gate)
+        {
+            if (_disposed)
+                return;
+
+            _lastCycleEnded = _time.GetTimestamp();
+            _periodicTimer.Change(PeriodicInterval, Timeout.InfiniteTimeSpan);
         }
     }
 
     private void OnAccountChanged(SettingsSyncAccount? account)
     {
         SettingsSyncAccount? previous = Interlocked.Exchange(ref _account, account);
+        // What this process applied belongs to the account that was signed in.
+        if (previous?.Id != account?.Id)
+            ForgetAppliedRevisions();
+
         bool signedInAgain = false;
         try
         {
@@ -305,7 +377,7 @@ internal sealed partial class SettingsSyncService : IDisposable
 
         // Signed out with sync on, the outbox kept recording; signing in to the same account pushes it.
         if (signedInAgain && started)
-            Trigger();
+            Trigger(full: true);
     }
 
     private void OnLocalChanged(SettingsSyncDocument document, IReadOnlyList<SettingsSyncLocalChange> changes)
@@ -364,6 +436,9 @@ internal sealed partial class SettingsSyncService : IDisposable
             if (ReferenceEquals(document, _settings) && UpdateSplitKeys(state.SplitKeys, list))
                 _store.WriteState(state);
 
+            // What is here no longer is the revision this process applied, whatever becomes of the entries: another
+            // process on the home can replace them and push a value the cloud already has, which changes no revision.
+            ForgetAppliedRevisions(document.Name);
             return true;
         });
 
@@ -419,12 +494,12 @@ internal sealed partial class SettingsSyncService : IDisposable
                 return;
         }
 
-        Trigger();
+        Trigger(full: false);
     }
 
-    private void Trigger()
+    private void Trigger(bool full, bool onThreadPool = false)
     {
-        Task sync = SyncNowAsync();
+        Task sync = QueueCycle(full, onThreadPool);
         lock (_gate)
             _triggeredSync = sync;
     }
@@ -455,6 +530,20 @@ internal sealed partial class SettingsSyncService : IDisposable
         outbox.Entries.Clear();
         _store.WriteOutbox(outbox);
         _store.DeleteDocuments();
+        ForgetAppliedRevisions();
+    }
+
+    // Since the revision, what is here may have changed without the outbox knowing: sync was off, or off for the
+    // document, or the account changed. A light cycle then syncs the document again. Every one when null.
+    private void ForgetAppliedRevisions(string? document = null)
+    {
+        lock (_gate)
+        {
+            if (document is null)
+                _appliedRevisions.Clear();
+            else
+                _appliedRevisions.Remove(document);
+        }
     }
 
     private void SetSyncing(bool syncing)

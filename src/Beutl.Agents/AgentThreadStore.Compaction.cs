@@ -1,7 +1,6 @@
 ﻿using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Beutl.IO;
 
 namespace Beutl.Agents;
 
@@ -20,17 +19,14 @@ public sealed partial class AgentThreadStore
         if (CompactTurn(lines, turnId) is not { } compacted)
             return;
 
-        using var output = new StagedOutputFile(path);
-        var options = CreatePrivateFileOptions(FileMode.CreateNew, FileAccess.Write, FileShare.None, FileOptions.Asynchronous);
-        await using (var stream = new FileStream(output.TemporaryPath, options))
+        await WriteStagedAsync(path, async stream =>
         {
             foreach (string line in compacted)
             {
                 await stream.WriteAsync(Encoding.UTF8.GetBytes(line), cancellationToken).ConfigureAwait(false);
                 stream.WriteByte((byte)'\n');
             }
-        }
-        output.Commit(cancellationToken);
+        }, cancellationToken).ConfigureAwait(false);
     }
 
     // Null when nothing joins.

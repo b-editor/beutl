@@ -145,14 +145,9 @@ internal sealed class EffectEditingPlacement(FilterEffect stage, EngineObject gr
 
     private static bool IsUsable(Matrix matrix)
         => !matrix.ContainsPerspective()
-            && IsFinite(matrix)
+            && matrix.IsFinite()
             && matrix.TryInvert(out Matrix inverse)
-            && IsFinite(inverse);
-
-    private static bool IsFinite(Matrix matrix)
-        => float.IsFinite(matrix.M11) && float.IsFinite(matrix.M12) && float.IsFinite(matrix.M33)
-            && float.IsFinite(matrix.M21) && float.IsFinite(matrix.M22)
-            && float.IsFinite(matrix.M31) && float.IsFinite(matrix.M32);
+            && inverse.IsFinite();
 
     public void Dispose() => s_current = _previous;
 

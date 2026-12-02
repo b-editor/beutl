@@ -95,16 +95,7 @@ internal sealed class SettingsSyncPromptLibraryDocument : SettingsSyncDocument
             }
         }
 
-        foreach (SettingsSyncOutboxEntry entry in pending.OrderBy(entry => entry.Sequence))
-        {
-            if (entry.Slot != SettingsSyncSlot.Default || !TryParseKey(entry.Key, out _, out _))
-                continue;
-
-            if (entry.Removed)
-                entries.Remove(entry.Key);
-            else
-                entries[entry.Key] = entry.Value?.DeepClone();
-        }
+        OverlayDefaults(entries, pending, key => TryParseKey(key, out _, out _));
 
         return content;
     }

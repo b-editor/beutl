@@ -332,10 +332,8 @@ internal sealed partial class ElementChangeClassifier
     // passed: the children outside a longest run that kept its order are the ones that moved.
     private void CompareChildren(Frame frame, string name, JsonArray oldArray, JsonArray newArray)
     {
-        List<(Guid Id, JsonObject Item)> oldItems = GetIdentityItems(oldArray);
-        List<(Guid Id, JsonObject Item)> newItems = GetIdentityItems(newArray);
-        Dictionary<Guid, int> oldPositions = GetPositions(oldItems);
-        Dictionary<Guid, int> newPositions = GetPositions(newItems);
+        var (oldItems, oldPositions) = IdentityItems.Of(oldArray);
+        var (newItems, newPositions) = IdentityItems.Of(newArray);
         Type? itemType = PersistedMembers.ItemType(frame.OwnerType, name);
 
         foreach ((Guid id, JsonObject item) in oldItems)
@@ -386,14 +384,14 @@ internal sealed partial class ElementChangeClassifier
         PersistedType newType = PersistedType.Of(newItem, itemType);
         if (oldType.IsSameAs(newType))
         {
-            CompareObject(frame.Enter(id, GetChildName(frame, newItem, newType), newType.Type), oldItem, newItem);
+            CompareObject(frame.Enter(id, GetChildName(frame.OwnerType, newItem, newType), newType.Type), oldItem, newItem);
             return;
         }
 
         (ProjectChangeValue oldValue, ProjectChangeValue newValue) = DescribeTypes(oldType, newType);
         Add(
             ProjectChangeKind.ObjectReplaced,
-            Format(Strings.VersionChange_ReplacedFormat, GetChildName(frame, oldItem, oldType)),
+            Format(Strings.VersionChange_ReplacedFormat, GetChildName(frame.OwnerType, oldItem, oldType)),
             frame,
             null,
             name,
@@ -487,10 +485,8 @@ internal sealed partial class ElementChangeClassifier
         MediaTime newOrigin)
     {
         Type? propertyType = PersistedMembers.ValueType(frame.OwnerType, key);
-        List<(Guid Id, JsonObject Item)> oldItems = GetIdentityItems(oldKeyFrames);
-        List<(Guid Id, JsonObject Item)> newItems = GetIdentityItems(newKeyFrames);
-        Dictionary<Guid, int> newPositions = GetPositions(newItems);
-        Dictionary<Guid, int> oldPositions = GetPositions(oldItems);
+        var (oldItems, oldPositions) = IdentityItems.Of(oldKeyFrames);
+        var (newItems, newPositions) = IdentityItems.Of(newKeyFrames);
 
         foreach ((Guid id, JsonObject keyFrame) in oldItems)
         {
@@ -657,7 +653,7 @@ internal sealed partial class ElementChangeClassifier
         ProjectChangeValue? oldValue = null,
         ProjectChangeValue? newValue = null)
     {
-        string title = Format(format, GetChildName(frame, item, PersistedType.Of(item, itemType)));
+        string title = Format(format, GetChildName(frame.OwnerType, item, PersistedType.Of(item, itemType)));
         Add(kind, title, frame, null, name, oldValue, newValue);
     }
 
@@ -676,10 +672,10 @@ internal sealed partial class ElementChangeClassifier
             kind, title, frame.GetPath(member), oldValue, newValue, time, frame.ObjectPath, propertyName, keyFrameId));
     }
 
-    private static string Format(string format, string argument)
+    internal static string Format(string format, string argument)
         => string.Format(CultureInfo.CurrentCulture, format, argument);
 
-    private static string Format(string format, string first, string second)
+    internal static string Format(string format, string first, string second)
         => string.Format(CultureInfo.CurrentCulture, format, first, second);
 
     // The value type of a member: T of its property, or for a port's value, the port's T.
@@ -721,33 +717,6 @@ internal sealed partial class ElementChangeClassifier
         }
 
         return true;
-    }
-
-    // The items of an array that are objects with an Id, the first of each Id.
-    private static List<(Guid Id, JsonObject Item)> GetIdentityItems(JsonArray array)
-    {
-        var items = new List<(Guid Id, JsonObject Item)>(array.Count);
-        var ids = new HashSet<Guid>();
-        foreach (JsonNode? node in array)
-        {
-            if (node is JsonObject obj && PersistedJson.TryGetId(obj, out Guid id) && ids.Add(id))
-            {
-                items.Add((id, obj));
-            }
-        }
-
-        return items;
-    }
-
-    private static Dictionary<Guid, int> GetPositions(List<(Guid Id, JsonObject Item)> items)
-    {
-        var positions = new Dictionary<Guid, int>(items.Count);
-        for (int i = 0; i < items.Count; i++)
-        {
-            positions[items[i].Id] = i;
-        }
-
-        return positions;
     }
 
     // The children common to both sides that are not on a longest run whose order the new side keeps.
@@ -803,8 +772,8 @@ internal sealed partial class ElementChangeClassifier
         => PersistedJson.GetString(obj, NameKey) is { Length: > 0 } name ? name : type.DisplayName;
 
     // A node's ports are named as the node names the property they stand for.
-    private static string GetChildName(Frame frame, JsonObject item, PersistedType type)
-        => IsNodeMember(type.Type) ? GetPortName(item, frame.OwnerType) : GetObjectName(item, type);
+    private static string GetChildName(Type? ownerType, JsonObject item, PersistedType type)
+        => IsNodeMember(type.Type) ? GetPortName(item, ownerType) : GetObjectName(item, type);
 
     // A time anchor persists the Start, Duration and ZIndex of its element (EngineObject.SerializeMembers).
     private static bool IsTimeAnchor(JsonObject obj)

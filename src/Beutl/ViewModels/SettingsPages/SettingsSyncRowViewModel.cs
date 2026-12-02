@@ -59,16 +59,21 @@ internal sealed class SettingsSyncRowViewModel
 
     internal void Clear() => Show(false, false, []);
 
-    // edited is the other environment the dialog shows, when one is chosen in its selector.
+    // The values hold the row's settings among those its owner read together. edited is the other environment the
+    // dialog shows, when one is chosen in its selector.
     internal void Update(
-        IReadOnlyList<SettingsSyncEnvironmentInfo> environments, Func<string, SettingsSyncKeyValues?> readKey,
+        IReadOnlyList<SettingsSyncEnvironmentInfo> environments,
+        IReadOnlyDictionary<string, SettingsSyncKeyValues> values,
         SettingsSyncEnvironmentInfo? edited = null)
     {
         var sections = new List<SettingsSyncValueSection>();
         foreach (string key in Keys)
         {
-            if (readKey(key) is { } values && BuildSection(values, environments, Keys.Count > 1, edited) is { } section)
+            if (values.TryGetValue(key, out SettingsSyncKeyValues? keyValues)
+                && BuildSection(keyValues, environments, Keys.Count > 1, edited) is { } section)
+            {
                 sections.Add(section);
+            }
         }
 
         BadgeTip.Value = edited is null

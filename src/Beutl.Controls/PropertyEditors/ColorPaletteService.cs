@@ -107,7 +107,7 @@ internal sealed partial class ColorPaletteService
             return _projectHost?.TrySetPalettes(palettes) == true;
         }
 
-        if (!StoreUserPalettes(palettes))
+        if (!ReplaceUserPalettes(palettes))
         {
             return false;
         }
@@ -121,7 +121,14 @@ internal sealed partial class ColorPaletteService
     // preferences could not be written.
     internal bool ReplaceUserPalettes(ImmutableArray<ColorPalette> palettes)
     {
-        return StoreUserPalettes(palettes);
+        if (!Save(UserPalettesKey, ColorPalette.ToJson(palettes).ToJsonString()))
+        {
+            return false;
+        }
+
+        _userPalettes = palettes;
+        RaiseChanged();
+        return true;
     }
 
     // The edits below take positions in the palettes as they were when the view was built; one that no longer
@@ -333,18 +340,6 @@ internal sealed partial class ColorPaletteService
     private ImmutableArray<ColorPalette> LoadUserPalettes()
     {
         return ColorPalette.ReadList(Load(UserPalettesKey));
-    }
-
-    private bool StoreUserPalettes(ImmutableArray<ColorPalette> palettes)
-    {
-        if (!Save(UserPalettesKey, ColorPalette.ToJson(palettes).ToJsonString()))
-        {
-            return false;
-        }
-
-        _userPalettes = palettes;
-        RaiseChanged();
-        return true;
     }
 
     private JsonNode? Load(string key)

@@ -155,8 +155,8 @@ public class HitTester3DVisibilityTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(hidden.CastsVisibleShadow, Is.False);
-            Assert.That(shown.CastsVisibleShadow, Is.True);
+            Assert.That(hidden.PartCastsVisibleShadow(0), Is.False);
+            Assert.That(shown.PartCastsVisibleShadow(0), Is.True);
         });
     }
 

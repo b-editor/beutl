@@ -44,9 +44,7 @@ internal sealed partial class RenderRequestExecutor
             IReadOnlyList<MaterializedRenderValue> inputs = Materialize(fragment.Inputs[0], currentTarget,
                 fragment.Inputs[0].EffectiveScale.IsUnbounded ? scale : null);
             Rect referenceBounds = inputs.Aggregate(Rect.Empty, (bounds, input) => bounds.Union(input.CompleteBounds));
-            var results = new EffectRenderValues(inputs.Count);
-            IReadOnlyList<ClippedTextOccurrence> clipped = EffectRenderValues.GetClippedText(inputs);
-            int nextClipped = 0;
+            var results = EffectRenderValues.MapFrom(inputs);
             var externals = new IReadOnlyList<MaterializedRenderValue>[fragment.Inputs.Length - 1];
             var externalValues = new List<MaterializedRenderValue>();
             try
@@ -59,7 +57,7 @@ internal sealed partial class RenderRequestExecutor
 
                 for (int i = 0; i < inputs.Count; i++)
                 {
-                    results.CopyClippedTextAt(clipped, i, ref nextClipped);
+                    results.CopyClippedTextAt(i);
                     MaterializedRenderValue input = inputs[i];
                     Rect bounds = graph.TransformBounds(input.CompleteBounds, referenceBounds);
                     Rect required = ResolveFragmentRequirement(fragment, bounds);
@@ -129,7 +127,7 @@ internal sealed partial class RenderRequestExecutor
                             ReleaseUnpublished(output);
                     }
                 }
-                results.CopyClippedTextAt(clipped, inputs.Count, ref nextClipped);
+                results.CopyClippedTextAt(inputs.Count);
                 return results;
             }
             catch

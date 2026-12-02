@@ -899,6 +899,9 @@
   <data name="SettingsSync_Categories" xml:space="preserve">
     <value>同步内容</value>
   </data>
+  <data name="SettingsSync_PinnedItems" xml:space="preserve">
+    <value>已固定的项目</value>
+  </data>
   <data name="SettingsSync_Environments" xml:space="preserve">
     <value>环境</value>
   </data>

@@ -1,6 +1,7 @@
 ﻿using System.Reactive.Disposables;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
@@ -241,6 +242,119 @@ public sealed class ImplicitMotionTests
         // The blue box shows the frame has the new layout; the red one has barely left its old place.
         Assert.That(blue, Is.EqualTo(80));
         Assert.That(red, Is.InRange(20, 39));
+    }
+
+    // A resize gives the box a new width along with the move it causes (text above it that wraps anew): it goes straight
+    // to its place like that text, and moves again once its width stays.
+    [AvaloniaTest]
+    public async Task A_box_that_a_resize_moves_goes_straight_to_its_place()
+    {
+        using var scene = new Scene();
+        scene.Moving.Width = double.NaN;
+        scene.Moving.HorizontalAlignment = HorizontalAlignment.Stretch;
+        await scene.UntilMoving(scene.Moving);
+        Assert.That(scene.Draw(), Is.EqualTo((20, 40)));
+
+        scene.Window.Width = 140;
+        scene.Spacer.Height = 60;
+        Assert.That(scene.Draw(), Is.EqualTo((60, 80)), "The box moved from its old place on a resize.");
+
+        await scene.UntilMoving(scene.Moving);
+        scene.Spacer.Height = 100;
+        Assert.That(scene.Draw().Red, Is.InRange(60, 79), "The box no longer moves after the resize.");
+    }
+
+    // A width of its own, as a tab whose label shows has, comes with a move that no resize brought: it still moves.
+    [AvaloniaTest]
+    public async Task A_box_that_widens_as_it_moves_still_moves()
+    {
+        using var scene = new Scene();
+        await scene.UntilMoving(scene.Moving);
+        Assert.That(scene.Draw(), Is.EqualTo((20, 40)));
+
+        scene.Moving.Width = 30;
+        scene.Spacer.Height = 60;
+        (int red, int blue) = scene.Draw();
+        Assert.That(blue, Is.EqualTo(80));
+        Assert.That(red, Is.InRange(20, 39), "The box that widened jumped to its new place.");
+    }
+
+    // Content wider than the viewport widens every row of a list, as a tree's rows when a node with a long name opens:
+    // they still move.
+    [AvaloniaTest]
+    public async Task A_row_that_its_list_widens_still_moves()
+    {
+        using var scroller = new Scroller(ScrollBarVisibility.Auto);
+        await scroller.UntilMoving();
+        Assert.That(Scene.DrawRed(scroller.Window), Is.EqualTo(20));
+
+        scroller.Wide.Width = 300;
+        scroller.Spacer.Height = 60;
+        Assert.That(Scene.DrawRed(scroller.Window), Is.InRange(20, 39), "The row that its list widened jumped to its new place.");
+        Assert.That(scroller.Row.Bounds.Width, Is.EqualTo(300));
+    }
+
+    // A resized viewport widens the rows in the same pass as the content above them wraps anew and moves them: they go
+    // straight to their place, and move again once their width stays.
+    [AvaloniaTest]
+    public async Task A_row_that_a_resized_viewport_moves_goes_straight_to_its_place()
+    {
+        using var scroller = new Scroller(ScrollBarVisibility.Disabled);
+        // Three boxes to a line in the first width, four in the wider one.
+        for (int i = 0; i < 4; i++)
+            scroller.Wrap.Children.Add(new Border { Width = 30, Height = 20 });
+        await scroller.UntilMoving();
+        Assert.That(Scene.DrawRed(scroller.Window), Is.EqualTo(60));
+
+        scroller.Window.Width = 140;
+        Assert.That(Scene.DrawRed(scroller.Window), Is.EqualTo(40), "The row moved from its old place on a resize.");
+
+        await scroller.UntilMoving();
+        scroller.Wrap.Children.Add(new Border { Width = 30, Height = 20 });
+        Assert.That(Scene.DrawRed(scroller.Window), Is.InRange(40, 59), "The row no longer moves after the resize.");
+    }
+
+    // A red row below a spacer and a wrapping panel and above a narrower box, in a scroll viewer.
+    private sealed class Scroller : IDisposable
+    {
+        public Scroller(ScrollBarVisibility sideways)
+        {
+            ImplicitMotion.SetDuration(Row, s_slow);
+            ImplicitMotion.SetAnimatesOffset(Row, true);
+            Window = new Window
+            {
+                Content = new ScrollViewer
+                {
+                    Content = new StackPanel { Children = { Spacer, Wrap, Row, Wide } },
+                    HorizontalScrollBarVisibility = sideways,
+                },
+                Width = 100,
+                Height = 200,
+                Background = Brushes.White,
+            };
+            Window.Show();
+        }
+
+        public Border Spacer { get; } = new() { Height = 20 };
+
+        public WrapPanel Wrap { get; } = new();
+
+        public Border Row { get; } = new() { Height = 20, Background = Brushes.Red };
+
+        public Border Wide { get; } = new() { Height = 20, Width = 50, HorizontalAlignment = HorizontalAlignment.Left };
+
+        public Window Window { get; }
+
+        public Task UntilMoving()
+        {
+            return HeadlessTestHelpers.WaitUntilAsync(() =>
+            {
+                HeadlessTestHelpers.Render();
+                return ImplicitMotion.IsActive(Row);
+            }, message: "The row did not start moving with its layout.");
+        }
+
+        public void Dispose() => Window.Close();
     }
 
     [AvaloniaTest]

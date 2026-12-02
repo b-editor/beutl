@@ -378,6 +378,11 @@ public readonly struct Matrix(
         return M13 != 0 || M23 != 0 || M33 != 1;
     }
 
+    internal bool IsFinite()
+        => float.IsFinite(M11) && float.IsFinite(M12) && float.IsFinite(M13)
+            && float.IsFinite(M21) && float.IsFinite(M22) && float.IsFinite(M23)
+            && float.IsFinite(M31) && float.IsFinite(M32) && float.IsFinite(M33);
+
     /// <summary>
     ///  Returns the homogeneous divisor <paramref name="p"/> is divided by when it is transformed by this
     ///  matrix. It is affine in <paramref name="p"/>, so its extrema over a rectangle are at the corners.

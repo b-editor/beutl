@@ -69,43 +69,12 @@ public sealed class FlipPass : GraphicsNode3D
 
         DisposeResources([_pipeline?.Descriptors, _pipeline?.Pipeline]);
         _pipeline = null;
-        var (pipeline, descriptors) = CreatePipeline(multisampled ? MultisampleFlipFragmentShader : FlipFragmentShader);
+        var (pipeline, descriptors) = CreateSingleTexturePipeline(
+            FlipVertexShader,
+            multisampled ? MultisampleFlipFragmentShader : FlipFragmentShader,
+            PipelineOptions.Fullscreen);
         _pipeline = (pipeline, descriptors, multisampled);
         return (pipeline, descriptors);
-    }
-
-    private (IPipeline3D Pipeline, IDescriptorSet Descriptors) CreatePipeline(string fragmentShader)
-    {
-        var vertexSpirv = ShaderCompiler.CompileToSpirv(FlipVertexShader, ShaderStage.Vertex);
-        var fragmentSpirv = ShaderCompiler.CompileToSpirv(fragmentShader, ShaderStage.Fragment);
-
-        var descriptorBindings = new DescriptorBinding[]
-        {
-            new(0, DescriptorType.CombinedImageSampler, 1, ShaderStage.Fragment)
-        };
-
-        IPipeline3D pipeline = Context.CreatePipeline3D(
-            RenderPass!,
-            vertexSpirv,
-            fragmentSpirv,
-            descriptorBindings,
-            VertexInputDescription.Empty,
-            PipelineOptions.Fullscreen);
-
-        var poolSizes = new DescriptorPoolSize[]
-        {
-            new(DescriptorType.CombinedImageSampler, 1)
-        };
-
-        try
-        {
-            return (pipeline, Context.CreateDescriptorSet(pipeline, poolSizes));
-        }
-        catch
-        {
-            pipeline.Dispose();
-            throw;
-        }
     }
 
     /// <summary>

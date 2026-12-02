@@ -257,27 +257,48 @@ internal sealed class SettingsSyncSettingsDocument : SettingsSyncDocument
                 .Select(pair => pair.Key)
             : [];
 
-    // A key in the content with the outbox entries over it.
-    internal static SettingsSyncKeyValues? ReadKey(
-        JsonObject? content, IEnumerable<SettingsSyncOutboxEntry> pending, string key, string environmentId)
+    // The keys in the content with the outbox entries over them. A key that is not synced has no result.
+    internal static Dictionary<string, SettingsSyncKeyValues> ReadKeys(
+        JsonObject? content, IEnumerable<SettingsSyncOutboxEntry> pending, IEnumerable<string> keys,
+        string environmentId)
     {
-        if (!IsSynced(key, out SettingSyncScope scope))
-            return null;
-
-        JsonObject values = content?[ValuesProperty] is JsonObject known ? (JsonObject)known.DeepClone() : [];
-        Overlay(values, pending.Where(entry => entry.Key == key), environmentId);
-        JsonObject? slots = values[key] as JsonObject;
-        var environments = new Dictionary<string, JsonNode?>(StringComparer.Ordinal);
-        if (slots?[EnvironmentsProperty] is JsonObject own)
+        var scopes = new Dictionary<string, SettingSyncScope>(StringComparer.Ordinal);
+        foreach (string key in keys)
         {
-            foreach ((string id, JsonNode? value) in own)
-                environments[id] = value?.DeepClone();
+            if (IsSynced(key, out SettingSyncScope scope))
+                scopes[key] = scope;
         }
 
-        bool hasDefault = slots?.TryGetPropertyValue(DefaultProperty, out _) == true;
-        return new SettingsSyncKeyValues(
-            key, scope, environmentId, hasDefault, hasDefault ? slots![DefaultProperty]?.DeepClone() : null,
-            environments);
+        // Only the keys asked for are copied out of the document. An entry writes under its own key alone, so one
+        // overlay over them gives each key what an overlay of that key's entries gives it.
+        JsonObject? known = content?[ValuesProperty] as JsonObject;
+        var values = new JsonObject();
+        foreach (string key in scopes.Keys)
+        {
+            if (known is not null && known.TryGetPropertyValue(key, out JsonNode? node))
+                values[key] = node?.DeepClone();
+        }
+
+        Overlay(values, pending.Where(entry => scopes.ContainsKey(entry.Key)), environmentId);
+
+        var result = new Dictionary<string, SettingsSyncKeyValues>(scopes.Count, StringComparer.Ordinal);
+        foreach ((string key, SettingSyncScope scope) in scopes)
+        {
+            JsonObject? slots = values[key] as JsonObject;
+            var environments = new Dictionary<string, JsonNode?>(StringComparer.Ordinal);
+            if (slots?[EnvironmentsProperty] is JsonObject own)
+            {
+                foreach ((string id, JsonNode? value) in own)
+                    environments[id] = value?.DeepClone();
+            }
+
+            bool hasDefault = slots?.TryGetPropertyValue(DefaultProperty, out _) == true;
+            result[key] = new SettingsSyncKeyValues(
+                key, scope, environmentId, hasDefault, hasDefault ? slots![DefaultProperty]?.DeepClone() : null,
+                environments);
+        }
+
+        return result;
     }
 
     // The value an environment uses of every synced setting it has one for, from the content with the outbox entries

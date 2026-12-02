@@ -172,7 +172,7 @@ public sealed partial class AgentBinaryLocator(bool probeVersions = true)
             }
             finally
             {
-                TryKillProcessTree(process);
+                AgentWorkerProcess.TryKillProcessTree(process);
             }
         }
         catch (Exception ex) when (ex is InvalidOperationException or Win32Exception or IOException or OperationCanceledException)
@@ -184,19 +184,6 @@ public sealed partial class AgentBinaryLocator(bool probeVersions = true)
 
     private static Task<string> ReadOutputAsync(StreamReader reader, bool bounded, CancellationToken cancellationToken)
         => bounded ? ReadProbeOutputAsync(reader, cancellationToken) : reader.ReadToEndAsync(cancellationToken);
-
-    private static void TryKillProcessTree(Process process)
-    {
-        try
-        {
-            if (!process.HasExited)
-                process.Kill(entireProcessTree: true);
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or Win32Exception)
-        {
-            // The process exited while it was being terminated.
-        }
-    }
 
     private static async Task<string> ReadProbeOutputAsync(StreamReader reader, CancellationToken cancellationToken)
     {

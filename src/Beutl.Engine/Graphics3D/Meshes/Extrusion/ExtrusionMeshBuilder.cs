@@ -50,9 +50,6 @@ internal static class ExtrusionMeshBuilder
         ArgumentNullException.ThrowIfNull(outline);
         Vector2[] points = outline.Points;
         int[] triangles = outline.Triangles;
-        if (triangles.Length == 0)
-            return ExtrusionMeshPart.Empty;
-
         Rect bounds = outline.Bounds;
         var front = new Vector4(1, 0, 0, 1);
         var back = new Vector4(-1, 0, 0, 1);
@@ -110,9 +107,6 @@ internal static class ExtrusionMeshBuilder
     public static ExtrusionMeshPart BuildWalls(ExtrusionOutline outline)
     {
         ArgumentNullException.ThrowIfNull(outline);
-        if (outline.Triangles.Length == 0)
-            return ExtrusionMeshPart.Empty;
-
         int capacity = 0;
         foreach (ExtrusionRing ring in outline.Rings)
             capacity += ring.Count;

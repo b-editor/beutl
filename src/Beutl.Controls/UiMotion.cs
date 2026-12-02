@@ -14,6 +14,9 @@ public static partial class UiMotion
     public static readonly TimeSpan Fast = TimeSpan.FromMilliseconds(83);
     public static readonly TimeSpan Normal = TimeSpan.FromMilliseconds(167);
 
+    // Content that an expander opens, and what moves out of its way.
+    public static readonly TimeSpan Slow = TimeSpan.FromMilliseconds(250);
+
     // Fluent's decelerate curve: quick at first, settling at the end.
     public static readonly Easing Decelerate = new SplineEasing(0, 0, 0, 1);
 

@@ -69,10 +69,7 @@ public sealed partial class CornerPin
             (float)(xx * scale), (float)(xy * scale), (float)(xw * scale),
             (float)(yx * scale), (float)(yy * scale), (float)(yw * scale),
             (float)(tx * scale), (float)(ty * scale), (float)(tw * scale));
-        bool finite = float.IsFinite(matrix.M11) && float.IsFinite(matrix.M12) && float.IsFinite(matrix.M13)
-            && float.IsFinite(matrix.M21) && float.IsFinite(matrix.M22) && float.IsFinite(matrix.M23)
-            && float.IsFinite(matrix.M31) && float.IsFinite(matrix.M32) && float.IsFinite(matrix.M33);
-        if (!finite) return false;
+        if (!matrix.IsFinite()) return false;
 
         // The large translation in an offset input can cancel a positive divisor after rounding.
         ReadOnlySpan<Point> inputCorners = [bounds.TopLeft, bounds.TopRight, bounds.BottomRight, bounds.BottomLeft];
@@ -119,8 +116,7 @@ public sealed partial class CornerPin
     private static void Apply((Corners<RelativePoint> Corners, EffectEditingFrames.Pending? Capture) data, CustomFilterEffectContext context)
     {
         Rect sharedBounds = context.Targets.CalculateCompleteBounds();
-        if (context is { Intent: RenderIntent.Preview, Purpose: RenderRequestPurpose.Frame } && data.Capture is { } capture)
-            capture.Capture(sharedBounds);
+        EffectEditingFrames.CaptureRendered(data.Capture, context, sharedBounds);
 
         if (!EffectEditingFrames.HasArea(sharedBounds))
         {
@@ -414,13 +410,9 @@ public sealed partial class CornerPin
     {
         protected override void ApplyTo(FilterEffectContext context)
         {
-            EffectEditingFrames.Pending? capture = null;
-            if (context.IsPreviewFrame && GetOriginal() is CornerPin owner)
-            {
-                EffectEditingFrames.Pending pending = owner._editingFrames.Begin(EvaluationContext);
-                if (!pending.Capture(context.Bounds))
-                    capture = pending;
-            }
+            EffectEditingFrames.Pending? capture = context.IsPreviewFrame && GetOriginal() is CornerPin owner
+                ? owner._editingFrames.CaptureOrDefer(EvaluationContext, context.Bounds)
+                : null;
 
             var corners = new Corners<RelativePoint>(TopLeft, TopRight, BottomRight, BottomLeft);
             if (corners == s_defaultCorners)
