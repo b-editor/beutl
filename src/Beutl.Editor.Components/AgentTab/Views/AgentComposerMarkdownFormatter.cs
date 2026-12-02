@@ -526,10 +526,7 @@ internal sealed class AgentComposerDisplay
     }
 
     private static string LinePrefix(string text, int position)
-    {
-        int start = position == 0 ? 0 : text.LastIndexOf('\n', position - 1) + 1;
-        return text.Substring(start, position - start);
-    }
+        => text[AgentComposerListText.LineStart(text, position)..position];
 }
 
 // Hands a TextLayout the composer's runs: styled text between the hidden syntax, and one inline object
