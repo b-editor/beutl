@@ -93,6 +93,44 @@ public sealed class SettingsSyncPresetListsTests
         }
     }
 
+    // The app's own wiring, which every other test replaces with stores of its own: the service has both documents,
+    // and the app's presets attach themselves to the store its output document reads, so that an edit of them is found.
+    [AvaloniaTest]
+    public void The_app_syncs_its_own_dock_layouts_and_output_presets()
+    {
+        SettingsSyncService? sync = TestShell.MainViewModel.SettingsSync;
+        Assert.That(sync, Is.Not.Null);
+        Assert.That(sync!.Documents, Does.Contain(SettingsSyncDockLayoutsDocument.DocumentName)
+            .And.Contain(SettingsSyncOutputPresetsDocument.DocumentName));
+
+        OutputPresetService presets = OutputPresetService.Instance;
+        string name = $"Wiring {Guid.NewGuid():N}";
+        var preset = new OutputPresetItem(SceneOutputExtension.Instance, new JsonObject { ["Marker"] = "wiring" }, name);
+        var edits = new List<OutputPresetSyncChange>();
+        void OnEdited(IReadOnlyList<OutputPresetSyncChange> changes) => edits.AddRange(changes);
+        OutputPresetSyncStore.App.Edited += OnEdited;
+        try
+        {
+            presets.Items.Add(preset);
+            presets.SaveItems();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(edits.Select(edit => (edit.Key, Removed: edit.Value is null)),
+                    Is.EqualTo(new[] { (OutputPresetSyncStore.KeyOf(name), false) }));
+                // What the document captures is the loaded presets.
+                Assert.That(OutputPresetSyncStore.SyncedPresets(OutputPresetSyncStore.App.Read()!).Keys,
+                    Does.Contain(OutputPresetSyncStore.KeyOf(name)));
+            });
+        }
+        finally
+        {
+            presets.Items.Remove(preset);
+            presets.SaveItems();
+            OutputPresetSyncStore.App.Edited -= OnEdited;
+        }
+    }
+
     // Presets on a file of their own, loaded as after the Output tab was shown.
     private static (OutputPresetSyncStore Store, OutputPresetService Presets) NewPresets(string path)
     {
