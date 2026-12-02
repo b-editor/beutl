@@ -14,6 +14,7 @@ using Beutl.Configuration;
 using Beutl.Editor;
 using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.Components.AiWorkspaceTab.Services;
+using Beutl.Editor.Components.DockLayoutTab;
 using Beutl.Editor.Components.SettingsSync;
 using Beutl.Editor.Components.VersionControl.ViewModels;
 using Beutl.Editor.Services.AI;
@@ -167,6 +168,8 @@ public sealed partial class MainViewModel : BasePageViewModel
                 new SettingsSyncColorPalettesDocument(colorPalettes),
                 new SettingsSyncPickerPinsDocument(Preferences.DefaultStore),
                 new SettingsSyncBrowserDocument(Beutl.Editor.Components.WebBrowserTab.BrowserProfile.Default),
+                new SettingsSyncDockLayoutsDocument(DockLayoutPresetService.Instance),
+                new SettingsSyncOutputPresetsDocument(OutputPresetSyncStore.App),
                 new SettingsSyncExtensionSettingsDocument(_beutlClients.GetResource<PackageManager>()),
             ]);
         _aiJobCompletionNotifier = new AiJobCompletionNotifier(

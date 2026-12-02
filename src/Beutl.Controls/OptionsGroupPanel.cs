@@ -24,6 +24,12 @@ public sealed partial class OptionsGroupPanel : StackPanel
     [GeneratedAttachedProperty(Inherits = true)]
     public static partial bool GetIsGrouped(Control control);
 
+    [GeneratedAttachedProperty(Inherits = true)]
+    public static partial bool GetIsFirstInGroup(Control control);
+
+    [GeneratedAttachedProperty(Inherits = true)]
+    public static partial bool GetIsLastInGroup(Control control);
+
     [GeneratedStyledProperty]
     public partial IBrush? SeparatorBrush { get; set; }
 
@@ -39,12 +45,18 @@ public sealed partial class OptionsGroupPanel : StackPanel
         Size result = base.ArrangeOverride(finalSize);
         List<double> positions = [];
         List<(Control Row, double Y)> moving = [];
+        List<Control> visible = [];
         Control? previous = null;
         foreach (Control child in Children)
         {
             if (!child.IsVisible || child.Bounds.Height <= 0)
+            {
+                SetIsFirstInGroup(child, false);
+                SetIsLastInGroup(child, false);
                 continue;
+            }
 
+            visible.Add(child);
             if (previous is not null)
             {
                 double y = (previous.Bounds.Bottom + child.Bounds.Top) / 2;
@@ -56,6 +68,12 @@ public sealed partial class OptionsGroupPanel : StackPanel
             }
 
             previous = child;
+        }
+
+        for (int i = 0; i < visible.Count; i++)
+        {
+            SetIsFirstInGroup(visible[i], i == 0);
+            SetIsLastInGroup(visible[i], i == visible.Count - 1);
         }
 
         if (!_separatorPositions.SequenceEqual(positions))
