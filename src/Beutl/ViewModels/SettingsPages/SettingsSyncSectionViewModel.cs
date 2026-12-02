@@ -224,6 +224,7 @@ internal sealed class SettingsSyncSectionViewModel : IDisposable
             SettingsSyncDockLayoutsDocument.DocumentName => SettingsStrings.SettingsSync_Category_DockLayouts,
             Beutl.Services.SettingsSyncOutputPresetsDocument.DocumentName => SettingsStrings.SettingsSync_Category_OutputPresets,
             SettingsSyncTemplatesDocument.DocumentName => Strings.Templates,
+            SettingsSyncExtensionSettingsDocument.DocumentName => SettingsStrings.SettingsSync_ExtensionSettings,
             _ => document,
         };
 

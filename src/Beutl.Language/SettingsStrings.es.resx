@@ -908,6 +908,9 @@
   <data name="SettingsSync_PinnedItems" xml:space="preserve">
     <value>Elementos fijados</value>
   </data>
+  <data name="SettingsSync_ExtensionSettings" xml:space="preserve">
+    <value>Configuración de extensiones</value>
+  </data>
   <data name="SettingsSync_Environments" xml:space="preserve">
     <value>Entornos</value>
   </data>

@@ -153,13 +153,17 @@ internal sealed partial class SettingsSyncService
             return _appliedRevisions.TryGetValue(document, out long applied) && applied == revision;
     }
 
-    // Not for an account that signed out or was replaced while the cycle ran: its revisions have been forgotten.
-    private void MarkApplied(SettingsSyncAccount account, string document, long revision)
+    // Not for an account that signed out or was replaced while the cycle ran: its revisions have been forgotten. Nor
+    // for a document that got values after the cycle captured it (localSources, #5194): they are not in what it wrote.
+    private void MarkApplied(SettingsSyncAccount account, string document, long revision, int? localSources = null)
     {
         lock (_gate)
         {
-            if (Volatile.Read(ref _account)?.Id == account.Id)
+            if (Volatile.Read(ref _account)?.Id == account.Id
+                && (localSources is null || localSources == _localSources.GetValueOrDefault(document)))
+            {
                 _appliedRevisions[document] = revision;
+            }
         }
     }
 
@@ -281,6 +285,7 @@ internal sealed partial class SettingsSyncService
             if (remote is not null && !SettingsSyncDocument.IsSupported(remote.Content))
                 throw new SettingsSyncException(SettingsSyncErrorKind.UnsupportedSchema, document.Name);
 
+            int localSources = LocalSourcesOf(document.Name);
             JsonObject local = await OnUiThreadAsync(document.CaptureLocal).ConfigureAwait(false);
             EnsureStillSignedIn(account, document.Name);
             IReadOnlyList<SettingsSyncOutboxEntry> pending = context.IsEnabling ? [] : ReadPending(document.Name, account.Id);
@@ -319,7 +324,7 @@ internal sealed partial class SettingsSyncService
                     RefreshEditSessions();
             }).ConfigureAwait(false);
             // Only now: a cycle that failed before the apply must read the document again.
-            MarkApplied(account, document.Name, revision);
+            MarkApplied(account, document.Name, revision, localSources);
             return;
         }
     }

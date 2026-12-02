@@ -924,6 +924,9 @@
   <data name="SettingsSync_PinnedItems" xml:space="preserve">
     <value>Pinned items</value>
   </data>
+  <data name="SettingsSync_ExtensionSettings" xml:space="preserve">
+    <value>Extension settings</value>
+  </data>
   <data name="SettingsSync_Environments" xml:space="preserve">
     <value>Environments</value>
   </data>

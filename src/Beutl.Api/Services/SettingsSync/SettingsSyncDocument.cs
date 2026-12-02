@@ -16,6 +16,12 @@ internal abstract class SettingsSyncDocument : IDisposable
     // Raised with the keys this process changed, on the thread that changed them. Not raised while applying.
     public event Action<SettingsSyncDocument, IReadOnlyList<SettingsSyncLocalChange>>? LocalChanged;
 
+    // Raised when values came to be here that no cycle of this process has seen, such as the settings of an extension
+    // that just loaded (#5194), on the thread that brought them. The service then applies the content this home last
+    // synced to them, and reads the document in its next cycle, which completes the cloud from them. A handler neither
+    // throws nor waits: the document may raise this where it must not be held up.
+    public event Action<SettingsSyncDocument>? LocalSourceAdded;
+
     // This environment's values, keyed as the document keys them. Called on the UI thread.
     public abstract JsonObject CaptureLocal();
 
@@ -46,6 +52,8 @@ internal abstract class SettingsSyncDocument : IDisposable
         if (changes.Count > 0)
             LocalChanged?.Invoke(this, changes);
     }
+
+    protected void OnLocalSourceAdded() => LocalSourceAdded?.Invoke(this);
 
     // A copy of the cloud's content, or a new document.
     protected static JsonObject CopyOrCreate(JsonObject? cloud)

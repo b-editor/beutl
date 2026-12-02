@@ -173,6 +173,7 @@ public sealed partial class MainViewModel : BasePageViewModel
                 new SettingsSyncOutputPresetsDocument(OutputPresetSyncStore.App),
                 new SettingsSyncTemplatesDocument(
                     _objectTemplateService.DirectoryPath, Beutl.NodeGraph.Nodes.Group.GroupNodeTemplates.Default.Directory),
+                new SettingsSyncExtensionSettingsDocument(_beutlClients.GetResource<PackageManager>()),
             ]);
         _aiJobCompletionNotifier = new AiJobCompletionNotifier(
             _beutlClients.GetResource<IAiJobMonitor>().Snapshot,

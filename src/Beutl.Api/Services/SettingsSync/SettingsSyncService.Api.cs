@@ -166,8 +166,12 @@ internal sealed partial class SettingsSyncService
         {
             await UpdateRemoteAsync(account, SettingsSyncEnvironmentsDocument.DocumentName,
                 content => SettingsSyncEnvironmentsDocument.Remove(content, environmentId), token).ConfigureAwait(false);
-            await UpdateRemoteAsync(account, SettingsSyncSettingsDocument.DocumentName,
-                content => SettingsSyncSettingsDocument.RemoveEnvironment(content, environmentId), token).ConfigureAwait(false);
+            // Every document that keeps the environments' own values: the settings, and those of the extensions (#5194).
+            foreach (SettingsSyncScopedDocument document in _documents.OfType<SettingsSyncScopedDocument>())
+            {
+                await UpdateRemoteAsync(account, document.Name,
+                    content => SettingsSyncScopedDocument.RemoveEnvironment(content, environmentId), token).ConfigureAwait(false);
+            }
         }, cancellationToken).ConfigureAwait(false);
         PublishStatus();
     }

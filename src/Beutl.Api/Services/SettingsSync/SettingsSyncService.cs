@@ -105,6 +105,8 @@ internal sealed partial class SettingsSyncService : IDisposable
             document.LocalChanged += OnLocalChanged;
             if (document is SettingsSyncCompositeDocument composite)
                 composite.LocalChangeSuspected += OnLocalChangeSuspected;
+
+            document.LocalSourceAdded += OnLocalSourceAdded;
         }
 
         // Not armed until a cycle has ended.
@@ -256,6 +258,7 @@ internal sealed partial class SettingsSyncService : IDisposable
             if (document is SettingsSyncCompositeDocument composite)
                 composite.LocalChangeSuspected -= OnLocalChangeSuspected;
 
+            document.LocalSourceAdded -= OnLocalSourceAdded;
             document.Dispose();
         }
     }

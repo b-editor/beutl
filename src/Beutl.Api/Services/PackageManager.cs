@@ -32,16 +32,19 @@ public sealed partial class PackageManager : IBeutlApiResource
     private readonly HashSet<int> _quarantinedPackages = [];
     private readonly HashSet<int> _loadingPackages = [];
     private readonly object _packageLifecycleGate = new();
-    private readonly ExtensionSettingsStore _settingsStore = new();
+    private readonly ExtensionSettingsStore _settingsStore;
     private readonly PackageCompatibility _compatibility = new(new PackageApiCheckCache());
 
+    // The settings store is this home's unless one is given, as a test does that runs several homes in one process.
     internal PackageManager(
         InstalledPackageRepository installedPackageRepository,
         IExtensionRegistry extensionRegistry,
         ContextCommandManager commandManager,
         BeutlApiApplication apiApplication,
-        IServiceProvider services, UpdateConfig updateConfig)
+        IServiceProvider services, UpdateConfig updateConfig,
+        ExtensionSettingsStore? settingsStore = null)
     {
+        _settingsStore = settingsStore ?? new ExtensionSettingsStore();
         this.installedPackageRepository = installedPackageRepository;
         this.extensionRegistry = extensionRegistry;
         this.commandManager = commandManager;
