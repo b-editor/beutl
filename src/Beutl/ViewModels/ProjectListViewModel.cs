@@ -408,8 +408,31 @@ public sealed class ProjectListViewModel : IDisposable
         if (_disposed)
             return;
 
+        // IsLoaded's comparisons in Find's order, but one context resolves each file once and lists each folder once.
+        IReadOnlyList<ProjectSession> sessions = _projectService.Sessions.Sessions;
+        var canonicalSessions = new string?[sessions.Count];
+        FilePathComparison.ResolutionContext? paths = null;
         foreach (RecentProjectItem item in _items)
-            item.IsLoaded.Value = IsLoaded(item);
+            item.IsLoaded.Value = !item.IsRemoteOnly && IsLoadedFile(item.FullName);
+
+        bool IsLoadedFile(string file)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(file);
+            string? canonicalFile = null;
+            for (int i = 0; i < sessions.Count; i++)
+            {
+                if (sessions[i].FilePath is not { } path)
+                    continue;
+
+                paths ??= FilePathComparison.CreateResolutionContext();
+                canonicalSessions[i] ??= paths.ResolveCanonicalPath(path);
+                canonicalFile ??= paths.ResolveCanonicalPath(file);
+                if (string.Equals(canonicalSessions[i], canonicalFile, StringComparison.Ordinal))
+                    return true;
+            }
+
+            return false;
+        }
     }
 
     private void SyncSelection()
