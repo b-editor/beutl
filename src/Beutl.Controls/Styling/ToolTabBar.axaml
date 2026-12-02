@@ -120,6 +120,7 @@
         <Style Selector="^ /template/ Border#ExpanderContent">
             <Setter Property="local:RevealMotion.Mode" Value="Slide" />
             <Setter Property="local:RevealMotion.Duration" Value="{x:Static local:UiMotion.Slow}" />
+            <Setter Property="local:RevealMotion.FadesOnHide" Value="True" />
         </Style>
         <Style Selector="^:down">
             <Setter Property="BorderThickness" Value="0" />

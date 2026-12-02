@@ -23,6 +23,10 @@ public static class RevealMotion
     public static readonly AttachedProperty<TimeSpan> DurationProperty =
         AvaloniaProperty.RegisterAttached<Visual, TimeSpan>("Duration", typeof(RevealMotion), UiMotion.Normal);
 
+    // When true, a style-driven hide fades the visual out over UiMotion.Fast before hiding it.
+    public static readonly AttachedProperty<bool> FadesOnHideProperty =
+        AvaloniaProperty.RegisterAttached<Visual, bool>("FadesOnHide", typeof(RevealMotion));
+
     private static readonly AttachedProperty<Tracker?> TrackerProperty =
         AvaloniaProperty.RegisterAttached<Visual, Tracker?>("Tracker", typeof(RevealMotion));
 
@@ -44,11 +48,17 @@ public static class RevealMotion
 
     public static void SetDuration(Visual visual, TimeSpan value) => visual.SetValue(DurationProperty, value);
 
+    public static bool GetFadesOnHide(Visual visual) => visual.GetValue(FadesOnHideProperty);
+
+    public static void SetFadesOnHide(Visual visual, bool value) => visual.SetValue(FadesOnHideProperty, value);
+
     private sealed class Tracker : IDisposable
     {
         private readonly Visual _owner;
         private readonly RevealMotionMode _mode;
         private bool _attached;
+        private bool _hiding;
+        private bool _completingHide;
 
         public Tracker(Visual owner, RevealMotionMode mode)
         {
@@ -87,8 +97,35 @@ public static class RevealMotion
             bool visible = e.GetNewValue<bool>();
             if (!visible)
             {
+                if (!_completingHide && !_hiding && GetFadesOnHide(_owner) && _attached && TopLevel.GetTopLevel(_owner) is not null)
+                {
+                    _hiding = true;
+                    _owner.SetCurrentValue(Visual.IsVisibleProperty, true);
+                    UiMotion.FadeOut(_owner, UiMotion.Fast, () =>
+                    {
+                        if (!_hiding) return;
+                        _hiding = false;
+                        _completingHide = true;
+                        try
+                        {
+                            _owner.ClearValue(Visual.IsVisibleProperty);
+                            _owner.Opacity = 1;
+                        }
+                        finally
+                        {
+                            _completingHide = false;
+                        }
+                    });
+                    return;
+                }
                 Settle();
                 return;
+            }
+
+            if (_hiding)
+            {
+                _hiding = false;
+                _owner.ClearValue(Visual.IsVisibleProperty);
             }
 
             if (!_attached || TopLevel.GetTopLevel(_owner) is null)
@@ -112,6 +149,19 @@ public static class RevealMotion
         // Stops a reveal and leaves the visual fully opaque.
         private void Settle()
         {
+            if (_hiding)
+            {
+                _hiding = false;
+                _completingHide = true;
+                try
+                {
+                    _owner.ClearValue(Visual.IsVisibleProperty);
+                }
+                finally
+                {
+                    _completingHide = false;
+                }
+            }
             UiMotion.Cancel(_owner);
             if (_owner.Opacity < 1)
                 _owner.Opacity = 1;

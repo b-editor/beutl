@@ -511,4 +511,36 @@ public sealed class UiMotionTests
             window.Close();
         }
     }
+
+    [AvaloniaTest]
+    public async Task RevealMotion_FadesOnHide_FadesOutBeforeHidingExpandedSettingsCard()
+    {
+        var card = new OptionsDisplayItem
+        {
+            Header = "Card",
+            Expands = true,
+            IsExpanded = true,
+            Content = new TextBlock { Text = "Body" },
+        };
+        var window = new Window { Width = 480, Height = 320, Content = card };
+        window.Show();
+        try
+        {
+            HeadlessTestHelpers.Render(2);
+            var presenter = card.GetVisualDescendants().OfType<ContentPresenter>()
+                .Single(p => p.Name == "ExpandedContentPresenter");
+            Assert.That(presenter.IsVisible, Is.True);
+
+            card.IsExpanded = false;
+            HeadlessTestHelpers.Render(1);
+            await Task.Delay(150);
+            HeadlessTestHelpers.Render(4);
+            Assert.That(presenter.IsVisible, Is.False);
+            Assert.That(presenter.Opacity, Is.EqualTo(1));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
 }

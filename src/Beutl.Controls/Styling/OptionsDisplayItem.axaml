@@ -130,6 +130,7 @@
             <Setter Property="IsVisible" Value="False" />
             <Setter Property="local:RevealMotion.Mode" Value="Slide" />
             <Setter Property="local:RevealMotion.Duration" Value="{x:Static local:UiMotion.Slow}" />
+            <Setter Property="local:RevealMotion.FadesOnHide" Value="True" />
             <Setter Property="Padding" Value="{TemplateBinding Padding}" />
             <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
         </Style>
