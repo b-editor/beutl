@@ -219,6 +219,8 @@ internal sealed class SettingsSyncSectionViewModel : IDisposable
             SettingsSyncKeymapDocument.DocumentName => SettingsStrings.Keymap,
             SettingsSyncPromptLibraryDocument.DocumentName => NodeGraphStrings.Generative_PromptLibrary,
             SettingsSyncColorPalettesDocument.DocumentName => SettingsStrings.ColorPalette,
+            SettingsSyncPickerPinsDocument.DocumentName => SettingsStrings.SettingsSync_PinnedItems,
+            SettingsSyncBrowserDocument.DocumentName => Strings.WebBrowser,
             SettingsSyncDockLayoutsDocument.DocumentName => SettingsStrings.SettingsSync_Category_DockLayouts,
             Beutl.Services.SettingsSyncOutputPresetsDocument.DocumentName => SettingsStrings.SettingsSync_Category_OutputPresets,
             _ => document,

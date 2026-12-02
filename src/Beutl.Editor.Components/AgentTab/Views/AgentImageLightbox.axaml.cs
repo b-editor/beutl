@@ -7,6 +7,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Beutl.Controls;
 using Beutl.Editor.Components.AgentTab.ViewModels;
 using Beutl.Logging;
 using Microsoft.Extensions.Logging;
@@ -116,6 +117,9 @@ internal sealed partial class AgentImageLightbox : UserControl
         SyncHostSize();
         overlayLayer.Children.Add(this);
         ApplyZoom();
+        // Opens like the command palette: it fades in as the card grows into place. It closes at once.
+        OverlayMotion.SetSurface(this, LightboxCard);
+        OverlayMotion.SetIsOpen(this, true);
         Focus();
     }
 

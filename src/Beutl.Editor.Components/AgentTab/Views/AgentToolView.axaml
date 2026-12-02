@@ -1,6 +1,7 @@
 <UserControl x:Class="Beutl.Editor.Components.AgentTab.Views.AgentToolView"
              xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Beutl.Controls"
              xmlns:conv="using:Avalonia.Data.Converters"
              xmlns:icons="using:FluentIcons.Avalonia.Fluent"
              xmlns:lang="using:Beutl.Language"
@@ -117,7 +118,8 @@
                                 IsVisible="{Binding HasRichSurface}"
                                 Surface="{Binding RichSurface}" />
 
-        <Border x:Name="InlineDetailsBorder" IsVisible="False" Margin="9,0,0,2" Padding="9,6"
+        <!-- Fades in as it moves down into place when it opens, as the property tab's editors do. -->
+        <Border x:Name="InlineDetailsBorder" IsVisible="False" controls:RevealMotion.Mode="Slide" Margin="9,0,0,2" Padding="9,6"
                 CornerRadius="{DynamicResource ControlCornerRadius}" Background="{DynamicResource ControlAltFillColorSecondaryBrush}">
             <ScrollViewer x:Name="ToolDetailsScroll" MaxHeight="260" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
                 <ContentControl x:Name="InlineDetailsHost" ContentTemplate="{StaticResource ToolDetails}" />

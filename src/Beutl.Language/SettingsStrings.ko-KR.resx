@@ -896,6 +896,9 @@
   <data name="SettingsSync_Categories" xml:space="preserve">
     <value>동기화할 항목</value>
   </data>
+  <data name="SettingsSync_PinnedItems" xml:space="preserve">
+    <value>고정한 항목</value>
+  </data>
   <data name="SettingsSync_Environments" xml:space="preserve">
     <value>환경</value>
   </data>

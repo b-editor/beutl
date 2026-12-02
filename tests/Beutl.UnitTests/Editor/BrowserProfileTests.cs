@@ -145,6 +145,133 @@ public class BrowserProfileTests
         Assert.That(new BrowserProfile(path).Bookmarks, Has.Count.EqualTo(1));
     }
 
+    // Settings sync (#5190) records exactly what Edited reports, so it reports only what an edit changed.
+    [Test]
+    public void Edited_reports_what_an_edit_of_the_bookmarks_or_the_settings_changed()
+    {
+        using var temporary = new TemporaryDirectory();
+        var profile = new BrowserProfile(Path.Combine(temporary.Path, "profile.json"));
+        var edits = new List<string>();
+        profile.Edited += edit => edits.Add(
+            $"+{string.Join(',', edit.Bookmarks.Select(bookmark => bookmark.Title))} -{string.Join(',', edit.RemovedBookmarks)} ={string.Join(',', edit.Settings)}");
+
+        profile.AddBookmark(new Uri("https://example.com/a"), "A");
+        profile.AddBookmark(new Uri("https://example.com/a"), "A again");
+        profile.RemoveBookmark(profile.Bookmarks.Single());
+        // Already removed, as from a menu that was open across the removal.
+        profile.RemoveBookmark(new BrowserBookmark("https://example.com/a", "A again"));
+        profile.UpdateSettings(BrowserSearchEngine.Bing, true, false);
+        // The same values again are no edit.
+        profile.UpdateSettings(BrowserSearchEngine.Bing, true, false);
+        profile.UpdateSettings(BrowserSearchEngine.Bing, false, false, blockAds: true);
+        profile.UpdateAdBlockListUrls([BrowserAdBlockFilterStore.EasyListUrl]);
+        profile.UpdateAdBlockListUrls(["https://lists.example/ads.txt"]);
+
+        Assert.That(edits, Is.EqualTo(new[]
+        {
+            "+A - =",
+            "+A again - =",
+            "+ -https://example.com/a =",
+            "+ - =Engine,RecordDownloads",
+            "+ - =SuggestionsEnabled,BlockAds",
+            "+ - =AdBlockListUrls",
+        }));
+    }
+
+    [Test]
+    public void The_download_history_and_a_bookmark_that_falls_off_the_end_are_not_reported_as_edits()
+    {
+        using var temporary = new TemporaryDirectory();
+        var profile = new BrowserProfile(Path.Combine(temporary.Path, "profile.json"));
+        for (int i = 0; i < BrowserProfile.MaxEntries; i++)
+            profile.AddBookmark(new Uri($"https://example.com/{i}"), $"Page {i}");
+        var edits = new List<BrowserProfileEdit>();
+        profile.Edited += edits.Add;
+
+        profile.AddDownload(new Uri("https://example.com/clip.mp4"), Path.Combine(temporary.Path, "clip.mp4"));
+        profile.RemoveDownload(profile.Downloads.Single());
+        profile.AddDownload(new Uri("https://example.com/clip.mp4"), Path.Combine(temporary.Path, "clip.mp4"));
+        profile.ClearHistory();
+        Assert.That(edits, Is.Empty);
+
+        profile.AddBookmark(new Uri("https://example.com/new"), "New");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(profile.Bookmarks, Has.Count.EqualTo(BrowserProfile.MaxEntries));
+            Assert.That(profile.Bookmarks.Select(bookmark => bookmark.Url), Has.None.EqualTo("https://example.com/0"));
+            Assert.That(edits.Select(edit => (edit.Bookmarks.Single().Title, edit.RemovedBookmarks.Length)),
+                Is.EqualTo(new[] { ("New", 0) }));
+        });
+    }
+
+    // What settings sync (#5190) brings from another environment is saved and shown like an edit, but is no edit.
+    [Test]
+    public void A_replacement_is_saved_and_shown_but_not_reported_as_an_edit()
+    {
+        using var temporary = new TemporaryDirectory();
+        string path = Path.Combine(temporary.Path, "profile.json");
+        var profile = new BrowserProfile(path);
+        profile.AddBookmark(new Uri("https://example.com/c"), "C");
+        profile.AddBookmark(new Uri("https://example.com/b"), "B");
+        profile.AddBookmark(new Uri("https://example.com/a"), "A");
+        profile.AddDownload(new Uri("https://example.com/clip.mp4"), Path.Combine(temporary.Path, "clip.mp4"));
+        BrowserBookmark kept = profile.Bookmarks[0];
+        int edits = 0;
+        int settingsChanges = 0;
+        var bookmarkChanges = new List<System.Collections.Specialized.NotifyCollectionChangedAction>();
+        profile.Edited += _ => edits++;
+        profile.SettingsChanged += () => settingsChanges++;
+        profile.Bookmarks.CollectionChanged += (_, e) => bookmarkChanges.Add(e.Action);
+
+        bool bookmarks = profile.ReplaceBookmarks(
+        [
+            new BrowserBookmark("https://example.com/new", "New"),
+            new BrowserBookmark("https://example.com/a", "A"),
+            new BrowserBookmark("https://example.com/c", "C renamed"),
+            // Neither is an address the browser keeps, and the last is there already.
+            new BrowserBookmark("file:///private/file", "File"),
+            new BrowserBookmark("https://example.com/a", "A twice"),
+        ]);
+        bool settings = profile.ReplaceSettings(BrowserSearchEngine.Bing, false, false, true, ["https://lists.example/ads.txt"]);
+
+        var restored = new BrowserProfile(path);
+        Assert.Multiple(() =>
+        {
+            Assert.That(bookmarks, Is.True);
+            Assert.That(settings, Is.True);
+            Assert.That(profile.Bookmarks.Select(bookmark => (bookmark.Url, bookmark.Title)), Is.EqualTo(new[]
+            {
+                ("https://example.com/new", "New"),
+                ("https://example.com/a", "A"),
+                ("https://example.com/c", "C renamed"),
+            }));
+            // The row that stays is the same row: the list is changed in place, not refilled.
+            Assert.That(profile.Bookmarks[1], Is.SameAs(kept));
+            Assert.That(bookmarkChanges, Has.None.EqualTo(System.Collections.Specialized.NotifyCollectionChangedAction.Reset));
+            Assert.That(settingsChanges, Is.EqualTo(1));
+            Assert.That(edits, Is.Zero);
+            Assert.That(restored.Bookmarks, Is.EqualTo(profile.Bookmarks));
+            Assert.That((restored.Engine, restored.SuggestionsEnabled, restored.RecordDownloads, restored.BlockAds),
+                Is.EqualTo((BrowserSearchEngine.Bing, false, false, true)));
+            Assert.That(restored.AdBlockListUrls, Is.EqualTo(new[] { "https://lists.example/ads.txt" }));
+            Assert.That(restored.Downloads, Has.Count.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public void A_replacement_keeps_the_cap_on_the_bookmarks()
+    {
+        using var temporary = new TemporaryDirectory();
+        var profile = new BrowserProfile(Path.Combine(temporary.Path, "profile.json"));
+
+        profile.ReplaceBookmarks(Enumerable.Range(0, BrowserProfile.MaxEntries + 5)
+            .Select(i => new BrowserBookmark($"https://example.com/{i}", $"Page {i}")));
+
+        Assert.That(profile.Bookmarks.Select(bookmark => bookmark.Url),
+            Is.EqualTo(Enumerable.Range(0, BrowserProfile.MaxEntries).Select(i => $"https://example.com/{i}")));
+    }
+
     [TestCase("{\"Index\":2,\"Count\":4}")]
     [TestCase("\"{\\\"Index\\\":2,\\\"Count\\\":4}\"")]
     public void FindResults_AcceptWebKitAndWebView2Encodings(string result)

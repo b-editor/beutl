@@ -343,7 +343,13 @@ public sealed class AgentTabViewTests
             Assert.That(prompt.IsReadOnly, Is.False);
             AssertDockSurface(window, view, variant);
 
+            // The turn's work opened at the end of the timeline and pushed the reply down behind the composer: scroll
+            // back to the end, as the scroll-to-bottom button does, and point at the reply its actions show for.
+            view.GetVisualDescendants().OfType<ScrollViewer>().Single(scroll => scroll.Name == "TimelineScroll").ScrollToEnd();
+            HeadlessTestHelpers.Render(2);
             var copy = VisibleAction(view, AgentStrings.CopyResponse)!;
+            window.MouseMove(HeadlessTestHelpers.Center(copy, window));
+            HeadlessTestHelpers.Render(2);
             Click(window, copy);
             Assert.That(await window.Clipboard!.TryGetTextAsync(), Is.EqualTo(Response));
             Assert.That(log.Messages, Is.Empty);
@@ -569,6 +575,8 @@ public sealed class AgentTabViewTests
 
     private static void Click(Window window, Control control)
     {
+        // A click lands where things are drawn: what moves has to arrive first.
+        HeadlessTestHelpers.UntilDrawnInPlace(control);
         var point = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window);
         Assert.That(point, Is.Not.Null);
         window.MouseDown(point!.Value, MouseButton.Left);

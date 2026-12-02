@@ -908,6 +908,9 @@
   <data name="SettingsSync_Categories" xml:space="preserve">
     <value>同期する項目</value>
   </data>
+  <data name="SettingsSync_PinnedItems" xml:space="preserve">
+    <value>ピン留めした項目</value>
+  </data>
   <data name="SettingsSync_Environments" xml:space="preserve">
     <value>環境</value>
   </data>

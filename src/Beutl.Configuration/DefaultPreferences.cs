@@ -36,14 +36,31 @@ public sealed class DefaultPreferences : IPreferences
         Load();
     }
 
+    // Raised with the key after Set saved it, on the thread that called Set. Settings sync (#5190) records the pinned
+    // items from it; SetWithoutNotifying does not raise it.
+    internal event Action<string>? Edited;
+
     public void Set<T>(string key, T value)
     {
         CheckIsSupportedType<T>();
 
+        Store(key, value is null ? null : string.Format(CultureInfo.InvariantCulture, "{0}", value));
+        Edited?.Invoke(key);
+    }
+
+    // Writes a value settings sync brought from another environment: saved as Set saves it, but not raised as an edit,
+    // which would send it back. Null removes the key.
+    internal void SetWithoutNotifying(string key, string? value)
+    {
+        Store(key, value);
+    }
+
+    private void Store(string key, string? value)
+    {
         if (value is null)
             _preferences.TryRemove(key, out _);
         else
-            _preferences[key] = string.Format(CultureInfo.InvariantCulture, "{0}", value);
+            _preferences[key] = value;
 
         Save();
     }

@@ -36,10 +36,14 @@ internal sealed record BrowserDownloadRecord(string Url, string FilePath, DateTi
     public bool CanRequestAgain => !Generated && Method == null;
 }
 
+// What an edit made here changed: the bookmarks added or renamed, the addresses of those removed, and the names of
+// the settings, as the profile's properties name them.
+internal sealed record BrowserProfileEdit(BrowserBookmark[] Bookmarks, string[] RemovedBookmarks, string[] Settings);
+
 internal sealed class BrowserProfile
 {
     // Cap on the stored bookmarks and on the stored download history, each.
-    private const int MaxEntries = 200;
+    internal const int MaxEntries = 200;
 
     private static readonly Lazy<BrowserProfile> s_default = new(() =>
         new BrowserProfile(Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "browser", "profile.json")));
@@ -60,7 +64,7 @@ internal sealed class BrowserProfile
         {
             var data = JsonSerializer.Deserialize<ProfileData>(File.ReadAllText(fileName));
             if (data == null || data.Version != 1) throw new JsonException("Unsupported browser profile.");
-            BrowserBookmark[] bookmarks = SanitizeBookmarks(data);
+            BrowserBookmark[] bookmarks = SanitizeBookmarks(data.Bookmarks);
             BrowserDownloadRecord[] downloads = SanitizeDownloads(data);
             BrowserSearchEngine engine = Enum.IsDefined(data.Engine) ? data.Engine : BrowserSearchEngine.Google;
             Engine = engine;
@@ -82,9 +86,9 @@ internal sealed class BrowserProfile
         }
     }
 
-    private static BrowserBookmark[] SanitizeBookmarks(ProfileData data)
+    private static BrowserBookmark[] SanitizeBookmarks(IEnumerable<BrowserBookmark>? bookmarks)
     {
-        return (data.Bookmarks ?? []).Where(x => x != null && IsAllowedUrl(x.Url))
+        return (bookmarks ?? []).Where(x => x != null && IsAllowedUrl(x.Url))
             .DistinctBy(x => x.Url).Take(MaxEntries).ToArray();
     }
 
@@ -110,6 +114,11 @@ internal sealed class BrowserProfile
     internal event Action? SettingsChanged;
     internal event Action? HistoryCleared;
 
+    // Raised after an edit of the bookmarks or the settings made here was saved, with what it changed. Settings sync
+    // (#5190) records these as this environment's edits. ReplaceBookmarks and ReplaceSettings do not raise it, and
+    // neither does the download history, which is not synced.
+    internal event Action<BrowserProfileEdit>? Edited;
+
     internal static bool IsAllowedUrl(string? value) => Uri.TryCreate(value, UriKind.Absolute, out Uri? uri)
         && BrowserMediaDownload.IsHttpUri(uri);
 
@@ -117,11 +126,7 @@ internal sealed class BrowserProfile
 
     internal bool UpdateAdBlockListUrls(string[] urls)
     {
-        string[] validated = BrowserAdBlockFilterStore.ParseUrls(string.Join('\n', urls));
-        if (!Save(Snapshot() with { AdBlockListUrls = validated })) return false;
-        AdBlockListUrls = validated;
-        SettingsChanged?.Invoke();
-        return true;
+        return RaiseSettingsEdited(StoreSettings(Engine, SuggestionsEnabled, RecordDownloads, BlockAds, urls));
     }
 
     internal bool AddBookmark(Uri uri, string title)
@@ -133,7 +138,9 @@ internal sealed class BrowserProfile
         if (!Save(Snapshot() with { Bookmarks = candidate })) return false;
         foreach (BrowserBookmark duplicate in previous) Bookmarks.Remove(duplicate);
         Bookmarks.Insert(0, item);
+        // The one that falls off the end is not raised as removed: it only made room here.
         if (Bookmarks.Count > MaxEntries) Bookmarks.RemoveAt(MaxEntries);
+        Edited?.Invoke(new BrowserProfileEdit([item], [], []));
         return true;
     }
 
@@ -142,8 +149,36 @@ internal sealed class BrowserProfile
         var candidate = Bookmarks.ToList();
         candidate.Remove(item);
         if (!Save(Snapshot() with { Bookmarks = candidate.ToArray() })) return false;
-        Bookmarks.Remove(item);
+        if (Bookmarks.Remove(item)) Edited?.Invoke(new BrowserProfileEdit([], [item.Url], []));
         return true;
+    }
+
+    // Replaces the bookmarks with those settings sync brought from another environment: saved and shown as an edit's
+    // are, but not raised as an edit, which would send them back. False, and nothing changes, when the profile could
+    // not be written.
+    internal bool ReplaceBookmarks(IEnumerable<BrowserBookmark> bookmarks)
+    {
+        BrowserBookmark[] candidate = SanitizeBookmarks(bookmarks);
+        if (!Save(Snapshot() with { Bookmarks = candidate })) return false;
+        // In place, so that a list showing them keeps the rows that stay.
+        for (int i = Bookmarks.Count - 1; i >= 0; i--)
+        {
+            if (!candidate.Contains(Bookmarks[i])) Bookmarks.RemoveAt(i);
+        }
+        for (int i = 0; i < candidate.Length; i++)
+        {
+            int index = Bookmarks.IndexOf(candidate[i]);
+            if (index < 0) Bookmarks.Insert(i, candidate[i]);
+            else if (index != i) Bookmarks.Move(index, i);
+        }
+        return true;
+    }
+
+    // Replaces the settings with those settings sync brought from another environment, as ReplaceBookmarks does the
+    // bookmarks.
+    internal bool ReplaceSettings(BrowserSearchEngine engine, bool suggestionsEnabled, bool recordDownloads, bool blockAds, string[] adBlockListUrls)
+    {
+        return StoreSettings(engine, suggestionsEnabled, recordDownloads, blockAds, adBlockListUrls) != null;
     }
 
     internal bool RemoveDownload(BrowserDownloadRecord item)
@@ -174,14 +209,34 @@ internal sealed class BrowserProfile
 
     internal bool UpdateSettings(BrowserSearchEngine engine, bool suggestionsEnabled, bool recordDownloads, bool? blockAds = null)
     {
-        bool nextBlockAds = blockAds ?? BlockAds;
-        if (!Save(Snapshot() with { Engine = engine, SuggestionsEnabled = suggestionsEnabled, RecordDownloads = recordDownloads, BlockAds = nextBlockAds })) return false;
+        return RaiseSettingsEdited(StoreSettings(engine, suggestionsEnabled, recordDownloads, blockAds ?? BlockAds, AdBlockListUrls));
+    }
+
+    // Saves the settings and raises SettingsChanged. Gives the names of those that changed, or null, and nothing
+    // changes, when the profile could not be written.
+    private string[]? StoreSettings(BrowserSearchEngine engine, bool suggestionsEnabled, bool recordDownloads, bool blockAds, string[] adBlockListUrls)
+    {
+        string[] validated = BrowserAdBlockFilterStore.ParseUrls(string.Join('\n', adBlockListUrls));
+        if (!Save(Snapshot() with { Engine = engine, SuggestionsEnabled = suggestionsEnabled, RecordDownloads = recordDownloads, BlockAds = blockAds, AdBlockListUrls = validated })) return null;
+        var changed = new List<string>();
+        if (Engine != engine) changed.Add(nameof(Engine));
+        if (SuggestionsEnabled != suggestionsEnabled) changed.Add(nameof(SuggestionsEnabled));
+        if (RecordDownloads != recordDownloads) changed.Add(nameof(RecordDownloads));
+        if (BlockAds != blockAds) changed.Add(nameof(BlockAds));
+        if (!AdBlockListUrls.SequenceEqual(validated)) changed.Add(nameof(AdBlockListUrls));
         Engine = engine;
         SuggestionsEnabled = suggestionsEnabled;
         RecordDownloads = recordDownloads;
-        BlockAds = nextBlockAds;
+        BlockAds = blockAds;
+        AdBlockListUrls = validated;
         SettingsChanged?.Invoke();
-        return true;
+        return changed.ToArray();
+    }
+
+    private bool RaiseSettingsEdited(string[]? changed)
+    {
+        if (changed is { Length: > 0 }) Edited?.Invoke(new BrowserProfileEdit([], [], changed));
+        return changed != null;
     }
 
     internal bool ClearHistory()
