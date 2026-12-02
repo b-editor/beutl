@@ -1,5 +1,6 @@
 ﻿using System.ComponentModel.DataAnnotations;
 
+using Beutl.Configuration;
 using Beutl.Extensibility;
 using Beutl.Extensions.MediaFoundation.Properties;
 
@@ -9,6 +10,8 @@ namespace Beutl.Embedding.MediaFoundation.Decoding;
 namespace Beutl.Extensions.MediaFoundation.Decoding;
 #endif
 
+// The seek thresholds and the buffer sizes depend on the machine's memory.
+[SyncScope(SettingSyncScope.PerEnvironment)]
 public sealed class MFDecodingSettings : ExtensionSettings
 {
     public MFDecodingSettings()

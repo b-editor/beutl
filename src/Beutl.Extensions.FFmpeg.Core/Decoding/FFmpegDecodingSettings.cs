@@ -1,4 +1,5 @@
-﻿using Beutl.Extensibility;
+﻿using Beutl.Configuration;
+using Beutl.Extensibility;
 
 #if BEUTL_FFMPEG_WORKER
 namespace Beutl.FFmpegWorker.Decoding;
@@ -6,6 +7,8 @@ namespace Beutl.FFmpegWorker.Decoding;
 namespace Beutl.Extensions.FFmpeg.Decoding;
 #endif
 
+// How many threads decode and which hardware does depend on the machine's CPU and GPU.
+[SyncScope(SettingSyncScope.PerEnvironment)]
 public sealed class FFmpegDecodingSettings : ExtensionSettings
 {
     public FFmpegDecodingSettings()
