@@ -256,6 +256,27 @@ public sealed class HeightMotionTests
         Assert.That((first.IsVisible, second.IsVisible, third.IsVisible, third.Opacity), Is.EqualTo((false, false, true, 1d)));
     }
 
+    [AvaloniaTest]
+    public void A_child_that_comes_back_before_it_was_there_comes_in_whole()
+    {
+        Border[] children = [.. Enumerable.Range(0, 3).Select(_ => new Border { Child = new Border { Height = 40 } })];
+        var panel = new SwapPanel();
+        panel.Children.AddRange(children);
+        SwapPanel.SetIsCurrent(children[0], true);
+        using var scene = new Scene(panel);
+
+        foreach (int index in new[] { 1, 2, 1 })
+        {
+            foreach (Border child in children)
+                SwapPanel.SetIsCurrent(child, child == children[index]);
+            scene.Clock.Advance(FrameClock.Frame * 5);
+            Assert.That(children[index].Opacity, Is.InRange(0.05, 0.99));
+        }
+
+        scene.Watch(() => Assert.That(children[0].IsVisible || children[1].Opacity == 1, Is.True, "What is behind them shows through."));
+        Assert.That(children.Select(child => (child.IsVisible, child.Opacity)), Is.EqualTo(new[] { (false, 1d), (true, 1d), (false, 1d) }));
+    }
+
     // A card that asks for one thing after another stays the same control.
     [AvaloniaTest]
     public void A_panel_takes_its_time_for_another_subject_and_goes_along_with_anything_else_at_once()

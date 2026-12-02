@@ -80,6 +80,9 @@ public sealed partial class SwapPanel : Panel
         if (fades && current.IsVisible && last!.Opacity < 1)
         {
             Fade(last, 0);
+            // It may not have been there whole itself.
+            if (current.Opacity < 1)
+                Fade(current, 1);
             return;
         }
 
