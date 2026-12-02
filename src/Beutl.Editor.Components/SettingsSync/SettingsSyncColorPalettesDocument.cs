@@ -59,16 +59,7 @@ internal sealed class SettingsSyncColorPalettesDocument : SettingsSyncDocument
             }
         }
 
-        foreach (SettingsSyncOutboxEntry entry in pending.OrderBy(entry => entry.Sequence))
-        {
-            if (entry.Slot != SettingsSyncSlot.Default || entry.Key != PalettesKey)
-                continue;
-
-            if (entry.Removed)
-                content.Remove(PalettesKey);
-            else
-                content[PalettesKey] = entry.Value?.DeepClone();
-        }
+        OverlayDefaults(content, pending, key => key == PalettesKey);
 
         return content;
     }

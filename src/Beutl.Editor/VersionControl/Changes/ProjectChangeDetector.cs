@@ -151,6 +151,11 @@ internal sealed class ProjectChangeDetector
         return paths;
     }
 
+    // Scene and element files, which are compared as documents.
+    internal static bool IsDocument(string path)
+        => HasExtension(path, EditorConstants.SceneFileExtension)
+           || HasExtension(path, EditorConstants.ElementFileExtension);
+
     private static bool HasExtension(string path, string extension)
         => path.Length > extension.Length
            && path[^(extension.Length + 1)] == '.'

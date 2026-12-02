@@ -183,10 +183,7 @@ public sealed class OutputService : IDisposable
         {
             if (slot.Unavailable is { } unavailable)
             {
-                if (diskSiblingEntries != null
-                    && unavailable is JsonObject unavailableObj
-                    && OutputProfileItem.TryClassifyObject(_editorContext, unavailableObj, out bool matchesCurrent)
-                    && !matchesCurrent)
+                if (diskSiblingEntries != null && IsOtherSceneEntry(unavailable))
                 {
                     continue;
                 }
@@ -240,11 +237,9 @@ public sealed class OutputService : IDisposable
             siblings = new List<JsonNode>();
             foreach (JsonNode? entry in diskArray)
             {
-                if (entry is JsonObject obj
-                    && OutputProfileItem.TryClassifyObject(_editorContext, obj, out bool matchesCurrent)
-                    && !matchesCurrent)
+                if (entry != null && IsOtherSceneEntry(entry))
                 {
-                    siblings.Add(obj.DeepClone());
+                    siblings.Add(entry.DeepClone());
                 }
             }
             return true;
@@ -256,6 +251,12 @@ public sealed class OutputService : IDisposable
             return false;
         }
     }
+
+    // A profile of another scene that keeps its profiles in the same file.
+    private bool IsOtherSceneEntry(JsonNode entry)
+        => entry is JsonObject obj
+           && OutputProfileItem.TryClassifyObject(_editorContext, obj, out bool matchesCurrent)
+           && !matchesCurrent;
 
     public void RestoreItems()
     {

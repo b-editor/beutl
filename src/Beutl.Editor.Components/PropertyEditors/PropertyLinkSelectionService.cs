@@ -67,11 +67,10 @@ internal sealed class PropertyLinkSelectionService(INotificationService notifica
 
     public bool TryChooseLinkTarget(PropertyEditorViewModel target)
     {
-        if (!CanLinkTo(target) || _source is not { } source) return false;
-
-        if (target.PropertyAdapter.GetEngineProperty() is not { } targetProperty
-            || targetProperty.GetOwnerObject() is not { } owner
-            || PropertyLinkSource.IsSameProperty(source.Property, targetProperty))
+        // CanLinkTo has checked the property and its owner; these only bind them.
+        if (!CanLinkTo(target) || _source is not { } source
+            || target.PropertyAdapter.GetEngineProperty() is not { } targetProperty
+            || targetProperty.GetOwnerObject() is not { } owner)
         {
             return false;
         }

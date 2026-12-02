@@ -101,21 +101,6 @@ public abstract partial class Object3D : EngineObject
         {
         }
 
-        /// <summary>Whether the object casts shadows and draws something that could cast them.</summary>
-        internal bool CastsVisibleShadow
-        {
-            get
-            {
-                for (int part = 0; part < PartCount; part++)
-                {
-                    if (PartCastsVisibleShadow(part))
-                        return true;
-                }
-
-                return false;
-            }
-        }
-
         /// <summary>
         /// How many parts the object draws, each a mesh with its own material. Most objects are one part:
         /// <see cref="GetMesh"/> drawn with <see cref="Material"/>.

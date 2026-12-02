@@ -464,9 +464,10 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
         return beats.ToArray();
     }
 
-    private static double BeatAlignmentScore(IReadOnlyList<OnsetPeak> onsets, IReadOnlyList<double> beats)
+    // beats is BuildBeatGrid's result, in time order.
+    private static double BeatAlignmentScore(IReadOnlyList<OnsetPeak> onsets, double[] beats)
     {
-        if (beats.Count == 0 || onsets.Count == 0)
+        if (beats.Length == 0 || onsets.Count == 0)
         {
             return 0;
         }
@@ -474,7 +475,7 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
         int aligned = 0;
         foreach (OnsetPeak onset in onsets)
         {
-            double nearest = beats.Min(beat => Math.Abs(beat - onset.TimeSeconds));
+            double nearest = NearestDistance(beats, onset.TimeSeconds);
             if (nearest <= AlignmentToleranceSeconds)
             {
                 aligned++;

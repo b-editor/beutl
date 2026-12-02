@@ -84,6 +84,56 @@ public class EditorHostFallbackTests
         HeadlessTestHelpers.Render();
     }
 
+    // The tiles after a project that goes move up to close the gap instead of jumping. A resize, which lays them out
+    // in new lines, takes them straight there.
+    [AvaloniaTest]
+    public async Task Tiles_after_a_removed_project_move_up_and_a_resize_lays_them_out_at_once()
+    {
+        string[] files = CreateProjectFiles("recent-motion", 5);
+        using var recent = new RecentProjectsScope(RecentProjectsLayout.Grid, files);
+        var view = new EditorHostFallback { DataContext = TestShell.MainViewModel };
+        var window = new Window { Content = view, Width = 1200, Height = 800 };
+        try
+        {
+            window.Show();
+            await WaitForItemsAsync(view);
+            ListBox list = RecentList(view);
+            ListBoxItem[] after = [.. files[1..].Select(file => Row(list, file))];
+            await UntilMoving(after);
+            Point[] before = [.. after.Select(tile => tile.Bounds.Position)];
+
+            TestShell.Configuration.ViewConfig.RecentProjects.Remove(files[0]);
+            await HeadlessTestHelpers.WaitUntilAsync(() => !Shown(view).Contains(files[0]));
+            HeadlessTestHelpers.Render();
+            Assert.Multiple(() =>
+            {
+                Assert.That(after.Select(tile => tile.Bounds.Position), Is.Not.EqualTo(before));
+                Assert.That(after.Where(ImplicitMotion.IsActive), Is.EquivalentTo(after), "A tile jumped to close the gap.");
+            });
+
+            await UntilMoving(after);
+            before = [.. after.Select(tile => tile.Bounds.Position)];
+            window.Width = 700;
+            window.UpdateLayout();
+            Assert.Multiple(() =>
+            {
+                Assert.That(after.Select(tile => tile.Bounds.Position), Is.Not.EqualTo(before));
+                Assert.That(after.Where(ImplicitMotion.IsActive), Is.Empty, "A tile moved across on a resize.");
+            });
+        }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+
+        static Task UntilMoving(ListBoxItem[] tiles) => HeadlessTestHelpers.WaitUntilAsync(() =>
+        {
+            HeadlessTestHelpers.Render();
+            return tiles.All(ImplicitMotion.IsActive);
+        }, message: "The tiles did not start moving with their layout.");
+    }
+
     [AvaloniaTest]
     public void The_sheet_takes_the_room_beside_the_rail_on_a_wide_window()
     {

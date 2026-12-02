@@ -201,7 +201,4 @@ public sealed class SubtitleTools(
         return CaptionCatalog.TryCreateTemplate(template)
             ?? throw ReconcileException.Rejected(Strings.SubtitleFile_UnsupportedTemplate, nameof(templateId));
     }
-
-    private static string[] ElementIds(IEnumerable<Element> elements)
-        => elements.Select(element => element.Id.Value.ToString()).ToArray();
 }

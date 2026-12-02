@@ -1,5 +1,4 @@
-﻿using Beutl.Graphics.Rendering;
-using Beutl.Logging;
+﻿using Beutl.Logging;
 using Beutl.Media;
 using Microsoft.Extensions.Logging;
 
@@ -28,11 +27,7 @@ public sealed partial class MeshWarp
     private static void Apply((Tessellation Mesh, EffectEditingFrames.Pending? Capture) data, CustomFilterEffectContext context)
     {
         Rect sharedBounds = context.Targets.CalculateCompleteBounds();
-        if (context is { Intent: RenderIntent.Preview, Purpose: RenderRequestPurpose.Frame }
-            && data.Capture is { } capture)
-        {
-            capture.Capture(sharedBounds);
-        }
+        EffectEditingFrames.CaptureRendered(data.Capture, context, sharedBounds);
 
         bool sharedSpace = context.Targets.Count > 1 && HasArea(sharedBounds);
         (float[] Xs, float[] Ys)? sharedGrid = sharedSpace
@@ -416,13 +411,9 @@ public sealed partial class MeshWarp
 
         protected override void ApplyTo(FilterEffectContext context)
         {
-            EffectEditingFrames.Pending? capture = null;
-            if (context.IsPreviewFrame && GetOriginal() is MeshWarp owner)
-            {
-                EffectEditingFrames.Pending pending = owner._editingFrames.Begin(EvaluationContext);
-                if (!pending.Capture(context.Bounds))
-                    capture = pending;
-            }
+            EffectEditingFrames.Pending? capture = context.IsPreviewFrame && GetOriginal() is MeshWarp owner
+                ? owner._editingFrames.CaptureOrDefer(EvaluationContext, context.Bounds)
+                : null;
 
             if (float.IsFinite(Strength) && Strength != 0 && Mesh is not null && !Mesh.IsIdentity())
             {

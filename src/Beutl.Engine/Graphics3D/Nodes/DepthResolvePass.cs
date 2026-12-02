@@ -23,15 +23,8 @@ internal sealed class DepthResolvePass(IGraphicsContext context, IShaderCompiler
         options.DepthTestEnabled = true;
         options.DepthWriteEnabled = true;
         options.DepthCompare = CompareFunction.Always;
-        _pipeline = Context.CreatePipeline3D(
-            RenderPass,
-            ShaderCompiler.CompileToSpirv(VertexShader, ShaderStage.Vertex),
-            ShaderCompiler.CompileToSpirv(FragmentShader, ShaderStage.Fragment),
-            [new DescriptorBinding(0, DescriptorType.CombinedImageSampler, 1, ShaderStage.Fragment)],
-            VertexInputDescription.Empty,
-            options);
+        (_pipeline, _descriptors) = CreateSingleTexturePipeline(VertexShader, FragmentShader, options);
         _sampler = Context.CreateSampler(SamplerFilter.Nearest, SamplerFilter.Nearest);
-        _descriptors = Context.CreateDescriptorSet(_pipeline, [new DescriptorPoolSize(DescriptorType.CombinedImageSampler, 1)]);
         _descriptors.UpdateTexture(0, source, _sampler);
     }
 

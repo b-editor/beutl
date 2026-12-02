@@ -64,9 +64,9 @@ internal sealed class VersionChangeWorkingTreeSource
         var oldSide = new Dictionary<string, byte[]?>(StringComparer.Ordinal);
         var newSide = new Dictionary<string, byte[]?>(StringComparer.Ordinal);
         var documents = new List<OtherFileChange>();
-        foreach (FileChange change in SplitRenames(changes))
+        foreach (FileChange change in FileChange.SplitRenames(changes))
         {
-            if (IsDocument(change.Path))
+            if (ProjectChangeDetector.IsDocument(change.Path))
             {
                 documents.Add(new OtherFileChange(change.Path, change.Status, IsText: true));
             }
@@ -258,7 +258,7 @@ internal sealed class VersionChangeWorkingTreeSource
     {
         foreach (FileChange change in changes)
         {
-            (IsDocument(change.Path) ? documents : others).Add(change);
+            (ProjectChangeDetector.IsDocument(change.Path) ? documents : others).Add(change);
         }
 
         documents.Sort(static (x, y) => string.CompareOrdinal(x.Path, y.Path));
@@ -279,32 +279,6 @@ internal sealed class VersionChangeWorkingTreeSource
         oldSide[change.Path] = change.Status == FileChangeStatus.Added ? null : s_presentBefore;
         newSide[change.Path] = change.Status == FileChangeStatus.Deleted ? null : s_presentAfter;
     }
-
-    // The status lists a staged rename as one change; it removed one file and added another.
-    private static IEnumerable<FileChange> SplitRenames(IReadOnlyList<FileChange> changes)
-    {
-        foreach (FileChange change in changes)
-        {
-            if (change is { Status: FileChangeStatus.Renamed, OldPath: { } oldPath })
-            {
-                yield return new FileChange(oldPath, FileChangeStatus.Deleted);
-                yield return new FileChange(change.Path, FileChangeStatus.Added);
-            }
-            else
-            {
-                yield return change;
-            }
-        }
-    }
-
-    private static bool IsDocument(string path)
-        => HasExtension(path, EditorConstants.SceneFileExtension)
-           || HasExtension(path, EditorConstants.ElementFileExtension);
-
-    private static bool HasExtension(string path, string extension)
-        => path.Length > extension.Length
-           && path[^(extension.Length + 1)] == '.'
-           && path.EndsWith(extension, StringComparison.OrdinalIgnoreCase);
 
     // Opened so that a save can still move a new file over this one while it is read.
     private static byte[] ReadSharedFile(string path)

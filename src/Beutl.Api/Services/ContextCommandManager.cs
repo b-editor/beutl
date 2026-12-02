@@ -59,7 +59,7 @@ public class ContextCommandManager(ContextCommandSettingsStore settingsStore, IN
                 => new ContextCommandEntry(
                     extensionType,
                     def,
-                    new(def.KeyGestures?.Select(ParseKeyGesture).Where(i => i != null!) ?? [])))
+                    new(DefaultGestures(def))))
             .ToArray();
 
         Restore(definitions);
@@ -68,7 +68,11 @@ public class ContextCommandManager(ContextCommandSettingsStore settingsStore, IN
         GesturesChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    // A gesture without a platform yields null, which Register filters out.
+    // The gestures the definition declares, before the saved ones apply.
+    private IEnumerable<ContextCommandParsedKeyGesture> DefaultGestures(ContextCommandDefinition definition)
+        => definition.KeyGestures?.Select(ParseKeyGesture).Where(i => i != null!) ?? [];
+
+    // A gesture without a platform yields null, which DefaultGestures filters out.
     private ContextCommandParsedKeyGesture ParseKeyGesture(ContextCommandKeyGesture g)
     {
         if (!g.Platform.HasValue)
@@ -192,8 +196,7 @@ public class ContextCommandManager(ContextCommandSettingsStore settingsStore, IN
         {
             foreach (ContextCommandEntry entry in entries)
             {
-                var gestures = new List<ContextCommandParsedKeyGesture>(
-                    entry.Definition.KeyGestures?.Select(ParseKeyGesture).Where(i => i != null!) ?? []);
+                var gestures = new List<ContextCommandParsedKeyGesture>(DefaultGestures(entry.Definition));
                 ApplySaved(gestures, entry.Definition.Id);
                 if (entry.KeyGestures.SequenceEqual(gestures))
                     continue;
@@ -382,7 +385,7 @@ public sealed class ContextCommandSettingsStore : IBeutlApiResource
         bool migrated = false;
         foreach ((string platform, JsonNode? node) in _json)
         {
-            if (!ValidateKey(platform) || node is not JsonObject commands)
+            if (ToSyncedPlatform(platform) is null || node is not JsonObject commands)
                 continue;
 
             foreach ((string legacyKey, string id) in ContextCommandLegacyKeys.Ids)
@@ -561,13 +564,6 @@ public sealed class ContextCommandSettingsStore : IBeutlApiResource
         => _json.Where(pair => string.Equals(pair.Key, os.ToString(), StringComparison.OrdinalIgnoreCase))
             .Select(pair => pair.Value).OfType<JsonObject>();
 
-    private static bool ValidateKey(string key)
-    {
-        return key.Equals("Windows", StringComparison.OrdinalIgnoreCase)
-               || key.Equals("Linux", StringComparison.OrdinalIgnoreCase)
-               || key.Equals("OSX", StringComparison.OrdinalIgnoreCase);
-    }
-
     /// <summary>
     /// The persisted per-platform gesture lists for a command, slot order preserved. A null
     /// element is an explicitly cleared binding (distinct from an absent command, which keeps
@@ -578,7 +574,7 @@ public sealed class ContextCommandSettingsStore : IBeutlApiResource
     {
         foreach (var (key, node) in _json)
         {
-            if (!ValidateKey(key)) continue;
+            if (ToSyncedPlatform(key) is null) continue;
             if (node is not JsonObject obj || !obj.TryGetPropertyValue(name, out JsonNode? value)) continue;
 
             List<KeyGesture?> gestures = value is JsonArray array

@@ -230,24 +230,23 @@ internal sealed partial class BeutlAgentWorkspaceHost(
     }
 
     public bool CanRevertTurn(IEditorContext editor, Guid turnId)
-        => editor is EditViewModel { IsDisposingOrDisposed: false } edit && edit.IsEnabled.Value
+        => editor is EditViewModel edit && IsAvailable(edit)
             && endpoint.TurnHistory.HistoriesToRevert(turnId).Any(target => target.History is { } history && CanRevert(history, turnId));
 
     private bool CanRevert(HistoryManager history, Guid turnId)
-        => endpoint.FindEditor(history) is { IsDisposingOrDisposed: false } owner && owner.IsEnabled.Value
-            && endpoint.TurnHistory.CanRevert(history, turnId);
+        => IsAvailable(endpoint.FindEditor(history)) && endpoint.TurnHistory.CanRevert(history, turnId);
 
     // Reverts the turn in every scene whose history still allows it; the scenes it cannot reach keep the turn's edits.
     public async Task<AgentTurnRevert> RevertTurnAsync(IEditorContext editor, Guid turnId, CancellationToken cancellationToken)
     {
-        if (editor is not EditViewModel { IsDisposingOrDisposed: false } edit || !edit.IsEnabled.Value)
+        if (editor is not EditViewModel edit || !IsAvailable(edit))
             return new(AgentTurnRevertResult.Unavailable, []);
 
         var results = new List<(string Scene, AgentTurnRevertResult Result)>();
         foreach (var (history, scene) in endpoint.TurnHistory.HistoriesToRevert(turnId))
         {
             var result = AgentTurnRevertResult.Unavailable;
-            if (history is not null && endpoint.FindEditor(history) is { IsDisposingOrDisposed: false } owner && owner.IsEnabled.Value)
+            if (history is not null && endpoint.FindEditor(history) is { } owner && IsAvailable(owner))
             {
                 result = await owner.ExecuteGuardedHistoryMutationAsync(
                     () => CanRevert(history, turnId),
@@ -328,7 +327,10 @@ internal sealed partial class BeutlAgentWorkspaceHost(
     private static void EnsureEditorAvailable(EditViewModel editor)
     {
         Dispatcher.UIThread.VerifyAccess();
-        if (editor.IsDisposingOrDisposed || !editor.IsEnabled.Value)
+        if (!IsAvailable(editor))
             throw new InvalidOperationException(AgentStrings.EditorUnavailable);
     }
+
+    private static bool IsAvailable(EditViewModel? editor)
+        => editor is { IsDisposingOrDisposed: false } && editor.IsEnabled.Value;
 }

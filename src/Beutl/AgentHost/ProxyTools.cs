@@ -184,12 +184,7 @@ internal sealed class ProxyTools(AgentSessionManager sessions, EditorService edi
         {
             Scene scene = RequireSceneRoot(session);
             var byId = scene.Children.ToLookup(element => element.Id.Value);
-            Element[] elements = ids.Select(id => byId[id].Take(2).ToArray() switch
-            {
-                [Element element] => element,
-                [] => throw new ReconcileException(new ToolError(ErrorCode.StaleHandle, $"Element '{id}' was not found in the target scene.", id.ToString())),
-                _ => throw ReconcileException.Rejected($"More than one element has ID '{id}' in the target scene.", id.ToString())
-            }).ToArray();
+            Element[] elements = ids.Select(id => RequireElement(byId[id], id)).ToArray();
 
             return (EnumerateSources(elements), paths.Length > 0 || (includeAll && ids.Length == 0)
                 ? EnumerateSources(scene.Children) : []);

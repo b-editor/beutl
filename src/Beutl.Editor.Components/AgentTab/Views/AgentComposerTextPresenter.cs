@@ -5,6 +5,7 @@ using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using Avalonia.Media.TextFormatting;
 using Avalonia.Styling;
+using Beutl.Utilities;
 
 namespace Beutl.Editor.Components.AgentTab.Views;
 
@@ -98,8 +99,9 @@ internal sealed class AgentComposerTextPresenter : TextPresenter
     protected override Size ArrangeOverride(Size finalSize)
     {
         // TextPresenter lays out again at the arranged width when it differs from the measured one. Its
-        // constraint is private, so the same width is tracked here for CreateTextLayout.
-        if (!AreClose(_constraint.Width, finalSize.Width))
+        // constraint is private, so the same width is tracked here for CreateTextLayout. Beutl's
+        // MathUtilities.AreClose is Avalonia's, which TextPresenter uses to compare the same widths.
+        if (!MathUtilities.AreClose(_constraint.Width, finalSize.Width))
             _constraint = new Size(Math.Ceiling(finalSize.Width), double.PositiveInfinity);
 
         return base.ArrangeOverride(finalSize);
@@ -350,7 +352,8 @@ internal sealed class AgentComposerTextPresenter : TextPresenter
         for (int i = 0; i < lines.Count; i++)
         {
             TextLine line = lines[i];
-            int lineStart = LineStart(display.Text, line.FirstTextSourceIndex);
+            int lineStart = AgentComposerListText.LineStart(
+                display.Text, Math.Clamp(line.FirstTextSourceIndex, 0, display.Text.Length));
             if (lineStart != sourceLine)
             {
                 sourceLine = lineStart;
@@ -383,23 +386,6 @@ internal sealed class AgentComposerTextPresenter : TextPresenter
         }
 
         return true;
-    }
-
-    // Avalonia's MathUtilities.AreClose, which TextPresenter uses to compare the same widths.
-    private static bool AreClose(double value1, double value2)
-    {
-        if (value1 == value2)
-            return true;
-
-        double epsilon = (Math.Abs(value1) + Math.Abs(value2) + 10.0) * 2.2204460492503131E-016;
-        double delta = value1 - value2;
-        return -epsilon < delta && epsilon > delta;
-    }
-
-    private static int LineStart(string text, int index)
-    {
-        int position = Math.Clamp(index, 0, text.Length);
-        return position == 0 ? 0 : text.LastIndexOf('\n', position - 1) + 1;
     }
 
     private sealed class ParagraphProperties(

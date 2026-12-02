@@ -91,9 +91,7 @@ internal abstract class AgentEmbeddableTool(ToolTabExtension extension)
     // already shows the same is brought forward instead of opening another.
     public bool OpenInTab(IEditorContext editor, IToolContext embedded)
     {
-        var written = new JsonObject();
-        embedded.WriteToJson(written);
-        JsonObject settings = Reparse(written);
+        JsonObject settings = ReadSettings(embedded);
         if (FindOpenTab(editor, embedded, settings) is { } open)
         {
             open.ReadFromJson(Reparse(settings));

@@ -442,11 +442,6 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController
         return false;
     }
 
-    internal static bool MatchesObject(IEditorContext editorContext, JsonObject obj)
-    {
-        return TryClassifyObject(editorContext, obj, out bool matchesCurrent) && matchesCurrent;
-    }
-
     internal static OutputProfileItem? FromJson(IEditorContext editorContext, JsonNode json, ILogger logger,
         ExtensionProvider extensionProvider, IOutputRunHost runHost)
     {
@@ -461,7 +456,7 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController
                 x => x.GetType() == extensionType);
 
             obj.TryGetPropertyValue("ObjectId", out JsonNode? objectId);
-            bool matchesObject = MatchesObject(editorContext, obj);
+            bool matchesObject = TryClassifyObject(editorContext, obj, out bool matchesCurrent) && matchesCurrent;
 
             if (contextJson != null
                 && extension != null

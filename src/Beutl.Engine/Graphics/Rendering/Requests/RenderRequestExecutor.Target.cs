@@ -251,14 +251,12 @@ internal sealed partial class RenderRequestExecutor
             EffectiveScale inputDemand = ResolveScopeInputCallerScale(description.Scale, callerScale);
             IReadOnlyList<MaterializedRenderValue> inputs = Materialize(
                 source, currentTarget, source.EffectiveScale.IsUnbounded ? inputDemand : null);
-            IReadOnlyList<ClippedTextOccurrence> clipped = EffectRenderValues.GetClippedText(inputs);
-            var results = new EffectRenderValues(inputs.Count);
+            var results = EffectRenderValues.MapFrom(inputs);
             try
             {
-                int nextClipped = 0;
                 for (int i = 0; i < inputs.Count; i++)
                 {
-                    results.CopyClippedTextAt(clipped, i, ref nextClipped);
+                    results.CopyClippedTextAt(i);
                     MaterializedRenderValue input = inputs[i];
                     Rect bounds = description.Bounds.TransformBounds(input.CompleteBounds);
                     Rect selected = bounds.Intersect(requiredRegion);
@@ -276,7 +274,7 @@ internal sealed partial class RenderRequestExecutor
                         ExecuteTargetScope(fragment, canvas, callerScale, input);
                 }
 
-                results.CopyClippedTextAt(clipped, inputs.Count, ref nextClipped);
+                results.CopyClippedTextAt(inputs.Count);
                 return results;
             }
             catch

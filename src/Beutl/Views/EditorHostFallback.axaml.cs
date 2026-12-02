@@ -78,6 +78,7 @@ public partial class EditorHostFallback : UserControl
         recentList.AddHandler(PointerPressedEvent, OnRecentListPointerPressed, RoutingStrategies.Tunnel);
         recentList.AddHandler(PointerReleasedEvent, OnRecentListPointerReleased, RoutingStrategies.Tunnel);
         recentList.AddHandler(KeyDownEvent, OnRecentListKeyDown, RoutingStrategies.Tunnel);
+        recentList.SizeChanged += OnRecentListSizeChanged;
 
         layoutTabs.GetObservable(SelectingItemsControl.SelectedIndexProperty).Subscribe(OnLayoutChanged);
         BindConfiguration();
@@ -258,6 +259,17 @@ public partial class EditorHostFallback : UserControl
         }
 
         await FileManagerLauncher.RevealAsync(notifications, projectFile, isDirectory: false, launch, s_logger);
+    }
+
+    // A new width, as a window resize brings, lays the tiles out in new lines: they go straight there instead of moving
+    // across, and the rows that only widen stay where they are.
+    private void OnRecentListSizeChanged(object? sender, SizeChangedEventArgs e)
+    {
+        if (!e.WidthChanged)
+            return;
+
+        foreach (Control item in recentList.GetRealizedContainers())
+            ImplicitMotion.SkipNextMove(item);
     }
 
     // One click opens a project. The press and the release must land on the same entry, so moving off it before

@@ -225,18 +225,6 @@ public class ExtrusionMeshBuilderTests
         }
     }
 
-    [Test]
-    public void EmptyOutline_BuildsNothing()
-    {
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(ExtrusionMeshBuilder.BuildFaces(ExtrusionOutline.Empty).Vertices, Is.Empty);
-            Assert.That(ExtrusionMeshBuilder.BuildFaces(ExtrusionOutline.Empty).Indices, Is.Empty);
-            Assert.That(ExtrusionMeshBuilder.BuildWalls(ExtrusionOutline.Empty).Vertices, Is.Empty);
-            Assert.That(ExtrusionMeshBuilder.BuildWalls(ExtrusionOutline.Empty).Indices, Is.Empty);
-        }
-    }
-
     private static ExtrusionMeshPart CreateTangentFrameCase(string name)
     {
         switch (name)

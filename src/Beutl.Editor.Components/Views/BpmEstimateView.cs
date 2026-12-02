@@ -42,24 +42,8 @@ internal sealed class BpmEstimateView : UserControl
             Children = { _ring, _status },
         };
         Grid.SetColumn(_status, 1);
-        _bpm = new NumericUpDown
-        {
-            Minimum = 1,
-            Maximum = 999,
-            Value = (decimal)current.Bpm,
-            Increment = 1,
-            FormatString = "F1",
-            MinWidth = 140,
-        };
-        _offset = new NumericUpDown
-        {
-            Minimum = 0,
-            Maximum = 600,
-            Value = (decimal)current.Offset.ToSeconds(),
-            Increment = 0.01m,
-            FormatString = "F3",
-            MinWidth = 140,
-        };
+        _bpm = BpmGridFlyout.CreateBpmInput((decimal)current.Bpm);
+        _offset = BpmGridFlyout.CreateOffsetInput((decimal)current.Offset.ToSeconds());
         _fields = new StackPanel
         {
             Spacing = 8,

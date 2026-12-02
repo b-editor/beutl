@@ -185,7 +185,7 @@ public sealed class SubtitleToolsTests
         int historyBefore = session.History.UndoCount;
 
         var read = Success(await Call<ReadDocumentResponse>(client, "read_document", ("rootId", original.ElementId)));
-        string textId = read.Document["Objects"]!.AsArray().Single()!["Id"]!.GetValue<string>();
+        string textId = read.Document!["Objects"]!.AsArray().Single()!["Id"]!.GetValue<string>();
         var patch = new JsonObject
         {
             ["Elements"] = new JsonArray(new JsonObject

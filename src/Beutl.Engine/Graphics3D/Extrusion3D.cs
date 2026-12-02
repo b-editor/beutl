@@ -162,9 +162,6 @@ public sealed partial class Extrusion3D : Object3D, IFlowInputOperator
             mesh.Vertices = ImmutableCollectionsMarshal.AsImmutableArray(part.Vertices);
             mesh.Indices = ImmutableCollectionsMarshal.AsImmutableArray(part.Indices);
             mesh.Version++;
-            // Only a read of the vertices notices a new version, and nothing reads them before the upload of a part
-            // that neither casts nor receives shadows.
-            mesh.BuffersDirty = true;
         }
 
         partial void PreReconcile(Extrusion3D obj, CompositionContext context)

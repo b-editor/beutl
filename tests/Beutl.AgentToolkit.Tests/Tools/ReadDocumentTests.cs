@@ -642,9 +642,9 @@ public sealed class ReadDocumentTests
         Assert.Multiple(() =>
         {
             Assert.That(full.IsSuccess, Is.True);
-            Assert.That(full.Value!.Document["Elements"]!.AsArray(), Has.Count.EqualTo(2));
+            Assert.That(full.Value!.Document!["Elements"]!.AsArray(), Has.Count.EqualTo(2));
             Assert.That(scoped.IsSuccess, Is.True);
-            Assert.That(scoped.Value!.Document["Id"]!.GetValue<string>(), Is.EqualTo(element.Id.Value.ToString()));
+            Assert.That(scoped.Value!.Document!["Id"]!.GetValue<string>(), Is.EqualTo(element.Id.Value.ToString()));
             Assert.That(scoped.Value.Document.ToJsonString(), Does.Not.Contain("sibling"));
             Assert.That(scoped.Value.SchemaVersion, Is.EqualTo(SchemaVersion.Current));
         });

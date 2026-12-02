@@ -6,7 +6,7 @@ namespace Beutl.Editor.Components.PropertyEditors.Views;
 
 public static class ExpandTransitionHelper
 {
-    public static readonly TimeSpan DefaultDuration = TimeSpan.FromMilliseconds(250);
+    public static readonly TimeSpan DefaultDuration = UiMotion.Slow;
     public static readonly TimeSpan ListItemDuration = TimeSpan.FromMilliseconds(167);
 
     // Opening fades the content in as it moves down into place; closing fades it out quickly before it goes.

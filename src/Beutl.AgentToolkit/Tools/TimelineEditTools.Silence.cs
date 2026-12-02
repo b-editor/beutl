@@ -111,8 +111,7 @@ public sealed partial class TimelineEditTools
                     TimelineSilenceRange[] removed = splitMode == SilenceSplitMode.SplitOnly ? [] : applied.SelectMany(request =>
                         request.Ranges.Select(range => new TimelineSilenceRange(request.Element.Id.Value.ToString(),
                             range.Start.ToSeconds(), range.End.ToSeconds()))).ToArray();
-                    string[] created = scene.Children.Where(element => !originals.Contains(element))
-                        .Select(element => element.Id.Value.ToString()).ToArray();
+                    string[] created = ElementIds(scene.Children.Where(element => !originals.Contains(element)));
                     return new TimelineEditResponse(applied.Count > 0, created, initial.Locked) { RemovedRanges = removed };
                 }, cancellationToken).ConfigureAwait(false);
 
@@ -212,8 +211,8 @@ public sealed partial class TimelineEditTools
         }
 
         if (targets.Count == 0 && locked.FirstOrDefault() is { } firstLocked)
-            throw new ReconcileException(Reconciler.CreateLockedElementError(scene, firstLocked, firstLocked.Id.Value.ToString()));
+            throw LockedEdit(scene, firstLocked);
 
-        return ([.. targets], locked.Count == 0 ? null : locked.Select(element => element.Id.Value.ToString()).ToArray());
+        return ([.. targets], locked.Count == 0 ? null : ElementIds(locked));
     }
 }

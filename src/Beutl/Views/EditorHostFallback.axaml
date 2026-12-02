@@ -238,6 +238,10 @@
         <Style Selector="ListBox#recentList">
             <Setter Property="ItemTemplate" Value="{StaticResource RecentListItemTemplate}" />
         </Style>
+        <!-- A removal near the end clamps the offset: the list comes down with the rows. -->
+        <Style Selector="ListBox#recentList /template/ ScrollViewer">
+            <Setter Property="controls:ImplicitMotion.AnimatesClamps" Value="True" />
+        </Style>
         <!-- Lines the rows' content up with the header above them. -->
         <Style Selector="ListBox#recentList:not(.grid) ListBoxItem">
             <Setter Property="Padding" Value="22,0" />
@@ -432,9 +436,11 @@
 
                 <ListBox x:Name="recentList" Grid.Row="1" controls:UiMotion.Slides="False">
                     <ListBox.Styles>
+                        <!-- The rows and tiles after a project that goes move up to close the gap instead of jumping. -->
                         <Style Selector="ListBoxItem">
                             <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding Name}" />
                             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                            <Setter Property="controls:ImplicitMotion.AnimatesOffset" Value="True" />
                             <Setter Property="ContextFlyout">
                                 <ui:FAMenuFlyout x:DataType="vm:RecentProjectItem">
                                     <ui:FAMenuFlyoutItem Click="OpenRecentItem_Click" Text="{CompiledBinding OpenLabel}" />
