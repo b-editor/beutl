@@ -941,6 +941,12 @@
   <data name="SettingsSync_Status_DocumentLimit" xml:space="preserve">
     <value>「{0}」をクラウドに追加できなかったため、オフになっています。</value>
   </data>
+  <data name="SettingsSync_Status_PartsTooLarge" xml:space="preserve">
+    <value>大きすぎて同期できず、この環境だけにある{0}: {1} 件</value>
+  </data>
+  <data name="SettingsSync_Status_PartsOverLimit" xml:space="preserve">
+    <value>クラウドに空きがなく、この環境だけにある{0}: {1} 件</value>
+  </data>
   <data name="SettingsSync_Status_UnsupportedSchema" xml:space="preserve">
     <value>同期データは新しいバージョンの Beutl で書き込まれています。同期するには Beutl を更新してください。</value>
   </data>

@@ -945,6 +945,12 @@
   <data name="SettingsSync_Status_DocumentLimit" xml:space="preserve">
     <value>{0} could not be added to the cloud, so it is turned off.</value>
   </data>
+  <data name="SettingsSync_Status_PartsTooLarge" xml:space="preserve">
+    <value>{0} too large to sync, kept only in this environment: {1}</value>
+  </data>
+  <data name="SettingsSync_Status_PartsOverLimit" xml:space="preserve">
+    <value>{0} the cloud has no room for, kept only in this environment: {1}</value>
+  </data>
   <data name="SettingsSync_Status_UnsupportedSchema" xml:space="preserve">
     <value>The synced data was written by a newer Beutl. Update Beutl to sync.</value>
   </data>
