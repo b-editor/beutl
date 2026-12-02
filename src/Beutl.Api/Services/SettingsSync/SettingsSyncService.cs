@@ -433,6 +433,9 @@ internal sealed partial class SettingsSyncService : IDisposable
             if (ReferenceEquals(document, _settings) && UpdateSplitKeys(state.SplitKeys, list))
                 _store.WriteState(state);
 
+            // What is here no longer is the revision this process applied, whatever becomes of the entries: another
+            // process on the home can replace them and push a value the cloud already has, which changes no revision.
+            ForgetAppliedRevisions(document.Name);
             return true;
         });
 

@@ -523,6 +523,38 @@ public sealed class SettingsSyncLightCycleTests
         });
     }
 
+    // The outbox belongs to the home too. Another process there can replace this one's entry and push a value the cloud
+    // already has, which leaves the revision as it was and the outbox empty: this process must still read the document
+    // it edited.
+    [Test]
+    public async Task An_edit_here_is_settled_when_another_process_on_the_home_replaced_its_entry()
+    {
+        string home = NewHome();
+        SettingsSyncTestProcess first = Launch(home, "PC-1");
+        SettingsSyncTestProcess second = Launch(home, "PC-1");
+        await first.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
+        await second.SyncAsync();
+        long? revision = _server.RevisionOf(Account, Settings);
+
+        // The first process turns the setting off. Before its cycle, the second turns it off and on again and syncs.
+        first.Configuration.EditorConfig.SeekOnTimelineClick.Value = false;
+        second.Configuration.EditorConfig.SeekOnTimelineClick.Value = false;
+        second.Configuration.EditorConfig.SeekOnTimelineClick.Value = true;
+        await second.SyncAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(_server.RevisionOf(Account, Settings), Is.EqualTo(revision), "The cloud already had the value.");
+            Assert.That(first.Outbox, Is.Empty);
+            Assert.That(first.Configuration.EditorConfig.SeekOnTimelineClick.Value, Is.False);
+        });
+
+        // The first process's own cycle after its edit.
+        first.Time.Advance(SettingsSyncService.DebounceDelay);
+        await first.Service.LastTriggeredSync;
+
+        Assert.That(first.Configuration.EditorConfig.SeekOnTimelineClick.Value, Is.True);
+    }
+
     // While sync is off an edit is not recorded, so a revision applied before no longer tells what is here.
     [Test]
     public async Task Turning_sync_off_forgets_the_revisions_this_process_applied()
