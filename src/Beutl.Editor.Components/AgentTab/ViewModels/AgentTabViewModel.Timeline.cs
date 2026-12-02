@@ -150,32 +150,12 @@ internal sealed partial class AgentTabViewModel
             text = turnUsers[0].Entry.Text;
 
         bool includeSceneContext = turnUsers.Any(user => user.Entry.IncludeSceneContext ?? true);
-        var attachments = new List<AgentUserAttachment>();
-        var seenPaths = new HashSet<string>(s_pathComparer);
-        var mentions = new List<AgentContextMention>();
-        var seenMentions = new HashSet<AgentContextMention>();
-        foreach (var user in turnUsers)
-        {
-            if (user.Entry.Attachments is { Count: > 0 } entryAttachments)
-            {
-                foreach (var attachment in entryAttachments)
-                {
-                    if (seenPaths.Add(attachment.Path))
-                        attachments.Add(attachment);
-                }
-            }
-            if (user.Entry.Mentions is { Count: > 0 } entryMentions)
-            {
-                foreach (var mention in entryMentions)
-                {
-                    if (seenMentions.Add(mention))
-                        mentions.Add(mention);
-                }
-            }
-        }
+        AgentUserAttachment[] attachments = [.. turnUsers.SelectMany(user => user.Entry.Attachments ?? [])
+            .DistinctBy(attachment => attachment.Path, s_pathComparer)];
+        AgentContextMention[] mentions = [.. turnUsers.SelectMany(user => user.Entry.Mentions ?? []).Distinct()];
 
         return new AgentQueuedMessage(_editor, provider, text, includeSceneContext,
-            attachments, GetInvokedProviderSkills(text), mentions.Count > 0 ? mentions : null);
+            attachments, GetInvokedProviderSkills(text), mentions.Length > 0 ? mentions : null);
     }
 
     internal async Task OpenMarkdownLinkAsync(AgentMarkdownLink link)

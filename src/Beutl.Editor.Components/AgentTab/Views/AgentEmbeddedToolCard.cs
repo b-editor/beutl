@@ -53,7 +53,7 @@ internal sealed class AgentEmbeddedToolCard : AgentLiveCard, IAgentLiveMonitor
     private IDisposable? _selection;
     private IDisposable? _heightInputs;
     // Collapsing a turn or a tool group hides an ancestor; Avalonia does not tell a control that it went out of sight.
-    private readonly List<IDisposable> _ancestorVisibility = [];
+    private IDisposable? _ancestorVisibility;
     private RenderTargetBitmap? _snapshot;
     private TextBlock? _caption;
     private TextBlock? _message;
@@ -90,20 +90,15 @@ internal sealed class AgentEmbeddedToolCard : AgentLiveCard, IAgentLiveMonitor
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        foreach (Visual ancestor in this.GetVisualAncestors())
-        {
-            _ancestorVisibility.Add(ancestor.GetPropertyChangedObservable(IsVisibleProperty)
-                .Subscribe(_ => UpdateEligibility()));
-        }
+        _ancestorVisibility = AgentAncestorVisibility.Watch(this, UpdateEligibility);
         base.OnAttachedToVisualTree(e);
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
-        foreach (IDisposable subscription in _ancestorVisibility)
-            subscription.Dispose();
-        _ancestorVisibility.Clear();
+        _ancestorVisibility?.Dispose();
+        _ancestorVisibility = null;
         Release();
         _lastKnown = [];
         _content.Children.Clear();

@@ -11,15 +11,17 @@ namespace Beutl.Editor.Components.AgentTab;
 
 internal sealed class AgentThreadSessionHub(string beutlHome, IAgentNotificationSoundPlayer? soundPlayer = null) : IAsyncDisposable
 {
+    // How the agent tab compares project and attachment paths: ignoring case on Windows only.
+    internal static readonly StringComparer PathComparer =
+        OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+
     private readonly AgentDraftStore _drafts = new(beutlHome);
     private readonly CancellationTokenSource _lifetime = new();
     private readonly BehaviorSubject<int> _runningCount = new(0);
-    private readonly Dictionary<string, AgentProjectThreadSessions> _projects =
-        new(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+    private readonly Dictionary<string, AgentProjectThreadSessions> _projects = new(PathComparer);
 
     // The leases keeping busy the session of each project with a running thread, by project path.
-    private readonly Dictionary<string, IDisposable> _projectActivities =
-        new(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+    private readonly Dictionary<string, IDisposable> _projectActivities = new(PathComparer);
 
     public IObservable<int> RunningCount => _runningCount.DistinctUntilChanged();
 
@@ -356,8 +358,9 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
     }
 
     // Whether a draft published in this session still lists the file, which deleting it would break (#4930).
-    public bool DraftsList(string path, IEqualityComparer<string> comparer)
-        => _liveDrafts.Values.Any(draft => draft?.Attachments.Any(file => comparer.Equals(file.Path, path)) == true);
+    public bool DraftsList(string path)
+        => _liveDrafts.Values.Any(draft =>
+            draft?.Attachments.Any(file => AgentThreadSessionHub.PathComparer.Equals(file.Path, path)) == true);
 
     public void PublishDraft(string draftKey, AgentDraft? draft, object? source = null)
     {

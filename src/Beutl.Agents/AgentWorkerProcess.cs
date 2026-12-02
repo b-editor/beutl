@@ -40,6 +40,19 @@ internal static partial class AgentWorkerProcess
             Kill(-processId, sigkill);
     }
 
+    internal static void TryKillProcessTree(Process process)
+    {
+        try
+        {
+            if (!process.HasExited)
+                process.Kill(entireProcessTree: true);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or Win32Exception)
+        {
+            // The process exited while it was being terminated.
+        }
+    }
+
     [LibraryImport("libc", EntryPoint = "setpgid", SetLastError = true)]
     private static partial int SetProcessGroup(int process, int group);
 

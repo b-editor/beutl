@@ -462,39 +462,7 @@ internal sealed partial class GitCliVersionControlService
         return commit.Stdout.Trim();
     }
 
-    // Records alternate a status and a path. --no-renames leaves no rename or copy records, which carry
-    // the old path before the new one; should one appear, the pair still stays aligned.
+    // --no-renames leaves no rename or copy records; should one appear, a rename reads as a deletion and an addition.
     private static List<FileChange> ParseNameStatusChanges(string output)
-    {
-        IReadOnlyList<string> fields = GitCliRunner.SplitNullSeparated(output);
-        var changes = new List<FileChange>(fields.Count / 2);
-        int index = 0;
-        while (index + 1 < fields.Count)
-        {
-            char status = fields[index++][0];
-            if (status is 'R' or 'C')
-            {
-                if (index + 1 >= fields.Count)
-                {
-                    break;
-                }
-
-                string oldPath = fields[index++];
-                string newPath = fields[index++];
-                // A copy leaves its source in place.
-                if (status == 'R')
-                {
-                    changes.Add(new FileChange(oldPath, FileChangeStatus.Deleted));
-                }
-
-                changes.Add(new FileChange(newPath, FileChangeStatus.Added));
-            }
-            else
-            {
-                changes.Add(new FileChange(fields[index++], MapNameStatus(status)));
-            }
-        }
-
-        return changes;
-    }
+        => [.. FileChange.SplitRenames(ParseCommitFiles(output))];
 }

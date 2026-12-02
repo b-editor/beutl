@@ -1,4 +1,5 @@
-﻿using System.Text.Json;
+﻿using System.Diagnostics.CodeAnalysis;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 
@@ -447,15 +448,8 @@ public static class AgentUiSurfaceValidator
         if (surface.Version != AgentUiSurfaceLimits.CurrentSchemaVersion)
             errors.Add($"Unsupported uiVersion '{surface.Version}'. Expected {AgentUiSurfaceLimits.CurrentSchemaVersion}.");
 
-        if (string.IsNullOrWhiteSpace(surface.SurfaceId))
-            errors.Add("surfaceId must not be empty.");
-        else if (surface.SurfaceId.Length > AgentUiSurfaceLimits.MaxTitleLength)
-            errors.Add($"surfaceId exceeds {AgentUiSurfaceLimits.MaxTitleLength} characters.");
-
-        if (string.IsNullOrWhiteSpace(surface.Title))
-            errors.Add("title must not be empty.");
-        else if (surface.Title.Length > AgentUiSurfaceLimits.MaxTitleLength)
-            errors.Add($"title exceeds {AgentUiSurfaceLimits.MaxTitleLength} characters.");
+        ValidateRequiredText(surface.SurfaceId, "surfaceId", AgentUiSurfaceLimits.MaxTitleLength, errors);
+        ValidateRequiredText(surface.Title, "title", AgentUiSurfaceLimits.MaxTitleLength, errors);
 
         if (surface.Subtitle is { Length: > AgentUiSurfaceLimits.MaxTextLength })
             errors.Add($"subtitle exceeds {AgentUiSurfaceLimits.MaxTextLength} characters.");
@@ -533,10 +527,7 @@ public static class AgentUiSurfaceValidator
                 break;
 
             case AgentUiTextNode text:
-                if (string.IsNullOrWhiteSpace(text.Text))
-                    errors.Add($"{path}.text must not be empty.");
-                else if (text.Text.Length > AgentUiSurfaceLimits.MaxTextLength)
-                    errors.Add($"{path}.text exceeds {AgentUiSurfaceLimits.MaxTextLength} characters.");
+                ValidateRequiredText(text.Text, $"{path}.text", AgentUiSurfaceLimits.MaxTextLength, errors);
                 break;
 
             case AgentUiMetricListNode metrics:
@@ -555,24 +546,15 @@ public static class AgentUiSurfaceValidator
                         errors.Add($"{path}.items[{i}] must not be null.");
                         continue;
                     }
-                    if (string.IsNullOrWhiteSpace(item.Label))
-                        errors.Add($"{path}.items[{i}].label must not be empty.");
-                    else if (item.Label.Length > AgentUiSurfaceLimits.MaxTitleLength)
-                        errors.Add($"{path}.items[{i}].label exceeds {AgentUiSurfaceLimits.MaxTitleLength} characters.");
-                    if (string.IsNullOrWhiteSpace(item.Value))
-                        errors.Add($"{path}.items[{i}].value must not be empty.");
-                    else if (item.Value.Length > AgentUiSurfaceLimits.MaxTextLength)
-                        errors.Add($"{path}.items[{i}].value exceeds {AgentUiSurfaceLimits.MaxTextLength} characters.");
+                    ValidateRequiredText(item.Label, $"{path}.items[{i}].label", AgentUiSurfaceLimits.MaxTitleLength, errors);
+                    ValidateRequiredText(item.Value, $"{path}.items[{i}].value", AgentUiSurfaceLimits.MaxTextLength, errors);
                     if (item.Detail is { Length: > AgentUiSurfaceLimits.MaxTextLength })
                         errors.Add($"{path}.items[{i}].detail exceeds {AgentUiSurfaceLimits.MaxTextLength} characters.");
                 }
                 break;
 
             case AgentUiCalloutNode callout:
-                if (string.IsNullOrWhiteSpace(callout.Message))
-                    errors.Add($"{path}.message must not be empty.");
-                else if (callout.Message.Length > AgentUiSurfaceLimits.MaxTextLength)
-                    errors.Add($"{path}.message exceeds {AgentUiSurfaceLimits.MaxTextLength} characters.");
+                ValidateRequiredText(callout.Message, $"{path}.message", AgentUiSurfaceLimits.MaxTextLength, errors);
                 if (callout.Title is { Length: > AgentUiSurfaceLimits.MaxTitleLength })
                     errors.Add($"{path}.title exceeds {AgentUiSurfaceLimits.MaxTitleLength} characters.");
                 break;
@@ -593,10 +575,7 @@ public static class AgentUiSurfaceValidator
                         errors.Add($"{path}.items[{i}] must not be null.");
                         continue;
                     }
-                    if (string.IsNullOrWhiteSpace(item.Title))
-                        errors.Add($"{path}.items[{i}].title must not be empty.");
-                    else if (item.Title.Length > AgentUiSurfaceLimits.MaxTitleLength)
-                        errors.Add($"{path}.items[{i}].title exceeds {AgentUiSurfaceLimits.MaxTitleLength} characters.");
+                    ValidateRequiredText(item.Title, $"{path}.items[{i}].title", AgentUiSurfaceLimits.MaxTitleLength, errors);
                     if (item.Detail is { Length: > AgentUiSurfaceLimits.MaxTextLength })
                         errors.Add($"{path}.items[{i}].detail exceeds {AgentUiSurfaceLimits.MaxTextLength} characters.");
                     if (item.Badge is { Length: > AgentUiSurfaceLimits.MaxTitleLength })
@@ -690,17 +669,10 @@ public static class AgentUiSurfaceValidator
                 continue;
             }
 
-            if (string.IsNullOrWhiteSpace(option.Id))
-                errors.Add($"{itemPath}.id must not be empty.");
-            else if (option.Id.Length > AgentUiSurfaceLimits.MaxTitleLength)
-                errors.Add($"{itemPath}.id exceeds {AgentUiSurfaceLimits.MaxTitleLength} characters.");
-            else if (!state.OptionIds.Add(option.Id))
+            if (ValidateRequiredText(option.Id, $"{itemPath}.id", AgentUiSurfaceLimits.MaxTitleLength, errors) && !state.OptionIds.Add(option.Id))
                 errors.Add($"{itemPath}.id '{option.Id}' is used by another option; option ids must be unique within the surface.");
 
-            if (string.IsNullOrWhiteSpace(option.Title))
-                errors.Add($"{itemPath}.title must not be empty.");
-            else if (option.Title.Length > AgentUiSurfaceLimits.MaxTitleLength)
-                errors.Add($"{itemPath}.title exceeds {AgentUiSurfaceLimits.MaxTitleLength} characters.");
+            ValidateRequiredText(option.Title, $"{itemPath}.title", AgentUiSurfaceLimits.MaxTitleLength, errors);
             if (option.Detail is { Length: > AgentUiSurfaceLimits.MaxTextLength })
                 errors.Add($"{itemPath}.detail exceeds {AgentUiSurfaceLimits.MaxTextLength} characters.");
             if (option.Badge is { Length: > 64 })
@@ -862,10 +834,7 @@ public static class AgentUiSurfaceValidator
             else if (!ids.Add(field.Id))
                 errors.Add($"{fieldPath}.id '{field.Id}' is used by another field; field ids must be unique within the form.");
 
-            if (string.IsNullOrWhiteSpace(field.Label))
-                errors.Add($"{fieldPath}.label must not be empty.");
-            else if (field.Label.Length > AgentUiSurfaceLimits.MaxTitleLength)
-                errors.Add($"{fieldPath}.label exceeds {AgentUiSurfaceLimits.MaxTitleLength} characters.");
+            ValidateRequiredText(field.Label, $"{fieldPath}.label", AgentUiSurfaceLimits.MaxTitleLength, errors);
             if (field.Help is not null && string.IsNullOrWhiteSpace(field.Help))
                 errors.Add($"{fieldPath}.help must not be blank.");
             else if (field.Help is { Length: > AgentUiSurfaceLimits.MaxTextLength })
@@ -941,17 +910,10 @@ public static class AgentUiSurfaceValidator
                 continue;
             }
 
-            if (string.IsNullOrWhiteSpace(option.Id))
-                errors.Add($"{optionPath}.id must not be empty.");
-            else if (option.Id.Length > AgentUiSurfaceLimits.MaxTitleLength)
-                errors.Add($"{optionPath}.id exceeds {AgentUiSurfaceLimits.MaxTitleLength} characters.");
-            else if (!ids.Add(option.Id))
+            if (ValidateRequiredText(option.Id, $"{optionPath}.id", AgentUiSurfaceLimits.MaxTitleLength, errors) && !ids.Add(option.Id))
                 errors.Add($"{optionPath}.id '{option.Id}' is used by another option of this field.");
 
-            if (string.IsNullOrWhiteSpace(option.Label))
-                errors.Add($"{optionPath}.label must not be empty.");
-            else if (option.Label.Length > AgentUiSurfaceLimits.MaxTitleLength)
-                errors.Add($"{optionPath}.label exceeds {AgentUiSurfaceLimits.MaxTitleLength} characters.");
+            ValidateRequiredText(option.Label, $"{optionPath}.label", AgentUiSurfaceLimits.MaxTitleLength, errors);
             if (option.Detail is { Length: > AgentUiSurfaceLimits.MaxTextLength })
                 errors.Add($"{optionPath}.detail exceeds {AgentUiSurfaceLimits.MaxTextLength} characters.");
 
@@ -1060,11 +1022,7 @@ public static class AgentUiSurfaceValidator
         for (int i = 0; i < font.Options.Count; i++)
         {
             string? name = font.Options[i];
-            if (string.IsNullOrWhiteSpace(name))
-                errors.Add($"{path}.options[{i}] must not be empty.");
-            else if (name.Length > AgentUiSurfaceLimits.MaxTitleLength)
-                errors.Add($"{path}.options[{i}] exceeds {AgentUiSurfaceLimits.MaxTitleLength} characters.");
-            else if (!names.Add(name))
+            if (ValidateRequiredText(name, $"{path}.options[{i}]", AgentUiSurfaceLimits.MaxTitleLength, errors) && !names.Add(name))
                 errors.Add($"{path}.options[{i}] names '{name}' twice.");
         }
 
@@ -1084,12 +1042,20 @@ public static class AgentUiSurfaceValidator
 
     private static void ValidatePropertyName(string? name, string path, List<string> errors)
     {
-        if (string.IsNullOrWhiteSpace(name))
-            errors.Add($"{path}.propertyName must not be empty.");
-        else if (name.Length > AgentUiSurfaceLimits.MaxTitleLength)
-            errors.Add($"{path}.propertyName exceeds {AgentUiSurfaceLimits.MaxTitleLength} characters.");
-        else if (!IsPropertyName(name))
+        if (ValidateRequiredText(name, $"{path}.propertyName", AgentUiSurfaceLimits.MaxTitleLength, errors) && !IsPropertyName(name))
             errors.Add($"{path}.propertyName must be a property name such as \"Opacity\".");
+    }
+
+    // A required text must not be blank and holds at most maxLength characters; false when it added an error.
+    private static bool ValidateRequiredText([NotNullWhen(true)] string? value, string path, int maxLength, List<string> errors)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            errors.Add($"{path} must not be empty.");
+        else if (value.Length > maxLength)
+            errors.Add($"{path} exceeds {maxLength} characters.");
+        else
+            return true;
+        return false;
     }
 
     // An optional text may be absent but not blank, and holds at most maxLength characters.
@@ -1130,11 +1096,7 @@ public static class AgentUiSurfaceValidator
     // values that can never be a local file.
     private static void ValidateImage(string? image, string path, List<string> errors)
     {
-        if (string.IsNullOrWhiteSpace(image))
-            errors.Add($"{path} must not be empty.");
-        else if (image.Length > AgentUiSurfaceLimits.MaxTextLength)
-            errors.Add($"{path} exceeds {AgentUiSurfaceLimits.MaxTextLength} characters.");
-        else if (!IsLocalImageReference(image))
+        if (ValidateRequiredText(image, path, AgentUiSurfaceLimits.MaxTextLength, errors) && !IsLocalImageReference(image))
             errors.Add($"{path} must be a local image file path (absolute, file://, or relative to the project), not a URL or data URI.");
     }
 
@@ -1183,10 +1145,7 @@ public static class AgentUiSurfaceValidator
             return;
         }
 
-        if (string.IsNullOrWhiteSpace(action.Label))
-            errors.Add($"{path}.label must not be empty.");
-        else if (action.Label.Length > 100)
-            errors.Add($"{path}.label exceeds 100 characters.");
+        ValidateRequiredText(action.Label, $"{path}.label", 100, errors);
 
         switch (action)
         {
@@ -1195,10 +1154,7 @@ public static class AgentUiSurfaceValidator
                     errors.Add($"{path}.uri must be a valid beutl://time, beutl://element, beutl://object, or beutl://scene URI.");
                 break;
             case AgentUiPromptAction prompt:
-                if (string.IsNullOrWhiteSpace(prompt.Prompt))
-                    errors.Add($"{path}.prompt must not be empty.");
-                else if (prompt.Prompt.Length > AgentUiSurfaceLimits.MaxPromptLength)
-                    errors.Add($"{path}.prompt exceeds {AgentUiSurfaceLimits.MaxPromptLength} characters.");
+                ValidateRequiredText(prompt.Prompt, $"{path}.prompt", AgentUiSurfaceLimits.MaxPromptLength, errors);
                 break;
             case AgentUiCopyAction copy:
                 if (string.IsNullOrEmpty(copy.Text))

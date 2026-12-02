@@ -654,7 +654,7 @@ public sealed partial class ElementViewModel
                 await PublishBatchesAsync(stream, 32, ct, batch =>
                 {
                     if (PrepareToPublish())
-                        PublishWaveformBatch(batch);
+                        WaveformBatchReady?.Invoke(batch);
                 });
             }
         }
@@ -809,7 +809,7 @@ public sealed partial class ElementViewModel
 
             ApplyLayout(batch[0].Count);
             PublishVideoBatch(batch);
-            MarkLoadedVideoSlots(ct, batch);
+            MarkLoadedSlots(ct, batch, static item => item.Index);
         }, static item => item.Thumbnail?.Dispose());
 
         if (CanPublish(layoutVersion, ct))
@@ -925,8 +925,8 @@ public sealed partial class ElementViewModel
                 if (!CanPublish(layoutVersion, ct))
                     return;
                 ApplyLayout();
-                PublishWaveformBatch(batch);
-                MarkLoadedWaveformSlots(ct, batch);
+                WaveformBatchReady?.Invoke(batch);
+                MarkLoadedSlots(ct, batch, static chunk => chunk.Index);
             });
         }
         finally
@@ -956,21 +956,12 @@ public sealed partial class ElementViewModel
             _loadingMediaSlots = null;
     }
 
-    private void MarkLoadedVideoSlots(CancellationToken ct, IReadOnlyList<(int Index, int Count, Ref<Bitmap>? Thumbnail)> batch)
+    private void MarkLoadedSlots<T>(CancellationToken ct, IReadOnlyList<T> batch, Func<T, int> index)
     {
         if (_loadingMediaSlots is { } loading && loading.Token == ct)
         {
             foreach (var item in batch)
-                loading.Indices.Remove(item.Index);
-        }
-    }
-
-    private void MarkLoadedWaveformSlots(CancellationToken ct, IReadOnlyList<WaveformChunk> batch)
-    {
-        if (_loadingMediaSlots is { } loading && loading.Token == ct)
-        {
-            foreach (var chunk in batch)
-                loading.Indices.Remove(chunk.Index);
+                loading.Indices.Remove(index(item));
         }
     }
 
@@ -994,9 +985,6 @@ public sealed partial class ElementViewModel
 
         ThumbnailBatchReady?.Invoke(images);
     }
-
-    private void PublishWaveformBatch(IReadOnlyList<WaveformChunk> batch)
-        => WaveformBatchReady?.Invoke(batch);
 
     private static async Task PublishBatchesAsync<T>(IAsyncEnumerable<T> source, int size, CancellationToken ct,
         Action<IReadOnlyList<T>> publish, Action<T>? release = null)

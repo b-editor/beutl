@@ -35,6 +35,27 @@ public sealed partial class BpmGridFlyout : FAPickerFlyoutBase
 
     public event EventHandler<BpmGridOptions>? OptionsChanged;
 
+    // The grid flyout and the BPM estimate flyout share these boxes, so both keep the same limits.
+    internal static NumericUpDown CreateBpmInput(decimal value) => new()
+    {
+        Minimum = 1,
+        Maximum = 999,
+        Value = value,
+        Increment = 1,
+        FormatString = "F1",
+        MinWidth = 140,
+    };
+
+    internal static NumericUpDown CreateOffsetInput(decimal value) => new()
+    {
+        Minimum = 0,
+        Maximum = 600,
+        Value = value,
+        Increment = 0.01m,
+        FormatString = "F3",
+        MinWidth = 140,
+    };
+
     protected override Control CreatePresenter()
     {
         _enabledToggle = new ToggleSwitch
@@ -45,15 +66,7 @@ public sealed partial class BpmGridFlyout : FAPickerFlyoutBase
         };
         _enabledToggle.IsCheckedChanged += (_, _) => RaiseOptionsChanged();
 
-        _bpmUpDown = new NumericUpDown
-        {
-            Minimum = 1,
-            Maximum = 999,
-            Value = Bpm,
-            Increment = 1,
-            FormatString = "F1",
-            MinWidth = 140,
-        };
+        _bpmUpDown = CreateBpmInput(Bpm);
         _bpmUpDown.ValueChanged += (_, _) => RaiseOptionsChanged();
 
         _subdivisionCombo = new ComboBox
@@ -64,15 +77,7 @@ public sealed partial class BpmGridFlyout : FAPickerFlyoutBase
         };
         _subdivisionCombo.SelectionChanged += (_, _) => RaiseOptionsChanged();
 
-        _offsetUpDown = new NumericUpDown
-        {
-            Minimum = 0,
-            Maximum = 600,
-            Value = OffsetSeconds,
-            Increment = 0.01m,
-            FormatString = "F3",
-            MinWidth = 140,
-        };
+        _offsetUpDown = CreateOffsetInput(OffsetSeconds);
         _offsetUpDown.ValueChanged += (_, _) => RaiseOptionsChanged();
 
         var content = new StackPanel

@@ -230,7 +230,7 @@ public partial class MainViewModel
             }
             else
             {
-                await _projectService.CloseAllProjectsForUpdateAsync(async () =>
+                await _projectService.CloseAllProjectsAsync(async () =>
                     await _editorService.SaveSceneEditorsBeforeCloseAsync(_editorService.TabItems.ToArray())
                     && beforeDispose());
             }

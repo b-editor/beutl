@@ -157,14 +157,12 @@ internal sealed class SceneChangeClassifier
 
     private void CompareMarkers(JsonArray? oldArray, JsonArray? newArray)
     {
-        List<(Guid Id, JsonObject Item)> oldMarkers = GetIdentityItems(oldArray);
-        List<(Guid Id, JsonObject Item)> newMarkers = GetIdentityItems(newArray);
-        var oldById = oldMarkers.ToDictionary(marker => marker.Id, marker => marker.Item);
-        var newById = newMarkers.ToDictionary(marker => marker.Id, marker => marker.Item);
+        var (oldMarkers, oldPositions) = IdentityItems.Of(oldArray);
+        var (newMarkers, newPositions) = IdentityItems.Of(newArray);
 
         foreach ((Guid id, JsonObject marker) in oldMarkers)
         {
-            if (!newById.ContainsKey(id))
+            if (!newPositions.ContainsKey(id))
             {
                 AddMarker(ProjectChangeKind.MarkerRemoved, Strings.VersionChange_MarkerRemoved, id, marker, MarkersKey);
             }
@@ -172,12 +170,13 @@ internal sealed class SceneChangeClassifier
 
         foreach ((Guid id, JsonObject marker) in newMarkers)
         {
-            if (!oldById.TryGetValue(id, out JsonObject? oldMarker))
+            if (!oldPositions.TryGetValue(id, out int oldPosition))
             {
                 AddMarker(ProjectChangeKind.MarkerAdded, Strings.VersionChange_MarkerAdded, id, marker, MarkersKey);
                 continue;
             }
 
+            JsonObject oldMarker = oldMarkers[oldPosition].Item;
             Type markerType = PersistedType.Of(marker, typeof(SceneMarker)).Type ?? typeof(SceneMarker);
             if (!PersistedValues.TimesMatch(oldMarker[TimeKey], marker[TimeKey]))
             {
@@ -193,7 +192,7 @@ internal sealed class SceneChangeClassifier
 
             CompareEntry(oldMarker, marker, markerType, [TimeKey], (name, oldValue, newValue) => AddMarker(
                 ProjectChangeKind.MarkerChanged,
-                Format(Strings.VersionChange_MarkerChangedFormat, GetMemberName(markerType, name)),
+                ElementChangeClassifier.Format(Strings.VersionChange_MarkerChangedFormat, GetMemberName(markerType, name)),
                 id,
                 marker,
                 name,
@@ -207,8 +206,8 @@ internal sealed class SceneChangeClassifier
     // defaults on the other.
     private void CompareLayers(JsonArray? oldArray, JsonArray? newArray)
     {
-        List<(Guid Id, JsonObject Item)> oldLayers = GetIdentityItems(oldArray);
-        List<(Guid Id, JsonObject Item)> newLayers = GetIdentityItems(newArray);
+        List<(Guid Id, JsonObject Item)> oldLayers = IdentityItems.Of(oldArray).Items;
+        List<(Guid Id, JsonObject Item)> newLayers = IdentityItems.Of(newArray).Items;
         var matches = new JsonObject?[newLayers.Count];
         var unmatched = oldLayers.ToList();
         for (int i = 0; i < newLayers.Count; i++)
@@ -256,7 +255,8 @@ internal sealed class SceneChangeClassifier
                 [ZIndexKey],
                 (name, oldValue, newValue) => _items.Add(new ProjectChange(
                     ProjectChangeKind.LayerSettingChanged,
-                    Format(Strings.VersionChange_LayerSettingChangedFormat, number, GetMemberName(layerType, name)),
+                    ElementChangeClassifier.Format(
+                        Strings.VersionChange_LayerSettingChangedFormat, number, GetMemberName(layerType, name)),
                     null,
                     oldValue,
                     newValue,
@@ -383,7 +383,7 @@ internal sealed class SceneChangeClassifier
         string display = GetMemberName(sceneType, name);
         _items.Add(new ProjectChange(
             ProjectChangeKind.SceneSettingChanged,
-            Format(Strings.VersionChange_ChangedFormat, display),
+            ElementChangeClassifier.Format(Strings.VersionChange_ChangedFormat, display),
             display,
             oldValue,
             newValue,
@@ -434,10 +434,11 @@ internal sealed class SceneChangeClassifier
         ElementSummary? summary = file is null ? null : ElementSummary.Read(file.Root);
         _items.Add(new ProjectChange(
             ProjectChangeKind.ElementInclusionChanged,
-            Format(format, summary?.Name ?? path[(path.LastIndexOf('/') + 1)..]),
+            ElementChangeClassifier.Format(format, summary?.Name ?? path[(path.LastIndexOf('/') + 1)..]),
             summary is null
                 ? null
-                : Format(Strings.VersionChange_LayerFormat, summary.Layer.ToString(CultureInfo.CurrentCulture)),
+                : ElementChangeClassifier.Format(
+                    Strings.VersionChange_LayerFormat, summary.Layer.ToString(CultureInfo.CurrentCulture)),
             null,
             null,
             summary?.Start,
@@ -537,21 +538,6 @@ internal sealed class SceneChangeClassifier
         return sets;
     }
 
-    private static List<(Guid Id, JsonObject Item)> GetIdentityItems(JsonArray? array)
-    {
-        var items = new List<(Guid Id, JsonObject Item)>();
-        var ids = new HashSet<Guid>();
-        foreach (JsonNode? node in array ?? [])
-        {
-            if (node is JsonObject obj && PersistedJson.TryGetId(obj, out Guid id) && ids.Add(id))
-            {
-                items.Add((id, obj));
-            }
-        }
-
-        return items;
-    }
-
     // Members the scene, its layers and markers show under the editor's own names.
     internal static string GetMemberName(Type type, string name)
         => name switch
@@ -571,10 +557,4 @@ internal sealed class SceneChangeClassifier
 
     private static ProjectChangeValue CountOf(HashSet<Guid> group)
         => ChangeValueFormatter.Text(group.Count.ToString(CultureInfo.CurrentCulture));
-
-    private static string Format(string format, string argument)
-        => string.Format(CultureInfo.CurrentCulture, format, argument);
-
-    private static string Format(string format, string first, string second)
-        => string.Format(CultureInfo.CurrentCulture, format, first, second);
 }

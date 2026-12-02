@@ -8,7 +8,6 @@ using Beutl.Controls;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.FileBrowserTab.Services;
 using Beutl.Logging;
-using Beutl.Services;
 using Beutl.ViewModels.Dialogs;
 using FluentAvalonia.UI.Controls;
 using Microsoft.Extensions.Logging;
@@ -121,7 +120,7 @@ public sealed partial class CreateNewProject : LargeContentDialog
 
     private void RenameTemplate_Click(object? sender, RoutedEventArgs e)
     {
-        if (ViewModel is not { TemplateLibrary: { } library } viewModel
+        if (ViewModel is not { TemplateLibrary: not null } viewModel
             || (sender as Control)?.DataContext is not ProjectTemplateItem template
             || FindCard(template) is not { } anchor)
         {
@@ -129,24 +128,7 @@ public sealed partial class CreateNewProject : LargeContentDialog
         }
 
         var flyout = new RenameFlyout { Text = template.Name };
-        flyout.Confirmed += (_, name) =>
-        {
-            if (string.IsNullOrWhiteSpace(name) || name.Trim() == template.Name)
-                return;
-
-            // A deleted template keeps its file, and so its name, until the deletion is final.
-            viewModel.FinishTemplateDeletion();
-            bool selected = ReferenceEquals(viewModel.SelectedTemplate.Value, template);
-            if (library.Rename(template, name) is { } renamed)
-            {
-                viewModel.RemoveUserTemplate(template);
-                viewModel.AddUserTemplate(renamed, selected);
-            }
-            else
-            {
-                viewModel.Notifications.ShowError(Strings.Rename, MessageStrings.OperationFailed);
-            }
-        };
+        flyout.Confirmed += (_, name) => viewModel.RenameUserTemplate(template, name);
         flyout.ShowAt(anchor);
     }
 

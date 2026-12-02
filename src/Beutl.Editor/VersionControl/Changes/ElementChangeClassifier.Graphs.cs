@@ -70,10 +70,8 @@ internal sealed partial class ElementChangeClassifier
     // list is not shown.
     private void CompareNodes(Frame frame, JsonArray oldArray, JsonArray newArray)
     {
-        List<(Guid Id, JsonObject Item)> oldNodes = GetIdentityItems(oldArray);
-        List<(Guid Id, JsonObject Item)> newNodes = GetIdentityItems(newArray);
-        Dictionary<Guid, int> oldPositions = GetPositions(oldNodes);
-        Dictionary<Guid, int> newPositions = GetPositions(newNodes);
+        var (oldNodes, oldPositions) = IdentityItems.Of(oldArray);
+        var (newNodes, newPositions) = IdentityItems.Of(newArray);
 
         foreach ((Guid id, JsonObject node) in oldNodes)
         {
@@ -111,7 +109,7 @@ internal sealed partial class ElementChangeClassifier
             PersistedType newType = PersistedType.Of(node, null);
             if (oldType.IsSameAs(newType))
             {
-                CompareNode(frame.Enter(id, GetNodeName(node, newType), newType.Type), oldNode, node);
+                CompareNode(frame.Enter(id, GetObjectName(node, newType), newType.Type), oldNode, node);
             }
             else
             {
@@ -158,10 +156,8 @@ internal sealed partial class ElementChangeClassifier
         Dictionary<Guid, string> oldPorts,
         Dictionary<Guid, string> newPorts)
     {
-        List<(Guid Id, JsonObject Item)> oldConnections = GetIdentityItems(oldArray);
-        List<(Guid Id, JsonObject Item)> newConnections = GetIdentityItems(newArray);
-        Dictionary<Guid, int> oldPositions = GetPositions(oldConnections);
-        Dictionary<Guid, int> newPositions = GetPositions(newConnections);
+        var (oldConnections, oldPositions) = IdentityItems.Of(oldArray);
+        var (newConnections, newPositions) = IdentityItems.Of(newArray);
 
         foreach ((Guid id, JsonObject connection) in oldConnections)
         {
@@ -193,7 +189,7 @@ internal sealed partial class ElementChangeClassifier
     {
         Add(
             ProjectChangeKind.NodeGraphChanged,
-            Format(format, GetNodeName(node, PersistedType.Of(node, null))),
+            Format(format, GetObjectName(node, PersistedType.Of(node, null))),
             frame,
             null,
             NodesKey);
@@ -221,7 +217,7 @@ internal sealed partial class ElementChangeClassifier
             }
 
             PersistedType nodeType = PersistedType.Of(nodeObject, null);
-            string nodeName = GetNodeName(nodeObject, nodeType);
+            string nodeName = GetObjectName(nodeObject, nodeType);
             foreach (string listKey in (string[])[ItemsKey, NestedInputPortsKey])
             {
                 foreach (JsonNode? port in nodeObject[listKey] as JsonArray ?? [])
@@ -242,9 +238,6 @@ internal sealed partial class ElementChangeClassifier
         string text = reference is null ? string.Empty : PersistedJson.ToText(reference);
         return Guid.TryParse(text, out Guid id) && ports.TryGetValue(id, out string? label) ? label : text;
     }
-
-    private static string GetNodeName(JsonObject node, PersistedType type)
-        => PersistedJson.GetString(node, NameKey) is { Length: > 0 } name ? name : type.DisplayName;
 
     // A port is named after the node property it stands for, as the node shows it, when the node declares one.
     private static string GetPortName(JsonObject port, Type? nodeType)

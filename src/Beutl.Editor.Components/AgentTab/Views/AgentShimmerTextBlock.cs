@@ -20,13 +20,12 @@ internal sealed class AgentShimmerTextBlock : TextBlock
     private static readonly HashSet<AgentShimmerTextBlock> s_active = [];
     private static DispatcherTimer? s_timer;
 
-    private readonly List<IDisposable> _visibilitySubscriptions = [];
+    private IDisposable? _ancestorVisibility;
     private LinearGradientBrush? _maskBrush;
     private TextLayout? _highlightLayout;
     private double _renderedWidth;
     private long _started;
     private bool _running;
-    private bool _subscribingVisibility;
 
     public bool IsLive { get => GetValue(IsLiveProperty); set => SetValue(IsLiveProperty, value); }
     public IBrush MutedBrush { get => GetValue(MutedBrushProperty); set => SetValue(MutedBrushProperty, value); }
@@ -136,35 +135,14 @@ internal sealed class AgentShimmerTextBlock : TextBlock
         _highlightLayout = null;
     }
 
+    // Called only while attached, from RefreshAnimation.
     private void EnsureVisibilitySubscriptions()
-    {
-        if (_subscribingVisibility || _visibilitySubscriptions.Count > 0 || !this.IsAttachedToVisualTree())
-            return;
-        _subscribingVisibility = true;
-        try
-        {
-            foreach (var ancestor in this.GetVisualAncestors())
-            {
-                _visibilitySubscriptions.Add(ancestor.GetObservable(IsVisibleProperty).Subscribe(_ =>
-                {
-                    if (!_subscribingVisibility)
-                        RefreshAnimation();
-                }));
-            }
-        }
-        finally
-        {
-            _subscribingVisibility = false;
-        }
-    }
+        => _ancestorVisibility ??= AgentAncestorVisibility.Watch(this, RefreshAnimation);
 
     private void ClearVisibilitySubscriptions()
     {
-        if (_visibilitySubscriptions.Count == 0)
-            return;
-        foreach (var subscription in _visibilitySubscriptions)
-            subscription.Dispose();
-        _visibilitySubscriptions.Clear();
+        _ancestorVisibility?.Dispose();
+        _ancestorVisibility = null;
     }
 
     private void RefreshAnimation()

@@ -260,3 +260,22 @@ internal static class PersistedJson
                && p.Equals(q);
     }
 }
+
+// The items of an array that are objects with an Id, the first of each Id, and the position of each Id among them.
+internal readonly record struct IdentityItems(List<(Guid Id, JsonObject Item)> Items, Dictionary<Guid, int> Positions)
+{
+    public static IdentityItems Of(JsonArray? array)
+    {
+        var items = new List<(Guid Id, JsonObject Item)>(array?.Count ?? 0);
+        var positions = new Dictionary<Guid, int>(array?.Count ?? 0);
+        foreach (JsonNode? node in array ?? [])
+        {
+            if (node is JsonObject obj && PersistedJson.TryGetId(obj, out Guid id) && positions.TryAdd(id, items.Count))
+            {
+                items.Add((id, obj));
+            }
+        }
+
+        return new IdentityItems(items, positions);
+    }
+}
