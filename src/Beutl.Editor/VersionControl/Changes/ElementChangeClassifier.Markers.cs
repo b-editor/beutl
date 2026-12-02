@@ -22,10 +22,8 @@ internal sealed partial class ElementChangeClassifier
         MediaTime oldStart,
         MediaTime newStart)
     {
-        List<(Guid Id, JsonObject Item)> oldMarkers = GetIdentityItems(oldArray);
-        List<(Guid Id, JsonObject Item)> newMarkers = GetIdentityItems(newArray);
-        Dictionary<Guid, int> oldPositions = GetPositions(oldMarkers);
-        Dictionary<Guid, int> newPositions = GetPositions(newMarkers);
+        var (oldMarkers, oldPositions) = IdentityItems.Of(oldArray);
+        var (newMarkers, newPositions) = IdentityItems.Of(newArray);
 
         foreach ((Guid id, JsonObject marker) in oldMarkers)
         {
@@ -190,9 +188,7 @@ internal sealed partial class ElementChangeClassifier
                     }
 
                     PersistedType persisted = PersistedType.Of(itemObject, itemType);
-                    crumbs.Add(IsNodeMember(persisted.Type)
-                        ? GetPortName(itemObject, type)
-                        : GetObjectName(itemObject, persisted));
+                    crumbs.Add(GetChildName(type, itemObject, persisted));
                     Type? itemFound = persisted.Type;
                     if (itemId == id || FindObject(itemObject, persisted.Type, id, crumbs, out itemFound))
                     {

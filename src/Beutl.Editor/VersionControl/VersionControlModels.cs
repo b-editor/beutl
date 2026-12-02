@@ -141,7 +141,25 @@ internal enum FileChangeStatus
 internal sealed record FileChange(
     string Path,
     FileChangeStatus Status,
-    string? OldPath = null);
+    string? OldPath = null)
+{
+    // A rename, such as a staged one the status lists as one change, removed one file and added another.
+    public static IEnumerable<FileChange> SplitRenames(IEnumerable<FileChange> changes)
+    {
+        foreach (FileChange change in changes)
+        {
+            if (change is { Status: FileChangeStatus.Renamed, OldPath: { } oldPath })
+            {
+                yield return new FileChange(oldPath, FileChangeStatus.Deleted);
+                yield return new FileChange(change.Path, FileChangeStatus.Added);
+            }
+            else
+            {
+                yield return change;
+            }
+        }
+    }
+}
 
 [Flags]
 internal enum RepositoryChangeKind
