@@ -32,6 +32,9 @@ internal sealed class SettingsSyncLocalStore
 
     public string FolderPath { get; }
 
+    // Called before each read of a file, with its path under the folder. Tests count the reads an operation makes.
+    internal Action<string>? BeforeRead { get; set; }
+
     // Held for a whole cycle, the network included, so that the processes on one home take turns.
     public Task<FileStream> AcquireSyncLockAsync(CancellationToken cancellationToken)
     {
@@ -87,6 +90,7 @@ internal sealed class SettingsSyncLocalStore
     private T? Read<T>(string relativePath)
         where T : class
     {
+        BeforeRead?.Invoke(relativePath);
         string path = Path.Combine(FolderPath, relativePath);
         if (!File.Exists(path))
             return null;
