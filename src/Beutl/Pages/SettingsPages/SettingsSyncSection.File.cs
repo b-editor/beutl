@@ -1,6 +1,7 @@
 ﻿using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using Beutl.ViewModels.SettingsPages;
 
 namespace Beutl.Pages.SettingsPages;
@@ -23,6 +24,11 @@ public partial class SettingsSyncSection
     {
         if (confirming || ViewModel is not { IsOn.Value: true })
             Item.IsExpanded = confirming;
+
+        // The section is the last on its page, so the confirmation may open below what the page shows. Its buttons
+        // must not wait there unseen: once it is laid out, the page scrolls to it.
+        if (confirming)
+            Dispatcher.UIThread.Post(() => ImportConfirmation.BringIntoView(), DispatcherPriority.Loaded);
     }
 
     private async void OnExportToFileClick(object? sender, RoutedEventArgs e)
