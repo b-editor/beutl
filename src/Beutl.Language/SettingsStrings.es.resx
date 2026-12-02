@@ -890,6 +890,9 @@
   <data name="SettingsSync_Categories" xml:space="preserve">
     <value>Qué sincronizar</value>
   </data>
+  <data name="SettingsSync_PinnedItems" xml:space="preserve">
+    <value>Elementos fijados</value>
+  </data>
   <data name="SettingsSync_Environments" xml:space="preserve">
     <value>Entornos</value>
   </data>

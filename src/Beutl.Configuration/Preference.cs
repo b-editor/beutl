@@ -6,8 +6,11 @@ public static class Preferences
 {
     static Preferences()
     {
-        Default = new DefaultPreferences(Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "preferences.json"));
+        DefaultStore = new DefaultPreferences(Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "preferences.json"));
     }
 
-    public static IPreferences Default { get; }
+    public static IPreferences Default => DefaultStore;
+
+    // Default, with what settings sync (#5190) needs beyond IPreferences.
+    internal static DefaultPreferences DefaultStore { get; }
 }

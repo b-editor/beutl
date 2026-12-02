@@ -53,7 +53,9 @@ public class SelectLibraryItemDialogViewModel : SearchablePickerViewModel<Librar
     internal SelectLibraryItemDialogViewModel(SceneRenderServices renderServices, LibraryService libraryService, string format,
         Type baseType, Task<PinnableLibraryItem[]>? itemsTask, Task<PinnableLibraryItem[]>? allItemsTask,
         Func<CancellationToken, Task<LibraryThumbnailSubject?>>? thumbnailContent)
-        : base(PinnedItemsKey, s_searchDelay, static name => TypeFormat.ToType(name) is { } type ? TypeFormat.ToString(type) : null)
+        // A name whose type is not loaded here, such as one of an extension that is not installed, stays in the list
+        // as it is: settings sync (#5190) shares the list, and dropping the name would unpin the item everywhere.
+        : base(PinnedItemsKey, s_searchDelay, static name => TypeFormat.ToType(name) is { } type ? TypeFormat.ToString(type) : name)
     {
         _libraryService = libraryService;
         _format = format;

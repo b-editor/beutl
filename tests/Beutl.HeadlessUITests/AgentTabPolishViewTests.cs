@@ -661,7 +661,12 @@ public sealed class AgentTabPolishViewTests
     private static MenuItem MenuAction(MenuFlyout flyout, string label) => flyout.Items.OfType<MenuItem>()
         .Single(item => Equals(item.Header, label));
 
-    private static void Click(Control target) => HeadlessTestHelpers.Click(target, move: true, ticks: 3);
+    // Waits for what moves to arrive first: a click lands where things are drawn.
+    private static void Click(Control target)
+    {
+        HeadlessTestHelpers.UntilDrawnInPlace(target);
+        HeadlessTestHelpers.Click(target, move: true, ticks: 3);
+    }
 
     private static void Press(Window window, PhysicalKey key, RawInputModifiers modifiers = RawInputModifiers.None)
     {

@@ -681,7 +681,12 @@ public sealed class AgentTabPhase1Tests
         => root.GetVisualDescendants().OfType<Button>().Single(button => button.IsEffectivelyVisible
             && AutomationProperties.GetName(button) == name && (message is null || ReferenceEquals(button.DataContext, message)));
 
-    private static void Click(Control control) => HeadlessTestHelpers.Click(control, move: true, ticks: 4);
+    // Waits for what moves to arrive first: a click lands where things are drawn.
+    private static void Click(Control control)
+    {
+        HeadlessTestHelpers.UntilDrawnInPlace(control);
+        HeadlessTestHelpers.Click(control, move: true, ticks: 4);
+    }
 
     private static void Press(Window window, PhysicalKey key, RawInputModifiers modifiers = RawInputModifiers.None)
     {

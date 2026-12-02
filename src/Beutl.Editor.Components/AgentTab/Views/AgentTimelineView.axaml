@@ -1,6 +1,7 @@
 <UserControl x:Class="Beutl.Editor.Components.AgentTab.Views.AgentTimelineView"
              xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Beutl.Controls"
              xmlns:conv="using:Avalonia.Data.Converters"
              xmlns:icons="using:FluentIcons.Avalonia.Fluent"
              xmlns:lang="using:Beutl.Language"
@@ -19,6 +20,12 @@
     </UserControl.Resources>
     <UserControl.Styles>
         <StyleInclude Source="AgentMarkdownStyles.axaml" />
+        <!-- The rows below a row that opens or closes move to their new place instead of jumping, as in the property tab.
+             Not while the agent changes the timeline, up to the moment a turn's rows fold into its summary: rows grow with
+             every token then, and the rows below one would trail the stream. What the agent adds or folds shows at once. -->
+        <Style Selector="ScrollViewer#TimelineScroll:not(.agent-running):not(.agent-working) ItemsControl.agent-rows > ContentPresenter">
+            <Setter Property="controls:ImplicitMotion.AnimatesOffset" Value="True" />
+        </Style>
     </UserControl.Styles>
 
     <UserControl.DataTemplates>
@@ -140,7 +147,7 @@
                         <icons:FluentIcon Grid.Column="2" Classes="agent-status agent-chevron agent-disclosure-glyph" VerticalAlignment="Center" />
                     </Grid>
                 </ToggleButton>
-                <Border IsVisible="{Binding IsExpanded}" Margin="8,2,0,2" Padding="9,4"
+                <Border IsVisible="{Binding IsExpanded}" controls:RevealMotion.Mode="Slide" Margin="8,2,0,2" Padding="9,4"
                         CornerRadius="{DynamicResource ControlCornerRadius}" Background="{DynamicResource ControlAltFillColorSecondaryBrush}">
                     <ContentControl Content="{Binding ExpandedContent}">
                         <ContentControl.ContentTemplate>
@@ -174,8 +181,8 @@
                         <icons:FluentIcon Grid.Column="3" Classes="agent-status agent-chevron agent-disclosure-glyph" VerticalAlignment="Center" />
                     </Grid>
                 </ToggleButton>
-                <Border Margin="9,0,0,0" Padding="7,0,0,0" IsVisible="{Binding IsExpanded}">
-                    <ItemsControl ItemsSource="{Binding VisibleItems}" />
+                <Border Margin="9,0,0,0" Padding="7,0,0,0" IsVisible="{Binding IsExpanded}" controls:RevealMotion.Mode="Slide">
+                    <ItemsControl Classes="agent-rows" ItemsSource="{Binding VisibleItems}" />
                 </Border>
             </StackPanel>
         </DataTemplate>
@@ -237,7 +244,7 @@
                             </StackPanel>
                         </Button>
                     </Grid>
-                    <Border IsVisible="{Binding IsExpanded}" Margin="5,0,0,3" Padding="11,2,0,0">
+                    <Border IsVisible="{Binding IsExpanded}" controls:RevealMotion.Mode="Slide" Margin="5,0,0,3" Padding="11,2,0,0">
                         <ContentControl Content="{Binding ExpandedContent}">
                             <ContentControl.ContentTemplate>
                                 <DataTemplate x:DataType="vm:AgentHistoryItem">
@@ -272,8 +279,8 @@
                     </StackPanel>
                 </ToggleButton>
                 <Border Classes="agent-turn-divider" />
-                <StackPanel x:Name="TurnWorkBody" IsVisible="{Binding IsExpanded}" Spacing="4">
-                    <ItemsControl ItemsSource="{Binding VisibleEntries}">
+                <StackPanel x:Name="TurnWorkBody" IsVisible="{Binding IsExpanded}" controls:RevealMotion.Mode="Slide" Spacing="4">
+                    <ItemsControl Classes="agent-rows" ItemsSource="{Binding VisibleEntries}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate><StackPanel Spacing="6" /></ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
@@ -307,11 +314,14 @@
     </UserControl.DataTemplates>
 
     <Grid>
-        <ScrollViewer x:Name="TimelineScroll" HorizontalScrollBarVisibility="Disabled" ScrollChanged="OnTimelineScrollChanged">
+        <!-- Rows that move draw past the rows that hold them, which have already shrunk. See OnTimelineClick for the offset. -->
+        <ScrollViewer x:Name="TimelineScroll" HorizontalScrollBarVisibility="Disabled" ScrollChanged="OnTimelineScrollChanged"
+                      Classes.agent-running="{Binding IsTimelineLive}" Classes.agent-working="{Binding HasBackgroundWork}"
+                      controls:ImplicitMotion.UnclipsMoves="True">
             <Border Classes="agent-wide-gutter">
                 <Border MaxWidth="740" Padding="10,12,10,10">
                     <StackPanel x:Name="TimelineContentColumn" Spacing="7">
-                        <ItemsControl ItemsSource="{Binding DisplayTimeline}">
+                        <ItemsControl Classes="agent-rows" ItemsSource="{Binding DisplayTimeline}">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate><StackPanel Spacing="7" /></ItemsPanelTemplate>
                             </ItemsControl.ItemsPanel>
