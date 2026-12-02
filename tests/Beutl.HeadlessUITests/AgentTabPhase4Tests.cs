@@ -402,6 +402,8 @@ public sealed class AgentTabPhase4Tests
             var section = model.DisplayTimeline.OfType<AgentTurnWorkItem>().Single();
             Assert.That(model.DisplayTimeline.SkipLast(1), Is.EqualTo(new AgentTimelineItemViewModel[] { model.Timeline.OfType<AgentUserItem>().Single(), section }));
             Assert.That(model.DisplayTimeline.Last(), Is.InstanceOf<AgentLiveStatusItem>());
+            // The status of the phase before rolls out for a moment.
+            FrameClock.SkipMotion(window);
             var live = Visible<AgentShimmerTextBlock>(view, "LiveTurnStatus")!;
             var gradient = live.ShimmerMaskBrush!;
             double previous = gradient.StartPoint.Point.X;
