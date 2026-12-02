@@ -46,14 +46,14 @@ public sealed class PreviewRevealTests
                 Assert.That(visual.IsVisible, Is.False);
                 show(true);
                 clock.Advance(FrameClock.Frame * 4);
-                Assert.That((visual.IsVisible, visual.Opacity), Is.EqualTo((true, 0.5)).Using<(bool, double)>(PartWay), "in");
+                AssertPartWay(visual, "in");
                 Assert.That(((TranslateTransform)visual.RenderTransform!).Y, Is.LessThan(-1), "It does not come from above.");
                 clock.Advance(UiMotion.Normal);
                 Assert.That((visual.IsVisible, visual.Opacity, visual.RenderTransform), Is.EqualTo((true, 1d, (ITransform?)null)));
 
                 show(false);
                 clock.Advance(FrameClock.Frame * 4);
-                Assert.That((visual.IsVisible, visual.Opacity), Is.EqualTo((true, 0.5)).Using<(bool, double)>(PartWay), "out");
+                AssertPartWay(visual, "out");
                 clock.Advance(UiMotion.Fast);
                 Assert.That((visual.IsVisible, visual.Opacity, visual.RenderTransform), Is.EqualTo((false, 1d, (ITransform?)null)));
             }
@@ -64,9 +64,12 @@ public sealed class PreviewRevealTests
             window.Close();
         }
 
-        // Whether both are in view and neither gone nor whole.
-        static bool PartWay((bool Visible, double Opacity) a, (bool Visible, double Opacity) b)
-            => a.Visible == b.Visible && a.Opacity is > 0.02 and < 0.98;
+        // It is in view, and neither gone nor whole.
+        static void AssertPartWay(Visual visual, string way)
+        {
+            Assert.That(visual.IsVisible, Is.True, way);
+            Assert.That(visual.Opacity, Is.InRange(0.02, 0.98), way);
+        }
 
         // How the card comes in, and whether from below.
         (RevealMotionMode Mode, bool FromBelow) Motion(string name)
