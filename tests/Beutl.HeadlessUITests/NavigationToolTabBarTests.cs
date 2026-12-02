@@ -9,6 +9,7 @@ using Avalonia.Input.Raw;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Styling;
+using Avalonia.VisualTree;
 using Beutl.Configuration;
 using Beutl.Controls;
 using Beutl.Editor.Components.AiWorkspaceTab.ViewModels;
@@ -61,7 +62,7 @@ public class NavigationToolTabBarTests
             CheckItems(libraryItems);
 
             Button more = libraryView.FindControl<Button>("moreButton")!;
-            HeadlessTestHelpers.Click(more);
+            await ClickWhereDrawn(more);
             var menu = (FAMenuFlyout)more.ContextFlyout!;
             Assert.That(menu.IsOpen, Is.True);
             var nodesMenuItem = menu.ItemsSource!.Cast<FAToggleMenuFlyoutItem>().Last();
@@ -92,12 +93,12 @@ public class NavigationToolTabBarTests
             Assert.That(AiItems(), Has.Length.EqualTo(workspace.Sections.Count));
             for (int i = 0; i < workspace.Sections.Count; i++)
             {
-                HeadlessTestHelpers.Click(AiItems()[i]);
+                await ClickWhereDrawn(AiItems()[i]);
                 Assert.That(workspace.SelectedSection.Value, Is.SameAs(workspace.Sections[i]));
                 CheckItems(AiItems());
                 CheckBounds(aiView, AiItems());
             }
-            HeadlessTestHelpers.Click(AiItems()[0]);
+            await ClickWhereDrawn(AiItems()[0]);
             AiItems()[0].Focus();
             PressRight();
             Assert.That(workspace.SelectedSection.Value, Is.SameAs(workspace.Sections[1]));
@@ -126,6 +127,20 @@ public class NavigationToolTabBarTests
             window.KeyRelease(Key.Right, RawInputModifiers.None, PhysicalKey.ArrowRight, null);
             HeadlessTestHelpers.Render();
         }
+    }
+
+    // Clicks the control once it is drawn where it is laid out: a click lands where things are drawn, and the tabs that
+    // the last selection moved are still on their way there for a moment.
+    private static async Task ClickWhereDrawn(Control control)
+    {
+        TopLevel top = TopLevel.GetTopLevel(control)!;
+        await HeadlessTestHelpers.WaitUntilAsync(() =>
+        {
+            HeadlessTestHelpers.Render();
+            return top.InputHitTest(HeadlessTestHelpers.Center(control, top)) is Visual hit
+                && (hit == control || control.IsVisualAncestorOf(hit));
+        }, message: "The control is not drawn where it is laid out.");
+        HeadlessTestHelpers.Click(control);
     }
 
     private static void CheckItems(IEnumerable<TabStripItem> items)

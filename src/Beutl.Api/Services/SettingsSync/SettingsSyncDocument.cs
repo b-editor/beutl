@@ -55,6 +55,22 @@ internal abstract class SettingsSyncDocument : IDisposable
         return content;
     }
 
+    // Writes the pending default-slot entries whose key the document accepts over target, in their order.
+    protected static void OverlayDefaults(
+        JsonObject target, IEnumerable<SettingsSyncOutboxEntry> pending, Func<string, bool> accepts)
+    {
+        foreach (SettingsSyncOutboxEntry entry in pending.OrderBy(entry => entry.Sequence))
+        {
+            if (entry.Slot != SettingsSyncSlot.Default || !accepts(entry.Key))
+                continue;
+
+            if (entry.Removed)
+                target.Remove(entry.Key);
+            else
+                target[entry.Key] = entry.Value?.DeepClone();
+        }
+    }
+
     // The object under the name, added when it is missing or not an object.
     internal static JsonObject GetOrAddObject(JsonObject parent, string name)
     {

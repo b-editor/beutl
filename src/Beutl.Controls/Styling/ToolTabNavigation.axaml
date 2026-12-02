@@ -1,6 +1,7 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:icons="using:FluentIcons.Avalonia.Fluent">
+        xmlns:icons="using:FluentIcons.Avalonia.Fluent"
+        xmlns:local="using:Beutl.Controls">
     <Styles.Resources>
         <ControlTheme x:Key="ToolTabNavigationItemTheme"
                       BasedOn="{StaticResource LiteNavTabStripItem}"
@@ -17,10 +18,17 @@
         <Setter Property="ItemContainerTheme" Value="{StaticResource ToolTabNavigationItemTheme}" />
     </Style>
 
+    <!--  Only the selected tab shows its label, so a selection widens one tab and narrows another: the tabs after
+          them move to their new place instead of jumping, and the label fades in.  -->
+    <Style Selector="TabStrip.toolTabNavigation TabStripItem">
+        <Setter Property="local:ImplicitMotion.AnimatesOffset" Value="True" />
+    </Style>
+
     <Style Selector="TabStrip.toolTabNavigation TabStripItem > Grid">
         <Setter Property="ColumnSpacing" Value="4" />
         <Style Selector="^ > TextBlock">
             <Setter Property="IsVisible" Value="{Binding $parent[TabStripItem].IsSelected}" />
+            <Setter Property="local:RevealMotion.Mode" Value="Fade" />
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
         </Style>

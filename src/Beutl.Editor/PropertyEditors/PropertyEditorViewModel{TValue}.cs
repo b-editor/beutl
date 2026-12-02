@@ -504,7 +504,8 @@ public abstract class PropertyEditorViewModel<TValue> : PropertyEditorViewModel
                 GetService(typeof(HistoryManager)) as HistoryManager)
             : null;
 
-    private static bool TryParseExpression(
+    // PropertyLinkExpressionWriter parses with this too, so a link parses as the editor would.
+    internal static bool TryParseExpression(
         IExpression<TValue>? current,
         string expressionString,
         [NotNullWhen(true)] out IExpression<TValue>? expression,

@@ -87,9 +87,10 @@ internal static class VersionChangeRowBuilder
         return rows;
     }
 
-    // "Elements 8 · Markers 1 · Files 2", leaving out what did not change.
+    // "Scenes 1 · Elements 8 · Markers 1 · Files 2", leaving out what did not change.
     public static string Summarize(VersionChangeListContent content)
     {
+        int scenes = 0;
         int elements = 0;
         int markers = 0;
         int sceneSettings = 0;
@@ -98,7 +99,11 @@ internal static class VersionChangeRowBuilder
             elements += scene.Elements.Count;
             foreach (ProjectChange item in scene.SceneItems)
             {
-                if (item.Kind is ProjectChangeKind.MarkerAdded or ProjectChangeKind.MarkerRemoved
+                if (item.Kind is ProjectChangeKind.SceneAdded or ProjectChangeKind.SceneRemoved)
+                {
+                    scenes += item.Count;
+                }
+                else if (item.Kind is ProjectChangeKind.MarkerAdded or ProjectChangeKind.MarkerRemoved
                     or ProjectChangeKind.MarkerChanged)
                 {
                     markers += item.Count;
@@ -110,7 +115,8 @@ internal static class VersionChangeRowBuilder
             }
         }
 
-        var parts = new List<string>(4);
+        var parts = new List<string>(5);
+        if (scenes > 0) parts.Add(Format(Strings.VersionChange_ScenesFormat, scenes));
         if (elements > 0) parts.Add(Format(Strings.VersionChange_ElementsFormat, elements));
         if (markers > 0) parts.Add(Format(Strings.VersionChange_MarkersFormat, markers));
         if (sceneSettings > 0) parts.Add(Format(Strings.VersionChange_SceneSettingsFormat, sceneSettings));
@@ -201,8 +207,8 @@ internal static class VersionChangeRowBuilder
     private static Icon GetIcon(ProjectChange item)
         => item.Kind switch
         {
-            ProjectChangeKind.ElementAdded or ProjectChangeKind.ObjectAdded => Icon.Add,
-            ProjectChangeKind.ElementRemoved or ProjectChangeKind.ObjectRemoved => Icon.Delete,
+            ProjectChangeKind.ElementAdded or ProjectChangeKind.ObjectAdded or ProjectChangeKind.SceneAdded => Icon.Add,
+            ProjectChangeKind.ElementRemoved or ProjectChangeKind.ObjectRemoved or ProjectChangeKind.SceneRemoved => Icon.Delete,
             ProjectChangeKind.Moved when item.PropertyName == nameof(Element.ZIndex) => Icon.ArrowSort,
             ProjectChangeKind.Moved => Icon.ArrowMove,
             ProjectChangeKind.Trimmed => Icon.ArrowAutofitWidth,

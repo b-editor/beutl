@@ -3078,6 +3078,12 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="VersionChange_ElementRemoved" xml:space="preserve">
     <value>要素を削除</value>
   </data>
+  <data name="VersionChange_SceneAdded" xml:space="preserve">
+    <value>シーンを追加</value>
+  </data>
+  <data name="VersionChange_SceneRemoved" xml:space="preserve">
+    <value>シーンを削除</value>
+  </data>
   <data name="VersionChange_Moved" xml:space="preserve">
     <value>移動</value>
   </data>
@@ -3221,6 +3227,9 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   </data>
   <data name="VersionChange_SceneSettingsFormat" xml:space="preserve">
     <value>シーン設定 {0}</value>
+  </data>
+  <data name="VersionChange_ScenesFormat" xml:space="preserve">
+    <value>シーン {0}</value>
   </data>
   <data name="VersionChange_FilesFormat" xml:space="preserve">
     <value>ファイル {0}</value>

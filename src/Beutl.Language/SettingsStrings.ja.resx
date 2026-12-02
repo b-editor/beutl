@@ -345,6 +345,42 @@
     <value>大</value>
     <comment />
   </data>
+  <data name="SettingsScope_ApplyChangesTo" xml:space="preserve">
+    <value>変更を {0} に適用</value>
+  </data>
+  <data name="SettingsScope_AllEnvironments" xml:space="preserve">
+    <value>すべての環境</value>
+  </data>
+  <data name="SettingsScope_ThisEnvironment" xml:space="preserve">
+    <value>この環境（{0}）</value>
+  </data>
+  <data name="SettingsScope_PerEnvironment" xml:space="preserve">
+    <value>環境ごと</value>
+  </data>
+  <data name="SettingsScope_PerEnvironment_Tip" xml:space="preserve">
+    <value>この設定は環境ごとに値を持ちます。ここでの変更は、この環境にだけ反映されます。</value>
+  </data>
+  <data name="SettingsScope_Differs" xml:space="preserve">
+    <value>環境によって値が異なります</value>
+  </data>
+  <data name="SettingsScope_Default" xml:space="preserve">
+    <value>既定</value>
+  </data>
+  <data name="SettingsScope_Environment" xml:space="preserve">
+    <value>環境</value>
+  </data>
+  <data name="SettingsScope_ThisEnvironmentMark" xml:space="preserve">
+    <value>{0}（この環境）</value>
+  </data>
+  <data name="SettingsScope_UseDefault" xml:space="preserve">
+    <value>この環境を既定に戻す</value>
+  </data>
+  <data name="SettingsScope_SetEveryEnvironment" xml:space="preserve">
+    <value>すべての環境をこの値にそろえる</value>
+  </data>
+  <data name="SettingsScope_NotSet" xml:space="preserve">
+    <value>未設定</value>
+  </data>
   <data name="Performance" xml:space="preserve">
     <value>パフォーマンス</value>
   </data>

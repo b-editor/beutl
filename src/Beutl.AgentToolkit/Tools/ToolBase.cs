@@ -56,4 +56,21 @@ public abstract class ToolBase
                 throw new ReconcileException(error);
         };
     }
+
+    protected static Element RequireElement(IEnumerable<Element> matches, Guid id)
+    {
+        using IEnumerator<Element> candidates = matches.GetEnumerator();
+        if (!candidates.MoveNext())
+            throw new ReconcileException(new ToolError(ErrorCode.StaleHandle,
+                $"Element '{id}' was not found in the target scene.", id.ToString()));
+
+        Element element = candidates.Current;
+        if (candidates.MoveNext())
+            throw ReconcileException.Rejected($"More than one element has ID '{id}' in the target scene.", id.ToString());
+
+        return element;
+    }
+
+    protected static string[] ElementIds(IEnumerable<Element> elements)
+        => elements.Select(element => element.Id.Value.ToString()).ToArray();
 }

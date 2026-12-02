@@ -294,7 +294,10 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
 
     private void RecordReplyCandidate(AgentTimelineEvent entry, AgentAssistantItem message, AgentToolItem? parent)
     {
-        if (parent is null && entry.TurnId is { } turnId && !string.IsNullOrWhiteSpace(message.Text))
+        // Text copies the whole reply, so the item that already is the candidate is not read again.
+        if (parent is null && entry.TurnId is { } turnId
+            && !(_replyCandidates.TryGetValue(turnId, out var current) && ReferenceEquals(current, message))
+            && !string.IsNullOrWhiteSpace(message.Text))
             _replyCandidates[turnId] = message;
     }
 

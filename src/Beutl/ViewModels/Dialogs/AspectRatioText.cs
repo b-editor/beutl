@@ -1,4 +1,5 @@
 ﻿using System.Globalization;
+using Beutl.Utilities;
 
 namespace Beutl.ViewModels.Dialogs;
 
@@ -25,19 +26,11 @@ internal static class AspectRatioText
                 return text;
         }
 
-        int divisor = GreatestCommonDivisor(width, height);
+        int divisor = (int)MathUtilities.GreatestCommonDivisor(width, height);
         int w = width / divisor;
         int h = height / divisor;
         return w <= 64 && h <= 64
             ? $"{w}:{h}"
             : ratio.ToString("0.00", CultureInfo.InvariantCulture) + ":1";
-    }
-
-    private static int GreatestCommonDivisor(int a, int b)
-    {
-        while (b != 0)
-            (a, b) = (b, a % b);
-
-        return a;
     }
 }

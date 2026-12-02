@@ -175,10 +175,20 @@ public sealed class OutputService : IDisposable
         var current = _items.ToHashSet();
         var before = new Dictionary<OutputProfileItem, List<JsonNode>>();
         var pending = new List<JsonNode>();
+        if (!TryReadSiblingSceneEntries(out List<JsonNode>? diskSiblingEntries))
+        {
+            return;
+        }
         foreach (var slot in _restoredProfileOrder)
         {
             if (slot.Unavailable is { } unavailable)
+            {
+                if (diskSiblingEntries != null && IsOtherSceneEntry(unavailable))
+                {
+                    continue;
+                }
                 pending.Add(unavailable);
+            }
             else if (slot.Item is { } item && current.Contains(item))
             {
                 before[item] = pending;
@@ -198,9 +208,55 @@ public sealed class OutputService : IDisposable
             if (ReferenceEquals(item, lastRestored))
                 foreach (JsonNode unavailable in pending) array.Add(unavailable.DeepClone());
         }
+        if (diskSiblingEntries != null)
+        {
+            foreach (JsonNode sibling in diskSiblingEntries)
+                array.Add(sibling);
+        }
+
         array.JsonSave(_filePath);
         _logger.LogInformation("Saved {Count} OutputProfileItems to file: {FilePath}", _items.Count, _filePath);
     }
+
+    private bool TryReadSiblingSceneEntries(out List<JsonNode>? siblings)
+    {
+        if (!File.Exists(_filePath))
+        {
+            siblings = null;
+            return true;
+        }
+        try
+        {
+            using FileStream stream = File.OpenRead(_filePath);
+            if (JsonNode.Parse(stream) is not JsonArray diskArray)
+            {
+                _logger.LogWarning("Could not re-read sibling scene output profiles from {FilePath}: expected JSON array", _filePath);
+                siblings = null;
+                return false;
+            }
+            siblings = new List<JsonNode>();
+            foreach (JsonNode? entry in diskArray)
+            {
+                if (entry != null && IsOtherSceneEntry(entry))
+                {
+                    siblings.Add(entry.DeepClone());
+                }
+            }
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not re-read sibling scene output profiles from {FilePath}", _filePath);
+            siblings = null;
+            return false;
+        }
+    }
+
+    // A profile of another scene that keeps its profiles in the same file.
+    private bool IsOtherSceneEntry(JsonNode entry)
+        => entry is JsonObject obj
+           && OutputProfileItem.TryClassifyObject(_editorContext, obj, out bool matchesCurrent)
+           && !matchesCurrent;
 
     public void RestoreItems()
     {

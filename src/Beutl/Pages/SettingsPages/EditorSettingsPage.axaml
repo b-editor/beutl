@@ -3,13 +3,18 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ctrls="using:Beutl.Controls"
              xmlns:lang="using:Beutl.Language"
+             xmlns:local="using:Beutl.Pages.SettingsPages"
              xmlns:vm="using:Beutl.ViewModels.SettingsPages"
              x:CompileBindings="True"
              x:DataType="vm:EditorSettingsPageViewModel">
     <Grid Margin="18" RowDefinitions="Auto,*">
-        <TextBlock Margin="10,8"
-                   Text="{x:Static lang:Strings.Editor}"
-                   Theme="{StaticResource SimpleLargeBreadcrumbBarTextBlock}" />
+        <!--  The title, and at its row's right end where an edit made on this page goes while settings sync is on.  -->
+        <Grid ColumnDefinitions="Auto,*">
+            <TextBlock Margin="10,8"
+                       Text="{x:Static lang:Strings.Editor}"
+                       Theme="{StaticResource SimpleLargeBreadcrumbBarTextBlock}" />
+            <local:SettingsSyncScopeSelector Grid.Column="1" Margin="0,0,10,0" />
+        </Grid>
 
         <ScrollViewer Grid.Row="1">
             <StackPanel Margin="10,16,10,0" Spacing="4">
@@ -17,7 +22,7 @@
 
                 <Border Classes="options-group">
                     <ctrls:OptionsGroupPanel>
-                        <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.AutoAdjustSceneDuration_Description}" Header="{x:Static lang:SettingsStrings.AutoAdjustSceneDuration}">
+                        <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.AutoAdjustSceneDuration_Description}" Header="{x:Static lang:SettingsStrings.AutoAdjustSceneDuration}" local:SettingsSyncRow.Keys="Editor.AutoAdjustSceneDuration">
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <ToggleSwitch Classes="left"
                                               IsChecked="{CompiledBinding AutoAdjustSceneDuration.Value}"
@@ -25,7 +30,7 @@
                             </ctrls:OptionsDisplayItem.ActionButton>
                         </ctrls:OptionsDisplayItem>
 
-                        <ctrls:OptionsDisplayItem Header="{x:Static lang:SettingsStrings.SwapTimelineScrollDirection}">
+                        <ctrls:OptionsDisplayItem Header="{x:Static lang:SettingsStrings.SwapTimelineScrollDirection}" local:SettingsSyncRow.Keys="Editor.SwapTimelineScrollDirection">
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <ToggleSwitch Classes="left"
                                               IsChecked="{CompiledBinding SwapTimelineScrollDirection.Value}"
@@ -33,7 +38,7 @@
                             </ctrls:OptionsDisplayItem.ActionButton>
                         </ctrls:OptionsDisplayItem>
 
-                        <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.SeekOnTimelineClick_Description}" Header="{x:Static lang:SettingsStrings.SeekOnTimelineClick}">
+                        <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.SeekOnTimelineClick_Description}" Header="{x:Static lang:SettingsStrings.SeekOnTimelineClick}" local:SettingsSyncRow.Keys="Editor.SeekOnTimelineClick">
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <ToggleSwitch Classes="left"
                                               IsChecked="{CompiledBinding SeekOnTimelineClick.Value}"
@@ -41,7 +46,7 @@
                             </ctrls:OptionsDisplayItem.ActionButton>
                         </ctrls:OptionsDisplayItem>
 
-                        <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.TimelineAutoScrollMode_Description}" Header="{x:Static lang:SettingsStrings.TimelineAutoScrollMode}">
+                        <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.TimelineAutoScrollMode_Description}" Header="{x:Static lang:SettingsStrings.TimelineAutoScrollMode}" local:SettingsSyncRow.Keys="Editor.TimelineAutoScrollMode">
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <ComboBox MinWidth="250" SelectedIndex="{CompiledBinding TimelineAutoScrollMode.Value}">
                                     <ComboBoxItem Content="{x:Static lang:SettingsStrings.TimelineAutoScrollMode_None}" />
@@ -52,7 +57,7 @@
                         </ctrls:OptionsDisplayItem>
 
                         <!--  In the order of TimeDisplayFormat's values.  -->
-                        <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.TimeDisplayFormat_Description}" Header="{x:Static lang:SettingsStrings.TimeDisplayFormat}">
+                        <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.TimeDisplayFormat_Description}" Header="{x:Static lang:SettingsStrings.TimeDisplayFormat}" local:SettingsSyncRow.Keys="Editor.TimeDisplayFormat">
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <ComboBox MinWidth="250" SelectedIndex="{CompiledBinding TimeDisplayFormat.Value}">
                                     <ComboBoxItem Content="{x:Static lang:SettingsStrings.TimeDisplayFormat_Time}" />
@@ -62,7 +67,7 @@
                             </ctrls:OptionsDisplayItem.ActionButton>
                         </ctrls:OptionsDisplayItem>
 
-                        <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.ClampResizeToOriginalLength_Description}" Header="{x:Static lang:SettingsStrings.ClampResizeToOriginalLength}">
+                        <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.ClampResizeToOriginalLength_Description}" Header="{x:Static lang:SettingsStrings.ClampResizeToOriginalLength}" local:SettingsSyncRow.Keys="Editor.ClampResizeToOriginalLength">
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <ToggleSwitch Classes="left"
                                               IsChecked="{CompiledBinding ClampResizeToOriginalLength.Value}"
@@ -70,7 +75,7 @@
                             </ctrls:OptionsDisplayItem.ActionButton>
                         </ctrls:OptionsDisplayItem>
 
-                        <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.ShowTimelineThumbnailsByDefault_Description}" Header="{x:Static lang:SettingsStrings.ShowTimelineThumbnailsByDefault}">
+                        <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.ShowTimelineThumbnailsByDefault_Description}" Header="{x:Static lang:SettingsStrings.ShowTimelineThumbnailsByDefault}" local:SettingsSyncRow.Keys="Editor.ShowTimelineThumbnailsByDefault">
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <ToggleSwitch Classes="left"
                                               IsChecked="{CompiledBinding ShowTimelineThumbnailsByDefault.Value}"
@@ -78,7 +83,7 @@
                             </ctrls:OptionsDisplayItem.ActionButton>
                         </ctrls:OptionsDisplayItem>
 
-                        <ctrls:OptionsDisplayItem Header="{x:Static lang:SettingsStrings.TimelineLayerSize}">
+                        <ctrls:OptionsDisplayItem Header="{x:Static lang:SettingsStrings.TimelineLayerSize}" local:SettingsSyncRow.Keys="Editor.TimelineLayerSize">
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <ComboBox MinWidth="250" SelectedIndex="{CompiledBinding TimelineLayerSize.Value}">
                                     <ComboBoxItem Content="{x:Static lang:SettingsStrings.TimelineLayerSize_Small}" />
@@ -96,7 +101,7 @@
 
                 <Border Classes="options-group">
                     <ctrls:OptionsGroupPanel>
-                        <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.EnablePointerLockInProperty_Description}" Header="{x:Static lang:SettingsStrings.EnablePointerLockInProperty}">
+                        <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.EnablePointerLockInProperty_Description}" Header="{x:Static lang:SettingsStrings.EnablePointerLockInProperty}" local:SettingsSyncRow.Keys="Editor.EnablePointerLockInProperty">
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <ToggleSwitch Classes="left"
                                               IsChecked="{CompiledBinding EnablePointerLockInProperty.Value}"
@@ -112,7 +117,7 @@
 
                 <Border Classes="options-group">
                     <ctrls:OptionsGroupPanel>
-                        <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.AutoUnloadIdleProject_Description}" Header="{x:Static lang:SettingsStrings.AutoUnloadIdleProject}">
+                        <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.AutoUnloadIdleProject_Description}" Header="{x:Static lang:SettingsStrings.AutoUnloadIdleProject}" local:SettingsSyncRow.Keys="Editor.AutoUnloadIdleProject">
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <ToggleSwitch Classes="left"
                                               IsChecked="{CompiledBinding AutoUnloadIdleProject.Value, Mode=TwoWay}"
@@ -122,7 +127,8 @@
 
                         <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.IdleUnloadTimeoutMinutes_Description}"
                                                   Header="{x:Static lang:SettingsStrings.IdleUnloadTimeoutMinutes}"
-                                                  IsEnabled="{CompiledBinding AutoUnloadIdleProject.Value}">
+                                                  IsEnabled="{CompiledBinding AutoUnloadIdleProject.Value}"
+                                                  local:SettingsSyncRow.Keys="Editor.IdleUnloadTimeoutMinutes">
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <NumericUpDown MinWidth="250"
                                                FormatString="F0"

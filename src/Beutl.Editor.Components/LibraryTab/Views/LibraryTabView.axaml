@@ -39,7 +39,9 @@
                               Classes="toolTabNavigation"
                               SelectedIndex="2" />
 
+                    <!--  Follows the tabs to their new width instead of jumping.  -->
                     <Button x:Name="moreButton"
+                            controls:ImplicitMotion.AnimatesOffset="True"
                             usage:UsageTracking.Feature="Library.MoreButton"
                             Click="MoreButton_Click"
                             Theme="{StaticResource ToolTabBarIconButtonTheme}">
@@ -49,10 +51,15 @@
             </ScrollViewer>
         </controls:ToolTabBar>
 
+        <!--  The section a tab switches to fades in as it moves down into place.  -->
         <Carousel x:Name="carousel"
                   Grid.Row="1"
                   Padding="8"
-                  SelectedIndex="{Binding #tabStrip.SelectedIndex}" />
+                  SelectedIndex="{Binding #tabStrip.SelectedIndex}">
+            <Carousel.PageTransition>
+                <controls:RevealPageTransition />
+            </Carousel.PageTransition>
+        </Carousel>
 
     </Grid>
 </UserControl>

@@ -70,10 +70,11 @@ public sealed class BeutlAgentWorkspaceHostTests
         using var left = workspace.CreateWorkspace(editor)!;
         using var right = workspace.CreateWorkspace(editor)!;
         await Task.WhenAll(left.InitializeAsync(), right.InitializeAsync());
-        Assert.That(left.ProviderIsAvailable, Is.False);
+        Assert.That(left.SelectedProvider?.IsAvailable == true, Is.False);
 
         settings.RuntimeSettings.CodexExecutablePath.Value = Environment.ProcessPath!;
-        await HeadlessTestHelpers.WaitUntilAsync(() => left.ProviderIsAvailable && right.ProviderIsAvailable);
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => left.SelectedProvider?.IsAvailable == true && right.SelectedProvider?.IsAvailable == true);
 
         var lockedThread = await runtime.CreateThreadAsync(project.Uri!.LocalPath, workspace.GetProviders()[1],
             "Existing conversation", AgentPermissionMode.Supervised, "previous-model");

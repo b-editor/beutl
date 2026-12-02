@@ -2,7 +2,6 @@
 using Beutl.Animation;
 using Beutl.Animation.Easings;
 using Beutl.Editor.Services;
-using Beutl.Engine.Expressions;
 using Beutl.Extensibility;
 using Beutl.Language;
 using Beutl.ProjectSystem;
@@ -38,7 +37,7 @@ internal sealed class PropertyLinkExpressionWriter<TValue> : PropertyLinkExpress
     public override bool TrySet(string expressionString, [NotNullWhen(false)] out string? error)
     {
         if (!CanSetExpression(out error)) return false;
-        if (!TryParseExpression(_current, expressionString, out IExpression<TValue>? expression, out error))
+        if (!PropertyEditorViewModel<TValue>.TryParseExpression(_current, expressionString, out IExpression<TValue>? expression, out error))
             return false;
 
         _adapter.Expression = expression;
@@ -75,30 +74,6 @@ internal sealed class PropertyLinkExpressionWriter<TValue> : PropertyLinkExpress
         }
 
         error = MessageStrings.OperationFailed;
-        return false;
-    }
-
-    private static bool TryParseExpression(
-        IExpression<TValue>? current,
-        string expressionString,
-        [NotNullWhen(true)] out IExpression<TValue>? expression,
-        [NotNullWhen(false)] out string? error)
-    {
-        for (IExpression? expr = current; expr != null; expr = expr.Replaced)
-        {
-            if (expr is ICombinedValueExpression<TValue> combined)
-            {
-                return combined.TryParseSameContext(expressionString, out expression, out error);
-            }
-        }
-
-        if (Expression.TryParse<TValue>(expressionString, out StringExpression<TValue>? plain, out error))
-        {
-            expression = plain;
-            return true;
-        }
-
-        expression = null;
         return false;
     }
 }

@@ -113,7 +113,14 @@
         <Setter Property="MinHeight" Value="{DynamicResource ToolTabBarMinHeight}" />
         <Setter Property="Padding" Value="0" />
         <Setter Property="CornerRadius" Value="0" />
+        <!--  Opens like the property editors inside it (ExpandTransitionHelper): the content fades in as it moves down
+              into place. The template hides it at once when it closes.  -->
+        <Setter Property="ContentTransition" Value="{x:Null}" />
 
+        <Style Selector="^ /template/ Border#ExpanderContent">
+            <Setter Property="local:RevealMotion.Mode" Value="Slide" />
+            <Setter Property="local:RevealMotion.Duration" Value="{x:Static local:UiMotion.Slow}" />
+        </Style>
         <Style Selector="^:down">
             <Setter Property="BorderThickness" Value="0" />
         </Style>

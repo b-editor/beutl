@@ -37,8 +37,6 @@ internal sealed class VersionChangeDetailPanel : Panel
         var unbounded = new Size(double.PositiveInfinity, availableSize.Height);
         double valuesWidth = 0;
         double height = 0;
-        var texts = new List<Control>();
-        double fixedWidth = 0;
         int visibleValues = 0;
         for (int i = 1; i < Children.Count; i++)
         {
@@ -52,14 +50,6 @@ internal sealed class VersionChangeDetailPanel : Panel
             valuesWidth += child.DesiredSize.Width;
             height = Math.Max(height, child.DesiredSize.Height);
             visibleValues++;
-            if (child is TextBlock)
-            {
-                texts.Add(child);
-            }
-            else
-            {
-                fixedWidth += child.DesiredSize.Width;
-            }
         }
 
         double spacing = Math.Max(0, visibleValues - 1) * Spacing;
@@ -78,6 +68,27 @@ internal sealed class VersionChangeDetailPanel : Panel
         }
 
         path?.Measure(new Size(0, availableSize.Height));
+        // Only values that do not fit need their texts and the width of the rest, as measured above.
+        var texts = new List<Control>();
+        double fixedWidth = 0;
+        for (int i = 1; i < Children.Count; i++)
+        {
+            Control child = Children[i];
+            if (!child.IsVisible)
+            {
+                continue;
+            }
+
+            if (child is TextBlock)
+            {
+                texts.Add(child);
+            }
+            else
+            {
+                fixedWidth += child.DesiredSize.Width;
+            }
+        }
+
         TrimTexts(texts, Math.Max(0, available - fixedWidth - spacing), availableSize.Height);
         return new Size(available, height);
     }

@@ -117,7 +117,7 @@ public partial class Composer : IComposer
 
                 _alignmentLatency = playbackLatency ?? GetAlignmentTarget();
                 result = BuildFinalOutput(timeRange, playbackLatency.HasValue);
-                PromoteEntries(timeRange, contiguous);
+                PromoteEntries(timeRange);
 
                 return result;
             }
@@ -359,7 +359,7 @@ public partial class Composer : IComposer
         => !_currentEntry.Contains(entry) && CanFlushEntry(entry)
             && entry.SoundRange.End - previousEnd <= AudioProcessContext.TimestampQuantizationTolerance;
 
-    private void PromoteEntries(TimeRange timeRange, bool contiguous)
+    private void PromoteEntries(TimeRange timeRange)
     {
         var previous = _previousEntry.ToArray();
         _previousEntry.Clear();
@@ -374,8 +374,8 @@ public partial class Composer : IComposer
             if (_currentEntry.Contains(entry))
                 continue;
 
-            if (contiguous
-                && CanFlushEntry(entry)
+            // A window that is not contiguous has already discarded every previous entry.
+            if (CanFlushEntry(entry)
                 && entry.OutputNodes is { } outputNodes
                 && GetEntryLatency(entry, outputNodes, SampleRate) > 0)
             {
@@ -486,8 +486,11 @@ public partial class Composer : IComposer
     }
 
     private void ApplyMasterEffects(AudioBuffer buffer)
+        => ApplyMasterStage(buffer, MasterGain, ClampsToFullScale);
+
+    // The master stage of a mix, also applied by waveform previews that process a sound without a composer.
+    internal static void ApplyMasterStage(AudioBuffer buffer, float gain, bool clampToFullScale)
     {
-        float gain = MasterGain;
         // Apply master limiter to prevent clipping
         for (int ch = 0; ch < buffer.ChannelCount; ch++)
         {
@@ -501,7 +504,7 @@ public partial class Composer : IComposer
             AudioMath.ApplyLimiter(channelData, 1.0f, 10.0f);
             // The limiter's soft ratio still lets a loud mix, such as a large gain or a delay fed back at
             // 100%, far past full scale, and it lets NaN through.
-            if (ClampsToFullScale)
+            if (clampToFullScale)
                 AudioMath.ClampToFullScale(channelData);
         }
     }

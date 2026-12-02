@@ -1,4 +1,5 @@
 ﻿using System.Text.Json.Nodes;
+using Beutl.Language;
 using Beutl.ProjectSystem;
 
 namespace Beutl.Editor.VersionControl.Changes;
@@ -92,7 +93,6 @@ internal sealed class ProjectChangeDetector
                 scenes.Add(new SceneDescriptor(path, GetSceneName(path, newScene ?? oldScene)));
             }
 
-            // A scene file added or removed as a whole shows through its elements.
             if (oldScene is not null && newScene is not null
                 && SceneChangeClassifier.Classify(oldScene, newScene, path, lookup) is { Count: > 0 } items)
             {
@@ -100,7 +100,20 @@ internal sealed class ProjectChangeDetector
             }
         }
 
-        return new ProjectChangeSet(GroupByScene(elements, scenes, sceneItems), otherFiles);
+        var wholeSceneStatuses = new Dictionary<string, FileChangeStatus>(StringComparer.Ordinal);
+        foreach ((string path, JsonObject? oldScene, JsonObject? newScene) in sceneFiles)
+        {
+            if (oldScene is null && newScene is not null)
+            {
+                wholeSceneStatuses[path] = FileChangeStatus.Added;
+            }
+            else if (oldScene is not null && newScene is null)
+            {
+                wholeSceneStatuses[path] = FileChangeStatus.Deleted;
+            }
+        }
+
+        return new ProjectChangeSet(GroupByScene(elements, scenes, sceneItems, wholeSceneStatuses), otherFiles);
     }
 
     private static Dictionary<string, ElementFile> ByPath(List<ElementFile> files)
@@ -137,6 +150,11 @@ internal sealed class ProjectChangeDetector
 
         return paths;
     }
+
+    // Scene and element files, which are compared as documents.
+    internal static bool IsDocument(string path)
+        => HasExtension(path, EditorConstants.SceneFileExtension)
+           || HasExtension(path, EditorConstants.ElementFileExtension);
 
     private static bool HasExtension(string path, string extension)
         => path.Length > extension.Length
@@ -185,7 +203,8 @@ internal sealed class ProjectChangeDetector
     private static List<SceneChanges> GroupByScene(
         List<ElementChanges> elements,
         IReadOnlyList<SceneDescriptor> scenes,
-        Dictionary<string, IReadOnlyList<ProjectChange>> sceneItems)
+        Dictionary<string, IReadOnlyList<ProjectChange>> sceneItems,
+        Dictionary<string, FileChangeStatus> wholeSceneStatuses)
     {
         string[] sceneFolders = scenes.Select(scene => GetFolder(NormalizePath(scene.ScenePath))).ToArray();
         var sceneElements = new List<ElementChanges>?[scenes.Count];
@@ -212,7 +231,24 @@ internal sealed class ProjectChangeDetector
         var groups = new List<SceneChanges>();
         for (int i = 0; i < scenes.Count; i++)
         {
-            IReadOnlyList<ProjectChange> items = sceneItems.GetValueOrDefault(NormalizePath(scenes[i].ScenePath)) ?? [];
+            string normalizedPath = NormalizePath(scenes[i].ScenePath);
+            IReadOnlyList<ProjectChange> items = sceneItems.GetValueOrDefault(normalizedPath) ?? [];
+            if (sceneElements[i] is null && items.Count == 0
+                && wholeSceneStatuses.TryGetValue(normalizedPath, out FileChangeStatus wholeStatus))
+            {
+                bool added = wholeStatus == FileChangeStatus.Added;
+                items = [
+                    new ProjectChange(
+                        added ? ProjectChangeKind.SceneAdded : ProjectChangeKind.SceneRemoved,
+                        added ? Strings.VersionChange_SceneAdded : Strings.VersionChange_SceneRemoved,
+                        scenes[i].Name,
+                        null,
+                        null,
+                        null,
+                        [],
+                        null),
+                ];
+            }
             if (sceneElements[i] is not null || items.Count > 0)
             {
                 groups.Add(new SceneChanges(scenes[i].ScenePath, scenes[i].Name, items, Sort(sceneElements[i] ?? [])));

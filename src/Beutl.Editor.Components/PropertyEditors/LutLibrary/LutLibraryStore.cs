@@ -210,16 +210,7 @@ internal sealed class LutLibraryStore
                 return cached;
         }
 
-        bool error = false;
-        try
-        {
-            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-            CubeFile.FromStream(stream);
-        }
-        catch (Exception)
-        {
-            error = true;
-        }
+        bool error = !CanRead(path);
 
         lock (_validationGate)
         {
@@ -232,6 +223,21 @@ internal sealed class LutLibraryStore
         }
 
         return error;
+    }
+
+    // Whether the file can be read as a LUT.
+    internal static bool CanRead(string path)
+    {
+        try
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            CubeFile.FromStream(stream);
+            return true;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
     }
 
     private static string? NormalizeOrNull(string? path)

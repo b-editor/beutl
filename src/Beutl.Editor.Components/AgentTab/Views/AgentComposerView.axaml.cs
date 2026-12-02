@@ -1,12 +1,10 @@
 ﻿using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Presenters;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
-using Avalonia.VisualTree;
 using Beutl.Configuration;
 using Beutl.Editor.Components.AgentTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
@@ -173,13 +171,11 @@ internal sealed partial class AgentComposerView : UserControl
             await viewModel.SendAsync();
     }
 
-    private TextPresenter? PromptPresenter => PromptBox.GetVisualDescendants().OfType<TextPresenter>().FirstOrDefault();
-
-    private bool HasActiveComposition() => !string.IsNullOrEmpty(PromptPresenter?.PreeditText);
+    private bool HasActiveComposition() => PromptBox.IsComposing;
 
     private bool IsAtHistoryBoundary(bool previous)
     {
-        if (PromptPresenter is not { } presenter)
+        if (PromptBox.MarkdownPresenter is not { } presenter)
             return true;
         var layout = presenter.TextLayout;
         int line = layout.GetLineIndexFromCharacterIndex(PromptBox.CaretIndex, trailingEdge: false);

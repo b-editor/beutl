@@ -254,28 +254,8 @@ internal sealed class AgentComposerMarkdownDocument
     {
         for (int start = 0; start <= text.Length;)
         {
-            int newline = text.IndexOf('\n', start);
-            int next = newline < 0 ? text.Length + 1 : newline + 1;
-            int end = newline < 0 ? text.Length : newline;
-            if (end > start && text[end - 1] == '\r')
-                end--;
-
-            int position = start;
-            while (true)
-            {
-                int quote = position;
-                while (quote < end && quote - position < 3 && text[quote] == ' ')
-                    quote++;
-                if (quote >= end || text[quote] != '>')
-                    break;
-                position = quote + 1;
-                if (position < end && text[position] == ' ')
-                    position++;
-            }
-
-            int bullet = position;
-            while (bullet < end && text[bullet] is ' ' or '\t')
-                bullet++;
+            int end = AgentComposerListText.LineEnd(text, start);
+            int bullet = AgentComposerListText.SkipSpaces(text, AgentComposerListText.QuoteEnd(text, start, end), end);
 
             int markerEnd = bullet;
             if (bullet < end && text[bullet] is '-' or '*' or '+')
@@ -289,13 +269,12 @@ internal sealed class AgentComposerMarkdownDocument
                 markerEnd = markerEnd > bullet && markerEnd < end && text[markerEnd] is '.' or ')' ? markerEnd + 1 : bullet;
             }
 
-            int rest = markerEnd;
-            while (rest < end && text[rest] is ' ' or '\t')
-                rest++;
-            if (markerEnd > bullet && rest >= end)
+            if (markerEnd > bullet && AgentComposerListText.IsSpaces(text, markerEnd, end))
                 yield return new MarkerOnlyLine(start, bullet, markerEnd, end);
 
-            start = next;
+            // The line's text holds no '\n', so the first one from its end is the line's own.
+            int newline = text.IndexOf('\n', end);
+            start = newline < 0 ? text.Length + 1 : newline + 1;
         }
     }
 
@@ -995,23 +974,10 @@ internal sealed class AgentComposerMarkdownDocument
 
         private bool IsAt(int index, char c) => index >= 0 && index < text.Length && text[index] == c;
 
-        private int LineStart(int index)
-        {
-            int position = Math.Clamp(index, 0, text.Length);
-            return position == 0 ? 0 : text.LastIndexOf('\n', position - 1) + 1;
-        }
+        private int LineStart(int index) => AgentComposerListText.LineStart(text, Math.Clamp(index, 0, text.Length));
 
         // The end of the line holding index, before its '\r\n' or '\n'.
-        private int LineEnd(int index)
-        {
-            int position = Math.Clamp(index, 0, text.Length);
-            int end = text.IndexOf('\n', position);
-            if (end < 0)
-                end = text.Length;
-            if (end > position && text[end - 1] == '\r')
-                end--;
-            return end;
-        }
+        private int LineEnd(int index) => AgentComposerListText.LineEnd(text, Math.Clamp(index, 0, text.Length));
 
         private int NextLineStart(int index)
         {
@@ -1019,12 +985,6 @@ internal sealed class AgentComposerMarkdownDocument
             return newline < 0 ? text.Length + 1 : newline + 1;
         }
 
-        private int SkipSpaces(int start, int end)
-        {
-            int position = start;
-            while (position < end && text[position] is ' ' or '\t')
-                position++;
-            return position;
-        }
+        private int SkipSpaces(int start, int end) => AgentComposerListText.SkipSpaces(text, start, end);
     }
 }

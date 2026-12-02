@@ -174,6 +174,13 @@ public partial class OutputPickerFlyoutPresenter : DraggablePickerFlyoutPresente
         PickerListNavigation.FocusList(GetCurrentListBox());
     }
 
+    // Unlike FocusListBox, this does not select the first row when no row is selected. The list itself takes the focus,
+    // not the selected row: a focused row handles Enter itself, so Enter would no longer confirm the picker.
+    private void FocusListBoxWithoutSelecting()
+    {
+        GetCurrentListBox()?.Focus();
+    }
+
     private ListBox? GetCurrentListBox() => ShowPresets ? _presetListBox : _profileListBox;
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -200,7 +207,7 @@ public partial class OutputPickerFlyoutPresenter : DraggablePickerFlyoutPresente
         {
             case ToggleButton { Name: "PinButton", DataContext: PinnableLibraryItem item } pinButton:
                 UpdatePinState(item, pinButton.IsChecked == true);
-                FocusListBox();
+                FocusListBoxWithoutSelecting();
                 break;
             case Button { Name: "MoreItemButton", DataContext: PinnableLibraryItem item } moreButton:
                 MoreMenuRequested?.Invoke(item, moreButton);

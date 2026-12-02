@@ -188,7 +188,7 @@ public sealed class CreateNewProjectViewModel : NewDocumentViewModel, IDisposabl
     }
 
     /// <summary>Takes <paramref name="template"/> off the list, after its file was deleted or renamed.</summary>
-    internal void RemoveUserTemplate(ProjectTemplateItem template)
+    private void RemoveUserTemplate(ProjectTemplateItem template)
     {
         _userTemplates.Remove(template);
         if (ReferenceEquals(SelectedTemplate.Value, template))
@@ -205,6 +205,26 @@ public sealed class CreateNewProjectViewModel : NewDocumentViewModel, IDisposabl
         UpdateVisibleTemplates();
         if (select)
             SelectTemplate(template);
+    }
+
+    // Renames the template's file, as the rename flyout of its card confirms name, and lists it under the new name.
+    internal void RenameUserTemplate(ProjectTemplateItem template, string? name)
+    {
+        if (_templateLibrary is not { } library || string.IsNullOrWhiteSpace(name) || name.Trim() == template.Name)
+            return;
+
+        // A deleted template keeps its file, and so its name, until the deletion is final.
+        FinishTemplateDeletion();
+        bool selected = ReferenceEquals(SelectedTemplate.Value, template);
+        if (library.Rename(template, name) is { } renamed)
+        {
+            RemoveUserTemplate(template);
+            AddUserTemplate(renamed, selected);
+        }
+        else
+        {
+            Notifications.ShowError(Strings.Rename, MessageStrings.OperationFailed);
+        }
     }
 
     /// <summary>

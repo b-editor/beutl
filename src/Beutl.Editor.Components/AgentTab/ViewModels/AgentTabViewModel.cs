@@ -115,7 +115,6 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
             Notify(
                 nameof(CanSend),
                 nameof(ProviderName),
-                nameof(ProviderIsAvailable),
                 nameof(ProviderStatusLabel),
                 nameof(ModelPickerTooltip));
             UpdateDiagnostic();
@@ -124,7 +123,6 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
     }
 
     public string ProviderName => SelectedProvider?.Name ?? AgentStrings.Provider;
-    public bool ProviderIsAvailable => SelectedProvider?.IsAvailable == true;
     public string ProviderStatusLabel => SelectedProvider is { } provider
         ? $"{provider.Name} · {provider.Availability}" : AgentStrings.NoProvider;
 
