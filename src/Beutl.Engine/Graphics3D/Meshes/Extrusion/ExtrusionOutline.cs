@@ -58,11 +58,6 @@ internal sealed class ExtrusionOutline
     }
 
     /// <summary>
-    /// Gets an outline that fills nothing.
-    /// </summary>
-    public static ExtrusionOutline Empty { get; } = new([], [], [], default);
-
-    /// <summary>
     /// Gets the points of all rings, ring after ring. The array is shared; do not modify it.
     /// </summary>
     public Vector2[] Points { get; }
