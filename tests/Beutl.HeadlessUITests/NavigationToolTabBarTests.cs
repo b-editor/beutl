@@ -1,4 +1,4 @@
-﻿using Avalonia;
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -140,6 +140,7 @@ public class NavigationToolTabBarTests
             return top.InputHitTest(HeadlessTestHelpers.Center(control, top)) is Visual hit
                 && (hit == control || control.IsVisualAncestorOf(hit));
         }, message: "The control is not drawn where it is laid out.");
+        HeadlessTestHelpers.UntilDrawnInPlace(control);
         HeadlessTestHelpers.Click(control);
     }
 
