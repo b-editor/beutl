@@ -53,10 +53,20 @@ internal sealed class SettingsSyncExtensionSettingsDocument : SettingsSyncScoped
 
     // The Settings dialog's selector does not reach an extension's settings page, and a Shared setting cannot be split
     // from the UI yet (#5194). So an edit of one is every environment's, whatever the selector says: it writes the
-    // default, and removes an own value this environment may have got elsewhere, which would otherwise hide the edit.
+    // default and removes every environment's own value. An environment can have got one elsewhere, such as while the
+    // setting was PerEnvironment in an earlier version of the extension, and it would hide the edit from that
+    // environment, where nothing shows that it has a value of its own.
     public override IEnumerable<SettingsSyncWrite> ToWrites(
         SettingsSyncLocalChange change, SettingsSyncEditScope scope, IReadOnlySet<string> splitKeys)
-        => base.ToWrites(change, SettingsSyncEditScope.AllEnvironments, splitKeys);
+    {
+        if (!change.Removed && _rules.IsSynced(change.Key, out SettingSyncScope keyScope)
+            && keyScope == SettingSyncScope.Shared)
+        {
+            return [new SettingsSyncWrite(change.Key, SettingsSyncSlot.Every, change.Value)];
+        }
+
+        return base.ToWrites(change, SettingsSyncEditScope.AllEnvironments, splitKeys);
+    }
 
     public override void Dispose()
     {

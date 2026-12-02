@@ -81,6 +81,8 @@ internal sealed partial class SettingsSyncService
             });
         }, cancellationToken).ConfigureAwait(false);
         PublishStatus();
+        // Turning sync on is when a new environment first sees what the others have installed.
+        await SuggestPackagesAsync(account, _lifetime.Token).ConfigureAwait(false);
     }
 
     // Turns sync off, or off for the documents. Nothing in the cloud or here is deleted; a document turned on again goes
