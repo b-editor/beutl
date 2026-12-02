@@ -294,9 +294,9 @@
             </StackPanel>
         </DataTemplate>
 
-        <!-- As high, with the space above it, as a reply's footer, which takes its place. -->
+        <!-- As high, with the space above it, as a reply's footer, which takes its place, whatever font the language brings. -->
         <DataTemplate DataType="vm:AgentLiveStatusItem" x:DataType="vm:AgentLiveStatusItem">
-            <views:RollingContent Margin="6,0,4,1" Content="{Binding Status}">
+            <views:RollingContent Height="18" Margin="6,0,4,1" Content="{Binding Status}">
                 <views:RollingContent.ContentTemplate>
                     <DataTemplate x:DataType="vm:AgentLiveStatus">
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="7">
