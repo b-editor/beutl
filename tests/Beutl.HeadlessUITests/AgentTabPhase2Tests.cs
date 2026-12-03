@@ -406,7 +406,7 @@ public sealed class AgentTabPhase2Tests
             await HeadlessTestHelpers.WaitUntilAsync(() => model.QueuedMessages.Count == 1);
             SetPrompt(prompt, "Steer with the command modifier");
             Press(window, PhysicalKey.Enter, CommandModifier);
-            await HeadlessTestHelpers.WaitUntilAsync(() => workspace.Submissions.Count == 2);
+            await HeadlessTestHelpers.WaitUntilAsync(() => workspace.Submissions.Count == 2 && model.CanManageQueue);
             Assert.That(model.QueuedMessages.Count, Is.EqualTo(1));
 
             workspace.ComposerSendKey = AgentComposerSendKey.CtrlEnter;
@@ -419,7 +419,7 @@ public sealed class AgentTabPhase2Tests
             await HeadlessTestHelpers.WaitUntilAsync(() => model.QueuedMessages.Count == 2);
             SetPrompt(prompt, "Steer with the command modifier and Shift");
             Press(window, PhysicalKey.Enter, CommandModifier | RawInputModifiers.Shift);
-            await HeadlessTestHelpers.WaitUntilAsync(() => workspace.Submissions.Count == 3);
+            await HeadlessTestHelpers.WaitUntilAsync(() => workspace.Submissions.Count == 3 && model.CanManageQueue);
             Assert.That(model.QueuedMessages.Select(message => message.Text),
                 Is.EqualTo(new[] { "Queue with Enter", "Queue with the command modifier" }));
             Assert.That(workspace.Submissions.Skip(1).Select(submission => submission.Prompt),

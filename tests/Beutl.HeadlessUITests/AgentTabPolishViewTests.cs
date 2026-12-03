@@ -592,7 +592,8 @@ public sealed class AgentTabPolishViewTests
             var workToggle = view.GetVisualDescendants().OfType<ToggleButton>().Single(toggle => toggle.Name == "TurnStatsToggle");
             Assert.That(workToggle.IsChecked, Is.False);
             Click(workToggle);
-            HeadlessTestHelpers.Render(4);
+            FrameClock.SkipMotion(window);
+            Assert.That(workToggle.IsChecked, Is.True);
             Assert.That(view.GetVisualDescendants().OfType<Grid>().Count(grid => grid.Classes.Contains("agent-resolution") && grid.IsEffectivelyVisible),
                 Is.EqualTo(2));
         }

@@ -72,6 +72,8 @@ public static class HeadlessTestHelpers
     {
         TopLevel topLevel = TopLevel.GetTopLevel(control)
             ?? throw new InvalidOperationException("The control is not shown.");
+        // Flush pending layout before locating the target so MouseMove cannot shift it out from under the click.
+        topLevel.UpdateLayout();
         Point point = local is { } position
             ? control.TranslatePoint(position, topLevel)
                 ?? throw new InvalidOperationException("The control is not in the top level's visual tree.")
