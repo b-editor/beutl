@@ -16,9 +16,18 @@ public sealed record BrowserNavigateResponse(BrowserPageState Page);
 
 public sealed record BrowserViewport(int ScrollX, int ScrollY, int Width, int Height, int PageWidth, int PageHeight);
 
+/// <summary>An alert, confirm or prompt a page opened after an agent's action, and how it was answered.</summary>
+/// <param name="Type">alert, confirm or prompt.</param>
+/// <param name="Accepted">Whether it was answered OK. A confirm or prompt is cancelled unless browser_handle_dialog said otherwise.</param>
+public sealed record BrowserDialog(string Type, string Message, bool Accepted);
+
 public sealed record BrowserReadPageResponse(
     BrowserPageState Page, string Content, int Cursor, int? NextCursor, int TotalLines, BrowserViewport Viewport,
-    bool Incomplete, string Notice);
+    bool Incomplete, string Notice)
+{
+    /// <summary>The dialogs the page opened since the last result that listed them, already answered.</summary>
+    public IReadOnlyList<BrowserDialog>? Dialogs { get; init; }
+}
 
 public sealed record BrowserRect(int X, int Y, int Width, int Height);
 
@@ -27,20 +36,52 @@ public sealed record BrowserMatch(string Ref, string Element, BrowserRect Rect, 
 public sealed record BrowserFindResponse(BrowserPageState Page, IReadOnlyList<BrowserMatch> Matches, int Total, string Notice);
 
 public sealed record BrowserClickResponse(
-    BrowserPageState Page, string? Element, string? ObscuredBy, IReadOnlyList<BrowserTabInfo>? OpenedTabs);
+    BrowserPageState Page, string? Element, string? ObscuredBy, IReadOnlyList<BrowserTabInfo>? OpenedTabs)
+{
+    /// <summary>The dialogs the page opened since the last result that listed them, already answered.</summary>
+    public IReadOnlyList<BrowserDialog>? Dialogs { get; init; }
+}
+
+public sealed record BrowserHoverResponse(BrowserPageState Page, string? Element, string? ObscuredBy)
+{
+    /// <summary>The dialogs the page opened since the last result that listed them, already answered.</summary>
+    public IReadOnlyList<BrowserDialog>? Dialogs { get; init; }
+}
+
+public sealed record BrowserHandleDialogResponse(BrowserPageState Page)
+{
+    /// <summary>The dialogs the page opened since the last result that listed them, already answered.</summary>
+    public IReadOnlyList<BrowserDialog>? Dialogs { get; init; }
+}
+
+/// <param name="Satisfied">False when the time ran out first.</param>
+/// <param name="Matched">text, textGone, selector, or time for a plain wait.</param>
+public sealed record BrowserWaitResponse(BrowserPageState Page, bool Satisfied, string? Matched, string? Element, double WaitedSeconds);
 
 public sealed record BrowserTypeResponse(
-    BrowserPageState Page, string? Element, string? Value, string? EnterAction, IReadOnlyList<BrowserTabInfo>? OpenedTabs);
+    BrowserPageState Page, string? Element, string? Value, string? EnterAction, IReadOnlyList<BrowserTabInfo>? OpenedTabs)
+{
+    /// <summary>The dialogs the page opened since the last result that listed them, already answered.</summary>
+    public IReadOnlyList<BrowserDialog>? Dialogs { get; init; }
+}
 
 public sealed record BrowserPressKeyResponse(
     BrowserPageState Page, string? Element, string? Focused, string Action, bool HandledByPage,
-    IReadOnlyList<BrowserTabInfo>? OpenedTabs);
+    IReadOnlyList<BrowserTabInfo>? OpenedTabs)
+{
+    /// <summary>The dialogs the page opened since the last result that listed them, already answered.</summary>
+    public IReadOnlyList<BrowserDialog>? Dialogs { get; init; }
+}
 
 public sealed record BrowserScrollResponse(
     BrowserPageState Page, bool Moved, string Scrolled, int ScrollLeft, int ScrollTop, int MaxScrollLeft, int MaxScrollTop);
 
 public sealed record BrowserEvaluateResponse(
-    BrowserPageState Page, string? Result, string? Type, bool Truncated, string? Exception, string Notice);
+    BrowserPageState Page, string? Result, string? Type, bool Truncated, string? Exception, string Notice)
+{
+    /// <summary>The dialogs the page opened since the last result that listed them, already answered.</summary>
+    public IReadOnlyList<BrowserDialog>? Dialogs { get; init; }
+}
 
 /// <summary>
 /// The browser tools. They work through the <see cref="IBrowserDriver"/> of the host that registers them,
@@ -70,6 +111,11 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
 
     private static readonly TimeSpan s_settleTimeout = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan s_evaluatePollInterval = TimeSpan.FromMilliseconds(50);
+    private static readonly TimeSpan s_waitPollInterval = TimeSpan.FromMilliseconds(200);
+
+    private const string DialogNote =
+        " An alert, confirm or prompt the page opens in answer never blocks: it is answered at once, a confirm or prompt "
+        + "as cancelled, and listed in dialogs. To answer OK, call browser_handle_dialog first and repeat the action.";
 
     [McpServerTool(Name = ListTabsToolName, ReadOnly = true)]
     [Description("Lists the browser tabs of this Beutl instance with their tabId, address, title and scene. The browser tab is Beutl's built-in web browser: it shares the user's sign-ins, and files it downloads go into the project.")]
@@ -168,7 +214,10 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
                     info.GetProperty("viewportWidth").GetInt32(), info.GetProperty("viewportHeight").GetInt32(),
                     info.GetProperty("pageWidth").GetInt32(), info.GetProperty("pageHeight").GetInt32()),
                 result.GetProperty("truncated").GetBoolean(),
-                UntrustedNotice);
+                UntrustedNotice)
+            {
+                Dialogs = Dialogs(result)
+            };
         });
 
     [McpServerTool(Name = "browser_find", ReadOnly = true)]
@@ -210,7 +259,7 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
         });
 
     [McpServerTool(Name = "browser_click")]
-    [Description("Clicks an element of the page a browser tab shows, by ref or at a viewport point, then waits for a navigation the click starts. The click is made of script events, which a few sites ignore. obscuredBy names an element that covers the target, such as a cookie banner. openedTabs lists tabs the click opened. The user is asked once to allow the agent to act on each site." + Untrusted)]
+    [Description("Clicks an element of the page a browser tab shows, by ref or at a viewport point, then waits for a navigation the click starts. The click is made of script events, which a few sites ignore. obscuredBy names an element that covers the target, such as a cookie banner. openedTabs lists tabs the click opened. The user is asked once to allow the agent to act on each site." + DialogNote + Untrusted)]
     public ValueTask<ToolResult<BrowserClickResponse>> BrowserClick(
         [Description(RefDescription + " Give this, or x and y.")]
         string? @ref = null,
@@ -239,11 +288,107 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
             BrowserTabInfo tab = await page.SettleAsync(s_settleTimeout, cancellationToken).ConfigureAwait(false);
             return new BrowserClickResponse(
                 State(tab), Text(result, "element"), Text(result, "obscuredBy"),
-                await OpenedSinceAsync(before, cancellationToken).ConfigureAwait(false));
+                await OpenedSinceAsync(before, cancellationToken).ConfigureAwait(false))
+            {
+                Dialogs = Dialogs(result)
+            };
+        });
+
+    [McpServerTool(Name = "browser_hover")]
+    [Description("Moves the pointer onto an element of the page a browser tab shows, by ref or at a viewport point, which opens menus and previews that scripts show on hover. The pointer is made of script events: what a page shows on hover with CSS alone does not appear. The pointer stays there until the next hover or click." + DialogNote + Untrusted)]
+    public ValueTask<ToolResult<BrowserHoverResponse>> BrowserHover(
+        [Description(RefDescription + " Give this, or x and y.")]
+        string? @ref = null,
+        [Description("Viewport x in CSS pixels, with y, instead of ref.")]
+        double? x = null,
+        [Description("Viewport y in CSS pixels.")]
+        double? y = null,
+        [Description(TabIdDescription)]
+        string? tabId = null,
+        CancellationToken cancellationToken = default)
+        => ExecuteAsync(async () =>
+        {
+            JsonObject arguments = Target(@ref, x, y, required: true);
+            await using IBrowserPage page = await driver
+                .AcquirePageAsync(tabId, new BrowserPageRequest(BrowserAccess.Act), cancellationToken).ConfigureAwait(false);
+            JsonElement result = await CallAsync(page, "hover", arguments, cancellationToken).ConfigureAwait(false);
+            return new BrowserHoverResponse(State(page.Tab, result.GetProperty("page")), Text(result, "element"), Text(result, "obscuredBy"))
+            {
+                Dialogs = Dialogs(result)
+            };
+        });
+
+    [McpServerTool(Name = "browser_handle_dialog")]
+    [Description("Chooses the answer to the next alert, confirm or prompt the page a browser tab shows opens after an agent action: OK with accept true, with promptText as what a prompt returns. Without this call a confirm or prompt is answered as cancelled. The choice is used once. A dialog the page opens on its own, more than a few seconds after the agent's last action, is left for the user.")]
+    public ValueTask<ToolResult<BrowserHandleDialogResponse>> BrowserHandleDialog(
+        [Description("True to answer OK, false to cancel.")]
+        bool accept,
+        [Description("What a prompt returns when accepted. Omit to return the page's own default.")]
+        string? promptText = null,
+        [Description(TabIdDescription)]
+        string? tabId = null,
+        CancellationToken cancellationToken = default)
+        => ExecuteAsync(async () =>
+        {
+            var arguments = new JsonObject { ["accept"] = accept };
+            if (promptText is not null) arguments["promptText"] = promptText;
+            await using IBrowserPage page = await driver
+                .AcquirePageAsync(tabId, new BrowserPageRequest(BrowserAccess.Act), cancellationToken).ConfigureAwait(false);
+            JsonElement result = await CallAsync(page, "handleDialog", arguments, cancellationToken).ConfigureAwait(false);
+            return new BrowserHandleDialogResponse(State(page.Tab, result.GetProperty("page"))) { Dialogs = Dialogs(result) };
+        });
+
+    [McpServerTool(Name = "browser_wait_for", ReadOnly = true)]
+    [Description("Waits on the page a browser tab shows until text appears (text), text is gone (textGone), an element matches a CSS selector (selector), or seconds have passed. With several conditions the first to hold ends the wait; with none it simply waits. satisfied is false when the time ran out first. Text is matched against what the page shows, ignoring case.")]
+    public ValueTask<ToolResult<BrowserWaitResponse>> BrowserWaitFor(
+        [Description("Text to wait for.")]
+        string? text = null,
+        [Description("Text to wait for to disappear.")]
+        string? textGone = null,
+        [Description("CSS selector of an element to wait for.")]
+        string? selector = null,
+        [Description("Longest wait, 0.1 to 30 seconds. Default 10.")]
+        double seconds = 10,
+        [Description(TabIdDescription)]
+        string? tabId = null,
+        CancellationToken cancellationToken = default)
+        => ExecuteAsync(async () =>
+        {
+            if (!double.IsFinite(seconds))
+                throw ReconcileException.Rejected("seconds must be a number.", nameof(seconds));
+            TimeSpan limit = TimeSpan.FromSeconds(Math.Clamp(seconds, 0.1, 30));
+            var arguments = new JsonObject();
+            if (!string.IsNullOrWhiteSpace(text)) arguments["text"] = text;
+            if (!string.IsNullOrWhiteSpace(textGone)) arguments["textGone"] = textGone;
+            if (!string.IsNullOrWhiteSpace(selector)) arguments["selector"] = selector;
+
+            await using IBrowserPage page = await driver
+                .AcquirePageAsync(tabId, new BrowserPageRequest(BrowserAccess.Read), cancellationToken).ConfigureAwait(false);
+            long started = Environment.TickCount64;
+            double Waited() => Math.Round((Environment.TickCount64 - started) / 1000.0, 1);
+            if (arguments.Count == 0)
+            {
+                await Task.Delay(limit, cancellationToken).ConfigureAwait(false);
+                return new BrowserWaitResponse(State(page.Tab), true, "time", null, Waited());
+            }
+
+            while (true)
+            {
+                // A page that is being replaced answers nothing for a moment; the wait goes on in the next one.
+                string? raw = await page
+                    .RunScriptAsync(BrowserPageScript.Call("waitProbe", arguments, page.Host), cancellationToken).ConfigureAwait(false);
+                if (BrowserPageScript.TryParse(raw, out JsonElement probe) && Text(probe, "matched") is { } matched)
+                    return new BrowserWaitResponse(State(page.Tab, probe.GetProperty("page")), true, matched, Text(probe, "element"), Waited());
+
+                if (Environment.TickCount64 - started >= limit.TotalMilliseconds)
+                    return new BrowserWaitResponse(State(page.Tab), false, null, null, Waited());
+
+                await Task.Delay(s_waitPollInterval, cancellationToken).ConfigureAwait(false);
+            }
         });
 
     [McpServerTool(Name = "browser_type")]
-    [Description("Types text into a text field of the page a browser tab shows: the field ref names, or the focused one. For a list (select), text is the label or value of the option to choose. clear replaces what the field holds. pressEnter presses Enter afterwards, which submits a search or a form. Passwords, sign-in codes and payment card fields are refused: ask the user to fill those in the tab." + Untrusted)]
+    [Description("Types text into a text field of the page a browser tab shows: the field ref names, or the focused one. For a list (select), text is the label or value of the option to choose. clear replaces what the field holds. pressEnter presses Enter afterwards, which submits a search or a form. Passwords, sign-in codes and payment card fields are refused: ask the user to fill those in the tab." + DialogNote + Untrusted)]
     public ValueTask<ToolResult<BrowserTypeResponse>> BrowserType(
         [Description("Text to type.")]
         string text,
@@ -265,12 +410,15 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
                 .AcquirePageAsync(tabId, new BrowserPageRequest(BrowserAccess.Act), cancellationToken).ConfigureAwait(false);
             HashSet<string> before = await TabIdsAsync(cancellationToken).ConfigureAwait(false);
             JsonElement result = await CallAsync(page, "type", arguments, cancellationToken).ConfigureAwait(false);
+            IReadOnlyList<BrowserDialog>? dialogs = Dialogs(result);
             string? enterAction = null;
             if (pressEnter)
             {
                 JsonObject enter = Target(@ref, null, null, required: false);
                 enter["key"] = "Enter";
-                enterAction = Text(await CallAsync(page, "pressKey", enter, cancellationToken).ConfigureAwait(false), "action");
+                JsonElement pressed = await CallAsync(page, "pressKey", enter, cancellationToken).ConfigureAwait(false);
+                enterAction = Text(pressed, "action");
+                if (Dialogs(pressed) is { } more) dialogs = [.. dialogs ?? [], .. more];
             }
 
             BrowserTabInfo tab = pressEnter
@@ -278,11 +426,14 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
                 : page.Tab;
             return new BrowserTypeResponse(
                 State(tab), Text(result, "element"), Text(result, "value"), enterAction,
-                pressEnter ? await OpenedSinceAsync(before, cancellationToken).ConfigureAwait(false) : null);
+                pressEnter ? await OpenedSinceAsync(before, cancellationToken).ConfigureAwait(false) : null)
+            {
+                Dialogs = dialogs
+            };
         });
 
     [McpServerTool(Name = "browser_press_key")]
-    [Description("Presses a key on the focused element of the page a browser tab shows, or on ref. key is a name such as Enter, Tab, Escape, Backspace, Delete, Space, ArrowDown, PageDown, Home or End, or one character, with modifiers written as Control+A. The page receives script key events; the usual effect of Enter, Space, Tab, Backspace, arrow and paging keys is then carried out, and action reports it (submit, click, focus, insertText, delete, scroll, selectAll or none). Shortcuts of the browser itself, such as copy and paste, do nothing. Use browser_type for text." + Untrusted)]
+    [Description("Presses a key on the focused element of the page a browser tab shows, or on ref. key is a name such as Enter, Tab, Escape, Backspace, Delete, Space, ArrowDown, PageDown, Home or End, or one character, with modifiers written as Control+A. The page receives script key events; the usual effect of Enter, Space, Tab, Backspace, arrow and paging keys is then carried out, and action reports it (submit, click, focus, insertText, delete, scroll, selectAll or none). Shortcuts of the browser itself, such as copy and paste, do nothing. Use browser_type for text." + DialogNote + Untrusted)]
     public ValueTask<ToolResult<BrowserPressKeyResponse>> BrowserPressKey(
         [Description("Key name or one character, optionally with modifiers: Enter, Shift+Tab, Control+A.")]
         string key,
@@ -309,7 +460,10 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
             return new BrowserPressKeyResponse(
                 State(tab), Text(result, "element"), Text(result, "focused"), Text(result, "action") ?? "none",
                 result.GetProperty("handledByPage").GetBoolean(),
-                await OpenedSinceAsync(before, cancellationToken).ConfigureAwait(false));
+                await OpenedSinceAsync(before, cancellationToken).ConfigureAwait(false))
+            {
+                Dialogs = Dialogs(result)
+            };
         });
 
     [McpServerTool(Name = "browser_scroll")]
@@ -409,7 +563,10 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
                         value.ValueKind == JsonValueKind.Object ? Text(value, "type") : null,
                         value.ValueKind == JsonValueKind.Object && value.GetProperty("truncated").GetBoolean(),
                         Text(polled, "exception"),
-                        UntrustedNotice);
+                        UntrustedNotice)
+                    {
+                        Dialogs = Dialogs(polled)
+                    };
                 }
 
                 if (last)
@@ -462,6 +619,13 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
     // The page's own account of its address and title is newer than the tab's after a same-page navigation.
     private static BrowserPageState State(BrowserTabInfo tab, JsonElement page)
         => new(tab.TabId, Text(page, "url") ?? tab.Url, Text(page, "title") is { Length: > 0 } title ? title : tab.Title, tab.IsLoading);
+
+    private static IReadOnlyList<BrowserDialog>? Dialogs(JsonElement result)
+        => result.TryGetProperty("dialogs", out JsonElement dialogs) && dialogs.ValueKind == JsonValueKind.Array
+            ? dialogs.EnumerateArray().Select(dialog => new BrowserDialog(
+                Text(dialog, "type") ?? "", Text(dialog, "message") ?? "",
+                dialog.TryGetProperty("accepted", out JsonElement accepted) && accepted.ValueKind == JsonValueKind.True)).ToArray()
+            : null;
 
     private static string? Text(JsonElement element, string name)
         => element.TryGetProperty(name, out JsonElement value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;

@@ -253,7 +253,8 @@ public sealed class BrowserAgentToolsTests
         string[] expected =
         [
             "list_browser_tabs", "open_browser_tab", "close_browser_tab", "browser_navigate", "browser_read_page",
-            "browser_find", "browser_click", "browser_type", "browser_press_key", "browser_scroll", "browser_evaluate"
+            "browser_find", "browser_click", "browser_hover", "browser_type", "browser_press_key", "browser_scroll",
+            "browser_evaluate", "browser_wait_for", "browser_handle_dialog"
         ];
         Assert.Multiple(() =>
         {
@@ -262,7 +263,7 @@ public sealed class BrowserAgentToolsTests
             {
                 Assert.That(tool.JsonSchema.GetProperty("properties").TryGetProperty("instanceId", out _), Is.True, tool.Name);
                 Assert.That(tool.ProtocolTool.Annotations?.ReadOnlyHint ?? false,
-                    Is.EqualTo(tool.Name is "list_browser_tabs" or "browser_read_page" or "browser_find"), tool.Name);
+                    Is.EqualTo(tool.Name is "list_browser_tabs" or "browser_read_page" or "browser_find" or "browser_wait_for"), tool.Name);
             }
         });
 

@@ -19,6 +19,8 @@
         }
     }
 
+    // How long after an agent's action a dialog the page opens counts as an answer to that action.
+    var DIALOG_WINDOW = 5000;
     var MAX_NODES = 60000;
     var NAME_LIMIT = 120;
     var TEXT_LIMIT = 400;
@@ -43,6 +45,73 @@
         + '[role=checkbox],[role=radio],[role=tab],[role=menuitem],[role=option],[role=switch],[role=textbox],[role=combobox]';
     var TEXT_INPUTS = { text: 1, search: 1, email: 1, url: 1, tel: 1, password: 1, number: 1 };
     var BUTTON_INPUTS = { button: 1, submit: 1, reset: 1, image: 1 };
+
+    // A page's alert, confirm and prompt would stop the page, and in some engines the whole tab, until somebody
+    // answers. One opened right after an agent's action is the agent's to answer: it is recorded and answered at
+    // once, as cancelled unless handleDialog said otherwise. Any other still reaches the user.
+    function agentActs() {
+        state.lastAction = Date.now();
+        if (state.dialogsInstalled) return;
+        state.dialogsInstalled = true;
+        state.dialogs = [];
+        state.nextAnswer = null;
+        ['alert', 'confirm', 'prompt'].forEach(function (name) {
+            var original = window[name];
+            if (typeof original !== 'function') return;
+            window[name] = function (message, value) {
+                if (Date.now() - state.lastAction > DIALOG_WINDOW) return original.apply(window, arguments);
+                var answer = state.nextAnswer;
+                state.nextAnswer = null;
+                var accepted = name === 'alert' || !!(answer && answer.accept);
+                if (state.dialogs.length < 20) {
+                    state.dialogs.push({
+                        type: name, message: clip(String(message === undefined ? '' : message), 500), accepted: accepted
+                    });
+                }
+                if (name === 'alert') return undefined;
+                if (name === 'confirm') return accepted;
+                if (!accepted) return null;
+                return answer.text != null ? String(answer.text) : (value == null ? '' : String(value));
+            };
+        });
+    }
+
+    // Adds the dialogs answered since the last result that reported them.
+    function takeDialogs(result) {
+        if (state.dialogs && state.dialogs.length) {
+            result.dialogs = state.dialogs;
+            state.dialogs = [];
+        }
+        return result;
+    }
+
+    function handleDialog(a) {
+        agentActs();
+        state.nextAnswer = { accept: !!a.accept, text: a.promptText };
+        return takeDialogs({ page: pageInfo() });
+    }
+
+    function waitProbe(a) {
+        var result = { page: pageInfo(), matched: null };
+        var shown = collapse(document.body ? document.body.innerText : '').toLowerCase();
+        if (a.text && shown.indexOf(collapse(a.text).toLowerCase()) >= 0) {
+            result.matched = 'text';
+        } else if (a.textGone && shown.indexOf(collapse(a.textGone).toLowerCase()) < 0) {
+            result.matched = 'textGone';
+        } else if (a.selector) {
+            var found;
+            try {
+                found = document.querySelector(a.selector);
+            } catch (e) {
+                throw fail('invalid_selector', 'The selector is not valid CSS: ' + e.message);
+            }
+            if (found) {
+                result.matched = 'selector';
+                result.element = describe(found).line;
+            }
+        }
+        return result;
+    }
 
     function fail(code, message) {
         var error = new Error(message);
@@ -559,12 +628,10 @@
         return null;
     }
 
-    function click(a) {
+    // Where a pointer action lands: the element, scrolled into view, the point in it, and what covers that point.
+    function pointerTarget(a) {
         var target = targetOf(a, false);
         var el = target.el;
-        if (isDisabled(el)) throw fail('element_disabled', 'The element is disabled.');
-        if (el.tagName === 'INPUT' && inputType(el) === 'file')
-            throw fail('unsupported_element', 'A file chooser opens a system dialog, which these tools cannot operate.');
         var doc = el.ownerDocument;
         var view = viewOf(el);
         var point = target.point;
@@ -577,20 +644,78 @@
             };
         }
         var top = deepElementFromPoint(doc, point.x, point.y);
-        var obscuredBy = top && top !== el && !el.contains(top) && !top.contains(el) ? describe(top).line : null;
+        return {
+            el: el, doc: doc, view: view, point: point,
+            obscuredBy: top && top !== el && !el.contains(top) && !top.contains(el) ? describe(top).line : null
+        };
+    }
+
+    function pointerInit(target, button, buttons, detail, bubbles) {
+        return {
+            bubbles: bubbles !== false, cancelable: bubbles !== false, composed: true, view: target.view, detail: detail,
+            clientX: target.point.x, clientY: target.point.y, screenX: target.point.x, screenY: target.point.y,
+            button: button, buttons: buttons, pointerId: 1, pointerType: 'mouse', isPrimary: true
+        };
+    }
+
+    function ancestorsOf(el) {
+        var chain = [];
+        for (var current = el; current && current.nodeType === 1; current = current.parentElement) chain.unshift(current);
+        return chain;
+    }
+
+    // Moves the pointer onto the target as a mouse would: out of what it was over, then over and into the target.
+    // The enter and leave events do not bubble, so each element the pointer crosses gets its own.
+    function movePointer(target) {
+        var el = target.el;
+        var Pointer = target.view.PointerEvent || target.view.MouseEvent;
+        var Mouse = target.view.MouseEvent;
+        var previous = state.hovered && state.hovered.deref();
+        var entered = ancestorsOf(el);
+        if (previous && previous !== el && previous.isConnected && previous.ownerDocument === target.doc) {
+            fire(previous, 'pointerout', Pointer, pointerInit(target, 0, 0, 0));
+            fire(previous, 'mouseout', Mouse, pointerInit(target, 0, 0, 0));
+            ancestorsOf(previous).reverse().forEach(function (left) {
+                if (left.contains(el)) return;
+                fire(left, 'pointerleave', Pointer, pointerInit(target, 0, 0, 0, false));
+                fire(left, 'mouseleave', Mouse, pointerInit(target, 0, 0, 0, false));
+            });
+            entered = entered.filter(function (candidate) { return !candidate.contains(previous); });
+        }
+        fire(el, 'pointerover', Pointer, pointerInit(target, 0, 0, 0));
+        entered.forEach(function (candidate) { fire(candidate, 'pointerenter', Pointer, pointerInit(target, 0, 0, 0, false)); });
+        fire(el, 'mouseover', Mouse, pointerInit(target, 0, 0, 0));
+        entered.forEach(function (candidate) { fire(candidate, 'mouseenter', Mouse, pointerInit(target, 0, 0, 0, false)); });
+        fire(el, 'pointermove', Pointer, pointerInit(target, 0, 0, 0));
+        fire(el, 'mousemove', Mouse, pointerInit(target, 0, 0, 0));
+        state.hovered = typeof WeakRef === 'function' ? new WeakRef(el) : { deref: function () { return el; } };
+    }
+
+    function hover(a) {
+        agentActs();
+        var target = pointerTarget(a);
+        movePointer(target);
+        return takeDialogs({
+            page: pageInfo(), element: target.el.isConnected ? describe(target.el).line : null, obscuredBy: target.obscuredBy
+        });
+    }
+
+    function click(a) {
+        agentActs();
+        var target = pointerTarget(a);
+        var el = target.el;
+        if (isDisabled(el)) throw fail('element_disabled', 'The element is disabled.');
+        if (el.tagName === 'INPUT' && inputType(el) === 'file')
+            throw fail('unsupported_element', 'A file chooser opens a system dialog, which these tools cannot operate.');
+        var doc = target.doc;
+        var view = target.view;
+        var obscuredBy = target.obscuredBy;
         var right = a.button === 'right';
         var Pointer = view.PointerEvent || view.MouseEvent;
         function init(buttons, detail) {
-            return {
-                bubbles: true, cancelable: true, composed: true, view: view, detail: detail,
-                clientX: point.x, clientY: point.y, screenX: point.x, screenY: point.y,
-                button: right ? 2 : 0, buttons: buttons, pointerId: 1, pointerType: 'mouse', isPrimary: true
-            };
+            return pointerInit(target, right ? 2 : 0, buttons, detail);
         }
-        fire(el, 'pointerover', Pointer, init(0, 0));
-        fire(el, 'mouseover', view.MouseEvent, init(0, 0));
-        fire(el, 'pointermove', Pointer, init(0, 0));
-        fire(el, 'mousemove', view.MouseEvent, init(0, 0));
+        movePointer(target);
         var clicks = a.doubleClick && !right ? 2 : 1;
         for (var n = 1; n <= clicks; n++) {
             var pressed = right ? 2 : 1;
@@ -611,7 +736,7 @@
             else if (el.isConnected) fire(el, 'click', view.MouseEvent, init(0, n));
         }
         if (clicks === 2 && el.isConnected) fire(el, 'dblclick', view.MouseEvent, init(0, 2));
-        return { page: pageInfo(), element: el.isConnected ? describe(el).line : null, obscuredBy: obscuredBy };
+        return takeDialogs({ page: pageInfo(), element: el.isConnected ? describe(el).line : null, obscuredBy: obscuredBy });
     }
 
     function setNativeValue(el, value) {
@@ -632,6 +757,7 @@
     }
 
     function type(a) {
+        agentActs();
         var el = targetOf(a, true).el;
         var text = String(a.text == null ? '' : a.text);
         var doc = el.ownerDocument;
@@ -880,6 +1006,7 @@
             }
         });
         var info = keyInfo(name);
+        agentActs();
         var el = targetOf(a, true).el;
         if (a.ref) {
             var focusable = focusTarget(el);
@@ -992,6 +1119,7 @@
     // code is the caller's script as an async function. The page's content security policy can forbid eval, so the
     // script arrives as source of this call instead, and its promise is collected by evaluatePoll.
     function evaluate(a) {
+        agentActs();
         var limit = a.maxChars | 0;
         var id = 'p' + state.nextPending++;
         var slot = state.pending[id] = { done: false };
@@ -1016,6 +1144,8 @@
     }
 
     function evaluatePoll(a) {
+        // A script that is still running keeps its dialogs the agent's.
+        if (state.dialogsInstalled) state.lastAction = Date.now();
         var slot = state.pending[a.id];
         if (!slot) return { page: pageInfo(), exception: 'The page was replaced before the promise settled.' };
         if (!slot.done) {
@@ -1023,7 +1153,9 @@
             return { pending: a.id };
         }
         delete state.pending[a.id];
-        return slot.exception !== undefined ? { page: pageInfo(), exception: slot.exception } : { page: pageInfo(), result: slot.result };
+        return takeDialogs(slot.exception !== undefined
+            ? { page: pageInfo(), exception: slot.exception }
+            : { page: pageInfo(), result: slot.result });
     }
 
     try {
@@ -1034,11 +1166,14 @@
         var result;
         switch (op) {
             case 'info': result = { page: pageInfo() }; break;
-            case 'readPage': result = readPage(args); break;
+            case 'readPage': result = takeDialogs(readPage(args)); break;
             case 'find': result = find(args); break;
             case 'click': result = click(args); break;
-            case 'type': result = type(args); break;
-            case 'pressKey': result = pressKey(args); break;
+            case 'hover': result = hover(args); break;
+            case 'type': result = takeDialogs(type(args)); break;
+            case 'pressKey': result = takeDialogs(pressKey(args)); break;
+            case 'handleDialog': result = handleDialog(args); break;
+            case 'waitProbe': result = waitProbe(args); break;
             case 'scroll': result = scroll(args); break;
             case 'evaluate': result = evaluate(args); break;
             case 'evaluatePoll': result = evaluatePoll(args); break;

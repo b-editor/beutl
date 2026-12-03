@@ -70,6 +70,8 @@ public sealed class BrowserToolsTests
             (await tools.BrowserClick(@ref: "e1", x: 1, y: 2)).Error,
             (await tools.BrowserClick(x: 1)).Error,
             (await tools.BrowserClick(@ref: "e1", button: "middle")).Error,
+            (await tools.BrowserHover()).Error,
+            (await tools.BrowserWaitFor(text: "x", seconds: double.NaN)).Error,
             (await tools.BrowserScroll()).Error,
             (await tools.BrowserScroll(direction: "down", to: "top")).Error,
             (await tools.BrowserPressKey("")).Error,
@@ -164,6 +166,78 @@ public sealed class BrowserToolsTests
             Assert.That(result.Value!.Value, Is.EqualTo("rain"));
             Assert.That(result.Value.EnterAction, Is.EqualTo("submit"));
             Assert.That(driver.Settled, Is.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public async Task Actions_list_the_dialogs_the_page_opened_and_how_they_were_answered()
+    {
+        var driver = new FakeDriver();
+        driver.Answer = operation => operation switch
+        {
+            "type" => Reply("""{"element":"textbox [e3]","value":"x","dialogs":[{"type":"alert","message":"Saved","accepted":true}]}"""),
+            "pressKey" => Reply("""{"element":"textbox [e3]","focused":null,"handledByPage":false,"action":"submit","dialogs":[{"type":"confirm","message":"Send?","accepted":false}]}"""),
+            "hover" => Reply("""{"element":"div [e4]","obscuredBy":null}"""),
+            _ => Reply("{}")
+        };
+        var tools = new BrowserTools(driver);
+
+        ToolResult<BrowserTypeResponse> typed = await tools.BrowserType("x", @ref: "e3", pressEnter: true);
+        ToolResult<BrowserHoverResponse> hovered = await tools.BrowserHover(x: 10, y: 20.5);
+        ToolResult<BrowserHandleDialogResponse> armed = await tools.BrowserHandleDialog(true, promptText: "rain");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(typed.Value!.Dialogs, Is.EqualTo(new[]
+            {
+                new BrowserDialog("alert", "Saved", true), new BrowserDialog("confirm", "Send?", false)
+            }));
+            Assert.That(hovered.Value!.Element, Is.EqualTo("div [e4]"));
+            Assert.That(hovered.Value.Dialogs, Is.Null);
+            Assert.That(armed.IsSuccess, Is.True, armed.Error?.Message);
+            Assert.That(driver.Calls.Select(call => call.Operation), Is.EqualTo(new[] { "type", "pressKey", "hover", "handleDialog" }));
+            Assert.That(driver.Calls[2].Arguments.ToJsonString(), Is.EqualTo("""{"x":10,"y":20.5}"""));
+            Assert.That(driver.Calls[3].Arguments.ToJsonString(), Is.EqualTo("""{"accept":true,"promptText":"rain"}"""));
+            // Hovering and choosing an answer act on the page; they are not reads.
+            Assert.That(driver.Requests.Select(request => request.Request.Access), Is.All.EqualTo(BrowserAccess.Act));
+        });
+    }
+
+    [Test]
+    public async Task Waiting_asks_the_page_until_a_condition_holds_or_the_time_is_up()
+    {
+        var driver = new FakeDriver();
+        int probes = 0;
+        // The page is replaced under the wait once, and answers nothing then.
+        driver.Answer = _ => ++probes switch
+        {
+            1 => Reply("""{"matched":null}"""),
+            2 => null,
+            _ => Reply("""{"matched":"selector","element":"button \"Play\" [e9]"}""")
+        };
+        var tools = new BrowserTools(driver);
+
+        ToolResult<BrowserWaitResponse> found = await tools.BrowserWaitFor(text: "Ready", selector: "button.play", seconds: 5);
+        driver.Answer = _ => Reply("""{"matched":null}""");
+        ToolResult<BrowserWaitResponse> timedOut = await tools.BrowserWaitFor(textGone: "Loading", seconds: 0.3);
+        int before = driver.Calls.Count;
+        ToolResult<BrowserWaitResponse> slept = await tools.BrowserWaitFor(seconds: 0.1);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(found.Value, Is.Not.Null, found.Error?.Message);
+            Assert.That(found.Value!.Satisfied, Is.True);
+            Assert.That(found.Value.Matched, Is.EqualTo("selector"));
+            Assert.That(found.Value.Element, Is.EqualTo("button \"Play\" [e9]"));
+            Assert.That(probes, Is.EqualTo(3));
+            Assert.That(driver.Calls[0].Operation, Is.EqualTo("waitProbe"));
+            Assert.That(driver.Calls[0].Arguments.ToJsonString(), Is.EqualTo("""{"text":"Ready","selector":"button.play"}"""));
+            Assert.That(driver.Requests[0].Request, Is.EqualTo(new BrowserPageRequest(BrowserAccess.Read)));
+            Assert.That(timedOut.Value!.Satisfied, Is.False);
+            Assert.That(timedOut.Value.Matched, Is.Null);
+            // A plain wait sends the page nothing.
+            Assert.That(slept.Value!.Matched, Is.EqualTo("time"));
+            Assert.That(driver.Calls, Has.Count.EqualTo(before));
         });
     }
 

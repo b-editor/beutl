@@ -30,6 +30,10 @@ internal static partial class NativeBrowserFrameTestHost
           <button>Search</button>
         </form>
         <button id="dl" onclick="window.downloads=(window.downloads||0)+1">Download rain</button>
+        <div id="menu" onmouseenter="document.getElementById('sub').hidden=false">Formats<div id="sub" hidden>Lossless only</div></div>
+        <button id="del" onclick="window.deleted = confirm('Delete rain?')">Delete</button>
+        <button id="later" onclick="setTimeout(() => { document.getElementById('status').textContent = 'Results ready'; }, 600)">Load results</button>
+        <div id="status"></div>
         <div id="tall">tall</div>
         </main>
         <script>window.addEventListener('load', () => window.invokeCSharpAction('ready'));</script>
@@ -110,6 +114,32 @@ internal static partial class NativeBrowserFrameTestHost
         Assert.That(Value(await tools.BrowserEvaluate("(() => { throw new TypeError('boom') })()", cancellationToken: token)).Exception,
             Does.Contain("boom"));
         Assert.That((await tools.BrowserEvaluate("return (", cancellationToken: token)).Error?.Code, Is.EqualTo(ErrorCode.ValidationRejected));
+
+        // What a script shows on hover appears, and is read after it.
+        string menu = Value(await tools.BrowserFind(selector: "#menu", cancellationToken: token)).Matches.Single().Ref;
+        Assert.That(outline.Content, Does.Not.Contain("Lossless only"));
+        Value(await tools.BrowserHover(@ref: menu, cancellationToken: token));
+        Assert.That(Value(await tools.BrowserReadPage(@ref: menu, cancellationToken: token)).Content, Does.Contain("Lossless only"));
+
+        // A confirm the page opens does not hold the page up: it is cancelled, unless the agent chose OK beforehand.
+        string delete = Value(await tools.BrowserFind(selector: "#del", cancellationToken: token)).Matches.Single().Ref;
+        Assert.That(Value(await tools.BrowserClick(@ref: delete, cancellationToken: token)).Dialogs,
+            Is.EqualTo(new[] { new BrowserDialog("confirm", "Delete rain?", false) }));
+        Value(await tools.BrowserHandleDialog(true, cancellationToken: token));
+        Assert.That(Value(await tools.BrowserClick(@ref: delete, cancellationToken: token)).Dialogs,
+            Is.EqualTo(new[] { new BrowserDialog("confirm", "Delete rain?", true) }));
+        Assert.That(Value(await tools.BrowserEvaluate("window.deleted", cancellationToken: token)).Result, Is.EqualTo("true"));
+
+        // Content that arrives later is waited for, and a wait for what never comes ends in time.
+        string later = Value(await tools.BrowserFind(selector: "#later", cancellationToken: token)).Matches.Single().Ref;
+        Value(await tools.BrowserClick(@ref: later, cancellationToken: token));
+        BrowserWaitResponse waited = Value(await tools.BrowserWaitFor(text: "results READY", seconds: 10, cancellationToken: token));
+        Assert.Multiple(() =>
+        {
+            Assert.That(waited.Satisfied, Is.True);
+            Assert.That(waited.Matched, Is.EqualTo("text"));
+        });
+        Assert.That(Value(await tools.BrowserWaitFor(text: "never shown", seconds: 0.5, cancellationToken: token)).Satisfied, Is.False);
 
         BrowserScrollResponse scrolled = Value(await tools.BrowserScroll(to: "bottom", cancellationToken: token));
         Assert.Multiple(() =>

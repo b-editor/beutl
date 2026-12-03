@@ -125,7 +125,9 @@ Both asset tools use the open project in a live editor. Pass `sceneId` to identi
 | List, open, and close browser tabs | `list_browser_tabs`, `open_browser_tab`, `close_browser_tab` | Live editor tools. A tab belongs to the editor of one scene. |
 | Go to an address, back, forward, reload, or stop | `browser_navigate` | Opens `http` and `https` addresses only, and waits for the page to load. |
 | Read a page | `browser_read_page`, `browser_find` | Returns an outline of the page with a ref for each element, the plain text, or the elements that match a text or CSS selector. A long page comes in parts. |
-| Click, type, press keys, and scroll | `browser_click`, `browser_type`, `browser_press_key`, `browser_scroll` | Acts on an element by ref or at a viewport point. The actions are script events, which a few sites ignore. |
+| Click, hover, type, press keys, and scroll | `browser_click`, `browser_hover`, `browser_type`, `browser_press_key`, `browser_scroll` | Acts on an element by ref or at a viewport point. The actions are script events, which a few sites ignore, and hover effects made with CSS alone do not appear. |
+| Wait for content | `browser_wait_for` | Waits until text appears or is gone, an element matches a selector, or a time has passed. |
+| Answer a page's dialogs | `browser_handle_dialog` | An alert, confirm, or prompt opened after an agent action is answered at once and listed in the action's `dialogs`. A confirm or prompt is cancelled unless this tool chose OK for the next one. |
 | Run a script in the page | `browser_evaluate` | Takes an expression, or statements that end with `return`, and waits for a promise. Regular expression literals, the division operator, and comments are refused. |
 | Take a screenshot of a page | — | No tool yet. |
 | Download a file into the project | — | No tool yet. A click that starts a download shows the tab's own download confirmation to the user. |
