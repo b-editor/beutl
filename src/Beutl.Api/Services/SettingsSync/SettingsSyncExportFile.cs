@@ -1,5 +1,6 @@
 ﻿using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -109,6 +110,10 @@ internal static class SettingsSyncExportFile
     {
         if (content.Length > MaxFileBytes)
             throw new SettingsSyncFileException(SettingsSyncFileError.TooLarge);
+
+        // An editor may save the file with a byte order mark, which the parser takes for a broken first value.
+        if (content.StartsWith(Encoding.UTF8.Preamble))
+            content = content[Encoding.UTF8.Preamble.Length..];
 
         JsonObject file;
         try

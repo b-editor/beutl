@@ -630,6 +630,28 @@ public sealed class SettingsSyncFileTests
     private static TestCaseData RefusedText(string name, Func<string, string> change, string error)
         => new TestCaseData((Func<JsonObject, string>)(file => change(file.ToJsonString())), error).SetArgDisplayNames(name);
 
+    // An editor that saves the file again may put a byte order mark before it.
+    [Test]
+    public async Task A_file_saved_with_a_byte_order_mark_is_imported()
+    {
+        SettingsSyncFileTestProcess source = _world.Launch("PC-0");
+        source.Configuration.EditorConfig.SeekOnTimelineClick.Value = false;
+        byte[] exported = await source.ExportAsync();
+        byte[] file = [.. Encoding.UTF8.GetPreamble(), .. exported];
+        SettingsSyncFileTestProcess target = _world.Launch("PC-1");
+
+        SettingsSyncFileImportResult result = await target.ImportAsync(file);
+
+        Assert.Multiple(() =>
+        {
+            // The parser itself takes the mark for content, so the file is read without it.
+            Assert.That(
+                () => JsonNode.Parse((ReadOnlySpan<byte>)file), Throws.InstanceOf<System.Text.Json.JsonException>());
+            Assert.That(result.Failed, Is.Empty);
+            Assert.That(target.Configuration.EditorConfig.SeekOnTimelineClick.Value, Is.False);
+        });
+    }
+
     // A stream need not know its length, so the size is watched while it is read.
     [Test]
     public async Task A_file_larger_than_any_settings_file_is_refused_without_being_read_to_its_end()
