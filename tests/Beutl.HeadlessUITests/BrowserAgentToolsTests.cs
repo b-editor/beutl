@@ -192,6 +192,12 @@ public sealed class BrowserAgentToolsTests
         // Off takes back what was allowed once as well.
         BrowserAgentPermissions.Allow(profile, always: false);
         settings.AgentsAllowed.Value = false;
+        Assert.That(settings.AgentsAllowed.Value, Is.False);
+
+        // Allowed once alone, the switch is on as well, or it could not be turned off.
+        BrowserAgentPermissions.Allow(profile, always: false);
+        Assert.That(settings.AgentsAllowed.Value, Is.True);
+        settings.AgentsAllowed.Value = false;
         Assert.Multiple(() =>
         {
             Assert.That(BrowserAgentPermissions.IsAllowed(profile), Is.False);

@@ -44,26 +44,38 @@ internal static class BrowserAgentPermissions
     // an agent that calls again a moment after Stop would otherwise carry on.
     private static bool s_suspended;
 
+    // Raised when what is allowed once changed. A saved answer is the profile's AgentsAllowedChanged.
+    internal static event Action? OnceChanged;
+
+    internal static bool IsAllowedOnce => s_once;
+
     internal static bool IsAllowed(BrowserProfile profile) => !s_suspended && (s_once || profile.AgentsAllowed);
 
     internal static void Allow(BrowserProfile profile, bool always)
     {
         s_suspended = false;
         // A profile that cannot be written still lets the agent in for now.
-        if (!always || !profile.SetAgentsAllowed(true)) s_once = true;
+        if (!always || !profile.SetAgentsAllowed(true)) SetOnce(true);
     }
 
     internal static void Suspend()
     {
-        s_once = false;
         s_suspended = true;
+        SetOnce(false);
     }
 
     // Forgets what was allowed once, and that an agent was stopped.
     internal static void Reset()
     {
-        s_once = false;
         s_suspended = false;
+        SetOnce(false);
+    }
+
+    private static void SetOnce(bool once)
+    {
+        if (s_once == once) return;
+        s_once = once;
+        OnceChanged?.Invoke();
     }
 
     // Waits for a question another tab shows. Its answer can make this tab's own unnecessary.
