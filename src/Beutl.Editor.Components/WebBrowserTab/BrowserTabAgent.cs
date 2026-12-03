@@ -155,7 +155,7 @@ internal sealed class BrowserTabAgent : IDisposable
     /// user to let agents use the browser.
     /// </summary>
     /// <param name="destination">The address a navigation is about to open, whose site the call is then for.</param>
-    /// <param name="navigating">Whether the call leaves the page, and so waits neither for it to load nor to run scripts.</param>
+    /// <param name="navigating">Whether the call leaves the page, and so waits for it to load only when the tab has yet to open it.</param>
     /// <param name="attach">Makes the page work while the tab is behind another one, until the agent is no longer active.</param>
     /// <param name="show">Brings the tab to the front for the question. Disposing the result puts back what was there.</param>
     internal async Task<BrowserTabAgentOperation> AcquireAsync(
@@ -174,9 +174,14 @@ internal sealed class BrowserTabAgent : IDisposable
             _isActive.Value = true;
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, operation.Token);
 
+            // A tab a page opened behind has not loaded its address yet. Sent elsewhere before it has, it would have no
+            // such page to go back to.
+            bool opening = Page is not { CanRunScripts: true } && IsWebSite(_currentUri());
+
             // A tab that was never in front has no view yet, and one behind another tab has a page that sleeps.
             attach();
-            bool Ready() => Page is { } page && (navigating || page.CanRunScripts);
+            bool waits = !navigating || opening;
+            bool Ready() => Page is { } page && (!waits || page.CanRunScripts);
             if (!await WaitUntilAsync(Ready, PageTimeout, linked.Token))
             {
                 throw new BrowserAgentException(BrowserAgentRefusal.Unavailable,
@@ -184,7 +189,7 @@ internal sealed class BrowserTabAgent : IDisposable
             }
 
             // A page that is still loading is not yet the one the address names.
-            if (!navigating) await WaitUntilAsync(() => !_isLoading(), PageTimeout, linked.Token);
+            if (waits) await WaitUntilAsync(() => !_isLoading(), PageTimeout, linked.Token);
 
             Uri site = destination ?? _currentUri();
             bool web = IsWebSite(site);

@@ -7,6 +7,7 @@ using Beutl.AgentToolkit.Common;
 using Beutl.Editor.Components.WebBrowserTab;
 using Beutl.Editor.Components.WebBrowserTab.ViewModels;
 using Beutl.Editor.Components.WebBrowserTab.Views;
+using Beutl.Extensibility;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 
@@ -253,17 +254,9 @@ internal static partial class NativeBrowserFrameTestHost
         window.Content = tab;
         // A page counts as hidden while other windows cover its own.
         window.Topmost = true;
-        using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(), WebBrowserTabViewModel.BlankPage);
-        using var view = new WebBrowserTabView(uri =>
-        {
-            var browser = new NativeWebView { Source = uri };
-            browser.EnvironmentRequested += (_, e) =>
-            {
-                if (e is AppleWKWebViewEnvironmentRequestedEventArgs apple) apple.NonPersistentDataStore = true;
-            };
-            return browser;
-        }, () => (true, null, false))
-        { DataContext = vm };
+        var editor = new BrowserEditorContext();
+        using var vm = new WebBrowserTabViewModel(editor, WebBrowserTabViewModel.BlankPage);
+        using var view = CreateView(vm);
         BrowserAgentPermissions.Allow(vm.Profile, always: false);
         using var background = new Beutl.Views.BackgroundToolContent(view, () => window);
         var tools = new BrowserTools(new TabDriver(vm));
@@ -290,7 +283,35 @@ internal static partial class NativeBrowserFrameTestHost
         Value(await tools.BrowserClick(@ref: button, cancellationToken: token));
         Assert.That(Value(await tools.BrowserEvaluate("window.clicks", cancellationToken: token)).Result, Is.EqualTo("2"));
         Assert.That(requests, Is.EqualTo(1));
+
+        // A tab a page opened behind loads when it is first used. Sent elsewhere at once, it can still go back to the
+        // page it was opened for.
+        IToolContext? openedTab = null;
+        editor.OnOpenToolTab = tool =>
+        {
+            openedTab = tool;
+            return true;
+        };
+        Assert.That(vm.TryOpenNewTab(new Uri(page, "/?popup"), page), Is.True);
+        using var popup = (WebBrowserTabViewModel)openedTab!;
+        using var popupView = CreateView(popup);
+        using var popupBackground = new Beutl.Views.BackgroundToolContent(popupView, () => window);
+        var popupTools = new BrowserTools(new TabDriver(popup));
+        Value(await popupTools.BrowserNavigate(url: new Uri(page, "/?next").AbsoluteUri, cancellationToken: token));
+        BrowserNavigateResponse back = Value(await popupTools.BrowserNavigate(action: "back", cancellationToken: token));
+        Assert.That(back.Page.Url, Is.EqualTo(new Uri(page, "/?popup").AbsoluteUri));
         Console.WriteLine("The browser tools operated a tab behind another one.");
+
+        static WebBrowserTabView CreateView(WebBrowserTabViewModel tab) => new(uri =>
+        {
+            var browser = new NativeWebView { Source = uri };
+            browser.EnvironmentRequested += (_, e) =>
+            {
+                if (e is AppleWKWebViewEnvironmentRequestedEventArgs apple) apple.NonPersistentDataStore = true;
+            };
+            return browser;
+        }, () => (true, null, false))
+        { DataContext = tab };
 
         async Task CheckAwakeAsync(string place)
         {
