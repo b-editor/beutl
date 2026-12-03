@@ -1,4 +1,5 @@
 ﻿using System.Numerics;
+using Beutl.Graphics;
 using Beutl.Graphics3D;
 using Beutl.Graphics3D.Meshes;
 using Beutl.Graphics3D.Models;
@@ -72,6 +73,39 @@ public class ExtrusionMeshBuilderTests
         }
     }
 
+    // Faces that show what is painted on the outline map both sides over the rectangle the paint's texture covers,
+    // so a point of either face shows what is painted at that point.
+    [Test]
+    public void FacesForThePaint_MapBothFacesOverThePaintsBounds()
+    {
+        ExtrusionOutline outline = CreateOutline(Get("ConcaveL"));
+        ExtrusionMeshPart forAMaterial = ExtrusionMeshBuilder.BuildFaces(outline);
+        ExtrusionMeshPart faces = ExtrusionMeshBuilder.BuildFaces(outline, new Rect(-2, -1, 16, 12));
+        int count = outline.Points.Length;
+
+        Assert.That(faces.Vertices, Has.Length.EqualTo(count * 2));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(faces.Indices, Is.EqualTo(forAMaterial.Indices));
+            for (int i = 0; i < count; i++)
+            {
+                Vector2 point = outline.Points[i];
+                Vertex3D front = faces.Vertices[i];
+                Vertex3D back = faces.Vertices[count + i];
+                var texCoord = new Vector2((point.X + 2) / 16, (point.Y + 1) / 12);
+                Assert.That(front.Position, Is.EqualTo(forAMaterial.Vertices[i].Position));
+                Assert.That(back.Position, Is.EqualTo(forAMaterial.Vertices[count + i].Position));
+                Assert.That(front.Normal, Is.EqualTo(-Vector3.UnitZ));
+                Assert.That(back.Normal, Is.EqualTo(Vector3.UnitZ));
+                Assert.That(front.TexCoord, Is.EqualTo(texCoord));
+                Assert.That(back.TexCoord, Is.EqualTo(texCoord));
+                Assert.That(front.Tangent, Is.EqualTo(new Vector4(1, 0, 0, 1)));
+                // U runs toward +X on the back face too, so w turns the bitangent toward decreasing V.
+                Assert.That(back.Tangent, Is.EqualTo(new Vector4(1, 0, 0, -1)));
+            }
+        }
+    }
+
     [Test]
     public void Walls_SpanTheDepth_AndRunUAroundEachRing()
     {
@@ -98,6 +132,7 @@ public class ExtrusionMeshBuilderTests
 
     [TestCase("Cube")]
     [TestCase("Faces")]
+    [TestCase("FacesForThePaint")]
     [TestCase("Walls")]
     [TestCase("CircleWalls")]
     public void TangentRunsAlongU_AndNormalCrossTangentPointsTowardDecreasingV(string name)
@@ -234,6 +269,8 @@ public class ExtrusionMeshBuilderTests
                 return new ExtrusionMeshPart(vertices, indices);
             case "Faces":
                 return ExtrusionMeshBuilder.BuildFaces(CreateOutline(Get("TwoHoles")));
+            case "FacesForThePaint":
+                return ExtrusionMeshBuilder.BuildFaces(CreateOutline(Get("TwoHoles")), new Rect(-3, -2, 40, 30));
             case "Walls":
                 return ExtrusionMeshBuilder.BuildWalls(CreateOutline(Get("TwoHoles")));
             default:

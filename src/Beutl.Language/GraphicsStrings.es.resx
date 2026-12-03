@@ -1718,6 +1718,9 @@
   <data name="Extrusion3D_SideMaterial" xml:space="preserve">
     <value>Material lateral</value>
   </data>
+  <data name="Extrusion3D_ShowPaintOnFaces" xml:space="preserve">
+    <value>Mostrar el dibujo 2D en las caras frontal y trasera</value>
+  </data>
   <data name="Amount" xml:space="preserve">
     <value>Cantidad</value>
   </data>

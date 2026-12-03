@@ -6,7 +6,8 @@ using Beutl.Graphics.Rendering.Requests;
 namespace Beutl.Graphics3D.Textures;
 
 /// <summary>
-/// Renders a list of 2D drawables laid out on a 2D canvas and exposes the part they cover as a texture.
+/// Renders a list of 2D drawables laid out on a 2D canvas and exposes a part of the canvas as a texture: the part
+/// they cover, or a rectangle its owner gives.
 /// </summary>
 /// <remarks>
 /// The drawables belong to the flow they were taken from, so this never disposes them.
@@ -22,7 +23,10 @@ internal sealed class DrawableContentTexture : TextureSource.Resource, IRecorded
     /// <summary>The 2D canvas the drawables are laid out on, as they would be in a 2D scene of that size.</summary>
     public Size CanvasSize { get; private set; }
 
-    /// <summary>The part of the canvas the drawables cover, clipped to the canvas.</summary>
+    /// <summary>
+    /// The part of the canvas the texture shows: what the drawables cover, clipped to the canvas, or the rectangle
+    /// <see cref="SetLayout"/> was given.
+    /// </summary>
     public Rect ContentBounds { get; private set; }
 
     public Rect TextureDomain => ContentBounds;
@@ -57,6 +61,22 @@ internal sealed class DrawableContentTexture : TextureSource.Resource, IRecorded
         ContentBounds = !bounds.IsInvalid && bounds.Width > 0 && bounds.Height > 0
             ? PixelAlign(bounds.Inflate(EdgeMargin / sanitizedDensity).Intersect(canvas), sanitizedDensity)
             : default;
+    }
+
+    /// <summary>
+    /// Lays the drawables out on a canvas of <paramref name="canvasSize"/> and shows <paramref name="contentBounds"/>
+    /// of it, whatever they cover.
+    /// </summary>
+    /// <remarks>
+    /// Nothing is measured, so the bounds follow neither the density nor what filter effects add, as an owner whose
+    /// mesh is mapped to them needs.
+    /// </remarks>
+    /// <param name="canvasSize">The logical size of the 2D canvas.</param>
+    /// <param name="contentBounds">The rectangle of the canvas to show, or an empty one to show nothing.</param>
+    public void SetLayout(Size canvasSize, Rect contentBounds)
+    {
+        CanvasSize = canvasSize;
+        ContentBounds = contentBounds;
     }
 
     /// <summary>Whether the drawables cover <paramref name="canvasPoint"/>, as a 2D hit test would answer.</summary>
