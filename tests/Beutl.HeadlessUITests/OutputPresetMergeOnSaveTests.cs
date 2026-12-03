@@ -271,6 +271,33 @@ public sealed class OutputPresetMergeOnSaveTests
         Assert.That(UserPresets(Start()), Is.EqualTo(new[] { ("Web", "web"), ("Archive", "archive") }));
     }
 
+    // The other instance may be in the middle of its save. The file is read only once the lock is taken, or the
+    // save would take the content from before the other's write for the file it knows and write its list over it.
+    [Test]
+    public void A_save_that_waited_for_the_lock_keeps_what_was_written_meanwhile()
+    {
+        (OutputPresetService a, OutputPresetService b) = StartTwo(Entry("Web", "web"));
+        byte[] read = File.ReadAllBytes(FilePath);
+        Add(a, "Mobile", "mobile");
+        byte[] written = File.ReadAllBytes(FilePath);
+        // Back to what both read, so that A's save falls into the time B waits.
+        File.WriteAllBytes(FilePath, read);
+        Task save;
+        using (new FileStream(LockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+        {
+            save = Task.Run(() => Add(b, "Archive", "archive"));
+            // Long enough for the save to reach the lock, and well within the time it waits for it.
+            Thread.Sleep(100);
+            File.WriteAllBytes(FilePath, written);
+        }
+
+        save.Wait();
+
+        Assert.That(
+            UserPresets(Start()),
+            Is.EqualTo(new[] { ("Web", "web"), ("Mobile", "mobile"), ("Archive", "archive") }));
+    }
+
     // A save can run on the UI thread, so it waits for the lock only so long.
     [Test]
     public void A_save_goes_on_without_the_lock_when_another_holds_it_for_too_long()
