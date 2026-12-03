@@ -63,6 +63,7 @@ public static class TypeRegistration
             RegisterEasings();
             RegisterEngineObjects();
             RegisterElement();
+            RegisterMarkers();
             DescribeNodeGraphs();
 
             s_registered = true;
@@ -189,6 +190,17 @@ public static class TypeRegistration
         Register<Element>(typeof(Element).FullName!);
         s_descriptions[typeof(Element)] =
             "A timeline clip. Use '$type': '[Beutl.ProjectSystem]:Element' only for new entries in Elements; put concrete drawable/effect/brush/transform objects under Objects using discriminators returned by get_schema. EnterTransition and ExitTransition take a ClipTransition from get_schema(category=transition). For structure, call get_examples(name: 'insert-new-element-skeleton').";
+    }
+
+    private static void RegisterMarkers()
+    {
+        Register<SceneMarker>(typeof(Marker).FullName!);
+        s_descriptions[typeof(SceneMarker)] =
+            "A marker on the scene timeline (Scene.Markers). Time counts from timeline zero. Set Position (\"X, Y\" in scene pixels) to pin it to a point of the preview frame, or leave Position null for a time-only marker. Prefer list_markers, add_marker, edit_marker, and remove_marker for reading and editing markers.";
+
+        Register<ElementMarker>(typeof(Marker).FullName!);
+        s_descriptions[typeof(ElementMarker)] =
+            "A marker on a timeline Element or one of its objects' properties (Element.Markers). Time counts from the element's Start. Set both ObjectId and PropertyName to attach it to a property of an object inside the same element, or leave both null for an element marker. Prefer list_markers, add_marker, edit_marker, and remove_marker for reading and editing markers.";
     }
 
     // Their Model is a node graph, whose nodes connect by port Ids that a document cannot know before the ports exist.

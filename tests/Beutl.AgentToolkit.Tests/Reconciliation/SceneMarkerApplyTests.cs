@@ -210,6 +210,112 @@ public sealed class SceneMarkerApplyTests
         });
     }
 
+    [Test]
+    public void Apply_edit_patch_unpins_scene_marker_with_null_position_and_reports_created_ids()
+    {
+        using var source = new FileSessionSource(TestFonts.Manager);
+        FileEditingSession session = CreateSession(source);
+        var manager = new AgentSessionManager();
+        manager.UseSource(source);
+        var tools = new EditTools(manager);
+
+        ToolResult<ApplyEditResponse> add = tools.ApplyEdit(
+            patch: new JsonObject
+            {
+                [nameof(Scene.Markers)] = new JsonArray(new JsonObject
+                {
+                    [nameof(Marker.Time)] = "00:00:02",
+                    [nameof(CoreObject.Name)] = "pin",
+                    [nameof(SceneMarker.Position)] = "120, 64"
+                })
+            },
+            schemaVersion: SchemaVersion.Current);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(add.IsSuccess, Is.True, add.Error?.Message);
+            Assert.That(session.Scene.Markers, Has.Count.EqualTo(1));
+            Assert.That(session.Scene.Markers[0].IsPinned, Is.True);
+            Assert.That(add.Value!.CreatedIds.Select(entry => entry.Id), Does.Contain(session.Scene.Markers[0].Id.Value.ToString()));
+        });
+
+        SceneMarker marker = session.Scene.Markers[0];
+        ToolResult<ApplyEditResponse> unpin = tools.ApplyEdit(
+            patch: new JsonObject
+            {
+                [nameof(Scene.Markers)] = new JsonArray(new JsonObject
+                {
+                    [nameof(CoreObject.Id)] = marker.Id.Value.ToString(),
+                    [nameof(SceneMarker.Position)] = null
+                })
+            },
+            schemaVersion: SchemaVersion.Current);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(unpin.IsSuccess, Is.True, unpin.Error?.Message);
+            Assert.That(session.Scene.Markers[0], Is.SameAs(marker));
+            Assert.That(marker.Position.Value, Is.Null);
+            Assert.That(marker.IsPinned, Is.False);
+        });
+    }
+
+    [Test]
+    public void Apply_edit_rejects_new_off_frame_pin_while_allowing_unrelated_edits_on_existing_off_frame_pin()
+    {
+        using var source = new FileSessionSource(TestFonts.Manager);
+        FileEditingSession session = CreateSession(source);
+        var manager = new AgentSessionManager();
+        manager.UseSource(source);
+        var tools = new EditTools(manager);
+
+        ToolResult<ApplyEditResponse> offFrameNew = tools.ApplyEdit(
+            patch: new JsonObject
+            {
+                [nameof(Scene.Markers)] = new JsonArray(new JsonObject
+                {
+                    [nameof(Marker.Time)] = "00:00:01",
+                    [nameof(SceneMarker.Position)] = "700, 100"
+                })
+            },
+            schemaVersion: SchemaVersion.Current);
+
+        // An existing pin left off-frame after a frame resize can still have its note edited or be unpinned.
+        var existing = new SceneMarker(MediaTime.FromSeconds(1), "resized") { Position = { Value = new Beutl.Graphics.Point(700, 100) } };
+        session.Scene.Markers.Add(existing);
+
+        ToolResult<ApplyEditResponse> editNote = tools.ApplyEdit(
+            patch: new JsonObject
+            {
+                [nameof(Scene.Markers)] = new JsonArray(new JsonObject
+                {
+                    [nameof(CoreObject.Id)] = existing.Id.Value.ToString(),
+                    [nameof(Marker.Note)] = "still editable"
+                })
+            },
+            schemaVersion: SchemaVersion.Current);
+
+        ToolResult<ApplyEditResponse> unpin = tools.ApplyEdit(
+            patch: new JsonObject
+            {
+                [nameof(Scene.Markers)] = new JsonArray(new JsonObject
+                {
+                    [nameof(CoreObject.Id)] = existing.Id.Value.ToString(),
+                    [nameof(SceneMarker.Position)] = null
+                })
+            },
+            schemaVersion: SchemaVersion.Current);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(offFrameNew.Error?.Code, Is.EqualTo(ErrorCode.ValidationRejected));
+            Assert.That(editNote.IsSuccess, Is.True, editNote.Error?.Message);
+            Assert.That(existing.Note.Value, Is.EqualTo("still editable"));
+            Assert.That(unpin.IsSuccess, Is.True, unpin.Error?.Message);
+            Assert.That(existing.Position.Value, Is.Null);
+        });
+    }
+
     private static FileEditingSession CreateSession(FileSessionSource source)
     {
         string root = TestWorkspace.CreateDirectory();

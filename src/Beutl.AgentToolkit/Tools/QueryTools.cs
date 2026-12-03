@@ -80,6 +80,7 @@ public sealed partial class QueryTools(
             [
                 "In live MCP, call list_instances and list_scenes, then pass instanceId and sceneId on each scene tool call. The visible editor selection stays unchanged; no attach is required. In stdio MCP, create_project/open_project starts a file session. read_operation_status reports persistence behavior.",
                 "Read read_document_summary for scene and element handles; read_document returns the editable data (or writes it to outputPath to keep responses compact). Use get_schema(type=...) for the specific types and properties needed by the edit.",
+                "Use list_markers, add_marker, edit_marker, and remove_marker to read and leave notes on the scene timeline, points on the preview frame, elements, or specific properties. read_document_summary reports marker counts when markers are present.",
                 "Use apply_edit with schemaVersion=1 and an Id-based merge patch (inline or via patchPath for large script-generated JSON files). Unmentioned siblings are preserved; full desired documents (inline or via desiredPath) are authoritative. undo/redo operate on the session history.",
                 "Give every object its own Element, even when there are over a hundred, so a person can select and retime it on the timeline. When a flow operator takes several inputs, put them on separate rows with a PortalObject instead of listing them in its Element.",
                 "Use natural, content-based element names in the user's language and compact ZIndex values. PortalObject.Count is a relative inclusive layer span and must remain consistent when layers move.",
@@ -396,7 +397,9 @@ public sealed record DocumentSummaryResponse(
     int Height,
     string Duration,
     int ElementCount,
-    IReadOnlyList<ElementSummary> Elements);
+    IReadOnlyList<ElementSummary> Elements,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    int SceneMarkerCount = 0);
 
 public sealed record FontFamilySummary(
     string Name,

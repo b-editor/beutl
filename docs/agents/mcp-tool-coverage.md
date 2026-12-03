@@ -34,7 +34,7 @@ Use the Version Control tab for restore and branch checkout because they require
 
 | Editor feature | Built-in MCP tools | Coverage |
 | --- | --- | --- |
-| Inspect timeline elements, layers, and markers | `read_document_summary`, `read_document` | Use the returned element IDs for subsequent edits. |
+| Inspect timeline elements, layers, and markers | `read_document_summary`, `read_document`, `list_markers` | `read_document_summary` includes marker counts when present; `list_markers` returns scene, frame-pinned, element, and property markers with resolved target details. |
 | Add, delete, move, or resize elements | `apply_edit` | Set the intended element membership, layer, and timing in the scene document. |
 | Change element attributes or edit layers and groups | `apply_edit` | Covers serialized element and layer attributes and group membership. Agents can set locks. Unlocking requires the user. |
 | Split one or more clips at a cut | `split_elements` | Returns the new right-half element IDs. |
@@ -47,7 +47,7 @@ Use the Version Control tab for restore and branch checkout because they require
 | Duplicate timeline elements with their groups | `duplicate_elements` | Copies clips and their groups at a nearby free position and returns the new element IDs. |
 | Copy, cut, or paste timeline elements | — | No tool for the editor's timeline clipboard workflow. |
 | Save or reuse an element template | `list_element_templates`, `save_element_template`, `add_element_from_template` | Lists templates in the Beutl profile. Save by name with element IDs, or omit the IDs to use the live selection and its groups. Add by template ID, time in seconds, and zero-based layer. A set keeps relative timing, layers, and groups. Insertion has one undo step. |
-| Edit timeline markers | `apply_edit` | Edit the scene's marker list, where a `Position` pins a marker to a point of the frame, and an element's `Markers`, whose times count from the element's start and which can name a property by `ObjectId` and `PropertyName`. |
+| Read or edit timeline, frame, element, and property markers | `list_markers`, `add_marker`, `edit_marker`, `remove_marker`, `apply_edit` | Read and write scene timeline markers (`scene`), frame-pinned markers (`frame` with `position`), element markers (`element`), and property markers (`property` with `objectId` and `propertyName`). Element and property markers honor clip and layer locks. |
 | Analyze and split clips on silence | `split_on_silence` | Analyzes audio on the selected clips or layers and applies the Silence Split tab's split, delete, or ripple-delete mode. |
 
 For split, duplication, and ripple trim, `timeSeconds` is a position measured from timeline zero. For slip, roll, and slide, `deltaSeconds` is a signed shift. Times are rounded to the scene's frame rate. Pass all intended clip IDs explicitly for split, slip, or ripple delete. Each edit that changes the scene has one undo step. An operation that cannot make a change can return `changed: false`.
@@ -61,6 +61,8 @@ An element batch that skips locked targets reports their IDs in `skippedLockedEl
 For `split_on_silence`, pass either `elementIds` or `layers` (timeline ZIndex values). The defaults are `thresholdDb: -40`, `minimumMilliseconds: 300`, `paddingMilliseconds: 100`, `mode: split_only`, and `includeLinked: true`. With linked clips enabled, the first eligible audio clip in each group supplies the cuts. The tool returns `createdElementIds` and reports `removedRanges` in the analyzed clips' original timeline coordinates. Use `delete_silence` to leave the gaps or `ripple_delete` to close them where the editor can.
 
 `find_gaps` returns the layer and the start and end of each gap in timeline seconds, including gaps blocked by locks. Both gap tools accept an optional `layers` filter. `close_all_gaps` returns `closedGapCount` and leaves gaps open where locks prevent movement.
+
+`list_markers` lists markers across the scene in timeline order, with `sceneStartSeconds`, `scope` (`scene`, `frame`, `element`, or `property`), `timeSeconds`, `elementTimeSeconds`, `position`, resolved target `objectName`/`objectType`, `targetResolved` (false when a property marker's object or property was removed), and `outOfElementRange`. Filter by `scopes`, `elementId`, `objectId`, `propertyName`, `startSeconds`, or `endSeconds`. `add_marker`, `edit_marker`, and `remove_marker` create, update (including `clearPosition` and `clearPropertyTarget`), and delete markers in one undo step, validating frame coordinates, element time ranges, property ownership, and element/layer locks. `apply_edit` also supports `Scene.Markers` and `Element.Markers` directly.
 
 ## Objects, animation, and effects
 

@@ -1737,6 +1737,22 @@ public sealed class SchemaGenerationTests
         return shader!;
     }
 
+    [Test]
+    public void Schema_exposes_scene_and_element_markers()
+    {
+        CapabilitySchema schema = new SchemaGenerator(_library).Generate(typeFilter: "marker", includeExamples: false);
+
+        TypeDescriptor sceneMarker = schema.Types.Single(t => t.Type == typeof(SceneMarker).FullName);
+        TypeDescriptor elementMarker = schema.Types.Single(t => t.Type == typeof(ElementMarker).FullName);
+        Assert.Multiple(() =>
+        {
+            Assert.That(sceneMarker.BaseFields.Select(f => f.Name), Does.Contain(nameof(SceneMarker.Position)));
+            Assert.That(sceneMarker.BaseFields.Select(f => f.Name), Does.Contain(nameof(Marker.Time)));
+            Assert.That(elementMarker.BaseFields.Select(f => f.Name), Does.Contain(nameof(ElementMarker.ObjectId)));
+            Assert.That(elementMarker.BaseFields.Select(f => f.Name), Does.Contain(nameof(ElementMarker.PropertyName)));
+        });
+    }
+
     private static void Visit(JsonNode? node, Action<JsonNode> visitor)
     {
         if (node is null)

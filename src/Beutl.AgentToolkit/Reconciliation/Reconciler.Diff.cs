@@ -138,6 +138,203 @@ public sealed partial class Reconciler
         }
     }
 
+    private static void ValidateMarkers(
+        CoreObject liveRoot,
+        CoreObject sandboxRoot,
+        JsonObject currentDocument,
+        JsonObject desiredDocument,
+        List<ValidationOutcome> validation)
+    {
+        if (sandboxRoot is not Scene sandboxScene)
+        {
+            return;
+        }
+
+        Scene? liveScene = liveRoot as Scene;
+        Dictionary<Guid, JsonObject> currentSceneMarkers = IndexMarkerObjects(currentDocument);
+        Dictionary<Guid, JsonObject> desiredSceneMarkers = IndexMarkerObjects(desiredDocument);
+        Beutl.Media.PixelSize frameSize = sandboxScene.FrameSize.Value;
+        foreach (SceneMarker marker in sandboxScene.Markers)
+        {
+            if (marker.Position.Value is { } pos)
+            {
+                if (!float.IsFinite(pos.X) || !float.IsFinite(pos.Y))
+                {
+                    validation.Add(ValidationOutcome.Rejected(
+                        $"{pos.X}, {pos.Y}",
+                        $"Scene marker '{marker.Id.Value}' Position must use finite coordinates.",
+                        options: null,
+                        "Pass finite scene pixel coordinates for Position, or omit/null it for a timeline-only marker."));
+                }
+                else if ((pos.X < 0 || pos.Y < 0 || pos.X > frameSize.Width || pos.Y > frameSize.Height)
+                         && !HadSamePosition(liveScene, currentSceneMarkers, desiredSceneMarkers, marker))
+                {
+                    validation.Add(ValidationOutcome.Rejected(
+                        FormattableString.Invariant($"{pos.X:0.##}, {pos.Y:0.##}"),
+                        FormattableString.Invariant(
+                            $"Scene marker '{marker.Id.Value}' Position ({pos.X:0.##}, {pos.Y:0.##}) is outside the scene frame (0..{frameSize.Width}, 0..{frameSize.Height})."),
+                        options: null,
+                        FormattableString.Invariant(
+                            $"Use scene pixel coordinates within [0, {frameSize.Width}] x [0, {frameSize.Height}], or null to unpin.")));
+                }
+            }
+        }
+
+        Dictionary<Guid, Element>? liveElements = liveScene is null
+            ? null
+            : IndexElementsById(liveScene.Children).ToDictionary(pair => pair.Key, pair => pair.Value.Element);
+        Dictionary<Guid, JsonObject> currentElements = IndexSerializedElements(currentDocument);
+        Dictionary<Guid, JsonObject> desiredElements = IndexSerializedElements(desiredDocument);
+
+        foreach (Element element in sandboxScene.Children)
+        {
+            if (element.Markers.Count == 0)
+            {
+                continue;
+            }
+
+            Element? liveElement = liveElements?.GetValueOrDefault(element.Id.Value);
+            Dictionary<Guid, JsonObject> currentMarkers = currentElements.TryGetValue(element.Id.Value, out JsonObject? currentElementJson)
+                ? IndexMarkerObjects(currentElementJson)
+                : [];
+            Dictionary<Guid, JsonObject> desiredMarkers = desiredElements.TryGetValue(element.Id.Value, out JsonObject? desiredElementJson)
+                ? IndexMarkerObjects(desiredElementJson)
+                : [];
+
+            foreach (ElementMarker marker in element.Markers)
+            {
+                if (marker.Time.Value > element.Length.Value
+                    && !HadSameTime(liveElement, currentMarkers, desiredMarkers, marker))
+                {
+                    validation.Add(ValidationOutcome.Rejected(
+                        marker.Time.Value.ToTimeSpan().ToString("c"),
+                        FormattableString.Invariant(
+                            $"Element marker '{marker.Id.Value}' Time ({marker.Time.Value.ToSeconds():0.###}s) exceeds element '{element.Id.Value}' length ({element.Length.Value.ToSeconds():0.###}s)."),
+                        options: null,
+                        FormattableString.Invariant(
+                            $"Set Time within [0, {element.Length.Value.ToSeconds():0.###}] seconds (relative to Element.Start).")));
+                }
+
+                bool hasObjectId = marker.ObjectId.Value.HasValue;
+                bool hasPropertyName = !string.IsNullOrEmpty(marker.PropertyName.Value);
+                if (hasObjectId != hasPropertyName)
+                {
+                    if (HadSameTarget(liveElement, marker))
+                    {
+                        continue;
+                    }
+
+                    validation.Add(ValidationOutcome.Rejected(
+                        marker.Id.Value.ToString(),
+                        $"Element marker '{marker.Id.Value}' on element '{element.Id.Value}' must set both ObjectId and PropertyName, or neither.",
+                        options: null,
+                        "Set both ObjectId and PropertyName to attach the marker to a property, or set both to null for an element marker."));
+                    continue;
+                }
+
+                if (marker.TargetsProperty
+                    && marker.FindTarget(element) is null
+                    && !HadSameTarget(liveElement, marker))
+                {
+                    validation.Add(ValidationOutcome.Rejected(
+                        $"{marker.ObjectId.Value}:{marker.PropertyName.Value}",
+                        $"Element marker '{marker.Id.Value}' targets property '{marker.PropertyName.Value}' on object '{marker.ObjectId.Value}', which was not found in element '{element.Id.Value}'.",
+                        options: null,
+                        "Pass an ObjectId belonging to an object inside the same Element and an existing PascalCase PropertyName, or clear both for an element marker."));
+                }
+            }
+        }
+    }
+
+    private static Dictionary<Guid, JsonObject> IndexMarkerObjects(JsonObject owner)
+    {
+        var markers = new Dictionary<Guid, JsonObject>();
+        if (owner[nameof(Scene.Markers)] is JsonArray array)
+        {
+            foreach (JsonObject item in array.OfType<JsonObject>())
+            {
+                if (CollectionReconciler.TryGetId(item, out Guid id))
+                {
+                    markers.TryAdd(id, item);
+                }
+            }
+        }
+
+        return markers;
+    }
+
+    private static bool HasUnchangedDocumentProperty(
+        Dictionary<Guid, JsonObject> currentMarkers,
+        Dictionary<Guid, JsonObject> desiredMarkers,
+        Guid markerId,
+        string propertyName)
+    {
+        if (!currentMarkers.TryGetValue(markerId, out JsonObject? currentMarker)
+            || !desiredMarkers.TryGetValue(markerId, out JsonObject? desiredMarker))
+        {
+            return false;
+        }
+
+        currentMarker.TryGetPropertyValue(propertyName, out JsonNode? currentNode);
+        desiredMarker.TryGetPropertyValue(propertyName, out JsonNode? desiredNode);
+        return JsonEquals(currentNode, desiredNode);
+    }
+
+    private static bool HadSamePosition(
+        Scene? liveScene,
+        Dictionary<Guid, JsonObject> currentMarkers,
+        Dictionary<Guid, JsonObject> desiredMarkers,
+        SceneMarker marker)
+    {
+        if (HasUnchangedDocumentProperty(currentMarkers, desiredMarkers, marker.Id.Value, nameof(SceneMarker.Position)))
+        {
+            return true;
+        }
+
+        if (liveScene is null)
+        {
+            return false;
+        }
+
+        SceneMarker? existing = liveScene.Markers.FirstOrDefault(item => item.Id.Value == marker.Id.Value);
+        return existing is not null && existing.Position.Value == marker.Position.Value;
+    }
+
+    private static bool HadSameTime(
+        Element? liveElement,
+        Dictionary<Guid, JsonObject> currentMarkers,
+        Dictionary<Guid, JsonObject> desiredMarkers,
+        ElementMarker marker)
+    {
+        // Compare document form first: a marker written from an earlier frame rate can lose sub-tick precision
+        // when the sandbox reads it back under a different frame grid, even though the edit left Time unchanged.
+        if (HasUnchangedDocumentProperty(currentMarkers, desiredMarkers, marker.Id.Value, nameof(Marker.Time)))
+        {
+            return true;
+        }
+
+        if (liveElement is null)
+        {
+            return false;
+        }
+
+        ElementMarker? existing = liveElement.Markers.FirstOrDefault(item => item.Id.Value == marker.Id.Value);
+        return existing is not null && existing.Time.Value == marker.Time.Value;
+    }
+
+    private static bool HadSameTarget(Element? liveElement, ElementMarker marker)
+    {
+        if (liveElement is null)
+        {
+            return false;
+        }
+
+        ElementMarker? existing = liveElement.Markers.FirstOrDefault(item => item.Id.Value == marker.Id.Value);
+        return existing is not null
+               && existing.ObjectId.Value == marker.ObjectId.Value
+               && string.Equals(existing.PropertyName.Value, marker.PropertyName.Value, StringComparison.Ordinal);
+    }
+
     private void CompareObject(
         ObjectLookup objects,
         JsonObject current,
@@ -168,6 +365,10 @@ public sealed partial class Reconciler
             {
                 CompareArray(objects, currentArray, desiredArray, childPath, changes, validation);
             }
+            else if (currentNode is null && pair.Value is JsonArray addedArray && CollectionReconciler.IsIdentityArray(addedArray))
+            {
+                CompareArray(objects, [], addedArray, childPath, changes, validation);
+            }
             else if (!JsonEquals(currentNode, pair.Value))
             {
                 changes.Add(new ChangeSetEntry(
@@ -184,12 +385,19 @@ public sealed partial class Reconciler
         {
             if (!ShouldSkip(pair.Key) && !desired.ContainsKey(pair.Key))
             {
-                changes.Add(new ChangeSetEntry(
-                    ChangeOperations.SetProperty,
-                    $"{path}/{pair.Key}",
-                    targetId,
-                    pair.Value?.DeepClone(),
-                    null));
+                if (pair.Value is JsonArray removedArray && CollectionReconciler.IsIdentityArray(removedArray))
+                {
+                    CompareArray(objects, removedArray, [], $"{path}/{pair.Key}", changes, validation);
+                }
+                else
+                {
+                    changes.Add(new ChangeSetEntry(
+                        ChangeOperations.SetProperty,
+                        $"{path}/{pair.Key}",
+                        targetId,
+                        pair.Value?.DeepClone(),
+                        null));
+                }
             }
         }
     }

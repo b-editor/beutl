@@ -589,7 +589,18 @@ public sealed class ApplyEditHistoryScopeTests
 
         var animated = new RectShape();
         animated.Opacity.SetKeyFrameAnimation(easings);
-        AddObjectElement(scene, animated);
+        Element markedElement = AddObjectElement(scene, animated);
+
+        foreach (SceneMarker marker in instances.OfType<SceneMarker>())
+        {
+            scene.Markers.Add(marker);
+        }
+
+        foreach (ElementMarker marker in instances.OfType<ElementMarker>())
+        {
+            markedElement.Markers.Add(marker);
+        }
+
         return scene;
     }
 

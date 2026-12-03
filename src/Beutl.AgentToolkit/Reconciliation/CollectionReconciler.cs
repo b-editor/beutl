@@ -30,15 +30,24 @@ public static class CollectionReconciler
         return minted;
     }
 
-    private static void MintMissingIds(JsonNode? node, HashSet<Guid> minted, HashSet<Guid> reserved, string path)
+    private static void MintMissingIds(
+        JsonNode? node,
+        HashSet<Guid> minted,
+        HashSet<Guid> reserved,
+        string path,
+        bool isIdentityItem = false)
     {
         if (node is JsonObject obj)
         {
             bool isNewSubtree = false;
             // Converter-backed values such as Easing carry a discriminator but have no identity.
             // Minting an Id for them would make every unchanged containing object compare unequal.
-            if (obj.ContainsKey("$type") && !obj.ContainsKey(nameof(CoreObject.Id))
-                && (obj.GetDiscriminator() is not { } type || typeof(CoreObject).IsAssignableFrom(type)))
+            // Direct members of concrete identity lists such as Markers omit $type (ElementMarker is sealed)
+            // and still need minted Ids so inserts stay deterministic and appear in createdIds.
+            if (!obj.ContainsKey(nameof(CoreObject.Id))
+                && (isIdentityItem
+                    || (obj.ContainsKey("$type")
+                        && (obj.GetDiscriminator() is not { } type || typeof(CoreObject).IsAssignableFrom(type)))))
             {
                 Guid id = CreateDeterministicId(path, obj);
                 for (int salt = 2; reserved.Contains(id); salt++)
@@ -54,7 +63,17 @@ public static class CollectionReconciler
 
             foreach (KeyValuePair<string, JsonNode?> pair in obj.ToArray())
             {
-                MintMissingIds(pair.Value, minted, reserved, $"{path}/{pair.Key}");
+                if (pair.Key == "Markers" && pair.Value is JsonArray markersArray)
+                {
+                    for (int i = 0; i < markersArray.Count; i++)
+                    {
+                        MintMissingIds(markersArray[i], minted, reserved, $"{path}/{pair.Key}[{i}]", isIdentityItem: true);
+                    }
+                }
+                else
+                {
+                    MintMissingIds(pair.Value, minted, reserved, $"{path}/{pair.Key}");
+                }
             }
 
             if (isNewSubtree)

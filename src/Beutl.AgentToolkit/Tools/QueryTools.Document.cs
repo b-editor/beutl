@@ -37,7 +37,8 @@ public sealed partial class QueryTools
                     scene.FrameSize.Value.Height,
                     scene.Duration.Value.ToTimeSpan().ToString("c"),
                     scene.Children.Count,
-                    scene.Children.Select(CreateElementSummary).ToArray());
+                    scene.Children.Select(CreateElementSummary).ToArray(),
+                    scene.Markers.Count);
             });
         });
     }
@@ -104,7 +105,8 @@ public sealed partial class QueryTools
             element.Start.Value.ToTimeSpan().ToString("c"),
             element.Length.Value.ToTimeSpan().ToString("c"),
             element.ZIndex.Value,
-            element.Objects.Select(CreateObjectSummary).ToArray());
+            element.Objects.Select(CreateObjectSummary).ToArray(),
+            element.Markers.Count);
     }
 
     private static ObjectSummary CreateObjectSummary(EngineObject obj)

@@ -89,7 +89,9 @@ public sealed partial class SchemaGenerator
         ["extrusion3d"] = [nameof(Extrusion3D)],
         ["card3d"] = [nameof(DrawableObject3D)],
         ["texture"] = [nameof(ImageTextureSource), nameof(DrawableTextureSource)],
-        ["texturesource"] = [nameof(ImageTextureSource), nameof(DrawableTextureSource)]
+        ["texturesource"] = [nameof(ImageTextureSource), nameof(DrawableTextureSource)],
+        ["marker"] = [nameof(SceneMarker), nameof(ElementMarker)],
+        ["markers"] = [nameof(SceneMarker), nameof(ElementMarker)]
     };
 
     // The category aliases get_schema accepts. get_started lists the Listed ones, and the text

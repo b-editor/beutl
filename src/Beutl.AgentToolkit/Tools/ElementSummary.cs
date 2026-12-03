@@ -1,4 +1,6 @@
-﻿namespace Beutl.AgentToolkit.Tools;
+﻿using System.Text.Json.Serialization;
+
+namespace Beutl.AgentToolkit.Tools;
 
 public sealed record ElementSummary(
     string Id,
@@ -6,4 +8,6 @@ public sealed record ElementSummary(
     string Start,
     string Length,
     int ZIndex,
-    IReadOnlyList<ObjectSummary> Objects);
+    IReadOnlyList<ObjectSummary> Objects,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    int MarkerCount = 0);

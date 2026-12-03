@@ -12,10 +12,16 @@ public static class MergePatch
 
     public static JsonNode? Apply(JsonNode? target, JsonNode? patch)
     {
-        return Apply(target, patch, "$");
+        return Apply(target, patch, out _);
     }
 
-    private static JsonNode? Apply(JsonNode? target, JsonNode? patch, string path)
+    internal static JsonNode? Apply(JsonNode? target, JsonNode? patch, out HashSet<Guid> mintedIds)
+    {
+        mintedIds = [];
+        return Apply(target, patch, "$", mintedIds);
+    }
+
+    private static JsonNode? Apply(JsonNode? target, JsonNode? patch, string path, HashSet<Guid> mintedIds)
     {
         if (patch is JsonObject patchObject)
         {
@@ -39,7 +45,8 @@ public static class MergePatch
                     result[pair.Key] = Apply(
                         result.TryGetPropertyValue(pair.Key, out JsonNode? current) ? current : null,
                         pair.Value,
-                        $"{path}/{pair.Key}")?.DeepClone();
+                        $"{path}/{pair.Key}",
+                        mintedIds)?.DeepClone();
                 }
             }
 
@@ -53,9 +60,9 @@ public static class MergePatch
                 return replacement;
             }
 
-            if (ShouldUseIdentityMerge(target as JsonArray, patchArray))
+            if (ShouldUseIdentityMerge(target as JsonArray, patchArray, path))
             {
-                return ApplyIdentityArray(target as JsonArray ?? [], patchArray, path);
+                return ApplyIdentityArray(target as JsonArray ?? [], patchArray, path, mintedIds);
             }
 
             return patch.DeepClone();
@@ -79,7 +86,7 @@ public static class MergePatch
                && !string.Equals(targetType, patchType, StringComparison.Ordinal);
     }
 
-    private static JsonArray ApplyIdentityArray(JsonArray target, JsonArray patch, string path)
+    private static JsonArray ApplyIdentityArray(JsonArray target, JsonArray patch, string path, HashSet<Guid> mintedIds)
     {
         JsonArray result = (JsonArray)target.DeepClone();
 
@@ -128,7 +135,7 @@ public static class MergePatch
 
             if (!hasId)
             {
-                InsertIdLessMember(result, patchItem, path, patchIndex);
+                InsertIdLessMember(result, patchItem, path, patchIndex, mintedIds);
                 continue;
             }
 
@@ -143,7 +150,7 @@ public static class MergePatch
 
             JsonObject currentItem = (JsonObject)result[currentIndex]!;
             ValidateTypeMatch(currentItem, patchItem, id);
-            JsonObject nextItem = (JsonObject)Apply(currentItem, patchItem, $"{path}[Id={id}]")!;
+            JsonObject nextItem = (JsonObject)Apply(currentItem, patchItem, $"{path}[Id={id}]", mintedIds)!;
             RemoveDirectives(nextItem);
             result[currentIndex] = nextItem;
             MoveWithDirectives(result, id, patchItem);
@@ -152,7 +159,8 @@ public static class MergePatch
         return result;
     }
 
-    private static void InsertIdLessMember(JsonArray result, JsonObject patchItem, string path, int patchIndex)
+    private static void InsertIdLessMember(
+        JsonArray result, JsonObject patchItem, string path, int patchIndex, HashSet<Guid> mintedIds)
     {
         Guid id = CollectionReconciler.CreateDeterministicId($"{path}[new:{patchIndex}]", patchItem);
         // Repeating an Id-less insertion must create another object. Keep planning
@@ -164,13 +172,14 @@ public static class MergePatch
 
         JsonObject nextItem = (JsonObject)patchItem.DeepClone();
         nextItem[nameof(CoreObject.Id)] = id.ToString();
+        mintedIds.Add(id);
         RemoveDirectives(nextItem);
         RejectNestedDirectives(nextItem, $"{path}[new:{patchIndex}]");
         result.Add(nextItem);
         MoveWithDirectives(result, id, patchItem);
     }
 
-    private static bool ShouldUseIdentityMerge(JsonArray? target, JsonArray patch)
+    private static bool ShouldUseIdentityMerge(JsonArray? target, JsonArray patch, string path)
     {
         static bool HasIdentitySyntax(JsonArray array)
         {
@@ -180,7 +189,11 @@ public static class MergePatch
                 || s_directives.Any(item.ContainsKey));
         }
 
-        return target is not null && HasIdentitySyntax(target) || HasIdentitySyntax(patch);
+        // Scene.Markers and Element.Markers are always Id-keyed, even when an element has no Markers key yet
+        // or a scene's Markers list is empty, so Id-less inserts still mint Ids deterministically.
+        return path.EndsWith("/Markers", StringComparison.Ordinal)
+               || (target is not null && HasIdentitySyntax(target))
+               || HasIdentitySyntax(patch);
     }
 
     private static bool TryTakeReplacement(JsonArray patch, string path, out JsonArray replacement)
