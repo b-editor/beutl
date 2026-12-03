@@ -1244,8 +1244,8 @@ public sealed class AgentTabPhase3Tests
             Assert.That(presenter.Bounds.Width, Is.LessThanOrEqualTo(maxWidth));
             Assert.That(left, Is.GreaterThanOrEqualTo(0), "The content's left edge is inside the popup.");
             Assert.That(left + body.Bounds.Width, Is.LessThanOrEqualTo(presenter.Bounds.Width), "The content's right edge is inside the popup.");
-            if (!barIsWider)
-                Assert.That(body.Bounds.Width, Is.EqualTo(card.Bounds.Width - 2).Within(0.5), "A narrow popup follows the bar.");
+            Assert.That(body.Bounds.Width, Is.EqualTo(Math.Min(card.Bounds.Width, maxWidth) - 2).Within(0.5),
+                "The content fills the popup, which follows a narrow bar.");
             flyout.Hide();
         }
         finally
