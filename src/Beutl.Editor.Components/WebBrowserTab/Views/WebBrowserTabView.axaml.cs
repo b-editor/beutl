@@ -352,6 +352,7 @@ internal partial class WebBrowserTabView : UserControl, IDisposable, IWebViewRep
                     if (IsCurrent()) OnNativeHistoryChanged(document);
                 });
             _nativeBrowserHandler = windows;
+            if (windows != null) windows.TakesNextFile = () => IsAgentWaitingForDownload;
             if (windows is { HandlesNewWindows: true })
             {
                 await windows.InstallNewWindowScriptAsync();
