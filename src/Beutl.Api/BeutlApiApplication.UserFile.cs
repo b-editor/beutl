@@ -22,6 +22,31 @@ public partial class BeutlApiApplication
         }
     }
 
+    // Saves the user at the end of a restore. Another process may have refreshed the token since this one read the
+    // file. Its token is taken over here: saving the one read at startup would replace it with a token the server
+    // no longer accepts.
+    private async Task SaveRestoredUserAsync(AuthenticatedUser user, CancellationToken token)
+    {
+        using FileStream userFileLock = await PackageFileLock.AcquireAsync(UserFilePath + ".lock", token)
+            .ConfigureAwait(false);
+        (AuthResponse response, DateTime writeTime) = user.GetAuthenticationState();
+        (AuthResponse saved, DateTime savedTime) = await ReconcileWithUserFileAsync(user, response, writeTime, token)
+            .ConfigureAwait(false);
+        lock (_authenticationGate)
+        {
+            if (_disposed || !ReferenceEquals(_authenticatedUser.Value, user))
+                return;
+
+            if (savedTime != writeTime)
+            {
+                user.CommitAuthenticationState(saved, savedTime);
+                SetAuthorization(saved);
+            }
+
+            _persistAuthenticatedUser(user);
+        }
+    }
+
     private static void PersistAuthenticatedUser(AuthenticatedUser user)
     {
         (AuthResponse response, DateTime _) = user.GetAuthenticationState();
@@ -90,7 +115,7 @@ public partial class BeutlApiApplication
                     await user.RefreshAsync(token);
                     await user.Profile.RefreshAsync(token, self: true);
                     token.ThrowIfCancellationRequested();
-                    SaveUser(user);
+                    await SaveRestoredUserAsync(user, token);
                 }
                 catch
                 {

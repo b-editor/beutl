@@ -1,5 +1,4 @@
 ﻿using Beutl.Api;
-using Beutl.Api.Clients;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Logging;
 using Beutl.Services;
@@ -16,6 +15,20 @@ public sealed class AuthenticationTask : StartupTask
     public AuthenticationTask(BeutlApiApplication beutlApiApplication, INotificationService notifications)
     {
         _beutlApiApplication = beutlApiApplication;
+        // Raised by the request that finds the saved sign-in rejected, at startup or at any time after it.
+        beutlApiApplication.SignInRejected += (_, _) =>
+        {
+            // Removes the saved file as well, so that the next start does not send the rejected token again.
+            _beutlApiApplication.SignOut();
+            notifications.ShowError(
+                SettingsStrings.Account,
+                MessageStrings.SigninInvalid,
+                actions:
+                [
+                    new(SettingsStrings.SignIn,
+                        () => _ = _beutlApiApplication.SignInAsync(default))
+                ]);
+        };
         Task = Task.Run(async () =>
         {
             using (Activity? activity = Telemetry.StartActivity(nameof(AuthenticationTask)))
@@ -35,31 +48,9 @@ public sealed class AuthenticationTask : StartupTask
                 {
                     activity?.SetStatus(ActivityStatusCode.Error);
                     _logger.LogError(e, "An error occurred during authentication");
-                    if (e is ApiException error)
-                    {
-                        try
-                        {
-                            var apiErr = await error.GetContentAsAsync<ApiErrorResponse>();
-                            if (apiErr?.ErrorCode == ApiErrorCode.InvalidRefreshToken)
-                            {
-                                _beutlApiApplication.SignOut();
-                                notifications.ShowError(
-                                    SettingsStrings.Account,
-                                    MessageStrings.SigninInvalid,
-                                    actions:
-                                    [
-                                        new(SettingsStrings.SignIn,
-                                            () => _ = _beutlApiApplication.SignInAsync(default))
-                                    ]);
-                            }
-                        }
-                        catch (Exception ex)
-                        {
-                            _logger.LogError(ex, "Error while handling API error: {ApiContent}", error.Content);
-                            notifications.ShowError(Strings.APIError, error.Message);
-                        }
-                    }
-                    else
+                    // An API error leaves the user signed out without a notification of its own; a rejected
+                    // sign-in has raised SignInRejected by now.
+                    if (e is not ApiException)
                     {
                         await e.Handle(notifications);
                     }

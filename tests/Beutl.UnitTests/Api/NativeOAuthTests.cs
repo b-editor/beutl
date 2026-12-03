@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Beutl.Api;
 using Beutl.Api.Clients;
 using Beutl.Api.Objects;
@@ -277,6 +278,190 @@ public class NativeOAuthTests
         else
             await Assert.ThrowsAsync<HttpRequestException>(() => NativeOAuthClient.RefreshAsync(client, auth, CancellationToken.None));
     }
+
+    [Test]
+    [NonParallelizable]
+    public async Task Refresh_KeepsTheNewTokensWhenItsCallerGivesUp()
+    {
+        var sent = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var respond = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        int requests = 0;
+        using var transport = new HttpClient(new CallbackHandler(async _ =>
+        {
+            Interlocked.Increment(ref requests);
+            sent.TrySetResult();
+            await respond.Task;
+            return TokenResponse("new");
+        }));
+        var saved = new List<string>();
+        await using var app = CreateApp(transport, user => saved.Add(user.GetAuthenticationState().Response.RefreshToken));
+        AuthenticatedUser user = SignInExpired(app, DateTime.MaxValue);
+        using var caller = new CancellationTokenSource();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+
+        Task refresh = user.RefreshAsync(caller.Token).AsTask();
+        await sent.Task.WaitAsync(timeout.Token);
+        caller.Cancel();
+        respond.TrySetResult();
+
+        await Assert.CatchAsync<OperationCanceledException>(async () => await refresh);
+        Assert.That(user.GetAuthenticationState().Response.RefreshToken, Is.EqualTo("new-refresh"));
+        Assert.That(saved, Is.EqualTo(new[] { "new-refresh" }));
+        await user.RefreshAsync(timeout.Token);
+        Assert.That(requests, Is.EqualTo(1));
+    }
+
+    [Test]
+    [NonParallelizable]
+    public async Task Refresh_EndsTheSignInOnceWhenTheServerRejectsItsToken()
+    {
+        int requests = 0;
+        using var transport = new HttpClient(new CallbackHandler(_ =>
+        {
+            Interlocked.Increment(ref requests);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.BadRequest)
+            {
+                Content = new StringContent(
+                    JsonSerializer.Serialize(new { error = "invalid_grant", error_description = "invalid refresh token" }),
+                    Encoding.UTF8, "application/json"),
+            });
+        }));
+        await using var app = CreateApp(transport);
+        AuthenticatedUser user = SignInExpired(app, DateTime.MaxValue);
+        int rejected = 0;
+        app.SignInRejected += (_, _) => rejected++;
+
+        await Assert.ThrowsAsync<ApiException>(async () => await user.RefreshAsync(CancellationToken.None));
+        await Assert.ThrowsAsync<AuthenticationRequiredException>(async () => await user.RefreshAsync(CancellationToken.None));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(rejected, Is.EqualTo(1));
+            Assert.That(requests, Is.EqualTo(1));
+        });
+    }
+
+    [Test]
+    [NonParallelizable]
+    public async Task Refresh_UsesTheTokensAnotherProcessSavedWhileItWaited()
+    {
+        int requests = 0;
+        using var transport = new HttpClient(new CallbackHandler(_ =>
+        {
+            Interlocked.Increment(ref requests);
+            return Task.FromResult(TokenResponse("new"));
+        }));
+        await using var app = CreateApp(transport);
+        File.Delete(UserFile);
+        try
+        {
+            AuthenticatedUser user = SignInExpired(app, DateTime.UtcNow.AddMinutes(-1));
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            Task refresh;
+            using (PackageFileLock.Acquire(UserFile + ".lock"))
+            {
+                refresh = user.RefreshAsync(timeout.Token).AsTask();
+                await Task.Delay(200, timeout.Token);
+                Assert.That(refresh.IsCompleted, Is.False);
+                File.WriteAllText(UserFile, new JsonObject
+                {
+                    ["token"] = "other-access",
+                    ["refresh_token"] = "other-refresh",
+                    ["dpop_private_key"] = user.GetAuthenticationState().Response.DpopPrivateKey,
+                    ["expiration"] = DateTime.UtcNow.AddMinutes(10),
+                    ["profile"] = JsonSerializer.SerializeToNode(user.Profile.Response.Value),
+                }.ToJsonString());
+            }
+
+            await refresh;
+            Assert.That(user.GetAuthenticationState().Response.RefreshToken, Is.EqualTo("other-refresh"));
+            Assert.That(requests, Is.Zero);
+        }
+        finally
+        {
+            File.Delete(UserFile);
+        }
+    }
+
+    [Test]
+    [NonParallelizable]
+    public async Task Restore_KeepsTheTokensAnotherProcessSavedWhileItStarted()
+    {
+        JsonNode profile = JsonSerializer.SerializeToNode(ApiTestAuthentication.CreateProfileResponse())!;
+        string key = NativeProofKey.Create();
+        JsonObject Saved(string name) => new()
+        {
+            ["token"] = $"{name}-access",
+            ["refresh_token"] = $"{name}-refresh",
+            ["dpop_private_key"] = key,
+            ["expiration"] = DateTime.UtcNow.AddMinutes(10),
+            ["profile"] = profile.DeepClone(),
+        };
+        // The other process saves its refreshed tokens while this one waits for its profile.
+        using var transport = new HttpClient(new CallbackHandler(_ =>
+        {
+            File.WriteAllText(UserFile, Saved("other").ToJsonString());
+            File.SetLastWriteTimeUtc(UserFile, DateTime.UtcNow.AddSeconds(5));
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(profile.ToJsonString(), System.Text.Encoding.UTF8, "application/json"),
+            });
+        }));
+        await using var app = CreateApp(transport);
+        try
+        {
+            File.WriteAllText(UserFile, Saved("old").ToJsonString());
+            File.SetLastWriteTimeUtc(UserFile, DateTime.UtcNow.AddMinutes(-1));
+
+            await app.RestoreUserAsync(null, CancellationToken.None);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That((string?)JsonNode.Parse(File.ReadAllText(UserFile))!["refresh_token"], Is.EqualTo("other-refresh"));
+                Assert.That(app.AuthenticatedUser.Value!.GetAuthenticationState().Response.RefreshToken, Is.EqualTo("other-refresh"));
+            });
+        }
+        finally
+        {
+            File.Delete(UserFile);
+        }
+    }
+
+    private static string UserFile => Path.Combine(Helper.AppRoot, BeutlApiApplication.UserFileName);
+
+    private static BeutlApiApplication CreateApp(HttpClient transport, Action<AuthenticatedUser>? persist = null)
+        => new(
+            transport,
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig(),
+            static () => new HttpClient(),
+            persist);
+
+    private static AuthenticatedUser SignInExpired(BeutlApiApplication app, DateTime writeTime)
+    {
+        var user = new AuthenticatedUser(
+            new Profile(ApiTestAuthentication.CreateProfileResponse(), app),
+            new AuthResponse
+            {
+                Token = "old-access",
+                RefreshToken = "old-refresh",
+                Expiration = DateTime.UtcNow.AddMinutes(-1),
+                DpopPrivateKey = NativeProofKey.Create(),
+            },
+            app,
+            writeTime);
+        return ApiTestAuthentication.SignIn(app, user);
+    }
+
+    private static HttpResponseMessage TokenResponse(string name) => new(HttpStatusCode.OK)
+    {
+        Content = new StringContent(JsonSerializer.Serialize(new
+        {
+            access_token = $"{name}-access",
+            refresh_token = $"{name}-refresh",
+            token_type = "DPoP",
+            expires_in = 900,
+        })),
+    };
 
     private sealed class CallbackHandler(Func<HttpRequestMessage, Task<HttpResponseMessage>> callback) : HttpMessageHandler
     {
