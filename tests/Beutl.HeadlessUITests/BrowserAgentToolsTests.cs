@@ -575,14 +575,30 @@ public sealed class BrowserAgentToolsTests
                 await HeadlessTestHelpers.WaitUntilAsync(() => ((IBrowserTabAgentPage)view).Download!.Error != null);
             }
 
+            // Nor does a wait go over to another tab that takes the view.
+            using var next = new WebBrowserTabViewModel(editor, s_page, vm.Profile);
+            await using (EditorBrowserPage page = await AcquireAsync(allow: true))
+            {
+                await page.StartDownloadAsync(null, default);
+                view.DataContext = next;
+                next.CompleteNavigation(s_page, true, false, false);
+                Assert.That(((IBrowserTabAgentPage)view).Download, Is.Null);
+            }
+
+            view.OnGeneratedDownloadRequested(null, "next.mp3", new MemoryDownloadSource("next.mp3"));
+            await HeadlessTestHelpers.WaitUntilAsync(() => options.IsVisible);
+
             Assert.That(Directory.GetFiles(Path.Combine(root.Path, "resources", "downloads")).Select(Path.GetFileName),
                 Is.EquivalentTo(new[] { "rain.mp3", "wind.mp3" }));
         }
         finally { window.Close(); }
 
-        async Task<EditorBrowserPage> AcquireAsync()
-            => new(vm, await vm.Agent.AcquireAsync(BrowserAgentAccess.Act, null, false, () => { }, () => null, default),
+        async Task<EditorBrowserPage> AcquireAsync(bool allow = false)
+        {
+            if (allow) BrowserAgentPermissions.Allow(vm.Profile, always: false);
+            return new(vm, await vm.Agent.AcquireAsync(BrowserAgentAccess.Act, null, false, () => { }, () => null, default),
                 () => new BrowserTabInfo(vm.Agent.Id, vm.CurrentUri.AbsoluteUri, null, false, true));
+        }
 
         static async Task<BrowserDownload> FinishAsync(EditorBrowserPage page)
         {

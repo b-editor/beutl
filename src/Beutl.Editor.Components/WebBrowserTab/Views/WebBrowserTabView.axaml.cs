@@ -153,6 +153,8 @@ internal partial class WebBrowserTabView : UserControl, IDisposable, IWebViewRep
         _nativeNewWindow = null;
         _openerNavigation = null;
         _downloadCancellation?.Cancel();
+        _agentDownload?.Cancel();
+        _agentDownload = null;
         ClearDeferredNativeDownloads();
         ResetPageDownloadRequests();
         CloseBrowserPanel();
