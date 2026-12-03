@@ -116,26 +116,25 @@ public sealed partial class ProxiesTabViewModel
         UpdateClipSummary();
     });
 
-    // Runs the action now on the UI thread, else posts it there; either way only while the tab is live.
+    // Runs the action on the UI thread (immediately when already there, else posted), only while the tab is live.
     private void RunOnUIIfLive(Action action)
     {
         if (_isDisposed)
             return;
 
-        if (Dispatcher.UIThread.CheckAccess())
-            action();
-        else
-            PostIfLive(action);
-    }
-
-    // Re-enters on the UI thread unless the tab is disposed by the time the dispatcher runs it.
-    private void PostIfLive(Action action)
-    {
-        Dispatcher.UIThread.Post(() =>
+        _runOnUI(() =>
         {
             if (!_isDisposed)
                 action();
         });
+    }
+
+    private static void RunOnDispatcherUIThread(Action action)
+    {
+        if (Dispatcher.UIThread.CheckAccess())
+            action();
+        else
+            Dispatcher.UIThread.Post(action);
     }
 
     private void RefreshJobs() => RunOnUIIfLive(() =>

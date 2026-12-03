@@ -44,7 +44,7 @@ public class DirectoryWatcherServiceTests
         string path = Path.Combine(
             _projectRoot,
             relativePath.Replace('/', Path.DirectorySeparatorChar));
-        using var service = new DirectoryWatcherService();
+        using var service = CreateService();
 
         Assert.That(service.ShouldExcludePath(path), Is.EqualTo(expected));
     }
@@ -67,7 +67,7 @@ public class DirectoryWatcherServiceTests
     [TestCase("notes.tmp", false)]
     public void Atomic_editor_save_sidecars_do_not_refresh_the_browser(string name, bool excluded)
     {
-        using var service = new DirectoryWatcherService();
+        using var service = CreateService();
 
         Assert.That(service.ShouldExcludePath(Path.Combine(_projectRoot, name)), Is.EqualTo(excluded));
     }
@@ -81,7 +81,7 @@ public class DirectoryWatcherServiceTests
             : BeutlEnvironment.GetMaterialsDirectoryPath();
         Directory.CreateDirectory(directory);
         string path = Path.Combine(directory, "item.belm");
-        using var service = new DirectoryWatcherService();
+        using var service = CreateService();
 
         Assert.Multiple(() =>
         {
@@ -105,7 +105,7 @@ public class DirectoryWatcherServiceTests
         string path = Path.Combine(
             _projectRoot,
             relativePath.Replace('/', Path.DirectorySeparatorChar));
-        using var service = new DirectoryWatcherService();
+        using var service = CreateService();
         Assert.That(
             FilePathComparison.TryAreSameChildPath(
                 parent,
@@ -125,7 +125,7 @@ public class DirectoryWatcherServiceTests
         string path = Path.Combine(_projectRoot, "assets", "clip.png");
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, "content");
-        var service = new DirectoryWatcherService();
+        var service = CreateService();
         var failures = new System.Collections.Concurrent.ConcurrentQueue<Exception>();
 
         Parallel.For(0, 512, _ =>
@@ -471,7 +471,7 @@ public class DirectoryWatcherServiceTests
     [Test]
     public async Task Watch_accepts_empty_and_null_paths_when_stopping()
     {
-        using var service = new DirectoryWatcherService();
+        using var service = CreateService();
         await service.WatchAsync(_projectRoot);
         Assert.That(service.IsWatching, Is.True);
 
@@ -491,7 +491,7 @@ public class DirectoryWatcherServiceTests
             : BeutlEnvironment.GetMaterialsDirectoryPath();
         Directory.CreateDirectory(directory);
         string path = Path.Combine(directory, "watched.bep");
-        using var service = new DirectoryWatcherService();
+        using var service = CreateService();
 
         Assert.That(service.ShouldExcludePath(path), Is.False);
     }
@@ -509,7 +509,7 @@ public class DirectoryWatcherServiceTests
         Directory.Delete(directory, recursive: true);
         try
         {
-            using var service = new DirectoryWatcherService();
+            using var service = CreateService();
             Assert.That(service.ShouldExcludePath(directory), Is.False);
         }
         finally
@@ -637,7 +637,7 @@ public class DirectoryWatcherServiceTests
         {
             SymbolicLinks.CreateOrIgnore(templateAlias, firstTarget, directory: true);
             string candidate = Path.Combine(secondTarget, "template.bep");
-            using var service = new DirectoryWatcherService();
+            using var service = CreateService();
             Assert.That(
                 service.ShouldExcludePath(candidate, templateAlias, materialsRoot),
                 Is.True);
@@ -666,7 +666,7 @@ public class DirectoryWatcherServiceTests
         try
         {
             SymbolicLinks.CreateOrIgnore(templateAlias, target, directory: true);
-            using var service = new DirectoryWatcherService();
+            using var service = CreateService();
             Assert.That(
                 service.ShouldExcludePath(
                     Path.Combine(templateAlias, "template.bep"),
@@ -699,7 +699,7 @@ public class DirectoryWatcherServiceTests
         using var templates = new Beutl.Editor.Services.ObjectTemplateService(TestFonts.RenderServices);
         using FileThumbnailService thumbnails = new(new DecoderRegistry(new()), templates);
         thumbnails.ClearCache();
-        using var watcher = new DirectoryWatcherService();
+        using var watcher = CreateService();
 
         try
         {
@@ -767,7 +767,7 @@ public class DirectoryWatcherServiceTests
         {
             SymbolicLinks.CreateOrIgnore(intermediate, templateTarget, directory: true);
             SymbolicLinks.CreateOrIgnore(alias, intermediate, directory: true);
-            using var service = new DirectoryWatcherService();
+            using var service = CreateService();
             Assert.That(service.ShouldExcludePath(Path.Combine(alias, "item.bep")), Is.False);
 
             Directory.Delete(intermediate);
@@ -786,7 +786,7 @@ public class DirectoryWatcherServiceTests
     [Test]
     public async Task Rearms_the_watcher_after_an_error()
     {
-        using var service = new DirectoryWatcherService();
+        using var service = CreateService();
         await service.WatchAsync(_projectRoot);
 
         bool rearmed = await service.TryRearmAfterErrorAsync();
@@ -814,7 +814,7 @@ public class DirectoryWatcherServiceTests
     [Test]
     public async Task Stops_rearming_once_the_retry_budget_is_spent()
     {
-        using var service = new DirectoryWatcherService();
+        using var service = CreateService();
         await service.WatchAsync(_projectRoot);
 
         var results = new List<bool>();
@@ -833,7 +833,7 @@ public class DirectoryWatcherServiceTests
     [Test]
     public async Task Navigating_to_another_folder_restores_the_retry_budget()
     {
-        using var service = new DirectoryWatcherService();
+        using var service = CreateService();
         string other = Path.Combine(_projectRoot, "other");
         Directory.CreateDirectory(other);
         await service.WatchAsync(_projectRoot);
@@ -878,7 +878,7 @@ public class DirectoryWatcherServiceTests
     [Test]
     public async Task Watching_the_same_path_does_not_restore_spent_retries()
     {
-        using var service = new DirectoryWatcherService();
+        using var service = CreateService();
         await service.WatchAsync(_projectRoot);
         while (await service.TryRearmAfterErrorAsync())
         {
@@ -918,7 +918,7 @@ public class DirectoryWatcherServiceTests
     [Test]
     public async Task A_rebuild_that_cannot_construct_a_watcher_spends_the_whole_budget()
     {
-        using var service = new DirectoryWatcherService();
+        using var service = CreateService();
         string doomed = Path.Combine(_projectRoot, "doomed");
         Directory.CreateDirectory(doomed);
         await service.WatchAsync(doomed);
@@ -941,7 +941,7 @@ public class DirectoryWatcherServiceTests
     [Test]
     public async Task Watching_after_disposal_cannot_rearm_the_watcher()
     {
-        var service = new DirectoryWatcherService();
+        var service = CreateService();
         await service.WatchAsync(_projectRoot);
         service.Dispose();
         await service.WatchAsync(_projectRoot);
@@ -954,7 +954,7 @@ public class DirectoryWatcherServiceTests
     {
         for (int iteration = 0; iteration < 100; iteration++)
         {
-            var service = new DirectoryWatcherService();
+            var service = CreateService();
             await service.WatchAsync(_projectRoot);
             service.NotifyPathChanged(Path.Combine(_projectRoot, "before.txt"));
             using var start = new ManualResetEventSlim();
@@ -975,7 +975,7 @@ public class DirectoryWatcherServiceTests
     [Test]
     public async Task Watching_a_missing_path_leaves_nothing_armed()
     {
-        using var service = new DirectoryWatcherService();
+        using var service = CreateService();
 
         await service.WatchAsync(Path.Combine(_projectRoot, "does-not-exist"));
 
@@ -1099,13 +1099,18 @@ public class DirectoryWatcherServiceTests
         string cycle = Path.Combine(_projectRoot, "cycle");
         SymbolicLinks.CreateOrIgnore(cycle, cycle, directory: true);
 
-        using var service = new DirectoryWatcherService();
+        using var service = CreateService();
         await service.WatchAsync(_projectRoot);
         Assert.That(service.IsWatching, Is.True);
 
         await service.WatchAsync(cycle);
         Assert.That(service.IsWatching, Is.False);
     }
+
+    // Avoid the default Dispatcher.UIThread delivery in unit tests: background debounce/error callbacks
+    // would otherwise lazily initialize Avalonia's Dispatcher.UIThread on a ThreadPool thread.
+    private static DirectoryWatcherService CreateService()
+        => new(TimeSpan.FromMilliseconds(300), static _ => { });
 
     private string CreateFile(string relativePath)
     {

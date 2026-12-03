@@ -52,7 +52,7 @@ public sealed class ProxiesTabViewModelTests
             ProxyState.Failed, "hash/quarter.mp4", 0, new PixelSize(1920, 1080), new PixelSize(480, 270),
             now, now, "Previous transcode failed");
         RegisterProxyEntry(store, entry);
-        using var model = new ProxiesTabViewModel(CreateContext(root, store, path));
+        using var model = CreateViewModel(CreateContext(root, store, path));
         ProxyClipViewModel clip = model.Clips.Single();
         Assert.That(clip.IsStale.Value, Is.True);
         Assert.That(clip.FailureReason.Value, Is.Null);
@@ -78,7 +78,7 @@ public sealed class ProxiesTabViewModelTests
         video.DeinterlaceMode.Value = DeinterlaceMode.On;
         video.DeinterlaceFrameRateMode.Value = DeinterlaceFrameRateMode.Field;
         var queue = new TestProxyJobQueue();
-        using var model = new ProxiesTabViewModel(CreateContext(scene, store, queue));
+        using var model = CreateViewModel(CreateContext(scene, store, queue));
 
         var off = model.Clips.Single(clip => clip.Deinterlace.Mode == DeinterlaceMode.Off);
         var fields = model.Clips.Single(clip => clip.Deinterlace == video.GetDeinterlaceOptions());
@@ -104,7 +104,7 @@ public sealed class ProxiesTabViewModelTests
         ((SourceVideo)element.Objects.Single()).DeinterlaceMode.Value = DeinterlaceMode.On;
         File.Delete(source);
 
-        using var model = new ProxiesTabViewModel(CreateContext(scene, store));
+        using var model = CreateViewModel(CreateContext(scene, store));
         var clip = model.Clips.Single();
         Assert.That(clip.Source, Is.EqualTo(fingerprint));
         Assert.That(clip.IsMissing.Value, Is.True);
@@ -120,7 +120,7 @@ public sealed class ProxiesTabViewModelTests
         string path = CreateSourceFile(root, "clip.mov", 1024);
         var store = new ProxyStore(Path.Combine(root, "proxies"));
         var notifications = new List<Notification>();
-        using var model = new ProxiesTabViewModel(CreateContext(root, store, path)) { Notify = notifications.Add };
+        using var model = CreateViewModel(CreateContext(root, store, path), notify: notifications.Add);
         switch (action)
         {
             case "clip": await model.GenerateAsync(model.Clips.Single()); break;
@@ -142,7 +142,7 @@ public sealed class ProxiesTabViewModelTests
         ProxyFingerprint fingerprint = ProxyFingerprint.FromFile(sourcePath);
         RegisterProxyEntry(store, ReadyEntry(fingerprint, bytes: 1536));
 
-        using var viewModel = new ProxiesTabViewModel(CreateContext(root, store, sourcePath));
+        using var viewModel = CreateViewModel(CreateContext(root, store, sourcePath));
 
         ProxyClipViewModel clip = viewModel.Clips.Single();
         Assert.Multiple(() =>
@@ -177,7 +177,7 @@ public sealed class ProxiesTabViewModelTests
         var context = CreateContext(root, store, sourcePath);
         context.AddService<IProxyStoreCapInfo>(new TestProxyStoreCapInfo(12L * 1024 * 1024 * 1024));
 
-        using var viewModel = new ProxiesTabViewModel(context);
+        using var viewModel = CreateViewModel(context);
 
         Assert.That(viewModel.StoreCapText.Value, Is.EqualTo("12 GB"));
     }
@@ -195,7 +195,7 @@ public sealed class ProxiesTabViewModelTests
         try
         {
             config.MaxTotalBytes.Value = 10L * 1024 * 1024 * 1024;
-            using var viewModel = new ProxiesTabViewModel(CreateContext(root, store, sourcePath));
+            using var viewModel = CreateViewModel(CreateContext(root, store, sourcePath));
             Assert.That(viewModel.StoreCapText.Value, Is.EqualTo("10 GB"), "sanity: the tab shows the cap it was built with");
 
             config.MaxTotalBytes.Value = 20L * 1024 * 1024 * 1024;
@@ -230,7 +230,7 @@ public sealed class ProxiesTabViewModelTests
         File.AppendAllBytes(staleSourcePath, [1]);
         File.SetLastWriteTimeUtc(staleSourcePath, DateTime.UtcNow.AddMinutes(1));
 
-        using var viewModel = new ProxiesTabViewModel(CreateContext(root, store, staleSourcePath, missingSourcePath));
+        using var viewModel = CreateViewModel(CreateContext(root, store, staleSourcePath, missingSourcePath));
 
         Assert.Multiple(() =>
         {
@@ -251,7 +251,7 @@ public sealed class ProxiesTabViewModelTests
         ProxyFingerprint fingerprint = ProxyFingerprint.FromFile(sourcePath);
         RegisterProxyEntry(store, ReadyEntry(fingerprint, ProxyPreset.Half, 1536));
 
-        using var viewModel = new ProxiesTabViewModel(CreateContext(root, store, sourcePath));
+        using var viewModel = CreateViewModel(CreateContext(root, store, sourcePath));
 
         ProxyClipViewModel clip = viewModel.Clips.Single();
         Assert.Multiple(() =>
@@ -286,7 +286,7 @@ public sealed class ProxiesTabViewModelTests
         string sourcePath = CreateSourceFile(root, "graph.mov", 1024);
         var store = new ProxyStore(Path.Combine(root, "proxies"));
 
-        using var viewModel = new ProxiesTabViewModel(CreateGraphContext(root, store, sourcePath));
+        using var viewModel = CreateViewModel(CreateGraphContext(root, store, sourcePath));
 
         Assert.Multiple(() =>
         {
@@ -308,7 +308,7 @@ public sealed class ProxiesTabViewModelTests
         sceneDrawable.ReferencedScene.Expression = SceneReferenceTestHelper.Create(parentScene, childScene);
         AddObject(parentScene, root, sceneDrawable);
 
-        using var viewModel = new ProxiesTabViewModel(CreateContext(parentScene, store));
+        using var viewModel = CreateViewModel(CreateContext(parentScene, store));
 
         Assert.Multiple(() =>
         {
@@ -328,7 +328,7 @@ public sealed class ProxiesTabViewModelTests
         RegisterProxyEntry(store, entry);
         File.Delete(sourcePath);
 
-        using var viewModel = new ProxiesTabViewModel(CreateContext(root, store, sourcePath));
+        using var viewModel = CreateViewModel(CreateContext(root, store, sourcePath));
 
         ProxyClipViewModel clip = viewModel.Clips.Single();
         Assert.Multiple(() =>
@@ -366,7 +366,7 @@ public sealed class ProxiesTabViewModelTests
             new PixelSize(1920, 1080), new PixelSize(480, 270), now, now, null));
         File.Delete(sourcePath);
 
-        using var viewModel = new ProxiesTabViewModel(CreateContext(root, store, sourcePath));
+        using var viewModel = CreateViewModel(CreateContext(root, store, sourcePath));
 
         ProxyClipViewModel clip = viewModel.Clips.Single();
         Assert.Multiple(() =>
@@ -409,7 +409,7 @@ public sealed class ProxiesTabViewModelTests
             // Default preset Half: the denser old Half is under the cap, so density-only ranking would
             // bind the old version; the newest-version filter must beat that and bind the new Quarter.
             config.DefaultPreset.Value = (int)ProxyPreset.Half;
-            using var viewModel = new ProxiesTabViewModel(CreateContext(root, store, sourcePath));
+            using var viewModel = CreateViewModel(CreateContext(root, store, sourcePath));
 
             ProxyClipViewModel clip = viewModel.Clips.Single();
             Assert.That(clip.Source, Is.EqualTo(newFp), "the row must bind to the newest source version, not a denser older proxy");
@@ -446,7 +446,7 @@ public sealed class ProxiesTabViewModelTests
             new PixelSize(1920, 1080), new PixelSize(480, 270), newTime, newTime, "boom"));
         File.Delete(sourcePath);
 
-        using var viewModel = new ProxiesTabViewModel(CreateContext(root, store, sourcePath));
+        using var viewModel = CreateViewModel(CreateContext(root, store, sourcePath));
 
         ProxyClipViewModel clip = viewModel.Clips.Single();
         Assert.Multiple(() =>
@@ -478,7 +478,7 @@ public sealed class ProxiesTabViewModelTests
         {
             // Cap at Quarter (density 0.25): the capped pick is the Quarter proxy, not the denser Half.
             config.DefaultPreset.Value = (int)ProxyPreset.Quarter;
-            using var viewModel = new ProxiesTabViewModel(CreateContext(root, store, sourcePath));
+            using var viewModel = CreateViewModel(CreateContext(root, store, sourcePath));
 
             Assert.That(viewModel.Clips.Single().Preset.Value, Is.EqualTo(ProxyPreset.Quarter),
                 "the row must bind to the density-capped Quarter proxy preview would decode, not the densest Half");
@@ -508,7 +508,7 @@ public sealed class ProxiesTabViewModelTests
         drawable.Source.SetKeyFrameAnimation(animation);
         AddObject(scene, root, drawable);
 
-        using var viewModel = new ProxiesTabViewModel(CreateContext(scene, store));
+        using var viewModel = CreateViewModel(CreateContext(scene, store));
 
         Assert.That(
             viewModel.Clips.Select(static clip => clip.FileName),
@@ -526,7 +526,7 @@ public sealed class ProxiesTabViewModelTests
         RegisterProxyEntry(store, entry);
         var queue = new TestProxyJobQueue();
 
-        using var viewModel = new ProxiesTabViewModel(CreateContext(root, store, queue, sourcePath));
+        using var viewModel = CreateViewModel(CreateContext(root, store, queue, sourcePath));
 
         await viewModel.GenerateAsync(viewModel.Clips.Single());
 
@@ -551,7 +551,7 @@ public sealed class ProxiesTabViewModelTests
         };
         var queue = new TestProxyJobQueue(job);
 
-        using var viewModel = new ProxiesTabViewModel(CreateContext(root, store, queue, sourcePath));
+        using var viewModel = CreateViewModel(CreateContext(root, store, queue, sourcePath));
 
         ProxyClipViewModel clip = viewModel.Clips.Single();
         Assert.Multiple(() =>
@@ -582,7 +582,7 @@ public sealed class ProxiesTabViewModelTests
         project.Items.Add(scene1);
         project.Items.Add(scene2);
 
-        using var viewModel = new ProxiesTabViewModel(CreateContext(scene1, store));
+        using var viewModel = CreateViewModel(CreateContext(scene1, store));
 
         Assert.That(
             viewModel.Clips.Select(static clip => clip.FileName),
@@ -607,7 +607,7 @@ public sealed class ProxiesTabViewModelTests
         var scene = CreateScene(root, "symlink.scene");
         AddSourceVideo(scene, root, link);
 
-        using var viewModel = new ProxiesTabViewModel(CreateContext(scene, store));
+        using var viewModel = CreateViewModel(CreateContext(scene, store));
 
         Assert.That(viewModel.Clips, Is.Empty);
     }
@@ -628,10 +628,7 @@ public sealed class ProxiesTabViewModelTests
         project.Items.Add(scene1);
         project.Items.Add(scene2);
 
-        using var viewModel = new ProxiesTabViewModel(CreateContext(scene1, store))
-        {
-            RefreshScheduler = static action => action(),
-        };
+        using var viewModel = CreateViewModel(CreateContext(scene1, store), synchronousRefresh: true);
         Assert.That(viewModel.Clips, Has.Count.EqualTo(1));
 
         AddSourceVideo(scene2, root, path2);
@@ -650,12 +647,9 @@ public sealed class ProxiesTabViewModelTests
         ProxyFingerprint fingerprint = ProxyFingerprint.FromFile(sourcePath);
         RegisterProxyEntry(store, ReadyEntry(fingerprint));
 
-        using var viewModel = new ProxiesTabViewModel(CreateContext(root, store, sourcePath))
-        {
-            // Run the coalesced rebuild synchronously: with the real (never-pumped) test dispatcher
-            // a scheduled rebuild would silently not run and the assertion below would be vacuous.
-            RefreshScheduler = static action => action(),
-        };
+        // Run the coalesced rebuild synchronously: with the real (never-pumped) test dispatcher
+        // a scheduled rebuild would silently not run and the assertion below would be vacuous.
+        using var viewModel = CreateViewModel(CreateContext(root, store, sourcePath), synchronousRefresh: true);
         ProxyClipViewModel clip = viewModel.Clips.Single();
         clip.ToggleSelection();
 
@@ -678,10 +672,7 @@ public sealed class ProxiesTabViewModelTests
         string sourcePath = CreateSourceFile(root, "clip.mov", 1024);
         var store = new ProxyStore(Path.Combine(root, "proxies"));
 
-        using var viewModel = new ProxiesTabViewModel(CreateContext(root, store, sourcePath))
-        {
-            RefreshScheduler = static action => action(),
-        };
+        using var viewModel = CreateViewModel(CreateContext(root, store, sourcePath), synchronousRefresh: true);
         ProxyClipViewModel clip = viewModel.Clips.Single();
         clip.ToggleSelection();
         string selectedPath = clip.Path;
@@ -702,7 +693,7 @@ public sealed class ProxiesTabViewModelTests
         var store = new ProxyStore(Path.Combine(root, "proxies"));
         var queue = new TestProxyJobQueue();
 
-        using var viewModel = new ProxiesTabViewModel(CreateContext(root, store, queue, sourcePath));
+        using var viewModel = CreateViewModel(CreateContext(root, store, queue, sourcePath));
         ProxyClipViewModel clip = viewModel.Clips.Single();
         ProxyJob job = await queue.EnqueueAsync(clip.Source, clip.Preset.Value);
 
@@ -724,7 +715,7 @@ public sealed class ProxiesTabViewModelTests
         try
         {
             config.DefaultPreset.Value = (int)ProxyPreset.Quarter;
-            using var viewModel = new ProxiesTabViewModel(CreateContext(root, store, firstPath, secondPath));
+            using var viewModel = CreateViewModel(CreateContext(root, store, firstPath, secondPath));
             ProxyClipViewModel following = viewModel.Clips[0];
             ProxyClipViewModel explicitChoice = viewModel.Clips[1];
             explicitChoice.Preset.Value = ProxyPreset.Eighth;
@@ -758,7 +749,7 @@ public sealed class ProxiesTabViewModelTests
         try
         {
             config.DefaultPreset.Value = (int)ProxyPreset.Quarter;
-            using var viewModel = new ProxiesTabViewModel(CreateContext(root, store, firstPath, secondPath));
+            using var viewModel = CreateViewModel(CreateContext(root, store, firstPath, secondPath));
             ProxyClipViewModel following = viewModel.Clips[0];
             ProxyClipViewModel explicitEqual = viewModel.Clips[1];
             // Change away and back so the row explicitly lands on Quarter (the current default) via a real
@@ -798,10 +789,7 @@ public sealed class ProxiesTabViewModelTests
             ProxyFingerprint fingerprint = ProxyFingerprint.FromFile(sourcePath);
             RegisterProxyEntry(store, ReadyEntry(fingerprint));
 
-            using var viewModel = new ProxiesTabViewModel(CreateContext(root, store, sourcePath))
-            {
-                RefreshScheduler = static action => action(),
-            };
+            using var viewModel = CreateViewModel(CreateContext(root, store, sourcePath), synchronousRefresh: true);
             Assume.That(viewModel.Clips.Single().IsFollowingDefault, Is.False,
                 "the row is pinned to the existing Ready proxy, so it does not follow the default");
 
@@ -840,10 +828,7 @@ public sealed class ProxiesTabViewModelTests
         Element linkElement = AddSourceVideo(scene, root, link);
         AddSourceVideo(scene, root, target);
 
-        using var viewModel = new ProxiesTabViewModel(CreateContext(scene, store))
-        {
-            RefreshScheduler = static action => action(),
-        };
+        using var viewModel = CreateViewModel(CreateContext(scene, store), synchronousRefresh: true);
         ProxyClipViewModel clip = viewModel.Clips.Single();
         Assume.That(clip.Path, Is.EqualTo(link), "the merged row takes the first-seen (link) spelling");
         clip.Preset.Value = ProxyPreset.Half;
@@ -873,10 +858,7 @@ public sealed class ProxiesTabViewModelTests
         Scene scene = CreateScene(root, "test.scene");
         AddSourceVideo(scene, root, firstPath);
 
-        using var viewModel = new ProxiesTabViewModel(CreateContext(scene, store))
-        {
-            RefreshScheduler = static action => action(),
-        };
+        using var viewModel = CreateViewModel(CreateContext(scene, store), synchronousRefresh: true);
         Assert.That(viewModel.Clips, Has.Count.EqualTo(1));
 
         Element added = AddSourceVideo(scene, root, secondPath);
@@ -896,7 +878,7 @@ public sealed class ProxiesTabViewModelTests
         RegisterProxyEntry(store, ReadyEntry(fingerprint));
 
         var notifications = new List<Notification>();
-        using var viewModel = new ProxiesTabViewModel(CreateContext(root, new UndeletableStore(store), sourcePath)) { Notify = notifications.Add };
+        using var viewModel = CreateViewModel(CreateContext(root, new UndeletableStore(store), sourcePath), notify: notifications.Add);
         ProxyClipViewModel clip = viewModel.Clips.Single();
 
         viewModel.Delete(clip);
@@ -933,7 +915,7 @@ public sealed class ProxiesTabViewModelTests
         using var reader = new FileStream(proxyPath, FileMode.Open, FileAccess.Read, FileShare.Read);
 
         var notifications = new List<Notification>();
-        using var viewModel = new ProxiesTabViewModel(CreateContext(root, store, sourcePath)) { Notify = notifications.Add };
+        using var viewModel = CreateViewModel(CreateContext(root, store, sourcePath), notify: notifications.Add);
         ProxyClipViewModel clip = viewModel.Clips.Single();
 
         viewModel.Delete(clip);
@@ -958,7 +940,7 @@ public sealed class ProxiesTabViewModelTests
         RegisterProxyEntry(inner, ReadyEntry(fingerprint));
 
         var notifications = new List<Notification>();
-        using var viewModel = new ProxiesTabViewModel(CreateContext(root, new RestoreFileOnDeleteStore(inner), sourcePath)) { Notify = notifications.Add };
+        using var viewModel = CreateViewModel(CreateContext(root, new RestoreFileOnDeleteStore(inner), sourcePath), notify: notifications.Add);
         ProxyClipViewModel clip = viewModel.Clips.Single();
 
         viewModel.Delete(clip);
@@ -978,7 +960,7 @@ public sealed class ProxiesTabViewModelTests
         var store = new ProxyStore(Path.Combine(root, "proxies"));
 
         var notifications = new List<Notification>();
-        using var viewModel = new ProxiesTabViewModel(CreateContext(root, store, sourcePath)) { Notify = notifications.Add };
+        using var viewModel = CreateViewModel(CreateContext(root, store, sourcePath), notify: notifications.Add);
         ProxyClipViewModel clip = viewModel.Clips.Single();
 
         // No entry is registered, so Delete returns false for "not found" — a benign race,
@@ -1007,7 +989,7 @@ public sealed class ProxiesTabViewModelTests
 
         var job = new ProxyJob(stale, ProxyPreset.Quarter);
         var queue = new TestProxyJobQueue(job);
-        using var viewModel = new ProxiesTabViewModel(CreateContext(root, store, queue, sourcePath));
+        using var viewModel = CreateViewModel(CreateContext(root, store, queue, sourcePath));
         ProxyClipViewModel clip = viewModel.Clips.Single();
         Assume.That(clip.EntrySource, Is.EqualTo(stale));
         Assume.That(clip.Source, Is.Not.EqualTo(stale));
@@ -1026,7 +1008,7 @@ public sealed class ProxiesTabViewModelTests
         string sourcePath = CreateSourceFile(root, "clip.mov", 1024);
         var store = new ProxyStore(Path.Combine(root, "proxies"));
 
-        using var viewModel = new ProxiesTabViewModel(CreateContext(root, store, sourcePath));
+        using var viewModel = CreateViewModel(CreateContext(root, store, sourcePath));
 
         ProxyClipViewModel clip = viewModel.Clips.Single();
         clip.ToggleSelection();
@@ -1058,7 +1040,7 @@ public sealed class ProxiesTabViewModelTests
         ProxyEntry entry = ReadyEntry(fingerprint, bytes: 1536);
         RegisterProxyEntry(store, entry);
 
-        using var viewModel = new ProxiesTabViewModel(CreateContext(root, store, sourcePath));
+        using var viewModel = CreateViewModel(CreateContext(root, store, sourcePath));
         int? confirmedCount = null;
         viewModel.ConfirmDeleteAllForProjectAsync = count =>
         {
@@ -1085,7 +1067,7 @@ public sealed class ProxiesTabViewModelTests
         ProxyEntry quarter = ReadyEntry(fingerprint, bytes: 1536);
         RegisterProxyEntry(store, quarter);
 
-        using var viewModel = new ProxiesTabViewModel(CreateContext(root, store, sourcePath));
+        using var viewModel = CreateViewModel(CreateContext(root, store, sourcePath));
 
         ProxyEntry half = ReadyEntry(fingerprint, ProxyPreset.Half, 3072);
         viewModel.ConfirmDeleteAllForProjectAsync = _ =>
@@ -1122,7 +1104,7 @@ public sealed class ProxiesTabViewModelTests
         var currentJob = new ProxyJob(current, ProxyPreset.Quarter);
         var queue = new TestProxyJobQueue(currentJob);
 
-        using var viewModel = new ProxiesTabViewModel(CreateContext(root, store, queue, sourcePath));
+        using var viewModel = CreateViewModel(CreateContext(root, store, queue, sourcePath));
         viewModel.ConfirmDeleteAllForProjectAsync = _ => Task.FromResult(true);
 
         await viewModel.DeleteAllForProjectCommand.ExecuteAsync();
@@ -1144,7 +1126,7 @@ public sealed class ProxiesTabViewModelTests
         ProxyEntry entry = ReadyEntry(fingerprint, bytes: 1536);
         RegisterProxyEntry(store, entry);
 
-        using var viewModel = new ProxiesTabViewModel(CreateContext(root, store, sourcePath));
+        using var viewModel = CreateViewModel(CreateContext(root, store, sourcePath));
         bool confirmationRequested = false;
         viewModel.ConfirmDeleteAllForProjectAsync = _ =>
         {
@@ -1170,7 +1152,7 @@ public sealed class ProxiesTabViewModelTests
         ProxyFingerprint fingerprint = ProxyFingerprint.FromFile(sourcePath);
         var queue = new TestProxyJobQueue();
 
-        using var viewModel = new ProxiesTabViewModel(CreateContext(root, store, queue, sourcePath));
+        using var viewModel = CreateViewModel(CreateContext(root, store, queue, sourcePath));
         ProxyClipViewModel clip = viewModel.Clips.Single();
 
         clip.Preset.Value = ProxyPreset.Quarter;
@@ -1210,7 +1192,7 @@ public sealed class ProxiesTabViewModelTests
             null));
         var queue = new TestProxyJobQueue();
 
-        using var viewModel = new ProxiesTabViewModel(CreateContext(root, store, queue, path));
+        using var viewModel = CreateViewModel(CreateContext(root, store, queue, path));
 
         await viewModel.GenerateAllCommand.ExecuteAsync();
 
@@ -1242,7 +1224,7 @@ public sealed class ProxiesTabViewModelTests
             null));
         var queue = new TestProxyJobQueue();
 
-        using var viewModel = new ProxiesTabViewModel(CreateContext(root, store, queue, path));
+        using var viewModel = CreateViewModel(CreateContext(root, store, queue, path));
         viewModel.ProbeSourceFrameSizeAsync = _ => Task.FromResult<PixelSize?>(null);
 
         await viewModel.GenerateAllCommand.ExecuteAsync();
@@ -1284,7 +1266,7 @@ public sealed class ProxiesTabViewModelTests
             null));
         var queue = new TestProxyJobQueue();
 
-        using var viewModel = new ProxiesTabViewModel(CreateContext(root, store, queue, heavyPath, lightPath));
+        using var viewModel = CreateViewModel(CreateContext(root, store, queue, heavyPath, lightPath));
 
         await viewModel.GenerateAllCommand.ExecuteAsync();
 
@@ -1323,7 +1305,7 @@ public sealed class ProxiesTabViewModelTests
         ProxyFingerprint foregroundFingerprint = ProxyFingerprint.FromFile(foregroundPath);
         var queue = new TestProxyJobQueue();
 
-        using var viewModel = new ProxiesTabViewModel(CreateContext(root, store, queue, heavyPath, foregroundPath));
+        using var viewModel = CreateViewModel(CreateContext(root, store, queue, heavyPath, foregroundPath));
         viewModel.ProbeSourceFrameSizeAsync = _ => Task.FromResult<PixelSize?>(null);
 
         await viewModel.GenerateAllCommand.ExecuteAsync();
@@ -1348,7 +1330,7 @@ public sealed class ProxiesTabViewModelTests
         var queue = new TestProxyJobQueue();
 
         var notifications = new List<Notification>();
-        using var viewModel = new ProxiesTabViewModel(CreateContext(root, store, queue, firstPath, secondPath)) { Notify = notifications.Add };
+        using var viewModel = CreateViewModel(CreateContext(root, store, queue, firstPath, secondPath), notify: notifications.Add);
         viewModel.ProbeSourceFrameSizeAsync = _ => Task.FromResult<PixelSize?>(null);
 
         await viewModel.GenerateAllCommand.ExecuteAsync();
@@ -1372,7 +1354,7 @@ public sealed class ProxiesTabViewModelTests
         var store = new ProxyStore(Path.Combine(root, "proxies"));
         var queue = new TestProxyJobQueue();
         var notifications = new List<Notification>();
-        using var viewModel = new ProxiesTabViewModel(CreateContext(root, store, queue, path)) { Notify = notifications.Add };
+        using var viewModel = CreateViewModel(CreateContext(root, store, queue, path), notify: notifications.Add);
         ProxyFingerprint fingerprint = ProxyFingerprint.FromFile(path);
         string? probedPath = null;
         viewModel.ProbeSourceFrameSizeAsync = sourcePath =>
@@ -1399,7 +1381,7 @@ public sealed class ProxiesTabViewModelTests
         var store = new ProxyStore(Path.Combine(root, "proxies"));
         var queue = new TestProxyJobQueue();
         var notifications = new List<Notification>();
-        using var viewModel = new ProxiesTabViewModel(CreateContext(root, store, queue, path)) { Notify = notifications.Add };
+        using var viewModel = CreateViewModel(CreateContext(root, store, queue, path), notify: notifications.Add);
         viewModel.ProbeSourceFrameSizeAsync = _ => Task.FromResult<PixelSize?>(new PixelSize(1280, 720));
 
         await viewModel.GenerateAllCommand.ExecuteAsync();
@@ -1423,7 +1405,7 @@ public sealed class ProxiesTabViewModelTests
         var store = new ProxyStore(Path.Combine(root, "proxies"));
         var queue = new TestProxyJobQueue();
         var notifications = new List<Notification>();
-        using var viewModel = new ProxiesTabViewModel(CreateContext(root, store, queue, path)) { Notify = notifications.Add };
+        using var viewModel = CreateViewModel(CreateContext(root, store, queue, path), notify: notifications.Add);
         viewModel.ProbeSourceFrameSizeAsync = _ => Task.FromResult<PixelSize?>(new PixelSize(1280, 720));
 
         await viewModel.GenerateAllCommand.ExecuteAsync();
@@ -1449,10 +1431,7 @@ public sealed class ProxiesTabViewModelTests
         AddSourceVideo(scene, root, keptPath);
         Element removed = AddSourceVideo(scene, root, removedPath);
 
-        using var viewModel = new ProxiesTabViewModel(CreateContext(scene, store, queue))
-        {
-            RefreshScheduler = static action => action(),
-        };
+        using var viewModel = CreateViewModel(CreateContext(scene, store, queue), synchronousRefresh: true);
         var probeStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var probeResult = new TaskCompletionSource<PixelSize?>(TaskCreationOptions.RunContinuationsAsynchronously);
         viewModel.ProbeSourceFrameSizeAsync = _ =>
@@ -1475,6 +1454,63 @@ public sealed class ProxiesTabViewModelTests
         Assert.That(
             queue.Pending().Select(static job => (job.Source, job.Preset)),
             Is.EquivalentTo(new[] { (ProxyFingerprint.FromFile(keptPath), ProxyPreset.Half) }));
+    }
+
+    // Unit tests run without a pumping Avalonia dispatcher. Even when Dispatcher.UIThread was pinned
+    // to a different thread earlier in the test host (so CheckAccess() returns false here), the test
+    // inline UI runner must still populate and update Clips.
+    [Test]
+    public void Refresh_PopulatesClipsWhenDispatcherUiThreadBelongsToAnotherThread()
+    {
+        string root = CreateRoot();
+        string sourcePath = CreateSourceFile(root, "clip.mov", 1024);
+        var store = new ProxyStore(Path.Combine(root, "proxies"));
+        ProxyFingerprint fingerprint = ProxyFingerprint.FromFile(sourcePath);
+        RegisterProxyEntry(store, ReadyEntry(fingerprint));
+
+        // Ensure Dispatcher.UIThread is initialized before spawning a fresh thread, which is
+        // guaranteed not to be Dispatcher.UIThread's loop thread.
+        _ = Avalonia.Threading.Dispatcher.UIThread;
+
+        Exception? threadFailure = null;
+        var worker = new Thread(() =>
+        {
+            try
+            {
+                Assert.That(Avalonia.Threading.Dispatcher.UIThread.CheckAccess(), Is.False);
+                using ProxiesTabViewModel viewModel = CreateViewModel(
+                    CreateContext(root, store, sourcePath),
+                    synchronousRefresh: true);
+                Assert.That(viewModel.Clips.Single().Source, Is.EqualTo(fingerprint));
+
+                store.Delete(fingerprint, ProxyPreset.Quarter);
+                _testConfiguration.ProxyStoreConfig.DefaultPreset.Value = (int)ProxyPreset.Half;
+                Assert.That(viewModel.Clips.Single().Preset.Value, Is.EqualTo(ProxyPreset.Half));
+            }
+            catch (Exception ex)
+            {
+                threadFailure = ex;
+            }
+        });
+        worker.Start();
+        worker.Join();
+
+        if (threadFailure != null)
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(threadFailure).Throw();
+    }
+
+    private static ProxiesTabViewModel CreateViewModel(
+        TestEditorContext context,
+        bool synchronousRefresh = false,
+        Action<Notification>? notify = null)
+    {
+        var viewModel = new ProxiesTabViewModel(context, runOnUI: static action => action())
+        {
+            RefreshScheduler = synchronousRefresh ? static action => action() : static _ => { },
+        };
+        if (notify != null)
+            viewModel.Notify = notify;
+        return viewModel;
     }
 
     private TestEditorContext CreateContext(string root, IProxyStore store, params string[] sourcePaths)
