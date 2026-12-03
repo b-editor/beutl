@@ -1,4 +1,5 @@
-﻿using System.Text.Json.Nodes;
+﻿using System.Numerics;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Beutl.Engine;
 using Beutl.Media;
@@ -143,8 +144,42 @@ public static class ValidationEvaluator
             }
         }
 
-        return EvaluateFontFamily(fonts, value, options) ?? ValidationOutcome.Ok(value, options);
+        return EvaluateQuaternion(value, options)
+               ?? EvaluateFontFamily(fonts, value, options)
+               ?? ValidationOutcome.Ok(value, options);
     }
+
+    private static ValidationOutcome? EvaluateQuaternion(object? value, CoreSerializerOptions? options)
+    {
+        if (value is not Quaternion q)
+        {
+            return null;
+        }
+
+        if (!float.IsFinite(q.X) || !float.IsFinite(q.Y) || !float.IsFinite(q.Z) || !float.IsFinite(q.W))
+        {
+            return ValidationOutcome.Rejected(
+                value,
+                "Quaternion components must be finite numbers.",
+                options,
+                QuaternionValueHint);
+        }
+
+        if (q.LengthSquared() <= 1e-12f)
+        {
+            return ValidationOutcome.Rejected(
+                value,
+                "Quaternion must be non-zero (use '0,0,0,1' for identity rotation).",
+                options,
+                QuaternionValueHint);
+        }
+
+        return null;
+    }
+
+    internal const string Vector3ValueHint = "Use the serialized 'x,y,z' string form (e.g. '0,0,0'). Beutl 3D uses +X right, +Y down, +Z away from the viewer (1 unit = 1 px at z = 0 with the default PerspectiveCamera at '0,0,-935.3074' and Up '0,-1,0').";
+
+    internal const string QuaternionValueHint = "Use the serialized 'x,y,z,w' unit quaternion string form (identity is '0,0,0,1') with finite, non-zero components.";
 
     private static bool IsAssignableValue(Type targetType, object? value)
     {
@@ -172,6 +207,16 @@ public static class ValidationEvaluator
         if (typeof(EngineObject).IsAssignableFrom(type))
         {
             return EngineObjectValueHint;
+        }
+
+        if (type == typeof(Vector3))
+        {
+            return Vector3ValueHint;
+        }
+
+        if (type == typeof(Quaternion))
+        {
+            return QuaternionValueHint;
         }
 
         if (type.IsEnum)

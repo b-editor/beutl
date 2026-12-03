@@ -9,6 +9,7 @@ using Beutl.Graphics3D;
 using Beutl.Graphics3D.Camera;
 using Beutl.Graphics3D.Materials;
 using Beutl.Graphics3D.Skyboxes;
+using Beutl.Graphics3D.Textures;
 using Beutl.Media;
 using Beutl.NodeGraph;
 using Beutl.ProjectSystem;
@@ -166,6 +167,8 @@ public static class TypeRegistration
         Register<EquirectangularSkybox>(KnownLibraryItemFormats.EngineObject);
         Register<CubemapSkybox>(KnownLibraryItemFormats.EngineObject);
         Register<ProceduralSkybox>(KnownLibraryItemFormats.EngineObject);
+        Register<ImageTextureSource>(KnownLibraryItemFormats.EngineObject);
+        Register<DrawableTextureSource>(KnownLibraryItemFormats.EngineObject);
         Register<BarSpectrumShape>(KnownLibraryItemFormats.EngineObject);
         Register<FilledAreaSpectrumShape>(KnownLibraryItemFormats.EngineObject);
         Register<LineSpectrumShape>(KnownLibraryItemFormats.EngineObject);

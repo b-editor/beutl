@@ -1,4 +1,5 @@
-﻿using System.Text.Json.Nodes;
+﻿using System.Numerics;
+using System.Text.Json.Nodes;
 using Beutl.AgentToolkit.Common;
 using Beutl.Animation.Easings;
 using Beutl.Engine;
@@ -6,6 +7,12 @@ using Beutl.Graphics;
 using Beutl.Graphics.Effects;
 using Beutl.Graphics.Shapes;
 using Beutl.Graphics.Transformation;
+using Beutl.Graphics3D;
+using Beutl.Graphics3D.Camera;
+using Beutl.Graphics3D.Lighting;
+using Beutl.Graphics3D.Materials;
+using Beutl.Graphics3D.Models;
+using Beutl.Graphics3D.Primitives;
 using Beutl.Media;
 using Beutl.ProjectSystem;
 using static Beutl.AgentToolkit.Schema.SamplePatchBuilder;
@@ -230,7 +237,7 @@ public sealed partial class SchemaGenerator
 
         return new DeclarativeExample(
             "insert-camera-rig-portal",
-            "Camera move for a 2D shot using timeline flow, preferred so each input keeps its own timing and timeline row. The rig Element at ZIndex 10 holds PortalObject(Count=2) followed by a DrawableGroup with empty Children. Put the source drawables in Elements on the two rows below it (ZIndex 11 and 12), rather than in the group's Children. The portal pulls active Elements in the inclusive span rigZIndex+1..rigZIndex+Count out of normal composition, and the group consumes their output while each source keeps its own Start/Length. Count is a layer span, not an object count. Keep the rig active while its sources need grouping; sources render ungrouped outside that time. The same input arrangement applies to other IFlowOperators such as DrawableDecorator, SoundGroup, DrawableObject3D, and Scene3D, using their compatible input types. See insert-camera-rig-push-in for same-Element inputs.",
+            "Camera move for a 2D shot using timeline flow, preferred so each input keeps its own timing and timeline row. The rig Element at ZIndex 10 holds PortalObject(Count=2) followed by a DrawableGroup with empty Children. Put the source drawables in Elements on the two rows below it (ZIndex 11 and 12), rather than in the group's Children. The portal pulls active Elements in the inclusive span rigZIndex+1..rigZIndex+Count out of normal composition, and the group consumes their output while each source keeps its own Start/Length. Count is a layer span, not an object count. Keep the rig active while its sources need grouping; sources render ungrouped outside that time. The same input arrangement applies to other IFlowOperators such as DrawableDecorator, SoundGroup, DrawableObject3D, and Scene3D, using their compatible input types. See insert-camera-rig-push-in for same-Element inputs and insert-scene3d-camera-rig for a 3D camera rig.",
             new JsonObject
             {
                 ["Elements"] = new JsonArray(
@@ -275,6 +282,272 @@ public sealed partial class SchemaGenerator
                         [nameof(Drawable.FilterEffect)] = SerializeWithoutIds(effects)
                     })
                 })
+            });
+    }
+
+    private static DeclarativeExample CreateScene3DCubeAndLightsExample()
+    {
+        var scene3D = new Scene3D
+        {
+            Name = { Value = "3D scene" },
+            AmbientIntensity = { Value = 0.25f },
+            Camera =
+            {
+                Value = new PerspectiveCamera
+                {
+                    Position = { Value = new Vector3(0, -140, -820) },
+                    Target = { Value = Vector3.Zero },
+                    Up = { Value = -Vector3.UnitY },
+                    FieldOfView = { Value = 55f }
+                }
+            }
+        };
+        Element sceneElement = CreateElement("3D scene", zIndex: 10, s_exampleElementLength, scene3D);
+        ((PortalObject)sceneElement.Objects[0]).Count.Value = 3;
+
+        var cube = new Cube3D
+        {
+            Name = { Value = "Hero cube" },
+            Width = { Value = 200f },
+            Height = { Value = 200f },
+            Depth = { Value = 200f },
+            Rotation = { Value = new Vector3(18f, 32f, 0f) },
+            Material =
+            {
+                Value = new PBRMaterial
+                {
+                    Albedo = { Value = Color.Parse("#ff4a90e2") },
+                    Metallic = { Value = 0.2f },
+                    Roughness = { Value = 0.4f }
+                }
+            }
+        };
+        Element cubeElement = CreateElement("Hero cube", zIndex: 11, s_exampleElementLength, cube);
+
+        var keyLight = new DirectionalLight3D
+        {
+            Name = { Value = "Key light" },
+            Direction = { Value = new Vector3(0.5f, 1f, 1f) },
+            Intensity = { Value = 1.5f },
+            CastsShadow = { Value = true }
+        };
+        Element keyLightElement = CreateElement("Key light", zIndex: 12, s_exampleElementLength, keyLight);
+
+        var fillLight = new PointLight3D
+        {
+            Name = { Value = "Fill light" },
+            Position = { Value = new Vector3(-380f, -260f, -420f) },
+            Color = { Value = Color.Parse("#ffffd9a8") },
+            Intensity = { Value = 1.2f },
+            Range = { Value = 3000f }
+        };
+        Element fillLightElement = CreateElement("Fill light", zIndex: 13, s_exampleElementLength, fillLight);
+
+        return new DeclarativeExample(
+            "insert-scene3d-cube-and-lights",
+            "Minimal 3D scene setup using timeline portal flow: the Scene3D Element at ZIndex 10 holds PortalObject(Count=3) + Scene3D with a PerspectiveCamera, and pulls the Cube3D, DirectionalLight3D, and PointLight3D Elements from ZIndex 11..13 so each can be retimed independently. Beutl 3D uses +X right, +Y down, +Z away from the viewer (1 unit = 1 px at z = 0 under the default camera at '0,0,-935.3074' with Up='0,-1,0'). Inspect the evaluated hierarchy and projected bounds with read_scene3d; 3D rendering requires a GPU context.",
+            new JsonObject
+            {
+                ["Elements"] = new JsonArray(
+                    SerializeWithoutIds(sceneElement),
+                    SerializeWithoutIds(cubeElement),
+                    SerializeWithoutIds(keyLightElement),
+                    SerializeWithoutIds(fillLightElement))
+            });
+    }
+
+    private static DeclarativeExample CreateScene3DCameraKeyframesExample()
+    {
+        var camera = new PerspectiveCamera
+        {
+            Position = { Value = new Vector3(0, 0, -935.3074f) },
+            Target = { Value = Vector3.Zero },
+            Up = { Value = -Vector3.UnitY },
+            FieldOfView = { Value = 60f }
+        };
+        JsonObject cameraJson = SerializeWithoutIds(camera);
+        AddVector3Animation(
+            cameraJson,
+            nameof(Camera3D.Position),
+            (0, new Vector3(0, 0, -935.3074f), typeof(LinearEasing)),
+            (4, new Vector3(280, -160, -760), typeof(SineEaseInOut)),
+            (8, new Vector3(0, -60, -640), typeof(CubicEaseOut)));
+        AddVector3Animation(
+            cameraJson,
+            nameof(Camera3D.Target),
+            (0, Vector3.Zero, typeof(LinearEasing)),
+            (8, new Vector3(0, -40, 0), typeof(SineEaseInOut)));
+        JsonObject fovAnimation = CreateFloatAnimationWithLocalClock(
+            (0, 60f, typeof(LinearEasing)),
+            (8, 45f, typeof(SineEaseInOut)));
+        ((JsonObject)cameraJson["Animations"]!)[nameof(PerspectiveCamera.FieldOfView)] = fovAnimation;
+
+        return new DeclarativeExample(
+            "animate-scene3d-camera-keyframes",
+            "Targeted merge patch for animating a Scene3D's PerspectiveCamera across Position (Vector3), Target (Vector3), and FieldOfView (float). Replace <element-id> and <scene3d-id> with Ids from read_scene3d or read_document_summary. Keep Up='0,-1,0' because Beutl 3D uses +Y down. Keyframes also accept the compact $kf shorthand (e.g. {\"$kf\": [[0, \"0,0,-935.3074\"], [4, \"280,-160,-760\", \"SineEaseInOut\"]]}).",
+            new JsonObject
+            {
+                ["Elements"] = new JsonArray(new JsonObject
+                {
+                    [nameof(CoreObject.Id)] = "<element-id>",
+                    [nameof(Element.Objects)] = new JsonArray(new JsonObject
+                    {
+                        [nameof(CoreObject.Id)] = "<scene3d-id>",
+                        [nameof(Scene3D.Camera)] = cameraJson
+                    })
+                })
+            });
+    }
+
+    private static DeclarativeExample CreateSwap3DMaterialExample()
+    {
+        var material = new PBRMaterial
+        {
+            Albedo = { Value = Color.Parse("#ffe6b84c") },
+            Metallic = { Value = 0.85f },
+            Roughness = { Value = 0.22f },
+            Emissive = { Value = Color.Parse("#ff1a0d00") },
+            EmissiveIntensity = { Value = 0.4f }
+        };
+
+        return new DeclarativeExample(
+            "swap-3d-material",
+            "Targeted merge patch for replacing an Object3D's Material (e.g. a Cube3D, Sphere3D, or a MeshObject3D child inside Model3D.Children). Replace <element-id> and <object3d-id> with Ids from read_scene3d. Omit Id on the new Material object so apply_edit swaps the material cleanly, even when switching between PBRMaterial, BasicMaterial, UnlitMaterial, and TransparentMaterial.",
+            new JsonObject
+            {
+                ["Elements"] = new JsonArray(new JsonObject
+                {
+                    [nameof(CoreObject.Id)] = "<element-id>",
+                    [nameof(Element.Objects)] = new JsonArray(new JsonObject
+                    {
+                        [nameof(CoreObject.Id)] = "<object3d-id>",
+                        [nameof(Object3D.Material)] = SerializeWithoutIds(material)
+                    })
+                })
+            });
+    }
+
+    private static DeclarativeExample CreateSwap3DModelExample()
+    {
+        return new DeclarativeExample(
+            "swap-3d-model",
+            "Targeted merge patch for swapping a Model3D's Source file (e.g. .glb, .gltf, .obj) and adjusting its Scale. Replace <element-id>, <model3d-id>, and <path-to-model.glb> (absolute or project-relative path). Changing Source regenerates Model3D.Children (MeshObject3D parts); call read_scene3d after applying to discover the generated child MeshObject3D Ids before overriding individual part materials.",
+            new JsonObject
+            {
+                ["Elements"] = new JsonArray(new JsonObject
+                {
+                    [nameof(CoreObject.Id)] = "<element-id>",
+                    [nameof(Element.Objects)] = new JsonArray(new JsonObject
+                    {
+                        [nameof(CoreObject.Id)] = "<model3d-id>",
+                        [nameof(Model3D.Source)] = "<path-to-model.glb>",
+                        [nameof(Object3D.Scale)] = "100,100,100"
+                    })
+                })
+            });
+    }
+
+    private static DeclarativeExample CreateScene3DCameraRigExample()
+    {
+        var scene3D = new Scene3D
+        {
+            Name = { Value = "[role:camera-rig-3d] Shot camera" },
+            AmbientIntensity = { Value = 0.25f },
+            Camera =
+            {
+                Value = new PerspectiveCamera
+                {
+                    Position = { Value = new Vector3(0, 0, -935.3074f) },
+                    Target = { Value = Vector3.Zero },
+                    Up = { Value = -Vector3.UnitY },
+                    FieldOfView = { Value = 60f }
+                }
+            }
+        };
+        Element rigElement = CreateElement("[role:camera-rig-3d] Shot rig", zIndex: 10, s_exampleElementLength, scene3D);
+        ((PortalObject)rigElement.Objects[0]).Count.Value = 3;
+
+        JsonObject rigJson = SerializeWithoutIds(rigElement);
+        string scene3DDiscriminator = IdentityHelper.WriteDiscriminator(typeof(Scene3D));
+        JsonObject scene3DJson = ((JsonArray)rigJson[nameof(Element.Objects)]!)
+            .OfType<JsonObject>()
+            .Single(obj => string.Equals(obj["$type"]?.GetValue<string>(), scene3DDiscriminator, StringComparison.Ordinal));
+        JsonObject cameraJson = (JsonObject)scene3DJson[nameof(Scene3D.Camera)]!;
+        AddVector3Animation(
+            cameraJson,
+            nameof(Camera3D.Position),
+            (0, new Vector3(-160, -40, -980), typeof(LinearEasing)),
+            (8, new Vector3(140, -90, -760), typeof(SineEaseInOut)));
+        AddVector3Animation(
+            cameraJson,
+            nameof(Camera3D.Target),
+            (0, new Vector3(0, 0, -40), typeof(LinearEasing)),
+            (8, new Vector3(0, -20, 40), typeof(SineEaseInOut)));
+        ((JsonObject)cameraJson["Animations"]!)[nameof(PerspectiveCamera.FieldOfView)] = CreateFloatAnimationWithLocalClock(
+            (0, 60f, typeof(LinearEasing)),
+            (8, 50f, typeof(SineEaseInOut)));
+
+        var group = new Group3D
+        {
+            Name = { Value = "Subject group" },
+            Position = { Value = new Vector3(0, 40, 120) },
+            Children =
+            {
+                new Cube3D
+                {
+                    Name = { Value = "Subject cube" },
+                    Width = { Value = 220f },
+                    Height = { Value = 220f },
+                    Depth = { Value = 220f },
+                    Rotation = { Value = new Vector3(12f, 28f, 0f) },
+                    Material =
+                    {
+                        Value = new PBRMaterial
+                        {
+                            Albedo = { Value = Color.Parse("#ff3b82f6") },
+                            Metallic = { Value = 0.3f },
+                            Roughness = { Value = 0.35f }
+                        }
+                    }
+                }
+            }
+        };
+        Element subjectElement = CreateElement("3D subject", zIndex: 11, s_exampleElementLength, group);
+
+        var title = new TextBlock
+        {
+            Name = { Value = "Foreground title" },
+            Text = { Value = "3D Camera Rig" },
+            Size = { Value = 96 },
+            Fill = { Value = new SolidColorBrush(Colors.White) }
+        };
+        var card = new DrawableObject3D
+        {
+            Name = { Value = "Foreground title card" },
+            Position = { Value = new Vector3(0, -140, -140) }
+        };
+        Element titleCardElement = CreateElement("Foreground title card", zIndex: 12, s_exampleElementLength, title);
+        titleCardElement.AddObject(card);
+
+        var light = new DirectionalLight3D
+        {
+            Name = { Value = "Key light" },
+            Direction = { Value = new Vector3(0.4f, 1f, 0.9f) },
+            Intensity = { Value = 1.6f },
+            CastsShadow = { Value = true }
+        };
+        Element lightElement = CreateElement("Key light", zIndex: 13, s_exampleElementLength, light);
+
+        return new DeclarativeExample(
+            "insert-scene3d-camera-rig",
+            "3D camera rig using timeline portal flow, mirroring insert-camera-rig-portal in true 3D space. The [role:camera-rig-3d] Element at ZIndex 10 holds PortalObject(Count=3) + Scene3D with an animated PerspectiveCamera (dolly/orbit push-in on Position, Target, and FieldOfView). Rows ZIndex 11..13 supply a Group3D subject at z=+120, a foreground 2D TextBlock card wrapped by DrawableObject3D at z=-140 for depth parallax, and a DirectionalLight3D. Each row keeps its own Start/Length; inspect evaluated transforms and screen projections with read_scene3d.",
+            new JsonObject
+            {
+                ["Elements"] = new JsonArray(
+                    rigJson,
+                    SerializeWithoutIds(subjectElement),
+                    SerializeWithoutIds(titleCardElement),
+                    SerializeWithoutIds(lightElement))
             });
     }
 }

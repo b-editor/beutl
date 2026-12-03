@@ -1,10 +1,12 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using System.Globalization;
+using System.Numerics;
 using System.Text.Json.Nodes;
 using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Reconciliation;
 using Beutl.AgentToolkit.Schema;
 using Beutl.AgentToolkit.Tests.Helpers;
+using Beutl.Animation;
 using Beutl.Animation.Easings;
 using Beutl.Audio.Effects;
 using Beutl.Composition;
@@ -19,7 +21,13 @@ using Beutl.Graphics.Shapes;
 using Beutl.Graphics.Transformation;
 using Beutl.Graphics.Transitions;
 using Beutl.Graphics3D;
+using Beutl.Graphics3D.Camera;
+using Beutl.Graphics3D.Lighting;
+using Beutl.Graphics3D.Materials;
+using Beutl.Graphics3D.Models;
+using Beutl.Graphics3D.Primitives;
 using Beutl.Graphics3D.Skyboxes;
+using Beutl.Graphics3D.Textures;
 using Beutl.Media;
 using Beutl.NodeGraph;
 using Beutl.ProjectSystem;
@@ -100,6 +108,7 @@ public sealed class SchemaGenerationTests
             typeof(Beutl.Graphics3D.Lighting.Light3D),
             typeof(Beutl.Graphics3D.Materials.Material3D),
             typeof(Skybox3D),
+            typeof(TextureSource),
         ];
         string[] builtinTypes = typeof(Object3D).Assembly
             .GetExportedTypes()
@@ -707,6 +716,270 @@ public sealed class SchemaGenerationTests
             Assert.That(((DrawableGroup)rigElement.Objects[1]).Children, Is.Empty);
             Assert.That(plateElement.Objects.Single(), Is.InstanceOf<RectShape>());
             Assert.That(titleElement.Objects.Single(), Is.InstanceOf<TextBlock>());
+        });
+    }
+
+    [Test]
+    public void Scene3D_cube_and_lights_example_applies_through_merge_patch_and_reconciler()
+    {
+        Scene scene = TestWorkspace.CreateScene("scene3d-cube-and-lights");
+        scene.Duration.Value = MediaTime.FromSeconds(8);
+        using var session = new AgentToolkitTestSession(scene);
+
+        DeclarativeExample example = new SchemaGenerator(_library)
+            .GenerateExamples(nameFilter: "insert-scene3d-cube-and-lights")
+            .Single();
+        JsonObject current = session.Documents.Read(scene);
+        JsonObject desired = (JsonObject)MergePatchApplier.Apply(current, example.Patch)!;
+
+        new Reconciler(TestFonts.Manager).Apply(session, desired);
+
+        Assert.That(scene.Children, Has.Count.EqualTo(4));
+        Element sceneElement = scene.Children.Single(element => element.ZIndex.Value == 10);
+        Element cubeElement = scene.Children.Single(element => element.ZIndex.Value == 11);
+        Element keyLightElement = scene.Children.Single(element => element.ZIndex.Value == 12);
+        Element fillLightElement = scene.Children.Single(element => element.ZIndex.Value == 13);
+        Assert.Multiple(() =>
+        {
+            Assert.That(sceneElement.Objects, Has.Count.EqualTo(2));
+            Assert.That(sceneElement.Objects[0], Is.InstanceOf<PortalObject>());
+            Assert.That(((PortalObject)sceneElement.Objects[0]).Count.Value, Is.EqualTo(3));
+            Assert.That(sceneElement.Objects[1], Is.InstanceOf<Scene3D>());
+            var scene3D = (Scene3D)sceneElement.Objects[1];
+            Assert.That(scene3D.Camera.Value, Is.InstanceOf<PerspectiveCamera>());
+            Assert.That(scene3D.Objects, Is.Empty);
+            Assert.That(scene3D.Lights, Is.Empty);
+            Assert.That(cubeElement.Objects.Single(), Is.InstanceOf<Cube3D>());
+            Assert.That(keyLightElement.Objects.Single(), Is.InstanceOf<DirectionalLight3D>());
+            Assert.That(fillLightElement.Objects.Single(), Is.InstanceOf<PointLight3D>());
+        });
+    }
+
+    [Test]
+    public void Scene3D_camera_keyframes_example_applies_through_merge_patch_and_reconciler()
+    {
+        Scene scene = TestWorkspace.CreateScene("scene3d-camera-keyframes");
+        scene.Duration.Value = MediaTime.FromSeconds(8);
+        var element = new Element { Length = { Value = MediaTime.FromSeconds(8) }, ZIndex = { Value = 10 } };
+        var scene3D = new Scene3D();
+        element.AddObject(scene3D);
+        scene.Children.Add(element);
+        using var session = new AgentToolkitTestSession(scene);
+
+        JsonObject patch = new SchemaGenerator(_library)
+            .GenerateExamples(nameFilter: "animate-scene3d-camera-keyframes")
+            .Single()
+            .Patch;
+        patch["Elements"]![0]![nameof(CoreObject.Id)] = element.Id.Value.ToString();
+        patch["Elements"]![0]![nameof(Element.Objects)]![0]![nameof(CoreObject.Id)] = scene3D.Id.Value.ToString();
+
+        JsonObject desired = (JsonObject)MergePatchApplier.Apply(session.Documents.Read(scene), patch)!;
+        new Reconciler(TestFonts.Manager).Apply(session, desired);
+
+        var camera = scene3D.Camera.Value as PerspectiveCamera;
+        Assert.Multiple(() =>
+        {
+            Assert.That(camera, Is.Not.Null);
+            Assert.That(camera!.Position.GetKeyFrameAnimation(), Is.InstanceOf<KeyFrameAnimation<Vector3>>());
+            Assert.That(((KeyFrameAnimation<Vector3>)camera.Position.GetKeyFrameAnimation()!).KeyFrames, Has.Count.EqualTo(3));
+            Assert.That(camera.Target.GetKeyFrameAnimation(), Is.InstanceOf<KeyFrameAnimation<Vector3>>());
+            Assert.That(((KeyFrameAnimation<Vector3>)camera.Target.GetKeyFrameAnimation()!).KeyFrames, Has.Count.EqualTo(2));
+            Assert.That(camera.FieldOfView.GetKeyFrameAnimation(), Is.InstanceOf<KeyFrameAnimation<float>>());
+            Assert.That(((KeyFrameAnimation<float>)camera.FieldOfView.GetKeyFrameAnimation()!).KeyFrames, Has.Count.EqualTo(2));
+        });
+    }
+
+    [Test]
+    public void Swap_3d_material_example_replaces_existing_material_type()
+    {
+        Scene scene = TestWorkspace.CreateScene("swap-3d-material");
+        var element = new Element { Length = { Value = MediaTime.FromSeconds(4) } };
+        var cube = new Cube3D { Material = { Value = new BasicMaterial() } };
+        element.AddObject(cube);
+        scene.Children.Add(element);
+        using var session = new AgentToolkitTestSession(scene);
+
+        JsonObject patch = new SchemaGenerator(_library)
+            .GenerateExamples(nameFilter: "swap-3d-material")
+            .Single()
+            .Patch;
+        patch["Elements"]![0]![nameof(CoreObject.Id)] = element.Id.Value.ToString();
+        patch["Elements"]![0]![nameof(Element.Objects)]![0]![nameof(CoreObject.Id)] = cube.Id.Value.ToString();
+
+        JsonObject desired = (JsonObject)MergePatchApplier.Apply(session.Documents.Read(scene), patch)!;
+        new Reconciler(TestFonts.Manager).Apply(session, desired);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(cube.Material.Value, Is.InstanceOf<PBRMaterial>());
+            Assert.That(((PBRMaterial)cube.Material.Value!).Metallic.Value, Is.EqualTo(0.85f).Within(0.001f));
+        });
+    }
+
+    [Test]
+    public void Swap_3d_model_example_applies_source_and_scale_patch()
+    {
+        Scene scene = TestWorkspace.CreateScene("swap-3d-model");
+        var element = new Element { Length = { Value = MediaTime.FromSeconds(4) } };
+        var model = new Model3D { Scale = { Value = new Vector3(50, 50, 50) } };
+        element.AddObject(model);
+        scene.Children.Add(element);
+        using var session = new AgentToolkitTestSession(scene);
+
+        string fakeModelPath = Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, "asset.glb");
+        JsonObject patch = new SchemaGenerator(_library)
+            .GenerateExamples(nameFilter: "swap-3d-model")
+            .Single()
+            .Patch;
+        patch["Elements"]![0]![nameof(CoreObject.Id)] = element.Id.Value.ToString();
+        patch["Elements"]![0]![nameof(Element.Objects)]![0]![nameof(CoreObject.Id)] = model.Id.Value.ToString();
+        patch["Elements"]![0]![nameof(Element.Objects)]![0]![nameof(Model3D.Source)] = fakeModelPath;
+
+        JsonObject desired = (JsonObject)MergePatchApplier.Apply(session.Documents.Read(scene), patch)!;
+        new Reconciler(TestFonts.Manager).Apply(session, desired);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(model.Scale.Value, Is.EqualTo(new Vector3(100, 100, 100)));
+            Assert.That(model.Source.Value?.Uri?.LocalPath, Is.EqualTo(fakeModelPath));
+        });
+    }
+
+    [Test]
+    public void Scene3D_camera_rig_example_applies_through_merge_patch_and_reconciler()
+    {
+        Scene scene = TestWorkspace.CreateScene("scene3d-camera-rig");
+        scene.Duration.Value = MediaTime.FromSeconds(8);
+        using var session = new AgentToolkitTestSession(scene);
+
+        DeclarativeExample example = new SchemaGenerator(_library)
+            .GenerateExamples(nameFilter: "insert-scene3d-camera-rig")
+            .Single();
+        JsonObject desired = (JsonObject)MergePatchApplier.Apply(session.Documents.Read(scene), example.Patch)!;
+
+        new Reconciler(TestFonts.Manager).Apply(session, desired);
+
+        Assert.That(scene.Children, Has.Count.EqualTo(4));
+        Element rigElement = scene.Children.Single(element => element.ZIndex.Value == 10);
+        Element subjectElement = scene.Children.Single(element => element.ZIndex.Value == 11);
+        Element cardElement = scene.Children.Single(element => element.ZIndex.Value == 12);
+        Element lightElement = scene.Children.Single(element => element.ZIndex.Value == 13);
+        var scene3D = (Scene3D)rigElement.Objects[1];
+        var camera = (PerspectiveCamera)scene3D.Camera.Value!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(((PortalObject)rigElement.Objects[0]).Count.Value, Is.EqualTo(3));
+            Assert.That(camera.Position.GetKeyFrameAnimation(), Is.InstanceOf<KeyFrameAnimation<Vector3>>());
+            Assert.That(camera.Target.GetKeyFrameAnimation(), Is.InstanceOf<KeyFrameAnimation<Vector3>>());
+            Assert.That(camera.FieldOfView.GetKeyFrameAnimation(), Is.InstanceOf<KeyFrameAnimation<float>>());
+            Assert.That(subjectElement.Objects.Single(), Is.InstanceOf<Group3D>());
+            Assert.That(cardElement.Objects.OfType<DrawableObject3D>().Count(), Is.EqualTo(1));
+            Assert.That(cardElement.Objects.OfType<TextBlock>().Count(), Is.EqualTo(1));
+            Assert.That(lightElement.Objects.Single(), Is.InstanceOf<DirectionalLight3D>());
+        });
+    }
+
+    [Test]
+    public void Schema_exposes_quaternion_defaults_hints_validation_and_keyframes()
+    {
+        _library.Register<FakeQuaternionObject>(KnownLibraryItemFormats.EngineObject, "Fake Quaternion");
+
+        var generator = new SchemaGenerator(_library);
+        CapabilitySchema schema = generator.Generate(typeFilter: nameof(FakeQuaternionObject), includeExamples: false);
+        PropertyDescriptor orientation = schema.Types.Single().Properties
+            .Single(property => property.Name == nameof(FakeQuaternionObject.Orientation));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(orientation.ValueType, Is.EqualTo(typeof(Quaternion).FullName));
+            Assert.That(orientation.Default, Is.EqualTo("0,0,0,1"));
+            Assert.That(orientation.Converter, Does.Contain("QuaternionJsonConverter"));
+            Assert.That(orientation.UsageHint, Does.Contain("x,y,z,w"));
+            Assert.That(orientation.Animatable, Is.True);
+        });
+
+        var target = new FakeQuaternionObject();
+        ValidationOutcome zeroRejected = ValidationEvaluator.Evaluate(
+            TestFonts.Manager,
+            target.Orientation,
+            new Quaternion(0, 0, 0, 0),
+            options: null);
+        ValidationOutcome validAccepted = ValidationEvaluator.Evaluate(
+            TestFonts.Manager,
+            target.Orientation,
+            Quaternion.Identity,
+            options: null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(zeroRejected.Status, Is.EqualTo(ValidationStatus.Rejected));
+            Assert.That(zeroRejected.Hint, Does.Contain("0,0,0,1"));
+            Assert.That(validAccepted.Status, Is.EqualTo(ValidationStatus.Ok));
+        });
+
+        Scene scene = TestWorkspace.CreateScene("quaternion-keyframes");
+        var element = new Element { Length = { Value = MediaTime.FromSeconds(4) } };
+        element.AddObject(target);
+        scene.Children.Add(element);
+        using var session = new AgentToolkitTestSession(scene);
+
+        var patch = new JsonObject
+        {
+            ["Elements"] = new JsonArray(new JsonObject
+            {
+                [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
+                [nameof(Element.Objects)] = new JsonArray(new JsonObject
+                {
+                    [nameof(CoreObject.Id)] = target.Id.Value.ToString(),
+                    ["Animations"] = new JsonObject
+                    {
+                        [nameof(FakeQuaternionObject.Orientation)] = new JsonObject
+                        {
+                            ["$kf"] = new JsonArray(
+                                new JsonArray(0, "0,0,0,1"),
+                                new JsonArray(2, "0,0.70710677,0,0.70710677", "SineEaseInOut"))
+                        }
+                    }
+                })
+            })
+        };
+
+        JsonObject desired = (JsonObject)MergePatchApplier.Apply(session.Documents.Read(scene), patch)!;
+        new Reconciler(TestFonts.Manager).Apply(session, desired);
+
+        Assert.That(target.Orientation.GetKeyFrameAnimation(), Is.InstanceOf<KeyFrameAnimation<Quaternion>>());
+        Assert.That(((KeyFrameAnimation<Quaternion>)target.Orientation.GetKeyFrameAnimation()!).KeyFrames, Has.Count.EqualTo(2));
+    }
+
+    [Test]
+    public void Schema_3d_aliases_and_texture_sources_are_discoverable()
+    {
+        var generator = new SchemaGenerator(_library);
+        CapabilitySchema cameras = generator.Generate(typeFilter: "camera", includeProperties: false);
+        CapabilitySchema lights = generator.Generate(typeFilter: "light", includeProperties: false);
+        CapabilitySchema materials = generator.Generate(typeFilter: "material", includeProperties: false);
+        CapabilitySchema pbr = generator.Generate(typeFilter: nameof(PBRMaterial), includeExamples: false);
+        PropertyDescriptor albedoMap = pbr.Types.Single().Properties
+            .Single(property => property.Name == nameof(PBRMaterial.AlbedoMap));
+        IReadOnlyList<DeclarativeExampleSummary> examples3D = generator.ListExamples(categoryFilter: "3d");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(cameras.Types.Select(t => t.Type), Does.Contain(typeof(PerspectiveCamera).FullName));
+            Assert.That(cameras.Types.Select(t => t.Type), Does.Contain(typeof(OrthographicCamera).FullName));
+            Assert.That(lights.Types.Select(t => t.Type), Does.Contain(typeof(DirectionalLight3D).FullName));
+            Assert.That(lights.Types.Select(t => t.Type), Does.Contain(typeof(PointLight3D).FullName));
+            Assert.That(lights.Types.Select(t => t.Type), Does.Contain(typeof(SpotLight3D).FullName));
+            Assert.That(materials.Types.Select(t => t.Type), Does.Contain(typeof(PBRMaterial).FullName));
+            Assert.That(albedoMap.ConcreteTypes, Is.EquivalentTo(new[] { nameof(DrawableTextureSource), nameof(ImageTextureSource) }));
+            Assert.That(examples3D.Select(e => e.Name), Is.SupersetOf(new[]
+            {
+                "insert-scene3d-cube-and-lights",
+                "animate-scene3d-camera-keyframes",
+                "swap-3d-material",
+                "swap-3d-model",
+                "insert-scene3d-camera-rig"
+            }));
         });
     }
 
@@ -1451,5 +1724,15 @@ public sealed class SchemaGenerationTests
 
         [System.ComponentModel.DataAnnotations.Range(0, 1)]
         public IExpressionProperty<float> Amount { get; } = Property.CreateAnimatable(0.5f);
+    }
+
+    private sealed class FakeQuaternionObject : EngineObject
+    {
+        public FakeQuaternionObject()
+        {
+            ScanProperties<FakeQuaternionObject>();
+        }
+
+        public IExpressionProperty<Quaternion> Orientation { get; } = Property.CreateAnimatable(Quaternion.Identity);
     }
 }
