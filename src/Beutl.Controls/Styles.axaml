@@ -259,6 +259,12 @@
         <Setter Property="FontFamily" Value="{DynamicResource ContentControlThemeFontFamily}" />
     </Style>
 
+    <!-- Keep the close button in the top-right corner on tall notifications; the property condition wins over FluentAvalonia's template-level VerticalAlignment="Center". -->
+    <Style Selector="ui|FAInfoBar[IsClosable=True] /template/ Button#CloseButton">
+        <Setter Property="HorizontalAlignment" Value="Right" />
+        <Setter Property="VerticalAlignment" Value="Top" />
+    </Style>
+
     <Style Selector=":is(icons|FluentIcon)">
         <Setter Property="FontSize" Value="16" />
     </Style>
