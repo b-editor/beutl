@@ -35,8 +35,9 @@ public sealed class BrowserSettingsPageViewModel : IDisposable, INotifyPropertyC
         _subscriptions.Add(RecordDownloads.Skip(1).Subscribe(_ => Save()));
         _subscriptions.Add(BlockAds.Skip(1).Subscribe(_ => Save()));
         profile.SettingsChanged += Reload;
-        profile.AgentSitesChanged += RefreshAgentSites;
-        RefreshAgentSites();
+        AgentsAllowed = new(profile.AgentsAllowed);
+        _subscriptions.Add(AgentsAllowed.Skip(1).Subscribe(SaveAgentsAllowed));
+        profile.AgentsAllowedChanged += ReloadAgentsAllowed;
         profile.AdBlockFilters.Changed += OnFiltersChanged;
         RefreshFilterStatus();
         BrowserWebViewRegistry.Changed += RefreshCookieAvailability;
@@ -56,8 +57,7 @@ public sealed class BrowserSettingsPageViewModel : IDisposable, INotifyPropertyC
     public ReactivePropertySlim<bool> CookieDeletionConfirmed { get; } = new();
     public ReactivePropertySlim<bool> IsClearingCookies { get; } = new();
     public ReactivePropertySlim<string?> Feedback { get; } = new();
-    public ReactivePropertySlim<bool> HasAgentSites { get; } = new();
-    public ReactivePropertySlim<string> AgentSitesDescription { get; } = new(Strings.BrowserAgentSitesNone);
+    public ReactivePropertySlim<bool> AgentsAllowed { get; }
     public bool CanClearCookies => _canClearCookies;
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -189,30 +189,21 @@ public sealed class BrowserSettingsPageViewModel : IDisposable, INotifyPropertyC
         FilterFeedback.Value = null;
     }
 
-    // What the row says: which sites agents may always use, so the user sees what Delete takes back.
-    private void RefreshAgentSites()
+    private void ReloadAgentsAllowed()
     {
-        const int shown = 8;
-        string[] hosts = _profile.AgentSites.Select(site => site.Host).ToArray();
-        HasAgentSites.Value = hosts.Length > 0;
-        AgentSitesDescription.Value = hosts.Length == 0
-            ? Strings.BrowserAgentSitesNone
-            : Strings.BrowserAgentSitesDescription + Environment.NewLine
-                + string.Join(", ", hosts.Take(shown)) + (hosts.Length > shown ? ", …" : "");
+        _updating = true;
+        try { AgentsAllowed.Value = _profile.AgentsAllowed; }
+        finally { _updating = false; }
     }
 
-    public void ClearAgentSites()
+    private void SaveAgentsAllowed(bool allowed)
     {
-        if (_profile.ClearAgentSites())
-        {
-            // What was allowed once goes with them, so the next call asks whatever the user answered before.
-            BrowserAgentPermissions.Reset();
-            Feedback.Value = null;
-        }
-        else
-        {
-            Feedback.Value = string.Format(Strings.BrowserStorageError, _profile.Error);
-        }
+        if (_updating) return;
+        bool saved = _profile.SetAgentsAllowed(allowed);
+        // The switch is the user's latest word: what was allowed once, and that an agent was stopped, end with it.
+        if (saved) BrowserAgentPermissions.Reset();
+        else ReloadAgentsAllowed();
+        Feedback.Value = saved ? null : string.Format(Strings.BrowserStorageError, _profile.Error);
     }
 
     public void ClearHistory()
@@ -249,10 +240,9 @@ public sealed class BrowserSettingsPageViewModel : IDisposable, INotifyPropertyC
         _profile.AdBlockFilters.Changed -= OnFiltersChanged;
         BrowserWebViewRegistry.Changed -= RefreshCookieAvailability;
         _profile.SettingsChanged -= Reload;
-        _profile.AgentSitesChanged -= RefreshAgentSites;
+        _profile.AgentsAllowedChanged -= ReloadAgentsAllowed;
         _subscriptions.Dispose();
-        HasAgentSites.Dispose();
-        AgentSitesDescription.Dispose();
+        AgentsAllowed.Dispose();
         SelectedEngineIndex.Dispose();
         SuggestionsEnabled.Dispose();
         RecordDownloads.Dispose();

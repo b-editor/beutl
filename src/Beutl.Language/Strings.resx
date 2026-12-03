@@ -3510,14 +3510,11 @@ Resolve the conflicts with an external Git tool before editing. The project may 
   <data name="BrowserAgentStopTip" xml:space="preserve">
     <value>Stop the agent here. It asks again before it continues.</value>
   </data>
-  <data name="BrowserAgentAllowRead" xml:space="preserve">
-    <value>Allow the agent to open and read {0}?</value>
-  </data>
-  <data name="BrowserAgentAllowAct" xml:space="preserve">
-    <value>Allow the agent to click and type on {0}?</value>
+  <data name="BrowserAgentAllow" xml:space="preserve">
+    <value>Let agents use the browser?</value>
   </data>
   <data name="BrowserAgentAllowDetail" xml:space="preserve">
-    <value>The agent uses your sign-ins on this site. You can take back Always Allow in the browser settings.</value>
+    <value>Agents open and read any site, click and type, with your sign-ins. You can change this in the browser settings.</value>
   </data>
   <data name="BrowserAgentAllowAlways" xml:space="preserve">
     <value>Always Allow</value>
@@ -3525,17 +3522,17 @@ Resolve the conflicts with an external Git tool before editing. The project may 
   <data name="BrowserAgentAllowOnce" xml:space="preserve">
     <value>Allow Once</value>
   </data>
+  <data name="BrowserAgentAllowOnceTip" xml:space="preserve">
+    <value>Allow until Beutl closes</value>
+  </data>
   <data name="BrowserAgentDeny" xml:space="preserve">
     <value>Don't Allow</value>
   </data>
-  <data name="BrowserAgentSites" xml:space="preserve">
-    <value>Sites agents may always use</value>
+  <data name="BrowserAgentsAllowed" xml:space="preserve">
+    <value>Let agents use the browser</value>
   </data>
-  <data name="BrowserAgentSitesDescription" xml:space="preserve">
-    <value>Forgets the sites you always allow agents to use. The browser tab asks again.</value>
-  </data>
-  <data name="BrowserAgentSitesNone" xml:space="preserve">
-    <value>No site is always allowed.</value>
+  <data name="BrowserAgentsAllowedDescription" xml:space="preserve">
+    <value>Agents read and act on any site with your sign-ins, without asking. When this is off, the browser tab asks the first time.</value>
   </data>
   <data name="BrowserZoomIn" xml:space="preserve">
     <value>Zoom In</value>

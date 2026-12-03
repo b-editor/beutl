@@ -1250,7 +1250,7 @@
     }
 
     try {
-        // The user allowed one site. A page that moved elsewhere since that check is left alone.
+        // The call was made for one site. A page that moved elsewhere since then is left alone.
         if (typeof host === 'string' && location.hostname !== host) {
             throw fail('page_changed', 'The tab now shows ' + (location.hostname || 'a blank page') + ', not ' + (host || 'a blank page') + '.');
         }

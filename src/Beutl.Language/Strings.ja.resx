@@ -3504,14 +3504,11 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="BrowserAgentStopTip" xml:space="preserve">
     <value>このタブでのエージェントを止めます。続ける前にもう一度確認します。</value>
   </data>
-  <data name="BrowserAgentAllowRead" xml:space="preserve">
-    <value>エージェントが {0} を開いて読むことを許可しますか？</value>
-  </data>
-  <data name="BrowserAgentAllowAct" xml:space="preserve">
-    <value>エージェントが {0} でクリックや入力をすることを許可しますか？</value>
+  <data name="BrowserAgentAllow" xml:space="preserve">
+    <value>エージェントのブラウザ操作を許可しますか？</value>
   </data>
   <data name="BrowserAgentAllowDetail" xml:space="preserve">
-    <value>エージェントはこのサイトであなたのログイン状態を使います。「常に許可」はブラウザの設定から取り消せます。</value>
+    <value>どのサイトでも、あなたのログイン状態でページを開いて読み、クリックや入力をします。ブラウザの設定から変更できます。</value>
   </data>
   <data name="BrowserAgentAllowAlways" xml:space="preserve">
     <value>常に許可</value>
@@ -3519,17 +3516,17 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="BrowserAgentAllowOnce" xml:space="preserve">
     <value>今回のみ</value>
   </data>
+  <data name="BrowserAgentAllowOnceTip" xml:space="preserve">
+    <value>Beutl を閉じるまで許可します</value>
+  </data>
   <data name="BrowserAgentDeny" xml:space="preserve">
     <value>許可しない</value>
   </data>
-  <data name="BrowserAgentSites" xml:space="preserve">
-    <value>エージェントに常に許可したサイト</value>
+  <data name="BrowserAgentsAllowed" xml:space="preserve">
+    <value>エージェントのブラウザ操作を許可</value>
   </data>
-  <data name="BrowserAgentSitesDescription" xml:space="preserve">
-    <value>エージェントに常に許可したサイトを取り消します。次に使うときにブラウザタブがもう一度確認します。</value>
-  </data>
-  <data name="BrowserAgentSitesNone" xml:space="preserve">
-    <value>常に許可したサイトはありません。</value>
+  <data name="BrowserAgentsAllowedDescription" xml:space="preserve">
+    <value>エージェントは確認なしで、どのサイトでもあなたのログイン状態を使って読み取りや操作をします。オフのときは、最初にブラウザタブで確認します。</value>
   </data>
   <data name="BrowserZoomIn" xml:space="preserve">
     <value>拡大</value>

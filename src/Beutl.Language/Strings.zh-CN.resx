@@ -3483,14 +3483,11 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="BrowserAgentStopTip" xml:space="preserve">
     <value>在此标签页停止代理。继续之前会再次询问。</value>
   </data>
-  <data name="BrowserAgentAllowRead" xml:space="preserve">
-    <value>允许代理打开并读取 {0} 吗？</value>
-  </data>
-  <data name="BrowserAgentAllowAct" xml:space="preserve">
-    <value>允许代理在 {0} 上点击和输入吗？</value>
+  <data name="BrowserAgentAllow" xml:space="preserve">
+    <value>允许代理使用浏览器吗？</value>
   </data>
   <data name="BrowserAgentAllowDetail" xml:space="preserve">
-    <value>代理会在此网站使用你的登录状态。可以在浏览器设置中撤销“始终允许”。</value>
+    <value>代理会以你的登录状态在任何网站上打开和读取页面、点击和输入。可以在浏览器设置中更改。</value>
   </data>
   <data name="BrowserAgentAllowAlways" xml:space="preserve">
     <value>始终允许</value>
@@ -3498,17 +3495,17 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="BrowserAgentAllowOnce" xml:space="preserve">
     <value>仅此一次</value>
   </data>
+  <data name="BrowserAgentAllowOnceTip" xml:space="preserve">
+    <value>允许到关闭 Beutl 为止</value>
+  </data>
   <data name="BrowserAgentDeny" xml:space="preserve">
     <value>不允许</value>
   </data>
-  <data name="BrowserAgentSites" xml:space="preserve">
-    <value>始终允许代理使用的网站</value>
+  <data name="BrowserAgentsAllowed" xml:space="preserve">
+    <value>允许代理使用浏览器</value>
   </data>
-  <data name="BrowserAgentSitesDescription" xml:space="preserve">
-    <value>撤销始终允许代理使用的网站。下次使用时浏览器标签页会再次询问。</value>
-  </data>
-  <data name="BrowserAgentSitesNone" xml:space="preserve">
-    <value>没有始终允许的网站。</value>
+  <data name="BrowserAgentsAllowedDescription" xml:space="preserve">
+    <value>代理无需询问即可以你的登录状态在任何网站上读取和操作。关闭时，浏览器标签页会在首次使用时询问。</value>
   </data>
   <data name="BrowserZoomIn" xml:space="preserve">
     <value>放大</value>

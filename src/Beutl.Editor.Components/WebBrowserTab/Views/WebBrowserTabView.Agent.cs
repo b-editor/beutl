@@ -5,7 +5,7 @@ using Beutl.Editor.Components.WebBrowserTab.ViewModels;
 namespace Beutl.Editor.Components.WebBrowserTab.Views;
 
 // The tab as an agent reaches it through the browser tools: the page operations it may call, and the panel that
-// asks the user to allow a site and shows that an agent is at work.
+// asks the user to let agents in and shows that an agent is at work.
 internal partial class WebBrowserTabView : IBrowserTabAgentPage
 {
     private IDisposable? _agentSubscription;
@@ -53,7 +53,7 @@ internal partial class WebBrowserTabView : IBrowserTabAgentPage
         agent.Page = this;
         _agentSubscription = new CompositeDisposable(
             agent.IsActive.Subscribe(_ => UpdateAgentPanel(agent)),
-            agent.Request.Subscribe(_ => UpdateAgentPanel(agent)));
+            agent.IsAsking.Subscribe(_ => UpdateAgentPanel(agent)));
     }
 
     private void DetachAgent(WebBrowserTabViewModel viewModel)
@@ -66,18 +66,13 @@ internal partial class WebBrowserTabView : IBrowserTabAgentPage
 
     private void UpdateAgentPanel(BrowserTabAgent agent)
     {
-        BrowserAgentRequest? request = agent.Request.Value;
-        AgentPanel.IsVisible = request != null || agent.IsActive.Value;
-        AgentStatusText.Text = request switch
-        {
-            null => Strings.BrowserAgentOperating,
-            { Access: BrowserAgentAccess.Read } => string.Format(Strings.BrowserAgentAllowRead, request.Host),
-            _ => string.Format(Strings.BrowserAgentAllowAct, request.Host)
-        };
-        AgentDetailText.IsVisible = request != null;
-        AgentAnswerButtons.IsVisible = request != null;
+        bool asking = agent.IsAsking.Value;
+        AgentPanel.IsVisible = asking || agent.IsActive.Value;
+        AgentStatusText.Text = asking ? Strings.BrowserAgentAllow : Strings.BrowserAgentOperating;
+        AgentDetailText.IsVisible = asking;
+        AgentAnswerButtons.IsVisible = asking;
         // A question has its own answers; Stop is for the work that follows.
-        AgentStopButton.IsVisible = request == null;
+        AgentStopButton.IsVisible = !asking;
     }
 
     private void OnAgentStopClick(object? sender, RoutedEventArgs e) => _viewModel?.Agent.Stop();

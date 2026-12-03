@@ -37,10 +37,6 @@ internal sealed record BrowserDownloadRecord(string Url, string FilePath, DateTi
     public bool CanRequestAgain => !Generated && Method == null;
 }
 
-// A site the user always lets agents use through the browser tools: to read, and with Act also to click, type and
-// run scripts there. Kept on this computer only; settings sync does not carry it.
-internal sealed record BrowserAgentSite(string Host, bool Act);
-
 // What an edit made here changed: the bookmarks added or renamed, the addresses of those removed, and the names of
 // the settings, as the profile's properties name them.
 internal sealed record BrowserProfileEdit(BrowserBookmark[] Bookmarks, string[] RemovedBookmarks, string[] Settings);
@@ -77,7 +73,7 @@ internal sealed class BrowserProfile
             AdBlockListUrls = data.AdBlockListUrls ?? [];
             foreach (BrowserBookmark item in data.Bookmarks ?? []) Bookmarks.Add(item);
             foreach (BrowserDownloadRecord item in data.Downloads ?? []) Downloads.Add(item);
-            _agentSites = data.AgentSites ?? [];
+            AgentsAllowed = data.AgentsAllowed;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
@@ -103,19 +99,9 @@ internal sealed class BrowserProfile
             Engine = Enum.IsDefined(data.Engine) ? data.Engine : BrowserSearchEngine.Google,
             Bookmarks = SanitizeBookmarks(data.Bookmarks),
             Downloads = SanitizeDownloads(data),
-            AdBlockListUrls = adBlockListUrls,
-            AgentSites = NullIfEmpty(SanitizeAgentSites(data.AgentSites))
+            AdBlockListUrls = adBlockListUrls
         };
     }
-
-    private static BrowserAgentSite[] SanitizeAgentSites(IEnumerable<BrowserAgentSite>? sites)
-    {
-        return (sites ?? []).Where(x => x != null && Uri.CheckHostName(x.Host) != UriHostNameType.Unknown)
-            .Select(x => x with { Host = x.Host.ToLowerInvariant() }).DistinctBy(x => x.Host).Take(MaxEntries).ToArray();
-    }
-
-    // A profile without agent sites is written as it was before there were any.
-    private static BrowserAgentSite[]? NullIfEmpty(BrowserAgentSite[] sites) => sites.Length == 0 ? null : sites;
 
     private static BrowserBookmark[] SanitizeBookmarks(IEnumerable<BrowserBookmark>? bookmarks)
     {
@@ -142,9 +128,9 @@ internal sealed class BrowserProfile
     internal bool BlockAds { get; private set; }
     internal string[] AdBlockListUrls { get; private set; } = [BrowserAdBlockFilterStore.EasyListUrl];
     internal string? Error { get; private set; }
-    private BrowserAgentSite[] _agentSites = [];
-    internal IReadOnlyList<BrowserAgentSite> AgentSites => _agentSites;
-    internal event Action? AgentSitesChanged;
+    // Whether agents may use the browser without asking. Kept on this computer only; settings sync does not carry it.
+    internal bool AgentsAllowed { get; private set; }
+    internal event Action? AgentsAllowedChanged;
     internal event Action? SettingsChanged;
     internal event Action? HistoryCleared;
 
@@ -156,31 +142,13 @@ internal sealed class BrowserProfile
     internal static bool IsAllowedUrl(string? value) => Uri.TryCreate(value, UriKind.Absolute, out Uri? uri)
         && BrowserMediaDownload.IsHttpUri(uri);
 
-    private ProfileData Snapshot() => new(1, Engine, SuggestionsEnabled, RecordDownloads, Bookmarks.ToArray(), Downloads.ToArray(), BlockAds, AdBlockListUrls,
-        NullIfEmpty(_agentSites));
+    private ProfileData Snapshot() => new(1, Engine, SuggestionsEnabled, RecordDownloads, Bookmarks.ToArray(), Downloads.ToArray(), BlockAds, AdBlockListUrls, AgentsAllowed);
 
-    // Keeps a site allowed for agents from now on. Allowing it to be read does not take back that it may be acted on.
-    internal bool AllowAgentSite(string host, bool act)
+    internal bool SetAgentsAllowed(bool allowed)
     {
-        host = host.ToLowerInvariant();
-        if (Uri.CheckHostName(host) == UriHostNameType.Unknown) return false;
-        static BrowserAgentSite[] With(IEnumerable<BrowserAgentSite>? sites, string host, bool act)
-        {
-            BrowserAgentSite[] current = SanitizeAgentSites(sites);
-            bool acts = act || current.Any(x => x.Host == host && x.Act);
-            return current.Where(x => x.Host != host).Prepend(new BrowserAgentSite(host, acts)).Take(MaxEntries).ToArray();
-        }
-        if (!Save(data => data with { AgentSites = With(data.AgentSites, host, act) })) return false;
-        _agentSites = With(_agentSites, host, act);
-        AgentSitesChanged?.Invoke();
-        return true;
-    }
-
-    internal bool ClearAgentSites()
-    {
-        if (!Save(data => data with { AgentSites = null })) return false;
-        _agentSites = [];
-        AgentSitesChanged?.Invoke();
+        if (!Save(data => data with { AgentsAllowed = allowed })) return false;
+        AgentsAllowed = allowed;
+        AgentsAllowedChanged?.Invoke();
         return true;
     }
 
@@ -380,5 +348,5 @@ internal sealed class BrowserProfile
 
     private sealed record ProfileData(int Version, BrowserSearchEngine Engine, bool SuggestionsEnabled,
         bool RecordDownloads, BrowserBookmark[]? Bookmarks, BrowserDownloadRecord[]? Downloads, bool BlockAds = false, string[]? AdBlockListUrls = null,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] BrowserAgentSite[]? AgentSites = null);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool AgentsAllowed = false);
 }

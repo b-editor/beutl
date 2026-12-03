@@ -161,13 +161,12 @@ internal sealed class EditorBrowserDriver(EditorService editors) : IBrowserDrive
         editor.OpenToolTab(tab);
     }
 
-    // An address can carry what only the user should see, such as a search or a token, and so can a title. Of a site
-    // they have not let the agent read, the agent learns only which one it is.
+    // An address can carry what only the user should see, such as a search or a token, and so can a title. Until they
+    // let agents use the browser, an agent learns only which site a tab shows.
     private static BrowserTabInfo Describe(EditViewModel editor, WebBrowserTabViewModel tab)
     {
         Uri uri = tab.CurrentUri;
-        string host = BrowserTabAgent.HostOf(uri);
-        bool readable = host.Length == 0 || BrowserAgentPermissions.IsAllowed(tab.Profile, host, BrowserAgentAccess.Read);
+        bool readable = !BrowserTabAgent.IsWebSite(uri) || BrowserAgentPermissions.IsAllowed(tab.Profile);
         return new BrowserTabInfo(
             tab.Agent.Id,
             readable ? uri.AbsoluteUri : uri.GetComponents(UriComponents.SchemeAndServer, UriFormat.UriEscaped),
@@ -186,7 +185,7 @@ internal sealed class EditorBrowserDriver(EditorService editors) : IBrowserDrive
         {
             BrowserAgentException { Refusal: BrowserAgentRefusal.Denied } denied => new ToolError(
                 ErrorCode.BrowserPermissionDenied, denied.Message, null,
-                "Do not ask again on your own. Tell the user what you wanted the site for, and go on without it."),
+                "Do not ask again on your own. Tell the user what you wanted the browser for, and go on without it."),
             BrowserAgentException { Refusal: BrowserAgentRefusal.Stopped } stopped => new ToolError(
                 ErrorCode.BrowserPermissionDenied, stopped.Message, null,
                 "Stop using the browser until the user asks for it again."),
@@ -239,7 +238,7 @@ internal sealed class EditorBrowserPage(
         => await OnTabAsync<object?>(_ =>
         {
             IBrowserTabAgentPage page = RequirePage();
-            // A reload is of the page the user was asked about.
+            // A reload is of the page the call was made for.
             if (navigation == BrowserNavigation.Reload) RequireSite();
             switch (navigation)
             {

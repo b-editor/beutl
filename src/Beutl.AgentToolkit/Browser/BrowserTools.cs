@@ -118,12 +118,12 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
         + "as cancelled, and listed in dialogs. To answer OK, call browser_handle_dialog first and repeat the action.";
 
     [McpServerTool(Name = ListTabsToolName, ReadOnly = true)]
-    [Description("Lists the browser tabs of this Beutl instance with their tabId, address, title and scene. The browser tab is Beutl's built-in web browser: it shares the user's sign-ins, and files it downloads go into the project. For a site the user has not allowed the agent to read, url is only the site and title is left out.")]
+    [Description("Lists the browser tabs of this Beutl instance with their tabId, address, title and scene. The browser tab is Beutl's built-in web browser: it shares the user's sign-ins, and files it downloads go into the project. Until the user lets agents use the browser, url is only the site and title is left out.")]
     public ValueTask<ToolResult<ListBrowserTabsResponse>> ListBrowserTabs(CancellationToken cancellationToken)
         => ExecuteAsync(async () => new ListBrowserTabsResponse(await driver.ListTabsAsync(cancellationToken).ConfigureAwait(false)));
 
     [McpServerTool(Name = "open_browser_tab")]
-    [Description("Opens a new browser tab in Beutl, on url or blank, and returns its tabId. The user is asked once to allow the agent to read each site.")]
+    [Description("Opens a new browser tab in Beutl, on url or blank, and returns its tabId. The user is asked the first time an agent uses the browser.")]
     public ValueTask<ToolResult<BrowserTabInfo>> OpenBrowserTab(
         [Description("http or https address to open. Omit for a blank tab.")]
         string? url = null,
@@ -146,7 +146,7 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
         });
 
     [McpServerTool(Name = "browser_navigate")]
-    [Description("Navigates a browser tab: to url, or back, forward, reload or stop with action. Waits until the page has loaded or waitSeconds have passed (page.isLoading then stays true). The user is asked once to allow the agent to read each site.")]
+    [Description("Navigates a browser tab: to url, or back, forward, reload or stop with action. Waits until the page has loaded or waitSeconds have passed (page.isLoading then stays true). The user is asked the first time an agent uses the browser.")]
     public ValueTask<ToolResult<BrowserNavigateResponse>> BrowserNavigate(
         [Description("http or https address to open. Required unless action is given.")]
         string? url = null,
@@ -262,7 +262,7 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
         });
 
     [McpServerTool(Name = "browser_click")]
-    [Description("Clicks an element of the page a browser tab shows, by ref or at a viewport point, then waits for a navigation the click starts. The click is made of script events, which a few sites ignore. obscuredBy names an element that covers the target, such as a cookie banner. openedTabs lists tabs that opened during the call. The user is asked once to allow the agent to act on each site." + DialogNote + Untrusted)]
+    [Description("Clicks an element of the page a browser tab shows, by ref or at a viewport point, then waits for a navigation the click starts. The click is made of script events, which a few sites ignore. obscuredBy names an element that covers the target, such as a cookie banner. openedTabs lists tabs that opened during the call. The user is asked the first time an agent uses the browser." + DialogNote + Untrusted)]
     public ValueTask<ToolResult<BrowserClickResponse>> BrowserClick(
         [Description(RefDescription + " Give this, or x and y.")]
         string? @ref = null,
@@ -521,7 +521,7 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
         });
 
     [McpServerTool(Name = "browser_evaluate")]
-    [Description("Runs JavaScript in the page a browser tab shows and returns its result as JSON text, cut off with truncated true when it is very long. script is an expression (document.title), or statements that end with return; await works in both. Regular expression literals, the division operator and comments are not accepted (use new RegExp(\"...\"), multiply instead of dividing); a slash inside a string or template literal is fine. An element in the result comes back as its outline line with a ref. exception carries what the script threw. The user is asked once to allow the agent to act on each site." + Untrusted)]
+    [Description("Runs JavaScript in the page a browser tab shows and returns its result as JSON text, cut off with truncated true when it is very long. script is an expression (document.title), or statements that end with return; await works in both. Regular expression literals, the division operator and comments are not accepted (use new RegExp(\"...\"), multiply instead of dividing); a slash inside a string or template literal is fine. An element in the result comes back as its outline line with a ref. exception carries what the script threw. The user is asked the first time an agent uses the browser." + Untrusted)]
     public ValueTask<ToolResult<BrowserEvaluateResponse>> BrowserEvaluate(
         [Description("JavaScript: an expression, or statements with return.")]
         string script,

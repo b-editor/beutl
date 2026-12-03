@@ -77,8 +77,8 @@ internal static partial class NativeBrowserFrameTestHost
         window.Content = view;
         await ready.Task.WaitAsync(token);
 
-        // The user's answer is the headless tests' subject; here the site is allowed up front.
-        BrowserAgentPermissions.Allow(vm.Profile, page.Host, BrowserAgentAccess.Act, always: false);
+        // The user's answer is the headless tests' subject; here agents are allowed up front.
+        BrowserAgentPermissions.Allow(vm.Profile, always: false);
         var tools = new BrowserTools(new TabDriver(vm));
 
         BrowserReadPageResponse outline = Value(await tools.BrowserReadPage(cancellationToken: token));

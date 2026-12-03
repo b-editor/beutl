@@ -107,8 +107,8 @@ public class BrowserSettingsPageTests
             window.Show();
             Dispatcher.UIThread.RunJobs();
             Assert.That(page.GetVisualDescendants().OfType<OptionsDisplayItem>().Count(), Is.EqualTo(7));
-            // With no site always allowed for agents there is nothing to forget.
-            Assert.That(page.FindControl<Button>("ClearAgentSitesButton")!.IsEnabled, Is.False);
+            // Agents ask first until the user decides otherwise.
+            Assert.That(page.FindControl<ToggleSwitch>("AgentsAllowedToggle")!.IsChecked, Is.False);
             page.FindControl<ToggleSwitch>("BlockAdsToggle")!.IsChecked = true;
             Dispatcher.UIThread.RunJobs();
             if (HeadlessCapture.IsRequested)

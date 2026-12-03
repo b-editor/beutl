@@ -64,12 +64,11 @@
                                 <Button Content="{x:Static lang:Strings.Delete}" Click="OnClearHistoryClick" />
                             </ctrls:OptionsDisplayItem.ActionButton>
                         </ctrls:OptionsDisplayItem>
-                        <ctrls:OptionsDisplayItem Header="{x:Static lang:Strings.BrowserAgentSites}" Description="{Binding AgentSitesDescription.Value}">
+                        <ctrls:OptionsDisplayItem Header="{x:Static lang:Strings.BrowserAgentsAllowed}" Description="{x:Static lang:Strings.BrowserAgentsAllowedDescription}">
                             <ctrls:OptionsDisplayItem.ActionButton>
-                                <Button x:Name="ClearAgentSitesButton"
-                                        Content="{x:Static lang:Strings.Delete}"
-                                        IsEnabled="{Binding HasAgentSites.Value}"
-                                        Click="OnClearAgentSitesClick" />
+                                <ToggleSwitch x:Name="AgentsAllowedToggle"
+                                              Classes="left" Theme="{StaticResource CompactToggleSwitchStyle}"
+                                              IsChecked="{Binding AgentsAllowed.Value, Mode=TwoWay}" />
                             </ctrls:OptionsDisplayItem.ActionButton>
                         </ctrls:OptionsDisplayItem>
                         <ctrls:OptionsDisplayItem Header="{x:Static lang:Strings.BrowserClearCookies}" Description="{x:Static lang:Strings.BrowserCookiesDescription}"

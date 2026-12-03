@@ -1,6 +1,6 @@
 ﻿namespace Beutl.AgentToolkit.Browser;
 
-/// <summary>What a browser tool does to a page, which decides what the user is asked to allow.</summary>
+/// <summary>What a browser tool does to a page. Reading can be of a blank tab; acting needs a page.</summary>
 public enum BrowserAccess
 {
     /// <summary>Opening a page and reading what it shows.</summary>
@@ -20,7 +20,7 @@ public enum BrowserNavigation
 }
 
 /// <summary>What a tool call needs of a tab before it starts.</summary>
-/// <param name="Destination">The site a navigation is about to open, which is then the site the access is for.</param>
+/// <param name="Destination">The site a navigation is about to open, whose site the call is then for.</param>
 /// <param name="WaitForLoad">
 /// Whether the call works on the page the tab shows, and so waits for it to finish loading. A navigation does not.
 /// </param>
@@ -29,9 +29,9 @@ public readonly record struct BrowserPageRequest(BrowserAccess Access, Uri? Dest
 /// <summary>A browser tab as the tools report it.</summary>
 /// <param name="TabId">The ID the browser tools take.</param>
 /// <param name="Url">
-/// The address the tab shows, or <c>about:blank</c>. For a site the agent may not read, only its scheme and host.
+/// The address the tab shows, or <c>about:blank</c>. Until the user lets agents use the browser, only its scheme and host.
 /// </param>
-/// <param name="Title">The page's title, or null when it has none or the agent may not read the site.</param>
+/// <param name="Title">The page's title, or null when it has none or the user has not let agents use the browser.</param>
 /// <param name="IsSelected">Whether the tab is the one in front of its dock.</param>
 /// <param name="SceneId">The scene whose editor holds the tab, when the host has scenes.</param>
 public sealed record BrowserTabInfo(
@@ -54,7 +54,7 @@ public interface IBrowserDriver
 
     ValueTask CloseTabAsync(string tabId, CancellationToken cancellationToken);
 
-    /// <summary>Takes a tab for one tool call, once the access it asks for has been allowed.</summary>
+    /// <summary>Takes a tab for one tool call, once the user has let agents use the browser.</summary>
     /// <param name="tabId">The tab, or null for the one used last or the selected one.</param>
     ValueTask<IBrowserPage> AcquirePageAsync(string? tabId, BrowserPageRequest request, CancellationToken cancellationToken);
 }
@@ -66,7 +66,7 @@ public interface IBrowserPage : IAsyncDisposable
     BrowserTabInfo Tab { get; }
 
     /// <summary>
-    /// The site the access was allowed for, as <c>location.hostname</c> names it, or empty for a tab that shows no
+    /// The site the call was made for, as <c>location.hostname</c> names it, or empty for a tab that shows no
     /// site. It is fixed for the call: every page script is bound to it and refuses to run in a page of another
     /// site, wherever the tab has gone since.
     /// </summary>

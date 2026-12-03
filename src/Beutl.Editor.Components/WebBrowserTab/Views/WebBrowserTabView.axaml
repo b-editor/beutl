@@ -377,7 +377,8 @@
                         <Button x:Name="AgentAllowOnceButton"
                                 usage:UsageTracking.Feature="WebBrowser.AllowAgentOnce"
                                 Click="OnAgentAllowOnceClick"
-                                Content="{x:Static lang:Strings.BrowserAgentAllowOnce}" />
+                                Content="{x:Static lang:Strings.BrowserAgentAllowOnce}"
+                                ToolTip.Tip="{x:Static lang:Strings.BrowserAgentAllowOnceTip}" />
                         <Button x:Name="AgentAllowAlwaysButton"
                                 usage:UsageTracking.Feature="WebBrowser.AllowAgentAlways"
                                 Classes="accent"

@@ -3,7 +3,7 @@ using Reactive.Bindings;
 
 namespace Beutl.Editor.Components.WebBrowserTab;
 
-// What an agent does to a page, which decides what the user is asked to allow.
+// What an agent does to a page. Reading can be of a blank tab; acting needs a page.
 internal enum BrowserAgentAccess
 {
     Read,
@@ -32,53 +32,47 @@ internal enum BrowserAgentAnswer
     Always
 }
 
-// The sites the user has let agents use. The browser tab shares the user's sign-ins, so each site is asked for, and
-// acting on one is asked apart from reading it. A site allowed always is in the browser profile; one allowed once is
-// kept here until Beutl closes.
+// Whether the user lets agents use the browser. It is asked the first time, for every site and for reading and acting
+// alike: the tab shares the user's sign-ins, and the question says so. Always is in the browser profile; once is kept
+// here until Beutl closes.
 internal static class BrowserAgentPermissions
 {
-    private static readonly Dictionary<string, BrowserAgentAccess> s_session = new(StringComparer.OrdinalIgnoreCase);
-    // The user stopped an agent. Nothing is allowed until they answer a question again, not even the saved sites:
+    // One question at a time: the tabs an agent opens together would otherwise each ask.
+    private static readonly SemaphoreSlim s_question = new(1, 1);
+    private static bool s_once;
+    // The user stopped an agent. Nothing is allowed until they answer the question again, not even when it is saved:
     // an agent that calls again a moment after Stop would otherwise carry on.
     private static bool s_suspended;
 
-    internal static bool IsAllowed(BrowserProfile profile, string host, BrowserAgentAccess access)
-    {
-        if (s_suspended) return false;
-        if (s_session.TryGetValue(host, out BrowserAgentAccess allowed) && allowed >= access) return true;
-        foreach (BrowserAgentSite site in profile.AgentSites)
-        {
-            if (string.Equals(site.Host, host, StringComparison.OrdinalIgnoreCase))
-                return site.Act || access == BrowserAgentAccess.Read;
-        }
+    internal static bool IsAllowed(BrowserProfile profile) => !s_suspended && (s_once || profile.AgentsAllowed);
 
-        return false;
-    }
-
-    internal static void Allow(BrowserProfile profile, string host, BrowserAgentAccess access, bool always)
+    internal static void Allow(BrowserProfile profile, bool always)
     {
         s_suspended = false;
         // A profile that cannot be written still lets the agent in for now.
-        if (always && profile.AllowAgentSite(host, access == BrowserAgentAccess.Act)) return;
-        if (!s_session.TryGetValue(host, out BrowserAgentAccess allowed) || allowed < access) s_session[host] = access;
+        if (!always || !profile.SetAgentsAllowed(true)) s_once = true;
     }
 
     internal static void Suspend()
     {
-        s_session.Clear();
+        s_once = false;
         s_suspended = true;
     }
 
     // Forgets what was allowed once, and that an agent was stopped.
     internal static void Reset()
     {
-        s_session.Clear();
+        s_once = false;
         s_suspended = false;
     }
-}
 
-// The question a tab shows while an agent waits for the user's answer.
-internal sealed record BrowserAgentRequest(string Host, BrowserAgentAccess Access);
+    // Waits for a question another tab shows. Its answer can make this tab's own unnecessary.
+    internal static async Task<IDisposable> BeginQuestionAsync(CancellationToken cancellationToken)
+    {
+        await s_question.WaitAsync(cancellationToken);
+        return Disposable.Create(static () => s_question.Release());
+    }
+}
 
 // The page of a browser tab as an agent reaches it. The tab's view implements it while it shows the tab.
 internal interface IBrowserTabAgentPage
@@ -99,7 +93,7 @@ internal interface IBrowserTabAgentPage
 }
 
 /// <summary>
-/// The agent's side of one browser tab: one tool call at a time, the user's permission for the site the tab shows,
+/// The agent's side of one browser tab: one tool call at a time, the user's permission,
 /// and what the tab displays while an agent operates it. All of it runs on the UI thread.
 /// </summary>
 internal sealed class BrowserTabAgent : IDisposable
@@ -116,7 +110,7 @@ internal sealed class BrowserTabAgent : IDisposable
     private readonly Func<Uri> _currentUri;
     private readonly Func<bool> _isLoading;
     private readonly ReactivePropertySlim<bool> _isActive = new();
-    private readonly ReactivePropertySlim<BrowserAgentRequest?> _request = new();
+    private readonly ReactivePropertySlim<bool> _isAsking = new();
     private readonly SemaphoreSlim _gate = new(1, 1);
     private TaskCompletionSource<BrowserAgentAnswer>? _answer;
     private CancellationTokenSource? _operation;
@@ -138,13 +132,14 @@ internal sealed class BrowserTabAgent : IDisposable
 
     public IReadOnlyReactiveProperty<bool> IsActive => _isActive;
 
-    public IReadOnlyReactiveProperty<BrowserAgentRequest?> Request => _request;
+    // The tab shows the question while an agent waits for the user's answer.
+    public IReadOnlyReactiveProperty<bool> IsAsking => _isAsking;
 
     /// <summary>
     /// Takes the tab for one tool call: waits for the call before it, for the page to finish loading, and for the
-    /// user to allow <paramref name="access"/> to the site.
+    /// user to let agents use the browser.
     /// </summary>
-    /// <param name="destination">The site a navigation is about to open, which is then the site to allow.</param>
+    /// <param name="destination">The address a navigation is about to open, whose site the call is then for.</param>
     /// <param name="navigating">Whether the call leaves the page, and so waits neither for it to load nor to run scripts.</param>
     /// <param name="show">Brings the tab to the front, where its page loads and the user can answer.</param>
     internal async Task<BrowserTabAgentOperation> AcquireAsync(
@@ -179,28 +174,27 @@ internal sealed class BrowserTabAgent : IDisposable
             string host = HostOf(site);
             if (!web && access == BrowserAgentAccess.Act)
             {
-                // No site means nobody to ask about, and a script in a blank tab could still send the tab anywhere.
                 throw new BrowserAgentException(BrowserAgentRefusal.Unavailable,
                     "The browser tab shows no web page to act on. Navigate it to a page first.");
             }
 
-            if (web && !BrowserAgentPermissions.IsAllowed(_profile, host, access))
+            if (web && !BrowserAgentPermissions.IsAllowed(_profile))
             {
-                show();
-                BrowserAgentAnswer answer = await AskAsync(new BrowserAgentRequest(host, access), linked.Token);
-                // Stop, pressed before this resumes, outranks the answer: a grant recorded now would undo it.
-                linked.Token.ThrowIfCancellationRequested();
-                if (answer == BrowserAgentAnswer.Deny)
+                using IDisposable question = await BrowserAgentPermissions.BeginQuestionAsync(linked.Token);
+                if (!BrowserAgentPermissions.IsAllowed(_profile))
                 {
-                    throw new BrowserAgentException(BrowserAgentRefusal.Denied, access == BrowserAgentAccess.Read
-                        ? $"The user did not allow the agent to read {host}."
-                        : $"The user did not allow the agent to act on {host}.");
-                }
+                    show();
+                    BrowserAgentAnswer answer = await AskAsync(linked.Token);
+                    // Stop, pressed before this resumes, outranks the answer: a grant recorded now would undo it.
+                    linked.Token.ThrowIfCancellationRequested();
+                    if (answer == BrowserAgentAnswer.Deny)
+                        throw new BrowserAgentException(BrowserAgentRefusal.Denied, "The user did not allow the agent to use the browser.");
 
-                BrowserAgentPermissions.Allow(_profile, host, access, always: answer == BrowserAgentAnswer.Always);
+                    BrowserAgentPermissions.Allow(_profile, always: answer == BrowserAgentAnswer.Always);
+                }
             }
 
-            // The tab can move on while the user answers. The call stays bound to the site that was asked about.
+            // The tab can move on while the user answers. The call stays with the site it was made for.
             return new BrowserTabAgentOperation(this, operation, host);
         }
         catch (Exception ex)
@@ -216,7 +210,7 @@ internal sealed class BrowserTabAgent : IDisposable
         }
     }
 
-    // Ends what the agent is doing here. Its next call asks again, on any site, before it goes on.
+    // Ends what the agent is doing here. Its next call asks again before it goes on.
     public void Stop()
     {
         BrowserAgentPermissions.Suspend();
@@ -255,11 +249,11 @@ internal sealed class BrowserTabAgent : IDisposable
         }, IdleDelay);
     }
 
-    private async Task<BrowserAgentAnswer> AskAsync(BrowserAgentRequest request, CancellationToken cancellationToken)
+    private async Task<BrowserAgentAnswer> AskAsync(CancellationToken cancellationToken)
     {
         var answer = new TaskCompletionSource<BrowserAgentAnswer>(TaskCreationOptions.RunContinuationsAsynchronously);
         _answer = answer;
-        _request.Value = request;
+        _isAsking.Value = true;
         try
         {
             // No answer is a refusal: the agent must not wait on a user who is away.
@@ -272,7 +266,7 @@ internal sealed class BrowserTabAgent : IDisposable
         finally
         {
             if (ReferenceEquals(_answer, answer)) _answer = null;
-            if (!_disposed) _request.Value = null;
+            if (!_disposed) _isAsking.Value = false;
         }
     }
 
@@ -298,7 +292,7 @@ internal sealed class BrowserTabAgent : IDisposable
         _idleTimer = null;
         Page = null;
         _isActive.Dispose();
-        _request.Dispose();
+        _isAsking.Dispose();
     }
 }
 
@@ -307,7 +301,7 @@ internal sealed class BrowserTabAgentOperation(BrowserTabAgent agent, Cancellati
 {
     internal CancellationToken Stopped { get; } = operation.Token;
 
-    // The site the call was allowed for, or empty for a tab that shows none. Its page scripts run nowhere else.
+    // The site the call was made for, or empty for a tab that shows none. Its page scripts run nowhere else.
     internal string Host { get; } = host;
 
     internal BrowserTabAgent Agent => agent;

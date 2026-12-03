@@ -14,7 +14,7 @@ internal static class BrowserPageScript
 
     private static readonly Lazy<string> s_library = new(LoadLibrary);
 
-    // host is the site the access was allowed for. The script refuses to run on any other.
+    // host is the site the call was made for. The script refuses to run on any other.
     internal static string Call(string operation, JsonObject arguments, string? host)
         => Build(operation, arguments, "null", host);
 
