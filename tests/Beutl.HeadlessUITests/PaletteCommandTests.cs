@@ -7,6 +7,7 @@ using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Beutl.Configuration;
 using Beutl.Editor;
+using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.Components.DockLayoutTab;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.HistoryTab;
@@ -713,41 +714,77 @@ public class PaletteCommandTests
     [AvaloniaTest]
     public async Task Dock_layout_commands_save_rename_apply_and_delete()
     {
-        EditViewModel editor = await OpenEditorForNewScene("palette-dock-layouts");
-        var service = new DockLayoutPresetService(Path.Combine(
-            BeutlHomeIsolation.CurrentHome!, $"dock-layout-presets-{Guid.NewGuid():N}.json"));
-        var layouts = new DockLayoutTabExtension(service);
-        Assert.That(CanRun(layouts, Execution("dockLayout.applyDockLayout", editor)), Is.False, "No layout saved yet.");
-
-        await RunAsync(layouts, Execution("dockLayout.saveDockLayout", editor, new ScriptedInteraction()
-            .Input(options => options.Value == Strings.DockLayout ? "Editing" : null)));
-        await RunAsync(layouts, Execution("dockLayout.saveDockLayout", editor, new ScriptedInteraction().Input("Color")));
-        await RunAsync(layouts, Execution("dockLayout.renameDockLayout", editor, new ScriptedInteraction()
-            .Pick<DockLayoutPresetItem>(item => item.Label == "Editing")
-            .Input(options =>
+        var expanded = TestShell.Configuration.ViewConfig.IsProjectListExpanded;
+        bool previousExpanded = expanded.Value;
+        try
+        {
+            EditViewModel editor = await OpenEditorForNewScene("palette-dock-layouts");
+            var service = new DockLayoutPresetService(Path.Combine(
+                BeutlHomeIsolation.CurrentHome!, $"dock-layout-presets-{Guid.NewGuid():N}.json"));
+            var layouts = new DockLayoutTabExtension(service);
+            Assert.Multiple(() =>
             {
-                Assert.Multiple(() =>
+                Assert.That(CanRun(layouts, Execution("dockLayout.applyDockLayout", editor)), Is.True, "Built-in layouts are always available.");
+                Assert.That(CanRun(layouts, Execution("dockLayout.renameDockLayout", editor)), Is.False, "No layout saved yet.");
+                Assert.That(CanRun(layouts, Execution("dockLayout.deleteDockLayout", editor)), Is.False, "No layout saved yet.");
+            });
+
+            var applyBuiltIn = new ScriptedInteraction()
+                .Pick<object>(item => item.Value is BuiltInDockLayoutItem { Layout: BuiltInDockLayout.Agent });
+            await RunAsync(layouts, Execution("dockLayout.applyDockLayout", editor, applyBuiltIn));
+            HeadlessTestHelpers.Settle();
+            Assert.Multiple(() =>
+            {
+                Assert.That(applyBuiltIn.PickedFrom<object>().Select(item => (item.Label, item.Description)),
+                    Is.EqualTo(BuiltInDockLayouts.All.Select(l => (BuiltInDockLayouts.GetDisplayName(l), (string?)Strings.BuiltIn))));
+                Assert.That(editor.DockHost.Factory.EnumerateTools().Any(t => t.ToolContext.Extension is AgentTabExtension),
+                    Is.True);
+            });
+
+            await RunAsync(layouts, Execution("dockLayout.applyDockLayout", editor, new ScriptedInteraction()
+                .Pick<object>(item => item.Value is BuiltInDockLayoutItem { Layout: BuiltInDockLayout.Landscape })));
+            HeadlessTestHelpers.Settle();
+
+            await RunAsync(layouts, Execution("dockLayout.saveDockLayout", editor, new ScriptedInteraction()
+                .Input(options => options.Value == Strings.DockLayout ? "Editing" : null)));
+            await RunAsync(layouts, Execution("dockLayout.saveDockLayout", editor, new ScriptedInteraction().Input("Color")));
+            await RunAsync(layouts, Execution("dockLayout.renameDockLayout", editor, new ScriptedInteraction()
+                .Pick<DockLayoutPresetItem>(item => item.Label == "Editing")
+                .Input(options =>
                 {
-                    Assert.That(options.Validate!("color"), Is.EqualTo(Strings.CommandPalette_NameInUse));
-                    Assert.That(options.Validate!("EDITING"), Is.Null, "A case-only change keeps the same layout.");
-                });
-                return "Cut";
-            })));
-        Assert.That(service.Items.Select(i => i.Name.Value), Is.EqualTo(new[] { "Cut", "Color" }));
+                    Assert.Multiple(() =>
+                    {
+                        Assert.That(options.Validate!("color"), Is.EqualTo(Strings.CommandPalette_NameInUse));
+                        Assert.That(options.Validate!("EDITING"), Is.Null, "A case-only change keeps the same layout.");
+                    });
+                    return "Cut";
+                })));
+            Assert.That(service.Items.Select(i => i.Name.Value), Is.EqualTo(new[] { "Cut", "Color" }));
 
-        BeutlToolDockable library = editor.DockHost.Factory.EnumerateTools()
-            .First(t => t.ToolContext.Extension is LibraryTabExtension);
-        editor.DockHost.CloseToolTab(library.ToolContext);
-        HeadlessTestHelpers.Settle();
-        await RunAsync(layouts, Execution("dockLayout.applyDockLayout", editor, new ScriptedInteraction()
-            .Pick<DockLayoutPresetItem>(item => item.Label == "Cut")));
-        HeadlessTestHelpers.Settle();
-        Assert.That(editor.DockHost.Factory.EnumerateTools().Any(t => t.ToolContext.Extension is LibraryTabExtension),
-            Is.True);
+            BeutlToolDockable library = editor.DockHost.Factory.EnumerateTools()
+                .First(t => t.ToolContext.Extension is LibraryTabExtension);
+            editor.DockHost.CloseToolTab(library.ToolContext);
+            HeadlessTestHelpers.Settle();
+            var applySaved = new ScriptedInteraction()
+                .Pick<object>(item => item.Value is DockLayoutPresetItem && item.Label == "Cut");
+            await RunAsync(layouts, Execution("dockLayout.applyDockLayout", editor, applySaved));
+            HeadlessTestHelpers.Settle();
+            Assert.Multiple(() =>
+            {
+                Assert.That(applySaved.PickedFrom<object>().Select(item => item.Label),
+                    Is.EqualTo(BuiltInDockLayouts.All.Select(BuiltInDockLayouts.GetDisplayName).Concat(["Cut", "Color"])));
+                Assert.That(editor.DockHost.Factory.EnumerateTools().Any(t => t.ToolContext.Extension is LibraryTabExtension),
+                    Is.True);
+            });
 
-        await RunAsync(layouts, Execution("dockLayout.deleteDockLayout", editor, new ScriptedInteraction()
-            .Pick<DockLayoutPresetItem>(item => item.Label == "Color")));
-        Assert.That(service.Items.Select(i => i.Name.Value), Is.EqualTo(new[] { "Cut" }));
+            await RunAsync(layouts, Execution("dockLayout.deleteDockLayout", editor, new ScriptedInteraction()
+                .Pick<DockLayoutPresetItem>(item => item.Label == "Color")));
+            Assert.That(service.Items.Select(i => i.Name.Value), Is.EqualTo(new[] { "Cut" }));
+        }
+        finally
+        {
+            expanded.Value = previousExpanded;
+        }
     }
 
     [AvaloniaTest]
