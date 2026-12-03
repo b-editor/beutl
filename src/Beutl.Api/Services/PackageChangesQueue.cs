@@ -1,6 +1,7 @@
 ﻿using System.Reactive.Subjects;
 using System.Text.Json;
 
+using Beutl.Configuration;
 using Beutl.Logging;
 using Beutl.Reactive;
 
@@ -12,8 +13,14 @@ using NuGet.Versioning;
 namespace Beutl.Api.Services;
 
 // Saved on every change so that a crash keeps the queue; PackageTools.UI reads the file after Beutl exits.
+// Another Beutl instance on the home, and PackageTools.UI while one is still open, have a queue on the same file. So a
+// save makes its one change to the file as it is by then (#5235), and takes none of the other's changes into this
+// queue.
 public class PackageChangesQueue : IBeutlApiResource
 {
+    // A change of the queue as a save makes it to the changes the file holds. True when it changed them.
+    private delegate bool FileChange(HashSet<PackageIdentity> installs, HashSet<PackageIdentity> uninstalls);
+
     private readonly ILogger _logger = Log.CreateLogger<PackageChangesQueue>();
     private readonly Lock _gate = new();
     private readonly string _path;
@@ -85,7 +92,7 @@ public class PackageChangesQueue : IBeutlApiResource
         {
             _installs.Remove(packageIdentity);
             _uninstalls.Add(packageIdentity);
-            Save();
+            Save((installs, uninstalls) => installs.Remove(packageIdentity) | uninstalls.Add(packageIdentity));
         }
         _subject.OnNext((packageIdentity, EventType.Uninstall));
     }
@@ -96,7 +103,7 @@ public class PackageChangesQueue : IBeutlApiResource
         {
             _uninstalls.Remove(packageIdentity);
             _installs.Add(packageIdentity);
-            Save();
+            Save((installs, uninstalls) => uninstalls.Remove(packageIdentity) | installs.Add(packageIdentity));
         }
         _subject.OnNext((packageIdentity, EventType.Install));
     }
@@ -109,8 +116,15 @@ public class PackageChangesQueue : IBeutlApiResource
             cancels = [.. _uninstalls.Concat(_installs).Where(item => StringComparer.OrdinalIgnoreCase.Equals(item.Id, name))];
             _uninstalls.ExceptWith(cancels);
             _installs.ExceptWith(cancels);
+
+            // Every change of the package is canceled, also one that only the other instance queued.
+            Predicate<PackageIdentity> canceled = item => StringComparer.OrdinalIgnoreCase.Equals(item.Id, name);
+            FileChange change = (installs, uninstalls)
+                => installs.RemoveWhere(canceled) + uninstalls.RemoveWhere(canceled) > 0;
             if (cancels.Length > 0)
-                Save();
+                Save(change);
+            else
+                SaveToFileOnly(change);
         }
 
         foreach (PackageIdentity item in cancels)
@@ -123,15 +137,22 @@ public class PackageChangesQueue : IBeutlApiResource
     internal void Remove(PackageIdentity packageIdentity, EventType type)
     {
         HashSet<PackageIdentity> changes = type == EventType.Uninstall ? _uninstalls : _installs;
+        Predicate<PackageIdentity> ran = item => item.HasVersion
+            ? item.Equals(packageIdentity)
+            : StringComparer.OrdinalIgnoreCase.Equals(item.Id, packageIdentity.Id);
+        FileChange change = (installs, uninstalls)
+            => (type == EventType.Uninstall ? uninstalls : installs).RemoveWhere(ran) > 0;
         EventType state;
         lock (_gate)
         {
-            if (changes.RemoveWhere(item => item.HasVersion
-                    ? item.Equals(packageIdentity)
-                    : StringComparer.OrdinalIgnoreCase.Equals(item.Id, packageIdentity.Id)) == 0)
+            if (changes.RemoveWhere(ran) == 0)
+            {
+                // The change may be one that only another instance queued.
+                SaveToFileOnly(change);
                 return;
+            }
 
-            Save();
+            Save(change);
             state = GetState_NoLock(packageIdentity.Id);
         }
         _subject.OnNext((packageIdentity, state));
@@ -175,15 +196,29 @@ public class PackageChangesQueue : IBeutlApiResource
             : EventType.None;
     }
 
-    private void Save()
+    // Saves a change that was made to this queue. It is made again here, to the changes the file holds by then.
+    private void Save(FileChange change)
     {
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-            var changes = new S_Changes(
-                [.. _installs.Select(S_Package.From)],
-                [.. _uninstalls.Select(S_Package.From)]);
-            JsonSerializer.SerializeToNode(changes)!.JsonSave(_path);
+
+            // Held from the read of the file to its replacement, so that another queue's save cannot fall between
+            // the two and be lost.
+            using FileStream? fileLock = ConfigurationFileLock.TryAcquire(_path);
+
+            // After a save that failed the file lacks more than this change, so the whole queue is written:
+            // GetUnsavedArguments gives nothing once a save succeeded.
+            if (!_saveFailed && ReadCurrent() is var (installs, uninstalls))
+            {
+                change(installs, uninstalls);
+                Write(installs, uninstalls);
+            }
+            else
+            {
+                Write(_installs, _uninstalls);
+            }
+
             _saveFailed = false;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -191,6 +226,39 @@ public class PackageChangesQueue : IBeutlApiResource
             _logger.LogWarning(ex, "Unable to save the package changes to {Path}.", _path);
             _saveFailed = true;
         }
+    }
+
+    // Makes in the file a change that changed nothing in this queue. Whether this queue's own changes are saved is
+    // as it was, so _saveFailed stays.
+    private void SaveToFileOnly(FileChange change)
+    {
+        if (!File.Exists(_path))
+            return;
+
+        try
+        {
+            using FileStream? fileLock = ConfigurationFileLock.TryAcquire(_path);
+            if (ReadCurrent() is var (installs, uninstalls) && change(installs, uninstalls))
+                Write(installs, uninstalls);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning(ex, "Unable to save the package changes to {Path}.", _path);
+        }
+    }
+
+    private void Write(HashSet<PackageIdentity> installs, HashSet<PackageIdentity> uninstalls)
+    {
+        // A set that had a change removed does not list its changes in the order they were queued, and the file
+        // lists them in the order of the set that wrote it. Where the file's changes are this queue's, they are
+        // written in this queue's order, as they are when no other queue writes the file.
+        if (installs.SetEquals(_installs) && uninstalls.SetEquals(_uninstalls))
+            (installs, uninstalls) = (_installs, _uninstalls);
+
+        var changes = new S_Changes(
+            [.. installs.Select(S_Package.From)],
+            [.. uninstalls.Select(S_Package.From)]);
+        JsonSerializer.SerializeToNode(changes)!.JsonSave(_path);
     }
 
     // A missing, unreadable or unexpected file reads as an empty queue.
@@ -201,19 +269,42 @@ public class PackageChangesQueue : IBeutlApiResource
 
         try
         {
-            using FileStream stream = File.OpenRead(_path);
-            if (JsonSerializer.Deserialize<S_Changes>(stream) is { } changes)
+            if (Read(_path) is var (installs, uninstalls))
             {
-                _installs.UnionWith(changes.Installs.Select(package => package.ToIdentity()));
-                _uninstalls.UnionWith(changes.Uninstalls.Select(package => package.ToIdentity()));
+                _installs.UnionWith(installs);
+                _uninstalls.UnionWith(uninstalls);
             }
         }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Unable to read the package changes from {Path}.", _path);
-            _installs.Clear();
-            _uninstalls.Clear();
         }
+    }
+
+    // The changes the file holds now, for a save to change. Null when there is no file or it cannot be read, which
+    // a queue that starts reads as empty, and the save then writes this queue's changes.
+    private (HashSet<PackageIdentity> Installs, HashSet<PackageIdentity> Uninstalls)? ReadCurrent()
+    {
+        try
+        {
+            return File.Exists(_path) ? Read(_path) : null;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    // Null for a file that holds no changes object.
+    private static (HashSet<PackageIdentity> Installs, HashSet<PackageIdentity> Uninstalls)? Read(string path)
+    {
+        using FileStream stream = File.OpenRead(path);
+        if (JsonSerializer.Deserialize<S_Changes>(stream) is not { } changes)
+            return null;
+
+        return (
+            [.. changes.Installs.Select(package => package.ToIdentity())],
+            [.. changes.Uninstalls.Select(package => package.ToIdentity())]);
     }
 
     // Serializable

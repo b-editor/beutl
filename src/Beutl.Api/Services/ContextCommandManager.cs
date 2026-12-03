@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
 using Avalonia.Input;
 using Beutl.Collections;
+using Beutl.Configuration;
 using Beutl.Extensibility;
 using Beutl.Language;
 using Beutl.Logging;
@@ -348,6 +349,9 @@ public sealed class ContextCommandSettingsStore : IBeutlApiResource
     private readonly ILogger _logger = Log.CreateLogger<ContextCommandSettingsStore>();
     // Null when nothing is written to disk.
     private readonly string? _filePath;
+    // Whether _json was read from the file. A save then changes the file as it is by then (#5235), and otherwise
+    // replaces it with _json.
+    private readonly bool _readFromFile;
     private JsonObject _json = [];
 
     public ContextCommandSettingsStore()
@@ -359,9 +363,10 @@ public sealed class ContextCommandSettingsStore : IBeutlApiResource
     internal ContextCommandSettingsStore(string filePath)
     {
         _filePath = filePath;
+        _readFromFile = true;
         RestoreAll();
-        if (MigrateLegacyKeys())
-            SaveAll();
+        if (MigrateLegacyKeys(_json))
+            SaveAll(static content => content);
     }
 
     // Test seam: start from the given JSON and optionally skip writing keymap.json to disk.
@@ -369,8 +374,8 @@ public sealed class ContextCommandSettingsStore : IBeutlApiResource
     {
         _json = json;
         _filePath = persist ? Path.Combine(Helper.AppRoot, KeymapFileName) : null;
-        if (MigrateLegacyKeys())
-            SaveAll();
+        if (MigrateLegacyKeys(_json))
+            SaveAll(static content => content);
     }
 
     /// <summary>
@@ -380,10 +385,10 @@ public sealed class ContextCommandSettingsStore : IBeutlApiResource
     internal event EventHandler? OverridesChanged;
 
     // Moves gestures saved before command ids to the ids, where saved ones win, and drops removed commands' gestures.
-    private bool MigrateLegacyKeys()
+    private static bool MigrateLegacyKeys(JsonObject json)
     {
         bool migrated = false;
-        foreach ((string platform, JsonNode? node) in _json)
+        foreach ((string platform, JsonNode? node) in json)
         {
             if (ToSyncedPlatform(platform) is null || node is not JsonObject commands)
                 continue;
@@ -407,12 +412,24 @@ public sealed class ContextCommandSettingsStore : IBeutlApiResource
 
     public void Save(string name, IReadOnlyList<KeyGesture?> gestures, OSPlatform os)
     {
+        SetGestures(_json, name, gestures, os);
+
+        SaveAll(content =>
+        {
+            SetGestures(content, name, gestures, os);
+            return content;
+        });
+        OverridesChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private static void SetGestures(JsonObject json, string name, IReadOnlyList<KeyGesture?> gestures, OSPlatform os)
+    {
         string platform = os.ToString();
-        if (!_json.TryGetPropertyValue(platform, out var node)
+        if (!json.TryGetPropertyValue(platform, out var node)
             || node is not JsonObject obj)
         {
             obj = new JsonObject();
-            _json[platform] = obj;
+            json[platform] = obj;
         }
 
         var array = new JsonArray();
@@ -422,16 +439,13 @@ public sealed class ContextCommandSettingsStore : IBeutlApiResource
         }
 
         obj[name] = array;
-
-        SaveAll();
-        OverridesChanged?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>Removes the saved gestures for a command on one platform so its defaults apply again.</summary>
     public bool Clear(string name, OSPlatform os)
     {
         // Older files may spell a platform differently from OSPlatform.ToString().
-        var saved = PlatformSections(os).Where(section => section.ContainsKey(name))
+        var saved = PlatformSections(_json, os).Where(section => section.ContainsKey(name))
             .Select(section => (Section: section, Gestures: section[name])).ToArray();
         if (saved.Length == 0) return false;
 
@@ -440,7 +454,13 @@ public sealed class ContextCommandSettingsStore : IBeutlApiResource
 
         try
         {
-            SaveAll();
+            SaveAll(content =>
+            {
+                foreach (JsonObject section in PlatformSections(content, os))
+                    section.Remove(name);
+
+                return content;
+            });
         }
         catch
         {
@@ -495,8 +515,24 @@ public sealed class ContextCommandSettingsStore : IBeutlApiResource
     /// </summary>
     internal void ReplaceSyncedOverrides(IReadOnlyDictionary<string, JsonArray> overrides)
     {
+        JsonObject previous = _json;
+        _json = WithSyncedOverrides(_json, overrides);
+        try
+        {
+            SaveAll(content => WithSyncedOverrides(content, overrides));
+        }
+        catch
+        {
+            _json = previous;
+            throw;
+        }
+    }
+
+    // A keymap that has the overrides for the synced platforms' sections, and every other entry of source.
+    private static JsonObject WithSyncedOverrides(JsonObject source, IReadOnlyDictionary<string, JsonArray> overrides)
+    {
         var json = new JsonObject();
-        foreach ((string key, JsonNode? node) in _json)
+        foreach ((string key, JsonNode? node) in source)
         {
             if (ToSyncedPlatform(key) is null)
                 json[key] = node?.DeepClone();
@@ -514,17 +550,7 @@ public sealed class ContextCommandSettingsStore : IBeutlApiResource
             commands[command] = gestures.DeepClone();
         }
 
-        JsonObject previous = _json;
-        _json = json;
-        try
-        {
-            SaveAll();
-        }
-        catch
-        {
-            _json = previous;
-            throw;
-        }
+        return json;
     }
 
     internal static string SyncKey(OSPlatform platform, string command) => $"{platform}/{command}";
@@ -558,10 +584,10 @@ public sealed class ContextCommandSettingsStore : IBeutlApiResource
     }
 
     internal bool Contains(string name, OSPlatform os)
-        => PlatformSections(os).Any(section => section.ContainsKey(name));
+        => PlatformSections(_json, os).Any(section => section.ContainsKey(name));
 
-    private IEnumerable<JsonObject> PlatformSections(OSPlatform os)
-        => _json.Where(pair => string.Equals(pair.Key, os.ToString(), StringComparison.OrdinalIgnoreCase))
+    private static IEnumerable<JsonObject> PlatformSections(JsonObject json, OSPlatform os)
+        => json.Where(pair => string.Equals(pair.Key, os.ToString(), StringComparison.OrdinalIgnoreCase))
             .Select(pair => pair.Value).OfType<JsonObject>();
 
     /// <summary>
@@ -607,12 +633,47 @@ public sealed class ContextCommandSettingsStore : IBeutlApiResource
         }
     }
 
-    private void SaveAll()
+    // Writes the keymap after an edit of _json. The edit is made again here, to the content the file has by then.
+    private void SaveAll(Func<JsonObject, JsonObject> edit)
     {
         if (_filePath is not { } fileName) return;
 
-        _json.JsonSave(fileName);
+        if (_readFromFile)
+        {
+            // Another Beutl instance on this home has a store on the same file (#5235). Held from the read of the
+            // file to its replacement, so that the other's save cannot fall between the two and be lost.
+            using FileStream? fileLock = ConfigurationFileLock.TryAcquire(fileName);
+
+            // The other instance may have saved other shortcuts since this one read the file, so only this edit
+            // changes the file. Its shortcuts are not taken into _json: what this instance shows stays as it is.
+            (EditCurrent(fileName, edit) ?? _json).JsonSave(fileName);
+        }
+        else
+        {
+            _json.JsonSave(fileName);
+        }
+
         _logger.LogInformation("Saved keymap to {FileName}", fileName);
+    }
+
+    // The keymap the file holds now, with the edit made to it. Null when there is no file or it cannot be read as a
+    // keymap, and the save then writes _json.
+    private static JsonObject? EditCurrent(string fileName, Func<JsonObject, JsonObject> edit)
+    {
+        if (JsonObjectFile.TryRead(fileName) is not { } current)
+            return null;
+
+        try
+        {
+            // As the constructor reads a file, so that the edit finds each command under its id.
+            MigrateLegacyKeys(current);
+            return edit(current);
+        }
+        catch (ArgumentException)
+        {
+            // A section reads its commands on first use, which throws for a repeated key.
+            return null;
+        }
     }
 
     private void RestoreAll()

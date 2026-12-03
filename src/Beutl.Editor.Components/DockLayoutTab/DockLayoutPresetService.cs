@@ -1,5 +1,6 @@
 ﻿using System.Text.Json;
 using System.Text.Json.Nodes;
+using Beutl.Configuration;
 using Beutl.Logging;
 using Microsoft.Extensions.Logging;
 using Reactive.Bindings;
@@ -61,6 +62,11 @@ internal readonly record struct DockLayoutPresetEdit(string? RemovedName, DockLa
 /// Stores named dock layouts in <c>$BEUTL_HOME/dock-layout-presets.json</c> so they can be
 /// applied to any scene, in any project.
 /// </summary>
+/// <remarks>
+/// Another Beutl instance on the home has a store on the same file. So <see cref="Save"/>, <see cref="Remove"/> and
+/// <see cref="Rename"/> change their one preset in the file as it is by then (#5235), and none takes the other
+/// instance's presets into <see cref="Items"/>.
+/// </remarks>
 public sealed class DockLayoutPresetService
 {
     public static readonly DockLayoutPresetService Instance = new();
@@ -114,7 +120,7 @@ public sealed class DockLayoutPresetService
             int index = _items.IndexOf(existing);
             var replacement = new DockLayoutPresetItem(existing.Name.Value, clone);
             _items[index] = replacement;
-            if (!SaveItems())
+            if (!Write(items => Put(items, replacement)))
             {
                 _items[index] = existing;
                 return null;
@@ -127,7 +133,7 @@ public sealed class DockLayoutPresetService
 
         var item = new DockLayoutPresetItem(name, clone);
         _items.Add(item);
-        if (!SaveItems())
+        if (!Write(items => Put(items, item)))
         {
             _items.Remove(item);
             return null;
@@ -144,7 +150,7 @@ public sealed class DockLayoutPresetService
         if (index < 0) return false;
 
         _items.RemoveAt(index);
-        if (!SaveItems())
+        if (!Write(items => items.RemoveAll(other => HasName(other, item.Name.Value))))
         {
             _items.Insert(index, item);
             return false;
@@ -165,7 +171,7 @@ public sealed class DockLayoutPresetService
         // The name is put back when the store cannot be written.
         string previousName = item.Name.Value;
         item.Name.Value = newName;
-        if (SaveItems())
+        if (Write(items => RenameIn(items, previousName, item)))
         {
             if (!string.Equals(previousName, newName, StringComparison.Ordinal))
                 Edited?.Invoke(new DockLayoutPresetEdit(previousName, item));
@@ -179,12 +185,13 @@ public sealed class DockLayoutPresetService
 
     // Replaces the presets with those settings sync brought from another environment: saved and shown as an edit's are,
     // but not raised as an edit, which would send them back. A preset that is in both lists stays the same object, so
-    // a list showing it keeps it. False, and nothing changes, when the store could not be written.
+    // a list showing it keeps it. It replaces every preset, so the file's are replaced too. False, and nothing changes,
+    // when the store could not be written.
     internal bool ReplaceItems(IReadOnlyList<DockLayoutPresetItem> items)
     {
         DockLayoutPresetItem[] previous = [.. _items];
         Reconcile(items);
-        if (SaveItems()) return true;
+        if (Write(null)) return true;
 
         Reconcile(previous);
         return false;
@@ -212,30 +219,75 @@ public sealed class DockLayoutPresetService
 
     public DockLayoutPresetItem? Find(string name)
     {
-        return _items.FirstOrDefault(
-            i => string.Equals(i.Name.Value, name.Trim(), StringComparison.OrdinalIgnoreCase));
+        return _items.FirstOrDefault(i => HasName(i, name));
     }
 
     public bool Exists(string name) => Find(name) is not null;
 
+    private static bool HasName(DockLayoutPresetItem item, string name)
+        => string.Equals(item.Name.Value, name.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    // Puts the preset in the place of the one that has its name, or at the end.
+    private static void Put(List<DockLayoutPresetItem> items, DockLayoutPresetItem item)
+    {
+        int index = items.FindIndex(other => HasName(other, item.Name.Value));
+        if (index >= 0)
+            items[index] = item;
+        else
+            items.Add(item);
+    }
+
+    // Gives the preset of the previous name the name item has now. It keeps the layout the list has for it: another
+    // instance may have saved that since. A list that no longer has the preset gets item. Another preset that has
+    // the new name by now is removed, so that a name stays one preset's.
+    private static void RenameIn(List<DockLayoutPresetItem> items, string previousName, DockLayoutPresetItem item)
+    {
+        string newName = item.Name.Value;
+        int index = items.FindIndex(other => HasName(other, previousName));
+        DockLayoutPresetItem renamed = index >= 0 ? new DockLayoutPresetItem(newName, items[index].Layout) : item;
+        if (index >= 0)
+            items[index] = renamed;
+        else
+            items.Add(renamed);
+
+        items.RemoveAll(other => !ReferenceEquals(other, renamed) && HasName(other, newName));
+    }
+
     /// <summary>Writes the presets to disk.</summary>
     /// <returns><c>true</c> when the store was written.</returns>
-    public bool SaveItems()
+    public bool SaveItems() => Write(null);
+
+    // Writes the store after an edit of Items. The edit is made again here, to the presets the file holds by then,
+    // and those are written. Without an edit Items are written as they are.
+    private bool Write(Action<List<DockLayoutPresetItem>>? edit)
     {
         // Never overwrite a file we failed to read; a transient IO error would wipe every preset.
         if (!_isRestored) return false;
 
         try
         {
+            string filePath = FilePath;
+
+            // Held from the read of the file to its replacement, so that the other instance's save cannot fall
+            // between the two and be lost.
+            using FileStream? fileLock = ConfigurationFileLock.TryAcquire(filePath);
+
+            IReadOnlyList<DockLayoutPresetItem> items = _items;
+            if (edit is not null && ReadCurrent(filePath) is { } current)
+            {
+                edit(current);
+                items = current;
+            }
+
             var array = new JsonArray();
-            foreach (DockLayoutPresetItem item in _items)
+            foreach (DockLayoutPresetItem item in items)
             {
                 array.Add(DockLayoutPresetItem.ToJson(item));
             }
 
-            array.JsonSave(FilePath);
+            array.JsonSave(filePath);
             _logger.LogInformation(
-                "Saved {Count} dock layout presets to file: {FilePath}", _items.Count, FilePath);
+                "Saved {Count} dock layout presets to file: {FilePath}", items.Count, filePath);
             return true;
         }
         catch (Exception ex)
@@ -243,6 +295,41 @@ public sealed class DockLayoutPresetService
             _logger.LogError(ex, "An exception has occurred while saving dock layout presets.");
             return false;
         }
+    }
+
+    // The presets the file holds now, for a save to change. Null when there is no file or it cannot be read as a
+    // list of presets, and the save then writes Items.
+    private List<DockLayoutPresetItem>? ReadCurrent(string filePath)
+    {
+        try
+        {
+            if (!File.Exists(filePath))
+                return null;
+
+            using FileStream stream = File.Open(filePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+            return JsonNode.Parse(stream) is JsonArray jsonArray ? ReadItems(jsonArray) : null;
+        }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    // The presets of a store file. An entry that is no preset is dropped, and so is a second one of a name.
+    private List<DockLayoutPresetItem> ReadItems(JsonArray jsonArray)
+    {
+        var items = new List<DockLayoutPresetItem>(jsonArray.Count);
+        foreach (JsonNode? jsonItem in jsonArray)
+        {
+            if (jsonItem is null) continue;
+            DockLayoutPresetItem? item = DockLayoutPresetItem.FromJson(jsonItem, _logger);
+            if (item is not null && !items.Exists(other => HasName(other, item.Name.Value)))
+            {
+                items.Add(item);
+            }
+        }
+
+        return items;
     }
 
     private void RestoreItems()
@@ -269,14 +356,9 @@ public sealed class DockLayoutPresetService
 
             _items.Clear();
             _items.EnsureCapacity(jsonArray.Count);
-            foreach (JsonNode? jsonItem in jsonArray)
+            foreach (DockLayoutPresetItem item in ReadItems(jsonArray))
             {
-                if (jsonItem is null) continue;
-                DockLayoutPresetItem? item = DockLayoutPresetItem.FromJson(jsonItem, _logger);
-                if (item is not null && !Exists(item.Name.Value))
-                {
-                    _items.Add(item);
-                }
+                _items.Add(item);
             }
 
             _isRestored = true;
