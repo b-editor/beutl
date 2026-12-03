@@ -219,9 +219,9 @@
         The same values as the ListViewItem/TreeViewItem selected surfaces.
         Disabled stays transparent because nothing reaches it.
     -->
-    <SolidColorBrush x:Key="ToggleButtonBackgroundIndeterminate" Color="{DynamicResource SystemAccentColorLight1}" Opacity="0.149" />
-    <SolidColorBrush x:Key="ToggleButtonBackgroundIndeterminatePointerOver" Color="{DynamicResource SystemAccentColorLight1}" Opacity="0.2" />
-    <SolidColorBrush x:Key="ToggleButtonBackgroundIndeterminatePressed" Color="{DynamicResource SystemAccentColorLight1}" Opacity="0.122" />
+    <StaticResource x:Key="ToggleButtonBackgroundIndeterminate" ResourceKey="SubtleFillColorTertiaryBrush" />
+    <SolidColorBrush x:Key="ToggleButtonBackgroundIndeterminatePointerOver" Color="#1CFFFFFF" />
+    <SolidColorBrush x:Key="ToggleButtonBackgroundIndeterminatePressed" Color="#10FFFFFF" />
     <StaticResource x:Key="ToggleButtonBackgroundIndeterminateDisabled" ResourceKey="ControlFillColorTransparentBrush" />
     <StaticResource x:Key="ToggleButtonForeground" ResourceKey="TextFillColorPrimaryBrush" />
     <StaticResource x:Key="ToggleButtonForegroundPointerOver" ResourceKey="TextFillColorPrimaryBrush" />
@@ -715,9 +715,9 @@
     <StaticResource x:Key="ListViewItemBorderBackground" ResourceKey="SubtleFillColorTertiaryBrush" />
     <StaticResource x:Key="ListViewItemBackgroundPointerOver" ResourceKey="SubtleFillColorSecondaryBrush" />
     <StaticResource x:Key="ListViewItemBackgroundPressed" ResourceKey="SubtleFillColorTertiaryBrush" />
-    <SolidColorBrush x:Key="ListViewItemBackgroundSelected" Color="{DynamicResource SystemAccentColorLight1}" Opacity="0.149" />
-    <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPointerOver" Color="{DynamicResource SystemAccentColorLight1}" Opacity="0.2" />
-    <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPressed" Color="{DynamicResource SystemAccentColorLight1}" Opacity="0.122" />
+    <StaticResource x:Key="ListViewItemBackgroundSelected" ResourceKey="SubtleFillColorTertiaryBrush" />
+    <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPointerOver" Color="#1CFFFFFF" />
+    <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPressed" Color="#10FFFFFF" />
     <StaticResource x:Key="ListViewItemForeground" ResourceKey="TextFillColorPrimaryBrush" />
     <StaticResource x:Key="ListViewItemForegroundPointerOver" ResourceKey="TextFillColorPrimaryBrush" />
     <StaticResource x:Key="ListViewItemForegroundPressed" ResourceKey="TextFillColorPrimaryBrush" />
@@ -758,9 +758,9 @@
     <StaticResource x:Key="HyperlinkButtonBackgroundPressed" ResourceKey="SubtleFillColorTertiaryBrush" />
     <StaticResource x:Key="TreeViewItemBackgroundPointerOver" ResourceKey="SubtleFillColorSecondaryBrush" />
     <StaticResource x:Key="TreeViewItemBackgroundPressed" ResourceKey="SubtleFillColorTertiaryBrush" />
-    <SolidColorBrush x:Key="TreeViewItemBackgroundSelected" Color="{DynamicResource SystemAccentColorLight1}" Opacity="0.149" />
-    <SolidColorBrush x:Key="TreeViewItemBackgroundSelectedPointerOver" Color="{DynamicResource SystemAccentColorLight1}" Opacity="0.2" />
-    <SolidColorBrush x:Key="TreeViewItemBackgroundSelectedPressed" Color="{DynamicResource SystemAccentColorLight1}" Opacity="0.122" />
+    <StaticResource x:Key="TreeViewItemBackgroundSelected" ResourceKey="SubtleFillColorTertiaryBrush" />
+    <SolidColorBrush x:Key="TreeViewItemBackgroundSelectedPointerOver" Color="#1CFFFFFF" />
+    <SolidColorBrush x:Key="TreeViewItemBackgroundSelectedPressed" Color="#10FFFFFF" />
     <StaticResource x:Key="TreeViewItemForeground" ResourceKey="TextFillColorPrimaryBrush" />
     <StaticResource x:Key="TreeViewItemForegroundPointerOver" ResourceKey="TextFillColorPrimaryBrush" />
     <StaticResource x:Key="TreeViewItemForegroundPressed" ResourceKey="TextFillColorSecondaryBrush" />
@@ -852,10 +852,11 @@
     <StaticResource x:Key="DataGridColumnHeaderPressedBackgroundBrush" ResourceKey="ControlFillColorTertiaryBrush" />
     <StaticResource x:Key="DataGridDetailsPresenterBackgroundBrush" ResourceKey="SolidBackgroundFillColorBase" />
     <StaticResource x:Key="DataGridRowInvalidBrush" ResourceKey="SystemFillColorCriticalBackgroundBrush" />
-    <StaticResource x:Key="DataGridRowSelectedUnfocusedBackgroundBrush" ResourceKey="AccentFillColorDefaultBrush" />
-    <StaticResource x:Key="DataGridRowSelectedHoveredUnfocusedBackgroundBrush" ResourceKey="AccentFillColorDefaultBrush" />
-    <StaticResource x:Key="DataGridRowSelectedBackgroundBrush" ResourceKey="AccentFillColorDefaultBrush" />
-    <StaticResource x:Key="DataGridRowSelectedHoveredBackgroundBrush" ResourceKey="AccentFillColorDefaultBrush" />
+    <!-- FluentAvalonia multiplies these brushes by DataGridRowSelected*Opacity (0.6 / 0.8), so #21FFFFFF lands near #14FFFFFF / #1BFFFFFF. -->
+    <SolidColorBrush x:Key="DataGridRowSelectedUnfocusedBackgroundBrush" Color="#21FFFFFF" />
+    <SolidColorBrush x:Key="DataGridRowSelectedHoveredUnfocusedBackgroundBrush" Color="#21FFFFFF" />
+    <SolidColorBrush x:Key="DataGridRowSelectedBackgroundBrush" Color="#21FFFFFF" />
+    <SolidColorBrush x:Key="DataGridRowSelectedHoveredBackgroundBrush" Color="#21FFFFFF" />
     <StaticResource x:Key="DataGridRowHeaderBackgroundBrush" ResourceKey="ControlFillColorDefaultBrush" />
     <StaticResource x:Key="DataGridRowGroupHeaderForegroundBrush" ResourceKey="TextFillColorSecondaryBrush" />
     <StaticResource x:Key="DataGridRowGroupHeaderBackgroundBrush" ResourceKey="SolidBackgroundFillColorBaseBrush" />
