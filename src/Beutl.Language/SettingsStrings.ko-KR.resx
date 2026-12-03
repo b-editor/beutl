@@ -108,6 +108,14 @@
     <value>오른쪽 클릭 메뉴를 macOS 기본 메뉴로 표시합니다.</value>
     <comment />
   </data>
+  <data name="ReduceMotion" xml:space="preserve">
+    <value>동작 줄이기</value>
+    <comment />
+  </data>
+  <data name="ReduceMotion_Description" xml:space="preserve">
+    <value>컨트롤이 미끄러지거나 커지거나 옆의 컨트롤을 밀어내지 않고 제자리에서 페이드로 나타납니다.</value>
+    <comment />
+  </data>
   <data name="Telemetry_Beutl_Application" xml:space="preserve">
     <value>애플리케이션</value>
     <comment />

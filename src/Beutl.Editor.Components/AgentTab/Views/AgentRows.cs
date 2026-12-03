@@ -55,8 +55,9 @@ internal sealed class AgentRows : Panel
     /// <summary>Raised in the layout in which all items gave way to others at once: see <see cref="ReplacesAtOnce"/>.</summary>
     public event Action? Replaced;
 
-    // Changes show at once while nobody has seen the list, or can see it now.
-    private bool CanMove => _laidOut && IsEffectivelyVisible && TopLevel.GetTopLevel(this) is not null;
+    // Changes show at once while nobody has seen the list, or can see it now, and where motion is reduced.
+    private bool CanMove
+        => _laidOut && IsEffectivelyVisible && TopLevel.GetTopLevel(this) is not null && !UiMotion.IsReduced(this);
 
     protected override void OnAttachedToLogicalTree(LogicalTreeAttachmentEventArgs e)
     {

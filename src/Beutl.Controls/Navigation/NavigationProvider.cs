@@ -25,6 +25,14 @@ public class NavigationProvider : INavigationProvider
     {
         if (e.NavigationTransitionInfo is FAEntranceNavigationTransitionInfo entrance)
         {
+            // The page still fades in, in place.
+            if (UiMotion.IsReduced(_frame))
+            {
+                entrance.FromHorizontalOffset = 0;
+                entrance.FromVerticalOffset = 0;
+                return;
+            }
+
             Type type1 = _frame.CurrentSourcePageType;
             Type type2 = e.SourcePageType;
             (int order1, int depth1) = (_pageResolver.GetOrder(type1), _pageResolver.GetDepth(type1));

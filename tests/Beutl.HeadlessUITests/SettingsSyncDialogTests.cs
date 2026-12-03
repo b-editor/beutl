@@ -47,7 +47,7 @@ public sealed partial class SettingsSyncDialogTests
         (typeof(ViewSettingsPage),
         [
             "View.Theme", "View.UICulture", "View.UseCustomAccentColor", "View.CustomAccentColor",
-            "View.UseNativeContextMenus",
+            "View.UseNativeContextMenus", "View.ReduceMotion",
         ]),
         (typeof(EditorSettingsPage),
         [

@@ -104,6 +104,14 @@
     <value>右クリックメニューを macOS 標準のメニューで表示します。</value>
     <comment/>
   </data>
+  <data name="ReduceMotion" xml:space="preserve">
+    <value>モーションを減らす</value>
+    <comment/>
+  </data>
+  <data name="ReduceMotion_Description" xml:space="preserve">
+    <value>コントロールがスライドや拡大をせず、その場でフェードして表示されます。まわりのコントロールもすぐに移動します。</value>
+    <comment/>
+  </data>
   <data name="Telemetry_Beutl_Application" xml:space="preserve">
     <value>アプリケーション</value>
     <comment/>
