@@ -54,17 +54,25 @@ internal sealed class EditorBrowserDriver(EditorService editors) : IBrowserDrive
             }, DispatcherPriority.Normal, cancellationToken);
         }
 
+        bool navigating = false;
         try
         {
             await using IBrowserPage page = await AcquirePageAsync(
                 tabId, new BrowserPageRequest(BrowserAccess.Read, url, WaitForLoad: false), cancellationToken).ConfigureAwait(false);
+            navigating = true;
             await page.NavigateAsync(BrowserNavigation.Url, url, cancellationToken).ConfigureAwait(false);
             return await page.SettleAsync(s_openTimeout, cancellationToken).ConfigureAwait(false);
         }
-        catch (ReconcileException ex) when (ex.Error.Code == ErrorCode.BrowserPermissionDenied)
+        catch when (!navigating)
         {
-            // A tab the user refused to let the agent open is not left behind blank.
-            await CloseTabAsync(tabId, CancellationToken.None).ConfigureAwait(false);
+            // Refused, cancelled or without a web view, the tab is not left behind blank, unless the user took it over.
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                foreach ((EditViewModel editor, WebBrowserTabViewModel tab) in Tabs().ToArray())
+                {
+                    if (tab.Agent.Id == tabId && tab.CurrentUri == WebBrowserTabViewModel.BlankPage) editor.CloseToolTab(tab);
+                }
+            });
             throw;
         }
     }
@@ -82,12 +90,13 @@ internal sealed class EditorBrowserDriver(EditorService editors) : IBrowserDrive
         => await OnUiThreadAsync<IBrowserPage>(async () =>
         {
             (EditViewModel editor, WebBrowserTabViewModel tab) = Find(tabId);
-            _lastTabId = tab.Agent.Id;
             try
             {
                 BrowserTabAgentOperation operation = await tab.Agent.AcquireAsync(
                     request.Access == BrowserAccess.Act ? BrowserAgentAccess.Act : BrowserAgentAccess.Read,
                     request.Destination, navigating: !request.WaitForLoad, () => Show(editor, tab), cancellationToken);
+                // Only now: a tab the user kept the agent out of is not the one it used last.
+                _lastTabId = tab.Agent.Id;
                 return new EditorBrowserPage(tab, operation, () => Describe(editor, tab));
             }
             catch (Exception ex) when (ToToolError(ex) is { } error)
@@ -124,7 +133,7 @@ internal sealed class EditorBrowserDriver(EditorService editors) : IBrowserDrive
             }
 
             throw new ReconcileException(new ToolError(
-                ErrorCode.StaleHandle, $"Browser tab '{tabId}' is not open.", "tabId",
+                ErrorCode.StaleHandle, $"Browser tab '{tabId}' is not open in the active project.", "tabId",
                 "Call list_browser_tabs for the open tabs."));
         }
 
@@ -209,15 +218,7 @@ internal sealed class EditorBrowserPage(
         {
             // The page script checks the site itself. This is the same check where the tab already knows it has
             // gone elsewhere, before anything is sent to the page.
-            if (BrowserTabAgent.HostOf(tab.CurrentUri) != operation.Host)
-            {
-                throw new ReconcileException(new ToolError(
-                    ErrorCode.BrowserPageChanged,
-                    $"The tab now shows {(tab.CurrentUri.IdnHost is { Length: > 0 } now ? now : "a blank page")}, not {(operation.Host.Length > 0 ? operation.Host : "a blank page")}.",
-                    "tabId",
-                    "Call the tool again to work on the page the tab shows now."));
-            }
-
+            RequireSite();
             string? result;
             try
             {
@@ -238,6 +239,8 @@ internal sealed class EditorBrowserPage(
         => await OnTabAsync<object?>(_ =>
         {
             IBrowserTabAgentPage page = RequirePage();
+            // A reload is of the page the user was asked about.
+            if (navigation == BrowserNavigation.Reload) RequireSite();
             switch (navigation)
             {
                 case BrowserNavigation.Url:
@@ -274,6 +277,16 @@ internal sealed class EditorBrowserPage(
 
     public async ValueTask DisposeAsync()
         => await Dispatcher.UIThread.InvokeAsync(operation.Dispose);
+
+    private void RequireSite()
+    {
+        if (BrowserTabAgent.HostOf(tab.CurrentUri) == operation.Host) return;
+        throw new ReconcileException(new ToolError(
+            ErrorCode.BrowserPageChanged,
+            $"The tab now shows {(tab.CurrentUri.IdnHost is { Length: > 0 } now ? now : "a blank page")}, not {(operation.Host.Length > 0 ? operation.Host : "a blank page")}.",
+            "tabId",
+            "Call the tool again to work on the page the tab shows now."));
+    }
 
     private IBrowserTabAgentPage RequirePage()
         => tab.Agent.Page

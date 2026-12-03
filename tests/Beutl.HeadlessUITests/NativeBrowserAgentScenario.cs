@@ -30,10 +30,11 @@ internal static partial class NativeBrowserFrameTestHost
           <button>Search</button>
         </form>
         <button id="dl" onclick="window.downloads=(window.downloads||0)+1">Download rain</button>
-        <div id="menu" onmouseenter="document.getElementById('sub').hidden=false">Formats<div id="sub" hidden>Lossless only</div></div>
+        <div id="menu" onmouseenter="document.getElementById('sub').hidden=!document.getElementById('sub').hidden">Formats<div id="sub" hidden>Lossless only</div></div>
         <button id="del" onclick="window.deleted = confirm('Delete rain?')">Delete</button>
         <button id="later" onclick="setTimeout(() => { document.getElementById('status').textContent = 'Results ready'; }, 600)">Load results</button>
         <div id="status"></div>
+        <input id="trap" aria-label="Trap" onkeydown="document.getElementById('pw').focus()">
         <iframe id="frame" srcdoc="<button id='inner' onclick=&quot;parent.framed = confirm('Frame?')&quot;>In frame</button>"></iframe>
         <p id="long"></p>
         <script>document.getElementById('long').textContent = 'start ' + '雨😀'.repeat(900) + ' end';</script>
@@ -123,6 +124,15 @@ internal static partial class NativeBrowserFrameTestHost
         Assert.That(outline.Content, Does.Not.Contain("Lossless only"));
         Value(await tools.BrowserHover(@ref: menu, cancellationToken: token));
         Assert.That(Value(await tools.BrowserReadPage(@ref: menu, cancellationToken: token)).Content, Does.Contain("Lossless only"));
+
+        // The pointer is already there, so what it opened on entering stays open.
+        Value(await tools.BrowserHover(@ref: menu, cancellationToken: token));
+        Assert.That(Value(await tools.BrowserReadPage(@ref: menu, cancellationToken: token)).Content, Does.Contain("Lossless only"));
+
+        // A key whose handler moves the focus to the password field types nothing there.
+        string trap = Value(await tools.BrowserFind(selector: "#trap", cancellationToken: token)).Matches.Single().Ref;
+        Assert.That((await tools.BrowserPressKey("x", @ref: trap, cancellationToken: token)).Error?.Code, Is.EqualTo(ErrorCode.ValidationRejected));
+        Assert.That(Value(await tools.BrowserEvaluate("document.getElementById('pw').value", cancellationToken: token)).Result, Is.EqualTo("\"\""));
 
         // A confirm the page opens does not hold the page up: it is cancelled, unless the agent chose OK beforehand.
         string delete = Value(await tools.BrowserFind(selector: "#del", cancellationToken: token)).Matches.Single().Ref;

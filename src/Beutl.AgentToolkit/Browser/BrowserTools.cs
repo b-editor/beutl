@@ -100,7 +100,7 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
         + "before a purchase, a sign-up, or sending their data.";
 
     private const string TabIdDescription =
-        "Browser tab ID from list_browser_tabs. Omit to use the selected browser tab.";
+        "Browser tab ID from list_browser_tabs. Omit to use the tab the agent used last, or the selected one.";
 
     private const string RefDescription = "Element ref from browser_read_page or browser_find, such as e12abc.";
 
@@ -138,6 +138,9 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
         CancellationToken cancellationToken = default)
         => ExecuteAsync(async () =>
         {
+            // A driver takes no ID for the tab used last, which is not for closing.
+            if (string.IsNullOrWhiteSpace(tabId))
+                throw ReconcileException.Rejected("tabId must name the tab to close.", nameof(tabId), "Call list_browser_tabs for the open tabs.");
             await driver.CloseTabAsync(tabId, cancellationToken).ConfigureAwait(false);
             return new ListBrowserTabsResponse(await driver.ListTabsAsync(cancellationToken).ConfigureAwait(false));
         });
@@ -259,7 +262,7 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
         });
 
     [McpServerTool(Name = "browser_click")]
-    [Description("Clicks an element of the page a browser tab shows, by ref or at a viewport point, then waits for a navigation the click starts. The click is made of script events, which a few sites ignore. obscuredBy names an element that covers the target, such as a cookie banner. openedTabs lists tabs the click opened. The user is asked once to allow the agent to act on each site." + DialogNote + Untrusted)]
+    [Description("Clicks an element of the page a browser tab shows, by ref or at a viewport point, then waits for a navigation the click starts. The click is made of script events, which a few sites ignore. obscuredBy names an element that covers the target, such as a cookie banner. openedTabs lists tabs that opened during the call. The user is asked once to allow the agent to act on each site." + DialogNote + Untrusted)]
     public ValueTask<ToolResult<BrowserClickResponse>> BrowserClick(
         [Description(RefDescription + " Give this, or x and y.")]
         string? @ref = null,
@@ -518,7 +521,7 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
         });
 
     [McpServerTool(Name = "browser_evaluate")]
-    [Description("Runs JavaScript in the page a browser tab shows and returns its result as JSON text. script is an expression (document.title), or statements that end with return; await works in both. Regular expression literals, the division operator and comments are not accepted (use new RegExp(\"...\"), multiply instead of dividing); a slash inside a string or template literal is fine. An element in the result comes back as its outline line with a ref. exception carries what the script threw. The user is asked once to allow the agent to act on each site." + Untrusted)]
+    [Description("Runs JavaScript in the page a browser tab shows and returns its result as JSON text, cut off with truncated true when it is very long. script is an expression (document.title), or statements that end with return; await works in both. Regular expression literals, the division operator and comments are not accepted (use new RegExp(\"...\"), multiply instead of dividing); a slash inside a string or template literal is fine. An element in the result comes back as its outline line with a ref. exception carries what the script threw. The user is asked once to allow the agent to act on each site." + Untrusted)]
     public ValueTask<ToolResult<BrowserEvaluateResponse>> BrowserEvaluate(
         [Description("JavaScript: an expression, or statements with return.")]
         string script,
@@ -580,7 +583,8 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
                         ErrorCode.BrowserScriptFailed,
                         $"The script did not finish within {Math.Clamp(timeoutSeconds, 1, 60)} seconds.",
                         nameof(timeoutSeconds),
-                        "Raise timeoutSeconds, or have the script return sooner and check on the page with another call."));
+                        "The script was not stopped and can still change the page. Check the page before running it again; "
+                        + "for a slow script, raise timeoutSeconds."));
                 }
 
                 await page.DelayAsync(s_evaluatePollInterval, cancellationToken).ConfigureAwait(false);

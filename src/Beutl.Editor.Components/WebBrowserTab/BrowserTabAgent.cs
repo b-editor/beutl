@@ -188,6 +188,8 @@ internal sealed class BrowserTabAgent : IDisposable
             {
                 show();
                 BrowserAgentAnswer answer = await AskAsync(new BrowserAgentRequest(host, access), linked.Token);
+                // Stop, pressed before this resumes, outranks the answer: a grant recorded now would undo it.
+                linked.Token.ThrowIfCancellationRequested();
                 if (answer == BrowserAgentAnswer.Deny)
                 {
                     throw new BrowserAgentException(BrowserAgentRefusal.Denied, access == BrowserAgentAccess.Read

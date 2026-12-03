@@ -82,7 +82,8 @@ public sealed class BrowserToolsTests
             (await tools.BrowserNavigate(url: "file:///etc/passwd")).Error,
             (await tools.BrowserNavigate(url: "javascript:alert(1)")).Error,
             (await tools.BrowserNavigate(url: "example.com")).Error,
-            (await tools.OpenBrowserTab("beutl://scene/1")).Error
+            (await tools.OpenBrowserTab("beutl://scene/1")).Error,
+            (await tools.CloseBrowserTab(" ")).Error
         ];
 
         Assert.Multiple(() =>
@@ -90,6 +91,7 @@ public sealed class BrowserToolsTests
             Assert.That(errors.Select(error => error?.Code), Is.All.EqualTo(ErrorCode.ValidationRejected));
             Assert.That(driver.Requests, Is.Empty);
             Assert.That(driver.Opened, Is.Empty);
+            Assert.That(driver.Closed, Is.Empty);
         });
     }
 
@@ -435,7 +437,13 @@ public sealed class BrowserToolsTests
             return ValueTask.FromResult(Tabs[0]);
         }
 
-        public ValueTask CloseTabAsync(string tabId, CancellationToken cancellationToken) => ValueTask.CompletedTask;
+        public List<string> Closed { get; } = [];
+
+        public ValueTask CloseTabAsync(string tabId, CancellationToken cancellationToken)
+        {
+            Closed.Add(tabId);
+            return ValueTask.CompletedTask;
+        }
 
         public ValueTask<IBrowserPage> AcquirePageAsync(string? tabId, BrowserPageRequest request, CancellationToken cancellationToken)
         {

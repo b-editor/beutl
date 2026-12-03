@@ -225,6 +225,15 @@ public sealed class BrowserAgentToolsTests
                 Assert.That(bound.Host, Is.EqualTo("sounds.example"));
             Assert.That(BrowserAgentPermissions.IsAllowed(vm.Profile, "elsewhere.example", BrowserAgentAccess.Read), Is.False);
 
+            // Stop right after an answer, before the call goes on, wins: the answer allows nothing.
+            Task<BrowserTabAgentOperation> answered = vm.Agent.AcquireAsync(BrowserAgentAccess.Read, null, false, () => { }, default);
+            await HeadlessTestHelpers.WaitUntilAsync(() => vm.Agent.Request.Value != null);
+            vm.Agent.Answer(BrowserAgentAnswer.Always);
+            vm.Agent.Stop();
+            BrowserAgentException halted = (await Assert.ThrowsAsync<BrowserAgentException>(async () => await answered))!;
+            Assert.That(halted.Refusal, Is.EqualTo(BrowserAgentRefusal.Stopped));
+            Assert.That(vm.Profile.AgentSites, Is.Empty);
+
             // A call that waits for the user ends when the tab closes.
             Task<BrowserTabAgentOperation> waiting = vm.Agent.AcquireAsync(BrowserAgentAccess.Read, null, false, () => { }, default);
             await HeadlessTestHelpers.WaitUntilAsync(() => vm.Agent.Request.Value != null);
@@ -392,6 +401,20 @@ public sealed class BrowserAgentToolsTests
 
             JsonObject listed = Success(await client.CallToolAsync("list_browser_tabs"));
             Assert.That(listed["tabs"]!.AsArray().Select(tab => tab!["url"]!.GetValue<string>()), Is.EqualTo(new[] { address.AbsoluteUri }));
+
+            // A tab the user does not let the agent open is closed again, and the one used last stays the default.
+            Task<ModelContextProtocol.Protocol.CallToolResult> opening = client.CallToolAsync(
+                "open_browser_tab", new Dictionary<string, object?> { ["url"] = "https://refused.example/" }).AsTask();
+            WebBrowserTabViewModel[] Tabs() => editor.DockHost.Factory.EnumerateTools().Select(tool => tool.ToolContext)
+                .OfType<WebBrowserTabViewModel>().ToArray();
+            await HeadlessTestHelpers.WaitUntilAsync(() => Tabs().Length == 2);
+            WebBrowserTabViewModel refused = Tabs().Single(tab => !ReferenceEquals(tab, vm));
+            using var refusedView = CreateView(refused, _ => null);
+            await HeadlessTestHelpers.WaitUntilAsync(() => refused.Agent.Request.Value != null);
+            refused.Agent.Answer(BrowserAgentAnswer.Deny);
+            AssertError(await opening, ErrorCode.BrowserPermissionDenied);
+            Assert.That(Tabs(), Is.EqualTo(new[] { vm }));
+            Assert.That(Success(await client.CallToolAsync("browser_read_page"))["page"]!["tabId"]!.GetValue<string>(), Is.EqualTo(tabId));
 
             JsonObject closed = Success(await client.CallToolAsync("close_browser_tab", new Dictionary<string, object?> { ["tabId"] = tabId }));
             Assert.That(closed["tabs"]!.AsArray(), Is.Empty);

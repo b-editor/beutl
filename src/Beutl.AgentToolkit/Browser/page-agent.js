@@ -88,8 +88,9 @@
             view.addEventListener(type, function (event) {
                 if (!event.isTrusted) return;
                 state.lastUserInput = Date.now();
-                // The user has taken over; an answer the agent chose is not for what they do.
+                // The user has taken over; an answer the agent chose is for neither what they do nor what comes after.
                 state.answer = null;
+                state.nextAnswer = null;
             }, true);
         });
     }
@@ -350,7 +351,7 @@
                 if (placeholder && !el.value) parts.push('placeholder=' + quote(placeholder, NAME_LIMIT));
             }
         } else if (tag === 'TEXTAREA') {
-            if (el.value) parts.push('value=' + quote(el.value, ATTRIBUTE_LIMIT));
+            if (el.value) parts.push('value=' + (sensitiveKind(el) ? '"•••"' : quote(el.value, ATTRIBUTE_LIMIT)));
         } else if (tag === 'SELECT') {
             var options = [];
             for (var i = 0; i < el.options.length && i < 30; i++) {
@@ -499,6 +500,7 @@
             }
             var inner = emit ? depth + 1 : depth;
             if (tag === 'IFRAME') {
+                if (options.viewportOnly && !frames && intersectsViewport(el) === false) return;
                 var frame = null;
                 try { frame = el.contentDocument; } catch (e) { frame = null; }
                 if (frame && frame.body) {
@@ -666,6 +668,17 @@
         return el;
     }
 
+    function focusedIn(doc) {
+        var active = doc.activeElement;
+        while (active && active.shadowRoot && active.shadowRoot.activeElement) active = active.shadowRoot.activeElement;
+        return active || doc.body;
+    }
+
+    function refuseSensitive(el) {
+        var kind = sensitiveKind(el);
+        if (kind) throw fail('sensitive_field', 'This field takes ' + kind + '. The agent does not type it; ask the user to enter it in the browser tab.');
+    }
+
     function targetOf(a, allowFocused) {
         if (a.ref) return { el: resolve(a.ref), point: null };
         if (typeof a.x === 'number' && typeof a.y === 'number') {
@@ -673,11 +686,7 @@
             if (!el) throw fail('no_element', 'There is no element at (' + a.x + ', ' + a.y + ').');
             return { el: el, point: { x: a.x, y: a.y } };
         }
-        if (allowFocused) {
-            var active = document.activeElement;
-            while (active && active.shadowRoot && active.shadowRoot.activeElement) active = active.shadowRoot.activeElement;
-            return { el: active || document.body, point: null };
-        }
+        if (allowFocused) return { el: focusedIn(document), point: null };
         throw fail('invalid_argument', 'Pass ref, or x and y.');
     }
 
@@ -739,8 +748,14 @@
         var Pointer = target.view.PointerEvent || target.view.MouseEvent;
         var Mouse = target.view.MouseEvent;
         var previous = state.hovered && state.hovered.deref();
+        if (previous === el) {
+            // Already there: a second entry would toggle what the first one opened.
+            fire(el, 'pointermove', Pointer, pointerInit(target, 0, 0, 0));
+            fire(el, 'mousemove', Mouse, pointerInit(target, 0, 0, 0));
+            return;
+        }
         var entered = ancestorsOf(el);
-        if (previous && previous !== el && previous.isConnected && previous.ownerDocument === target.doc) {
+        if (previous && previous.isConnected && previous.ownerDocument === target.doc) {
             fire(previous, 'pointerout', Pointer, pointerInit(target, 0, 0, 0));
             fire(previous, 'mouseout', Mouse, pointerInit(target, 0, 0, 0));
             ancestorsOf(previous).reverse().forEach(function (left) {
@@ -832,10 +847,7 @@
         var view = viewOf(el);
         var tag = el.tagName;
         if (isDisabled(el) || el.readOnly) throw fail('element_disabled', 'The element is disabled or read-only.');
-        var sensitive = sensitiveKind(el);
-        if (sensitive) {
-            throw fail('sensitive_field', 'This field takes ' + sensitive + '. The agent does not type it; ask the user to enter it in the browser tab.');
-        }
+        refuseSensitive(el);
         if (tag === 'SELECT') {
             var wanted = collapse(text).toLowerCase();
             var chosen = -1;
@@ -872,6 +884,8 @@
         }
         if (!inViewportRect(el)) el.scrollIntoView({ block: 'center', inline: 'center' });
         el.focus({ preventScroll: true });
+        // The text goes where the focus is, which the page can have moved on.
+        refuseSensitive(focusedIn(doc));
         if (editable) {
             var selection = view.getSelection();
             var inside = selection.rangeCount && editable.contains(selection.anchorNode);
@@ -1080,9 +1094,8 @@
             var focusable = focusTarget(el);
             if (focusable && el.ownerDocument.activeElement !== focusable) focusable.focus({ preventScroll: true });
         }
-        if (isTextEntry(el) && sensitiveKind(el) && info.printable && !modifiers.ctrlKey && !modifiers.metaKey) {
-            throw fail('sensitive_field', 'This field takes ' + sensitiveKind(el) + '. The agent does not type it; ask the user to enter it in the browser tab.');
-        }
+        var types = info.printable && !modifiers.ctrlKey && !modifiers.metaKey;
+        if (types) refuseSensitive(el);
         var view = viewOf(el);
         var count = Math.min(Math.max(a.count | 0, 1), 50);
         var action = 'none';
@@ -1105,7 +1118,9 @@
         for (var n = 0; n < count; n++) {
             var target = el.isConnected ? el : (document.activeElement || document.body);
             var proceed = target.dispatchEvent(keyEvent('keydown'));
-            if (proceed && info.printable && !modifiers.ctrlKey && !modifiers.metaKey) proceed = target.dispatchEvent(keyEvent('keypress'));
+            if (proceed && types) proceed = target.dispatchEvent(keyEvent('keypress'));
+            // The character goes where the focus is now, which the page's handlers can have moved on.
+            if (proceed && types) refuseSensitive(focusedIn(target.ownerDocument));
             if (proceed) action = defaultKeyAction(target, info, modifiers);
             else prevented = true;
             var after = target.isConnected ? target : (document.activeElement || document.body);
