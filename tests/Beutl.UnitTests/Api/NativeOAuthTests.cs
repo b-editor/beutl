@@ -327,27 +327,18 @@ public class NativeOAuthTests
             });
         }));
         await using var app = CreateApp(transport);
-        File.WriteAllText(UserFile, "{}");
-        try
-        {
-            AuthenticatedUser user = SignInExpired(app, DateTime.MaxValue);
-            int rejected = 0;
-            app.SignInRejected += (_, _) => rejected++;
+        AuthenticatedUser user = SignInExpired(app, DateTime.MaxValue);
+        int rejected = 0;
+        app.SignInRejected += (_, _) => rejected++;
 
-            await Assert.ThrowsAsync<ApiException>(async () => await user.RefreshAsync(CancellationToken.None));
-            await Assert.ThrowsAsync<AuthenticationRequiredException>(async () => await user.RefreshAsync(CancellationToken.None));
+        await Assert.ThrowsAsync<ApiException>(async () => await user.RefreshAsync(CancellationToken.None));
+        await Assert.ThrowsAsync<AuthenticationRequiredException>(async () => await user.RefreshAsync(CancellationToken.None));
 
-            Assert.Multiple(() =>
-            {
-                Assert.That(rejected, Is.EqualTo(1));
-                Assert.That(requests, Is.EqualTo(1));
-                Assert.That(File.Exists(UserFile), Is.False);
-            });
-        }
-        finally
+        Assert.Multiple(() =>
         {
-            File.Delete(UserFile);
-        }
+            Assert.That(rejected, Is.EqualTo(1));
+            Assert.That(requests, Is.EqualTo(1));
+        });
     }
 
     [Test]

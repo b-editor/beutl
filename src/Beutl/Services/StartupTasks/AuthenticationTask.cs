@@ -16,14 +16,19 @@ public sealed class AuthenticationTask : StartupTask
     {
         _beutlApiApplication = beutlApiApplication;
         // Raised by the request that finds the saved sign-in rejected, at startup or at any time after it.
-        beutlApiApplication.SignInRejected += (_, _) => notifications.ShowError(
-            SettingsStrings.Account,
-            MessageStrings.SigninInvalid,
-            actions:
-            [
-                new(SettingsStrings.SignIn,
-                    () => _ = _beutlApiApplication.SignInAsync(default))
-            ]);
+        beutlApiApplication.SignInRejected += (_, _) =>
+        {
+            // Removes the saved file as well, so that the next start does not send the rejected token again.
+            _beutlApiApplication.SignOut();
+            notifications.ShowError(
+                SettingsStrings.Account,
+                MessageStrings.SigninInvalid,
+                actions:
+                [
+                    new(SettingsStrings.SignIn,
+                        () => _ = _beutlApiApplication.SignInAsync(default))
+                ]);
+        };
         Task = Task.Run(async () =>
         {
             using (Activity? activity = Telemetry.StartActivity(nameof(AuthenticationTask)))

@@ -11,7 +11,7 @@ namespace Beutl.Api;
 
 public partial class BeutlApiApplication
 {
-    // Raised when the server rejects the saved refresh token. The user is signed out by then.
+    // Raised when the server rejects the saved refresh token. The user is signed out by then; the saved file remains.
     internal event EventHandler? SignInRejected;
 
     private void HandleAuthenticatedUserChanged(AuthenticatedUser? user)
@@ -367,7 +367,7 @@ public partial class BeutlApiApplication
         catch (ApiException ex)
         {
             if (await IsInvalidRefreshTokenAsync(ex).ConfigureAwait(false))
-                EndRejectedSignIn(user, writeTime);
+                EndRejectedSignIn(user);
             throw;
         }
 
@@ -407,25 +407,12 @@ public partial class BeutlApiApplication
     }
 
     // No later request can succeed with a refresh token the server has rejected. End the sign-in here, once, instead
-    // of letting each request fail on the same token, and let the application offer to sign in again.
-    private void EndRejectedSignIn(AuthenticatedUser user, DateTime writeTime)
+    // of letting each request fail on the same token. The saved file is left to the handler of SignInRejected: the
+    // application that can offer to sign in again deletes it, and a tool that cannot leaves it for that application.
+    private void EndRejectedSignIn(AuthenticatedUser user)
     {
-        if (!SignOutIfCurrent(user))
-            return;
-
-        try
-        {
-            // A file written since belongs to a sign-in another process completed.
-            string fileName = UserFilePath;
-            if (File.Exists(fileName) && File.GetLastWriteTimeUtc(fileName) <= writeTime)
-                File.Delete(fileName);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            s_logger.LogWarning(ex, "Could not delete the rejected sign-in.");
-        }
-
-        SignInRejected?.Invoke(this, EventArgs.Empty);
+        if (SignOutIfCurrent(user))
+            SignInRejected?.Invoke(this, EventArgs.Empty);
     }
 
     private void CommitRefreshedState(
