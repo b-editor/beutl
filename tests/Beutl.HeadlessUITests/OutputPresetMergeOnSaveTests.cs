@@ -582,17 +582,20 @@ public sealed class OutputPresetMergeOnSaveTests
 
         // The load updates the old platform preset and saves.
         OutputPresetService service = Start();
-        Record("load");
+        saves.Add(Saved("load", service));
         Add(service, "Mobile", "mobile");
-        Record("add");
+        saves.Add(Saved("add", service));
         Rename(service, Find(service, "Web"), "Web 1080p");
-        Record("rename");
+        saves.Add(Saved("rename", service));
         Remove(service, Find(service, "Legacy"));
-        Record("remove");
+        saves.Add(Saved("remove", service));
         JsonArray replaced = service.ReadEntries()!;
         replaced.Add(Entry("Synced", "synced"));
         Assert.That(service.ReplaceEntries(replaced), Is.True);
-        Record("replace");
+        saves.Add(Saved("replace", service));
+        // Only a save of the whole list writes a new order, which tells it from a save of an edit.
+        MoveLastEntryFirst(service);
+        saves.Add(Saved("reorder", service));
 
         Assert.Multiple(() =>
         {
@@ -603,14 +606,40 @@ public sealed class OutputPresetMergeOnSaveTests
 
             Assert.That(
                 UserPresets(Start()),
-                Is.EqualTo(new[] { ("Web 1080p", "web"), ("Mobile", "mobile"), ("Synced", "synced") }));
+                Is.EqualTo(new[] { ("Synced", "synced"), ("Web 1080p", "web"), ("Mobile", "mobile") }));
         });
+    }
 
-        void Record(string step)
+    // The presets a home starts with hold what an encoder's settings do: numbers, nulls, ids and nested settings. A
+    // save compares the file with what this instance wrote last, and one that took a value's form in the file for
+    // another instance's change would write an edit, which leaves a new order out.
+    [Test]
+    public void One_instance_alone_on_a_new_home_writes_its_whole_list_as_before()
+    {
+        var saves = new List<(string Step, byte[] Written, byte[] Whole)>();
+
+        var service = new OutputPresetService(FilePath, new SettingsSyncOutputPresetsTests.MemoryPreferences());
+        Add(service, "Mobile", "mobile");
+        saves.Add(Saved("add", service));
+        MoveLastEntryFirst(service);
+        saves.Add(Saved("reorder", service));
+        Rename(service, Find(service, "Mobile"), "Phone");
+        saves.Add(Saved("rename", service));
+        // A start that reads what the first one wrote.
+        service = Start();
+        MoveLastEntryFirst(service);
+        saves.Add(Saved("reorder after a restart", service));
+
+        Assert.Multiple(() =>
         {
-            service.ReadEntries()!.JsonSave(OtherPath);
-            saves.Add((step, File.ReadAllBytes(FilePath), File.ReadAllBytes(OtherPath)));
-        }
+            foreach ((string step, byte[] written, byte[] whole) in saves)
+            {
+                Assert.That(written, Is.EqualTo(whole), step);
+            }
+
+            Assert.That(FileEntries()[1]!["Name"]!.GetValue<string>(), Is.EqualTo("Phone"));
+            Assert.That(Start().Items.Select(item => item.Name.Value), Does.Contain("High Quality"));
+        });
     }
 
     // An instance that loads the file as it is now.
@@ -671,6 +700,23 @@ public sealed class OutputPresetMergeOnSaveTests
     {
         service.Items.Remove(item);
         service.SaveItems();
+    }
+
+    // A new order of the list, as settings sync can give it. No edit of the view makes one.
+    private static void MoveLastEntryFirst(OutputPresetService service)
+    {
+        JsonArray entries = service.ReadEntries()!;
+        JsonNode? last = entries[^1];
+        entries.RemoveAt(entries.Count - 1);
+        entries.Insert(0, last);
+        Assert.That(service.ReplaceEntries(entries), Is.True);
+    }
+
+    // What the last save wrote, beside the whole list of the instance as a save wrote it before #5235.
+    private (string Step, byte[] Written, byte[] Whole) Saved(string step, OutputPresetService service)
+    {
+        service.ReadEntries()!.JsonSave(OtherPath);
+        return (step, File.ReadAllBytes(FilePath), File.ReadAllBytes(OtherPath));
     }
 
     // A directory in the file's place keeps a save from replacing the file, as a folder that cannot be written does.
