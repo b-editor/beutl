@@ -19,13 +19,6 @@ internal static class SettingsSyncEnvironmentsDocument
     private const string EnvironmentsProperty = "environments";
     private const string PackagesProperty = "packages";
 
-    public static JsonObject CopyOrCreate(JsonObject? cloud)
-    {
-        JsonObject content = cloud is null ? [] : (JsonObject)cloud.DeepClone();
-        content["schema"] ??= SettingsSyncDocument.Schema;
-        return content;
-    }
-
     public static bool Contains(JsonObject content, string environmentId)
         => content[EnvironmentsProperty] is JsonObject environments && environments.ContainsKey(environmentId);
 

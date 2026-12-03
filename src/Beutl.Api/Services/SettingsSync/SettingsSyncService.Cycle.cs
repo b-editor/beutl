@@ -183,7 +183,7 @@ internal sealed partial class SettingsSyncService
             return false;
 
         ReloadEnvironmentName();
-        JsonObject content = SettingsSyncEnvironmentsDocument.CopyOrCreate(cached.Content);
+        JsonObject content = SettingsSyncDocument.CopyOrCreate(cached.Content);
         SettingsSyncEnvironmentsDocument.Upsert(
             content, EnvironmentSnapshot(), _clientVersion, _time.GetUtcNow(), touch: !_environmentTouched,
             InstalledPackages());
@@ -211,7 +211,7 @@ internal sealed partial class SettingsSyncService
             if (!enabling && registered && !SettingsSyncEnvironmentsDocument.Contains(remote!.Content, environment.Id))
                 throw new SettingsSyncStoppedException(SettingsSyncStopReason.EnvironmentRemoved);
 
-            JsonObject updated = SettingsSyncEnvironmentsDocument.CopyOrCreate(remote?.Content);
+            JsonObject updated = SettingsSyncDocument.CopyOrCreate(remote?.Content);
             SettingsSyncEnvironmentsDocument.Upsert(
                 updated, environment, _clientVersion, _time.GetUtcNow(), touch: !_environmentTouched,
                 InstalledPackages());

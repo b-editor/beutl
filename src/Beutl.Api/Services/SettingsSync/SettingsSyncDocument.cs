@@ -56,7 +56,7 @@ internal abstract class SettingsSyncDocument : IDisposable
     protected void OnLocalSourceAdded() => LocalSourceAdded?.Invoke(this);
 
     // A copy of the cloud's content, or a new document.
-    protected static JsonObject CopyOrCreate(JsonObject? cloud)
+    internal static JsonObject CopyOrCreate(JsonObject? cloud)
     {
         JsonObject content = cloud is null ? [] : (JsonObject)cloud.DeepClone();
         content["schema"] ??= Schema;
