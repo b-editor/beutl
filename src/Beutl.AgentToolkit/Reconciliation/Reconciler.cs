@@ -77,7 +77,7 @@ public sealed partial class Reconciler(Media.FontManager fonts)
         ValidateInsertedSubtrees(sandbox, changes, validation);
         ValidateChangedElementTimelines(sandbox, changes, validation);
         ValidateSceneInvariants(sandbox.Root, validation);
-        ValidateMarkers(session.Root, sandbox.Root, validation);
+        ValidateMarkers(session.Root, sandbox.Root, currentDocument, desiredDocument, validation);
         AddRelativeKeyFrameRangeWarnings(desiredDocument, validation);
 
         if (validation.FirstOrDefault(item => item.Status == ValidationStatus.Rejected) is { } rejected)

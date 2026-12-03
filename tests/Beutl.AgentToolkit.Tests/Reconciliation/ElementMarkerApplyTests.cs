@@ -310,6 +310,34 @@ public sealed class ElementMarkerApplyTests
         });
     }
 
+    [Test]
+    public void Unchanged_out_of_clip_marker_from_another_frame_rate_does_not_block_unrelated_edits()
+    {
+        using var source = new FileSessionSource(TestFonts.Manager);
+        FileEditingSession session = CreateSession(source);
+        Element element = TestWorkspace.AddElement(session.Scene, MediaTime.Zero, MediaTime.FromSeconds(1), "trimmed.belm");
+        // Frame 31 at 30 fps (31/30 s) lies past the 1 s clip length and is not representable on a 24 fps grid.
+        MediaTime frame31At30 = MediaTime.FromFrames(31, new Rational(30));
+        var marker = new ElementMarker(frame31At30, "trimmed");
+        element.Markers.Add(marker);
+        session.Scene.FrameRate.Value = new Rational(24);
+
+        var manager = new AgentSessionManager();
+        manager.UseSource(source);
+        var tools = new EditTools(manager);
+
+        ToolResult<ApplyEditResponse> unrelated = tools.ApplyEdit(
+            patch: new JsonObject { [nameof(CoreObject.Name)] = "renamed scene" },
+            schemaVersion: SchemaVersion.Current);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(unrelated.IsSuccess, Is.True, unrelated.Error?.Message);
+            Assert.That(session.Scene.Name.Value, Is.EqualTo("renamed scene"));
+            Assert.That(element.Markers.Single().Time.Value, Is.EqualTo(frame31At30));
+        });
+    }
+
     private static (Element Element, RectShape Shape, ElementMarker Marker) AddMarkedElement(FileEditingSession session)
     {
         Element element = TestWorkspace.AddElement(session.Scene, MediaTime.Zero, MediaTime.FromSeconds(2), "marked.belm");

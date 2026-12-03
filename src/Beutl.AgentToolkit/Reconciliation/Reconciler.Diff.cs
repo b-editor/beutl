@@ -138,7 +138,12 @@ public sealed partial class Reconciler
         }
     }
 
-    private static void ValidateMarkers(CoreObject liveRoot, CoreObject sandboxRoot, List<ValidationOutcome> validation)
+    private static void ValidateMarkers(
+        CoreObject liveRoot,
+        CoreObject sandboxRoot,
+        JsonObject currentDocument,
+        JsonObject desiredDocument,
+        List<ValidationOutcome> validation)
     {
         if (sandboxRoot is not Scene sandboxScene)
         {
@@ -146,6 +151,8 @@ public sealed partial class Reconciler
         }
 
         Scene? liveScene = liveRoot as Scene;
+        Dictionary<Guid, JsonObject> currentSceneMarkers = IndexMarkerObjects(currentDocument);
+        Dictionary<Guid, JsonObject> desiredSceneMarkers = IndexMarkerObjects(desiredDocument);
         Beutl.Media.PixelSize frameSize = sandboxScene.FrameSize.Value;
         foreach (SceneMarker marker in sandboxScene.Markers)
         {
@@ -160,7 +167,7 @@ public sealed partial class Reconciler
                         "Pass finite scene pixel coordinates for Position, or omit/null it for a timeline-only marker."));
                 }
                 else if ((pos.X < 0 || pos.Y < 0 || pos.X > frameSize.Width || pos.Y > frameSize.Height)
-                         && !HadSamePosition(liveScene, marker))
+                         && !HadSamePosition(liveScene, currentSceneMarkers, desiredSceneMarkers, marker))
                 {
                     validation.Add(ValidationOutcome.Rejected(
                         FormattableString.Invariant($"{pos.X:0.##}, {pos.Y:0.##}"),
@@ -176,6 +183,8 @@ public sealed partial class Reconciler
         Dictionary<Guid, Element>? liveElements = liveScene is null
             ? null
             : IndexElementsById(liveScene.Children).ToDictionary(pair => pair.Key, pair => pair.Value.Element);
+        Dictionary<Guid, JsonObject> currentElements = IndexSerializedElements(currentDocument);
+        Dictionary<Guid, JsonObject> desiredElements = IndexSerializedElements(desiredDocument);
 
         foreach (Element element in sandboxScene.Children)
         {
@@ -185,9 +194,17 @@ public sealed partial class Reconciler
             }
 
             Element? liveElement = liveElements?.GetValueOrDefault(element.Id.Value);
+            Dictionary<Guid, JsonObject> currentMarkers = currentElements.TryGetValue(element.Id.Value, out JsonObject? currentElementJson)
+                ? IndexMarkerObjects(currentElementJson)
+                : [];
+            Dictionary<Guid, JsonObject> desiredMarkers = desiredElements.TryGetValue(element.Id.Value, out JsonObject? desiredElementJson)
+                ? IndexMarkerObjects(desiredElementJson)
+                : [];
+
             foreach (ElementMarker marker in element.Markers)
             {
-                if (marker.Time.Value > element.Length.Value && !HadSameTime(liveElement, marker))
+                if (marker.Time.Value > element.Length.Value
+                    && !HadSameTime(liveElement, currentMarkers, desiredMarkers, marker))
                 {
                     validation.Add(ValidationOutcome.Rejected(
                         marker.Time.Value.ToTimeSpan().ToString("c"),
@@ -229,8 +246,51 @@ public sealed partial class Reconciler
         }
     }
 
-    private static bool HadSamePosition(Scene? liveScene, SceneMarker marker)
+    private static Dictionary<Guid, JsonObject> IndexMarkerObjects(JsonObject owner)
     {
+        var markers = new Dictionary<Guid, JsonObject>();
+        if (owner[nameof(Scene.Markers)] is JsonArray array)
+        {
+            foreach (JsonObject item in array.OfType<JsonObject>())
+            {
+                if (CollectionReconciler.TryGetId(item, out Guid id))
+                {
+                    markers.TryAdd(id, item);
+                }
+            }
+        }
+
+        return markers;
+    }
+
+    private static bool HasUnchangedDocumentProperty(
+        Dictionary<Guid, JsonObject> currentMarkers,
+        Dictionary<Guid, JsonObject> desiredMarkers,
+        Guid markerId,
+        string propertyName)
+    {
+        if (!currentMarkers.TryGetValue(markerId, out JsonObject? currentMarker)
+            || !desiredMarkers.TryGetValue(markerId, out JsonObject? desiredMarker))
+        {
+            return false;
+        }
+
+        currentMarker.TryGetPropertyValue(propertyName, out JsonNode? currentNode);
+        desiredMarker.TryGetPropertyValue(propertyName, out JsonNode? desiredNode);
+        return JsonEquals(currentNode, desiredNode);
+    }
+
+    private static bool HadSamePosition(
+        Scene? liveScene,
+        Dictionary<Guid, JsonObject> currentMarkers,
+        Dictionary<Guid, JsonObject> desiredMarkers,
+        SceneMarker marker)
+    {
+        if (HasUnchangedDocumentProperty(currentMarkers, desiredMarkers, marker.Id.Value, nameof(SceneMarker.Position)))
+        {
+            return true;
+        }
+
         if (liveScene is null)
         {
             return false;
@@ -240,8 +300,19 @@ public sealed partial class Reconciler
         return existing is not null && existing.Position.Value == marker.Position.Value;
     }
 
-    private static bool HadSameTime(Element? liveElement, ElementMarker marker)
+    private static bool HadSameTime(
+        Element? liveElement,
+        Dictionary<Guid, JsonObject> currentMarkers,
+        Dictionary<Guid, JsonObject> desiredMarkers,
+        ElementMarker marker)
     {
+        // Compare document form first: a marker written from an earlier frame rate can lose sub-tick precision
+        // when the sandbox reads it back under a different frame grid, even though the edit left Time unchanged.
+        if (HasUnchangedDocumentProperty(currentMarkers, desiredMarkers, marker.Id.Value, nameof(Marker.Time)))
+        {
+            return true;
+        }
+
         if (liveElement is null)
         {
             return false;
