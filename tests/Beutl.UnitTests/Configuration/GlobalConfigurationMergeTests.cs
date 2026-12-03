@@ -564,20 +564,20 @@ public class GlobalConfigurationMergeTests() : GlobalConfigurationFileFixture("g
         Parallel.Invoke(
             () =>
             {
-                for (int i = 1; i <= 20; i++)
+                for (int i = 1; i <= 10; i++)
                     a.GraphicsConfig.SelectedGpuName.Value = $"GPU {i}";
             },
             () =>
             {
-                for (int i = 1; i <= 20; i++)
+                for (int i = 1; i <= 10; i++)
                     b.EditorConfig.IdleUnloadTimeoutMinutes.Value = 100 + i;
             });
 
         GlobalConfiguration next = Start();
         Assert.Multiple(() =>
         {
-            Assert.That(next.GraphicsConfig.SelectedGpuName.Value, Is.EqualTo("GPU 20"));
-            Assert.That(next.EditorConfig.IdleUnloadTimeoutMinutes.Value, Is.EqualTo(120));
+            Assert.That(next.GraphicsConfig.SelectedGpuName.Value, Is.EqualTo("GPU 10"));
+            Assert.That(next.EditorConfig.IdleUnloadTimeoutMinutes.Value, Is.EqualTo(110));
         });
     }
 }

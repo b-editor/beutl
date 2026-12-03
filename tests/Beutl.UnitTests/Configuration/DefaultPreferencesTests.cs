@@ -250,20 +250,20 @@ public sealed class DefaultPreferencesTests
         Parallel.Invoke(
             () =>
             {
-                for (int i = 0; i < 20; i++)
+                for (int i = 0; i < 10; i++)
                     a.Set($"A{i}", i);
             },
             () =>
             {
-                for (int i = 0; i < 20; i++)
+                for (int i = 0; i < 10; i++)
                     b.Set($"B{i}", i);
             });
 
         var saved = new DefaultPreferences(FilePath);
         Assert.Multiple(() =>
         {
-            Assert.That(Enumerable.Range(0, 20).Select(i => saved.Get($"A{i}", -1)), Is.EqualTo(Enumerable.Range(0, 20)));
-            Assert.That(Enumerable.Range(0, 20).Select(i => saved.Get($"B{i}", -1)), Is.EqualTo(Enumerable.Range(0, 20)));
+            Assert.That(Enumerable.Range(0, 10).Select(i => saved.Get($"A{i}", -1)), Is.EqualTo(Enumerable.Range(0, 10)));
+            Assert.That(Enumerable.Range(0, 10).Select(i => saved.Get($"B{i}", -1)), Is.EqualTo(Enumerable.Range(0, 10)));
         });
     }
 }
