@@ -121,6 +121,35 @@ public sealed class ExtensionSettingsStoreMergeTests
         });
     }
 
+    // The other instance may be in the middle of its save. The file is read only once the lock is taken, or the
+    // save would change the content from before the other's write.
+    [Test]
+    public void A_save_that_waited_for_the_lock_keeps_what_was_written_meanwhile()
+    {
+        ExtensionSettingsStore a = Open();
+        ExtensionSettingsStore b = Open();
+        a.Save(new FirstExtension(), Count(1));
+        byte[] written = File.ReadAllBytes(FilePath);
+        // Back to what both read, so that A's save falls into the time B waits.
+        File.Delete(FilePath);
+        Task save;
+        using (new FileStream(FilePath + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+        {
+            save = Task.Run(() => b.Save(new SecondExtension(), Count(2)));
+            // Long enough for the save to reach the lock, and well within the time it waits for it.
+            Thread.Sleep(100);
+            File.WriteAllBytes(FilePath, written);
+        }
+
+        save.Wait();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Saved(new FirstExtension()), Is.EqualTo(1), "written while B waited");
+            Assert.That(Saved(new SecondExtension()), Is.EqualTo(2), "the settings B saved");
+        });
+    }
+
     // A save can run on the UI thread, so it waits for the lock only so long.
     [Test]
     public void A_save_goes_on_without_the_lock_when_another_holds_it_for_too_long()

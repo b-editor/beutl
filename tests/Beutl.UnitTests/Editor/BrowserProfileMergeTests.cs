@@ -377,6 +377,31 @@ public sealed class BrowserProfileMergeTests
         });
     }
 
+    // The other instance may be in the middle of its save. The file is read only once the lock is taken, or the
+    // save would change the content from before the other's write.
+    [Test]
+    public void A_save_that_waited_for_the_lock_keeps_what_was_written_meanwhile()
+    {
+        BrowserProfile a = Open();
+        BrowserProfile b = Open();
+        a.AddBookmark(Url("a"), "A");
+        byte[] written = File.ReadAllBytes(FilePath);
+        // Back to what both read, so that A's save falls into the time B waits.
+        File.Delete(FilePath);
+        Task save;
+        using (new FileStream(FilePath + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+        {
+            save = Task.Run(() => b.AddBookmark(Url("b"), "B"));
+            // Long enough for the save to reach the lock, and well within the time it waits for it.
+            Thread.Sleep(100);
+            File.WriteAllBytes(FilePath, written);
+        }
+
+        save.Wait();
+
+        Assert.That(Open().Bookmarks.Select(bookmark => bookmark.Title), Is.EqualTo(new[] { "B", "A" }));
+    }
+
     // A save can run on the UI thread, so it waits for the lock only so long.
     [Test]
     public void A_save_goes_on_without_the_lock_when_another_holds_it_for_too_long()
