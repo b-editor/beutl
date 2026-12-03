@@ -63,8 +63,8 @@
     <PackageVersion Include="Microsoft.Extensions.Logging" Version="11.0.0" />
     <PackageVersion Include="Microsoft.Extensions.Logging.Console" Version="11.0.0" />
     <PackageVersion Include="Microsoft.Extensions.ObjectPool" Version="11.0.0" />
-    <PackageVersion Include="Microsoft.JavaScript.LibNode" Version="26.1.8" />
-    <PackageVersion Include="Microsoft.JavaScript.NodeApi" Version="0.9.44" />
+    <PackageVersion Include="Microsoft.JavaScript.LibNode" Version="26.1.10" />
+    <PackageVersion Include="Microsoft.JavaScript.NodeApi" Version="0.9.45" />
     <PackageVersion Include="ModelContextProtocol" Version="2.4.0" />
     <PackageVersion Include="ModelContextProtocol.AspNetCore" Version="2.4.0" />
     <PackageVersion Include="ModelContextProtocol.Extensions.Skills" Version="2.4.0" />
@@ -78,7 +78,7 @@
     <PackageVersion Include="NuGet.Versioning" Version="8.0.0" />
     <PackageVersion Include="Nuke.Common" Version="10.1.0" />
     <PackageVersion Include="NUnit" Version="5.0.0" />
-    <PackageVersion Include="NUnit3TestAdapter" Version="6.3.1" />
+    <PackageVersion Include="NUnit3TestAdapter" Version="6.4.0" />
     <PackageVersion Include="OpenTelemetry" Version="1.21.0" />
     <PackageVersion Include="QRCoder" Version="1.9.0" />
     <PackageVersion Include="ReactiveProperty" Version="9.10.0" />
