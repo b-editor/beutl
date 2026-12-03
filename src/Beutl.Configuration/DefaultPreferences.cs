@@ -29,6 +29,9 @@ public sealed class DefaultPreferences : IPreferences
 
     private readonly ConcurrentDictionary<string, string> _preferences = new();
     private readonly string _filePath;
+    // Keeps the threads of this process out of each other's read and write of the file. The lock file alone does not:
+    // a Store goes on without it when it cannot be taken.
+    private readonly object _storeGate = new();
 
     public DefaultPreferences(string filePath)
     {
@@ -57,12 +60,35 @@ public sealed class DefaultPreferences : IPreferences
 
     private void Store(string key, string? value)
     {
-        if (value is null)
-            _preferences.TryRemove(key, out _);
-        else
-            _preferences[key] = value;
+        lock (_storeGate)
+        {
+            if (value is null)
+                _preferences.TryRemove(key, out _);
+            else
+                _preferences[key] = value;
 
-        Save();
+            Directory.CreateDirectory(Path.GetDirectoryName(_filePath)!);
+
+            // Another Beutl instance on this home has a store on the same file (#5090). Held from the read of the
+            // file to its replacement, so that the other's Store cannot fall between the two and be lost.
+            using FileStream? fileLock = ConfigurationFileLock.TryAcquire(_filePath);
+
+            // The other instance may have stored other keys since this one read the file, so only this key changes
+            // in the file as it is now. Its keys are not taken into memory: what this instance shows stays as it is.
+            if (ReadFile() is { } saved)
+            {
+                if (value is null)
+                    saved.Remove(key);
+                else
+                    saved[key] = value;
+
+                Write(saved);
+            }
+            else
+            {
+                Write(_preferences);
+            }
+        }
     }
 
     public T Get<T>(string key, T defaultValue)
@@ -106,12 +132,27 @@ public sealed class DefaultPreferences : IPreferences
         }
     }
 
-    private void Save()
+    // The preferences as the file has them now. Null when there is no file or it cannot be read, and a Store then
+    // writes the ones this instance holds.
+    private Dictionary<string, string>? ReadFile()
     {
-        string? dir = Path.GetDirectoryName(_filePath);
-        Directory.CreateDirectory(dir!);
+        try
+        {
+            if (!File.Exists(_filePath))
+                return null;
 
-        JsonSerializer.SerializeToNode(_preferences)!.JsonSave(_filePath);
+            using FileStream stream = File.OpenRead(_filePath);
+            return JsonSerializer.Deserialize<Dictionary<string, string>>(stream);
+        }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    private void Write(IDictionary<string, string> preferences)
+    {
+        JsonSerializer.SerializeToNode(preferences)!.JsonSave(_filePath);
     }
 
     internal static void CheckIsSupportedType<T>()
