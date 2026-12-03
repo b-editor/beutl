@@ -32,7 +32,8 @@ public sealed class ExpanderMotionTests
     }
 
     // The object headers of the property tabs open like the editors inside them: the content fades in as it moves down
-    // into place, over the editors' duration, and hides at once when it closes. One open when first shown stays put.
+    // into place, over the editors' duration, and fades out quickly before it hides when it closes. One open when first
+    // shown stays put.
     [AvaloniaTest]
     public async Task A_tool_tab_expander_reveals_its_content_like_the_editors_inside_it()
     {
@@ -67,7 +68,9 @@ public sealed class ExpanderMotionTests
             Assert.That(elapsed.Elapsed, Is.GreaterThanOrEqualTo(s_atLeastSlow), "The content opened faster than the editors.");
 
             closed.IsExpanded = false;
-            Assert.That(content.IsVisible, Is.False, "The content did not hide at once.");
+            Assert.That(content.IsVisible, Is.True, "The content hid before it faded out.");
+            await WaitUntil(() => !content.IsVisible, "The content did not hide after it faded out.");
+            Assert.That(content.Opacity, Is.EqualTo(1), "The hidden content was left faded out.");
         }
         finally
         {
@@ -75,8 +78,8 @@ public sealed class ExpanderMotionTests
         }
     }
 
-    // A settings card opens the same way, moving the presenter of its content rather than hiding and showing the
-    // content itself; it closes at once. A card open when first shown stays put.
+    // A settings card opens and closes the same way, moving and fading the presenter of its content rather than the
+    // content itself. A card open when first shown stays put.
     [AvaloniaTest]
     public async Task A_settings_card_reveals_its_content_like_the_property_editors()
     {
@@ -110,9 +113,11 @@ public sealed class ExpanderMotionTests
             Assert.That(elapsed.Elapsed, Is.GreaterThanOrEqualTo(s_atLeastSlow), "The content opened faster than the editors.");
 
             closed.IsExpanded = false;
+            Assert.That(content.IsVisible, Is.True, "The content hid before it faded out.");
+            await WaitUntil(() => !content.IsVisible, "The content did not hide after it faded out.");
             Assert.Multiple(() =>
             {
-                Assert.That(content.IsVisible, Is.False, "The content did not hide at once.");
+                Assert.That(content.Opacity, Is.EqualTo(1), "The hidden presenter was left faded out.");
                 Assert.That(inner.IsVisible, Is.True, "The content itself was hidden.");
                 Assert.That(inner.Opacity, Is.EqualTo(1));
             });

@@ -1,4 +1,5 @@
 ﻿using System.Reactive.Subjects;
+using Avalonia.Threading;
 using Beutl.Api;
 using Beutl.Api.Services;
 using Beutl.Api.Services.SettingsSync;
@@ -13,21 +14,19 @@ namespace Beutl.ViewModels;
 public sealed class SettingsDialogViewModel : IDisposable
 {
     private readonly INotificationService _notifications;
+    private readonly IServiceProvider _services;
+    private readonly ExtensionProvider _extensionProvider;
+    private readonly Action? _refreshAgentProviders;
 
     private readonly Subject<object> _navigateRequested = new();
     private readonly Lazy<AccountSettingsPageViewModel> _account;
-    private readonly Lazy<ViewSettingsPageViewModel> _view;
-    private readonly Lazy<EditorSettingsPageViewModel> _editor;
-    private readonly Lazy<PreviewSettingsPageViewModel> _preview;
-    private readonly Lazy<PerformanceSettingsPageViewModel> _performance;
-    private readonly Lazy<VersionControlSettingsPageViewModel> _versionControl;
     private readonly Lazy<PrivacySettingsPageViewModel> _privacy;
     private readonly Lazy<FontSettingsPageViewModel> _font;
-    private readonly Lazy<ExtensionsSettingsPageViewModel> _extensionsPage;
-    private readonly Lazy<InformationPageViewModel> _information;
     private readonly Lazy<KeyMapSettingsPageViewModel> _keyMap;
-    private readonly Lazy<AiAgentSettingsPageViewModel> _aiAgent;
     private readonly Lazy<BrowserSettingsPageViewModel> _browser = new(() => new BrowserSettingsPageViewModel());
+    // The pages with synced settings, which are built again when the scope selector changes whose settings they show.
+    private SyncedPages _pages;
+    private bool _disposed;
 
     public SettingsDialogViewModel(IServiceProvider services,
         BeutlApiApplication clients,
@@ -35,54 +34,55 @@ public sealed class SettingsDialogViewModel : IDisposable
         IAiPlanCoordinator aiPlanCoordinator,
         Action? refreshAgentProviders = null)
     {
+        _services = services;
+        _extensionProvider = extensionProvider;
+        _refreshAgentProviders = refreshAgentProviders;
         _notifications = services.GetRequiredService<INotificationService>();
         var configuration = services.GetRequiredService<GlobalConfiguration>();
         ArgumentNullException.ThrowIfNull(aiPlanCoordinator);
-        Terminal = new TerminalSettingsPageViewModel(configuration.TerminalConfig);
+        // The pages without synced settings always act on this PC.
         _account = new(() => new AccountSettingsPageViewModel(
             _notifications, clients, aiPlanCoordinator, services.GetService<SettingsSyncService>()));
-        _editor = new(() => new EditorSettingsPageViewModel(configuration));
-        _preview = new(() => new PreviewSettingsPageViewModel(configuration.EditorConfig));
-        _performance = new(() => new PerformanceSettingsPageViewModel(configuration));
-        _versionControl = new(() => new VersionControlSettingsPageViewModel(configuration.VersionControlConfig));
         _privacy = new(() => new PrivacySettingsPageViewModel(configuration.TelemetryConfig));
-        _view = new(() => new ViewSettingsPageViewModel(configuration.ViewConfig));
         _font = new(() => new FontSettingsPageViewModel(configuration.FontConfig));
-        _extensionsPage = new(() => new ExtensionsSettingsPageViewModel(extensionProvider, services));
-        _information = new(() => new InformationPageViewModel(configuration.UpdateConfig));
         _keyMap = new(() => new KeyMapSettingsPageViewModel(clients.GetResource<ContextCommandManager>(), extensionProvider));
-        _aiAgent = new(() => new AiAgentSettingsPageViewModel(configuration.AiAgentConfig, refreshAgentProviders));
         SettingsSync = new SettingsSyncScopeViewModel(services.GetService<SettingsSyncService>(), configuration);
+        _pages = new SyncedPages(this);
+        SettingsSync.EditedConfigurationChanged += OnEditedConfigurationChanged;
     }
 
-    public TerminalSettingsPageViewModel Terminal { get; }
+    // Raised after the pages with synced settings got new view models, over the configuration of the environment the
+    // scope selector now names. The dialog shows the page it is on again, with the new one.
+    internal event EventHandler? SyncedPagesReplaced;
+
+    public TerminalSettingsPageViewModel Terminal => _pages.Terminal.Value;
 
     // Where the dialog's edits go while settings sync is on, and what its rows show of the other environments.
     internal SettingsSyncScopeViewModel SettingsSync { get; }
 
     public AccountSettingsPageViewModel Account => _account.Value;
 
-    public ViewSettingsPageViewModel View => _view.Value;
+    public ViewSettingsPageViewModel View => _pages.View.Value;
 
-    public EditorSettingsPageViewModel Editor => _editor.Value;
+    public EditorSettingsPageViewModel Editor => _pages.Editor.Value;
 
-    public PreviewSettingsPageViewModel Preview => _preview.Value;
+    public PreviewSettingsPageViewModel Preview => _pages.Preview.Value;
 
-    public PerformanceSettingsPageViewModel Performance => _performance.Value;
+    public PerformanceSettingsPageViewModel Performance => _pages.Performance.Value;
 
-    public VersionControlSettingsPageViewModel VersionControl => _versionControl.Value;
+    public VersionControlSettingsPageViewModel VersionControl => _pages.VersionControl.Value;
 
     public PrivacySettingsPageViewModel Privacy => _privacy.Value;
 
     public FontSettingsPageViewModel Font => _font.Value;
 
-    public ExtensionsSettingsPageViewModel ExtensionsPage => _extensionsPage.Value;
+    public ExtensionsSettingsPageViewModel ExtensionsPage => _pages.Extensions.Value;
 
-    public InformationPageViewModel Information => _information.Value;
+    public InformationPageViewModel Information => _pages.Information.Value;
 
     public KeyMapSettingsPageViewModel KeyMap => _keyMap.Value;
 
-    public AiAgentSettingsPageViewModel AiAgent => _aiAgent.Value;
+    public AiAgentSettingsPageViewModel AiAgent => _pages.AiAgent.Value;
 
     public BrowserSettingsPageViewModel Browser => _browser.Value;
 
@@ -103,41 +103,128 @@ public sealed class SettingsDialogViewModel : IDisposable
 
     public void Dispose()
     {
+        if (_disposed)
+            return;
+
+        _disposed = true;
+        // What the pages write while they are disposed is no edit of another environment.
+        SettingsSync.StopRecording();
+        SettingsSync.EditedConfigurationChanged -= OnEditedConfigurationChanged;
         _navigateRequested.Dispose();
         if (_browser.IsValueCreated) _browser.Value.Dispose();
         if (_account.IsValueCreated)
             _account.Value.Dispose();
 
-        if (_view.IsValueCreated)
-            _view.Value.Dispose();
-
-        if (_editor.IsValueCreated)
-            _editor.Value.Dispose();
-        if (_preview.IsValueCreated)
-            _preview.Value.Dispose();
-        if (_performance.IsValueCreated)
-            _performance.Value.Dispose();
-        if (_versionControl.IsValueCreated)
-            _versionControl.Value.Dispose();
         if (_privacy.IsValueCreated)
             _privacy.Value.Dispose();
 
         if (_font.IsValueCreated)
             _font.Value.Dispose();
 
-        if (_extensionsPage.IsValueCreated)
-            _extensionsPage.Value.Dispose();
-
         if (_keyMap.IsValueCreated)
             _keyMap.Value.Dispose();
 
-        if (_aiAgent.IsValueCreated)
-            _aiAgent.Value.Dispose();
-
-        if (_information.IsValueCreated)
-            _information.Value.Dispose();
+        _pages.Dispose();
 
         // Last, so that an edit a page still writes while it closes is recorded under the dialog's scope.
         SettingsSync.Dispose();
+    }
+
+    // The selector's choice changes inside its box's own event, and the page that holds the box is about to be replaced,
+    // so the pages are swapped once that event is over. Ahead of the next frame, so that no frame shows the old page.
+    private void OnEditedConfigurationChanged(object? sender, EventArgs e)
+        => Dispatcher.UIThread.Post(ReplaceSyncedPages, DispatcherPriority.Send);
+
+    private void ReplaceSyncedPages()
+    {
+        if (_disposed || ReferenceEquals(_pages.Configuration, SettingsSync.EditedConfiguration))
+            return;
+
+        SyncedPages previous = _pages;
+        _pages = new SyncedPages(this);
+        try
+        {
+            SyncedPagesReplaced?.Invoke(this, EventArgs.Empty);
+        }
+        finally
+        {
+            // After the dialog left the page that showed one of them.
+            previous.Dispose();
+        }
+    }
+
+    // The view models of the pages with synced settings, each created when its page is first shown, over one
+    // configuration: this PC's, or the copy that holds another environment's settings (#5192).
+    private sealed class SyncedPages : IDisposable
+    {
+        private readonly SettingsSyncScopeViewModel _settingsSync;
+
+        public SyncedPages(SettingsDialogViewModel owner)
+        {
+            _settingsSync = owner.SettingsSync;
+            GlobalConfiguration configuration = _settingsSync.EditedConfiguration;
+            // What is about this PC is neither run nor shown for another environment.
+            bool thisPC = !_settingsSync.IsEditingOtherEnvironment;
+            Configuration = configuration;
+            View = Page(() => new ViewSettingsPageViewModel(configuration.ViewConfig));
+            Editor = Page(() => new EditorSettingsPageViewModel(configuration));
+            Preview = Page(() => new PreviewSettingsPageViewModel(configuration.EditorConfig) { ShowsReportedDisplay = thisPC });
+            Performance = Page(() => new PerformanceSettingsPageViewModel(configuration));
+            VersionControl = Page(() => new VersionControlSettingsPageViewModel(configuration.VersionControlConfig));
+            Terminal = Page(() => new TerminalSettingsPageViewModel(configuration.TerminalConfig));
+            AiAgent = Page(() => new AiAgentSettingsPageViewModel(
+                configuration.AiAgentConfig, owner._refreshAgentProviders, probesProviders: thisPC));
+            Extensions = Page(() => new ExtensionsSettingsPageViewModel(owner._extensionProvider, owner._services, configuration));
+            Information = Page(() => new InformationPageViewModel(configuration.UpdateConfig));
+        }
+
+        public GlobalConfiguration Configuration { get; }
+
+        public Lazy<ViewSettingsPageViewModel> View { get; }
+
+        public Lazy<EditorSettingsPageViewModel> Editor { get; }
+
+        public Lazy<PreviewSettingsPageViewModel> Preview { get; }
+
+        public Lazy<PerformanceSettingsPageViewModel> Performance { get; }
+
+        public Lazy<VersionControlSettingsPageViewModel> VersionControl { get; }
+
+        public Lazy<TerminalSettingsPageViewModel> Terminal { get; }
+
+        public Lazy<AiAgentSettingsPageViewModel> AiAgent { get; }
+
+        public Lazy<ExtensionsSettingsPageViewModel> Extensions { get; }
+
+        public Lazy<InformationPageViewModel> Information { get; }
+
+        public void Dispose()
+        {
+            DisposeIfCreated(View);
+            DisposeIfCreated(Editor);
+            DisposeIfCreated(Preview);
+            DisposeIfCreated(Performance);
+            DisposeIfCreated(VersionControl);
+            DisposeIfCreated(AiAgent);
+            DisposeIfCreated(Extensions);
+            DisposeIfCreated(Information);
+        }
+
+        // A page's view model writes while it is created: the first GPU of this PC's list for a name the list does not
+        // have, a number put back into its range. Over another environment's configuration none of that is recorded, and
+        // the result is how that configuration is from there on.
+        private Lazy<T> Page<T>(Func<T> create)
+            => new(() =>
+            {
+                using (_settingsSync.SuspendRecording())
+                    return create();
+            });
+
+        private static void DisposeIfCreated<T>(Lazy<T> page)
+            where T : IDisposable
+        {
+            if (page.IsValueCreated)
+                page.Value.Dispose();
+        }
     }
 }

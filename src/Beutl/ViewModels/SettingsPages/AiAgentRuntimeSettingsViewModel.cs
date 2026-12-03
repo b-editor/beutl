@@ -22,11 +22,16 @@ public sealed class AiAgentRuntimeSettingsViewModel : IDisposable
     private readonly CompositeDisposable _disposables = [];
     private readonly SerialDisposable _probe = new();
     private readonly Action? _refreshAgentProviders;
+    private readonly bool _probesProviders;
 
-    internal AiAgentRuntimeSettingsViewModel(AiAgentConfig config, Action? refreshAgentProviders = null)
+    // probesProviders is false for the settings of another environment (#5192), whose CLIs are not this PC's: nothing
+    // is looked for or started here, and the open Agent tabs are left alone.
+    internal AiAgentRuntimeSettingsViewModel(
+        AiAgentConfig config, Action? refreshAgentProviders = null, bool probesProviders = true)
     {
         _config = config;
-        _refreshAgentProviders = refreshAgentProviders;
+        _refreshAgentProviders = probesProviders ? refreshAgentProviders : null;
+        _probesProviders = probesProviders;
         _probe.DisposeWith(_disposables);
         DefaultModel = BindText(config.DefaultModel);
         ClaudeCodeExecutablePath = BindText(config.ClaudeCodeExecutablePath);
@@ -149,6 +154,9 @@ public sealed class AiAgentRuntimeSettingsViewModel : IDisposable
     // Recheck reads the login shell's PATH again, for a CLI installed since this page probed.
     private void Recheck()
     {
+        if (!_probesProviders)
+            return;
+
         _locator.RefreshSearchPath();
         ReloadProviders(updateChoices: false);
         _refreshAgentProviders?.Invoke();
@@ -198,7 +206,8 @@ public sealed class AiAgentRuntimeSettingsViewModel : IDisposable
                 .. providers.Select(provider => new AgentRuntimeProviderOption(provider.Id, provider.DisplayName))];
             SelectDefaultProvider();
         }
-        PendingProbe = ProbeProvidersAsync(providers);
+        if (_probesProviders)
+            PendingProbe = ProbeProvidersAsync(providers);
     }
 
     private async Task ProbeProvidersAsync(IReadOnlyList<AgentProviderDescriptor> providers)

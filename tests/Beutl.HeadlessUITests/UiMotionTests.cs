@@ -1,6 +1,7 @@
 ﻿using System.Collections.ObjectModel;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Data;
 using Avalonia.Headless;
@@ -8,6 +9,7 @@ using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 using Beutl.Controls;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.NodeGraphTab.Views;
@@ -360,6 +362,62 @@ public sealed class UiMotionTests
         }
     }
 
+    // Driven by IsShown, a visual leaves the way it came, and one shown again before it has gone turns back from where it is.
+    [AvaloniaTest]
+    public void RevealMotion_IsShown_leaves_the_way_it_came()
+    {
+        var card = new Border { Width = 60, Height = 24, Background = Brushes.Gray };
+        RevealMotion.SetMode(card, RevealMotionMode.Slide);
+        RevealMotion.SetFrom(card, new Vector(0, 12));
+        RevealMotion.SetIsShown(card, false);
+        Assert.That(card.IsVisible, Is.False, "It did not hide at once outside a window.");
+        var window = new Window { Content = card, Width = 200, Height = 120 };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(2);
+            using var clock = new FrameClock(window);
+
+            // A run lets the layout go first, and its own first frame shows where it starts.
+            TimeSpan underWay = FrameClock.Frame * 4;
+            RevealMotion.SetIsShown(card, true);
+            clock.Advance(underWay);
+            (double opacity, double offset) = State();
+            Assert.That((card.IsVisible, opacity > 0, opacity < 1, offset > 0, offset < 12), Is.EqualTo((true, true, true, true, true)));
+            clock.Advance(UiMotion.Normal);
+            Assert.That(State(), Is.EqualTo((1, 0)));
+
+            RevealMotion.SetIsShown(card, false);
+            Assert.That((card.IsVisible, card.IsHitTestVisible), Is.EqualTo((true, false)), "It went at once, or can still be clicked.");
+            clock.Advance(underWay);
+            (opacity, offset) = State();
+            Assert.That((opacity > 0, opacity < 1, offset > 0, offset < 12), Is.EqualTo((true, true, true, true)));
+
+            RevealMotion.SetIsShown(card, true);
+            Assert.That((State(), card.IsHitTestVisible), Is.EqualTo(((opacity, offset), true)), "It jumped as it turned back.");
+            clock.Advance(underWay + UiMotion.Normal);
+            Assert.That(State(), Is.EqualTo((1, 0)));
+
+            RevealMotion.SetIsShown(card, false);
+            clock.Advance(underWay + UiMotion.Fast);
+            Assert.That((card.IsVisible, card.Opacity, card.RenderTransform), Is.EqualTo((false, 1d, (ITransform?)null)));
+
+            // One that its window leaves while it is on its way out is gone when it comes back.
+            RevealMotion.SetIsShown(card, true);
+            clock.Advance(underWay + UiMotion.Normal);
+            RevealMotion.SetIsShown(card, false);
+            clock.Advance(underWay);
+            window.Content = null;
+            Assert.That((card.IsVisible, card.Opacity), Is.EqualTo((false, 1d)));
+        }
+        finally
+        {
+            window.Close();
+        }
+
+        (double Opacity, double Offset) State() => (card.Opacity, (card.RenderTransform as TranslateTransform)?.Y ?? 0);
+    }
+
     private sealed class SlowMeasureControl : Control
     {
         private bool _slept;
@@ -505,6 +563,39 @@ public sealed class UiMotionTests
             HeadlessTestHelpers.Render(2);
             Assert.That(clicks, Is.EqualTo(1));
             Assert.That(swatch.Classes.Contains(":pressed"), Is.False);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task RevealMotion_FadesOnHide_FadesOutBeforeHidingExpandedSettingsCard()
+    {
+        var card = new OptionsDisplayItem
+        {
+            Header = "Card",
+            Expands = true,
+            IsExpanded = true,
+            Content = new TextBlock { Text = "Body" },
+        };
+        var window = new Window { Width = 480, Height = 320, Content = card };
+        window.Show();
+        try
+        {
+            HeadlessTestHelpers.Render(2);
+            var presenter = card.GetVisualDescendants().OfType<ContentPresenter>()
+                .Single(p => p.Name == "ExpandedContentPresenter");
+            Assert.That(presenter.IsVisible, Is.True);
+
+            card.IsExpanded = false;
+            HeadlessTestHelpers.Render(1);
+            Assert.That(presenter.IsVisible, Is.True);
+            await Task.Delay(150);
+            HeadlessTestHelpers.Render(4);
+            Assert.That(presenter.IsVisible, Is.False);
+            Assert.That(presenter.Opacity, Is.EqualTo(1));
         }
         finally
         {

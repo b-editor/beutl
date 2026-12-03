@@ -11,6 +11,29 @@ internal abstract class AgentTimelineItemViewModel(Guid? turnId) : AgentBindable
     public Guid? TurnId { get; } = turnId;
 }
 
+internal static class AgentTimelineItems
+{
+    // Takes out and puts in only what differs between the two ends that they share, so that what stays is left alone.
+    public static void SyncWith(
+        this ObservableCollection<AgentTimelineItemViewModel> current, IReadOnlyList<AgentTimelineItemViewModel> updated)
+    {
+        int sharedStart = 0;
+        while (sharedStart < current.Count && sharedStart < updated.Count && current[sharedStart] == updated[sharedStart])
+            sharedStart++;
+        int oldEnd = current.Count;
+        int newEnd = updated.Count;
+        while (oldEnd > sharedStart && newEnd > sharedStart && current[oldEnd - 1] == updated[newEnd - 1])
+        {
+            oldEnd--;
+            newEnd--;
+        }
+        for (int i = oldEnd - 1; i >= sharedStart; i--)
+            current.RemoveAt(i);
+        for (int i = sharedStart; i < newEnd; i++)
+            current.Insert(i, updated[i]);
+    }
+}
+
 internal abstract class AgentMessageItem(Guid? turnId, DateTimeOffset timestamp) : AgentTimelineItemViewModel(turnId)
 {
     public DateTimeOffset Timestamp { get; } = timestamp;
@@ -113,17 +136,7 @@ internal sealed class AgentReasoningItem(Guid? turnId, DateTimeOffset startedAt)
     public string Summary { get; private set => Set(ref field, value); } = AgentStrings.Thinking;
     public bool IsFinished { get; private set; }
     public bool CanGroup => TurnId.HasValue && IsFinished;
-    public bool IsExpanded
-    {
-        get;
-        set
-        {
-            if (Set(ref field, value))
-                Notify(nameof(ExpandedContent));
-        }
-    }
-
-    public AgentReasoningItem? ExpandedContent => IsExpanded ? this : null;
+    public bool IsExpanded { get; set => Set(ref field, value); }
 
     public string Text
     {
@@ -215,17 +228,13 @@ internal sealed class AgentTurnWorkItem(AgentTurnStatsItem header, bool expanded
 
     public AgentTurnStatsItem Header { get; } = header;
     public ObservableCollection<AgentTimelineItemViewModel> Entries { get; } = [];
-    public ObservableCollection<AgentTimelineItemViewModel>? VisibleEntries => IsExpanded ? Entries : null;
     public bool IsExpanded
     {
         get;
         set
         {
             if (Set(ref field, value))
-            {
-                Notify(nameof(VisibleEntries));
                 setExpanded(value);
-            }
         }
     } = expanded;
 
@@ -242,6 +251,30 @@ internal sealed class AgentTurnWorkItem(AgentTurnStatsItem header, bool expanded
         if (IsExpanded != manuallyExpanded)
             IsExpanded = manuallyExpanded;
     }
+}
+
+// Says at the end of the timeline what the agent is doing, from the moment a message is sent until its turn ends.
+internal sealed class AgentLiveStatusItem() : AgentTimelineItemViewModel(null)
+{
+    public AgentLiveStatus? Status { get; private set => Set(ref field, value); }
+
+    // Another activity is another status. Time that goes by in the same one only changes what it says.
+    public void Update(AgentThreadTimeline transcript)
+    {
+        if (Status is { } status && Equals(status.Activity, transcript.Activity))
+            status.Text = transcript.LiveStatus;
+        else
+            Status = new AgentLiveStatus(transcript.Activity, transcript.LiveStatusIcon, transcript.LiveStatus);
+    }
+
+    public void Clear() => Status = null;
+}
+
+internal sealed class AgentLiveStatus(object activity, Icon icon, string text) : AgentBindable
+{
+    public object Activity { get; } = activity;
+    public Icon Icon { get; } = icon;
+    public string Text { get; set => Set(ref field, value); } = text;
 }
 
 internal sealed class AgentPlanItem(AgentPlanUpdated entry) : AgentTimelineItemViewModel(entry.TurnId)
@@ -298,17 +331,8 @@ internal sealed class AgentHistoryItem(AgentTurnHistoryRecorded entry, string? s
     public int TransactionCount => entry.TransactionCount;
     public IReadOnlyList<string> Changes => entry.Changes ?? [];
     public bool HasChanges => Changes.Count > 0;
-    public bool IsExpanded
-    {
-        get;
-        set
-        {
-            if (Set(ref field, value))
-                Notify(nameof(ExpandedContent));
-        }
-    }
+    public bool IsExpanded { get; set => Set(ref field, value); }
 
-    public AgentHistoryItem? ExpandedContent => IsExpanded ? this : null;
     public bool HasMoreChanges => HasChanges && TransactionCount > Changes.Count;
     public string MoreChanges => string.Format(CultureInfo.CurrentCulture, AgentStrings.MoreHistoryChanges,
         TransactionCount - Changes.Count);

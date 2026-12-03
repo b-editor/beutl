@@ -129,7 +129,8 @@
                     </ctrls:OptionsGroupPanel>
                 </Border>
 
-                <DockPanel Margin="0,12,0,0">
+                <!--  From here to the end the page is about this PC: the CLIs found on it and installing for an agent on it. Those parts are not shown for another environment; the one synced setting among them is.  -->
+                <DockPanel Margin="0,12,0,0" local:SettingsSyncRow.ThisEnvironmentOnly="True">
                     <Button x:Name="RuntimeRecheck" DockPanel.Dock="Right"
                             Command="{Binding RuntimeSettings.RecheckProviders}"
                             Content="{x:Static lang:SettingsStrings.AiAgents_RuntimeRecheck}" />
@@ -137,7 +138,7 @@
                                Text="{x:Static lang:SettingsStrings.AiAgents_RuntimeDetectedProviders}"
                                Theme="{StaticResource BodyStrongTextBlockStyle}" />
                 </DockPanel>
-                <Border Classes="options-group">
+                <Border Classes="options-group" local:SettingsSyncRow.ThisEnvironmentOnly="True">
                     <ctrls:OptionsGroupPanel>
                         <ctrls:OptionsDisplayItem Description="{Binding RuntimeSettings.ClaudeCodeStatus.Value}" Header="Claude Code">
                             <ctrls:OptionsDisplayItem.ActionButton>
@@ -169,9 +170,10 @@
                 </Border>
 
                 <TextBlock Margin="0,12,0,0"
+                           local:SettingsSyncRow.ThisEnvironmentOnly="True"
                            Text="{x:Static lang:SettingsStrings.AiAgents_RuntimeCustomProviders}"
                            Theme="{StaticResource BodyStrongTextBlockStyle}" />
-                <Border Classes="options-group">
+                <Border Classes="options-group" local:SettingsSyncRow.ThisEnvironmentOnly="True">
                     <ctrls:OptionsGroupPanel>
                         <ItemsControl ItemsSource="{Binding RuntimeSettings.CustomProviders.Value}">
                             <ItemsControl.ItemsPanel>
@@ -237,16 +239,18 @@
                     </ctrls:OptionsGroupPanel>
                 </Border>
                 <TextBlock Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                           local:SettingsSyncRow.ThisEnvironmentOnly="True"
                            IsVisible="{Binding RuntimeSettings.CustomProvidersError.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                            Text="{Binding RuntimeSettings.CustomProvidersError.Value}" TextWrapping="Wrap" />
 
-                <SelectableTextBlock Margin="0,20,0,0" Text="{x:Static lang:SettingsStrings.AiAgents_PageDescription}" TextWrapping="Wrap" />
+                <SelectableTextBlock Margin="0,20,0,0" local:SettingsSyncRow.ThisEnvironmentOnly="True" Text="{x:Static lang:SettingsStrings.AiAgents_PageDescription}" TextWrapping="Wrap" />
 
                 <TextBlock Margin="0,16,0,0"
+                           local:SettingsSyncRow.ThisEnvironmentOnly="True"
                            Text="{x:Static lang:SettingsStrings.AiAgents_Target}"
                            Theme="{StaticResource BodyStrongTextBlockStyle}" />
 
-                <Border Classes="options-group">
+                <Border Classes="options-group" local:SettingsSyncRow.ThisEnvironmentOnly="True">
                     <ctrls:OptionsGroupPanel>
                         <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.AiAgents_Agent_Description}" Header="{x:Static lang:SettingsStrings.AiAgents_Agent}">
                             <ctrls:OptionsDisplayItem.ActionButton>
@@ -349,12 +353,14 @@
                             </ctrls:OptionsDisplayItem.ActionButton>
                         </ctrls:OptionsDisplayItem>
 
-                        <ui:FAInfoBar IsClosable="False"
+                        <ui:FAInfoBar local:SettingsSyncRow.ThisEnvironmentOnly="True"
+                                    IsClosable="False"
                                     IsOpen="{Binding !CanInstallMcp.Value}"
                                     Message="{Binding McpUnavailableMessage.Value}"
                                     Severity="Informational" />
 
-                        <ui:FAInfoBar IsClosable="False"
+                        <ui:FAInfoBar local:SettingsSyncRow.ThisEnvironmentOnly="True"
+                                    IsClosable="False"
                                     IsOpen="{Binding IsMcpCommandMissing.Value}"
                                     Message="{x:Static lang:SettingsStrings.AiAgents_McpMissing}"
                                     Severity="Warning" />
@@ -414,6 +420,7 @@
 
                 <StackPanel Margin="0,16,0,0"
                             HorizontalAlignment="Right"
+                            local:SettingsSyncRow.ThisEnvironmentOnly="True"
                             Orientation="Horizontal"
                             Spacing="8">
                     <ui:FAProgressRing Width="24"
@@ -426,10 +433,12 @@
                 </StackPanel>
 
                 <SelectableTextBlock MinHeight="24"
+                                     local:SettingsSyncRow.ThisEnvironmentOnly="True"
                                      Text="{Binding Status.Value}"
                                      TextWrapping="Wrap" />
 
                 <TextBox Margin="0,8,0,0"
+                         local:SettingsSyncRow.ThisEnvironmentOnly="True"
                          AcceptsReturn="True"
                          FontFamily="Cascadia Code,Consolas,Menlo,Monospace"
                          FontSize="12"
@@ -438,7 +447,7 @@
                          Text="{Binding ManualMcpSnippet.Value}"
                          TextWrapping="NoWrap" />
 
-                <Border Classes="options-group" IsVisible="{Binding HasInstalledFiles.Value}">
+                <Border Classes="options-group" local:SettingsSyncRow.ThisEnvironmentOnly="True" IsVisible="{Binding HasInstalledFiles.Value}">
                     <ctrls:OptionsGroupPanel>
                         <ctrls:OptionsDisplayItem Expands="True"
                                                   Header="{x:Static lang:SettingsStrings.AiAgents_InstalledFiles}">

@@ -13,6 +13,9 @@ internal sealed partial class AgentThreadTimeline
     private AgentTurnPhase _phase;
     private string? _phaseTool;
     public bool IsCompacting => _phase == AgentTurnPhase.Compacting;
+
+    // What LiveStatus is about, as against how long it has gone on.
+    public object Activity => (_phase, _phaseTool);
     public Icon LiveStatusIcon => _phase switch
     {
         AgentTurnPhase.RunningTool => Icon.Wrench,

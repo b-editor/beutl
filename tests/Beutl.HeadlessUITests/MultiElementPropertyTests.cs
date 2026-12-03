@@ -4,6 +4,7 @@ using Avalonia.Headless.NUnit;
 using Avalonia.VisualTree;
 using Beutl.Animation;
 using Beutl.Audio;
+using Beutl.Controls;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.ElementPropertyTab.Views;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
@@ -457,6 +458,59 @@ public class MultiElementPropertyTests
         Assert.That(shapes.Select(shape => shape.Opacity.Value), Is.EqualTo(new[] { 100f, 70f, 70f }));
     }
 
+    // The note comes in as the selection grows to several elements with a locked one among them, and says what it said until
+    // it has gone again.
+    [AvaloniaTest]
+    public async Task TheNoteMovesTheListAndKeepsItsTextUntilItHasGone()
+    {
+        (EditViewModel editor, Element[] elements) = await OpenElements(() => new RectShape(), () => new RectShape());
+        elements[1].IsLocked.Value = true;
+        editor.HistoryManager.Commit("test setup");
+        IEditorSelection selection = Selection(editor);
+        selection.Select(elements[0]);
+        using var tab = new ElementPropertyTabViewModel(editor);
+        tab.Element.Value = elements[0];
+        var view = new ElementPropertyTabView { DataContext = tab };
+        var window = new Window { Content = view, Width = 480, Height = 640 };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(3);
+            RevealHost banner = Banner(view);
+            var list = view.FindControl<ScrollViewer>("scrollViewer")!;
+            Assert.That(banner.IsOpen, Is.False);
+            using var clock = new FrameClock(window);
+
+            selection.SelectedElements.Add(elements[1]);
+            await HeadlessTestHelpers.WaitUntilAsync(() => banner.IsOpen, message: "The note did not show.");
+            string note = string.Format(MessageStrings.MultipleElements_LockedNote, 1);
+            clock.Advance(FrameClock.Frame * 4);
+            double partWay = list.Bounds.Y;
+            clock.Advance(UiMotion.Slow);
+            double whole = list.Bounds.Y;
+            Assert.Multiple(() =>
+            {
+                Assert.That(partWay, Is.GreaterThan(0).And.LessThan(whole), "The list jumped down.");
+                Assert.That(NoteText(view), Is.EqualTo(note));
+            });
+
+            selection.SelectedElements.Remove(elements[1]);
+            Assert.That(banner.IsOpen, Is.False);
+            clock.Advance(FrameClock.Frame * 4);
+            Assert.Multiple(() =>
+            {
+                Assert.That(list.Bounds.Y, Is.GreaterThan(0).And.LessThan(whole), "The list jumped up.");
+                Assert.That(NoteText(view), Is.EqualTo(note), "The note went blank before it had gone.");
+            });
+            clock.Advance(UiMotion.Slow);
+            Assert.That(list.Bounds.Y, Is.Zero);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     // Only the tab's edits go through the copy, so an edit made elsewhere changes one element and shows again.
     [AvaloniaTest]
     public async Task EditsMadeElsewhereReachOnlyTheirElement()
@@ -560,7 +614,7 @@ public class MultiElementPropertyTests
         {
             window.Show();
             HeadlessTestHelpers.Render();
-            Assert.That(Banner(view).IsVisible, Is.False, "nothing to note while every element takes the edits");
+            Assert.That(Banner(view).IsOpen, Is.False, "nothing to note while every element takes the edits");
 
             EngineObjectPropertyView item = window.GetVisualDescendants().OfType<EngineObjectPropertyView>().Single();
             ToggleButton visibility = item.FindControl<ToggleButton>("VisibilityButton")!;
@@ -573,10 +627,8 @@ public class MultiElementPropertyTests
             HeadlessTestHelpers.Render();
             Assert.Multiple(() =>
             {
-                Assert.That(Banner(view).IsVisible, Is.True);
-                Assert.That(Banner(view).GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>()
-                        .Single(text => text.Name == "lockedNoteText").Text,
-                    Is.EqualTo(string.Format(MessageStrings.MultipleElements_LockedNote, 1)));
+                Assert.That(Banner(view).IsOpen, Is.True);
+                Assert.That(NoteText(view), Is.EqualTo(string.Format(MessageStrings.MultipleElements_LockedNote, 1)));
             });
         }
         finally { window.Close(); }
@@ -1276,9 +1328,11 @@ public class MultiElementPropertyTests
     }
 
     // The bar above the properties that notes what an edit of several elements leaves out.
-    private static Beutl.Controls.ToolTabBar Banner(ElementPropertyTabView view)
-        => view.FindControl<ContentControl>("multipleElementsBanner")!
-            .GetVisualDescendants().OfType<Beutl.Controls.ToolTabBar>().Single();
+    private static RevealHost Banner(ElementPropertyTabView view)
+        => view.FindControl<RevealHost>("multipleElementsBanner")!;
+
+    private static string? NoteText(ElementPropertyTabView view)
+        => view.FindControl<Avalonia.Controls.TextBlock>("editNoteText")!.Text;
 
     // The mark of differing values on the menu of editor's row.
     private static Avalonia.Controls.Shapes.Ellipse Badge(Window window, PropertyEditorViewModel editor)

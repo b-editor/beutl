@@ -23,15 +23,14 @@
     </UserControl.Styles>
     <DockPanel>
         <!--  Says what a click does while a property waits for the one it should follow.  -->
-        <Border x:Name="linkSelectionPrompt"
-                DockPanel.Dock="Top"
-                Padding="12,6"
-                Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
-                BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
-                BorderThickness="0,0,0,1"
-                IsVisible="False">
-            <TextBlock Text="{x:Static lang:Strings.LinkToAnotherProperty_Prompt}" TextWrapping="Wrap" />
-        </Border>
+        <controls:RevealHost x:Name="linkSelectionPrompt" DockPanel.Dock="Top">
+            <Border Padding="12,6"
+                    Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
+                    BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                    BorderThickness="0,0,0,1">
+                <TextBlock Text="{x:Static lang:Strings.LinkToAnotherProperty_Prompt}" TextWrapping="Wrap" />
+            </Border>
+        </controls:RevealHost>
 
         <!--  A collapse near the end clamps the offset: the list comes down with the rows instead of jumping.  -->
         <ScrollViewer controls:ImplicitMotion.AnimatesClamps="True"

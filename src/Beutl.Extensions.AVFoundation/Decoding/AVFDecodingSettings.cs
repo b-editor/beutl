@@ -1,8 +1,11 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using Beutl.Configuration;
 using Beutl.Extensibility;
 
 namespace Beutl.Extensions.AVFoundation.Decoding;
 
+// The seek thresholds and the buffer sizes depend on the machine's memory.
+[SyncScope(SettingSyncScope.PerEnvironment)]
 public sealed class AVFDecodingSettings : ExtensionSettings
 {
     public AVFDecodingSettings()

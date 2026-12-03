@@ -7,6 +7,7 @@ using Avalonia.Input.Raw;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
+using Beutl.Controls;
 using Beutl.Editor.Components.VersionControlTab.ViewModels;
 using Beutl.Editor.Components.VersionControlTab.Views;
 using Beutl.Editor.VersionControl;
@@ -129,6 +130,8 @@ public class VersionControlCompositionLayoutTests
             VersionControlChangesView changes = view.IsNarrowLayout
                 ? view.FindControl<VersionControlChangesView>("NarrowChangesView")! : wideChanges;
             await model.CommitChangesComputation;
+            if (view.IsNarrowLayout)
+                await DrillDownPanelTests.UntilSettled(view.FindControl<DrillDownPanel>("NarrowLayoutRoot")!);
             ListBox changeList = changes.FindControl<VersionChangeListView>("CommitChangeList")!.FindControl<ListBox>("ChangeList")!;
             VersionChangeFileRowViewModel file = model.CommitChanges.Rows.OfType<VersionChangeFileRowViewModel>()
                 .Single(row => row.Path == files[0].Path);

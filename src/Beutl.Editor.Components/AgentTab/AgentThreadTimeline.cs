@@ -21,6 +21,7 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
     private readonly Func<AgentToolItem, Task>? _stopWork;
     private readonly string? _projectDirectory;
     private Guid? _stopWorkTurn;
+    private AgentUserItem? _sending;
 
     public AgentThreadTimeline(Func<AgentToolItem, Task>? stopWork = null, string? projectDirectory = null)
     {
@@ -39,6 +40,25 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
     }
 
     public void AddInteraction(AgentInteractionItem item) => _timeline.Add(item);
+
+    // Shows the message of a turn that is about to start. The provider echoes it once its session is open, which can take a
+    // while, and the item then stands for what it echoes.
+    public void ShowSending(AgentTurnRequest request)
+    {
+        _sending = new AgentUserItem(new AgentUserMessage(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, request.Text,
+            request.Attachments, request.IncludeSceneContext, request.Mentions));
+        _timeline.Add(_sending);
+    }
+
+    // Takes the message back whose turn did not start.
+    public void TakeBackSending()
+    {
+        if (_sending is not { } sending)
+            return;
+        _sending = null;
+        _timeline.Remove(sending);
+        sending.Dispose();
+    }
 
     public void SetStoppableTurn(Guid? turnId)
     {
@@ -118,6 +138,7 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
         _plans.Clear();
         _turnHeaders.Clear();
         _replyCandidates.Clear();
+        _sending = null;
         ContextUsage = null;
         _timeline.Clear();
     }
@@ -143,7 +164,10 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
                         previous.Finish(user);
                     segment = previous.Segment + 1;
                 }
-                _timeline.Add(new AgentUserItem(user));
+                if (_sending is { } sending && sending.TurnId == user.TurnId && sending.Text == user.Text)
+                    _sending = null;
+                else
+                    _timeline.Add(new AgentUserItem(user));
                 if (user.TurnId is { } turnId)
                 {
                     var header = new AgentTurnStatsItem(turnId, segment == 0 ? _activityStartedAt : user.Timestamp, segment);

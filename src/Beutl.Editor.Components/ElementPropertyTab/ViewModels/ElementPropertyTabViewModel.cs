@@ -46,6 +46,14 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
+        EditNote = MultipleElements
+            .Select(multiple => multiple is null
+                ? Observable.Return<string?>(null)
+                : multiple.LockedNote.CombineLatest(multiple.NothingInCommonNote, JoinNotes))
+            .Switch()
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_disposables);
+
         CanEdit = DisplayedElement.Select(element => element is null
                 ? Observable.Return(false)
                 : ElementEditability.Observe(element, editorContext.GetService<Scene>()))
@@ -257,6 +265,10 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
     // The selected elements while there are several and the tab is not pinned, which it edits together.
     public ReactivePropertySlim<MultiElementEditSession?> MultipleElements { get; } = new();
 
+    // Says what an edit of the selected elements leaves out: the locked ones, or all of them when they share nothing. Null
+    // while it leaves out nothing.
+    public IReadOnlyReactiveProperty<string?> EditNote { get; }
+
     // What the items show: Element, or the copy that stands for the selected elements.
     public ReadOnlyReactivePropertySlim<Element?> DisplayedElement { get; }
 
@@ -324,6 +336,9 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
         Element.Dispose();
         _editorContext = null!;
     }
+
+    private static string? JoinNotes(string? locked, string? nothingInCommon)
+        => locked is null || nothingInCommon is null ? locked ?? nothingInCommon : $"{locked}\n{nothingInCommon}";
 
     private static string ViewStateDirectory(Element element)
     {

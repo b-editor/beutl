@@ -223,6 +223,8 @@ internal sealed class SettingsSyncSectionViewModel : IDisposable
             SettingsSyncBrowserDocument.DocumentName => Strings.WebBrowser,
             SettingsSyncDockLayoutsDocument.DocumentName => SettingsStrings.SettingsSync_Category_DockLayouts,
             Beutl.Services.SettingsSyncOutputPresetsDocument.DocumentName => SettingsStrings.SettingsSync_Category_OutputPresets,
+            SettingsSyncTemplatesDocument.DocumentName => Strings.Templates,
+            SettingsSyncExtensionSettingsDocument.DocumentName => SettingsStrings.SettingsSync_ExtensionSettings,
             _ => document,
         };
 
@@ -242,10 +244,28 @@ internal sealed class SettingsSyncSectionViewModel : IDisposable
                     ? SettingsStrings.SettingsSync_Status_EnvironmentRemoved
                     : SettingsStrings.SettingsSync_Status_CloudDataDeleted,
                 true),
-            _ => (status.LastSyncAt is { } time
-                ? string.Format(SettingsStrings.SettingsSync_LastSynced, FormatTime(time))
-                : SettingsStrings.SettingsSync_NeverSynced, false),
+            _ => DescribeIdle(status),
         };
+
+    // When it last synced, and under it what a category had to leave in this environment, such as templates too large
+    // for the server. Sync itself works then, but not everything is in the cloud, so the line is a caution.
+    private static (string Text, bool IsCaution) DescribeIdle(SettingsSyncStatus status)
+    {
+        string text = status.LastSyncAt is { } time
+            ? string.Format(SettingsStrings.SettingsSync_LastSynced, FormatTime(time))
+            : SettingsStrings.SettingsSync_NeverSynced;
+        if (status.PartsLeftLocal is not { } left)
+            return (text, false);
+
+        string category = CategoryName(left.Document);
+        var lines = new List<string> { text };
+        if (left.TooLarge > 0)
+            lines.Add(string.Format(SettingsStrings.SettingsSync_Status_PartsTooLarge, category, left.TooLarge));
+        if (left.OverLimit > 0)
+            lines.Add(string.Format(SettingsStrings.SettingsSync_Status_PartsOverLimit, category, left.OverLimit));
+
+        return (string.Join(Environment.NewLine, lines), true);
+    }
 
     // An error of a cycle, which runs again by itself, or of an action the user started.
     internal static string DescribeError(SettingsSyncErrorKind kind, string? document, bool duringAction)

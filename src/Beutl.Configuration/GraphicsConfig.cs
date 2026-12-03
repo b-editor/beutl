@@ -11,6 +11,8 @@ public sealed partial class GraphicsConfig : ConfigurationBase
         ScanProperties<GraphicsConfig>();
     }
 
+    // Chosen from the machine's own GPUs, so only that machine sets it.
+    [SyncScope(SettingSyncScope.PerEnvironment), SyncOwnEnvironmentOnly]
     public IProperty<string?> SelectedGpuName { get; } = Property.CreateValue<string?>(null);
 
     // Read once at startup, so a change has to reach settings.json before Beutl next starts.

@@ -334,6 +334,7 @@ public partial class MainViewModel
             _projectColorPalettesAttachment.Dispose();
             _aiJobCompletionNotifier.Dispose();
             _settingsSyncLanguageNotifier?.Dispose();
+            _settingsSyncExtensionsNotifier?.Dispose();
             CommandPalette.Dispose();
             TabSwitcher.Dispose();
             Status.Dispose();

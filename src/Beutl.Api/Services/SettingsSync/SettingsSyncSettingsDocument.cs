@@ -1,439 +1,71 @@
-﻿using System.Diagnostics.CodeAnalysis;
-using System.Text.Json.Nodes;
+﻿using System.Text.Json.Nodes;
 using Beutl.Configuration;
-using Beutl.Logging;
-using Beutl.Serialization;
-using Microsoft.Extensions.Logging;
 
 namespace Beutl.Api.Services.SettingsSync;
 
 // The "settings" document: the Shared and PerEnvironment settings of settings.json, each with a default and the
-// environments' own values.
-//
-//   { "schema": 1, "values": { "Section.Key": { "default": value, "environments": { "<environmentId>": value } } } }
-//
-// A key this build does not know, or does not sync, stays in the document as it is and is never applied.
-internal sealed class SettingsSyncSettingsDocument : SettingsSyncDocument
+// environments' own values (SettingsSyncScopedDocument). Its sections are those of settings.json, and SettingsSyncScopes
+// tells each setting's scope.
+internal sealed class SettingsSyncSettingsDocument : SettingsSyncScopedDocument
 {
     public const string DocumentName = "settings";
     internal const string UICultureKey = "View.UICulture";
 
-    private const string ValuesProperty = "values";
-    private const string DefaultProperty = "default";
-    private const string EnvironmentsProperty = "environments";
+    private static readonly SettingsSyncKeyRules s_rules = new SettingsRules();
 
-    private readonly ILogger _logger = Log.CreateLogger<SettingsSyncSettingsDocument>();
     private readonly GlobalConfiguration _configuration;
-    private readonly (string Name, ConfigurationBase Config)[] _sections;
-    private readonly object _gate = new();
-    // Each section as this process last saw it, which an edit is told from: another process's stale values are never
-    // taken for edits.
-    private readonly Dictionary<string, JsonObject> _lastSeen = new(StringComparer.Ordinal);
-    // Values an apply could not set here, such as one a newer build wrote, so that the next cycle does not try again.
-    private readonly Dictionary<string, JsonNode?> _rejected = new(StringComparer.Ordinal);
-    private int _applyingThread;
+    private readonly Section[] _sections;
 
     public SettingsSyncSettingsDocument(GlobalConfiguration configuration)
     {
         _configuration = configuration;
-        _sections = [.. configuration.Sections];
-        foreach ((string name, ConfigurationBase config) in _sections)
-            _lastSeen[name] = Serialize(config);
+        _sections = [.. configuration.Sections.Select(section => new Section(section.Key, section.Config))];
+        foreach (Section section in _sections)
+            Track(section);
 
         configuration.ConfigurationChanged += OnConfigurationChanged;
     }
 
     public override string Name => DocumentName;
 
+    protected override IReadOnlyList<Section> Sections => _sections;
+
+    protected override SettingsSyncKeyRules Rules => s_rules;
+
     public override void Dispose() => _configuration.ConfigurationChanged -= OnConfigurationChanged;
 
-    public override JsonObject CaptureLocal()
-    {
-        var values = new JsonObject();
-        foreach ((string name, ConfigurationBase config) in _sections)
-        {
-            foreach ((string member, JsonNode? value) in Serialize(config))
-            {
-                if (IsSynced($"{name}.{member}", out _))
-                    values[$"{name}.{member}"] = value?.DeepClone();
-            }
-        }
+    // The document's own rules over what the outbox, a document's content and an environment's values hold.
 
-        return values;
-    }
+    internal static void Overlay(
+        JsonObject values, IEnumerable<SettingsSyncOutboxEntry> entries, string environmentId,
+        IReadOnlySet<string>? environments = null)
+        => Overlay(s_rules, values, entries, environmentId, environments);
 
-    public override JsonObject Merge(
-        JsonObject? cloud, JsonObject local, IReadOnlyList<SettingsSyncOutboxEntry> pending,
-        SettingsSyncMergeContext context)
-    {
-        JsonObject content = CopyOrCreate(cloud);
-        JsonObject values = GetOrAddObject(content, ValuesProperty);
-        Overlay(values, pending, context.EnvironmentId);
-
-        string environmentId = context.EnvironmentId;
-        foreach ((string key, JsonNode? value) in local)
-        {
-            if (!IsSynced(key, out SettingSyncScope scope) || !TryGetSlots(values, key, out JsonObject? slots))
-                continue;
-
-            switch (scope, context.EnableChoice)
-            {
-                // The cloud takes this environment's value as the default, and this environment uses it.
-                case (SettingSyncScope.Shared, SettingsSyncEnableChoice.ReplaceCloud):
-                    slots[DefaultProperty] = value?.DeepClone();
-                    RemoveOwnValue(slots, environmentId);
-                    break;
-
-                // Missing from the cloud means not uploaded yet: filled from here, never reset to a default.
-                case (SettingSyncScope.Shared, _):
-                    if (!slots.ContainsKey(DefaultProperty) && !HasOwnValue(slots, environmentId))
-                        slots[DefaultProperty] = value?.DeepClone();
-                    break;
-
-                // Turning sync on always uploads this environment's own values.
-                case (SettingSyncScope.PerEnvironment, not null):
-                    GetOrAddObject(slots, EnvironmentsProperty)[environmentId] = value?.DeepClone();
-                    break;
-
-                // An environment's first sync uploads its values as its own.
-                case (SettingSyncScope.PerEnvironment, null):
-                    if (!HasOwnValue(slots, environmentId))
-                        GetOrAddObject(slots, EnvironmentsProperty)[environmentId] = value?.DeepClone();
-                    break;
-            }
-        }
-
-        return content;
-    }
-
-    public override SettingsSyncApplyResult Apply(
-        JsonObject content, SettingsSyncMergeContext context, IReadOnlySet<string> keep)
-    {
-        var effective = new Dictionary<string, JsonNode?>(StringComparer.Ordinal);
-        if (content[ValuesProperty] is JsonObject values)
-        {
-            foreach ((string key, JsonNode? node) in values)
-            {
-                if (!keep.Contains(key) && node is JsonObject slots && IsSynced(key, out _)
-                    && TryGetEffectiveValue(slots, context.EnvironmentId, out JsonNode? value))
-                {
-                    effective[key] = value;
-                }
-            }
-        }
-
-        return ApplyValues(effective);
-    }
-
-    public override IEnumerable<SettingsSyncWrite> ToWrites(
-        SettingsSyncLocalChange change, SettingsSyncEditScope scope, IReadOnlySet<string> splitKeys)
-    {
-        if (!IsSynced(change.Key, out SettingSyncScope keyScope))
-            yield break;
-
-        // A PerEnvironment value is only ever this environment's own.
-        if (keyScope == SettingSyncScope.PerEnvironment)
-        {
-            yield return new SettingsSyncWrite(change.Key, SettingsSyncSlot.Environment, change.Value, change.Removed);
-            yield break;
-        }
-
-        switch (scope)
-        {
-            case SettingsSyncEditScope.AllEnvironments:
-                yield return new SettingsSyncWrite(change.Key, SettingsSyncSlot.Default, change.Value, change.Removed);
-                yield return new SettingsSyncWrite(change.Key, SettingsSyncSlot.Environment, null, Removed: true);
-                break;
-            case SettingsSyncEditScope.ThisEnvironment:
-                yield return new SettingsSyncWrite(change.Key, SettingsSyncSlot.Environment, change.Value, change.Removed);
-                break;
-            default:
-                SettingsSyncSlot slot = splitKeys.Contains(change.Key) ? SettingsSyncSlot.Environment : SettingsSyncSlot.Default;
-                yield return new SettingsSyncWrite(change.Key, slot, change.Value, change.Removed);
-                break;
-        }
-    }
-
-    // The current value of a synced key here, or false for a key this build does not sync.
-    internal bool TryGetLocalValue(string key, out JsonNode? value)
-    {
-        value = null;
-        int dot = key.IndexOf('.');
-        if (dot <= 0 || !IsSynced(key, out _))
-            return false;
-
-        string section = key[..dot];
-        foreach ((string name, ConfigurationBase config) in _sections)
-        {
-            if (name == section)
-                return Serialize(config).TryGetPropertyValue(key[(dot + 1)..], out value);
-        }
-
-        return false;
-    }
-
-    // Writes the outbox entries over the document in their order. An entry writes only where this environment may: the
-    // default or every environment of a Shared key, and its own value of a synced key.
-    internal static void Overlay(JsonObject values, IEnumerable<SettingsSyncOutboxEntry> entries, string environmentId)
-    {
-        foreach (SettingsSyncOutboxEntry entry in entries.OrderBy(entry => entry.Sequence))
-        {
-            if (!IsSynced(entry.Key, out SettingSyncScope scope) || !TryGetSlots(values, entry.Key, out JsonObject? slots))
-                continue;
-
-            switch (entry.Slot)
-            {
-                case SettingsSyncSlot.Environment when entry.Removed:
-                    RemoveOwnValue(slots, environmentId);
-                    break;
-                case SettingsSyncSlot.Environment:
-                    GetOrAddObject(slots, EnvironmentsProperty)[environmentId] = entry.Value?.DeepClone();
-                    break;
-                // A PerEnvironment key never gets a default in stage 1, so no one environment can set it for another.
-                case SettingsSyncSlot.Default when scope == SettingSyncScope.Shared && entry.Removed:
-                    slots.Remove(DefaultProperty);
-                    break;
-                case SettingsSyncSlot.Default when scope == SettingSyncScope.Shared:
-                    slots[DefaultProperty] = entry.Value?.DeepClone();
-                    break;
-                case SettingsSyncSlot.Every when scope == SettingSyncScope.Shared && !entry.Removed:
-                    slots[DefaultProperty] = entry.Value?.DeepClone();
-                    slots.Remove(EnvironmentsProperty);
-                    break;
-            }
-
-            if (slots.Count == 0)
-                values.Remove(entry.Key);
-        }
-    }
-
-    // Removes an environment's own values, as removing that environment does.
-    internal static bool RemoveEnvironment(JsonObject content, string environmentId)
-    {
-        if (content[ValuesProperty] is not JsonObject values)
-            return false;
-
-        bool removed = false;
-        foreach ((string key, JsonNode? node) in values.ToArray())
-        {
-            if (node is JsonObject slots && RemoveOwnValue(slots, environmentId))
-            {
-                removed = true;
-                if (slots.Count == 0)
-                    values.Remove(key);
-            }
-        }
-
-        return removed;
-    }
-
-    // The Shared keys an environment has its own value for.
     internal static IEnumerable<string> SplitKeysOf(JsonObject content, string environmentId)
-        => content[ValuesProperty] is JsonObject values
-            ? values.Where(pair => pair.Value is JsonObject slots && HasOwnValue(slots, environmentId)
-                                   && IsSynced(pair.Key, out SettingSyncScope scope)
-                                   && scope == SettingSyncScope.Shared)
-                .Select(pair => pair.Key)
-            : [];
+        => SplitKeysOf(s_rules, content, environmentId);
 
-    // The keys in the content with the outbox entries over them. A key that is not synced has no result.
     internal static Dictionary<string, SettingsSyncKeyValues> ReadKeys(
         JsonObject? content, IEnumerable<SettingsSyncOutboxEntry> pending, IEnumerable<string> keys,
         string environmentId)
-    {
-        var scopes = new Dictionary<string, SettingSyncScope>(StringComparer.Ordinal);
-        foreach (string key in keys)
-        {
-            if (IsSynced(key, out SettingSyncScope scope))
-                scopes[key] = scope;
-        }
+        => ReadKeys(s_rules, content, pending, keys, environmentId);
 
-        // Only the keys asked for are copied out of the document. An entry writes under its own key alone, so one
-        // overlay over them gives each key what an overlay of that key's entries gives it.
-        JsonObject? known = content?[ValuesProperty] as JsonObject;
-        var values = new JsonObject();
-        foreach (string key in scopes.Keys)
-        {
-            if (known is not null && known.TryGetPropertyValue(key, out JsonNode? node))
-                values[key] = node?.DeepClone();
-        }
+    internal static Dictionary<string, JsonNode?> ReadEnvironment(
+        JsonObject? content, IEnumerable<SettingsSyncOutboxEntry> pending, string thisEnvironmentId, string environmentId)
+        => ReadEnvironment(s_rules, content, pending, thisEnvironmentId, environmentId);
 
-        Overlay(values, pending.Where(entry => scopes.ContainsKey(entry.Key)), environmentId);
-
-        var result = new Dictionary<string, SettingsSyncKeyValues>(scopes.Count, StringComparer.Ordinal);
-        foreach ((string key, SettingSyncScope scope) in scopes)
-        {
-            JsonObject? slots = values[key] as JsonObject;
-            var environments = new Dictionary<string, JsonNode?>(StringComparer.Ordinal);
-            if (slots?[EnvironmentsProperty] is JsonObject own)
-            {
-                foreach ((string id, JsonNode? value) in own)
-                    environments[id] = value?.DeepClone();
-            }
-
-            bool hasDefault = slots?.TryGetPropertyValue(DefaultProperty, out _) == true;
-            result[key] = new SettingsSyncKeyValues(
-                key, scope, environmentId, hasDefault, hasDefault ? slots![DefaultProperty]?.DeepClone() : null,
-                environments);
-        }
-
-        return result;
-    }
-
-    // Sets values here without recording them, as an apply does.
-    internal SettingsSyncApplyResult ApplyValues(IReadOnlyDictionary<string, JsonNode?> values)
-    {
-        var applied = new List<string>();
-        foreach ((string name, ConfigurationBase config) in _sections)
-        {
-            string prefix = name + ".";
-            JsonObject current = Serialize(config);
-            var changes = new List<(string Member, string Key, JsonNode? Value)>();
-            foreach ((string key, JsonNode? value) in values)
-            {
-                if (!key.StartsWith(prefix, StringComparison.Ordinal))
-                    continue;
-
-                string member = key[prefix.Length..];
-                lock (_gate)
-                {
-                    if (current.TryGetPropertyValue(member, out JsonNode? now) && SettingsSyncJson.DeepEquals(now, value))
-                        _rejected.Remove(key);
-                    else if (!(_rejected.TryGetValue(key, out JsonNode? rejected) && SettingsSyncJson.DeepEquals(rejected, value)))
-                        changes.Add((member, key, value));
-                }
-            }
-
-            if (changes.Count == 0)
-                continue;
-
-            // A section is read whole: ViewConfig resets Theme and the window bounds when their keys are missing, so
-            // the changed keys go over the section as it is now.
-            var overlay = (JsonObject)current.DeepClone();
-            foreach ((string member, _, JsonNode? value) in changes)
-                overlay[member] = value?.DeepClone();
-
-            _applyingThread = Environment.CurrentManagedThreadId;
-            try
-            {
-                CoreSerializer.PopulateFromJsonObject(config, config.GetType(), overlay);
-            }
-            finally
-            {
-                _applyingThread = 0;
-            }
-
-            foreach ((string property, Exception exception) in config.TakeDeserializeFailures())
-                _logger.LogWarning(exception, "Could not apply the synced {Section}.{Setting}.", name, property);
-
-            JsonObject after = Serialize(config);
-            lock (_gate)
-            {
-                _lastSeen[name] = after;
-                foreach ((string member, string key, JsonNode? value) in changes)
-                {
-                    if (after.TryGetPropertyValue(member, out JsonNode? now) && SettingsSyncJson.DeepEquals(now, value))
-                    {
-                        _rejected.Remove(key);
-                        applied.Add(key);
-                    }
-                    else
-                    {
-                        // The value stays as it is in the cloud, and this one is not pushed back over it.
-                        _rejected[key] = value?.DeepClone();
-                        _logger.LogWarning("The synced {Key} could not be set here, so it keeps its value.", key);
-                    }
-                }
-            }
-        }
-
-        return new SettingsSyncApplyResult(applied);
-    }
-
-    // Finds the keys an edit changed by comparing the section with how this process last saw it.
     private void OnConfigurationChanged(object? sender, ConfigurationBase config)
     {
-        try
-        {
-            if (_applyingThread == Environment.CurrentManagedThreadId)
-                return;
-
-            string? name = Array.Find(_sections, section => ReferenceEquals(section.Config, config)).Name;
-            if (name is null)
-                return;
-
-            JsonObject current = Serialize(config);
-            JsonObject? previous;
-            lock (_gate)
-            {
-                _lastSeen.TryGetValue(name, out previous);
-                _lastSeen[name] = current;
-            }
-
-            var changes = new List<SettingsSyncLocalChange>();
-            foreach ((string member, JsonNode? value) in current)
-            {
-                string key = $"{name}.{member}";
-                if (!IsSynced(key, out _)
-                    || (previous is not null && previous.TryGetPropertyValue(member, out JsonNode? old)
-                        && SettingsSyncJson.DeepEquals(old, value)))
-                {
-                    continue;
-                }
-
-                lock (_gate)
-                    _rejected.Remove(key);
-                changes.Add(new SettingsSyncLocalChange(key, value?.DeepClone()));
-            }
-
-            OnLocalChanged(changes);
-        }
-        catch (Exception ex)
-        {
-            // Raised before settings.json is saved, so a failure here must not reach the setter or skip the save.
-            _logger.LogError(ex, "Could not record a settings change for settings sync.");
-        }
+        Section section = Array.Find(_sections, section => ReferenceEquals(section.Config, config));
+        if (section.Config is not null)
+            OnSectionChanged(section);
     }
 
-    private static bool IsSynced(string key, out SettingSyncScope scope)
-        => SettingsSyncScopes.All.TryGetValue(key, out scope) && scope != SettingSyncScope.NotSynced;
-
-    // The key's slots, added when the key is missing. False when a newer build wrote the key in a form this one cannot
-    // read, which then stays as it is.
-    private static bool TryGetSlots(JsonObject values, string key, [NotNullWhen(true)] out JsonObject? slots)
+    private sealed class SettingsRules : SettingsSyncKeyRules
     {
-        if (!values.TryGetPropertyValue(key, out JsonNode? node))
-        {
-            slots = [];
-            values[key] = slots;
-            return true;
-        }
+        public override bool IsSynced(string key, out SettingSyncScope scope)
+            => SettingsSyncScopes.All.TryGetValue(key, out scope) && scope != SettingSyncScope.NotSynced;
 
-        slots = node as JsonObject;
-        return slots is not null;
+        // Not a setting that can only be set on its own PC.
+        public override bool CanWriteForOtherEnvironments(string key) => !SettingsSyncScopes.IsOwnEnvironmentOnly(key);
     }
-
-    private static bool HasOwnValue(JsonObject slots, string environmentId)
-        => slots[EnvironmentsProperty] is JsonObject own && own.ContainsKey(environmentId);
-
-    private static bool RemoveOwnValue(JsonObject slots, string environmentId)
-    {
-        if (slots[EnvironmentsProperty] is not JsonObject own || !own.Remove(environmentId))
-            return false;
-
-        if (own.Count == 0)
-            slots.Remove(EnvironmentsProperty);
-        return true;
-    }
-
-    // This environment's own value, otherwise the default.
-    private static bool TryGetEffectiveValue(JsonObject slots, string environmentId, out JsonNode? value)
-    {
-        if (slots[EnvironmentsProperty] is JsonObject own && own.TryGetPropertyValue(environmentId, out value))
-            return true;
-
-        return slots.TryGetPropertyValue(DefaultProperty, out value);
-    }
-
-    private static JsonObject Serialize(ConfigurationBase config) => CoreSerializer.SerializeToJsonObject(config);
 }

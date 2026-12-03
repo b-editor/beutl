@@ -70,6 +70,30 @@ public class SettingsSyncScopesTests
         });
     }
 
+    // The settings another environment may show and never write (#5192): those chosen from what a machine has, and the
+    // permission mode, which one machine must not loosen for another. Each keeps its own value per environment.
+    [Test]
+    public void The_settings_only_their_own_environment_sets_are_the_ones_decided()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(SettingsSyncScopes.OwnEnvironmentOnly, Is.EquivalentTo(new[]
+            {
+                "Graphics.SelectedGpuName",
+                "AiAgent.DefaultRuntimeProviderId",
+                "AiAgent.DefaultModel",
+                "AiAgent.DefaultReasoningEffort",
+                "AiAgent.DefaultPermissionMode",
+            }));
+            Assert.That(
+                SettingsSyncScopes.OwnEnvironmentOnly.Select(key => SettingsSyncScopes.All[key]),
+                Is.All.EqualTo(SettingSyncScope.PerEnvironment));
+            Assert.That(SettingsSyncScopes.IsOwnEnvironmentOnly("AiAgent.DefaultPermissionMode"), Is.True);
+            Assert.That(SettingsSyncScopes.IsOwnEnvironmentOnly("Editor.FrameCacheMaxSize"), Is.False);
+            Assert.That(SettingsSyncScopes.IsOwnEnvironmentOnly("Editor.NoSuchSetting"), Is.False);
+        });
+    }
+
     // Every member of every section that Save writes, with a value set for each member it writes only when set.
     private static List<(string Section, string Key)> WrittenKeys()
     {

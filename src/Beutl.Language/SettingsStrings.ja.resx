@@ -360,6 +360,12 @@
   <data name="SettingsScope_PerEnvironment_Tip" xml:space="preserve">
     <value>この設定は環境ごとに値を持ちます。ここでの変更は、この環境にだけ反映されます。</value>
   </data>
+  <data name="SettingsScope_PerEnvironment_TipFor" xml:space="preserve">
+    <value>この設定は環境ごとに値を持ちます。ここでの変更は、{0} にだけ反映されます。</value>
+  </data>
+  <data name="SettingsScope_OnlyOnItsEnvironment" xml:space="preserve">
+    <value>この設定は {0} でのみ変更できます。</value>
+  </data>
   <data name="SettingsScope_Differs" xml:space="preserve">
     <value>環境によって値が異なります</value>
   </data>
@@ -374,6 +380,9 @@
   </data>
   <data name="SettingsScope_UseDefault" xml:space="preserve">
     <value>この環境を既定に戻す</value>
+  </data>
+  <data name="SettingsScope_UseDefaultOn" xml:space="preserve">
+    <value>{0} を既定に戻す</value>
   </data>
   <data name="SettingsScope_SetEveryEnvironment" xml:space="preserve">
     <value>すべての環境をこの値にそろえる</value>
@@ -911,6 +920,9 @@
   <data name="SettingsSync_PinnedItems" xml:space="preserve">
     <value>ピン留めした項目</value>
   </data>
+  <data name="SettingsSync_ExtensionSettings" xml:space="preserve">
+    <value>拡張機能の設定</value>
+  </data>
   <data name="SettingsSync_Environments" xml:space="preserve">
     <value>環境</value>
   </data>
@@ -947,6 +959,12 @@
   <data name="SettingsSync_Status_DocumentLimit" xml:space="preserve">
     <value>「{0}」をクラウドに追加できなかったため、オフになっています。</value>
   </data>
+  <data name="SettingsSync_Status_PartsTooLarge" xml:space="preserve">
+    <value>大きすぎて同期できず、この環境だけにある{0}: {1} 件</value>
+  </data>
+  <data name="SettingsSync_Status_PartsOverLimit" xml:space="preserve">
+    <value>クラウドに空きがなく、この環境だけにある{0}: {1} 件</value>
+  </data>
   <data name="SettingsSync_Status_UnsupportedSchema" xml:space="preserve">
     <value>同期データは新しいバージョンの Beutl で書き込まれています。同期するには Beutl を更新してください。</value>
   </data>
@@ -967,6 +985,9 @@
   </data>
   <data name="SettingsSync_LanguageChanged" xml:space="preserve">
     <value>同期によって言語が変更されました。Beutl を再起動すると反映されます。</value>
+  </data>
+  <data name="SettingsSync_ExtensionsOnOtherEnvironments" xml:space="preserve">
+    <value>他の環境で{0}個の拡張機能が使われています。</value>
   </data>
   <data name="AiAgents_CodexHomeMustBeAbsolute" xml:space="preserve">
     <value>Codex の MCP をインストールするには、CODEX_HOME に絶対パスを指定してください。</value>

@@ -528,10 +528,11 @@ public sealed class AgentTabPolishViewTests
             var composer = Composer(view);
             Click(composer.FindControl<Button>("SendButton")!);
             var card = await WaitForApprovalAsync(view);
+            FrameClock.SkipMotion(window);
             var first = (AgentPermissionItem)card.DataContext!;
             var options = card.FindControl<ListBox>("PermissionOptions")!;
             Assert.That(composer.IsEffectivelyVisible, Is.False);
-            Assert.That(Grid.GetRow(card), Is.EqualTo(Grid.GetRow(composer)));
+            Assert.That(card.Parent, Is.SameAs(composer.Parent));
             Assert.That(viewModel.Timeline.OfType<AgentPermissionItem>(), Is.Empty);
             Assert.That(view.GetVisualDescendants().OfType<AgentPermissionCard>().Single(), Is.SameAs(card));
             Assert.That(options.SelectedIndex, Is.Zero);
@@ -564,6 +565,7 @@ public sealed class AgentTabPolishViewTests
                 Click(card.FindControl<Button>("SubmitPermission")!);
             }
             Assert.That(await WaitForApprovalAsync(view), Is.SameAs(card));
+            FrameClock.SkipMotion(window);
             options = card.FindControl<ListBox>("PermissionOptions")!;
             Assert.That(viewModel.Timeline.OfType<AgentPermissionItem>().Single(), Is.SameAs(first));
             Assert.That(viewModel.ActivePermission, Is.Not.SameAs(first));
@@ -579,6 +581,7 @@ public sealed class AgentTabPolishViewTests
             // Headless mouse helpers render between events, which can exceed the double-click interval.
             once.RaiseEvent(new TappedEventArgs(InputElement.DoubleTappedEvent, press!));
             await HeadlessTestHelpers.WaitUntilAsync(() => !viewModel.IsRunning);
+            FrameClock.SkipMotion(window);
             Assert.That(composer.IsEffectivelyVisible, Is.True);
             Assert.That(card.IsEffectivelyVisible, Is.False);
             Assert.That(viewModel.Timeline.OfType<AgentPermissionItem>().Select(item => item.IsPending), Is.All.False);
@@ -664,7 +667,7 @@ public sealed class AgentTabPolishViewTests
     // Waits for what moves to arrive first: a click lands where things are drawn.
     private static void Click(Control target)
     {
-        HeadlessTestHelpers.UntilDrawnInPlace(target);
+        FrameClock.SkipMotion(TopLevel.GetTopLevel(target)!);
         HeadlessTestHelpers.Click(target, move: true, ticks: 3);
     }
 

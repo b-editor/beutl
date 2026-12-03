@@ -86,14 +86,8 @@ public class DockTabAddButtonTests
                 Assert.That(button.IsTabStop, Is.True);
             });
 
-            window.MouseMove(HeadlessTestHelpers.Center(header, window));
-            HeadlessTestHelpers.Settle();
-
-            Assert.Multiple(() =>
-            {
-                Assert.That(button.Opacity, Is.EqualTo(1));
-                Assert.That(button.IsHitTestVisible, Is.True);
-            });
+            AssertFadesInOnHover(button, header, window);
+            Assert.That(button.IsHitTestVisible, Is.True);
 
             window.MouseMove(HeadlessTestHelpers.Center(button, window));
             HeadlessTestHelpers.Settle();
@@ -105,20 +99,14 @@ public class DockTabAddButtonTests
             window.MouseMove(new Point(1, window.Bounds.Height - 1));
             HeadlessTestHelpers.Settle();
 
-            Assert.Multiple(() =>
-            {
-                Assert.That(button.Opacity, Is.EqualTo(0));
-                Assert.That(button.IsHitTestVisible, Is.True);
-            });
+            await UntilOpacity(button, 0);
+            Assert.That(button.IsHitTestVisible, Is.True);
 
             Assert.That(button.Focus(NavigationMethod.Tab), Is.True);
             HeadlessTestHelpers.Settle();
 
-            Assert.Multiple(() =>
-            {
-                Assert.That(button.Opacity, Is.EqualTo(1));
-                Assert.That(button.IsHitTestVisible, Is.True);
-            });
+            await UntilOpacity(button, 1);
+            Assert.That(button.IsHitTestVisible, Is.True);
         }
         finally
         {
@@ -274,6 +262,15 @@ public class DockTabAddButtonTests
                 Assert.That(historyButton.IsEnabled, Is.True);
                 Assert.That(ToolTip.GetTip(historyButton), Is.EqualTo(Strings.History));
             });
+
+            // A row's pin fades in while the row is hovered, like a list row's actions.
+            Panel historyRow = historyButton.GetVisualAncestors().OfType<Panel>().First(panel => panel.Classes.Contains("row"));
+            Button pin = historyRow.GetVisualDescendants().OfType<Button>().Single(child => child.Classes.Contains("pin"));
+            Assert.That(pin.Opacity, Is.EqualTo(0));
+            // The pointer finds what has been drawn, and the page is new and taller than the dock.
+            historyRow.BringIntoView();
+            HeadlessTestHelpers.Render(3);
+            AssertFadesInOnHover(pin, historyRow, window);
 
             historyButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             HeadlessTestHelpers.Settle();
@@ -936,6 +933,28 @@ public class DockTabAddButtonTests
         bool opened = editor.DockHost.OpenToolTabFromExtension(new NullContextToolTabExtension(), target);
 
         Assert.That(opened, Is.False);
+    }
+
+    // Hovers the target and checks that the visual fades in for it. The clock stands still in between, as a slow machine takes
+    // longer to get from the move to the check than the fade lasts.
+    internal static void AssertFadesInOnHover(Visual visual, Visual target, Window window)
+    {
+        using var clock = new FrameClock(window);
+        window.MouseMove(HeadlessTestHelpers.Center(target, window));
+        clock.Advance(TimeSpan.FromMilliseconds(50));
+        Assert.That(visual.Opacity, Is.InRange(0.02, 0.98), "It did not fade in.");
+        clock.Advance(TimeSpan.FromMilliseconds(300));
+        Assert.That(visual.Opacity, Is.EqualTo(1));
+    }
+
+    // Renders frames until the visual's opacity, which fades like a list row's actions, reaches the given value.
+    internal static Task UntilOpacity(Visual visual, double opacity)
+    {
+        return HeadlessTestHelpers.WaitUntilAsync(() =>
+        {
+            HeadlessTestHelpers.Render();
+            return visual.Opacity == opacity;
+        }, message: $"The opacity did not reach {opacity}.");
     }
 
     private static ToolTabAddButton? FindAddButton(Visual root)

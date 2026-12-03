@@ -320,15 +320,15 @@
                                                              Grid.Column="0" />
                         </Grid>
 
-                        <Grid x:Name="NarrowLayoutRoot"
-                              Grid.Row="1"
-                              Grid.ColumnSpan="3"
-                              IsVisible="{Binding #Root.IsNarrowLayout}">
+                        <!--  A version's details push the history out to the left, and it pushes them back out to the right.  -->
+                        <controls:DrillDownPanel x:Name="NarrowLayoutRoot"
+                                                 Grid.Row="1"
+                                                 Grid.ColumnSpan="3"
+                                                 IsPageOpen="{Binding ShowingDetail.Value}"
+                                                 IsVisible="{Binding #Root.IsNarrowLayout}">
                             <views:VersionControlHistoryView x:Name="NarrowHistoryRoot"
-                                                             DrillDownOnSelection="True"
-                                                             IsVisible="{Binding !ShowingDetail.Value}" />
+                                                             DrillDownOnSelection="True" />
                             <Grid x:Name="NarrowDetailRoot"
-                                  IsVisible="{Binding ShowingDetail.Value}"
                                   RowDefinitions="Auto,*">
                                 <views:VersionControlDetailHeaderView x:Name="NarrowDetailHeader" />
                                 <views:VersionControlChangesView x:Name="NarrowChangesView"
@@ -341,7 +341,7 @@
                                                                  DataContext="{Binding WorkingChanges}" />
                                 </Panel>
                             </Grid>
-                        </Grid>
+                        </controls:DrillDownPanel>
                     </Grid>
                 </Grid>
             </Grid>
