@@ -6,6 +6,7 @@ using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Transformation;
+using Beutl.Graphics.Transitions;
 using Beutl.Graphics3D;
 using Beutl.Graphics3D.Camera;
 using Beutl.Graphics3D.Lighting;
@@ -231,7 +232,14 @@ internal static class Scene3DInspector
 
     public sealed record Scene3DEntry(Element Element, Scene3D Scene3D);
 
-    public readonly record struct Scene3DPlacement(Element OwnerElement, bool IsActiveAtTime, bool IsEnabled, Rect CanvasBounds);
+    public readonly record struct Scene3DPlacement(
+        Element OwnerElement,
+        bool IsActiveAtTime,
+        bool IsEnabled,
+        Rect CanvasBounds,
+        AlignmentX AlignmentX,
+        AlignmentY AlignmentY,
+        Matrix UserTransform);
 
     private readonly record struct EvaluatedScene3D(Scene3D.Resource Resource, Matrix EnclosingTransform);
 
@@ -321,7 +329,17 @@ internal static class Scene3DInspector
                 Rect placementBounds = includeBounds && resource.IsEnabled
                     ? ComputeScene3DCanvasBounds(resource, canvasSize, enclosingTransform)
                     : Rect.Empty;
-                placements[entry.Scene3D] = new Scene3DPlacement(entry.Element, isActive, resource.IsEnabled, placementBounds);
+                Matrix userTransform = resource.Transform is { IsEnabled: true } evaluatedTransform
+                    ? evaluatedTransform.Matrix
+                    : Matrix.Identity;
+                placements[entry.Scene3D] = new Scene3DPlacement(
+                    entry.Element,
+                    isActive,
+                    resource.IsEnabled,
+                    placementBounds,
+                    resource.AlignmentX,
+                    resource.AlignmentY,
+                    userTransform);
 
                 Scene3DStructureSummary summary = BuildSceneSummary(
                     entry,
@@ -453,6 +471,7 @@ internal static class Scene3DInspector
             DrawableGroup.Resource group => group.IsEnabled && group.Children.Any(ContainsScene3D),
             DrawableDecorator.Resource decorator => decorator.IsEnabled && decorator.Children.Any(ContainsScene3D),
             DrawableTimeController.Resource controller => controller.IsEnabled && controller.Target is not null && ContainsScene3D(controller.Target),
+            ClipTransitionPresenter.Resource transition => transition.IsEnabled && (transition.From.Any(ContainsScene3D) || transition.To.Any(ContainsScene3D)),
             _ => false
         };
     }
@@ -512,6 +531,10 @@ internal static class Scene3DInspector
                     }
                 case DrawableTimeController.Resource controllerResource when controllerResource.IsEnabled && controllerResource.Target is not null:
                     CollectEvaluatedScene3Ds([controllerResource.Target], canvasSize, enclosingTransform, computeTransforms, boundsCache, evaluatedByModel);
+                    break;
+                case ClipTransitionPresenter.Resource transitionResource when transitionResource.IsEnabled:
+                    CollectEvaluatedScene3Ds(transitionResource.From, canvasSize, enclosingTransform, computeTransforms, boundsCache, evaluatedByModel);
+                    CollectEvaluatedScene3Ds(transitionResource.To, canvasSize, enclosingTransform, computeTransforms, boundsCache, evaluatedByModel);
                     break;
             }
         }
@@ -1841,7 +1864,7 @@ internal static class Scene3DInspector
                 if (prevIn != currIn)
                 {
                     float denom = dPrev - dCurr;
-                    if (MathF.Abs(denom) > NearClipEpsilon && outCount < output.Length)
+                    if (denom != 0f && float.IsFinite(denom) && outCount < output.Length)
                     {
                         float t = Math.Clamp(dPrev / denom, 0f, 1f);
                         output[outCount++] = Vector4.Lerp(prev, curr, t);

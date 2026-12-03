@@ -55,7 +55,7 @@ public sealed class Scene3DTools(AgentSessionManager sessions, DecoderRegistry? 
         bool includeMaterials)
     {
         Scene scene = RequireSceneRoot(session);
-        MediaTime requestedTime = ParseTime(timeSeconds);
+        MediaTime requestedTime = ParseTime(timeSeconds, scene.Start.Value);
         Scene3DInspector.Scene3DEntry? selected = ResolveSelectedScene3D(scene, scene3dId);
 
         MediaTime evalTime = requestedTime;
@@ -147,7 +147,7 @@ public sealed class Scene3DTools(AgentSessionManager sessions, DecoderRegistry? 
             "Pass a Scene3D object Id (or an Element Id containing a Scene3D), or omit scene3dId to inspect all 3D scenes."));
     }
 
-    private static MediaTime ParseTime(double? timeSeconds)
+    private static MediaTime ParseTime(double? timeSeconds, MediaTime sceneStart)
     {
         if (timeSeconds is not { } seconds)
         {
@@ -164,7 +164,9 @@ public sealed class Scene3DTools(AgentSessionManager sessions, DecoderRegistry? 
 
         try
         {
-            return MediaTime.FromSeconds(seconds);
+            MediaTime relative = MediaTime.FromSeconds(seconds);
+            _ = relative + sceneStart;
+            return relative;
         }
         catch (OverflowException)
         {

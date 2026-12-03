@@ -39,7 +39,7 @@ public sealed partial class QueryTools
         Scene scene = RequireSceneRoot(session);
         Guid? objectGuid = ParseOptionalGuid(objectId, nameof(objectId));
         Guid? elementGuid = ParseOptionalGuid(elementId, nameof(elementId));
-        MediaTime time = ParseMeasurementTime(timeSeconds);
+        MediaTime time = ParseMeasurementTime(timeSeconds, scene.Start.Value);
         bool timeFiltered = timeSeconds.HasValue;
 
         Element? selectedElement = ResolveSelectedElement(scene, elementGuid, elementId);
@@ -106,7 +106,7 @@ public sealed partial class QueryTools
             && selectedScene3DPlacement is { } placement
             && (!timeFiltered || (placement.IsActiveAtTime && placement.IsEnabled)))
         {
-            measurements.Add(MeasureNestedScene3D(placement.OwnerElement, nestedScene3D, placement.CanvasBounds, context));
+            measurements.Add(MeasureNestedScene3D(nestedScene3D, placement));
         }
 
         ThrowIfSelectionUnmeasured(
@@ -299,20 +299,15 @@ public sealed partial class QueryTools
             return false;
         }
 
+        // Be conservative for indirect portal chains (e.g. Z10 -> Z11 -> Z12) and expression/animated counts:
+        // any enabled PortalObject that can pull higher layers qualifies as a candidate, and
+        // ResolveEffectiveMeasurementTime confirms actual consumption via IsObject3DConsumedAtTime.
         foreach (EngineObject obj in scene3DEntry.Element.Objects)
         {
-            if (obj is PortalObject { IsEnabled.Value: true } portal)
+            if (obj is PortalObject { IsEnabled.Value: true } portal
+                && (portal.Count.Value > 0 || portal.Count.HasExpression))
             {
-                if (portal.Count.HasExpression)
-                {
-                    return true;
-                }
-
-                (int first, int last) = portal.GetInputLayerSpan(portal.Count.Value);
-                if (objZ >= first && objZ <= last)
-                {
-                    return true;
-                }
+                return true;
             }
         }
 
@@ -518,18 +513,13 @@ public sealed partial class QueryTools
     }
 
     private static ObjectBoundsMeasurement MeasureNestedScene3D(
-        Element element,
         Scene3D scene3D,
-        Rect transformedBounds,
-        CompositionContext context)
+        Scene3DInspector.Scene3DPlacement placement)
     {
+        Element element = placement.OwnerElement;
+        Rect transformedBounds = placement.CanvasBounds;
         Rect localBounds = NormalizeBoundsSize(transformedBounds);
-        AlignmentX alignmentX = context.Get(scene3D.AlignmentX);
-        AlignmentY alignmentY = context.Get(scene3D.AlignmentY);
-        Transform? transform = context.Get(scene3D.Transform);
-        Matrix userTransform = transform != null && transform.IsEnabled.Value
-            ? transform.CreateMatrix(context)
-            : Matrix.Identity;
+        Matrix userTransform = placement.UserTransform;
         ObjectBoundsPoint? userTranslate = userTransform.TryDecomposeTransform(out Vector translate, out _, out _, out _)
             ? new ObjectBoundsPoint(translate.X, translate.Y)
             : null;
@@ -544,9 +534,9 @@ public sealed partial class QueryTools
             scene3D.Id.Value.ToString(),
             scene3D.Name.Value,
             scene3D.GetType().FullName ?? scene3D.GetType().Name,
-            scene3D.IsEnabled.Value,
-            alignmentX.ToString(),
-            alignmentY.ToString(),
+            placement.IsEnabled,
+            placement.AlignmentX.ToString(),
+            placement.AlignmentY.ToString(),
             "scene3d-render-target-bounds",
             ToBoundsRect(localBounds),
             ToBoundsRect(transformedBounds),
@@ -575,7 +565,7 @@ public sealed partial class QueryTools
             value));
     }
 
-    private static MediaTime ParseMeasurementTime(double? timeSeconds)
+    private static MediaTime ParseMeasurementTime(double? timeSeconds, MediaTime sceneStart)
     {
         if (timeSeconds is not { } seconds)
         {
@@ -592,7 +582,9 @@ public sealed partial class QueryTools
 
         try
         {
-            return MediaTime.FromSeconds(seconds);
+            MediaTime relative = MediaTime.FromSeconds(seconds);
+            _ = relative + sceneStart;
+            return relative;
         }
         catch (OverflowException)
         {
