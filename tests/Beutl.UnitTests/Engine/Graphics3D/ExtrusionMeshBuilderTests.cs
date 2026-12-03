@@ -617,19 +617,19 @@ public class ExtrusionMeshBuilderTests
             case "Walls":
                 return ExtrusionMeshBuilder.BuildWalls(CreateOutline(Get("TwoHoles")));
             case "BevelledFaces" or "BevelledFacesForThePaint":
-            {
-                ExtrusionOutline outline = CreateOutline(Get("TwoHoles"));
-                return ExtrusionMeshBuilder.BuildFaces(
-                    outline, ExtrusionBevel.Create(outline, 1.4f), 0.1f, name == "BevelledFaces" ? null : new Rect(-3, -2, 40, 30));
-            }
+                {
+                    ExtrusionOutline outline = CreateOutline(Get("TwoHoles"));
+                    return ExtrusionMeshBuilder.BuildFaces(
+                        outline, ExtrusionBevel.Create(outline, 1.4f), 0.1f, name == "BevelledFaces" ? null : new Rect(-3, -2, 40, 30));
+                }
             case "BevelledCircleFaces" or "BevelledCircleFacesForThePaint":
-            {
-                // A solid 40 deep whose bevel is 4 deep and 5 wide.
-                using SKPath circle = Circle(0, 0, 40);
-                ExtrusionOutline outline = ExtrusionOutline.Create(circle)!;
-                return ExtrusionMeshBuilder.BuildFaces(
-                    outline, ExtrusionBevel.Create(outline, 5), 0.1f, name == "BevelledCircleFaces" ? null : new Rect(-43, -42, 90, 88));
-            }
+                {
+                    // A solid 40 deep whose bevel is 4 deep and 5 wide.
+                    using SKPath circle = Circle(0, 0, 40);
+                    ExtrusionOutline outline = ExtrusionOutline.Create(circle)!;
+                    return ExtrusionMeshBuilder.BuildFaces(
+                        outline, ExtrusionBevel.Create(outline, 5), 0.1f, name == "BevelledCircleFaces" ? null : new Rect(-43, -42, 90, 88));
+                }
             default:
                 using (var builder = new SKPathBuilder())
                 {
