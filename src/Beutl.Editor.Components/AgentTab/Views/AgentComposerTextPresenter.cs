@@ -58,6 +58,26 @@ internal sealed class AgentComposerTextPresenter : TextPresenter
         InvalidateIfRevealChanged();
     }
 
+    // Where the hidden syntax that ends at the given source position starts, or -1. The layout shapes it
+    // as one object, so the caret steps over it whole.
+    internal int HiddenSyntaxStartBefore(int sourcePosition)
+    {
+        // Laying out first makes the display the one for the text and caret now, even after an edit or a
+        // caret move that has not been laid out yet.
+        _ = TextLayout;
+        if (Display is not { } display)
+            return -1;
+
+        int position = display.ToDisplay(sourcePosition);
+        foreach (AgentComposerHiddenSyntax hidden in display.Hidden)
+        {
+            if (hidden.Start + hidden.Run.Length == position)
+                return display.ToSource(hidden.Start);
+        }
+
+        return -1;
+    }
+
     internal bool TryHitWidget(Point point, out AgentComposerMarker? marker, out int position)
     {
         marker = null;
