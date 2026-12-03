@@ -65,6 +65,32 @@ public static class ExtrusionTestShapes
             : [(left, top), (left, bottom), (right, bottom), (right, top)];
     }
 
+    /// <summary>
+    /// A block 40 x 40 with an arm 40 long and 4 thick on its right side, which a bevel of more than 2 leaves no
+    /// flat face on.
+    /// </summary>
+    public static SKPath BlockWithThinArm()
+    {
+        return Polygon(SKPathFillType.Winding,
+            [(0, 0), (40, 0), (40, 18), (80, 18), (80, 22), (40, 22), (40, 40), (0, 40)]);
+    }
+
+    /// <summary>
+    /// A square 60 x 60 with a hole 20 x 20 that lies 4 from its left side, so the bevels of the hole and of that
+    /// side meet when they are larger than 2.
+    /// </summary>
+    public static SKPath SquareWithHoleNearItsEdge()
+    {
+        return Polygon(SKPathFillType.EvenOdd, Square(0, 0, 60, 60), Square(4, 20, 24, 40));
+    }
+
+    public static SKPath Circle(float x, float y, float radius)
+    {
+        using var builder = new SKPathBuilder();
+        builder.AddCircle(x, y, radius);
+        return builder.Detach();
+    }
+
     internal static ExtrusionOutline CreateOutline(Shape shape)
     {
         using SKPath path = shape.Create();

@@ -13,6 +13,7 @@ using Beutl.Graphics.Shapes;
 using Beutl.Graphics.Transformation;
 using Beutl.Graphics3D;
 using Beutl.Graphics3D.Camera;
+using Beutl.Graphics3D.Lighting;
 using Beutl.Graphics3D.Materials;
 using Beutl.Graphics3D.Meshes;
 using Beutl.Graphics3D.Models;
@@ -1226,6 +1227,456 @@ public class Extrusion3DTests
         }
     }
 
+    private static Extrusion3D CreateBevelled(float size, float bevelDepth, params Drawable[] children)
+    {
+        var extrusion = new Extrusion3D
+        {
+            BevelSize = { Value = size },
+            BevelDepth = { Value = bevelDepth },
+        };
+        foreach (Drawable child in children)
+            extrusion.Children.Add(child);
+        return extrusion;
+    }
+
+    private static void AssertMeshes(Extrusion3D.Resource resource, ExtrusionMeshPart faces, ExtrusionMeshPart walls, string what)
+    {
+        Assert.That(MeshState.Of(resource, 0).Vertices, Is.EqualTo(faces.Vertices), $"{what}: the faces' vertices");
+        Assert.That(MeshState.Of(resource, 0).Indices, Is.EqualTo(faces.Indices), $"{what}: the faces' indices");
+        Assert.That(MeshState.Of(resource, 1).Vertices, Is.EqualTo(walls.Vertices), $"{what}: the walls' vertices");
+        Assert.That(MeshState.Of(resource, 1).Indices, Is.EqualTo(walls.Indices), $"{what}: the walls' indices");
+    }
+
+    // A size of zero is no bevel, so a project saved before bevels existed builds the solid it built then.
+    [Test]
+    public void TheBevel_IsOffByDefault_AndTheSolidIsThenBuiltWithoutOne()
+    {
+        var extrusion = new Extrusion3D();
+        extrusion.Children.Add(CreateText("Beutl"));
+        using Extrusion3D.Resource resource = LayOut(extrusion, s_canvas);
+        ExtrusionOutline outline = OutlineOf(resource, s_canvas);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(extrusion.BevelSize.Value, Is.Zero);
+            Assert.That(extrusion.BevelDepth.Value, Is.EqualTo(4));
+            Assert.That(resource.BevelOutlines, Is.Null);
+            AssertMeshes(resource, ExtrusionMeshBuilder.BuildFaces(outline), ExtrusionMeshBuilder.BuildWalls(outline), "By default");
+        }
+    }
+
+    // The meshes hold the bevel's depth as a share of the solid's, so either depth rewrites them. The outlines do
+    // not depend on a depth and are the slow part, so they stay.
+    [TestCase(false)]
+    [TestCase(true)]
+    public void WithABevel_TheDepthAndTheBevelsDepth_RewriteTheMeshes_FromTheOutlinesTheResourceKeeps(bool showsPaint)
+    {
+        Extrusion3D extrusion = CreateBevelled(6, 4, CreateText("Beutl"));
+        extrusion.ShowPaintOnFaces.Value = showsPaint;
+        using Extrusion3D.Resource resource = LayOut(extrusion, s_canvas);
+        ExtrusionOutline outline = resource.Outline!;
+        ExtrusionBevel bevel = resource.BevelOutlines!;
+        Rect? paintBounds = showsPaint ? ((DrawableContentTexture)resource.GetPartColorMap(0)!).TextureDomain : null;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(bevel.Size, Is.EqualTo(6));
+            Assert.That(bevel.Inner, Is.Not.Null, "The text must keep a flat face for its bevel to slope.");
+            AssertMeshes(resource,
+                ExtrusionMeshBuilder.BuildFaces(outline, bevel, 4f / 40, paintBounds),
+                ExtrusionMeshBuilder.BuildWalls(outline, 4f / 40), "A bevel 4 deep on a solid 40 deep");
+        }
+
+        foreach ((float depth, float bevelDepth) in new[] { (100f, 4f), (100f, 10f) })
+        {
+            MeshState faces = MeshState.Of(resource, 0);
+            MeshState walls = MeshState.Of(resource, 1);
+            extrusion.Depth.Value = depth;
+            extrusion.BevelDepth.Value = bevelDepth;
+            Reconcile(extrusion, resource);
+            resource.UpdateLayout(s_canvas, density: 1);
+
+            string what = $"A bevel {bevelDepth} deep on a solid {depth} deep";
+            using (Assert.EnterMultipleScope())
+            {
+                faces.AssertRebuilt(resource, 0);
+                walls.AssertRebuilt(resource, 1);
+                Assert.That(resource.Outline, Is.SameAs(outline), $"{what}: the outline");
+                Assert.That(resource.BevelOutlines, Is.SameAs(bevel), $"{what}: the bevel's outlines");
+                AssertMeshes(resource,
+                    ExtrusionMeshBuilder.BuildFaces(outline, bevel, bevelDepth / depth, paintBounds),
+                    ExtrusionMeshBuilder.BuildWalls(outline, bevelDepth / depth), what);
+            }
+        }
+    }
+
+    // A fill paints the same paths in any color, and a bevel does not change that.
+    [Test]
+    public void WithABevel_ChangingOnlyTheFill_BuildsNothingAgain()
+    {
+        var brush = new SolidColorBrush(Colors.Red);
+        RectShape rect = CreateRect(100, 50);
+        rect.Fill.Value = brush;
+        Extrusion3D extrusion = CreateBevelled(6, 4, rect);
+        using Extrusion3D.Resource resource = LayOut(extrusion, s_canvas);
+        ExtrusionOutline outline = resource.Outline!;
+        ExtrusionBevel bevel = resource.BevelOutlines!;
+        MeshState faces = MeshState.Of(resource, 0);
+        MeshState walls = MeshState.Of(resource, 1);
+        int laidOut = resource.Version;
+
+        brush.Color.Value = Colors.Blue;
+        Reconcile(extrusion, resource);
+        resource.UpdateLayout(s_canvas, density: 1);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(resource.Version, Is.Not.EqualTo(laidOut), "The new color must reach the resource.");
+            faces.AssertUnchanged(resource, 0);
+            walls.AssertUnchanged(resource, 1);
+            Assert.That(resource.Outline, Is.SameAs(outline));
+            Assert.That(resource.BevelOutlines, Is.SameAs(bevel));
+        }
+    }
+
+    // The size decides the bevel's outlines, which are built on the outline the resource keeps.
+    [Test]
+    public void ChangingTheBevelsSize_BuildsTheBevelsOutlinesAndTheMeshesAgain_OnTheOutlineTheResourceKeeps()
+    {
+        Extrusion3D extrusion = CreateBevelled(6, 4, CreateText("Beutl"));
+        using Extrusion3D.Resource resource = LayOut(extrusion, s_canvas);
+        ExtrusionOutline outline = resource.Outline!;
+        ExtrusionBevel bevel = resource.BevelOutlines!;
+        MeshState faces = MeshState.Of(resource, 0);
+        MeshState walls = MeshState.Of(resource, 1);
+
+        extrusion.BevelSize.Value = 8;
+        Reconcile(extrusion, resource);
+        resource.UpdateLayout(s_canvas, density: 1);
+
+        ExtrusionBevel? larger = resource.BevelOutlines;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(resource.Outline, Is.SameAs(outline));
+            Assert.That(larger, Is.Not.Null.And.Not.SameAs(bevel));
+            Assert.That(larger?.Size, Is.EqualTo(8));
+            faces.AssertRebuilt(resource, 0);
+            walls.AssertRebuilt(resource, 1);
+            AssertMeshes(resource,
+                ExtrusionMeshBuilder.BuildFaces(outline, larger, 4f / 40), ExtrusionMeshBuilder.BuildWalls(outline, 4f / 40), "A size of 8");
+        }
+
+        extrusion.BevelSize.Value = 0;
+        Reconcile(extrusion, resource);
+        resource.UpdateLayout(s_canvas, density: 1);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(resource.Outline, Is.SameAs(outline));
+            Assert.That(resource.BevelOutlines, Is.Null);
+            AssertMeshes(resource, ExtrusionMeshBuilder.BuildFaces(outline), ExtrusionMeshBuilder.BuildWalls(outline), "A size of 0");
+        }
+    }
+
+    // There is a bevel only when its size and its depth are both above zero. A value an expression can give and
+    // the editor cannot, negative or not a number, counts as zero. Without a bevel the solid is the plain one,
+    // which a change of depth never rebuilds.
+    [TestCase(0f, 4f)]
+    [TestCase(0.04f, 4f)]
+    [TestCase(-6f, 4f)]
+    [TestCase(float.NaN, 4f)]
+    [TestCase(float.PositiveInfinity, 4f)]
+    [TestCase(6f, 0f)]
+    [TestCase(6f, -4f)]
+    [TestCase(6f, float.NaN)]
+    [TestCase(6f, float.PositiveInfinity)]
+    public void WithoutABevel_TheSolidIsThePlainOne_AndChangingTheDepthKeepsItsMeshes(float size, float bevelDepth)
+    {
+        Extrusion3D extrusion = CreateBevelled(size, bevelDepth, CreateRect(100, 50));
+        using Extrusion3D.Resource resource = LayOut(extrusion, s_canvas);
+        // The values as they reach the resource, whatever the properties make of them.
+        resource.BevelSize = size;
+        resource.BevelDepth = bevelDepth;
+        resource.UpdateLayout(s_canvas, density: 1);
+        ExtrusionOutline outline = resource.Outline!;
+        MeshState faces = MeshState.Of(resource, 0);
+        MeshState walls = MeshState.Of(resource, 1);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(resource.BevelOutlines, Is.Null);
+            AssertMeshes(resource, ExtrusionMeshBuilder.BuildFaces(outline), ExtrusionMeshBuilder.BuildWalls(outline), "Without a bevel");
+        }
+
+        resource.Depth = 100;
+        resource.UpdateLayout(s_canvas, density: 1);
+
+        using (Assert.EnterMultipleScope())
+        {
+            faces.AssertUnchanged(resource, 0);
+            walls.AssertUnchanged(resource, 1);
+        }
+    }
+
+    // Each bevel is half of the depth at most. There the two meet along the outline, halfway through the solid,
+    // and no wall is left. Past that the meshes do not depend on either depth.
+    [Test]
+    public void ABevelDeeperThanHalfTheDepth_IsHalfOfIt_AndLeavesNoWalls()
+    {
+        Extrusion3D extrusion = CreateBevelled(6, 30, CreateRect(400, 150));
+        using Extrusion3D.Resource resource = LayOut(extrusion, s_canvas);
+        ExtrusionOutline outline = resource.Outline!;
+        ExtrusionBevel bevel = resource.BevelOutlines!;
+
+        // The rect covers (200, 25) to (600, 275) around the canvas's center, and its flat faces 6 inside that.
+        (Vector3 edgeMin, Vector3 edgeMax) = WorldBounds(resource, 0);
+        (Vector3 frontMin, Vector3 frontMax) = WorldBounds(resource, ExtrusionMeshBuilder.FrontZ);
+        (Vector3 backMin, Vector3 backMax) = WorldBounds(resource, ExtrusionMeshBuilder.BackZ);
+        using (Assert.EnterMultipleScope())
+        {
+            AssertMeshes(resource, ExtrusionMeshBuilder.BuildFaces(outline, bevel, 0.5f), ExtrusionMeshPart.Empty, "At half the depth");
+            Assert.That(resource.GetPartMesh(1)!.VertexCount, Is.Zero);
+            AssertVector(edgeMin, new Vector3(200, 25, 20), "the outline's least corner");
+            AssertVector(edgeMax, new Vector3(600, 275, 20), "the outline's greatest corner");
+            AssertVector(frontMin, new Vector3(206, 31, 0), "the front face's least corner");
+            AssertVector(frontMax, new Vector3(594, 269, 0), "the front face's greatest corner");
+            AssertVector(backMin, new Vector3(206, 31, 40), "the back face's least corner");
+            AssertVector(backMax, new Vector3(594, 269, 40), "the back face's greatest corner");
+        }
+
+        MeshState faces = MeshState.Of(resource, 0);
+        MeshState walls = MeshState.Of(resource, 1);
+        extrusion.Depth.Value = 50;
+        Reconcile(extrusion, resource);
+        resource.UpdateLayout(s_canvas, density: 1);
+
+        using (Assert.EnterMultipleScope())
+        {
+            faces.AssertUnchanged(resource, 0);
+            walls.AssertUnchanged(resource, 1);
+        }
+    }
+
+    // At the deepest bevel the walls part is a mesh without a vertex. The solid still draws, and still takes a hit.
+    [Test]
+    public void ASolidWhoseBevelsLeaveNoWalls_IsDrawnAndHit()
+    {
+        Object3DPartTests.RequireRenderer();
+        Extrusion3D CreateExtrusion() => CreateBevelled(20, 30, CreateRect(0, 0, 400, 250, Colors.Red));
+
+        byte[] frame = VulkanTestEnvironment.InvokeOnRenderThread(() =>
+        {
+            using var scene = (Scene3D.Resource)CreateScene(s_paintCanvas, CreateExtrusion()).ToResource(CreateContext());
+            byte[] rendered = RenderScene(scene);
+            Assert.That(scene.Objects.Single().GetPartMesh(1)!.VertexCount, Is.Zero, "The solid must have no walls.");
+            return rendered;
+        });
+
+        // The rect covers x from 120 to 520 around the canvas's center (320, 540), and the solid is 40 deep, so each
+        // bevel is 20 deep. The middle of the left bevel lies 10 inside the outline and 10 behind the front face.
+        var center = new Vector2(s_paintCanvas.Width / 2, s_paintCanvas.Height / 2);
+        Vector2 onTheBevel = ProjectToCanvas(new Vector3(-190, 0, 10), s_paintCanvas);
+        using Extrusion3D.Resource resource = LayOut(CreateExtrusion(), s_paintCanvas);
+        using Camera3D.Resource camera = Object3DPartTests.CreateDefaultCamera();
+        Object3D.Resource? Hit(Vector2 point) => HitTester3D.HitTest(
+            new Point(point.X, point.Y), (int)s_paintCanvas.Width, (int)s_paintCanvas.Height, camera, [resource]);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(PixelAt(frame, center).A, Is.EqualTo(255), "The front face is drawn.");
+            Assert.That(PixelAt(frame, onTheBevel).A, Is.EqualTo(255), "The bevel is drawn.");
+            Assert.That(PixelAt(frame, new Vector2(60, 540)).A, Is.Zero, "Nothing is drawn beside the solid.");
+            Assert.That(Hit(center), Is.SameAs(resource), "the front face");
+            Assert.That(Hit(onTheBevel), Is.SameAs(resource), "the bevel");
+            Assert.That(Hit(new Vector2(60, 540)), Is.Null, "beside the solid");
+        }
+    }
+
+    // The bevel is cut inward: the solid's center, its placement and the rectangle of the paint are those of the
+    // solid without one, and the faces still show the paint and the walls none.
+    [Test]
+    public void TheBevel_MovesNeitherTheSolidNorThePaint()
+    {
+        Extrusion3D CreateExtrusion(float size)
+        {
+            Extrusion3D extrusion = CreateBevelled(size, 4, CreateRect(100.4f, 50.3f));
+            extrusion.ShowPaintOnFaces.Value = true;
+            return extrusion;
+        }
+
+        using Extrusion3D.Resource plain = LayOut(CreateExtrusion(0), s_canvas);
+        using Extrusion3D.Resource bevelled = LayOut(CreateExtrusion(6), s_canvas);
+
+        Vertex3D[] faces = MeshState.Of(bevelled, 0).Vertices;
+        Vertex3D[] plainFaces = MeshState.Of(plain, 0).Vertices;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(bevelled.BevelOutlines, Is.Not.Null);
+            Assert.That(bevelled.ContentOffset, Is.EqualTo(plain.ContentOffset));
+            Assert.That(bevelled.ContentMatrix, Is.EqualTo(plain.ContentMatrix));
+            Assert.That(((DrawableContentTexture)bevelled.GetPartColorMap(0)!).TextureDomain,
+                Is.EqualTo(((DrawableContentTexture)plain.GetPartColorMap(0)!).TextureDomain));
+            Assert.That(bevelled.GetPartColorMap(1), Is.Null);
+            Assert.That(faces.Min(v => v.Position.X), Is.EqualTo(plainFaces.Min(v => v.Position.X)));
+            Assert.That(faces.Max(v => v.Position.X), Is.EqualTo(plainFaces.Max(v => v.Position.X)));
+            Assert.That(faces.Min(v => v.Position.Y), Is.EqualTo(plainFaces.Min(v => v.Position.Y)));
+            Assert.That(faces.Max(v => v.Position.Y), Is.EqualTo(plainFaces.Max(v => v.Position.Y)));
+        }
+    }
+
+    [Test]
+    public void TheBevel_IsSavedAndLoaded_AndIsOffInAFileWithoutIt()
+    {
+        var extrusion = new Extrusion3D { BevelSize = { Value = 6.5f }, BevelDepth = { Value = 2.5f } };
+
+        JsonObject saved = CoreSerializer.SerializeToJsonObject(extrusion);
+        var loaded = (Extrusion3D)CoreSerializer.DeserializeFromJsonObject(saved, typeof(Extrusion3D));
+        JsonObject older = CoreSerializer.SerializeToJsonObject(extrusion);
+        bool removed = older.Remove(nameof(Extrusion3D.BevelSize)) & older.Remove(nameof(Extrusion3D.BevelDepth));
+        var fromOlder = (Extrusion3D)CoreSerializer.DeserializeFromJsonObject(older, typeof(Extrusion3D));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(saved[nameof(Extrusion3D.BevelSize)]?.GetValue<float>(), Is.EqualTo(6.5f));
+            Assert.That(saved[nameof(Extrusion3D.BevelDepth)]?.GetValue<float>(), Is.EqualTo(2.5f));
+            Assert.That(loaded.BevelSize.Value, Is.EqualTo(6.5f));
+            Assert.That(loaded.BevelDepth.Value, Is.EqualTo(2.5f));
+            Assert.That(removed, Is.True);
+            Assert.That(fromOlder.BevelSize.Value, Is.Zero);
+            Assert.That(fromOlder.BevelDepth.Value, Is.EqualTo(4));
+        }
+    }
+
+    // A bevel as deep as it is wide slopes at 45 degrees. Light that travels to the right, down and away from the
+    // viewer falls straight onto the left bevel and along the right one, with the flat face between the two.
+    [TestCase("PBR")]
+    [TestCase("Basic")]
+    public void TheBevel_IsLitAsASlope(string kind)
+    {
+        Object3DPartTests.RequireRenderer();
+        Extrusion3D extrusion = CreateBevelled(20, 20, CreateRect(0, 0, 400, 250, Colors.Red));
+        extrusion.Depth.Value = 60;
+        extrusion.Material.Value = kind == "PBR" ? new PBRMaterial() : new BasicMaterial();
+        var scene = new Scene3D
+        {
+            RenderWidth = { Value = s_paintCanvas.Width },
+            RenderHeight = { Value = s_paintCanvas.Height },
+            AmbientIntensity = { Value = 0.1f },
+        };
+        scene.Lights.Add(new DirectionalLight3D { Direction = { Value = new Vector3(1, 1, 1) } });
+        scene.Objects.Add(extrusion);
+
+        byte[] frame = VulkanTestEnvironment.InvokeOnRenderThread(() =>
+        {
+            using var resource = (Scene3D.Resource)scene.ToResource(CreateContext());
+            return RenderScene(resource);
+        });
+
+        // The rect covers x from 120 to 520 around the canvas's center (320, 540). The middle of a bevel lies 10
+        // inside the outline and 10 behind the front face.
+        (int R, int G, int B, int A) left = PixelAt(frame, ProjectToCanvas(new Vector3(-190, 0, 10), s_paintCanvas));
+        (int R, int G, int B, int A) right = PixelAt(frame, ProjectToCanvas(new Vector3(190, 0, 10), s_paintCanvas));
+        (int R, int G, int B, int A) face = PixelAt(frame, new Vector2(320, 540));
+        TestContext.Out.WriteLine($"left {left}, face {face}, right {right}");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(new[] { left.A, face.A, right.A }, Has.All.EqualTo(255), "The three pixels lie on the solid.");
+            Assert.That(left.G, Is.GreaterThan(face.G + 16), "The bevel that faces the light is brighter than the flat face");
+            Assert.That(face.G, Is.GreaterThan(right.G + 16), "and the bevel that faces away from it darker.");
+        }
+    }
+
+    // The stroke is 24 wide and the bevel 8, so the bevel lies on the stroke: it shows the stroke's color, and the
+    // flat face, which stays where the face of a plain solid is, shows what 2D draws.
+    [Test]
+    public void ThePaint_ReachesTheBevel_AndTheFlatFaceShowsWhatTwoDimensionsDrawThere()
+    {
+        Object3DPartTests.RequireRenderer();
+        const float size = 8;
+        Drawable[] CreateDrawables()
+        {
+            var gradient = new LinearGradientBrush();
+            gradient.GradientStops.Add(new GradientStop(Colors.Red, 0));
+            gradient.GradientStops.Add(new GradientStop(Colors.Yellow, 1));
+            return
+            [
+                new RectShape
+                {
+                    Width = { Value = 420 },
+                    Height = { Value = 300 },
+                    Fill = { Value = gradient },
+                    Pen = { Value = new Pen { Brush = { Value = new SolidColorBrush(Colors.Blue) }, Thickness = { Value = 24 } } },
+                    Transform = { Value = new TranslateTransform(20.4f, -150.3f) },
+                },
+            ];
+        }
+
+        (byte[] frame, byte[] twoDimensional, Rect outline) = VulkanTestEnvironment.InvokeOnRenderThread(() =>
+        {
+            CompositionContext context = CreateContext();
+            Extrusion3D extrusion = CreatePaintedExtrusion(new UnlitMaterial(), CreateDrawables());
+            extrusion.BevelSize.Value = size;
+            extrusion.BevelDepth.Value = size;
+            using var scene = (Scene3D.Resource)CreateScene(s_paintCanvas, extrusion).ToResource(context);
+            byte[] rendered = RenderScene(scene);
+            var solid = (Extrusion3D.Resource)scene.Objects.Single();
+            Assert.That(solid.BevelOutlines?.Inner, Is.Not.Null, "The solid must be bevelled around a flat face.");
+            return (rendered, RenderDrawables(CreateDrawables(), s_paintCanvas, context), solid.Outline!.Bounds);
+        });
+
+        // Halfway across the left bevel: half the size inside the outline and half the bevel's depth behind the face.
+        var onTheBevel = new Vector3(
+            outline.Left + (size / 2) - (s_paintCanvas.Width / 2), outline.Center.Y - (s_paintCanvas.Height / 2), size / 2);
+        (int R, int G, int B, int A) bevel = PixelAt(frame, ProjectToCanvas(onTheBevel, s_paintCanvas));
+        FrameDifference difference = CompareInside(
+            frame, twoDimensional, s_paintCanvas, margin: (int)MathF.Ceiling(size + 1.5f));
+        TestContext.Out.WriteLine($"bevel {bevel}; {difference}");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outline.Width, Is.EqualTo(444).Within(0.01), "The outline is the stroke's outer edge.");
+            Assert.That(bevel, Is.EqualTo((0, 0, 255, 255)), "The bevel shows the stroke painted there.");
+            Assert.That(difference.Compared, Is.GreaterThan(100_000), "The flat face must cover enough of the frame to compare.");
+            Assert.That(difference.Largest, Is.LessThanOrEqualTo(2), difference.ToString());
+        }
+    }
+
+    // A red part on the left and a blue part on the right. Turned half a turn about Y, the solid shows its back
+    // face and the red part on the right, and the bevel along that part's outer edge is still red: the back bevel
+    // shows what is painted at its points, as the back face does.
+    [TestCase(false)]
+    [TestCase(true)]
+    public void ThePaint_OnTheBevel_TurnsWithTheShape(bool turned)
+    {
+        Object3DPartTests.RequireRenderer();
+        Extrusion3D extrusion = CreatePaintedExtrusion(
+            new UnlitMaterial(),
+            CreateRect(-100, 0, 200, 300, Colors.Red),
+            CreateRect(100, 0, 200, 150, Colors.Blue));
+        extrusion.BevelSize.Value = 20;
+        extrusion.BevelDepth.Value = 20;
+        if (turned)
+            extrusion.Rotation.Value = new Vector3(0, 180, 0);
+
+        byte[] frame = RenderAtHalfDensity(extrusion);
+
+        // The parts cover x from 120 to 520, so the middle of each outer bevel lies 190 from the canvas's center and
+        // 10 behind the face that shows.
+        Vector2 left = ProjectToCanvas(new Vector3(-190, 0, 10), s_paintCanvas);
+        Vector2 right = ProjectToCanvas(new Vector3(190, 0, 10), s_paintCanvas);
+        using (Assert.EnterMultipleScope())
+        {
+            AssertPixel(frame, left.X, left.Y, turned ? (0, 0, 255, 255) : (255, 0, 0, 255), "the left bevel");
+            AssertPixel(frame, right.X, right.Y, turned ? (255, 0, 0, 255) : (0, 0, 255, 255), "the right bevel");
+        }
+    }
+
+    // The pixel of a frame at one pixel per canvas unit that shows the point, as (R, G, B, A) of premultiplied
+    // linear bytes.
+    private static (int R, int G, int B, int A) PixelAt(byte[] frame, Vector2 point)
+    {
+        (int width, _) = FrameSize(s_paintCanvas, 1);
+        int i = (((int)point.Y * width) + (int)point.X) * 4;
+        return (frame[i + 2], frame[i + 1], frame[i], frame[i + 3]);
+    }
+
     private const float HalfDensity = 0.5f;
 
     private static RectShape CreateRect(float x, float y, float width, float height, Color fill) => new()
@@ -1378,14 +1829,16 @@ public class Extrusion3DTests
     }
 
     // Compares the pixels that lie farther than 1.5 px inside what 2D covers: those the 2D render covers fully
-    // together with all eight around them. Nearer the outline the face's edge is the mesh's, not the paint's.
-    private static FrameDifference CompareInside(byte[] frame, byte[] twoDimensional, Size canvas, float density = 1)
+    // together with all eight around them. Nearer the outline the face's edge is the mesh's, not the paint's. A
+    // larger margin takes the pixels that many around a pixel in place of the eight.
+    private static FrameDifference CompareInside(
+        byte[] frame, byte[] twoDimensional, Size canvas, float density = 1, int margin = 1)
     {
         (int width, int height) = FrameSize(canvas, density);
         int largest = 0, atX = 0, atY = 0, atChannel = 0, compared = 0;
-        for (int y = 1; y < height - 1; y++)
+        for (int y = margin; y < height - margin; y++)
         {
-            for (int x = 1; x < width - 1; x++)
+            for (int x = margin; x < width - margin; x++)
             {
                 if (!IsCoveredWithItsNeighbours(x, y))
                     continue;
@@ -1408,9 +1861,9 @@ public class Extrusion3DTests
 
         bool IsCoveredWithItsNeighbours(int x, int y)
         {
-            for (int dy = -1; dy <= 1; dy++)
+            for (int dy = -margin; dy <= margin; dy++)
             {
-                for (int dx = -1; dx <= 1; dx++)
+                for (int dx = -margin; dx <= margin; dx++)
                 {
                     if (twoDimensional[((((y + dy) * width) + x + dx) * 4) + 3] != 255)
                         return false;

@@ -30,6 +30,11 @@ namespace Beutl.Graphics3D;
 /// With <see cref="ShowPaintOnFaces"/> the faces show the drawables as 2D draws them, in place of the material's
 /// color map.
 /// </para>
+/// <para>
+/// <see cref="BevelSize"/> and <see cref="BevelDepth"/> bevel the edges of both faces with a flat chamfer that is
+/// cut inward: the silhouette and the solid's placement stay as they are without one, and the flat part of each
+/// face shrinks. The bevel belongs to the faces, so it shows what they show.
+/// </para>
 /// </remarks>
 [Display(Name = nameof(GraphicsStrings.Extrusion3D), ResourceType = typeof(GraphicsStrings))]
 public sealed partial class Extrusion3D : Object3D, IFlowInputOperator
@@ -45,6 +50,29 @@ public sealed partial class Extrusion3D : Object3D, IFlowInputOperator
     [Display(Name = nameof(GraphicsStrings.Depth), ResourceType = typeof(GraphicsStrings))]
     [Range(0.001f, float.MaxValue), NumberStep(1, 0.1)]
     public IExpressionProperty<float> Depth { get; } = Property.CreateAnimatable(40f);
+
+    /// <summary>
+    /// Gets how far the bevel of the front and back edges reaches inward from the outline, in canvas units.
+    /// </summary>
+    /// <remarks>
+    /// Zero, the default, gives no bevel, and so does a size below a twentieth of a unit. Where the shape is
+    /// narrower than twice the size, the bevels of its two sides meet and it has no flat face left. Changing the
+    /// size builds the faces again, which is slow for long text when it is animated.
+    /// </remarks>
+    [Display(Name = nameof(GraphicsStrings.Extrusion3D_BevelSize), ResourceType = typeof(GraphicsStrings))]
+    [Range(0f, float.MaxValue), NumberStep(1, 0.1)]
+    public IExpressionProperty<float> BevelSize { get; } = Property.CreateAnimatable(0f);
+
+    /// <summary>
+    /// Gets how far the bevel of the front and back edges reaches along Z, in canvas units.
+    /// </summary>
+    /// <remarks>
+    /// It takes effect once <see cref="BevelSize"/> is above zero, and zero gives no bevel. Each bevel is at most
+    /// half of <see cref="Depth"/> deep, where the front and the back bevel meet and no side wall is left.
+    /// </remarks>
+    [Display(Name = nameof(GraphicsStrings.Extrusion3D_BevelDepth), ResourceType = typeof(GraphicsStrings))]
+    [Range(0f, float.MaxValue), NumberStep(1, 0.1)]
+    public IExpressionProperty<float> BevelDepth { get; } = Property.CreateAnimatable(4f);
 
     /// <summary>
     /// Gets whether the front and back faces show the drawables as 2D draws them.
@@ -91,11 +119,23 @@ public sealed partial class Extrusion3D : Object3D, IFlowInputOperator
         // Moves whenever reconciliation changes the children, so a layout can tell that the outline may differ.
         private int _childrenRevision;
 
-        // What the last layout read. While it stays as it is, the drawables paint what they painted then.
-        private (int Children, Size Canvas, long Fonts, bool ShowsPaint)? _laidOutFrom;
+        // What the last layout read. While it stays as it is, the drawables paint what they painted then and the
+        // solid is bevelled as it was.
+        private (int Children, Size Canvas, long Fonts, bool ShowsPaint, Bevel Bevel)? _laidOutFrom;
 
-        // The paths the meshes were built from, or null before the first layout.
+        // The paths the outline was built from, or null before the first layout.
         private PaintedPaths? _builtFrom;
+
+        // The outline of _builtFrom, or null when the paths fill nothing.
+        private ExtrusionOutline? _outline;
+
+        // The bevel's outlines on _outline for the size in _bevelOutlinesSize, which is null while none were asked
+        // for. They are null as well when they could not be built, and the solid is then built without a bevel.
+        private ExtrusionBevel? _bevelOutlines;
+        private float? _bevelOutlinesSize;
+
+        // What the meshes were built from. They are built from kept outlines, so this is the fast part.
+        private (ExtrusionOutline? Outline, ExtrusionBevel? Bevel, float BevelDepth, bool ForPaint)? _meshesBuiltFrom;
 
         // Whether the faces were built to show the paint: their texture coordinates differ.
         private bool _builtForPaint;
@@ -146,9 +186,15 @@ public sealed partial class Extrusion3D : Object3D, IFlowInputOperator
 
         public override Mesh.Resource? GetMesh() => _hasOutline ? _faces : null;
 
+        // The outline the solid is built from, and the outlines of its bevel, as they are kept between layouts.
+        internal ExtrusionOutline? Outline => _outline;
+
+        internal ExtrusionBevel? BevelOutlines => _bevelOutlines;
+
         /// <summary>
-        /// Lays the drawables out on a 2D canvas of <paramref name="canvasSize"/> and rebuilds the solid when the
-        /// paths they paint have changed, or when the faces start or stop showing the paint.
+        /// Lays the drawables out on a 2D canvas of <paramref name="canvasSize"/> and rebuilds what has changed of the
+        /// solid: its outline when the paths they paint differ, the bevel's outlines when the outline or the bevel's
+        /// size does, and the meshes when either of those, the bevel's depth or what the faces show does.
         /// </summary>
         internal override void UpdateLayout(Size canvasSize, float density)
         {
@@ -156,25 +202,47 @@ public sealed partial class Extrusion3D : Object3D, IFlowInputOperator
             _paint.Drawables = Children;
 
             // The children's versions miss a font revision that reshapes text before the text reconciles again.
-            (int, Size, long, bool) key = (_childrenRevision, canvasSize, _fonts?.Revision ?? 0, ShowPaintOnFaces);
+            Bevel bevel = GetBevel();
+            (int, Size, long, bool, Bevel) key = (
+                _childrenRevision, canvasSize, _fonts?.Revision ?? 0, ShowPaintOnFaces, bevel);
             if (_laidOutFrom == key)
                 return;
 
             // The key also moves when the drawables paint the paths they painted before, as with an animated fill
-            // color or a canvas resized around drawables aligned to its top-left corner. Building is the slow part,
-            // so the meshes stay until the paths themselves differ.
+            // color or a canvas resized around drawables aligned to its top-left corner. The outlines are the slow
+            // part, so each stays until what it is built from differs.
             PaintedPaths painted = Children.Count > 0 && canvasSize.Width > 0 && canvasSize.Height > 0
                 ? PaintedArea.CollectPaths(Children, canvasSize)
                 : new PaintedPaths();
-            if (_builtFrom is { } built && _builtForPaint == ShowPaintOnFaces && painted.Matches(built))
+            if (_builtFrom is { } built && painted.Matches(built))
             {
                 painted.Dispose();
             }
             else
             {
-                Build(painted, ShowPaintOnFaces);
+                BuildOutline(painted);
                 _builtFrom?.Dispose();
                 _builtFrom = painted;
+            }
+
+            if (_outline == null || bevel.Size == 0)
+            {
+                _bevelOutlines = null;
+                _bevelOutlinesSize = null;
+            }
+            else if (_bevelOutlinesSize != bevel.Size)
+            {
+                _bevelOutlines = ExtrusionBevel.Create(_outline, bevel.Size);
+                _bevelOutlinesSize = bevel.Size;
+            }
+
+            // Without the bevel's outlines the meshes are those of a solid without a bevel, whatever its depth.
+            (ExtrusionOutline?, ExtrusionBevel?, float, bool) meshes = (
+                _outline, _bevelOutlines, _bevelOutlines != null ? bevel.Depth : 0, ShowPaintOnFaces);
+            if (_meshesBuiltFrom != meshes)
+            {
+                BuildMeshes(_outline, _bevelOutlines, meshes.Item3, ShowPaintOnFaces);
+                _meshesBuiltFrom = meshes;
                 _builtForPaint = ShowPaintOnFaces;
             }
 
@@ -184,26 +252,55 @@ public sealed partial class Extrusion3D : Object3D, IFlowInputOperator
             _laidOutFrom = key;
         }
 
-        private void Build(PaintedPaths painted, bool forPaint)
+        // The bevel the properties ask for: its size, and its depth as a share of the solid's, which is what the
+        // meshes are built with. Both are zero unless both are above zero, so a value that is negative or not a
+        // number gives no bevel, and Depth does not reach a solid without one.
+        private Bevel GetBevel()
+        {
+            float size = BevelSize;
+            float bevelDepth = BevelDepth;
+            if (!(size >= ExtrusionBevel.MinSize) || !float.IsFinite(size) || !float.IsFinite(bevelDepth))
+                return default;
+
+            float depth = ClampedDepth;
+            float share = Math.Min(bevelDepth, depth / 2) / depth;
+            return share > 0 ? new Bevel(size, share) : default;
+        }
+
+        // The outline, and what follows from it alone: the solid's center and the rectangle of the paint. A bevel
+        // moves neither.
+        private void BuildOutline(PaintedPaths painted)
         {
             using SKPath? area = painted.Unite();
-            ExtrusionOutline? outline = area != null ? ExtrusionOutline.Create(area) : null;
-            if (outline == null)
+            _outline = area != null ? ExtrusionOutline.Create(area) : null;
+            _bevelOutlines = null;
+            _bevelOutlinesSize = null;
+            if (_outline == null)
             {
                 _hasOutline = false;
                 _center = default;
                 _paintBounds = default;
+                return;
+            }
+
+            Point center = _outline.Bounds.Center;
+            _hasOutline = true;
+            _center = new Vector2(center.X, center.Y);
+            _paintBounds = ToPaintGrid(_outline.Bounds);
+        }
+
+        private void BuildMeshes(ExtrusionOutline? outline, ExtrusionBevel? bevel, float bevelDepth, bool forPaint)
+        {
+            if (outline == null)
+            {
                 SetGeometry(_faces, ExtrusionMeshPart.Empty);
                 SetGeometry(_walls, ExtrusionMeshPart.Empty);
                 return;
             }
 
-            Point center = outline.Bounds.Center;
-            _hasOutline = true;
-            _center = new Vector2(center.X, center.Y);
-            _paintBounds = ToPaintGrid(outline.Bounds);
-            SetGeometry(_faces, ExtrusionMeshBuilder.BuildFaces(outline, forPaint ? _paintBounds : null));
-            SetGeometry(_walls, ExtrusionMeshBuilder.BuildWalls(outline));
+            Rect? paintBounds = forPaint ? _paintBounds : null;
+            SetGeometry(_faces, ExtrusionMeshBuilder.BuildFaces(outline, bevel, bevelDepth, paintBounds));
+            SetGeometry(_walls, ExtrusionMeshBuilder.BuildWalls(outline, bevel != null ? bevelDepth : 0));
         }
 
         // The bounds grown outward to multiples of four canvas units. A texture over them has, at density 1 and at
@@ -248,5 +345,9 @@ public sealed partial class Extrusion3D : Object3D, IFlowInputOperator
                 _walls.Dispose();
             }
         }
+
+        // A bevel as the meshes are built with it: its size on the canvas, and its depth as a share of the solid's.
+        // The default is no bevel.
+        private readonly record struct Bevel(float Size, float Depth);
     }
 }
