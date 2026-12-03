@@ -9,10 +9,10 @@ public class ToolResultExtensionsTests
     [Test]
     public void NonAsciiText_IsWrittenUnescaped()
     {
-        CallToolResult result = ToolResult<string>.Success("字幕「こんにちは」").ToCallToolResult();
+        CallToolResult result = ToolResult<string>.Success("字幕「こんにちは」　全角😀").ToCallToolResult();
 
         string text = ((TextContentBlock)result.Content[0]).Text;
-        Assert.That(text, Does.Contain("字幕「こんにちは」"));
+        Assert.That(text, Does.Contain("字幕「こんにちは」　全角😀"));
         Assert.That(text, Does.Not.Contain("\\u"));
     }
 }

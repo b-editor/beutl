@@ -19,3 +19,4 @@
 [assembly: InternalsVisibleTo("Beutl.AgentToolkit")]
 [assembly: InternalsVisibleTo("Beutl.AgentToolkit.Tests")]
 [assembly: InternalsVisibleTo("Beutl.Agents")]
+[assembly: InternalsVisibleTo("Beutl.Extensibility")]

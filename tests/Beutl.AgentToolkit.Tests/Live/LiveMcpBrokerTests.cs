@@ -97,11 +97,11 @@ public sealed class LiveMcpBrokerTests
         await using InProcessAgentToolkitServer server = await StartServerAsync(Registry, () => "test-token");
 
         CallToolResult result = await server.Client.CallToolAsync("create_project",
-            CreateProjectArguments(Path.Combine(Projects, "日本語.bep")));
+            CreateProjectArguments(Path.Combine(Projects, "日本語　全角😀.bep")));
 
         AssertSuccess(result);
         string text = result.Content.OfType<TextContentBlock>().First().Text;
-        Assert.That(text, Does.Contain("日本語.bep"));
+        Assert.That(text, Does.Contain("日本語　全角😀.bep"));
     }
 
     private static Dictionary<string, object?> CreateProjectArguments(string path) => new()

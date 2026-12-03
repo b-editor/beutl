@@ -1,5 +1,4 @@
 ﻿using System.Text;
-using System.Text.Encodings.Web;
 using System.Text.Json;
 using Beutl.Agents;
 using Beutl.Configuration;
@@ -13,7 +12,7 @@ internal static class AgentFormAnswers
     {
         WriteIndented = true,
         // The block is read by the agent and by the user in the thread, not embedded in HTML.
-        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+        Encoder = ReadableJsonEncoder.Instance
     };
 
     // A line per answered field, then the answers as a JSON block keyed by field id.

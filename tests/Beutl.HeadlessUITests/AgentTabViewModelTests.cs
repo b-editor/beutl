@@ -21,12 +21,12 @@ public sealed class AgentTabViewModelTests
     [Test]
     public void ShowsNonAsciiToolInputUnescaped()
     {
-        using var document = System.Text.Json.JsonDocument.Parse("""{"text":"\u3053\u3093\u306b\u3061\u306f"}""");
+        using var document = System.Text.Json.JsonDocument.Parse("""{"text":"\u3053\u3093\u306b\u3061\u306f\u3000\ud83d\ude00"}""");
 
         using var tool = new AgentToolItem(new AgentToolCallStarted(
             Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UtcNow, "tool", "add_text", Input: document.RootElement));
 
-        Assert.That(tool.Input, Is.EqualTo("""{"text":"こんにちは"}"""));
+        Assert.That(tool.Input, Is.EqualTo("""{"text":"こんにちは　😀"}"""));
     }
 
     [AvaloniaTest]

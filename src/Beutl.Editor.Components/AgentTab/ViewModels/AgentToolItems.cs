@@ -1,5 +1,4 @@
 ﻿using System.Collections.ObjectModel;
-using System.Text.Encodings.Web;
 using System.Text.Json;
 using Beutl.Agents;
 using Beutl.Editor.Components.AgentTab.GenerativeUi;
@@ -14,7 +13,7 @@ internal sealed class AgentToolItem : AgentTimelineItemViewModel, IDisposable
     // The input is shown to the user as text, so Japanese and other non-ASCII text stays readable instead of \uXXXX.
     private static readonly JsonSerializerOptions s_inputJson = new()
     {
-        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+        Encoder = ReadableJsonEncoder.Instance
     };
 
     private AgentToolStatus _status = AgentToolStatus.Running;

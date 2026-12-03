@@ -5,6 +5,9 @@ namespace Beutl.Extensibility;
 /// <summary>The result of one MCP tool call.</summary>
 public sealed class McpToolResult
 {
+    // The text block is read by the agent and the user, so it keeps non-ASCII text as it is.
+    private static readonly JsonSerializerOptions s_textJson = new() { Encoder = ReadableJsonEncoder.Instance };
+
     /// <param name="content">The content blocks returned to the agent.</param>
     /// <param name="structuredContent">An optional JSON object that clients can parse directly.</param>
     /// <param name="isError">Whether the call failed in a way the agent should see and act on.</param>
@@ -43,7 +46,7 @@ public sealed class McpToolResult
     /// </summary>
     public static McpToolResult Json(JsonElement value)
         => new(
-            [new McpTextContent(value.GetRawText())],
+            [new McpTextContent(JsonSerializer.Serialize(value, s_textJson))],
             value.ValueKind == JsonValueKind.Object ? value : null);
 
     public static McpToolResult Image(ReadOnlyMemory<byte> data, string mimeType)
