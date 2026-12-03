@@ -12,6 +12,7 @@ public enum DockSketchPaneKind
     Preview,
     Timeline,
     Agent,
+    ProjectList,
 }
 
 /// <summary>A part of a <see cref="DockLayoutSketch"/>, with its share of the split that holds it.</summary>
@@ -26,12 +27,25 @@ public sealed record DockSketchSplit(bool IsHorizontal, IReadOnlyList<DockSketch
 
 /// <summary>
 /// The arrangement of a dock layout, for drawing a picture of it: where the preview, the timeline and the other tools
-/// sit, without the tools themselves. Docks with nothing in them take no room, as in the editor.
+/// sit, without the tools themselves, and the project list beside them when the layout has it open. Docks with
+/// nothing in them take no room, as in the editor.
 /// </summary>
 public static class DockLayoutSketch
 {
-    /// <summary>The arrangement BeutlDockFactory makes for <paramref name="layout"/>.</summary>
-    public static DockSketchNode For(BuiltInDockLayout layout) => layout switch
+    // The share of the window's width the open project list takes, at the size the editor is commonly used.
+    private const double ProjectListShare = 0.16;
+
+    /// <summary>
+    /// The arrangement BeutlDockFactory makes for <paramref name="layout"/>, with the project list when the layout
+    /// has it open.
+    /// </summary>
+    public static DockSketchNode For(BuiltInDockLayout layout)
+    {
+        DockSketchNode docks = DocksFor(layout);
+        return BuiltInDockLayouts.ShowsProjectList(layout) ? WithProjectList(docks) : docks;
+    }
+
+    private static DockSketchNode DocksFor(BuiltInDockLayout layout) => layout switch
     {
         // Preview : tools column = 1 : 2, the tools row over the timeline.
         BuiltInDockLayout.Portrait => Split(true, 1,
@@ -53,7 +67,7 @@ public static class DockLayoutSketch
 
     /// <summary>
     /// The arrangement of a layout in the shape a scene's view state and <see cref="DockLayoutPresetItem"/> keep it,
-    /// or null when it holds no docks that show.
+    /// with the project list when the layout was saved with it open, or null when it holds no docks that show.
     /// </summary>
     public static DockSketchNode? FromLayout(JsonObject layout)
     {
@@ -64,13 +78,20 @@ public static class DockLayoutSketch
         }
 
         List<DockSketchNode> nodes = ReadChildren(children);
-        return nodes.Count switch
+        DockSketchNode? docks = nodes.Count switch
         {
             0 => null,
             1 => nodes[0],
             _ => new DockSketchSplit(true, nodes, 1),
         };
+        return docks is not null && DockLayoutProjectList.Find(layout) == true ? WithProjectList(docks) : docks;
     }
+
+    // The project list runs down the window's left edge, beside everything the dock holds.
+    private static DockSketchSplit WithProjectList(DockSketchNode docks)
+        => Split(true, 1,
+            Pane(DockSketchPaneKind.ProjectList, ProjectListShare),
+            docks with { Proportion = 1 - ProjectListShare });
 
     private static List<DockSketchNode> ReadChildren(JsonArray children)
     {

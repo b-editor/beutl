@@ -6,11 +6,13 @@ namespace Beutl.Editor.Components.Helpers;
 // The editor's dock, for tool tabs that save, apply or reset its layout.
 internal interface IToolDockHost
 {
+    // The dock's layout, and whether the project list is open with it.
     JsonObject CaptureLayout();
 
+    // Lays the dock out as a captured layout, and opens or closes the project list as the layout keeps it.
     bool ApplyLayout(JsonObject layout);
 
-    // Lays the dock out as layout, with the tools it holds, and opens the project list when the layout keeps it open.
+    // Lays the dock out as layout, with the tools it holds, and opens or closes the project list as the layout has it.
     void ApplyBuiltInLayout(BuiltInDockLayout layout);
 
     void ResetLayout();

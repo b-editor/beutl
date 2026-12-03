@@ -314,6 +314,64 @@ public class NewProjectTemplateTests
     }
 
     [AvaloniaTest]
+    [TestCase(BuiltInDockLayout.Landscape, 1920, 1080)]
+    [TestCase(BuiltInDockLayout.Portrait, 1080, 1920)]
+    public async Task A_project_made_in_the_layout_for_its_size_opens_with_the_project_list_closed(
+        BuiltInDockLayout layout, int width, int height)
+    {
+        await TestReset.ResetShellAsync();
+        try
+        {
+            CreateNewProjectViewModel vm = CreateViewModel(TestShell.Project, NewLocation());
+            vm.Name.Value = $"closed-list-{layout}";
+            vm.Width.Value = width;
+            vm.Height.Value = height;
+            HeadlessTestHelpers.Settle();
+            Assert.That(vm.SelectedLayout.Value?.BuiltIn, Is.EqualTo(layout));
+
+            await vm.Create.ExecuteAsync();
+
+            Project project = TestShell.Project.CurrentProject.Value!;
+            Assert.That(ProjectViewState.FindProjectListExpanded(project.Uri!.LocalPath), Is.False);
+        }
+        finally
+        {
+            await TestReset.ResetShellAsync();
+        }
+    }
+
+    [AvaloniaTest]
+    public void A_saved_layout_keeps_the_project_list_for_the_project_and_shows_it_in_its_picture()
+    {
+        const string docks = "H(0.25:Agent,0.5:V(0.6:Preview,0.4:Timeline),0.25:Tools)";
+        DockLayoutOption open = Saved(true);
+        DockLayoutOption closed = Saved(false);
+        // A layout saved before layouts kept the project list.
+        DockLayoutOption unsaid = Saved(null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(open.ShowsProjectList, Is.True);
+            Assert.That(Describe(open.Sketch!), Is.EqualTo($"H(0.16:ProjectList,0.84:{docks})"));
+            Assert.That(open.CreateSceneViewState().ContainsKey(DockLayoutProjectList.Key), Is.False,
+                "The project keeps the project list, not the scene.");
+            Assert.That(closed.ShowsProjectList, Is.False);
+            Assert.That(Describe(closed.Sketch!), Is.EqualTo(docks));
+            Assert.That(unsaid.ShowsProjectList, Is.Null);
+            Assert.That(Describe(unsaid.Sketch!), Is.EqualTo(docks));
+        });
+
+        static DockLayoutOption Saved(bool? projectList)
+        {
+            var layout = (JsonObject)JsonNode.Parse(ArrangedLayout())!;
+            if (projectList is { } expanded)
+                layout[DockLayoutProjectList.Key] = expanded;
+
+            return DockLayoutOption.ForPreset(new DockLayoutPresetItem("Saved", layout));
+        }
+    }
+
+    [AvaloniaTest]
     public async Task A_project_made_from_a_user_template_is_a_copy_under_the_new_name()
     {
         await TestReset.ResetShellAsync();
@@ -414,7 +472,7 @@ public class NewProjectTemplateTests
     }
 
     [AvaloniaTest]
-    public async Task The_agent_layout_applied_to_a_scene_opens_the_project_list()
+    public async Task A_built_in_layout_applied_to_a_scene_opens_or_closes_the_project_list()
     {
         await TestReset.ResetShellAsync();
         bool previous = TestShell.Configuration.ViewConfig.IsProjectListExpanded.Value;
@@ -433,10 +491,14 @@ public class NewProjectTemplateTests
                 Assert.That(ToolsIn(editor, DockAnchor.Bottom), Is.EqualTo(new[] { typeof(TimelineTabExtension) }));
             });
 
-            // Back to the landscape layout, with the tools it opens by default.
+            // Back to the landscape layout, with the tools it opens by default and without the project list.
             editor.DockHost.ApplyBuiltInLayout(BuiltInDockLayout.Landscape);
             HeadlessTestHelpers.Settle();
-            Assert.That(ToolsIn(editor, DockAnchor.Left), Does.Contain(typeof(LibraryTabExtension)));
+            Assert.Multiple(() =>
+            {
+                Assert.That(TestShell.Configuration.ViewConfig.IsProjectListExpanded.Value, Is.False);
+                Assert.That(ToolsIn(editor, DockAnchor.Left), Does.Contain(typeof(LibraryTabExtension)));
+            });
         }
         finally
         {

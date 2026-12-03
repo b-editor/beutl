@@ -103,6 +103,38 @@ public class DockLayoutPresetTests
     }
 
     [AvaloniaTest]
+    public async Task A_captured_layout_opens_or_closes_the_project_list_as_it_was_captured()
+    {
+        await TestReset.ResetShellAsync();
+        var expanded = TestShell.Configuration.ViewConfig.IsProjectListExpanded;
+        bool previous = expanded.Value;
+        try
+        {
+            EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("preset-project-list", 1920, 1080);
+            expanded.Value = true;
+            JsonObject open = editor.DockHost.CaptureLayout();
+            expanded.Value = false;
+            JsonObject closed = editor.DockHost.CaptureLayout();
+            // A layout saved before layouts kept the project list.
+            var unsaid = (JsonObject)closed.DeepClone();
+            unsaid.Remove(DockLayoutProjectList.Key);
+
+            Assert.That(editor.DockHost.ApplyLayout(open), Is.True);
+            Assert.That(expanded.Value, Is.True);
+
+            Assert.That(editor.DockHost.ApplyLayout(unsaid), Is.True);
+            Assert.That(expanded.Value, Is.True, "A layout that does not say leaves the project list as it is.");
+
+            Assert.That(editor.DockHost.ApplyLayout(closed), Is.True);
+            Assert.That(expanded.Value, Is.False);
+        }
+        finally
+        {
+            expanded.Value = previous;
+        }
+    }
+
+    [AvaloniaTest]
     public async Task Applying_a_malformed_layout_keeps_the_current_one()
     {
         await TestReset.ResetShellAsync();
