@@ -17,6 +17,18 @@ namespace Beutl.HeadlessUITests;
 [TestFixture]
 public sealed class AgentTabViewModelTests
 {
+    // The input of a call arrives with \uXXXX escapes over the wire, and the user reads it as text.
+    [Test]
+    public void ShowsNonAsciiToolInputUnescaped()
+    {
+        using var document = System.Text.Json.JsonDocument.Parse("""{"text":"\u3053\u3093\u306b\u3061\u306f"}""");
+
+        using var tool = new AgentToolItem(new AgentToolCallStarted(
+            Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UtcNow, "tool", "add_text", Input: document.RootElement));
+
+        Assert.That(tool.Input, Is.EqualTo("""{"text":"こんにちは"}"""));
+    }
+
     [AvaloniaTest]
     public async Task StreamsTextReasoningToolsAndPlansIntoTheirTimelineItems()
     {

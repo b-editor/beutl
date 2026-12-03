@@ -1,4 +1,5 @@
 ﻿using System.Collections.ObjectModel;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using Beutl.Agents;
 using Beutl.Editor.Components.AgentTab.GenerativeUi;
@@ -9,6 +10,12 @@ namespace Beutl.Editor.Components.AgentTab.ViewModels;
 internal sealed class AgentToolItem : AgentTimelineItemViewModel, IDisposable
 {
     private const string BeutlPrefix = "mcp__beutl__";
+
+    // The input is shown to the user as text, so Japanese and other non-ASCII text stays readable instead of \uXXXX.
+    private static readonly JsonSerializerOptions s_inputJson = new()
+    {
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+    };
 
     private AgentToolStatus _status = AgentToolStatus.Running;
     private AgentSubagent? _subagent;
@@ -147,7 +154,7 @@ internal sealed class AgentToolItem : AgentTimelineItemViewModel, IDisposable
         ToolName = beutlTool ? entry.ToolName[BeutlPrefix.Length..] : entry.ToolName;
         ServerName = entry.McpServerName ?? (beutlTool ? "beutl" : null);
         if (entry.Input is { } input)
-            Input = input.ValueKind == JsonValueKind.String ? input.GetString() : input.GetRawText();
+            Input = input.ValueKind == JsonValueKind.String ? input.GetString() : JsonSerializer.Serialize(input, s_inputJson);
         if (entry.Subagent is { } subagent)
             _subagent = new AgentSubagent(subagent.Role ?? _subagent?.Role, subagent.Description ?? _subagent?.Description);
         _isBackground |= entry.IsBackground;
