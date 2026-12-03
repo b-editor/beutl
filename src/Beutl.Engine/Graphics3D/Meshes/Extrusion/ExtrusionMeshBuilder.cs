@@ -83,14 +83,18 @@ internal static class ExtrusionMeshBuilder
     /// The flat part of a face is the bevel's inner outline, and the bevel covers the band around it. A point of the
     /// outline lies <paramref name="bevelDepth"/> behind the front face, or before the back face, and a point of
     /// the inner outline on the face. Where the outline is narrower than twice the bevel's size it has no inner
-    /// outline, so the band is flat there, at the depth of the outline's points.
+    /// outline: the bevels of its two sides meet in a ridge, and a point of the band there lies behind the face by
+    /// the share of <paramref name="bevelDepth"/> that its height still lacks of the size. Every slope of a bevel
+    /// is then as steep as the others, and the back is the mirror of the front.
     /// </para>
     /// <para>
     /// A bevel vertex takes the normal of the chamfer on the ring edges at its point, not of its triangle: along
     /// (n.x * depth, n.y * depth, -size) on the front for an edge whose normal on the canvas is n, away from the
     /// outline's area. As on the walls, the normal is shared across a ring point where the edges turn by less
     /// than 30 degrees, so a curve is smooth, and at a sharper corner each side of the line that halves the corner
-    /// keeps its own. A triangle that faces away from the normal its point would give it keeps its own.
+    /// keeps its own. A triangle that faces away from the normal its point would give it keeps its own. A point
+    /// inside the band, on a ridge or a crease, has no ring edges: there the triangles that slope the same way
+    /// within 30 degrees share a normal, and each side of the ridge keeps its own.
     /// </para>
     /// <para>
     /// The texture coordinates are those the faces give the same X and Y, and the tangent runs along U on the
@@ -106,8 +110,8 @@ internal static class ExtrusionMeshBuilder
             return BuildFaces(outline, paintBounds);
 
         var mapping = new FaceMapping(outline, paintBounds);
-        var vertices = new List<Vertex3D>((outline.Points.Length + bevel.Band.Points.Length) * 2);
-        var indices = new List<uint>((outline.Triangles.Length + bevel.Band.Triangles.Length) * 2);
+        var vertices = new List<Vertex3D>(((bevel.Inner?.Points.Length ?? 0) + bevel.BandCorners.Vertices.Length) * 2);
+        var indices = new List<uint>(((bevel.Inner?.Triangles.Length ?? 0) + bevel.Band.Triangles.Length) * 2);
         if (bevel.Inner is { } inner)
             AppendFlatFaces(inner, mapping, vertices, indices);
 
@@ -319,182 +323,59 @@ internal static class ExtrusionMeshBuilder
         }
     }
 
-    // Appends the bevels: the band of a bevel, sloping from the outline's rings to the inner outline's.
-    private sealed class BandBuilder
+    // Appends the bevels: the band of a bevel, sloping from the outline's rings to the inner outline's. Which
+    // vertices the band needs, and their normals on the canvas, come with the bevel's outlines. Only what the
+    // depth decides is worked out here, as this runs each time a depth changes.
+    private readonly struct BandBuilder(
+        ExtrusionBevel bevel, float bevelDepth, FaceMapping mapping, List<Vertex3D> vertices, List<uint> indices)
     {
-        // Which normal of a ring point a vertex takes: the one of the edge that ends there, of the edge that starts
-        // there, or the one between them, which is the only one where the ring is smooth.
-        private const int Between = 0;
-        private const int Incoming = 1;
-        private const int Outgoing = 2;
-
-        // A corner's triangle lies on the line that halves the corner when it is within this sine of it.
-        private const double OnTheLine = 1e-4;
-
-        private readonly ExtrusionOutline _band;
-        private readonly double _size;
-        private readonly double _depth;
-        private readonly float _frontEdgeZ;
-        private readonly float _backEdgeZ;
-        private readonly FaceMapping _mapping;
-        private readonly List<Vertex3D> _vertices;
-        private readonly List<uint> _indices;
-        private readonly RingPoint[] _points;
-
-        // The vertex of each point and normal on the side being appended, or -1.
-        private readonly int[] _cache;
-
-        public BandBuilder(
-            ExtrusionBevel bevel, float bevelDepth, FaceMapping mapping, List<Vertex3D> vertices, List<uint> indices)
-        {
-            _band = bevel.Band;
-            _size = bevel.Size;
-            _depth = bevelDepth;
-            _frontEdgeZ = FrontEdgeZ(bevelDepth);
-            _backEdgeZ = BackEdgeZ(bevelDepth);
-            _mapping = mapping;
-            _vertices = vertices;
-            _indices = indices;
-            _points = new RingPoint[_band.Points.Length];
-            _cache = new int[_band.Points.Length * 3];
-
-            Vector2[] points = _band.Points;
-            for (int r = 0; r < _band.Rings.Length; r++)
-            {
-                ExtrusionRing ring = _band.Rings[r];
-                bool inner = bevel.BandRingsAreInner[r];
-                for (int i = 0; i < ring.Count; i++)
-                {
-                    int index = ring.Start + i;
-                    Vector2D incoming = Direction(points[ring.Start + (i + ring.Count - 1) % ring.Count], points[index]);
-                    Vector2D outgoing = Direction(points[index], points[ring.Start + (i + 1) % ring.Count]);
-                    _points[index] = new RingPoint(incoming, outgoing, inner, IsSmooth(incoming, outgoing));
-                }
-            }
-        }
+        private readonly double _depth = bevelDepth;
+        private readonly float _frontEdgeZ = FrontEdgeZ(bevelDepth);
+        private readonly float _backEdgeZ = BackEdgeZ(bevelDepth);
 
         public void Append(bool front)
         {
-            Array.Fill(_cache, -1);
-            int[] triangles = _band.Triangles;
+            ExtrusionBandCorners corners = bevel.BandCorners;
+            uint first = (uint)vertices.Count;
+            foreach (ExtrusionBandCorners.Vertex vertex in corners.Vertices)
+                vertices.Add(Create(vertex, corners, front));
+
+            int[] triangles = corners.Corners;
             for (int t = 0; t < triangles.Length; t += 3)
             {
-                int a = triangles[t];
-                int b = triangles[t + 1];
-                int c = triangles[t + 2];
-                Slope? slope = GetSlope(a, b, c);
-                uint first = Corner(a, b, c, slope, front);
-                uint second = Corner(b, c, a, slope, front);
-                uint third = Corner(c, a, b, slope, front);
                 // As on the flat faces: the band's triangles wind into the solid from the back, and the front
                 // reverses them.
-                _indices.Add(first);
-                _indices.Add(front ? third : second);
-                _indices.Add(front ? second : third);
+                indices.Add(first + (uint)triangles[t]);
+                indices.Add(first + (uint)triangles[front ? t + 2 : t + 1]);
+                indices.Add(first + (uint)triangles[front ? t + 1 : t + 2]);
             }
         }
 
-        // The vertex of the triangle's corner at the point, whose other corners are at q and r.
-        private uint Corner(int point, int q, int r, Slope? slope, bool front)
+        // The vertex of a chamfer that descends by the bevel's depth over the vertex's run, along its normal on
+        // the canvas.
+        private Vertex3D Create(ExtrusionBandCorners.Vertex vertex, ExtrusionBandCorners corners, bool front)
         {
-            int which = ChooseNormal(point, q, r);
-            Vector2D normal = GetNormal(point, which);
-            // A triangle can slope away from the edges at its corner where the band is not a plain strip, as
-            // between a ring and a part of the inner outline that belongs to other edges. Its own normal is then
-            // the one that points out of the solid.
-            if (slope is { } own && normal.Dot(own.Normal) < 0)
-                return Add(point, own.Normal, own.Run, front);
-
-            ref int cached = ref _cache[point * 3 + which];
-            if (cached < 0)
-                cached = (int)Add(point, normal, _size, front);
-            return (uint)cached;
-        }
-
-        // The two bevels of a sharp corner meet along the line that halves it, so the side of that line the
-        // triangle lies on decides which edge's normal its corner takes. A triangle across the line, as where the
-        // inner outline cuts a corner off, takes the normal between them.
-        private int ChooseNormal(int point, int q, int r)
-        {
-            RingPoint ringPoint = _points[point];
-            if (ringPoint.IsSmooth)
-                return Between;
-
-            // Points on this side of the halving line are nearer the edge that starts here.
-            var toOutgoing = new Vector2D(
-                ringPoint.Incoming.X + ringPoint.Outgoing.X, ringPoint.Incoming.Y + ringPoint.Outgoing.Y);
-            double sideOfQ = Direction(_band.Points[point], _band.Points[q]).Dot(toOutgoing);
-            double sideOfR = Direction(_band.Points[point], _band.Points[r]).Dot(toOutgoing);
-            double low = Math.Min(sideOfQ, sideOfR);
-            double high = Math.Max(sideOfQ, sideOfR);
-            if (low >= -OnTheLine && high > OnTheLine)
-                return Outgoing;
-            if (high <= OnTheLine && low < -OnTheLine)
-                return Incoming;
-            return Between;
-        }
-
-        // The normal on the canvas of the bevel at the point: away from the outline's area, which lies on the left
-        // of the outline's rings and on the right of the inner outline's as the band runs them.
-        private Vector2D GetNormal(int point, int which)
-        {
-            RingPoint ringPoint = _points[point];
-            Vector2D direction = which switch
+            int point = vertex.Point;
+            Vector2 position = bevel.Band.Points[point];
+            float z;
+            if (point >= corners.RingPoints)
             {
-                Incoming => ringPoint.Incoming,
-                Outgoing => ringPoint.Outgoing,
-                _ => Average(ringPoint.Incoming, ringPoint.Outgoing),
-            };
-            // An edge that turns straight back has no direction between its two.
-            if (!double.IsFinite(direction.X) || !double.IsFinite(direction.Y))
-                direction = ringPoint.Outgoing;
-
-            return ringPoint.IsInner
-                ? new Vector2D(direction.Y, -direction.X)
-                : new Vector2D(-direction.Y, direction.X);
-        }
-
-        // The slope of a triangle with corners on both outlines: the two on one outline are level, so it descends
-        // across their edge, from the inner outline's side to the outline's.
-        private Slope? GetSlope(int a, int b, int c)
-        {
-            bool innerA = _points[a].IsInner, innerB = _points[b].IsInner, innerC = _points[c].IsInner;
-            if (innerA == innerB && innerB == innerC)
-                return null;
-
-            // The corner alone on its outline, and the two on the other.
-            (int alone, int from, int to) = innerA == innerB ? (c, a, b) : innerA == innerC ? (b, c, a) : (a, b, c);
-            Vector2[] points = _band.Points;
-            Vector2D edge = Direction(points[from], points[to]);
-            if (!double.IsFinite(edge.X) || !double.IsFinite(edge.Y))
-                return null;
-
-            var across = new Vector2D(-edge.Y, edge.X);
-            double distance = ((double)points[alone].X - points[from].X) * across.X
-                + ((double)points[alone].Y - points[from].Y) * across.Y;
-            if (distance == 0)
-                return null;
-
-            // Toward the corner alone when that is the outline's, away from it when it is the inner outline's.
-            bool towardAlone = !_points[alone].IsInner;
-            if (towardAlone != distance > 0)
-                across = new Vector2D(-across.X, -across.Y);
-
-            return new Slope(across, Math.Abs(distance));
-        }
-
-        // Adds a vertex at the point for a chamfer that descends by the bevel's depth over the run, along the
-        // normal on the canvas.
-        private uint Add(int point, Vector2D normal, double run, bool front)
-        {
-            Vector2 position = _band.Points[point];
-            bool inner = _points[point].IsInner;
-            float z = front ? (inner ? FrontZ : _frontEdgeZ) : (inner ? BackZ : _backEdgeZ);
+                // A point inside the band lies as far behind the face as the bevel still has to rise there. From
+                // the face, in double: a point at the full height lies on the face.
+                double behind = _depth * (1 - (bevel.BandHeights![point] / (double)bevel.Size));
+                z = (float)(front ? FrontZ + behind : BackZ - behind);
+            }
+            else
+            {
+                // The outline's points take the Z the walls take, so the two meet at the same floats.
+                bool inner = corners.PointsAreInner[point];
+                z = front ? (inner ? FrontZ : _frontEdgeZ) : (inner ? BackZ : _backEdgeZ);
+            }
 
             // In double: the size may be far beyond the depth.
-            double x = normal.X * _depth;
-            double y = normal.Y * _depth;
-            double towardFace = front ? -run : run;
+            double x = vertex.NormalX * _depth;
+            double y = vertex.NormalY * _depth;
+            double towardFace = front ? -vertex.Run : vertex.Run;
             double length = Math.Sqrt(x * x + y * y + towardFace * towardFace);
             x /= length;
             y /= length;
@@ -502,36 +383,20 @@ internal static class ExtrusionMeshBuilder
 
             // The tangent runs along U on the chamfer: in the plane of X and Z, at a right angle to the normal.
             // It is never without length, as the normal always leans toward its face.
-            float alongU = front || !_mapping.MirrorsBack ? 1 : -1;
+            float alongU = front || !mapping.MirrorsBack ? 1 : -1;
             double sign = towardFace < 0 ? -alongU : alongU;
             double tangentLength = Math.Sqrt(x * x + towardFace * towardFace);
             var tangent = new Vector4(
                 (float)(sign * towardFace / tangentLength),
                 0,
                 (float)(-sign * x / tangentLength),
-                front ? FaceMapping.FrontTangent.W : _mapping.BackTangent.W);
+                front ? FaceMapping.FrontTangent.W : mapping.BackTangent.W);
 
-            uint index = (uint)_vertices.Count;
-            _vertices.Add(new Vertex3D(
+            return new Vertex3D(
                 new Vector3(position.X, position.Y, z),
                 new Vector3((float)x, (float)y, (float)towardFace),
-                front ? _mapping.Front(position) : _mapping.Back(position),
-                tangent));
-            return index;
+                front ? mapping.Front(position) : mapping.Back(position),
+                tangent);
         }
-
-        private static Vector2D Direction(Vector2 from, Vector2 to)
-        {
-            double dx = (double)to.X - from.X;
-            double dy = (double)to.Y - from.Y;
-            double length = Math.Sqrt(dx * dx + dy * dy);
-            return new Vector2D(dx / length, dy / length);
-        }
-
-        private readonly record struct RingPoint(Vector2D Incoming, Vector2D Outgoing, bool IsInner, bool IsSmooth);
-
-        // A triangle's own normal on the canvas, and the distance on the canvas over which it descends by the
-        // bevel's depth.
-        private readonly record struct Slope(Vector2D Normal, double Run);
     }
 }

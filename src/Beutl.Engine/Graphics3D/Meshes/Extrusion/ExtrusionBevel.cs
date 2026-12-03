@@ -10,7 +10,9 @@ namespace Beutl.Graphics3D.Meshes;
 /// <remarks>
 /// <para>
 /// The flat area is what lies farther than <see cref="Size"/> from the outline's rings. Parts of the outline
-/// narrower than twice the size have none, so the band covers them from side to side.
+/// narrower than twice the size have none, so the band covers them from side to side. There the bevels of the two
+/// sides meet in a ridge before they reach their size, and the band has points along it: see
+/// <see cref="ExtrusionBandRoof"/>.
 /// </para>
 /// <para>
 /// The outline's own rings bound the band on the outside, so the silhouette of a bevelled solid is the outline's.
@@ -28,12 +30,15 @@ internal sealed class ExtrusionBevel
     // than about 151 degrees there, and is cut off beyond that, as a stroke's miter is.
     private const float MiterLimit = 4;
 
-    private ExtrusionBevel(float size, ExtrusionOutline? inner, ExtrusionOutline band, bool[] bandRingsAreInner)
+    private ExtrusionBevel(
+        float size, ExtrusionOutline? inner, ExtrusionOutline band, bool[] bandRingsAreInner, ExtrusionBandRoof? roof)
     {
         Size = size;
         Inner = inner;
-        Band = band;
+        Band = roof?.Band ?? band;
         BandRingsAreInner = bandRingsAreInner;
+        BandHeights = roof?.Heights;
+        BandCorners = ExtrusionBandCorners.Create(Band, bandRingsAreInner, size, roof);
     }
 
     /// <summary>
@@ -48,7 +53,8 @@ internal sealed class ExtrusionBevel
 
     /// <summary>
     /// Gets the band between the outline and <see cref="Inner"/>. Its rings are the rings of both, point for
-    /// point. Without <see cref="Inner"/> it is the outline itself.
+    /// point, and without <see cref="Inner"/> those of the outline. Where the bevels meet below their size it
+    /// has points inside it as well, after the rings'.
     /// </summary>
     public ExtrusionOutline Band { get; }
 
@@ -57,6 +63,19 @@ internal sealed class ExtrusionBevel
     /// outline. The array is shared; do not modify it.
     /// </summary>
     public bool[] BandRingsAreInner { get; }
+
+    /// <summary>
+    /// Gets the height of each point of <see cref="Band"/>, from zero on the outline to <see cref="Size"/> on
+    /// <see cref="Inner"/>, or null when every point of the band is on one of the two. The array is shared; do not
+    /// modify it.
+    /// </summary>
+    public float[]? BandHeights { get; }
+
+    /// <summary>
+    /// Gets the vertices the bevels of <see cref="Band"/> are built from, with their normals on the canvas. They
+    /// are chosen here, with the outlines, so a change of a depth only moves them.
+    /// </summary>
+    public ExtrusionBandCorners BandCorners { get; }
 
     /// <summary>
     /// Creates the outlines of a bevel of <paramref name="size"/> on <paramref name="outline"/>.
@@ -78,10 +97,15 @@ internal sealed class ExtrusionBevel
             ? null
             : ExtrusionOutline.Create(innerPath, ExtrusionOutline.DefaultTolerance, static path => path);
         if (inner == null)
-            return new ExtrusionBevel(size, null, outline, new bool[outline.Rings.Length]);
+            return Create(size, null, outline, new bool[outline.Rings.Length]);
 
         ExtrusionOutline? band = ExtrusionOutline.CreateBand(outline, inner, out bool[] innerRings);
-        return band == null ? null : new ExtrusionBevel(size, inner, band, innerRings);
+        return band == null ? null : Create(size, inner, band, innerRings);
+    }
+
+    private static ExtrusionBevel Create(float size, ExtrusionOutline? inner, ExtrusionOutline band, bool[] innerRings)
+    {
+        return new ExtrusionBevel(size, inner, band, innerRings, ExtrusionBandRoof.Create(band, innerRings, size));
     }
 
     // The area farther than the size from the outline's rings: each outer ring with its holes, less a stroke of

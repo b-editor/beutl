@@ -1309,6 +1309,49 @@ public class Extrusion3DTests
         }
     }
 
+    // Where the strokes are narrower than twice the size the bevels meet in ridges, and the points of those ridges
+    // belong to the outlines too: a depth moves them and builds none of them again.
+    [Test]
+    public void WithABevelWiderThanTheStrokes_TheDepthAndTheBevelsDepth_StillRewriteOnlyTheMeshes()
+    {
+        Extrusion3D extrusion = CreateBevelled(12, 4, CreateText("Beutl"));
+        using Extrusion3D.Resource resource = LayOut(extrusion, s_canvas);
+        ExtrusionOutline outline = resource.Outline!;
+        ExtrusionBevel bevel = resource.BevelOutlines!;
+        ExtrusionOutline band = bevel.Band;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(bevel.BandHeights, Is.Not.Null, "The strokes must be narrower than twice the size for their bevels to meet.");
+            Assert.That(band.Points, Has.Length.GreaterThan(bevel.BandCorners.RingPoints), "The band has points where they meet.");
+            AssertMeshes(resource,
+                ExtrusionMeshBuilder.BuildFaces(outline, bevel, 4f / 40),
+                ExtrusionMeshBuilder.BuildWalls(outline, 4f / 40), "A bevel 4 deep on a solid 40 deep");
+        }
+
+        foreach ((float depth, float bevelDepth) in new[] { (100f, 4f), (100f, 10f) })
+        {
+            MeshState faces = MeshState.Of(resource, 0);
+            MeshState walls = MeshState.Of(resource, 1);
+            extrusion.Depth.Value = depth;
+            extrusion.BevelDepth.Value = bevelDepth;
+            Reconcile(extrusion, resource);
+            resource.UpdateLayout(s_canvas, density: 1);
+
+            string what = $"A bevel {bevelDepth} deep on a solid {depth} deep";
+            using (Assert.EnterMultipleScope())
+            {
+                faces.AssertRebuilt(resource, 0);
+                walls.AssertRebuilt(resource, 1);
+                Assert.That(resource.Outline, Is.SameAs(outline), $"{what}: the outline");
+                Assert.That(resource.BevelOutlines, Is.SameAs(bevel), $"{what}: the bevel's outlines");
+                Assert.That(bevel.Band, Is.SameAs(band), $"{what}: the band and its points");
+                AssertMeshes(resource,
+                    ExtrusionMeshBuilder.BuildFaces(outline, bevel, bevelDepth / depth),
+                    ExtrusionMeshBuilder.BuildWalls(outline, bevelDepth / depth), what);
+            }
+        }
+    }
+
     // A fill paints the same paths in any color, and a bevel does not change that.
     [Test]
     public void WithABevel_ChangingOnlyTheFill_BuildsNothingAgain()
