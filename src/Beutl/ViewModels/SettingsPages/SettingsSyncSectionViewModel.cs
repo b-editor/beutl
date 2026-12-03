@@ -39,8 +39,6 @@ internal enum SettingsSyncEnvironmentRowMode
 // cloud and answers whether a choice is needed, and the view then asks through a menu and calls TurnOnAsync.
 internal sealed partial class SettingsSyncSectionViewModel : IDisposable
 {
-    internal const int MaxEnvironmentNameLength = 80;
-
     private readonly ILogger _logger = Log.CreateLogger<SettingsSyncSectionViewModel>();
     private readonly SettingsSyncService? _service;
     private readonly IDisposable? _subscription;
@@ -162,7 +160,7 @@ internal sealed partial class SettingsSyncSectionViewModel : IDisposable
 
         // The service's own rule, checked here so that a bad name is answered beside the box.
         string name = (environment.EditingName.Value ?? "").Trim();
-        if (name.Length is 0 or > MaxEnvironmentNameLength || name.Any(char.IsControl))
+        if (!SettingsSyncService.IsValidEnvironmentName(name))
         {
             environment.RenameError.Value = SettingsStrings.SettingsSync_EnvironmentNameInvalid;
             return;

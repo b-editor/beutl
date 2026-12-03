@@ -137,12 +137,26 @@ internal sealed partial class SettingsSyncService
             _store.Locked(() => _store.ReadDocument(SettingsSyncEnvironmentsDocument.DocumentName))?.Content,
             _environment.Id);
 
+    // The rename box of the Account settings page stops at the same length (SettingsSyncSection.axaml).
+    public const int MaxEnvironmentNameLength = 80;
+
+    // Whether RenameEnvironmentAsync takes the name: trimmed, it has 1 to MaxEnvironmentNameLength characters and no
+    // control character. A caller that has to answer a bad name itself, as the rename box does, asks here first.
+    public static bool IsValidEnvironmentName(string name)
+    {
+        string trimmed = name.Trim();
+        return trimmed.Length is > 0 and <= MaxEnvironmentNameLength && !trimmed.Any(char.IsControl);
+    }
+
     // Renames this environment here, and in the cloud with the cycle it starts.
     public async Task RenameEnvironmentAsync(string name, CancellationToken cancellationToken = default)
     {
         string trimmed = name.Trim();
-        if (trimmed.Length is 0 or > 80 || trimmed.Any(char.IsControl))
-            throw new ArgumentException("An environment name has 1 to 80 characters and no control characters.", nameof(name));
+        if (!IsValidEnvironmentName(trimmed))
+        {
+            throw new ArgumentException(
+                $"An environment name has 1 to {MaxEnvironmentNameLength} characters and no control characters.", nameof(name));
+        }
 
         SettingsSyncEnvironmentFile renamed = EnvironmentSnapshot();
         renamed.Name = trimmed;
