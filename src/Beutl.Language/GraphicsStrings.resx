@@ -1722,6 +1722,12 @@
   <data name="Extrusion3D_ShowPaintOnFaces" xml:space="preserve">
     <value>Show 2D Drawing on Front and Back</value>
   </data>
+  <data name="Extrusion3D_BevelSize" xml:space="preserve">
+    <value>Bevel Size</value>
+  </data>
+  <data name="Extrusion3D_BevelDepth" xml:space="preserve">
+    <value>Bevel Depth</value>
+  </data>
   <data name="Amount" xml:space="preserve">
     <value>Amount</value>
   </data>

@@ -285,8 +285,79 @@ internal sealed class ExtrusionOutline
         if (rings.Count == 0)
             return null;
 
-        double touchDistance = scale * TouchTolerance;
+        return Build(rings, scale * TouchTolerance, bandRings: null);
+    }
+
+    /// <summary>
+    /// Creates the outline of the band between two outlines: the area of <paramref name="outer"/> that
+    /// <paramref name="inner"/>, which lies inside it, leaves.
+    /// </summary>
+    /// <remarks>
+    /// The band's rings are the rings of both outlines, point for point, and its triangles use only those points.
+    /// A mesh on the band therefore meets the walls on <paramref name="outer"/> and the faces of
+    /// <paramref name="inner"/> edge to edge. Each triangle has a point of both outlines wherever the points allow
+    /// one, so the band spans from one outline to the other and not along either.
+    /// </remarks>
+    /// <param name="outer">The outline the band is cut from.</param>
+    /// <param name="inner">An outline inside <paramref name="outer"/> that touches none of its rings.</param>
+    /// <param name="innerRings">For each ring of the band, whether it is a ring of <paramref name="inner"/>.</param>
+    /// <returns>
+    /// The band, or null when <paramref name="inner"/> does not lie inside <paramref name="outer"/> clear of its
+    /// rings, or the band cannot be triangulated on the points of the two.
+    /// </returns>
+    internal static ExtrusionOutline? CreateBand(ExtrusionOutline outer, ExtrusionOutline inner, out bool[] innerRings)
+    {
+        ArgumentNullException.ThrowIfNull(outer);
+        ArgumentNullException.ThrowIfNull(inner);
+        innerRings = [];
+
+        // A point of both would be one point of the band, which could not tell the outlines apart there.
+        var outerPoints = new HashSet<Vector2>(outer.Points);
+        foreach (Vector2 point in inner.Points)
+        {
+            if (outerPoints.Contains(point))
+                return null;
+        }
+
+        // The rings go in as they are: a point dropped here would be missing where the band meets the walls.
+        var rings = new List<Ring>(outer.Rings.Length + inner.Rings.Length);
+        double scale = 1;
+        foreach ((ExtrusionOutline outline, bool isInner) in new[] { (outer, false), (inner, true) })
+        {
+            foreach (ExtrusionRing ring in outline.Rings)
+            {
+                var bandRing = new Ring([.. outline.Points.AsSpan(ring.Start, ring.Count)])
+                {
+                    IsInner = isInner,
+                    // The band lies inside the outer outline and outside the inner one.
+                    IsHoleOfBand = ring.IsHole != isInner,
+                };
+                rings.Add(bandRing);
+                scale = Math.Max(scale, bandRing.MaxAbsoluteCoordinate);
+            }
+        }
+
+        var flags = new List<bool>(rings.Count);
+        ExtrusionOutline? band = Build(rings, scale * TouchTolerance, flags);
+        if (band != null)
+            innerRings = [.. flags];
+        return band;
+    }
+
+    // Triangulates the rings. With bandRings they are the rings of a band, which must come out as they went in and
+    // nested as the band nests them: bandRings then receives, for each ring of the result, whether it is a ring of
+    // the inner outline, and anything else gives null.
+    private static ExtrusionOutline? Build(List<Ring> rings, double touchDistance, List<bool>? bandRings)
+    {
         Classify(rings, touchDistance);
+        if (bandRings != null)
+        {
+            foreach (Ring ring in rings)
+            {
+                if (ring.IsHole != ring.IsHoleOfBand)
+                    return null;
+            }
+        }
 
         var points = new List<Vector2>();
         var outlineRings = new List<ExtrusionRing>();
@@ -298,7 +369,31 @@ internal sealed class ExtrusionOutline
 
             var polygon = new Polygon(ring, touchDistance);
             polygon.Triangulate();
+            if (bandRings == null)
+            {
+                polygon.AppendTo(points, outlineRings, triangles);
+                continue;
+            }
+
+            // Turning edges keeps a triangulation closed by its rings, and relies on it being so.
+            if (!polygon.IsClosedByItsRings())
+                return null;
+
+            polygon.SpanSides();
+            int first = outlineRings.Count;
             polygon.AppendTo(points, outlineRings, triangles);
+            if (outlineRings.Count != first + 1 + ring.Holes.Count)
+                return null;
+
+            for (int i = 0; i <= ring.Holes.Count; i++)
+            {
+                Ring source = i == 0 ? ring : ring.Holes[i - 1];
+                // A ring that gained a point touches another, which the walls and the faces on it would not know.
+                if (outlineRings[first + i].Count != source.Points.Count)
+                    return null;
+
+                bandRings.Add(source.IsInner);
+            }
         }
 
         if (triangles.Count == 0)
@@ -489,6 +584,11 @@ internal sealed class ExtrusionOutline
 
         public List<Ring> Holes { get; } = [];
 
+        // For a ring of a band: whether it comes from the inner outline, and whether the band must nest it as a hole.
+        public bool IsInner { get; init; }
+
+        public bool IsHoleOfBand { get; init; }
+
         public bool BoundsContain(Ring other)
         {
             return MinX <= other.MinX && MinY <= other.MinY && MaxX >= other.MaxX && MaxY >= other.MaxY;
@@ -545,12 +645,15 @@ internal sealed class ExtrusionOutline
         private readonly List<List<int>> _rings = [];
         private readonly List<int> _triangles = [];
 
+        // For each point, whether a ring of a band's inner outline brought it.
+        private readonly List<bool> _inner = [];
+
         public Polygon(Ring outer, double touchDistance)
         {
             _touchDistance = touchDistance;
-            AddRing(outer.Points);
+            AddRing(outer);
             foreach (Ring hole in outer.Holes)
-                AddRing(hole.Points);
+                AddRing(hole);
         }
 
         public void Triangulate()
@@ -621,16 +724,178 @@ internal sealed class ExtrusionOutline
             }
         }
 
-        private void AddRing(List<Vector2> points)
+        // Makes the triangles of a band span from one outline to the other, where earcut leaves them to run along
+        // one. Earcut clips ears off a ring for as long as no point lies in them, so along a curve it leaves
+        // triangles whose corners are all on one outline, reaching up to the band's width into it: a flat ledge
+        // where the band should slope. Ring edges are never turned, so the band stays closed by its rings.
+        public void SpanSides()
         {
-            var ring = new List<int>(points.Count);
-            foreach (Vector2 point in points)
+            var owners = new Dictionary<long, int>(_triangles.Count);
+            var pending = new Stack<long>();
+            for (int t = 0; t < _triangles.Count; t += 3)
+            {
+                for (int e = 0; e < 3; e++)
+                {
+                    int from = _triangles[t + e];
+                    int to = _triangles[t + (e + 1) % 3];
+                    owners[Key(from, to)] = t;
+                    pending.Push(Key(from, to));
+                }
+            }
+
+            // First toward the Delaunay triangulation, which pairs the points of two rings that run side by side
+            // and so undoes the fans earcut draws from one point. An edge is turned when the corners opposite it
+            // see it under more than half a turn together. Every such turn brings the triangulation nearer, so
+            // they end; the count only bounds what rounding could add.
+            for (int turns = _triangles.Count * 8; turns > 0 && pending.TryPop(out long key);)
+            {
+                if (FindQuad(key, out Quad quad) && OppositeAnglesExceedHalfATurn(quad) && Turn(quad))
+                    turns--;
+            }
+
+            // Then every edge that still joins two points of one outline is turned when that joins the two
+            // outlines instead: the Delaunay triangulation keeps a triangle on a tight curve's points when the
+            // other outline is farther from them than they are from each other. Each turn leaves one such edge
+            // fewer, so these end too.
+            pending.Clear();
+            foreach (long key in owners.Keys)
+            {
+                if (_inner[From(key)] == _inner[To(key)])
+                    pending.Push(key);
+            }
+
+            while (pending.TryPop(out long key))
+            {
+                if (_inner[From(key)] == _inner[To(key)] && FindQuad(key, out Quad quad) && _inner[quad.W] != _inner[quad.X])
+                    Turn(quad);
+            }
+
+            // The two triangles on the edge from u to v, which run u, v, w and v, u, x.
+            bool FindQuad(long key, out Quad quad)
+            {
+                int u = From(key);
+                int v = To(key);
+                // A ring edge has no triangle on its other side, and an edge turned earlier is gone.
+                if (!owners.TryGetValue(key, out int t) || !owners.TryGetValue(Key(v, u), out int other))
+                {
+                    quad = default;
+                    return false;
+                }
+
+                quad = new Quad(u, v, Third(t, u, v), Third(other, u, v), t, other);
+                return true;
+            }
+
+            bool OppositeAnglesExceedHalfATurn(Quad quad)
+            {
+                Vector2 u = _positions[quad.U], v = _positions[quad.V], w = _positions[quad.W], x = _positions[quad.X];
+                double sineAtW = Math.Abs(Cross(w, u, v)), cosineAtW = Dot(w, u, v);
+                double sineAtX = Math.Abs(Cross(x, u, v)), cosineAtX = Dot(x, u, v);
+                double lengths = Math.Sqrt(
+                    ((sineAtW * sineAtW) + (cosineAtW * cosineAtW)) * ((sineAtX * sineAtX) + (cosineAtX * cosineAtX)));
+                // The sine of the two angles' sum, with a margin so that points on one circle are left alone.
+                return (sineAtW * cosineAtX) + (cosineAtW * sineAtX) < -1e-9 * lengths;
+            }
+
+            // Turns the edge from u to v into one from w to x when the triangles then keep their turn, which they
+            // do when the four corners, which run u, x, v, w, bound a convex area.
+            bool Turn(Quad quad)
+            {
+                (int u, int v, int w, int x) = (quad.U, quad.V, quad.W, quad.X);
+                if (owners.ContainsKey(Key(w, x)) || owners.ContainsKey(Key(x, w))
+                    || !(Cross(_positions[u], _positions[x], _positions[w]) < 0)
+                    || !(Cross(_positions[x], _positions[v], _positions[w]) < 0))
+                {
+                    return false;
+                }
+
+                owners.Remove(Key(u, v));
+                owners.Remove(Key(v, u));
+                Set(quad.T, u, x, w);
+                Set(quad.Other, x, v, w);
+                return true;
+            }
+
+            void Set(int t, int a, int b, int c)
+            {
+                _triangles[t] = a;
+                _triangles[t + 1] = b;
+                _triangles[t + 2] = c;
+                for (int e = 0; e < 3; e++)
+                {
+                    int from = _triangles[t + e];
+                    int to = _triangles[t + (e + 1) % 3];
+                    owners[Key(from, to)] = t;
+                    pending.Push(Key(from, to));
+                }
+            }
+
+            int Third(int t, int u, int v)
+            {
+                return _triangles[t] != u && _triangles[t] != v ? _triangles[t]
+                    : _triangles[t + 1] != u && _triangles[t + 1] != v ? _triangles[t + 1]
+                    : _triangles[t + 2];
+            }
+
+            static double Dot(Vector2 corner, Vector2 a, Vector2 b)
+            {
+                return (((double)a.X - corner.X) * ((double)b.X - corner.X))
+                    + (((double)a.Y - corner.Y) * ((double)b.Y - corner.Y));
+            }
+        }
+
+        // Two triangles that share the edge from U to V: T runs U, V, W and Other runs V, U, X.
+        private readonly record struct Quad(int U, int V, int W, int X, int T, int Other);
+
+        // Whether the triangles cover the polygon exactly: no two run an edge the same way, and the edges that only
+        // one triangle runs are the ring edges, each in the ring's direction.
+        public bool IsClosedByItsRings()
+        {
+            var faceEdges = new HashSet<long>(_triangles.Count);
+            for (int t = 0; t < _triangles.Count; t += 3)
+            {
+                for (int e = 0; e < 3; e++)
+                {
+                    if (!faceEdges.Add(Key(_triangles[t + e], _triangles[t + (e + 1) % 3])))
+                        return false;
+                }
+            }
+
+            int ringEdges = 0;
+            foreach (List<int> ring in _rings)
+            {
+                for (int i = 0; i < ring.Count; i++)
+                {
+                    int from = ring[i];
+                    int to = ring[(i + 1) % ring.Count];
+                    if (!faceEdges.Contains(Key(from, to)) || faceEdges.Contains(Key(to, from)))
+                        return false;
+
+                    ringEdges++;
+                }
+            }
+
+            int unpaired = 0;
+            foreach (long key in faceEdges)
+            {
+                if (!faceEdges.Contains(Key(To(key), From(key))))
+                    unpaired++;
+            }
+
+            return unpaired == ringEdges;
+        }
+
+        private void AddRing(Ring source)
+        {
+            var ring = new List<int>(source.Points.Count);
+            foreach (Vector2 point in source.Points)
             {
                 if (!_ids.TryGetValue(point, out int id))
                 {
                     id = _positions.Count;
                     _ids.Add(point, id);
                     _positions.Add(point);
+                    _inner.Add(source.IsInner);
                 }
 
                 ring.Add(id);
