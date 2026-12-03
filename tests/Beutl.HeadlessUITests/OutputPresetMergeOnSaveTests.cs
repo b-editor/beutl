@@ -223,6 +223,19 @@ public sealed class OutputPresetMergeOnSaveTests
         });
     }
 
+    // Both instances make the same edit when settings sync brings each the same change. The second save finds the
+    // file without the entry it gave up, and the equal entry that is still there is the one both keep.
+    [Test]
+    public void Of_two_equal_presets_the_one_both_instances_kept_stays_when_both_rename_the_other()
+    {
+        (OutputPresetService a, OutputPresetService b) = StartTwo(Entry("Copy", "copy"), Entry("Copy", "copy"));
+
+        Rename(a, a.Items.Last(item => item.Name.Value == "Copy"), "Renamed");
+        Rename(b, b.Items.Last(item => item.Name.Value == "Copy"), "Renamed");
+
+        Assert.That(UserEntries(), Is.EqualTo(new[] { ("Copy", "copy"), ("Renamed", "copy") }));
+    }
+
     // A preset of an extension that is not installed is no preset in either list, and stays where the file has it.
     [Test]
     public void An_entry_that_did_not_load_survives_the_saves_of_both_instances()

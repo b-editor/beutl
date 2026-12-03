@@ -54,7 +54,9 @@ internal static class OutputPresetFileMerge
             if (kept[i]) continue;
 
             JsonNode old = baseline[i]!;
-            int index = IndexOf(entries, old);
+            // Where the other instance made the same edit, the file has the entry only as often as memory still does,
+            // and what is left of it there is an entry this instance keeps.
+            int index = Count(entries, old) > Count(memory, old) ? IndexOf(entries, old) : -1;
             if (index >= 0)
             {
                 entries.RemoveAt(index);
@@ -113,7 +115,10 @@ internal static class OutputPresetFileMerge
     // sync brings each the same change, or when both update the platform presets at their start, and the second save
     // must not write the entry again. Counting keeps a preset the user really has twice.
     private static bool Has(List<JsonNode?> entries, JsonArray memory, JsonNode entry)
-        => entries.Count(other => IsSamePreset(other, entry)) >= memory.Count(other => IsSamePreset(other, entry));
+        => Count(entries, entry) >= Count(memory, entry);
+
+    private static int Count(IEnumerable<JsonNode?> entries, JsonNode entry)
+        => entries.Count(other => IsSamePreset(other, entry));
 
     // A platform preset is one per key, and each instance that finds none at its start creates its own, which differ
     // in the ids of their settings.
