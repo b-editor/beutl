@@ -1,4 +1,4 @@
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Beutl.Collections;
@@ -153,6 +153,39 @@ internal static class DocumentRenameHelpers
             Directory.CreateDirectory(dir);
         File.Move(source, destination, overwrite: true);
         return true;
+    }
+
+    // Writes bytes to a sibling temporary file and replaces destination only after the write completes,
+    // so a failed rollback write never truncates an existing valid file.
+    internal static void WriteBytesAtomically(string destination, byte[] bytes)
+    {
+        string dir = Path.GetDirectoryName(destination)
+            ?? throw new IOException($"Cannot determine directory of '{destination}'.");
+        string temp = Path.Combine(dir, $".beutl-rollback-{Guid.NewGuid():N}.tmp");
+        try
+        {
+            using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                stream.Write(bytes);
+                stream.Flush(flushToDisk: true);
+            }
+
+            File.Move(temp, destination, overwrite: true);
+        }
+        catch
+        {
+            try
+            {
+                if (File.Exists(temp))
+                    File.Delete(temp);
+            }
+            catch
+            {
+                // Preserve the original failure.
+            }
+
+            throw;
+        }
     }
 
     private static void MoveCore(string source, string destination, bool isDirectory, bool overwrite)

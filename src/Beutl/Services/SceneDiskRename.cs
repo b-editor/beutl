@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using System.Text.Json.Nodes;
 using Avalonia.Controls;
 using Beutl.Configuration;
@@ -427,7 +427,7 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
         {
             if (sceneJsonWritten)
             {
-                try { File.WriteAllBytes(newSceneFile, originalSceneBytes); }
+                try { DocumentRenameHelpers.WriteBytesAtomically(newSceneFile, originalSceneBytes); }
                 catch (Exception rollbackEx) { s_logger.LogError(rollbackEx, "Failed to restore scene JSON during rollback."); }
             }
 
@@ -568,9 +568,18 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
             if (Directory.EnumerateFiles(folder, $"*.{EditorConstants.ProjectFileExtension}", s_folderScan).Any())
                 return false;
 
-            return Directory
-                .EnumerateFiles(folder, $"*.{EditorConstants.SceneFileExtension}", s_folderScan)
-                .All(file => FilePathComparison.AreSameCanonicalPath(file, sceneFile));
+            if (!Directory
+                    .EnumerateFiles(folder, $"*.{EditorConstants.SceneFileExtension}", s_folderScan)
+                    .All(file => FilePathComparison.AreSameCanonicalPath(file, sceneFile)))
+            {
+                return false;
+            }
+
+            // Keep the folder in place when another scene or element in the project references files inside it.
+            if (projectFile is not null && HasExternalProjectReferences(folder, projectFile))
+                return false;
+
+            return true;
         }
         catch (Exception ex) when (ex is IOException
                                    or UnauthorizedAccessException
@@ -580,6 +589,214 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
             s_logger.LogWarning(ex, "Could not inspect the scene folder {Folder}.", folder);
             return false;
         }
+    }
+
+    private static bool HasExternalProjectReferences(string folder, string projectFile)
+    {
+        try
+        {
+            string canonicalFolder = FilePathComparison.ResolveCanonicalPath(folder);
+            var pending = new Queue<string>();
+            var visited = new HashSet<string>(StringComparer.Ordinal);
+
+            string? projectDir = Path.GetDirectoryName(projectFile);
+            if (!string.IsNullOrEmpty(projectDir) && Directory.Exists(projectDir))
+            {
+                foreach (string doc in Directory.EnumerateFiles(projectDir, $"*.{EditorConstants.SceneFileExtension}", s_folderScan))
+                    pending.Enqueue(doc);
+
+                foreach (string doc in Directory.EnumerateFiles(projectDir, $"*.{EditorConstants.ElementFileExtension}", s_folderScan))
+                    pending.Enqueue(doc);
+            }
+
+            if (File.Exists(projectFile))
+            {
+                Uri projectUri = UriHelper.CreateFromPath(projectFile);
+                using var stream = new FileStream(projectFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                using var projectDoc = JsonDocument.Parse(stream);
+                if (projectDoc.RootElement.ValueKind == JsonValueKind.Object
+                    && projectDoc.RootElement.TryGetProperty("items", out JsonElement items)
+                    && items.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (JsonElement item in items.EnumerateArray())
+                    {
+                        if (item.ValueKind != JsonValueKind.String)
+                            continue;
+
+                        string? itemPath = TryResolveLocalPath(item.GetString(), projectUri, requirePathIndicator: false);
+                        if (itemPath is null)
+                            continue;
+
+                        pending.Enqueue(itemPath);
+                        if (Path.GetExtension(itemPath).Equals("." + EditorConstants.SceneFileExtension, StringComparison.OrdinalIgnoreCase)
+                            && Path.GetDirectoryName(itemPath) is { Length: > 0 } sceneDir
+                            && Directory.Exists(sceneDir)
+                            && !FilePathComparison.IsSameOrDescendantCanonicalPath(canonicalFolder, FilePathComparison.ResolveCanonicalPath(sceneDir)))
+                        {
+                            foreach (string elem in Directory.EnumerateFiles(sceneDir, $"*.{EditorConstants.ElementFileExtension}", s_folderScan))
+                                pending.Enqueue(elem);
+                        }
+                    }
+                }
+            }
+
+            while (pending.TryDequeue(out string? docPath))
+            {
+                if (!File.Exists(docPath))
+                    continue;
+
+                string canonicalDoc = FilePathComparison.ResolveCanonicalPath(docPath);
+                if (FilePathComparison.IsSameOrDescendantCanonicalPath(canonicalFolder, canonicalDoc) || !visited.Add(canonicalDoc))
+                    continue;
+
+                using var stream = new FileStream(docPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                using var json = JsonDocument.Parse(stream);
+                Uri baseUri = UriHelper.CreateFromPath(docPath);
+                bool isScene = Path.GetExtension(docPath).Equals("." + EditorConstants.SceneFileExtension, StringComparison.OrdinalIgnoreCase);
+
+                if (JsonReferencesFolder(json.RootElement, baseUri, canonicalFolder, pending, isSceneRoot: isScene, inFingerprintsObject: false))
+                    return true;
+            }
+
+            return false;
+        }
+        catch (Exception ex) when (ex is IOException
+                                   or UnauthorizedAccessException
+                                   or JsonException
+                                   or ArgumentException
+                                   or NotSupportedException)
+        {
+            s_logger.LogWarning(ex, "Could not verify external references to scene folder {Folder}; keeping folder in place.", folder);
+            return true;
+        }
+    }
+
+    private static bool JsonReferencesFolder(
+        JsonElement node,
+        Uri baseUri,
+        string canonicalFolder,
+        Queue<string> pending,
+        bool isSceneRoot,
+        bool inFingerprintsObject)
+    {
+        switch (node.ValueKind)
+        {
+            case JsonValueKind.Object:
+                foreach (JsonProperty member in node.EnumerateObject())
+                {
+                    // The scene's Elements include/exclude values are globs, not file paths.
+                    if (isSceneRoot && member.NameEquals("Elements") && member.Value.ValueKind == JsonValueKind.Object)
+                        continue;
+
+                    if (isSceneRoot
+                        && member.NameEquals("MediaFingerprintFile")
+                        && member.Value.ValueKind == JsonValueKind.String)
+                    {
+                        string? fpPath = TryResolveLocalPath(member.Value.GetString(), baseUri, requirePathIndicator: false);
+                        if (fpPath is not null)
+                        {
+                            if (FilePathComparison.IsSameOrDescendantCanonicalPath(canonicalFolder, FilePathComparison.ResolveCanonicalPath(fpPath)))
+                                return true;
+
+                            pending.Enqueue(fpPath);
+                        }
+
+                        continue;
+                    }
+
+                    if (inFingerprintsObject)
+                    {
+                        string? keyPath = TryResolveLocalPath(member.Name, baseUri, requirePathIndicator: true);
+                        if (keyPath is not null
+                            && FilePathComparison.IsSameOrDescendantCanonicalPath(canonicalFolder, FilePathComparison.ResolveCanonicalPath(keyPath)))
+                        {
+                            return true;
+                        }
+                    }
+
+                    if (JsonReferencesFolder(
+                            member.Value,
+                            baseUri,
+                            canonicalFolder,
+                            pending,
+                            isSceneRoot: false,
+                            inFingerprintsObject: member.NameEquals("Fingerprints")))
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+
+            case JsonValueKind.Array:
+                foreach (JsonElement child in node.EnumerateArray())
+                {
+                    if (JsonReferencesFolder(child, baseUri, canonicalFolder, pending, isSceneRoot: false, inFingerprintsObject: false))
+                        return true;
+                }
+
+                return false;
+
+            case JsonValueKind.String:
+                string? targetPath = TryResolveLocalPath(node.GetString(), baseUri, requirePathIndicator: true);
+                if (targetPath is null)
+                    return false;
+
+                string canonicalTarget = FilePathComparison.ResolveCanonicalPath(targetPath);
+                if (FilePathComparison.IsSameOrDescendantCanonicalPath(canonicalFolder, canonicalTarget))
+                    return true;
+
+                if (IsProjectDocument(targetPath))
+                    pending.Enqueue(targetPath);
+
+                return false;
+
+            default:
+                return false;
+        }
+    }
+
+    private static string? TryResolveLocalPath(string? value, Uri baseUri, bool requirePathIndicator)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return null;
+
+        if (requirePathIndicator
+            && !value.Contains('/')
+            && !value.Contains('\\')
+            && !value.StartsWith("file:", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        Uri resolved;
+        try
+        {
+            resolved = UriHelper.ResolvePersistedReference(value, baseUri);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+
+        if (!resolved.IsFile)
+            return null;
+
+        try
+        {
+            return Path.GetFullPath(resolved.LocalPath);
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return null;
+        }
+    }
+
+    private static bool IsProjectDocument(string path)
+    {
+        string ext = Path.GetExtension(path);
+        return ext.Equals("." + EditorConstants.SceneFileExtension, StringComparison.OrdinalIgnoreCase)
+            || ext.Equals("." + EditorConstants.ElementFileExtension, StringComparison.OrdinalIgnoreCase);
     }
 
     private async Task<string?> AskNewNameAsync(SceneDiskRenameTarget target)

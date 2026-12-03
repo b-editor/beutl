@@ -1,4 +1,4 @@
-using System.Text.Json.Nodes;
+﻿using System.Text.Json.Nodes;
 using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
 using Beutl.Configuration;
@@ -316,6 +316,72 @@ public class SceneDiskRenameTests
             Assert.That(outcome, Is.EqualTo(SceneDiskRenameOutcome.Conflict));
             Assert.That(File.Exists(firstFile), Is.True);
             Assert.That(File.Exists(secondFile), Is.True);
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task Renames_only_the_scene_file_when_another_scene_references_media_inside_the_scenes_folder()
+    {
+        string workspace = NewWorkspace("shared-media");
+        Project project = (await TestShell.Project.CreateProject(320, 180, new Rational(30), 44100, "Main", workspace))!;
+        HeadlessTestHelpers.Settle();
+        string projectDir = Path.GetDirectoryName(project.Uri!.LocalPath)!;
+        Scene mainScene = project.Items.OfType<Scene>().Single();
+
+        // Add a second scene "Sub" with a media file inside Sub/media/image.png.
+        var subScene = new Scene(320, 180, "Sub");
+        string subDir = Path.Combine(projectDir, "Sub");
+        string subFile = Path.Combine(subDir, "Sub.scene");
+        CoreSerializer.StoreToUri(subScene, UriHelper.CreateFromPath(subFile));
+        ProjectPersistence.AddItemAndPersist(project, subScene);
+        HeadlessTestHelpers.Settle();
+
+        string mediaDir = Path.Combine(subDir, "media");
+        Directory.CreateDirectory(mediaDir);
+        string mediaFile = Path.Combine(mediaDir, "image.png");
+        File.WriteAllBytes(mediaFile, [0x89, 0x50, 0x4E, 0x47]);
+
+        // Add an element in Main/elements/ referencing ../../Sub/media/image.png.
+        string mainElementsDir = Path.Combine(Path.GetDirectoryName(mainScene.Uri!.LocalPath)!, "elements");
+        Directory.CreateDirectory(mainElementsDir);
+        string hostElementFile = Path.Combine(mainElementsDir, $"{Guid.NewGuid()}.belm");
+        File.WriteAllText(hostElementFile, """{"Source":"../../Sub/media/image.png"}""");
+
+        var shown = new List<FAContentDialog>();
+        string? renamed = await CreateRename("SubRenamed", shown).RenameAsync(project, subScene);
+        HeadlessTestHelpers.Settle();
+
+        string expectedFile = Path.Combine(subDir, "SubRenamed.scene");
+        Assert.Multiple(() =>
+        {
+            Assert.That(renamed, Is.EqualTo(expectedFile));
+            Assert.That(shown, Has.Count.EqualTo(1));
+            Assert.That(DialogText(shown[0]), Does.Contain(MessageStrings.RenameSceneFileDescription));
+            Assert.That(Directory.Exists(subDir), Is.True);
+            Assert.That(File.Exists(mediaFile), Is.True);
+            Assert.That(File.Exists(expectedFile), Is.True);
+            Assert.That(File.Exists(subFile), Is.False);
+            Scene reopenedSub = TestShell.Project.CurrentProject.Value!.Items.OfType<Scene>()
+                .Single(s => s.Uri?.LocalPath == expectedFile);
+            Assert.That(reopenedSub.Name.Value, Is.EqualTo("SubRenamed"));
+        });
+    }
+
+    [AvaloniaTest]
+    public void WriteBytesAtomically_replaces_file_contents_without_leaving_temp_files()
+    {
+        string workspace = NewWorkspace("atomic-write");
+        Directory.CreateDirectory(workspace);
+        string target = Path.Combine(workspace, "sample.scene");
+        File.WriteAllText(target, "original");
+
+        byte[] replacement = System.Text.Encoding.UTF8.GetBytes("restored");
+        DocumentRenameHelpers.WriteBytesAtomically(target, replacement);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(File.ReadAllBytes(target), Is.EqualTo(replacement));
+            Assert.That(Directory.GetFiles(workspace), Is.EqualTo(new[] { target }));
         });
     }
 }
