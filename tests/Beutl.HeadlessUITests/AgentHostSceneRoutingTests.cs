@@ -50,7 +50,8 @@ public sealed class AgentHostSceneRoutingTests
                 "split_elements", "slip_elements", "ripple_delete", "ripple_trim", "close_gap",
                 "duplicate_elements", "roll_elements", "slide_elements",
                 "split_on_silence", "find_gaps", "close_all_gaps", "save_object_template", "apply_object_template",
-                "import_subtitles", "list_subtitles", "export_subtitles"
+                "import_subtitles", "list_subtitles", "export_subtitles",
+                "list_markers", "add_marker", "edit_marker", "remove_marker"
             ];
             foreach (string name in sceneTools)
             {
@@ -209,6 +210,58 @@ public sealed class AgentHostSceneRoutingTests
             Assert.That(second.Children, Is.Empty);
             Assert.That(second.IsLayerLocked(0), Is.True);
             Assert.That(first.Children, Is.Empty);
+            Assert.That(SelectedScene(), Is.SameAs(first));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task Marker_tools_route_to_the_target_scene_without_changing_selection()
+    {
+        (Scene first, Scene second, _) = await CreateScenesAsync();
+        AddRectangle(second, new SolidColorBrush(Colors.Blue));
+        Element element = second.Children.Single();
+        RectShape shape = element.Objects.OfType<RectShape>().Single();
+
+        await using var host = CreateHost();
+        await host.StartAsync();
+        await using McpClient client = await ConnectAsync(host);
+
+        var add = Target(second.Id.Value);
+        add["elementTimeSeconds"] = 0.5;
+        add["elementId"] = element.Id.Value.ToString();
+        add["objectId"] = shape.Id.Value.ToString();
+        add["propertyName"] = nameof(RectShape.Width);
+        add["name"] = "Check width";
+        add["note"] = "Needs tweak";
+        string markerId = Success(await client.CallToolAsync("add_marker", add))["marker"]!["id"]!.GetValue<string>();
+
+        JsonArray secondMarkers = Success(await client.CallToolAsync("list_markers", Target(second.Id.Value)))["markers"]!.AsArray();
+        JsonArray firstMarkers = Success(await client.CallToolAsync("list_markers", Target(first.Id.Value)))["markers"]!.AsArray();
+
+        var edit = Target(second.Id.Value);
+        edit["markerId"] = markerId;
+        edit["note"] = "Done";
+        Success(await client.CallToolAsync("edit_marker", edit));
+
+        var remove = Target(second.Id.Value);
+        remove["markerId"] = markerId;
+        Success(await client.CallToolAsync("remove_marker", remove));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(secondMarkers, Has.Count.EqualTo(1));
+            Assert.That(secondMarkers[0]!["scope"]!.GetValue<string>(), Is.EqualTo("property"));
+            Assert.That(secondMarkers[0]!["targetResolved"]!.GetValue<bool>(), Is.True);
+            Assert.That(firstMarkers, Is.Empty);
+            Assert.That(element.Markers, Is.Empty);
+            Assert.That(SelectedScene(), Is.SameAs(first));
+        });
+
+        Success(await client.CallToolAsync("undo", Target(second.Id.Value)));
+        Assert.Multiple(() =>
+        {
+            Assert.That(element.Markers, Has.Count.EqualTo(1));
+            Assert.That(element.Markers[0].Note.Value, Is.EqualTo("Done"));
             Assert.That(SelectedScene(), Is.SameAs(first));
         });
     }

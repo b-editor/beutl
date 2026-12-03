@@ -1069,6 +1069,33 @@ public sealed class ReadDocumentTests
         public void Invoke(Action action) => action();
     }
 
+    [Test]
+    public void Read_document_summary_reports_marker_counts_only_when_present()
+    {
+        var scene = new Scene(640, 360, "Markers");
+        var element = new Element { Length = { Value = MediaTime.FromSeconds(3) } };
+        scene.Children.Add(element);
+        using var session = new AgentToolkitTestSession(scene);
+        var tools = new QueryTools(session.CreateManager(), new SchemaGenerator(_library), TestFonts.Manager);
+
+        DocumentSummaryResponse empty = tools.ReadDocumentSummary().Value!;
+        string emptyJson = System.Text.Json.JsonSerializer.Serialize(empty, ToolResultExtensions.JsonOptions);
+
+        scene.Markers.Add(new SceneMarker(MediaTime.FromSeconds(1), "beat"));
+        element.Markers.Add(new ElementMarker(MediaTime.FromSeconds(0.5), "note"));
+        DocumentSummaryResponse populated = tools.ReadDocumentSummary().Value!;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(empty.SceneMarkerCount, Is.Zero);
+            Assert.That(empty.Elements.Single().MarkerCount, Is.Zero);
+            Assert.That(emptyJson, Does.Not.Contain("sceneMarkerCount"));
+            Assert.That(emptyJson, Does.Not.Contain("markerCount"));
+            Assert.That(populated.SceneMarkerCount, Is.EqualTo(1));
+            Assert.That(populated.Elements.Single().MarkerCount, Is.EqualTo(1));
+        });
+    }
+
     private static KeyFrameAnimation<float> CreateFloatAnimation()
     {
         var animation = new KeyFrameAnimation<float>();

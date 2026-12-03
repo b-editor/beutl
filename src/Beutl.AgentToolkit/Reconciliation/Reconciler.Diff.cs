@@ -138,6 +138,84 @@ public sealed partial class Reconciler
         }
     }
 
+    private static void ValidateMarkers(CoreObject liveRoot, CoreObject sandboxRoot, List<ValidationOutcome> validation)
+    {
+        if (sandboxRoot is not Scene sandboxScene)
+        {
+            return;
+        }
+
+        Scene? liveScene = liveRoot as Scene;
+        foreach (SceneMarker marker in sandboxScene.Markers)
+        {
+            if (marker.Position.Value is { } pos && (!float.IsFinite(pos.X) || !float.IsFinite(pos.Y)))
+            {
+                validation.Add(ValidationOutcome.Rejected(
+                    $"{pos.X}, {pos.Y}",
+                    $"Scene marker '{marker.Id.Value}' Position must use finite coordinates.",
+                    options: null,
+                    "Pass finite scene pixel coordinates for Position, or omit/null it for a timeline-only marker."));
+            }
+        }
+
+        Dictionary<Guid, Element>? liveElements = liveScene is null
+            ? null
+            : IndexElementsById(liveScene.Children).ToDictionary(pair => pair.Key, pair => pair.Value.Element);
+
+        foreach (Element element in sandboxScene.Children)
+        {
+            if (element.Markers.Count == 0)
+            {
+                continue;
+            }
+
+            Element? liveElement = liveElements?.GetValueOrDefault(element.Id.Value);
+            foreach (ElementMarker marker in element.Markers)
+            {
+                bool hasObjectId = marker.ObjectId.Value.HasValue;
+                bool hasPropertyName = !string.IsNullOrEmpty(marker.PropertyName.Value);
+                if (hasObjectId != hasPropertyName)
+                {
+                    if (HadSameTarget(liveElement, marker))
+                    {
+                        continue;
+                    }
+
+                    validation.Add(ValidationOutcome.Rejected(
+                        marker.Id.Value.ToString(),
+                        $"Element marker '{marker.Id.Value}' on element '{element.Id.Value}' must set both ObjectId and PropertyName, or neither.",
+                        options: null,
+                        "Set both ObjectId and PropertyName to attach the marker to a property, or set both to null for an element marker."));
+                    continue;
+                }
+
+                if (marker.TargetsProperty
+                    && marker.FindTarget(element) is null
+                    && !HadSameTarget(liveElement, marker))
+                {
+                    validation.Add(ValidationOutcome.Rejected(
+                        $"{marker.ObjectId.Value}:{marker.PropertyName.Value}",
+                        $"Element marker '{marker.Id.Value}' targets property '{marker.PropertyName.Value}' on object '{marker.ObjectId.Value}', which was not found in element '{element.Id.Value}'.",
+                        options: null,
+                        "Pass an ObjectId belonging to an object inside the same Element and an existing PascalCase PropertyName, or clear both for an element marker."));
+                }
+            }
+        }
+    }
+
+    private static bool HadSameTarget(Element? liveElement, ElementMarker marker)
+    {
+        if (liveElement is null)
+        {
+            return false;
+        }
+
+        ElementMarker? existing = liveElement.Markers.FirstOrDefault(item => item.Id.Value == marker.Id.Value);
+        return existing is not null
+               && existing.ObjectId.Value == marker.ObjectId.Value
+               && string.Equals(existing.PropertyName.Value, marker.PropertyName.Value, StringComparison.Ordinal);
+    }
+
     private void CompareObject(
         ObjectLookup objects,
         JsonObject current,
@@ -168,6 +246,10 @@ public sealed partial class Reconciler
             {
                 CompareArray(objects, currentArray, desiredArray, childPath, changes, validation);
             }
+            else if (currentNode is null && pair.Value is JsonArray addedArray && CollectionReconciler.IsIdentityArray(addedArray))
+            {
+                CompareArray(objects, [], addedArray, childPath, changes, validation);
+            }
             else if (!JsonEquals(currentNode, pair.Value))
             {
                 changes.Add(new ChangeSetEntry(
@@ -184,12 +266,19 @@ public sealed partial class Reconciler
         {
             if (!ShouldSkip(pair.Key) && !desired.ContainsKey(pair.Key))
             {
-                changes.Add(new ChangeSetEntry(
-                    ChangeOperations.SetProperty,
-                    $"{path}/{pair.Key}",
-                    targetId,
-                    pair.Value?.DeepClone(),
-                    null));
+                if (pair.Value is JsonArray removedArray && CollectionReconciler.IsIdentityArray(removedArray))
+                {
+                    CompareArray(objects, removedArray, [], $"{path}/{pair.Key}", changes, validation);
+                }
+                else
+                {
+                    changes.Add(new ChangeSetEntry(
+                        ChangeOperations.SetProperty,
+                        $"{path}/{pair.Key}",
+                        targetId,
+                        pair.Value?.DeepClone(),
+                        null));
+                }
             }
         }
     }

@@ -112,6 +112,9 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
             case IKeyFrame keyFrame:
                 ApplyKeyFrame(keyFrame, desired);
                 break;
+            case Marker marker:
+                ApplyMarker(marker, desired, isNew);
+                break;
             default:
                 JsonObject payload = (JsonObject)desired.DeepClone();
                 if (!isNew)
@@ -345,6 +348,40 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
         else
         {
             element.Markers.Clear();
+        }
+    }
+
+    private void ApplyMarker(Marker marker, JsonObject desired, bool isNew)
+    {
+        JsonObject payload = (JsonObject)desired.DeepClone();
+        if (!isNew)
+        {
+            StripUnchangedMediaTimeProperties(marker, payload);
+        }
+
+        NormalizeRegisteredPropertyValues(marker, payload);
+        CoreSerializer.PopulateFromJsonObject(marker, marker.GetType(), payload, CreateOptions(marker));
+        if (!isNew)
+        {
+            // Merge patches clear nullable properties by removing their key, so absent or null keys
+            // reset a scene pin or property target back to null.
+            if (marker is SceneMarker sceneMarker
+                && (!desired.TryGetPropertyValue(nameof(SceneMarker.Position), out JsonNode? posNode) || posNode is null))
+            {
+                sceneMarker.Position.Value = null;
+            }
+            else if (marker is ElementMarker elementMarker)
+            {
+                if (!desired.TryGetPropertyValue(nameof(ElementMarker.ObjectId), out JsonNode? objIdNode) || objIdNode is null)
+                {
+                    elementMarker.ObjectId.Value = null;
+                }
+
+                if (!desired.TryGetPropertyValue(nameof(ElementMarker.PropertyName), out JsonNode? propNameNode) || propNameNode is null)
+                {
+                    elementMarker.PropertyName.Value = null;
+                }
+            }
         }
     }
 

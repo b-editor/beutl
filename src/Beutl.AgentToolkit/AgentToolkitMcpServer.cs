@@ -120,6 +120,7 @@ public static class AgentToolkitMcpServer
             .WithTools<VersionControlTools>(ToolResultExtensions.ToolSerializerOptions)
             .WithTools<QueryTools>(ToolResultExtensions.ToolSerializerOptions)
             .WithTools<EditTools>(ToolResultExtensions.ToolSerializerOptions)
+            .WithTools<MarkerTools>(ToolResultExtensions.ToolSerializerOptions)
             .WithTools<TimelineEditTools>(ToolResultExtensions.ToolSerializerOptions)
             .WithTools<ElementTemplateTools>(ToolResultExtensions.ToolSerializerOptions)
             .WithTools<NodeGraphTools>(ToolResultExtensions.ToolSerializerOptions)

@@ -53,7 +53,7 @@ public static class MergePatch
                 return replacement;
             }
 
-            if (ShouldUseIdentityMerge(target as JsonArray, patchArray))
+            if (ShouldUseIdentityMerge(target as JsonArray, patchArray, path))
             {
                 return ApplyIdentityArray(target as JsonArray ?? [], patchArray, path);
             }
@@ -170,7 +170,7 @@ public static class MergePatch
         MoveWithDirectives(result, id, patchItem);
     }
 
-    private static bool ShouldUseIdentityMerge(JsonArray? target, JsonArray patch)
+    private static bool ShouldUseIdentityMerge(JsonArray? target, JsonArray patch, string path)
     {
         static bool HasIdentitySyntax(JsonArray array)
         {
@@ -180,7 +180,11 @@ public static class MergePatch
                 || s_directives.Any(item.ContainsKey));
         }
 
-        return target is not null && HasIdentitySyntax(target) || HasIdentitySyntax(patch);
+        // Scene.Markers and Element.Markers are always Id-keyed, even when an element has no Markers key yet
+        // or a scene's Markers list is empty, so Id-less inserts still mint Ids deterministically.
+        return path.EndsWith("/Markers", StringComparison.Ordinal)
+               || (target is not null && HasIdentitySyntax(target))
+               || HasIdentitySyntax(patch);
     }
 
     private static bool TryTakeReplacement(JsonArray patch, string path, out JsonArray replacement)

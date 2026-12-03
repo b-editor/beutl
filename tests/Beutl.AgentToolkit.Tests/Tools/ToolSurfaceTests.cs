@@ -18,6 +18,7 @@ public sealed class ToolSurfaceTests
         typeof(SceneTools),
         typeof(VersionControlTools),
         typeof(EditTools),
+        typeof(MarkerTools),
         typeof(TimelineEditTools),
         typeof(ElementTemplateTools),
         typeof(NodeGraphTools),
@@ -69,6 +70,10 @@ public sealed class ToolSurfaceTests
             "measure_object_bounds",
             "read_document",
             "apply_edit",
+            "list_markers",
+            "add_marker",
+            "edit_marker",
+            "remove_marker",
             "duplicate_object",
             "duplicate_elements",
             "split_elements",
@@ -131,7 +136,8 @@ public sealed class ToolSurfaceTests
             {
                 "apply_edit", "undo", "render_still", "duplicate_elements", "ripple_trim", "roll_elements", "slide_elements",
                 "find_gaps", "close_all_gaps", "split_on_silence", "scan_missing_media", "relink_missing_media",
-                "save_object_template", "apply_object_template", "import_subtitles", "list_subtitles", "export_subtitles"
+                "save_object_template", "apply_object_template", "import_subtitles", "list_subtitles", "export_subtitles",
+                "list_markers", "add_marker", "edit_marker", "remove_marker"
             }));
             Assert.That(sessionTools.Where(name => !AgentHostSceneRouting.AcceptsScene(name)), Is.Empty);
         });
