@@ -175,21 +175,32 @@ internal sealed class BrowserTabAgent : IDisposable
             if (!navigating) await WaitUntilAsync(() => !_isLoading(), PageTimeout, linked.Token);
 
             Uri site = destination ?? _currentUri();
-            if (IsWebSite(site) && !BrowserAgentPermissions.IsAllowed(_profile, site.Host, access))
+            bool web = IsWebSite(site);
+            // The name as the page itself reports it, which is also the form that cannot pass for another site's.
+            string host = web ? site.IdnHost : "";
+            if (!web && access == BrowserAgentAccess.Act)
+            {
+                // No site means nobody to ask about, and a script in a blank tab could still send the tab anywhere.
+                throw new BrowserAgentException(BrowserAgentRefusal.Unavailable,
+                    "The browser tab shows no web page to act on. Navigate it to a page first.");
+            }
+
+            if (web && !BrowserAgentPermissions.IsAllowed(_profile, host, access))
             {
                 show();
-                BrowserAgentAnswer answer = await AskAsync(new BrowserAgentRequest(site.Host, access), linked.Token);
+                BrowserAgentAnswer answer = await AskAsync(new BrowserAgentRequest(host, access), linked.Token);
                 if (answer == BrowserAgentAnswer.Deny)
                 {
                     throw new BrowserAgentException(BrowserAgentRefusal.Denied, access == BrowserAgentAccess.Read
-                        ? $"The user did not allow the agent to read {site.Host}."
-                        : $"The user did not allow the agent to act on {site.Host}.");
+                        ? $"The user did not allow the agent to read {host}."
+                        : $"The user did not allow the agent to act on {host}.");
                 }
 
-                BrowserAgentPermissions.Allow(_profile, site.Host, access, always: answer == BrowserAgentAnswer.Always);
+                BrowserAgentPermissions.Allow(_profile, host, access, always: answer == BrowserAgentAnswer.Always);
             }
 
-            return new BrowserTabAgentOperation(this, operation);
+            // The tab can move on while the user answers. The call stays bound to the site that was asked about.
+            return new BrowserTabAgentOperation(this, operation, host);
         }
         catch (Exception ex)
         {
@@ -284,9 +295,12 @@ internal sealed class BrowserTabAgent : IDisposable
 }
 
 // One tool call's hold on a tab. Stopped is cancelled when the user stops the agent.
-internal sealed class BrowserTabAgentOperation(BrowserTabAgent agent, CancellationTokenSource operation) : IDisposable
+internal sealed class BrowserTabAgentOperation(BrowserTabAgent agent, CancellationTokenSource operation, string host) : IDisposable
 {
     internal CancellationToken Stopped { get; } = operation.Token;
+
+    // The site the call was allowed for, or empty for a tab that shows none. Its page scripts run nowhere else.
+    internal string Host { get; } = host;
 
     internal BrowserTabAgent Agent => agent;
 

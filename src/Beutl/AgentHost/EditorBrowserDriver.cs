@@ -187,6 +187,8 @@ internal sealed class EditorBrowserPage(
 
     public BrowserTabInfo Tab => _tab;
 
+    public string Host => operation.Host;
+
     public ValueTask<string?> RunScriptAsync(string script, CancellationToken cancellationToken)
         => OnTabAsync(async token =>
         {

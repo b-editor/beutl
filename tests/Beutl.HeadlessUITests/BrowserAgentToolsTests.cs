@@ -201,11 +201,28 @@ public sealed class BrowserAgentToolsTests
         try
         {
             window.Show();
-            using (await vm.Agent.AcquireAsync(BrowserAgentAccess.Act, null, false, () => { }, default))
+            using (BrowserTabAgentOperation blank = await vm.Agent.AcquireAsync(BrowserAgentAccess.Read, null, false, () => { }, default))
+            {
                 Assert.That(vm.Agent.Request.Value, Is.Null);
+                Assert.That(blank.Host, Is.Empty);
+            }
+
+            // With no site to ask the user about, nothing is run in the tab: a script there could send it anywhere.
+            BrowserAgentException refused = await Assert.ThrowsAsync<BrowserAgentException>(
+                async () => await vm.Agent.AcquireAsync(BrowserAgentAccess.Act, null, false, () => { }, default));
+            Assert.That(refused.Refusal, Is.EqualTo(BrowserAgentRefusal.Unavailable));
+
+            // The tab moves on while the user answers. The call stays bound to the site they were asked about.
+            vm.CompleteNavigation(s_page, true, false, false);
+            Task<BrowserTabAgentOperation> asked = vm.Agent.AcquireAsync(BrowserAgentAccess.Act, null, false, () => { }, default);
+            await HeadlessTestHelpers.WaitUntilAsync(() => vm.Agent.Request.Value != null);
+            vm.CompleteNavigation(new Uri("https://elsewhere.example/"), true, false, false);
+            vm.Agent.Answer(BrowserAgentAnswer.Once);
+            using (BrowserTabAgentOperation bound = await asked)
+                Assert.That(bound.Host, Is.EqualTo("sounds.example"));
+            Assert.That(BrowserAgentPermissions.IsAllowed(vm.Profile, "elsewhere.example", BrowserAgentAccess.Read), Is.False);
 
             // A call that waits for the user ends when the tab closes.
-            vm.CompleteNavigation(s_page, true, false, false);
             Task<BrowserTabAgentOperation> waiting = vm.Agent.AcquireAsync(BrowserAgentAccess.Read, null, false, () => { }, default);
             await HeadlessTestHelpers.WaitUntilAsync(() => vm.Agent.Request.Value != null);
             vm.Dispose();

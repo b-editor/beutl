@@ -63,6 +63,13 @@ public interface IBrowserPage : IAsyncDisposable
     BrowserTabInfo Tab { get; }
 
     /// <summary>
+    /// The site the access was allowed for, as <c>location.hostname</c> names it, or empty for a tab that shows no
+    /// site. It is fixed for the call: every page script is bound to it and refuses to run in a page of another
+    /// site, wherever the tab has gone since.
+    /// </summary>
+    string Host { get; }
+
+    /// <summary>
     /// Runs a script in the page's main frame and returns what it evaluated to, as the engine wrote it, or null
     /// when the engine could not run it.
     /// </summary>

@@ -44,7 +44,7 @@ public sealed class BrowserToolsTests
             Assert.That(arguments["cursor"]!.GetValue<int>(), Is.EqualTo(3));
             // A part is never smaller than a page of an outline is useful at.
             Assert.That(arguments["maxChars"]!.GetValue<int>(), Is.EqualTo(1000));
-            Assert.That(host, Is.EqualTo("example.com"));
+            Assert.That(host, Is.EqualTo("allowed.example"));
             Assert.That(result.Value!.Content, Is.EqualTo("link \"Home\" [e1]"));
             Assert.That(result.Value.NextCursor, Is.EqualTo(9));
             Assert.That(result.Value.Viewport, Is.EqualTo(new BrowserViewport(0, 40, 800, 600, 800, 2000)));
@@ -160,6 +160,7 @@ public sealed class BrowserToolsTests
             Assert.That(driver.Calls.Select(call => call.Operation), Is.EqualTo(new[] { "type", "pressKey" }));
             Assert.That(driver.Calls[0].Arguments.ToJsonString(), Is.EqualTo("""{"ref":"e3","text":"rain","clear":true}"""));
             Assert.That(driver.Calls[1].Arguments.ToJsonString(), Is.EqualTo("""{"ref":"e3","key":"Enter"}"""));
+            Assert.That(driver.Calls.Select(call => call.Host), Is.All.EqualTo("allowed.example"));
             Assert.That(result.Value!.Value, Is.EqualTo("rain"));
             Assert.That(result.Value.EnterAction, Is.EqualTo("submit"));
             Assert.That(driver.Settled, Is.EqualTo(1));
@@ -220,6 +221,7 @@ public sealed class BrowserToolsTests
                 Is.EqualTo(new[] { "evaluate", "evaluate", "evaluatePoll", "evaluatePoll", "evaluatePoll" }));
             Assert.That(driver.Codes[1], Is.EqualTo("async function(){\nconst a = [1, 2]; return a;\n}"));
             Assert.That(driver.Calls[2].Arguments["id"]!.GetValue<string>(), Is.EqualTo("p7"));
+            Assert.That(driver.Calls.Select(call => call.Host), Is.All.EqualTo("allowed.example"));
             Assert.That(result.Value!.Result, Is.EqualTo("[1,2]"));
             Assert.That(result.Value.Exception, Is.Null);
         });
@@ -308,6 +310,9 @@ public sealed class BrowserToolsTests
         private sealed class Page(FakeDriver driver) : IBrowserPage
         {
             public BrowserTabInfo Tab => driver.Tabs[0];
+
+            // Not the tab's address: the call stays bound to the site it was allowed for.
+            public string Host => "allowed.example";
 
             public ValueTask<string?> RunScriptAsync(string script, CancellationToken cancellationToken)
             {

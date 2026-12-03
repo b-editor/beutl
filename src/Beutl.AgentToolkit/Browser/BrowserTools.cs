@@ -375,7 +375,7 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
 
             await using IBrowserPage page = await driver
                 .AcquirePageAsync(tabId, new BrowserPageRequest(BrowserAccess.Act), cancellationToken).ConfigureAwait(false);
-            string? host = HostOf(page.Tab);
+            string host = page.Host;
 
             // A script that is not an expression fails to parse as one, and nothing of it runs.
             string? raw = await page
@@ -443,7 +443,7 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
     private static async ValueTask<JsonElement> CallAsync(
         IBrowserPage page, string operation, JsonObject arguments, CancellationToken cancellationToken)
         => BrowserPageScript.Parse(await page
-            .RunScriptAsync(BrowserPageScript.Call(operation, arguments, HostOf(page.Tab)), cancellationToken).ConfigureAwait(false));
+            .RunScriptAsync(BrowserPageScript.Call(operation, arguments, page.Host), cancellationToken).ConfigureAwait(false));
 
     private async ValueTask<HashSet<string>> TabIdsAsync(CancellationToken cancellationToken)
         => (await driver.ListTabsAsync(cancellationToken).ConfigureAwait(false)).Select(tab => tab.TabId).ToHashSet(StringComparer.Ordinal);
@@ -454,10 +454,6 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
             .Where(tab => !before.Contains(tab.TabId)).ToArray();
         return opened.Length == 0 ? null : opened;
     }
-
-    // The site of the page the tab shows, which the page script checks itself against. A blank tab has none.
-    private static string? HostOf(BrowserTabInfo tab)
-        => Uri.TryCreate(tab.Url, UriKind.Absolute, out Uri? uri) ? uri.Host : null;
 
     private static BrowserPageState State(BrowserTabInfo tab) => new(tab.TabId, tab.Url, tab.Title, tab.IsLoading);
 
