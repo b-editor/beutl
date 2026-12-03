@@ -58,9 +58,13 @@
         state.answer = null;
         state.lastAction = 0;
         state.lastUserInput = 0;
-        ['pointerdown', 'mousedown', 'keydown', 'touchstart'].forEach(function (type) {
+        // The end of a press counts as well: a click the user began before an agent's action runs its handler after it.
+        ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'keydown', 'keyup', 'touchstart', 'touchend'].forEach(function (type) {
             window.addEventListener(type, function (event) {
-                if (event.isTrusted) state.lastUserInput = Date.now();
+                if (!event.isTrusted) return;
+                state.lastUserInput = Date.now();
+                // The user has taken over; an answer the agent chose is not for what they do.
+                state.answer = null;
             }, true);
         });
         ['alert', 'confirm', 'prompt'].forEach(function (name) {
@@ -1164,8 +1168,8 @@
     }
 
     function evaluatePoll(a) {
-        // A script that is still running keeps its dialogs the agent's.
-        if (state.dialogsInstalled) state.lastAction = Date.now();
+        // A script that is still running keeps its dialogs the agent's, until the user does something themselves.
+        if (state.dialogsInstalled && state.lastUserInput < state.lastAction) state.lastAction = Date.now();
         var slot = state.pending[a.id];
         if (!slot) return { page: pageInfo(), exception: 'The page was replaced before the promise settled.' };
         if (!slot.done) {
