@@ -60,9 +60,8 @@ public class DarkBorderThemeColorTests
         }
     }
 
-    // The Indeterminate brushes are literal copies of the list/tree selected surface — the theme holds
-    // no shared token layer, so nothing but this test keeps the copies equal. The state distinction
-    // lives in Opacity (the color is the shared accent shade), so both halves are compared.
+    // The Indeterminate brushes mirror the list/tree selected surface — the theme holds
+    // no shared token layer, so nothing but this test keeps the copies equal.
     [AvaloniaTest]
     public void Indeterminate_toggle_fill_mirrors_the_list_and_tree_selected_surface()
     {
@@ -94,10 +93,11 @@ public class DarkBorderThemeColorTests
         }
     }
 
-    // The accent surfaces reference SystemAccentColor* dynamically. This harness runs no ThemeService
+    // The accent surfaces reference SystemAccentColor* dynamically, while list/tree/toggle selected
+    // backgrounds stay achromatic regardless of the accent color. This harness runs no ThemeService
     // to seed those shades, so the FluentAvaloniaTheme property is set directly.
     [AvaloniaTest]
-    public void Custom_accent_retints_the_accent_fill_and_selected_surfaces()
+    public void Custom_accent_retints_the_accent_fill_while_selected_backgrounds_stay_achromatic()
     {
         using ThemeVariantScope themeScope = ThemeVariantScope.Use(ThemeVariant.Dark);
         FluentAvaloniaTheme faTheme = Application.Current!.Styles.OfType<FluentAvaloniaTheme>().Single();
@@ -125,12 +125,29 @@ public class DarkBorderThemeColorTests
                     "the hover accent fill must take the generated Light1 shade");
                 Assert.That(ResolveColor(probe, "FocusStrokeColorOuterBrush", ThemeVariant.Dark), Is.EqualTo(light1),
                     "the focus ring must follow the accent");
-                Assert.That(ResolveColor(probe, "ToggleButtonBackgroundIndeterminate", ThemeVariant.Dark), Is.EqualTo(light1),
-                    "the accent-soft selected surface must follow the accent");
-                Assert.That(ResolveColor(probe, "ListViewItemBackgroundSelected", ThemeVariant.Dark), Is.EqualTo(light1),
-                    "the list selected surface must follow the accent");
-                Assert.That(ResolveColor(probe, "TreeViewItemBackgroundSelected", ThemeVariant.Dark), Is.EqualTo(light1),
-                    "the tree selected surface must follow the accent");
+
+                foreach (string key in new[]
+                {
+                    "ToggleButtonBackgroundIndeterminate",
+                    "ToggleButtonBackgroundIndeterminatePointerOver",
+                    "ToggleButtonBackgroundIndeterminatePressed",
+                    "ListViewItemBackgroundSelected",
+                    "ListViewItemBackgroundSelectedPointerOver",
+                    "ListViewItemBackgroundSelectedPressed",
+                    "TreeViewItemBackgroundSelected",
+                    "TreeViewItemBackgroundSelectedPointerOver",
+                    "TreeViewItemBackgroundSelectedPressed",
+                    "DataGridRowSelectedBackgroundBrush",
+                    "DataGridRowSelectedHoveredBackgroundBrush",
+                    "DataGridRowSelectedUnfocusedBackgroundBrush",
+                    "DataGridRowSelectedHoveredUnfocusedBackgroundBrush",
+                })
+                {
+                    Color color = ResolveColor(probe, key, ThemeVariant.Dark);
+                    Assert.That(color.A, Is.GreaterThan(0), $"{key} must be visible");
+                    Assert.That(color.R, Is.EqualTo(color.G).And.EqualTo(color.B),
+                        $"{key} must stay achromatic under a custom accent");
+                }
             });
         }
         finally
