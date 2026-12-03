@@ -888,9 +888,12 @@ public class Extrusion3DTests
         return [rect, text];
     }
 
-    // With the paint shown through a white unlit material, every pixel of the front face shows what 2D draws there.
-    [Test]
-    public void ThePaint_ShowsOnTheFrontFaceWhatTwoDimensionsDrawThere()
+    // With the paint shown through a white unlit material, every pixel of the front face shows what 2D draws there,
+    // at full density and at the half density of a reduced preview, where a texture that started on an odd canvas
+    // unit would sit half a pixel off.
+    [TestCase(1f, 100_000)]
+    [TestCase(HalfDensity, 25_000)]
+    public void ThePaint_ShowsOnTheFrontFaceWhatTwoDimensionsDrawThere(float density, int enough)
     {
         Object3DPartTests.RequireRenderer();
 
@@ -899,14 +902,16 @@ public class Extrusion3DTests
             CompositionContext context = CreateContext();
             Extrusion3D extrusion = CreatePaintedExtrusion(new UnlitMaterial(), CreatePaintedDrawables());
             using var scene = (Scene3D.Resource)CreateScene(s_paintCanvas, extrusion).ToResource(context);
-            return (RenderScene(scene), RenderDrawables(CreatePaintedDrawables(), s_paintCanvas, context));
+            return (
+                RenderScene(scene, density),
+                RenderDrawables(CreatePaintedDrawables(), s_paintCanvas, context, density));
         });
 
-        FrameDifference difference = CompareInside(frame, twoDimensional, s_paintCanvas);
+        FrameDifference difference = CompareInside(frame, twoDimensional, s_paintCanvas, density);
         TestContext.Out.WriteLine(difference);
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(difference.Compared, Is.GreaterThan(100_000), "The drawables must cover enough of the frame to compare.");
+            Assert.That(difference.Compared, Is.GreaterThan(enough), "The drawables must cover enough of the frame to compare.");
             Assert.That(difference.Largest, Is.LessThanOrEqualTo(2), difference.ToString());
         }
     }
@@ -948,8 +953,8 @@ public class Extrusion3DTests
         using Extrusion3D.Resource resource = LayOut(extrusion, s_canvas);
         ExtrusionOutline outline = OutlineOf(resource, s_canvas);
         Vertex3D[] forAMaterial = ExtrusionMeshBuilder.BuildFaces(outline).Vertices;
-        // The rect covers (860.4, 465.3) to (1260.4, 715.3).
-        Vertex3D[] forThePaint = ExtrusionMeshBuilder.BuildFaces(outline, new Rect(860, 465, 401, 251)).Vertices;
+        // The rect covers (860.4, 465.3) to (1260.4, 715.3), which grows to multiples of four units.
+        Vertex3D[] forThePaint = ExtrusionMeshBuilder.BuildFaces(outline, new Rect(860, 464, 404, 252)).Vertices;
         MeshState off = MeshState.Of(resource, 0);
         Vertex3D[] walls = MeshState.Of(resource, 1).Vertices;
         Assert.That(forThePaint, Is.Not.EqualTo(forAMaterial), "The two states must map the faces differently.");
@@ -1007,10 +1012,10 @@ public class Extrusion3DTests
         }
     }
 
-    // The texture covers the outline's bounds grown to whole canvas units, also where the outline reaches outside
-    // the canvas. It follows the outline alone: the density changes neither it nor the faces mapped to it.
+    // The texture covers the outline's bounds grown to multiples of four canvas units, also where the outline reaches
+    // outside the canvas. It follows the outline alone: the density changes neither it nor the faces mapped to it.
     [Test]
-    public void ThePaintsTexture_CoversTheOutlinesBoundsInWholeUnits_AtAnyDensity()
+    public void ThePaintsTexture_CoversTheOutlinesBoundsOnAGridOfFourUnits_AtAnyDensity()
     {
         RectShape rect = CreateRect(-30.6f, 20.7f);
         rect.AlignmentX.Value = AlignmentX.Left;
@@ -1018,7 +1023,7 @@ public class Extrusion3DTests
         var extrusion = new Extrusion3D { ShowPaintOnFaces = { Value = true } };
         extrusion.Children.Add(rect);
         // The rect covers (-30.6, 20.7) to (369.4, 270.7) on a canvas of any size.
-        var expected = new Rect(-31, 20, 401, 251);
+        var expected = new Rect(-32, 20, 404, 252);
 
         using Extrusion3D.Resource resource = LayOut(extrusion, s_canvas);
         using var atHalfDensity = (Extrusion3D.Resource)extrusion.ToResource(CreateContext());

@@ -201,19 +201,23 @@ public sealed partial class Extrusion3D : Object3D, IFlowInputOperator
             Point center = outline.Bounds.Center;
             _hasOutline = true;
             _center = new Vector2(center.X, center.Y);
-            _paintBounds = ToWholeUnits(outline.Bounds);
+            _paintBounds = ToPaintGrid(outline.Bounds);
             SetGeometry(_faces, ExtrusionMeshBuilder.BuildFaces(outline, forPaint ? _paintBounds : null));
             SetGeometry(_walls, ExtrusionMeshBuilder.BuildWalls(outline));
         }
 
-        // The bounds grown outward to whole canvas units. A texture over them has, at density 1, a texel for each
-        // pixel of a 2D render, so an unmoved solid shows the paint as sharply as 2D does. They follow the outline
-        // alone, never the density or a filter effect, as the texture coordinates built into the faces must.
-        private static Rect ToWholeUnits(Rect bounds)
+        // The bounds grown outward to multiples of four canvas units. A texture over them has, at density 1 and at
+        // the preview's half and quarter, a texel for each pixel of a 2D render, so an unmoved solid shows the paint
+        // as sharply as 2D does; whole units alone would leave it half a pixel off at half density. They follow the
+        // outline alone, never the density or a filter effect, as the texture coordinates built into the faces must.
+        private static Rect ToPaintGrid(Rect bounds)
         {
-            float left = MathF.Floor(bounds.Left);
-            float top = MathF.Floor(bounds.Top);
-            return new Rect(left, top, MathF.Ceiling(bounds.Right) - left, MathF.Ceiling(bounds.Bottom) - top);
+            const float Step = 4;
+            float left = MathF.Floor(bounds.Left / Step) * Step;
+            float top = MathF.Floor(bounds.Top / Step) * Step;
+            float right = MathF.Ceiling(bounds.Right / Step) * Step;
+            float bottom = MathF.Ceiling(bounds.Bottom / Step) * Step;
+            return new Rect(left, top, right - left, bottom - top);
         }
 
         private static void SetGeometry(ModelMesh.Resource mesh, ExtrusionMeshPart part)
