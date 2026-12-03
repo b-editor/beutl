@@ -177,7 +177,7 @@ public static class ValidationEvaluator
         return null;
     }
 
-    internal const string Vector3ValueHint = "Use the serialized 'x,y,z' string form (e.g. '0,0,0'). Beutl 3D uses +X right, +Y down, +Z away from the viewer (1 unit = 1 px at z = 0 with the default PerspectiveCamera at '0,0,-935.3074' and Up '0,-1,0').";
+    internal const string Vector3ValueHint = "Use the serialized 'x,y,z' string form (e.g. '0,0,0'). Beutl 3D uses +X right, +Y down, +Z away from the viewer (1 unit = 1 px at z = 0 for a 1080 px render height with the default PerspectiveCamera at '0,0,-935.3074' and Up '0,-1,0'; other render heights scale proportionally).";
 
     internal const string QuaternionValueHint = "Use the serialized 'x,y,z,w' unit quaternion string form (identity is '0,0,0,1') with finite, non-zero components.";
 

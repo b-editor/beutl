@@ -1,9 +1,11 @@
-using System.Numerics;
+﻿using System.Numerics;
 using System.Text.Json.Serialization;
 using Beutl.Animation;
 using Beutl.Composition;
 using Beutl.Engine;
 using Beutl.Graphics;
+using Beutl.Graphics.Rendering;
+using Beutl.Graphics.Transformation;
 using Beutl.Graphics3D;
 using Beutl.Graphics3D.Camera;
 using Beutl.Graphics3D.Lighting;
@@ -225,9 +227,11 @@ internal static class Scene3DInspector
     private const float NearClipEpsilon = 1e-6f;
 
     public const string CoordinateSystemNote =
-        "Beutl 3D shares the 2D canvas axes: +X points right, +Y points down, +Z points away from the viewer, with 1 unit = 1 px at z = 0 under the default PerspectiveCamera at (0, 0, -935.3074) with Target=(0, 0, 0) and Up=(0, -1, 0). ProjectedViewportBounds are in Scene3D render pixels [0..RenderWidth, 0..RenderHeight]; ProjectedSceneBounds map them through Scene3D's 2D alignment and Transform into Scene canvas pixels.";
+        "Beutl 3D shares the 2D canvas axes: +X points right, +Y points down, +Z points away from the viewer, with 1 unit = 1 px at z = 0 for a 1080 px render height under the default PerspectiveCamera at (0, 0, -935.3074) with Target=(0, 0, 0) and Up=(0, -1, 0) (other render heights scale proportionally). ProjectedViewportBounds are in Scene3D render pixels [0..RenderWidth, 0..RenderHeight]; ProjectedSceneBounds map them through Scene3D's 2D alignment, Transform, and any enclosing DrawableGroup/DrawableDecorator transforms into Scene canvas pixels.";
 
     public sealed record Scene3DEntry(Element Element, Scene3D Scene3D);
+
+    private readonly record struct EvaluatedScene3D(Scene3D.Resource Resource, Matrix EnclosingTransform);
 
     public sealed record InspectionResult(
         MediaTime EvaluatedRelativeTime,
@@ -266,8 +270,9 @@ internal static class Scene3DInspector
             entries = entries.Where(entry => ReferenceEquals(entry.Scene3D, selectedScene3D)).ToArray();
         }
 
-        var evaluatedByModel = new Dictionary<Scene3D, Scene3D.Resource>(ReferenceEqualityComparer.Instance);
+        var evaluatedByModel = new Dictionary<Scene3D, EvaluatedScene3D>(ReferenceEqualityComparer.Instance);
         var consumed3DOriginals = new HashSet<EngineObject>(ReferenceEqualityComparer.Instance);
+        Size canvasSize = new(scene.FrameSize.Value.Width, scene.FrameSize.Value.Height);
 
         using var compositor = new SceneCompositor(
             scene,
@@ -276,20 +281,25 @@ internal static class Scene3DInspector
             DisableResourceShare = true
         };
         CompositionFrame frame = compositor.EvaluateGraphics(absoluteTime);
-        CollectEvaluatedScene3Ds(frame.Objects, evaluatedByModel);
+        CollectEvaluatedScene3Ds(frame.Objects, canvasSize, Matrix.Identity, evaluatedByModel);
 
-        Size canvasSize = new(scene.FrameSize.Value.Width, scene.FrameSize.Value.Height);
         var summaries = new List<Scene3DStructureSummary>(entries.Count);
         var allBounds = new List<Object3DBoundsMeasurement>();
 
         foreach (Scene3DEntry entry in entries)
         {
-            bool isActive = evaluatedByModel.TryGetValue(entry.Scene3D, out Scene3D.Resource? evaluated);
+            bool isActive = evaluatedByModel.TryGetValue(entry.Scene3D, out EvaluatedScene3D evaluated);
             Scene3D.Resource? detached = null;
             try
             {
-                Scene3D.Resource? resource = evaluated;
-                if (resource is null)
+                Scene3D.Resource resource;
+                Matrix enclosingTransform;
+                if (isActive)
+                {
+                    resource = evaluated.Resource;
+                    enclosingTransform = evaluated.EnclosingTransform;
+                }
+                else
                 {
                     var fallbackContext = new CompositionContext(absoluteTime)
                     {
@@ -300,11 +310,13 @@ internal static class Scene3DInspector
                     };
                     detached = entry.Scene3D.ToResource(fallbackContext);
                     resource = detached;
+                    enclosingTransform = Matrix.Identity;
                 }
 
                 Scene3DStructureSummary summary = BuildSceneSummary(
                     entry,
                     resource,
+                    enclosingTransform,
                     isActive,
                     canvasSize,
                     absoluteTime,
@@ -365,7 +377,9 @@ internal static class Scene3DInspector
 
     private static void CollectEvaluatedScene3Ds(
         IEnumerable<EngineObject.Resource> resources,
-        Dictionary<Scene3D, Scene3D.Resource> evaluatedByModel)
+        Size canvasSize,
+        Matrix enclosingTransform,
+        Dictionary<Scene3D, EvaluatedScene3D> evaluatedByModel)
     {
         foreach (EngineObject.Resource resource in resources)
         {
@@ -374,22 +388,127 @@ internal static class Scene3DInspector
                 case Scene3D.Resource scene3DResource:
                     if (scene3DResource.GetOriginal() is { } original)
                     {
-                        evaluatedByModel.TryAdd(original, scene3DResource);
+                        evaluatedByModel.TryAdd(original, new EvaluatedScene3D(scene3DResource, enclosingTransform));
                     }
                     break;
                 case DrawableGroup.Resource groupResource:
-                    CollectEvaluatedScene3Ds(groupResource.Children, evaluatedByModel);
-                    break;
+                    {
+                        Rect contentBounds = MeasureDrawableResourcesUnion(groupResource.Children, canvasSize);
+                        Matrix containerMatrix = ComputeContainerTransform(groupResource, contentBounds);
+                        CollectEvaluatedScene3Ds(groupResource.Children, canvasSize, containerMatrix * enclosingTransform, evaluatedByModel);
+                        break;
+                    }
                 case DrawableDecorator.Resource decoratorResource:
-                    CollectEvaluatedScene3Ds(decoratorResource.Children, evaluatedByModel);
+                    {
+                        foreach (Drawable.Resource child in decoratorResource.Children)
+                        {
+                            Rect childBounds = MeasureDrawableResourceBounds(child, canvasSize);
+                            Matrix containerMatrix = ComputeContainerTransform(decoratorResource, childBounds);
+                            CollectEvaluatedScene3Ds([child], canvasSize, containerMatrix * enclosingTransform, evaluatedByModel);
+                        }
+                        break;
+                    }
+                case DrawableTimeController.Resource controllerResource when controllerResource.Target is not null:
+                    CollectEvaluatedScene3Ds([controllerResource.Target], canvasSize, enclosingTransform, evaluatedByModel);
                     break;
             }
+        }
+    }
+
+    private static Matrix ComputeContainerTransform(Drawable.Resource container, Rect contentBounds)
+    {
+        Transform.Resource? transform = container.Transform;
+        if (transform is null || !transform.IsEnabled)
+        {
+            return Matrix.Identity;
+        }
+
+        Point origin = container.TransformOrigin.ToPixels(contentBounds.Size);
+        Matrix offset = Matrix.CreateTranslation(origin + contentBounds.Position);
+        return (-offset) * transform.Matrix * offset;
+    }
+
+    private static Rect MeasureDrawableResourcesUnion(IEnumerable<Drawable.Resource> children, Size canvasSize)
+    {
+        Rect union = Rect.Empty;
+        foreach (Drawable.Resource child in children)
+        {
+            if (!child.IsEnabled)
+            {
+                continue;
+            }
+
+            Rect childBounds = MeasureDrawableResourceBounds(child, canvasSize);
+            if (!childBounds.IsEmpty)
+            {
+                union = union.IsEmpty ? childBounds : union.Union(childBounds);
+            }
+        }
+
+        return union;
+    }
+
+    private static Rect MeasureDrawableResourceBounds(Drawable.Resource resource, Size canvasSize)
+    {
+        if (!resource.IsEnabled)
+        {
+            return Rect.Empty;
+        }
+
+        switch (resource)
+        {
+            case Scene3D.Resource scene3DResource:
+                return ComputeScene3DCanvasBounds(scene3DResource, canvasSize);
+            case DrawableGroup.Resource groupResource:
+                {
+                    Rect content = MeasureDrawableResourcesUnion(groupResource.Children, canvasSize);
+                    return content.IsEmpty ? Rect.Empty : TransformRect(content, ComputeContainerTransform(groupResource, content));
+                }
+            case DrawableDecorator.Resource decoratorResource:
+                {
+                    Rect union = Rect.Empty;
+                    foreach (Drawable.Resource child in decoratorResource.Children)
+                    {
+                        Rect childBounds = MeasureDrawableResourceBounds(child, canvasSize);
+                        if (!childBounds.IsEmpty)
+                        {
+                            Rect transformed = TransformRect(childBounds, ComputeContainerTransform(decoratorResource, childBounds));
+                            union = union.IsEmpty ? transformed : union.Union(transformed);
+                        }
+                    }
+
+                    return union;
+                }
+            case DrawableTimeController.Resource controllerResource when controllerResource.Target is not null:
+                return MeasureDrawableResourceBounds(controllerResource.Target, canvasSize);
+            default:
+                using (var node = new DrawableRenderNode(resource))
+                {
+                    using (var graphicsContext = new GraphicsContext2D(node, canvasSize, outputScale: 1f))
+                    {
+                        resource.Render(graphicsContext);
+                    }
+
+                    using var renderer = new RenderNodeRenderer(
+                        node,
+                        new RenderNodeRenderRequest
+                        {
+                            Intent = RenderIntent.Preview,
+                            TargetDomain = new Rect(default, canvasSize),
+                            OutputScale = 1,
+                            MaxWorkingScale = 1,
+                            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+                        });
+                    RenderNodeMeasurement measurement = renderer.Measure();
+                    return measurement.HasFragments ? measurement.QueryBounds : Rect.Empty;
+                }
         }
     }
 
     private static Scene3DStructureSummary BuildSceneSummary(
         Scene3DEntry entry,
         Scene3D.Resource resource,
+        Matrix enclosingTransform,
         bool isActiveAtTime,
         Size canvasSize,
         MediaTime absoluteTime,
@@ -434,9 +553,10 @@ internal static class Scene3DInspector
             viewProjection = activeCamera.GetViewMatrix() * activeCamera.GetProjectionMatrix(aspectRatio);
         }
 
-        Matrix sceneTransform = renderWidth > 0 && renderHeight > 0
+        Matrix ownSceneTransform = renderWidth > 0 && renderHeight > 0
             ? resource.GetTransformMatrix(canvasSize, renderSize)
             : Matrix.Identity;
+        Matrix sceneTransform = ownSceneTransform * enclosingTransform;
 
         var nestedObjects = new HashSet<Object3D>(scene3D.Objects, ReferenceEqualityComparer.Instance);
         var nestedLights = new HashSet<Light3D>(scene3D.Lights, ReferenceEqualityComparer.Instance);
@@ -495,6 +615,7 @@ internal static class Scene3DInspector
                 objResource,
                 Matrix4x4.Identity,
                 Quaternion.Identity,
+                parentEnabled: true,
                 sourceKind,
                 sourceElement,
                 viewProjection,
@@ -530,7 +651,7 @@ internal static class Scene3DInspector
             diagnostics.Add("Scene3D has no 3D objects and no visible skybox at this time. Check PortalObject.Count and source Element ZIndex/timing.");
         }
 
-        if (lights.All(light => !light.IsEnabled) && HasLitMaterial(objects))
+        if (lights.All(light => !light.IsEnabled) && HasLitMaterial(resource.Objects))
         {
             diagnostics.Add("Scene3D has no enabled lights; PBRMaterial and BasicMaterial surfaces will only receive ambient lighting.");
         }
@@ -570,6 +691,7 @@ internal static class Scene3DInspector
         Object3D.Resource objResource,
         Matrix4x4 parentMatrix,
         Quaternion parentOrientation,
+        bool parentEnabled,
         string sourceKind,
         Element? sourceElement,
         Matrix4x4? viewProjection,
@@ -582,6 +704,7 @@ internal static class Scene3DInspector
         List<Object3DBoundsMeasurement> allBounds)
     {
         Object3D? original = objResource.GetOriginal();
+        bool effectiveEnabled = parentEnabled && objResource.IsEnabled;
         Matrix4x4 localMatrix = objResource.GetWorldMatrix();
         Matrix4x4 worldMatrix = localMatrix * parentMatrix;
 
@@ -635,6 +758,7 @@ internal static class Scene3DInspector
                 childResource,
                 worldMatrix,
                 worldOrientation,
+                effectiveEnabled,
                 childSourceKind,
                 childElement,
                 viewProjection,
@@ -714,7 +838,8 @@ internal static class Scene3DInspector
             objectId,
             objectName,
             objectType,
-            objResource.IsEnabled,
+            effectiveEnabled,
+            hiddenByDisabledAncestor: objResource.IsEnabled && !parentEnabled,
             sourceKind,
             objResource.Position,
             objResource.Rotation,
@@ -1003,22 +1128,26 @@ internal static class Scene3DInspector
         return "flow-portal";
     }
 
-    private static bool HasLitMaterial(IEnumerable<Object3DNodeSummary> nodes)
+    private static bool HasLitMaterial(IEnumerable<Object3D.Resource> objects)
     {
-        foreach (Object3DNodeSummary node in nodes)
+        foreach (Object3D.Resource obj in objects)
         {
-            if (node.IsEnabled)
+            if (!obj.IsEnabled)
             {
-                if (node.Material?.Type is nameof(PBRMaterial) or nameof(BasicMaterial)
-                    || node.SideMaterial?.Type is nameof(PBRMaterial) or nameof(BasicMaterial))
-                {
-                    return true;
-                }
+                continue;
+            }
 
-                if (HasLitMaterial(node.Children))
+            for (int part = 0; part < obj.PartCount; part++)
+            {
+                if (obj.GetPartMaterial(part) is PBRMaterial.Resource or BasicMaterial.Resource)
                 {
                     return true;
                 }
+            }
+
+            if (HasLitMaterial(obj.GetChildResources()))
+            {
+                return true;
             }
         }
 
@@ -1075,6 +1204,8 @@ internal static class Scene3DInspector
 
     private sealed class BoundsAccumulator
     {
+        private readonly List<(Mesh.Resource Mesh, Matrix4x4 WorldMatrix)> _exactMeshes = [];
+
         private bool _hasLocal;
         private Vector3 _localMin = new(float.PositiveInfinity);
         private Vector3 _localMax = new(float.NegativeInfinity);
@@ -1093,7 +1224,7 @@ internal static class Scene3DInspector
         private bool _anyBehindNear;
         private bool _anyOutsideClipXOrY;
         private bool _anyPastFar;
-        private bool _anyWithinFar;
+        private bool _anyIntersectsFrustum;
         private bool _usedCornerFallback;
 
         public void AddMesh(
@@ -1115,6 +1246,7 @@ internal static class Scene3DInspector
 
             if (vertices.Length <= MaxExactProjectionVertices)
             {
+                _exactMeshes.Add((mesh, worldMatrix));
                 for (int i = 0; i < vertices.Length; i++)
                 {
                     ExpandWorld(Vector3.Transform(vertices[i].Position, worldMatrix));
@@ -1154,12 +1286,33 @@ internal static class Scene3DInspector
 
             if (Matrix4x4.Invert(parentWorldMatrix, out Matrix4x4 invParent))
             {
-                Span<Vector3> localCorners = stackalloc Vector3[8];
-                FillWorldCorners(new BoundingBox(child._worldMin, child._worldMax), invParent, localCorners);
-                for (int i = 0; i < 8; i++)
+                if (!child._usedCornerFallback && child._exactMeshes.Count > 0)
                 {
-                    ExpandLocal(localCorners[i]);
+                    foreach ((Mesh.Resource childMesh, Matrix4x4 childWorldMatrix) in child._exactMeshes)
+                    {
+                        _exactMeshes.Add((childMesh, childWorldMatrix));
+                        Matrix4x4 childToParentLocal = childWorldMatrix * invParent;
+                        ReadOnlySpan<Vertex3D> vertices = childMesh.GetVertices();
+                        for (int i = 0; i < vertices.Length; i++)
+                        {
+                            ExpandLocal(Vector3.Transform(vertices[i].Position, childToParentLocal));
+                        }
+                    }
                 }
+                else
+                {
+                    _usedCornerFallback = true;
+                    Span<Vector3> localCorners = stackalloc Vector3[8];
+                    FillWorldCorners(new BoundingBox(child._worldMin, child._worldMax), invParent, localCorners);
+                    for (int i = 0; i < 8; i++)
+                    {
+                        ExpandLocal(localCorners[i]);
+                    }
+                }
+            }
+            else
+            {
+                _usedCornerFallback = true;
             }
 
             if (child._hasProjected)
@@ -1172,7 +1325,7 @@ internal static class Scene3DInspector
             _anyBehindNear |= child._anyBehindNear;
             _anyOutsideClipXOrY |= child._anyOutsideClipXOrY;
             _anyPastFar |= child._anyPastFar;
-            _anyWithinFar |= child._anyWithinFar;
+            _anyIntersectsFrustum |= child._anyIntersectsFrustum;
             _usedCornerFallback |= child._usedCornerFallback;
         }
 
@@ -1183,6 +1336,7 @@ internal static class Scene3DInspector
             string objectName,
             string objectType,
             bool isEnabled,
+            bool hiddenByDisabledAncestor,
             string sourceKind,
             Vector3 position,
             Vector3 rotation,
@@ -1226,10 +1380,7 @@ internal static class Scene3DInspector
                     projectedScene = ToBoundsRect(TransformRect(vpRect, sceneTransform));
                 }
 
-                bool intersectsViewport = _hasProjected
-                    && _projRight >= 0f && _projLeft <= renderWidth
-                    && _projBottom >= 0f && _projTop <= renderHeight;
-                if (!intersectsViewport || !_anyWithinFar)
+                if (!_anyIntersectsFrustum)
                 {
                     visibility = "outside-frustum";
                 }
@@ -1255,6 +1406,11 @@ internal static class Scene3DInspector
                 "no-camera" => "Scene3D has no enabled camera, so 2D screen projection could not be computed.",
                 _ => null
             };
+            if (hiddenByDisabledAncestor)
+            {
+                const string disabledNote = "Hidden because an ancestor Group3D/Model3D is disabled.";
+                note = note is null ? disabledNote : $"{disabledNote} {note}";
+            }
 
             return new Object3DBoundsMeasurement(
                 scene3D.Id.Value.ToString(),
@@ -1292,6 +1448,7 @@ internal static class Scene3DInspector
         {
             Matrix4x4 mvp = worldMatrix * viewProjection;
             var clipPositions = new Vector4[vertices.Length];
+            var meshProj = new MeshProjectionState();
             bool allInFront = true;
             for (int i = 0; i < vertices.Length; i++)
             {
@@ -1300,7 +1457,7 @@ internal static class Scene3DInspector
                 if (clip.Z >= 0f && clip.W > NearClipEpsilon)
                 {
                     _anyInFrontOfNear = true;
-                    RecordClipVertex(clip, renderWidth, renderHeight);
+                    RecordClipVertex(clip, renderWidth, renderHeight, ref meshProj);
                 }
                 else
                 {
@@ -1325,11 +1482,13 @@ internal static class Scene3DInspector
                         continue;
                     }
 
-                    ProjectClippedEdge(clipPositions[i0], clipPositions[i1], renderWidth, renderHeight);
-                    ProjectClippedEdge(clipPositions[i1], clipPositions[i2], renderWidth, renderHeight);
-                    ProjectClippedEdge(clipPositions[i2], clipPositions[i0], renderWidth, renderHeight);
+                    ProjectClippedEdge(clipPositions[i0], clipPositions[i1], renderWidth, renderHeight, ref meshProj);
+                    ProjectClippedEdge(clipPositions[i1], clipPositions[i2], renderWidth, renderHeight, ref meshProj);
+                    ProjectClippedEdge(clipPositions[i2], clipPositions[i0], renderWidth, renderHeight, ref meshProj);
                 }
             }
+
+            CommitMeshProjection(in meshProj, renderWidth, renderHeight);
         }
 
         private void ProjectBoxEdges(
@@ -1339,6 +1498,7 @@ internal static class Scene3DInspector
             float renderHeight)
         {
             Span<Vector4> clipCorners = stackalloc Vector4[8];
+            var meshProj = new MeshProjectionState();
             for (int i = 0; i < 8; i++)
             {
                 Vector4 clip = Vector4.Transform(new Vector4(worldCorners[i], 1f), viewProjection);
@@ -1346,7 +1506,7 @@ internal static class Scene3DInspector
                 if (clip.Z >= 0f && clip.W > NearClipEpsilon)
                 {
                     _anyInFrontOfNear = true;
-                    RecordClipVertex(clip, renderWidth, renderHeight);
+                    RecordClipVertex(clip, renderWidth, renderHeight, ref meshProj);
                 }
                 else
                 {
@@ -1362,11 +1522,18 @@ internal static class Scene3DInspector
             ];
             foreach ((int a, int b) in edges)
             {
-                ProjectClippedEdge(clipCorners[a], clipCorners[b], renderWidth, renderHeight);
+                ProjectClippedEdge(clipCorners[a], clipCorners[b], renderWidth, renderHeight, ref meshProj);
             }
+
+            CommitMeshProjection(in meshProj, renderWidth, renderHeight);
         }
 
-        private void ProjectClippedEdge(Vector4 a, Vector4 b, float renderWidth, float renderHeight)
+        private void ProjectClippedEdge(
+            Vector4 a,
+            Vector4 b,
+            float renderWidth,
+            float renderHeight,
+            ref MeshProjectionState meshProj)
         {
             bool aIn = a.Z >= 0f && a.W > NearClipEpsilon;
             bool bIn = b.Z >= 0f && b.W > NearClipEpsilon;
@@ -1385,11 +1552,15 @@ internal static class Scene3DInspector
             Vector4 clipped = Vector4.Lerp(a, b, t);
             if (clipped.W > NearClipEpsilon)
             {
-                RecordClipVertex(clipped, renderWidth, renderHeight);
+                RecordClipVertex(clipped, renderWidth, renderHeight, ref meshProj);
             }
         }
 
-        private void RecordClipVertex(Vector4 clip, float renderWidth, float renderHeight)
+        private void RecordClipVertex(
+            Vector4 clip,
+            float renderWidth,
+            float renderHeight,
+            ref MeshProjectionState meshProj)
         {
             float ndcX = clip.X / clip.W;
             float ndcY = clip.Y / clip.W;
@@ -1410,12 +1581,50 @@ internal static class Scene3DInspector
             }
             else
             {
-                _anyWithinFar = true;
+                meshProj.AnyWithinFar = true;
             }
 
             float screenX = (ndcX + 1f) * 0.5f * renderWidth;
             float screenY = (1f - ndcY) * 0.5f * renderHeight;
+            meshProj.Expand(screenX, screenY);
             ExpandProjected(screenX, screenY);
+        }
+
+        private void CommitMeshProjection(in MeshProjectionState meshProj, float renderWidth, float renderHeight)
+        {
+            if (meshProj.HasProjected
+                && meshProj.AnyWithinFar
+                && meshProj.Right >= 0f && meshProj.Left <= renderWidth
+                && meshProj.Bottom >= 0f && meshProj.Top <= renderHeight)
+            {
+                _anyIntersectsFrustum = true;
+            }
+        }
+
+        private struct MeshProjectionState
+        {
+            public bool HasProjected;
+            public bool AnyWithinFar;
+            public float Left;
+            public float Top;
+            public float Right;
+            public float Bottom;
+
+            public void Expand(float x, float y)
+            {
+                if (!HasProjected)
+                {
+                    HasProjected = true;
+                    Left = Right = x;
+                    Top = Bottom = y;
+                    return;
+                }
+
+                Left = MathF.Min(Left, x);
+                Top = MathF.Min(Top, y);
+                Right = MathF.Max(Right, x);
+                Bottom = MathF.Max(Bottom, y);
+            }
         }
 
         private static void FillWorldCorners(BoundingBox box, Matrix4x4 matrix, Span<Vector3> destination)

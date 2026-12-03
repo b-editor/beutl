@@ -826,14 +826,22 @@ public sealed class SchemaGenerationTests
         scene.Children.Add(element);
         using var session = new AgentToolkitTestSession(scene);
 
-        string fakeModelPath = Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, "asset.glb");
+        string objModelPath = Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, "triangle.obj");
+        File.WriteAllText(
+            objModelPath,
+            """
+            v 0 0 0
+            v 1 0 0
+            v 0 1 0
+            f 1 2 3
+            """);
         JsonObject patch = new SchemaGenerator(_library)
             .GenerateExamples(nameFilter: "swap-3d-model")
             .Single()
             .Patch;
         patch["Elements"]![0]![nameof(CoreObject.Id)] = element.Id.Value.ToString();
         patch["Elements"]![0]![nameof(Element.Objects)]![0]![nameof(CoreObject.Id)] = model.Id.Value.ToString();
-        patch["Elements"]![0]![nameof(Element.Objects)]![0]![nameof(Model3D.Source)] = fakeModelPath;
+        patch["Elements"]![0]![nameof(Element.Objects)]![0]![nameof(Model3D.Source)] = objModelPath;
 
         JsonObject desired = (JsonObject)MergePatchApplier.Apply(session.Documents.Read(scene), patch)!;
         new Reconciler(TestFonts.Manager).Apply(session, desired);
@@ -841,7 +849,8 @@ public sealed class SchemaGenerationTests
         Assert.Multiple(() =>
         {
             Assert.That(model.Scale.Value, Is.EqualTo(new Vector3(100, 100, 100)));
-            Assert.That(model.Source.Value?.Uri?.LocalPath, Is.EqualTo(fakeModelPath));
+            Assert.That(model.Source.Value?.Uri?.LocalPath, Is.EqualTo(objModelPath));
+            Assert.That(model.Children, Is.Not.Empty);
         });
     }
 

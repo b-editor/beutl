@@ -345,7 +345,7 @@ public sealed partial class SchemaGenerator
 
         return new DeclarativeExample(
             "insert-scene3d-cube-and-lights",
-            "Minimal 3D scene setup using timeline portal flow: the Scene3D Element at ZIndex 10 holds PortalObject(Count=3) + Scene3D with a PerspectiveCamera, and pulls the Cube3D, DirectionalLight3D, and PointLight3D Elements from ZIndex 11..13 so each can be retimed independently. Beutl 3D uses +X right, +Y down, +Z away from the viewer (1 unit = 1 px at z = 0 under the default camera at '0,0,-935.3074' with Up='0,-1,0'). Inspect the evaluated hierarchy and projected bounds with read_scene3d; 3D rendering requires a GPU context.",
+            "Minimal 3D scene setup using timeline portal flow: the Scene3D Element at ZIndex 10 holds PortalObject(Count=3) + Scene3D with a PerspectiveCamera, and pulls the Cube3D, DirectionalLight3D, and PointLight3D Elements from ZIndex 11..13 so each can be retimed independently. Beutl 3D uses +X right, +Y down, +Z away from the viewer (1 unit = 1 px at z = 0 for a 1080 px render height under the default camera at '0,0,-935.3074' with Up='0,-1,0'; other render heights scale proportionally). Inspect the evaluated hierarchy and projected bounds with read_scene3d; 3D rendering requires a GPU context.",
             new JsonObject
             {
                 ["Elements"] = new JsonArray(
@@ -412,7 +412,7 @@ public sealed partial class SchemaGenerator
 
         return new DeclarativeExample(
             "swap-3d-material",
-            "Targeted merge patch for replacing an Object3D's Material (e.g. a Cube3D, Sphere3D, or a MeshObject3D child inside Model3D.Children). Replace <element-id> and <object3d-id> with Ids from read_scene3d. Omit Id on the new Material object so apply_edit swaps the material cleanly, even when switching between PBRMaterial, BasicMaterial, UnlitMaterial, and TransparentMaterial.",
+            "Targeted merge patch for replacing the Material of a direct Object3D inside Element.Objects (such as Cube3D, Sphere3D, or Extrusion3D). Replace <element-id> and <object3d-id> with Ids from read_scene3d. To override a MeshObject3D child inside Model3D.Children (or Group3D.Children), target the parent Model3D/Group3D Id in Element.Objects and nest the child Id under its Children array instead of placing the child Id directly in Element.Objects. Omit Id on the new Material object so apply_edit swaps the material cleanly across PBRMaterial, BasicMaterial, UnlitMaterial, and TransparentMaterial.",
             new JsonObject
             {
                 ["Elements"] = new JsonArray(new JsonObject

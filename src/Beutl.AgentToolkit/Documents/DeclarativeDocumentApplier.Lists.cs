@@ -12,10 +12,15 @@ namespace Beutl.AgentToolkit.Documents;
 
 internal sealed partial class DeclarativeDocumentApplier
 {
-    private void ApplyListProperties(EngineObject target, JsonObject desired, bool isNew)
+    private void ApplyListProperties(EngineObject target, JsonObject desired, bool isNew, string? skipProperty = null)
     {
         foreach (IListProperty listProperty in target.Properties.OfType<IListProperty>().Where(list => !target.IsBaseField(list)))
         {
+            if (skipProperty is not null && string.Equals(listProperty.Name, skipProperty, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
             if (desired.TryGetPropertyValue(listProperty.Name, out JsonNode? node))
             {
                 ApplyIdentityList(listProperty, listProperty.ElementType, listProperty.Name, RequireArrayMember(node, listProperty.Name), target);

@@ -253,7 +253,7 @@ public sealed partial class SchemaGenerator
             }
             else if (type == typeof(Scene3D))
             {
-                description += " Beutl 3D shares the 2D axes (+X right, +Y down, +Z away from the viewer, 1 unit = 1 px at z = 0 under the default PerspectiveCamera at (0,0,-935.3074) with Up=(0,-1,0)). Use read_scene3d to inspect evaluated 3D hierarchy, cameras, lights, materials, world orientations, and projected bounds, and get_examples for insert-scene3d-cube-and-lights, animate-scene3d-camera-keyframes, swap-3d-material, swap-3d-model, and insert-scene3d-camera-rig.";
+                description += " Beutl 3D shares the 2D axes (+X right, +Y down, +Z away from the viewer; 1 unit = 1 px at z = 0 for a 1080 px render height under the default PerspectiveCamera at (0,0,-935.3074) with Up=(0,-1,0), scaling proportionally at other render heights). Use read_scene3d to inspect evaluated 3D hierarchy, cameras, lights, materials, world orientations, and projected bounds, list_examples(category: '3d') to discover 3D recipes, and get_examples(name: ...) to fetch one recipe patch.";
             }
         }
 

@@ -44,11 +44,19 @@ public sealed partial class QueryTools
 
         Element? selectedElement = ResolveSelectedElement(scene, elementGuid, elementId);
         (Drawable? selectedDrawable, Object3D? selectedObject3D) = ResolveSelectedTarget(scene, objectGuid, objectId);
+        IReadOnlyList<Scene3DInspector.Scene3DEntry> scene3DEntries = Scene3DInspector.FindAllScene3Ds(scene);
+        MediaTime effectiveTime = ResolveEffectiveMeasurementTime(
+            scene,
+            time,
+            timeFiltered,
+            selectedDrawable,
+            selectedObject3D,
+            scene3DEntries);
 
         Size canvasSize = new(scene.FrameSize.Value.Width, scene.FrameSize.Value.Height);
         // timeSeconds is scene-relative like every other tool, but Element.Range and the engine's
         // composition clock live on the absolute timeline axis (renderers evaluate time + scene.Start).
-        MediaTime absoluteTime = time + scene.Start.Value;
+        MediaTime absoluteTime = effectiveTime + scene.Start.Value;
         // Auxiliary graph nodes (Measure / Preview) evaluate their own subtree during ToResource, before any
         // render request exists, and a bounds-unknown effect leaves them nothing finite to resolve against.
         // The frame is the domain the measurement itself composes into, so seed it the way SceneCompositor does.
@@ -83,13 +91,13 @@ public sealed partial class QueryTools
         IReadOnlyList<Object3DBoundsMeasurement>? objects3D = Measure3DObjects(
             scene,
             session.Fonts,
-            time,
+            effectiveTime,
             timeFiltered,
             selectedElement,
             selectedDrawable,
             selectedObject3D,
-            objectId,
-            elementId);
+            scene3DEntries,
+            objectId);
 
         ThrowIfSelectionUnmeasured(
             scene,
@@ -109,31 +117,162 @@ public sealed partial class QueryTools
             scene.FrameSize.Value.Width,
             scene.FrameSize.Value.Height,
             new ObjectBoundsPoint(scene.FrameSize.Value.Width / 2d, scene.FrameSize.Value.Height / 2d),
-            time.ToTimeSpan().ToString("c"),
+            effectiveTime.ToTimeSpan().ToString("c"),
             timeFiltered,
-            "Scene pixel coordinates. TransformedBounds are authoritative axis-aligned scene-space RenderNodeMeasurement.QueryBounds from contributing query fragments. LocalBounds are normalized from the query extents for size only and are not Drawable.MeasureCore results.",
-            "Default Drawable AlignmentX/AlignmentY is Center. Choose Left/Center/Right and Top/Center/Bottom independently to suit the object, layout, and intended motion, and check for unintended anchor shifts when animating alignment or drawable size. A pure TranslateTransform(x, y) offsets the chosen alignment-resolved position; for a normal centered drawable in a 1920x1080 scene, TranslateTransform(0, 0) centers it at (960, 540). Bounds are measured through DrawableRenderNode and RenderNodeRenderer.Measure().QueryBounds rather than per-type Drawable.Measure/FilterEffect.TransformBounds estimates. When Scene3D or Object3D objects are measured, Objects3D reports CPU-evaluated 3D local/world AABBs, world orientation quaternions, and 2D camera-projected bounds without requiring a GPU.",
+            "Scene pixel coordinates. For measurementKind 'render-node-query-bounds', TransformedBounds are authoritative axis-aligned scene-space RenderNodeMeasurement.QueryBounds from contributing query fragments and LocalBounds are normalized from those query extents for size only. For measurementKind 'scene3d-render-target-bounds', TransformedBounds is the CPU fallback rectangle of Scene3D's transformed render target (not fragment-measured content).",
+            "Default Drawable AlignmentX/AlignmentY is Center. Choose Left/Center/Right and Top/Center/Bottom independently to suit the object, layout, and intended motion, and check for unintended anchor shifts when animating alignment or drawable size. A pure TranslateTransform(x, y) offsets the chosen alignment-resolved position; for a normal centered drawable in a 1920x1080 scene, TranslateTransform(0, 0) centers it at (960, 540). 2D Drawable bounds are measured through DrawableRenderNode and RenderNodeRenderer.Measure().QueryBounds; when no GPU 3D context is active, Scene3D falls back to measurementKind 'scene3d-render-target-bounds' (its transformed RenderWidth x RenderHeight target, not measured pixel content). When Scene3D or Object3D objects are measured, Objects3D reports CPU-evaluated 3D local/world AABBs, world orientation quaternions, and 2D camera-projected bounds without requiring a GPU.",
             measurements,
             objects3D);
+    }
+
+    private static MediaTime ResolveEffectiveMeasurementTime(
+        Scene scene,
+        MediaTime requestedTime,
+        bool timeFiltered,
+        Drawable? selectedDrawable,
+        Object3D? selectedObject3D,
+        IReadOnlyList<Scene3DInspector.Scene3DEntry> scene3DEntries)
+    {
+        if (timeFiltered)
+        {
+            return requestedTime;
+        }
+
+        MediaTime requestedAbsolute = requestedTime + scene.Start.Value;
+        if (selectedDrawable is Scene3D selectedScene3D)
+        {
+            Scene3DInspector.Scene3DEntry? entry = scene3DEntries.FirstOrDefault(item => ReferenceEquals(item.Scene3D, selectedScene3D));
+            if (entry is not null && !entry.Element.Range.Contains(requestedAbsolute))
+            {
+                return ClampSceneRelative(entry.Element.Start.Value - scene.Start.Value);
+            }
+
+            return requestedTime;
+        }
+
+        if (selectedObject3D is not null)
+        {
+            Element? ownerElement = selectedObject3D.FindHierarchicalParent<Element>();
+            if (ownerElement is null)
+            {
+                return requestedTime;
+            }
+
+            // If the object is nested inside a Scene3D, align with that Scene3D's Element.
+            if (selectedObject3D.FindHierarchicalParent<Scene3D>() is { } enclosingScene3D)
+            {
+                Scene3DInspector.Scene3DEntry? entry = scene3DEntries.FirstOrDefault(item => ReferenceEquals(item.Scene3D, enclosingScene3D));
+                if (entry is not null && !entry.Element.Range.Contains(requestedAbsolute))
+                {
+                    return ClampSceneRelative(entry.Element.Start.Value - scene.Start.Value);
+                }
+
+                return requestedTime;
+            }
+
+            // For a flow/portal Object3D, pick a time where both the object's Element and a consuming Scene3D are active.
+            MediaTime? earliestOverlap = null;
+            foreach (Scene3DInspector.Scene3DEntry entry in scene3DEntries)
+            {
+                if (!entry.Element.IsEnabled.Value || !entry.Scene3D.IsEnabled.Value)
+                {
+                    continue;
+                }
+
+                if (!CanElementFeedScene3D(ownerElement, entry))
+                {
+                    continue;
+                }
+
+                MediaTime overlapStart = ownerElement.Range.Start > entry.Element.Range.Start
+                    ? ownerElement.Range.Start
+                    : entry.Element.Range.Start;
+                MediaTime overlapEnd = ownerElement.Range.End < entry.Element.Range.End
+                    ? ownerElement.Range.End
+                    : entry.Element.Range.End;
+                if (overlapEnd <= overlapStart)
+                {
+                    continue;
+                }
+
+                if (requestedAbsolute >= overlapStart && requestedAbsolute < overlapEnd)
+                {
+                    return requestedTime;
+                }
+
+                if (earliestOverlap is null || overlapStart < earliestOverlap.Value)
+                {
+                    earliestOverlap = overlapStart;
+                }
+            }
+
+            if (earliestOverlap is { } overlap)
+            {
+                return ClampSceneRelative(overlap - scene.Start.Value);
+            }
+
+            if (!ownerElement.Range.Contains(requestedAbsolute))
+            {
+                return ClampSceneRelative(ownerElement.Start.Value - scene.Start.Value);
+            }
+        }
+
+        return requestedTime;
+    }
+
+    private static MediaTime ClampSceneRelative(MediaTime relative)
+        => relative > MediaTime.Zero ? relative : MediaTime.Zero;
+
+    private static bool CanElementFeedScene3D(Element objectElement, Scene3DInspector.Scene3DEntry scene3DEntry)
+    {
+        if (ReferenceEquals(objectElement, scene3DEntry.Element))
+        {
+            return true;
+        }
+
+        int objZ = objectElement.ZIndex.Value;
+        int sceneZ = scene3DEntry.Element.ZIndex.Value;
+        if (objZ <= sceneZ)
+        {
+            return false;
+        }
+
+        foreach (EngineObject obj in scene3DEntry.Element.Objects)
+        {
+            if (obj is PortalObject { IsEnabled.Value: true } portal)
+            {
+                if (portal.Count.HasExpression)
+                {
+                    return true;
+                }
+
+                (int first, int last) = portal.GetInputLayerSpan(portal.Count.Value);
+                if (objZ >= first && objZ <= last)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     private IReadOnlyList<Object3DBoundsMeasurement>? Measure3DObjects(
         Scene scene,
         FontManager fonts,
-        MediaTime time,
+        MediaTime evalTime,
         bool timeFiltered,
         Element? selectedElement,
         Drawable? selectedDrawable,
         Object3D? selectedObject3D,
-        string? objectId,
-        string? elementId)
+        IReadOnlyList<Scene3DInspector.Scene3DEntry> scene3DEntries,
+        string? objectId)
     {
         if (selectedDrawable is not null and not Scene3D)
         {
             return null;
         }
 
-        IReadOnlyList<Scene3DInspector.Scene3DEntry> scene3DEntries = Scene3DInspector.FindAllScene3Ds(scene);
         if (scene3DEntries.Count == 0)
         {
             if (selectedObject3D is not null)
@@ -149,26 +288,6 @@ public sealed partial class QueryTools
         }
 
         Scene3D? selectedScene3D = selectedDrawable as Scene3D;
-        MediaTime evalTime = time;
-        if (!timeFiltered && selectedScene3D is not null)
-        {
-            Scene3DInspector.Scene3DEntry? entry = scene3DEntries.FirstOrDefault(item => ReferenceEquals(item.Scene3D, selectedScene3D));
-            if (entry is not null && !entry.Element.Range.Contains(evalTime + scene.Start.Value))
-            {
-                MediaTime relativeStart = entry.Element.Start.Value - scene.Start.Value;
-                evalTime = relativeStart > MediaTime.Zero ? relativeStart : MediaTime.Zero;
-            }
-        }
-        else if (!timeFiltered && selectedObject3D is not null)
-        {
-            Element? ownerElement = selectedObject3D.FindHierarchicalParent<Element>();
-            if (ownerElement is not null && !ownerElement.Range.Contains(evalTime + scene.Start.Value))
-            {
-                MediaTime relativeStart = ownerElement.Start.Value - scene.Start.Value;
-                evalTime = relativeStart > MediaTime.Zero ? relativeStart : MediaTime.Zero;
-            }
-        }
-
         Scene3DInspector.InspectionResult inspection = Scene3DInspector.Inspect(
             scene,
             fonts,
@@ -306,7 +425,8 @@ public sealed partial class QueryTools
             }
         }
 
-        if (selectedElement is not null && selectedDrawable is not null && measurementCount == 0)
+        if (selectedElement is not null && selectedDrawable is not null && measurementCount == 0
+            && !(selectedDrawable is Scene3D && measurement3DCount > 0))
         {
             throw new ReconcileException(new ToolError(
                 ErrorCode.ValidationRejected,
@@ -318,9 +438,11 @@ public sealed partial class QueryTools
         // A nested (flow/group) drawable exists in the scene but is never a direct element object, so
         // the caller's loop measures nothing. Key the unsupported-nesting error on that fact rather than on
         // timeFiltered — otherwise a time-filtered request silently returns an empty, successful result.
+        // A nested Scene3D that produced 3D object measurements returns those 3D measurements cleanly.
         bool selectedDrawableIsDirectObject = selectedDrawable is not null
             && scene.Children.Any(element => element.Objects.Contains(selectedDrawable));
-        if (selectedDrawable is not null && measurementCount == 0 && !selectedDrawableIsDirectObject)
+        if (selectedDrawable is not null && measurementCount == 0 && !selectedDrawableIsDirectObject
+            && !(selectedDrawable is Scene3D && measurement3DCount > 0))
         {
             throw new ReconcileException(new ToolError(
                 ErrorCode.ValidationRejected,
@@ -363,7 +485,17 @@ public sealed partial class QueryTools
                 seconds.ToString("R")));
         }
 
-        return MediaTime.FromSeconds(seconds);
+        try
+        {
+            return MediaTime.FromSeconds(seconds);
+        }
+        catch (OverflowException)
+        {
+            throw new ReconcileException(new ToolError(
+                ErrorCode.ValidationRejected,
+                "timeSeconds is outside the supported timeline range.",
+                "timeSeconds"));
+        }
     }
 
     private static ObjectBoundsMeasurement MeasureDrawable(
@@ -455,7 +587,7 @@ public sealed partial class QueryTools
             return new RenderNodeBounds(measurement.QueryBounds, "render-node-query-bounds", null);
         }
 
-        if (resource is Scene3D.Resource scene3DResource)
+        if (resource is Scene3D.Resource scene3DResource && scene3DResource.IsEnabled)
         {
             Rect fallbackBounds = Scene3DInspector.ComputeScene3DCanvasBounds(scene3DResource, canvasSize);
             if (!fallbackBounds.IsEmpty)

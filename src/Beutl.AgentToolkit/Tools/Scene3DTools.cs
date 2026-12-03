@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Text.Json.Serialization;
 using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Reconciliation;
@@ -29,9 +29,9 @@ public sealed record ReadScene3DResponse(
 public sealed class Scene3DTools(AgentSessionManager sessions, DecoderRegistry? decoders = null) : ToolBase
 {
     [McpServerTool(Name = "read_scene3d")]
-    [Description("Inspects evaluated 3D scene structure (Scene3D) in the current scene without requiring a GPU: cameras, skyboxes, lights, recursive Object3D hierarchies (including PortalObject flow inputs, Group3D, Model3D generated MeshObject3D children, DrawableObject3D, Extrusion3D), materials, world orientations (Quaternion), 3D bounding boxes, 2D camera-projected bounds, and diagnostics for missing inputs or orphaned 3D elements. Omit scene3dId to inspect every Scene3D in the scene. In live MCP, pass sceneId on each call.")]
+    [Description("Inspects evaluated 3D scene structure (Scene3D) in the current scene without requiring a GPU: cameras, skyboxes, lights, recursive Object3D hierarchies (including PortalObject flow inputs, Group3D, Model3D generated MeshObject3D children, DrawableObject3D, Extrusion3D), materials, world orientations (Quaternion), 3D bounding boxes, 2D camera-projected bounds, and diagnostics. Omit scene3dId for a whole-scene read; orphanedItems (unconsumed Object3D/Light3D Elements) are reported only when scene3dId is omitted. In live MCP, pass sceneId on each call.")]
     public ToolResult<ReadScene3DResponse> ReadScene3D(
-        [Description("Optional Id of a Scene3D object or of an Element that directly contains a Scene3D. Omit to inspect all Scene3D instances in the current scene.")]
+        [Description("Optional Id of a Scene3D object or of an Element that directly contains a Scene3D. Omit to inspect all Scene3D instances and check for orphanedItems.")]
         string? scene3dId = null,
         [Description("Optional scene-relative evaluation time in seconds. Defaults to 0, or to the target Scene3D Element's Start time when scene3dId is given and it is inactive at 0.")]
         double? timeSeconds = null,
@@ -162,6 +162,16 @@ public sealed class Scene3DTools(AgentSessionManager sessions, DecoderRegistry? 
                 seconds.ToString("R")));
         }
 
-        return MediaTime.FromSeconds(seconds);
+        try
+        {
+            return MediaTime.FromSeconds(seconds);
+        }
+        catch (OverflowException)
+        {
+            throw new ReconcileException(new ToolError(
+                ErrorCode.ValidationRejected,
+                "timeSeconds is outside the supported timeline range.",
+                "timeSeconds"));
+        }
     }
 }
