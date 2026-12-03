@@ -146,8 +146,9 @@ internal sealed class AgentToolItem : AgentTimelineItemViewModel, IDisposable
         bool beutlTool = entry.ToolName.StartsWith(BeutlPrefix, StringComparison.Ordinal);
         ToolName = beutlTool ? entry.ToolName[BeutlPrefix.Length..] : entry.ToolName;
         ServerName = entry.McpServerName ?? (beutlTool ? "beutl" : null);
+        // The input is shown to the user as text, so Japanese and other non-ASCII text stays readable instead of \uXXXX.
         if (entry.Input is { } input)
-            Input = input.ValueKind == JsonValueKind.String ? input.GetString() : input.GetRawText();
+            Input = input.ValueKind == JsonValueKind.String ? input.GetString() : ReadableJsonEncoder.Write(input);
         if (entry.Subagent is { } subagent)
             _subagent = new AgentSubagent(subagent.Role ?? _subagent?.Role, subagent.Description ?? _subagent?.Description);
         _isBackground |= entry.IsBackground;

@@ -20,7 +20,6 @@ internal sealed class ExtensionMcpTool(
     IEditorContextServices services) : McpServerTool
 {
     private static readonly ILogger s_logger = Log.CreateLogger<ExtensionMcpTool>();
-    private static readonly JsonSerializerOptions s_jsonOptions = new(JsonSerializerDefaults.Web);
 
     public string ExtensionType => extensionType;
 
@@ -116,7 +115,7 @@ internal sealed class ExtensionMcpTool(
                 {
                     Text = JsonSerializer.Serialize(
                         ToolResult<object?>.Failure(code, message, toolName, hint),
-                        s_jsonOptions)
+                        ToolResultExtensions.JsonOptions)
                 }
             ],
             IsError = true

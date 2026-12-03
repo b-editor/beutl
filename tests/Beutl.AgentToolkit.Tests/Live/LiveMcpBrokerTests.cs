@@ -90,6 +90,20 @@ public sealed class LiveMcpBrokerTests
         });
     }
 
+    // A tool's returned value is written by the MCP SDK, whose default encoder would escape the path as \uXXXX.
+    [Test]
+    public async Task Tool_results_keep_non_ASCII_text_unescaped()
+    {
+        await using InProcessAgentToolkitServer server = await StartServerAsync(Registry, () => "test-token");
+
+        CallToolResult result = await server.Client.CallToolAsync("create_project",
+            CreateProjectArguments(Path.Combine(Projects, "日本語　全角😀.bep")));
+
+        AssertSuccess(result);
+        string text = result.Content.OfType<TextContentBlock>().First().Text;
+        Assert.That(text, Does.Contain("日本語　全角😀.bep"));
+    }
+
     private static Dictionary<string, object?> CreateProjectArguments(string path) => new()
     {
         ["path"] = path,

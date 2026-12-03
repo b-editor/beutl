@@ -12,7 +12,6 @@ namespace Beutl.AgentHost;
 
 internal static class AgentHostSceneRouter
 {
-    private static readonly JsonSerializerOptions s_jsonOptions = new(JsonSerializerDefaults.Web);
     // Shared with the installed server, which advertises sceneId on exactly these tools.
     private static readonly FrozenSet<string> s_required = AgentHostSceneRouting.SceneRequired;
     private static readonly FrozenSet<string> s_optional = AgentHostSceneRouting.SceneOptional;
@@ -90,7 +89,7 @@ internal static class AgentHostSceneRouter
                 Text = JsonSerializer.Serialize(ToolResult<object?>.Failure(
                     ErrorCode.ValidationRejected,
                     message ?? AgentHostSceneRouting.InvalidSceneMessage,
-                    AgentHostSceneRouting.SceneIdArgument, AgentHostSceneRouting.InvalidSceneHint), s_jsonOptions)
+                    AgentHostSceneRouting.SceneIdArgument, AgentHostSceneRouting.InvalidSceneHint), ToolResultExtensions.JsonOptions)
             }]
         };
 }

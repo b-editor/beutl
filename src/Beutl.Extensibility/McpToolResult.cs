@@ -43,7 +43,8 @@ public sealed class McpToolResult
     /// </summary>
     public static McpToolResult Json(JsonElement value)
         => new(
-            [new McpTextContent(value.GetRawText())],
+            // The text block is read by the agent and the user, so it keeps non-ASCII text as it is.
+            [new McpTextContent(ReadableJsonEncoder.Write(value))],
             value.ValueKind == JsonValueKind.Object ? value : null);
 
     public static McpToolResult Image(ReadOnlyMemory<byte> data, string mimeType)

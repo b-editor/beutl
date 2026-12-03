@@ -120,6 +120,17 @@ public sealed class MergePatchTests
         });
     }
 
+    // The rejected Id is read by the agent and the user, so it is shown as it was written.
+    [Test]
+    public void Malformed_id_is_reported_with_its_non_ASCII_text_unescaped()
+    {
+        ReconcileException ex = Assert.Throws<ReconcileException>(() => MergePatchApplier.Apply(
+            JsonNode.Parse($$"""{"Elements":[{"Id":"{{Guid.NewGuid()}}"}]}""")!,
+            JsonNode.Parse("""{"Elements":[{"Id":"字幕　😀","Name":"typo"}]}""")!))!;
+
+        Assert.That(ex.Error.Target, Is.EqualTo("\"字幕　😀\""));
+    }
+
     [Test]
     public void Typed_object_null_patch_deletes_property()
     {

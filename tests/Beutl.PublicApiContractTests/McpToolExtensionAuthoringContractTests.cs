@@ -80,6 +80,8 @@ public sealed class McpToolExtensionAuthoringContractTests
         McpToolResult image = McpToolResult.Image(new byte[] { 1, 2, 3 }, "image/png");
         McpToolResult error = McpToolResult.Error("bad input");
         McpToolResult array = McpToolResult.Json(JsonSerializer.SerializeToElement(new[] { 1, 2 }));
+        // The default encoder writes the text element as \uXXXX escapes, which the agent and the user would read.
+        McpToolResult japanese = McpToolResult.Json(JsonSerializer.SerializeToElement(new { text = "字幕　😀" }));
 
         using (Assert.EnterMultipleScope())
         {
@@ -88,6 +90,7 @@ public sealed class McpToolExtensionAuthoringContractTests
             Assert.That(error.IsError, Is.True);
             Assert.That(((McpTextContent)error.Content.Single()).Text, Is.EqualTo("bad input"));
             Assert.That(array.StructuredContent, Is.Null);
+            Assert.That(((McpTextContent)japanese.Content.Single()).Text, Is.EqualTo("{\"text\":\"字幕　😀\"}"));
             Assert.That(((McpTextContent)array.Content.Single()).Text, Is.EqualTo("[1,2]"));
             Assert.Throws<ArgumentException>(() => _ = new McpToolResult(
                 [], JsonSerializer.SerializeToElement(1)));
