@@ -26,7 +26,8 @@ internal sealed class PackageDisplayNames(string filePath)
     public static PackageDisplayNames Default { get; } = new(Path.Combine(Helper.AppRoot, "packageDisplayNames.json"));
 
     /// <summary>
-    /// Raised, on the thread that reported the name, when the name of a package that has data installed changes.
+    /// Raised, on the thread that reported the name, when the name this process knows for a package that has
+    /// data installed changes.
     /// </summary>
     public event Action? Changed;
 
@@ -34,29 +35,59 @@ internal sealed class PackageDisplayNames(string filePath)
     {
         lock (_gate)
         {
-            return _answered.TryGetValue(packageId, out string? answered)
-                ? answered
-                : (_saved ??= Load()).GetValueOrDefault(packageId);
+            return FindCore(packageId);
         }
     }
 
     public void Remember(string packageId, string? displayName)
     {
         string? name = string.IsNullOrWhiteSpace(displayName) ? null : displayName.Trim();
+        bool changed;
         lock (_gate)
         {
+            // Against the name this process showed, not the file: another process may have saved the new name already.
+            changed = FindCore(packageId) != name;
             _answered[packageId] = name;
-
-            // The store lists far more packages than are installed; the file keeps only the ones asked about again.
-            if (!HasInstalledData(packageId))
+            if (!SaveIfInstalled(packageId, name))
                 return;
+        }
 
-            // Read again, so that a name another process saved in the meantime is kept.
-            Dictionary<string, string> saved = Load();
-            _saved = saved;
-            if (saved.GetValueOrDefault(packageId) == name)
-                return;
+        if (changed)
+            Changed?.Invoke();
+    }
 
+    /// <summary>
+    /// Saves the name the store answered with before <paramref name="packageId"/> had data installed, so
+    /// that a start without the store right after the install knows it.
+    /// </summary>
+    public void KeepInstalled(string packageId)
+    {
+        lock (_gate)
+        {
+            if (_answered.TryGetValue(packageId, out string? name))
+                SaveIfInstalled(packageId, name);
+        }
+    }
+
+    private string? FindCore(string packageId)
+    {
+        return _answered.TryGetValue(packageId, out string? answered)
+            ? answered
+            : (_saved ??= Load()).GetValueOrDefault(packageId);
+    }
+
+    // False for a package without installed data. The store lists far more packages than are installed;
+    // the file keeps only the ones that are asked about again.
+    private bool SaveIfInstalled(string packageId, string? name)
+    {
+        if (!HasInstalledData(packageId))
+            return false;
+
+        // Read again, so that a name another process saved in the meantime is kept.
+        Dictionary<string, string> saved = Load();
+        _saved = saved;
+        if (saved.GetValueOrDefault(packageId) != name)
+        {
             if (name is null)
                 saved.Remove(packageId);
             else
@@ -64,7 +95,7 @@ internal sealed class PackageDisplayNames(string filePath)
             Save(saved);
         }
 
-        Changed?.Invoke();
+        return true;
     }
 
     private static bool HasInstalledData(string packageId)

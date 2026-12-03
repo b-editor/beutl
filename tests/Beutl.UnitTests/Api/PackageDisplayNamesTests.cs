@@ -101,6 +101,27 @@ public class PackageDisplayNamesTests
         });
     }
 
+    // A second Beutl learns of a rename first and saves it. This one still shows the old name until the
+    // store answers it too, and has to be told then, although the file already holds the new name.
+    [Test]
+    public void Changed_is_raised_when_another_process_saved_the_new_name_first()
+    {
+        var names = new PackageDisplayNames(_file);
+        names.Remember(_installed, "Neon Titles");
+        int changes = 0;
+        names.Changed += () => changes++;
+
+        new PackageDisplayNames(_file).Remember(_installed, "Zebra Titles");
+        Assert.That(names.Find(_installed), Is.EqualTo("Neon Titles"));
+        names.Remember(_installed, "Zebra Titles");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(changes, Is.EqualTo(1));
+            Assert.That(names.Find(_installed), Is.EqualTo("Zebra Titles"));
+        });
+    }
+
     [Test]
     public void A_name_the_store_no_longer_has_is_forgotten()
     {

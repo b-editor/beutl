@@ -78,6 +78,22 @@ public partial class PackageInstallerDataTests
         Assert.That(PackageInstaller.FindDataPackageDisplayName(TemplatesDirectoryOf(name)), Is.Null);
     }
 
+    // The store names a package while it is looked at, before it has data here. Installing it saves the name,
+    // so that a start without the store right afterwards still knows it.
+    [Test]
+    public void DisplayName_OfAPackageNamedBeforeItsInstall_IsKnownAtTheNextStart()
+    {
+        const string name = "Beutl.Package.DataTest.DisplayNameBeforeInstall";
+        LocalPackage package = CreateDataPackage(name, PackageKinds.TemplateTag, ("templates/item.txt", "data"));
+        PackageDisplayNames.Default.Remember(name, "Neon Titles");
+        string file = Path.Combine(Helper.AppRoot, "packageDisplayNames.json");
+        Assert.That(new PackageDisplayNames(file).Find(name), Is.Null);
+
+        _installer.InstallDataPackage(package);
+
+        Assert.That(new PackageDisplayNames(file).Find(name), Is.EqualTo("Neon Titles"));
+    }
+
     [Test]
     public void DisplayName_IsNullForADirectoryNoPackageOwns()
     {
