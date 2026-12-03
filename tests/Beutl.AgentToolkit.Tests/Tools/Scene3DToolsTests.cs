@@ -9,6 +9,7 @@ using Beutl.Animation.Easings;
 using Beutl.Graphics;
 using Beutl.Graphics.Shapes;
 using Beutl.Graphics.Transformation;
+using Beutl.Graphics.Transitions;
 using Beutl.Graphics3D;
 using Beutl.Graphics3D.Camera;
 using Beutl.Graphics3D.Lighting;
@@ -972,8 +973,8 @@ public sealed class Scene3DToolsTests
 
         var relayElement = new Element
         {
-            Start = { Value = MediaTime.FromSeconds(4) },
-            Length = { Value = MediaTime.FromSeconds(6) },
+            Start = { Value = MediaTime.FromSeconds(6) },
+            Length = { Value = MediaTime.FromSeconds(4) },
             ZIndex = { Value = 11 }
         };
         relayElement.AddObject(new PortalObject { Count = { Value = 1 } });
@@ -999,9 +1000,87 @@ public sealed class Scene3DToolsTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(result.Time, Is.EqualTo("00:00:04"));
+            Assert.That(result.Time, Is.EqualTo("00:00:06"));
             Assert.That(result.Objects3D, Has.Count.EqualTo(1));
             Assert.That(result.Objects3D![0].ObjectId, Is.EqualTo(cube.Id.Value.ToString()));
+        });
+    }
+
+    [Test]
+    public void ReadScene3D_applies_push_transition_movement_to_projected_scene_bounds()
+    {
+        Scene scene = TestWorkspace.CreateScene("scene3d-push-transition");
+        scene.Duration.Value = MediaTime.FromSeconds(8);
+
+        var outgoingCube = new Cube3D { Name = { Value = "Outgoing cube" } };
+        var outgoingScene = new Scene3D
+        {
+            Objects = { outgoingCube },
+            Lights = { new DirectionalLight3D() }
+        };
+        var outgoingElement = new Element
+        {
+            Start = { Value = MediaTime.Zero },
+            Length = { Value = MediaTime.FromSeconds(4) },
+            ZIndex = { Value = 5 },
+            ExitTransition =
+            {
+                Value = new PushTransition
+                {
+                    Direction = { Value = ClipTransitionDirection.LeftToRight },
+                    Duration = { Value = MediaTime.FromSeconds(1) }
+                }
+            }
+        };
+        outgoingElement.AddObject(outgoingScene);
+
+        var incomingCube = new Cube3D { Name = { Value = "Incoming cube" } };
+        var incomingScene = new Scene3D
+        {
+            Objects = { incomingCube },
+            Lights = { new DirectionalLight3D() }
+        };
+        var incomingElement = new Element
+        {
+            Start = { Value = MediaTime.FromSeconds(4) },
+            Length = { Value = MediaTime.FromSeconds(4) },
+            ZIndex = { Value = 5 },
+            EnterTransition =
+            {
+                Value = new PushTransition
+                {
+                    Direction = { Value = ClipTransitionDirection.LeftToRight },
+                    Duration = { Value = MediaTime.FromSeconds(1) }
+                }
+            }
+        };
+        incomingElement.AddObject(incomingScene);
+
+        scene.Children.Add(outgoingElement);
+        scene.Children.Add(incomingElement);
+
+        using var session = new AgentToolkitTestSession(scene);
+        AgentSessionManager sessions = TestSessions.CreateManager(session);
+        var tools = new Scene3DTools(sessions);
+
+        // Transition spans 3..5s, so t=4s is progress=0.5 in a 1920px-wide scene:
+        // outgoing shifts +960px, incoming shifts -960px.
+        ReadScene3DResponse response = tools.ReadScene3D(timeSeconds: 4).Value!;
+        Scene3DStructureSummary outgoingSummary = response.Scenes.Single(s => s.Scene3DId == outgoingScene.Id.Value.ToString());
+        Scene3DStructureSummary incomingSummary = response.Scenes.Single(s => s.Scene3DId == incomingScene.Id.Value.ToString());
+        Object3DBoundsMeasurement outgoingBounds = outgoingSummary.Objects.Single().Bounds!;
+        Object3DBoundsMeasurement incomingBounds = incomingSummary.Objects.Single().Bounds!;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(outgoingSummary.IsActiveAtTime, Is.True);
+            Assert.That(incomingSummary.IsActiveAtTime, Is.True);
+            Assert.That(
+                outgoingBounds.ProjectedSceneBounds!.Left - outgoingBounds.ProjectedViewportBounds!.Left,
+                Is.EqualTo(960d).Within(1d));
+            Assert.That(
+                incomingBounds.ProjectedSceneBounds!.Left - incomingBounds.ProjectedViewportBounds!.Left,
+                Is.EqualTo(-960d).Within(1d));
         });
     }
 

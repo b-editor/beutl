@@ -242,6 +242,38 @@ public sealed partial class QueryTools
                     ? overlapStart
                     : scene.Start.Value;
                 candidateTimes.Add(candidateAbsolute - scene.Start.Value);
+
+                // Include start times of intermediate relay PortalObject elements that open a multi-hop chain
+                // partway through the overlap window (e.g. Scene3D Z10 4..10s, relay Z11 6..10s, Cube Z12 0..10s).
+                int sceneZ = entry.Element.ZIndex.Value;
+                int objZ = ownerElement.ZIndex.Value;
+                if (objZ > sceneZ + 1)
+                {
+                    foreach (Element relay in scene.Children)
+                    {
+                        if (!relay.IsEnabled.Value)
+                        {
+                            continue;
+                        }
+
+                        int relayZ = relay.ZIndex.Value;
+                        if (relayZ <= sceneZ || relayZ >= objZ)
+                        {
+                            continue;
+                        }
+
+                        if (!HasActivePortal(relay))
+                        {
+                            continue;
+                        }
+
+                        MediaTime relayStart = relay.Range.Start;
+                        if (relayStart > candidateAbsolute && relayStart < overlapEnd)
+                        {
+                            candidateTimes.Add(relayStart - scene.Start.Value);
+                        }
+                    }
+                }
             }
 
             if (hasRequestedOverlap
@@ -302,7 +334,12 @@ public sealed partial class QueryTools
         // Be conservative for indirect portal chains (e.g. Z10 -> Z11 -> Z12) and expression/animated counts:
         // any enabled PortalObject that can pull higher layers qualifies as a candidate, and
         // ResolveEffectiveMeasurementTime confirms actual consumption via IsObject3DConsumedAtTime.
-        foreach (EngineObject obj in scene3DEntry.Element.Objects)
+        return HasActivePortal(scene3DEntry.Element);
+    }
+
+    private static bool HasActivePortal(Element element)
+    {
+        foreach (EngineObject obj in element.Objects)
         {
             if (obj is PortalObject { IsEnabled.Value: true } portal
                 && (portal.Count.Value > 0 || portal.Count.HasExpression))

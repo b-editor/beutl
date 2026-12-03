@@ -533,11 +533,66 @@ internal static class Scene3DInspector
                     CollectEvaluatedScene3Ds([controllerResource.Target], canvasSize, enclosingTransform, computeTransforms, boundsCache, evaluatedByModel);
                     break;
                 case ClipTransitionPresenter.Resource transitionResource when transitionResource.IsEnabled:
-                    CollectEvaluatedScene3Ds(transitionResource.From, canvasSize, enclosingTransform, computeTransforms, boundsCache, evaluatedByModel);
-                    CollectEvaluatedScene3Ds(transitionResource.To, canvasSize, enclosingTransform, computeTransforms, boundsCache, evaluatedByModel);
-                    break;
+                    {
+                        (Matrix fromTransform, Matrix toTransform) = computeTransforms
+                            ? ComputeTransitionSideTransforms(transitionResource, canvasSize)
+                            : (Matrix.Identity, Matrix.Identity);
+                        CollectEvaluatedScene3Ds(transitionResource.From, canvasSize, fromTransform * enclosingTransform, computeTransforms, boundsCache, evaluatedByModel);
+                        CollectEvaluatedScene3Ds(transitionResource.To, canvasSize, toTransform * enclosingTransform, computeTransforms, boundsCache, evaluatedByModel);
+                        break;
+                    }
             }
         }
+    }
+
+    private static (Matrix FromTransform, Matrix ToTransform) ComputeTransitionSideTransforms(
+        ClipTransitionPresenter.Resource presenter,
+        Size canvasSize)
+    {
+        float progress = presenter.Progress;
+        switch (presenter.TransitionResource)
+        {
+            case PushTransition.Resource push:
+                {
+                    Beutl.Graphics.Vector travel = GetTransitionTravel(push.Direction, canvasSize);
+                    return (
+                        Matrix.CreateTranslation(travel * progress),
+                        Matrix.CreateTranslation(travel * (progress - 1f)));
+                }
+            case SlideTransition.Resource slide:
+                {
+                    Beutl.Graphics.Vector travel = GetTransitionTravel(slide.Direction, canvasSize);
+                    return (
+                        Matrix.Identity,
+                        Matrix.CreateTranslation(travel * (progress - 1f)));
+                }
+            case ZoomTransition.Resource zoom:
+                {
+                    const float zoomScale = 2f;
+                    float targetScale = zoom.Direction == ZoomTransitionDirection.Out ? 1f / zoomScale : zoomScale;
+                    float fromScale = 1f + ((targetScale - 1f) * progress);
+                    float toScale = targetScale - ((targetScale - 1f) * progress);
+                    return (
+                        ScaleAboutCanvasCenter(fromScale, canvasSize),
+                        ScaleAboutCanvasCenter(toScale, canvasSize));
+                }
+            default:
+                return (Matrix.Identity, Matrix.Identity);
+        }
+    }
+
+    private static Beutl.Graphics.Vector GetTransitionTravel(ClipTransitionDirection direction, Size canvasSize)
+    {
+        Beutl.Graphics.Vector vector = ClipTransitionContext.GetDirection(direction);
+        return vector * (MathF.Abs(canvasSize.Width * vector.X) + MathF.Abs(canvasSize.Height * vector.Y));
+    }
+
+    private static Matrix ScaleAboutCanvasCenter(float scale, Size canvasSize)
+    {
+        Point center = new Rect(canvasSize).Center;
+        return Matrix.CreateTranslation(-center.X, -center.Y)
+            * Matrix.CreateScale(scale, scale)
+            * Matrix.CreateTranslation(center.X, center.Y);
     }
 
     private static Matrix ComputeContainerTransform(Drawable.Resource container, Rect contentBounds)
