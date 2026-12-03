@@ -6,10 +6,9 @@ using NUnit.Framework;
 
 namespace Beutl.UnitTests.Configuration;
 
-// Every Beutl build on a machine shares settings.json, and any settings change rewrites it. A save keeps the
-// sections its build does not know, so an older build keeps what a newer one added, and a build copies a file it
-// cannot read aside before a save replaces it. What a save keeps of a file that another instance changed while this
-// one ran is in GlobalConfigurationMergeTests.
+// Every Beutl build on a machine shares settings.json, and any settings change rewrites it. A build writes back
+// the sections it does not know, so an older build keeps what a newer one added, and it copies a file it cannot
+// read aside before a save replaces it.
 [TestFixture]
 public class GlobalConfigurationKeepTests() : GlobalConfigurationFileFixture("global-config-keep-")
 {
