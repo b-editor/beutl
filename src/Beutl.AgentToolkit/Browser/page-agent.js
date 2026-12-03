@@ -176,7 +176,10 @@
 
     // Half a character, which a page can hold and a cut can leave, is escaped by JSON.stringify and refused by the host.
     function answerText(result) {
-        return JSON.stringify(result).replace(/\\ud[89a-f][0-9a-f]{2}/gi, '\\ufffd');
+        // An escaped backslash is matched first, so text that spells such an escape out stays as it is.
+        return JSON.stringify(result).replace(/\\(\\|ud[89a-f][0-9a-f]{2})/gi, function (match, escaped) {
+            return escaped === '\\' ? match : '\\ufffd';
+        });
     }
 
     function clip(text, limit) {
