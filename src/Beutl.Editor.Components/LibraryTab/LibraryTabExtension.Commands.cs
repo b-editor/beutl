@@ -48,8 +48,12 @@ public sealed partial class LibraryTabExtension
     private static async Task AddElementFromTemplateAsync(
         IEditorContext editorContext, Scene scene, IContextCommandInteraction interaction)
     {
-        ContextCommandPickItem<ObjectTemplateItem>[] items = FindElementTemplates(editorContext)
-            .Select(t => new ContextCommandPickItem<ObjectTemplateItem>(t.Name.Value, t))
+        // The directory path goes in the description, as a library group's does, so typing a package's name
+        // filters to its templates.
+        ContextCommandPickItem<ObjectTemplateItem>[] items = ObjectTemplateFolder
+            .Create(editorContext.GetRequiredService<ObjectTemplateService>(), FindElementTemplates(editorContext))
+            .Flatten()
+            .Select(t => new ContextCommandPickItem<ObjectTemplateItem>(t.Template.Name.Value, t.Template, t.Path))
             .ToArray();
         if (await interaction.ShowQuickPickAsync(items) is not { Value: { } template }) return;
 

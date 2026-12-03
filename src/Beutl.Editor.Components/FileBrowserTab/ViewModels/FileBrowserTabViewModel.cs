@@ -13,6 +13,7 @@ using Microsoft.Extensions.Logging;
 using Reactive.Bindings;
 using Reactive.Bindings.Extensions;
 using ExtensionGuard = Beutl.Api.Services.ExtensionGuard;
+using PackageInstaller = Beutl.Api.Services.PackageInstaller;
 
 namespace Beutl.Editor.Components.FileBrowserTab.ViewModels;
 
@@ -226,7 +227,11 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
         string trimmed = rootPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         string name = Path.GetFileName(trimmed);
         // Filesystem roots have no filename component.
-        return string.IsNullOrEmpty(name) ? rootPath : name;
+        if (string.IsNullOrEmpty(name))
+            return rootPath;
+
+        // The tab names the directory the way its row and breadcrumb do.
+        return PackageInstaller.FindDataPackageDisplayName(trimmed) ?? name;
     }
 
     // Each item classifies itself once, when it is built. Decoding extensions register on a
@@ -395,7 +400,8 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
         foreach (string segment in segments)
         {
             accumulated = Path.Combine(accumulated, segment);
-            BreadcrumbItems.Add(new BreadcrumbPathItem(segment, accumulated));
+            BreadcrumbItems.Add(new BreadcrumbPathItem(
+                PackageInstaller.FindDataPackageDisplayName(accumulated) ?? segment, accumulated));
         }
     }
 

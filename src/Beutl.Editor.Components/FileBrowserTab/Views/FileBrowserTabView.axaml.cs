@@ -225,7 +225,8 @@ public partial class FileBrowserTabView : UserControl
     {
         if (ViewModel == null) return;
 
-        var flyout = new RenameFlyout { Text = item.Name.Value };
+        // The name on disk: a package's directory and the fixed folders show another name.
+        var flyout = new RenameFlyout { Text = item.FileName };
         flyout.Confirmed += async (_, newName) =>
         {
             if (!string.IsNullOrWhiteSpace(newName))

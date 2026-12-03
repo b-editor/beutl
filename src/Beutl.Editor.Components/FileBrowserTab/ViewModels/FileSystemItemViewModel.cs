@@ -12,6 +12,7 @@ using Beutl.ProjectSystem;
 using Reactive.Bindings;
 using Reactive.Bindings.Extensions;
 using Icon = FluentIcons.Common.Icon;
+using PackageInstaller = Beutl.Api.Services.PackageInstaller;
 
 namespace Beutl.Editor.Components.FileBrowserTab.ViewModels;
 
@@ -25,6 +26,7 @@ public class FileSystemItemViewModel : IDisposable
     private bool _childrenLoaded;
     private int _mediaInfoLoad;
     private (long Length, DateTime LastWriteTime)? _detailsStamp;
+    private string? _packageDisplayName;
 
     public FileSystemItemViewModel(FileThumbnailService thumbnails, string fullPath, bool isDirectory)
         : this(thumbnails, fullPath, isDirectory, loadDetails: true)
@@ -36,11 +38,14 @@ public class FileSystemItemViewModel : IDisposable
         _thumbnails = thumbnails;
         FullPath = fullPath;
         IsDirectory = isDirectory;
-        Name = new ReactiveProperty<string>(Path.GetFileName(fullPath));
-        if (string.IsNullOrEmpty(Name.Value))
+        FileName = Path.GetFileName(fullPath);
+        if (string.IsNullOrEmpty(FileName))
         {
-            Name.Value = fullPath; // Root directory
+            FileName = fullPath; // Root directory
         }
+
+        _packageDisplayName = isDirectory ? PackageInstaller.FindDataPackageDisplayName(fullPath) : null;
+        Name = new ReactiveProperty<string>(_packageDisplayName ?? FileName);
 
         Extension = isDirectory ? string.Empty : Path.GetExtension(fullPath).ToLowerInvariant();
         IconSymbol = new ReactiveProperty<Icon>(GetIconSymbol()).AddTo(_disposables);
@@ -81,7 +86,13 @@ public class FileSystemItemViewModel : IDisposable
 
     public ObservableCollection<FileSystemItemViewModel>? Children { get; }
 
+    /// <summary>
+    /// The name shown for the item. A directory a package installed shows the package's title, and a fixed
+    /// folder its localized name, so this is not always the name on disk; that is <see cref="FileName"/>.
+    /// </summary>
     public ReactiveProperty<string> Name { get; }
+
+    internal string FileName { get; }
 
     public ReactiveProperty<bool> IsExpanded { get; } = new(false);
 
@@ -317,6 +328,15 @@ public class FileSystemItemViewModel : IDisposable
             ReloadDetailsIfChanged();
             return;
         }
+
+        // Updating a package replaces its directory under the same path, and may change the title.
+        string? packageDisplayName = PackageInstaller.FindDataPackageDisplayName(FullPath);
+        if (packageDisplayName != _packageDisplayName)
+        {
+            _packageDisplayName = packageDisplayName;
+            Name.Value = packageDisplayName ?? FileName;
+        }
+
         if (!includeChildren) return;
 
         try

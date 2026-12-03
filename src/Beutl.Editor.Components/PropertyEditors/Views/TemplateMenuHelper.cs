@@ -66,7 +66,8 @@ public static class TemplateMenuHelper
 
         bool isListItem = vm.IsListItemAdapter();
         bool isGroup = vm.IsTemplateGroup;
-        var templates = vm.GetApplicableTemplates(((IServiceProvider)vm).GetRequiredService<ObjectTemplateService>()).ToList();
+        var service = ((IServiceProvider)vm).GetRequiredService<ObjectTemplateService>();
+        var templates = vm.GetApplicableTemplates(service).ToList();
 
         if (isListItem)
         {
@@ -74,11 +75,8 @@ public static class TemplateMenuHelper
             applySubMenu.IsVisible = true;
             addSubMenu.IsVisible = true;
 
-            foreach (ObjectTemplateItem t in templates)
-            {
-                applySubMenu.Items.Add(CreateApplyMenuItem(t, vm));
-                addSubMenu.Items.Add(CreateAddMenuItem(t, vm));
-            }
+            TemplateMenu.Populate(applySubMenu, service, templates, t => CreateApplyMenuItem(t, vm));
+            TemplateMenu.Populate(addSubMenu, service, templates, t => CreateAddMenuItem(t, vm));
         }
         else if (isGroup)
         {
@@ -86,20 +84,14 @@ public static class TemplateMenuHelper
             applySubMenu.IsVisible = false;
             addSubMenu.IsVisible = true;
 
-            foreach (ObjectTemplateItem t in templates)
-            {
-                addSubMenu.Items.Add(CreateApplyMenuItem(t, vm));
-            }
+            TemplateMenu.Populate(addSubMenu, service, templates, t => CreateApplyMenuItem(t, vm));
         }
         else
         {
             applySubMenu.IsVisible = true;
             addSubMenu.IsVisible = false;
 
-            foreach (ObjectTemplateItem t in templates)
-            {
-                applySubMenu.Items.Add(CreateApplyMenuItem(t, vm));
-            }
+            TemplateMenu.Populate(applySubMenu, service, templates, t => CreateApplyMenuItem(t, vm));
         }
 
         applySubMenu.IsEnabled = applySubMenu.Items.Count > 0;

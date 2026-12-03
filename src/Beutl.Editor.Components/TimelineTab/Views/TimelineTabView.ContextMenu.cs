@@ -105,12 +105,13 @@ public sealed partial class TimelineTabView
     {
         AddFromTemplateSubMenu.Items.Clear();
         if (ViewModel is not { } viewModel) return;
-        foreach (ObjectTemplateItem template in ElementTemplateResolver.FindElementTemplates(viewModel.GetRequiredService<ObjectTemplateService>()))
+        var templates = viewModel.GetRequiredService<ObjectTemplateService>();
+        TemplateMenu.Populate(AddFromTemplateSubMenu, templates, ElementTemplateResolver.FindElementTemplates(templates), template =>
         {
             var menuItem = new FAMenuFlyoutItem { Text = template.Name.Value, Tag = template };
             menuItem.Click += AddElementFromTemplateClick;
-            AddFromTemplateSubMenu.Items.Add(menuItem);
-        }
+            return menuItem;
+        });
 
         AddFromTemplateSubMenu.IsEnabled = AddFromTemplateSubMenu.Items.Count > 0;
     }

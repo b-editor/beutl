@@ -190,7 +190,7 @@ public sealed partial class FileBrowserTabViewModel
     public async Task RenameItemAsync(FileSystemItemViewModel item, string newName)
     {
         if (!CanMutateItem(item)) return;
-        if (string.IsNullOrWhiteSpace(newName) || newName == item.Name.Value)
+        if (string.IsNullOrWhiteSpace(newName) || newName == item.FileName)
             return;
 
         string newPath = Path.Combine(Path.GetDirectoryName(item.FullPath)!, newName);

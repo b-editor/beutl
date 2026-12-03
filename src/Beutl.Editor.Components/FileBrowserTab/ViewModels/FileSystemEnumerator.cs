@@ -1,6 +1,7 @@
 ﻿using System.Collections.ObjectModel;
 using Beutl.Editor.Components.FileBrowserTab.Services;
 using Beutl.Editor.Services;
+using PackageInstaller = Beutl.Api.Services.PackageInstaller;
 
 namespace Beutl.Editor.Components.FileBrowserTab.ViewModels;
 
@@ -25,10 +26,15 @@ internal static class FileSystemEnumerator
         }
     }
 
+    // Ordered by the name each row shows, which for a directory a package installed is the package's title.
     private static IEnumerable<(string Path, bool IsDirectory)> EnumerateEntries(string path)
         => new DirectoryInfo(path).EnumerateFileSystemInfos().Where(IsVisible)
             .OrderByDescending(entry => entry is DirectoryInfo)
-            .ThenBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(
+                entry => entry is DirectoryInfo
+                    ? PackageInstaller.FindDataPackageDisplayName(entry.FullName) ?? entry.Name
+                    : entry.Name,
+                StringComparer.OrdinalIgnoreCase)
             .Select(entry => (entry.FullName, entry is DirectoryInfo));
 
     internal static void RefreshCollection(FileThumbnailService thumbnails, ObservableCollection<FileSystemItemViewModel> collection, string path,
