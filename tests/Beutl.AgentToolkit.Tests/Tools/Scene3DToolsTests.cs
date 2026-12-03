@@ -9,6 +9,7 @@ using Beutl.Animation.Easings;
 using Beutl.Graphics;
 using Beutl.Graphics.Shapes;
 using Beutl.Graphics.Transformation;
+using Beutl.Graphics.Transitions;
 using Beutl.Graphics3D;
 using Beutl.Graphics3D.Camera;
 using Beutl.Graphics3D.Lighting;
@@ -808,6 +809,7 @@ public sealed class Scene3DToolsTests
         };
         emptyPortalElement.AddObject(emptyPortalScene);
         var emptyPortal = (PortalObject)emptyPortalElement.Objects[0];
+        emptyPortal.Count.Value = 6;
         emptyPortal.Count.Expression = Beutl.Engine.Expressions.Expression.Create<int>("0");
 
         // 3) Later consuming Scene3D starting at absolute 9s (scene-relative 4s).
@@ -855,16 +857,17 @@ public sealed class Scene3DToolsTests
         Scene scene = TestWorkspace.CreateScene("scene3d-diagonal-outside-triangle");
         scene.Duration.Value = MediaTime.FromSeconds(4);
 
-        // At z=0 on a 1920x1080 Scene3D with default camera, NDC (1, 1) is world (960, -540).
-        // NDC (0.5, 2), (2, 0.5), (2, 2) => world (480, -1080), (1920, -270), (1920, -1080).
-        // Their bounding rectangle overlaps the viewport, but the triangle itself lies wholly outside.
+        // At z=0 on a 1920x1080 Scene3D with default camera, NDC (1, 1) is Beutl world (960, -540).
+        // ModelSource flips OBJ Y-up to Beutl Y-down, so OBJ Y (+1080, +270, +1080) maps to Beutl Y (-1080, -270, -1080)
+        // => NDC (0.5, 2), (2, 0.5), (2, 2). The projected bounding rectangle overlaps [0..1920] x [0..1080],
+        // forcing the classifier past the rectangle reject into TriangleIntersectsFrustum.
         string objPath = Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, "corner-outside.obj");
         File.WriteAllText(
             objPath,
             """
-            v 480 -1080 0
-            v 1920 -270 0
-            v 1920 -1080 0
+            v 480 1080 0
+            v 1920 270 0
+            v 1920 1080 0
             f 1 2 3
             """);
 
@@ -873,7 +876,8 @@ public sealed class Scene3DToolsTests
         var model = new Model3D
         {
             Name = { Value = "Corner triangle" },
-            Source = { Value = modelSource }
+            Source = { Value = modelSource },
+            Scale = { Value = new Vector3(1) }
         };
         model.SourceChanged();
 
@@ -891,7 +895,220 @@ public sealed class Scene3DToolsTests
         var tools = new Scene3DTools(sessions);
 
         Object3DNodeSummary modelNode = tools.ReadScene3D().Value!.Scenes.Single().Objects.Single();
+        ObjectBoundsRect projected = modelNode.Bounds!.ProjectedViewportBounds!;
 
-        Assert.That(modelNode.Bounds!.FrustumVisibility, Is.EqualTo("outside-frustum"));
+        Assert.Multiple(() =>
+        {
+            // Verify projected rectangle overlaps the 1920x1080 viewport so TriangleIntersectsFrustum was exercised.
+            Assert.That(projected.Left, Is.LessThan(1920d));
+            Assert.That(projected.Right, Is.GreaterThan(0d));
+            Assert.That(projected.Top, Is.LessThan(1080d));
+            Assert.That(projected.Bottom, Is.GreaterThan(0d));
+            Assert.That(modelNode.Bounds.FrustumVisibility, Is.EqualTo("outside-frustum"));
+        });
+    }
+
+    [Test]
+    public void MeasureObjectBounds_reports_evaluated_transform_for_time_remapped_nested_scene3d()
+    {
+        Scene scene = TestWorkspace.CreateScene("scene3d-remapped-nested-transform");
+        scene.Duration.Value = MediaTime.FromSeconds(6);
+
+        var translate = new TranslateTransform();
+        var xAnim = new KeyFrameAnimation<float> { UseGlobalClock = { Value = false } };
+        xAnim.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 0f }, Easing = { Value = new LinearEasing() } });
+        xAnim.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(2) }, Value = { Value = 250f }, Easing = { Value = new LinearEasing() } });
+        translate.X.SetKeyFrameAnimation(xAnim);
+
+        var scene3D = new Scene3D
+        {
+            RenderWidth = { Value = 1280f },
+            RenderHeight = { Value = 720f },
+            Transform = { Value = translate }
+        };
+        var controller = new DrawableTimeController
+        {
+            OffsetPosition = { Value = MediaTime.FromSeconds(2) }
+        };
+        var group = new DrawableGroup
+        {
+            Children = { scene3D }
+        };
+
+        var element = new Element { Length = { Value = MediaTime.FromSeconds(6) }, ZIndex = { Value = 5 } };
+        element.AddObject(group);
+        element.AddObject(controller);
+        scene.Children.Add(element);
+
+        using var session = new AgentToolkitTestSession(scene);
+        AgentSessionManager sessions = TestSessions.CreateManager(session);
+        var queryTools = new QueryTools(sessions, new SchemaGenerator(_library), TestFonts.Manager);
+
+        ObjectBoundsMeasurementResponse result = queryTools.MeasureObjectBounds(scene3D.Id.Value.ToString(), timeSeconds: 0).Value!;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Objects, Has.Count.EqualTo(1));
+            Assert.That(result.Objects[0].UserTranslate?.X, Is.EqualTo(250d).Within(1d));
+            // 1280x720 centered at Left=320, plus remapped TranslateTransform.X=+250 => Left=570.
+            Assert.That(result.Objects[0].TransformedBounds.Left, Is.EqualTo(570d).Within(1d));
+        });
+    }
+
+    [Test]
+    public void MeasureObjectBounds_probes_indirect_multi_hop_portal_chain()
+    {
+        Scene scene = TestWorkspace.CreateScene("scene3d-multi-hop-portal");
+        scene.Duration.Value = MediaTime.FromSeconds(10);
+
+        var scene3D = new Scene3D();
+        var sceneElement = new Element
+        {
+            Start = { Value = MediaTime.FromSeconds(4) },
+            Length = { Value = MediaTime.FromSeconds(6) },
+            ZIndex = { Value = 10 }
+        };
+        sceneElement.AddObject(scene3D);
+        ((PortalObject)sceneElement.Objects[0]).Count.Value = 1;
+
+        var relayElement = new Element
+        {
+            Start = { Value = MediaTime.FromSeconds(6) },
+            Length = { Value = MediaTime.FromSeconds(4) },
+            ZIndex = { Value = 11 }
+        };
+        relayElement.AddObject(new PortalObject { Count = { Value = 1 } });
+
+        var cube = new Cube3D { Name = { Value = "Chained cube" } };
+        var cubeElement = new Element
+        {
+            Start = { Value = MediaTime.Zero },
+            Length = { Value = MediaTime.FromSeconds(10) },
+            ZIndex = { Value = 12 }
+        };
+        cubeElement.AddObject(cube);
+
+        scene.Children.Add(sceneElement);
+        scene.Children.Add(relayElement);
+        scene.Children.Add(cubeElement);
+
+        using var session = new AgentToolkitTestSession(scene);
+        AgentSessionManager sessions = TestSessions.CreateManager(session);
+        var queryTools = new QueryTools(sessions, new SchemaGenerator(_library), TestFonts.Manager);
+
+        ObjectBoundsMeasurementResponse result = queryTools.MeasureObjectBounds(cube.Id.Value.ToString()).Value!;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Time, Is.EqualTo("00:00:06"));
+            Assert.That(result.Objects3D, Has.Count.EqualTo(1));
+            Assert.That(result.Objects3D![0].ObjectId, Is.EqualTo(cube.Id.Value.ToString()));
+        });
+    }
+
+    [Test]
+    public void ReadScene3D_applies_push_transition_movement_to_projected_scene_bounds()
+    {
+        Scene scene = TestWorkspace.CreateScene("scene3d-push-transition");
+        scene.Duration.Value = MediaTime.FromSeconds(8);
+
+        var outgoingCube = new Cube3D { Name = { Value = "Outgoing cube" } };
+        var outgoingScene = new Scene3D
+        {
+            Objects = { outgoingCube },
+            Lights = { new DirectionalLight3D() }
+        };
+        var outgoingElement = new Element
+        {
+            Start = { Value = MediaTime.Zero },
+            Length = { Value = MediaTime.FromSeconds(4) },
+            ZIndex = { Value = 5 },
+            ExitTransition =
+            {
+                Value = new PushTransition
+                {
+                    Direction = { Value = ClipTransitionDirection.LeftToRight },
+                    Duration = { Value = MediaTime.FromSeconds(1) }
+                }
+            }
+        };
+        outgoingElement.AddObject(outgoingScene);
+
+        var incomingCube = new Cube3D { Name = { Value = "Incoming cube" } };
+        var incomingScene = new Scene3D
+        {
+            Objects = { incomingCube },
+            Lights = { new DirectionalLight3D() }
+        };
+        var incomingElement = new Element
+        {
+            Start = { Value = MediaTime.FromSeconds(4) },
+            Length = { Value = MediaTime.FromSeconds(4) },
+            ZIndex = { Value = 5 },
+            EnterTransition =
+            {
+                Value = new PushTransition
+                {
+                    Direction = { Value = ClipTransitionDirection.LeftToRight },
+                    Duration = { Value = MediaTime.FromSeconds(1) }
+                }
+            }
+        };
+        incomingElement.AddObject(incomingScene);
+
+        scene.Children.Add(outgoingElement);
+        scene.Children.Add(incomingElement);
+
+        using var session = new AgentToolkitTestSession(scene);
+        AgentSessionManager sessions = TestSessions.CreateManager(session);
+        var tools = new Scene3DTools(sessions);
+
+        // Transition spans 3..5s, so t=4s is progress=0.5 in a 1920px-wide scene:
+        // outgoing shifts +960px, incoming shifts -960px.
+        ReadScene3DResponse response = tools.ReadScene3D(timeSeconds: 4).Value!;
+        Scene3DStructureSummary outgoingSummary = response.Scenes.Single(s => s.Scene3DId == outgoingScene.Id.Value.ToString());
+        Scene3DStructureSummary incomingSummary = response.Scenes.Single(s => s.Scene3DId == incomingScene.Id.Value.ToString());
+        Object3DBoundsMeasurement outgoingBounds = outgoingSummary.Objects.Single().Bounds!;
+        Object3DBoundsMeasurement incomingBounds = incomingSummary.Objects.Single().Bounds!;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(outgoingSummary.IsActiveAtTime, Is.True);
+            Assert.That(incomingSummary.IsActiveAtTime, Is.True);
+            Assert.That(
+                outgoingBounds.ProjectedSceneBounds!.Left - outgoingBounds.ProjectedViewportBounds!.Left,
+                Is.EqualTo(960d).Within(1d));
+            Assert.That(
+                incomingBounds.ProjectedSceneBounds!.Left - incomingBounds.ProjectedViewportBounds!.Left,
+                Is.EqualTo(-960d).Within(1d));
+        });
+    }
+
+    [Test]
+    public void Scene3D_and_bounds_tools_reject_absolute_time_overflow_with_nonzero_scene_start()
+    {
+        Scene scene = TestWorkspace.CreateScene("scene3d-abs-time-overflow");
+        scene.Start.Value = MediaTime.FromSeconds(10);
+        var element = new Element { Start = { Value = MediaTime.FromSeconds(10) }, Length = { Value = MediaTime.FromSeconds(4) } };
+        element.AddObject(new Scene3D());
+        scene.Children.Add(element);
+
+        using var session = new AgentToolkitTestSession(scene);
+        AgentSessionManager sessions = TestSessions.CreateManager(session);
+        var tools3D = new Scene3DTools(sessions);
+        var queryTools = new QueryTools(sessions, new SchemaGenerator(_library), TestFonts.Manager);
+
+        // Fits in MediaTime on its own, but overflows when added to scene.Start (10s).
+        double nearMaxSeconds = (long.MaxValue / MediaTime.FlicksPerSecond) - 2d;
+        ToolResult<ReadScene3DResponse> readResult = tools3D.ReadScene3D(timeSeconds: nearMaxSeconds);
+        ToolResult<ObjectBoundsMeasurementResponse> measureResult = queryTools.MeasureObjectBounds(timeSeconds: nearMaxSeconds);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(readResult.IsSuccess, Is.False);
+            Assert.That(readResult.Error?.Code, Is.EqualTo(ErrorCode.ValidationRejected));
+            Assert.That(measureResult.IsSuccess, Is.False);
+            Assert.That(measureResult.Error?.Code, Is.EqualTo(ErrorCode.ValidationRejected));
+        });
     }
 }
