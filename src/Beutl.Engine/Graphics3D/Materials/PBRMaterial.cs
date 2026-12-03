@@ -161,7 +161,7 @@ public sealed partial class PBRMaterial : Material3D
 
             // Determine which textures are available. Normal, metallic-roughness and AO maps hold raw values, not colors.
             int textureFlags = 0;
-            ITexture2D? albedoTex = AlbedoMap?.GetTexture(graphicsContext, context.SurfaceDensity);
+            ITexture2D? albedoTex = MaterialGpuResources.ResolveColorMap(context, AlbedoMap, out bool albedoFromPart);
             ITexture2D? normalTex = NormalMap?.GetTexture(graphicsContext, context.SurfaceDensity, TextureContentKind.Data);
             ITexture2D? metallicRoughnessTex = MetallicRoughnessMap?.GetTexture(graphicsContext, context.SurfaceDensity, TextureContentKind.Data);
             ITexture2D? emissiveTex = EmissiveMap?.GetTexture(graphicsContext, context.SurfaceDensity);
@@ -172,11 +172,12 @@ public sealed partial class PBRMaterial : Material3D
             if (metallicRoughnessTex != null) textureFlags |= 4;
             if (emissiveTex != null) textureFlags |= 8;
             if (aoTex != null) textureFlags |= 16;
+            if (albedoFromPart) textureFlags |= 64;
 
             // Recorded draws must retain immutable bindings until the backend completes them.
             MaterialDrawBindings bindings = _pipelineState.DrawBindings.Acquire();
 
-            _pipelineState.UpdateTexture(bindings, 1, albedoTex, WhiteFallback);
+            _pipelineState.UpdateColorMap(graphicsContext, bindings, 1, albedoTex, albedoFromPart);
             _pipelineState.UpdateTexture(bindings, 2, normalTex, FlatNormalFallback);
             _pipelineState.UpdateTexture(bindings, 3, metallicRoughnessTex, WhiteFallback);
             _pipelineState.UpdateTexture(bindings, 4, emissiveTex, BlackFallback);
@@ -220,7 +221,9 @@ public sealed partial class PBRMaterial : Material3D
             public float Roughness;
             public float AmbientOcclusion;
             public float NormalMapStrength;
-            public int TextureFlags; // bit flags: 1=albedo, 2=normal, 4=metallicRoughness, 8=emissive, 16=ao, 32=no shadows
+            // bit flags: 1=albedo, 2=normal, 4=metallicRoughness, 8=emissive, 16=ao, 32=no shadows,
+            // 64=the albedo map is the part's, whose alpha is coverage
+            public int TextureFlags;
         }
 
         // Both stages bind this block at descriptor binding 0, so they must declare the same fields in
@@ -297,6 +300,8 @@ public sealed partial class PBRMaterial : Material3D
             layout(binding = 4) uniform sampler2D emissiveMap;
             layout(binding = 5) uniform sampler2D aoMap;
 
+            {{MaterialGpuResources.PartColorMapShaderSource}}
+
             // G-Buffer outputs
             layout(location = 0) out vec4 outPosition;       // World position (RGB) + Valid flag (A)
             layout(location = 1) out vec4 outNormalMetallic; // Normal (RGB encoded) + Metallic (A)
@@ -313,7 +318,7 @@ public sealed partial class PBRMaterial : Material3D
                 // Calculate final values
                 vec4 finalAlbedo = material.albedo;
                 if ((material.textureFlags & 1) != 0) {
-                    finalAlbedo *= albedoSample;
+                    finalAlbedo *= (material.textureFlags & 64) != 0 ? partColorMap(albedoSample) : albedoSample;
                 }
 
                 float finalMetallic = material.metallic;

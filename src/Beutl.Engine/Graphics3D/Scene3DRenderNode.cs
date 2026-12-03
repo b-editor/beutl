@@ -179,6 +179,8 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
             {
                 if (obj.GetPartMaterial(part) is { } material)
                     RecordSources(material.EnumerateTextureSources());
+                if (obj.GetPartColorMap(part) is { } partColorMap)
+                    RecordSources([partColorMap]);
             }
         }
 
