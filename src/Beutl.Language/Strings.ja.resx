@@ -3498,6 +3498,39 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="BrowserPageToolsUnavailable" xml:space="preserve">
     <value>このページではページ内検索・ズームを使用できません。</value>
   </data>
+  <data name="BrowserAgentOperating" xml:space="preserve">
+    <value>エージェントがこのタブを操作しています。</value>
+  </data>
+  <data name="BrowserAgentStopTip" xml:space="preserve">
+    <value>このタブでのエージェントを止めます。続ける前にもう一度確認します。</value>
+  </data>
+  <data name="BrowserAgentAllowRead" xml:space="preserve">
+    <value>エージェントが {0} を開いて読むことを許可しますか？</value>
+  </data>
+  <data name="BrowserAgentAllowAct" xml:space="preserve">
+    <value>エージェントが {0} でクリックや入力をすることを許可しますか？</value>
+  </data>
+  <data name="BrowserAgentAllowDetail" xml:space="preserve">
+    <value>エージェントはこのサイトであなたのログイン状態を使います。「常に許可」はブラウザの設定から取り消せます。</value>
+  </data>
+  <data name="BrowserAgentAllowAlways" xml:space="preserve">
+    <value>常に許可</value>
+  </data>
+  <data name="BrowserAgentAllowOnce" xml:space="preserve">
+    <value>今回のみ</value>
+  </data>
+  <data name="BrowserAgentDeny" xml:space="preserve">
+    <value>許可しない</value>
+  </data>
+  <data name="BrowserAgentSites" xml:space="preserve">
+    <value>エージェントに常に許可したサイト</value>
+  </data>
+  <data name="BrowserAgentSitesDescription" xml:space="preserve">
+    <value>エージェントに常に許可したサイトを取り消します。次に使うときにブラウザタブがもう一度確認します。</value>
+  </data>
+  <data name="BrowserAgentSitesNone" xml:space="preserve">
+    <value>常に許可したサイトはありません。</value>
+  </data>
   <data name="BrowserZoomIn" xml:space="preserve">
     <value>拡大</value>
   </data>

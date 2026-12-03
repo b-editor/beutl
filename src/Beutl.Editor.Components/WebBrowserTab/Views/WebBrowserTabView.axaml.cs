@@ -165,6 +165,7 @@ internal partial class WebBrowserTabView : UserControl, IDisposable, IWebViewRep
     {
         if (_viewModel != null)
         {
+            DetachAgent(_viewModel);
             _viewModel.Disposing -= Dispose;
             _viewModel.Profile.SettingsChanged -= OnProfileChanged;
             _viewModel.Profile.Bookmarks.CollectionChanged -= OnBookmarksChanged;
@@ -178,6 +179,7 @@ internal partial class WebBrowserTabView : UserControl, IDisposable, IWebViewRep
         viewModel.Profile.SettingsChanged += OnProfileChanged;
         viewModel.Profile.Bookmarks.CollectionChanged += OnBookmarksChanged;
         viewModel.Profile.Downloads.CollectionChanged += OnDownloadHistoryChanged;
+        AttachAgent(viewModel);
         UpdateBlankPageState();
         OnCancelBookmarkEditorClick(this, new RoutedEventArgs());
         OnProfileChanged();
@@ -301,6 +303,7 @@ internal partial class WebBrowserTabView : UserControl, IDisposable, IWebViewRep
             return;
         }
 
+        _hasAdapter = true;
         int handlerVersion = InvalidateNativeDownloads();
         UpdateHistoryState();
         IPlatformHandle? handle = e.TryGetPlatformHandle();
@@ -402,6 +405,7 @@ internal partial class WebBrowserTabView : UserControl, IDisposable, IWebViewRep
     internal void OnAdapterDestroyed(object? sender, WebViewAdapterEventArgs e)
     {
         if (sender is NativeWebView webView && !ReferenceEquals(webView, _webView)) return;
+        _hasAdapter = false;
         InvalidateNativeDownloads();
         if (_pendingPageDownloadRequest?.Source != null) ClearPageDownloadRequest();
         _nativeBrowserHandler?.Dispose();
@@ -593,6 +597,7 @@ internal partial class WebBrowserTabView : UserControl, IDisposable, IWebViewRep
         EndHiddenScope();
         WebViewHost.Content = null;
         _webView = null;
+        _hasAdapter = false;
     }
 
     internal static (bool IsAvailable, string? Detail, bool ShowLinuxRuntimeHelp) GetWebViewAvailability()

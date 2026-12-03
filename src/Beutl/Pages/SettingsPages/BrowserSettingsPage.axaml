@@ -64,6 +64,14 @@
                                 <Button Content="{x:Static lang:Strings.Delete}" Click="OnClearHistoryClick" />
                             </ctrls:OptionsDisplayItem.ActionButton>
                         </ctrls:OptionsDisplayItem>
+                        <ctrls:OptionsDisplayItem Header="{x:Static lang:Strings.BrowserAgentSites}" Description="{Binding AgentSitesDescription.Value}">
+                            <ctrls:OptionsDisplayItem.ActionButton>
+                                <Button x:Name="ClearAgentSitesButton"
+                                        Content="{x:Static lang:Strings.Delete}"
+                                        IsEnabled="{Binding HasAgentSites.Value}"
+                                        Click="OnClearAgentSitesClick" />
+                            </ctrls:OptionsDisplayItem.ActionButton>
+                        </ctrls:OptionsDisplayItem>
                         <ctrls:OptionsDisplayItem Header="{x:Static lang:Strings.BrowserClearCookies}" Description="{x:Static lang:Strings.BrowserCookiesDescription}"
                                                  Expands="True" IsExpanded="True">
                             <ctrls:OptionsDisplayItem.ActionButton>

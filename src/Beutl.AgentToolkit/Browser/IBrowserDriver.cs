@@ -1,0 +1,78 @@
+﻿namespace Beutl.AgentToolkit.Browser;
+
+/// <summary>What a browser tool does to a page, which decides what the user is asked to allow.</summary>
+public enum BrowserAccess
+{
+    /// <summary>Opening a page and reading what it shows.</summary>
+    Read,
+
+    /// <summary>Clicking, typing, pressing keys and running scripts in a page.</summary>
+    Act
+}
+
+public enum BrowserNavigation
+{
+    Url,
+    Back,
+    Forward,
+    Reload,
+    Stop
+}
+
+/// <summary>What a tool call needs of a tab before it starts.</summary>
+/// <param name="Destination">The site a navigation is about to open, which is then the site the access is for.</param>
+/// <param name="WaitForLoad">
+/// Whether the call works on the page the tab shows, and so waits for it to finish loading. A navigation does not.
+/// </param>
+public readonly record struct BrowserPageRequest(BrowserAccess Access, Uri? Destination = null, bool WaitForLoad = true);
+
+/// <summary>A browser tab as the tools report it.</summary>
+/// <param name="TabId">The ID the browser tools take.</param>
+/// <param name="Url">The address the tab shows, or <c>about:blank</c>.</param>
+/// <param name="IsSelected">Whether the tab is the one in front of its dock.</param>
+/// <param name="SceneId">The scene whose editor holds the tab, when the host has scenes.</param>
+public sealed record BrowserTabInfo(
+    string TabId, string Url, string? Title, bool IsLoading, bool IsSelected, string? SceneId = null, string? SceneName = null);
+
+/// <summary>
+/// The browser a host offers to <see cref="BrowserTools"/>: the editor's browser tabs, or a browser
+/// worker when no editor is open. The driver owns the tabs and decides what the agent may reach.
+/// </summary>
+/// <remarks>
+/// A refusal is thrown as a <see cref="Reconciliation.ReconcileException"/> with one of the
+/// <c>browser_*</c> codes of <see cref="Common.ErrorCode"/>.
+/// </remarks>
+public interface IBrowserDriver
+{
+    ValueTask<IReadOnlyList<BrowserTabInfo>> ListTabsAsync(CancellationToken cancellationToken);
+
+    /// <summary>Opens a tab, on <paramref name="url"/> or blank. Opening a site is reading it.</summary>
+    ValueTask<BrowserTabInfo> OpenTabAsync(Uri? url, CancellationToken cancellationToken);
+
+    ValueTask CloseTabAsync(string tabId, CancellationToken cancellationToken);
+
+    /// <summary>Takes a tab for one tool call, once the access it asks for has been allowed.</summary>
+    /// <param name="tabId">The tab, or null for the one used last or the selected one.</param>
+    ValueTask<IBrowserPage> AcquirePageAsync(string? tabId, BrowserPageRequest request, CancellationToken cancellationToken);
+}
+
+/// <summary>A tab held for one tool call. Disposing it lets the next call in.</summary>
+public interface IBrowserPage : IAsyncDisposable
+{
+    /// <summary>The tab as it is now.</summary>
+    BrowserTabInfo Tab { get; }
+
+    /// <summary>
+    /// Runs a script in the page's main frame and returns what it evaluated to, as the engine wrote it, or null
+    /// when the engine could not run it.
+    /// </summary>
+    ValueTask<string?> RunScriptAsync(string script, CancellationToken cancellationToken);
+
+    ValueTask NavigateAsync(BrowserNavigation navigation, Uri? url, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Waits for a navigation the last action may have started, and until the tab has stopped loading or
+    /// <paramref name="timeout"/> has passed.
+    /// </summary>
+    ValueTask<BrowserTabInfo> SettleAsync(TimeSpan timeout, CancellationToken cancellationToken);
+}

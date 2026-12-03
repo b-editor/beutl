@@ -45,6 +45,8 @@ public sealed partial class BrowserSettingsPage : UserControl
 
     private void OnClearHistoryClick(object? sender, RoutedEventArgs e) =>
         (DataContext as BrowserSettingsPageViewModel)?.ClearHistory();
+    private void OnClearAgentSitesClick(object? sender, RoutedEventArgs e) =>
+        (DataContext as BrowserSettingsPageViewModel)?.ClearAgentSites();
     private async void OnClearCookiesClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is BrowserSettingsPageViewModel vm) await vm.ClearCookiesAsync();

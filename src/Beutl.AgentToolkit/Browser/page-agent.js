@@ -1,0 +1,1057 @@
+// The page side of the browser tools. BrowserPageScript wraps this function expression in a call:
+// (function)(operation, arguments, code, host). It runs in the page's own world, so everything it reads is
+// what the page chose to show, and it must answer synchronously with one JSON string.
+(function (op, args, code, host) {
+    'use strict';
+
+    var KEY = '__beutlAgent';
+    var state = window[KEY];
+    if (!state || state.v !== 1) {
+        // Refs carry three letters of their own document, so a ref from a page the tab has left names nothing in
+        // the next one instead of whatever got the same number there.
+        var letters = '';
+        for (var i = 0; i < 3; i++) letters += String.fromCharCode(97 + Math.floor(Math.random() * 26));
+        state = { v: 1, next: 1, token: letters, byId: new Map(), ids: new WeakMap(), pending: {}, nextPending: 1 };
+        try {
+            Object.defineProperty(window, KEY, { value: state, configurable: true, enumerable: false, writable: true });
+        } catch (e) {
+            window[KEY] = state;
+        }
+    }
+
+    var MAX_NODES = 60000;
+    var NAME_LIMIT = 120;
+    var TEXT_LIMIT = 400;
+    var ATTRIBUTE_LIMIT = 200;
+
+    var SKIPPED = { SCRIPT: 1, STYLE: 1, NOSCRIPT: 1, TEMPLATE: 1, HEAD: 1, META: 1, LINK: 1, TITLE: 1, BASE: 1, PARAM: 1, SOURCE: 1, TRACK: 1 };
+    var INTERACTIVE_ROLES = {
+        button: 1, link: 1, checkbox: 1, radio: 1, tab: 1, menuitem: 1, menuitemcheckbox: 1, menuitemradio: 1,
+        option: 1, 'switch': 1, textbox: 1, searchbox: 1, combobox: 1, listbox: 1, slider: 1, spinbutton: 1, treeitem: 1
+    };
+    var LANDMARK_ROLES = {
+        navigation: 1, main: 1, banner: 1, contentinfo: 1, complementary: 1, form: 1, search: 1, dialog: 1,
+        alertdialog: 1, alert: 1, region: 1, article: 1, menu: 1, tablist: 1, toolbar: 1
+    };
+    // Roles named by what they contain.
+    var CONTENT_NAMED = {
+        button: 1, link: 1, heading: 1, option: 1, tab: 1, menuitem: 1, menuitemcheckbox: 1, menuitemradio: 1,
+        checkbox: 1, radio: 1, 'switch': 1, treeitem: 1, clickable: 1
+    };
+    var INTERACTIVE_SELECTOR = 'a[href],button,input:not([type=hidden]),select,textarea,summary,[onclick],'
+        + '[contenteditable=""],[contenteditable=true],[tabindex]:not([tabindex="-1"]),[role=button],[role=link],'
+        + '[role=checkbox],[role=radio],[role=tab],[role=menuitem],[role=option],[role=switch],[role=textbox],[role=combobox]';
+    var TEXT_INPUTS = { text: 1, search: 1, email: 1, url: 1, tel: 1, password: 1, number: 1 };
+    var BUTTON_INPUTS = { button: 1, submit: 1, reset: 1, image: 1 };
+
+    function fail(code, message) {
+        var error = new Error(message);
+        error.beutlCode = code;
+        return error;
+    }
+
+    function collapse(text) {
+        return String(text == null ? '' : text).replace(/\s+/g, ' ').trim();
+    }
+
+    function clip(text, limit) {
+        return text.length > limit ? text.slice(0, limit) + '…' : text;
+    }
+
+    function quote(text, limit) {
+        return JSON.stringify(clip(collapse(text), limit));
+    }
+
+    function viewOf(el) {
+        return el.ownerDocument.defaultView || window;
+    }
+
+    function styleOf(el) {
+        return viewOf(el).getComputedStyle(el);
+    }
+
+    function refOf(el) {
+        var id = state.ids.get(el);
+        if (!id) {
+            id = 'e' + state.next++ + state.token;
+            state.ids.set(el, id);
+            state.byId.set(id, typeof WeakRef === 'function' ? new WeakRef(el) : { deref: function () { return el; } });
+        }
+        return id;
+    }
+
+    function resolve(ref) {
+        var holder = state.byId.get(ref);
+        var el = holder && holder.deref();
+        if (!el || !el.isConnected) {
+            if (holder) state.byId.delete(ref);
+            throw fail('stale_ref', 'Element ' + ref + ' is no longer on the page.');
+        }
+        return el;
+    }
+
+    function inputType(el) {
+        return (el.getAttribute('type') || 'text').toLowerCase();
+    }
+
+    function roleOf(el) {
+        var explicit = el.getAttribute('role');
+        if (explicit) {
+            explicit = explicit.trim().split(/\s+/)[0].toLowerCase();
+            if (explicit && explicit !== 'presentation' && explicit !== 'none' && explicit !== 'generic') return explicit;
+        }
+        switch (el.tagName) {
+            case 'A': return el.hasAttribute('href') ? 'link' : null;
+            case 'BUTTON': case 'SUMMARY': return 'button';
+            case 'INPUT': {
+                var type = inputType(el);
+                if (type === 'hidden') return null;
+                if (type === 'checkbox' || type === 'radio') return type;
+                if (BUTTON_INPUTS[type]) return 'button';
+                if (type === 'range') return 'slider';
+                if (type === 'search') return 'searchbox';
+                if (type === 'file') return 'filechooser';
+                return 'textbox';
+            }
+            case 'TEXTAREA': return 'textbox';
+            case 'SELECT': return el.multiple ? 'listbox' : 'combobox';
+            case 'OPTION': return 'option';
+            case 'IMG': return 'image';
+            case 'H1': case 'H2': case 'H3': case 'H4': case 'H5': case 'H6': return 'heading';
+            case 'NAV': return 'navigation';
+            case 'MAIN': return 'main';
+            case 'HEADER': return 'banner';
+            case 'FOOTER': return 'contentinfo';
+            case 'ASIDE': return 'complementary';
+            case 'FORM': return 'form';
+            case 'ARTICLE': return 'article';
+            case 'SECTION': return el.hasAttribute('aria-label') || el.hasAttribute('aria-labelledby') ? 'region' : null;
+            case 'DIALOG': return 'dialog';
+            case 'IFRAME': return 'iframe';
+            case 'VIDEO': return 'video';
+            case 'AUDIO': return 'audio';
+            case 'CANVAS': return 'canvas';
+            case 'svg': return 'image';
+            default: return null;
+        }
+    }
+
+    function isInteractive(el, role, style) {
+        if (role && INTERACTIVE_ROLES[role]) return true;
+        if (role === 'filechooser') return true;
+        if ((el.tagName === 'VIDEO' || el.tagName === 'AUDIO') && el.hasAttribute('controls')) return true;
+        if (el.isContentEditable && !(el.parentElement && el.parentElement.isContentEditable)) return true;
+        if (el.hasAttribute('onclick')) return true;
+        var tabIndex = el.getAttribute('tabindex');
+        if (tabIndex !== null && tabIndex !== '-1') return true;
+        // A pointer cursor marks what a script makes clickable. Around a link or a control it is only their wrapper.
+        if (style.cursor === 'pointer') {
+            var parent = el.parentElement;
+            return (!parent || styleOf(parent).cursor !== 'pointer') && !hasInteractiveDescendant(el);
+        }
+        return false;
+    }
+
+    function textOf(el) {
+        var text = el.innerText;
+        if (text == null) text = el.textContent;
+        return collapse(text);
+    }
+
+    function nameOf(el, role, contentNamed) {
+        var label = el.getAttribute('aria-label');
+        if (label && label.trim()) return label;
+        var labelledBy = el.getAttribute('aria-labelledby');
+        if (labelledBy) {
+            var joined = collapse(labelledBy.split(/\s+/).map(function (id) {
+                var target = el.ownerDocument.getElementById(id);
+                return target ? textOf(target) : '';
+            }).join(' '));
+            if (joined) return joined;
+        }
+        var tag = el.tagName;
+        if (tag === 'IMG' || tag === 'AREA') return el.getAttribute('alt') || el.getAttribute('title') || '';
+        if (tag === 'svg') {
+            var title = el.querySelector('title');
+            return title ? collapse(title.textContent) : '';
+        }
+        if (tag === 'INPUT' && BUTTON_INPUTS[inputType(el)])
+            return el.value || el.getAttribute('alt') || el.getAttribute('title') || inputType(el);
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+            var fromLabel = el.labels && el.labels.length ? textOf(el.labels[0]) : '';
+            return fromLabel || el.getAttribute('placeholder') || el.getAttribute('title') || el.getAttribute('name') || '';
+        }
+        if (tag === 'IFRAME') return el.getAttribute('title') || el.getAttribute('name') || '';
+        if (contentNamed) {
+            var text = textOf(el);
+            if (text) return text;
+        }
+        return el.getAttribute('title') || '';
+    }
+
+    function sensitiveKind(el) {
+        if (el.tagName === 'INPUT' && inputType(el) === 'password') return 'a password';
+        var autocomplete = (el.getAttribute('autocomplete') || '').toLowerCase();
+        if (/(^|\s)(current-password|new-password|one-time-code)(\s|$)/.test(autocomplete)) return 'a password or sign-in code';
+        if (/(^|\s)cc-[a-z-]+(\s|$)/.test(autocomplete)) return 'payment card details';
+        return null;
+    }
+
+    // Links within the site are most of a page's outline, so they are written from the path on.
+    function shortAddress(address) {
+        try {
+            var url = new URL(address);
+            return url.origin === location.origin ? url.pathname + url.search + url.hash : address;
+        } catch (e) {
+            return address;
+        }
+    }
+
+    function attributesOf(el, role) {
+        var parts = [];
+        var tag = el.tagName;
+        if (role === 'heading') {
+            var level = /^H[1-6]$/.test(tag) ? tag.charAt(1) : el.getAttribute('aria-level');
+            if (level) parts.push('level=' + level);
+        }
+        if (tag === 'A' && el.hasAttribute('href')) parts.push('href=' + quote(shortAddress(el.href), ATTRIBUTE_LIMIT));
+        if (tag === 'INPUT') {
+            var type = inputType(el);
+            if (type !== 'text') parts.push('type=' + type);
+            if (type === 'checkbox' || type === 'radio') {
+                if (el.checked) parts.push('checked');
+            } else if (!BUTTON_INPUTS[type] && type !== 'file') {
+                if (el.value) parts.push('value=' + (sensitiveKind(el) ? '"•••"' : quote(el.value, ATTRIBUTE_LIMIT)));
+                var placeholder = el.getAttribute('placeholder');
+                if (placeholder && !el.value) parts.push('placeholder=' + quote(placeholder, NAME_LIMIT));
+            }
+        } else if (tag === 'TEXTAREA') {
+            if (el.value) parts.push('value=' + quote(el.value, ATTRIBUTE_LIMIT));
+        } else if (tag === 'SELECT') {
+            var options = [];
+            for (var i = 0; i < el.options.length && i < 30; i++) {
+                var option = el.options[i];
+                options.push((option.selected ? '*' : '') + clip(collapse(option.label || option.text), 60));
+            }
+            if (el.options.length > 30) options.push('…');
+            parts.push('options=' + JSON.stringify(options));
+        } else if (tag === 'IMG' || tag === 'VIDEO' || tag === 'AUDIO' || tag === 'IFRAME') {
+            var source = el.currentSrc || el.src;
+            if (source && source.slice(0, 5) !== 'data:') parts.push('src=' + quote(shortAddress(source), ATTRIBUTE_LIMIT));
+        }
+        var ariaChecked = el.getAttribute('aria-checked');
+        if (ariaChecked === 'true') parts.push('checked');
+        var expanded = el.getAttribute('aria-expanded');
+        if (expanded) parts.push('expanded=' + expanded);
+        if (el.getAttribute('aria-selected') === 'true') parts.push('selected');
+        if (el.getAttribute('aria-current') && el.getAttribute('aria-current') !== 'false') parts.push('current');
+        if (el.disabled || el.getAttribute('aria-disabled') === 'true') parts.push('disabled');
+        if (el.ownerDocument.activeElement === el) parts.push('focused');
+        return parts;
+    }
+
+    function hasInteractiveDescendant(el) {
+        return !!el.querySelector(INTERACTIVE_SELECTOR) || !!el.shadowRoot;
+    }
+
+    // One outline line of an element: role, name, ref, attributes.
+    function describe(el, style) {
+        style = style || styleOf(el);
+        var role = roleOf(el);
+        var interactive = isInteractive(el, role, style);
+        var shown = role || (interactive ? (el.isContentEditable ? 'textbox' : 'clickable') : el.tagName.toLowerCase());
+        var contentNamed = !!CONTENT_NAMED[shown] && !(shown === 'clickable' && hasInteractiveDescendant(el));
+        var name = collapse(nameOf(el, role, contentNamed));
+        var line = shown;
+        if (name) line += ' ' + JSON.stringify(clip(name, NAME_LIMIT));
+        line += ' [' + refOf(el) + ']';
+        var attributes = attributesOf(el, role);
+        if (attributes.length) line += ' ' + attributes.join(' ');
+        return { line: line, name: name, role: shown, contentNamed: contentNamed && !!name, interactive: interactive };
+    }
+
+    function childrenOf(el) {
+        if (el.shadowRoot) return el.shadowRoot.childNodes;
+        if (el.tagName === 'SLOT') {
+            var assigned = el.assignedNodes({ flatten: true });
+            if (assigned.length) return assigned;
+        }
+        return el.childNodes;
+    }
+
+    function intersectsViewport(el) {
+        var rect = el.getBoundingClientRect();
+        if (rect.width === 0 && rect.height === 0) return null;
+        var view = viewOf(el);
+        return rect.bottom > 0 && rect.right > 0 && rect.top < view.innerHeight && rect.left < view.innerWidth;
+    }
+
+    // Walks the page into entries: { depth, line, el, text } where text entries carry the block that holds them.
+    function collect(root, options) {
+        var entries = [];
+        var buffer = '';
+        var bufferBlock = null;
+        var visited = 0;
+        var truncated = false;
+        var includeText = options.mode !== 'interactive';
+
+        function flush(depth) {
+            var text = collapse(buffer);
+            var block = bufferBlock;
+            buffer = '';
+            bufferBlock = null;
+            if (text && includeText) entries.push({ depth: depth, text: text, el: block });
+        }
+
+        function walkChildren(el, depth, frames, visible) {
+            var nodes = childrenOf(el);
+            for (var i = 0; i < nodes.length; i++) walk(nodes[i], depth, el, frames, visible);
+        }
+
+        function push(depth, el, described) {
+            entries.push({
+                depth: depth, line: described.line, el: el, role: described.role, name: described.name,
+                interactive: described.interactive
+            });
+        }
+
+        function walk(node, depth, parent, frames, parentVisible) {
+            if (truncated) return;
+            if (++visited > MAX_NODES) {
+                truncated = true;
+                return;
+            }
+            if (node.nodeType === 3) {
+                if (!parentVisible) return;
+                if (node.nodeValue && /\S/.test(node.nodeValue)) {
+                    buffer += node.nodeValue;
+                    if (!bufferBlock) bufferBlock = parent;
+                } else if (buffer) {
+                    buffer += ' ';
+                }
+                return;
+            }
+            if (node.nodeType !== 1) return;
+            var el = node;
+            var tag = el.tagName;
+            if (SKIPPED[tag]) return;
+            if (tag === 'BR') {
+                buffer += ' ';
+                return;
+            }
+            if (el.hidden || el.getAttribute('aria-hidden') === 'true') return;
+            var style = styleOf(el);
+            if (style.display === 'none') return;
+            // A hidden element can still hold children that turn visibility back on.
+            var visible = style.visibility === 'visible';
+            var cell = tag === 'TD' || tag === 'TH';
+            var block = !cell && !/^(inline|contents|table-cell)/.test(style.display);
+            if (block) flush(depth);
+            else if (cell && buffer) buffer += ' | ';
+
+            var role = roleOf(el);
+            var interactive = visible && isInteractive(el, role, style);
+            var emit = visible && (interactive || role === 'heading' || role === 'image' || role === 'iframe'
+                || role === 'video' || role === 'audio' || role === 'canvas' || !!(role && LANDMARK_ROLES[role]));
+            if (emit && tag === 'svg' && !interactive && !el.getAttribute('aria-label') && !el.querySelector('title')) emit = false;
+            if (emit && options.viewportOnly && !frames && intersectsViewport(el) === false) emit = false;
+            if (emit && options.mode === 'interactive' && !interactive) emit = false;
+            if (emit && options.mode === 'text' && role !== 'heading') emit = false;
+
+            if (tag === 'svg' || tag === 'VIDEO' || tag === 'AUDIO' || tag === 'CANVAS' || tag === 'SELECT' || tag === 'TEXTAREA'
+                || tag === 'INPUT' || tag === 'IMG') {
+                if (emit) {
+                    flush(depth);
+                    push(depth, el, describe(el, style));
+                }
+                return;
+            }
+
+            var described = null;
+            if (emit) {
+                flush(depth);
+                described = describe(el, style);
+                push(depth, el, described);
+            }
+            var inner = emit ? depth + 1 : depth;
+            if (tag === 'IFRAME') {
+                var frame = null;
+                try { frame = el.contentDocument; } catch (e) { frame = null; }
+                if (frame && frame.body) {
+                    walkChildren(frame.body, inner, true, true);
+                    flush(inner);
+                }
+            } else if (tag === 'DETAILS' && !el.open) {
+                // A closed disclosure renders its summary only.
+                var summary = el.querySelector(':scope > summary');
+                if (summary) walk(summary, inner, el, frames, visible);
+                flush(inner);
+            } else if (!described || !described.contentNamed || hasInteractiveDescendant(el)) {
+                walkChildren(el, inner, frames, visible);
+                if (emit || block) flush(inner);
+            }
+        }
+
+        if (root.nodeType === 9) root = root.body || root.documentElement;
+        if (root) {
+            walk(root, 0, root.parentElement, false, true);
+            flush(0);
+        }
+        return { entries: entries, truncated: truncated };
+    }
+
+    function inViewportRect(el) {
+        var rect = el.getBoundingClientRect();
+        var view = viewOf(el);
+        return rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.right > 0
+            && rect.top < view.innerHeight && rect.left < view.innerWidth;
+    }
+
+    function formatEntry(entry, mode) {
+        var indent = new Array(entry.depth + 1).join('  ');
+        if (entry.line) {
+            if (mode !== 'text') return indent + entry.line;
+            return '#' + ' ' + (entry.name || '');
+        }
+        if (mode === 'text') return entry.text;
+        var text = entry.text;
+        if (text.length > TEXT_LIMIT) text = text.slice(0, TEXT_LIMIT) + '… (+' + (text.length - TEXT_LIMIT) + ' more characters; read with mode "text")';
+        return indent + 'text ' + JSON.stringify(text);
+    }
+
+    function pageInfo() {
+        var scroller = document.scrollingElement || document.documentElement;
+        return {
+            url: location.href,
+            title: document.title,
+            readyState: document.readyState,
+            scrollX: Math.round(window.scrollX),
+            scrollY: Math.round(window.scrollY),
+            viewportWidth: window.innerWidth,
+            viewportHeight: window.innerHeight,
+            pageWidth: scroller ? scroller.scrollWidth : 0,
+            pageHeight: scroller ? scroller.scrollHeight : 0
+        };
+    }
+
+    function readPage(a) {
+        var mode = a.mode || 'all';
+        var root = a.ref ? resolve(a.ref) : document;
+        var collected = collect(root, { mode: mode, viewportOnly: !!a.viewportOnly });
+        var entries = collected.entries;
+        if (a.viewportOnly) {
+            entries = entries.filter(function (entry) {
+                return entry.line || !entry.el || entry.el.ownerDocument !== document || inViewportRect(entry.el);
+            });
+        }
+        var start = Math.max(0, a.cursor | 0);
+        var limit = a.maxChars | 0;
+        var lines = [];
+        var used = 0;
+        var index = start;
+        for (; index < entries.length; index++) {
+            var line = formatEntry(entries[index], mode);
+            // A single line longer than the limit is cut so that a page always makes progress.
+            if (line.length > limit) line = line.slice(0, limit);
+            if (lines.length && used + line.length + 1 > limit) break;
+            lines.push(line);
+            used += line.length + 1;
+        }
+        return {
+            page: pageInfo(),
+            content: lines.join('\n'),
+            cursor: start,
+            nextCursor: index < entries.length ? index : null,
+            totalLines: entries.length,
+            truncated: collected.truncated
+        };
+    }
+
+    function rectOf(el) {
+        var rect = el.getBoundingClientRect();
+        return { x: Math.round(rect.left), y: Math.round(rect.top), width: Math.round(rect.width), height: Math.round(rect.height) };
+    }
+
+    function match(el, line) {
+        return { ref: refOf(el), element: line, rect: rectOf(el), inViewport: el.ownerDocument === document && inViewportRect(el) };
+    }
+
+    function find(a) {
+        var limit = a.limit | 0;
+        var matches = [];
+        var total = 0;
+        if (a.selector) {
+            var found;
+            try {
+                found = document.querySelectorAll(a.selector);
+            } catch (e) {
+                throw fail('invalid_selector', 'The selector is not valid CSS: ' + e.message);
+            }
+            total = found.length;
+            for (var i = 0; i < found.length && matches.length < limit; i++) matches.push(match(found[i], describe(found[i]).line));
+            return { page: pageInfo(), matches: matches, total: total };
+        }
+        var query = collapse(a.query).toLowerCase();
+        if (!query) throw fail('invalid_argument', 'query must not be empty.');
+        var entries = collect(document, { mode: 'all' }).entries;
+        var seen = new Set();
+        var interactive = [];
+        var other = [];
+        // An address or a value that holds the text counts for less than a name that does.
+        var byAttribute = [];
+        entries.forEach(function (entry) {
+            var haystack = (entry.line ? entry.line.replace(/ \[e\d+[a-z]{3}\]/, '') : entry.text).toLowerCase();
+            var position = haystack.indexOf(query);
+            if (position < 0 || !entry.el || seen.has(entry.el)) return;
+            seen.add(entry.el);
+            total++;
+            if (entry.line) {
+                var named = (entry.name || '').toLowerCase().indexOf(query) >= 0;
+                (!named ? byAttribute : entry.interactive ? interactive : other).push({ el: entry.el, line: entry.line });
+            } else {
+                var from = Math.max(0, position - 80);
+                var snippet = (from > 0 ? '…' : '') + entry.text.slice(from, position + query.length + 120)
+                    + (position + query.length + 120 < entry.text.length ? '…' : '');
+                other.push({ el: entry.el, line: 'text ' + JSON.stringify(snippet) + ' [' + refOf(entry.el) + ']' });
+            }
+        });
+        interactive.concat(other, byAttribute).slice(0, limit).forEach(function (item) { matches.push(match(item.el, item.line)); });
+        return { page: pageInfo(), matches: matches, total: total };
+    }
+
+    function deepElementFromPoint(doc, x, y) {
+        var el = doc.elementFromPoint(x, y);
+        while (el && el.shadowRoot) {
+            var inner = el.shadowRoot.elementFromPoint(x, y);
+            if (!inner || inner === el) break;
+            el = inner;
+        }
+        return el;
+    }
+
+    function targetOf(a, allowFocused) {
+        if (a.ref) return { el: resolve(a.ref), point: null };
+        if (typeof a.x === 'number' && typeof a.y === 'number') {
+            var el = deepElementFromPoint(document, a.x, a.y);
+            if (!el) throw fail('no_element', 'There is no element at (' + a.x + ', ' + a.y + ').');
+            return { el: el, point: { x: a.x, y: a.y } };
+        }
+        if (allowFocused) {
+            var active = document.activeElement;
+            while (active && active.shadowRoot && active.shadowRoot.activeElement) active = active.shadowRoot.activeElement;
+            return { el: active || document.body, point: null };
+        }
+        throw fail('invalid_argument', 'Pass ref, or x and y.');
+    }
+
+    function isDisabled(el) {
+        return !!el.disabled || el.getAttribute('aria-disabled') === 'true';
+    }
+
+    function fire(el, type, Constructor, init) {
+        return el.dispatchEvent(new Constructor(type, init));
+    }
+
+    function focusTarget(el) {
+        for (var current = el; current && current.nodeType === 1; current = current.parentElement) {
+            if (current.tabIndex >= 0 || current.isContentEditable) return current;
+        }
+        return null;
+    }
+
+    function click(a) {
+        var target = targetOf(a, false);
+        var el = target.el;
+        if (isDisabled(el)) throw fail('element_disabled', 'The element is disabled.');
+        if (el.tagName === 'INPUT' && inputType(el) === 'file')
+            throw fail('unsupported_element', 'A file chooser opens a system dialog, which these tools cannot operate.');
+        var doc = el.ownerDocument;
+        var view = viewOf(el);
+        var point = target.point;
+        if (!point) {
+            if (!inViewportRect(el)) el.scrollIntoView({ block: 'center', inline: 'center' });
+            var rect = el.getBoundingClientRect();
+            point = {
+                x: Math.min(Math.max(rect.left + rect.width / 2, 0), Math.max(view.innerWidth - 1, 0)),
+                y: Math.min(Math.max(rect.top + rect.height / 2, 0), Math.max(view.innerHeight - 1, 0))
+            };
+        }
+        var top = deepElementFromPoint(doc, point.x, point.y);
+        var obscuredBy = top && top !== el && !el.contains(top) && !top.contains(el) ? describe(top).line : null;
+        var right = a.button === 'right';
+        var Pointer = view.PointerEvent || view.MouseEvent;
+        function init(buttons, detail) {
+            return {
+                bubbles: true, cancelable: true, composed: true, view: view, detail: detail,
+                clientX: point.x, clientY: point.y, screenX: point.x, screenY: point.y,
+                button: right ? 2 : 0, buttons: buttons, pointerId: 1, pointerType: 'mouse', isPrimary: true
+            };
+        }
+        fire(el, 'pointerover', Pointer, init(0, 0));
+        fire(el, 'mouseover', view.MouseEvent, init(0, 0));
+        fire(el, 'pointermove', Pointer, init(0, 0));
+        fire(el, 'mousemove', view.MouseEvent, init(0, 0));
+        var clicks = a.doubleClick && !right ? 2 : 1;
+        for (var n = 1; n <= clicks; n++) {
+            var pressed = right ? 2 : 1;
+            fire(el, 'pointerdown', Pointer, init(pressed, n));
+            if (fire(el, 'mousedown', view.MouseEvent, init(pressed, n))) {
+                // A press moves the focus, or takes it away from a field the press is outside of.
+                var focusable = focusTarget(el);
+                var active = doc.activeElement;
+                if (focusable) {
+                    if (active !== focusable) focusable.focus({ preventScroll: true });
+                } else if (active && active !== doc.body && active.blur) {
+                    active.blur();
+                }
+            }
+            fire(el, 'pointerup', Pointer, init(0, n));
+            fire(el, 'mouseup', view.MouseEvent, init(0, n));
+            if (right) fire(el, 'contextmenu', view.MouseEvent, init(0, n));
+            else if (el.isConnected) fire(el, 'click', view.MouseEvent, init(0, n));
+        }
+        if (clicks === 2 && el.isConnected) fire(el, 'dblclick', view.MouseEvent, init(0, 2));
+        return { page: pageInfo(), element: el.isConnected ? describe(el).line : null, obscuredBy: obscuredBy };
+    }
+
+    function setNativeValue(el, value) {
+        var view = viewOf(el);
+        var prototype = el.tagName === 'TEXTAREA' ? view.HTMLTextAreaElement.prototype : view.HTMLInputElement.prototype;
+        var descriptor = Object.getOwnPropertyDescriptor(prototype, 'value');
+        if (descriptor && descriptor.set) descriptor.set.call(el, value);
+        else el.value = value;
+        el.dispatchEvent(new view.Event('input', { bubbles: true }));
+        el.dispatchEvent(new view.Event('change', { bubbles: true }));
+    }
+
+    function editableRoot(el) {
+        if (!el.isContentEditable) return null;
+        var root = el;
+        while (root.parentElement && root.parentElement.isContentEditable) root = root.parentElement;
+        return root;
+    }
+
+    function type(a) {
+        var el = targetOf(a, true).el;
+        var text = String(a.text == null ? '' : a.text);
+        var doc = el.ownerDocument;
+        var view = viewOf(el);
+        var tag = el.tagName;
+        if (isDisabled(el) || el.readOnly) throw fail('element_disabled', 'The element is disabled or read-only.');
+        var sensitive = sensitiveKind(el);
+        if (sensitive) {
+            throw fail('sensitive_field', 'This field takes ' + sensitive + '. The agent does not type it; ask the user to enter it in the browser tab.');
+        }
+        if (tag === 'SELECT') {
+            var wanted = collapse(text).toLowerCase();
+            var chosen = -1;
+            for (var i = 0; i < el.options.length; i++) {
+                var option = el.options[i];
+                if (collapse(option.label || option.text).toLowerCase() === wanted || String(option.value).toLowerCase() === wanted) {
+                    chosen = i;
+                    break;
+                }
+            }
+            if (chosen < 0) throw fail('no_option', 'The list has no option with that label or value.');
+            if (el.options[chosen].disabled) throw fail('element_disabled', 'That option is disabled.');
+            el.focus({ preventScroll: true });
+            el.selectedIndex = chosen;
+            el.dispatchEvent(new view.Event('input', { bubbles: true }));
+            el.dispatchEvent(new view.Event('change', { bubbles: true }));
+            return { page: pageInfo(), element: describe(el).line, value: el.value };
+        }
+        var editable = editableRoot(el);
+        if (tag !== 'INPUT' && tag !== 'TEXTAREA' && !editable)
+            throw fail('unsupported_element', 'The element is not a text field. Click a text field first, or pass its ref.');
+        if (tag === 'INPUT') {
+            var kind = inputType(el);
+            if (kind === 'checkbox' || kind === 'radio' || BUTTON_INPUTS[kind])
+                throw fail('unsupported_element', 'Use browser_click on a ' + kind + ' input.');
+            if (kind === 'file')
+                throw fail('unsupported_element', 'A file chooser opens a system dialog, which these tools cannot operate.');
+            if (!TEXT_INPUTS[kind]) {
+                // Dates, colors and ranges take a whole value, not typed characters.
+                el.focus({ preventScroll: true });
+                setNativeValue(el, text);
+                return { page: pageInfo(), element: describe(el).line, value: el.value };
+            }
+        }
+        if (!inViewportRect(el)) el.scrollIntoView({ block: 'center', inline: 'center' });
+        el.focus({ preventScroll: true });
+        if (editable) {
+            var selection = view.getSelection();
+            var inside = selection.rangeCount && editable.contains(selection.anchorNode);
+            if (a.clear || !inside) {
+                var range = doc.createRange();
+                range.selectNodeContents(editable);
+                if (!a.clear) range.collapse(false);
+                selection.removeAllRanges();
+                selection.addRange(range);
+            }
+            if (a.clear && !text) doc.execCommand('delete', false);
+            text.split('\n').forEach(function (line, index) {
+                if (index > 0) doc.execCommand('insertLineBreak', false);
+                if (line) doc.execCommand('insertText', false, line);
+            });
+            return { page: pageInfo(), element: describe(el).line, value: clip(collapse(editable.innerText), ATTRIBUTE_LIMIT) };
+        }
+        var before = el.value;
+        var expected = a.clear ? text : before + text;
+        if (a.clear) el.select();
+        else {
+            try { el.setSelectionRange(before.length, before.length); } catch (e) { /* number and email inputs have no selection API */ }
+        }
+        var inserted = false;
+        try {
+            inserted = text ? doc.execCommand('insertText', false, text) : (a.clear && before ? doc.execCommand('delete', false) : true);
+        } catch (e) {
+            inserted = false;
+        }
+        // A page or engine that refuses the edit command still gets the value, with the events frameworks listen for.
+        if (!inserted || el.value !== expected) setNativeValue(el, expected);
+        return { page: pageInfo(), element: describe(el).line, value: clip(el.value, ATTRIBUTE_LIMIT) };
+    }
+
+    var NAMED_KEYS = {
+        Enter: [13, 'Enter'], Tab: [9, 'Tab'], Escape: [27, 'Escape'], Backspace: [8, 'Backspace'], Delete: [46, 'Delete'],
+        ArrowUp: [38, 'ArrowUp'], ArrowDown: [40, 'ArrowDown'], ArrowLeft: [37, 'ArrowLeft'], ArrowRight: [39, 'ArrowRight'],
+        PageUp: [33, 'PageUp'], PageDown: [34, 'PageDown'], Home: [36, 'Home'], End: [35, 'End'], ' ': [32, 'Space']
+    };
+    var KEY_ALIASES = { space: ' ', spacebar: ' ', esc: 'Escape', 'return': 'Enter', up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', del: 'Delete' };
+
+    function keyInfo(name) {
+        var alias = KEY_ALIASES[name.toLowerCase()];
+        if (alias) name = alias;
+        var named = Object.keys(NAMED_KEYS).filter(function (candidate) { return candidate.toLowerCase() === name.toLowerCase(); })[0];
+        if (named) return { key: named, code: NAMED_KEYS[named][1], keyCode: NAMED_KEYS[named][0], printable: named === ' ' };
+        var functionKey = /^f([1-9]|1[0-2])$/i.exec(name);
+        if (functionKey) return { key: 'F' + functionKey[1], code: 'F' + functionKey[1], keyCode: 111 + Number(functionKey[1]), printable: false };
+        if (Array.from(name).length !== 1) throw fail('invalid_argument', 'Unknown key "' + name + '". Use a name such as Enter, Tab, Escape, ArrowDown, or one character.');
+        var upper = name.toUpperCase();
+        var code = /^[A-Z]$/.test(upper) ? 'Key' + upper : /^[0-9]$/.test(name) ? 'Digit' + name : '';
+        return { key: name, code: code, keyCode: upper.length === 1 ? upper.charCodeAt(0) : 0, printable: true };
+    }
+
+    function isTextEntry(el) {
+        if (el.isContentEditable) return true;
+        if (el.tagName === 'TEXTAREA') return true;
+        return el.tagName === 'INPUT' && !!TEXT_INPUTS[inputType(el)];
+    }
+
+    function scrollContainer(el, horizontal) {
+        var doc = el.ownerDocument;
+        for (var current = el; current && current !== doc.body && current !== doc.documentElement; current = current.parentElement || (current.getRootNode && current.getRootNode().host)) {
+            if (current.nodeType !== 1) continue;
+            var style = styleOf(current);
+            var overflow = horizontal ? style.overflowX : style.overflowY;
+            var room = horizontal ? current.scrollWidth - current.clientWidth : current.scrollHeight - current.clientHeight;
+            if (/(auto|scroll|overlay)/.test(overflow) && room > 1) return current;
+        }
+        return doc.scrollingElement || doc.documentElement;
+    }
+
+    function scrollBy(el, dx, dy) {
+        var container = scrollContainer(el, dx !== 0 && dy === 0);
+        var before = [container.scrollLeft, container.scrollTop];
+        container.scrollLeft += dx;
+        container.scrollTop += dy;
+        return {
+            container: container,
+            moved: container.scrollLeft !== before[0] || container.scrollTop !== before[1]
+        };
+    }
+
+    function tabbables(doc) {
+        var all = doc.querySelectorAll('a[href],button,input,select,textarea,summary,[tabindex],[contenteditable]');
+        var result = [];
+        for (var i = 0; i < all.length; i++) {
+            var el = all[i];
+            // WebKit reports -1 for an editable region that has no tabindex of its own.
+            if ((el.tabIndex < 0 && !el.isContentEditable) || isDisabled(el) || (el.tagName === 'INPUT' && inputType(el) === 'hidden')) continue;
+            var rect = el.getBoundingClientRect();
+            if (rect.width === 0 && rect.height === 0) continue;
+            if (styleOf(el).visibility !== 'visible') continue;
+            result.push(el);
+        }
+        return result;
+    }
+
+    function submitFormOf(el) {
+        var form = el.form;
+        if (!form) return false;
+        var button = form.querySelector('button:not([type]),button[type=submit],input[type=submit],input[type=image]');
+        if (button) {
+            if (isDisabled(button)) return false;
+            button.click();
+        } else if (form.requestSubmit) {
+            form.requestSubmit();
+        } else {
+            form.submit();
+        }
+        return true;
+    }
+
+    // Script events never run the browser's own key handling, so the common defaults are done here.
+    function defaultKeyAction(el, info, modifiers) {
+        var doc = el.ownerDocument;
+        var view = viewOf(el);
+        var command = modifiers.ctrlKey || modifiers.metaKey;
+        var textEntry = isTextEntry(el);
+        var role = roleOf(el);
+        var key = info.key;
+        if (command) {
+            if (key.toLowerCase() === 'a') {
+                if (el.select && textEntry && !el.isContentEditable) el.select();
+                else doc.execCommand('selectAll', false);
+                return 'selectAll';
+            }
+            return 'none';
+        }
+        if (modifiers.altKey) return 'none';
+        if (key === 'Enter') {
+            if (el.tagName === 'TEXTAREA') return doc.execCommand('insertText', false, '\n') ? 'insertText' : 'none';
+            if (el.isContentEditable) return doc.execCommand('insertParagraph', false) ? 'insertText' : 'none';
+            if (el.tagName === 'INPUT' && !BUTTON_INPUTS[inputType(el)] && inputType(el) !== 'checkbox' && inputType(el) !== 'radio')
+                return submitFormOf(el) ? 'submit' : 'none';
+            if (el.tagName === 'SELECT') return 'none';
+            if (role && INTERACTIVE_ROLES[role] || el.tagName === 'A') {
+                el.click();
+                return 'click';
+            }
+            return 'none';
+        }
+        if (key === ' ') {
+            if (textEntry) return doc.execCommand('insertText', false, ' ') ? 'insertText' : 'none';
+            if (role === 'button' || role === 'checkbox' || role === 'radio' || role === 'switch' || role === 'tab') {
+                el.click();
+                return 'click';
+            }
+            return scrollBy(el, 0, (modifiers.shiftKey ? -1 : 1) * Math.round(view.innerHeight * 0.85)).moved ? 'scroll' : 'none';
+        }
+        if (key === 'Tab') {
+            var order = tabbables(doc);
+            if (!order.length) return 'none';
+            var index = order.indexOf(doc.activeElement);
+            var next = modifiers.shiftKey ? (index <= 0 ? order.length - 1 : index - 1) : (index + 1) % order.length;
+            order[next].focus();
+            return 'focus';
+        }
+        if (key === 'Backspace' || key === 'Delete') {
+            if (!textEntry) return 'none';
+            return doc.execCommand(key === 'Backspace' ? 'delete' : 'forwardDelete', false) ? 'delete' : 'none';
+        }
+        if (/^(Arrow|Page|Home|End)/.test(key)) {
+            if (textEntry || el.tagName === 'SELECT') return 'none';
+            var page = Math.round(view.innerHeight * 0.85);
+            var moved;
+            if (key === 'Home' || key === 'End') {
+                var container = scrollContainer(el, false);
+                var before = container.scrollTop;
+                container.scrollTop = key === 'Home' ? 0 : container.scrollHeight;
+                moved = container.scrollTop !== before;
+            } else {
+                moved = scrollBy(el,
+                    key === 'ArrowLeft' ? -40 : key === 'ArrowRight' ? 40 : 0,
+                    key === 'ArrowUp' ? -40 : key === 'ArrowDown' ? 40 : key === 'PageUp' ? -page : key === 'PageDown' ? page : 0).moved;
+            }
+            return moved ? 'scroll' : 'none';
+        }
+        if (info.printable && textEntry) {
+            var character = modifiers.shiftKey && key.length === 1 ? key.toUpperCase() : key;
+            return doc.execCommand('insertText', false, character) ? 'insertText' : 'none';
+        }
+        return 'none';
+    }
+
+    function pressKey(a) {
+        var parts = String(a.key || '').split('+');
+        // "+" itself, alone or after modifiers, is written as a trailing plus.
+        var name = parts[parts.length - 1] === '' && parts.length > 1 ? '+' : parts[parts.length - 1];
+        var modifierNames = (a.modifiers || []).concat(parts.slice(0, name === '+' ? Math.max(parts.length - 2, 0) : parts.length - 1));
+        var modifiers = { ctrlKey: false, shiftKey: false, altKey: false, metaKey: false };
+        modifierNames.forEach(function (modifier) {
+            switch (String(modifier).trim().toLowerCase()) {
+                case 'control': case 'ctrl': modifiers.ctrlKey = true; break;
+                case 'shift': modifiers.shiftKey = true; break;
+                case 'alt': case 'option': modifiers.altKey = true; break;
+                case 'meta': case 'cmd': case 'command': case 'win': modifiers.metaKey = true; break;
+                case '': break;
+                default: throw fail('invalid_argument', 'Unknown modifier "' + modifier + '". Use Control, Shift, Alt or Meta.');
+            }
+        });
+        var info = keyInfo(name);
+        var el = targetOf(a, true).el;
+        if (a.ref) {
+            var focusable = focusTarget(el);
+            if (focusable && el.ownerDocument.activeElement !== focusable) focusable.focus({ preventScroll: true });
+        }
+        if (isTextEntry(el) && sensitiveKind(el) && info.printable && !modifiers.ctrlKey && !modifiers.metaKey) {
+            throw fail('sensitive_field', 'This field takes ' + sensitiveKind(el) + '. The agent does not type it; ask the user to enter it in the browser tab.');
+        }
+        var view = viewOf(el);
+        var count = Math.min(Math.max(a.count | 0, 1), 50);
+        var action = 'none';
+        var prevented = false;
+        function keyEvent(type) {
+            var init = {
+                bubbles: true, cancelable: true, composed: true, view: view, key: info.key, code: info.code,
+                keyCode: info.keyCode, which: info.keyCode, ctrlKey: modifiers.ctrlKey, shiftKey: modifiers.shiftKey,
+                altKey: modifiers.altKey, metaKey: modifiers.metaKey
+            };
+            var event = new view.KeyboardEvent(type, init);
+            if (event.keyCode !== info.keyCode) {
+                try {
+                    Object.defineProperty(event, 'keyCode', { get: function () { return info.keyCode; } });
+                    Object.defineProperty(event, 'which', { get: function () { return info.keyCode; } });
+                } catch (e) { /* the event still carries key and code */ }
+            }
+            return event;
+        }
+        for (var n = 0; n < count; n++) {
+            var target = el.isConnected ? el : (document.activeElement || document.body);
+            var proceed = target.dispatchEvent(keyEvent('keydown'));
+            if (proceed && info.printable && !modifiers.ctrlKey && !modifiers.metaKey) proceed = target.dispatchEvent(keyEvent('keypress'));
+            if (proceed) action = defaultKeyAction(target, info, modifiers);
+            else prevented = true;
+            var after = target.isConnected ? target : (document.activeElement || document.body);
+            after.dispatchEvent(keyEvent('keyup'));
+        }
+        var focused = document.activeElement;
+        return {
+            page: pageInfo(),
+            element: el.isConnected ? describe(el).line : null,
+            focused: focused && focused !== document.body && focused !== el ? describe(focused).line : null,
+            handledByPage: prevented,
+            action: action
+        };
+    }
+
+    function scroll(a) {
+        // Without a target the scroll goes where a wheel over the middle of the page would.
+        var hasTarget = !!a.ref || (typeof a.x === 'number' && typeof a.y === 'number');
+        var el = hasTarget ? targetOf(a, false).el
+            : (deepElementFromPoint(document, window.innerWidth / 2, window.innerHeight / 2) || document.scrollingElement || document.documentElement);
+        var view = viewOf(el);
+        var moved = false;
+        var container;
+        if (a.to) {
+            container = scrollContainer(el, false);
+            var before = container.scrollTop;
+            container.scrollTop = a.to === 'top' ? 0 : container.scrollHeight;
+            moved = container.scrollTop !== before;
+        } else if (a.direction) {
+            var horizontal = a.direction === 'left' || a.direction === 'right';
+            var sign = a.direction === 'up' || a.direction === 'left' ? -1 : 1;
+            var amount = a.amount > 0 ? a.amount : Math.round((horizontal ? view.innerWidth : view.innerHeight) * 0.8);
+            var result = scrollBy(el, horizontal ? sign * amount : 0, horizontal ? 0 : sign * amount);
+            container = result.container;
+            moved = result.moved;
+        } else if (a.ref) {
+            var top = el.getBoundingClientRect().top;
+            el.scrollIntoView({ block: 'center', inline: 'center' });
+            moved = Math.abs(el.getBoundingClientRect().top - top) > 0.5;
+            container = scrollContainer(el.parentElement || el, false);
+        } else {
+            throw fail('invalid_argument', 'Pass direction, to, or a ref to bring into view.');
+        }
+        return {
+            page: pageInfo(),
+            moved: moved,
+            scrolled: container === (document.scrollingElement || document.documentElement) ? 'page' : describe(container).line,
+            scrollLeft: Math.round(container.scrollLeft),
+            scrollTop: Math.round(container.scrollTop),
+            maxScrollLeft: Math.max(0, container.scrollWidth - container.clientWidth),
+            maxScrollTop: Math.max(0, container.scrollHeight - container.clientHeight)
+        };
+    }
+
+    function errorText(error) {
+        if (error && typeof error === 'object' && 'message' in error) return String(error.name || 'Error') + ': ' + String(error.message);
+        return String(error);
+    }
+
+    function serialize(value, limit) {
+        var json;
+        if (value === undefined) return { json: null, type: 'undefined', truncated: false };
+        try {
+            if (value && value.nodeType === 1) json = JSON.stringify({ element: describe(value).line });
+            else if (value && typeof value.length === 'number' && typeof value !== 'string' && value.length > 0
+                && Array.prototype.every.call(value, function (item) { return item && item.nodeType === 1; })) {
+                json = JSON.stringify({
+                    elements: Array.prototype.slice.call(value, 0, 50).map(function (item) { return describe(item).line; }),
+                    total: value.length
+                });
+            } else json = JSON.stringify(value);
+        } catch (e) {
+            json = undefined;
+        }
+        if (json === undefined) json = JSON.stringify(String(value));
+        return { json: json.length > limit ? json.slice(0, limit) : json, type: typeof value, truncated: json.length > limit };
+    }
+
+    // code is the caller's script as an async function. The page's content security policy can forbid eval, so the
+    // script arrives as source of this call instead, and its promise is collected by evaluatePoll.
+    function evaluate(a) {
+        var limit = a.maxChars | 0;
+        var id = 'p' + state.nextPending++;
+        var slot = state.pending[id] = { done: false };
+        code().then(function (resolved) {
+            slot.done = true;
+            slot.result = serialize(resolved, limit);
+        }, function (rejected) {
+            slot.done = true;
+            slot.exception = errorText(rejected);
+        });
+        return { pending: id };
+    }
+
+    // Best effort: a page that forbids eval hides the reason its script did not parse.
+    function syntaxError(a) {
+        try {
+            new Function(String(a.code));
+            return { message: null };
+        } catch (e) {
+            return { message: e instanceof SyntaxError ? errorText(e) : null };
+        }
+    }
+
+    function evaluatePoll(a) {
+        var slot = state.pending[a.id];
+        if (!slot) return { page: pageInfo(), exception: 'The page was replaced before the promise settled.' };
+        if (!slot.done) {
+            if (a.abandon) delete state.pending[a.id];
+            return { pending: a.id };
+        }
+        delete state.pending[a.id];
+        return slot.exception !== undefined ? { page: pageInfo(), exception: slot.exception } : { page: pageInfo(), result: slot.result };
+    }
+
+    try {
+        // The user allowed one site. A page that moved elsewhere since that check is left alone.
+        if (typeof host === 'string' && location.hostname !== host) {
+            throw fail('page_changed', 'The tab now shows ' + (location.hostname || 'a blank page') + ', not ' + (host || 'a blank page') + '.');
+        }
+        var result;
+        switch (op) {
+            case 'info': result = { page: pageInfo() }; break;
+            case 'readPage': result = readPage(args); break;
+            case 'find': result = find(args); break;
+            case 'click': result = click(args); break;
+            case 'type': result = type(args); break;
+            case 'pressKey': result = pressKey(args); break;
+            case 'scroll': result = scroll(args); break;
+            case 'evaluate': result = evaluate(args); break;
+            case 'evaluatePoll': result = evaluatePoll(args); break;
+            case 'syntaxError': result = syntaxError(args); break;
+            default: throw fail('invalid_argument', 'Unknown operation ' + op + '.');
+        }
+        return JSON.stringify(result);
+    } catch (error) {
+        return JSON.stringify({
+            error: {
+                code: error && error.beutlCode ? error.beutlCode : 'script_failed',
+                message: error && error.message ? String(error.message) : String(error)
+            }
+        });
+    }
+})

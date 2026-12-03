@@ -27,6 +27,8 @@
                       LogicalName="Beutl.AgentToolkit.Installation.Assets.agents.beutl-agent-look-applier.md" />
     <EmbeddedResource Include="NodeGraphs\Guide\node-graph-guide.md"
                       LogicalName="Beutl.AgentToolkit.NodeGraphs.Guide.node-graph-guide.md" />
+    <EmbeddedResource Include="Browser\page-agent.js"
+                      LogicalName="Beutl.AgentToolkit.Browser.page-agent.js" />
     <EmbeddedResource Include="NodeGraphs\Guide\examples\*.json"
                       LogicalName="Beutl.AgentToolkit.NodeGraphs.Guide.examples.%(Filename)%(Extension)" />
   </ItemGroup>

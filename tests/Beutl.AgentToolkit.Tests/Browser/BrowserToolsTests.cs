@@ -1,0 +1,352 @@
+﻿using System.Text.Json;
+using System.Text.Json.Nodes;
+using Beutl.AgentToolkit.Browser;
+using Beutl.AgentToolkit.Common;
+
+namespace Beutl.AgentToolkit.Tests.Browser;
+
+// The tool layer against a page that answers from a script: what each tool asks the driver for, what it sends
+// the page and how it reads the answer. The page script itself runs in the real engines of the headless UI tests.
+[TestFixture]
+public sealed class BrowserToolsTests
+{
+    private const string PageJson =
+        """{"url":"https://example.com/a","title":"A","readyState":"complete","scrollX":0,"scrollY":40,"viewportWidth":800,"viewportHeight":600,"pageWidth":800,"pageHeight":2000}""";
+
+    // What the page script answers: the page it ran in, and the members of the operation.
+    private static string Reply(string members)
+    {
+        JsonObject reply = JsonNode.Parse(members)!.AsObject();
+        reply["page"] = JsonNode.Parse(PageJson);
+        return reply.ToJsonString();
+    }
+
+    [Test]
+    public async Task Read_page_sends_its_options_and_the_allowed_site_and_reads_an_answer_quoted_by_the_engine()
+    {
+        var driver = new FakeDriver();
+        // WebView2 hands a script's string back as a JSON string literal.
+        driver.Answer = _ => JsonSerializer.Serialize(
+            Reply("""{"content":"link \"Home\" [e1]","cursor":3,"nextCursor":9,"totalLines":20,"truncated":false}"""));
+
+        ToolResult<BrowserReadPageResponse> result = await new BrowserTools(driver)
+            .BrowserReadPage(mode: "interactive", @ref: " e4 ", viewportOnly: true, cursor: 3, maxChars: 100);
+
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        (string operation, JsonObject arguments, string? host) = driver.Calls.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(driver.Requests.Single(), Is.EqualTo((null as string, new BrowserPageRequest(BrowserAccess.Read))));
+            Assert.That(operation, Is.EqualTo("readPage"));
+            Assert.That(arguments["mode"]!.GetValue<string>(), Is.EqualTo("interactive"));
+            Assert.That(arguments["ref"]!.GetValue<string>(), Is.EqualTo("e4"));
+            Assert.That(arguments["viewportOnly"]!.GetValue<bool>(), Is.True);
+            Assert.That(arguments["cursor"]!.GetValue<int>(), Is.EqualTo(3));
+            // A part is never smaller than a page of an outline is useful at.
+            Assert.That(arguments["maxChars"]!.GetValue<int>(), Is.EqualTo(1000));
+            Assert.That(host, Is.EqualTo("example.com"));
+            Assert.That(result.Value!.Content, Is.EqualTo("link \"Home\" [e1]"));
+            Assert.That(result.Value.NextCursor, Is.EqualTo(9));
+            Assert.That(result.Value.Viewport, Is.EqualTo(new BrowserViewport(0, 40, 800, 600, 800, 2000)));
+            // The page's own address is newer than the tab's after a same-page navigation.
+            Assert.That(result.Value.Page, Is.EqualTo(new BrowserPageState("tab1", "https://example.com/a", "A", false)));
+            Assert.That(result.Value.Notice, Is.EqualTo(BrowserTools.UntrustedNotice));
+            Assert.That(driver.Released, Is.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public async Task Tools_reject_arguments_before_they_take_a_tab()
+    {
+        var driver = new FakeDriver();
+        var tools = new BrowserTools(driver);
+
+        ToolError?[] errors =
+        [
+            (await tools.BrowserReadPage(mode: "html")).Error,
+            (await tools.BrowserFind()).Error,
+            (await tools.BrowserFind(query: "a", selector: "b")).Error,
+            (await tools.BrowserClick()).Error,
+            (await tools.BrowserClick(@ref: "e1", x: 1, y: 2)).Error,
+            (await tools.BrowserClick(x: 1)).Error,
+            (await tools.BrowserClick(@ref: "e1", button: "middle")).Error,
+            (await tools.BrowserScroll()).Error,
+            (await tools.BrowserScroll(direction: "down", to: "top")).Error,
+            (await tools.BrowserPressKey("")).Error,
+            (await tools.BrowserEvaluate(" ")).Error,
+            (await tools.BrowserNavigate()).Error,
+            (await tools.BrowserNavigate(url: "https://example.com/", action: "back")).Error,
+            (await tools.BrowserNavigate(action: "sideways")).Error,
+            (await tools.BrowserNavigate(url: "file:///etc/passwd")).Error,
+            (await tools.BrowserNavigate(url: "javascript:alert(1)")).Error,
+            (await tools.BrowserNavigate(url: "example.com")).Error,
+            (await tools.OpenBrowserTab("beutl://scene/1")).Error
+        ];
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(errors.Select(error => error?.Code), Is.All.EqualTo(ErrorCode.ValidationRejected));
+            Assert.That(driver.Requests, Is.Empty);
+            Assert.That(driver.Opened, Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task Navigating_asks_for_the_destination_and_does_not_wait_for_the_page_it_leaves()
+    {
+        var driver = new FakeDriver();
+        var tools = new BrowserTools(driver);
+
+        ToolResult<BrowserNavigateResponse> opened = await tools.BrowserNavigate(url: " https://media.example/sounds ", tabId: "tab1");
+        ToolResult<BrowserNavigateResponse> back = await tools.BrowserNavigate(action: "Back");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(opened.IsSuccess, Is.True, opened.Error?.Message);
+            Assert.That(back.IsSuccess, Is.True, back.Error?.Message);
+            Assert.That(driver.Requests, Is.EqualTo(new (string?, BrowserPageRequest)[]
+            {
+                ("tab1", new BrowserPageRequest(BrowserAccess.Read, new Uri("https://media.example/sounds"), WaitForLoad: false)),
+                (null, new BrowserPageRequest(BrowserAccess.Read, null, WaitForLoad: false))
+            }));
+            Assert.That(driver.Navigations, Is.EqualTo(new (BrowserNavigation, Uri?)[]
+            {
+                (BrowserNavigation.Url, new Uri("https://media.example/sounds")), (BrowserNavigation.Back, null)
+            }));
+            Assert.That(driver.Settled, Is.EqualTo(2));
+            Assert.That(driver.Calls, Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task A_click_acts_on_the_site_and_reports_the_tabs_it_opened()
+    {
+        var driver = new FakeDriver();
+        driver.Answer = _ =>
+        {
+            driver.Tabs.Add(new BrowserTabInfo("tab2", "https://example.com/new", null, true, true));
+            return Reply("""{"element":"link \"Open\" [e2]","obscuredBy":"dialog \"Cookies\" [e9]"}""");
+        };
+
+        ToolResult<BrowserClickResponse> result = await new BrowserTools(driver).BrowserClick(@ref: "e2", doubleClick: true);
+
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        (string operation, JsonObject arguments, _) = driver.Calls.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(driver.Requests.Single().Request, Is.EqualTo(new BrowserPageRequest(BrowserAccess.Act)));
+            Assert.That(operation, Is.EqualTo("click"));
+            Assert.That(arguments.ToJsonString(), Is.EqualTo("""{"ref":"e2","button":"left","doubleClick":true}"""));
+            Assert.That(result.Value!.ObscuredBy, Is.EqualTo("dialog \"Cookies\" [e9]"));
+            Assert.That(result.Value.OpenedTabs!.Select(tab => tab.TabId), Is.EqualTo(new[] { "tab2" }));
+            Assert.That(driver.Settled, Is.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public async Task Typing_with_enter_presses_the_key_on_the_same_field_and_waits_for_the_page()
+    {
+        var driver = new FakeDriver();
+        driver.Answer = operation => operation == "type"
+            ? Reply("""{"element":"searchbox [e3]","value":"rain"}""")
+            : Reply("""{"element":"searchbox [e3]","focused":null,"handledByPage":false,"action":"submit"}""");
+
+        ToolResult<BrowserTypeResponse> result = await new BrowserTools(driver)
+            .BrowserType("rain", @ref: "e3", clear: true, pressEnter: true);
+
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        Assert.Multiple(() =>
+        {
+            Assert.That(driver.Calls.Select(call => call.Operation), Is.EqualTo(new[] { "type", "pressKey" }));
+            Assert.That(driver.Calls[0].Arguments.ToJsonString(), Is.EqualTo("""{"ref":"e3","text":"rain","clear":true}"""));
+            Assert.That(driver.Calls[1].Arguments.ToJsonString(), Is.EqualTo("""{"ref":"e3","key":"Enter"}"""));
+            Assert.That(result.Value!.Value, Is.EqualTo("rain"));
+            Assert.That(result.Value.EnterAction, Is.EqualTo("submit"));
+            Assert.That(driver.Settled, Is.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public async Task What_the_page_script_refuses_becomes_a_tool_error()
+    {
+        (string Code, string Expected)[] cases =
+        [
+            ("stale_ref", ErrorCode.StaleHandle),
+            ("page_changed", ErrorCode.BrowserPageChanged),
+            ("sensitive_field", ErrorCode.ValidationRejected),
+            ("element_disabled", ErrorCode.ValidationRejected),
+            ("script_failed", ErrorCode.BrowserScriptFailed)
+        ];
+
+        foreach ((string code, string expected) in cases)
+        {
+            var driver = new FakeDriver { Answer = _ => """{"error":{"code":"CODE","message":"why"}}""".Replace("CODE", code) };
+            ToolResult<BrowserTypeResponse> result = await new BrowserTools(driver).BrowserType("x", @ref: "e1");
+            Assert.That(result.Error?.Code, Is.EqualTo(expected), code);
+            Assert.That(driver.Released, Is.EqualTo(1), code);
+        }
+
+        // An engine that ran nothing returns nothing the script could have written.
+        foreach (string? nothing in new[] { null, "", "null", "\"undefined\"", "[1]" })
+        {
+            var driver = new FakeDriver { Answer = _ => nothing };
+            ToolResult<BrowserFindResponse> result = await new BrowserTools(driver).BrowserFind(query: "x");
+            Assert.That(result.Error?.Code, Is.EqualTo(ErrorCode.BrowserScriptFailed), nothing);
+        }
+    }
+
+    [Test]
+    public async Task Evaluate_runs_statements_as_a_function_body_when_they_are_no_expression()
+    {
+        var driver = new FakeDriver();
+        int polls = 0;
+        driver.AnswerScript = (operation, _, code) => operation switch
+        {
+            // The engine fails a script that does not parse, here the statements wrapped as an expression.
+            "evaluate" => code!.StartsWith("async function(){return (", StringComparison.Ordinal) ? null : """{"pending":"p7"}""",
+            "evaluatePoll" => ++polls < 3
+                ? """{"pending":"p7"}"""
+                : Reply("""{"result":{"json":"[1,2]","type":"object","truncated":false}}"""),
+            _ => null
+        };
+
+        ToolResult<BrowserEvaluateResponse> result = await new BrowserTools(driver).BrowserEvaluate("const a = [1, 2]; return a;");
+
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        Assert.Multiple(() =>
+        {
+            Assert.That(driver.Requests.Single().Request, Is.EqualTo(new BrowserPageRequest(BrowserAccess.Act)));
+            Assert.That(driver.Calls.Select(call => call.Operation),
+                Is.EqualTo(new[] { "evaluate", "evaluate", "evaluatePoll", "evaluatePoll", "evaluatePoll" }));
+            Assert.That(driver.Codes[1], Is.EqualTo("async function(){\nconst a = [1, 2]; return a;\n}"));
+            Assert.That(driver.Calls[2].Arguments["id"]!.GetValue<string>(), Is.EqualTo("p7"));
+            Assert.That(result.Value!.Result, Is.EqualTo("[1,2]"));
+            Assert.That(result.Value.Exception, Is.Null);
+        });
+    }
+
+    [Test]
+    public async Task Evaluate_reports_a_script_that_never_parses_and_one_that_never_finishes()
+    {
+        var unparsed = new FakeDriver
+        {
+            AnswerScript = (operation, _, _) => operation == "syntaxError" ? """{"message":"SyntaxError: Unexpected token"}""" : null
+        };
+        ToolResult<BrowserEvaluateResponse> syntax = await new BrowserTools(unparsed).BrowserEvaluate("return (");
+
+        var hanging = new FakeDriver { Answer = _ => """{"pending":"p1"}""" };
+        ToolResult<BrowserEvaluateResponse> timeout = await new BrowserTools(hanging)
+            .BrowserEvaluate("new Promise(() => {})", timeoutSeconds: 1);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(syntax.Error?.Code, Is.EqualTo(ErrorCode.ValidationRejected));
+            Assert.That(syntax.Error?.Message, Does.Contain("Unexpected token"));
+            Assert.That(timeout.Error?.Code, Is.EqualTo(ErrorCode.BrowserScriptFailed));
+            // The last poll tells the page to drop the promise's result.
+            Assert.That(hanging.Calls[^1].Arguments["abandon"]!.GetValue<bool>(), Is.True);
+            Assert.That(hanging.Released, Is.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public void The_page_script_is_one_call_of_the_embedded_function()
+    {
+        string script = BrowserPageScript.Call("info", new JsonObject { ["text"] = "</script>\u2028" }, "example.com");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(script, Does.StartWith("(//"));
+            Assert.That(script, Does.Contain("function readPage("));
+            // Arguments travel as JSON that is also script source in every engine.
+            Assert.That(script, Does.EndWith(""")("info",{"text":"\u003C/script\u003E\u2028"},null,"example.com")"""));
+        });
+    }
+
+    private sealed class FakeDriver : IBrowserDriver
+    {
+        private static readonly int s_prefix = BrowserPageScript.Call("x", new JsonObject(), null).Length - "\"x\",{},null,null)".Length;
+
+        public List<BrowserTabInfo> Tabs { get; } = [new("tab1", "https://example.com/", "Example", false, true)];
+
+        public List<(string? TabId, BrowserPageRequest Request)> Requests { get; } = [];
+
+        public List<(string Operation, JsonObject Arguments, string? Host)> Calls { get; } = [];
+
+        // The function each call carried, or null.
+        public List<string?> Codes { get; } = [];
+
+        public List<(BrowserNavigation Navigation, Uri? Url)> Navigations { get; } = [];
+
+        public List<Uri?> Opened { get; } = [];
+
+        public int Settled { get; private set; }
+
+        public int Released { get; private set; }
+
+        public Func<string, string?> Answer { get; set; } = _ => null;
+
+        public Func<string, JsonObject, string?, string?>? AnswerScript { get; set; }
+
+        public ValueTask<IReadOnlyList<BrowserTabInfo>> ListTabsAsync(CancellationToken cancellationToken)
+            => ValueTask.FromResult<IReadOnlyList<BrowserTabInfo>>(Tabs.ToArray());
+
+        public ValueTask<BrowserTabInfo> OpenTabAsync(Uri? url, CancellationToken cancellationToken)
+        {
+            Opened.Add(url);
+            return ValueTask.FromResult(Tabs[0]);
+        }
+
+        public ValueTask CloseTabAsync(string tabId, CancellationToken cancellationToken) => ValueTask.CompletedTask;
+
+        public ValueTask<IBrowserPage> AcquirePageAsync(string? tabId, BrowserPageRequest request, CancellationToken cancellationToken)
+        {
+            Requests.Add((tabId, request));
+            return ValueTask.FromResult<IBrowserPage>(new Page(this));
+        }
+
+        private sealed class Page(FakeDriver driver) : IBrowserPage
+        {
+            public BrowserTabInfo Tab => driver.Tabs[0];
+
+            public ValueTask<string?> RunScriptAsync(string script, CancellationToken cancellationToken)
+            {
+                // "operation",{arguments},code,host) follows the function.
+                string call = script[s_prefix..^1];
+                var reader = new Utf8JsonReader(System.Text.Encoding.UTF8.GetBytes(call), new JsonReaderOptions { AllowMultipleValues = true });
+                string operation = JsonElement.ParseValue(ref reader).GetString()!;
+                int argumentsStart = checked((int)reader.BytesConsumed) + 1;
+                reader = new Utf8JsonReader(System.Text.Encoding.UTF8.GetBytes(call[argumentsStart..]), new JsonReaderOptions { AllowMultipleValues = true });
+                JsonObject arguments = JsonNode.Parse(JsonElement.ParseValue(ref reader).GetRawText())!.AsObject();
+                string rest = call[(argumentsStart + checked((int)reader.BytesConsumed) + 1)..];
+                int hostStart = rest.LastIndexOf(',') + 1;
+                string? host = JsonSerializer.Deserialize<string?>(rest[hostStart..]);
+                string code = rest[..(hostStart - 1)];
+
+                driver.Calls.Add((operation, arguments, host));
+                driver.Codes.Add(code == "null" ? null : code);
+                return ValueTask.FromResult(driver.AnswerScript is { } answer
+                    ? answer(operation, arguments, code == "null" ? null : code)
+                    : driver.Answer(operation));
+            }
+
+            public ValueTask NavigateAsync(BrowserNavigation navigation, Uri? url, CancellationToken cancellationToken)
+            {
+                driver.Navigations.Add((navigation, url));
+                return ValueTask.CompletedTask;
+            }
+
+            public ValueTask<BrowserTabInfo> SettleAsync(TimeSpan timeout, CancellationToken cancellationToken)
+            {
+                driver.Settled++;
+                return ValueTask.FromResult(Tab);
+            }
+
+            public ValueTask DisposeAsync()
+            {
+                driver.Released++;
+                return ValueTask.CompletedTask;
+            }
+        }
+    }
+}

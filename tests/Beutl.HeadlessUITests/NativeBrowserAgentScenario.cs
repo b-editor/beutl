@@ -1,0 +1,164 @@
+﻿using System.Text.RegularExpressions;
+using Avalonia.Controls;
+using Avalonia.Platform;
+using Beutl.AgentHost;
+using Beutl.AgentToolkit.Browser;
+using Beutl.AgentToolkit.Common;
+using Beutl.Editor.Components.WebBrowserTab;
+using Beutl.Editor.Components.WebBrowserTab.ViewModels;
+using Beutl.Editor.Components.WebBrowserTab.Views;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+
+namespace Beutl.HeadlessUITests;
+
+// The browser tools against the system's own web view: the page script must read, click, type and evaluate in
+// each engine, and each engine hands its answer back in its own form.
+internal static partial class NativeBrowserFrameTestHost
+{
+    private const string AgentPage = """
+        <!doctype html><html><head><meta charset="utf-8"><title>Sound shop</title>
+        <meta http-equiv="Content-Security-Policy" content="script-src 'unsafe-inline'">
+        <style>body{margin:0;font:14px sans-serif} #tall{height:3000px}</style></head><body>
+        <nav aria-label="Main"><a id="next" href="/next">Next page</a></nav>
+        <main>
+        <h1>Free sound effects</h1>
+        <p>雨の音 and <b>royalty free</b> sounds.</p>
+        <form onsubmit="window.submitted=(window.submitted||0)+1; return false;">
+          <label for="q">Search sounds</label> <input id="q" type="search" placeholder="e.g. rain">
+          <input id="pw" type="password" aria-label="Password">
+          <button>Search</button>
+        </form>
+        <button id="dl" onclick="window.downloads=(window.downloads||0)+1">Download rain</button>
+        <div id="tall">tall</div>
+        </main>
+        <script>window.addEventListener('load', () => window.invokeCSharpAction('ready'));</script>
+        </body></html>
+        """;
+
+    private static async Task CheckAgentToolsAsync(Window window, CancellationToken token)
+    {
+        await using var server = WebApplication.CreateSlimBuilder().Build();
+        server.Urls.Add("http://127.0.0.1:0");
+        server.MapGet("/", () => Results.Content(AgentPage, "text/html"));
+        server.MapGet("/next", () => Results.Content(
+            "<!doctype html><title>Second page</title><h1>Second page</h1>"
+            + "<script>window.addEventListener('load', () => window.invokeCSharpAction('ready'));</script>", "text/html"));
+        await server.StartAsync(token);
+        var page = new Uri(server.Urls.Single() + "/");
+
+        var browser = new NativeWebView();
+        using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(), page);
+        using var view = new WebBrowserTabView(uri =>
+        {
+            browser.Source = uri;
+            return browser;
+        }, () => (true, null, false))
+        { DataContext = vm };
+        var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        browser.WebMessageReceived += (_, e) =>
+        {
+            if (e.Body == "ready") ready.TrySetResult();
+        };
+        browser.EnvironmentRequested += (_, e) =>
+        {
+            if (e is AppleWKWebViewEnvironmentRequestedEventArgs apple) apple.NonPersistentDataStore = true;
+        };
+        window.Content = view;
+        await ready.Task.WaitAsync(token);
+
+        // The user's answer is the headless tests' subject; here the site is allowed up front.
+        BrowserAgentPermissions.Allow(vm.Profile, page.Host, BrowserAgentAccess.Act, always: false);
+        var tools = new BrowserTools(new TabDriver(vm));
+
+        BrowserReadPageResponse outline = Value(await tools.BrowserReadPage(cancellationToken: token));
+        Console.WriteLine(outline.Content);
+        Assert.Multiple(() =>
+        {
+            Assert.That(outline.Page.Title, Is.EqualTo("Sound shop"));
+            Assert.That(outline.Content, Does.Contain("heading \"Free sound effects\""));
+            Assert.That(outline.Content, Does.Contain("link \"Next page\""));
+            // Text outside ASCII survives the engine's own encoding of the answer.
+            Assert.That(outline.Content, Does.Contain("text \"雨の音 and royalty free sounds.\""));
+            Assert.That(outline.Viewport.PageHeight, Is.GreaterThan(3000));
+        });
+        string search = Regex.Match(outline.Content, @"searchbox ""Search sounds"" \[(e\w+)\]").Groups[1].Value;
+        string password = Regex.Match(outline.Content, @"textbox ""Password"" \[(e\w+)\]").Groups[1].Value;
+        Assert.That(search, Is.Not.Empty);
+        Assert.That(password, Is.Not.Empty);
+
+        BrowserTypeResponse typed = Value(await tools.BrowserType("heavy rain", @ref: search, pressEnter: true, cancellationToken: token));
+        Assert.Multiple(() =>
+        {
+            Assert.That(typed.Value, Is.EqualTo("heavy rain"));
+            Assert.That(typed.EnterAction, Is.EqualTo("submit"));
+        });
+        Assert.That(Value(await tools.BrowserEvaluate("[window.submitted, document.getElementById('q').value]", cancellationToken: token)).Result,
+            Is.EqualTo("[1,\"heavy rain\"]"));
+        Assert.That((await tools.BrowserType("secret", @ref: password, cancellationToken: token)).Error?.Code,
+            Is.EqualTo(ErrorCode.ValidationRejected));
+
+        BrowserFindResponse found = Value(await tools.BrowserFind(query: "download", cancellationToken: token));
+        Assert.That(found.Matches.Select(match => match.Element), Has.Some.StartsWith("button \"Download rain\""));
+        Value(await tools.BrowserClick(@ref: found.Matches[0].Ref, cancellationToken: token));
+        Assert.That(Value(await tools.BrowserEvaluate("window.downloads", cancellationToken: token)).Result, Is.EqualTo("1"));
+
+        // Statements run as a function body, with await, even though the page forbids eval.
+        BrowserEvaluateResponse awaited = Value(await tools.BrowserEvaluate(
+            "await new Promise(done => setTimeout(done, 20));\nconst values = [1, 2];\nreturn values;", cancellationToken: token));
+        Assert.That(awaited.Result, Is.EqualTo("[1,2]"));
+        Assert.That(Value(await tools.BrowserEvaluate("(() => { throw new TypeError('boom') })()", cancellationToken: token)).Exception,
+            Does.Contain("boom"));
+        Assert.That((await tools.BrowserEvaluate("return (", cancellationToken: token)).Error?.Code, Is.EqualTo(ErrorCode.ValidationRejected));
+
+        BrowserScrollResponse scrolled = Value(await tools.BrowserScroll(to: "bottom", cancellationToken: token));
+        Assert.Multiple(() =>
+        {
+            Assert.That(scrolled.Moved, Is.True);
+            Assert.That(scrolled.ScrollTop, Is.EqualTo(scrolled.MaxScrollTop).Within(1));
+        });
+
+        // A click that leaves the page is waited for, and its refs end with the page.
+        string next = Value(await tools.BrowserFind(selector: "#next", cancellationToken: token)).Matches.Single().Ref;
+        BrowserClickResponse clicked = Value(await tools.BrowserClick(@ref: next, cancellationToken: token));
+        Assert.Multiple(() =>
+        {
+            Assert.That(clicked.Page.Url, Is.EqualTo(new Uri(page, "/next").AbsoluteUri));
+            Assert.That(clicked.Page.IsLoading, Is.False);
+        });
+        Assert.That(Value(await tools.BrowserReadPage(mode: "text", cancellationToken: token)).Content, Is.EqualTo("# Second page"));
+        Assert.That((await tools.BrowserClick(@ref: next, cancellationToken: token)).Error?.Code, Is.EqualTo(ErrorCode.StaleHandle));
+
+        BrowserNavigateResponse back = Value(await tools.BrowserNavigate(action: "back", cancellationToken: token));
+        Assert.That(back.Page.Url, Is.EqualTo(page.AbsoluteUri));
+        Assert.That(Value(await tools.BrowserReadPage(mode: "interactive", cancellationToken: token)).Content,
+            Does.Contain("button \"Download rain\""));
+        Console.WriteLine("The browser tools read, typed, clicked, evaluated and navigated in the system web view.");
+    }
+
+    private static T Value<T>(ToolResult<T> result)
+    {
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message + " " + result.Error?.Hint);
+        return result.Value!;
+    }
+
+    // One tab as the editor's driver hands it out, without the editor around it.
+    private sealed class TabDriver(WebBrowserTabViewModel tab) : IBrowserDriver
+    {
+        public ValueTask<IReadOnlyList<BrowserTabInfo>> ListTabsAsync(CancellationToken cancellationToken)
+            => ValueTask.FromResult<IReadOnlyList<BrowserTabInfo>>([]);
+
+        public ValueTask<BrowserTabInfo> OpenTabAsync(Uri? url, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask CloseTabAsync(string tabId, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public async ValueTask<IBrowserPage> AcquirePageAsync(string? tabId, BrowserPageRequest request, CancellationToken cancellationToken)
+            => await EditorBrowserDriver.OnUiThreadAsync<IBrowserPage>(async () => new EditorBrowserPage(
+                tab,
+                await tab.Agent.AcquireAsync(
+                    request.Access == BrowserAccess.Act ? BrowserAgentAccess.Act : BrowserAgentAccess.Read, request.Destination,
+                    navigating: !request.WaitForLoad, () => { }, cancellationToken),
+                () => new BrowserTabInfo(tab.Agent.Id, tab.CurrentUri.AbsoluteUri, tab.PageTitle, tab.IsLoading.Value, true)),
+                cancellationToken);
+    }
+}

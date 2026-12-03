@@ -451,7 +451,8 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
             .AddSingleton<ProxyTools.JobHistory>()
             // A job keeps the project it saves its result for busy, even once another project is active.
             .AddSingleton(_ => new AgentAiJobManager(AgentAiJobManager.ActivityOf(_editorService)))
-            .AddSingleton(_aiBackend);
+            .AddSingleton(_aiBackend)
+            .AddSingleton<Beutl.AgentToolkit.Browser.IBrowserDriver>(new EditorBrowserDriver(_editorService));
 
         builder.Services
             .AddMcpServer()
@@ -480,6 +481,7 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
             .WithTools<AgentHostUiTools>(ToolResultExtensions.ToolSerializerOptions)
             .WithTools<AgentHostExtensionTools>(ToolResultExtensions.ToolSerializerOptions)
             .WithTools<ProxyTools>(ToolResultExtensions.ToolSerializerOptions)
+            .WithTools<Beutl.AgentToolkit.Browser.BrowserTools>(ToolResultExtensions.ToolSerializerOptions)
             .WithSharedAgentToolkitTools()
             .WithAgentToolkitSkills()
             .WithTools<AgentHostAiTools>(ToolResultExtensions.ToolSerializerOptions);

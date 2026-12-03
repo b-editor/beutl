@@ -35,6 +35,8 @@ public sealed class BrowserSettingsPageViewModel : IDisposable, INotifyPropertyC
         _subscriptions.Add(RecordDownloads.Skip(1).Subscribe(_ => Save()));
         _subscriptions.Add(BlockAds.Skip(1).Subscribe(_ => Save()));
         profile.SettingsChanged += Reload;
+        profile.AgentSitesChanged += RefreshAgentSites;
+        RefreshAgentSites();
         profile.AdBlockFilters.Changed += OnFiltersChanged;
         RefreshFilterStatus();
         BrowserWebViewRegistry.Changed += RefreshCookieAvailability;
@@ -54,6 +56,8 @@ public sealed class BrowserSettingsPageViewModel : IDisposable, INotifyPropertyC
     public ReactivePropertySlim<bool> CookieDeletionConfirmed { get; } = new();
     public ReactivePropertySlim<bool> IsClearingCookies { get; } = new();
     public ReactivePropertySlim<string?> Feedback { get; } = new();
+    public ReactivePropertySlim<bool> HasAgentSites { get; } = new();
+    public ReactivePropertySlim<string> AgentSitesDescription { get; } = new(Strings.BrowserAgentSitesNone);
     public bool CanClearCookies => _canClearCookies;
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -185,6 +189,32 @@ public sealed class BrowserSettingsPageViewModel : IDisposable, INotifyPropertyC
         FilterFeedback.Value = null;
     }
 
+    // What the row says: which sites agents may always use, so the user sees what Delete takes back.
+    private void RefreshAgentSites()
+    {
+        const int shown = 8;
+        string[] hosts = _profile.AgentSites.Select(site => site.Host).ToArray();
+        HasAgentSites.Value = hosts.Length > 0;
+        AgentSitesDescription.Value = hosts.Length == 0
+            ? Strings.BrowserAgentSitesNone
+            : Strings.BrowserAgentSitesDescription + Environment.NewLine
+                + string.Join(", ", hosts.Take(shown)) + (hosts.Length > shown ? ", …" : "");
+    }
+
+    public void ClearAgentSites()
+    {
+        if (_profile.ClearAgentSites())
+        {
+            // What was allowed once goes with them, so the next call asks whatever the user answered before.
+            BrowserAgentPermissions.Reset();
+            Feedback.Value = null;
+        }
+        else
+        {
+            Feedback.Value = string.Format(Strings.BrowserStorageError, _profile.Error);
+        }
+    }
+
     public void ClearHistory()
     {
         Feedback.Value = _profile.ClearHistory() ? Strings.BrowserHistoryCleared
@@ -219,7 +249,10 @@ public sealed class BrowserSettingsPageViewModel : IDisposable, INotifyPropertyC
         _profile.AdBlockFilters.Changed -= OnFiltersChanged;
         BrowserWebViewRegistry.Changed -= RefreshCookieAvailability;
         _profile.SettingsChanged -= Reload;
+        _profile.AgentSitesChanged -= RefreshAgentSites;
         _subscriptions.Dispose();
+        HasAgentSites.Dispose();
+        AgentSitesDescription.Dispose();
         SelectedEngineIndex.Dispose();
         SuggestionsEnabled.Dispose();
         RecordDownloads.Dispose();

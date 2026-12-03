@@ -1,0 +1,260 @@
+﻿using Avalonia.Threading;
+using Beutl.AgentToolkit.Browser;
+using Beutl.AgentToolkit.Common;
+using Beutl.AgentToolkit.Reconciliation;
+using Beutl.Editor.Components.WebBrowserTab;
+using Beutl.Editor.Components.WebBrowserTab.ViewModels;
+using Beutl.Services;
+using Beutl.ViewModels;
+
+namespace Beutl.AgentHost;
+
+// The browser tools' driver in a running editor: the browser tabs of the open scenes. A tab does the
+// work itself (BrowserTabAgent); this finds it, moves each call to the UI thread and turns its refusals
+// into tool errors.
+internal sealed class EditorBrowserDriver(EditorService editors) : IBrowserDriver
+{
+    private static readonly TimeSpan s_openTimeout = TimeSpan.FromSeconds(15);
+
+    // The tab the agent used last, which a call without tabId goes back to.
+    private string? _lastTabId;
+
+    public async ValueTask<IReadOnlyList<BrowserTabInfo>> ListTabsAsync(CancellationToken cancellationToken)
+        => await Dispatcher.UIThread.InvokeAsync(
+            () => Tabs().Select(tab => Describe(tab.Editor, tab.Tab)).ToArray(), DispatcherPriority.Normal, cancellationToken);
+
+    public async ValueTask<BrowserTabInfo> OpenTabAsync(Uri? url, CancellationToken cancellationToken)
+    {
+        string tabId = await Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            if (editors.SelectedTabItem.Value?.Context.Value is not EditViewModel editor)
+            {
+                throw new ReconcileException(new ToolError(
+                    ErrorCode.NoActiveEditorSession, "No scene is open in this Beutl instance to hold a browser tab.", null,
+                    "Open a scene first; open_project and list_scenes show what there is."));
+            }
+
+            var tab = new WebBrowserTabViewModel(editor);
+            if (!editor.OpenToolTab(tab))
+            {
+                tab.Dispose();
+                throw Unavailable("The browser tab could not be opened.");
+            }
+
+            return tab.Agent.Id;
+        }, DispatcherPriority.Normal, cancellationToken);
+
+        if (url is null)
+        {
+            _lastTabId = tabId;
+            return await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                (EditViewModel editor, WebBrowserTabViewModel tab) = Find(tabId);
+                return Describe(editor, tab);
+            }, DispatcherPriority.Normal, cancellationToken);
+        }
+
+        try
+        {
+            await using IBrowserPage page = await AcquirePageAsync(
+                tabId, new BrowserPageRequest(BrowserAccess.Read, url, WaitForLoad: false), cancellationToken).ConfigureAwait(false);
+            await page.NavigateAsync(BrowserNavigation.Url, url, cancellationToken).ConfigureAwait(false);
+            return await page.SettleAsync(s_openTimeout, cancellationToken).ConfigureAwait(false);
+        }
+        catch (ReconcileException ex) when (ex.Error.Code == ErrorCode.BrowserPermissionDenied)
+        {
+            // A tab the user refused to let the agent open is not left behind blank.
+            await CloseTabAsync(tabId, CancellationToken.None).ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    public async ValueTask CloseTabAsync(string tabId, CancellationToken cancellationToken)
+        => await Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            (EditViewModel editor, WebBrowserTabViewModel tab) = Find(tabId);
+            editor.CloseToolTab(tab);
+            if (_lastTabId == tabId) _lastTabId = null;
+        }, DispatcherPriority.Normal, cancellationToken);
+
+    public async ValueTask<IBrowserPage> AcquirePageAsync(
+        string? tabId, BrowserPageRequest request, CancellationToken cancellationToken)
+        => await OnUiThreadAsync<IBrowserPage>(async () =>
+        {
+            (EditViewModel editor, WebBrowserTabViewModel tab) = Find(tabId);
+            _lastTabId = tab.Agent.Id;
+            try
+            {
+                BrowserTabAgentOperation operation = await tab.Agent.AcquireAsync(
+                    request.Access == BrowserAccess.Act ? BrowserAgentAccess.Act : BrowserAgentAccess.Read,
+                    request.Destination, navigating: !request.WaitForLoad, () => editor.OpenToolTab(tab), cancellationToken);
+                return new EditorBrowserPage(tab, operation, () => Describe(editor, tab));
+            }
+            catch (Exception ex) when (ToToolError(ex) is { } error)
+            {
+                throw new ReconcileException(error);
+            }
+        }, cancellationToken).ConfigureAwait(false);
+
+    // The awaits inside action continue on the UI thread, where the tabs live.
+    internal static async Task<T> OnUiThreadAsync<T>(Func<Task<T>> action, CancellationToken cancellationToken)
+    {
+        Task<T> started = await Dispatcher.UIThread.InvokeAsync(action, DispatcherPriority.Normal, cancellationToken);
+        return await started.ConfigureAwait(false);
+    }
+
+    private IEnumerable<(EditViewModel Editor, WebBrowserTabViewModel Tab)> Tabs()
+    {
+        EditViewModel? selected = editors.SelectedTabItem.Value?.Context.Value as EditViewModel;
+        return editors.TabItems.Select(item => item.Context.Value).OfType<EditViewModel>()
+            // The scene the user looks at comes first, so its tabs are the ones a call without tabId uses.
+            .OrderBy(editor => ReferenceEquals(editor, selected) ? 0 : 1)
+            .SelectMany(editor => editor.DockHost.Factory.EnumerateTools()
+                .Select(tool => tool.ToolContext).OfType<WebBrowserTabViewModel>().Select(tab => (editor, tab)));
+    }
+
+    private (EditViewModel Editor, WebBrowserTabViewModel Tab) Find(string? tabId)
+    {
+        (EditViewModel Editor, WebBrowserTabViewModel Tab)[] tabs = Tabs().ToArray();
+        if (!string.IsNullOrWhiteSpace(tabId))
+        {
+            foreach (var tab in tabs)
+            {
+                if (tab.Tab.Agent.Id == tabId.Trim()) return tab;
+            }
+
+            throw new ReconcileException(new ToolError(
+                ErrorCode.StaleHandle, $"Browser tab '{tabId}' is not open.", "tabId",
+                "Call list_browser_tabs for the open tabs."));
+        }
+
+        if (tabs.Length == 0)
+            throw Unavailable("No browser tab is open in this Beutl instance.", "Call open_browser_tab to open one.");
+
+        foreach (var tab in tabs)
+        {
+            if (tab.Tab.Agent.Id == _lastTabId) return tab;
+        }
+
+        foreach (var tab in tabs)
+        {
+            if (tab.Tab.IsSelected.Value) return tab;
+        }
+
+        return tabs[0];
+    }
+
+    private static BrowserTabInfo Describe(EditViewModel editor, WebBrowserTabViewModel tab)
+        => new(
+            tab.Agent.Id,
+            tab.CurrentUri.AbsoluteUri,
+            tab.PageTitle,
+            tab.IsLoading.Value,
+            tab.IsSelected.Value,
+            editor.Scene.Id.Value.ToString(),
+            editor.Scene.Name.Value);
+
+    internal static ReconcileException Unavailable(string message, string? hint = null)
+        => new(new ToolError(ErrorCode.BrowserUnavailable, message, null, hint));
+
+    internal static ToolError? ToToolError(Exception exception)
+        => exception switch
+        {
+            BrowserAgentException { Refusal: BrowserAgentRefusal.Denied } denied => new ToolError(
+                ErrorCode.BrowserPermissionDenied, denied.Message, null,
+                "Do not ask again on your own. Tell the user what you wanted the site for, and go on without it."),
+            BrowserAgentException { Refusal: BrowserAgentRefusal.Stopped } stopped => new ToolError(
+                ErrorCode.BrowserPermissionDenied, stopped.Message, null,
+                "Stop using the browser until the user asks for it again."),
+            BrowserAgentException unavailable => new ToolError(ErrorCode.BrowserUnavailable, unavailable.Message),
+            ObjectDisposedException => new ToolError(
+                ErrorCode.StaleHandle, "The browser tab was closed.", "tabId", "Call list_browser_tabs for the open tabs."),
+            _ => null
+        };
+}
+
+// A browser tab held for one tool call. describe reads the tab on the UI thread.
+internal sealed class EditorBrowserPage(
+    WebBrowserTabViewModel tab, BrowserTabAgentOperation operation, Func<BrowserTabInfo> describe) : IBrowserPage
+{
+    // A navigation an action starts is reported a moment after the script that caused it returns.
+    private static readonly TimeSpan s_navigationStartDelay = TimeSpan.FromMilliseconds(300);
+
+    // The page script answers at once; only an engine that lost the page takes longer.
+    private static readonly TimeSpan s_scriptTimeout = TimeSpan.FromSeconds(15);
+
+    private BrowserTabInfo _tab = describe();
+
+    public BrowserTabInfo Tab => _tab;
+
+    public ValueTask<string?> RunScriptAsync(string script, CancellationToken cancellationToken)
+        => OnTabAsync(async token =>
+        {
+            string? result;
+            try
+            {
+                result = await RequirePage().RunScriptAsync(script).WaitAsync(s_scriptTimeout, token);
+            }
+            catch (Exception ex) when (ex is not (OperationCanceledException or ReconcileException))
+            {
+                // An engine reports a script it could not parse or run by failing the call, and one whose page
+                // went away under it may never answer.
+                result = null;
+            }
+
+            _tab = describe();
+            return result;
+        }, cancellationToken);
+
+    public async ValueTask NavigateAsync(BrowserNavigation navigation, Uri? url, CancellationToken cancellationToken)
+        => await OnTabAsync<object?>(_ =>
+        {
+            IBrowserTabAgentPage page = RequirePage();
+            switch (navigation)
+            {
+                case BrowserNavigation.Url:
+                    page.Navigate(url ?? throw new ArgumentNullException(nameof(url)));
+                    break;
+                case BrowserNavigation.Back when !page.GoBack():
+                    throw ReconcileException.Rejected("The tab has no page to go back to.", "action");
+                case BrowserNavigation.Forward when !page.GoForward():
+                    throw ReconcileException.Rejected("The tab has no page to go forward to.", "action");
+                case BrowserNavigation.Reload when !page.Reload():
+                    throw ReconcileException.Rejected("The tab shows no page to reload.", "action");
+                case BrowserNavigation.Stop:
+                    page.StopLoading();
+                    break;
+            }
+
+            return Task.FromResult<object?>(null);
+        }, cancellationToken).ConfigureAwait(false);
+
+    public ValueTask<BrowserTabInfo> SettleAsync(TimeSpan timeout, CancellationToken cancellationToken)
+        => OnTabAsync(async token =>
+        {
+            await Task.Delay(s_navigationStartDelay, token);
+            await BrowserTabAgent.WaitUntilAsync(() => !tab.IsLoading.Value, timeout, token);
+            return _tab = describe();
+        }, cancellationToken);
+
+    public async ValueTask DisposeAsync()
+        => await Dispatcher.UIThread.InvokeAsync(operation.Dispose);
+
+    private IBrowserTabAgentPage RequirePage()
+        => tab.Agent.Page
+            ?? throw EditorBrowserDriver.Unavailable("The browser tab no longer shows a page.", "Call list_browser_tabs for the open tabs.");
+
+    // Runs on the UI thread, and ends when the user stops the agent in the tab.
+    private async ValueTask<T> OnTabAsync<T>(Func<CancellationToken, Task<T>> action, CancellationToken cancellationToken)
+    {
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, operation.Stopped);
+        try
+        {
+            return await EditorBrowserDriver.OnUiThreadAsync(() => action(linked.Token), linked.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (operation.Stopped.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        {
+            throw new ReconcileException(EditorBrowserDriver.ToToolError(BrowserTabAgent.Stopped())!);
+        }
+    }
+}
