@@ -319,12 +319,14 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
         });
 
     [McpServerTool(Name = "browser_handle_dialog")]
-    [Description("Chooses the answer to the next alert, confirm or prompt the page a browser tab shows opens after an agent action: OK with accept true, with promptText as what a prompt returns. Without this call a confirm or prompt is answered as cancelled. The choice is used once. A dialog the page opens on its own, more than a few seconds after the agent's last action, is left for the user.")]
+    [Description("Chooses the answer to a dialog (alert, confirm or prompt) that the next action on the page a browser tab shows opens: OK with accept true, with promptText as what a prompt returns. Without this call a confirm or prompt is answered as cancelled. The choice is for the next action only and for one dialog: it is gone after that action, whether a dialog opened or not. Pass message, from the dialogs of the action that was cancelled, so that only that dialog is answered. A dialog the page opens on its own, or after the user's own input, is left for the user.")]
     public ValueTask<ToolResult<BrowserHandleDialogResponse>> BrowserHandleDialog(
         [Description("True to answer OK, false to cancel.")]
         bool accept,
         [Description("What a prompt returns when accepted. Omit to return the page's own default.")]
         string? promptText = null,
+        [Description("Text the dialog's message must contain for the answer to apply.")]
+        string? message = null,
         [Description(TabIdDescription)]
         string? tabId = null,
         CancellationToken cancellationToken = default)
@@ -332,6 +334,7 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
         {
             var arguments = new JsonObject { ["accept"] = accept };
             if (promptText is not null) arguments["promptText"] = promptText;
+            if (!string.IsNullOrEmpty(message)) arguments["message"] = message;
             await using IBrowserPage page = await driver
                 .AcquirePageAsync(tabId, new BrowserPageRequest(BrowserAccess.Act), cancellationToken).ConfigureAwait(false);
             JsonElement result = await CallAsync(page, "handleDialog", arguments, cancellationToken).ConfigureAwait(false);
@@ -416,6 +419,8 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
             {
                 JsonObject enter = Target(@ref, null, null, required: false);
                 enter["key"] = "Enter";
+                // The Enter belongs to the typing: an answer chosen for a dialog is still good for it.
+                enter["sameAction"] = true;
                 JsonElement pressed = await CallAsync(page, "pressKey", enter, cancellationToken).ConfigureAwait(false);
                 enterAction = Text(pressed, "action");
                 if (Dialogs(pressed) is { } more) dialogs = [.. dialogs ?? [], .. more];

@@ -48,32 +48,52 @@
 
     // A page's alert, confirm and prompt would stop the page, and in some engines the whole tab, until somebody
     // answers. One opened right after an agent's action is the agent's to answer: it is recorded and answered at
-    // once, as cancelled unless handleDialog said otherwise. Any other still reaches the user.
-    function agentActs() {
-        state.lastAction = Date.now();
+    // once, as cancelled unless handleDialog said otherwise. Any other still reaches the user, and so does one
+    // that follows the user's own click or key press, which script events never look like.
+    function installDialogs() {
         if (state.dialogsInstalled) return;
         state.dialogsInstalled = true;
         state.dialogs = [];
         state.nextAnswer = null;
+        state.answer = null;
+        state.lastAction = 0;
+        state.lastUserInput = 0;
+        ['pointerdown', 'mousedown', 'keydown', 'touchstart'].forEach(function (type) {
+            window.addEventListener(type, function (event) {
+                if (event.isTrusted) state.lastUserInput = Date.now();
+            }, true);
+        });
         ['alert', 'confirm', 'prompt'].forEach(function (name) {
             var original = window[name];
             if (typeof original !== 'function') return;
             window[name] = function (message, value) {
-                if (Date.now() - state.lastAction > DIALOG_WINDOW) return original.apply(window, arguments);
-                var answer = state.nextAnswer;
-                state.nextAnswer = null;
+                if (Date.now() - state.lastAction > DIALOG_WINDOW || state.lastUserInput >= state.lastAction)
+                    return original.apply(window, arguments);
+                var text = String(message === undefined ? '' : message);
+                // The answer the agent chose is for the dialog it named, once.
+                var answer = state.answer;
+                if (answer && answer.message && text.indexOf(answer.message) < 0) answer = null;
+                else state.answer = null;
                 var accepted = name === 'alert' || !!(answer && answer.accept);
-                if (state.dialogs.length < 20) {
-                    state.dialogs.push({
-                        type: name, message: clip(String(message === undefined ? '' : message), 500), accepted: accepted
-                    });
-                }
+                if (state.dialogs.length < 20) state.dialogs.push({ type: name, message: clip(text, 500), accepted: accepted });
                 if (name === 'alert') return undefined;
                 if (name === 'confirm') return accepted;
                 if (!accepted) return null;
                 return answer.text != null ? String(answer.text) : (value == null ? '' : String(value));
             };
         });
+    }
+
+    // Starts an agent's action. The answer handleDialog chose belongs to this action alone: an action that
+    // opens no dialog uses it up, so it cannot say OK to a dialog of some later action. sameAction continues
+    // the action of the call before, as the Enter after typing does.
+    function agentActs(sameAction) {
+        installDialogs();
+        state.lastAction = Date.now();
+        if (!sameAction) {
+            state.answer = state.nextAnswer;
+            state.nextAnswer = null;
+        }
     }
 
     // Adds the dialogs answered since the last result that reported them.
@@ -86,8 +106,8 @@
     }
 
     function handleDialog(a) {
-        agentActs();
-        state.nextAnswer = { accept: !!a.accept, text: a.promptText };
+        installDialogs();
+        state.nextAnswer = { accept: !!a.accept, text: a.promptText, message: a.message ? String(a.message) : null };
         return takeDialogs({ page: pageInfo() });
     }
 
@@ -1006,7 +1026,7 @@
             }
         });
         var info = keyInfo(name);
-        agentActs();
+        agentActs(a.sameAction);
         var el = targetOf(a, true).el;
         if (a.ref) {
             var focusable = focusTarget(el);
@@ -1182,6 +1202,8 @@
         }
         return JSON.stringify(result);
     } catch (error) {
+        // An action that failed opens nothing the agent chose an answer for.
+        state.answer = null;
         return JSON.stringify({
             error: {
                 code: error && error.beutlCode ? error.beutlCode : 'script_failed',

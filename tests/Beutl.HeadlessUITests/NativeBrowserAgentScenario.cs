@@ -125,9 +125,19 @@ internal static partial class NativeBrowserFrameTestHost
         string delete = Value(await tools.BrowserFind(selector: "#del", cancellationToken: token)).Matches.Single().Ref;
         Assert.That(Value(await tools.BrowserClick(@ref: delete, cancellationToken: token)).Dialogs,
             Is.EqualTo(new[] { new BrowserDialog("confirm", "Delete rain?", false) }));
-        Value(await tools.BrowserHandleDialog(true, cancellationToken: token));
+        Value(await tools.BrowserHandleDialog(true, message: "Delete rain?", cancellationToken: token));
         Assert.That(Value(await tools.BrowserClick(@ref: delete, cancellationToken: token)).Dialogs,
             Is.EqualTo(new[] { new BrowserDialog("confirm", "Delete rain?", true) }));
+
+        // The chosen answer is for the next action alone. An action that opens no dialog uses it up, and one
+        // chosen for another message does not apply, so neither says OK to this confirm.
+        Value(await tools.BrowserHandleDialog(true, cancellationToken: token));
+        Value(await tools.BrowserHover(@ref: menu, cancellationToken: token));
+        Assert.That(Value(await tools.BrowserClick(@ref: delete, cancellationToken: token)).Dialogs!.Single().Accepted, Is.False);
+        Value(await tools.BrowserHandleDialog(true, message: "Delete everything?", cancellationToken: token));
+        Assert.That(Value(await tools.BrowserClick(@ref: delete, cancellationToken: token)).Dialogs!.Single().Accepted, Is.False);
+        Value(await tools.BrowserHandleDialog(true, cancellationToken: token));
+        Value(await tools.BrowserClick(@ref: delete, cancellationToken: token));
         Assert.That(Value(await tools.BrowserEvaluate("window.deleted", cancellationToken: token)).Result, Is.EqualTo("true"));
 
         // Content that arrives later is waited for, and a wait for what never comes ends in time.

@@ -161,7 +161,8 @@ public sealed class BrowserToolsTests
         {
             Assert.That(driver.Calls.Select(call => call.Operation), Is.EqualTo(new[] { "type", "pressKey" }));
             Assert.That(driver.Calls[0].Arguments.ToJsonString(), Is.EqualTo("""{"ref":"e3","text":"rain","clear":true}"""));
-            Assert.That(driver.Calls[1].Arguments.ToJsonString(), Is.EqualTo("""{"ref":"e3","key":"Enter"}"""));
+            // The Enter continues the typing, so an answer chosen for a dialog still applies to it.
+            Assert.That(driver.Calls[1].Arguments.ToJsonString(), Is.EqualTo("""{"ref":"e3","key":"Enter","sameAction":true}"""));
             Assert.That(driver.Calls.Select(call => call.Host), Is.All.EqualTo("allowed.example"));
             Assert.That(result.Value!.Value, Is.EqualTo("rain"));
             Assert.That(result.Value.EnterAction, Is.EqualTo("submit"));
@@ -184,7 +185,7 @@ public sealed class BrowserToolsTests
 
         ToolResult<BrowserTypeResponse> typed = await tools.BrowserType("x", @ref: "e3", pressEnter: true);
         ToolResult<BrowserHoverResponse> hovered = await tools.BrowserHover(x: 10, y: 20.5);
-        ToolResult<BrowserHandleDialogResponse> armed = await tools.BrowserHandleDialog(true, promptText: "rain");
+        ToolResult<BrowserHandleDialogResponse> armed = await tools.BrowserHandleDialog(true, promptText: "rain", message: "Name?");
 
         Assert.Multiple(() =>
         {
@@ -197,7 +198,7 @@ public sealed class BrowserToolsTests
             Assert.That(armed.IsSuccess, Is.True, armed.Error?.Message);
             Assert.That(driver.Calls.Select(call => call.Operation), Is.EqualTo(new[] { "type", "pressKey", "hover", "handleDialog" }));
             Assert.That(driver.Calls[2].Arguments.ToJsonString(), Is.EqualTo("""{"x":10,"y":20.5}"""));
-            Assert.That(driver.Calls[3].Arguments.ToJsonString(), Is.EqualTo("""{"accept":true,"promptText":"rain"}"""));
+            Assert.That(driver.Calls[3].Arguments.ToJsonString(), Is.EqualTo("""{"accept":true,"promptText":"rain","message":"Name?"}"""));
             // Hovering and choosing an answer act on the page; they are not reads.
             Assert.That(driver.Requests.Select(request => request.Request.Access), Is.All.EqualTo(BrowserAccess.Act));
         });
