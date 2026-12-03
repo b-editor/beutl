@@ -1,4 +1,5 @@
 ﻿using System.Text.Json.Nodes;
+using Beutl.Configuration;
 using Beutl.Extensibility;
 using Beutl.JsonDiscriminator;
 using Beutl.Serialization;
@@ -9,8 +10,11 @@ public sealed class ExtensionSettingsStore
 {
     private const string FileName = "extensionsSettings.json";
     private readonly string? _fileName;
-    // The file is read once and written whole from here. Extensions load on one thread while settings sync sets the
-    // settings of those already loaded on another (#5194), so every use of it takes this.
+    // Whether _json was read from the file. A save then changes the file as it is by then (#5235), and otherwise
+    // replaces it with _json.
+    private readonly bool _readFromFile;
+    // The file is read once into _json, which every save changes. Extensions load on one thread while settings sync
+    // sets the settings of those already loaded on another (#5194), so every use of it takes this.
     private readonly object _gate = new();
     private JsonObject _json = [];
 
@@ -23,6 +27,7 @@ public sealed class ExtensionSettingsStore
     internal ExtensionSettingsStore(string fileName)
     {
         _fileName = fileName;
+        _readFromFile = true;
         RestoreAll();
     }
 
@@ -33,11 +38,34 @@ public sealed class ExtensionSettingsStore
         _fileName = persist ? Path.Combine(Helper.AppRoot, FileName) : null;
     }
 
-    private void SaveAll()
+    // Writes the settings after those under key were set in _json.
+    private void SaveAll(string key, JsonObject settings)
     {
         if (_fileName is null) return;
 
-        _json.JsonSave(_fileName);
+        if (!_readFromFile)
+        {
+            _json.JsonSave(_fileName);
+            return;
+        }
+
+        // Another Beutl instance on this home has a store on the same file (#5235). Held from the read of the file
+        // to its replacement, so that the other's save cannot fall between the two and be lost.
+        using FileStream? fileLock = ConfigurationFileLock.TryAcquire(_fileName);
+
+        // The other instance may have saved other extensions' settings since this one read the file, so only this
+        // extension's settings change in the file as it is now. The others' are not taken into _json: what this
+        // instance's extensions read stays as it is.
+        if (JsonObjectFile.TryRead(_fileName) is { } current)
+        {
+            // A copy: a node has one parent, and _json keeps settings.
+            current[key] = settings.DeepClone();
+            current.JsonSave(_fileName);
+        }
+        else
+        {
+            _json.JsonSave(_fileName);
+        }
     }
 
     private void RestoreAll()
@@ -65,13 +93,13 @@ public sealed class ExtensionSettingsStore
 
     public void Save(Extension extension, ExtensionSettings settings)
     {
-        Type extensionType = extension.GetType();
+        string key = extension.GetType().FullName!;
         JsonObject json = CoreSerializer.SerializeToJsonObject(settings);
         lock (_gate)
         {
-            _json[extensionType.FullName!] = json;
+            _json[key] = json;
 
-            SaveAll();
+            SaveAll(key, json);
         }
     }
 
