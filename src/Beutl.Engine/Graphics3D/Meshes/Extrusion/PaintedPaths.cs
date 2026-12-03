@@ -50,26 +50,52 @@ internal sealed class PaintedPaths : IDisposable
     /// <returns>A path the caller owns, or null when nothing is painted or the union fails.</returns>
     public SKPath? Unite()
     {
-        if (_paths.Count == 0)
+        return Unite(static (a, b) => a.Op(b, SKPathOp.Union));
+    }
+
+    /// <param name="unite">
+    /// Returns the union of two paths, each read with its own fill type, or null when it cannot.
+    /// </param>
+    internal SKPath? Unite(Func<SKPath, SKPath, SKPath?> unite)
+    {
+        ArgumentNullException.ThrowIfNull(unite);
+        return _paths.Count == 0 ? null : Unite(0, _paths.Count, unite);
+    }
+
+    // The union of the count paths from start, as the union of its two halves. Uniting the paths one after another
+    // would run every operation over all that is united so far, which takes seconds for a few hundred paths.
+    // SKPath.OpBuilder is not used: unless the bounds of a path that is not convex meet those of a path before it,
+    // it rewinds every path and resolves them appended to each other, which fills the holes of a glyph that hold
+    // further contours and lets a convex path cut what it overlaps.
+    private SKPath? Unite(int start, int count, Func<SKPath, SKPath, SKPath?> unite)
+    {
+        // Each path keeps its own fill type until an operation resolves it. A single path is left for
+        // ExtrusionOutline to resolve, which spares a simplification.
+        if (count == 1)
+            return new SKPath(_paths[start]);
+
+        int half = count / 2;
+        using SKPath? first = Unite(start, half, unite);
+        if (first == null)
             return null;
 
-        // Each path keeps its own fill type until the union resolves it. A single path is left for ExtrusionOutline
-        // to resolve, which spares the union's simplification.
-        if (_paths.Count == 1)
-            return new SKPath(_paths[0]);
+        using SKPath? second = Unite(start + half, count - half, unite);
+        if (second == null)
+            return null;
 
-        using var builder = new SKPath.OpBuilder();
-        foreach (SKPath path in _paths)
-        {
-            builder.Add(path, SKPathOp.Union);
-        }
+        return Unite(first, second, unite);
+    }
 
-        var result = new SKPath();
-        if (builder.Resolve(result))
-            return result;
+    // A path operation on two paths can fail where it succeeds once each path's own overlaps are resolved, as
+    // ExtrusionBevel found on strokes that overlap themselves in many small loops.
+    private static SKPath? Unite(SKPath first, SKPath second, Func<SKPath, SKPath, SKPath?> unite)
+    {
+        if (unite(first, second) is { } united)
+            return united;
 
-        result.Dispose();
-        return null;
+        using SKPath? resolvedFirst = first.Simplify();
+        using SKPath? resolvedSecond = second.Simplify();
+        return resolvedFirst != null && resolvedSecond != null ? unite(resolvedFirst, resolvedSecond) : null;
     }
 
     public void Dispose()

@@ -223,6 +223,221 @@ public class Extrusion3DTests
         Assert.That(FrontArea(resource.GetPartMesh(0)!), Is.EqualTo(expected).Within(1));
     }
 
+    // Text of 72, where a second line 100 further down lies clear of the first one's bounds.
+    private static TextBlock CreateLine(string text, float y = 0)
+    {
+        TextBlock line = CreateText(text, 0, y);
+        line.Size.Value = 72;
+        return line;
+    }
+
+    // "夏" has contours inside a hole, and holes in those. Each line is one path, whether the lines are two
+    // drawables or one, and a union that turns contours around to give its paths one winding fills such holes.
+    [TestCase(false)]
+    [TestCase(true)]
+    public void GlyphsWithHolesOnTwoLines_KeepTheirRingsHolesAndArea(bool inOneTextBlock)
+    {
+        using Extrusion3D.Resource first = LayOut(CreateLine("夏"));
+        using Extrusion3D.Resource second = LayOut(CreateLine("可"));
+        using Extrusion3D.Resource both = inOneTextBlock
+            ? LayOut(CreateLine("夏\n可"))
+            : LayOut(CreateLine("夏"), CreateLine("可", 100));
+
+        ExtrusionOutline[] alone = [first.Outline!, second.Outline!];
+        ExtrusionOutline together = both.Outline!;
+        TestContext.Out.WriteLine(
+            $"alone: {string.Join(" and ", alone.Select(Describe))}; together: {Describe(together)}");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(alone.Select(CountHoles), Is.All.Positive, "Each glyph must have a hole to keep.");
+            Assert.That(together.Rings, Has.Length.EqualTo(alone.Sum(outline => outline.Rings.Length)));
+            Assert.That(CountHoles(together), Is.EqualTo(alone.Sum(CountHoles)));
+            Assert.That(OutlineArea(together), Is.EqualTo(alone.Sum(OutlineArea)).Within(0.01).Percent);
+        }
+
+        static string Describe(ExtrusionOutline outline)
+            => $"{outline.Rings.Length} rings, {CountHoles(outline)} holes, area {OutlineArea(outline):F1}";
+    }
+
+    // Drawables that each paint one path, in arrangements that tell the ways to unite paths apart.
+    private static IEnumerable<TestCaseData> DrawablesToUnite()
+    {
+        // Paths with holes whose bounds are apart.
+        yield return Case("TwoLinesOfGlyphs", () =>
+            [CreateLine("永遠の春夏秋冬風景画"), CreateLine("東京特許許可局鳥歌朝", 100)]);
+
+        // The copy's contours run the other way, so appended to the text under the winding rule they would cancel
+        // it where the two overlap.
+        yield return Case("TextUnderItsMirroredCopy", () =>
+        {
+            TextBlock mirrored = CreateText("F夏");
+            mirrored.Transform.Value = new ScaleTransform(-100, 100);
+            return [CreateText("F夏"), mirrored];
+        });
+
+        // The two paths of text with a pen. The stroke covers the fill's edge everywhere.
+        yield return Case("TheFillOfTextAndTheStrokeOfItsPen", () =>
+        {
+            TextBlock stroke = CreateLine("夏可");
+            stroke.Fill.Value = null;
+            stroke.Pen.Value = CreateTextPen();
+            return [CreateLine("夏可"), stroke];
+        });
+
+        // Both squares of the frame run the same way, so only its own rule leaves the inner one open, and the rect
+        // crosses that hole.
+        yield return Case("AnEvenOddFrameUnderAWindingRect", () =>
+        {
+            var geometry = PathGeometry.Parse("M0,0 L300,0 L300,300 L0,300 Z M100,100 L200,100 L200,200 L100,200 Z");
+            geometry.FillType.Value = PathFillType.EvenOdd;
+            var frame = new GeometryShape { Data = { Value = geometry }, Fill = { Value = Brushes.White } };
+            var rect = new RectShape
+            {
+                Width = { Value = 120 },
+                Height = { Value = 400 },
+                Fill = { Value = Brushes.White },
+                Transform = { Value = new TranslateTransform(100, 0) },
+            };
+            return [frame, rect];
+        });
+
+        // A convex path over one that is not, which reaches past it on both sides. The two run opposite ways, so
+        // under one winding rule the rect would cut the text where it should cover it.
+        yield return Case("TextUnderARect", () => [CreateText("夏可B8"), CreateRect(0, 0)]);
+
+        yield return Case("EllipsesInARowThatOverlapTheirNeighbours", () =>
+            [.. Enumerable.Range(0, 48).Select(i => (Drawable)new EllipseShape
+            {
+                Width = { Value = 50 },
+                Height = { Value = 44 },
+                Fill = { Value = Brushes.White },
+                Transform = { Value = new TranslateTransform((i - 23.5f) * 34, (i % 3) * 12) },
+            })]);
+
+        yield return Case("GlyphsInARowThatOverlapTheirNeighbours", () =>
+            [.. "永遠の春夏秋冬風景画東京特許許可局鳥歌朝".Select((glyph, i) =>
+            {
+                TextBlock text = CreateLine(glyph.ToString());
+                text.Transform.Value = new TranslateTransform((i - 9.5f) * 50, (i % 2) * 20);
+                return (Drawable)text;
+            })]);
+
+        static TestCaseData Case(string name, Func<Drawable[]> create)
+            => new TestCaseData(create).SetArgDisplayNames(name);
+    }
+
+    private static Pen CreateTextPen() => new() { Thickness = { Value = 2 }, Brush = { Value = Brushes.White } };
+
+    // The united path is held against what the paths paint one by one, which no path operation has a part in.
+    [TestCaseSource(nameof(DrawablesToUnite))]
+    public void TheUnion_PaintsWhatItsPathsPaint_EachByItsOwnFillRule(Func<Drawable[]> create)
+    {
+        CompositionContext context = CreateContext();
+        Drawable.Resource[] drawables = [.. create().Select(drawable => drawable.ToResource(context))];
+        SKPath[] paths = [.. drawables.Select(PaintedPath)];
+        try
+        {
+            using PaintedPaths painted = PaintedArea.CollectPaths(drawables, s_canvas);
+            using var onePathEach = new PaintedPaths([.. paths.Select(path => new SKPath(path))]);
+            Assert.That(painted.Matches(onePathEach), Is.True, "The drawables together paint the path of each.");
+
+            using SKPath? united = painted.Unite();
+
+            Assert.That(united, Is.Not.Null);
+            (int different, int covered) = ComparePainted(paths, united!);
+            TestContext.Out.WriteLine($"{paths.Length} paths, {covered} pixels painted, {different} painted differently");
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(covered, Is.GreaterThan(10_000), "The paths must paint something to compare.");
+                Assert.That(different, Is.Zero);
+            }
+        }
+        finally
+        {
+            foreach (SKPath path in paths)
+                path.Dispose();
+            foreach (Drawable.Resource drawable in drawables)
+                drawable.Dispose();
+        }
+    }
+
+    // A pen makes two paths of one text, its fill and its stroke, so text with a pen is united even on one line.
+    [Test]
+    public void TextWithAPen_KeepsTheLettersHoles_NarrowedByTheStroke()
+    {
+        TextBlock withPen = CreateLine("夏可");
+        withPen.Pen.Value = CreateTextPen();
+
+        using Extrusion3D.Resource plain = LayOut(CreateLine("夏可"));
+        using Extrusion3D.Resource stroked = LayOut(withPen);
+
+        ExtrusionOutline fill = plain.Outline!;
+        ExtrusionOutline both = stroked.Outline!;
+        TestContext.Out.WriteLine(
+            $"fill: {CountHoles(fill)} holes of {HoleArea(fill):F1}, area {OutlineArea(fill):F1}; "
+            + $"with the pen: {CountHoles(both)} holes of {HoleArea(both):F1}, area {OutlineArea(both):F1}");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(CountHoles(fill), Is.Positive, "The glyphs must have holes to keep.");
+            Assert.That(CountHoles(both), Is.EqualTo(CountHoles(fill)));
+            Assert.That(HoleArea(both), Is.Positive.And.LessThan(HoleArea(fill)));
+            Assert.That(OutlineArea(both), Is.GreaterThan(OutlineArea(fill)));
+        }
+    }
+
+    // The first of the two paths overlaps itself, so resolving it alone leaves one contour of its two.
+    [Test]
+    public void AUnionThatFailsOnce_IsTriedAgainOnThePathsResolvedAlone()
+    {
+        using SKPath first = ExtrusionTestShapes.Get("OverlappingRectanglesUnderWinding").Create();
+        using SKPath second = ExtrusionTestShapes.Polygon(SKPathFillType.Winding, ExtrusionTestShapes.Square(15, 0, 40, 5));
+        using var painted = new PaintedPaths([new SKPath(first), new SKPath(second)]);
+        var contoursOfFirst = new List<int>();
+
+        using SKPath? united = painted.Unite((a, b) =>
+        {
+            contoursOfFirst.Add(ExtrusionOutline.Flatten(a, ExtrusionOutline.DefaultTolerance).Count);
+            return contoursOfFirst.Count == 1 ? null : a.Op(b, SKPathOp.Union);
+        });
+
+        using var asGiven = new PaintedPaths([new SKPath(first), new SKPath(second)]);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(contoursOfFirst, Is.EqualTo(new[] { 2, 1 }));
+            Assert.That(united, Is.Not.Null);
+            // 700 of the two squares and 125 of the strip, less the 25 the strip shares with a square.
+            Assert.That(OutlineArea(ExtrusionOutline.Create(united!)!), Is.EqualTo(800).Within(1e-3));
+            Assert.That(painted.Matches(asGiven), Is.True, "The paths stay as they were collected.");
+        }
+    }
+
+    // The area is that of all paths or none: a pair that cannot be united ends the union.
+    [Test]
+    public void AUnionThatKeepsFailing_GivesNoArea_AndLeavesThePathsAsTheyAre()
+    {
+        SKPath[] squares =
+        [
+            .. Enumerable.Range(0, 3).Select(i => ExtrusionTestShapes.Polygon(
+                SKPathFillType.Winding, ExtrusionTestShapes.Square(i * 5, 0, (i * 5) + 10, 10))),
+        ];
+        using var painted = new PaintedPaths([.. squares.Select(square => new SKPath(square))]);
+        int tries = 0;
+
+        using SKPath? united = painted.Unite((_, _) =>
+        {
+            tries++;
+            return null;
+        });
+
+        using var asGiven = new PaintedPaths([.. squares]);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(united, Is.Null);
+            Assert.That(tries, Is.EqualTo(2), "One pair is tried as it is and once resolved; no other pair is tried.");
+            Assert.That(painted.Matches(asGiven), Is.True, "The paths stay as they were collected.");
+        }
+    }
+
     // A shadow far off the rect changes what is drawn but not the outline, which is taken before filter effects.
     [Test]
     public void AFilterEffect_LeavesTheOutlineAsItIs()
@@ -2035,6 +2250,109 @@ public class Extrusion3DTests
 
     private static double TriangleArea(Vector2 a, Vector2 b, Vector2 c)
         => Math.Abs((((double)b.X - a.X) * ((double)c.Y - a.Y)) - (((double)b.Y - a.Y) * ((double)c.X - a.X))) / 2;
+
+    private static int CountHoles(ExtrusionOutline outline) => outline.Rings.Count(ring => ring.IsHole);
+
+    // The area inside the outline's holes, whatever stands in them.
+    private static double HoleArea(ExtrusionOutline outline)
+    {
+        double area = 0;
+        foreach (ExtrusionRing ring in outline.Rings)
+        {
+            if (!ring.IsHole)
+                continue;
+
+            double sum = 0;
+            for (int i = 0; i < ring.Count; i++)
+            {
+                Vector2 p = outline.Points[ring.Start + i];
+                Vector2 q = outline.Points[ring.Start + ((i + 1) % ring.Count)];
+                sum += ((double)p.X * q.Y) - ((double)q.X * p.Y);
+            }
+
+            area += Math.Abs(sum) / 2;
+        }
+
+        return area;
+    }
+
+    // The one path the drawable paints, on the canvas. A single path comes back from the union as it was
+    // collected, and a list of it alone matches what was collected only when nothing else was.
+    private static SKPath PaintedPath(Drawable.Resource drawable)
+    {
+        using PaintedPaths painted = PaintedArea.CollectPaths([drawable], s_canvas);
+        SKPath? path = painted.Unite();
+        Assert.That(path, Is.Not.Null, "The drawable must paint a path.");
+        using var alone = new PaintedPaths([new SKPath(path!)]);
+        Assert.That(painted.Matches(alone), Is.True, "The drawable must paint a single path.");
+        return path!;
+    }
+
+    // Fills the paths, each by its own rule, and the united path, without antialiasing at four pixels per unit, and
+    // counts the pixels they disagree on whose eight neighbours they disagree on too: an edge the union moved by a
+    // pixel counts nothing, and a hole it filled counts all but its rim. Covered is what the paths fill.
+    private static (int Different, int Covered) ComparePainted(IReadOnlyList<SKPath> paths, SKPath united)
+    {
+        const int Scale = 4;
+        SKRect bounds = paths[0].Bounds;
+        foreach (SKPath path in paths)
+            bounds = SKRect.Union(bounds, path.Bounds);
+        if (!united.IsEmpty)
+            bounds = SKRect.Union(bounds, united.Bounds);
+
+        int width = (int)MathF.Ceiling(bounds.Width * Scale) + 4;
+        int height = (int)MathF.Ceiling(bounds.Height * Scale) + 4;
+        using SKBitmap expected = Fill(paths);
+        using SKBitmap actual = Fill([united]);
+        ReadOnlySpan<byte> expectedPixels = expected.GetPixelSpan();
+        ReadOnlySpan<byte> actualPixels = actual.GetPixelSpan();
+        int stride = expected.RowBytes;
+        var differs = new bool[width * height];
+        int covered = 0;
+        for (int y = 0; y < height; y++)
+        {
+            for (int x = 0; x < width; x++)
+            {
+                bool filled = expectedPixels[(y * stride) + x] != 0;
+                if (filled)
+                    covered++;
+                differs[(y * width) + x] = filled != (actualPixels[(y * stride) + x] != 0);
+            }
+        }
+
+        int different = 0;
+        for (int y = 1; y < height - 1; y++)
+        {
+            for (int x = 1; x < width - 1; x++)
+            {
+                bool all = true;
+                for (int dy = -1; dy <= 1 && all; dy++)
+                {
+                    for (int dx = -1; dx <= 1 && all; dx++)
+                        all = differs[((y + dy) * width) + x + dx];
+                }
+
+                if (all)
+                    different++;
+            }
+        }
+
+        return (different, covered);
+
+        SKBitmap Fill(IReadOnlyList<SKPath> filled)
+        {
+            var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Alpha8));
+            using var canvas = new SKCanvas(bitmap);
+            canvas.Clear(SKColors.Empty);
+            canvas.Translate(2, 2);
+            canvas.Scale(Scale);
+            canvas.Translate(-bounds.Left, -bounds.Top);
+            using var paint = new SKPaint { IsAntialias = false, Color = SKColors.Black };
+            foreach (SKPath path in filled)
+                canvas.DrawPath(path, paint);
+            return bitmap;
+        }
+    }
 
     // The world bounds of the faces mesh's vertices at the given mesh Z.
     private static (Vector3 Min, Vector3 Max) WorldBounds(Object3D.Resource resource, float z)
