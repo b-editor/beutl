@@ -25,4 +25,8 @@ public static class ErrorCode
     public const string LiveUnavailable = "live_unavailable";
     public const string UserEditing = "user_editing";
     public const string OutputNotPublished = "output_not_published";
+    public const string BrowserUnavailable = "browser_unavailable";
+    public const string BrowserPermissionDenied = "browser_permission_denied";
+    public const string BrowserPageChanged = "browser_page_changed";
+    public const string BrowserScriptFailed = "browser_script_failed";
 }

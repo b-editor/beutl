@@ -107,6 +107,16 @@ internal static partial class NativeBrowserFrameTestHost
                 exitCode = 0;
                 return;
             }
+            if (scenario is "--native-browser-agent" or "--native-browser-agent-background")
+            {
+                window = new Window { Width = 800, Height = 600, Opacity = 0, ShowActivated = false, ShowInTaskbar = false };
+                window.Show();
+                using var agentTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(75));
+                if (scenario == "--native-browser-agent") await CheckAgentToolsAsync(window, agentTimeout.Token);
+                else await CheckAgentInBackgroundAsync(window, agentTimeout.Token);
+                exitCode = 0;
+                return;
+            }
             if (scenario == "--native-browser-adblock-reference")
             {
                 window = new Window { Width = 480, Height = 320, Opacity = 0, ShowActivated = false, ShowInTaskbar = false };
@@ -1612,6 +1622,8 @@ public class NativeBrowserFrameTests
     [TestCase("--native-browser-direct-navigation", TestName = "AddressNavigationSupersedesTheAdapterStartupAddress", IncludePlatform = "Win,MacOSX,Linux")]
     [TestCase("--native-browser-download-referrers", TestName = "PageLinkDownloadsHonorTheDocumentReferrerPolicy", IncludePlatform = "Win,MacOSX,Linux")]
     [TestCase("--native-browser-adblock-reference", TestName = "WindowsAdBlockBackendKeepsTheAdaptersWebViewReference", IncludePlatform = "Win")]
+    [TestCase("--native-browser-agent", TestName = "AgentBrowserToolsOperateTheSystemWebView", IncludePlatform = "Win,MacOSX,Linux")]
+    [TestCase("--native-browser-agent-background", TestName = "AgentBrowserToolsOperateATabBehindAnotherOne", IncludePlatform = "Win,MacOSX,Linux")]
     public async Task NativeNavigation(string scenario)
     {
         if (OperatingSystem.IsLinux() && (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DISPLAY"))

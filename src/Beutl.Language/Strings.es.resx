@@ -3477,6 +3477,36 @@ Resuelve los conflictos con una herramienta externa de Git antes de editar. Es p
   <data name="BrowserPageToolsUnavailable" xml:space="preserve">
     <value>Las herramientas de página no están disponibles en esta página.</value>
   </data>
+  <data name="BrowserAgentOperating" xml:space="preserve">
+    <value>Un agente está controlando esta pestaña.</value>
+  </data>
+  <data name="BrowserAgentStopTip" xml:space="preserve">
+    <value>Detiene el agente en esta pestaña. Volverá a preguntar antes de continuar.</value>
+  </data>
+  <data name="BrowserAgentAllow" xml:space="preserve">
+    <value>¿Permitir que los agentes usen el navegador?</value>
+  </data>
+  <data name="BrowserAgentAllowDetail" xml:space="preserve">
+    <value>Los agentes abren y leen cualquier sitio, hacen clic y escriben con tus inicios de sesión. Puedes cambiarlo en los ajustes del navegador.</value>
+  </data>
+  <data name="BrowserAgentAllowAlways" xml:space="preserve">
+    <value>Permitir siempre</value>
+  </data>
+  <data name="BrowserAgentAllowOnce" xml:space="preserve">
+    <value>Permitir una vez</value>
+  </data>
+  <data name="BrowserAgentAllowOnceTip" xml:space="preserve">
+    <value>Permitir hasta cerrar Beutl</value>
+  </data>
+  <data name="BrowserAgentDeny" xml:space="preserve">
+    <value>No permitir</value>
+  </data>
+  <data name="BrowserAgentsAllowed" xml:space="preserve">
+    <value>Permitir que los agentes usen el navegador</value>
+  </data>
+  <data name="BrowserAgentsAllowedDescription" xml:space="preserve">
+    <value>Los agentes leen y actúan en cualquier sitio con tus inicios de sesión, sin preguntar. Si está desactivado, la pestaña del navegador pregunta la primera vez.</value>
+  </data>
   <data name="BrowserZoomIn" xml:space="preserve">
     <value>Acercar</value>
   </data>

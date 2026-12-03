@@ -17,6 +17,9 @@ internal interface IToolDockHost
 
     void ResetLayout();
 
+    // Opens the tool behind the tab in front of its dock, or in front when there is none.
+    bool OpenBehind(IToolContext tool);
+
     // Disables closing the tool's tab until the result is disposed, for work that must not lose its tab.
     IDisposable KeepOpen(IToolContext tool);
 }

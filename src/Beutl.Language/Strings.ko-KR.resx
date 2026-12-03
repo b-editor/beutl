@@ -3477,6 +3477,36 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="BrowserPageToolsUnavailable" xml:space="preserve">
     <value>이 페이지에서는 페이지 도구를 사용할 수 없습니다.</value>
   </data>
+  <data name="BrowserAgentOperating" xml:space="preserve">
+    <value>에이전트가 이 탭을 조작하고 있습니다.</value>
+  </data>
+  <data name="BrowserAgentStopTip" xml:space="preserve">
+    <value>이 탭에서 에이전트를 중지합니다. 계속하기 전에 다시 확인합니다.</value>
+  </data>
+  <data name="BrowserAgentAllow" xml:space="preserve">
+    <value>에이전트가 브라우저를 사용하도록 허용하시겠습니까?</value>
+  </data>
+  <data name="BrowserAgentAllowDetail" xml:space="preserve">
+    <value>에이전트는 모든 사이트에서 사용자의 로그인 상태로 페이지를 열고 읽으며 클릭하고 입력합니다. 브라우저 설정에서 변경할 수 있습니다.</value>
+  </data>
+  <data name="BrowserAgentAllowAlways" xml:space="preserve">
+    <value>항상 허용</value>
+  </data>
+  <data name="BrowserAgentAllowOnce" xml:space="preserve">
+    <value>이번만 허용</value>
+  </data>
+  <data name="BrowserAgentAllowOnceTip" xml:space="preserve">
+    <value>Beutl을 닫을 때까지 허용합니다</value>
+  </data>
+  <data name="BrowserAgentDeny" xml:space="preserve">
+    <value>허용 안 함</value>
+  </data>
+  <data name="BrowserAgentsAllowed" xml:space="preserve">
+    <value>에이전트의 브라우저 사용 허용</value>
+  </data>
+  <data name="BrowserAgentsAllowedDescription" xml:space="preserve">
+    <value>에이전트가 확인 없이 모든 사이트에서 사용자의 로그인 상태로 읽고 조작합니다. 꺼져 있으면 처음 사용할 때 브라우저 탭에서 확인합니다.</value>
+  </data>
   <data name="BrowserZoomIn" xml:space="preserve">
     <value>확대</value>
   </data>

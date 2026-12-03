@@ -73,6 +73,7 @@ internal sealed class BrowserProfile
             AdBlockListUrls = data.AdBlockListUrls ?? [];
             foreach (BrowserBookmark item in data.Bookmarks ?? []) Bookmarks.Add(item);
             foreach (BrowserDownloadRecord item in data.Downloads ?? []) Downloads.Add(item);
+            AgentsAllowed = data.AgentsAllowed;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
@@ -127,6 +128,9 @@ internal sealed class BrowserProfile
     internal bool BlockAds { get; private set; }
     internal string[] AdBlockListUrls { get; private set; } = [BrowserAdBlockFilterStore.EasyListUrl];
     internal string? Error { get; private set; }
+    // Whether agents may use the browser without asking. Kept on this computer only; settings sync does not carry it.
+    internal bool AgentsAllowed { get; private set; }
+    internal event Action? AgentsAllowedChanged;
     internal event Action? SettingsChanged;
     internal event Action? HistoryCleared;
 
@@ -138,7 +142,15 @@ internal sealed class BrowserProfile
     internal static bool IsAllowedUrl(string? value) => Uri.TryCreate(value, UriKind.Absolute, out Uri? uri)
         && BrowserMediaDownload.IsHttpUri(uri);
 
-    private ProfileData Snapshot() => new(1, Engine, SuggestionsEnabled, RecordDownloads, Bookmarks.ToArray(), Downloads.ToArray(), BlockAds, AdBlockListUrls);
+    private ProfileData Snapshot() => new(1, Engine, SuggestionsEnabled, RecordDownloads, Bookmarks.ToArray(), Downloads.ToArray(), BlockAds, AdBlockListUrls, AgentsAllowed);
+
+    internal bool SetAgentsAllowed(bool allowed)
+    {
+        if (!Save(data => data with { AgentsAllowed = allowed })) return false;
+        AgentsAllowed = allowed;
+        AgentsAllowedChanged?.Invoke();
+        return true;
+    }
 
     internal bool UpdateAdBlockListUrls(string[] urls)
     {
@@ -335,5 +347,6 @@ internal sealed class BrowserProfile
     }
 
     private sealed record ProfileData(int Version, BrowserSearchEngine Engine, bool SuggestionsEnabled,
-        bool RecordDownloads, BrowserBookmark[]? Bookmarks, BrowserDownloadRecord[]? Downloads, bool BlockAds = false, string[]? AdBlockListUrls = null);
+        bool RecordDownloads, BrowserBookmark[]? Bookmarks, BrowserDownloadRecord[]? Downloads, bool BlockAds = false, string[]? AdBlockListUrls = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool AgentsAllowed = false);
 }

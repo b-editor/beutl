@@ -7,6 +7,7 @@ using Beutl.Logging;
 using Beutl.Services;
 using Beutl.ViewModels.Dock;
 using Dock.Model.Controls;
+using Dock.Model.Core;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Reactive.Bindings;
@@ -326,6 +327,14 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
         ResetToDefaultLayout("user requested");
         OpenDefaultTabs();
         _editViewModel.OpenSelectionInPropertyTabs();
+    }
+
+    public bool OpenBehind(IToolContext tool)
+    {
+        if (!OpenToolTab(tool, target: null, activate: false)) return false;
+        if (Factory.EnumerateTools().FirstOrDefault(dockable => dockable.ToolContext == tool) is { Owner: IDock { ActiveDockable: null } } alone)
+            Factory.SetActiveDockable(alone);
+        return true;
     }
 
     IDisposable IToolDockHost.KeepOpen(IToolContext tool)

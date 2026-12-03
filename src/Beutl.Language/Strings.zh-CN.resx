@@ -3477,6 +3477,36 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="BrowserPageToolsUnavailable" xml:space="preserve">
     <value>此页面无法使用页面工具。</value>
   </data>
+  <data name="BrowserAgentOperating" xml:space="preserve">
+    <value>代理正在操作此标签页。</value>
+  </data>
+  <data name="BrowserAgentStopTip" xml:space="preserve">
+    <value>在此标签页停止代理。继续之前会再次询问。</value>
+  </data>
+  <data name="BrowserAgentAllow" xml:space="preserve">
+    <value>允许代理使用浏览器吗？</value>
+  </data>
+  <data name="BrowserAgentAllowDetail" xml:space="preserve">
+    <value>代理会以你的登录状态在任何网站上打开和读取页面、点击和输入。可以在浏览器设置中更改。</value>
+  </data>
+  <data name="BrowserAgentAllowAlways" xml:space="preserve">
+    <value>始终允许</value>
+  </data>
+  <data name="BrowserAgentAllowOnce" xml:space="preserve">
+    <value>仅此一次</value>
+  </data>
+  <data name="BrowserAgentAllowOnceTip" xml:space="preserve">
+    <value>允许到关闭 Beutl 为止</value>
+  </data>
+  <data name="BrowserAgentDeny" xml:space="preserve">
+    <value>不允许</value>
+  </data>
+  <data name="BrowserAgentsAllowed" xml:space="preserve">
+    <value>允许代理使用浏览器</value>
+  </data>
+  <data name="BrowserAgentsAllowedDescription" xml:space="preserve">
+    <value>代理无需询问即可以你的登录状态在任何网站上读取和操作。关闭时，浏览器标签页会在首次使用时询问。</value>
+  </data>
   <data name="BrowserZoomIn" xml:space="preserve">
     <value>放大</value>
   </data>

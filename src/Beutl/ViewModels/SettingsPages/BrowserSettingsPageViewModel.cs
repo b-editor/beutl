@@ -35,6 +35,10 @@ public sealed class BrowserSettingsPageViewModel : IDisposable, INotifyPropertyC
         _subscriptions.Add(RecordDownloads.Skip(1).Subscribe(_ => Save()));
         _subscriptions.Add(BlockAds.Skip(1).Subscribe(_ => Save()));
         profile.SettingsChanged += Reload;
+        AgentsAllowed = new(profile.AgentsAllowed || BrowserAgentPermissions.IsAllowedOnce);
+        _subscriptions.Add(AgentsAllowed.Skip(1).Subscribe(SaveAgentsAllowed));
+        profile.AgentsAllowedChanged += ReloadAgentsAllowed;
+        BrowserAgentPermissions.OnceChanged += ReloadAgentsAllowed;
         profile.AdBlockFilters.Changed += OnFiltersChanged;
         RefreshFilterStatus();
         BrowserWebViewRegistry.Changed += RefreshCookieAvailability;
@@ -54,6 +58,7 @@ public sealed class BrowserSettingsPageViewModel : IDisposable, INotifyPropertyC
     public ReactivePropertySlim<bool> CookieDeletionConfirmed { get; } = new();
     public ReactivePropertySlim<bool> IsClearingCookies { get; } = new();
     public ReactivePropertySlim<string?> Feedback { get; } = new();
+    public ReactivePropertySlim<bool> AgentsAllowed { get; }
     public bool CanClearCookies => _canClearCookies;
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -185,6 +190,34 @@ public sealed class BrowserSettingsPageViewModel : IDisposable, INotifyPropertyC
         FilterFeedback.Value = null;
     }
 
+    // On for what is allowed until Beutl closes as well, so that the switch can take that back.
+    private void ReloadAgentsAllowed()
+    {
+        if (_updating) return;
+        _updating = true;
+        try { AgentsAllowed.Value = _profile.AgentsAllowed || BrowserAgentPermissions.IsAllowedOnce; }
+        finally { _updating = false; }
+    }
+
+    private void SaveAgentsAllowed(bool allowed)
+    {
+        if (_updating) return;
+        bool saved;
+        _updating = true;
+        try
+        {
+            saved = _profile.SetAgentsAllowed(allowed);
+            // The switch is the user's latest word: what was allowed once, and that an agent was stopped, end with it.
+            if (saved) BrowserAgentPermissions.Reset();
+            // Off holds until Beutl closes even when it cannot be saved.
+            else if (!allowed) BrowserAgentPermissions.Suspend();
+        }
+        finally { _updating = false; }
+
+        ReloadAgentsAllowed();
+        Feedback.Value = saved ? null : string.Format(Strings.BrowserStorageError, _profile.Error);
+    }
+
     public void ClearHistory()
     {
         Feedback.Value = _profile.ClearHistory() ? Strings.BrowserHistoryCleared
@@ -219,7 +252,10 @@ public sealed class BrowserSettingsPageViewModel : IDisposable, INotifyPropertyC
         _profile.AdBlockFilters.Changed -= OnFiltersChanged;
         BrowserWebViewRegistry.Changed -= RefreshCookieAvailability;
         _profile.SettingsChanged -= Reload;
+        _profile.AgentsAllowedChanged -= ReloadAgentsAllowed;
+        BrowserAgentPermissions.OnceChanged -= ReloadAgentsAllowed;
         _subscriptions.Dispose();
+        AgentsAllowed.Dispose();
         SelectedEngineIndex.Dispose();
         SuggestionsEnabled.Dispose();
         RecordDownloads.Dispose();

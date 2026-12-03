@@ -106,7 +106,9 @@ public class BrowserSettingsPageTests
         {
             window.Show();
             Dispatcher.UIThread.RunJobs();
-            Assert.That(page.GetVisualDescendants().OfType<OptionsDisplayItem>().Count(), Is.EqualTo(6));
+            Assert.That(page.GetVisualDescendants().OfType<OptionsDisplayItem>().Count(), Is.EqualTo(7));
+            // Agents ask first until the user decides otherwise.
+            Assert.That(page.FindControl<ToggleSwitch>("AgentsAllowedToggle")!.IsChecked, Is.False);
             page.FindControl<ToggleSwitch>("BlockAdsToggle")!.IsChecked = true;
             Dispatcher.UIThread.RunJobs();
             if (HeadlessCapture.IsRequested)

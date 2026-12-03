@@ -59,6 +59,7 @@ internal sealed class WebBrowserTabViewModel : IToolContext
         _hasWebAddress = _currentUri
             .Select(static uri => uri != BlankPage)
             .ToReadOnlyReactivePropertySlim(initialUri != BlankPage)!;
+        Agent = new BrowserTabAgent(Profile, () => _currentUri.Value, () => _isLoading.Value);
     }
 
     public ToolTabExtension Extension => WebBrowserTabExtension.Instance;
@@ -66,6 +67,10 @@ internal sealed class WebBrowserTabViewModel : IToolContext
     internal event Action? Disposing;
 
     internal BrowserProfile Profile { get; }
+
+    // What an agent that operates this tab through the browser tools needs of it.
+    public BrowserTabAgent Agent { get; }
+
     private void ClearAddressHistory() => _addressSuggestions.Clear();
 
     public IReactiveProperty<bool> IsSelected { get; } = new ReactivePropertySlim<bool>();
@@ -435,7 +440,11 @@ internal sealed class WebBrowserTabViewModel : IToolContext
         }
 
         var context = new WebBrowserTabViewModel(_editorContext, uri, Profile) { _openerReferrer = referrer };
-        if (_editorContext.OpenToolTab(context))
+        // A tab an agent's action opens does not come in front of what the user looks at.
+        bool opened = Agent.IsOperating && _editorContext.GetService(typeof(Helpers.IToolDockHost)) is Helpers.IToolDockHost dock
+            ? dock.OpenBehind(context)
+            : _editorContext.OpenToolTab(context);
+        if (opened)
         {
             return true;
         }
@@ -504,6 +513,7 @@ internal sealed class WebBrowserTabViewModel : IToolContext
         finally
         {
             Disposing = null;
+            Agent.Dispose();
             Profile.HistoryCleared -= ClearAddressHistory;
             IsSelected.Dispose();
             _currentUri.Dispose();
