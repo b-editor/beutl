@@ -24,8 +24,8 @@ using Beutl.Serialization;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using FluentAvalonia.UI.Controls;
-using TextBlock = Avalonia.Controls.TextBlock;
 using RectShape = Beutl.Graphics.Shapes.RectShape;
+using TextBlock = Avalonia.Controls.TextBlock;
 
 namespace Beutl.HeadlessUITests;
 
@@ -287,6 +287,31 @@ public sealed class PackageDataDisplayTests
 
         string[] ShownOrder()
             => vm.Items.Where(x => x.FullPath == package || x.FullPath == folder).Select(x => x.Name.Value).ToArray();
+    }
+
+    // The header and the breadcrumb name the directory the way its row does, so they follow an update too.
+    [AvaloniaTest]
+    public async Task An_open_package_directory_takes_the_new_title_in_its_header_and_breadcrumb()
+    {
+        string package = InstallTemplatePackage();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var watcher = new DirectoryWatcherService(
+            TimeSpan.Zero, action => Dispatcher.UIThread.Post(action), _ => started.TrySetResult());
+        using var vm = new FileBrowserTabViewModel(TestShell.CreateEditorContextMock().Object, null, watcher);
+        vm.RootPath.Value = package;
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.That(ShownTitles(), Is.EqualTo((Title, Title)));
+
+        InstallTemplatePackage("2.0.0", "Zebra Titles");
+        watcher.NotifyPathChanged(Path.Combine(package, ".beutl-package-owner"));
+        HeadlessTestHelpers.Settle();
+        Assert.That(ShownTitles(), Is.EqualTo(("Zebra Titles", "Zebra Titles")));
+
+        InstallTemplatePackage("3.0.0", "Atlas Titles");
+        vm.Refresh();
+        Assert.That(ShownTitles(), Is.EqualTo(("Atlas Titles", "Atlas Titles")));
+
+        (string Header, string Breadcrumb) ShownTitles() => (vm.Header.Value, vm.BreadcrumbItems[^1].Name);
     }
 
     private static void OpenSubmenu(FAMenuFlyoutSubItem submenu)

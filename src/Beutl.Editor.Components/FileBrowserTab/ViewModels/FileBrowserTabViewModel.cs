@@ -29,6 +29,8 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
     private readonly MediaFileSearcher _mediaSearcher;
     // Canceled when the tab closes, which stops a copy or move before its next entry.
     private readonly CancellationTokenSource _transferCancellation = new();
+    // Counts the refreshes that may have found a new package title, so that the header is read again.
+    private readonly ReactivePropertySlim<int> _packageTitleRefreshes = new();
     private string? _projectDirectory;
     private int _decoderRefreshQueued;
     private int _watchRequest;
@@ -75,8 +77,8 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
 
         _projectDirectory = EditorContextDirectories.GetProjectOrSceneDirectory(_editorContext);
 
-        Header = RootPath.CombineLatest(ActiveStorageProvider,
-                (path, provider) => provider?.DisplayName ?? CreateHeader(path))
+        Header = RootPath.CombineLatest(ActiveStorageProvider, _packageTitleRefreshes,
+                (path, provider, _) => provider?.DisplayName ?? CreateHeader(path))
             .ToReadOnlyReactivePropertySlim(CreateHeader(RootPath.Value))
             .AddTo(_disposables)!;
 
@@ -164,6 +166,7 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
         if (string.IsNullOrEmpty(root))
             return;
 
+        RefreshPackageTitles();
         try
         {
             bool tree = ViewMode.Value == FileBrowserViewMode.Tree;
@@ -405,6 +408,20 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
         }
     }
 
+    // Updating a package can change the title of the browsed directory, or of one above it, under the same path.
+    private void RefreshPackageTitles()
+    {
+        for (int i = 1; i < BreadcrumbItems.Count; i++)
+        {
+            BreadcrumbPathItem item = BreadcrumbItems[i];
+            string name = PackageInstaller.FindDataPackageDisplayName(item.FullPath) ?? Path.GetFileName(item.FullPath);
+            if (name != item.Name)
+                BreadcrumbItems[i] = new BreadcrumbPathItem(name, item.FullPath);
+        }
+
+        _packageTitleRefreshes.Value++;
+    }
+
     public void NavigateToHome()
     {
         ShowLocalFiles();
@@ -432,6 +449,7 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
         }
         else
         {
+            RefreshPackageTitles();
             RefreshItems();
         }
     }
