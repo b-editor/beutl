@@ -17,8 +17,9 @@ internal sealed class HeightMotion(Layoutable owner, Action? arrived = null)
     // Where the height is, before it is rounded.
     public double Value => _height.Value;
 
-    // Whether the owner can be seen moving.
-    public bool CanMove => owner.IsEffectivelyVisible && TopLevel.GetTopLevel(owner) is not null;
+    // Whether the owner can be seen moving, and may: where motion is reduced it takes each height at once.
+    public bool CanMove
+        => owner.IsEffectivelyVisible && TopLevel.GetTopLevel(owner) is not null && !UiMotion.IsReduced(owner);
 
     // Goes to the height from where it is. Called while measuring, so that the first frame comes after what may be a slow
     // layout, and returns the height to take now.

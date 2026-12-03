@@ -108,6 +108,14 @@
     <value>Muestra los menús contextuales como menús estándar de macOS.</value>
     <comment />
   </data>
+  <data name="ReduceMotion" xml:space="preserve">
+    <value>Reducir movimiento</value>
+    <comment />
+  </data>
+  <data name="ReduceMotion_Description" xml:space="preserve">
+    <value>Los controles aparecen con un fundido en su sitio en lugar de deslizarse, crecer o desplazar a los que tienen al lado.</value>
+    <comment />
+  </data>
   <data name="Telemetry_Beutl_Application" xml:space="preserve">
     <value>Aplicación</value>
     <comment />

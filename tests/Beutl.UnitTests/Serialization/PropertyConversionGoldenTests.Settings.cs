@@ -32,6 +32,7 @@ public partial class PropertyConversionGoldenTests
                 IsProjectListExpanded = { Value = false },
                 ProjectListWidth = { Value = 320 },
                 UseNativeContextMenus = { Value = false },
+                ReduceMotion = { Value = true },
                 RecentFiles = { "/golden/a.belm" },
                 RecentProjects = { "/golden/p.bproj" },
                 PinnedToolTabs = { "Golden.Tab" },

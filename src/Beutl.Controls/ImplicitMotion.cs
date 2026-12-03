@@ -17,6 +17,9 @@ namespace Beutl.Controls;
 //
 // Only the position is animated. Opacity and RenderTransform belong to UiMotion, which writes them on every frame, and
 // the composition size would only crop content that is already laid out at its new size.
+//
+// Where motion is reduced (see UiMotion.IsReduced) every move is a jump. The setting is read at each move, so a change
+// to it shows from the next one.
 public static partial class ImplicitMotion
 {
     private const string OffsetKey = "Offset";
@@ -226,8 +229,11 @@ public static partial class ImplicitMotion
                 resumed = true;
                 if (--_suspensions > 0) return;
 
-                if (_resumeAtOnce && ElementComposition.GetElementVisual(_owner) is { } visual)
+                if (_resumeAtOnce && !UiMotion.IsReduced(_owner)
+                    && ElementComposition.GetElementVisual(_owner) is { } visual)
+                {
                     Activate(visual);
+                }
                 else
                     Arm();
             });
@@ -259,6 +265,11 @@ public static partial class ImplicitMotion
             }
             else if (e.Property == Visual.BoundsProperty)
             {
+                // Motion was reduced since the animation went on. The compositor takes the new place after this, so
+                // this move is a jump already.
+                if (_active != null && UiMotion.IsReduced(_owner))
+                    Deactivate();
+
                 if (_active == null)
                 {
                     // Waiting for a first arrange it had not had yet, such as inside a panel that was hidden.
@@ -315,6 +326,10 @@ public static partial class ImplicitMotion
         private void Schedule()
         {
             if (_scheduled || _disposed || _suspensions > 0 || TopLevel.GetTopLevel(_owner) is not { } topLevel)
+                return;
+
+            // The next change of its bounds asks again, by when the setting may be off.
+            if (UiMotion.IsReduced(_owner))
                 return;
 
             _scheduled = true;
@@ -430,6 +445,7 @@ public static partial class ImplicitMotion
             if (e.GetNewValue<Vector>().Y == end
                 && e.GetOldValue<Vector>().Y > end
                 && _owner.Viewport == _viewport
+                && !UiMotion.IsReduced(_owner)
                 && content.GetValue(TrackerProperty) is null
                 && content.GetVisualDescendants().Any(v => v.GetValue(TrackerProperty)?.IsMoving == true))
             {

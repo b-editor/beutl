@@ -73,9 +73,11 @@ public partial class InlineAnimationLayer : UserControl
             await Dispatcher.UIThread.InvokeAsync(async () =>
             {
                 var animation1 = TimelineSettleAnimation.Create(
+                    this,
                     [new Setter(MarginProperty, Margin)],
                     [new Setter(MarginProperty, margin)]);
                 var animation2 = TimelineSettleAnimation.Create(
+                    this,
                     [new Setter(MarginProperty, items.Margin)],
                     [new Setter(MarginProperty, leftMargin)]);
 

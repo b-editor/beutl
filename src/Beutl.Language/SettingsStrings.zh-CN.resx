@@ -108,6 +108,14 @@
     <value>以 macOS 标准菜单显示右键菜单。</value>
     <comment />
   </data>
+  <data name="ReduceMotion" xml:space="preserve">
+    <value>减弱动态效果</value>
+    <comment />
+  </data>
+  <data name="ReduceMotion_Description" xml:space="preserve">
+    <value>控件在原位淡入，不再滑动、放大或推开相邻的控件。</value>
+    <comment />
+  </data>
   <data name="Telemetry_Beutl_Application" xml:space="preserve">
     <value>应用程序</value>
     <comment />

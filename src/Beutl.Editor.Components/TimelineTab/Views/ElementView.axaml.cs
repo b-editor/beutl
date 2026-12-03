@@ -385,9 +385,11 @@ public sealed partial class ElementView : UserControl
                 await Dispatcher.UIThread.InvokeAsync(async () =>
                 {
                     var animation1 = TimelineSettleAnimation.Create(
+                        this,
                         [new Setter(MarginProperty, border.Margin), new Setter(WidthProperty, border.Width)],
                         [new Setter(MarginProperty, args.BorderMargin), new Setter(WidthProperty, args.Width)]);
                     var animation2 = TimelineSettleAnimation.Create(
+                        this,
                         [new Setter(MarginProperty, obj.Margin.Value)],
                         [new Setter(MarginProperty, args.Margin)]);
 
