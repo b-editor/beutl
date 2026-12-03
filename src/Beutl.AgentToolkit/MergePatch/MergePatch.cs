@@ -110,7 +110,7 @@ public static class MergePatch
                 throw new ReconcileException(new ToolError(
                     ErrorCode.ValidationRejected,
                     $"Array member at '{path}[{patchIndex}]' has an Id that is not a Guid string.",
-                    idNode.ToJsonString(),
+                    ReadableJsonEncoder.Write(idNode),
                     "Pass the object's exact Id from read_document to update it, or omit Id entirely to insert a new object."));
             }
 

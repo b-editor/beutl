@@ -149,7 +149,7 @@ internal static class NodeGraphMembers
             value = Activator.CreateInstance(adapter.PropertyType);
         }
 
-        return value is null ? null : Serialize(value)?.ToJsonString();
+        return value is null || Serialize(value) is not { } json ? null : ReadableJsonEncoder.Write(json);
     }
 
     public static void WriteValue(INodeMember member, string name, JsonNode? json, Rational? frameRate)
@@ -277,13 +277,13 @@ internal static class NodeGraphMembers
         {
             IReadOnlyList<string>? names = EnumJsonValueNormalizer.GetEnumNames(type);
             throw ReconcileException.Rejected(
-                $"{expected} {json.ToJsonString()} is not one: {ex.Message}",
+                $"{expected} {ReadableJsonEncoder.Write(json)} is not one: {ex.Message}",
                 hint: names is null ? "Give a value of that type." : $"Give one of {string.Join(", ", names)}.");
         }
 
         if (value is null ? type.IsValueType && Nullable.GetUnderlyingType(type) is null : !type.IsInstanceOfType(value))
         {
-            throw ReconcileException.Rejected($"{expected} {json.ToJsonString()} is not one.", hint: "Give a value of that type.");
+            throw ReconcileException.Rejected($"{expected} {ReadableJsonEncoder.Write(json)} is not one.", hint: "Give a value of that type.");
         }
 
         return value;

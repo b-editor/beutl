@@ -39,7 +39,7 @@ public static class SchemaVersion
         }
 
         // An agent can write the version as a number, such as 1, which is a wrong version too.
-        string text = node.ToJsonString();
+        string text = ReadableJsonEncoder.Write(node);
         throw new SchemaVersionMismatchException(
             text,
             $"The agent toolkit schema version must be the string \"{Current}\", not {text}.");

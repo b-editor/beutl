@@ -41,6 +41,17 @@ public class ReadableJsonEncoderTests
         }
     }
 
+    // JsonSerializer refuses a value nested more than 64 levels deep, which the raw text of an element never did.
+    [Test]
+    public void Write_KeepsTextAndDeepNesting()
+    {
+        string json = new string('[', 100) + "\"字幕　😀\"" + new string(']', 100);
+        using JsonDocument document = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 200 });
+
+        Assert.That(ReadableJsonEncoder.Write(document.RootElement), Is.EqualTo(json));
+        Assert.That(ReadableJsonEncoder.Write(System.Text.Json.Nodes.JsonValue.Create("字幕　😀")!), Is.EqualTo("\"字幕　😀\""));
+    }
+
     // A lone surrogate is not text; the JSON still has to parse.
     [Test]
     public void LoneSurrogate_StillGivesValidJson()
