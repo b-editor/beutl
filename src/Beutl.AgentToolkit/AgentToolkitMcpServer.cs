@@ -73,7 +73,7 @@ public static class AgentToolkitMcpServer
                 LiveMcpBroker.AddFilters(filters);
                 filters.AddToolkitCallToolErrorFilter();
             })
-            .WithTools<LiveInstanceTools>()
+            .WithTools<LiveInstanceTools>(ToolResultExtensions.ToolSerializerOptions)
             .WithSharedAgentToolkitTools()
             .WithAgentToolkitSkills();
     }
@@ -115,18 +115,18 @@ public static class AgentToolkitMcpServer
     {
         ArgumentNullException.ThrowIfNull(builder);
         return builder
-            .WithTools<SessionTools>()
-            .WithTools<SceneTools>()
-            .WithTools<VersionControlTools>()
-            .WithTools<QueryTools>()
-            .WithTools<EditTools>()
-            .WithTools<TimelineEditTools>()
-            .WithTools<ElementTemplateTools>()
-            .WithTools<NodeGraphTools>()
-            .WithTools<HistoryTools>()
-            .WithTools<MissingMediaTools>()
-            .WithTools<ProjectAssetTools>()
-            .WithTools<SubtitleTools>()
-            .WithTools<RenderTools>();
+            .WithTools<SessionTools>(ToolResultExtensions.ToolSerializerOptions)
+            .WithTools<SceneTools>(ToolResultExtensions.ToolSerializerOptions)
+            .WithTools<VersionControlTools>(ToolResultExtensions.ToolSerializerOptions)
+            .WithTools<QueryTools>(ToolResultExtensions.ToolSerializerOptions)
+            .WithTools<EditTools>(ToolResultExtensions.ToolSerializerOptions)
+            .WithTools<TimelineEditTools>(ToolResultExtensions.ToolSerializerOptions)
+            .WithTools<ElementTemplateTools>(ToolResultExtensions.ToolSerializerOptions)
+            .WithTools<NodeGraphTools>(ToolResultExtensions.ToolSerializerOptions)
+            .WithTools<HistoryTools>(ToolResultExtensions.ToolSerializerOptions)
+            .WithTools<MissingMediaTools>(ToolResultExtensions.ToolSerializerOptions)
+            .WithTools<ProjectAssetTools>(ToolResultExtensions.ToolSerializerOptions)
+            .WithTools<SubtitleTools>(ToolResultExtensions.ToolSerializerOptions)
+            .WithTools<RenderTools>(ToolResultExtensions.ToolSerializerOptions);
     }
 }

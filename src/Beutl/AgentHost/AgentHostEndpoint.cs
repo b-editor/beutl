@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Avalonia.Threading;
 using Beutl.AgentToolkit;
+using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Live;
 using Beutl.AgentToolkit.Sessions;
 using Beutl.AgentToolkit.Tools;
@@ -474,14 +475,14 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
                         : next(context, cancellationToken));
                 filters.AddToolkitCallToolErrorFilter();
             })
-            .WithTools<AgentHostInstanceTools>()
-            .WithTools<AgentHostTools>()
-            .WithTools<AgentHostUiTools>()
-            .WithTools<AgentHostExtensionTools>()
-            .WithTools<ProxyTools>()
+            .WithTools<AgentHostInstanceTools>(ToolResultExtensions.ToolSerializerOptions)
+            .WithTools<AgentHostTools>(ToolResultExtensions.ToolSerializerOptions)
+            .WithTools<AgentHostUiTools>(ToolResultExtensions.ToolSerializerOptions)
+            .WithTools<AgentHostExtensionTools>(ToolResultExtensions.ToolSerializerOptions)
+            .WithTools<ProxyTools>(ToolResultExtensions.ToolSerializerOptions)
             .WithSharedAgentToolkitTools()
             .WithAgentToolkitSkills()
-            .WithTools<AgentHostAiTools>();
+            .WithTools<AgentHostAiTools>(ToolResultExtensions.ToolSerializerOptions);
 
         WebApplication app = builder.Build();
         app.Use(RequireToken);
