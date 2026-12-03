@@ -32,6 +32,9 @@ internal sealed class ExtrusionBevel
     // than about 151 degrees there, and is cut off beyond that, as a stroke's miter is.
     private const float MiterLimit = 4;
 
+    // The edges of a ring that are stroked together when the stroke along the whole ring does not resolve.
+    private const int EdgesPerPiece = 4;
+
     private ExtrusionBevel(
         float size, ExtrusionOutline? inner, ExtrusionOutline band, bool[] bandRingsAreInner, ExtrusionBandRoof? roof)
     {
@@ -137,7 +140,9 @@ internal sealed class ExtrusionBevel
                 using SKPath polygon = CreatePath(outline, first, end);
                 // A part whose path operations all fail gets no flat face. They fail where the stroke is thick
                 // against the part's features, which is where the bevel leaves little or nothing flat anyway.
-                using SKPath? inner = Inset(polygon, size) ?? InsetInTwoSteps(polygon, size);
+                using SKPath? inner = (end > first + 1 ? InsetRingByRing(polygon, outline, first, end, size) : null)
+                    ?? Inset(polygon, size)
+                    ?? InsetInTwoSteps(polygon, size);
                 if (inner != null)
                     result.AddPath(inner);
             }
@@ -148,8 +153,70 @@ internal sealed class ExtrusionBevel
         return result.Detach();
     }
 
+    // As Inset, with the stroke along each ring resolved by itself. Resolved in one operation, the strokes along many
+    // holes take far longer, and at times come back with parts missing although the operation reports no failure.
+    private static SKPath? InsetRingByRing(SKPath polygon, ExtrusionOutline outline, int firstRing, int endRing, float size)
+    {
+        using var builder = new SKPathBuilder { FillType = SKPathFillType.Winding };
+        for (int r = firstRing; r < endRing; r++)
+        {
+            ExtrusionRing ring = outline.Rings[r];
+            if (!AppendStroke(builder, outline.Points.AsSpan(ring.Start, ring.Count), size))
+                return null;
+        }
+
+        // The strokes of rings that lie close still overlap, which the difference resolves.
+        using SKPath strokes = builder.Detach();
+        return polygon.Op(strokes, SKPathOp.Difference);
+    }
+
+    // Adds the stroke along the ring, resolved. A stroke thicker than the ring's features overlaps itself in many small
+    // loops and may not resolve. Then the ring is stroked in pieces of a few edges, which have hardly any.
+    private static bool AppendStroke(SKPathBuilder builder, ReadOnlySpan<Vector2> ring, float size)
+    {
+        if (AppendStroke(builder, ring, closed: true, size))
+            return true;
+
+        // Each piece shares an edge with the next, so every corner has its join in one of them.
+        Vector2[] points = [.. ring, ring[0], ring[1]];
+        for (int first = 0; first < points.Length - 2; first += EdgesPerPiece - 1)
+        {
+            int end = Math.Min(first + EdgesPerPiece + 1, points.Length);
+            if (!AppendStroke(builder, points.AsSpan(first..end), closed: false, size))
+                return false;
+        }
+
+        return true;
+    }
+
+    private static bool AppendStroke(SKPathBuilder builder, ReadOnlySpan<Vector2> points, bool closed, float size)
+    {
+        using var line = new SKPathBuilder();
+        ExtrusionOutline.AppendContour(line, points, closed);
+        using SKPath path = line.Detach();
+        using SKPath stroke = Stroke(path, size);
+        using SKPath? resolved = stroke.Simplify();
+        if (resolved == null)
+            return false;
+
+        ExtrusionOutline.AppendTurned(builder, resolved);
+        return true;
+    }
+
     // The area of the polygon farther than the size from its contours, or null when the path operations fail.
     private static SKPath? Inset(SKPath polygon, float size)
+    {
+        using SKPath stroke = Stroke(polygon, size);
+
+        // A stroke thicker than the features it runs along overlaps itself in many small loops, which a path
+        // operation on two paths fails on far more often than one that only resolves the stroke. So the stroke is
+        // resolved first, and taken as it is when that fails.
+        using SKPath? resolved = stroke.Simplify();
+        return (resolved != null ? polygon.Op(resolved, SKPathOp.Difference) : null)
+            ?? polygon.Op(stroke, SKPathOp.Difference);
+    }
+
+    private static SKPath Stroke(SKPath polygon, float size)
     {
         using var paint = new SKPaint
         {
@@ -162,14 +229,7 @@ internal sealed class ExtrusionBevel
         };
         using var builder = new SKPathBuilder();
         paint.GetFillPath(polygon, builder);
-        using SKPath stroke = builder.Detach();
-
-        // A stroke thicker than the features it runs along overlaps itself in many small loops, which a path
-        // operation on two paths fails on far more often than one that only resolves the stroke. So the stroke is
-        // resolved first, and taken as it is when that fails.
-        using SKPath? resolved = stroke.Simplify();
-        return (resolved != null ? polygon.Op(resolved, SKPathOp.Difference) : null)
-            ?? polygon.Op(stroke, SKPathOp.Difference);
+        return builder.Detach();
     }
 
     // Half the size twice. The strokes are thinner against the features, so this can succeed where one step fails;
@@ -204,11 +264,7 @@ internal sealed class ExtrusionBevel
         for (int r = firstRing; r < endRing; r++)
         {
             ExtrusionRing ring = outline.Rings[r];
-            ReadOnlySpan<Vector2> points = outline.Points.AsSpan(ring.Start, ring.Count);
-            builder.MoveTo(points[0].X, points[0].Y);
-            for (int i = 1; i < points.Length; i++)
-                builder.LineTo(points[i].X, points[i].Y);
-            builder.Close();
+            ExtrusionOutline.AppendContour(builder, outline.Points.AsSpan(ring.Start, ring.Count));
         }
 
         return builder.Detach();
