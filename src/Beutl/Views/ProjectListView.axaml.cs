@@ -19,8 +19,16 @@ public partial class ProjectListView : UserControl
 {
     private ProjectListViewModel? _viewModel;
     private IDisposable? _expandedSubscription;
+    private IDisposable? _widthSubscription;
     // A project the list has just moved to another place, until its row shows there.
     private RecentProjectItem? _movedItem;
+    // A press on the grip, until the button is up: where in the window it began and how wide the list was then.
+    private bool _resizing;
+    private double _resizeStartX;
+    private double _resizeStartWidth;
+    // The width the drag has given the list so far; null before it moves, and again once it has closed the pane.
+    private double? _resizeWidth;
+    private bool _resizeClosed;
 
     public ProjectListView()
     {
@@ -29,6 +37,10 @@ public partial class ProjectListView : UserControl
         projectList.AddHandler(KeyDownEvent, OnProjectListKeyDown, RoutingStrategies.Tunnel);
         pane.PropertyChanged += OnPanePropertyChanged;
         projectList.ContainerPrepared += OnProjectListContainerPrepared;
+        resizeGrip.PointerPressed += OnResizeGripPointerPressed;
+        resizeGrip.PointerMoved += OnResizeGripPointerMoved;
+        resizeGrip.PointerReleased += OnResizeGripPointerReleased;
+        resizeGrip.PointerCaptureLost += (_, _) => EndResize();
     }
 
     // A project that moves, as to the top when it opens, is taken out of the list and put back, so its row cannot move
@@ -86,22 +98,28 @@ public partial class ProjectListView : UserControl
         }
         _expandedSubscription?.Dispose();
         _expandedSubscription = null;
+        _widthSubscription?.Dispose();
+        _widthSubscription = null;
+        EndResize();
         _viewModel = DataContext as ProjectListViewModel;
         if (_viewModel is not null)
         {
             _viewModel.HostedRepositorySelected += OnHostedRepositorySelected;
             ((INotifyCollectionChanged)_viewModel.Items).CollectionChanged += OnItemsChanged;
+            _widthSubscription = _viewModel.PaneWidth.Subscribe(_ => ApplyPaneWidth());
             // The state the pane comes with, read from the settings, shows at once; only a change afterwards moves.
             bool initial = true;
             _expandedSubscription = _viewModel.ShowsPane.Subscribe(expanded =>
             {
                 SetExpanded(expanded, animate: !initial);
                 initial = false;
+                UpdateResizeGrip();
             });
         }
         else
         {
             SetExpanded(false, animate: false);
+            UpdateResizeGrip();
         }
     }
 
@@ -138,6 +156,86 @@ public partial class ProjectListView : UserControl
         pane.ClearValue(WidthProperty);
         pane.IsVisible = expanded;
         pane.IsHitTestVisible = true;
+        ApplyPaneWidth();
+    }
+
+    // Gives the list the width the view model keeps for it. A drag of the grip sets the width itself meanwhile, and
+    // a pane that is opening or closing keeps the list as it is, so the list does not reflow under the clip: it takes
+    // the width once the pane has settled. A pane that a drag closed so comes back as wide as it was before the drag.
+    private void ApplyPaneWidth()
+    {
+        if (_resizeWidth is null && !pane.IsSet(WidthProperty))
+            paneContent.Width = _viewModel?.PaneWidth.Value ?? ProjectListViewModel.DefaultPaneWidth;
+    }
+
+    // The grip shows with the pane, and through a drag that has closed the pane, so it keeps the pointer.
+    private void UpdateResizeGrip()
+    {
+        resizeGrip.IsVisible = _resizing || _viewModel is { ShowsPane.Value: true };
+    }
+
+    private void OnResizeGripPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (_viewModel is null || !e.GetCurrentPoint(resizeGrip).Properties.IsLeftButtonPressed)
+            return;
+
+        _resizing = true;
+        _resizeClosed = false;
+        _resizeWidth = null;
+        // In the window, which stays put; the grip itself moves with the edge it drags.
+        _resizeStartX = e.GetPosition(null).X;
+        _resizeStartWidth = paneContent.Width;
+        resizeGrip.Classes.Add("dragging");
+        e.Pointer.Capture(resizeGrip);
+        e.Handled = true;
+    }
+
+    // The edge follows the pointer between the narrowest and the widest the list gets, the editor beside it following.
+    // Dragged on well past the narrowest, the pane closes, and the rest of the drag does nothing: the title bar opens
+    // it again. The width is kept once the button is up.
+    private void OnResizeGripPointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (!_resizing || _resizeClosed || _viewModel is not { } viewModel)
+            return;
+
+        double width = _resizeStartWidth + (e.GetPosition(null).X - _resizeStartX);
+        if (width < ProjectListViewModel.CollapseWidth)
+        {
+            _resizeClosed = true;
+            _resizeWidth = null;
+            viewModel.Close();
+            return;
+        }
+
+        _resizeWidth = viewModel.CoercePaneWidth(Math.Round(width));
+        paneContent.Width = _resizeWidth.Value;
+    }
+
+    private void OnResizeGripPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (!_resizing)
+            return;
+
+        EndResize();
+        e.Pointer.Capture(null);
+        e.Handled = true;
+    }
+
+    // Keeps the width the drag reached. A press that never moved the edge keeps nothing, so a width the window is
+    // limiting stays as it was dragged, and neither does a drag that closed the pane.
+    private void EndResize()
+    {
+        if (!_resizing)
+            return;
+
+        _resizing = false;
+        double? width = _resizeWidth;
+        _resizeWidth = null;
+        resizeGrip.Classes.Remove("dragging");
+        if (width is { } dragged)
+            _viewModel?.SetPaneWidth(dragged);
+        ApplyPaneWidth();
+        UpdateResizeGrip();
     }
 
     // Selecting a hosted repository opens it the way the start screen does: cloning it first.

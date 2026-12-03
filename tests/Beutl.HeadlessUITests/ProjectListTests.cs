@@ -30,6 +30,7 @@ public class ProjectListTests
 {
     private string[] _savedRecentProjects = [];
     private bool _savedExpanded;
+    private double _savedWidth;
     private bool _oldAutoCommitOnClose;
 
     private static ProjectListViewModel List => TestShell.MainViewModel.ProjectList;
@@ -48,6 +49,8 @@ public class ProjectListTests
         _savedExpanded = ViewConfig.IsProjectListExpanded.Value;
         // The list starts closed by default; these tests drive it open unless they test the closed state.
         ViewConfig.IsProjectListExpanded.Value = true;
+        _savedWidth = ViewConfig.ProjectListWidth.Value;
+        ViewConfig.ProjectListWidth.Value = ProjectListViewModel.DefaultPaneWidth;
         _oldAutoCommitOnClose = TestShell.Configuration.VersionControlConfig.AutoCommitOnClose.Value;
         TestShell.Configuration.VersionControlConfig.AutoCommitOnClose.Value = false;
         ViewConfig.RecentProjects.Clear();
@@ -60,6 +63,7 @@ public class ProjectListTests
         await TestReset.ResetShellAsync();
         ViewConfig.RecentProjects.Replace(_savedRecentProjects);
         ViewConfig.IsProjectListExpanded.Value = _savedExpanded;
+        ViewConfig.ProjectListWidth.Value = _savedWidth;
         TestShell.Configuration.VersionControlConfig.AutoCommitOnClose.Value = _oldAutoCommitOnClose;
         HeadlessTestHelpers.Settle();
     }
@@ -1049,6 +1053,262 @@ public class ProjectListTests
         }
     }
 
+    private static bool Hits(Window window, Visual target, Point point)
+        => window.InputHitTest(point) is Visual hit && (hit == target || target.IsVisualAncestorOf(hit));
+
+    // The pane's edge follows a drag of the grip over its divider, the editor beside it following, between the
+    // narrowest and the widest the list gets. The width is kept in the settings once the button is up, and a window
+    // that leaves less room shows the list narrower without changing what is kept.
+    [AvaloniaTest]
+    public async Task Dragging_the_edge_resizes_the_pane_and_keeps_the_width_in_the_settings()
+    {
+        await TestShell.OpenNewSceneEditorAsync("resize");
+        ViewConfig.IsProjectListExpanded.Value = true;
+        var view = new MainView { DataContext = TestShell.MainViewModel };
+        var window = new Window { Width = 1400, Height = 700 };
+        try
+        {
+            window.Show();
+            window.Content = view;
+            HeadlessTestHelpers.Render();
+            ProjectListView list = view.GetVisualDescendants().OfType<ProjectListView>().Single();
+            Border pane = list.FindControl<Border>("pane")!;
+            Border grip = list.FindControl<Border>("resizeGrip")!;
+            Control editor = view.FindControl<Control>("EditorHost")!;
+            const double y = 300;
+            TimelineTestHost.WaitForHitTest(window, grip, new Point(256.5, y));
+            Assert.Multiple(() =>
+            {
+                Assert.That(
+                    Enumerable.Range(248, 20).Select(x => x + 0.5).Where(x => Hits(window, grip, new Point(x, y))),
+                    Is.EqualTo(new[] { 253.5, 254.5, 255.5, 256.5 }),
+                    "The grip takes the divider and the 3 px of the list before it.");
+                Assert.That(Hits(window, pane, new Point(252.5, y)), Is.True, "The list keeps the rest of its edge.");
+                Assert.That(list.Bounds.Width, Is.EqualTo(257), "The grip adds no width to the pane.");
+            });
+
+            window.MouseDown(new Point(256.5, y), MouseButton.Left);
+            window.MouseMove(new Point(356.5, y), RawInputModifiers.LeftMouseButton);
+            HeadlessTestHelpers.Render();
+            Assert.Multiple(() =>
+            {
+                Assert.That(list.Bounds.Width, Is.EqualTo(357), "The edge follows the pointer.");
+                Assert.That(editor.TranslatePoint(default, view)!.Value.X, Is.EqualTo(357), "The editor follows the edge.");
+                Assert.That(editor.Bounds.Width, Is.EqualTo(1400 - 357));
+                Assert.That(pane.IsSet(Layoutable.WidthProperty), Is.False, "A drag is not the pane opening or closing.");
+                Assert.That(ViewConfig.ProjectListWidth.Value, Is.EqualTo(256), "The width is kept once the button is up.");
+            });
+
+            window.MouseMove(new Point(900, y), RawInputModifiers.LeftMouseButton);
+            HeadlessTestHelpers.Render();
+            Assert.That(list.Bounds.Width, Is.EqualTo(ProjectListViewModel.MaxPaneWidth + 1), "It stops at its widest.");
+
+            // Between the narrowest width and the one that closes the pane, the edge waits at the narrowest.
+            window.MouseMove(new Point(120, y), RawInputModifiers.LeftMouseButton);
+            HeadlessTestHelpers.Render();
+            Assert.Multiple(() =>
+            {
+                Assert.That(list.Bounds.Width, Is.EqualTo(ProjectListViewModel.MinPaneWidth + 1), "It stops at its narrowest.");
+                Assert.That(List.IsExpanded.Value, Is.True);
+            });
+
+            window.MouseMove(new Point(300.5, y), RawInputModifiers.LeftMouseButton);
+            window.MouseUp(new Point(300.5, y), MouseButton.Left);
+            HeadlessTestHelpers.Render();
+            Assert.Multiple(() =>
+            {
+                Assert.That(ViewConfig.ProjectListWidth.Value, Is.EqualTo(300));
+                Assert.That(list.Bounds.Width, Is.EqualTo(301));
+                Assert.That(editor.TranslatePoint(default, view)!.Value.X, Is.EqualTo(301));
+            });
+
+            // A window that leaves the editor too little beside the list shows the list narrower. A press on the
+            // grip that moves nothing keeps what was dragged, and the list is as wide again once the window is.
+            window.Width = 1040;
+            await SettlePaneAsync(list);
+            Assert.That(list.Bounds.Width, Is.EqualTo(1040 - 768 + 1));
+            TimelineTestHost.WaitForHitTest(window, grip, new Point(272.5, y + 20));
+            window.MouseDown(new Point(272.5, y + 20), MouseButton.Left);
+            window.MouseUp(new Point(272.5, y + 20), MouseButton.Left);
+            HeadlessTestHelpers.Render();
+            Assert.That(ViewConfig.ProjectListWidth.Value, Is.EqualTo(300));
+            window.Width = 1400;
+            await SettlePaneAsync(list);
+            Assert.That(list.Bounds.Width, Is.EqualTo(301));
+
+            // The pane still opens and closes as wide as it was dragged.
+            Button toggle = view.FindControl<Button>("ProjectListToggle")!;
+            HeadlessTestHelpers.Click(toggle);
+            await SettlePaneAsync(list);
+            Assert.That(list.Bounds.Width, Is.Zero);
+            HeadlessTestHelpers.Click(toggle);
+            await SettlePaneAsync(list);
+            Assert.That(list.Bounds.Width, Is.EqualTo(301));
+        }
+        finally
+        {
+            view.DataContext = null;
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    // Dragged on well past its narrowest, the pane closes instead of staying a sliver, and the rest of the drag does
+    // nothing. The width from before the drag is kept, so the title-bar toggle opens the pane at a width that can be
+    // dragged again.
+    [AvaloniaTest]
+    public async Task Dragging_the_edge_well_past_the_narrowest_closes_the_pane_and_the_toggle_opens_it_as_wide_as_before()
+    {
+        await TestShell.OpenNewSceneEditorAsync("resize-close");
+        string file = Registry.ActiveSession.Value!.FilePath!;
+        ViewConfig.IsProjectListExpanded.Value = true;
+        ViewConfig.ProjectListWidth.Value = 300;
+        var view = new MainView { DataContext = TestShell.MainViewModel };
+        var window = new Window { Width = 1400, Height = 700 };
+        try
+        {
+            window.Show();
+            window.Content = view;
+            HeadlessTestHelpers.Render();
+            ProjectListView list = view.GetVisualDescendants().OfType<ProjectListView>().Single();
+            Border pane = list.FindControl<Border>("pane")!;
+            Border grip = list.FindControl<Border>("resizeGrip")!;
+            Control editor = view.FindControl<Control>("EditorHost")!;
+            Button toggle = view.FindControl<Button>("ProjectListToggle")!;
+            const double y = 300;
+            Assert.That(list.Bounds.Width, Is.EqualTo(301), "The pane comes as wide as the settings keep it.");
+            TimelineTestHost.WaitForHitTest(window, grip, new Point(300.5, y));
+
+            // Up to the width that closes it, the pane stays open at its narrowest.
+            window.MouseDown(new Point(300.5, y), MouseButton.Left);
+            window.MouseMove(new Point(300.5 - 300 + ProjectListViewModel.CollapseWidth, y), RawInputModifiers.LeftMouseButton);
+            HeadlessTestHelpers.Render();
+            Assert.Multiple(() =>
+            {
+                Assert.That(List.IsExpanded.Value, Is.True);
+                Assert.That(list.Bounds.Width, Is.EqualTo(ProjectListViewModel.MinPaneWidth + 1));
+            });
+
+            window.MouseMove(new Point(300.5 - 300 + ProjectListViewModel.CollapseWidth - 1, y), RawInputModifiers.LeftMouseButton);
+            Assert.Multiple(() =>
+            {
+                Assert.That(List.IsExpanded.Value, Is.False, "A step further closes the pane.");
+                Assert.That(grip.IsVisible, Is.True, "The grip keeps the pointer until the button is up.");
+            });
+            await SettlePaneAsync(list);
+            Assert.Multiple(() =>
+            {
+                Assert.That(pane.IsVisible, Is.False);
+                Assert.That(list.Bounds.Width, Is.Zero);
+                Assert.That(editor.TranslatePoint(default, view)!.Value.X, Is.Zero);
+                Assert.That(editor.Bounds.Width, Is.EqualTo(1400));
+            });
+
+            // Dragged back out, it stays closed: the title bar opens it.
+            window.MouseMove(new Point(400, y), RawInputModifiers.LeftMouseButton);
+            HeadlessTestHelpers.Render();
+            Assert.That(List.IsExpanded.Value, Is.False);
+            window.MouseUp(new Point(400, y), MouseButton.Left);
+            HeadlessTestHelpers.Render(2);
+            Assert.Multiple(() =>
+            {
+                Assert.That(pane.IsVisible, Is.False);
+                Assert.That(grip.IsVisible, Is.False, "Closed, nothing at the window's edge takes the pointer.");
+                Assert.That(ViewConfig.ProjectListWidth.Value, Is.EqualTo(300), "The width from before the drag is kept.");
+                Assert.That(ViewConfig.IsProjectListExpanded.Value, Is.False, "Closed by a drag is closed as by the toggle.");
+                Assert.That(ProjectViewState.FindProjectListExpanded(file), Is.False);
+            });
+
+            HeadlessTestHelpers.Click(toggle);
+            await SettlePaneAsync(list);
+            Assert.Multiple(() =>
+            {
+                Assert.That(List.IsExpanded.Value, Is.True);
+                Assert.That(list.Bounds.Width, Is.EqualTo(301), "It opens as wide as before the drag.");
+                Assert.That(grip.IsVisible, Is.True);
+            });
+        }
+        finally
+        {
+            view.DataContext = null;
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    // Over the editor, as in a narrow window, the edge drags the same way: the pane takes no width of the editor's
+    // at any width, a press on the grip is not a click outside the pane, and a drag that closes it closes the overlay
+    // and leaves the choice alone.
+    [AvaloniaTest]
+    public async Task In_a_narrow_window_dragging_the_edge_resizes_and_closes_the_overlay()
+    {
+        await TestShell.OpenNewSceneEditorAsync("resize-overlay");
+        List.IsExpanded.Value = false;
+        var view = new MainView { DataContext = TestShell.MainViewModel };
+        var window = new Window { Width = 800, Height = 700 };
+        try
+        {
+            window.Show();
+            window.Content = view;
+            HeadlessTestHelpers.Render();
+            ProjectListView list = view.GetVisualDescendants().OfType<ProjectListView>().Single();
+            Border pane = list.FindControl<Border>("pane")!;
+            Border grip = list.FindControl<Border>("resizeGrip")!;
+            Control editor = view.FindControl<Control>("EditorHost")!;
+            const double y = 300;
+            HeadlessTestHelpers.Click(view.FindControl<Button>("ProjectListToggle")!);
+            await SettlePaneAsync(list);
+            TimelineTestHost.WaitForHitTest(window, grip, new Point(256.5, y));
+
+            window.MouseDown(new Point(256.5, y), MouseButton.Left);
+            window.MouseMove(new Point(406.5, y), RawInputModifiers.LeftMouseButton);
+            window.MouseUp(new Point(406.5, y), MouseButton.Left);
+            HeadlessTestHelpers.Render();
+            Assert.Multiple(() =>
+            {
+                Assert.That(List.IsOverlayOpen.Value, Is.True, "A press on the grip is not a click outside the pane.");
+                Assert.That(pane.Bounds.Width, Is.EqualTo(407));
+                Assert.That(ViewConfig.ProjectListWidth.Value, Is.EqualTo(406));
+                Assert.That(editor.TranslatePoint(default, view)!.Value.X, Is.Zero, "The pane takes no width.");
+                Assert.That(editor.Bounds.Width, Is.EqualTo(800));
+            });
+
+            TimelineTestHost.WaitForHitTest(window, grip, new Point(406.5, y + 20));
+            window.MouseDown(new Point(406.5, y + 20), MouseButton.Left);
+            window.MouseMove(new Point(60, y + 20), RawInputModifiers.LeftMouseButton);
+            window.MouseUp(new Point(60, y + 20), MouseButton.Left);
+            await SettlePaneAsync(list);
+            Assert.Multiple(() =>
+            {
+                Assert.That(List.IsOverlayOpen.Value, Is.False, "The drag closes the overlay.");
+                Assert.That(pane.IsVisible, Is.False);
+                Assert.That(List.IsExpanded.Value, Is.False, "The overlay is not the choice.");
+                Assert.That(ViewConfig.ProjectListWidth.Value, Is.EqualTo(406));
+            });
+        }
+        finally
+        {
+            view.DataContext = null;
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    // A width the settings hold out of range, as from a file edited by hand, shows within the range.
+    [AvaloniaTest]
+    public void A_width_out_of_range_in_the_settings_shows_within_the_range()
+    {
+        // No window limits the list here, whatever an earlier test's window left behind.
+        List.WindowWidth.Value = double.PositiveInfinity;
+        Assert.That(List.PaneWidth.Value, Is.EqualTo(ProjectListViewModel.DefaultPaneWidth));
+        ViewConfig.ProjectListWidth.Value = 10;
+        Assert.That(List.PaneWidth.Value, Is.EqualTo(ProjectListViewModel.MinPaneWidth));
+        ViewConfig.ProjectListWidth.Value = 5000;
+        Assert.That(List.PaneWidth.Value, Is.EqualTo(ProjectListViewModel.MaxPaneWidth));
+        ViewConfig.ProjectListWidth.Value = double.NaN;
+        Assert.That(List.PaneWidth.Value, Is.EqualTo(ProjectListViewModel.DefaultPaneWidth));
+    }
+
     // Switching between loaded projects never passes through the start screen, so the pane does not blink.
     [AvaloniaTest]
     public async Task Switching_projects_keeps_the_pane_open_throughout()
@@ -1883,6 +2143,66 @@ public class ProjectListTests
             if (view is not null)
                 view.DataContext = null;
             window?.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    // Produces PNG captures of the pane's edge being dragged, for manual design review.
+    [AvaloniaTest]
+    [Explicit("Produces PNG captures for manual design review; not a regression test.")]
+    [TestCase("dark")]
+    [TestCase("light")]
+    public async Task Capture_resize(string theme)
+    {
+        ThemeCaptureTests.UseCaptureTheme(
+            theme == "dark" ? ThemeVariant.Dark : ThemeVariant.Light,
+            theme == "dark" ? BeutlDarkBorderTheme.AccentColor : null);
+        foreach (string name in new[] { "Summer trailer", "Interview cut", "A project with a rather long name" })
+            await CreateClosedProjectAsync(name);
+        await TestShell.OpenNewSceneEditorAsync("Product launch");
+        ViewConfig.IsProjectListExpanded.Value = true;
+        var view = new MainView { DataContext = TestShell.MainViewModel };
+        var window = new Window { Width = 1280, Height = 720 };
+        try
+        {
+            window.Show();
+            window.Content = view;
+            HeadlessTestHelpers.Render();
+            ProjectListView list = view.GetVisualDescendants().OfType<ProjectListView>().Single();
+            Border grip = list.FindControl<Border>("resizeGrip")!;
+            const double y = 400;
+            TimelineTestHost.WaitForHitTest(window, grip, new Point(256.5, y));
+
+            async Task CaptureAsync(string name)
+            {
+                // The grip's line fades in real time.
+                await Task.Delay(300);
+                HeadlessTestHelpers.Render(5);
+                ThemeCaptureTests.Capture(window, $"project-list-resize-{name}-{theme}.png");
+            }
+
+            await CaptureAsync("rest");
+            window.MouseMove(new Point(256.5, y));
+            await CaptureAsync("hover");
+            window.MouseDown(new Point(256.5, y), MouseButton.Left);
+            window.MouseMove(new Point(416.5, y), RawInputModifiers.LeftMouseButton);
+            await CaptureAsync("wide");
+            window.MouseMove(new Point(1000, y), RawInputModifiers.LeftMouseButton);
+            await CaptureAsync("widest");
+            window.MouseMove(new Point(130, y), RawInputModifiers.LeftMouseButton);
+            await CaptureAsync("narrowest");
+            window.MouseMove(new Point(60, y), RawInputModifiers.LeftMouseButton);
+            await SettlePaneAsync(list);
+            await CaptureAsync("closed-by-drag");
+            window.MouseUp(new Point(60, y), MouseButton.Left);
+            HeadlessTestHelpers.Click(view.FindControl<Button>("ProjectListToggle")!, move: true);
+            await SettlePaneAsync(list);
+            await CaptureAsync("reopened");
+        }
+        finally
+        {
+            view.DataContext = null;
+            window.Close();
             HeadlessTestHelpers.Settle();
         }
     }

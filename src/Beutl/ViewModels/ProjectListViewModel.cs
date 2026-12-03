@@ -104,6 +104,12 @@ public sealed class ProjectListViewModel : IDisposable
             .Subscribe(_ => IsOverlayOpen.Value = false)
             .AddTo(_subscriptions);
 
+        WindowWidth = new ReactivePropertySlim<double>(double.PositiveInfinity).AddTo(_subscriptions);
+        PaneWidth = viewConfig.ProjectListWidth.GetObservable()
+            .CombineLatest(WindowWidth, (width, _) => CoercePaneWidth(width))
+            .ToReadOnlyReactivePropertySlim(CoercePaneWidth(viewConfig.ProjectListWidth.Value))
+            .AddTo(_subscriptions);
+
         // The start screen lists the projects itself, so the pane steps aside while it shows, whatever was chosen.
         ShowsPane = IsExpanded
             .CombineLatest(ShowsStartScreen, IsNarrow, IsOverlayOpen,
@@ -191,13 +197,62 @@ public sealed class ProjectListViewModel : IDisposable
     // a narrow window, where it shows only as an overlay.
     public ReadOnlyReactivePropertySlim<bool> ShowsPane { get; }
 
-    // Narrower than this, a window hides the pane, whatever IsExpanded keeps. Beside the 257 px pane the editor would
-    // get less than 768 px, where its library, player and properties no longer sit side by side comfortably; 1024 px
-    // is also the narrowest common laptop screen, which then keeps the pane.
+    // The list's width before it is ever dragged; its divider adds a pixel.
+    internal const double DefaultPaneWidth = 256;
+
+    // The narrowest and the widest a drag makes the list. At the narrowest a project's name still reads beside its
+    // picture.
+    internal const double MinPaneWidth = 180;
+    internal const double MaxPaneWidth = 512;
+
+    // A drag that asks for less than this closes the pane instead of leaving a sliver of it.
+    internal const double CollapseWidth = MinPaneWidth / 2;
+
+    // What the pane leaves the editor beside it: narrower, its library, player and properties no longer sit side by
+    // side comfortably.
+    private const double EditorMinWidth = 768;
+
+    // What an overlay leaves of the editor beside it, to click on to close it.
+    private const double OverlayMargin = 48;
+
+    // Narrower than this, a window hides the pane, whatever IsExpanded keeps: beside the pane at its default width
+    // the editor would get less than EditorMinWidth. 1024 px is also the narrowest common laptop screen, which then
+    // keeps the pane.
     internal const double AutoHideWidth = 1024;
 
     // Whether the window is narrower than AutoHideWidth; the window's view tells.
     public ReactivePropertySlim<bool> IsNarrow { get; }
+
+    // How wide the window is; the window's view tells. Without a window, nothing limits the pane but its own range.
+    public ReactivePropertySlim<double> WindowWidth { get; }
+
+    // How wide the list shows, without its divider: as last dragged, within what the window leaves for it. The
+    // setting keeps the dragged width meanwhile, so the list is as wide again once the window is.
+    public ReadOnlyReactivePropertySlim<double> PaneWidth { get; }
+
+    // The width nearest to the one asked for that the list can take in this window. Beside the editor it leaves the
+    // editor EditorMinWidth; over the editor, as in a narrow window, it takes no room from it.
+    internal double CoercePaneWidth(double width)
+    {
+        if (!double.IsFinite(width))
+            return DefaultPaneWidth;
+
+        double window = WindowWidth.Value;
+        double room = window - (window < AutoHideWidth ? OverlayMargin : EditorMinWidth);
+        return Math.Clamp(width, MinPaneWidth, Math.Clamp(room, MinPaneWidth, MaxPaneWidth));
+    }
+
+    // Keeps the width a drag ended at.
+    internal void SetPaneWidth(double width) => _viewConfig.ProjectListWidth.Value = CoercePaneWidth(width);
+
+    // Closes the pane as the title-bar toggle would: the overlay in a narrow window, otherwise the pane itself.
+    internal void Close()
+    {
+        if (IsNarrow.Value)
+            IsOverlayOpen.Value = false;
+        else
+            IsExpanded.Value = false;
+    }
 
     // Whether the pane is open over the editor, in a narrow window. It leaves IsExpanded, and so what is remembered
     // for the project and as last used, as it is.

@@ -6,6 +6,7 @@
     "CustomAccentColor": "#FF112233",
     "RecentProjectsLayout": 1,
     "IsProjectListExpanded": false,
+    "ProjectListWidth": 320,
     "UseNativeContextMenus": false,
     "LastOpenedProjectFile": "/golden/p.bproj",
     "LastProjectTemplate": "builtin:square",
