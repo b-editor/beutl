@@ -22,6 +22,9 @@ public partial class SafeLiveRegionTextBlock : TextBlock
                 ? !string.IsNullOrEmpty(Message) || !IsVisible
                 : change.Property == IsVisibleProperty && !IsVisible && IsSet(MessageProperty))
         {
+            // A message that comes back before the block has hidden finds its own text there. Only a change is announced.
+            if (change.Property == MessageProperty && Text == Message)
+                SetCurrentValue(TextProperty, null);
             SetCurrentValue(TextProperty, Message);
         }
     }

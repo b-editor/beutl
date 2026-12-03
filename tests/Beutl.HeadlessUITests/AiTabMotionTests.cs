@@ -2,6 +2,7 @@
 using System.Collections.Specialized;
 using System.Text.Json;
 using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Headless.NUnit;
@@ -145,6 +146,21 @@ public sealed class AiTabMotionTests
         block.Message = "It failed.";
         block.IsVisible = true;
         Assert.That(block.Text, Is.EqualTo("It failed."));
+    }
+
+    // As one does when a retry fails at once.
+    [AvaloniaTest]
+    public void A_message_that_comes_back_before_its_block_has_hidden_is_announced_again()
+    {
+        var block = new SafeLiveRegionTextBlock { Message = "It failed." };
+        AutomationPeer peer = ControlAutomationPeer.CreatePeerForElement(block);
+        List<object?> names = [];
+        peer.PropertyChanged += (_, e) => names.Add(e.NewValue);
+
+        block.Message = null;
+        Assert.That(names, Is.Empty);
+        block.Message = "It failed.";
+        Assert.That(names, Is.EqualTo(new object?[] { null, "It failed." }));
     }
 
     [AvaloniaTest]
