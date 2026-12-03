@@ -1,4 +1,11 @@
-﻿using Beutl.Api.Services;
+﻿using System.Net;
+using System.Text;
+using System.Text.Json;
+using Beutl.Api;
+using Beutl.Api.Clients;
+using Beutl.Api.Objects;
+using Beutl.Api.Services;
+using Beutl.UnitTests.TestInfrastructure;
 
 namespace Beutl.UnitTests.Api;
 
@@ -140,5 +147,52 @@ public class PackageDisplayNamesTests
 
         names.Remember(_installed, "Neon Titles");
         Assert.That(new PackageDisplayNames(_file).Find(_installed), Is.EqualTo("Neon Titles"));
+    }
+
+    // The way a name arrives in the app: in the store's answer about a package, which the update check asks
+    // for at every start, and again when a package is refreshed.
+    [Test]
+    public async Task The_stores_answer_about_a_package_is_remembered()
+    {
+        string displayName = "Neon Titles";
+        using var handler = new StoreHandler(() => new PackageResponse
+        {
+            Id = "package-id",
+            Owner = ApiTestAuthentication.CreateProfileResponse(),
+            Name = _installed,
+            DisplayName = displayName,
+            Description = "",
+            ShortDescription = "",
+            WebSite = "",
+            Tags = [PackageKinds.TemplateTag],
+            LogoId = null,
+            LogoUrl = null,
+            Screenshots = [],
+            Currency = null,
+            Price = null,
+            Paid = false,
+            Owned = false,
+        });
+        using var httpClient = new HttpClient(handler);
+        await using var app = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
+        Assert.That(PackageDisplayNames.Default.Find(_installed), Is.Null);
+
+        Package package = await new DiscoverService(app).GetPackage(_installed, CancellationToken.None);
+        Assert.That(PackageDisplayNames.Default.Find(_installed), Is.EqualTo("Neon Titles"));
+
+        displayName = "Zebra Titles";
+        await package.RefreshAsync(CancellationToken.None);
+        Assert.That(PackageDisplayNames.Default.Find(_installed), Is.EqualTo("Zebra Titles"));
+    }
+
+    private sealed class StoreHandler(Func<PackageResponse> answer) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(JsonSerializer.Serialize(answer()), Encoding.UTF8, "application/json"),
+            });
+        }
     }
 }
