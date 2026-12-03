@@ -17,7 +17,11 @@ internal sealed partial class AgentBackgroundWorkBar : UserControl
             || WorkCard.TranslatePoint(default, topLevel) is not { } anchor)
             return;
 
-        WorkFlyoutBody.Width = Math.Max(0, WorkCard.Bounds.Width - 2);
+        // The presenter stops growing at the theme's flyout width, so a wider body would be cut off at both sides.
+        double maxWidth = this.TryFindResource("FlyoutThemeMaxWidth", ActualThemeVariant, out object? value) && value is double width
+            ? width
+            : double.PositiveInfinity;
+        WorkFlyoutBody.Width = Math.Max(0, Math.Min(WorkCard.Bounds.Width, maxWidth) - 2);
         WorkFlyoutBody.MaxHeight = Math.Clamp(anchor.Y - 30, 80, 350);
         flyout.Popup.ShouldUseOverlayLayer = true;
         flyout.ShowAt(WorkCard);
