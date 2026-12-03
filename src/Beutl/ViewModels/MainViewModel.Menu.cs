@@ -213,24 +213,7 @@ public sealed partial class MainViewModel : IContextCommandStateNotifier
         [
             layoutSeparator,
             new(Strings.ResetDockLayout) { Command = MenuBar.ResetDockLayout },
-            new(Strings.ApplyDockLayout)
-            {
-                // An empty submenu would be a dead end.
-                IsVisible = MenuBar.DockLayoutPresets.ObserveProperty(presets => presets.Count)
-                    .Select(count => count > 0)
-                    .ObserveOnUIDispatcher(),
-                // A rename replaces the entry.
-                Items = ToMenuItems(
-                    MenuBar.DockLayoutPresets
-                        .ToObservableChangeSet<ICoreReadOnlyList<DockLayoutPresetItem>, DockLayoutPresetItem>()
-                        .AutoRefreshOnObservable(preset => preset.Name.Skip(1))
-                        .ObserveOnUIDispatcher(),
-                    preset => new MainMenuItem(preset.Name.Value)
-                    {
-                        Command = MenuBar.ApplyDockLayout, CommandParameter = preset
-                    },
-                    transformOnRefresh: true)
-            },
+            new(Strings.ApplyDockLayout) { Items = CreateApplyDockLayoutMenuItems() },
             new(Strings.ManageDockLayouts) { Command = MenuBar.OpenDockLayoutTab },
             MainMenuItem.Separator,
             new(Strings.ToggleFullScreen) { Command = MenuBar.ToggleFullScreen, GestureCommand = "main.toggleFullScreen" },
@@ -259,6 +242,52 @@ public sealed partial class MainViewModel : IContextCommandStateNotifier
                 for (int i = 0; i < section.Length; i++)
                 {
                     int target = leading.Length + i;
+                    int current = items.IndexOf(section[i]);
+                    if (current < 0)
+                        items.Insert(target, section[i]);
+                    else if (current != target)
+                        items.Move(current, target);
+                }
+            }));
+        return new ReadOnlyObservableCollection<MainMenuItem>(items);
+    }
+
+    private ReadOnlyObservableCollection<MainMenuItem> CreateApplyDockLayoutMenuItems()
+    {
+        // Built-in layouts come first and are always there, so the submenu is never empty.
+        MainMenuItem[] builtIns =
+        [
+            .. BuiltInDockLayouts.All.Select(layout => new MainMenuItem(BuiltInDockLayouts.GetDisplayName(layout))
+            {
+                Command = MenuBar.ApplyBuiltInDockLayout,
+                CommandParameter = new BuiltInDockLayoutItem(layout, BuiltInDockLayouts.GetDisplayName(layout))
+            })
+        ];
+        // Saved layouts follow under a separator. A rename replaces the entry.
+        var presetSeparator = new MainMenuItem(null);
+        var items = new ObservableCollection<MainMenuItem>(builtIns);
+        _menuSubscriptions.Add(MenuBar.DockLayoutPresets
+            .ToObservableChangeSet<ICoreReadOnlyList<DockLayoutPresetItem>, DockLayoutPresetItem>()
+            .AutoRefreshOnObservable(preset => preset.Name.Skip(1))
+            .ObserveOnUIDispatcher()
+            .Transform(preset => new MainMenuItem(preset.Name.Value)
+            {
+                Command = MenuBar.ApplyDockLayout,
+                CommandParameter = preset
+            }, transformOnRefresh: true)
+            .ToCollection()
+            .Subscribe(presets =>
+            {
+                MainMenuItem[] section = presets.Count == 0 ? [] : [presetSeparator, .. presets];
+                for (int i = items.Count - 1; i >= builtIns.Length; i--)
+                {
+                    if (!section.Contains(items[i]))
+                        items.RemoveAt(i);
+                }
+
+                for (int i = 0; i < section.Length; i++)
+                {
+                    int target = builtIns.Length + i;
                     int current = items.IndexOf(section[i]);
                     if (current < 0)
                         items.Insert(target, section[i]);

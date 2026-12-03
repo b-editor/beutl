@@ -24,7 +24,7 @@ public sealed partial class DockLayoutTabExtension
     public override IEnumerable<ContextCommandDefinition> ContextCommands =>
     [
         Command("dockLayout.saveDockLayout", Strings.SaveDockLayoutAs, needsPresets: false, SaveAsync),
-        Command("dockLayout.applyDockLayout", Strings.ApplyDockLayout, needsPresets: true, ApplyAsync),
+        Command("dockLayout.applyDockLayout", Strings.ApplyDockLayout, needsPresets: false, ApplyAsync),
         Command("dockLayout.renameDockLayout", Strings.RenameDockLayout, needsPresets: true, RenameAsync),
         Command("dockLayout.deleteDockLayout", Strings.DeleteDockLayout, needsPresets: true, DeleteAsync),
     ];
@@ -60,8 +60,22 @@ public sealed partial class DockLayoutTabExtension
 
     private static async Task ApplyAsync(DockLayoutViewModel layouts, IContextCommandInteraction interaction)
     {
-        if (await PickAsync(layouts, interaction) is { } applied)
-            layouts.Apply(applied);
+        ContextCommandPickItem<object>[] items =
+        [
+            .. layouts.BuiltInLayouts.Select(item => new ContextCommandPickItem<object>(item.Name, item, Strings.BuiltIn)),
+            .. layouts.Items.Select(item => new ContextCommandPickItem<object>(item.Name.Value, item)),
+        ];
+        object? picked = (await interaction.ShowQuickPickAsync(items))?.Value;
+        switch (picked)
+        {
+            case BuiltInDockLayoutItem builtIn:
+                layouts.ApplyBuiltIn(builtIn);
+                break;
+            // The list is stored outside the scene, so another window may have removed the layout meanwhile.
+            case DockLayoutPresetItem preset when layouts.Items.Contains(preset):
+                layouts.Apply(preset);
+                break;
+        }
     }
 
     private async Task RenameAsync(DockLayoutViewModel layouts, IContextCommandInteraction interaction)

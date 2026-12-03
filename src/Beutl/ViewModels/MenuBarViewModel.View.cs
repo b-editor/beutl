@@ -8,7 +8,7 @@ namespace Beutl.ViewModels;
 
 public partial class MenuBarViewModel
 {
-    [MemberNotNull(nameof(ResetDockLayout), nameof(ApplyDockLayout), nameof(OpenDockLayoutTab))]
+    [MemberNotNull(nameof(ResetDockLayout), nameof(ApplyDockLayout), nameof(ApplyBuiltInDockLayout), nameof(OpenDockLayoutTab))]
     private void InitializeViewCommands(IObservable<bool> isSceneOpened)
     {
         ResetDockLayout = new ReactiveCommandSlim(isSceneOpened)
@@ -16,6 +16,9 @@ public partial class MenuBarViewModel
 
         ApplyDockLayout = new ReactiveCommandSlim<DockLayoutPresetItem>(isSceneOpened)
             .WithSubscribe(OnApplyDockLayout);
+
+        ApplyBuiltInDockLayout = new ReactiveCommandSlim<BuiltInDockLayoutItem>(isSceneOpened)
+            .WithSubscribe(OnApplyBuiltInDockLayout);
 
         // Saving, renaming and deleting live in the dock layout tool tab.
         OpenDockLayoutTab = new ReactiveCommandSlim(isSceneOpened)
@@ -25,6 +28,8 @@ public partial class MenuBarViewModel
     public ReactiveCommandSlim ResetDockLayout { get; private set; }
 
     public ReactiveCommandSlim<DockLayoutPresetItem> ApplyDockLayout { get; private set; }
+
+    public ReactiveCommandSlim<BuiltInDockLayoutItem> ApplyBuiltInDockLayout { get; private set; }
 
     public ReactiveCommandSlim OpenDockLayoutTab { get; private set; }
 
@@ -69,5 +74,14 @@ public partial class MenuBarViewModel
             _logger.LogWarning("Failed to apply dock layout preset '{Name}'.", preset.Name.Value);
             Notifications.ShowError(Strings.DockLayout, MessageStrings.OperationFailed);
         }
+    }
+
+    private void OnApplyBuiltInDockLayout(BuiltInDockLayoutItem? item)
+    {
+        if (item is null) return;
+        if (!TryGetSelectedEditViewModel(out EditViewModel? viewModel)) return;
+
+        viewModel.DockHost.ApplyBuiltInLayout(item.Layout);
+        _logger.LogInformation("Applied built-in dock layout {Layout}.", item.Layout);
     }
 }

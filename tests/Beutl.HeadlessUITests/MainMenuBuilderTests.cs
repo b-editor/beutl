@@ -9,6 +9,7 @@ using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Beutl.Api.Services;
+using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.Components.DockLayoutTab;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Services;
@@ -258,7 +259,7 @@ public sealed class MainMenuBuilderTests
     }
 
     [AvaloniaTest]
-    public async Task A_renamed_dock_layout_preset_is_renamed_in_both_menus_whose_submenu_shows_only_with_presets()
+    public async Task Dock_layout_menu_shows_built_in_layouts_and_follows_saved_presets()
     {
         await TestReset.ResetShellAsync();
         MainViewModel viewModel = TestShell.MainViewModel;
@@ -266,29 +267,64 @@ public sealed class MainMenuBuilderTests
         var view = new MainView { DataContext = viewModel };
         var macWindow = new MacWindow { DataContext = viewModel };
         DockLayoutPresetItem preset = presets.Save("Menu preset", new JsonObject())!;
+        string[] builtInNames = [.. BuiltInDockLayouts.All.Select(BuiltInDockLayouts.GetDisplayName)];
+        var expanded = TestShell.Configuration.ViewConfig.IsProjectListExpanded;
+        bool previousExpanded = expanded.Value;
         try
         {
             presets.Rename(preset, "Renamed preset");
             HeadlessTestHelpers.Settle();
             Assert.Multiple(() =>
             {
+                Assert.That((InWindowPresets().IsVisible, NativePresets().IsVisible), Is.EqualTo((true, true)));
+                Assert.That(InWindowPresets().Items.OfType<MenuItem>().Take(builtInNames.Length).Select(item => item.Header),
+                    Is.EqualTo(builtInNames));
                 Assert.That(InWindowPresets().Items.OfType<MenuItem>().Select(item => item.Header),
                     Does.Contain("Renamed preset").And.Not.Contain("Menu preset"));
+                Assert.That(InWindowPresets().Items[builtInNames.Length], Is.TypeOf<Separator>());
+
+                Assert.That(NativePresets().Menu!.Items.OfType<NativeMenuItem>().Take(builtInNames.Length).Select(item => item.Header),
+                    Is.EqualTo(builtInNames));
                 Assert.That(NativePresets().Menu!.Items.OfType<NativeMenuItem>().Select(item => item.Header),
                     Does.Contain("Renamed preset").And.Not.Contain("Menu preset"));
+                Assert.That(NativePresets().Menu!.Items[builtInNames.Length], Is.TypeOf<NativeMenuItemSeparator>());
             });
 
             presets.Remove(preset);
             HeadlessTestHelpers.Settle();
-            bool shown = presets.Items.Count > 0;
-            Assert.That((InWindowPresets().IsVisible, NativePresets().IsVisible), Is.EqualTo((shown, shown)));
+            Assert.Multiple(() =>
+            {
+                Assert.That((InWindowPresets().IsVisible, NativePresets().IsVisible), Is.EqualTo((true, true)));
+                if (presets.Items.Count == 0)
+                {
+                    Assert.That(InWindowPresets().Items.OfType<Separator>(), Is.Empty);
+                    Assert.That(InWindowPresets().Items.OfType<MenuItem>().Select(item => item.Header), Is.EqualTo(builtInNames));
+                    Assert.That(NativePresets().Menu!.Items.OfType<NativeMenuItemSeparator>(), Is.Empty);
+                    Assert.That(NativePresets().Menu!.Items.OfType<NativeMenuItem>().Select(item => item.Header), Is.EqualTo(builtInNames));
+                }
+            });
+
+            EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("menu-apply-built-in", 1920, 1080);
+            MenuItem agentItem = InWindowPresets().Items.OfType<MenuItem>()
+                .Single(item => item.CommandParameter is BuiltInDockLayoutItem { Layout: BuiltInDockLayout.Agent });
+            Assert.That(agentItem.Command, Is.SameAs(viewModel.MenuBar.ApplyBuiltInDockLayout));
+            agentItem.Command!.Execute(agentItem.CommandParameter);
+            HeadlessTestHelpers.Settle();
+            Assert.Multiple(() =>
+            {
+                Assert.That(editor.DockHost.Factory.EnumerateTools().Select(t => t.ToolContext.Extension),
+                    Has.Some.InstanceOf<AgentTabExtension>());
+                Assert.That(expanded.Value, Is.True);
+            });
         }
         finally
         {
+            expanded.Value = previousExpanded;
             presets.Remove(preset);
             macWindow.DataContext = null;
             macWindow.Close();
             view.DataContext = null;
+            await TestReset.ResetShellAsync();
         }
 
         MenuItem InWindowPresets() => view.FindControl<Menu>("MenuBar")!.Items.OfType<MenuItem>()
