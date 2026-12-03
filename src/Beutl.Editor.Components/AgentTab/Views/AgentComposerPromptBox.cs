@@ -130,7 +130,39 @@ internal sealed class AgentComposerPromptBox : TextBox
             return;
         }
 
+        // Hidden syntax is drawn as one object, so the caret steps over it whole. Avalonia's TextBox deletes
+        // text by segmentation on Backspace, which would take one character of the syntax and leave the
+        // rest, so the composer takes the key here.
+        if (e.Key == Key.Back && (e.KeyModifiers & ~KeyModifiers.Shift) == KeyModifiers.None
+            && TryBackspaceHiddenSyntax())
+        {
+            e.Handled = true;
+            return;
+        }
+
         base.OnKeyDown(e);
+    }
+
+    // Removes the hidden syntax that ends at the caret as one edit, so the bullet, number or box it draws
+    // does not lose only part of itself.
+    private bool TryBackspaceHiddenSyntax()
+    {
+        if (IsReadOnly || SelectionStart != SelectionEnd || IsComposing || _presenter is not { } presenter)
+            return false;
+
+        int caret = CaretIndex;
+        if (caret <= 0)
+            return false;
+
+        int start = presenter.HiddenSyntaxStartBefore(caret);
+        if (start < 0 || start >= caret)
+            return false;
+
+        SelectionStart = start;
+        SelectionEnd = caret;
+        SelectedText = string.Empty;
+        CaretIndex = start;
+        return true;
     }
 
     // Enter in a list item or a quote continues it. The line break is TextBox's own, so it undoes as any line
