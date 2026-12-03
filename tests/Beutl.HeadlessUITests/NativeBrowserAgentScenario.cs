@@ -35,7 +35,7 @@ internal static partial class NativeBrowserFrameTestHost
         <button id="later" onclick="setTimeout(() => { document.getElementById('status').textContent = 'Results ready'; }, 600)">Load results</button>
         <div id="status"></div>
         <input id="trap" aria-label="Trap" onkeydown="document.getElementById('pw').focus()">
-        <iframe id="frame" srcdoc="<button id='inner' onclick=&quot;parent.framed = confirm('Frame?')&quot;>In frame</button>"></iframe>
+        <iframe id="frame" src="/frame"></iframe>
         <p id="long"></p>
         <script>document.getElementById('long').textContent = 'start ' + '雨😀'.repeat(900) + ' end';</script>
         <div id="tall">tall</div>
@@ -49,6 +49,8 @@ internal static partial class NativeBrowserFrameTestHost
         await using var server = WebApplication.CreateSlimBuilder().Build();
         server.Urls.Add("http://127.0.0.1:0");
         server.MapGet("/", () => Results.Content(AgentPage, "text/html"));
+        server.MapGet("/frame", () => Results.Content(
+            "<!doctype html><button onclick=\"confirm('Frame?')\">In frame</button>", "text/html"));
         server.MapGet("/next", () => Results.Content(
             "<!doctype html><title>Second page</title><h1>Second page</h1>"
             + "<script>window.addEventListener('load', () => window.invokeCSharpAction('ready'));</script>", "text/html"));
