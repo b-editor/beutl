@@ -98,9 +98,13 @@ public sealed partial class MainView : UserControl
     {
         base.OnDataContextChanged(e);
         _disposables.Clear();
-        // A list this window lets go of is no longer narrowed by it.
+        // A list this window lets go of is no longer narrowed or limited by it.
         if (_projectList is not null)
+        {
+            _projectList.WindowWidth.Value = double.PositiveInfinity;
             _projectList.IsNarrow.Value = false;
+        }
+
         _projectList = (DataContext as MainViewModel)?.ProjectList;
         UpdateNarrow();
         if (DataContext is MainViewModel viewModel)
@@ -126,6 +130,8 @@ public sealed partial class MainView : UserControl
             return;
 
         bool narrow = Bounds.Width < ProjectListViewModel.AutoHideWidth;
+        // The width first: the pane then opens or closes at the width this window gives it.
+        _projectList.WindowWidth.Value = Bounds.Width;
         _projectList.IsNarrow.Value = narrow;
         Grid.SetColumnSpan(ProjectListPane, narrow ? 2 : 1);
         ProjectListPane.Classes.Set("overlay", narrow);
@@ -137,7 +143,8 @@ public sealed partial class MainView : UserControl
         if (_projectList is not { IsOverlayOpen.Value: true } list || e.Source is not Visual source)
             return;
 
-        if (!Within(ProjectListPane.FindControl<Control>("pane"), source) && !Within(ProjectListToggle, source))
+        // The pane's view is no wider than the pane, and holds the grip that resizes it too.
+        if (!Within(ProjectListPane, source) && !Within(ProjectListToggle, source))
             list.IsOverlayOpen.Value = false;
 
         static bool Within(Visual? container, Visual source)

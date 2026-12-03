@@ -27,4 +27,18 @@ public class ViewConfigProjectListTests
 
         Assert.That(restored.IsProjectListExpanded.Value, Is.True);
     }
+
+    [Test]
+    public void A_dragged_project_list_width_is_kept_after_a_round_trip()
+    {
+        var source = new ViewConfig();
+        Assert.That(source.ProjectListWidth.Value, Is.EqualTo(256));
+        source.ProjectListWidth.Value = 320;
+
+        JsonObject json = CoreSerializer.SerializeToJsonObject(source);
+        var restored = new ViewConfig();
+        CoreSerializer.PopulateFromJsonObject(restored, json);
+
+        Assert.That(restored.ProjectListWidth.Value, Is.EqualTo(320));
+    }
 }

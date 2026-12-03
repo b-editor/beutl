@@ -64,6 +64,11 @@ public sealed partial class ViewConfig : ConfigurationBase
     [SyncScope(SettingSyncScope.Shared)]
     public IProperty<bool> IsProjectListExpanded { get; } = Property.CreateValue(false);
 
+    // How wide the project list is, without its divider, as last dragged. Like the window's size it belongs to this
+    // machine's screen. The pane shows it within the limits the window leaves, so a value out of range is harmless.
+    [SyncScope(SettingSyncScope.NotSynced)]
+    public IProperty<double> ProjectListWidth { get; } = Property.CreateValue(256d);
+
     // macOS only: whether context menus and context flyouts appear as native menus.
     [SyncScope(SettingSyncScope.Shared)]
     public IProperty<bool> UseNativeContextMenus { get; } = Property.CreateValue(true);
@@ -161,7 +166,7 @@ public sealed partial class ViewConfig : ConfigurationBase
     protected override void OnPropertyChanged(PropertyChangedEventArgs args)
     {
         base.OnPropertyChanged(args);
-        if (args.PropertyName is nameof(Theme) or nameof(UICulture) or nameof(UseCustomAccentColor) or nameof(CustomAccentColor) or nameof(RecentProjectsLayout) or nameof(IsProjectListExpanded) or nameof(UseNativeContextMenus) or nameof(LastOpenedProjectFile) or nameof(LastProjectTemplate))
+        if (args.PropertyName is nameof(Theme) or nameof(UICulture) or nameof(UseCustomAccentColor) or nameof(CustomAccentColor) or nameof(RecentProjectsLayout) or nameof(IsProjectListExpanded) or nameof(ProjectListWidth) or nameof(UseNativeContextMenus) or nameof(LastOpenedProjectFile) or nameof(LastProjectTemplate))
         {
             OnChanged();
         }
