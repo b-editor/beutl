@@ -4,6 +4,8 @@ using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Beutl.Api.Clients;
+using Beutl.Logging;
+using Microsoft.Extensions.Logging;
 using Refit;
 
 namespace Beutl.Api;
@@ -13,6 +15,7 @@ internal sealed record NativeAuthorization(Uri Uri, string RedirectUri, string S
 internal static class NativeOAuthClient
 {
     internal const string ClientId = "beutl-desktop";
+    private static readonly ILogger s_logger = Log.CreateLogger(typeof(NativeOAuthClient));
 
     // The name the server shows for this device: the machine name without control characters, at most 80 characters,
     // which is what the server accepts. Settings sync sends it too.
@@ -67,9 +70,11 @@ internal static class NativeOAuthClient
         request.Options.Set(NativeProofHandler.TokenRequest, true);
         using HttpResponseMessage response = await client.SendAsync(request, ct).ConfigureAwait(false);
         if (response.StatusCode == HttpStatusCode.BadRequest && form["grant_type"] == "refresh_token"
-            && await IsInvalidGrantAsync(response, ct).ConfigureAwait(false))
+            && await ReadInvalidGrantAsync(response, ct).ConfigureAwait(false) is { } reason)
         {
-            // Reuse the startup recovery that removes expired saved credentials and offers sign-in.
+            // The reason tells a token that was sent before from one the server no longer has.
+            s_logger.LogWarning("The server rejected the refresh token: {Reason}", reason);
+            // Reuse the recovery that removes expired saved credentials and offers sign-in.
             using var invalidRefresh = new HttpResponseMessage(response.StatusCode)
             {
                 Content = JsonContent.Create(new ApiErrorResponse
@@ -99,20 +104,31 @@ internal static class NativeOAuthClient
         };
     }
 
-    private static async Task<bool> IsInvalidGrantAsync(HttpResponseMessage response, CancellationToken ct)
+    // The server's description of an invalid_grant error, empty when it gives none, or null for any other response.
+    private static async Task<string?> ReadInvalidGrantAsync(HttpResponseMessage response, CancellationToken ct)
     {
         try
         {
             using JsonDocument json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false), cancellationToken: ct).ConfigureAwait(false);
-            return json.RootElement.ValueKind == JsonValueKind.Object
-                && json.RootElement.TryGetProperty("error", out JsonElement error)
-                && error.ValueKind == JsonValueKind.String
-                && error.GetString() == "invalid_grant";
+            JsonElement root = json.RootElement;
+            if (root.ValueKind != JsonValueKind.Object
+                || !root.TryGetProperty("error", out JsonElement error)
+                || error.ValueKind != JsonValueKind.String
+                || error.GetString() != "invalid_grant")
+            {
+                return null;
+            }
+
+            string description = root.TryGetProperty("error_description", out JsonElement value)
+                && value.ValueKind == JsonValueKind.String
+                    ? value.GetString()!
+                    : "";
+            return description.Length > 200 ? description[..200] : description;
         }
         catch (JsonException)
         {
             // An unreadable server error is not evidence that saved credentials are invalid.
-            return false;
+            return null;
         }
     }
 

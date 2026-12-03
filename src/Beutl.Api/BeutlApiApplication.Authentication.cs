@@ -3,12 +3,17 @@ using System.Net.Http.Headers;
 using Beutl.Api.Clients;
 using Beutl.Api.Objects;
 using Beutl.Api.Services;
+using Microsoft.Extensions.Logging;
+using Refit;
 using Activity = System.Diagnostics.Activity;
 
 namespace Beutl.Api;
 
 public partial class BeutlApiApplication
 {
+    // Raised when the server rejects the saved refresh token. The user is signed out by then.
+    internal event EventHandler? SignInRejected;
+
     private void HandleAuthenticatedUserChanged(AuthenticatedUser? user)
     {
         CancellationTokenSource? previousSession;
@@ -262,21 +267,8 @@ public partial class BeutlApiApplication
                         throw new AuthenticationRequiredException();
                 }
 
-                using Activity? activity = ActivitySource.StartActivity(
-                    "AuthenticatedUser.Refresh",
-                    ActivityKind.Client);
-                (AuthResponse response, DateTime writeTime) = user.GetAuthenticationState();
-                (response, writeTime) = await ReconcileWithUserFileAsync(user, response, writeTime, token)
+                await RefreshUnderGateAsync(user, force, authenticationGeneration, sessionToken, token)
                     .ConfigureAwait(false);
-                (response, bool refreshed) = await RefreshTokenIfDueAsync(response, force, activity, token)
-                    .ConfigureAwait(false);
-                CommitRefreshedState(user, authenticationGeneration, response, writeTime, token);
-
-                if (refreshed)
-                {
-                    SaveUser(user);
-                    activity?.AddEvent(new("Saved"));
-                }
             }
             catch (OperationCanceledException) when (
                 sessionToken.IsCancellationRequested
@@ -327,34 +319,113 @@ public partial class BeutlApiApplication
         return (response, writeTime);
     }
 
-    private async ValueTask<(AuthResponse Response, bool Refreshed)> RefreshTokenIfDueAsync(
-        AuthResponse response,
+    // Runs with _authenticationRefreshGate held. token is canceled by the caller, by shutdown and by the end of the
+    // session; sessionToken only by the end of the session.
+    private async Task RefreshUnderGateAsync(
+        AuthenticatedUser user,
         bool force,
-        Activity? activity,
+        long authenticationGeneration,
+        CancellationToken sessionToken,
         CancellationToken token)
     {
+        using Activity? activity = ActivitySource.StartActivity(
+            "AuthenticatedUser.Refresh",
+            ActivityKind.Client);
+        (AuthResponse response, DateTime writeTime) = user.GetAuthenticationState();
+        (response, writeTime) = await ReconcileWithUserFileAsync(user, response, writeTime, token)
+            .ConfigureAwait(false);
         bool isExpired = response.Expiration < DateTime.UtcNow;
         activity?.SetTag("force", force);
         activity?.SetTag("is_expired", isExpired);
-        bool refreshed = false;
-        if (force || isExpired)
+        if (!force && !isExpired)
         {
-            response = response.DpopPrivateKey is not null
-                ? await NativeOAuthClient.RefreshAsync(_httpClient, response, token).ConfigureAwait(false)
-                : await Account.Refresh(
-                    new RefreshTokenRequest
-                    {
-                        RefreshToken = response.RefreshToken,
-                        Token = response.Token,
-                    },
-                    token)
-                .ConfigureAwait(false);
-            token.ThrowIfCancellationRequested();
-            refreshed = true;
-            activity?.AddEvent(new("Refreshed"));
+            CommitRefreshedState(user, authenticationGeneration, response, writeTime, token);
+            return;
         }
 
-        return (response, refreshed);
+        // The server accepts a refresh token once, and ends the sign-in on every device when one is sent again. Every
+        // Beutl process of this home holds the same saved token, so one of them sends it while the others wait here and
+        // then read the token it saved.
+        using FileStream userFileLock = await PackageFileLock.AcquireAsync(UserFilePath + ".lock", token)
+            .ConfigureAwait(false);
+        (response, writeTime) = await ReconcileWithUserFileAsync(user, response, writeTime, token)
+            .ConfigureAwait(false);
+        if (!force && response.Expiration >= DateTime.UtcNow)
+        {
+            CommitRefreshedState(user, authenticationGeneration, response, writeTime, token);
+            return;
+        }
+
+        token.ThrowIfCancellationRequested();
+        // For the same reason, a request that is sent is carried through to the saved file: a caller that gives up
+        // must not discard the new token. Only shutdown and the end of the session stop it.
+        using CancellationTokenSource exchangeCts = CreateLifetimeLinkedTokenSource(sessionToken);
+        try
+        {
+            response = await RequestNewTokensAsync(response, exchangeCts.Token).ConfigureAwait(false);
+        }
+        catch (ApiException ex)
+        {
+            if (await IsInvalidRefreshTokenAsync(ex).ConfigureAwait(false))
+                EndRejectedSignIn(user, writeTime);
+            throw;
+        }
+
+        activity?.AddEvent(new("Refreshed"));
+        CommitRefreshedState(user, authenticationGeneration, response, writeTime, exchangeCts.Token);
+        SaveUser(user);
+        activity?.AddEvent(new("Saved"));
+        token.ThrowIfCancellationRequested();
+    }
+
+    private Task<AuthResponse> RequestNewTokensAsync(AuthResponse response, CancellationToken token)
+    {
+        return response.DpopPrivateKey is not null
+            ? NativeOAuthClient.RefreshAsync(_httpClient, response, token)
+            : Account.Refresh(
+                new RefreshTokenRequest
+                {
+                    RefreshToken = response.RefreshToken,
+                    Token = response.Token,
+                },
+                token);
+    }
+
+    private static async ValueTask<bool> IsInvalidRefreshTokenAsync(ApiException exception)
+    {
+        try
+        {
+            ApiErrorResponse? error = await exception.GetContentAsAsync<ApiErrorResponse>().ConfigureAwait(false);
+            return error?.ErrorCode == ApiErrorCode.InvalidRefreshToken;
+        }
+        catch (Exception ex)
+        {
+            // An error that cannot be read is not evidence that the saved sign-in is invalid.
+            s_logger.LogWarning(ex, "Could not read the error of a failed token refresh.");
+            return false;
+        }
+    }
+
+    // No later request can succeed with a refresh token the server has rejected. End the sign-in here, once, instead
+    // of letting each request fail on the same token, and let the application offer to sign in again.
+    private void EndRejectedSignIn(AuthenticatedUser user, DateTime writeTime)
+    {
+        if (!SignOutIfCurrent(user))
+            return;
+
+        try
+        {
+            // A file written since belongs to a sign-in another process completed.
+            string fileName = UserFilePath;
+            if (File.Exists(fileName) && File.GetLastWriteTimeUtc(fileName) <= writeTime)
+                File.Delete(fileName);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            s_logger.LogWarning(ex, "Could not delete the rejected sign-in.");
+        }
+
+        SignInRejected?.Invoke(this, EventArgs.Empty);
     }
 
     private void CommitRefreshedState(
@@ -375,14 +446,15 @@ public partial class BeutlApiApplication
         }
     }
 
-    private void SignOutIfCurrent(AuthenticatedUser user)
+    private bool SignOutIfCurrent(AuthenticatedUser user)
     {
         lock (_authenticationGate)
         {
             if (!ReferenceEquals(_authenticatedUser.Value, user))
-                return;
+                return false;
 
             ClearAuthenticatedUser_NoLock();
+            return true;
         }
     }
 }
