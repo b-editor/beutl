@@ -364,19 +364,8 @@ public sealed partial class ElementViewModel
             .AddTo(_disposables);
     }
 
-    // The SourceVideo helper only busts the suffixed strip keys (baseKey|original / baseKey|proxy:*),
-    // but SourceSound stores its waveform min/max under the bare baseKey, so an audio source/effect edit
-    // would otherwise keep serving a stale waveform. Invalidate both; the bare key is a no-op for video.
-    internal static void InvalidateAllThumbnailCacheKeys(IThumbnailCacheService cacheService, string? baseKey)
-    {
-        Beutl.Graphics.SourceVideo.InvalidateThumbnailCacheKeys(cacheService, baseKey);
-        if (baseKey != null)
-            cacheService.Invalidate(baseKey);
-    }
-
     internal void InvalidateAndUpdateThumbnails()
     {
-        InvalidateAllThumbnailCacheKeys(_thumbnailCacheService, _lastThumbnailsCacheKey);
         UpdateThumbnailsAsync();
     }
 
@@ -497,18 +486,11 @@ public sealed partial class ElementViewModel
         }
 
         _currentThumbnailsProvider = provider;
-        _lastThumbnailsCacheKey = provider is Beutl.Graphics.SourceVideo ? null : provider?.GetThumbnailsCacheKey();
 
         if (provider != null)
         {
             _thumbnailsInvalidatedHandler = (_, _) =>
             {
-                var oldKey = _lastThumbnailsCacheKey;
-                if (oldKey != null)
-                    InvalidateAllThumbnailCacheKeys(_thumbnailCacheService, oldKey);
-
-                _lastThumbnailsCacheKey = provider is Beutl.Graphics.SourceVideo ? null : provider.GetThumbnailsCacheKey();
-
                 if (_isEditPreviewActive)
                     _thumbnailRefreshPending = true;
                 else
