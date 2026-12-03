@@ -1,4 +1,5 @@
-﻿using System.Text.Json.Nodes;
+﻿using System.Text.Json;
+using System.Text.Json.Nodes;
 using Beutl.Api.Services.SettingsSync;
 using Beutl.Configuration;
 using Beutl.Editor.Components.OutputTab;
@@ -28,6 +29,13 @@ public sealed class OutputPresetService : IOutputPresetStore
     // its place among the file's entries. They are written back as they are: a save here must not delete what another
     // PC, or this one after the extension is installed, can load.
     private readonly List<(int Index, JsonNode Entry)> _unloaded = [];
+    // What a save tells this instance's edit from another instance's by (#5235); MergeIntoFile says how.
+    // The baseline is memory's entries when this instance last read or wrote the file, so where memory differs from
+    // it now, this instance has made an edit.
+    private JsonArray _baseline = [];
+    // The file's entries as this instance last read or wrote them, while memory holds all of them. Null when there
+    // was no file to read, and once a save has kept another instance's entries in the file, which memory lacks.
+    private JsonArray? _knownFile;
 
     private readonly string _filePath;
     private readonly IPreferences _preferences;
@@ -86,9 +94,57 @@ public sealed class OutputPresetService : IOutputPresetStore
     {
         if (!_isRestored) return false;
 
-        ToEntries().JsonSave(_filePath);
+        JsonArray memory = ToEntries();
+
+        // Another Beutl instance on this home saves the same file (#5235). Held from the read of the file to its
+        // replacement, so that the other's save cannot fall between the two and be lost.
+        using FileStream? fileLock = ConfigurationFileLock.TryAcquire(_filePath);
+
+        JsonArray? merged = MergeIntoFile(memory);
+        (merged ?? memory).JsonSave(_filePath);
+
+        // Only a write that succeeded leaves the file holding this, for the next save to compare with.
+        _baseline = memory;
+        // After a merge the file has presets that memory does not, so no later save may take the file for memory's
+        // own and write memory over it.
+        _knownFile = merged is null ? memory : null;
         _logger.LogInformation("Saved {Count} OutputPresetItem to file: {FilePath}", _items.Count, _filePath);
         return true;
+    }
+
+    // What a save writes in place of the whole memory when another instance has written the file since this one last
+    // read or wrote it: the file's entries with this instance's edit. An instance holds the presets it loaded and
+    // never takes in the other's, so writing its memory would undo what the other added, changed or removed.
+    //
+    // Null to write the whole memory, as every save did before: when the file still is what this instance read or
+    // wrote, so nobody else wrote it, and when there is no file to find another instance's presets in, or none that
+    // can be read.
+    private JsonArray? MergeIntoFile(JsonArray memory)
+    {
+        try
+        {
+            if (!File.Exists(_filePath)) return null;
+
+            JsonArray? file;
+            using (var stream = new FileStream(_filePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                file = JsonNode.Parse(stream) as JsonArray;
+            }
+
+            if (file is null || (_knownFile is { } known && SettingsSyncJson.DeepEquals(file, known)))
+            {
+                return null;
+            }
+
+            return OutputPresetFileMerge.Apply(file, _baseline, memory);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException)
+        {
+            // A JSON object reads its members on first use, which throws an ArgumentException for a repeated key.
+            // What another writer left in the file must not fail a save.
+            _logger.LogWarning(ex, "Could not read the output preset file to keep what another instance saved: {FilePath}", _filePath);
+            return null;
+        }
     }
 
     // The file's entries: the presets, and among them the entries that did not load, each where the file had it.
@@ -230,6 +286,9 @@ public sealed class OutputPresetService : IOutputPresetStore
                 return;
             }
 
+            // A copy, since a preset that loads keeps the JSON it is read from, and may change it.
+            var fileAsRead = (JsonArray)jsonArray.DeepClone();
+
             _items.Clear();
             _unloaded.Clear();
 
@@ -256,6 +315,9 @@ public sealed class OutputPresetService : IOutputPresetStore
             // CreateDefaultPresets/AddPlatformPresets 経由で SaveItems が走り、
             // ユーザーの保存済みプリセットがデフォルトで上書きされてしまう。
             _isRestored = true;
+            // Taken before the platform presets are added and updated below, which is this instance's first edit.
+            _baseline = ToEntries();
+            _knownFile = fileAsRead;
             _logger.LogInformation("Restored {Count} OutputPresetItem from file: {FilePath}", _items.Count, _filePath);
         }
         catch (Exception ex)
@@ -342,6 +404,11 @@ public sealed class OutputPresetService : IOutputPresetStore
             "repeat-headers=1");
 
         _items.Add(CreateFFmpegPreset(vid, aud, "HLG"));
+
+        // Another instance that starts on this home at the same time creates these presets as well, with other ids in
+        // their settings. So they are no edit of this instance: its save does not add them to a file the other
+        // instance has written by then, which has the other's (#5235).
+        _baseline = ToEntries();
 
         AddPlatformPresets();
     }
