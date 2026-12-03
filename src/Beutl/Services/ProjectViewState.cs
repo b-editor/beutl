@@ -135,4 +135,39 @@ internal static class ProjectViewState
             return null;
         }
     }
+
+    // Updates the stored selected-scene path when that scene is renamed, so reopening the project still opens on it.
+    internal static void UpdateSelectedScenePath(string projectFile, string oldSceneFile, string newSceneFile)
+    {
+        try
+        {
+            string projectDir = Path.GetDirectoryName(projectFile) ?? string.Empty;
+            string oldFull = Path.GetFullPath(oldSceneFile);
+            string file = GetPath(projectFile);
+            lock (s_writeLock)
+            {
+                JsonObject? state = Read(projectFile);
+                if (state is null
+                    || !state.TryGetPropertyValueAsJsonValue(SelectedSceneKey, out string? storedRelative)
+                    || string.IsNullOrWhiteSpace(storedRelative))
+                {
+                    return;
+                }
+
+                string storedFull = Path.GetFullPath(storedRelative, projectDir);
+                if (!string.Equals(storedFull, oldFull, PathBoundary.Comparison))
+                    return;
+
+                string newRelative = Path.GetRelativePath(projectDir, Path.GetFullPath(newSceneFile))
+                    .Replace(Path.DirectorySeparatorChar, '/');
+                state[SelectedSceneKey] = newRelative;
+                Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+                state.JsonSave(file);
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            s_logger.LogWarning(ex, "Failed to update the selected scene path of {Project}.", projectFile);
+        }
+    }
 }

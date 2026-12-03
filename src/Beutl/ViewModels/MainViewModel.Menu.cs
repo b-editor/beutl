@@ -78,6 +78,7 @@ public sealed partial class MainViewModel : IContextCommandStateNotifier
                 new(Strings.Save) { Command = MenuBar.Save, GestureCommand = "main.save", Icon = Icon.Save },
                 new(Strings.SaveAll) { Command = MenuBar.SaveAll, GestureCommand = "main.saveAll", Icon = Icon.SaveMultiple },
                 MainMenuItem.Separator,
+                new(Strings.RenameProjectMenu) { Command = MenuBar.RenameProject, Icon = Icon.Rename },
                 new(ProjectAssetsStrings.MenuLabel) { Command = MenuBar.OrganizeProjectAssets },
                 new(Strings.ExportProject) { Command = MenuBar.ExportProject, Icon = Icon.ArrowExport },
                 new(Strings.SaveAsTemplate) { Command = MenuBar.SaveAsProjectTemplate, Icon = Icon.DocumentAdd },
@@ -151,6 +152,7 @@ public sealed partial class MainViewModel : IContextCommandStateNotifier
             Items =
             [
                 new(Strings.CreateNewSceneMenu) { Command = MenuBar.NewScene, GestureCommand = "main.createNewFile" },
+                new(Strings.RenameSceneMenu) { Command = MenuBar.RenameScene, Icon = Icon.Rename },
                 new(Strings.RemoveFromProjectMenu) { Command = MenuBar.RemoveFromProject },
                 new(Strings.SceneSettings) { Command = MenuBar.ShowSceneSettings },
                 new(MissingMediaStrings.Title) { Command = MenuBar.RelinkMedia },

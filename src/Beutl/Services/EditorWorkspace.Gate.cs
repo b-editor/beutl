@@ -34,6 +34,17 @@ internal sealed partial class EditorWorkspace
         }
     }
 
+    internal bool HasActiveOutputOperations
+    {
+        get
+        {
+            lock (_workspaceOperationSync)
+            {
+                return _activeOutputOperations != 0;
+            }
+        }
+    }
+
     // The folder of the project, canonical, or null for the editor service's own workspace.
     private readonly string? _projectDirectory;
     private string? _repositoryRoot;

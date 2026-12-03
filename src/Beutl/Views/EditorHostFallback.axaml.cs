@@ -233,6 +233,14 @@ public partial class EditorHostFallback : UserControl
         }
     }
 
+    private async void RenameRecentProject_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is FAMenuFlyoutItem { DataContext: RecentProjectItem { IsRemoteOnly: false } item })
+        {
+            await ExecuteMainViewModelCommandAsync(vm => vm.ProjectList.RenameAsync(item));
+        }
+    }
+
     private async void OpenRecentItem_Click(object? sender, RoutedEventArgs e)
     {
         if (sender is FAMenuFlyoutItem { DataContext: RecentProjectItem item })

@@ -13,7 +13,7 @@ namespace Beutl.ViewModels;
 
 public partial class MenuBarViewModel
 {
-    [MemberNotNull(nameof(NewScene), nameof(ImportMedia), nameof(DeleteLayer), nameof(CutLayer), nameof(PasteLayer), nameof(CopyLayer), nameof(SelectAll), nameof(ShowSceneSettings), nameof(RemoveFromProject), nameof(ShowUndisplayableData))]
+    [MemberNotNull(nameof(NewScene), nameof(RenameScene), nameof(ImportMedia), nameof(DeleteLayer), nameof(CutLayer), nameof(PasteLayer), nameof(CopyLayer), nameof(SelectAll), nameof(ShowSceneSettings), nameof(RemoveFromProject), nameof(ShowUndisplayableData))]
     private void InitializeSceneCommands(IObservable<bool> isSceneOpened)
     {
         IObservable<bool> isProjectOpenedAndTabOpened = _projectService.IsOpened
@@ -22,6 +22,7 @@ public partial class MenuBarViewModel
 
         // A scene belongs to a project.
         NewScene = new AsyncReactiveCommand(IsProjectOpened);
+        RenameScene = new AsyncReactiveCommand<EditorTabItem?>(isSceneOpened);
         ImportMedia = new AsyncReactiveCommand(isSceneOpened);
 
         RemoveFromProject = new(isProjectOpenedAndTabOpened);
@@ -53,6 +54,8 @@ public partial class MenuBarViewModel
     }
 
     public AsyncReactiveCommand NewScene { get; private set; }
+
+    public AsyncReactiveCommand<EditorTabItem?> RenameScene { get; private set; }
 
     public AsyncReactiveCommand ImportMedia { get; private set; }
 

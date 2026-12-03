@@ -616,4 +616,31 @@ Do you want to restart the application?</value>
   <data name="CouldNotReturnToPreviousProject" xml:space="preserve">
     <value>Could not return to '{0}'. It is still loaded; select a project to continue.</value>
   </data>
+  <data name="RenamingProject" xml:space="preserve">
+    <value>Renaming project…</value>
+  </data>
+  <data name="RenamingScene" xml:space="preserve">
+    <value>Renaming scene…</value>
+  </data>
+  <data name="RenameProjectFolderDescription" xml:space="preserve">
+    <value>The project folder and project file will be renamed.</value>
+  </data>
+  <data name="RenameProjectFileDescription" xml:space="preserve">
+    <value>This project is not in a folder of its own, so only the project file will be renamed.</value>
+  </data>
+  <data name="RenameSceneFolderDescription" xml:space="preserve">
+    <value>The scene folder and scene file will be renamed.</value>
+  </data>
+  <data name="RenameSceneFileDescription" xml:space="preserve">
+    <value>This scene is not in a folder of its own, so only the scene file will be renamed.</value>
+  </data>
+  <data name="ProjectInUseCannotRename" xml:space="preserve">
+    <value>This project or its files are open in another project. Close them before renaming.</value>
+  </data>
+  <data name="SceneInUseCannotRename" xml:space="preserve">
+    <value>This scene or its files are open elsewhere in Beutl. Close them before renaming.</value>
+  </data>
+  <data name="ProjectBusyCannotRename" xml:space="preserve">
+    <value>An export, a save or a version control operation is still using project files. Wait for it to finish, then try again.</value>
+  </data>
 </root>

@@ -66,6 +66,18 @@ public partial class ProjectService
             cancellationToken);
     }
 
+    // Runs a rename that may close and reopen a loaded project inside a single transition.
+    internal ValueTask<ProjectTransitionScope> BeginRenameTransitionAsync(
+        object owner,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        return BeginTransitionAsync(
+            ProjectTransitionPurpose.Normal,
+            owner,
+            cancellationToken);
+    }
+
     // Runs a change to project files on disk that no open, close or create may interleave with:
     // one already running finishes first and the next waits for the change. Unlike a transition it
     // leaves a pending open alone, because deleting one project must not cancel opening another; an

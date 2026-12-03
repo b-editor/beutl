@@ -617,4 +617,31 @@
   <data name="CouldNotReturnToPreviousProject" xml:space="preserve">
     <value>无法返回“{0}”。该项目仍处于加载状态；请选择一个项目以继续。</value>
   </data>
+  <data name="RenamingProject" xml:space="preserve">
+    <value>正在重命名项目…</value>
+  </data>
+  <data name="RenamingScene" xml:space="preserve">
+    <value>正在重命名场景…</value>
+  </data>
+  <data name="RenameProjectFolderDescription" xml:space="preserve">
+    <value>项目文件夹和项目文件都将重命名。</value>
+  </data>
+  <data name="RenameProjectFileDescription" xml:space="preserve">
+    <value>该项目不在其专用文件夹中，因此仅重命名项目文件。</value>
+  </data>
+  <data name="RenameSceneFolderDescription" xml:space="preserve">
+    <value>场景文件夹和场景文件都将重命名。</value>
+  </data>
+  <data name="RenameSceneFileDescription" xml:space="preserve">
+    <value>该场景不在其专用文件夹中，因此仅重命名场景文件。</value>
+  </data>
+  <data name="ProjectInUseCannotRename" xml:space="preserve">
+    <value>该项目或其文件正在另一个项目中打开。请先关闭后再重命名。</value>
+  </data>
+  <data name="SceneInUseCannotRename" xml:space="preserve">
+    <value>该场景或其文件正在 Beutl 的其他位置使用。请先关闭后再重命名。</value>
+  </data>
+  <data name="ProjectBusyCannotRename" xml:space="preserve">
+    <value>导出、保存或版本控制操作仍在使用项目文件。请等待完成后重试。</value>
+  </data>
 </root>

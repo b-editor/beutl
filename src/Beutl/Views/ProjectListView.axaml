@@ -126,6 +126,9 @@
                                         <ui:FAMenuFlyoutItem Click="CloseItem_Click"
                                                              Tag="close"
                                                              Text="{x:Static lang:Strings.ProjectList_CloseProject}" />
+                                        <ui:FAMenuFlyoutItem Click="RenameItem_Click"
+                                                             IsVisible="{CompiledBinding !IsRemoteOnly}"
+                                                             Text="{x:Static lang:Strings.RenameMenu}" />
                                         <ui:FAMenuFlyoutItem Click="ShowInFileManager_Click"
                                                              IsVisible="{CompiledBinding !IsRemoteOnly}"
                                                              Text="{x:Static views:EditorHostFallback.FileManagerMenuHeader}" />

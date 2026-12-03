@@ -617,4 +617,31 @@ Se capturaron {1} fotogramas (se descartaron {2}).</value>
   <data name="CouldNotReturnToPreviousProject" xml:space="preserve">
     <value>No se pudo volver a '{0}'. Sigue cargado; selecciona un proyecto para continuar.</value>
   </data>
+  <data name="RenamingProject" xml:space="preserve">
+    <value>Cambiando el nombre del proyecto…</value>
+  </data>
+  <data name="RenamingScene" xml:space="preserve">
+    <value>Cambiando el nombre de la escena…</value>
+  </data>
+  <data name="RenameProjectFolderDescription" xml:space="preserve">
+    <value>Se cambiará el nombre de la carpeta y del archivo del proyecto.</value>
+  </data>
+  <data name="RenameProjectFileDescription" xml:space="preserve">
+    <value>Este proyecto no está en su propia carpeta, por lo que solo se cambiará el nombre del archivo del proyecto.</value>
+  </data>
+  <data name="RenameSceneFolderDescription" xml:space="preserve">
+    <value>Se cambiará el nombre de la carpeta y del archivo de la escena.</value>
+  </data>
+  <data name="RenameSceneFileDescription" xml:space="preserve">
+    <value>Esta escena no está en su propia carpeta, por lo que solo se cambiará el nombre del archivo de la escena.</value>
+  </data>
+  <data name="ProjectInUseCannotRename" xml:space="preserve">
+    <value>Este proyecto o sus archivos están abiertos en otro proyecto. Ciérralos antes de cambiar el nombre.</value>
+  </data>
+  <data name="SceneInUseCannotRename" xml:space="preserve">
+    <value>Esta escena o sus archivos están en uso en otro lugar de Beutl. Ciérralos antes de cambiar el nombre.</value>
+  </data>
+  <data name="ProjectBusyCannotRename" xml:space="preserve">
+    <value>Una exportación, un guardado o una operación de control de versiones sigue usando los archivos del proyecto. Espera a que termine e inténtalo de nuevo.</value>
+  </data>
 </root>

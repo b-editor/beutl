@@ -2741,6 +2741,8 @@ main.openRecentProject
 main.previousTab
 main.previousToolTab
 main.redo
+main.renameProject
+main.renameScene
 main.save
 main.saveAll
 main.showCommandPalette

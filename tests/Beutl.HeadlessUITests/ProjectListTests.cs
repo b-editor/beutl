@@ -1712,13 +1712,14 @@ public class ProjectListTests
             {
                 Assert.That(Texts(Entry(loaded)), Is.EqualTo(new[]
                 {
-                    Strings.Open, Strings.ProjectList_CloseProject, EditorHostFallback.FileManagerMenuHeader,
-                    Strings.ProjectList_CopyPath, Strings.ProjectList_Remove, Strings.DeleteFromDiskMenu,
-                }), "A loaded project can be closed, and deleted from disk too.");
+                    Strings.Open, Strings.ProjectList_CloseProject, Strings.RenameMenu,
+                    EditorHostFallback.FileManagerMenuHeader, Strings.ProjectList_CopyPath,
+                    Strings.ProjectList_Remove, Strings.DeleteFromDiskMenu,
+                }), "A loaded project can be closed, renamed, and deleted from disk too.");
                 Assert.That(Texts(Entry(notLoaded)), Is.EqualTo(new[]
                 {
-                    Strings.Open, EditorHostFallback.FileManagerMenuHeader, Strings.ProjectList_CopyPath,
-                    Strings.ProjectList_Remove, Strings.DeleteFromDiskMenu,
+                    Strings.Open, Strings.RenameMenu, EditorHostFallback.FileManagerMenuHeader,
+                    Strings.ProjectList_CopyPath, Strings.ProjectList_Remove, Strings.DeleteFromDiskMenu,
                 }));
                 Assert.That(Texts(List.Items.Single(item => item.IsRemoteOnly)), Is.EqualTo(new[]
                 {

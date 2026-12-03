@@ -273,6 +273,21 @@ public partial class ProjectService
                 cancellationToken);
         }
 
+        // Closes the specified loaded session (active or background) inside this transition.
+        internal Task CloseSessionAsync(
+            ProjectSession session,
+            ProjectCloseIntent closeIntent = ProjectCloseIntent.SaveChanges,
+            CancellationToken cancellationToken = default)
+        {
+            ProjectService owner = _owner
+                                   ?? throw new ObjectDisposedException(nameof(ProjectTransitionScope));
+            return owner.CloseSessionCoreAsync(
+                session,
+                Context,
+                cancellationToken,
+                closeIntent);
+        }
+
         internal Task OpenProjectAsync(string file)
         {
             ProjectService owner = _owner

@@ -185,6 +185,8 @@ public sealed partial class MainViewModel : BasePageViewModel
         RepositoryClone = new RepositoryCloneWorkflow(_beutlClients, _projectService, _versionControl, Configuration);
         MenuBar = new MenuBarViewModel(_projectService, _editorService, _versionControl);
         ProjectDiskDeletion = new ProjectDiskDeletion(_projectService, _editorService);
+        ProjectDiskRename = new ProjectDiskRename(_projectService, _editorService);
+        SceneDiskRename = new SceneDiskRename(_projectService, _editorService);
 
         IsProjectOpened = _projectService.IsOpened;
         NameOfOpenProject = _projectService.CurrentProject.Select(v =>
@@ -262,6 +264,8 @@ public sealed partial class MainViewModel : BasePageViewModel
 
         MenuBar.OpenToolTab.Subscribe(OpenToolTab);
         MenuBar.SwitchEditor.Subscribe(SwitchEditor);
+        MenuBar.RenameProject.Subscribe(RenameCurrentProjectAsync);
+        MenuBar.RenameScene.Subscribe(RenameSceneTabAsync);
         MenuItems = CreateMenuItems();
     }
 
@@ -304,6 +308,23 @@ public sealed partial class MainViewModel : BasePageViewModel
     internal AgentHostEndpoint AgentHostEndpoint => _agentHostEndpoint;
 
     internal ProjectDiskDeletion ProjectDiskDeletion { get; }
+
+    internal ProjectDiskRename ProjectDiskRename { get; }
+
+    internal SceneDiskRename SceneDiskRename { get; }
+
+    internal async Task RenameCurrentProjectAsync()
+    {
+        if (_projectService.CurrentProject.Value is { Uri.IsFile: true } project)
+            await ProjectDiskRename.RenameAsync(project.Uri.LocalPath);
+    }
+
+    internal async Task RenameSceneTabAsync(EditorTabItem? item)
+    {
+        EditorTabItem? target = item ?? _editorService.SelectedTabItem.Value;
+        if (target?.Context.Value?.Object is ProjectSystem.Scene scene)
+            await SceneDiskRename.RenameAsync(_projectService.CurrentProject.Value, scene);
+    }
 
     internal async Task<ExportResult> ExportProjectAsync(
         Project project,

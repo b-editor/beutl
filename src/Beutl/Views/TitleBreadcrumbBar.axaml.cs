@@ -56,10 +56,51 @@ public partial class TitleBreadcrumbBar : UserControl
         }
     }
 
+    private async void OnRenameProjectClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not TitleBreadcrumbBarViewModel viewModel || !viewModel.IsProjectOpened.Value)
+            return;
+
+        try
+        {
+            await viewModel.RenameProjectAsync();
+        }
+        catch (Exception ex)
+        {
+            await ex.Handle(Notifications);
+        }
+    }
+
+    private async void OnRenameFileClick(object? sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (sender is not Button { DataContext: EditorTabItem tabItem }
+            || DataContext is not TitleBreadcrumbBarViewModel viewModel)
+        {
+            return;
+        }
+
+        if (FileButton.Flyout is Flyout flyout)
+        {
+            flyout.Hide();
+        }
+
+        try
+        {
+            await viewModel.RenameSceneAsync(tabItem);
+        }
+        catch (Exception ex)
+        {
+            await ex.Handle(Notifications);
+        }
+    }
+
     private void OnListBoxTapped(object? sender, TappedEventArgs e)
     {
         if (FileButton.Flyout is not Flyout flyout) return;
-        if ((e.Source as StyledElement)?.GetSelfAndLogicalAncestors().Any(i => i is ListBoxItem) == true)
+        if (e.Source is StyledElement source
+            && !source.GetSelfAndLogicalAncestors().Any(i => i is Button)
+            && source.GetSelfAndLogicalAncestors().Any(i => i is ListBoxItem))
         {
             flyout.Hide();
         }

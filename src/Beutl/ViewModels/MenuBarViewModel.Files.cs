@@ -17,6 +17,7 @@ public partial class MenuBarViewModel
     [MemberNotNull(
         nameof(CloseFile),
         nameof(CloseProject),
+        nameof(RenameProject),
         nameof(Save),
         nameof(SaveAll),
         nameof(EnableVersionControl),
@@ -34,6 +35,8 @@ public partial class MenuBarViewModel
 
         CloseProject = new AsyncReactiveCommand(IsProjectOpened)
             .WithSubscribe(CloseProjectCore);
+
+        RenameProject = new AsyncReactiveCommand(IsProjectOpened);
 
         Save = new AsyncReactiveCommand(IsProjectOpened)
             .WithSubscribe(OnSave);
@@ -91,6 +94,8 @@ public partial class MenuBarViewModel
     public ReactiveCommandSlim CloseFile { get; private set; }
 
     public AsyncReactiveCommand CloseProject { get; private set; }
+
+    public AsyncReactiveCommand RenameProject { get; private set; }
 
     public AsyncReactiveCommand Save { get; private set; }
 
