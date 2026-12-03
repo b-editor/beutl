@@ -159,7 +159,8 @@ internal sealed partial class SettingsSyncSectionViewModel
                 : SettingsStrings.SettingsSync_Import_OtherEnvironment,
         ];
         if (!import.Context.IsSameOs && import.Documents.Contains(SettingsSyncKeymapDocument.DocumentName))
-            lines.Add(string.Format(SettingsStrings.SettingsSync_Import_OtherOs, OsName(import.Header.Os)));
+            lines.Add(string.Format(
+                SettingsStrings.SettingsSync_Import_OtherOs, SettingsSyncEnvironmentIdentity.OsDisplayName(import.Header.Os)));
 
         if (syncOn)
             lines.Add(SettingsStrings.SettingsSync_Import_SyncOn);

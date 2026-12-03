@@ -123,6 +123,7 @@ public static class AgentToolkitMcpServer
             .WithTools<TimelineEditTools>(ToolResultExtensions.ToolSerializerOptions)
             .WithTools<ElementTemplateTools>(ToolResultExtensions.ToolSerializerOptions)
             .WithTools<NodeGraphTools>(ToolResultExtensions.ToolSerializerOptions)
+            .WithTools<Scene3DTools>(ToolResultExtensions.ToolSerializerOptions)
             .WithTools<HistoryTools>(ToolResultExtensions.ToolSerializerOptions)
             .WithTools<MissingMediaTools>(ToolResultExtensions.ToolSerializerOptions)
             .WithTools<ProjectAssetTools>(ToolResultExtensions.ToolSerializerOptions)

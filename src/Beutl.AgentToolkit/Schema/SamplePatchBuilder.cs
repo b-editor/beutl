@@ -1,4 +1,6 @@
-﻿using System.Text.Json.Nodes;
+﻿using System.Numerics;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Reconciliation;
 using Beutl.Animation;
@@ -152,6 +154,33 @@ internal static class SamplePatchBuilder
         JsonObject animations = target["Animations"] as JsonObject ?? [];
         animations[property] = CreateFloatAnimation(keyframes);
         target["Animations"] = animations;
+    }
+
+    public static void AddVector3Animation(JsonObject target, string property, params (double Seconds, Vector3 Value, Type Easing)[] keyframes)
+    {
+        JsonObject animations = target["Animations"] as JsonObject ?? [];
+        animations[property] = CreateVector3Animation(keyframes);
+        target["Animations"] = animations;
+    }
+
+    public static JsonObject CreateVector3Animation(params (double Seconds, Vector3 Value, Type Easing)[] keyframes)
+    {
+        string animationType = IdentityHelper.WriteDiscriminator(typeof(KeyFrameAnimation<Vector3>));
+        string keyFrameType = IdentityHelper.WriteDiscriminator(typeof(KeyFrame<Vector3>));
+        return new JsonObject
+        {
+            ["$type"] = animationType,
+            [nameof(IKeyFrameAnimation.UseGlobalClock)] = false,
+            [nameof(IKeyFrameAnimation.KeyFrames)] = new JsonArray(keyframes
+                .Select(keyframe => new JsonObject
+                {
+                    ["$type"] = keyFrameType,
+                    [nameof(KeyFrame.KeyTime)] = TimeSpan.FromSeconds(Math.Max(0, keyframe.Seconds)).ToString("c"),
+                    [nameof(KeyFrame<Vector3>.Value)] = JsonSerializer.SerializeToElement(keyframe.Value, JsonHelper.SerializerOptions).GetString(),
+                    [nameof(KeyFrame.Easing)] = IdentityHelper.WriteDiscriminator(keyframe.Easing)
+                })
+                .ToArray<JsonNode?>())
+        };
     }
 
     public static JsonObject CreateFloatAnimation(params (double Seconds, float Value, Type Easing)[] keyframes)

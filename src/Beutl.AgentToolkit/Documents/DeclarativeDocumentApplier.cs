@@ -9,6 +9,8 @@ using Beutl.Animation;
 using Beutl.Collections;
 using Beutl.Editor;
 using Beutl.Engine;
+using Beutl.Graphics3D;
+using Beutl.Graphics3D.Models;
 using Beutl.JsonConverters;
 using Beutl.Media;
 using Beutl.ProjectSystem;
@@ -348,6 +350,31 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
 
     private void ApplyEngineObject(EngineObject target, JsonObject desired, bool isNew)
     {
+        Uri? previousModelSourceUri = target is Model3D { Source.Value: { HasUri: true } existingSource }
+            ? existingSource.Uri
+            : null;
+        bool shouldRegenerateModelChildren = false;
+        if (target is Model3D modelBeforePopulate)
+        {
+            bool hasChildrenProperty = desired.TryGetPropertyValue(nameof(Group3D.Children), out JsonNode? desiredChildrenNode);
+            if (!hasChildrenProperty)
+            {
+                shouldRegenerateModelChildren = true;
+            }
+            else if (desiredChildrenNode is JsonArray desiredChildrenArray)
+            {
+                if (isNew)
+                {
+                    shouldRegenerateModelChildren = desiredChildrenArray.Count == 0;
+                }
+                else
+                {
+                    JsonObject currentModelJson = SerializeCurrent(modelBeforePopulate);
+                    shouldRegenerateModelChildren = JsonNode.DeepEquals(currentModelJson[nameof(Group3D.Children)], desiredChildrenArray);
+                }
+            }
+        }
+
         JsonObject payload = (JsonObject)desired.DeepClone();
         payload.Remove("Animations");
         payload.Remove("Expressions");
@@ -380,7 +407,22 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
             ApplyCoreObject(value, valueDesired, isNew);
         }
 
-        ApplyListProperties(target, desired, isNew);
+        // Model3D suppresses SourceChanged during Deserialize to preserve persisted children; when a document
+        // swaps Source without explicitly editing Children, regenerate Children so they match the new model.
+        bool regeneratedModelChildren = false;
+        if (target is Model3D modelAfterPopulate && shouldRegenerateModelChildren)
+        {
+            Uri? currentModelSourceUri = modelAfterPopulate.Source.Value is { HasUri: true } updatedSource
+                ? updatedSource.Uri
+                : null;
+            if (currentModelSourceUri != previousModelSourceUri)
+            {
+                modelAfterPopulate.SourceChanged();
+                regeneratedModelChildren = true;
+            }
+        }
+
+        ApplyListProperties(target, desired, isNew, skipProperty: regeneratedModelChildren ? nameof(Group3D.Children) : null);
         ApplyAnimations(target, desired);
         ApplyExpressions(target, desired);
     }

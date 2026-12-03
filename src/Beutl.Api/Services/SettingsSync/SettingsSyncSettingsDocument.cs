@@ -63,7 +63,7 @@ internal sealed class SettingsSyncSettingsDocument : SettingsSyncScopedDocument
     private sealed class SettingsRules : SettingsSyncKeyRules
     {
         public override bool IsSynced(string key, out SettingSyncScope scope)
-            => SettingsSyncScopes.All.TryGetValue(key, out scope) && scope != SettingSyncScope.NotSynced;
+            => SettingsSyncScopes.IsSynced(key, out scope);
 
         // Not a setting that can only be set on its own PC.
         public override bool CanWriteForOtherEnvironments(string key) => !SettingsSyncScopes.IsOwnEnvironmentOnly(key);

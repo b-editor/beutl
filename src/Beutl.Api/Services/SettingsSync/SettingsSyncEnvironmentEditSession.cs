@@ -69,7 +69,7 @@ internal sealed class SettingsSyncEnvironmentEditSession : IDisposable
     // home knows it shows at once; the cycle pushes the change.
     public async Task UseDefaultAsync(string key, CancellationToken cancellationToken = default)
     {
-        if (!SettingsSyncScopes.All.TryGetValue(key, out SettingSyncScope scope) || scope != SettingSyncScope.Shared)
+        if (!SettingsSyncScopes.IsShared(key))
             throw new ArgumentException($"{key} is not a Shared setting.", nameof(key));
 
         if (_ended || !_service.TryRecordForEnvironment(

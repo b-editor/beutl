@@ -1,4 +1,5 @@
-﻿using System.Text.Json.Nodes;
+﻿using System.Numerics;
+using System.Text.Json.Nodes;
 using Beutl.AgentToolkit.Common;
 using Beutl.Animation;
 using Beutl.Animation.Easings;
@@ -6,6 +7,12 @@ using Beutl.Graphics;
 using Beutl.Graphics.Effects;
 using Beutl.Graphics.Shapes;
 using Beutl.Graphics.Transformation;
+using Beutl.Graphics3D;
+using Beutl.Graphics3D.Camera;
+using Beutl.Graphics3D.Lighting;
+using Beutl.Graphics3D.Materials;
+using Beutl.Graphics3D.Models;
+using Beutl.Graphics3D.Primitives;
 using Beutl.Media;
 using Beutl.ProjectSystem;
 using Beutl.Services;
@@ -149,7 +156,72 @@ public sealed partial class SchemaGenerator
                 CreateGeometryShapePathExample(),
                 [KnownLibraryItemFormats.Drawable, KnownLibraryItemFormats.EngineObject, KnownLibraryItemFormats.Brush],
                 ExampleTypes(typeof(GeometryShape), typeof(PathGeometry), typeof(PathFigure), typeof(LineSegment), typeof(SolidColorBrush)),
-                ["targeted", "geometry", "path", "vector", "shape"])
+                ["targeted", "geometry", "path", "vector", "shape"]),
+            new ExampleSpec(
+                CreateScene3DCubeAndLightsExample(),
+                [KnownLibraryItemFormats.Drawable, KnownLibraryItemFormats.EngineObject],
+                ExampleTypes(
+                    typeof(Element),
+                    typeof(PortalObject),
+                    typeof(Scene3D),
+                    typeof(PerspectiveCamera),
+                    typeof(Cube3D),
+                    typeof(PBRMaterial),
+                    typeof(DirectionalLight3D),
+                    typeof(PointLight3D)),
+                ["targeted", "3d", "scene3d", "cube", "lights", "portal", "flow", "pbr"]),
+            new ExampleSpec(
+                CreateScene3DCameraKeyframesExample(),
+                [KnownLibraryItemFormats.Drawable, KnownLibraryItemFormats.EngineObject, KnownLibraryItemFormats.Easing],
+                ExampleTypes(
+                    typeof(Scene3D),
+                    typeof(PerspectiveCamera),
+                    typeof(KeyFrameAnimation<Vector3>),
+                    typeof(KeyFrame<Vector3>),
+                    typeof(KeyFrameAnimation<float>),
+                    typeof(KeyFrame<float>),
+                    typeof(LinearEasing),
+                    typeof(SineEaseInOut),
+                    typeof(CubicEaseOut)),
+                ["targeted", "3d", "scene3d", "camera", "perspective", "keyframes", "animation", "fov"]),
+            new ExampleSpec(
+                CreateSwap3DMaterialExample(),
+                [KnownLibraryItemFormats.EngineObject],
+                ExampleTypes(
+                    typeof(Object3D),
+                    typeof(Cube3D),
+                    typeof(PBRMaterial),
+                    typeof(BasicMaterial),
+                    typeof(UnlitMaterial),
+                    typeof(TransparentMaterial)),
+                ["targeted", "3d", "material", "pbr", "swap"]),
+            new ExampleSpec(
+                CreateSwap3DModelExample(),
+                [KnownLibraryItemFormats.EngineObject],
+                ExampleTypes(
+                    typeof(Model3D),
+                    typeof(MeshObject3D)),
+                ["targeted", "3d", "model", "model3d", "gltf", "glb", "swap"]),
+            new ExampleSpec(
+                CreateScene3DCameraRigExample(),
+                [KnownLibraryItemFormats.Drawable, KnownLibraryItemFormats.EngineObject, KnownLibraryItemFormats.Easing],
+                ExampleTypes(
+                    typeof(Element),
+                    typeof(PortalObject),
+                    typeof(Scene3D),
+                    typeof(PerspectiveCamera),
+                    typeof(Group3D),
+                    typeof(Cube3D),
+                    typeof(DrawableObject3D),
+                    typeof(TextBlock),
+                    typeof(PBRMaterial),
+                    typeof(DirectionalLight3D),
+                    typeof(KeyFrameAnimation<Vector3>),
+                    typeof(KeyFrame<Vector3>),
+                    typeof(KeyFrameAnimation<float>),
+                    typeof(KeyFrame<float>),
+                    typeof(SineEaseInOut)),
+                ["targeted", "3d", "scene3d", "camera", "camera-rig", "portal", "flow", "parallax", "keyframes", "animation"])
         ];
         specs.AddRange(CreateCompositionTemplateExampleSpecs());
         return specs

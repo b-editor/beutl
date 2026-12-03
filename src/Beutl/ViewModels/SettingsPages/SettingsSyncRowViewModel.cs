@@ -17,8 +17,7 @@ internal sealed class SettingsSyncRowViewModel
     {
         _owner = owner;
         // A setting that is not synced, or that this build does not know, shows nothing.
-        Keys = [.. keys.Where(key => SettingsSyncScopes.All.TryGetValue(key, out SettingSyncScope scope)
-                                     && scope != SettingSyncScope.NotSynced)];
+        Keys = [.. keys.Where(SettingsSyncScopes.IsSynced)];
         _isPerEnvironment = Keys.Any(key => SettingsSyncScopes.All[key] == SettingSyncScope.PerEnvironment);
     }
 
@@ -210,11 +209,5 @@ internal sealed record SettingsSyncGroupEnvironment(string Id, string Name, stri
         _ => Icon.Desktop,
     };
 
-    public string OsName => Os.ToUpperInvariant() switch
-    {
-        "WINDOWS" => "Windows",
-        "OSX" => "macOS",
-        "LINUX" => "Linux",
-        _ => Os,
-    };
+    public string OsName => SettingsSyncEnvironmentIdentity.OsDisplayName(Os);
 }

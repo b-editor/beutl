@@ -135,6 +135,10 @@ public class ExtrusionMeshBuilderTests
     [TestCase("FacesForThePaint")]
     [TestCase("Walls")]
     [TestCase("CircleWalls")]
+    [TestCase("BevelledFaces")]
+    [TestCase("BevelledFacesForThePaint")]
+    [TestCase("BevelledCircleFaces")]
+    [TestCase("BevelledCircleFacesForThePaint")]
     public void TangentRunsAlongU_AndNormalCrossTangentPointsTowardDecreasingV(string name)
     {
         ExtrusionMeshPart part = CreateTangentFrameCase(name);
@@ -260,6 +264,345 @@ public class ExtrusionMeshBuilderTests
         }
     }
 
+    public sealed record BevelCase(string Name, Func<SKPath> Create, float Size, float Depth, bool SharesEdges)
+    {
+        public override string ToString() => Name;
+    }
+
+    // Each case with faces mapped for a material's texture and for the paint. SharesEdges marks a solid that
+    // touches itself along an edge: a pinched outline, or a part without a flat face at the deepest bevel, where
+    // the front and the back bevel lie on each other.
+    private static IEnumerable<TestCaseData> BevelCases()
+    {
+        var cases = new List<BevelCase>
+        {
+            new("Rectangle", () => Polygon(SKPathFillType.Winding, Square(0, 0, 100, 60)), 5, 0.2f, false),
+            new("Circle", () => Circle(50, 60, 40), 5, 0.2f, false),
+            new("CircleWithoutAFlatFace", () => Circle(50, 60, 3), 5, 0.2f, false),
+            new("BlockWithAnArmNarrowerThanTwiceTheSize", BlockWithThinArm, 5, 0.2f, false),
+            new("HoleWhoseBevelMeetsTheEdges", SquareWithHoleNearItsEdge, 5, 0.2f, false),
+            new("SquareSmallerThanTwiceTheSize", () => Polygon(SKPathFillType.Winding, Square(0, 0, 10, 10)), 6, 0.2f, false),
+            new("BoldText", () => TextPath("B8 日本", FontWeight.Bold), 1.5f, 0.2f, false),
+            new("TextWithStrokesNarrowerThanTwiceTheSize", () => TextPath("B8 日本", FontWeight.Regular), 3, 0.2f, false),
+            new("RectangleAtTheDeepestBevel", () => Polygon(SKPathFillType.Winding, Square(0, 0, 100, 60)), 5, 0.5f, false),
+            new("BlockWithAnArmAtTheDeepestBevel", BlockWithThinArm, 5, 0.5f, true),
+            new("SquareWithoutAFlatFaceAtTheDeepestBevel", () => Polygon(SKPathFillType.Winding, Square(0, 0, 10, 10)), 6, 0.5f, true),
+        };
+        foreach (TestCaseData data in All)
+        {
+            var shape = (Shape)data.Arguments[0]!;
+            cases.Add(new BevelCase($"{shape.Name}By0.5", shape.Create, 0.5f, 0.2f, shape.Pinched));
+            cases.Add(new BevelCase($"{shape.Name}By1.4", shape.Create, 1.4f, 0.2f, shape.Pinched));
+        }
+
+        foreach (BevelCase bevelCase in cases)
+        {
+            yield return new TestCaseData(bevelCase, false).SetArgDisplayNames(bevelCase.Name, "ForAMaterial");
+            yield return new TestCaseData(bevelCase, true).SetArgDisplayNames(bevelCase.Name, "ForThePaint");
+        }
+    }
+
+    private static SKPath TextPath(string text, FontWeight weight)
+    {
+        _ = TypefaceProvider.Typeface();
+        using var formatted = new FormattedText(TestFonts.Manager)
+        {
+            Text = text,
+            Font = new FontFamily("Noto Sans JP"),
+            Size = 72,
+            Weight = weight,
+        };
+        return new SKPath(formatted.GetFillPath());
+    }
+
+    // A rectangle for the paint that is not the outline's bounds, so the two mappings differ in every vertex.
+    private static Rect? PaintBounds(ExtrusionOutline outline, bool forPaint)
+    {
+        Rect bounds = outline.Bounds;
+        return forPaint ? new Rect(bounds.X - 3, bounds.Y - 2, bounds.Width + 7, bounds.Height + 5) : null;
+    }
+
+    [TestCaseSource(nameof(BevelCases))]
+    public void BevelledSolid_IsClosed_KeepsTheSilhouette_AndWindsInward(BevelCase bevelCase, bool forPaint)
+    {
+        using SKPath path = bevelCase.Create();
+        ExtrusionOutline outline = ExtrusionOutline.Create(path)!;
+        ExtrusionBevel? bevel = ExtrusionBevel.Create(outline, bevelCase.Size);
+        Assert.That(bevel, Is.Not.Null, "The bevel's outlines must be built, or the solid has no bevel to test.");
+        Rect? paintBounds = PaintBounds(outline, forPaint);
+        float frontEdge = ExtrusionMeshBuilder.FrontZ + bevelCase.Depth;
+        float backEdge = ExtrusionMeshBuilder.BackZ - bevelCase.Depth;
+
+        ExtrusionMeshPart faces = ExtrusionMeshBuilder.BuildFaces(outline, bevel, bevelCase.Depth, paintBounds);
+        ExtrusionMeshPart walls = ExtrusionMeshBuilder.BuildWalls(outline, bevelCase.Depth);
+
+        using SKPath filled = ExtrusionOutlineTests.FlattenedPath(path);
+        var outlinePoints = new HashSet<Vector2>(outline.Points);
+        var innerPoints = new HashSet<Vector2>(bevel!.Inner?.Points ?? []);
+        Rect mapped = paintBounds ?? outline.Bounds;
+        var min = new Vector2(float.MaxValue);
+        var max = new Vector2(float.MinValue);
+        using (Assert.EnterMultipleScope())
+        {
+            MeasureClosedSolid(faces, walls, everyEdgeTwice: !bevelCase.SharesEdges);
+            AssertWindsInward(faces);
+            AssertWindsInward(walls);
+            Assert.That(walls.Indices, bevelCase.Depth < 0.5f ? Is.Not.Empty : Is.Empty, "The walls span what the bevels leave.");
+
+            foreach (Vertex3D vertex in faces.Vertices)
+            {
+                var point = new Vector2(vertex.Position.X, vertex.Position.Y);
+                min = Vector2.Min(min, point);
+                max = Vector2.Max(max, point);
+                bool front = vertex.Normal.Z < 0;
+                // A point of the outline lies the bevel's depth behind its face, and a point of the flat face on it.
+                if (outlinePoints.Contains(point))
+                    Assert.That(vertex.Position.Z, Is.EqualTo(front ? frontEdge : backEdge), $"{point}: a point of the outline");
+                else if (innerPoints.Contains(point))
+                    Assert.That(vertex.Position.Z, Is.EqualTo(front ? ExtrusionMeshBuilder.FrontZ : ExtrusionMeshBuilder.BackZ), $"{point}: a point of the flat face");
+                else
+                    Assert.Fail($"{point} is a point of neither outline.");
+
+                Assert.That(vertex.Normal.Length(), Is.EqualTo(1).Within(1e-5), $"{point}: the normal's length");
+                Assert.That(vertex.Normal.Z, Is.Not.Zero, $"{point}: the normal leans toward its face");
+                float u = (point.X - mapped.Left) / mapped.Width;
+                float mirrored = (mapped.Right - point.X) / mapped.Width;
+                Assert.That(vertex.TexCoord, Is.EqualTo(new Vector2(front || forPaint ? u : mirrored, (point.Y - mapped.Top) / mapped.Height)),
+                    $"{point}: the texture coordinates of the faces");
+                Assert.That(vertex.Tangent.W, Is.EqualTo(!front && forPaint ? -1 : 1), $"{point}: the tangent's handedness");
+            }
+
+            foreach (Vector2 point in innerPoints)
+                Assert.That(filled.Contains(point.X, point.Y), Is.True, $"{point} of the flat face lies inside the outline.");
+
+            Assert.That(min, Is.EqualTo(new Vector2(outline.Bounds.Left, outline.Bounds.Top)), "The faces reach the outline's bounds");
+            Assert.That(max, Is.EqualTo(new Vector2(outline.Bounds.Right, outline.Bounds.Bottom)), "and no farther.");
+
+            foreach (Vertex3D vertex in walls.Vertices)
+            {
+                Assert.That(vertex.Position.Z, Is.EqualTo(frontEdge).Or.EqualTo(backEdge));
+                Assert.That(vertex.TexCoord.Y, Is.EqualTo(vertex.Position.Z == frontEdge ? 0 : 1), "V runs from the walls' front edge to their back edge.");
+            }
+        }
+    }
+
+    // The flat face of a rectangle 100 x 60 bevelled by 5 is the rectangle 90 x 50 inside it. Each chamfer is a
+    // plane, so every corner of its triangles has the plane's normal: along (n * depth, -size) on the front for
+    // the side's normal n. The solid is a prism between the bevels and a prismatoid in each.
+    [TestCase(false)]
+    [TestCase(true)]
+    public void BevelledRectangle_InsetsItsFlatFaceByTheSize_SetsItsOutlineBackByTheDepth_AndHasTheChamfersNormals(bool forPaint)
+    {
+        const float size = 5, depth = 0.2f;
+        using SKPath path = Polygon(SKPathFillType.Winding, Square(0, 0, 100, 60));
+        ExtrusionOutline outline = ExtrusionOutline.Create(path)!;
+        ExtrusionBevel bevel = ExtrusionBevel.Create(outline, size)!;
+
+        ExtrusionMeshPart faces = ExtrusionMeshBuilder.BuildFaces(outline, bevel, depth, PaintBounds(outline, forPaint));
+        ExtrusionMeshPart walls = ExtrusionMeshBuilder.BuildWalls(outline, depth);
+
+        Vector2[] corners = [new(0, 0), new(100, 0), new(100, 60), new(0, 60)];
+        Vector2[] inset = [new(5, 5), new(95, 5), new(95, 55), new(5, 55)];
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(FlatVertices(faces, front: true).Select(v => v.Position).Distinct(),
+                Is.EquivalentTo(inset.Select(p => new Vector3(p, -0.5f))), "The flat front face");
+            Assert.That(FlatVertices(faces, front: false).Select(v => v.Position).Distinct(),
+                Is.EquivalentTo(inset.Select(p => new Vector3(p, 0.5f))), "The flat back face");
+            Assert.That(BevelVertices(faces).Select(v => v.Position).Distinct(), Is.EquivalentTo(
+                inset.Select(p => new Vector3(p, -0.5f))
+                    .Concat(corners.Select(p => new Vector3(p, -0.3f)))
+                    .Concat(corners.Select(p => new Vector3(p, 0.3f)))
+                    .Concat(inset.Select(p => new Vector3(p, 0.5f)))), "The bevels");
+
+            int chamfers = 0;
+            foreach ((Vertex3D a, Vertex3D b, Vertex3D c) in Triangles(faces))
+            {
+                if (IsFlat(a) || IsFlat(b) || IsFlat(c))
+                    continue;
+
+                // The side of the rectangle the triangle lies along is the one nearest its middle.
+                Vector3 middle = (a.Position + b.Position + c.Position) / 3;
+                (float distance, Vector2 normal)[] sides =
+                [
+                    (middle.X, new(-1, 0)), (100 - middle.X, new(1, 0)), (middle.Y, new(0, -1)), (60 - middle.Y, new(0, 1)),
+                ];
+                Vector2 outward = sides.MinBy(side => side.distance).normal;
+                Vector3 expected = Vector3.Normalize(new Vector3(outward * depth, middle.Z < 0 ? -size : size));
+                foreach (Vertex3D vertex in new[] { a, b, c })
+                {
+                    Assert.That(Vector3.Distance(vertex.Normal, expected), Is.LessThan(1e-6f),
+                        $"The normal at {vertex.Position} of the chamfer around {middle}");
+                }
+
+                chamfers++;
+            }
+
+            Assert.That(chamfers, Is.EqualTo(16), "Two triangles for each side's chamfer, front and back.");
+
+            double volume = MeasureClosedSolid(faces, walls, everyEdgeTwice: true);
+            // Areas 6000 at the outline, 5225 halfway down a bevel and 4500 at the flat face.
+            double expectedVolume = ((1 - (2 * depth)) * 6000) + (2 * depth / 6 * (6000 + (4 * 5225) + 4500));
+            Assert.That(volume, Is.EqualTo(expectedVolume).Within(1e-6 * expectedVolume));
+        }
+    }
+
+    // The points of a flattened circle turn by a few degrees each, so the bevel's normals are shared and follow
+    // the radius: along (radial * depth, -size) on the front. The circle of radius 3 has no flat face, so its
+    // bevels are flat triangles on three of its points in a row, and their corners still take those normals and
+    // not the triangles' own.
+    [TestCase(40f, false)]
+    [TestCase(40f, true)]
+    [TestCase(3f, false)]
+    [TestCase(3f, true)]
+    public void BevelledCircle_SmoothsTheBevelsNormalsAlongTheRadius(float radius, bool forPaint)
+    {
+        const float size = 5, depth = 0.25f;
+        var center = new Vector2(50, 60);
+        using SKPath path = Circle(center.X, center.Y, radius);
+        ExtrusionOutline outline = ExtrusionOutline.Create(path)!;
+        ExtrusionBevel bevel = ExtrusionBevel.Create(outline, size)!;
+
+        ExtrusionMeshPart faces = ExtrusionMeshBuilder.BuildFaces(outline, bevel, depth, PaintBounds(outline, forPaint));
+
+        Vertex3D[] bevels = [.. BevelVertices(faces)];
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(bevel.Inner, radius > size ? Is.Not.Null : Is.Null);
+            Assert.That(bevels.Count(v => v.Normal.Z < 0), Is.EqualTo(bevel.Band.Points.Length), "One front vertex for each point");
+            Assert.That(bevels.Count(v => v.Normal.Z > 0), Is.EqualTo(bevel.Band.Points.Length), "and one back vertex.");
+            if (bevel.Inner == null)
+            {
+                Assert.That(CountTrianglesOnThreePointsInARow(bevel.Band), Is.Positive,
+                    "The bevel must have a triangle on three points in a row for its normals to be tested.");
+            }
+
+            foreach (Vertex3D vertex in bevels)
+            {
+                Vector2 radial = Vector2.Normalize(new Vector2(vertex.Position.X, vertex.Position.Y) - center);
+                Vector3 expected = Vector3.Normalize(new Vector3(radial * depth, vertex.Normal.Z < 0 ? -size : size));
+                Assert.That(Vector3.Dot(vertex.Normal, expected), Is.GreaterThan(MathF.Cos(2 * MathF.PI / 180)),
+                    $"The normal at {vertex.Position}");
+            }
+        }
+    }
+
+    [Test]
+    public void BevelledSquare_KeepsANormalForEachSideAtEveryCorner()
+    {
+        ExtrusionOutline outline = CreateOutline(Get("Square"));
+        ExtrusionBevel bevel = ExtrusionBevel.Create(outline, 2)!;
+
+        ExtrusionMeshPart faces = ExtrusionMeshBuilder.BuildFaces(outline, bevel, 0.2f);
+
+        Vertex3D[] bevels = [.. BevelVertices(faces)];
+        // The corners of the outline and of the flat face, on the front and on the back.
+        Assert.That(bevels.Select(v => v.Position).Distinct().Count(), Is.EqualTo(16));
+        foreach (IGrouping<Vector3, Vertex3D> corner in bevels.GroupBy(v => v.Position))
+        {
+            Vector3[] normals = [.. corner.Select(v => v.Normal).Distinct()];
+            var outward = new Vector2(MathF.Sign(corner.Key.X - 5), MathF.Sign(corner.Key.Y - 5));
+            Assert.That(normals, Has.Length.EqualTo(2), $"Corner {corner.Key}");
+            Assert.That(normals.Select(n => (n.X == 0) != (n.Y == 0)), Has.All.True, "Each side keeps its own normal");
+            Assert.That(normals.Select(n => (n.X * outward.X) + (n.Y * outward.Y)), Has.All.GreaterThan(0), "pointing out of the square.");
+        }
+    }
+
+    // A size or a depth of zero is no bevel, and the faces and the walls are then built as a solid without one has
+    // them, element for element.
+    [TestCase(false)]
+    [TestCase(true)]
+    public void WithoutABevel_TheFacesAndTheWallsAreThoseOfAPlainSolid(bool forPaint)
+    {
+        ExtrusionOutline outline = CreateOutline(Get("TwoHoles"));
+        ExtrusionBevel bevel = ExtrusionBevel.Create(outline, 1.4f)!;
+        Rect? paintBounds = PaintBounds(outline, forPaint);
+        ExtrusionMeshPart plainFaces = ExtrusionMeshBuilder.BuildFaces(outline, paintBounds);
+        ExtrusionMeshPart plainWalls = ExtrusionMeshBuilder.BuildWalls(outline);
+
+        using (Assert.EnterMultipleScope())
+        {
+            foreach ((ExtrusionBevel? outlines, float depth) in new[] { (null, 0.2f), (bevel, 0f), (bevel, -0.2f), (bevel, float.NaN) })
+            {
+                ExtrusionMeshPart faces = ExtrusionMeshBuilder.BuildFaces(outline, outlines, depth, paintBounds);
+                Assert.That(faces.Vertices, Is.EqualTo(plainFaces.Vertices), $"The faces' vertices at depth {depth}");
+                Assert.That(faces.Indices, Is.EqualTo(plainFaces.Indices), $"The faces' indices at depth {depth}");
+            }
+
+            foreach (float depth in new[] { 0f, -0.2f, float.NaN })
+            {
+                ExtrusionMeshPart walls = ExtrusionMeshBuilder.BuildWalls(outline, depth);
+                Assert.That(walls.Vertices, Is.EqualTo(plainWalls.Vertices), $"The walls' vertices at depth {depth}");
+                Assert.That(walls.Indices, Is.EqualTo(plainWalls.Indices), $"The walls' indices at depth {depth}");
+            }
+
+            Assert.That(ExtrusionMeshBuilder.BuildFaces(outline, bevel, 0.2f, paintBounds).Vertices,
+                Is.Not.EqualTo(plainFaces.Vertices), "A bevel must change the faces.");
+        }
+    }
+
+    // Each bevel is half the solid's depth at most, where the two meet along the outline and leave no wall.
+    [Test]
+    public void ABevelDeeperThanHalfTheSolid_IsHalfOfIt_AndLeavesNoWalls()
+    {
+        ExtrusionOutline outline = CreateOutline(Get("TwoHoles"));
+        ExtrusionBevel bevel = ExtrusionBevel.Create(outline, 1.4f)!;
+        ExtrusionMeshPart atHalf = ExtrusionMeshBuilder.BuildFaces(outline, bevel, 0.5f);
+
+        ExtrusionMeshPart faces = ExtrusionMeshBuilder.BuildFaces(outline, bevel, 3);
+        ExtrusionMeshPart walls = ExtrusionMeshBuilder.BuildWalls(outline, 3);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(faces.Vertices, Is.EqualTo(atHalf.Vertices));
+            Assert.That(faces.Indices, Is.EqualTo(atHalf.Indices));
+            Assert.That(walls.Vertices, Is.Empty);
+            Assert.That(walls.Indices, Is.Empty);
+        }
+    }
+
+    private static bool IsFlat(Vertex3D vertex) => vertex.Normal == Vector3.UnitZ || vertex.Normal == -Vector3.UnitZ;
+
+    private static IEnumerable<Vertex3D> FlatVertices(ExtrusionMeshPart faces, bool front)
+    {
+        return faces.Vertices.Where(v => v.Normal == (front ? -Vector3.UnitZ : Vector3.UnitZ));
+    }
+
+    // The vertices of the bevels: those of the faces whose normal leans away from Z.
+    private static IEnumerable<Vertex3D> BevelVertices(ExtrusionMeshPart faces)
+    {
+        return faces.Vertices.Where(v => !IsFlat(v));
+    }
+
+    private static IEnumerable<(Vertex3D A, Vertex3D B, Vertex3D C)> Triangles(ExtrusionMeshPart part)
+    {
+        for (int i = 0; i < part.Indices.Length; i += 3)
+            yield return (part.Vertices[part.Indices[i]], part.Vertices[part.Indices[i + 1]], part.Vertices[part.Indices[i + 2]]);
+    }
+
+    private static int CountTrianglesOnThreePointsInARow(ExtrusionOutline outline)
+    {
+        var next = new int[outline.Points.Length];
+        foreach (ExtrusionRing ring in outline.Rings)
+        {
+            for (int i = 0; i < ring.Count; i++)
+                next[ring.Start + i] = ring.Start + ((i + 1) % ring.Count);
+        }
+
+        int count = 0;
+        for (int t = 0; t < outline.Triangles.Length; t += 3)
+        {
+            for (int e = 0; e < 3; e++)
+            {
+                int a = outline.Triangles[t + e], b = outline.Triangles[t + ((e + 1) % 3)], c = outline.Triangles[t + ((e + 2) % 3)];
+                if (next[a] == b && next[b] == c)
+                    count++;
+            }
+        }
+
+        return count;
+    }
+
     private static ExtrusionMeshPart CreateTangentFrameCase(string name)
     {
         switch (name)
@@ -273,6 +616,20 @@ public class ExtrusionMeshBuilderTests
                 return ExtrusionMeshBuilder.BuildFaces(CreateOutline(Get("TwoHoles")), new Rect(-3, -2, 40, 30));
             case "Walls":
                 return ExtrusionMeshBuilder.BuildWalls(CreateOutline(Get("TwoHoles")));
+            case "BevelledFaces" or "BevelledFacesForThePaint":
+                {
+                    ExtrusionOutline outline = CreateOutline(Get("TwoHoles"));
+                    return ExtrusionMeshBuilder.BuildFaces(
+                        outline, ExtrusionBevel.Create(outline, 1.4f), 0.1f, name == "BevelledFaces" ? null : new Rect(-3, -2, 40, 30));
+                }
+            case "BevelledCircleFaces" or "BevelledCircleFacesForThePaint":
+                {
+                    // A solid 40 deep whose bevel is 4 deep and 5 wide.
+                    using SKPath circle = Circle(0, 0, 40);
+                    ExtrusionOutline outline = ExtrusionOutline.Create(circle)!;
+                    return ExtrusionMeshBuilder.BuildFaces(
+                        outline, ExtrusionBevel.Create(outline, 5), 0.1f, name == "BevelledCircleFaces" ? null : new Rect(-43, -42, 90, 88));
+                }
             default:
                 using (var builder = new SKPathBuilder())
                 {
@@ -290,6 +647,21 @@ public class ExtrusionMeshBuilderTests
     {
         ExtrusionMeshPart faces = ExtrusionMeshBuilder.BuildFaces(outline);
         ExtrusionMeshPart walls = ExtrusionMeshBuilder.BuildWalls(outline);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(walls.Indices, Is.Not.Empty);
+            double volume = MeasureClosedSolid(faces, walls, everyEdgeTwice: !pinched);
+            Assert.That(volume, Is.EqualTo(area).Within(1e-6 * Math.Max(1, area)));
+            AssertWindsInward(faces);
+            AssertWindsInward(walls);
+        }
+    }
+
+    // Asserts that the faces and the walls together close a solid, as AssertSolid describes, and returns its
+    // volume.
+    private static double MeasureClosedSolid(ExtrusionMeshPart faces, ExtrusionMeshPart walls, bool everyEdgeTwice)
+    {
         var directed = new Dictionary<(Vector3 From, Vector3 To), int>();
         double volume = 0;
         foreach (ExtrusionMeshPart part in new[] { faces, walls })
@@ -307,22 +679,16 @@ public class ExtrusionMeshBuilderTests
             }
         }
 
-        using (Assert.EnterMultipleScope())
+        Assert.That(faces.Indices, Is.Not.Empty);
+        Assert.That(directed.Where(edge => directed.GetValueOrDefault((edge.Key.To, edge.Key.From)) != edge.Value).Select(edge => edge.Key),
+            Is.Empty, "Every edge is run as often in each direction.");
+        if (everyEdgeTwice)
         {
-            Assert.That(faces.Indices, Is.Not.Empty);
-            Assert.That(walls.Indices, Is.Not.Empty);
-            Assert.That(directed.Where(edge => directed.GetValueOrDefault((edge.Key.To, edge.Key.From)) != edge.Value).Select(edge => edge.Key),
-                Is.Empty, "Every edge is run as often in each direction.");
-            if (!pinched)
-            {
-                Assert.That(directed.Where(edge => edge.Value != 1 || directed.GetValueOrDefault((edge.Key.To, edge.Key.From)) != 1).Select(edge => edge.Key),
-                    Is.Empty, "Every edge belongs to exactly two triangles.");
-            }
-
-            Assert.That(volume, Is.EqualTo(area).Within(1e-6 * Math.Max(1, area)));
-            AssertWindsInward(faces);
-            AssertWindsInward(walls);
+            Assert.That(directed.Where(edge => edge.Value != 1 || directed.GetValueOrDefault((edge.Key.To, edge.Key.From)) != 1).Select(edge => edge.Key),
+                Is.Empty, "Every edge belongs to exactly two triangles.");
         }
+
+        return volume;
     }
 
     // Every triangle's winding normal points against its vertex normals, into the solid. A triangle too thin to
