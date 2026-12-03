@@ -440,7 +440,11 @@ internal sealed class WebBrowserTabViewModel : IToolContext
         }
 
         var context = new WebBrowserTabViewModel(_editorContext, uri, Profile) { _openerReferrer = referrer };
-        if (_editorContext.OpenToolTab(context))
+        // A tab an agent's action opens does not come in front of what the user looks at.
+        bool opened = Agent.IsOperating && _editorContext.GetService(typeof(Helpers.IToolDockHost)) is Helpers.IToolDockHost dock
+            ? dock.OpenBehind(context)
+            : _editorContext.OpenToolTab(context);
+        if (opened)
         {
             return true;
         }

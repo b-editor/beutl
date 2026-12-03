@@ -19,7 +19,9 @@ using Beutl.ProjectSystem;
 using Beutl.Services;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
+using Beutl.ViewModels.Dock;
 using Beutl.ViewModels.SettingsPages;
+using Dock.Model.Core;
 using ModelContextProtocol.Client;
 using static Beutl.HeadlessUITests.AgentHostTestHelpers;
 
@@ -60,7 +62,12 @@ public sealed class BrowserAgentToolsTests
             Assert.That(panel.IsVisible, Is.False);
 
             int shown = 0;
-            Task<BrowserTabAgentOperation> read = vm.Agent.AcquireAsync(BrowserAgentAccess.Read, null, false, () => shown++, default);
+            IDisposable? Shown()
+            {
+                shown++;
+                return null;
+            }
+            Task<BrowserTabAgentOperation> read = vm.Agent.AcquireAsync(BrowserAgentAccess.Read, null, false, () => { }, Shown, default);
             await HeadlessTestHelpers.WaitUntilAsync(() => vm.Agent.IsAsking.Value);
             HeadlessTestHelpers.Render();
             Assert.Multiple(() =>
@@ -92,10 +99,10 @@ public sealed class BrowserAgentToolsTests
             }
 
             // No other question follows: not for acting, and not for another site.
-            using (await vm.Agent.AcquireAsync(BrowserAgentAccess.Act, null, false, () => shown++, default))
+            using (await vm.Agent.AcquireAsync(BrowserAgentAccess.Act, null, false, () => { }, Shown, default))
                 Assert.That(vm.Agent.IsAsking.Value, Is.False);
             BrowserTabAgentOperation held = await vm.Agent.AcquireAsync(
-                BrowserAgentAccess.Read, new Uri("https://other.example/"), true, () => shown++, default);
+                BrowserAgentAccess.Read, new Uri("https://other.example/"), true, () => { }, Shown, default);
             Assert.Multiple(() =>
             {
                 Assert.That(shown, Is.EqualTo(1));
@@ -116,7 +123,7 @@ public sealed class BrowserAgentToolsTests
             });
             held.Dispose();
 
-            Task<BrowserTabAgentOperation> refused = vm.Agent.AcquireAsync(BrowserAgentAccess.Read, null, false, () => shown++, default);
+            Task<BrowserTabAgentOperation> refused = vm.Agent.AcquireAsync(BrowserAgentAccess.Read, null, false, () => { }, Shown, default);
             await HeadlessTestHelpers.WaitUntilAsync(() => vm.Agent.IsAsking.Value);
             Click(view, "AgentDenyButton");
             BrowserAgentException denied = (await Assert.ThrowsAsync<BrowserAgentException>(async () => await refused))!;
@@ -129,7 +136,7 @@ public sealed class BrowserAgentToolsTests
             });
 
             // An answer lifts the stop, and what was saved counts again.
-            Task<BrowserTabAgentOperation> again = vm.Agent.AcquireAsync(BrowserAgentAccess.Read, null, false, () => shown++, default);
+            Task<BrowserTabAgentOperation> again = vm.Agent.AcquireAsync(BrowserAgentAccess.Read, null, false, () => { }, Shown, default);
             await HeadlessTestHelpers.WaitUntilAsync(() => vm.Agent.IsAsking.Value);
             Click(view, "AgentAllowOnceButton");
             (await again).Dispose();
@@ -150,9 +157,9 @@ public sealed class BrowserAgentToolsTests
         using var firstView = CreateView(first, _ => "{}");
         using var secondView = CreateView(second, _ => "{}");
 
-        Task<BrowserTabAgentOperation> one = first.Agent.AcquireAsync(BrowserAgentAccess.Read, s_page, true, () => { }, default);
+        Task<BrowserTabAgentOperation> one = first.Agent.AcquireAsync(BrowserAgentAccess.Read, s_page, true, () => { }, () => null, default);
         await HeadlessTestHelpers.WaitUntilAsync(() => first.Agent.IsAsking.Value);
-        Task<BrowserTabAgentOperation> two = second.Agent.AcquireAsync(BrowserAgentAccess.Read, s_page, true, () => { }, default);
+        Task<BrowserTabAgentOperation> two = second.Agent.AcquireAsync(BrowserAgentAccess.Read, s_page, true, () => { }, () => null, default);
         HeadlessTestHelpers.Settle();
         Assert.That(second.Agent.IsAsking.Value, Is.False);
         Assert.That(two.IsCompleted, Is.False);
@@ -213,7 +220,7 @@ public sealed class BrowserAgentToolsTests
         try
         {
             window.Show();
-            using (BrowserTabAgentOperation blank = await vm.Agent.AcquireAsync(BrowserAgentAccess.Read, null, false, () => { }, default))
+            using (BrowserTabAgentOperation blank = await vm.Agent.AcquireAsync(BrowserAgentAccess.Read, null, false, () => { }, () => null, default))
             {
                 Assert.That(vm.Agent.IsAsking.Value, Is.False);
                 Assert.That(blank.Host, Is.Empty);
@@ -221,12 +228,12 @@ public sealed class BrowserAgentToolsTests
 
             // Nothing can be acted on in a tab with no page.
             BrowserAgentException refused = await Assert.ThrowsAsync<BrowserAgentException>(
-                async () => await vm.Agent.AcquireAsync(BrowserAgentAccess.Act, null, false, () => { }, default));
+                async () => await vm.Agent.AcquireAsync(BrowserAgentAccess.Act, null, false, () => { }, () => null, default));
             Assert.That(refused.Refusal, Is.EqualTo(BrowserAgentRefusal.Unavailable));
 
             // The tab moves on while the user answers. The call stays with the site it was made for.
             vm.CompleteNavigation(s_page, true, false, false);
-            Task<BrowserTabAgentOperation> asked = vm.Agent.AcquireAsync(BrowserAgentAccess.Act, null, false, () => { }, default);
+            Task<BrowserTabAgentOperation> asked = vm.Agent.AcquireAsync(BrowserAgentAccess.Act, null, false, () => { }, () => null, default);
             await HeadlessTestHelpers.WaitUntilAsync(() => vm.Agent.IsAsking.Value);
             vm.CompleteNavigation(new Uri("https://elsewhere.example/"), true, false, false);
             vm.Agent.Answer(BrowserAgentAnswer.Once);
@@ -235,7 +242,7 @@ public sealed class BrowserAgentToolsTests
             BrowserAgentPermissions.Reset();
 
             // Stop right after an answer, before the call goes on, wins: the answer allows nothing.
-            Task<BrowserTabAgentOperation> answered = vm.Agent.AcquireAsync(BrowserAgentAccess.Read, null, false, () => { }, default);
+            Task<BrowserTabAgentOperation> answered = vm.Agent.AcquireAsync(BrowserAgentAccess.Read, null, false, () => { }, () => null, default);
             await HeadlessTestHelpers.WaitUntilAsync(() => vm.Agent.IsAsking.Value);
             vm.Agent.Answer(BrowserAgentAnswer.Always);
             vm.Agent.Stop();
@@ -244,12 +251,12 @@ public sealed class BrowserAgentToolsTests
             Assert.That(vm.Profile.AgentsAllowed, Is.False);
 
             // A call that waits for the user ends when the tab closes.
-            Task<BrowserTabAgentOperation> waiting = vm.Agent.AcquireAsync(BrowserAgentAccess.Read, null, false, () => { }, default);
+            Task<BrowserTabAgentOperation> waiting = vm.Agent.AcquireAsync(BrowserAgentAccess.Read, null, false, () => { }, () => null, default);
             await HeadlessTestHelpers.WaitUntilAsync(() => vm.Agent.IsAsking.Value);
             vm.Dispose();
             await Assert.ThrowsAsync<ObjectDisposedException>(async () => await waiting);
             await Assert.ThrowsAsync<ObjectDisposedException>(
-                async () => await vm.Agent.AcquireAsync(BrowserAgentAccess.Read, null, false, () => { }, default));
+                async () => await vm.Agent.AcquireAsync(BrowserAgentAccess.Read, null, false, () => { }, () => null, default));
         }
         finally { window.Close(); }
     }
@@ -277,7 +284,7 @@ public sealed class BrowserAgentToolsTests
             vm.CompleteNavigation(s_page, true, false, false);
             BrowserAgentPermissions.Allow(vm.Profile, always: false);
             await using var page = new EditorBrowserPage(
-                vm, await vm.Agent.AcquireAsync(BrowserAgentAccess.Read, null, false, () => { }, default),
+                vm, await vm.Agent.AcquireAsync(BrowserAgentAccess.Read, null, false, () => { }, () => null, default),
                 () => new BrowserTabInfo(vm.Agent.Id, vm.CurrentUri.AbsoluteUri, null, false, true));
 
             Task waiting = page.DelayAsync(TimeSpan.FromMinutes(1), default).AsTask();
@@ -329,8 +336,14 @@ public sealed class BrowserAgentToolsTests
         // With no tab, a page tool says how to get one.
         AssertError(await client.CallToolAsync("browser_read_page"), ErrorCode.BrowserUnavailable);
 
+        // The tab opens behind the one in front, which stays there. An agent's own tab is often that one.
+        var tabsBefore = editor.DockHost.Factory.EnumerateTools().ToArray();
         JsonObject opened = Success(await client.CallToolAsync("open_browser_tab"));
         string tabId = opened["tabId"]!.GetValue<string>();
+        BeutlToolDockable dockable = editor.DockHost.Factory.EnumerateTools().Except(tabsBefore).Single();
+        var dock = (IDock)dockable.Owner!;
+        IDockable front = dock.ActiveDockable!;
+        Assert.That(front, Is.Not.SameAs(dockable));
         WebBrowserTabViewModel vm = editor.DockHost.Factory.EnumerateTools().Select(tool => tool.ToolContext)
             .OfType<WebBrowserTabViewModel>().Single();
         Assert.Multiple(() =>
@@ -388,8 +401,11 @@ public sealed class BrowserAgentToolsTests
             Task<ModelContextProtocol.Protocol.CallToolResult> reading = client.CallToolAsync("browser_read_page").AsTask();
             await HeadlessTestHelpers.WaitUntilAsync(() => vm.Agent.IsAsking.Value);
             Assert.That(scripts, Is.Empty);
+            // The question comes to the front, and what was there comes back with the answer.
+            Assert.That(dock.ActiveDockable, Is.SameAs(dockable));
             Click(view, "AgentAllowOnceButton");
             JsonObject read = Success(await reading);
+            Assert.That(dock.ActiveDockable, Is.SameAs(front));
             Assert.Multiple(() =>
             {
                 Assert.That(read["content"]!.GetValue<string>(), Is.EqualTo("link \"Rain\" [e1]"));
@@ -402,6 +418,14 @@ public sealed class BrowserAgentToolsTests
 
             JsonObject listed = Success(await client.CallToolAsync("list_browser_tabs"));
             Assert.That(listed["tabs"]!.AsArray().Select(tab => tab!["url"]!.GetValue<string>()), Is.EqualTo(new[] { address.AbsoluteUri }));
+
+            // A tab the page opens while the agent holds this one stays behind as well.
+            using (await vm.Agent.AcquireAsync(BrowserAgentAccess.Act, null, false, () => { }, () => null, default))
+                Assert.That(vm.TryOpenNewTab(new Uri("https://popup.example/")), Is.True);
+            WebBrowserTabViewModel popup = editor.DockHost.Factory.EnumerateTools().Select(tool => tool.ToolContext)
+                .OfType<WebBrowserTabViewModel>().Single(tab => !ReferenceEquals(tab, vm));
+            Assert.That(dock.ActiveDockable, Is.SameAs(front));
+            editor.CloseToolTab(popup);
 
             // The user has gone to another scene. The question brings the tab's own scene back, or they would not see it.
             Scene second = ProjectOperations.AddScene(project, new SceneCreateOptions(

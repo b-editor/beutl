@@ -2,10 +2,14 @@
 using Beutl.AgentToolkit.Browser;
 using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Reconciliation;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.WebBrowserTab;
 using Beutl.Editor.Components.WebBrowserTab.ViewModels;
 using Beutl.Services;
 using Beutl.ViewModels;
+using Beutl.ViewModels.Dock;
+using Beutl.Views;
+using Dock.Model.Core;
 
 namespace Beutl.AgentHost;
 
@@ -15,6 +19,9 @@ namespace Beutl.AgentHost;
 internal sealed class EditorBrowserDriver(EditorService editors) : IBrowserDriver
 {
     private static readonly TimeSpan s_openTimeout = TimeSpan.FromSeconds(15);
+
+    // The tabs an agent uses now, whose content works on while another tab is in front.
+    private readonly Dictionary<WebBrowserTabViewModel, BackgroundToolContent> _background = [];
 
     // The tab the agent used last, which a call without tabId goes back to.
     private string? _lastTabId;
@@ -35,7 +42,8 @@ internal sealed class EditorBrowserDriver(EditorService editors) : IBrowserDrive
             }
 
             var tab = new WebBrowserTabViewModel(editor);
-            if (!editor.OpenToolTab(tab))
+            // Behind the tab in front, which is often the agent's own.
+            if (!editor.DockHost.OpenBehind(tab))
             {
                 tab.Dispose();
                 throw Unavailable("The browser tab could not be opened.");
@@ -94,7 +102,8 @@ internal sealed class EditorBrowserDriver(EditorService editors) : IBrowserDrive
             {
                 BrowserTabAgentOperation operation = await tab.Agent.AcquireAsync(
                     request.Access == BrowserAccess.Act ? BrowserAgentAccess.Act : BrowserAgentAccess.Read,
-                    request.Destination, navigating: !request.WaitForLoad, () => Show(editor, tab), cancellationToken);
+                    request.Destination, navigating: !request.WaitForLoad,
+                    () => Attach(editor, tab), () => Show(editor, tab), cancellationToken);
                 // Only now: a tab the user kept the agent out of is not the one it used last.
                 _lastTabId = tab.Agent.Id;
                 return new EditorBrowserPage(tab, operation, () => Describe(editor, tab));
@@ -153,13 +162,47 @@ internal sealed class EditorBrowserDriver(EditorService editors) : IBrowserDrive
         return tabs[0];
     }
 
-    // Brings the tab in front of the user, who may be looking at another scene.
-    private void Show(EditViewModel editor, WebBrowserTabViewModel tab)
+    // The tab stays where it is; only its content is kept at work, for as long as the agent is active in it.
+    private void Attach(EditViewModel editor, WebBrowserTabViewModel tab)
+    {
+        if (_background.ContainsKey(tab) || AppHelper.GetTopLevel() is null
+            || FindDockable(editor, tab) is not { } dockable || ToolTabContent.GetOrCreateContent(dockable) is not { } content)
+        {
+            return;
+        }
+
+        _background.Add(tab, new BackgroundToolContent(content));
+        tab.Agent.IsActive.Where(static active => !active).Take(1).Subscribe(_ => End(), End);
+
+        void End()
+        {
+            if (_background.Remove(tab, out BackgroundToolContent? background)) background.Dispose();
+        }
+    }
+
+    // Brings the tab in front of the user, who may be looking at another scene, until they have answered.
+    private IDisposable? Show(EditViewModel editor, WebBrowserTabViewModel tab)
     {
         if (!ReferenceEquals(editors.SelectedTabItem.Value?.Context.Value, editor))
             editors.ActivateTabItem(editor.Scene);
+
+        BeutlToolDockable? dockable = FindDockable(editor, tab);
+        IDockable? front = (dockable?.Owner as IDock)?.ActiveDockable;
         editor.OpenToolTab(tab);
+        if (dockable is null || front is null || ReferenceEquals(front, dockable)) return null;
+        return Disposable.Create(() =>
+        {
+            // Unless the user has gone to another tab, or closed the one that was in front.
+            if (dockable.Owner is IDock dock && ReferenceEquals(dock.ActiveDockable, dockable)
+                && dock.VisibleDockables?.Contains(front) == true)
+            {
+                editor.DockHost.Factory.SetActiveDockable(front);
+            }
+        });
     }
+
+    private static BeutlToolDockable? FindDockable(EditViewModel editor, WebBrowserTabViewModel tab)
+        => editor.DockHost.Factory.EnumerateTools().FirstOrDefault(tool => ReferenceEquals(tool.ToolContext, tab));
 
     // An address can carry what only the user should see, such as a search or a token, and so can a title. Until they
     // let agents use the browser, an agent learns only which site a tab shows.

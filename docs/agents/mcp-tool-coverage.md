@@ -134,6 +134,8 @@ Both asset tools use the open project in a live editor. Pass `sceneId` to identi
 
 The browser tools work on the browser tabs of a running editor, so pass `instanceId` from the installed stdio server. `tabId` selects a tab; without it a call uses the tab the agent used last, or the selected one.
 
+The tools work on a tab whether or not it is in front, and leave the tab in front where it is, so an agent and its browser can share a dock. `open_browser_tab` and pages that open a new tab during a call open it behind. Only the question below brings a tab to the front, and the tab that was there returns with the answer.
+
 The browser tab shares the user's sign-ins. The first time an agent uses it, the tab asks the user once, for every site and for reading and acting alike. They can allow it until Beutl closes, or always, which the browser profile keeps and a switch in the browser settings turns off. A refusal returns `browser_permission_denied`. Until it is allowed, the tools report only the scheme and host of a tab's page, without the rest of the address or the title. While an agent operates a tab, the tab says so and offers a Stop button, which ends the running call; the next call then asks the user again before it continues.
 
 A call works only on the site it was made for. If the tab has moved to another site by the time the call runs, it returns `browser_page_changed`; call again to work on the page the tab shows now. The action tools refuse a blank tab; navigate it first.

@@ -166,6 +166,9 @@ internal partial class WebBrowserTabView
         // The canceled media never replaced the document. Its failure may arrive even after
         // the offer is dismissed or downloaded, so track it independently of the confirmation UI.
         Uri uri = request ?? _webView.Source;
+        // A web view starts on the blank page. The address asked for is still to come, so the tab goes on loading it.
+        if (uri == WebBrowserTabViewModel.BlankPage && _viewModel.IsLoadingRequestedAddress
+            && _viewModel.CurrentUri != WebBrowserTabViewModel.BlankPage) return;
         if (isSuccess) SupersedeHeldAdapterAddress(uri);
         if (!isSuccess && ConsumeNativeDownloadFailure(request, uri))
         {

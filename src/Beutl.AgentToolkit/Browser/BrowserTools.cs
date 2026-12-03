@@ -123,7 +123,7 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
         => ExecuteAsync(async () => new ListBrowserTabsResponse(await driver.ListTabsAsync(cancellationToken).ConfigureAwait(false)));
 
     [McpServerTool(Name = "open_browser_tab")]
-    [Description("Opens a new browser tab in Beutl, on url or blank, and returns its tabId. The user is asked the first time an agent uses the browser.")]
+    [Description("Opens a new browser tab in Beutl, on url or blank, and returns its tabId. It opens behind the tab in front, and the tools work on it there. The user is asked the first time an agent uses the browser.")]
     public ValueTask<ToolResult<BrowserTabInfo>> OpenBrowserTab(
         [Description("http or https address to open. Omit for a blank tab.")]
         string? url = null,

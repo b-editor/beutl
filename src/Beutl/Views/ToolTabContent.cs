@@ -39,28 +39,10 @@ public sealed class ToolTabContent : ContentControl
             return;
         }
 
-        Control? control = dockable.ToolContext.Extension.ReuseContentAcrossActivation
-            ? dockable.ToolContent
-            : null;
-
-        if (control is null)
+        if (GetOrCreateContent(dockable) is not { } control)
         {
-            ToolTabExtension extension = dockable.ToolContext.Extension;
-            control = ExtensionGuard.Call(extension, dockable.Notifications,
-                () => extension.TryCreateContent(dockable.EditViewModel, out Control? content) ? content : null);
-            if (control is null)
-            {
-                Content = CreateErrorContent();
-                return;
-            }
-
-            var cm = AppHelper.GetContextCommandManager?.Invoke();
-            cm?.Attach(control, dockable.ToolContext.Extension);
-            control.DataContext = dockable.ToolContext;
-            if (dockable.ToolContext.Extension.ReuseContentAcrossActivation)
-            {
-                dockable.ToolContent = control;
-            }
+            Content = CreateErrorContent();
+            return;
         }
 
         if (control.Parent is ContentControl previousOwner
@@ -71,6 +53,23 @@ public sealed class ToolTabContent : ContentControl
         }
 
         Content = control;
+    }
+
+    // The content the tab shows: its own one where the tool keeps it across tab switches, else a new one.
+    internal static Control? GetOrCreateContent(BeutlToolDockable dockable)
+    {
+        ToolTabExtension extension = dockable.ToolContext.Extension;
+        if (extension.ReuseContentAcrossActivation && dockable.ToolContent is { } existing) return existing;
+
+        Control? control = ExtensionGuard.Call(extension, dockable.Notifications,
+            () => extension.TryCreateContent(dockable.EditViewModel, out Control? content) ? content : null);
+        if (control is null) return null;
+
+        var cm = AppHelper.GetContextCommandManager?.Invoke();
+        cm?.Attach(control, extension);
+        control.DataContext = dockable.ToolContext;
+        if (extension.ReuseContentAcrossActivation) dockable.ToolContent = control;
+        return control;
     }
 
     private static TextBlock CreateErrorContent()

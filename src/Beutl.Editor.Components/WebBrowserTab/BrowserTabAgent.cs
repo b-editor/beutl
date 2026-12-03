@@ -132,6 +132,9 @@ internal sealed class BrowserTabAgent : IDisposable
 
     public IReadOnlyReactiveProperty<bool> IsActive => _isActive;
 
+    // A tool call holds the tab right now.
+    internal bool IsOperating => _operation != null;
+
     // The tab shows the question while an agent waits for the user's answer.
     public IReadOnlyReactiveProperty<bool> IsAsking => _isAsking;
 
@@ -141,9 +144,11 @@ internal sealed class BrowserTabAgent : IDisposable
     /// </summary>
     /// <param name="destination">The address a navigation is about to open, whose site the call is then for.</param>
     /// <param name="navigating">Whether the call leaves the page, and so waits neither for it to load nor to run scripts.</param>
-    /// <param name="show">Brings the tab to the front, where its page loads and the user can answer.</param>
+    /// <param name="attach">Makes the page work while the tab is behind another one, until the agent is no longer active.</param>
+    /// <param name="show">Brings the tab to the front for the question. Disposing the result puts back what was there.</param>
     internal async Task<BrowserTabAgentOperation> AcquireAsync(
-        BrowserAgentAccess access, Uri? destination, bool navigating, Action show, CancellationToken cancellationToken)
+        BrowserAgentAccess access, Uri? destination, bool navigating, Action attach, Func<IDisposable?> show,
+        CancellationToken cancellationToken)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         await _gate.WaitAsync(cancellationToken);
@@ -157,9 +162,9 @@ internal sealed class BrowserTabAgent : IDisposable
             _isActive.Value = true;
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, operation.Token);
 
-            // A tab that was never in front has no view, and a view makes its web view once it is shown.
+            // A tab that was never in front has no view yet, and one behind another tab has a page that sleeps.
+            attach();
             bool Ready() => Page is { } page && (navigating || page.CanRunScripts);
-            if (!Ready()) show();
             if (!await WaitUntilAsync(Ready, PageTimeout, linked.Token))
             {
                 throw new BrowserAgentException(BrowserAgentRefusal.Unavailable,
@@ -183,7 +188,7 @@ internal sealed class BrowserTabAgent : IDisposable
                 using IDisposable question = await BrowserAgentPermissions.BeginQuestionAsync(linked.Token);
                 if (!BrowserAgentPermissions.IsAllowed(_profile))
                 {
-                    show();
+                    using IDisposable? shown = show();
                     BrowserAgentAnswer answer = await AskAsync(linked.Token);
                     // Stop, pressed before this resumes, outranks the answer: a grant recorded now would undo it.
                     linked.Token.ThrowIfCancellationRequested();

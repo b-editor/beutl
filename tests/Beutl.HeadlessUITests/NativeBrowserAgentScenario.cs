@@ -226,6 +226,81 @@ internal static partial class NativeBrowserFrameTestHost
         Console.WriteLine("The browser tools read, typed, clicked, evaluated and navigated in the system web view.");
     }
 
+    // A tab the agent uses behind another one: its web view is made without ever being shown, and its page stays
+    // awake and keeps its state while the user switches tabs.
+    private static async Task CheckAgentInBackgroundAsync(Window window, CancellationToken token)
+    {
+        await using var server = WebApplication.CreateSlimBuilder().Build();
+        server.Urls.Add("http://127.0.0.1:0");
+        int requests = 0;
+        server.MapGet("/", () =>
+        {
+            Interlocked.Increment(ref requests);
+            return Results.Content("""
+                <!doctype html><title>Behind</title><body>
+                <button id="b" onclick="window.clicks=(window.clicks||0)+1">Press</button>
+                <script>window.frames_=0;(function f(){window.frames_++;requestAnimationFrame(f);})();</script></body>
+                """, "text/html");
+        });
+        await server.StartAsync(token);
+        var page = new Uri(server.Urls.Single() + "/");
+
+        var tab = new ContentControl { Content = new TextBlock { Text = "Agent" } };
+        window.Content = tab;
+        // A page counts as hidden while other windows cover its own.
+        window.Topmost = true;
+        using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(), WebBrowserTabViewModel.BlankPage);
+        using var view = new WebBrowserTabView(uri =>
+        {
+            var browser = new NativeWebView { Source = uri };
+            browser.EnvironmentRequested += (_, e) =>
+            {
+                if (e is AppleWKWebViewEnvironmentRequestedEventArgs apple) apple.NonPersistentDataStore = true;
+            };
+            return browser;
+        }, () => (true, null, false))
+        { DataContext = vm };
+        BrowserAgentPermissions.Allow(vm.Profile, always: false);
+        using var background = new Beutl.Views.BackgroundToolContent(view, () => window);
+        var tools = new BrowserTools(new TabDriver(vm));
+
+        BrowserNavigateResponse opened = Value(await tools.BrowserNavigate(url: page.AbsoluteUri, cancellationToken: token));
+        Assert.That(opened.Page.IsLoading, Is.False);
+        Assert.That(background.IsParked, Is.True);
+        await CheckAwakeAsync("never shown");
+        string button = Value(await tools.BrowserFind(selector: "#b", cancellationToken: token)).Matches.Single().Ref;
+        Value(await tools.BrowserClick(@ref: button, cancellationToken: token));
+
+        // The user looks at the tab, as ToolTabContent shows it, and goes back.
+        ((ContentControl)view.Parent!).Content = null;
+        tab.Content = view;
+        await Task.Delay(500, token);
+        Assert.That(background.IsParked, Is.False);
+        await CheckAwakeAsync("shown");
+        tab.Content = new TextBlock { Text = "Agent" };
+        await Task.Delay(500, token);
+        Assert.That(background.IsParked, Is.True);
+        await CheckAwakeAsync("behind again");
+
+        // It is the same page throughout: the ref still names the button, and the count goes on.
+        Value(await tools.BrowserClick(@ref: button, cancellationToken: token));
+        Assert.That(Value(await tools.BrowserEvaluate("window.clicks", cancellationToken: token)).Result, Is.EqualTo("2"));
+        Assert.That(requests, Is.EqualTo(1));
+        Console.WriteLine("The browser tools operated a tab behind another one.");
+
+        async Task CheckAwakeAsync(string place)
+        {
+            string state = Value(await tools.BrowserEvaluate(
+                "const from = window.frames_; await new Promise(done => setTimeout(done, 1000)); return [document.visibilityState, window.frames_ - from, innerWidth];",
+                cancellationToken: token)).Result!;
+            Console.WriteLine(place + ": " + state);
+            using var values = System.Text.Json.JsonDocument.Parse(state);
+            Assert.That(values.RootElement[0].GetString(), Is.EqualTo("visible"), place);
+            Assert.That(values.RootElement[1].GetInt32(), Is.GreaterThan(5), place);
+            Assert.That(values.RootElement[2].GetInt32(), Is.GreaterThan(300), place);
+        }
+    }
+
     private static T Value<T>(ToolResult<T> result)
     {
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message + " " + result.Error?.Hint);
@@ -247,7 +322,7 @@ internal static partial class NativeBrowserFrameTestHost
                 tab,
                 await tab.Agent.AcquireAsync(
                     request.Access == BrowserAccess.Act ? BrowserAgentAccess.Act : BrowserAgentAccess.Read, request.Destination,
-                    navigating: !request.WaitForLoad, () => { }, cancellationToken),
+                    navigating: !request.WaitForLoad, () => { }, () => null, cancellationToken),
                 () => new BrowserTabInfo(tab.Agent.Id, tab.CurrentUri.AbsoluteUri, tab.PageTitle, tab.IsLoading.Value, true)),
                 cancellationToken);
     }
