@@ -1719,6 +1719,9 @@
   <data name="Extrusion3D_SideMaterial" xml:space="preserve">
     <value>Side Material</value>
   </data>
+  <data name="Extrusion3D_ShowPaintOnFaces" xml:space="preserve">
+    <value>Show 2D Drawing on Front and Back</value>
+  </data>
   <data name="Amount" xml:space="preserve">
     <value>Amount</value>
   </data>

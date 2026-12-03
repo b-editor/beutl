@@ -1718,6 +1718,9 @@
   <data name="Extrusion3D_SideMaterial" xml:space="preserve">
     <value>侧面材质</value>
   </data>
+  <data name="Extrusion3D_ShowPaintOnFaces" xml:space="preserve">
+    <value>在正面和背面显示 2D 绘制内容</value>
+  </data>
   <data name="Amount" xml:space="preserve">
     <value>数量</value>
   </data>

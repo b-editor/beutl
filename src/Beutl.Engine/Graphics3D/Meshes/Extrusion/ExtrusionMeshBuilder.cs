@@ -41,32 +41,50 @@ internal static class ExtrusionMeshBuilder
     /// <summary>
     /// Builds the front and back faces.
     /// </summary>
+    /// <param name="outline">The outline to build the faces of.</param>
+    /// <param name="paintBounds">
+    /// The rectangle, in the outline's coordinates, that a texture of what is painted there covers, for faces that
+    /// show that texture. Null for faces that show a material's own texture.
+    /// </param>
     /// <remarks>
-    /// The front face maps U = (x - Left) / Width and V = (y - Top) / Height of the outline's bounds. The back face
-    /// maps U = (Right - x) / Width with the same V, so a texture reads unmirrored from behind.
+    /// <para>
+    /// For a material's texture, the front face maps U = (x - Left) / Width and V = (y - Top) / Height of the
+    /// outline's bounds. The back face maps U = (Right - x) / Width with the same V, so a texture reads unmirrored
+    /// from behind.
+    /// </para>
+    /// <para>
+    /// For the paint, both faces map U = (x - Left) / Width and V = (y - Top) / Height of
+    /// <paramref name="paintBounds"/>, so every point of either face shows what is painted at that point, and the
+    /// paint reads mirrored from behind, as the shape itself does.
+    /// </para>
     /// </remarks>
-    public static ExtrusionMeshPart BuildFaces(ExtrusionOutline outline)
+    public static ExtrusionMeshPart BuildFaces(ExtrusionOutline outline, Rect? paintBounds = null)
     {
         ArgumentNullException.ThrowIfNull(outline);
         Vector2[] points = outline.Points;
         int[] triangles = outline.Triangles;
-        Rect bounds = outline.Bounds;
+        Rect bounds = paintBounds ?? outline.Bounds;
+        bool mirrorsBack = paintBounds is null;
         var front = new Vector4(1, 0, 0, 1);
-        var back = new Vector4(-1, 0, 0, 1);
+        // The tangent runs along U. A shader takes the bitangent as N x T times the tangent's w, which must point
+        // toward decreasing V. On the back face that is so where U runs toward -X; where it runs toward +X, N x T
+        // points the other way and w = -1 turns it back.
+        var back = mirrorsBack ? new Vector4(-1, 0, 0, 1) : new Vector4(1, 0, 0, -1);
         var vertices = new Vertex3D[points.Length * 2];
         for (int i = 0; i < points.Length; i++)
         {
             Vector2 point = points[i];
+            float u = (point.X - bounds.Left) / bounds.Width;
             float v = (point.Y - bounds.Top) / bounds.Height;
             vertices[i] = new Vertex3D(
                 new Vector3(point.X, point.Y, FrontZ),
                 -Vector3.UnitZ,
-                new Vector2((point.X - bounds.Left) / bounds.Width, v),
+                new Vector2(u, v),
                 front);
             vertices[points.Length + i] = new Vertex3D(
                 new Vector3(point.X, point.Y, BackZ),
                 Vector3.UnitZ,
-                new Vector2((bounds.Right - point.X) / bounds.Width, v),
+                new Vector2(mirrorsBack ? (bounds.Right - point.X) / bounds.Width : u, v),
                 back);
         }
 
