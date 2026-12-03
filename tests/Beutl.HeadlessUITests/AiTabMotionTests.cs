@@ -1,12 +1,10 @@
 ﻿using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
-using Avalonia.Data;
 using Avalonia.Headless.NUnit;
-using Avalonia.Markup.Xaml.Templates;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Beutl.Api.Services;
@@ -57,9 +55,9 @@ public sealed class AiTabMotionTests
     }
 
     [AvaloniaTest]
-    [TestCase(Dock.Left)]
-    [TestCase(Dock.Right)]
-    public void A_host_from_the_side_opens_its_width_and_what_is_beside_it_gives_way(Dock from)
+    [TestCase(Avalonia.Controls.Dock.Left)]
+    [TestCase(Avalonia.Controls.Dock.Right)]
+    public void A_host_from_the_side_opens_its_width_and_what_is_beside_it_gives_way(Avalonia.Controls.Dock from)
     {
         var button = new Border { Width = 60, Height = 30 };
         var host = new RevealHost { From = from, Padding = new Thickness(8, 0, 0, 0), Child = button };
@@ -75,7 +73,7 @@ public sealed class AiTabMotionTests
             Assert.That(beside.Bounds.Width, Is.EqualTo(300 - host.Bounds.Width));
             // The button's inner edge stays at the host's, so that it comes in from the side.
             if (host.IsMoving)
-                Assert.That(from == Dock.Right ? button.Bounds.X - 8 : host.Bounds.Width - button.Bounds.Right, Is.EqualTo(0).Within(0.01));
+                Assert.That(from == Avalonia.Controls.Dock.Right ? button.Bounds.X - 8 : host.Bounds.Width - button.Bounds.Right, Is.EqualTo(0).Within(0.01));
             return host.Bounds.Width;
         }), 0, 68);
         host.IsOpen = false;
@@ -204,10 +202,10 @@ public sealed class AiTabMotionTests
         (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("ai-motion-jobs");
         AiJobCenterViewModel viewModel = TestShell.MainViewModel.CreateAiJobCenterViewModel(editor);
         AiJob[] jobs = [.. Enumerable.Range(0, 4).Select(index => CreateJob($"job-{index}"))];
-        void Apply(params AiJob[] current) => viewModel.ApplySnapshot(new AiJobMonitorSnapshot(current, null, false, null));
+        void Apply(params AiJob[] current) => viewModel.ApplySnapshot(new AiJobMonitorSnapshot([.. current], null, false, null));
         Apply(jobs);
         List<string> changes = [];
-        viewModel.Jobs.CollectionChanged += (_, e) => changes.Add(e.Action.ToString());
+        ((INotifyCollectionChanged)viewModel.Jobs).CollectionChanged += (_, e) => changes.Add(e.Action.ToString());
 
         Apply(jobs[1..]);
         Assert.That(changes, Is.EqualTo(new[] { "Remove" }));
@@ -238,14 +236,14 @@ public sealed class AiTabMotionTests
             Assert.That(widths[^1], Is.LessThan(wide - 40));
 
             var stack = (RevealStackPanel)((ScrollViewer)view.Content!).Content!;
-            double before = stack.Bounds.Height;
+            double before = stack.DesiredSize.Height;
             viewModel.Error.Value = "The request failed.";
-            List<double> heights = Watch(clock, () => stack.Bounds.Height);
+            List<double> heights = Watch(clock, () => stack.DesiredSize.Height);
             AssertGlides(heights, before, heights[^1]);
             Assert.That(heights[^1], Is.GreaterThan(before + 15));
 
             viewModel.Error.Value = null;
-            AssertGlides(Watch(clock, () => stack.Bounds.Height), heights[^1], before);
+            AssertGlides(Watch(clock, () => stack.DesiredSize.Height), heights[^1], before);
         }
         finally
         {

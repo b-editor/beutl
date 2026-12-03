@@ -84,7 +84,7 @@ public sealed class AiCompactPresentationTests
         Control model = view.FindControl<Control>("ModelField")!;
 
         viewModel.ModelPicker.HasChoice.Value = true;
-        HeadlessTestHelpers.Render();
+        FrameClock.SkipMotion(TopLevel.GetTopLevel(view)!);
 
         using (Assert.EnterMultipleScope())
         {
@@ -98,7 +98,7 @@ public sealed class AiCompactPresentationTests
         }
 
         viewModel.ModelPicker.HasChoice.Value = false;
-        HeadlessTestHelpers.Render();
+        FrameClock.SkipMotion(TopLevel.GetTopLevel(view)!);
 
         Assert.That(model.IsVisible, Is.False,
             "A single model on offer is not a choice, so its row goes away.");
@@ -146,7 +146,7 @@ public sealed class AiCompactPresentationTests
         Assert.That(peer.GetName(), Is.EqualTo("A test error"));
 
         viewModel.Error.Value = null;
-        HeadlessTestHelpers.Render();
+        FrameClock.SkipMotion(TopLevel.GetTopLevel(view)!);
         using (Assert.EnterMultipleScope())
         {
             Assert.That(error.IsVisible, Is.False);
@@ -165,7 +165,7 @@ public sealed class AiCompactPresentationTests
         var view = new AiVideoGenerationView { DataContext = viewModel };
         using var shown = ShowInWindow(view, 460, 900);
         viewModel.ModelPicker.HasChoice.Value = true;
-        HeadlessTestHelpers.Render();
+        FrameClock.SkipMotion(TopLevel.GetTopLevel(view)!);
 
         Control model = view.FindControl<Control>("ModelField")!;
         Control duration = view.FindControl<Control>("DurationField")!;
@@ -749,7 +749,7 @@ public sealed class AiCompactPresentationTests
             Assert.That(target.IsEffectivelyVisible, Is.False);
         }
         viewModel.IsTranslating.Value = false;
-        HeadlessTestHelpers.Render();
+        FrameClock.SkipMotion(TopLevel.GetTopLevel(view)!);
         using (Assert.EnterMultipleScope())
         {
             Assert.That(viewModel.SelectedSubtitlePageIndex.Value, Is.EqualTo(1));
