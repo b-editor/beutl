@@ -197,55 +197,39 @@ internal sealed partial class SettingsSyncService
     {
         const string Name = SettingsSyncEnvironmentsDocument.DocumentName;
         ReloadEnvironmentName();
-        for (int attempt = 0; ; attempt++)
+        // Every attempt sets it, so the id kept below is the last attempt's, as the content is.
+        string environmentId = "";
+        (JsonObject content, long revision) = (await ReadModifyWriteAsync(account, Name, remote =>
         {
-            SettingsSyncRemoteDocument? remote = await account.Server.GetAsync(Name, cancellationToken).ConfigureAwait(false);
             if (remote is null && !enabling)
                 throw new SettingsSyncStoppedException(SettingsSyncStopReason.CloudDataDeleted);
 
-            if (remote is not null && !SettingsSyncDocument.IsSupported(remote.Content))
-                throw new SettingsSyncException(SettingsSyncErrorKind.UnsupportedSchema, Name);
-
             SettingsSyncEnvironmentFile environment = EnvironmentSnapshot();
+            environmentId = environment.Id;
             // A copied home has a new id, which this home has not registered: it registers instead of stopping.
             bool registered = _store.Locked(_store.ReadState).EnvironmentId == environment.Id;
             if (!enabling && registered && !SettingsSyncEnvironmentsDocument.Contains(remote!.Content, environment.Id))
                 throw new SettingsSyncStoppedException(SettingsSyncStopReason.EnvironmentRemoved);
 
-            JsonObject content = SettingsSyncEnvironmentsDocument.CopyOrCreate(remote?.Content);
+            JsonObject updated = SettingsSyncEnvironmentsDocument.CopyOrCreate(remote?.Content);
             SettingsSyncEnvironmentsDocument.Upsert(
-                content, environment, _clientVersion, _time.GetUtcNow(), touch: !_environmentTouched,
+                updated, environment, _clientVersion, _time.GetUtcNow(), touch: !_environmentTouched,
                 InstalledPackages());
+            return ValueTask.FromResult<JsonObject?>(updated);
+        }, cancellationToken).ConfigureAwait(false))!.Value;
 
-            long revision = remote?.Revision ?? 0;
-            if (remote is null || !SettingsSyncJson.DeepEquals(content, remote.Content))
-            {
-                try
-                {
-                    revision = await account.Server.PutAsync(Name, remote?.Revision, content, cancellationToken)
-                        .ConfigureAwait(false);
-                }
-                catch (SettingsSyncException ex) when (ex.Kind == SettingsSyncErrorKind.Conflict
-                                                       && attempt < MaxConflictRetries)
-                {
-                    continue;
-                }
-            }
-
-            _environmentTouched = true;
-            _store.Locked(() =>
-            {
-                _store.WriteDocument(Name, revision, content);
-                SettingsSyncStateFile state = _store.ReadState();
-                DocumentState(state, Name).Revision = revision;
-                if (!enabling)
-                    state.EnvironmentId = environment.Id;
-                _store.WriteState(state);
-            });
-            MarkApplied(account, Name, revision);
-            OnEnvironmentsRead();
-            return;
-        }
+        _environmentTouched = true;
+        _store.Locked(() =>
+        {
+            _store.WriteDocument(Name, revision, content);
+            SettingsSyncStateFile state = _store.ReadState();
+            DocumentState(state, Name).Revision = revision;
+            if (!enabling)
+                state.EnvironmentId = environmentId;
+            _store.WriteState(state);
+        });
+        MarkApplied(account, Name, revision);
+        OnEnvironmentsRead();
     }
 
     // Another process on this home may have renamed the environment since this one read environment.json. The name is
@@ -273,30 +257,68 @@ internal sealed partial class SettingsSyncService
             return;
         }
 
-        for (int attempt = 0; ; attempt++)
+        // Every attempt sets them, so Commit and MarkApplied get the last attempt's, as the merged content is.
+        int localSources = 0;
+        IReadOnlyList<SettingsSyncOutboxEntry> pending = [];
+        (JsonObject merged, long revision) = (await ReadModifyWriteAsync(account, document.Name, async remote =>
         {
-            SettingsSyncRemoteDocument? remote = await account.Server.GetAsync(document.Name, cancellationToken)
-                .ConfigureAwait(false);
             // Gone in a regular cycle: deleted from another environment. Refilling it from here would bring back what
             // was deleted, and an empty keymap would reset every shortcut here.
             if (remote is null && !context.IsEnabling)
                 throw new SettingsSyncStoppedException(SettingsSyncStopReason.CloudDataDeleted);
 
-            if (remote is not null && !SettingsSyncDocument.IsSupported(remote.Content))
-                throw new SettingsSyncException(SettingsSyncErrorKind.UnsupportedSchema, document.Name);
-
-            int localSources = LocalSourcesOf(document.Name);
+            localSources = LocalSourcesOf(document.Name);
             JsonObject local = await OnUiThreadAsync(document.CaptureLocal).ConfigureAwait(false);
             EnsureStillSignedIn(account, document.Name);
-            IReadOnlyList<SettingsSyncOutboxEntry> pending = context.IsEnabling ? [] : ReadPending(document.Name, account.Id);
-            JsonObject merged = document.Merge(remote?.Content, local, pending, context);
+            pending = context.IsEnabling ? [] : ReadPending(document.Name, account.Id);
+            return document.Merge(remote?.Content, local, pending, context);
+        }, cancellationToken).ConfigureAwait(false))!.Value;
+
+        Commit(account, document, merged, revision, pending, context);
+        await _runOnUiThread(() =>
+        {
+            EnsureStillSignedIn(account, document.Name);
+            // Read here, on the thread edits are made on: an edit made since the commit is in the outbox by now.
+            IReadOnlySet<string> keep = PendingKeys(document.Name, account.Id, context);
+            SettingsSyncApplyResult result = document.Apply(merged, context, keep);
+            if (result.AppliedKeys.Contains(SettingsSyncSettingsDocument.UICultureKey)
+                && ReferenceEquals(document, _settings))
+            {
+                RaiseUICultureChanged();
+            }
+
+            // What the Settings dialog shows of another environment follows the document too.
+            if (ReferenceEquals(document, _settings))
+                RefreshEditSessions();
+        }).ConfigureAwait(false);
+        // Only now: a cycle that failed before the apply must read the document again.
+        MarkApplied(account, document.Name, revision, localSources);
+    }
+
+    // Reads a document, has build make the content to write from what was read, which is null when the cloud does not
+    // have the document, and writes that content unless the cloud already holds it. A write that conflicts with another
+    // environment's starts over from the read, so build runs once per attempt, and what is returned is the last
+    // attempt's content with the revision the cloud has it at. Null when build returned null: nothing was written.
+    private static async Task<(JsonObject Content, long Revision)?> ReadModifyWriteAsync(
+        SettingsSyncAccount account, string name, Func<SettingsSyncRemoteDocument?, ValueTask<JsonObject?>> build,
+        CancellationToken cancellationToken)
+    {
+        for (int attempt = 0; ; attempt++)
+        {
+            SettingsSyncRemoteDocument? remote = await account.Server.GetAsync(name, cancellationToken).ConfigureAwait(false);
+            if (remote is not null && !SettingsSyncDocument.IsSupported(remote.Content))
+                throw new SettingsSyncException(SettingsSyncErrorKind.UnsupportedSchema, name);
+
+            JsonObject? content = await build(remote).ConfigureAwait(false);
+            if (content is null)
+                return null;
 
             long revision = remote?.Revision ?? 0;
-            if (remote is null || !SettingsSyncJson.DeepEquals(merged, remote.Content))
+            if (remote is null || !SettingsSyncJson.DeepEquals(content, remote.Content))
             {
                 try
                 {
-                    revision = await account.Server.PutAsync(document.Name, remote?.Revision, merged, cancellationToken)
+                    revision = await account.Server.PutAsync(name, remote?.Revision, content, cancellationToken)
                         .ConfigureAwait(false);
                 }
                 catch (SettingsSyncException ex) when (ex.Kind == SettingsSyncErrorKind.Conflict
@@ -306,26 +328,7 @@ internal sealed partial class SettingsSyncService
                 }
             }
 
-            Commit(account, document, merged, revision, pending, context);
-            await _runOnUiThread(() =>
-            {
-                EnsureStillSignedIn(account, document.Name);
-                // Read here, on the thread edits are made on: an edit made since the commit is in the outbox by now.
-                IReadOnlySet<string> keep = PendingKeys(document.Name, account.Id, context);
-                SettingsSyncApplyResult result = document.Apply(merged, context, keep);
-                if (result.AppliedKeys.Contains(SettingsSyncSettingsDocument.UICultureKey)
-                    && ReferenceEquals(document, _settings))
-                {
-                    RaiseUICultureChanged();
-                }
-
-                // What the Settings dialog shows of another environment follows the document too.
-                if (ReferenceEquals(document, _settings))
-                    RefreshEditSessions();
-            }).ConfigureAwait(false);
-            // Only now: a cycle that failed before the apply must read the document again.
-            MarkApplied(account, document.Name, revision, localSources);
-            return;
+            return (content, revision);
         }
     }
 

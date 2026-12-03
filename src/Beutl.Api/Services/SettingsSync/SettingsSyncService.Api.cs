@@ -288,41 +288,25 @@ internal sealed partial class SettingsSyncService
     private async Task UpdateRemoteAsync(
         SettingsSyncAccount account, string name, Func<JsonObject, bool> change, CancellationToken cancellationToken)
     {
-        for (int attempt = 0; ; attempt++)
+        if (await ReadModifyWriteAsync(account, name, remote =>
+            {
+                var copy = (JsonObject?)remote?.Content.DeepClone();
+                return ValueTask.FromResult(copy is not null && change(copy) ? copy : null);
+            }, cancellationToken).ConfigureAwait(false) is not var (content, revision))
         {
-            SettingsSyncRemoteDocument? remote = await account.Server.GetAsync(name, cancellationToken).ConfigureAwait(false);
-            if (remote is null)
-                return;
-
-            if (!SettingsSyncDocument.IsSupported(remote.Content))
-                throw new SettingsSyncException(SettingsSyncErrorKind.UnsupportedSchema, name);
-
-            var content = (JsonObject)remote.Content.DeepClone();
-            if (!change(content))
-                return;
-
-            long revision;
-            try
-            {
-                revision = await account.Server.PutAsync(name, remote.Revision, content, cancellationToken).ConfigureAwait(false);
-            }
-            catch (SettingsSyncException ex) when (ex.Kind == SettingsSyncErrorKind.Conflict && attempt < MaxConflictRetries)
-            {
-                continue;
-            }
-
-            _store.Locked(() =>
-            {
-                SettingsSyncStateFile state = _store.ReadState();
-                if (!state.Enabled || state.AccountId != account.Id)
-                    return;
-
-                _store.WriteDocument(name, revision, content);
-                DocumentState(state, name).Revision = revision;
-                _store.WriteState(state);
-            });
             return;
         }
+
+        _store.Locked(() =>
+        {
+            SettingsSyncStateFile state = _store.ReadState();
+            if (!state.Enabled || state.AccountId != account.Id)
+                return;
+
+            _store.WriteDocument(name, revision, content);
+            DocumentState(state, name).Revision = revision;
+            _store.WriteState(state);
+        });
     }
 }
 
