@@ -18,6 +18,9 @@
              mc:Ignorable="d">
     <UserControl.Styles>
         <StyleInclude Source="/AiWorkspaceTab/Views/AiFileDropStyles.axaml" />
+        <Style Selector="Expander">
+            <Setter Property="Theme" Value="{StaticResource RevealExpanderTheme}" />
+        </Style>
     </UserControl.Styles>
     <UserControl.DataTemplates>
         <DataTemplate DataType="dialogs:AiImageGenerationDialogViewModel">
@@ -69,12 +72,19 @@
             </TabStrip>
         </controls:ToolTabBar>
 
-        <ContentControl Grid.Row="1"
-                        Content="{CompiledBinding ActiveContent.Value}"
-                        IsVisible="{CompiledBinding !IsGateOpen.Value}" />
+        <!--  The section a tab switches to fades in as it moves down into place, and so does what replaces the gate.  -->
+        <TransitioningContentControl Grid.Row="1"
+                                     controls:RevealMotion.Mode="Slide"
+                                     Content="{CompiledBinding ActiveContent.Value}"
+                                     IsVisible="{CompiledBinding !IsGateOpen.Value}">
+            <TransitioningContentControl.PageTransition>
+                <controls:RevealPageTransition />
+            </TransitioningContentControl.PageTransition>
+        </TransitioningContentControl>
 
         <!--  Signed out or without a plan, one centered panel replaces the disabled form; the section strip stays.  -->
         <ScrollViewer Grid.Row="1"
+                      controls:RevealMotion.Mode="Slide"
                       HorizontalContentAlignment="Stretch"
                       HorizontalScrollBarVisibility="Disabled"
                       IsVisible="{CompiledBinding IsGateOpen.Value}">
@@ -84,13 +94,13 @@
                 <controls:EmptyState.Icon>
                     <icons:FluentIcon Icon="Sparkle" />
                 </controls:EmptyState.Icon>
-                <StackPanel Spacing="12">
+                <controls:RevealStackPanel Spacing="12">
                     <Button x:Name="AiGateSignInButton"
                             HorizontalAlignment="Center"
                             usage:UsageTracking.Feature="AiWorkspace.SignIn"
                             AutomationProperties.Name="{x:Static lang:SettingsStrings.SignIn}"
                             Command="{CompiledBinding SignIn}"
-                            IsVisible="{CompiledBinding ShowSignInAction.Value}">
+                            controls:RevealStackPanel.IsShown="{CompiledBinding ShowSignInAction.Value}">
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                             <icons:FluentIcon VerticalAlignment="Center"
                                               FontSize="16"
@@ -115,13 +125,13 @@
                             AutomationProperties.Name="{x:Static lang:Strings.AiJoinPro}"
                             Command="{CompiledBinding OpenAiPlan}"
                             Content="{x:Static lang:Strings.AiJoinPro}"
-                            IsVisible="{CompiledBinding RequiresPlan.Value}" />
+                            controls:RevealStackPanel.IsShown="{CompiledBinding RequiresPlan.Value}" />
                     <Button x:Name="AiGateRetryButton"
                             HorizontalAlignment="Center"
                             usage:UsageTracking.Feature="AiWorkspace.RetryGateLoad"
                             AutomationProperties.Name="{x:Static lang:Strings.AiJobCenter_Retry}"
                             Command="{CompiledBinding RetryGateLoad}"
-                            IsVisible="{CompiledBinding GateRefreshFailed.Value}">
+                            controls:RevealStackPanel.IsShown="{CompiledBinding GateRefreshFailed.Value}">
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                             <icons:FluentIcon VerticalAlignment="Center"
                                               FontSize="16"
@@ -141,11 +151,11 @@
                     <controls:SafeLiveRegionTextBlock AutomationProperties.LiveSetting="Assertive"
                                                       AutomationProperties.Name="{CompiledBinding SignInError.Value}"
                                                       Foreground="{DynamicResource SystemFillColorCautionBrush}"
-                                                      IsVisible="{CompiledBinding SignInError.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
-                                                      Text="{CompiledBinding SignInError.Value}"
+                                                      controls:RevealStackPanel.IsShown="{CompiledBinding SignInError.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                                      Message="{CompiledBinding SignInError.Value}"
                                                       TextAlignment="Center"
                                                       TextWrapping="Wrap" />
-                </StackPanel>
+                </controls:RevealStackPanel>
             </controls:EmptyState>
         </ScrollViewer>
     </Grid>

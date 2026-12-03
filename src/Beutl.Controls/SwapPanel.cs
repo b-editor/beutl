@@ -28,6 +28,11 @@ public sealed partial class SwapPanel : Panel
     [GeneratedAttachedProperty]
     public static partial bool GetIsCurrent(Control control);
 
+    // Whether the one that goes fades out as the other comes in, for children that show what is behind them: the one that
+    // goes would be seen through the other until it is gone.
+    [GeneratedStyledProperty]
+    public partial bool CrossFades { get; set; }
+
     // What the child that shows is about. The panel also takes its time for another one in the same child, and goes along
     // with whatever else changes in it at once.
     [GeneratedStyledProperty]
@@ -61,9 +66,15 @@ public sealed partial class SwapPanel : Panel
 
         Size natural = _current?.DesiredSize ?? default;
         bool moves = _laidOut && _height.CanMove && (_swapped || _height.IsMoving);
-        _swapped = false;
         _laidOut = true;
         return natural.WithHeight(moves ? _height.MoveTo(natural.Height) : _height.SetTo(natural.Height));
+    }
+
+    protected override Size ArrangeOverride(Size finalSize)
+    {
+        // Only now: a child whose template changes is measured once more with the new one.
+        _swapped = false;
+        return base.ArrangeOverride(finalSize);
     }
 
     private void Swap(Control current)
@@ -75,6 +86,17 @@ public sealed partial class SwapPanel : Panel
         // A second click should not press what the first one made go.
         foreach (Control child in Children)
             child.IsHitTestVisible = child == current;
+
+        if (fades && CrossFades)
+        {
+            if (!current.IsVisible) current.Opacity = 0;
+            current.IsVisible = true;
+            Fade(current, 1);
+            double from = last!.Opacity;
+            // Another may have started to leave since, which goes on by itself.
+            UiMotion.Run(last, UiMotion.Normal, progress => last.Opacity = from * (1 - progress), () => Hide(last));
+            return;
+        }
 
         // One that comes back before the other has covered it is there again as that one goes.
         if (fades && current.IsVisible && last!.Opacity < 1)
@@ -115,11 +137,14 @@ public sealed partial class SwapPanel : Panel
     {
         foreach (Control child in Children)
         {
-            if (child == _current) continue;
-
-            UiMotion.Cancel(child);
-            child.IsVisible = false;
-            child.Opacity = 1;
+            if (child != _current) Hide(child);
         }
+    }
+
+    private static void Hide(Control child)
+    {
+        UiMotion.Cancel(child);
+        child.IsVisible = false;
+        child.Opacity = 1;
     }
 }

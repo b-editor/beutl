@@ -1,6 +1,7 @@
 <UserControl x:Class="Beutl.Editor.Components.AiWorkspaceTab.Views.AiUsageSummaryView"
              xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Beutl.Controls"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:lang="using:Beutl.Language"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -11,9 +12,9 @@
              mc:Ignorable="d">
     <!--  The remaining share is the complement of the used share, so it lives in
           the tooltip instead of costing a second line in a narrow dock pane.  -->
-    <StackPanel IsVisible="{CompiledBinding HasSnapshot.Value}"
-                Spacing="2"
-                ToolTip.Tip="{CompiledBinding MonthlyRemainingText.Value}">
+    <controls:RevealStackPanel IsVisible="{CompiledBinding HasSnapshot.Value}"
+                               Spacing="2"
+                               ToolTip.Tip="{CompiledBinding MonthlyRemainingText.Value}">
         <Grid ColumnDefinitions="*,Auto">
             <TextBlock FontSize="11"
                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"
@@ -28,8 +29,8 @@
         </Grid>
         <TextBlock FontSize="11"
                    Foreground="{DynamicResource SystemFillColorCautionBrush}"
-                   IsVisible="{CompiledBinding HasAdditionalCreditDebt.Value}"
+                   controls:RevealStackPanel.IsShown="{CompiledBinding HasAdditionalCreditDebt.Value}"
                    Text="{x:Static lang:Strings.AiAdditionalCreditDebt}"
                    TextWrapping="Wrap" />
-    </StackPanel>
+    </controls:RevealStackPanel>
 </UserControl>

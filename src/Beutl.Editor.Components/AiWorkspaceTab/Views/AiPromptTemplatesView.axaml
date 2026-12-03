@@ -12,13 +12,13 @@
              x:CompileBindings="True"
              x:DataType="vm:AiPromptLibraryViewModel"
              mc:Ignorable="d">
-    <StackPanel Spacing="8">
+    <live:RevealStackPanel Spacing="8">
         <tools:AiPromptChoiceListView MaxHeight="240"
                                       Choices="{CompiledBinding Templates}"
-                                      IsVisible="{CompiledBinding HasTemplates.Value}" />
+                                      live:RevealStackPanel.IsShown="{CompiledBinding HasTemplates.Value}" />
         <TextBlock FontSize="11"
                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                   IsVisible="{CompiledBinding !HasTemplates.Value}"
+                   live:RevealStackPanel.IsShown="{CompiledBinding !HasTemplates.Value}"
                    Text="{x:Static lang:Strings.AiPromptTemplatesEmpty}"
                    TextWrapping="Wrap" />
         <Grid ColumnDefinitions="*,Auto">
@@ -35,15 +35,15 @@
         <live:SafeLiveRegionTextBlock AutomationProperties.LiveSetting="Assertive"
                    AutomationProperties.Name="{CompiledBinding Error.Value}"
                    Foreground="{DynamicResource SystemFillColorCautionBrush}"
-                   IsVisible="{CompiledBinding Error.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
-                   Text="{CompiledBinding Error.Value}"
+                   live:RevealStackPanel.IsShown="{CompiledBinding Error.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
+                   Message="{CompiledBinding Error.Value}"
                    TextWrapping="Wrap" />
         <!--  Where prompts are kept matters the first time and never again, so it
               is said while the list is still empty.  -->
         <TextBlock FontSize="11"
                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                   IsVisible="{CompiledBinding !HasTemplates.Value}"
+                   live:RevealStackPanel.IsShown="{CompiledBinding !HasTemplates.Value}"
                    Text="{CompiledBinding PrivacyText}"
                    TextWrapping="Wrap" />
-    </StackPanel>
+    </live:RevealStackPanel>
 </UserControl>

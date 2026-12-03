@@ -103,8 +103,30 @@ public static partial class ItemsMotion
             _scheduled = false;
             _changes = 0;
             _addedIndex = -1;
-            if (index >= 0 && _owner.IsEffectivelyVisible && _owner.ContainerFromIndex(index) is { } container)
-                UiMotion.Reveal(container, UiMotion.Normal);
+            if (index < 0 || !_owner.IsEffectivelyVisible) return;
+
+            if (_owner.ContainerFromIndex(index) is { } container)
+            {
+                Reveal(container);
+                return;
+            }
+
+            // A virtualizing panel makes the row in this frame's layout, if it is in view.
+            _owner.LayoutUpdated += OnLayoutUpdated;
+
+            void OnLayoutUpdated(object? sender, EventArgs e)
+            {
+                _owner.LayoutUpdated -= OnLayoutUpdated;
+                if (_changes == 0 && _owner.ContainerFromIndex(index) is { } container)
+                    Reveal(container);
+            }
+        }
+
+        private static void Reveal(Control container)
+        {
+            // Under the rows that are still where it goes, which uncover it as they move on.
+            container.ZIndex = -1;
+            UiMotion.Reveal(container, UiMotion.Normal, () => container.ZIndex = 0);
         }
     }
 }
