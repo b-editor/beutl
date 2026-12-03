@@ -146,15 +146,30 @@ public sealed partial class Reconciler
         }
 
         Scene? liveScene = liveRoot as Scene;
+        Beutl.Media.PixelSize frameSize = sandboxScene.FrameSize.Value;
         foreach (SceneMarker marker in sandboxScene.Markers)
         {
-            if (marker.Position.Value is { } pos && (!float.IsFinite(pos.X) || !float.IsFinite(pos.Y)))
+            if (marker.Position.Value is { } pos)
             {
-                validation.Add(ValidationOutcome.Rejected(
-                    $"{pos.X}, {pos.Y}",
-                    $"Scene marker '{marker.Id.Value}' Position must use finite coordinates.",
-                    options: null,
-                    "Pass finite scene pixel coordinates for Position, or omit/null it for a timeline-only marker."));
+                if (!float.IsFinite(pos.X) || !float.IsFinite(pos.Y))
+                {
+                    validation.Add(ValidationOutcome.Rejected(
+                        $"{pos.X}, {pos.Y}",
+                        $"Scene marker '{marker.Id.Value}' Position must use finite coordinates.",
+                        options: null,
+                        "Pass finite scene pixel coordinates for Position, or omit/null it for a timeline-only marker."));
+                }
+                else if ((pos.X < 0 || pos.Y < 0 || pos.X > frameSize.Width || pos.Y > frameSize.Height)
+                         && !HadSamePosition(liveScene, marker))
+                {
+                    validation.Add(ValidationOutcome.Rejected(
+                        FormattableString.Invariant($"{pos.X:0.##}, {pos.Y:0.##}"),
+                        FormattableString.Invariant(
+                            $"Scene marker '{marker.Id.Value}' Position ({pos.X:0.##}, {pos.Y:0.##}) is outside the scene frame (0..{frameSize.Width}, 0..{frameSize.Height})."),
+                        options: null,
+                        FormattableString.Invariant(
+                            $"Use scene pixel coordinates within [0, {frameSize.Width}] x [0, {frameSize.Height}], or null to unpin.")));
+                }
             }
         }
 
@@ -172,6 +187,17 @@ public sealed partial class Reconciler
             Element? liveElement = liveElements?.GetValueOrDefault(element.Id.Value);
             foreach (ElementMarker marker in element.Markers)
             {
+                if (marker.Time.Value > element.Length.Value && !HadSameTime(liveElement, marker))
+                {
+                    validation.Add(ValidationOutcome.Rejected(
+                        marker.Time.Value.ToTimeSpan().ToString("c"),
+                        FormattableString.Invariant(
+                            $"Element marker '{marker.Id.Value}' Time ({marker.Time.Value.ToSeconds():0.###}s) exceeds element '{element.Id.Value}' length ({element.Length.Value.ToSeconds():0.###}s)."),
+                        options: null,
+                        FormattableString.Invariant(
+                            $"Set Time within [0, {element.Length.Value.ToSeconds():0.###}] seconds (relative to Element.Start).")));
+                }
+
                 bool hasObjectId = marker.ObjectId.Value.HasValue;
                 bool hasPropertyName = !string.IsNullOrEmpty(marker.PropertyName.Value);
                 if (hasObjectId != hasPropertyName)
@@ -201,6 +227,28 @@ public sealed partial class Reconciler
                 }
             }
         }
+    }
+
+    private static bool HadSamePosition(Scene? liveScene, SceneMarker marker)
+    {
+        if (liveScene is null)
+        {
+            return false;
+        }
+
+        SceneMarker? existing = liveScene.Markers.FirstOrDefault(item => item.Id.Value == marker.Id.Value);
+        return existing is not null && existing.Position.Value == marker.Position.Value;
+    }
+
+    private static bool HadSameTime(Element? liveElement, ElementMarker marker)
+    {
+        if (liveElement is null)
+        {
+            return false;
+        }
+
+        ElementMarker? existing = liveElement.Markers.FirstOrDefault(item => item.Id.Value == marker.Id.Value);
+        return existing is not null && existing.Time.Value == marker.Time.Value;
     }
 
     private static bool HadSameTarget(Element? liveElement, ElementMarker marker)

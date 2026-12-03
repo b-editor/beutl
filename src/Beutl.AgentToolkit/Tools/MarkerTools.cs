@@ -95,52 +95,71 @@ public sealed class MarkerTools(AgentSessionManager sessions) : ToolBase
                 Scene scene = RequireSceneRoot(session);
                 var results = new List<(double Time, int ScopeRank, MarkerEntry Entry)>();
 
-                bool includeScene = elementFilter is null && objectFilter is null && propertyFilter is null;
+                bool includeScene = elementFilter is null
+                                    && objectFilter is null
+                                    && propertyFilter is null
+                                    && (scopeFilter is null || scopeFilter.Contains(ScopeScene) || scopeFilter.Contains(ScopeFrame));
                 if (includeScene)
                 {
                     foreach (SceneMarker marker in scene.Markers)
                     {
-                        MarkerEntry entry = CreateSceneMarkerEntry(marker);
-                        if (!MatchesFilters(entry, scopeFilter, startSeconds, endSeconds))
+                        string scope = marker.Position.Value.HasValue ? ScopeFrame : ScopeScene;
+                        double timelineSeconds = marker.Time.Value.ToSeconds();
+                        if (!MatchesFilters(scope, timelineSeconds, scopeFilter, startSeconds, endSeconds))
                         {
                             continue;
                         }
 
-                        results.Add((entry.TimeSeconds, ScopeOrder(entry.Scope), entry));
+                        MarkerEntry entry = CreateSceneMarkerEntry(marker);
+                        results.Add((timelineSeconds, ScopeOrder(scope), entry));
                     }
                 }
 
-                IEnumerable<Element> elements = elementFilter is { } targetElementId
-                    ? scene.Children.Where(element => element.Id.Value == targetElementId)
-                    : scene.Children;
-
-                foreach (Element element in elements)
+                bool includeElements = scopeFilter is null
+                                       || scopeFilter.Contains(ScopeElement)
+                                       || scopeFilter.Contains(ScopeProperty);
+                if (includeElements)
                 {
-                    if (element.Markers.Count == 0)
+                    bool hasPropertyFilter = objectFilter is not null || propertyFilter is not null;
+                    IEnumerable<Element> elements = elementFilter is { } targetElementId
+                        ? scene.Children.Where(element => element.Id.Value == targetElementId)
+                        : scene.Children;
+
+                    foreach (Element element in elements)
                     {
-                        continue;
-                    }
-
-                    foreach (ElementMarker marker in element.Markers)
-                    {
-                        if (objectFilter is { } targetObjectId && marker.ObjectId.Value != targetObjectId)
+                        if (element.Markers.Count == 0)
                         {
                             continue;
                         }
 
-                        if (propertyFilter is not null
-                            && !string.Equals(marker.PropertyName.Value, propertyFilter, StringComparison.Ordinal))
+                        foreach (ElementMarker marker in element.Markers)
                         {
-                            continue;
-                        }
+                            if (hasPropertyFilter && !marker.TargetsProperty)
+                            {
+                                continue;
+                            }
 
-                        MarkerEntry entry = CreateElementMarkerEntry(element, marker);
-                        if (!MatchesFilters(entry, scopeFilter, startSeconds, endSeconds))
-                        {
-                            continue;
-                        }
+                            if (objectFilter is { } targetObjectId && marker.ObjectId.Value != targetObjectId)
+                            {
+                                continue;
+                            }
 
-                        results.Add((entry.TimeSeconds, ScopeOrder(entry.Scope), entry));
+                            if (propertyFilter is not null
+                                && !string.Equals(marker.PropertyName.Value, propertyFilter, StringComparison.Ordinal))
+                            {
+                                continue;
+                            }
+
+                            string scope = marker.TargetsProperty ? ScopeProperty : ScopeElement;
+                            double timelineSeconds = (element.Start.Value + marker.Time.Value).ToSeconds();
+                            if (!MatchesFilters(scope, timelineSeconds, scopeFilter, startSeconds, endSeconds))
+                            {
+                                continue;
+                            }
+
+                            MarkerEntry entry = CreateElementMarkerEntry(element, marker);
+                            results.Add((timelineSeconds, ScopeOrder(scope), entry));
+                        }
                     }
                 }
 
@@ -807,22 +826,23 @@ public sealed class MarkerTools(AgentSessionManager sessions) : ToolBase
     }
 
     private static bool MatchesFilters(
-        MarkerEntry entry,
+        string scope,
+        double timeSeconds,
         HashSet<string>? scopeFilter,
         double? startSeconds,
         double? endSeconds)
     {
-        if (scopeFilter is not null && !scopeFilter.Contains(entry.Scope))
+        if (scopeFilter is not null && !scopeFilter.Contains(scope))
         {
             return false;
         }
 
-        if (startSeconds.HasValue && entry.TimeSeconds < startSeconds.Value)
+        if (startSeconds.HasValue && timeSeconds < startSeconds.Value)
         {
             return false;
         }
 
-        if (endSeconds.HasValue && entry.TimeSeconds > endSeconds.Value)
+        if (endSeconds.HasValue && timeSeconds > endSeconds.Value)
         {
             return false;
         }

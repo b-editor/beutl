@@ -241,6 +241,75 @@ public sealed class ElementMarkerApplyTests
         });
     }
 
+    [Test]
+    public void Apply_edit_rejects_stale_id_in_first_marker_replace_and_out_of_clip_times()
+    {
+        using var source = new FileSessionSource(TestFonts.Manager);
+        FileEditingSession session = CreateSession(source);
+        Element element = TestWorkspace.AddElement(session.Scene, MediaTime.Zero, MediaTime.FromSeconds(2), "clip.belm");
+        var manager = new AgentSessionManager();
+        manager.UseSource(source);
+        var tools = new EditTools(manager);
+
+        ToolResult<ApplyEditResponse> staleReplace = tools.ApplyEdit(
+            patch: new JsonObject
+            {
+                ["Elements"] = new JsonArray(new JsonObject
+                {
+                    [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
+                    [nameof(Element.Markers)] = new JsonArray(
+                        new JsonObject { ["$replace"] = true },
+                        new JsonObject
+                        {
+                            [nameof(CoreObject.Id)] = Guid.NewGuid().ToString(),
+                            [nameof(Marker.Time)] = "00:00:01"
+                        })
+                })
+            },
+            schemaVersion: SchemaVersion.Current);
+
+        ToolResult<ApplyEditResponse> outOfClipNew = tools.ApplyEdit(
+            patch: new JsonObject
+            {
+                ["Elements"] = new JsonArray(new JsonObject
+                {
+                    [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
+                    [nameof(Element.Markers)] = new JsonArray(new JsonObject
+                    {
+                        [nameof(Marker.Time)] = "00:00:05",
+                        [nameof(CoreObject.Name)] = "past end"
+                    })
+                })
+            },
+            schemaVersion: SchemaVersion.Current);
+
+        // Pre-existing out-of-range marker (e.g. after a trim) still allows note-only edits.
+        var trimmed = new ElementMarker(MediaTime.FromSeconds(4), "trimmed");
+        element.Markers.Add(trimmed);
+        ToolResult<ApplyEditResponse> noteOnly = tools.ApplyEdit(
+            patch: new JsonObject
+            {
+                ["Elements"] = new JsonArray(new JsonObject
+                {
+                    [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
+                    [nameof(Element.Markers)] = new JsonArray(new JsonObject
+                    {
+                        [nameof(CoreObject.Id)] = trimmed.Id.Value.ToString(),
+                        [nameof(Marker.Note)] = "kept after trim"
+                    })
+                })
+            },
+            schemaVersion: SchemaVersion.Current);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(staleReplace.Error?.Code, Is.EqualTo(ErrorCode.StaleHandle));
+            Assert.That(outOfClipNew.Error?.Code, Is.EqualTo(ErrorCode.ValidationRejected));
+            Assert.That(noteOnly.IsSuccess, Is.True, noteOnly.Error?.Message);
+            Assert.That(trimmed.Note.Value, Is.EqualTo("kept after trim"));
+        });
+    }
+
     private static (Element Element, RectShape Shape, ElementMarker Marker) AddMarkedElement(FileEditingSession session)
     {
         Element element = TestWorkspace.AddElement(session.Scene, MediaTime.Zero, MediaTime.FromSeconds(2), "marked.belm");

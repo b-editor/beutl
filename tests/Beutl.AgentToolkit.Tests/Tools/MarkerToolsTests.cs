@@ -171,11 +171,18 @@ public sealed class MarkerToolsTests
         var trimmed = new ElementMarker(MediaTime.FromSeconds(5), "after trim");
         element.Markers.Add(trimmed);
 
+        var partialTarget = new ElementMarker(MediaTime.FromSeconds(0.5), "partial")
+        {
+            ObjectId = { Value = shape.Id.Value }
+        };
+        element.Markers.Add(partialTarget);
+
         var manager = new AgentSessionManager();
         manager.UseSource(source);
         var tools = new MarkerTools(manager);
 
         ToolResult<ListMarkersResponse> list = tools.ListMarkers();
+        ToolResult<ListMarkersResponse> filteredByObject = tools.ListMarkers(objectId: shape.Id.Value.ToString());
         MarkerEntry orphanEntry = list.Value!.Markers.Single(m => m.Id == orphaned.Id.Value.ToString());
         MarkerEntry trimmedEntry = list.Value.Markers.Single(m => m.Id == trimmed.Id.Value.ToString());
 
@@ -185,6 +192,7 @@ public sealed class MarkerToolsTests
             Assert.That(orphanEntry.TargetResolved, Is.False);
             Assert.That(orphanEntry.ObjectType, Is.Null);
             Assert.That(trimmedEntry.OutOfElementRange, Is.True);
+            Assert.That(filteredByObject.Value!.Markers.Select(m => m.Id), Is.EqualTo(new[] { orphaned.Id.Value.ToString() }));
         });
 
         // Editing note on an out-of-range marker without changing time succeeds.

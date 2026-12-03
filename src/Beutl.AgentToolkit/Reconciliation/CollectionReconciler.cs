@@ -225,19 +225,6 @@ public static class CollectionReconciler
 
     private static void CollectInsertedIds(JsonNode? current, JsonNode? desired, HashSet<Guid> inserted)
     {
-        if (current is null && desired is JsonArray newArray && IsIdentityArray(newArray))
-        {
-            foreach (JsonObject desiredItem in newArray.OfType<JsonObject>())
-            {
-                foreach ((Guid insertedId, _) in EnumerateIds(desiredItem))
-                {
-                    inserted.Add(insertedId);
-                }
-            }
-
-            return;
-        }
-
         if (current is JsonArray currentArray && desired is JsonArray desiredArray)
         {
             if (IsIdentityArray(currentArray) || IsIdentityArray(desiredArray))

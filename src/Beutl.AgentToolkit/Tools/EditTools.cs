@@ -160,7 +160,7 @@ public sealed partial class EditTools(AgentSessionManager sessions) : ToolBase
     private static ResolvedEdit ResolvePatchEdit(JsonObject current, JsonObject patch, string? schemaVersion)
     {
         SchemaVersion.EnsureKnown(schemaVersion);
-        JsonNode? merged = MergePatchApplier.Apply(current, patch);
+        JsonNode? merged = MergePatchApplier.Apply(current, patch, out HashSet<Guid> mintedIds);
         if (merged is not JsonObject mergedObject)
         {
             throw new ReconcileException(new ToolError(
@@ -169,7 +169,9 @@ public sealed partial class EditTools(AgentSessionManager sessions) : ToolBase
         }
 
         SchemaVersion.Stamp(mergedObject);
-        return new ResolvedEdit(mergedObject, CollectionReconciler.CollectInsertedIds(current, mergedObject));
+        HashSet<Guid> knownNewIds = CollectionReconciler.CollectInsertedIds(current, mergedObject);
+        knownNewIds.UnionWith(mintedIds);
+        return new ResolvedEdit(mergedObject, knownNewIds);
     }
 
     private static ApplyEditResponse CreateApplyEditResponse(ReconcileResult result, bool includeDocument, bool quiet)
