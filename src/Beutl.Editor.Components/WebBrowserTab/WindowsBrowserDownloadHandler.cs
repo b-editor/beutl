@@ -18,8 +18,8 @@ internal sealed partial class WindowsBrowserDownloadHandler : IDisposable
     private readonly HashSet<NativeDownload> _downloads = [];
     private (Uri Uri, string? Method)? _downloadResponse;
     private nint _webView;
-    private long _token;
-    private bool _subscribed;
+    private long _token, _permissionToken;
+    private bool _subscribed, _answersPermissions;
 
     // The policy that the committed document's response header set, or null when no response was seen for it.
     // history.pushState can change the document's address but not its origin.
@@ -46,6 +46,8 @@ internal sealed partial class WindowsBrowserDownloadHandler : IDisposable
             // ICoreWebView2_4::add_DownloadStarting.
             Marshal.ThrowExceptionForHR(Subscribe<IDownloadStartingHandler>(_webView, 75, _handler, out _token));
             _subscribed = true;
+            // ICoreWebView2::add_PermissionRequested.
+            _answersPermissions = Subscribe<IPermissionRequestedHandler>(_webView, 23, new PermissionRequestedHandler(), out _permissionToken) >= 0;
             AttachNewWindowHandlers(onWindowOpened);
             AttachNavigationHandlers(onNavigationCompleted, onHistoryChanged);
         }
@@ -198,6 +200,11 @@ internal sealed partial class WindowsBrowserDownloadHandler : IDisposable
             Unsubscribe(_webView, 76, _token);
             _subscribed = false;
         }
+        if (_answersPermissions)
+        {
+            Unsubscribe(_webView, 24, _permissionToken);
+            _answersPermissions = false;
+        }
         foreach (NativeDownload download in _downloads.ToArray()) download.Dispose();
         Marshal.Release(_webView);
         _webView = 0;
@@ -207,6 +214,22 @@ internal sealed partial class WindowsBrowserDownloadHandler : IDisposable
     private sealed partial class DownloadStartingHandler(WindowsBrowserDownloadHandler owner) : IDownloadStartingHandler
     {
         public void Invoke(nint sender, nint args) => owner.OnDownloadStarting(args);
+    }
+
+    // WebView2 holds back the second file a page starts without the user's input until they answer a question of its
+    // own. Beutl asks about each file itself, or an agent takes it, so the files may come, as they do on other systems.
+    [GeneratedComClass]
+    private sealed partial class PermissionRequestedHandler : IPermissionRequestedHandler
+    {
+        private const int MultipleAutomaticDownloads = 7; // COREWEBVIEW2_PERMISSION_KIND_MULTIPLE_AUTOMATIC_DOWNLOADS
+        private const int Allow = 1; // COREWEBVIEW2_PERMISSION_STATE_ALLOW
+
+        public unsafe void Invoke(nint sender, nint args)
+        {
+            if (GetValue<int>(args, 4) != MultipleAutomaticDownloads) return;
+            // ICoreWebView2PermissionRequestedEventArgs::put_State
+            Marshal.ThrowExceptionForHR(((delegate* unmanaged[Stdcall]<nint, int, int>)Method(args, 7))(args, Allow));
+        }
     }
 
     private sealed class NativeDownload(
@@ -373,6 +396,13 @@ internal sealed partial class WindowsBrowserDownloadHandler : IDisposable
             }
         }
     }
+}
+
+[GeneratedComInterface(Options = ComInterfaceOptions.ManagedObjectWrapper)]
+[Guid("15E1C6A3-C72A-4DF3-91D7-D097FBEC6BFD")]
+internal partial interface IPermissionRequestedHandler
+{
+    void Invoke(nint sender, nint args);
 }
 
 [GeneratedComInterface(Options = ComInterfaceOptions.ManagedObjectWrapper)]
