@@ -58,7 +58,8 @@ internal sealed class ExtrusionOutline
     }
 
     /// <summary>
-    /// Gets the points of all rings, ring after ring. The array is shared; do not modify it.
+    /// Gets the points of all rings, ring after ring. The band of a bevel can have points after them that lie
+    /// inside it, on no ring. The array is shared; do not modify it.
     /// </summary>
     public Vector2[] Points { get; }
 
@@ -77,6 +78,16 @@ internal sealed class ExtrusionOutline
     /// Gets the bounds of <see cref="Points"/>.
     /// </summary>
     public Rect Bounds { get; }
+
+    /// <summary>
+    /// Creates this outline with other triangles, which may use points inside it that belong to no ring.
+    /// </summary>
+    /// <param name="points">The points of the rings as they are, followed by the points inside.</param>
+    /// <param name="triangles">The triangles on <paramref name="points"/>. They cover the same area.</param>
+    internal ExtrusionOutline WithPointsInside(Vector2[] points, int[] triangles)
+    {
+        return new ExtrusionOutline(points, Rings, triangles, Bounds);
+    }
 
     /// <summary>
     /// Creates the outline of the area <paramref name="path"/> fills.

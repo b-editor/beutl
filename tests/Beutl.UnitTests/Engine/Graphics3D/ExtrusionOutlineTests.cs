@@ -406,12 +406,13 @@ public class ExtrusionOutlineTests
         Assert.That(ExtrusionBevel.Create(outline, ExtrusionBevel.MinSize), Is.Not.Null);
     }
 
-    // No point lies farther inside a shape than half its extent, so such a size never reaches the stroker.
+    // No point lies farther inside a shape than half its extent, so such a size never reaches the stroker. The
+    // band's rings are the outline's, and the only points it has besides them are those where the bevels meet.
     [TestCase(5f)]
     [TestCase(1e30f)]
     [TestCase(float.MaxValue)]
     [TestCase(float.PositiveInfinity)]
-    public void Bevel_LargerThanTheShape_LeavesNoFlatFace_AndItsBandIsTheOutline(float size)
+    public void Bevel_LargerThanTheShape_LeavesNoFlatFace_AndItsBandHasTheOutlinesRings(float size)
     {
         ExtrusionOutline outline = CreateOutline(Get("SquareWithHole"));
 
@@ -421,8 +422,12 @@ public class ExtrusionOutlineTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(bevel!.Inner, Is.Null);
-            Assert.That(bevel.Band, Is.SameAs(outline));
+            Assert.That(bevel.Band.Rings, Is.EqualTo(outline.Rings));
+            Assert.That(bevel.Band.Points.AsSpan(0, outline.Points.Length).ToArray(), Is.EqualTo(outline.Points));
             Assert.That(bevel.BandRingsAreInner, Is.EqualTo(new[] { false, false }));
+            // A size that is no number leaves the faces level, so the band is the outline itself.
+            if (float.IsInfinity(size))
+                Assert.That(bevel.Band, Is.SameAs(outline));
         }
     }
 

@@ -84,6 +84,27 @@ public static class ExtrusionTestShapes
         return Polygon(SKPathFillType.EvenOdd, Square(0, 0, 60, 60), Square(4, 20, 24, 40));
     }
 
+    /// <summary>
+    /// A plus 12 x 12 whose four arms are 4 thick, which a bevel of more than 2 leaves no flat face on. The bevels
+    /// of its four concave corners meet at its middle.
+    /// </summary>
+    public static SKPath Plus()
+    {
+        return Polygon(SKPathFillType.Winding,
+            [(4, 0), (8, 0), (8, 4), (12, 4), (12, 8), (8, 8), (8, 12), (4, 12), (4, 8), (0, 8), (0, 4), (4, 4)]);
+    }
+
+    /// <summary>
+    /// The ring between two circles about the same point.
+    /// </summary>
+    public static SKPath Ring(float x, float y, float outerRadius, float innerRadius)
+    {
+        using var builder = new SKPathBuilder { FillType = SKPathFillType.EvenOdd };
+        builder.AddCircle(x, y, outerRadius);
+        builder.AddCircle(x, y, innerRadius);
+        return builder.Detach();
+    }
+
     public static SKPath Circle(float x, float y, float radius)
     {
         using var builder = new SKPathBuilder();

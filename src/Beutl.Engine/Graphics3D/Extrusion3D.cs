@@ -56,8 +56,9 @@ public sealed partial class Extrusion3D : Object3D, IFlowInputOperator
     /// </summary>
     /// <remarks>
     /// Zero, the default, gives no bevel, and so does a size below a twentieth of a unit. Where the shape is
-    /// narrower than twice the size, the bevels of its two sides meet and it has no flat face left. Changing the
-    /// size builds the faces again, which is slow for long text when it is animated.
+    /// narrower than twice the size, the bevels of its two sides meet in a ridge halfway across, below the face,
+    /// and slope as steeply as everywhere else, so that part has no flat face left. Changing the size builds the
+    /// faces again, which is slow for long text when it is animated.
     /// </remarks>
     [Display(Name = nameof(GraphicsStrings.Extrusion3D_BevelSize), ResourceType = typeof(GraphicsStrings))]
     [Range(0f, float.MaxValue), NumberStep(1, 0.1)]
