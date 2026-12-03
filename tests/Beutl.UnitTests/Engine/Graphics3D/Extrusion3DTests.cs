@@ -327,6 +327,224 @@ public class Extrusion3DTests
         AssertVector(resource.ContentOffset, new Vector3(200 - 320, 0, 20), "the offset on the smaller canvas");
     }
 
+    // A drawable at the top-left corner paints the same paths on a canvas of any size, so the meshes stay and only
+    // the offset from the canvas's center follows.
+    [Test]
+    public void ChangingTheSceneSize_KeepsTheMeshOfADrawableAtTheTopLeftCorner()
+    {
+        RectShape rect = CreateRect(0, 0);
+        rect.AlignmentX.Value = AlignmentX.Left;
+        rect.AlignmentY.Value = AlignmentY.Top;
+        var extrusion = new Extrusion3D();
+        extrusion.Children.Add(rect);
+        using Extrusion3D.Resource resource = LayOut(extrusion, s_canvas);
+        MeshState faces = MeshState.Of(resource, 0);
+        MeshState walls = MeshState.Of(resource, 1);
+        // The rect covers (0, 0) to (400, 250), so its center is (200, 125) from the corner of either canvas.
+        AssertVector(resource.ContentOffset, new Vector3(200 - 960, 125 - 540, 20), "the offset on the first canvas");
+
+        resource.UpdateLayout(new Size(640, 360), density: 1);
+
+        using (Assert.EnterMultipleScope())
+        {
+            faces.AssertUnchanged(resource, 0);
+            walls.AssertUnchanged(resource, 1);
+            AssertVector(resource.ContentOffset, new Vector3(200 - 320, 125 - 180, 20), "the offset on the smaller canvas");
+        }
+    }
+
+    // A fill paints the same paths in any color, so the meshes stay when its color changes, as an animated color
+    // does on every frame, and when another brush takes its place.
+    [TestCase(false)]
+    [TestCase(true)]
+    public void ChangingOnlyTheFill_KeepsTheMeshes(bool text)
+    {
+        TextBlock block = CreateText("Beutl");
+        RectShape rect = CreateRect(100, 50);
+        IExpressionProperty<Brush?> fill = text ? block.Fill : rect.Fill;
+        var brush = new SolidColorBrush(Colors.Red);
+        fill.Value = brush;
+        var extrusion = new Extrusion3D();
+        extrusion.Children.Add(text ? block : rect);
+        using Extrusion3D.Resource resource = LayOut(extrusion, s_canvas);
+        MeshState faces = MeshState.Of(resource, 0);
+        MeshState walls = MeshState.Of(resource, 1);
+        int laidOut = resource.Version;
+
+        brush.Color.Value = Colors.Blue;
+        Reconcile(extrusion, resource);
+        resource.UpdateLayout(s_canvas, density: 1);
+
+        int recolored = resource.Version;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(recolored, Is.Not.EqualTo(laidOut), "The new color must reach the resource.");
+            faces.AssertUnchanged(resource, 0);
+            walls.AssertUnchanged(resource, 1);
+        }
+
+        fill.Value = new SolidColorBrush(Colors.Green);
+        Reconcile(extrusion, resource);
+        resource.UpdateLayout(s_canvas, density: 1);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(resource.Version, Is.Not.EqualTo(recolored), "The new brush must reach the resource.");
+            faces.AssertUnchanged(resource, 0);
+            walls.AssertUnchanged(resource, 1);
+        }
+    }
+
+    public enum OutlineChange
+    {
+        Width,
+        StrokeAdded,
+        StrokeThickness,
+        Translation,
+        FillRule,
+        ConicWeight,
+    }
+
+    // Each change moves the paths the drawable paints. The fill rule and the conic weight do so without moving a
+    // point or the bounds.
+    [TestCase(OutlineChange.Width)]
+    [TestCase(OutlineChange.StrokeAdded)]
+    [TestCase(OutlineChange.StrokeThickness)]
+    [TestCase(OutlineChange.Translation)]
+    [TestCase(OutlineChange.FillRule)]
+    [TestCase(OutlineChange.ConicWeight)]
+    public void ChangingTheOutline_RebuildsTheMeshes(OutlineChange change)
+    {
+        RectShape rect = CreateRect(100, 50);
+        var pen = new Pen { Thickness = { Value = 20 } };
+        Drawable drawable = rect;
+        Action apply;
+        switch (change)
+        {
+            case OutlineChange.Width:
+                apply = () => rect.Width.Value = 500;
+                break;
+            case OutlineChange.StrokeAdded:
+                apply = () => rect.Pen.Value = pen;
+                break;
+            case OutlineChange.StrokeThickness:
+                rect.Pen.Value = pen;
+                apply = () => pen.Thickness.Value = 30;
+                break;
+            case OutlineChange.Translation:
+                apply = () => ((TranslateTransform)rect.Transform.Value!).X.Value = 110;
+                break;
+            case OutlineChange.FillRule:
+                // Both squares run the same way, so the winding rule fills the inner one that even-odd leaves open.
+                var squares = PathGeometry.Parse("M0,0 L300,0 L300,300 L0,300 Z M100,100 L200,100 L200,200 L100,200 Z");
+                squares.FillType.Value = PathFillType.EvenOdd;
+                drawable = new GeometryShape { Data = { Value = squares }, Fill = { Value = Brushes.White } };
+                apply = () => squares.FillType.Value = PathFillType.Winding;
+                break;
+            default:
+                var conic = new ConicSegment(new Point(300, 0), new Point(300, 300), 0.5f);
+                var figure = new PathFigure { StartPoint = { Value = new Point(0, 0) }, IsClosed = { Value = true } };
+                figure.Segments.Add(conic);
+                var bulge = new PathGeometry();
+                bulge.Figures.Add(figure);
+                drawable = new GeometryShape { Data = { Value = bulge }, Fill = { Value = Brushes.White } };
+                apply = () => conic.Weight.Value = 2;
+                break;
+        }
+
+        var extrusion = new Extrusion3D();
+        extrusion.Children.Add(drawable);
+        using Extrusion3D.Resource resource = LayOut(extrusion, s_canvas);
+        MeshState faces = MeshState.Of(resource, 0);
+        MeshState walls = MeshState.Of(resource, 1);
+
+        apply();
+        Reconcile(extrusion, resource);
+        resource.UpdateLayout(s_canvas, density: 1);
+
+        // What a first layout of the changed drawable builds.
+        using Extrusion3D.Resource fresh = LayOut(extrusion, s_canvas);
+        using (Assert.EnterMultipleScope())
+        {
+            faces.AssertRebuilt(resource, 0);
+            walls.AssertRebuilt(resource, 1);
+            Assert.That(MeshState.Of(resource, 0).Vertices, Is.Not.EqualTo(faces.Vertices), "The faces must differ.");
+            Assert.That(MeshState.Of(resource, 0).Vertices, Is.EqualTo(MeshState.Of(fresh, 0).Vertices));
+            Assert.That(MeshState.Of(resource, 1).Vertices, Is.EqualTo(MeshState.Of(fresh, 1).Vertices));
+            Assert.That(resource.ContentOffset, Is.EqualTo(fresh.ContentOffset));
+        }
+    }
+
+    // An ellipse in the rect's place has the rect's bounds, so only the paths themselves tell the two apart.
+    [Test]
+    public void AnEllipseInPlaceOfARectWithItsBounds_RebuildsTheMeshes()
+    {
+        var extrusion = new Extrusion3D();
+        extrusion.Children.Add(CreateRect(100, 50));
+        using Extrusion3D.Resource resource = LayOut(extrusion, s_canvas);
+        MeshState faces = MeshState.Of(resource, 0);
+        MeshState walls = MeshState.Of(resource, 1);
+        (Vector3 rectMin, Vector3 rectMax) = WorldBounds(resource, ExtrusionMeshBuilder.FrontZ);
+        Assert.That(FrontArea(resource.GetPartMesh(0)!), Is.EqualTo(400 * 250).Within(1));
+
+        extrusion.Children.Clear();
+        extrusion.Children.Add(new EllipseShape
+        {
+            Width = { Value = 400 },
+            Height = { Value = 250 },
+            Fill = { Value = Brushes.Red },
+            Transform = { Value = new TranslateTransform(100, 50) },
+        });
+        Reconcile(extrusion, resource);
+        resource.UpdateLayout(s_canvas, density: 1);
+
+        (Vector3 min, Vector3 max) = WorldBounds(resource, ExtrusionMeshBuilder.FrontZ);
+        using (Assert.EnterMultipleScope())
+        {
+            AssertVector(min, rectMin, "the ellipse's least corner", 0.01f);
+            AssertVector(max, rectMax, "the ellipse's greatest corner", 0.01f);
+            faces.AssertRebuilt(resource, 0);
+            walls.AssertRebuilt(resource, 1);
+            Assert.That(FrontArea(resource.GetPartMesh(0)!), Is.EqualTo(Math.PI * 200 * 125).Within(0.5).Percent);
+        }
+    }
+
+    // Nothing painted is a state of its own: the solid goes with its only drawable and comes back with an equal one.
+    [Test]
+    public void RemovingTheOnlyDrawable_EmptiesTheSolid_AndAnEqualOneBuildsItAgain()
+    {
+        var extrusion = new Extrusion3D();
+        extrusion.Children.Add(CreateRect(100, 50));
+        using Extrusion3D.Resource resource = LayOut(extrusion, s_canvas);
+        Vertex3D[] faces = MeshState.Of(resource, 0).Vertices;
+        Vertex3D[] walls = MeshState.Of(resource, 1).Vertices;
+        Vector3 offset = resource.ContentOffset;
+
+        extrusion.Children.Clear();
+        Reconcile(extrusion, resource);
+        resource.UpdateLayout(s_canvas, density: 1);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(resource.GetMesh(), Is.Null);
+            Assert.That(resource.GetPartMesh(0), Is.Null);
+            Assert.That(resource.GetPartMesh(1), Is.Null);
+            Assert.That(resource.ContentOffset, Is.EqualTo(Vector3.Zero));
+        }
+
+        extrusion.Children.Add(CreateRect(100, 50));
+        Reconcile(extrusion, resource);
+        resource.UpdateLayout(s_canvas, density: 1);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(faces, Is.Not.Empty);
+            Assert.That(resource.GetPartMesh(0)?.GetVertices().ToArray(), Is.EqualTo(faces));
+            Assert.That(resource.GetPartMesh(1)?.GetVertices().ToArray(), Is.EqualTo(walls));
+            Assert.That(resource.ContentOffset, Is.EqualTo(offset));
+        }
+    }
+
     // Frames that change nothing the outline comes from reuse the mesh; editing the text rebuilds it.
     [Test]
     public void FramesThroughTheFlow_RebuildOnlyWhenTheTextChanges()
@@ -356,6 +574,14 @@ public class Extrusion3DTests
             Assert.That(second, Is.SameAs(first), "The frames must share the resource for the mesh to carry over.");
             faces.AssertUnchanged(second, 0);
             walls.AssertUnchanged(second, 1);
+
+            // The fill's color reaches the extrusion but is no part of the outline.
+            int version = second.Version;
+            text.Fill.Value = new SolidColorBrush(Colors.Red);
+            Extrusion3D.Resource recolored = Evaluate(MediaTime.FromSeconds(1));
+            Assert.That(recolored.Version, Is.Not.EqualTo(version), "The new color must reach the extrusion.");
+            faces.AssertUnchanged(recolored, 0);
+            walls.AssertUnchanged(recolored, 1);
 
             text.Text.Value = "Beutl 3D";
             Extrusion3D.Resource third = Evaluate(MediaTime.FromSeconds(1));
@@ -798,6 +1024,16 @@ public class Extrusion3DTests
             Assert.That(now.Version, Is.EqualTo(Version), $"part {part}: the mesh version");
             Assert.That(now.Vertices, Is.SameAs(Vertices), $"part {part}: the vertex array");
             Assert.That(now.Indices, Is.SameAs(Indices), $"part {part}: the index array");
+        }
+
+        // A rebuild keeps the mesh resource and gives it new arrays under a new version.
+        public void AssertRebuilt(Object3D.Resource resource, int part)
+        {
+            MeshState now = Of(resource, part);
+            Assert.That(now.Part, Is.SameAs(Part), $"part {part}: the mesh resource");
+            Assert.That(now.Version, Is.Not.EqualTo(Version), $"part {part}: the mesh version");
+            Assert.That(now.Vertices, Is.Not.SameAs(Vertices), $"part {part}: the vertex array");
+            Assert.That(now.Indices, Is.Not.SameAs(Indices), $"part {part}: the index array");
         }
     }
 }

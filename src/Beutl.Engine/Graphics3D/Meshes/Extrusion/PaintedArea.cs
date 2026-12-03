@@ -6,7 +6,8 @@ using SkiaSharp;
 namespace Beutl.Graphics3D.Meshes;
 
 /// <summary>
-/// The area 2D drawables paint, fill and stroke, as one path on the canvas they are laid out on.
+/// The area 2D drawables paint, fill and stroke, on the canvas they are laid out on: the paths that paint it, or
+/// those paths united into one.
 /// </summary>
 /// <remarks>
 /// It is the area the 2D hit test answers for, taken before filter effects. Transforms place what is painted;
@@ -17,10 +18,10 @@ internal static class PaintedArea
 {
     /// <summary>
     /// Records <paramref name="drawables"/> on a canvas of <paramref name="canvasSize"/>, as a 2D scene of that
-    /// size draws them, and collects the area they paint.
+    /// size draws them, and collects the paths they paint.
     /// </summary>
-    /// <returns>The area in canvas coordinates, or null when nothing is painted or the union fails.</returns>
-    public static SKPath? Collect(IReadOnlyList<Drawable.Resource> drawables, Size canvasSize)
+    /// <returns>The paths in canvas coordinates, which the caller disposes.</returns>
+    public static PaintedPaths CollectPaths(IReadOnlyList<Drawable.Resource> drawables, Size canvasSize)
     {
         using var root = new ContainerRenderNode();
         using (var context = new GraphicsContext2D(root, canvasSize, 1f))
@@ -31,26 +32,37 @@ internal static class PaintedArea
             }
         }
 
-        return Collect(root);
+        return CollectPaths(root);
+    }
+
+    /// <summary>Collects the paths the nodes under <paramref name="root"/> paint, in its coordinates.</summary>
+    /// <returns>The paths, which the caller disposes.</returns>
+    public static PaintedPaths CollectPaths(RenderNode root)
+    {
+        var paths = new List<SKPath>();
+        try
+        {
+            Walk(root, Matrix.Identity, paths);
+        }
+        catch
+        {
+            foreach (SKPath path in paths)
+            {
+                path.Dispose();
+            }
+
+            throw;
+        }
+
+        return new PaintedPaths(paths);
     }
 
     /// <summary>Collects the area the nodes under <paramref name="root"/> paint, in its coordinates.</summary>
     /// <returns>The area, or null when nothing is painted or the union fails.</returns>
     public static SKPath? Collect(RenderNode root)
     {
-        var paths = new List<SKPath>();
-        try
-        {
-            Walk(root, Matrix.Identity, paths);
-            return Union(paths);
-        }
-        finally
-        {
-            foreach (SKPath path in paths)
-            {
-                path.Dispose();
-            }
-        }
+        using PaintedPaths paths = CollectPaths(root);
+        return paths.Unite();
     }
 
     private static void Walk(RenderNode node, Matrix transform, List<SKPath> paths)
@@ -150,33 +162,5 @@ internal static class PaintedArea
         var copy = new SKPath(path);
         copy.Transform(transform.ToSKMatrix());
         paths.Add(copy);
-    }
-
-    // Each path keeps its own fill type until the union resolves it. A single path is left for ExtrusionOutline to
-    // resolve, which spares the union's simplification.
-    private static SKPath? Union(List<SKPath> paths)
-    {
-        if (paths.Count == 0)
-            return null;
-
-        if (paths.Count == 1)
-        {
-            SKPath only = paths[0];
-            paths.Clear();
-            return only;
-        }
-
-        using var builder = new SKPath.OpBuilder();
-        foreach (SKPath path in paths)
-        {
-            builder.Add(path, SKPathOp.Union);
-        }
-
-        var result = new SKPath();
-        if (builder.Resolve(result))
-            return result;
-
-        result.Dispose();
-        return null;
     }
 }
