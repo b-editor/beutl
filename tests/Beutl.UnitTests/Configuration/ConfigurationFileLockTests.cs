@@ -24,13 +24,14 @@ public class ConfigurationFileLockTests
     public void A_lock_another_holds_is_taken_once_it_is_released()
     {
         FileStream held = ConfigurationFileLock.TryAcquire(FilePath)!;
+        // Read before the release is scheduled, so that a taken lock always shows the wait.
+        long started = Stopwatch.GetTimestamp();
         Task release = Task.Run(async () =>
         {
             await Task.Delay(200);
             held.Dispose();
         });
 
-        long started = Stopwatch.GetTimestamp();
         using FileStream? taken = ConfigurationFileLock.TryAcquire(FilePath);
         TimeSpan waited = Stopwatch.GetElapsedTime(started);
         release.Wait();
