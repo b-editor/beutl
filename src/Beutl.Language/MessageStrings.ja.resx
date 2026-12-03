@@ -611,4 +611,31 @@
   <data name="CouldNotReturnToPreviousProject" xml:space="preserve">
     <value>「{0}」に戻れませんでした。プロジェクトは読み込まれたままです。続けるにはプロジェクトを選択してください。</value>
   </data>
+  <data name="RenamingProject" xml:space="preserve">
+    <value>プロジェクト名を変更しています…</value>
+  </data>
+  <data name="RenamingScene" xml:space="preserve">
+    <value>シーン名を変更しています…</value>
+  </data>
+  <data name="RenameProjectFolderDescription" xml:space="preserve">
+    <value>プロジェクトフォルダーとプロジェクトファイルの名前を変更します。</value>
+  </data>
+  <data name="RenameProjectFileDescription" xml:space="preserve">
+    <value>このプロジェクトは専用のフォルダーにないため、プロジェクトファイルのみ名前を変更します。</value>
+  </data>
+  <data name="RenameSceneFolderDescription" xml:space="preserve">
+    <value>シーンフォルダーとシーンファイルの名前を変更します。</value>
+  </data>
+  <data name="RenameSceneFileDescription" xml:space="preserve">
+    <value>このシーンは専用のフォルダーにないため、シーンファイルのみ名前を変更します。</value>
+  </data>
+  <data name="ProjectInUseCannotRename" xml:space="preserve">
+    <value>このプロジェクトまたはそのファイルが別のプロジェクトで開かれています。閉じてから名前を変更してください。</value>
+  </data>
+  <data name="SceneInUseCannotRename" xml:space="preserve">
+    <value>このシーンまたはそのファイルがBeutl内の別の場所で使用されています。閉じてから名前を変更してください。</value>
+  </data>
+  <data name="ProjectBusyCannotRename" xml:space="preserve">
+    <value>書き出し、保存、またはバージョン管理の操作がプロジェクトファイルを使用しています。完了してからもう一度お試しください。</value>
+  </data>
 </root>

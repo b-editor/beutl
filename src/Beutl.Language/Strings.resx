@@ -4789,4 +4789,16 @@ when history recording is enabled.</value>
   <data name="ProjectList_CopyPath" xml:space="preserve">
     <value>Copy path</value>
   </data>
+  <data name="RenameProject" xml:space="preserve">
+    <value>Rename Project</value>
+  </data>
+  <data name="RenameProjectMenu" xml:space="preserve">
+    <value>Rename Project…</value>
+  </data>
+  <data name="RenameScene" xml:space="preserve">
+    <value>Rename Scene</value>
+  </data>
+  <data name="RenameSceneMenu" xml:space="preserve">
+    <value>Rename Scene…</value>
+  </data>
 </root>

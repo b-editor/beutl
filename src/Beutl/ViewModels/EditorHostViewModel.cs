@@ -71,6 +71,12 @@ public class EditorHostViewModel
                 Strings.VersionControl, Strings.VersionControl_SwitchingBranch),
             ProjectLifecycleActivity.ApplyingPull => new ProjectLifecycleProgress(
                 Strings.VersionControl, Strings.VersionControl_ApplyingPull),
+            ProjectLifecycleActivity.RenamingProject => new ProjectLifecycleProgress(
+                MessageStrings.RenamingProject,
+                MessageStrings.PleaseWaitAMoment),
+            ProjectLifecycleActivity.RenamingScene => new ProjectLifecycleProgress(
+                MessageStrings.RenamingScene,
+                MessageStrings.PleaseWaitAMoment),
             _ => null,
         };
     }

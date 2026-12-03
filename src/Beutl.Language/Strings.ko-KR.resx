@@ -4789,4 +4789,16 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="ProjectList_CopyPath" xml:space="preserve">
     <value>경로 복사</value>
   </data>
+  <data name="RenameProject" xml:space="preserve">
+    <value>프로젝트 이름 변경</value>
+  </data>
+  <data name="RenameProjectMenu" xml:space="preserve">
+    <value>프로젝트 이름 변경…</value>
+  </data>
+  <data name="RenameScene" xml:space="preserve">
+    <value>장면 이름 변경</value>
+  </data>
+  <data name="RenameSceneMenu" xml:space="preserve">
+    <value>장면 이름 변경…</value>
+  </data>
 </root>

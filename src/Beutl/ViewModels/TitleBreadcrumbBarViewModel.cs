@@ -36,4 +36,8 @@ public class TitleBreadcrumbBarViewModel
     public AsyncReactiveCommand NewScene => _viewModel.MenuBar.NewScene;
 
     public ReactiveCommandSlim<EditorTabItem> CloseOrRemoveFile => _viewModel.MenuBar.CloseFileCore;
+
+    internal Task RenameProjectAsync() => _viewModel.RenameCurrentProjectAsync();
+
+    internal Task RenameSceneAsync(EditorTabItem item) => _viewModel.RenameSceneTabAsync(item);
 }

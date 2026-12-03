@@ -444,6 +444,9 @@
                             <Setter Property="ContextFlyout">
                                 <ui:FAMenuFlyout x:DataType="vm:RecentProjectItem">
                                     <ui:FAMenuFlyoutItem Click="OpenRecentItem_Click" Text="{CompiledBinding OpenLabel}" />
+                                    <ui:FAMenuFlyoutItem Click="RenameRecentProject_Click"
+                                                         IsVisible="{CompiledBinding !IsRemoteOnly}"
+                                                         Text="{x:Static lang:Strings.RenameMenu}" />
                                     <ui:FAMenuFlyoutItem Click="ShowRecentItemInFileManager_Click"
                                                          IsVisible="{CompiledBinding !IsRemoteOnly}"
                                                          Text="{x:Static local:EditorHostFallback.FileManagerMenuHeader}" />

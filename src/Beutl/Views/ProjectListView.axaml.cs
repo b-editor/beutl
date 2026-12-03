@@ -296,6 +296,12 @@ public partial class ProjectListView : UserControl
             await RunAsync(viewModel => viewModel.CloseAsync(item));
     }
 
+    private async void RenameItem_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: RecentProjectItem item })
+            await RunAsync(viewModel => viewModel.RenameAsync(item));
+    }
+
     private async void ShowInFileManager_Click(object? sender, RoutedEventArgs e)
     {
         if (sender is Control { DataContext: RecentProjectItem { IsRemoteOnly: false } item })

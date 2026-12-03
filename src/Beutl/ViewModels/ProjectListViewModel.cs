@@ -284,6 +284,15 @@ public sealed class ProjectListViewModel : IDisposable
             SelectedItem.Value = item;
     }
 
+    // Renames the project of the entry on disk (including its own folder when it has one).
+    internal Task RenameAsync(RecentProjectItem item)
+    {
+        if (_owner is not { } owner || item.IsRemoteOnly)
+            return Task.CompletedTask;
+
+        return owner.ProjectDiskRename.RenameAsync(item.FullName);
+    }
+
     // Deletes the project of the entry from disk, for the sidebar and the start screen, after asking. A loaded project
     // is closed first, once the deletion is confirmed, discarding its unsaved edits; a vetoed close deletes nothing.
     internal Task DeleteFromDiskAsync(RecentProjectItem item)

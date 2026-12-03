@@ -72,6 +72,8 @@ public class MainViewExtension : ViewExtension
             [new("Ctrl+W"), new("Cmd+W", OSPlatform.OSX)], menuBar => menuBar.CloseTab),
         Menu("main.closeProject", Strings.CloseProject, Strings.CloseProject_Description,
             [new("Ctrl+Shift+F4"), new("Cmd+Shift+W", OSPlatform.OSX)], menuBar => menuBar.CloseProject),
+        Menu("main.renameProject", Strings.RenameProject, "", [], menuBar => menuBar.RenameProject),
+        Menu("main.renameScene", Strings.RenameScene, "", [], menuBar => menuBar.RenameScene),
         Menu("main.undo", Strings.Undo, Strings.Undo_Description,
             [new("Ctrl+Z"), new("Cmd+Z", OSPlatform.OSX)], menuBar => menuBar.Undo),
         Menu("main.redo", Strings.Redo, Strings.Redo_Description,

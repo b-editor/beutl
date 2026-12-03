@@ -27,4 +27,10 @@ internal enum ProjectLifecycleActivity
     RestoringVersion,
     SwitchingBranch,
     ApplyingPull,
+
+    /// <summary>A project is closing to rename its folder or file on disk and reopening at the new path.</summary>
+    RenamingProject,
+
+    /// <summary>A scene is being renamed on disk and its project reopened.</summary>
+    RenamingScene,
 }

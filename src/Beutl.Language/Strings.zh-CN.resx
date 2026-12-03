@@ -4789,4 +4789,16 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="ProjectList_CopyPath" xml:space="preserve">
     <value>复制路径</value>
   </data>
+  <data name="RenameProject" xml:space="preserve">
+    <value>重命名项目</value>
+  </data>
+  <data name="RenameProjectMenu" xml:space="preserve">
+    <value>重命名项目…</value>
+  </data>
+  <data name="RenameScene" xml:space="preserve">
+    <value>重命名场景</value>
+  </data>
+  <data name="RenameSceneMenu" xml:space="preserve">
+    <value>重命名场景…</value>
+  </data>
 </root>

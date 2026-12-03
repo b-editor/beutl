@@ -4789,4 +4789,16 @@ cuando el registro del historial está activado.</value>
   <data name="ProjectList_CopyPath" xml:space="preserve">
     <value>Copiar ruta</value>
   </data>
+  <data name="RenameProject" xml:space="preserve">
+    <value>Cambiar nombre del proyecto</value>
+  </data>
+  <data name="RenameProjectMenu" xml:space="preserve">
+    <value>Cambiar nombre del proyecto…</value>
+  </data>
+  <data name="RenameScene" xml:space="preserve">
+    <value>Cambiar nombre de la escena</value>
+  </data>
+  <data name="RenameSceneMenu" xml:space="preserve">
+    <value>Cambiar nombre de la escena…</value>
+  </data>
 </root>
