@@ -30,11 +30,11 @@ using TextBlock = Avalonia.Controls.TextBlock;
 namespace Beutl.HeadlessUITests;
 
 // A package's materials and templates are installed into a directory named after the package ID. The editor
-// shows the package's title for that directory, and offers its templates in a submenu of their own.
+// shows the name the store has for the package in its place, and offers its templates in a submenu of their own.
 [TestFixture, NonParallelizable]
 public sealed class PackageDataDisplayTests
 {
-    private const string Title = "Neon Titles";
+    private const string StoreName = "Neon Titles";
 
     private readonly List<string> _paths = [];
     private string _id = null!;
@@ -44,7 +44,7 @@ public sealed class PackageDataDisplayTests
     [SetUp]
     public void SetUp()
     {
-        // A title is remembered per package version, so each test installs a package of its own.
+        // A name is remembered per package for the whole run, so each test installs a package of its own.
         _id = $"Beutl.Package.DisplayTest.{Guid.NewGuid():N}";
     }
 
@@ -62,7 +62,7 @@ public sealed class PackageDataDisplayTests
     }
 
     [AvaloniaTest]
-    public async Task Add_from_template_offers_a_submenu_per_directory_and_names_a_package_by_its_title()
+    public async Task Add_from_template_offers_a_submenu_per_directory_and_names_a_package_by_its_store_name()
     {
         string package = InstallTemplatePackage();
         WriteTemplate(Path.Combine(package, "Titles", "Neon intro.json"));
@@ -82,7 +82,7 @@ public sealed class PackageDataDisplayTests
         Assert.That(menu.IsOpen, Is.True);
 
         FAMenuFlyoutSubItem add = menu.Items.OfType<FAMenuFlyoutSubItem>().Single(item => item.Text == Strings.AddFromTemplate);
-        FAMenuFlyoutSubItem pack = add.Items.OfType<FAMenuFlyoutSubItem>().Single(item => item.Text == Title);
+        FAMenuFlyoutSubItem pack = add.Items.OfType<FAMenuFlyoutSubItem>().Single(item => item.Text == StoreName);
         Assert.Multiple(() =>
         {
             Assert.That(add.Items.OfType<FAMenuFlyoutSubItem>().Select(item => item.Text), Does.Not.Contain(_id));
@@ -109,6 +109,36 @@ public sealed class PackageDataDisplayTests
         Assert.That(host.Scene.Children, Has.Count.EqualTo(1));
     }
 
+    // Packages released without renaming the release all carry the same nuspec title. Each submenu takes the
+    // name the store has for its package, and the package ID while the store has not answered.
+    [AvaloniaTest]
+    public async Task Packages_whose_releases_share_a_title_get_submenus_of_their_own_names()
+    {
+        // IDs of the length real ones have, so that the one shown fits the menu.
+        string suffix = _id[^6..];
+        string unanswered = $"Example.Countdowns.{suffix}";
+        WriteTemplate(Path.Combine(InstallTemplatePackage("Font Pack", $"Example.Fonts.{suffix}"), "Font swap.json"));
+        WriteTemplate(Path.Combine(InstallTemplatePackage("Lower Thirds", $"Example.LowerThirds.{suffix}"), "Name tag.json"));
+        WriteTemplate(Path.Combine(InstallTemplatePackage(null, unanswered), "Countdown.json"));
+        TestShell.Templates.RefreshFromFileSystem();
+
+        using TimelineTestHost host = await TimelineTestHost.CreateAsync(
+            "package-template-names", MediaTime.FromSeconds(10), width: 1280, theme: ThemeVariant.Dark);
+        host.Window.Height = 620;
+        HeadlessTestHelpers.Render(5);
+        var menu = (FAMenuFlyout)host.Timeline.ContextFlyout!;
+        HeadlessTestHelpers.Click(host.Timeline, new Point(40, 100), MouseButton.Right, move: true, ticks: 5);
+        Assert.That(menu.IsOpen, Is.True);
+
+        FAMenuFlyoutSubItem add = menu.Items.OfType<FAMenuFlyoutSubItem>().Single(item => item.Text == Strings.AddFromTemplate);
+        Assert.That(
+            add.Items.OfType<FAMenuFlyoutSubItem>().Select(item => item.Text),
+            Is.EquivalentTo(new[] { "Font Pack", "Lower Thirds", unanswered }));
+
+        OpenSubmenu(add);
+        HeadlessCapture.SaveIfRequested(host.Window, nameof(PackageDataDisplayTests), "packages-named-apart");
+    }
+
     // A package on its own has nothing to be told apart from, so its templates are listed without a submenu.
     [AvaloniaTest]
     public void Templates_that_share_one_directory_are_listed_without_a_submenu()
@@ -126,18 +156,18 @@ public sealed class PackageDataDisplayTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(menu.Name, Is.EqualTo(Title));
+            Assert.That(menu.Name, Is.EqualTo(StoreName));
             Assert.That(menu.Folders, Is.Empty);
             Assert.That(menu.Templates.Select(template => template.Name.Value), Is.EqualTo(new[] { "Neon intro", "Neon outro" }));
         });
     }
 
     [AvaloniaTest]
-    public void File_tab_shows_a_package_directory_by_the_package_title()
+    public void File_tab_shows_a_package_directory_by_the_package_name()
     {
         string package = InstallTemplatePackage();
         WriteTemplate(Path.Combine(package, "Neon intro.json"));
-        // By ID the package sorts before this folder; by the title it shows, after it.
+        // By ID the package sorts before this folder; by the name it shows, after it.
         string folder = Path.Combine(TemplatesRoot, "Clips " + Guid.NewGuid().ToString("N")[..6]);
         Directory.CreateDirectory(folder);
         _paths.Add(folder);
@@ -155,8 +185,8 @@ public sealed class PackageDataDisplayTests
             FileSystemItemViewModel item = vm.Items.Single(x => x.FullPath == package);
             Assert.Multiple(() =>
             {
-                Assert.That(item.Name.Value, Is.EqualTo(Title));
-                Assert.That(view.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text), Does.Contain(Title));
+                Assert.That(item.Name.Value, Is.EqualTo(StoreName));
+                Assert.That(view.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text), Does.Contain(StoreName));
                 Assert.That(view.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text), Does.Not.Contain(_id));
                 Assert.That(
                     vm.Items.Where(x => x.FullPath == package || x.FullPath == folder).Select(x => x.FullPath),
@@ -188,9 +218,9 @@ public sealed class PackageDataDisplayTests
             Assert.Multiple(() =>
             {
                 Assert.That(vm.RootPath.Value, Is.EqualTo(package));
-                Assert.That(vm.BreadcrumbItems[^1].Name, Is.EqualTo(Title));
+                Assert.That(vm.BreadcrumbItems[^1].Name, Is.EqualTo(StoreName));
                 Assert.That(vm.BreadcrumbItems[^1].FullPath, Is.EqualTo(package));
-                Assert.That(vm.Header.Value, Is.EqualTo(Title));
+                Assert.That(vm.Header.Value, Is.EqualTo(StoreName));
             });
             HeadlessCapture.SaveIfRequested(window, nameof(PackageDataDisplayTests), "file-tab-opened");
         }
@@ -236,7 +266,7 @@ public sealed class PackageDataDisplayTests
             Assert.That(menu.IsOpen, Is.True);
 
             FAMenuFlyoutSubItem apply = menu.Items.OfType<FAMenuFlyoutSubItem>().Single(item => item.Text == Strings.ApplyTemplate);
-            FAMenuFlyoutSubItem pack = apply.Items.OfType<FAMenuFlyoutSubItem>().Single(item => item.Text == Title);
+            FAMenuFlyoutSubItem pack = apply.Items.OfType<FAMenuFlyoutSubItem>().Single(item => item.Text == StoreName);
             Assert.Multiple(() =>
             {
                 Assert.That(apply.IsVisible && apply.IsEnabled, Is.True);
@@ -255,17 +285,18 @@ public sealed class PackageDataDisplayTests
         }
     }
 
-    // An update swaps the directory under the same name: the row stays, and takes the new title and its place.
+    // The store answers after the tab is drawn, and no file changes when it does: the row stays, and takes
+    // the name and its place.
     [AvaloniaTest]
-    public async Task An_open_file_tab_takes_the_title_of_an_updated_package()
+    public async Task An_open_file_tab_takes_the_name_the_store_reports()
     {
-        string package = InstallTemplatePackage();
-        // "Neon Titles" sorts before this folder; the updated title sorts after it.
+        string package = InstallTemplatePackage(storeName: null);
+        // The package ID sorts before this folder; the name sorts after it.
         string folder = Path.Combine(TemplatesRoot, "Pack " + Guid.NewGuid().ToString("N")[..6]);
         Directory.CreateDirectory(folder);
         _paths.Add(folder);
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        // Native events stay off, so that only the notification below reaches the tab.
+        // Native events stay off, so that no file notification reaches the tab.
         using var watcher = new DirectoryWatcherService(
             TimeSpan.Zero, action => Dispatcher.UIThread.Post(action), _ => started.TrySetResult());
         using var vm = new FileBrowserTabViewModel(TestShell.CreateEditorContextMock().Object, null, watcher);
@@ -273,10 +304,11 @@ public sealed class PackageDataDisplayTests
         vm.RootPath.Value = TemplatesRoot;
         await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
         FileSystemItemViewModel item = vm.Items.Single(x => x.FullPath == package);
-        Assert.That(ShownOrder(), Is.EqualTo(new[] { Title, Path.GetFileName(folder) }));
+        // Until then the nuspec's title, the name of a release, is not shown in its place.
+        Assert.That(ShownOrder(), Is.EqualTo(new[] { _id, Path.GetFileName(folder) }));
 
-        InstallTemplatePackage("2.0.0", "Zebra Titles");
-        watcher.NotifyPathChanged(package);
+        // The update check reports from its own thread.
+        await Task.Run(() => PackageDisplayNames.Default.Remember(_id, "Zebra Titles"));
         HeadlessTestHelpers.Settle();
 
         Assert.Multiple(() =>
@@ -289,29 +321,29 @@ public sealed class PackageDataDisplayTests
             => vm.Items.Where(x => x.FullPath == package || x.FullPath == folder).Select(x => x.Name.Value).ToArray();
     }
 
-    // The header and the breadcrumb name the directory the way its row does, so they follow an update too.
+    // The header and the breadcrumb name the directory the way its row does, so they follow the store too.
     [AvaloniaTest]
-    public async Task An_open_package_directory_takes_the_new_title_in_its_header_and_breadcrumb()
+    public async Task An_open_package_directory_takes_the_store_name_in_its_header_and_breadcrumb()
     {
-        string package = InstallTemplatePackage();
+        string package = InstallTemplatePackage(storeName: null);
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var watcher = new DirectoryWatcherService(
             TimeSpan.Zero, action => Dispatcher.UIThread.Post(action), _ => started.TrySetResult());
         using var vm = new FileBrowserTabViewModel(TestShell.CreateEditorContextMock().Object, null, watcher);
         vm.RootPath.Value = package;
         await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        Assert.That(ShownTitles(), Is.EqualTo((Title, Title)));
+        Assert.That(ShownNames(), Is.EqualTo((_id, _id)));
 
-        InstallTemplatePackage("2.0.0", "Zebra Titles");
-        watcher.NotifyPathChanged(Path.Combine(package, ".beutl-package-owner"));
+        PackageDisplayNames.Default.Remember(_id, StoreName);
         HeadlessTestHelpers.Settle();
-        Assert.That(ShownTitles(), Is.EqualTo(("Zebra Titles", "Zebra Titles")));
+        Assert.That(ShownNames(), Is.EqualTo((StoreName, StoreName)));
 
-        InstallTemplatePackage("3.0.0", "Atlas Titles");
-        vm.Refresh();
-        Assert.That(ShownTitles(), Is.EqualTo(("Atlas Titles", "Atlas Titles")));
+        // The package is renamed in the store.
+        PackageDisplayNames.Default.Remember(_id, "Zebra Titles");
+        HeadlessTestHelpers.Settle();
+        Assert.That(ShownNames(), Is.EqualTo(("Zebra Titles", "Zebra Titles")));
 
-        (string Header, string Breadcrumb) ShownTitles() => (vm.Header.Value, vm.BreadcrumbItems[^1].Name);
+        (string Header, string Breadcrumb) ShownNames() => (vm.Header.Value, vm.BreadcrumbItems[^1].Name);
     }
 
     private static void OpenSubmenu(FAMenuFlyoutSubItem submenu)
@@ -324,23 +356,28 @@ public sealed class PackageDataDisplayTests
     }
 
     // Lays the files out the way PackageInstaller leaves them: the extracted package with its nuspec, and
-    // the templates directory with the marker that names the package and version it came from.
-    private string InstallTemplatePackage(string version = "1.0.0", string title = Title)
+    // the templates directory with the marker that names the package and version it came from. The name is
+    // the one the store answers with; the nuspec's title is what the store writes there, the release's name.
+    private string InstallTemplatePackage(string? storeName = StoreName, string? id = null)
     {
-        string installed = Path.Combine(Helper.InstallPath, $"{_id}.{version}");
+        const string version = "1.0.0";
+        id ??= _id;
+        string installed = Path.Combine(Helper.InstallPath, $"{id}.{version}");
         Directory.CreateDirectory(installed);
         _paths.Add(installed);
-        File.WriteAllText(Path.Combine(installed, $"{_id}.{version}.nupkg"), "");
+        File.WriteAllText(Path.Combine(installed, $"{id}.{version}.nupkg"), "");
         File.WriteAllText(
-            Path.Combine(installed, _id + ".nuspec"),
-            $"<package><metadata><id>{_id}</id><version>{version}</version><title>{title}</title><authors>tests</authors><description>tests</description><tags>{PackageKinds.TemplateTag}</tags></metadata></package>");
+            Path.Combine(installed, id + ".nuspec"),
+            $"<package><metadata><id>{id}</id><version>{version}</version><title>New release</title><authors>tests</authors><description>tests</description><tags>{PackageKinds.TemplateTag}</tags></metadata></package>");
 
-        string directory = Path.Combine(TemplatesRoot, _id);
+        string directory = Path.Combine(TemplatesRoot, id);
         Directory.CreateDirectory(directory);
         _paths.Add(directory);
         File.WriteAllText(
             Path.Combine(directory, ".beutl-package-owner"),
-            JsonSerializer.Serialize(new { Name = _id, Version = version, DeploymentId = Guid.NewGuid().ToString("N") }));
+            JsonSerializer.Serialize(new { Name = id, Version = version, DeploymentId = Guid.NewGuid().ToString("N") }));
+        if (storeName is not null)
+            PackageDisplayNames.Default.Remember(id, storeName);
         return directory;
     }
 

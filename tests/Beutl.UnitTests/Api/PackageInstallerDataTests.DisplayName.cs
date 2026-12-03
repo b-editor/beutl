@@ -4,14 +4,18 @@ namespace Beutl.UnitTests.Api;
 
 public partial class PackageInstallerDataTests
 {
+    // What the store writes as the title of a data package's nuspec: the name of the release.
+    private const string ReleaseTitle = "新しいリリース";
+
     [Test]
-    public void DisplayName_IsTheTitleOfThePackageThatInstalledTheDirectory()
+    public void DisplayName_IsTheStoreNameOfThePackageThatInstalledTheDirectory()
     {
         const string name = "Beutl.Package.DataTest.DisplayName";
         LocalPackage package = CreateDataPackage(name, [PackageKinds.MaterialTag, PackageKinds.TemplateTag], "1.0.0",
             [("materials/item.txt", "data"), ("templates/item.txt", "data")]);
-        WriteTitledNuspec(package, "Neon Titles");
+        WriteTitledNuspec(package, ReleaseTitle);
         _installer.InstallDataPackage(package);
+        PackageDisplayNames.Default.Remember(name, "Neon Titles");
 
         Assert.Multiple(() =>
         {
@@ -26,30 +30,51 @@ public partial class PackageInstallerDataTests
         });
     }
 
+    // Packages released without renaming the release all carry the same nuspec title.
     [Test]
-    public void DisplayName_FollowsTheInstalledVersion()
+    public void DisplayName_IsNeverTheTitleOfTheNuspec()
     {
-        const string name = "Beutl.Package.DataTest.DisplayNameUpdate";
-        LocalPackage old = CreateDataPackage(name, PackageKinds.TemplateTag, "1.0.0", [("templates/item.txt", "old")]);
-        LocalPackage current = CreateDataPackage(name, PackageKinds.TemplateTag, "2.0.0", [("templates/item.txt", "new")]);
-        WriteTitledNuspec(old, "Old Title");
-        WriteTitledNuspec(current, "New Title");
+        const string first = "Beutl.Package.DataTest.DisplayNameReleaseA";
+        const string second = "Beutl.Package.DataTest.DisplayNameReleaseB";
+        foreach (string name in (string[])[first, second])
+        {
+            LocalPackage package = CreateDataPackage(name, PackageKinds.TemplateTag, ("templates/item.txt", "data"));
+            WriteTitledNuspec(package, ReleaseTitle);
+            _installer.InstallDataPackage(package);
+        }
 
-        _installer.InstallDataPackage(old);
-        Assert.That(PackageInstaller.FindDataPackageDisplayName(TemplatesDirectoryOf(name)), Is.EqualTo("Old Title"));
+        // Until the store answers, the directories keep showing their own names.
+        Assert.Multiple(() =>
+        {
+            Assert.That(PackageInstaller.FindDataPackageDisplayName(TemplatesDirectoryOf(first)), Is.Null);
+            Assert.That(PackageInstaller.FindDataPackageDisplayName(TemplatesDirectoryOf(second)), Is.Null);
+        });
 
-        _installer.InstallDataPackage(current);
-        Assert.That(PackageInstaller.FindDataPackageDisplayName(TemplatesDirectoryOf(name)), Is.EqualTo("New Title"));
+        PackageDisplayNames.Default.Remember(first, "Font Pack");
+        PackageDisplayNames.Default.Remember(second, "Lower Thirds");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(PackageInstaller.FindDataPackageDisplayName(TemplatesDirectoryOf(first)), Is.EqualTo("Font Pack"));
+            Assert.That(PackageInstaller.FindDataPackageDisplayName(TemplatesDirectoryOf(second)), Is.EqualTo("Lower Thirds"));
+        });
     }
 
     [Test]
-    public void DisplayName_IsNullWhenThePackageStatesNoTitle()
+    public void DisplayName_FollowsTheStore()
     {
-        const string name = "Beutl.Package.DataTest.DisplayNameUntitled";
+        const string name = "Beutl.Package.DataTest.DisplayNameRenamed";
         LocalPackage package = CreateDataPackage(name, PackageKinds.TemplateTag, ("templates/item.txt", "data"));
-        WriteNuspec(package, PackageKinds.TemplateTag);
         _installer.InstallDataPackage(package);
 
+        PackageDisplayNames.Default.Remember(name, "Old Name");
+        Assert.That(PackageInstaller.FindDataPackageDisplayName(TemplatesDirectoryOf(name)), Is.EqualTo("Old Name"));
+
+        PackageDisplayNames.Default.Remember(name, "New Name");
+        Assert.That(PackageInstaller.FindDataPackageDisplayName(TemplatesDirectoryOf(name)), Is.EqualTo("New Name"));
+
+        // A package the store has no name for.
+        PackageDisplayNames.Default.Remember(name, null);
         Assert.That(PackageInstaller.FindDataPackageDisplayName(TemplatesDirectoryOf(name)), Is.Null);
     }
 
@@ -58,7 +83,6 @@ public partial class PackageInstallerDataTests
     {
         const string name = "Beutl.Package.DataTest.DisplayNameUnowned";
         LocalPackage package = CreateDataPackage(name, PackageKinds.TemplateTag, ("templates/item.txt", "data"));
-        WriteTitledNuspec(package, "Owned Title");
         _installer.InstallDataPackage(package);
         string installed = TemplatesDirectoryOf(name);
 
@@ -76,31 +100,18 @@ public partial class PackageInstallerDataTests
             File.Copy(Path.Combine(installed, ".beutl-package-owner"), Path.Combine(copy, ".beutl-package-owner"));
         }
 
+        // The store happens to list packages named like the user's folders.
+        PackageDisplayNames.Default.Remember(name, "Owned Name");
+        PackageDisplayNames.Default.Remember(name + ".Own", "Not Theirs");
+        PackageDisplayNames.Default.Remember(name + ".Renamed", "Not Theirs");
+
         Assert.Multiple(() =>
         {
-            Assert.That(PackageInstaller.FindDataPackageDisplayName(installed), Is.EqualTo("Owned Title"));
+            Assert.That(PackageInstaller.FindDataPackageDisplayName(installed), Is.EqualTo("Owned Name"));
             Assert.That(PackageInstaller.FindDataPackageDisplayName(own), Is.Null);
             Assert.That(PackageInstaller.FindDataPackageDisplayName(renamed), Is.Null);
             Assert.That(PackageInstaller.FindDataPackageDisplayName(elsewhere), Is.Null);
         });
-    }
-
-    [Test]
-    public void DisplayName_IsNullWhileTheExtractedPackageIsMissing()
-    {
-        const string name = "Beutl.Package.DataTest.DisplayNameMissing";
-        LocalPackage package = CreateDataPackage(name, PackageKinds.TemplateTag, ("templates/item.txt", "data"));
-        WriteTitledNuspec(package, "Missing Title");
-        _installer.InstallDataPackage(package);
-        // Outside the packages directory: NuGet also finds a package in a sibling whose name starts with its ID.
-        string parked = Path.Combine(Helper.AppRoot, $"parked-{Guid.NewGuid():N}");
-        Track(parked);
-        Directory.Move(package.InstalledPath!, parked);
-
-        Assert.That(PackageInstaller.FindDataPackageDisplayName(TemplatesDirectoryOf(name)), Is.Null);
-
-        Directory.Move(parked, package.InstalledPath!);
-        Assert.That(PackageInstaller.FindDataPackageDisplayName(TemplatesDirectoryOf(name)), Is.EqualTo("Missing Title"));
     }
 
     private static void WriteTitledNuspec(LocalPackage package, string title)

@@ -13,6 +13,7 @@ using Microsoft.Extensions.Logging;
 using Reactive.Bindings;
 using Reactive.Bindings.Extensions;
 using ExtensionGuard = Beutl.Api.Services.ExtensionGuard;
+using PackageDisplayNames = Beutl.Api.Services.PackageDisplayNames;
 using PackageInstaller = Beutl.Api.Services.PackageInstaller;
 
 namespace Beutl.Editor.Components.FileBrowserTab.ViewModels;
@@ -29,10 +30,11 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
     private readonly MediaFileSearcher _mediaSearcher;
     // Canceled when the tab closes, which stops a copy or move before its next entry.
     private readonly CancellationTokenSource _transferCancellation = new();
-    // Counts the refreshes that may have found a new package title, so that the header is read again.
-    private readonly ReactivePropertySlim<int> _packageTitleRefreshes = new();
+    // Counts the refreshes that may have found a new package name, so that the header is read again.
+    private readonly ReactivePropertySlim<int> _packageNameRefreshes = new();
     private string? _projectDirectory;
     private int _decoderRefreshQueued;
+    private int _packageNameRefreshQueued;
     private int _watchRequest;
     private volatile bool _disposed;
 
@@ -66,6 +68,7 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
         _favoritesManager.Changed += OnFavoritesChanged;
 
         _thumbnails.Decoders.DecodersChanged += OnDecodersChanged;
+        PackageDisplayNames.Default.Changed += OnPackageDisplayNamesChanged;
 
         _directoryWatcher.Changed += OnWatchedDirectoryChanged;
         _directoryWatcher.EntriesChanged += RefreshChangedEntries;
@@ -77,7 +80,7 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
 
         _projectDirectory = EditorContextDirectories.GetProjectOrSceneDirectory(_editorContext);
 
-        Header = RootPath.CombineLatest(ActiveStorageProvider, _packageTitleRefreshes,
+        Header = RootPath.CombineLatest(ActiveStorageProvider, _packageNameRefreshes,
                 (path, provider, _) => provider?.DisplayName ?? CreateHeader(path))
             .ToReadOnlyReactivePropertySlim(CreateHeader(RootPath.Value))
             .AddTo(_disposables)!;
@@ -166,7 +169,7 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
         if (string.IsNullOrEmpty(root))
             return;
 
-        RefreshPackageTitles();
+        RefreshPackageNames();
         try
         {
             bool tree = ViewMode.Value == FileBrowserViewMode.Tree;
@@ -259,6 +262,23 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
                     _thumbnails.ClearCache();
                     Refresh();
                 }
+            },
+            DispatcherPriority.Background);
+    }
+
+    // The store's name for a package arrives after the tab is drawn, and no file changes when it does.
+    // An update check reports its packages one after another, on its own thread; one refresh covers them.
+    private void OnPackageDisplayNamesChanged()
+    {
+        if (_disposed || Interlocked.Exchange(ref _packageNameRefreshQueued, 1) != 0)
+            return;
+
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                Interlocked.Exchange(ref _packageNameRefreshQueued, 0);
+                if (!_disposed)
+                    ReconcileCurrentView();
             },
             DispatcherPriority.Background);
     }
@@ -408,8 +428,8 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
         }
     }
 
-    // Updating a package can change the title of the browsed directory, or of one above it, under the same path.
-    private void RefreshPackageTitles()
+    // The store can rename the package of the browsed directory, or of one above it, under the same path.
+    private void RefreshPackageNames()
     {
         for (int i = 1; i < BreadcrumbItems.Count; i++)
         {
@@ -419,7 +439,7 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
                 BreadcrumbItems[i] = new BreadcrumbPathItem(name, item.FullPath);
         }
 
-        _packageTitleRefreshes.Value++;
+        _packageNameRefreshes.Value++;
     }
 
     public void NavigateToHome()
@@ -449,7 +469,7 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
         }
         else
         {
-            RefreshPackageTitles();
+            RefreshPackageNames();
             RefreshItems();
         }
     }
@@ -556,6 +576,7 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
         CloseProjectAssets();
         CloseStorageBrowser();
         _thumbnails.Decoders.DecodersChanged -= OnDecodersChanged;
+        PackageDisplayNames.Default.Changed -= OnPackageDisplayNamesChanged;
         _mediaSearcher.Dispose();
         _favoritesManager.Dispose();
         _directoryWatcher.Dispose();

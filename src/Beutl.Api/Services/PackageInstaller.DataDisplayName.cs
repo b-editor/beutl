@@ -1,27 +1,20 @@
-﻿using System.Collections.Concurrent;
-using Beutl.Logging;
+﻿using Beutl.Logging;
 using Microsoft.Extensions.Logging;
-using NuGet.Packaging;
-using NuGet.Packaging.Core;
-using NuGet.Versioning;
 
 namespace Beutl.Api.Services;
 
 public partial class PackageInstaller
 {
-    // A version of a package never changes its title, so one read of its nuspec answers every later lookup.
-    // An empty string records a package that states no title.
-    private static readonly ConcurrentDictionary<string, string> s_dataPackageTitles = new(StringComparer.OrdinalIgnoreCase);
-
     private static readonly ILogger s_displayNameLogger = Log.CreateLogger<PackageInstaller>();
 
     /// <summary>
-    /// The title of the package whose materials or templates <paramref name="directory"/> holds, or
-    /// <see langword="null"/> when no package installed the directory or the package states no title.
+    /// The name the store shows for the package whose materials or templates <paramref name="directory"/>
+    /// holds, or <see langword="null"/> when no package installed the directory or the store's name for the
+    /// package is not known.
     /// </summary>
     /// <remarks>
     /// The directory keeps the package ID as its name, because uninstall and recovery find it by that name.
-    /// This is the name to show in its place.
+    /// This is the name to show in its place. <see cref="PackageDisplayNames.Changed"/> tells when it changes.
     /// </remarks>
     internal static string? FindDataPackageDisplayName(string directory)
     {
@@ -45,26 +38,13 @@ public partial class PackageInstaller
             if (owner is null || !StringComparer.OrdinalIgnoreCase.Equals(owner.Name, Path.GetFileName(fullPath)))
                 return null;
 
-            string key = $"{owner.Name}/{owner.Version}";
-            if (!s_dataPackageTitles.TryGetValue(key, out string? title))
-            {
-                string installed = Helper.ResolveInstalledDirectory(
-                    new PackageIdentity(owner.Name, NuGetVersion.Parse(owner.Version)));
-                // Not cached: the extracted package can still appear, as it does while an install is recovered.
-                if (!Directory.Exists(installed))
-                    return null;
-
-                using var reader = new PackageFolderReader(installed);
-                title = reader.NuspecReader.GetTitle()?.Trim() ?? string.Empty;
-                s_dataPackageTitles[key] = title;
-            }
-
-            return title.Length == 0 ? null : title;
+            // Not the title in the package's nuspec: the store writes the name of the release there.
+            return PackageDisplayNames.Default.Find(owner.Name);
         }
         catch (Exception ex)
         {
-            // A name is all that is lost, so an unreadable nuspec must not break the list that shows it.
-            s_displayNameLogger.LogDebug(ex, "Failed to read the package title for {Directory}.", directory);
+            // A name is all that is lost, so an unreadable marker must not break the list that shows it.
+            s_displayNameLogger.LogDebug(ex, "Failed to find the package name for {Directory}.", directory);
             return null;
         }
     }

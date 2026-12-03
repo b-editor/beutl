@@ -67,7 +67,11 @@ internal sealed class ApiSettingsSyncPackageSource(BeutlApiApplication app) : IS
                 .ConfigureAwait(false)).Value;
             int known = names.Count;
             foreach (AcquirePackageResponse item in page)
+            {
                 names.Add(item.Package.Name);
+                // A package this sync goes on to install is shown by its name from the start.
+                PackageDisplayNames.Default.Remember(item.Package.Name, item.Package.DisplayName);
+            }
 
             // A short page is the last one. A full page that brings nothing new would otherwise be asked for forever.
             if (page.Length < PageSize || names.Count == known)

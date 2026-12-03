@@ -26,7 +26,7 @@ internal static class FileSystemEnumerator
         }
     }
 
-    // Ordered by the name each row shows, which for a directory a package installed is the package's title.
+    // Ordered by the name each row shows, which for a directory a package installed is the package's name in the store.
     private static IEnumerable<(string Path, bool IsDirectory)> EnumerateEntries(string path)
         => new DirectoryInfo(path).EnumerateFileSystemInfos().Where(IsVisible)
             .OrderByDescending(entry => entry is DirectoryInfo)
