@@ -263,9 +263,43 @@ public class ExtrusionOutlineTests
         // Sizes beyond the strokes' width but within the glyphs' extent, which the stroker is still given.
         yield return Case("BoldTextBy10", () => TextPath(FontWeight.Bold), 10);
         yield return Case("BoldTextBy20", () => TextPath(FontWeight.Bold), 20);
+        yield return Case("PlateWithASlotAndAHole", PlateWithASlotAndAHole, 16);
 
         static TestCaseData Case(string name, Func<SKPath> create, float size)
             => new TestCaseData(create, size).SetArgDisplayNames(name);
+    }
+
+    // Skia does not resolve the stroke along the slot: it takes the same stroke in pieces.
+    [Test]
+    public void Bevel_WhereTheStrokeAlongAHoleDoesNotResolve_LeavesTheFlatFace()
+    {
+        using SKPath path = PlateWithASlotAndAHole();
+
+        ExtrusionBevel bevel = ExtrusionBevel.Create(ExtrusionOutline.Create(path)!, 16)!;
+
+        // The plate is 180 by 180, the slot 40.5 by 8.1 with round ends, and the hole 10.5 across.
+        double slot = ((72.5 - 40.1) * 40.1) + (Math.PI * 20.05 * 20.05);
+        double hole = Math.PI * 21.25 * 21.25;
+        Assert.That(bevel.Inner, Is.Not.Null);
+        Assert.That(TriangleArea(bevel.Inner!), Is.EqualTo((148 * 148) - slot - hole).Within(1).Percent);
+    }
+
+    // Resolved in one operation, the strokes along all the rings of the plate leave out parts of them. The flat face
+    // then touches the outline, and there is no bevel.
+    [Test]
+    public void Bevel_OnAPlateWithManyHoles_IsBuilt()
+    {
+        using SKPath path = PlateWithTextCutOut();
+        ExtrusionOutline outline = ExtrusionOutline.Create(path)!;
+
+        ExtrusionBevel? bevel = ExtrusionBevel.Create(outline, 1);
+
+        Assert.That(bevel?.Inner, Is.Not.Null);
+        double area = TriangleArea(outline);
+        double perimeter = RingEdges(outline).Sum(edge => Vector2.Distance(edge.Item1, edge.Item2));
+        // The band is about as wide as the bevel along every ring.
+        Assert.That(TriangleArea(bevel!.Band), Is.EqualTo(perimeter).Within(5).Percent);
+        Assert.That(TriangleArea(bevel.Band) + TriangleArea(bevel.Inner!), Is.EqualTo(area).Within(1e-6 * area));
     }
 
     private static SKPath CircleWithAHole()
@@ -276,12 +310,36 @@ public class ExtrusionOutlineTests
         return builder.Detach();
     }
 
-    private static SKPath TextPath(FontWeight weight)
+    private static SKPath PlateWithTextCutOut()
+    {
+        using SKPath text = TextPath(FontWeight.Regular, "吾輩は猫である。名前はまだ無い。どこで生れたかとん");
+        SKRect plate = text.TightBounds;
+        plate.Inflate(40, 40);
+        using var builder = new SKPathBuilder { FillType = SKPathFillType.EvenOdd };
+        builder.AddRect(plate);
+        builder.AddPath(text);
+        return builder.Detach();
+    }
+
+    private static SKPath PlateWithASlotAndAHole()
+    {
+        SKPath path = SKPath.ParseSvgPathData(
+            "M160,-20 L-20,-20 -20,160 160,160Z"
+            + " M32.4,50.1 L32.9,49.1 33.5,48.4 34.3,48.2 70.8,48.2 71.5,48.4 72.2,49.1 72.6,50.1 72.8,51.2 72.8,53.2"
+            + " 72.6,54.4 72.2,55.4 71.5,56 70.8,56.3 34.3,56.3 33.5,56 32.9,55.4 32.4,54.4 32.3,53.2 32.3,51.2Z"
+            + " M87.9,86.8 L87.4,87.7 86.7,88.5 85.9,89.1 85,89.6 84,89.9 83,90 82,89.9 81,89.6 80.1,89.1 79.3,88.5"
+            + " 78.7,87.7 78.2,86.8 77.9,85.8 77.8,84.8 77.9,83.8 78.2,82.8 78.7,81.9 79.3,81.1 80.1,80.4 81,79.9"
+            + " 82,79.6 83,79.5 84,79.6 85,79.9 85.9,80.4 86.7,81.1 87.4,81.9 87.9,82.8 88.2,83.8 88.3,84.8 88.2,85.8Z")!;
+        path.FillType = SKPathFillType.EvenOdd;
+        return path;
+    }
+
+    private static SKPath TextPath(FontWeight weight, string content = "B8 日本")
     {
         _ = TypefaceProvider.Typeface();
         using var text = new FormattedText(TestFonts.Manager)
         {
-            Text = "B8 日本",
+            Text = content,
             Font = new FontFamily("Noto Sans JP"),
             Size = 72,
             Weight = weight,

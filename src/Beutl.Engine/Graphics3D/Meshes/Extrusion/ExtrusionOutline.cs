@@ -1,5 +1,6 @@
 ﻿using System.Diagnostics;
 using System.Numerics;
+using System.Runtime.InteropServices;
 using Beutl.Graphics;
 using SkiaSharp;
 
@@ -281,19 +282,48 @@ internal sealed class ExtrusionOutline
         using var builder = new SKPathBuilder { FillType = fillType };
         foreach (Vector2[] contour in contours)
         {
-            if (contour.Length < 3)
-                continue;
-
-            builder.MoveTo(contour[0].X, contour[0].Y);
-            for (int i = 1; i < contour.Length; i++)
-                builder.LineTo(contour[i].X, contour[i].Y);
-            builder.Close();
+            if (contour.Length >= 3)
+                AppendContour(builder, contour);
         }
 
         return builder.Detach();
     }
 
+    internal static void AppendContour(SKPathBuilder builder, ReadOnlySpan<Vector2> points, bool closed = true)
+    {
+        builder.MoveTo(points[0].X, points[0].Y);
+        for (int i = 1; i < points.Length; i++)
+            builder.LineTo(points[i].X, points[i].Y);
+        if (closed)
+            builder.Close();
+    }
+
+    /// <summary>
+    /// Adds the contours of <paramref name="resolved"/> to <paramref name="builder"/>, each turned so that the
+    /// filled area is on its left.
+    /// </summary>
+    /// <remarks>
+    /// Under the winding rule the contours then fill what <paramref name="resolved"/> fills, and paths added one
+    /// after another fill all that any of them does: every one winds the same way around its area.
+    /// </remarks>
+    /// <param name="builder">The builder of a path filled by the winding rule.</param>
+    /// <param name="resolved">A path of lines whose contours cross neither each other nor themselves.</param>
+    internal static void AppendTurned(SKPathBuilder builder, SKPath resolved)
+    {
+        List<Ring> rings = CreateRings(Flatten(resolved, DefaultTolerance), out double touchDistance);
+        Classify(rings, touchDistance);
+        foreach (Ring ring in rings)
+            AppendContour(builder, CollectionsMarshal.AsSpan(ring.Points));
+    }
+
     private static ExtrusionOutline? Build(List<Vector2[]> contours)
+    {
+        List<Ring> rings = CreateRings(contours, out double touchDistance);
+        return rings.Count == 0 ? null : Build(rings, touchDistance, bandRings: null);
+    }
+
+    // The contours that enclose an area, without the points that are in line with their neighbours.
+    private static List<Ring> CreateRings(List<Vector2[]> contours, out double touchDistance)
     {
         var rings = new List<Ring>(contours.Count);
         double scale = 1;
@@ -311,10 +341,8 @@ internal sealed class ExtrusionOutline
             scale = Math.Max(scale, ring.MaxAbsoluteCoordinate);
         }
 
-        if (rings.Count == 0)
-            return null;
-
-        return Build(rings, scale * TouchTolerance, bandRings: null);
+        touchDistance = scale * TouchTolerance;
+        return rings;
     }
 
     /// <summary>
