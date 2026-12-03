@@ -912,6 +912,66 @@
   <data name="SettingsSync_DeleteCloudData_Confirm" xml:space="preserve">
     <value>Delete the synced data from the cloud? Sync turns off here. Other environments stop syncing and keep their settings.</value>
   </data>
+  <data name="SettingsSync_ExportToFile" xml:space="preserve">
+    <value>Export to a file…</value>
+  </data>
+  <data name="SettingsSync_ImportFromFile" xml:space="preserve">
+    <value>Import from a file…</value>
+  </data>
+  <data name="SettingsSync_FileType" xml:space="preserve">
+    <value>Beutl settings file</value>
+  </data>
+  <data name="SettingsSync_Export_Done" xml:space="preserve">
+    <value>Exported the settings to {0}.</value>
+  </data>
+  <data name="SettingsSync_Export_Partial" xml:space="preserve">
+    <value>Exported the settings to {0}, without these, which could not be read: {1}</value>
+  </data>
+  <data name="SettingsSync_Export_Failed" xml:space="preserve">
+    <value>Couldn't export the settings to {0}.</value>
+  </data>
+  <data name="SettingsSync_Import_Confirm" xml:space="preserve">
+    <value>Import the settings from {0}? The current settings are overwritten. Lists such as presets and bookmarks gain the file's items and lose none of their own.</value>
+  </data>
+  <data name="SettingsSync_Import_OtherEnvironment" xml:space="preserve">
+    <value>The file comes from another environment, so the settings of one PC, such as the GPU and cache sizes, are not imported.</value>
+  </data>
+  <data name="SettingsSync_Import_SameEnvironment" xml:space="preserve">
+    <value>The file comes from this environment, so the settings of this PC, such as the GPU, cache sizes and the AI agent's default permission mode, are imported too.</value>
+  </data>
+  <data name="SettingsSync_Import_OtherOs" xml:space="preserve">
+    <value>The file was exported on {0}, so its keyboard shortcuts are not imported.</value>
+  </data>
+  <data name="SettingsSync_Import_SyncOn" xml:space="preserve">
+    <value>Sync is on, so what the import changes in the categories that sync also changes in your other environments.</value>
+  </data>
+  <data name="SettingsSync_Import_Done" xml:space="preserve">
+    <value>Imported the settings from {0}.</value>
+  </data>
+  <data name="SettingsSync_Import_Partial" xml:space="preserve">
+    <value>Imported the settings from {0}, except these, which could not be changed: {1}</value>
+  </data>
+  <data name="SettingsSync_Import_LanguageChanged" xml:space="preserve">
+    <value>The language changed. It applies after you restart Beutl.</value>
+  </data>
+  <data name="SettingsSync_Import_Failed" xml:space="preserve">
+    <value>Couldn't import the settings from {0}.</value>
+  </data>
+  <data name="SettingsSync_Import_NotSettingsFile" xml:space="preserve">
+    <value>{0} is not a Beutl settings file. Nothing was changed.</value>
+  </data>
+  <data name="SettingsSync_Import_NewerFormat" xml:space="preserve">
+    <value>{0} was exported by a newer version of Beutl. Update Beutl to import it. Nothing was changed.</value>
+  </data>
+  <data name="SettingsSync_Import_Malformed" xml:space="preserve">
+    <value>{0} is damaged or incomplete, so it was not imported. Nothing was changed.</value>
+  </data>
+  <data name="SettingsSync_Import_TooLarge" xml:space="preserve">
+    <value>{0} is too large to be a settings file. Nothing was changed.</value>
+  </data>
+  <data name="SettingsSync_Import_Unreadable" xml:space="preserve">
+    <value>Couldn't read {0}. Nothing was changed.</value>
+  </data>
   <data name="SettingsSync_Category_DockLayouts" xml:space="preserve">
     <value>Dock layouts</value>
   </data>

@@ -17,7 +17,7 @@ namespace Beutl.HeadlessUITests;
 // The "output-presets" document (#5191) end to end against the in-memory server: the presets the user made, keyed by
 // name. Every home starts with a platform preset in its file, so that no start makes the presets a new home gets.
 [TestFixture]
-public sealed class SettingsSyncOutputPresetsTests
+public sealed partial class SettingsSyncOutputPresetsTests
 {
     private const string Account = "user-1";
     private const string OutputPresets = SettingsSyncOutputPresetsDocument.DocumentName;

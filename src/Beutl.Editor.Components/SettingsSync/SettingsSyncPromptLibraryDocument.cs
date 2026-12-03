@@ -15,7 +15,7 @@ namespace Beutl.Editor.Components.SettingsSync;
 // it. Turning sync on adds the entries here that the cloud lacks, whatever the choice: nothing here is dropped. An
 // entry this build cannot read stays in the document as it is and is never applied. Unpinned prompts are in no file,
 // and are not synced.
-internal sealed class SettingsSyncPromptLibraryDocument : SettingsSyncDocument
+internal sealed class SettingsSyncPromptLibraryDocument : SettingsSyncDocument, ISettingsSyncFileDocument
 {
     public const string DocumentName = "prompt-library";
 
@@ -54,19 +54,120 @@ internal sealed class SettingsSyncPromptLibraryDocument : SettingsSyncDocument
 
         try
         {
-            PromptLibraryPersistedEntries persisted = library.ReadPersisted();
-            foreach (PromptTemplate template in persisted.Templates)
-                entries[TemplateKey(template.Id)] = PersistentPromptLibrary.ToSyncValue(template);
-
-            foreach (PromptHistoryEntry entry in persisted.History)
-                entries[HistoryKey(entry.Id)] = PersistentPromptLibrary.ToSyncValue(entry);
-
+            entries = ReadEntries(library);
             _capturedPath = library.StoragePath;
         }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Could not read the prompt library for settings sync.");
         }
+
+        return entries;
+    }
+
+    // A file (#5196) keeps the entries as the document does:
+    //
+    //   { "entries": { "template/<id>": { "name": "…", … }, "history/<id>": { … } } }
+    //
+    // Null without a library to read: no account is signed in, or its file cannot be opened.
+    public JsonObject? ExportToFile()
+    {
+        if (TryGetLibrary() is not { } library)
+            return null;
+
+        try
+        {
+            return new JsonObject { [EntriesProperty] = ReadEntries(library) };
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not read the prompt library for an export.");
+            return null;
+        }
+    }
+
+    public bool IsFilePart(JsonObject part) => part[EntriesProperty] is JsonObject;
+
+    // The file's templates and pinned prompts are added to those here, and one whose id is here takes the file's
+    // version. Nothing here is removed. An entry this build cannot read is skipped. Null without a library to write.
+    public IReadOnlyList<SettingsSyncLocalChange>? ImportFromFile(JsonObject part, SettingsSyncFileImportContext context)
+    {
+        if (TryGetLibrary() is not { } library)
+            return null;
+
+        var templates = new Dictionary<Guid, PromptTemplate>();
+        var history = new Dictionary<Guid, PromptHistoryEntry>();
+        foreach ((string key, JsonNode? value) in part[EntriesProperty] as JsonObject ?? [])
+        {
+            if (!TryParseKey(key, out bool isTemplate, out Guid id))
+                continue;
+
+            // A template and a prompt never share an id; a load rejects a file where two do.
+            if (isTemplate && !history.ContainsKey(id)
+                && PersistentPromptLibrary.TryReadSyncTemplate(id, value, out PromptTemplate? template))
+            {
+                templates[id] = template;
+            }
+            else if (!isTemplate && !templates.ContainsKey(id)
+                     && PersistentPromptLibrary.TryReadSyncHistory(id, value, out PromptHistoryEntry? entry))
+            {
+                history[id] = entry;
+            }
+        }
+
+        PromptLibraryEdit? edit = null;
+        // As an apply replaces them: saved and shown, and not published as an edit, which this returns.
+        library.ReplacePersisted(current =>
+        {
+            // Nor does an entry of the file take the id of an entry of the other kind here.
+            HashSet<Guid> historyIds = [.. current.History.Select(item => item.Id)];
+            HashSet<Guid> templateIds = [.. current.Templates.Select(item => item.Id)];
+            var target = new PromptLibraryPersistedEntries(
+                Union(current.History, history, item => item.Id, templateIds),
+                Union(current.Templates, templates, item => item.Id, historyIds));
+            edit = PromptLibraryEdit.Between(current, target);
+            return target;
+        });
+
+        return edit is null
+            ? []
+            :
+            [
+                .. edit.Templates.Select(template => new SettingsSyncLocalChange(
+                    TemplateKey(template.Id), PersistentPromptLibrary.ToSyncValue(template))),
+                .. edit.History.Select(entry => new SettingsSyncLocalChange(
+                    HistoryKey(entry.Id), PersistentPromptLibrary.ToSyncValue(entry))),
+            ];
+    }
+
+    // The entries here with those of a file: each one here, or the file's version of it, and then the file's entries
+    // that are not here. An entry of the file whose id is taken by the other kind here is left out.
+    private static List<T> Union<T>(
+        IReadOnlyList<T> current, Dictionary<Guid, T> file, Func<T, Guid> idOf, HashSet<Guid> takenIds)
+    {
+        var result = new List<T>(current.Count + file.Count);
+        var here = new HashSet<Guid>();
+        foreach (T item in current)
+        {
+            Guid id = idOf(item);
+            here.Add(id);
+            result.Add(file.TryGetValue(id, out T? imported) ? imported : item);
+        }
+
+        result.AddRange(file.Where(pair => !here.Contains(pair.Key) && !takenIds.Contains(pair.Key)).Select(pair => pair.Value));
+        return result;
+    }
+
+    // The entries the library's file keeps, each under its key.
+    private static JsonObject ReadEntries(PersistentPromptLibrary library)
+    {
+        var entries = new JsonObject();
+        PromptLibraryPersistedEntries persisted = library.ReadPersisted();
+        foreach (PromptTemplate template in persisted.Templates)
+            entries[TemplateKey(template.Id)] = PersistentPromptLibrary.ToSyncValue(template);
+
+        foreach (PromptHistoryEntry entry in persisted.History)
+            entries[HistoryKey(entry.Id)] = PersistentPromptLibrary.ToSyncValue(entry);
 
         return entries;
     }

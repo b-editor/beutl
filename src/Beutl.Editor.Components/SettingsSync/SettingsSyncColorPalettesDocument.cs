@@ -14,7 +14,7 @@ namespace Beutl.Editor.Components.SettingsSync;
 // The list is ordered and its palettes have no ids, so it is one value under one key: when two environments change it,
 // the later sync's list wins. Turning sync on appends the palettes here that the cloud lacks, whatever the choice. The
 // recent colors and a project's palettes are not in it, and stay where they are.
-internal sealed class SettingsSyncColorPalettesDocument : SettingsSyncDocument
+internal sealed class SettingsSyncColorPalettesDocument : SettingsSyncDocument, ISettingsSyncFileDocument
 {
     public const string DocumentName = "color-palettes";
 
@@ -87,6 +87,50 @@ internal sealed class SettingsSyncColorPalettesDocument : SettingsSyncDocument
             _logger.LogWarning(ex, "Could not apply the synced color palettes.");
             return SettingsSyncApplyResult.None;
         }
+    }
+
+    // A file (#5196) keeps the list as the document does: { "palettes": [ { "Name": "Brand", "Colors": [ … ] } ] }
+    public JsonObject? ExportToFile() => CaptureLocal();
+
+    public bool IsFilePart(JsonObject part) => part[PalettesKey] is JsonArray;
+
+    // The palettes have no ids, so the file's are matched with those here by name: the first of a name with the first
+    // of that name here, the second with the second. One that is matched takes the file's colors in its place, and the
+    // others follow the palettes here. Importing a file again therefore adds nothing.
+    public IReadOnlyList<SettingsSyncLocalChange>? ImportFromFile(JsonObject part, SettingsSyncFileImportContext context)
+    {
+        ImmutableArray<ColorPalette> current = _service.GetPalettes(PaletteScope.User);
+        ImmutableArray<ColorPalette>.Builder merged = current.ToBuilder();
+        var taken = new HashSet<int>();
+        foreach (ColorPalette palette in ColorPalette.ReadList(part[PalettesKey]))
+        {
+            int index = -1;
+            for (int i = 0; i < current.Length && index < 0; i++)
+            {
+                if (current[i].Name == palette.Name && !taken.Contains(i))
+                    index = i;
+            }
+
+            if (index < 0)
+            {
+                merged.Add(palette);
+            }
+            else
+            {
+                taken.Add(index);
+                merged[index] = palette;
+            }
+        }
+
+        ImmutableArray<ColorPalette> palettes = merged.ToImmutable();
+        if (palettes.SequenceEqual(current))
+            return [];
+
+        // As an apply replaces them: saved and shown, and not raised as an edit, which this returns. Null when the
+        // preferences could not be written.
+        return _service.ReplaceUserPalettes(palettes)
+            ? [new SettingsSyncLocalChange(PalettesKey, ColorPalette.ToJson(palettes))]
+            : null;
     }
 
     // An edit of the user's palettes. An apply replaces them without raising this.

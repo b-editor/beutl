@@ -634,7 +634,8 @@ public sealed partial class SettingsSyncSectionTests
         {
             Assert.That(host.StatusLine.Text, Is.EqualTo(SettingsStrings.SettingsSync_Description));
             Assert.That(host.Named("TurnOnButton").IsEffectivelyVisible, Is.True);
-            Assert.That(host.Named("MoreButton").IsEffectivelyVisible, Is.False);
+            // The menu holds the file export and import, which need no sync.
+            Assert.That(host.Named("MoreButton").IsEffectivelyVisible, Is.True);
             Assert.That(host.Item.IsExpanded, Is.False);
         }
 
@@ -930,7 +931,8 @@ public sealed partial class SettingsSyncSectionTests
         await WaitUntilAsync(() => Menus(host).Length == 1);
         HeadlessTestHelpers.Render(3);
         FAMenuFlyoutItem[] items = MenuItems(host);
-        Assert.That(items.Select(item => item.Text),
+        Assert.That(
+            items.Select(item => item.Text).Take(2),
             Is.EqualTo(new[] { SettingsStrings.SettingsSync_TurnOff, SettingsStrings.SettingsSync_DeleteCloudData }));
         await CaptureAsync(host, "on-more-menu");
 

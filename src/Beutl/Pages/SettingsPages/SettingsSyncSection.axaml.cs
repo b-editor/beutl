@@ -53,7 +53,8 @@ public partial class SettingsSyncSection : UserControl
 
         _expansion = new CompositeDisposable(
             viewModel.IsOn.Subscribe(on => Item.IsExpanded = on),
-            viewModel.IsConfirmingDelete.Where(confirming => confirming).Subscribe(_ => Item.IsExpanded = true));
+            viewModel.IsConfirmingDelete.Where(confirming => confirming).Subscribe(_ => Item.IsExpanded = true),
+            viewModel.IsOn.CombineLatest(viewModel.IsConfirmingImport, (_, confirming) => confirming).Subscribe(FollowImportConfirmation));
     }
 
     private async void OnTurnOnClick(object? sender, RoutedEventArgs e)

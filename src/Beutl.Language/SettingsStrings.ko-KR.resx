@@ -896,6 +896,66 @@
   <data name="SettingsSync_DeleteCloudData_Confirm" xml:space="preserve">
     <value>클라우드의 동기화 데이터를 삭제할까요? 이 환경의 동기화가 꺼집니다. 다른 환경은 동기화를 중지하고 설정을 그대로 유지합니다.</value>
   </data>
+  <data name="SettingsSync_ExportToFile" xml:space="preserve">
+    <value>파일로 내보내기…</value>
+  </data>
+  <data name="SettingsSync_ImportFromFile" xml:space="preserve">
+    <value>파일에서 가져오기…</value>
+  </data>
+  <data name="SettingsSync_FileType" xml:space="preserve">
+    <value>Beutl 설정 파일</value>
+  </data>
+  <data name="SettingsSync_Export_Done" xml:space="preserve">
+    <value>설정을 {0} 파일로 내보냈습니다.</value>
+  </data>
+  <data name="SettingsSync_Export_Partial" xml:space="preserve">
+    <value>설정을 {0} 파일로 내보냈지만, 읽을 수 없었던 다음 항목은 포함되지 않았습니다: {1}</value>
+  </data>
+  <data name="SettingsSync_Export_Failed" xml:space="preserve">
+    <value>설정을 {0} 파일로 내보낼 수 없습니다.</value>
+  </data>
+  <data name="SettingsSync_Import_Confirm" xml:space="preserve">
+    <value>{0} 파일의 설정을 가져올까요? 현재 설정을 덮어씁니다. 프리셋이나 북마크 같은 목록에는 파일의 항목이 추가되며, 기존 항목은 삭제되지 않습니다.</value>
+  </data>
+  <data name="SettingsSync_Import_OtherEnvironment" xml:space="preserve">
+    <value>이 파일은 다른 환경에서 내보낸 것이므로 GPU나 캐시 크기처럼 PC마다 다른 설정은 가져오지 않습니다.</value>
+  </data>
+  <data name="SettingsSync_Import_SameEnvironment" xml:space="preserve">
+    <value>이 파일은 이 환경에서 내보낸 것이므로 GPU, 캐시 크기, AI 에이전트의 기본 권한 모드처럼 이 PC의 설정도 가져옵니다.</value>
+  </data>
+  <data name="SettingsSync_Import_OtherOs" xml:space="preserve">
+    <value>이 파일은 {0}에서 내보낸 것이므로 키보드 단축키는 가져오지 않습니다.</value>
+  </data>
+  <data name="SettingsSync_Import_SyncOn" xml:space="preserve">
+    <value>동기화가 켜져 있으므로 동기화하는 항목의 변경 사항은 다른 환경에도 적용됩니다.</value>
+  </data>
+  <data name="SettingsSync_Import_Done" xml:space="preserve">
+    <value>{0} 파일의 설정을 가져왔습니다.</value>
+  </data>
+  <data name="SettingsSync_Import_Partial" xml:space="preserve">
+    <value>{0} 파일의 설정을 가져왔지만, 다음 항목은 변경할 수 없었습니다: {1}</value>
+  </data>
+  <data name="SettingsSync_Import_LanguageChanged" xml:space="preserve">
+    <value>언어가 변경되었습니다. Beutl을 다시 시작하면 적용됩니다.</value>
+  </data>
+  <data name="SettingsSync_Import_Failed" xml:space="preserve">
+    <value>{0} 파일의 설정을 가져올 수 없습니다.</value>
+  </data>
+  <data name="SettingsSync_Import_NotSettingsFile" xml:space="preserve">
+    <value>{0} 파일은 Beutl 설정 파일이 아닙니다. 아무것도 변경되지 않았습니다.</value>
+  </data>
+  <data name="SettingsSync_Import_NewerFormat" xml:space="preserve">
+    <value>{0} 파일은 더 새로운 버전의 Beutl에서 내보낸 것입니다. 가져오려면 Beutl을 업데이트하세요. 아무것도 변경되지 않았습니다.</value>
+  </data>
+  <data name="SettingsSync_Import_Malformed" xml:space="preserve">
+    <value>{0} 파일이 손상되었거나 불완전하여 가져오지 않았습니다. 아무것도 변경되지 않았습니다.</value>
+  </data>
+  <data name="SettingsSync_Import_TooLarge" xml:space="preserve">
+    <value>{0} 파일은 설정 파일로 보기에는 너무 큽니다. 아무것도 변경되지 않았습니다.</value>
+  </data>
+  <data name="SettingsSync_Import_Unreadable" xml:space="preserve">
+    <value>{0} 파일을 읽을 수 없습니다. 아무것도 변경되지 않았습니다.</value>
+  </data>
   <data name="SettingsSync_Category_DockLayouts" xml:space="preserve">
     <value>도킹 레이아웃</value>
   </data>

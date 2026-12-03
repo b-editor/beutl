@@ -20,7 +20,7 @@ namespace Beutl.Editor.Components.SettingsSync;
 // own. Turning sync on keeps the bookmarks of both sides, whatever the choice, and the settings follow the choice. An
 // entry this build cannot read stays in the document as it is and is never applied. The download history holds paths
 // of this machine, and is not synced.
-internal sealed class SettingsSyncBrowserDocument : SettingsSyncDocument
+internal sealed class SettingsSyncBrowserDocument : SettingsSyncDocument, ISettingsSyncFileDocument
 {
     public const string DocumentName = "browser";
 
@@ -214,6 +214,59 @@ internal sealed class SettingsSyncBrowserDocument : SettingsSyncDocument
         {
             applied.AddRange(changed);
         }
+    }
+
+    // A file (#5196) keeps the bookmarks and the settings as the document does:
+    //
+    //   { "entries": { "bookmark/https://docs.beutl.com/": { "title": "Beutl Docs" }, "setting/Engine": "Google" } }
+    public JsonObject? ExportToFile() => new() { [EntriesProperty] = CaptureLocal() };
+
+    public bool IsFilePart(JsonObject part) => part[EntriesProperty] is JsonObject;
+
+    // The file's bookmarks are added to those here, and one whose address is here takes the file's name. None here is
+    // removed, also not to make room: of the new ones the list takes as many as it has room for. The settings take
+    // the file's values. An entry this build cannot read is skipped.
+    public IReadOnlyList<SettingsSyncLocalChange>? ImportFromFile(JsonObject part, SettingsSyncFileImportContext context)
+    {
+        JsonObject entries = part[EntriesProperty] as JsonObject ?? [];
+        var changes = new List<SettingsSyncLocalChange>();
+
+        // In the file's order, which is the oldest first, as CaptureLocal writes them.
+        var imported = new List<BrowserBookmark>();
+        var byUrl = new Dictionary<string, BrowserBookmark>(StringComparer.Ordinal);
+        foreach ((string key, JsonNode? value) in entries)
+        {
+            if (key.StartsWith(BookmarkPrefix, StringComparison.Ordinal)
+                && TryReadBookmark(key, value, out BrowserBookmark? bookmark) && byUrl.TryAdd(bookmark.Url, bookmark))
+            {
+                imported.Add(bookmark);
+            }
+        }
+
+        BrowserBookmark[] current = [.. _profile.Bookmarks];
+        List<BrowserBookmark> target =
+            [.. current.Select(bookmark => byUrl.GetValueOrDefault(bookmark.Url, bookmark))];
+        HashSet<string> here = [.. current.Select(bookmark => bookmark.Url)];
+        int room = Math.Max(0, BrowserProfile.MaxEntries - target.Count);
+        // Each goes above the ones before it, as a bookmark that is added does.
+        foreach (BrowserBookmark bookmark in imported.Where(bookmark => !here.Contains(bookmark.Url)).TakeLast(room))
+            target.Insert(0, bookmark);
+
+        // As an apply replaces them: saved and shown, and not raised as an edit, which this returns.
+        if (!target.SequenceEqual(current))
+        {
+            // A profile that cannot be written takes nothing.
+            if (!_profile.ReplaceBookmarks(target))
+                return null;
+
+            changes.AddRange(target.Except(current)
+                .Select(bookmark => new SettingsSyncLocalChange(BookmarkKey(bookmark.Url), ToValue(bookmark))));
+        }
+
+        List<string> settings = [];
+        ApplySettings(entries, new HashSet<string>(), settings);
+        changes.AddRange(settings.Select(key => new SettingsSyncLocalChange(key, SettingValue(key[SettingPrefix.Length..]))));
+        return changes;
     }
 
     private static bool Change<T>(ref T current, T value)

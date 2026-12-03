@@ -908,6 +908,66 @@
   <data name="SettingsSync_DeleteCloudData_Confirm" xml:space="preserve">
     <value>クラウドの同期データを削除しますか？この環境の同期はオフになります。ほかの環境は同期を停止し、設定はそのまま残ります。</value>
   </data>
+  <data name="SettingsSync_ExportToFile" xml:space="preserve">
+    <value>ファイルにエクスポート…</value>
+  </data>
+  <data name="SettingsSync_ImportFromFile" xml:space="preserve">
+    <value>ファイルからインポート…</value>
+  </data>
+  <data name="SettingsSync_FileType" xml:space="preserve">
+    <value>Beutl 設定ファイル</value>
+  </data>
+  <data name="SettingsSync_Export_Done" xml:space="preserve">
+    <value>設定を「{0}」にエクスポートしました。</value>
+  </data>
+  <data name="SettingsSync_Export_Partial" xml:space="preserve">
+    <value>設定を「{0}」にエクスポートしましたが、読み取れなかった次の項目は含まれていません: {1}</value>
+  </data>
+  <data name="SettingsSync_Export_Failed" xml:space="preserve">
+    <value>設定を「{0}」にエクスポートできませんでした。</value>
+  </data>
+  <data name="SettingsSync_Import_Confirm" xml:space="preserve">
+    <value>「{0}」の設定をインポートしますか？現在の設定は上書きされます。プリセットやブックマークなどのリストにはファイルの項目が追加され、既存の項目は削除されません。</value>
+  </data>
+  <data name="SettingsSync_Import_OtherEnvironment" xml:space="preserve">
+    <value>このファイルは別の環境のものなので、GPU やキャッシュサイズなど PC ごとの設定はインポートされません。</value>
+  </data>
+  <data name="SettingsSync_Import_SameEnvironment" xml:space="preserve">
+    <value>このファイルはこの環境のものなので、GPU やキャッシュサイズ、AI エージェントの既定の権限モードなど、この PC の設定もインポートされます。</value>
+  </data>
+  <data name="SettingsSync_Import_OtherOs" xml:space="preserve">
+    <value>このファイルは {0} でエクスポートされたため、キーボードショートカットはインポートされません。</value>
+  </data>
+  <data name="SettingsSync_Import_SyncOn" xml:space="preserve">
+    <value>同期がオンのため、同期する項目への変更はほかの環境にも反映されます。</value>
+  </data>
+  <data name="SettingsSync_Import_Done" xml:space="preserve">
+    <value>「{0}」の設定をインポートしました。</value>
+  </data>
+  <data name="SettingsSync_Import_Partial" xml:space="preserve">
+    <value>「{0}」の設定をインポートしましたが、次の項目は変更できませんでした: {1}</value>
+  </data>
+  <data name="SettingsSync_Import_LanguageChanged" xml:space="preserve">
+    <value>言語が変更されました。Beutl を再起動すると反映されます。</value>
+  </data>
+  <data name="SettingsSync_Import_Failed" xml:space="preserve">
+    <value>「{0}」の設定をインポートできませんでした。</value>
+  </data>
+  <data name="SettingsSync_Import_NotSettingsFile" xml:space="preserve">
+    <value>「{0}」は Beutl の設定ファイルではありません。何も変更されていません。</value>
+  </data>
+  <data name="SettingsSync_Import_NewerFormat" xml:space="preserve">
+    <value>「{0}」は新しいバージョンの Beutl でエクスポートされています。インポートするには Beutl を更新してください。何も変更されていません。</value>
+  </data>
+  <data name="SettingsSync_Import_Malformed" xml:space="preserve">
+    <value>「{0}」は破損しているか不完全なため、インポートしませんでした。何も変更されていません。</value>
+  </data>
+  <data name="SettingsSync_Import_TooLarge" xml:space="preserve">
+    <value>「{0}」は設定ファイルとしては大きすぎます。何も変更されていません。</value>
+  </data>
+  <data name="SettingsSync_Import_Unreadable" xml:space="preserve">
+    <value>「{0}」を読み取れませんでした。何も変更されていません。</value>
+  </data>
   <data name="SettingsSync_Category_DockLayouts" xml:space="preserve">
     <value>ドックレイアウト</value>
   </data>

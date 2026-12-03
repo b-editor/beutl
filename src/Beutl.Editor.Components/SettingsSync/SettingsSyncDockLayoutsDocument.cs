@@ -17,7 +17,7 @@ namespace Beutl.Editor.Components.SettingsSync;
 // both have, the choice decides. A layout travels whole: the positions and sizes of its floating windows, and the tabs
 // of extensions that are not installed here, which applying a layout skips. A preset this build cannot read stays in
 // the document as it is and is never applied.
-internal sealed class SettingsSyncDockLayoutsDocument : SettingsSyncDocument
+internal sealed class SettingsSyncDockLayoutsDocument : SettingsSyncDocument, ISettingsSyncFileDocument
 {
     public const string DocumentName = "dock-layouts";
 
@@ -178,6 +178,84 @@ internal sealed class SettingsSyncDockLayoutsDocument : SettingsSyncDocument
             _logger.LogWarning(ex, "Could not apply the synced dock layouts.");
             return SettingsSyncApplyResult.None;
         }
+    }
+
+    // A file (#5196) keeps the presets as the document does:
+    //
+    //   { "presets": { "preset/EDITING": { "Name": "Editing", "Layout": { … } } } }
+    //
+    // Null for a store that could not be read: the presets here are not all it has.
+    public JsonObject? ExportToFile()
+    {
+        if (!_service.IsRestored)
+            return null;
+
+        var presets = new JsonObject();
+        foreach (DockLayoutPresetItem item in _service.Items)
+        {
+            // Of two presets under one key the first, as in CaptureLocal.
+            string key = KeyOf(item.Name.Value);
+            if (!presets.ContainsKey(key))
+                presets[key] = DockLayoutPresetItem.ToJson(item);
+        }
+
+        return new JsonObject { [PresetsProperty] = presets };
+    }
+
+    public bool IsFilePart(JsonObject part) => part[PresetsProperty] is JsonObject;
+
+    // The file's presets are added to those here, and one whose name is here takes the file's version in its place.
+    // None here is removed. A preset this build cannot read is skipped. Null for a store that could not be read, or
+    // cannot be written.
+    public IReadOnlyList<SettingsSyncLocalChange>? ImportFromFile(JsonObject part, SettingsSyncFileImportContext context)
+    {
+        if (!_service.IsRestored)
+            return null;
+
+        var imported = new Dictionary<string, DockLayoutPresetItem>(StringComparer.Ordinal);
+        foreach ((string key, JsonNode? value) in part[PresetsProperty] as JsonObject ?? [])
+        {
+            // Under its name's key only, as an apply reads them.
+            if (IsKey(key) && value is not null
+                && DockLayoutPresetItem.FromJson(value, NullLogger.Instance) is { } preset
+                && KeyOf(preset.Name.Value) == key)
+            {
+                imported[key] = preset;
+            }
+        }
+
+        var target = new List<DockLayoutPresetItem>();
+        var changes = new List<SettingsSyncLocalChange>();
+        var here = new HashSet<string>(StringComparer.Ordinal);
+        foreach (DockLayoutPresetItem item in _service.Items)
+        {
+            string key = KeyOf(item.Name.Value);
+            // A second preset under one key, as a file edited by hand can have, is not synced, and stays.
+            if (!here.Add(key) || !imported.TryGetValue(key, out DockLayoutPresetItem? preset)
+                || (item.Name.Value == preset.Name.Value && SettingsSyncJson.DeepEquals(item.Layout, preset.Layout)))
+            {
+                target.Add(item);
+                continue;
+            }
+
+            target.Add(preset);
+            changes.Add(new SettingsSyncLocalChange(key, DockLayoutPresetItem.ToJson(preset)));
+        }
+
+        foreach ((string key, DockLayoutPresetItem preset) in imported)
+        {
+            if (here.Contains(key))
+                continue;
+
+            target.Add(preset);
+            changes.Add(new SettingsSyncLocalChange(key, DockLayoutPresetItem.ToJson(preset)));
+        }
+
+        if (changes.Count == 0)
+            return changes;
+
+        // As an apply replaces them: saved and shown, and not raised as an edit, which this returns.
+        return _service.ReplaceItems(target) ? changes : null;
     }
 
     // A saved, renamed or removed preset. An apply replaces the presets without raising this.

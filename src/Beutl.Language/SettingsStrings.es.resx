@@ -896,6 +896,66 @@
   <data name="SettingsSync_DeleteCloudData_Confirm" xml:space="preserve">
     <value>¿Eliminar los datos sincronizados de la nube? La sincronización se desactiva aquí. Los demás entornos dejan de sincronizar y conservan su configuración.</value>
   </data>
+  <data name="SettingsSync_ExportToFile" xml:space="preserve">
+    <value>Exportar a un archivo…</value>
+  </data>
+  <data name="SettingsSync_ImportFromFile" xml:space="preserve">
+    <value>Importar desde un archivo…</value>
+  </data>
+  <data name="SettingsSync_FileType" xml:space="preserve">
+    <value>Archivo de configuración de Beutl</value>
+  </data>
+  <data name="SettingsSync_Export_Done" xml:space="preserve">
+    <value>La configuración se exportó a {0}.</value>
+  </data>
+  <data name="SettingsSync_Export_Partial" xml:space="preserve">
+    <value>La configuración se exportó a {0}, sin estos elementos, que no se pudieron leer: {1}</value>
+  </data>
+  <data name="SettingsSync_Export_Failed" xml:space="preserve">
+    <value>No se pudo exportar la configuración a {0}.</value>
+  </data>
+  <data name="SettingsSync_Import_Confirm" xml:space="preserve">
+    <value>¿Importar la configuración de {0}? La configuración actual se sobrescribe. Las listas, como los ajustes preestablecidos y los marcadores, reciben los elementos del archivo y no pierden ninguno de los suyos.</value>
+  </data>
+  <data name="SettingsSync_Import_OtherEnvironment" xml:space="preserve">
+    <value>El archivo procede de otro entorno, por lo que no se importa la configuración propia de cada PC, como la GPU y los tamaños de caché.</value>
+  </data>
+  <data name="SettingsSync_Import_SameEnvironment" xml:space="preserve">
+    <value>El archivo procede de este entorno, por lo que también se importa la configuración propia de este PC, como la GPU, los tamaños de caché y el modo de permisos predeterminado del agente de IA.</value>
+  </data>
+  <data name="SettingsSync_Import_OtherOs" xml:space="preserve">
+    <value>El archivo se exportó en {0}, por lo que no se importan sus atajos de teclado.</value>
+  </data>
+  <data name="SettingsSync_Import_SyncOn" xml:space="preserve">
+    <value>La sincronización está activada, por lo que los cambios de la importación en lo que se sincroniza también llegan a los demás entornos.</value>
+  </data>
+  <data name="SettingsSync_Import_Done" xml:space="preserve">
+    <value>Se importó la configuración de {0}.</value>
+  </data>
+  <data name="SettingsSync_Import_Partial" xml:space="preserve">
+    <value>Se importó la configuración de {0}, excepto estos elementos, que no se pudieron cambiar: {1}</value>
+  </data>
+  <data name="SettingsSync_Import_LanguageChanged" xml:space="preserve">
+    <value>El idioma cambió. Se aplicará cuando reinicies Beutl.</value>
+  </data>
+  <data name="SettingsSync_Import_Failed" xml:space="preserve">
+    <value>No se pudo importar la configuración de {0}.</value>
+  </data>
+  <data name="SettingsSync_Import_NotSettingsFile" xml:space="preserve">
+    <value>{0} no es un archivo de configuración de Beutl. No se cambió nada.</value>
+  </data>
+  <data name="SettingsSync_Import_NewerFormat" xml:space="preserve">
+    <value>{0} se exportó con una versión más reciente de Beutl. Actualiza Beutl para importarlo. No se cambió nada.</value>
+  </data>
+  <data name="SettingsSync_Import_Malformed" xml:space="preserve">
+    <value>{0} está dañado o incompleto, por lo que no se importó. No se cambió nada.</value>
+  </data>
+  <data name="SettingsSync_Import_TooLarge" xml:space="preserve">
+    <value>{0} es demasiado grande para ser un archivo de configuración. No se cambió nada.</value>
+  </data>
+  <data name="SettingsSync_Import_Unreadable" xml:space="preserve">
+    <value>No se pudo leer {0}. No se cambió nada.</value>
+  </data>
   <data name="SettingsSync_Category_DockLayouts" xml:space="preserve">
     <value>Diseños de acoplamiento</value>
   </data>
