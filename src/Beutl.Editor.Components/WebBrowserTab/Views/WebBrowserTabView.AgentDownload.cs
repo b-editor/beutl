@@ -4,8 +4,8 @@
 internal partial class WebBrowserTabView
 {
     private BrowserAgentDownload? _agentDownload;
-    // Set while the options of a file are open.
-    private (string Name, Action<BrowserDownloadOptions> Accept)? _openDownloadOptions;
+    // Set while the options of a file are open. Accept fails once the user has answered.
+    private (string Name, Func<BrowserDownloadOptions, bool> Accept)? _openDownloadOptions;
 
     private bool IsAgentWaitingForDownload => _agentDownload is { IsWaiting: true };
 
@@ -14,24 +14,26 @@ internal partial class WebBrowserTabView
     string? IBrowserTabAgentPage.OfferedDownload => _openDownloadOptions?.Name
         ?? (_pendingPageDownloadRequest is { } request ? NameDownload(request.Uri, request.SuggestedName) : null);
 
-    BrowserAgentDownload? IBrowserTabAgentPage.StartDownload(string directory, Uri? uri, string? name, bool sendReferrer)
+    BrowserAgentDownload? IBrowserTabAgentPage.StartDownload(
+        string directory, Uri? uri, string? name, BrowserReferrerPolicy? referrerPolicy)
     {
         if (_disposed || _viewModel == null) return null;
         bool asking = _openDownloadOptions != null || _pendingPageDownloadRequest != null;
         if (uri != null ? asking || _downloadCancellation != null : _downloadCancellation != null && _openDownloadOptions == null)
             return null;
 
+        if (uri == null && _openDownloadOptions is { } options
+            && !options.Accept(new BrowserDownloadOptions(directory, AddToTimeline: false)))
+        {
+            return null;
+        }
+
         var download = _agentDownload = new BrowserAgentDownload(directory);
         if (uri != null)
         {
-            _ = DownloadMediaAsync(uri, name, DocumentReferrer,
-                sendReferrer ? BrowserReferrerPolicy.Origin : BrowserReferrerPolicy.NoReferrer);
+            _ = DownloadMediaAsync(uri, name, DocumentReferrer, referrerPolicy ?? DocumentReferrerPolicy);
         }
-        else if (_openDownloadOptions is { } options)
-        {
-            options.Accept(new BrowserDownloadOptions(directory, AddToTimeline: false));
-        }
-        else if (_pendingPageDownloadRequest is { } request)
+        else if (_openDownloadOptions == null && _pendingPageDownloadRequest is { } request)
         {
             _ = StartPageDownloadAsync(request);
         }

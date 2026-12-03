@@ -151,7 +151,7 @@ public sealed class BrowserToolsTests
     public async Task Click_names_the_file_the_tab_then_asks_about()
     {
         var driver = new FakeDriver { Answer = _ => Reply("""{"element":"button \"Download\" [e2]"}""") };
-        driver.Downloads.Enqueue(new BrowserDownload(BrowserDownloadState.Offered, "rain.mp3"));
+        driver.OfferedDownload = "rain.mp3";
 
         ToolResult<BrowserClickResponse> result = await new BrowserTools(driver).BrowserClick(@ref: "e2");
 
@@ -164,8 +164,9 @@ public sealed class BrowserToolsTests
     {
         var driver = new FakeDriver
         {
-            Answer = operation => operation == "downloadTarget"
-                ? """{"url":"https://cdn.example/a/rain.mp3","name":"Rain.mp3","sendReferrer":false}""" : null
+            AnswerScript = (_, arguments, _) => arguments.ContainsKey("url")
+                ? """{"url":"https://cdn.example/rain.mp3","name":null,"referrer":"document"}"""
+                : """{"url":"https://cdn.example/a/rain.mp3","name":"Rain.mp3","referrer":"same-origin"}"""
         };
         driver.Downloads.Enqueue(new BrowserDownload(BrowserDownloadState.Running, "rain.mp3"));
         driver.Downloads.Enqueue(new BrowserDownload(BrowserDownloadState.Completed, "rain.mp3", "/p/resources/downloads/rain.mp3", 3, 3));
@@ -182,9 +183,9 @@ public sealed class BrowserToolsTests
             Assert.That(driver.StartedDownloads, Is.EqualTo(new[]
             {
                 new BrowserDownloadRequest(new Uri("https://cdn.example/rain.mp3")),
-                new BrowserDownloadRequest(new Uri("https://cdn.example/a/rain.mp3"), "Rain.mp3", SendReferrer: false)
+                new BrowserDownloadRequest(new Uri("https://cdn.example/a/rain.mp3"), "Rain.mp3", BrowserReferrer.SameOrigin)
             }));
-            Assert.That(driver.Calls.Select(call => call.Operation), Is.EqualTo(new[] { "downloadTarget" }));
+            Assert.That(driver.Calls.Select(call => call.Operation), Is.EqualTo(new[] { "downloadTarget", "downloadTarget" }));
             Assert.That(driver.Requests.Select(request => request.Request.Access), Is.All.EqualTo(BrowserAccess.Act));
         });
     }
@@ -217,7 +218,8 @@ public sealed class BrowserToolsTests
         driver.Downloads.Enqueue(new BrowserDownload(BrowserDownloadState.None));
         Assert.That((await tools.BrowserDownload()).Error?.Code, Is.EqualTo(ErrorCode.ValidationRejected));
 
-        driver.Downloads.Enqueue(new BrowserDownload(BrowserDownloadState.Offered, "clip.mp4"));
+        driver.OfferedDownload = "clip.mp4";
+        driver.Downloads.Enqueue(new BrowserDownload(BrowserDownloadState.Completed, "old.mp4", "/p/old.mp4", IsReported: true));
         driver.Downloads.Enqueue(new BrowserDownload(BrowserDownloadState.Running, "clip.mp4", null, 10, 100));
         ToolResult<BrowserDownloadResponse> running = await tools.BrowserDownload(waitSeconds: 1);
         Assert.Multiple(() =>
@@ -233,7 +235,7 @@ public sealed class BrowserToolsTests
         {
             Assert.That(failed.Error?.Code, Is.EqualTo(ErrorCode.BrowserDownloadFailed));
             Assert.That(failed.Error?.Message, Does.Contain("The response is a page."));
-            // It was being saved already, and is not started again.
+            // Its end is told before the file the tab asks about by then is taken.
             Assert.That(driver.StartedDownloads, Has.Count.EqualTo(1));
         });
 
@@ -522,6 +524,8 @@ public sealed class BrowserToolsTests
 
         public List<BrowserDownloadRequest?> StartedDownloads { get; } = [];
 
+        public string? OfferedDownload { get; set; }
+
         public List<string> Events { get; } = [];
 
         private BrowserDownload _download = new(BrowserDownloadState.None);
@@ -617,6 +621,9 @@ public sealed class BrowserToolsTests
                 if (driver.Downloads.TryDequeue(out BrowserDownload? next)) driver._download = next;
                 return ValueTask.FromResult(driver._download);
             }
+
+            public ValueTask<string?> ReadOfferedDownloadAsync(CancellationToken cancellationToken)
+                => ValueTask.FromResult(driver.OfferedDownload);
 
             public ValueTask DisposeAsync()
             {

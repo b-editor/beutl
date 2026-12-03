@@ -110,8 +110,8 @@ internal interface IBrowserTabAgentPage
     BrowserAgentDownload? Download { get; }
 
     // Saves uri into the project without asking, or, without one, the file the tab asks about or the next one the page
-    // starts. Null is returned when the tab saves something else.
-    BrowserAgentDownload? StartDownload(string directory, Uri? uri, string? name, bool sendReferrer);
+    // starts. Null is returned when the tab saves something else. Without a policy, the document's own applies.
+    BrowserAgentDownload? StartDownload(string directory, Uri? uri, string? name, BrowserReferrerPolicy? referrerPolicy);
 
     // Lets the files the page starts from now on go to the user again.
     void EndDownloadWait();

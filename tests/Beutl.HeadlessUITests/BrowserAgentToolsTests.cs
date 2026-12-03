@@ -526,6 +526,8 @@ public sealed class BrowserAgentToolsTests
                 Assert.That((await page.ReadDownloadAsync(default)).State, Is.EqualTo(BrowserDownloadState.None));
                 await page.StartDownloadAsync(null, default);
                 view.OnGeneratedDownloadRequested(null, "rain.mp3", new MemoryDownloadSource("rain.mp3"));
+                // A second file of the same click waits, and does not hide how the first one ended.
+                view.OnGeneratedDownloadRequested(null, "wind.mp3", new MemoryDownloadSource("wind.mp3"));
                 BrowserDownload saved = await FinishAsync(page);
                 Assert.Multiple(() =>
                 {
@@ -533,22 +535,18 @@ public sealed class BrowserAgentToolsTests
                     Assert.That(saved.FilePath, Is.EqualTo(Path.Combine(root.Path, "resources", "downloads", "rain.mp3")));
                     Assert.That(File.Exists(saved.FilePath), Is.True);
                     Assert.That(saved.ReceivedBytes, Is.EqualTo(3));
-                    Assert.That(options.IsVisible, Is.False);
+                    Assert.That(saved.IsReported, Is.False);
                     Assert.That(editor.Imported, Is.Empty);
                 });
-
-                // A call that starts nothing leaves nothing waiting.
-                await page.StartDownloadAsync(null, default);
+                Assert.That((await page.ReadDownloadAsync(default)).IsReported, Is.True);
             }
 
-            view.OnGeneratedDownloadRequested(null, "wind.mp3", new MemoryDownloadSource("wind.mp3"));
             await HeadlessTestHelpers.WaitUntilAsync(() => options.IsVisible);
 
             // The agent learns of the file the tab asks about, and can take it.
             await using (EditorBrowserPage page = await AcquireAsync())
             {
-                BrowserDownload offered = await page.ReadDownloadAsync(default);
-                Assert.That(offered, Is.EqualTo(new BrowserDownload(BrowserDownloadState.Offered, "wind.mp3")));
+                Assert.That(await page.ReadOfferedDownloadAsync(default), Is.EqualTo("wind.mp3"));
                 ReconcileException busy = (await Assert.ThrowsAsync<ReconcileException>(
                     async () => await page.StartDownloadAsync(new BrowserDownloadRequest(new Uri("https://a.example/b.mp3")), default)))!;
                 Assert.That(busy.Error.Code, Is.EqualTo(ErrorCode.BrowserDownloadFailed));
@@ -556,7 +554,15 @@ public sealed class BrowserAgentToolsTests
                 BrowserDownload taken = await FinishAsync(page);
                 Assert.That(Path.GetFileName(taken.FilePath), Is.EqualTo("wind.mp3"), taken.Error);
                 Assert.That(options.IsVisible, Is.False);
+
+                // A call that starts nothing leaves nothing waiting.
+                await page.StartDownloadAsync(null, default);
             }
+
+            view.OnGeneratedDownloadRequested(null, "users.mp3", new MemoryDownloadSource("users.mp3"));
+            await HeadlessTestHelpers.WaitUntilAsync(() => options.IsVisible);
+            view.CloseBrowserPanel();
+            await HeadlessTestHelpers.WaitUntilAsync(() => ((IBrowserTabAgentPage)view).OfferedDownload == null);
 
             // Stop ends a file that is being saved.
             await using (EditorBrowserPage page = await AcquireAsync())

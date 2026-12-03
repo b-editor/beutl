@@ -320,14 +320,28 @@ internal static partial class NativeBrowserFrameTestHost
     private static async Task CheckAgentDownloadsAsync(Window window, CancellationToken token)
     {
         byte[] file = [.. "RIFF"u8, .. new byte[2044]];
+        await using var other = WebApplication.CreateSlimBuilder().Build();
+        other.Urls.Add("http://127.0.0.1:0");
+        var referrers = new Dictionary<string, string>();
+        other.MapGet("/{name}", (string name, HttpRequest request) =>
+        {
+            lock (referrers) referrers[name] = request.Headers.Referer.ToString();
+            return Results.Bytes(file, "audio/wav");
+        });
+        await other.StartAsync(token);
+        string files = other.Urls.Single();
+
         await using var server = WebApplication.CreateSlimBuilder().Build();
         server.Urls.Add("http://127.0.0.1:0");
-        server.MapGet("/", () => Results.Content("""
+        server.MapGet("/", () => Results.Content($$"""
             <!doctype html><title>Files</title><body>
             <a id="named" href="/file/1" download="named.wav">Named</a>
             <a id="attachment" href="/attachment">Attachment</a>
             <button id="generated">Generate</button>
             <img id="picture" src="/picture.png">
+            <a id="open" href="{{files}}/open.wav">Open</a>
+            <a id="same" href="{{files}}/same.wav" referrerpolicy="same-origin">Same origin</a>
+            <a id="silent" href="{{files}}/silent.wav" rel="noreferrer">Silent</a>
             <button id="nothing">Nothing</button>
             <script>
             document.getElementById('generated').addEventListener('click', () => {
@@ -361,7 +375,8 @@ internal static partial class NativeBrowserFrameTestHost
             foreach ((string id, string name, int length) in new[]
             {
                 ("generated", "generated.wav", 9), ("named", "named.wav", file.Length),
-                ("attachment", "attachment.zip", file.Length), ("picture", "picture.png", 70)
+                ("attachment", "attachment.zip", file.Length), ("picture", "picture.png", 70),
+                ("open", "open.wav", file.Length), ("same", "same.wav", file.Length), ("silent", "silent.wav", file.Length)
             })
             {
                 // The tab cancels generated files on Linux before WebKit can download them (#5286).
@@ -376,6 +391,17 @@ internal static partial class NativeBrowserFrameTestHost
                     Assert.That(saved.Page.Url, Is.EqualTo(vm.CurrentUri.AbsoluteUri));
                     Assert.That(vm.CurrentUri.AbsolutePath, Is.EqualTo("/"));
                 });
+            }
+
+            // Another site learns only what the page lets it.
+            lock (referrers)
+            {
+                Assert.That(referrers, Is.EquivalentTo(new Dictionary<string, string>
+                {
+                    ["open.wav"] = server.Urls.Single() + "/",
+                    ["same.wav"] = "",
+                    ["silent.wav"] = ""
+                }));
             }
 
             string nothing = Value(await tools.BrowserFind(selector: "#nothing", cancellationToken: token)).Matches.Single().Ref;
@@ -436,6 +462,9 @@ internal static partial class NativeBrowserFrameTestHost
             => page.StartDownloadAsync(request, cancellationToken);
 
         public ValueTask<BrowserDownload> ReadDownloadAsync(CancellationToken cancellationToken) => page.ReadDownloadAsync(cancellationToken);
+
+        public ValueTask<string?> ReadOfferedDownloadAsync(CancellationToken cancellationToken)
+            => page.ReadOfferedDownloadAsync(cancellationToken);
 
         public ValueTask DisposeAsync() => page.DisposeAsync();
     }

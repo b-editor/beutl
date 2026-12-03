@@ -342,6 +342,9 @@ internal partial class WebBrowserTabView
         return false;
     }
 
+    private BrowserReferrerPolicy DocumentReferrerPolicy
+        => (_nativeBrowserHandler as WindowsBrowserDownloadHandler)?.DocumentReferrerPolicy ?? BrowserReferrerPolicy.Origin;
+
     private BrowserReferrerPolicy ReadReferrerPolicy(JsonElement root)
     {
         BrowserReferrerPolicy policy = BrowserReferrerPolicy.Origin;
@@ -351,7 +354,7 @@ internal partial class WebBrowserTabView
             {
                 "origin" => BrowserReferrerPolicy.Origin,
                 "same-origin" => BrowserReferrerPolicy.SameOrigin,
-                "document" => (_nativeBrowserHandler as WindowsBrowserDownloadHandler)?.DocumentReferrerPolicy ?? BrowserReferrerPolicy.Origin,
+                "document" => DocumentReferrerPolicy,
                 _ => BrowserReferrerPolicy.NoReferrer
             } : BrowserReferrerPolicy.NoReferrer;
         }
@@ -660,7 +663,7 @@ internal partial class WebBrowserTabView
                     ? await selector(uri, cancellation.Token)
                     : await ChooseDownloadOptionsAsync(uri, cancellation.Token, suggestedName);
             // An agent can take a file while its options are open.
-            agent ??= TakeAgentDownload(uri, suggestedName, cancellation);
+            if (options != null) agent ??= TakeAgentDownload(uri, suggestedName, cancellation);
             bool samePage = fromPage && !_disposed && ReferenceEquals(_viewModel, vm) && page == _pageDownloadPage;
             if (options == null && samePage) CountPageDownloadDecline();
             if (options == null || cancellation.IsCancellationRequested) return;

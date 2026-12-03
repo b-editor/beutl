@@ -20,6 +20,9 @@ internal sealed class BrowserAgentDownload(string directory)
 
     internal (long Received, long? Total) Progress { get; set; }
 
+    // The agent has been told how it ended.
+    internal bool IsReported { get; set; }
+
     internal void Start(string fileName, CancellationTokenSource transfer)
     {
         IsWaiting = false;

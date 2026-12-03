@@ -41,25 +41,34 @@ public enum BrowserDownloadState
 {
     /// <summary>No file, or none the page has started yet.</summary>
     None,
-
-    /// <summary>The tab asks the user about a file. Nothing is saved until they or a tool take it.</summary>
-    Offered,
     Running,
     Completed,
     Failed
 }
 
-/// <summary>A file of a tab, as far as tools are concerned with it.</summary>
+/// <summary>A file a tool saves from a tab.</summary>
 /// <param name="FilePath">Where the file is, once it is saved.</param>
 /// <param name="Error">Why it was not saved.</param>
+/// <param name="IsReported">Whether an earlier read told how it ended.</param>
 public sealed record BrowserDownload(
     BrowserDownloadState State, string? FileName = null, string? FilePath = null, long ReceivedBytes = 0, long? TotalBytes = null,
-    string? Error = null);
+    string? Error = null, bool IsReported = false);
+
+/// <summary>What the server of a file learns of the page it was found on.</summary>
+public enum BrowserReferrer
+{
+    /// <summary>What the page's own response allows.</summary>
+    Document,
+    Origin,
+
+    /// <summary>The page's origin, for a file of the same origin only.</summary>
+    SameOrigin,
+    None
+}
 
 /// <summary>A file a tab saves from its address.</summary>
 /// <param name="FileName">The name the page gives it, which the server's own name outranks.</param>
-/// <param name="SendReferrer">Whether the server learns the site the file was found on, as the page has it.</param>
-public sealed record BrowserDownloadRequest(Uri Url, string? FileName = null, bool SendReferrer = true);
+public sealed record BrowserDownloadRequest(Uri Url, string? FileName = null, BrowserReferrer Referrer = BrowserReferrer.Document);
 
 /// <summary>
 /// The browser a host offers to <see cref="BrowserTools"/>: the editor's browser tabs, or a browser
@@ -119,9 +128,9 @@ public interface IBrowserPage : IAsyncDisposable
     /// </summary>
     ValueTask StartDownloadAsync(BrowserDownloadRequest? request, CancellationToken cancellationToken);
 
-    /// <summary>
-    /// The file the tab asks the user about, or else the one a tool saved last. It goes on being saved after the tab is
-    /// released.
-    /// </summary>
+    /// <summary>The file a tool saved last. It goes on being saved after the tab is released.</summary>
     ValueTask<BrowserDownload> ReadDownloadAsync(CancellationToken cancellationToken);
+
+    /// <summary>The name of a file the tab asks the user about. Nothing is saved until they or a tool take it.</summary>
+    ValueTask<string?> ReadOfferedDownloadAsync(CancellationToken cancellationToken);
 }

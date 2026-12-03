@@ -91,6 +91,9 @@ public sealed record BrowserEvaluateResponse(
 public sealed record BrowserDownloadResponse(
     BrowserPageState Page, string Status, string? FileName, string? FilePath, long ReceivedBytes, long? TotalBytes)
 {
+    /// <summary>Another file the tab now asks the user about. browser_download without url and ref saves it.</summary>
+    public string? OfferedDownload { get; init; }
+
     /// <summary>The dialogs the page opened since the last result that listed them, already answered.</summary>
     public IReadOnlyList<BrowserDialog>? Dialogs { get; init; }
 }
@@ -306,12 +309,12 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
             HashSet<string> before = await TabIdsAsync(cancellationToken).ConfigureAwait(false);
             JsonElement result = await CallAsync(page, "click", arguments, cancellationToken).ConfigureAwait(false);
             BrowserTabInfo tab = await page.SettleAsync(s_settleTimeout, cancellationToken).ConfigureAwait(false);
-            BrowserDownload download = await page.ReadDownloadAsync(cancellationToken).ConfigureAwait(false);
+            string? offered = await page.ReadOfferedDownloadAsync(cancellationToken).ConfigureAwait(false);
             return new BrowserClickResponse(
                 State(tab), Text(result, "element"), Text(result, "obscuredBy"),
                 await OpenedSinceAsync(before, cancellationToken).ConfigureAwait(false))
             {
-                OfferedDownload = download.State == BrowserDownloadState.Offered ? download.FileName : null,
+                OfferedDownload = offered,
                 Dialogs = Dialogs(result)
             };
         });
@@ -340,19 +343,21 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
                 .AcquirePageAsync(tabId, new BrowserPageRequest(BrowserAccess.Act), cancellationToken).ConfigureAwait(false);
             HashSet<string> before = await TabIdsAsync(cancellationToken).ConfigureAwait(false);
             IReadOnlyList<BrowserDialog>? dialogs = null;
-            if (address is not null)
+            BrowserDownload? last = null;
+            if (hasRef || address is not null)
             {
-                await page.StartDownloadAsync(new BrowserDownloadRequest(address), cancellationToken).ConfigureAwait(false);
-            }
-            else if (hasRef)
-            {
-                var arguments = new JsonObject { ["ref"] = @ref!.Trim() };
+                var arguments = hasRef ? new JsonObject { ["ref"] = @ref!.Trim() } : new JsonObject { ["url"] = address!.AbsoluteUri };
                 JsonElement target = await CallAsync(page, "downloadTarget", arguments, cancellationToken).ConfigureAwait(false);
                 if (Text(target, "url") is { } file)
                 {
                     await page.StartDownloadAsync(
-                        new BrowserDownloadRequest(
-                            ParseUrl(file), Text(target, "name"), target.GetProperty("sendReferrer").ValueKind == JsonValueKind.True),
+                        new BrowserDownloadRequest(ParseUrl(file), Text(target, "name"), Text(target, "referrer") switch
+                        {
+                            "document" => BrowserReferrer.Document,
+                            "origin" => BrowserReferrer.Origin,
+                            "same-origin" => BrowserReferrer.SameOrigin,
+                            _ => BrowserReferrer.None
+                        }),
                         cancellationToken).ConfigureAwait(false);
                 }
                 else
@@ -366,22 +371,27 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
             }
             else
             {
-                BrowserDownload waiting = await page.ReadDownloadAsync(cancellationToken).ConfigureAwait(false);
-                if (waiting.State == BrowserDownloadState.None)
+                // How the last file ended comes before the next one, which the tab may ask about by then.
+                last = await page.ReadDownloadAsync(cancellationToken).ConfigureAwait(false);
+                if (last.State == BrowserDownloadState.None || last.IsReported)
                 {
-                    throw ReconcileException.Rejected(
-                        "The tab has no file to save.", "ref", "Give ref, from browser_read_page or browser_find, or url.");
-                }
+                    if (await page.ReadOfferedDownloadAsync(cancellationToken).ConfigureAwait(false) is null)
+                    {
+                        throw ReconcileException.Rejected(
+                            "The tab has no file to save.", "ref", "Give ref, from browser_read_page or browser_find, or url.");
+                    }
 
-                if (waiting.State == BrowserDownloadState.Offered)
+                    last = null;
                     await page.StartDownloadAsync(null, cancellationToken).ConfigureAwait(false);
+                }
             }
 
             DateTime started = DateTime.UtcNow;
             TimeSpan wait = TimeSpan.FromSeconds(Math.Clamp(waitSeconds, 1, 600));
             while (true)
             {
-                BrowserDownload download = await page.ReadDownloadAsync(cancellationToken).ConfigureAwait(false);
+                BrowserDownload download = last ?? await page.ReadDownloadAsync(cancellationToken).ConfigureAwait(false);
+                last = null;
                 TimeSpan waited = DateTime.UtcNow - started;
                 if (download.State == BrowserDownloadState.Failed)
                 {
@@ -408,6 +418,7 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
                         State(page.Tab), download.State == BrowserDownloadState.Completed ? "completed" : "running",
                         download.FileName, download.FilePath, download.ReceivedBytes, download.TotalBytes)
                     {
+                        OfferedDownload = await page.ReadOfferedDownloadAsync(cancellationToken).ConfigureAwait(false),
                         Dialogs = dialogs
                     };
                 }
