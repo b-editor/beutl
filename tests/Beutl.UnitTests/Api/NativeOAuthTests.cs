@@ -383,6 +383,50 @@ public class NativeOAuthTests
         }
     }
 
+    [Test]
+    [NonParallelizable]
+    public async Task Restore_KeepsTheTokensAnotherProcessSavedWhileItStarted()
+    {
+        JsonNode profile = JsonSerializer.SerializeToNode(ApiTestAuthentication.CreateProfileResponse())!;
+        string key = NativeProofKey.Create();
+        JsonObject Saved(string name) => new()
+        {
+            ["token"] = $"{name}-access",
+            ["refresh_token"] = $"{name}-refresh",
+            ["dpop_private_key"] = key,
+            ["expiration"] = DateTime.UtcNow.AddMinutes(10),
+            ["profile"] = profile.DeepClone(),
+        };
+        // The other process saves its refreshed tokens while this one waits for its profile.
+        using var transport = new HttpClient(new CallbackHandler(_ =>
+        {
+            File.WriteAllText(UserFile, Saved("other").ToJsonString());
+            File.SetLastWriteTimeUtc(UserFile, DateTime.UtcNow.AddSeconds(5));
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(profile.ToJsonString(), System.Text.Encoding.UTF8, "application/json"),
+            });
+        }));
+        await using var app = CreateApp(transport);
+        try
+        {
+            File.WriteAllText(UserFile, Saved("old").ToJsonString());
+            File.SetLastWriteTimeUtc(UserFile, DateTime.UtcNow.AddMinutes(-1));
+
+            await app.RestoreUserAsync(null, CancellationToken.None);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That((string?)JsonNode.Parse(File.ReadAllText(UserFile))!["refresh_token"], Is.EqualTo("other-refresh"));
+                Assert.That(app.AuthenticatedUser.Value!.GetAuthenticationState().Response.RefreshToken, Is.EqualTo("other-refresh"));
+            });
+        }
+        finally
+        {
+            File.Delete(UserFile);
+        }
+    }
+
     private static string UserFile => Path.Combine(Helper.AppRoot, BeutlApiApplication.UserFileName);
 
     private static BeutlApiApplication CreateApp(HttpClient transport, Action<AuthenticatedUser>? persist = null)
