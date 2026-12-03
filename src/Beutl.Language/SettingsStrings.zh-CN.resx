@@ -926,11 +926,17 @@
   <data name="SettingsSync_Import_OtherOs" xml:space="preserve">
     <value>此文件是在 {0} 上导出的，因此不会导入其中的键盘快捷键。</value>
   </data>
+  <data name="SettingsSync_Import_SyncOn" xml:space="preserve">
+    <value>同步已开启，因此导入对同步内容所做的更改也会应用到其他环境。</value>
+  </data>
   <data name="SettingsSync_Import_Done" xml:space="preserve">
     <value>已导入“{0}”中的设置。</value>
   </data>
   <data name="SettingsSync_Import_Partial" xml:space="preserve">
     <value>已导入“{0}”中的设置，但以下项目无法更改：{1}</value>
+  </data>
+  <data name="SettingsSync_Import_LanguageChanged" xml:space="preserve">
+    <value>语言已更改。重新启动 Beutl 后生效。</value>
   </data>
   <data name="SettingsSync_Import_Failed" xml:space="preserve">
     <value>无法导入“{0}”中的设置。</value>

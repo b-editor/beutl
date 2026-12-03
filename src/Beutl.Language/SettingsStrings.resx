@@ -942,11 +942,17 @@
   <data name="SettingsSync_Import_OtherOs" xml:space="preserve">
     <value>The file was exported on {0}, so its keyboard shortcuts are not imported.</value>
   </data>
+  <data name="SettingsSync_Import_SyncOn" xml:space="preserve">
+    <value>Sync is on, so what the import changes in the categories that sync also changes in your other environments.</value>
+  </data>
   <data name="SettingsSync_Import_Done" xml:space="preserve">
     <value>Imported the settings from {0}.</value>
   </data>
   <data name="SettingsSync_Import_Partial" xml:space="preserve">
     <value>Imported the settings from {0}, except these, which could not be changed: {1}</value>
+  </data>
+  <data name="SettingsSync_Import_LanguageChanged" xml:space="preserve">
+    <value>The language changed. It applies after you restart Beutl.</value>
   </data>
   <data name="SettingsSync_Import_Failed" xml:space="preserve">
     <value>Couldn't import the settings from {0}.</value>

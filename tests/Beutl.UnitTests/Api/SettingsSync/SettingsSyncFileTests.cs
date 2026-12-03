@@ -1,4 +1,5 @@
-﻿using System.Runtime.InteropServices;
+﻿using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json.Nodes;
 using Avalonia.Input;
@@ -745,16 +746,20 @@ public sealed class SettingsSyncFileTests
             Assert.That(result.Imported, Does.Contain(ExtensionSettings));
             Assert.That(targetExtension.Settings.ShowHints.Value, Is.False);
             Assert.That(targetExtension.Settings.ThreadCount.Value, Is.EqualTo(4));
-            // As an edit on the extension's settings page is recorded: for every PC. The settings of the extension that
-            // is not loaded here are not recorded at all.
+            // As an edit on the extension's settings page is recorded: for every PC, over any value of its own that one
+            // has. The settings of the extension that is not loaded here are not recorded at all.
             Assert.That(
                 target.Outbox.Where(entry => entry.Document == ExtensionSettings)
                     .Select(entry => (entry.Key, entry.Slot, entry.Removed)),
                 Is.EqualTo(new[]
                 {
-                    (SettingsSyncExtensionTestProcess.Key<SyncTestExtension>("ShowHints"), SettingsSyncSlot.Default, false),
-                    (SettingsSyncExtensionTestProcess.Key<SyncTestExtension>("ShowHints"), SettingsSyncSlot.Environment, true),
+                    (SettingsSyncExtensionTestProcess.Key<SyncTestExtension>("ShowHints"), SettingsSyncSlot.Every, false),
                 }));
+            // Saved for the next start, as an apply saves it.
+            Assert.That(
+                JsonHelper.JsonRestore(SettingsSyncExtensionTestProcess.SettingsPath(target.Process.Home))
+                    ?[typeof(SyncTestExtension).FullName!]?["ShowHints"]?.GetValue<bool>(),
+                Is.False);
         });
 
         await target.DebouncedSyncAsync();
@@ -767,6 +772,28 @@ public sealed class SettingsSyncFileTests
         sourceExtension.Settings.ThreadCount.Value = 2;
         await source.ImportAsync(file);
         Assert.That(sourceExtension.Settings.ThreadCount.Value, Is.EqualTo(16));
+    }
+
+    // The app keeps the language it started in, so the caller is told when an import changed it.
+    [Test]
+    public async Task An_import_names_the_language_exactly_when_it_changes_it()
+    {
+        SettingsSyncFileTestProcess source = _world.Launch("PC-0");
+        SettingsSyncFileTestProcess target = _world.Launch("PC-1");
+        CultureInfo other = CultureInfo.GetCultureInfo(
+            target.Configuration.ViewConfig.UICulture.Value.Name == "ja-JP" ? "en-US" : "ja-JP");
+        source.Configuration.ViewConfig.UICulture.Value = other;
+        byte[] file = await source.ExportAsync();
+
+        SettingsSyncFileImportResult first = await target.ImportAsync(file);
+        SettingsSyncFileImportResult again = await target.ImportAsync(file);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(target.Configuration.ViewConfig.UICulture.Value, Is.EqualTo(other));
+            Assert.That(first.UICulture, Is.EqualTo(other));
+            Assert.That(again.UICulture, Is.Null);
+        });
     }
 
     // What a user set up on the PC a file comes from: something of every document that this assembly can build.
@@ -828,7 +855,7 @@ public sealed class SettingsSyncFileTests
         }
     }
 
-    // A document that syncs and takes no part in a file, as the templates of #5223 will be.
+    // A document that syncs and takes no part in a file, as the templates of #5223.
     private sealed class CloudOnlyDocument(string name) : SettingsSyncDocument
     {
         public JsonObject Local { get; } = new() { ["mine"] = 1 };

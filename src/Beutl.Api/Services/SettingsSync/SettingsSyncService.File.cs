@@ -1,4 +1,5 @@
-﻿using System.Text.Json.Nodes;
+﻿using System.Globalization;
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 
 namespace Beutl.Api.Services.SettingsSync;
@@ -95,6 +96,7 @@ internal sealed partial class SettingsSyncService
         var imported = new List<string>();
         var failed = new List<string>();
         bool recorded = false;
+        CultureInfo? uiCulture = null;
         await _runOnUiThread(() =>
         {
             foreach ((SettingsSyncDocument document, JsonObject part) in import.Parts)
@@ -111,6 +113,11 @@ internal sealed partial class SettingsSyncService
                     // In the turn of the UI thread that set the values, as an edit by hand is recorded: the apply of a
                     // cycle that is running finds them in the outbox, and leaves them as they are.
                     recorded |= RecordImported(document, changes);
+                    if (ReferenceEquals(document, _settings)
+                        && changes.Any(change => change.Key == SettingsSyncSettingsDocument.UICultureKey))
+                    {
+                        uiCulture = _configuration.ViewConfig.UICulture.Value;
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -124,7 +131,7 @@ internal sealed partial class SettingsSyncService
         if (recorded)
             ScheduleDebouncedSync();
 
-        return new SettingsSyncFileImportResult(imported, failed);
+        return new SettingsSyncFileImportResult(imported, failed, uiCulture);
     }
 
     // Records what an import changed as OnLocalChanged records an edit, but always where an edit made outside the
@@ -167,5 +174,8 @@ internal sealed class SettingsSyncFileImport
     internal IReadOnlyList<(SettingsSyncDocument Document, JsonObject Part)> Parts { get; }
 }
 
-// What an import did: the documents it took, and those it could not take now.
-internal sealed record SettingsSyncFileImportResult(IReadOnlyList<string> Imported, IReadOnlyList<string> Failed);
+// What an import did: the documents it took, those it could not take now, and the UI language when the import changed
+// it. The app keeps the language it started in, so the caller says that a new one needs a restart; a cycle says so
+// itself (UICultureChangedBySync).
+internal sealed record SettingsSyncFileImportResult(
+    IReadOnlyList<string> Imported, IReadOnlyList<string> Failed, CultureInfo? UICulture);

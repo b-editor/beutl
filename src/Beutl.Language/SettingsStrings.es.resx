@@ -926,11 +926,17 @@
   <data name="SettingsSync_Import_OtherOs" xml:space="preserve">
     <value>El archivo se exportó en {0}, por lo que no se importan sus atajos de teclado.</value>
   </data>
+  <data name="SettingsSync_Import_SyncOn" xml:space="preserve">
+    <value>La sincronización está activada, por lo que los cambios de la importación en lo que se sincroniza también llegan a los demás entornos.</value>
+  </data>
   <data name="SettingsSync_Import_Done" xml:space="preserve">
     <value>Se importó la configuración de {0}.</value>
   </data>
   <data name="SettingsSync_Import_Partial" xml:space="preserve">
     <value>Se importó la configuración de {0}, excepto estos elementos, que no se pudieron cambiar: {1}</value>
+  </data>
+  <data name="SettingsSync_Import_LanguageChanged" xml:space="preserve">
+    <value>El idioma cambió. Se aplicará cuando reinicies Beutl.</value>
   </data>
   <data name="SettingsSync_Import_Failed" xml:space="preserve">
     <value>No se pudo importar la configuración de {0}.</value>

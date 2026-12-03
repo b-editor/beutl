@@ -13,6 +13,7 @@ internal sealed partial class SettingsSyncSectionViewModel
 {
     // The file that was read and waits for the confirmation, with its name.
     private (SettingsSyncFileImport Import, string FileName)? _pendingImport;
+    private readonly IDisposable _importConfirmationFollowsSync;
 
     // Whether the menu offers the file actions: wherever there is a service, whatever the state of sync.
     public bool CanUseFiles => _service is not null;
@@ -23,7 +24,9 @@ internal sealed partial class SettingsSyncSectionViewModel
     // among them whatever the state of sync.
     public ReadOnlyReactivePropertySlim<bool> HasDetails { get; }
 
-    // What the confirmation says: that the settings here are overwritten, and what of the file is and is not taken.
+    // What the confirmation says: that the settings here are overwritten, what of the file is and is not taken, and
+    // while sync is on, that the other environments get the changes too. It follows sync, which can be turned on and
+    // off beside the confirmation.
     public ReactivePropertySlim<string> ImportConfirmation { get; } = new("");
 
     // What the last export or import did, or why a file was refused. Null until there was one, and while the next one
@@ -84,7 +87,7 @@ internal sealed partial class SettingsSyncSectionViewModel
                 }
 
                 _pendingImport = (import, fileName);
-                ImportConfirmation.Value = DescribeImport(import, fileName);
+                RefreshImportConfirmation();
                 IsConfirmingImport.Value = true;
             }
             catch (SettingsSyncFileException ex)
@@ -117,16 +120,15 @@ internal sealed partial class SettingsSyncSectionViewModel
             try
             {
                 SettingsSyncFileImportResult result = await service.ImportAsync(import);
-                if (result.Failed.Count == 0)
-                {
-                    ShowFileMessage(string.Format(SettingsStrings.SettingsSync_Import_Done, fileName), caution: false);
-                }
-                else
-                {
-                    ShowFileMessage(
-                        string.Format(SettingsStrings.SettingsSync_Import_Partial, fileName, Names(result.Failed)),
-                        caution: true);
-                }
+                bool partial = result.Failed.Count > 0;
+                string message = partial
+                    ? string.Format(SettingsStrings.SettingsSync_Import_Partial, fileName, Names(result.Failed))
+                    : string.Format(SettingsStrings.SettingsSync_Import_Done, fileName);
+                // The app keeps the language it started in. Nothing to restart for when the file's is that one.
+                if (result.UICulture is { } culture && !culture.Equals(CultureInfo.CurrentUICulture))
+                    message += Environment.NewLine + SettingsStrings.SettingsSync_Import_LanguageChanged;
+
+                ShowFileMessage(message, caution: partial);
             }
             catch (Exception ex)
             {
@@ -137,9 +139,17 @@ internal sealed partial class SettingsSyncSectionViewModel
         CancelImport();
     }
 
-    // What the confirmation says of a file: one line that the settings here are overwritten, and one for each thing
-    // the file's origin decides.
-    internal static string DescribeImport(SettingsSyncFileImport import, string fileName)
+    // Says the confirmation of the file that waits again, as sync is now.
+    private void RefreshImportConfirmation()
+    {
+        if (_pendingImport is { } pending)
+            ImportConfirmation.Value = DescribeImport(pending.Import, pending.FileName, IsOn.Value);
+    }
+
+    // What the confirmation says of a file: one line that the settings here are overwritten, one for each thing the
+    // file's origin decides, and one while sync is on. An import is recorded as an edit is, so what it changes in a
+    // category that syncs goes to the other environments.
+    internal static string DescribeImport(SettingsSyncFileImport import, string fileName, bool syncOn)
     {
         List<string> lines =
         [
@@ -150,6 +160,9 @@ internal sealed partial class SettingsSyncSectionViewModel
         ];
         if (!import.Context.IsSameOs && import.Documents.Contains(SettingsSyncKeymapDocument.DocumentName))
             lines.Add(string.Format(SettingsStrings.SettingsSync_Import_OtherOs, OsName(import.Header.Os)));
+
+        if (syncOn)
+            lines.Add(SettingsStrings.SettingsSync_Import_SyncOn);
 
         return string.Join(Environment.NewLine, lines);
     }

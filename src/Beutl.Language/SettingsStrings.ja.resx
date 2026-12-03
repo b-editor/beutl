@@ -938,11 +938,17 @@
   <data name="SettingsSync_Import_OtherOs" xml:space="preserve">
     <value>このファイルは {0} でエクスポートされたため、キーボードショートカットはインポートされません。</value>
   </data>
+  <data name="SettingsSync_Import_SyncOn" xml:space="preserve">
+    <value>同期がオンのため、同期する項目への変更はほかの環境にも反映されます。</value>
+  </data>
   <data name="SettingsSync_Import_Done" xml:space="preserve">
     <value>「{0}」の設定をインポートしました。</value>
   </data>
   <data name="SettingsSync_Import_Partial" xml:space="preserve">
     <value>「{0}」の設定をインポートしましたが、次の項目は変更できませんでした: {1}</value>
+  </data>
+  <data name="SettingsSync_Import_LanguageChanged" xml:space="preserve">
+    <value>言語が変更されました。Beutl を再起動すると反映されます。</value>
   </data>
   <data name="SettingsSync_Import_Failed" xml:space="preserve">
     <value>「{0}」の設定をインポートできませんでした。</value>

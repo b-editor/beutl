@@ -79,7 +79,8 @@ public sealed partial class SettingsSyncSectionTests
             Assert.That(host.Section.FindControl<ItemsControl>("CategoryList")!.IsEffectivelyVisible, Is.False);
             Assert.That(
                 host.Sync.ImportConfirmation.Value,
-                Does.Contain(FileName).And.Contain(SettingsStrings.SettingsSync_Import_OtherEnvironment));
+                Does.Contain(FileName).And.Contain(SettingsStrings.SettingsSync_Import_OtherEnvironment)
+                    .And.Not.Contain(SettingsStrings.SettingsSync_Import_SyncOn));
             Assert.That(FileLine(host).IsEffectivelyVisible, Is.False);
             // Nothing changed yet.
             Assert.That(environment.Configuration.EditorConfig.SeekOnTimelineClick.Value, Is.True);
@@ -130,7 +131,13 @@ public sealed partial class SettingsSyncSectionTests
         Click(host, items[3]);
         await WaitUntilAsync(() => host.Sync.IsConfirmingImport.Value);
         HeadlessTestHelpers.Render(3);
-        Assert.That(host.Named("ConfirmImportButton").IsEffectivelyVisible, Is.True);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(host.Named("ConfirmImportButton").IsEffectivelyVisible, Is.True);
+            // Sync is on, so the confirmation says last that the other environments get the changes too.
+            Assert.That(host.Sync.ImportConfirmation.Value, Does.EndWith(SettingsStrings.SettingsSync_Import_SyncOn));
+        }
+
         await CaptureAsync(host, "file-import-confirmation-on");
 
         Click(host, host.Named("CancelImportButton"));
@@ -185,6 +192,7 @@ public sealed partial class SettingsSyncSectionTests
         Click(host, (await OpenMoreMenuAsync(host))[3]);
         await WaitUntilAsync(() => host.Sync.IsConfirmingImport.Value);
         await WaitUntilAsync(() => Menus(host).Length == 0);
+        Assert.That(host.Sync.ImportConfirmation.Value, Does.Contain(SettingsStrings.SettingsSync_Import_SyncOn));
 
         Click(host, (await OpenMoreMenuAsync(host, offset: 3))[0]);
         await WaitUntilAsync(() => host.Sync.State.Value == State.Off);
@@ -193,6 +201,8 @@ public sealed partial class SettingsSyncSectionTests
         {
             Assert.That(host.Item.IsExpanded, Is.True);
             Assert.That(host.Named("ConfirmImportButton").IsEffectivelyVisible, Is.True);
+            // The other environments no longer get what the import changes, and the confirmation no longer says so.
+            Assert.That(host.Sync.ImportConfirmation.Value, Does.Not.Contain(SettingsStrings.SettingsSync_Import_SyncOn));
             Assert.That(host.Section.FindControl<ItemsControl>("CategoryList")!.IsEffectivelyVisible, Is.False);
         }
 
@@ -385,6 +395,45 @@ public sealed partial class SettingsSyncSectionTests
             Assert.That(section.IsConfirmingImport.Value, Is.False);
             Assert.That(section.HasDetails.Value, Is.False);
             Assert.That(section.FileMessage.Value, Is.Null);
+        }
+    }
+
+    // The app keeps the language it started in, so an import that changes it says that a restart applies it.
+    [AvaloniaTest]
+    public async Task The_section_says_that_an_imported_language_applies_after_a_restart()
+    {
+        CultureInfo running = CultureInfo.CurrentUICulture;
+        CultureInfo other = CultureInfo.GetCultureInfo(running.TwoLetterISOLanguageName == "ko" ? "ja-JP" : "ko-KR");
+        SettingsSyncTestEnvironment source = Launch("PC-0");
+        source.Configuration.ViewConfig.UICulture.Value = other;
+        byte[] file = (await source.Service.ExportAsync()).Content;
+        SettingsSyncTestEnvironment environment = Launch("PC-1");
+        environment.Configuration.ViewConfig.UICulture.Value = running;
+        SettingsSyncSectionViewModel section = Section(environment);
+
+        await section.RequestImportAsync(() => Task.FromResult<Stream>(new MemoryStream(file)), FileName);
+        await section.ImportAsync();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(environment.Configuration.ViewConfig.UICulture.Value, Is.EqualTo(other));
+            Assert.That(section.FileMessage.Value?.Split(Environment.NewLine), Is.EqualTo(new[]
+            {
+                string.Format(SettingsStrings.SettingsSync_Import_Done, FileName),
+                SettingsStrings.SettingsSync_Import_LanguageChanged,
+            }));
+            Assert.That(section.IsFileMessageCaution.Value, Is.False);
+        }
+
+        // Back to the language the app runs in: there is nothing to restart for.
+        source.Configuration.ViewConfig.UICulture.Value = running;
+        byte[] back = (await source.Service.ExportAsync()).Content;
+        await section.RequestImportAsync(() => Task.FromResult<Stream>(new MemoryStream(back)), FileName);
+        await section.ImportAsync();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(environment.Configuration.ViewConfig.UICulture.Value, Is.EqualTo(running));
+            Assert.That(
+                section.FileMessage.Value, Is.EqualTo(string.Format(SettingsStrings.SettingsSync_Import_Done, FileName)));
         }
     }
 

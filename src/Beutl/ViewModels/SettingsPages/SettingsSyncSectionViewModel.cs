@@ -60,6 +60,7 @@ internal sealed partial class SettingsSyncSectionViewModel : IDisposable
             .Select(state => state is SettingsSyncSectionState.On or SettingsSyncSectionState.Stopped)
             .ToReadOnlyReactivePropertySlim();
         HasDetails = IsOn.CombineLatest(IsConfirmingImport, (on, confirming) => on || confirming).ToReadOnlyReactivePropertySlim();
+        _importConfirmationFollowsSync = IsOn.Subscribe(_ => RefreshImportConfirmation());
 
         if (service is null)
         {
@@ -207,6 +208,7 @@ internal sealed partial class SettingsSyncSectionViewModel : IDisposable
         // The service outlives the Settings dialog.
         _disposed = true;
         _subscription?.Dispose();
+        _importConfirmationFollowsSync.Dispose();
         IsOn.Dispose();
         CanTurnOn.Dispose();
         CanTurnOff.Dispose();
