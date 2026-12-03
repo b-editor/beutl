@@ -58,6 +58,85 @@ public sealed class LevelMeterControlTests
         SaveIfRequested(bitmap, name);
     }
 
+    [AvaloniaTest]
+    [TestCase(800, true, true)]
+    [TestCase(300, false, true)]
+    [TestCase(240, false, true)]
+    [TestCase(140, false, true)]
+    [TestCase(80, false, false)]
+    public void DbScaleLabelsDoNotOverlapAtShortHeights(double height, bool expectsAllTicks, bool expectsBottomTick)
+    {
+        var ring = new AudioSampleRingBuffer();
+        ring.WriteInterleaved(Sine(2, [0.5f, 0.5f]), 2, SampleRate, MediaTime.Zero);
+        var meter = new LevelMeterControl { RingBuffer = ring, PlayheadTime = MediaTime.FromSamples(Frames, SampleRate) };
+        var size = new Size(320, height);
+        meter.Measure(size);
+        meter.Arrange(new Rect(size));
+        using var bitmap = new RenderTargetBitmap(new PixelSize(320, (int)height));
+        bitmap.Render(meter);
+
+        IReadOnlyList<LevelMeterControl.DbScaleLabel> labels = meter.GetDbScaleLabelsForSize(size);
+        List<(int Top, int Bottom)> renderedBands = RenderedScaleLabelBands(bitmap, scaleLeft: 320 - 20);
+        Assert.Multiple(() =>
+        {
+            if (expectsBottomTick || expectsAllTicks)
+            {
+                Assert.That(labels, Is.Not.Empty);
+                Assert.That(labels[0].Db, Is.EqualTo(0f), "0 dB top label is always kept when at least one label fits.");
+                Assert.That(labels[^1].Db, Is.EqualTo(-60f), "Bottom -60 dB label is kept when it fits.");
+            }
+            if (expectsAllTicks)
+                Assert.That(labels, Has.Count.EqualTo(8));
+            else
+                Assert.That(labels.Select(l => l.Db), Does.Not.Contain(-3f), "Crowded -3 dB label is omitted at short heights.");
+
+            for (int i = 0; i < labels.Count - 1; i++)
+            {
+                Assert.That(labels[i + 1].Top, Is.GreaterThanOrEqualTo(labels[i].Bottom),
+                    $"Labels {labels[i].Db} dB and {labels[i + 1].Db} dB must not overlap at height {height}.");
+            }
+
+            Assert.That(renderedBands, Has.Count.EqualTo(labels.Count),
+                $"Rendered scale label bands must match laid-out labels at height {height}.");
+            for (int i = 0; i < renderedBands.Count; i++)
+            {
+                if (i < labels.Count)
+                {
+                    Assert.That(renderedBands[i].Top, Is.GreaterThanOrEqualTo((int)Math.Floor(labels[i].Top) - 1));
+                    Assert.That(renderedBands[i].Bottom, Is.LessThanOrEqualTo((int)Math.Ceiling(labels[i].Bottom) + 1));
+                }
+
+                if (i < renderedBands.Count - 1)
+                {
+                    Assert.That(renderedBands[i + 1].Top, Is.GreaterThan(renderedBands[i].Bottom),
+                        $"Rendered scale labels {i} and {i + 1} must be separated by at least one empty row at height {height}.");
+                }
+            }
+        });
+    }
+
+    [AvaloniaTest]
+    public void DbScaleLabelsStayInsideBarWhenBottomLabelDoesNotFit()
+    {
+        // At h == 2 * labelHeight (30 vs 15), the bottom -60 dB label is omitted because of minGap,
+        // and intermediate labels must still stay within [y, y + h].
+        List<LevelMeterControl.DbScaleLabel> labels = LevelMeterControl.LayoutDbScaleLabels(y: 10, h: 30, labelHeight: 15);
+        Assert.Multiple(() =>
+        {
+            Assert.That(labels, Is.Not.Empty);
+            Assert.That(labels[0].Db, Is.EqualTo(0f));
+            foreach (LevelMeterControl.DbScaleLabel label in labels)
+            {
+                Assert.That(label.Top, Is.GreaterThanOrEqualTo(10));
+                Assert.That(label.Bottom, Is.LessThanOrEqualTo(40));
+            }
+            for (int i = 0; i < labels.Count - 1; i++)
+            {
+                Assert.That(labels[i + 1].Top, Is.GreaterThanOrEqualTo(labels[i].Bottom));
+            }
+        });
+    }
+
     private static void SaveIfRequested(RenderTargetBitmap bitmap, string name)
     {
         if (Environment.GetEnvironmentVariable("BEUTL_HEADLESS_CAPTURE_DIR") is not { Length: > 0 } root) return;
@@ -118,5 +197,51 @@ public sealed class LevelMeterControlTests
         }
 
         return centres;
+    }
+
+    private static List<(int Top, int Bottom)> RenderedScaleLabelBands(RenderTargetBitmap bitmap, int scaleLeft)
+    {
+        int width = bitmap.PixelSize.Width - scaleLeft;
+        int height = bitmap.PixelSize.Height;
+        int stride = width * 4;
+        var pixels = new byte[stride * height];
+        unsafe
+        {
+            fixed (byte* p = pixels)
+            {
+                bitmap.CopyPixels(new PixelRect(scaleLeft, 0, width, height), (nint)p, pixels.Length, stride);
+            }
+        }
+
+        var bands = new List<(int Top, int Bottom)>();
+        int start = -1;
+        for (int y = 0; y <= height; y++)
+        {
+            bool hasInk = false;
+            if (y < height)
+            {
+                int rowOffset = y * stride;
+                for (int x = 0; x < width; x++)
+                {
+                    if (pixels[rowOffset + x * 4 + 3] > 0)
+                    {
+                        hasInk = true;
+                        break;
+                    }
+                }
+            }
+
+            if (hasInk && start < 0)
+            {
+                start = y;
+            }
+            else if (!hasInk && start >= 0)
+            {
+                bands.Add((start, y - 1));
+                start = -1;
+            }
+        }
+
+        return bands;
     }
 }

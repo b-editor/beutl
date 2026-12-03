@@ -129,18 +129,106 @@ public class NavigationToolTabBarTests
         }
     }
 
-    // Clicks the control once it is drawn where it is laid out: a click lands where things are drawn, and the tabs that
-    // the last selection moved are still on their way there for a moment.
+    // Clicks the control once it (and any sibling tabs in its TabStrip) are drawn within 2 px of their
+    // layout bounds: a click lands where things are drawn, and wrapped tabs moving between rows on a narrow
+    // WrapPanel can otherwise fly across the target's center during MouseDown's pre-click render tick (#5225).
     private static async Task ClickWhereDrawn(Control control)
     {
         TopLevel top = TopLevel.GetTopLevel(control)!;
+        TabStrip? strip = control.FindAncestorOfType<TabStrip>();
         await HeadlessTestHelpers.WaitUntilAsync(() =>
         {
             HeadlessTestHelpers.Render();
-            return top.InputHitTest(HeadlessTestHelpers.Center(control, top)) is Visual hit
-                && (hit == control || control.IsVisualAncestorOf(hit));
+            if (!IsDrawnAtLayout(control))
+                return false;
+
+            if (strip is not null)
+            {
+                foreach (TabStripItem sibling in strip.GetLogicalDescendants().OfType<TabStripItem>())
+                {
+                    if (sibling.IsVisible && sibling.Bounds is { Width: > 4, Height: > 4 } && !IsDrawnAtLayout(sibling))
+                        return false;
+                }
+            }
+
+            return true;
         }, message: "The control is not drawn where it is laid out.");
         HeadlessTestHelpers.Click(control);
+
+        bool IsDrawnAtLayout(Control target)
+        {
+            double midX = target.Bounds.Width / 2;
+            double midY = target.Bounds.Height / 2;
+            double insetX = Math.Min(4, midX / 2);
+            double insetY = Math.Min(4, midY / 2);
+            return HitsAt(target, HeadlessTestHelpers.Center(target, top))
+                && HitsLocal(target, new Point(insetX, midY))
+                && HitsLocal(target, new Point(target.Bounds.Width - insetX, midY))
+                && HitsLocal(target, new Point(midX, insetY))
+                && HitsLocal(target, new Point(midX, target.Bounds.Height - insetY));
+        }
+
+        bool HitsLocal(Control target, Point local)
+            => target.TranslatePoint(local, top) is { } point && HitsAt(target, point);
+
+        bool HitsAt(Control target, Point point)
+            => top.InputHitTest(point) is Visual hit
+               && (hit == target || target.IsVisualAncestorOf(hit));
+    }
+
+    [AvaloniaTest]
+    public async Task Pressing_and_releasing_after_tab_shift_keeps_the_pressed_section_selected()
+    {
+        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("navigation-release-shift");
+        await using AiWorkspaceViewModel workspace = TestShell.MainViewModel.CreateAiWorkspaceViewModel(editor);
+        var aiView = new AiWorkspaceView { DataContext = workspace };
+        var window = new Window
+        {
+            Content = aiView,
+            Width = 640,
+            Height = 480,
+            RequestedThemeVariant = ThemeVariant.Dark
+        };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render();
+            TabStrip aiStrip = aiView.FindControl<TabStrip>("SectionStrip")!;
+            TabStripItem[] items = aiStrip.GetLogicalDescendants().OfType<TabStripItem>().ToArray();
+
+            // Make section 0's label much wider than section 1's so collapsing section 0 on press
+            // shifts a later tab directly under the press point regardless of locale.
+            items[0].GetLogicalDescendants().OfType<TextBlock>().Single().Text = "Long initial section label";
+            items[1].GetLogicalDescendants().OfType<TextBlock>().Single().Text = "B";
+            HeadlessTestHelpers.Render();
+
+            // Select section 0 first and let layout settle.
+            await ClickWhereDrawn(items[0]);
+            Assert.That(workspace.SelectedSection.Value, Is.SameAs(workspace.Sections[0]));
+
+            // Press on section 1, then wait until the shrinking section 0 slides another tab under the press point.
+            Point pressPoint = HeadlessTestHelpers.Center(items[1], window);
+            window.MouseDown(pressPoint, MouseButton.Left);
+            Assert.That(workspace.SelectedSection.Value, Is.SameAs(workspace.Sections[1]));
+
+            TabStripItem? releaseTab = null;
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+            {
+                HeadlessTestHelpers.Render();
+                releaseTab = (window.InputHitTest(pressPoint) as Visual)?.FindAncestorOfType<TabStripItem>(includeSelf: true);
+                return releaseTab is not null && !ReferenceEquals(releaseTab, items[1]);
+            }, message: "Another tab did not slide under the release point after selecting section 1.");
+            Assert.That(releaseTab, Is.Not.Null.And.Not.SameAs(items[1]));
+
+            // Releasing at the same coordinate must not hijack selection onto the tab that slid underneath.
+            window.MouseUp(pressPoint, MouseButton.Left);
+            HeadlessTestHelpers.Render();
+            Assert.That(workspace.SelectedSection.Value, Is.SameAs(workspace.Sections[1]));
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     private static void CheckItems(IEnumerable<TabStripItem> items)

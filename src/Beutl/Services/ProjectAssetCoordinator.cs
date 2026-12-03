@@ -3,10 +3,12 @@ using Beutl.Editor;
 using Beutl.Editor.Components.FileBrowserTab;
 using Beutl.Editor.Components.FileBrowserTab.ViewModels;
 using Beutl.Editor.VersionControl;
+using Beutl.Logging;
 using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
 using Beutl.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Reactive.Bindings;
 
 namespace Beutl.Services;
@@ -16,6 +18,7 @@ namespace Beutl.Services;
 internal sealed class ProjectAssetCoordinator(ProjectService projects, EditorWorkspace workspace, DecoderRegistry decoders)
     : IProjectAssetHost
 {
+    private readonly ILogger _logger = Log.CreateLogger<ProjectAssetCoordinator>();
     private readonly ProjectAssetService _assets = new(decoders);
     private readonly EditorService editors = workspace.Owner;
 
@@ -67,27 +70,84 @@ internal sealed class ProjectAssetCoordinator(ProjectService projects, EditorWor
         return result;
     }
 
-    public Task ApplyAsync(Project project, ProjectAssetPreview preview, ProjectAssetAction action,
+    public async Task ApplyAsync(Project project, ProjectAssetPreview preview, ProjectAssetAction action,
         IReadOnlyList<ProjectAssetItem> selected, CancellationToken token)
-        => projects.RunExclusiveOfTransitionsAsync(async () =>
+    {
+        VerifyCurrentProject(project);
+        await workspace.WaitForEditSessionsAsync().WaitAsync(token);
+
+        var guards = new Stack<IDisposable>();
+        EditViewModel[] openEditors = [];
+        ProjectAssetPaths? paths = null;
+        ProjectAssetReferences? references = null;
+        bool runOutsideGate = action == ProjectAssetAction.Collect;
+        try
         {
-            VerifyCurrentProject(project);
-            await workspace.WaitForEditSessionsAsync().WaitAsync(token);
-            using IDisposable suspension = workspace.SuspendEditors();
-            using IProjectFileWriteLease write = await workspace.BeginProjectFileWriteAsync(token);
-            VerifyCurrentProject(project);
+            // For Collect, hold the transition gate only during setup so other projects can be switched to or edited
+            // while large files are copied. Cleanup actions (Quarantine/Restore/Delete) stay inside the gate and also
+            // suspend other loaded workspaces so no newly opened project or live session can add a reference after
+            // Capture checks loaded-project references.
+            await projects.RunExclusiveOfTransitionsAsync(async () =>
+            {
+                VerifyCurrentProject(project);
+                guards.Push(workspace.BeginCloseBarrier(SessionActivityKind.ProjectFileWrite));
+                guards.Push(workspace.SuspendEditors());
+                guards.Push(workspace.TryHoldEditorFileOpens() ?? throw new ProjectAssetPlanChangedException());
+                guards.Push(await workspace.BeginProjectFileWriteAsync(token));
+                VerifyCurrentProject(project);
+                await workspace.WaitForEditSessionsAsync().WaitAsync(token);
 
-            EditViewModel[] openEditors = [.. workspace.TabItems.Select(item => item.Context.Value).OfType<EditViewModel>()];
-            foreach (EditViewModel editor in openEditors) editor.HistoryManager.FlushPendingMutations();
-            if (action == ProjectAssetAction.Collect)
-                await Task.WhenAll(openEditors.Select(editor => editor.Player.Pause()));
+                EditorWorkspace[] otherWorkspaces = !runOutsideGate
+                    ? [.. projects.Sessions.Sessions
+                        .Select(session => session.Project)
+                        .Where(other => !ReferenceEquals(other, project))
+                        .Select(editors.WorkspaceFor)]
+                    : [];
+                foreach (EditorWorkspace otherWorkspace in otherWorkspaces)
+                {
+                    guards.Push(otherWorkspace.SuspendEditors());
+                    guards.Push(otherWorkspace.TryHoldEditorFileOpens() ?? throw new ProjectAssetPlanChangedException());
+                }
 
-            var paths = new ProjectAssetPaths(project);
-            ProjectAssetReferences references = Capture(project, token);
-            var current = await Task.Run(() => _assets.Analyze(paths, references, preview.Batch, token), token);
+                foreach (EditorWorkspace otherWorkspace in otherWorkspaces)
+                    await otherWorkspace.WaitForEditSessionsAsync().WaitAsync(token);
+
+                openEditors = [.. workspace.TabItems.Select(item => item.Context.Value).OfType<EditViewModel>()];
+                foreach (EditViewModel editor in openEditors) editor.HistoryManager.FlushPendingMutations();
+                foreach (EditViewModel otherEditor in otherWorkspaces
+                    .SelectMany(otherWorkspace => otherWorkspace.TabItems)
+                    .Select(item => item.Context.Value)
+                    .OfType<EditViewModel>())
+                {
+                    otherEditor.HistoryManager.FlushPendingMutations();
+                }
+
+                if (action == ProjectAssetAction.Collect)
+                    await Task.WhenAll(openEditors.Select(editor => editor.Player.Pause()));
+
+                paths = new ProjectAssetPaths(project);
+                references = Capture(project, token);
+                if (!runOutsideGate)
+                    await ExecuteApplyAsync();
+            }, token);
+
+            if (runOutsideGate)
+                await ExecuteApplyAsync();
+        }
+        catch (Exception failure)
+        {
+            MainViewModel.ReleaseExportGuards(guards, failure, _logger);
+            throw;
+        }
+
+        MainViewModel.ReleaseExportGuards(guards, null, _logger);
+
+        async Task ExecuteApplyAsync()
+        {
+            var current = await Task.Run(() => _assets.Analyze(paths!, references!, preview.Batch, token), token);
             using var suppressRecording = new CompositeDisposable(openEditors.Where(IsTabOpen)
                 .Select(editor => editor.HistoryManager.SuppressRecording()));
-            var savedDocuments = await _assets.ApplyAsync(project, paths, current, action, selected, token);
+            var savedDocuments = await _assets.ApplyAsync(project, paths!, current, action, selected, token);
             if (action == ProjectAssetAction.Collect)
             {
                 var savedByScene = savedDocuments.ToLookup(
@@ -97,7 +157,8 @@ internal sealed class ProjectAssetCoordinator(ProjectService projects, EditorWor
                     editor.OnProjectAssetsRelinked(savedByScene[editor.Scene]);
             }
             AssetsChanged?.Invoke();
-        }, token);
+        }
+    }
 
     // The editor still has its tab, open or put aside with its project.
     private bool IsTabOpen(EditViewModel editor)

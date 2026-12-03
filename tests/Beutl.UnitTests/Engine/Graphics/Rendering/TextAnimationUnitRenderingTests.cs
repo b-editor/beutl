@@ -398,6 +398,34 @@ public sealed class TextAnimationUnitRenderingTests
     }
 
     [Test]
+    public void OneByOneSplitAfterTextOnPathPreservesSiblingTextAnimationRanks()
+    {
+        var probe = new Probe(readAlpha: true);
+        TextOnPathEffect path = AlongLine(120);
+        var split = new SplitEffect
+        {
+            HorizontalDivisions = { Value = 1 },
+            VerticalDivisions = { Value = 1 },
+        };
+        var group = new DrawableGroup
+        {
+            FilterEffect = { Value = Chain(FadeDelay(100, DelayAnimationMode.PerStep), probe.Effect) },
+        };
+        group.Children.Add(CreateText("AB", Chain(path, split)));
+        group.Children.Add(CreateText("CD"));
+
+        foreach (float offset in new[] { 0f, 100f, 121f })
+        {
+            path.PathOffset.Value = offset;
+            Render(group, 0.8);
+
+            // C and D always stay at character ranks 2 and 3 (60% and 50% opacity at 0.8s with 100ms delay).
+            float[] tail = probe.Parts.TakeLast(2).Select(part => part.PeakAlpha).ToArray();
+            Assert.That(tail, Is.EqualTo(new[] { 0.6f, 0.5f }).Within(0.02), $"Offset {offset} px");
+        }
+    }
+
+    [Test]
     public void GroupDelayKeepsTheAntialiasedBottomRowsOfTheRemainingGlyphs()
     {
         TextOnPathEffect path = AlongLine(120);

@@ -27,9 +27,21 @@ public sealed partial class AgentRuntimeManager
                     var probe = await ProbeProviderAsync(provider, linked.Token).ConfigureAwait(false);
                     if (probe.ExecutablePath is { } executable)
                     {
-                        await OpenSessionAsync(session, thread, probe, executable, mcpServers, linked.Token).ConfigureAwait(false);
-                        result = await _bridge.CompactContextAsync(threadId, turn.Id, linked.Token).ConfigureAwait(false);
-                        await FlushTimelineAsync().ConfigureAwait(false);
+                        try
+                        {
+                            await OpenSessionAsync(session, thread, probe, executable, mcpServers, linked.Token).ConfigureAwait(false);
+                            result = await _bridge.CompactContextAsync(threadId, turn.Id, linked.Token).ConfigureAwait(false);
+                            await FlushTimelineAsync().ConfigureAwait(false);
+                            if (result.Status == AgentCompactionStatus.Failed
+                                && AgentDiagnosticClassifier.IsMissingProviderSession(result.Error))
+                            {
+                                result = new AgentCompactionResult(AgentCompactionStatus.Unsupported);
+                            }
+                        }
+                        catch (Exception ex) when (!linked.IsCancellationRequested && AgentDiagnosticClassifier.IsMissingProviderSession(ex.Message))
+                        {
+                            result = new AgentCompactionResult(AgentCompactionStatus.Unsupported);
+                        }
                     }
                 }
 
@@ -80,15 +92,60 @@ public sealed partial class AgentRuntimeManager
                 if (probe.ExecutablePath is not { } executable)
                     throw new FileNotFoundException(probe.Error);
 
-                var sessionInfo = await OpenSessionAsync(session, thread, probe, executable, mcpServers, linked.Token).ConfigureAwait(false);
-                if (thread.RestorePreviousMessages || (sessionInfo.IsNewSession && sessionInfo.ExternalSessionId is null))
-                    request = request with { PreviousMessages = await ReadPreviousMessagesAsync(projectPath, threadId, linked.Token).ConfigureAwait(false) };
-                var result = await _bridge.RunTurnAsync(request, linked.Token)
-                    .ConfigureAwait(false);
-                await FlushTimelineAsync().ConfigureAwait(false);
-                if (turn.PersistenceError is { } error)
-                    throw new IOException("Could not save the agent timeline.", error);
-                return result;
+                bool retried = false;
+                while (true)
+                {
+                    bool canRecoverMissingSession = !retried && thread.ExternalSessionId is not null;
+                    turn.SuppressMissingSessionFailure = canRecoverMissingSession;
+                    turn.SuppressedMissingSessionError = null;
+
+                    AgentTurnSummary result;
+                    try
+                    {
+                        var sessionInfo = await OpenSessionAsync(session, thread, probe, executable, mcpServers, linked.Token).ConfigureAwait(false);
+                        var turnRequest = retried ? MergeAcceptedSteers(request, turn) : request;
+                        if (thread.RestorePreviousMessages || (sessionInfo.IsNewSession && sessionInfo.ExternalSessionId is null))
+                        {
+                            turnRequest = turnRequest with
+                            {
+                                PreviousMessages = await ReadPreviousMessagesAsync(projectPath, threadId, linked.Token, excludeTurnId: turn.Id)
+                                    .ConfigureAwait(false)
+                            };
+                        }
+                        result = await _bridge.RunTurnAsync(turnRequest, linked.Token).ConfigureAwait(false);
+                        await FlushTimelineAsync().ConfigureAwait(false);
+                    }
+                    catch (Exception ex) when (canRecoverMissingSession && !linked.IsCancellationRequested
+                        && !turn.HasAssistantActivity && AgentDiagnosticClassifier.IsMissingProviderSession(ex.Message))
+                    {
+                        thread = await RecoverMissingSessionAsync(session, projectPath, threadId, turn, linked.Token).ConfigureAwait(false);
+                        retried = true;
+                        continue;
+                    }
+
+                    if (result.Status == AgentTurnStatus.Failed)
+                    {
+                        string? failureError = result.Error ?? turn.SuppressedMissingSessionError;
+                        if (canRecoverMissingSession && !linked.IsCancellationRequested
+                            && !turn.HasAssistantActivity && AgentDiagnosticClassifier.IsMissingProviderSession(failureError))
+                        {
+                            thread = await RecoverMissingSessionAsync(session, projectPath, threadId, turn, linked.Token).ConfigureAwait(false);
+                            retried = true;
+                            continue;
+                        }
+
+                        if (!turn.TerminalEventReceived && turn.SuppressedMissingSessionError is { } suppressedError)
+                        {
+                            turn.SuppressMissingSessionFailure = false;
+                            EnqueueEvent(new AgentTurnFailed(threadId, turn.Id, DateTimeOffset.UtcNow, suppressedError));
+                            await FlushTimelineAsync().ConfigureAwait(false);
+                        }
+                    }
+
+                    if (turn.PersistenceError is { } error)
+                        throw new IOException("Could not save the agent timeline.", error);
+                    return result;
+                }
             }
             catch (Exception ex)
             {
@@ -143,8 +200,21 @@ public sealed partial class AgentRuntimeManager
         }
     }
 
+    private async Task<AgentThreadMetadata> RecoverMissingSessionAsync(
+        Session session, string projectPath, Guid threadId, ActiveTurn turn, CancellationToken cancellationToken)
+    {
+        await FlushTimelineAsync().ConfigureAwait(false);
+        await CloseIdleSessionAsync(session, threadId, cancellationToken).ConfigureAwait(false);
+        var notice = new AgentErrorNotice(threadId, turn.Id, DateTimeOffset.UtcNow, AgentStrings.SessionResetNotice);
+        var updated = await _store.ResetContextAsync(projectPath, notice, restorePreviousMessages: true, cancellationToken)
+            .ConfigureAwait(false);
+        PublishTimeline(notice, turn);
+        turn.SkipNextUserMessage = turn.UserMessageRecorded;
+        return updated;
+    }
+
     private async Task<IReadOnlyList<AgentConversationMessage>?> ReadPreviousMessagesAsync(
-        string projectPath, Guid threadId, CancellationToken cancellationToken)
+        string projectPath, Guid threadId, CancellationToken cancellationToken, Guid? excludeTurnId = null)
     {
         const int messageLimit = 10;
         const int messageCharacterLimit = 600;
@@ -153,6 +223,8 @@ public sealed partial class AgentRuntimeManager
         AgentUserMessage? firstUser = null;
         for (int i = timeline.Count - 1; i >= 0 && timeline[i] is not AgentContextCleared; i--)
         {
+            if (excludeTurnId is { } excluded && timeline[i].TurnId == excluded)
+                continue;
             if (timeline[i] is AgentUserMessage userMessage && !string.IsNullOrWhiteSpace(userMessage.Text))
                 firstUser = userMessage;
             if (messages.Count >= messageLimit)
@@ -207,8 +279,94 @@ public sealed partial class AgentRuntimeManager
 
         bool steered = await _bridge.SteerTurnAsync(request, cancellationToken).ConfigureAwait(false);
         if (steered)
+        {
+            turn.AcceptedSteers.Enqueue(request);
             await FlushTimelineAsync().ConfigureAwait(false);
+        }
         return steered;
+    }
+
+    private static AgentTurnRequest MergeAcceptedSteers(AgentTurnRequest request, ActiveTurn turn)
+    {
+        AgentTurnRequest[] steers = [.. turn.AcceptedSteers];
+        if (steers.Length == 0)
+            return request;
+
+        var texts = new List<string>(steers.Length + 1);
+        if (!string.IsNullOrWhiteSpace(request.Text))
+            texts.Add(request.Text);
+        foreach (AgentTurnRequest steer in steers)
+        {
+            if (!string.IsNullOrWhiteSpace(steer.Text))
+                texts.Add(steer.Text);
+        }
+
+        List<AgentUserAttachment>? attachments = request.Attachments is { Count: > 0 } ? [.. request.Attachments] : null;
+        List<AgentContextMention>? mentions = request.Mentions is { Count: > 0 } ? [.. request.Mentions] : null;
+        List<AgentSkillInstruction>? bundledSkills = request.BundledSkills is { Count: > 0 } ? [.. request.BundledSkills] : null;
+        List<string>? providerSkills = request.ProviderSkills is { Count: > 0 } ? [.. request.ProviderSkills] : null;
+        AgentContextSnapshot? context = request.Context;
+        bool? includeSceneContext = request.IncludeSceneContext;
+        List<AgentAttachedFile>? contextAttachedFiles = context?.AttachedFiles is { Count: > 0 } ? [.. context.AttachedFiles] : null;
+        List<AgentContextMention>? contextMentions = context?.Mentions is { Count: > 0 } ? [.. context.Mentions] : null;
+
+        foreach (AgentTurnRequest steer in steers)
+        {
+            if (steer.Attachments is { Count: > 0 })
+                (attachments ??= []).AddRange(steer.Attachments);
+            if (steer.Mentions is { Count: > 0 })
+                (mentions ??= []).AddRange(steer.Mentions);
+            if (steer.BundledSkills is { Count: > 0 })
+                (bundledSkills ??= []).AddRange(steer.BundledSkills);
+            if (steer.ProviderSkills is { Count: > 0 })
+                (providerSkills ??= []).AddRange(steer.ProviderSkills);
+            if (steer.Context is { } steerContext)
+            {
+                context = steerContext;
+                if (steerContext.AttachedFiles is { Count: > 0 })
+                {
+                    contextAttachedFiles ??= [];
+                    foreach (AgentAttachedFile file in steerContext.AttachedFiles)
+                    {
+                        if (!contextAttachedFiles.Contains(file))
+                            contextAttachedFiles.Add(file);
+                    }
+                }
+                if (steerContext.Mentions is { Count: > 0 })
+                {
+                    contextMentions ??= [];
+                    foreach (AgentContextMention mention in steerContext.Mentions)
+                    {
+                        if (!contextMentions.Contains(mention))
+                            contextMentions.Add(mention);
+                    }
+                }
+            }
+            if (steer.IncludeSceneContext is true)
+                includeSceneContext = true;
+            else
+                includeSceneContext ??= steer.IncludeSceneContext;
+        }
+
+        if (context is not null && (contextAttachedFiles is not null || contextMentions is not null))
+        {
+            context = context with
+            {
+                AttachedFiles = contextAttachedFiles ?? context.AttachedFiles,
+                Mentions = contextMentions ?? context.Mentions
+            };
+        }
+
+        return request with
+        {
+            Text = string.Join("\n\n", texts),
+            Context = context,
+            Attachments = attachments,
+            Mentions = mentions,
+            BundledSkills = bundledSkills,
+            ProviderSkills = providerSkills,
+            IncludeSceneContext = includeSceneContext
+        };
     }
 
     public Task<AgentBackgroundStopResult> StopBackgroundTaskAsync(

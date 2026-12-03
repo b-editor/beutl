@@ -13,6 +13,12 @@ public sealed class AgentDiagnosticClassifierTests
     [TestCase("The Beutl MCP launcher could not be found.", AgentDiagnosticKind.McpUnavailable, null)]
     [TestCase("Could not find an executable for codex.", AgentDiagnosticKind.CliMissing, "npm install -g @openai/codex")]
     [TestCase("Unsupported CLI version.", AgentDiagnosticKind.OutdatedCli, "npm install -g @openai/codex@latest")]
+    [TestCase("No conversation found with session ID: 1234", AgentDiagnosticKind.SessionUnavailable, null)]
+    [TestCase("no rollout found for thread id thr_123", AgentDiagnosticKind.SessionUnavailable, null)]
+    [TestCase("thread not found", AgentDiagnosticKind.SessionUnavailable, null)]
+    [TestCase("Session not found", AgentDiagnosticKind.SessionUnavailable, null)]
+    [TestCase("File not found", AgentDiagnosticKind.Generic, null)]
+    [TestCase("Method not found", AgentDiagnosticKind.Generic, null)]
     [TestCase("The provider closed stdout.", AgentDiagnosticKind.Generic, null)]
     public void ClassifiesFailuresAndPreservesRawDetails(string error, AgentDiagnosticKind kind, string? command)
     {

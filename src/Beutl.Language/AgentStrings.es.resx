@@ -514,6 +514,15 @@
   <data name="DiagnosticReviewDetails" xml:space="preserve">
     <value>Revisa los detalles técnicos y vuelve a intentarlo.</value>
   </data>
+  <data name="DiagnosticSessionUnavailable" xml:space="preserve">
+    <value>No se puede reanudar la conversación</value>
+  </data>
+  <data name="DiagnosticSessionResetHint" xml:space="preserve">
+    <value>La conversación del proveedor ya no está disponible. Ejecuta /clear para continuar en una nueva sesión.</value>
+  </data>
+  <data name="SessionResetNotice" xml:space="preserve">
+    <value>La conversación anterior del proveedor no estaba disponible. Se inició una nueva sesión con el contexto reciente.</value>
+  </data>
   <data name="DiagnosticDismiss" xml:space="preserve">
     <value>Cerrar</value>
   </data>

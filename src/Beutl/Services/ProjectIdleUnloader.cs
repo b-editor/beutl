@@ -177,7 +177,8 @@ internal sealed class ProjectIdleUnloader : IDisposable
                 {
                     closeFailure = reason;
                     return lastFailure?.Reason != reason;
-                });
+                },
+                yieldToTransitions: true);
             if (closed)
             {
                 _logger.LogInformation("Unloaded an idle project. Project: {Project}", session.Project.Uri);

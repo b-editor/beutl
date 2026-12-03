@@ -173,7 +173,8 @@ public sealed class EditorProjectSessionGateway(
 
     private (Project Project, ProjectAssetCoordinator Assets) ResolveProjectAssets(Guid? sceneId)
     {
-        if (projectService.CurrentTransition is not null || projectService.CurrentProject.Value is not { } project
+        if (projectService.CurrentProject.Value is not { } project
+            || projectService.IsTransitionAffecting(project)
             || editorService.ProjectAssets is not { } assets)
         {
             throw new SessionUnavailableException();
@@ -218,8 +219,8 @@ public sealed class EditorProjectSessionGateway(
 
     private Project RequireOpenProject(IEditingSession activeSession)
     {
-        if (projectService.CurrentTransition is not null
-            || projectService.CurrentProject.Value is not { } project
+        if (projectService.CurrentProject.Value is not { } project
+            || projectService.IsTransitionAffecting(project)
             || activeSession.Root is not Scene scene
             || !project.Items.Contains(scene))
         {
@@ -261,7 +262,8 @@ public sealed class EditorProjectSessionGateway(
     {
         // Closing keeps the project published while its captured tabs are being disposed.
         // Do not bind a new context that would escape that transition's close snapshot.
-        if (projectService.CurrentTransition is not null)
+        Project? project = scene.FindHierarchicalParent<Project>() ?? projectService.CurrentProject.Value;
+        if (projectService.IsTransitionAffecting(project))
             throw new SessionUnavailableException();
 
         EditorTabItem? tab = editorService.GetOrCreateBackgroundTabItem(scene, inheritDockLayout);

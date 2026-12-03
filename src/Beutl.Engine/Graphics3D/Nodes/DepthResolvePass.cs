@@ -2,7 +2,7 @@
 
 namespace Beutl.Graphics3D.Nodes;
 
-/// <summary>Resolves multisampled scene depth for readback before gizmos clear the shared depth.</summary>
+/// <summary>Copies or resolves scene depth for readback before gizmos clear the shared depth.</summary>
 internal sealed class DepthResolvePass(IGraphicsContext context, IShaderCompiler shaderCompiler, ITexture2D source)
     : GraphicsNode3D(context, shaderCompiler)
 {
@@ -23,7 +23,8 @@ internal sealed class DepthResolvePass(IGraphicsContext context, IShaderCompiler
         options.DepthTestEnabled = true;
         options.DepthWriteEnabled = true;
         options.DepthCompare = CompareFunction.Always;
-        (_pipeline, _descriptors) = CreateSingleTexturePipeline(VertexShader, FragmentShader, options);
+        string fragmentShader = source.SampleCount > 1 ? MultisampleFragmentShader : SingleSampleFragmentShader;
+        (_pipeline, _descriptors) = CreateSingleTexturePipeline(VertexShader, fragmentShader, options);
         _sampler = Context.CreateSampler(SamplerFilter.Nearest, SamplerFilter.Nearest);
         _descriptors.UpdateTexture(0, source, _sampler);
     }
@@ -61,7 +62,16 @@ internal sealed class DepthResolvePass(IGraphicsContext context, IShaderCompiler
         }
         """;
 
-    private const string FragmentShader = """
+    private const string SingleSampleFragmentShader = """
+        #version 450
+        layout(binding = 0) uniform sampler2D sceneDepth;
+
+        void main() {
+            gl_FragDepth = texelFetch(sceneDepth, ivec2(gl_FragCoord.xy), 0).r;
+        }
+        """;
+
+    private const string MultisampleFragmentShader = """
         #version 450
         layout(binding = 0) uniform sampler2DMS sceneDepth;
 

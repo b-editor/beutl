@@ -230,16 +230,27 @@ public sealed class AgentTabPhase1Tests
             Click(switcher);
             Assert.That(picker.IsOpen, Is.True);
             var matches = bar.FindControl<ItemsControl>("ThreadMatches")!;
-            var previousRow = Action(matches, first.Title);
-            await HeadlessTestHelpers.WaitUntilAsync(() => previousRow.GetVisualDescendants().OfType<Control>()
-                .Any(control => control.Name == "ThreadRunningIndicator" && control.IsEffectivelyVisible));
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+            {
+                HeadlessTestHelpers.Render();
+                return TryAction(matches, first.Title) is { } row
+                    && row.GetVisualDescendants().OfType<Control>()
+                        .Any(control => control.Name == "ThreadRunningIndicator" && control.IsEffectivelyVisible);
+            });
             Assert.That(model.FilteredThreads.Single(row => row.Thread.Id == first.Id).CanDelete, Is.False);
             Capture(view, window, "phase1-thread-switcher-running");
 
             ask.SetResult();
-            await HeadlessTestHelpers.WaitUntilAsync(() => Action(matches, first.Title).GetVisualDescendants().OfType<Control>()
-                .Any(control => control.IsEffectivelyVisible && AutomationProperties.GetName(control) == AgentStrings.ThreadNeedsAttention));
-            Click(Action(matches, first.Title));
+            Button? attentionRow = null;
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+            {
+                HeadlessTestHelpers.Render();
+                attentionRow = TryAction(matches, first.Title);
+                return attentionRow is not null
+                    && attentionRow.GetVisualDescendants().OfType<Control>()
+                        .Any(control => control.IsEffectivelyVisible && AutomationProperties.GetName(control) == AgentStrings.ThreadNeedsAttention);
+            });
+            Click(attentionRow!);
             await HeadlessTestHelpers.WaitUntilAsync(() => model.SelectedThread?.Id == first.Id && model.HasActivePermission);
             model.ActivePermission!.Respond(AgentPermissionDecision.AllowOnce);
             await firstRun.WaitAsync(s_timeout);
@@ -681,6 +692,23 @@ public sealed class AgentTabPhase1Tests
     }
 
     private static TaskCompletionSource Gate() => new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    private static Button? TryAction(Control root, string name, AgentQueuedMessage? message = null)
+    {
+        Button? match = null;
+        foreach (Button button in root.GetVisualDescendants().OfType<Button>())
+        {
+            if (button.IsEffectivelyVisible
+                && AutomationProperties.GetName(button) == name
+                && (message is null || ReferenceEquals(button.DataContext, message)))
+            {
+                if (match is not null)
+                    return null;
+                match = button;
+            }
+        }
+        return match;
+    }
 
     private static Button Action(Control root, string name, AgentQueuedMessage? message = null)
         => root.GetVisualDescendants().OfType<Button>().Single(button => button.IsEffectivelyVisible

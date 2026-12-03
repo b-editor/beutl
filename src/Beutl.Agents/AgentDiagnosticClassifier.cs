@@ -2,7 +2,7 @@
 
 namespace Beutl.Agents;
 
-public enum AgentDiagnosticKind { CliMissing, AuthRequired, OutdatedCli, RateLimited, McpUnavailable, Generic }
+public enum AgentDiagnosticKind { CliMissing, AuthRequired, OutdatedCli, RateLimited, McpUnavailable, SessionUnavailable, Generic }
 
 public sealed record AgentDiagnostic(AgentDiagnosticKind Kind, AgentProviderDescriptor? Provider,
     string? RawMessage, string? Command = null, string? CliVersion = null, Version? MinimumVersion = null);
@@ -25,6 +25,35 @@ public static partial class AgentDiagnosticClassifier
     public static AgentDiagnostic FromFailure(string error, AgentProviderDescriptor? provider, AgentDiagnosticKind? kind = null)
         => Create(kind ?? Classify(error), provider, error);
 
+    public static bool IsMissingProviderSession(string? error)
+    {
+        if (string.IsNullOrWhiteSpace(error))
+            return false;
+
+        ReadOnlySpan<string> patterns =
+        [
+            "no conversation found with session id",
+            "conversation not found",
+            "session not found",
+            "unknown session",
+            "session does not exist",
+            "session has expired",
+            "thread not found",
+            "thread does not exist",
+            "no rollout found for thread",
+            "rollout not found",
+            "could not find thread",
+            "could not find session",
+            "could not find conversation",
+        ];
+        foreach (string pattern in patterns)
+        {
+            if (error.Contains(pattern, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        return false;
+    }
+
     private static AgentDiagnosticKind Classify(string error)
     {
         bool HasAny(params string[] patterns) => patterns.Any(pattern => error.Contains(pattern, StringComparison.OrdinalIgnoreCase));
@@ -45,6 +74,8 @@ public static partial class AgentDiagnosticClassifier
             "credentials have expired", "access token could not be refreshed")
             || HasAny("missing environment variable", "required environment variable") && HasAny("_api_key"))
             return AgentDiagnosticKind.AuthRequired;
+        if (IsMissingProviderSession(error))
+            return AgentDiagnosticKind.SessionUnavailable;
         return AgentDiagnosticKind.Generic;
     }
 

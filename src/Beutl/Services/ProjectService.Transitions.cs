@@ -36,11 +36,14 @@ public partial class ProjectService
         }
     }
 
+    internal bool IsTransitionAffecting(Project? project)
+        => CurrentTransition is { } transition && transition.Affects(project);
+
     // Lets a transition already under way finish before the open looks for its project file, which that
     // transition may still be replacing.
     private async Task WaitForExistingTransitionAsync(ProjectOpenAttempt attempt)
     {
-        CancelCreationPreparationExcept(attempt);
+        CancelYieldableTransitionExcept(attempt);
         await _transitionGate.WaitAsync(attempt.CancellationToken);
         try
         {
@@ -70,10 +73,12 @@ public partial class ProjectService
     internal async Task RunExclusiveOfTransitionsAsync(Func<Task> action, CancellationToken token = default)
     {
         ArgumentNullException.ThrowIfNull(action);
+        var owner = new ProjectFileChange();
+        CancelYieldableTransitionExcept(owner);
         await _transitionGate.WaitAsync(token);
         await using ProjectTransitionScope transition = EnterTransition(
             ProjectTransitionPurpose.Normal,
-            new ProjectFileChange());
+            owner);
         await action();
     }
 
@@ -83,10 +88,11 @@ public partial class ProjectService
         ProjectTransitionPurpose purpose,
         object owner,
         CancellationToken cancellationToken,
-        bool cancelPendingOpens = true)
+        bool cancelPendingOpens = true,
+        Project? scopedProject = null)
     {
         CancelPendingOpenAttemptExcept(owner, cancelPendingOpens);
-        CancelCreationPreparationExcept(owner);
+        CancelYieldableTransitionExcept(owner);
         await _transitionGate.WaitAsync(cancellationToken);
         CancelPendingOpenAttemptExcept(owner, cancelPendingOpens);
         if (cancellationToken.IsCancellationRequested)
@@ -95,13 +101,16 @@ public partial class ProjectService
             cancellationToken.ThrowIfCancellationRequested();
         }
 
-        return EnterTransition(purpose, owner);
+        return EnterTransition(purpose, owner, scopedProject);
     }
 
     // Must be called while holding _transitionGate; disposing the scope releases it.
-    private ProjectTransitionScope EnterTransition(ProjectTransitionPurpose purpose, object owner)
+    private ProjectTransitionScope EnterTransition(
+        ProjectTransitionPurpose purpose,
+        object owner,
+        Project? scopedProject = null)
     {
-        var context = new ProjectTransitionContext(purpose, owner);
+        var context = new ProjectTransitionContext(purpose, owner, scopedProject);
         lock (_transitionSync)
         {
             _currentTransition = context;
@@ -257,28 +266,35 @@ public partial class ProjectService
         }
     }
 
-    // A creation that still prepares its project, such as recording the first version, stops waiting for
-    // Git or the user once another transition is requested, as the close of an open project would stop it.
-    private void CancelCreationPreparationExcept(object owner)
+    // A creation that still prepares its project, or an automatic background close (such as an idle unload),
+    // stops waiting once a foreground transition is requested so it does not hold that request back.
+    private void CancelYieldableTransitionExcept(object owner)
     {
-        ProjectCreation? creation;
+        object? currentOwner;
         lock (_transitionSync)
         {
-            creation = _currentTransition?.Owner as ProjectCreation;
+            currentOwner = _currentTransition?.Owner;
         }
 
-        if (creation is null || ReferenceEquals(creation, owner))
+        if (currentOwner is null || ReferenceEquals(currentOwner, owner))
         {
             return;
         }
 
         try
         {
-            creation.CancelPreparation();
+            if (currentOwner is ProjectCreation creation)
+            {
+                creation.CancelPreparation();
+            }
+            else if (currentOwner is BackgroundClose backgroundClose && owner is not BackgroundClose)
+            {
+                backgroundClose.RequestYield();
+            }
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "A project-creation cancellation callback failed.");
+            _logger.LogError(ex, "A yieldable project-transition cancellation callback failed.");
         }
     }
 

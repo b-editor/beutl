@@ -1,11 +1,16 @@
 import type { ChildProcessByStdio } from "node:child_process";
 import type { Readable, Writable } from "node:stream";
+import { StringDecoder } from "node:string_decoder";
 import spawn from "cross-spawn";
 import { type AdapterHost, errorMessage, withTimeout } from "./protocol.js";
 
 export class ProviderProcess {
+    private static readonly maxStderrChars = 4096;
     readonly child: ChildProcessByStdio<Writable, Readable, Readable>;
     readonly closed: Promise<string>;
+    private readonly stderrEnded: Promise<void>;
+    private readonly stderrDecoder = new StringDecoder("utf8");
+    private stderrTail = "";
     private stopping?: Promise<void>;
 
     constructor(
@@ -16,12 +21,37 @@ export class ProviderProcess {
         env = { ...process.env, ...host.options.environment },
     ) {
         const child = this.child = spawn.spawn(command, args, { cwd, env, stdio: "pipe", windowsHide: true, shell: false });
-        child.stderr.on("data", (data: Buffer) => process.stderr.write(data));
+        child.stderr.on("data", (data: Buffer) => {
+            process.stderr.write(data);
+            this.appendStderr(this.stderrDecoder.write(data));
+        });
+        this.stderrEnded = new Promise(resolve => {
+            const finish = () => {
+                this.appendStderr(this.stderrDecoder.end());
+                resolve();
+            };
+            child.stderr.once("end", finish);
+            child.stderr.once("close", finish);
+            child.stderr.once("error", finish);
+        });
         child.stdin.on("error", () => { /* a closed child is reported through closed */ });
         this.closed = new Promise(resolve => {
             child.once("error", error => resolve(error.message));
             child.once("exit", (code, signal) => resolve("Agent process exited (" + (signal ?? code ?? "unknown") + ")."));
         });
+    }
+
+    private appendStderr(chunk: string): void {
+        if (!chunk) return;
+        const text = this.stderrTail + chunk;
+        this.stderrTail = text.length > ProviderProcess.maxStderrChars
+            ? text.slice(text.length - ProviderProcess.maxStderrChars)
+            : text;
+    }
+
+    async readRecentStderr(timeoutMs = 250): Promise<string> {
+        await withTimeout(this.stderrEnded, timeoutMs, "").catch(() => {});
+        return this.stderrTail.trim();
     }
 
     stop(): Promise<void> {

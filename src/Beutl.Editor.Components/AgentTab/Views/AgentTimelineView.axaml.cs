@@ -122,6 +122,10 @@ internal sealed partial class AgentTimelineView : UserControl
         if (e.Source is not ToggleButton { IsChecked: true })
             return;
 
+        // Materialize the finite scroll offset before the toggle expands Extent: ScrollViewer.ScrollToEnd()
+        // stores (NegativeInfinity, PositiveInfinity) as the uncoerced base value of OffsetProperty, which
+        // Avalonia re-coerces to the new bottom on any Extent increase even when OnTimelineScrollChanged skips it.
+        TimelineScroll.SetCurrentValue(ScrollViewer.OffsetProperty, TimelineScroll.Offset);
         _opening = true;
         UiMotion.Run(TimelineBottomInset, s_openingTime, static _ => { }, () => _opening = false);
     }

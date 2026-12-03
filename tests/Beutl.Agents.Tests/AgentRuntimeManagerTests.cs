@@ -231,6 +231,208 @@ public sealed class AgentRuntimeManagerTests
         }
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task MissingProviderSessionResetsAndRetriesOnceWithPreviousMessages(bool failDuringOpen)
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-missing-session-");
+        try
+        {
+            var bridge = new PermissionBridge();
+            var store = new AgentThreadStore(directory.FullName);
+            await using var runtime = new AgentRuntimeManager(bridge, store);
+            var provider = (failDuringOpen ? AgentProviderDescriptor.Codex : AgentProviderDescriptor.ClaudeCode) with
+            {
+                Command = Environment.ProcessPath!
+            };
+            string project = Path.Combine(directory.FullName, "Opening.bep");
+            var thread = await runtime.CreateThreadAsync(project, provider, "Opening", AgentPermissionMode.FullAccess);
+
+            await RunTurnAsync(runtime, project, thread.Id, provider, "First prompt", []);
+            Assert.That((await store.GetAsync(project, thread.Id))!.ExternalSessionId, Is.EqualTo("saved-id"));
+
+            int openAttempts = 0;
+            int turnAttempts = 0;
+            bridge.OnOpen = request =>
+            {
+                openAttempts++;
+                if (failDuringOpen && request.ExternalSessionId == "saved-id")
+                    throw new AgentRpcException(-32603, "no rollout found for thread id saved-id");
+                return null;
+            };
+            bridge.OnRunTurn = (request, emit) =>
+            {
+                turnAttempts++;
+                if (!failDuringOpen && bridge.LastOpen?.ExternalSessionId == "saved-id")
+                {
+                    emit(new AgentTurnStarted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow));
+                    emit(new AgentUserMessage(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, request.Text));
+                    const string error = "Claude Code process exited with code 1\nNo conversation found with session ID: saved-id";
+                    emit(new AgentTurnFailed(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, error));
+                    return new AgentTurnSummary(request.TurnId, AgentTurnStatus.Failed, error);
+                }
+                return null;
+            };
+            bridge.NextSessionId = "fresh-session-id";
+
+            var observed = new List<AgentTimelineEvent>();
+            var callbacks = s_callbacks with { Timeline = observed.Add };
+            var summary = await RunTurnAsync(runtime, project, thread.Id, provider, "Second prompt", [], callbacks);
+
+            var timeline = await runtime.LoadTimelineAsync(project, thread.Id);
+            var userMessages = timeline.OfType<AgentUserMessage>().Select(m => m.Text).ToArray();
+            var notices = timeline.OfType<AgentErrorNotice>().ToArray();
+            var failures = timeline.OfType<AgentTurnFailed>().ToArray();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(summary.Status, Is.EqualTo(AgentTurnStatus.Completed));
+                Assert.That(openAttempts, Is.EqualTo(2));
+                Assert.That(turnAttempts, Is.EqualTo(failDuringOpen ? 1 : 2));
+                Assert.That(bridge.LastOpen!.ExternalSessionId, Is.Null);
+                Assert.That(bridge.LastRequest!.PreviousMessages, Is.Not.Null);
+                Assert.That(bridge.LastRequest.PreviousMessages!.Select(m => (m.Role, m.Text)),
+                    Is.EqualTo(new[] { ("user", "First prompt") }));
+                Assert.That(userMessages, Is.EqualTo(new[] { "First prompt", "Second prompt" }));
+                Assert.That(notices, Has.Length.EqualTo(1));
+                Assert.That(notices[0].DiagnosticKind, Is.Null);
+                Assert.That(failures, Is.Empty);
+                Assert.That(observed.OfType<AgentErrorNotice>().Count(), Is.EqualTo(1));
+                Assert.That(observed.OfType<AgentTurnFailed>(), Is.Empty);
+            });
+            Assert.That((await store.GetAsync(project, thread.Id))!.ExternalSessionId, Is.EqualTo("fresh-session-id"));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Test]
+    public async Task MissingProviderSessionStopsAfterOneRetry()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-missing-retry-cap-");
+        try
+        {
+            var bridge = new PermissionBridge();
+            var store = new AgentThreadStore(directory.FullName);
+            await using var runtime = new AgentRuntimeManager(bridge, store);
+            var provider = AgentProviderDescriptor.Codex with { Command = Environment.ProcessPath! };
+            string project = Path.Combine(directory.FullName, "Opening.bep");
+            var thread = await runtime.CreateThreadAsync(project, provider, "Opening", AgentPermissionMode.FullAccess);
+            await RunTurnAsync(runtime, project, thread.Id, provider, "Initial turn", []);
+
+            int openAttempts = 0;
+            bridge.OnOpen = _ =>
+            {
+                openAttempts++;
+                throw new AgentRpcException(-32603, "thread not found");
+            };
+
+            await Assert.ThatAsync(() => RunTurnAsync(runtime, project, thread.Id, provider, "Retry turn", []),
+                Throws.InstanceOf<AgentRpcException>());
+
+            var timeline = await runtime.LoadTimelineAsync(project, thread.Id);
+            var finalThread = await store.GetAsync(project, thread.Id);
+            Assert.Multiple(() =>
+            {
+                Assert.That(openAttempts, Is.EqualTo(2));
+                Assert.That(timeline.OfType<AgentTurnFailed>().Count(), Is.EqualTo(1));
+                Assert.That(finalThread!.ExternalSessionId, Is.Null);
+                Assert.That(finalThread.RestorePreviousMessages, Is.True);
+            });
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Test]
+    public async Task RunTurnAsync_PreservesAcceptedSteerWhenRecoveringMissingSession()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-steer-recover");
+        try
+        {
+            var bridge = new PermissionBridge();
+            var store = new AgentThreadStore(directory.FullName);
+            await using var runtime = new AgentRuntimeManager(bridge, store);
+            var provider = AgentProviderDescriptor.ClaudeCode with { Command = Environment.ProcessPath! };
+            string project = Path.Combine(directory.FullName, "SteerRecover.bep");
+            var thread = await runtime.CreateThreadAsync(project, provider, "SteerRecover", AgentPermissionMode.FullAccess);
+            await RunTurnAsync(runtime, project, thread.Id, provider, "Initial turn", []);
+
+            var steerAccepted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var firstAttemptStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var turnId = Guid.NewGuid();
+            int runAttempts = 0;
+            AgentTurnRequest? retriedRequest = null;
+
+            bridge.OnSteer = (steerRequest, emit) =>
+            {
+                emit(new AgentUserMessage(steerRequest.ThreadId, steerRequest.TurnId, DateTimeOffset.UtcNow, steerRequest.Text));
+                steerAccepted.TrySetResult();
+                return true;
+            };
+            bridge.OnRunTurnAsync = async (req, emit, ct) =>
+            {
+                runAttempts++;
+                if (runAttempts == 1)
+                {
+                    emit(new AgentTurnStarted(req.ThreadId, req.TurnId, DateTimeOffset.UtcNow));
+                    emit(new AgentUserMessage(req.ThreadId, req.TurnId, DateTimeOffset.UtcNow, req.Text));
+                    firstAttemptStarted.TrySetResult();
+                    await steerAccepted.Task.WaitAsync(ct);
+                    const string error = "No conversation found with session ID: saved-id";
+                    emit(new AgentTurnFailed(req.ThreadId, req.TurnId, DateTimeOffset.UtcNow, error));
+                    return new AgentTurnSummary(req.TurnId, AgentTurnStatus.Failed, error);
+                }
+
+                retriedRequest = req;
+                emit(new AgentTurnStarted(req.ThreadId, req.TurnId, DateTimeOffset.UtcNow));
+                emit(new AgentUserMessage(req.ThreadId, req.TurnId, DateTimeOffset.UtcNow, req.Text));
+                emit(new AgentSessionStateChanged(req.ThreadId, req.TurnId, DateTimeOffset.UtcNow, AgentSessionState.Open, "fresh-id"));
+                emit(new AgentAssistantMessageCompleted(req.ThreadId, req.TurnId, DateTimeOffset.UtcNow, "Followed both instructions."));
+                emit(new AgentTurnCompleted(req.ThreadId, req.TurnId, DateTimeOffset.UtcNow));
+                return new AgentTurnSummary(req.TurnId, AgentTurnStatus.Completed);
+            };
+
+            var originalFile = new AgentAttachedFile(Path.Combine(directory.FullName, "ref.png"), "image/png");
+            var originalMention = new AgentContextMention(AgentContextMentionKind.Element, "Title", "el-1");
+            var originalContext = new AgentContextSnapshot(
+                "inst-1", project, "SteerRecover", "scene-1", "Main", 1920, 1080, 30, 10, 1,
+                ["el-1"], [originalFile], [originalMention]);
+            var steerContext = new AgentContextSnapshot(
+                "inst-1", project, "SteerRecover", "scene-1", "Main", 1920, 1080, 30, 10, 2,
+                ["el-2"], [], null);
+
+            Task<AgentTurnSummary> turnTask = runtime.RunTurnAsync(
+                project, provider, new AgentTurnRequest(thread.Id, turnId, "Original instruction", originalContext), [], s_callbacks);
+            await firstAttemptStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+            bool steered = await runtime.SteerTurnAsync(new AgentTurnRequest(thread.Id, turnId, "Added steer instruction", steerContext));
+            AgentTurnSummary summary = await turnTask.WaitAsync(TimeSpan.FromSeconds(5));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(steered, Is.True);
+                Assert.That(summary.Status, Is.EqualTo(AgentTurnStatus.Completed));
+                Assert.That(runAttempts, Is.EqualTo(2));
+                Assert.That(retriedRequest, Is.Not.Null);
+                Assert.That(retriedRequest!.Text, Does.Contain("Original instruction"));
+                Assert.That(retriedRequest.Text, Does.Contain("Added steer instruction"));
+                Assert.That(retriedRequest.Context, Is.Not.Null);
+                Assert.That(retriedRequest.Context!.PlayheadSeconds, Is.EqualTo(2));
+                Assert.That(retriedRequest.Context.AttachedFiles, Is.EqualTo(new[] { originalFile }));
+                Assert.That(retriedRequest.Context.Mentions, Is.EqualTo(new[] { originalMention }));
+            });
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
     private static readonly AgentTurnCallbacks s_callbacks = new(_ => { },
         (_, _) => Task.FromResult(AgentPermissionDecision.RejectOnce),
         (_, _) => Task.FromResult<IReadOnlyDictionary<string, string[]>>(new Dictionary<string, string[]>()));
@@ -249,10 +451,17 @@ public sealed class AgentRuntimeManagerTests
         public AgentSessionOpenRequest? LastOpen { get; private set; }
         public AgentTurnRequest? LastRequest { get; private set; }
         public List<Guid> Closed { get; } = [];
+        public string NextSessionId { get; set; } = "saved-id";
+        public Func<AgentSessionOpenRequest, AgentSessionInfo?>? OnOpen { get; set; }
+        public Func<AgentTurnRequest, Action<AgentTimelineEvent>, AgentTurnSummary?>? OnRunTurn { get; set; }
+        public Func<AgentTurnRequest, Action<AgentTimelineEvent>, CancellationToken, Task<AgentTurnSummary?>>? OnRunTurnAsync { get; set; }
+        public Func<AgentTurnRequest, Action<AgentTimelineEvent>, bool>? OnSteer { get; set; }
 
         public Task<AgentSessionInfo> OpenSessionAsync(AgentSessionOpenRequest request, CancellationToken cancellationToken = default)
         {
             LastOpen = request;
+            if (OnOpen?.Invoke(request) is { } custom)
+                return Task.FromResult(custom);
             return Task.FromResult(new AgentSessionInfo(request.ExternalSessionId));
         }
 
@@ -267,8 +476,14 @@ public sealed class AgentRuntimeManagerTests
         {
             var (threadId, turnId, text, _) = request;
             LastRequest = request;
+            if (OnRunTurnAsync is not null
+                && await OnRunTurnAsync(request, entry => TimelineEventReceived?.Invoke(entry), cancellationToken) is { } asyncCustom)
+                return asyncCustom;
+            if (OnRunTurn?.Invoke(request, entry => TimelineEventReceived?.Invoke(entry)) is { } custom)
+                return custom;
+            TimelineEventReceived?.Invoke(new AgentTurnStarted(threadId, turnId, DateTimeOffset.UtcNow));
             TimelineEventReceived?.Invoke(new AgentUserMessage(threadId, turnId, DateTimeOffset.UtcNow, text));
-            TimelineEventReceived?.Invoke(new AgentSessionStateChanged(threadId, turnId, DateTimeOffset.UtcNow, AgentSessionState.Open, "saved-id"));
+            TimelineEventReceived?.Invoke(new AgentSessionStateChanged(threadId, turnId, DateTimeOffset.UtcNow, AgentSessionState.Open, NextSessionId));
             Decisions.Clear();
             foreach (var (name, server) in new[] { ("Beutl write", "beutl"), ("External write", "beutl-other"), ("mcp__beutl__lookalike", null) })
             {
@@ -281,7 +496,8 @@ public sealed class AgentRuntimeManagerTests
 
         public Task<AgentCompactionResult> CompactContextAsync(Guid threadId, Guid turnId, CancellationToken cancellationToken = default)
             => Task.FromResult(new AgentCompactionResult(AgentCompactionStatus.Unsupported));
-        public Task<bool> SteerTurnAsync(AgentTurnRequest request, CancellationToken cancellationToken = default) => Task.FromResult(false);
+        public Task<bool> SteerTurnAsync(AgentTurnRequest request, CancellationToken cancellationToken = default)
+            => Task.FromResult(OnSteer?.Invoke(request, entry => TimelineEventReceived?.Invoke(entry)) ?? false);
         public Task<AgentBackgroundStopResult> StopBackgroundTaskAsync(
             Guid threadId, Guid turnId, string toolCallId, CancellationToken cancellationToken = default)
             => Task.FromResult(AgentBackgroundStopResult.Unsupported);

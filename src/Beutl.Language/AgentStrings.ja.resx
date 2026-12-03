@@ -702,6 +702,15 @@
   <data name="DiagnosticMcpUnavailable" xml:space="preserve">
     <value>Beutl MCP を利用できません</value>
   </data>
+  <data name="DiagnosticSessionUnavailable" xml:space="preserve">
+    <value>会話を再開できません</value>
+  </data>
+  <data name="DiagnosticSessionResetHint" xml:space="preserve">
+    <value>プロバイダー側の会話が利用できなくなっています。/clear を実行して新しいセッションで続行してください。</value>
+  </data>
+  <data name="SessionResetNotice" xml:space="preserve">
+    <value>以前のプロバイダー会話が利用できなくなっていたため、直近の会話履歴を引き継いで新しいセッションを開始しました。</value>
+  </data>
   <data name="DiagnosticGeneric" xml:space="preserve">
     <value>エージェントでエラーが発生しました</value>
   </data>

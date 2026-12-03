@@ -514,6 +514,15 @@
   <data name="DiagnosticReviewDetails" xml:space="preserve">
     <value>请查看技术详情后重试。</value>
   </data>
+  <data name="DiagnosticSessionUnavailable" xml:space="preserve">
+    <value>无法恢复对话</value>
+  </data>
+  <data name="DiagnosticSessionResetHint" xml:space="preserve">
+    <value>提供商端的对话已不可用。请运行 /clear 以在新会话中继续。</value>
+  </data>
+  <data name="SessionResetNotice" xml:space="preserve">
+    <value>之前的提供商对话已不可用，已携带近期对话上下文开启新会话。</value>
+  </data>
   <data name="DiagnosticDismiss" xml:space="preserve">
     <value>关闭</value>
   </data>

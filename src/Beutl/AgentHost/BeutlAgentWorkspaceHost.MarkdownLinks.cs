@@ -39,7 +39,8 @@ internal sealed partial class BeutlAgentWorkspaceHost
         Dispatcher.UIThread.VerifyAccess();
         if (editor is not EditViewModel source || !IsAvailable(source))
             return null;
-        if (source.EditorService.AppServices.GetService<ProjectService>()?.CurrentTransition is not null)
+        if (source.EditorService.AppServices.GetService<ProjectService>() is { } projects
+            && projects.IsTransitionAffecting(source.Scene.FindHierarchicalParent<Project>()))
             return null;
 
         var link = new AgentMarkdownLink(AgentMarkdownLinkKind.Object, objectId, sceneId, elementId);
@@ -55,11 +56,11 @@ internal sealed partial class BeutlAgentWorkspaceHost
         if (!IsAvailable(source)) return false;
         EditorService editors = source.EditorService;
         ProjectService? projects = editors.AppServices.GetService<ProjectService>();
-        if (projects?.CurrentTransition is not null) return false;
+        Project? project = source.Scene.FindHierarchicalParent<Project>() ?? projects?.CurrentProject.Value;
+        if (projects?.IsTransitionAffecting(project) == true) return false;
 
         var active = editors.SelectedTabItem.Value?.Context.Value as EditViewModel;
         Scene activeScene = active is { IsDisposingOrDisposed: false } ? active.Scene : source.Scene;
-        Project? project = source.Scene.FindHierarchicalParent<Project>() ?? projects?.CurrentProject.Value;
         var openScenes = editors.TabItems.Select(tab => tab.Context.Value).OfType<EditViewModel>()
             .Where(editor => !editor.IsDisposingOrDisposed).Select(editor => editor.Scene);
         var scenes = new[] { activeScene, source.Scene }.Concat(project?.Items.OfType<Scene>() ?? []).Concat(openScenes).Distinct();

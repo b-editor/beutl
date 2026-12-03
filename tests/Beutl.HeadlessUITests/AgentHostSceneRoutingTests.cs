@@ -451,6 +451,63 @@ public sealed class AgentHostSceneRoutingTests
     }
 
     [AvaloniaTest]
+    public async Task Live_calls_on_the_active_project_succeed_while_a_background_project_unloads()
+    {
+        (Scene first, Scene second, _) = await CreateScenesAsync();
+        Project active = TestShell.Project.CurrentProject.Value!;
+        string activeFile = active.Uri!.LocalPath;
+
+        Project background = (await TestShell.Project.CreateProject(
+            320, 180, new Rational(30), 44100, "BgUnload", TestShell.NewWorkspace("bg-unload-mcp")))!;
+        HeadlessTestHelpers.Settle();
+
+        await TestShell.Project.OpenProject(activeFile);
+        HeadlessTestHelpers.Settle();
+        Assert.That(TestShell.Project.CurrentProject.Value, Is.SameAs(active));
+        Assert.That(TestShell.Project.Sessions.Find(background), Is.Not.Null);
+
+        await using var host = CreateHost();
+        await host.StartAsync();
+        await using McpClient client = await ConnectAsync(host);
+
+        var closePaused = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseClose = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Func<ProjectService.ProjectCloseContext, CancellationToken, Task> holdBackgroundClose = async (context, ct) =>
+        {
+            if (ReferenceEquals(context.Session.Project, background))
+            {
+                closePaused.TrySetResult();
+                await releaseClose.Task.WaitAsync(ct);
+            }
+        };
+
+        TestShell.Project.ClosingPreparing += holdBackgroundClose;
+        Task<bool> backgroundClose = TestShell.Project.TryCloseProjectAsync(
+            background,
+            ProjectService.ProjectCloseIntent.SaveChanges);
+        try
+        {
+            await closePaused.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.Multiple(() =>
+            {
+                Assert.That(TestShell.Project.CurrentTransition, Is.Not.Null);
+                Assert.That(TestShell.Project.IsTransitionAffecting(background), Is.True);
+                Assert.That(TestShell.Project.IsTransitionAffecting(active), Is.False);
+            });
+
+            await RenameAsync(client, first, "Edited during background unload");
+            Assert.That(first.Name.Value, Is.EqualTo("Edited during background unload"));
+            Assert.That((await client.CallToolAsync("read_document", Target(second.Id.Value))).IsError, Is.Not.True);
+        }
+        finally
+        {
+            releaseClose.TrySetResult();
+            TestShell.Project.ClosingPreparing -= holdBackgroundClose;
+            Assert.That(await backgroundClose.WaitAsync(TimeSpan.FromSeconds(10)), Is.True);
+        }
+    }
+
+    [AvaloniaTest]
     public async Task Background_scene_binding_rejects_calls_during_a_worktree_mutation()
     {
         (Scene first, Scene second, _) = await CreateScenesAsync();

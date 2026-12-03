@@ -77,10 +77,11 @@ public class EditorHostViewModel
 
     private Task OnProjectClosingAsync(
         ProjectService.ProjectCloseContext closeContext,
-        CancellationToken _)
+        CancellationToken cancellationToken)
     {
         return QueueOperationAsync(async () =>
         {
+            cancellationToken.ThrowIfCancellationRequested();
             Project project = closeContext.Session.Project;
             bool saveChanges = closeContext.CloseIntent == ProjectService.ProjectCloseIntent.SaveChanges
                                && !ReferenceEquals(closeContext.PreparedEditorService, _editorService);
@@ -88,7 +89,7 @@ public class EditorHostViewModel
             {
                 // A session the editor does not show keeps its tabs aside, and only closing it releases them.
                 if (closeContext.Kind == ProjectService.ProjectCloseKind.Close)
-                    await DispatchAsync(() => CloseInactiveTabsAsync(closeContext, saveChanges));
+                    await DispatchAsync(() => CloseInactiveTabsAsync(closeContext, saveChanges, cancellationToken));
                 return;
             }
 
@@ -217,8 +218,12 @@ public class EditorHostViewModel
     // Closing a session the editor does not show saves its tabs, unless the close discards them, and disposes them
     // once the close commits. A failed save vetoes the close unless the user chooses to close without saving (#4920);
     // a close aborted later, by a cancellation or another handler, keeps the tabs aside with their history.
-    private async Task CloseInactiveTabsAsync(ProjectService.ProjectCloseContext closeContext, bool saveChanges)
+    private async Task CloseInactiveTabsAsync(
+        ProjectService.ProjectCloseContext closeContext,
+        bool saveChanges,
+        CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         Project project = closeContext.Session.Project;
         if (!_editorService.TryGetInactiveTabs(project, out EditorService.InactiveTabSet? toSave))
             return;
@@ -229,6 +234,8 @@ public class EditorHostViewModel
         {
             throw new ProjectCloseAbortedException(MessageStrings.FileSaveException);
         }
+
+        cancellationToken.ThrowIfCancellationRequested();
 
         closeContext.RegisterCompletion(closed => closed
             ? QueueOperationAsync(() => DispatchAsync(async () =>
