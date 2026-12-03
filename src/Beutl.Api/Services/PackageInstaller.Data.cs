@@ -131,6 +131,9 @@ public partial class PackageInstaller
                     MarkCommitted(journal);
                 }
             });
+
+            // The store named the package while it had no data here, which is when a name is not saved.
+            PackageDisplayNames.Default.KeepInstalled(name);
         }
 
         private List<PayloadChange> SelectActiveChanges()

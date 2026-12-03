@@ -87,7 +87,7 @@ public class FileSystemItemViewModel : IDisposable
     public ObservableCollection<FileSystemItemViewModel>? Children { get; }
 
     /// <summary>
-    /// The name shown for the item. A directory a package installed shows the package's title, and a fixed
+    /// The name shown for the item. A directory a package installed shows the package's name in the store, and a fixed
     /// folder its localized name, so this is not always the name on disk; that is <see cref="FileName"/>.
     /// </summary>
     public ReactiveProperty<string> Name { get; }
@@ -329,7 +329,7 @@ public class FileSystemItemViewModel : IDisposable
             return;
         }
 
-        // Updating a package replaces its directory under the same path, and may change the title.
+        // The package's name arrives from the store, and can change, while the directory keeps its path.
         string? packageDisplayName = PackageInstaller.FindDataPackageDisplayName(FullPath);
         if (packageDisplayName != _packageDisplayName)
         {

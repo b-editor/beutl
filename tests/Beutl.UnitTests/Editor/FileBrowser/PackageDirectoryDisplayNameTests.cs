@@ -8,7 +8,7 @@ using Beutl.Media.Decoding;
 namespace Beutl.UnitTests.Editor.FileBrowser;
 
 // A package's templates and materials sit in a directory named after the package ID. The file tab
-// shows the package's title in its place and keeps working on the directory by its real name.
+// shows the name the store has for the package in its place and keeps working on the directory by its real name.
 [TestFixture]
 [NonParallelizable]
 public class PackageDirectoryDisplayNameTests
@@ -21,7 +21,7 @@ public class PackageDirectoryDisplayNameTests
     [SetUp]
     public void SetUp()
     {
-        // A title is remembered per package version, so each test installs a package of its own.
+        // A name is remembered per package for the whole run, so each test installs a package of its own.
         _id = $"Beutl.Package.FileBrowserTest.{Guid.NewGuid():N}";
         _templates = new ObjectTemplateService(TestFonts.RenderServices, BeutlEnvironment.GetTemplatesDirectoryPath());
         _thumbnails = new FileThumbnailService(new DecoderRegistry(new()), _templates);
@@ -39,7 +39,7 @@ public class PackageDirectoryDisplayNameTests
     }
 
     [Test]
-    public void A_package_directory_shows_the_package_title_and_keeps_its_name_on_disk()
+    public void A_package_directory_shows_the_package_name_and_keeps_its_name_on_disk()
     {
         string directory = InstallTemplates(_id, "1.0.0", "Neon Titles");
 
@@ -73,7 +73,7 @@ public class PackageDirectoryDisplayNameTests
     [Test]
     public void Directories_are_listed_in_the_order_of_the_names_they_show()
     {
-        // By ID the package comes first; by title it comes last.
+        // By ID the package comes first; by name it comes last.
         string first = InstallTemplates(_id + ".A", "1.0.0", "Zebra Pack");
         string second = Path.Combine(BeutlEnvironment.GetTemplatesDirectoryPath(), _id + ".B");
         Directory.CreateDirectory(second);
@@ -96,21 +96,26 @@ public class PackageDirectoryDisplayNameTests
     }
 
     [Test]
-    public void A_listed_directory_takes_the_title_of_the_version_that_replaces_it()
+    public void A_listed_directory_takes_the_name_the_store_reports_later()
     {
-        string directory = InstallTemplates(_id, "1.0.0", "Old Title");
+        // The store has not answered yet, and the nuspec's title is the name of a release.
+        string directory = InstallTemplates(_id, "1.0.0", storeName: null);
         using var item = new FileSystemItemViewModel(_thumbnails, directory, true);
-        Assert.That(item.Name.Value, Is.EqualTo("Old Title"));
+        Assert.That(item.Name.Value, Is.EqualTo(_id));
 
-        InstallTemplates(_id, "2.0.0", "New Title");
+        PackageDisplayNames.Default.Remember(_id, "Old Name");
         item.RefreshLoadedEntries(includeChildren: false);
+        Assert.That(item.Name.Value, Is.EqualTo("Old Name"));
 
-        Assert.That(item.Name.Value, Is.EqualTo("New Title"));
+        PackageDisplayNames.Default.Remember(_id, "New Name");
+        item.RefreshLoadedEntries(includeChildren: false);
+        Assert.That(item.Name.Value, Is.EqualTo("New Name"));
     }
 
     // Lays the files out the way PackageInstaller leaves them: the extracted package with its nuspec, and
-    // the payload directory with the marker that names the package and version it came from.
-    private string InstallTemplates(string id, string version, string title)
+    // the payload directory with the marker that names the package and version it came from. The name is
+    // the one the store answers with; the nuspec's title is what the store writes there, the release's name.
+    private string InstallTemplates(string id, string version, string? storeName)
     {
         string installed = Path.Combine(Helper.InstallPath, $"{id}.{version}");
         Directory.CreateDirectory(installed);
@@ -118,7 +123,7 @@ public class PackageDirectoryDisplayNameTests
         File.WriteAllText(Path.Combine(installed, $"{id}.{version}.nupkg"), "");
         File.WriteAllText(
             Path.Combine(installed, id + ".nuspec"),
-            $"<package><metadata><id>{id}</id><version>{version}</version><title>{title}</title><authors>tests</authors><description>tests</description><tags>{PackageKinds.TemplateTag}</tags></metadata></package>");
+            $"<package><metadata><id>{id}</id><version>{version}</version><title>New release</title><authors>tests</authors><description>tests</description><tags>{PackageKinds.TemplateTag}</tags></metadata></package>");
 
         string directory = Path.Combine(BeutlEnvironment.GetTemplatesDirectoryPath(), id);
         Directory.CreateDirectory(directory);
@@ -126,6 +131,8 @@ public class PackageDirectoryDisplayNameTests
         File.WriteAllText(
             Path.Combine(directory, ".beutl-package-owner"),
             JsonSerializer.Serialize(new { Name = id, Version = version, DeploymentId = Guid.NewGuid().ToString("N") }));
+        if (storeName is not null)
+            PackageDisplayNames.Default.Remember(id, storeName);
         return directory;
     }
 }

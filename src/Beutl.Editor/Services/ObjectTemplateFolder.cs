@@ -16,7 +16,7 @@ internal sealed class ObjectTemplateFolder
     }
 
     /// <summary>
-    /// The directory's name, or the title of the package that installed it. Empty for the root.
+    /// The directory's name, or the store's name of the package that installed it. Empty for the root.
     /// </summary>
     public string Name { get; }
 

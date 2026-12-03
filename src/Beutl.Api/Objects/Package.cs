@@ -1,6 +1,7 @@
 ﻿using System.Diagnostics;
 using System.Reactive.Linq;
 using Beutl.Api.Clients;
+using Beutl.Api.Services;
 using NuGet.Versioning;
 using Reactive.Bindings;
 
@@ -33,6 +34,9 @@ public class Package
         Owned = _response.Select(x => x.Owned).ToReadOnlyReactivePropertySlim();
         FormattedPrice = _response.Select(x => FormatPrice(x.Price, x.Currency))
             .ToReadOnlyReactivePropertySlim<string?>();
+
+        // Every answer of the store about a package arrives here, also the one a refresh brings.
+        _response.Subscribe(x => PackageDisplayNames.Default.Remember(x.Name, x.DisplayName));
     }
 
     // A list entry has no description, website or screenshots until RefreshAsync loads the package.
