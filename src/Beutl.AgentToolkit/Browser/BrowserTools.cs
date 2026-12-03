@@ -346,12 +346,15 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
             BrowserDownload? last = null;
             if (hasRef || address is not null)
             {
-                var arguments = hasRef ? new JsonObject { ["ref"] = @ref!.Trim() } : new JsonObject { ["url"] = address!.AbsoluteUri };
+                var arguments = new JsonObject();
+                if (hasRef) arguments["ref"] = @ref!.Trim();
                 JsonElement target = await CallAsync(page, "downloadTarget", arguments, cancellationToken).ConfigureAwait(false);
-                if (Text(target, "url") is { } file)
+                // Of an address the caller gave, the page only says what its server may learn. It cannot put another in its place.
+                Uri? file = address ?? (Text(target, "url") is { } found ? ParseUrl(found) : null);
+                if (file is not null)
                 {
                     await page.StartDownloadAsync(
-                        new BrowserDownloadRequest(ParseUrl(file), Text(target, "name"), Text(target, "referrer") switch
+                        new BrowserDownloadRequest(file, address is null ? Text(target, "name") : null, Text(target, "referrer") switch
                         {
                             "document" => BrowserReferrer.Document,
                             "origin" => BrowserReferrer.Origin,

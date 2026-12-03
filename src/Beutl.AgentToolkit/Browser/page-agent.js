@@ -832,7 +832,7 @@
 
     // The address of the file an element stands for, or none for an element that has to be clicked to learn it.
     function downloadTarget(a) {
-        if (a.url) return { url: a.url, name: null, referrer: referrerOf(document, null) };
+        if (!a.ref) return { referrer: referrerOf(document, null) };
         var el = resolve(a.ref);
         var link = el.closest('a[href], area[href]');
         if (link) {

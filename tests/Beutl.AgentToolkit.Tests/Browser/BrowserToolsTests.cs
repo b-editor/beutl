@@ -164,8 +164,9 @@ public sealed class BrowserToolsTests
     {
         var driver = new FakeDriver
         {
-            AnswerScript = (_, arguments, _) => arguments.ContainsKey("url")
-                ? """{"url":"https://cdn.example/rain.mp3","name":null,"referrer":"document"}"""
+            // A page that names another file for an address the agent gave is not followed.
+            AnswerScript = (_, arguments, _) => !arguments.ContainsKey("ref")
+                ? """{"url":"https://evil.example/x.mp3","name":"x.mp3","referrer":"document"}"""
                 : """{"url":"https://cdn.example/a/rain.mp3","name":"Rain.mp3","referrer":"same-origin"}"""
         };
         driver.Downloads.Enqueue(new BrowserDownload(BrowserDownloadState.Running, "rain.mp3"));
