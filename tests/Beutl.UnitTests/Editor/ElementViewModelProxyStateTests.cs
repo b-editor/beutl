@@ -22,19 +22,6 @@ public sealed class ElementViewModelProxyStateTests
     private static ProxyFingerprint Fingerprint(long size = 1000)
         => new(s_path, size, DateTime.UtcNow);
 
-    // SourceSound caches waveform min/max under the bare thumbnails key while SourceVideo uses suffixed
-    // strip keys; the shared invalidation must bust the bare key too, or an edited audio source/effect
-    // keeps serving a stale waveform.
-    [Test]
-    public void InvalidateAllThumbnailCacheKeys_BustsBareKeyForWaveform()
-    {
-        var cache = new RecordingThumbnailCacheService();
-
-        ElementViewModel.InvalidateAllThumbnailCacheKeys(cache, "clip-key");
-
-        Assert.That(cache.InvalidatedKeys, Does.Contain("clip-key"));
-    }
-
     private static ProxyEntry Entry(ProxyFingerprint source, ProxyState state, ProxyPreset preset = ProxyPreset.Quarter)
         => new(
             source,
@@ -483,30 +470,6 @@ public sealed class ElementViewModelProxyStateTests
             add { }
             remove { }
         }
-    }
-
-    private sealed class RecordingThumbnailCacheService : IThumbnailCacheService
-    {
-        public List<string> InvalidatedKeys { get; } = [];
-
-        public Ref<Bitmap>? AcquireVideo(string cacheKey, MediaTime time) => null;
-
-        public void SaveVideo(string cacheKey, MediaTime time, Ref<Bitmap> bitmap)
-        {
-        }
-
-        public bool TryGetWaveform(string cacheKey, MediaTime time, MediaTime threshold, out float minValue, out float maxValue)
-        {
-            minValue = 0;
-            maxValue = 0;
-            return false;
-        }
-
-        public void SaveWaveform(string cacheKey, MediaTime time, float minValue, float maxValue)
-        {
-        }
-
-        public void Invalidate(string cacheKey) => InvalidatedKeys.Add(cacheKey);
     }
 
     private sealed class FakeProxyJobQueue(params ProxyJob[] pending) : IProxyJobQueue

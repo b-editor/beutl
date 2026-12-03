@@ -42,7 +42,6 @@ public sealed partial class ElementViewModel : IDisposable
     private IThumbnailsProvider? _currentThumbnailsProvider;
     private readonly IThumbnailCacheService _thumbnailCacheService = ThumbnailCacheService.Instance;
     private EventHandler? _thumbnailsInvalidatedHandler;
-    private string? _lastThumbnailsCacheKey;
     private int _lastVisibleStart = -1;
     private int _lastVisibleEnd = -1;
     private CancellationTokenSource? _scrollThumbnailsCts;
@@ -451,8 +450,6 @@ public sealed partial class ElementViewModel : IDisposable
         _previewTimer?.Stop();
         CancelThumbnailsLoading();
         CancelScrollThumbnailsLoading();
-        if (_lastThumbnailsCacheKey != null)
-            InvalidateAllThumbnailCacheKeys(_thumbnailCacheService, _lastThumbnailsCacheKey);
 
         _disposables.Dispose();
         LayerHeader.Dispose();
