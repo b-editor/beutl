@@ -381,7 +381,19 @@ internal sealed class ExtrusionRoof
 
         private int AddCorner(double x, double y, double time, int incoming, int outgoing, int previous, int next, End origin)
         {
-            (x, y) = Meet(incoming, outgoing, time, x, y);
+            // A corner lies on the pieces of its two edges: after the corner before it along the one, and before the
+            // corner after it along the other. Offsets that run back along each other within rounding can meet
+            // past those, and a corner put there would turn a piece round, which every corner along it would then
+            // take for an edge that is gone already. Such a corner stays where the event was.
+            (double mx, double my) = Meet(incoming, outgoing, time, x, y);
+            (double px, double py) = At(_corners[previous], time);
+            (double qx, double qy) = At(_corners[next], time);
+            if ((((mx - px) * _directionX[incoming]) + ((my - py) * _directionY[incoming]) >= -_closeEnough)
+                && (((qx - mx) * _directionX[outgoing]) + ((qy - my) * _directionY[outgoing]) >= -_closeEnough))
+            {
+                (x, y) = (mx, my);
+            }
+
             int index = _corners.Count;
             _corners.Add(new Corner
             {

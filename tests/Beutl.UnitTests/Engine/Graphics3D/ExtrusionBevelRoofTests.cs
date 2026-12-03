@@ -345,6 +345,24 @@ public class ExtrusionBevelRoofTests
     public void OnText_ASizeFarLargerThanTheStrokes_LeavesTheBevelsAsSteep(float size)
     {
         using SKPath path = ExtrusionMeshBuilderTests.TextPath("永遠の春夏秋冬風景画", FontWeight.Regular);
+
+        Assert.That(ShareOffTheSlopeOfABevel(path, size), Is.LessThan(0.02));
+    }
+
+    // The two sides of the lower bowl of a "g" run along each other and part slowly, so their bevels meet in a
+    // ridge that rises with the stroke's width. A ridge that stays level along the bowl leaves the band beside it
+    // less steep than a bevel is.
+    [Test]
+    public void WhereTheSidesOfAStrokePartSlowly_TheRidgeRisesWithTheStrokesWidth()
+    {
+        using SKPath path = ExtrusionMeshBuilderTests.TextPath("g", FontWeight.Regular, 300);
+
+        Assert.That(ShareOffTheSlopeOfABevel(path, 22), Is.LessThan(0.005));
+    }
+
+    // The share of the band's area that does not rise by one for each unit of distance, within a twentieth.
+    private static double ShareOffTheSlopeOfABevel(SKPath path, float size)
+    {
         ExtrusionOutline outline = ExtrusionOutline.Create(path)!;
         ExtrusionBevel bevel = ExtrusionBevel.Create(outline, size)!;
 
@@ -366,7 +384,7 @@ public class ExtrusionBevelRoofTests
                 offSlope += triangle;
         }
 
-        Assert.That(offSlope / area, Is.LessThan(0.02), "The share of the band that does not slope as a bevel does");
+        return offSlope / area;
     }
 
     // A size beyond any number that matters still gives a solid: its bevels rise by nothing that shows, so the faces

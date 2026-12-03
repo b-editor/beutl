@@ -307,14 +307,14 @@ public class ExtrusionMeshBuilderTests
         }
     }
 
-    internal static SKPath TextPath(string text, FontWeight weight)
+    internal static SKPath TextPath(string text, FontWeight weight, float size = 72)
     {
         _ = TypefaceProvider.Typeface();
         using var formatted = new FormattedText(TestFonts.Manager)
         {
             Text = text,
             Font = new FontFamily("Noto Sans JP"),
-            Size = 72,
+            Size = size,
             Weight = weight,
         };
         return new SKPath(formatted.GetFillPath());
