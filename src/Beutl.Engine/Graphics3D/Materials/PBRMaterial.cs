@@ -269,7 +269,9 @@ public sealed partial class PBRMaterial : Material3D
 
                 mat3 normalMatrix = mat3(transpose(inverse(material.model)));
                 vec3 N = normalize(normalMatrix * inNormal);
-                vec3 T = normalize(normalMatrix * inTangent.xyz);
+                // A tangent runs along the surface, so it follows the model matrix. The normal matrix would turn
+                // it within the surface under an uneven scale.
+                vec3 T = normalize(mat3(material.model) * inTangent.xyz);
                 // Re-orthogonalize T with respect to N
                 T = normalize(T - dot(T, N) * N);
                 vec3 B = cross(N, T) * inTangent.w;
