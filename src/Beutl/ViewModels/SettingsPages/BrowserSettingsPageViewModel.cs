@@ -209,6 +209,8 @@ public sealed class BrowserSettingsPageViewModel : IDisposable, INotifyPropertyC
             saved = _profile.SetAgentsAllowed(allowed);
             // The switch is the user's latest word: what was allowed once, and that an agent was stopped, end with it.
             if (saved) BrowserAgentPermissions.Reset();
+            // Off holds until Beutl closes even when it cannot be saved.
+            else if (!allowed) BrowserAgentPermissions.Suspend();
         }
         finally { _updating = false; }
 

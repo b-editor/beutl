@@ -216,6 +216,28 @@ public sealed class BrowserAgentToolsTests
     }
 
     [AvaloniaTest]
+    public void The_browser_settings_take_back_a_permission_when_the_profile_cannot_be_saved()
+    {
+        using var root = new TemporaryDirectory();
+        Directory.CreateDirectory(root.Path);
+        string file = Path.Combine(root.Path, "file");
+        File.WriteAllText(file, "");
+        var profile = new BrowserProfile(Path.Combine(file, "profile.json"));
+        using var settings = new BrowserSettingsPageViewModel(profile, () => null);
+        BrowserAgentPermissions.Allow(profile, always: false);
+        Assert.That(settings.AgentsAllowed.Value, Is.True);
+
+        settings.AgentsAllowed.Value = false;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(BrowserAgentPermissions.IsAllowed(profile), Is.False);
+            Assert.That(settings.AgentsAllowed.Value, Is.False);
+            Assert.That(settings.Feedback.Value, Is.Not.Null);
+        });
+    }
+
+    [AvaloniaTest]
     public async Task A_blank_tab_needs_no_permission_and_a_closed_tab_refuses()
     {
         using var root = new TemporaryDirectory();
@@ -450,6 +472,9 @@ public sealed class BrowserAgentToolsTests
             Click(view, "AgentDenyButton");
             AssertError(await clicking, ErrorCode.BrowserPermissionDenied);
             Assert.That(scripts, Has.Count.EqualTo(1));
+            Assert.That(TestShell.Editor.SelectedTabItem.Value!.Context.Value, Is.Not.SameAs(editor));
+            TestShell.Editor.ActivateTabItem(editor.Scene);
+            HeadlessTestHelpers.Settle();
 
             // A tab the user does not let the agent open is closed again, and the one used last stays the default.
             Task<ModelContextProtocol.Protocol.CallToolResult> opening = client.CallToolAsync(

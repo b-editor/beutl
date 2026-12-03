@@ -541,14 +541,16 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
                 .AcquirePageAsync(tabId, new BrowserPageRequest(BrowserAccess.Act), cancellationToken).ConfigureAwait(false);
             string host = page.Host;
 
-            // A script that is not an expression fails to parse as one, and nothing of it runs.
+            // A script that is not an expression fails to parse as one, and nothing of it runs. An answer that was
+            // lost looks the same, so the page is told that the second script is the first one's again.
+            string run = Guid.NewGuid().ToString("N");
             string? raw = await page
-                .RunScriptAsync(BrowserPageScript.Evaluate(script, asExpression: true, MaxEvaluateChars, host), cancellationToken)
+                .RunScriptAsync(BrowserPageScript.Evaluate(script, asExpression: true, MaxEvaluateChars, host, run), cancellationToken)
                 .ConfigureAwait(false);
             if (!BrowserPageScript.TryParse(raw, out JsonElement started))
             {
                 raw = await page
-                    .RunScriptAsync(BrowserPageScript.Evaluate(script, asExpression: false, MaxEvaluateChars, host), cancellationToken)
+                    .RunScriptAsync(BrowserPageScript.Evaluate(script, asExpression: false, MaxEvaluateChars, host, run), cancellationToken)
                     .ConfigureAwait(false);
                 if (!BrowserPageScript.TryParse(raw, out started))
                     throw await SyntaxErrorAsync(page, script, host, cancellationToken).ConfigureAwait(false);

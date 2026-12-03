@@ -120,6 +120,10 @@ internal static partial class NativeBrowserFrameTestHost
         Assert.That(Value(await tools.BrowserEvaluate("(() => { throw new TypeError('boom') })()", cancellationToken: token)).Exception,
             Does.Contain("boom"));
         Assert.That((await tools.BrowserEvaluate("return (", cancellationToken: token)).Error?.Code, Is.EqualTo(ErrorCode.ValidationRejected));
+        // A script whose answer was lost has run, and does not run again.
+        Assert.That(Value(await new BrowserTools(new TabDriver(vm, losesFirstAnswer: true)).BrowserEvaluate(
+            "window.ran = (window.ran || 0) + 1", cancellationToken: token)).Result, Is.EqualTo("1"));
+        Assert.That(Value(await tools.BrowserEvaluate("window.ran", cancellationToken: token)).Result, Is.EqualTo("1"));
 
         // What a script shows on hover appears, and is read after it.
         string menu = Value(await tools.BrowserFind(selector: "#menu", cancellationToken: token)).Matches.Single().Ref;
@@ -308,7 +312,34 @@ internal static partial class NativeBrowserFrameTestHost
     }
 
     // One tab as the editor's driver hands it out, without the editor around it.
-    private sealed class TabDriver(WebBrowserTabViewModel tab) : IBrowserDriver
+    private sealed class LossyPage(IBrowserPage page) : IBrowserPage
+    {
+        private bool _lost;
+
+        public BrowserTabInfo Tab => page.Tab;
+
+        public string Host => page.Host;
+
+        public async ValueTask<string?> RunScriptAsync(string script, CancellationToken cancellationToken)
+        {
+            string? answer = await page.RunScriptAsync(script, cancellationToken);
+            if (_lost) return answer;
+            _lost = true;
+            return null;
+        }
+
+        public ValueTask NavigateAsync(BrowserNavigation navigation, Uri? url, CancellationToken cancellationToken)
+            => page.NavigateAsync(navigation, url, cancellationToken);
+
+        public ValueTask DelayAsync(TimeSpan duration, CancellationToken cancellationToken) => page.DelayAsync(duration, cancellationToken);
+
+        public ValueTask<BrowserTabInfo> SettleAsync(TimeSpan timeout, CancellationToken cancellationToken)
+            => page.SettleAsync(timeout, cancellationToken);
+
+        public ValueTask DisposeAsync() => page.DisposeAsync();
+    }
+
+    private sealed class TabDriver(WebBrowserTabViewModel tab, bool losesFirstAnswer = false) : IBrowserDriver
     {
         public ValueTask<IReadOnlyList<BrowserTabInfo>> ListTabsAsync(CancellationToken cancellationToken)
             => ValueTask.FromResult<IReadOnlyList<BrowserTabInfo>>([]);
@@ -318,7 +349,13 @@ internal static partial class NativeBrowserFrameTestHost
         public ValueTask CloseTabAsync(string tabId, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public async ValueTask<IBrowserPage> AcquirePageAsync(string? tabId, BrowserPageRequest request, CancellationToken cancellationToken)
-            => await EditorBrowserDriver.OnUiThreadAsync<IBrowserPage>(async () => new EditorBrowserPage(
+        {
+            IBrowserPage page = await AcquireAsync(request, cancellationToken);
+            return losesFirstAnswer ? new LossyPage(page) : page;
+        }
+
+        private Task<IBrowserPage> AcquireAsync(BrowserPageRequest request, CancellationToken cancellationToken)
+            => EditorBrowserDriver.OnUiThreadAsync<IBrowserPage>(async () => new EditorBrowserPage(
                 tab,
                 await tab.Agent.AcquireAsync(
                     request.Access == BrowserAccess.Act ? BrowserAgentAccess.Act : BrowserAgentAccess.Read, request.Destination,

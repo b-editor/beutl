@@ -1210,9 +1210,12 @@
     // code is the caller's script as an async function. The page's content security policy can forbid eval, so the
     // script arrives as source of this call instead, and its promise is collected by evaluatePoll.
     function evaluate(a) {
+        // The same script again, after its first answer was lost.
+        if (state.evaluated && state.evaluated.run === a.run) return { pending: state.evaluated.id };
         agentActs();
         var limit = a.maxChars | 0;
         var id = 'p' + state.nextPending++;
+        state.evaluated = { run: a.run, id: id };
         var slot = state.pending[id] = { done: false };
         code().then(function (resolved) {
             slot.done = true;

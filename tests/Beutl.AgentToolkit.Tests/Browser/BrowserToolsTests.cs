@@ -300,6 +300,9 @@ public sealed class BrowserToolsTests
             Assert.That(driver.Calls.Select(call => call.Operation),
                 Is.EqualTo(new[] { "evaluate", "evaluate", "evaluatePoll", "evaluatePoll", "evaluatePoll" }));
             Assert.That(driver.Codes[1], Is.EqualTo("async function(){\nconst a = [1, 2]; return a;\n}"));
+            // The page runs only the first of two scripts with one run, in case it was the answer that was lost.
+            Assert.That(driver.Calls[0].Arguments["run"]!.GetValue<string>(), Is.Not.Empty);
+            Assert.That(driver.Calls[1].Arguments["run"]!.GetValue<string>(), Is.EqualTo(driver.Calls[0].Arguments["run"]!.GetValue<string>()));
             Assert.That(driver.Calls[2].Arguments["id"]!.GetValue<string>(), Is.EqualTo("p7"));
             Assert.That(driver.Calls.Select(call => call.Host), Is.All.EqualTo("allowed.example"));
             Assert.That(result.Value!.Result, Is.EqualTo("[1,2]"));
@@ -336,7 +339,7 @@ public sealed class BrowserToolsTests
     {
         // Code that closes the function it is put in would run outside the library and its check of the site.
         string escaping = "1);},\"x\");window.escaped=true;(async function(){return (1";
-        string script = BrowserPageScript.Evaluate(escaping, asExpression: true, 100, "allowed.example");
+        string script = BrowserPageScript.Evaluate(escaping, asExpression: true, 100, "allowed.example", "r1");
 
         Assert.Multiple(() =>
         {

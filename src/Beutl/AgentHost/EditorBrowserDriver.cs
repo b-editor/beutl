@@ -181,22 +181,28 @@ internal sealed class EditorBrowserDriver(EditorService editors) : IBrowserDrive
     }
 
     // Brings the tab in front of the user, who may be looking at another scene, until they have answered.
-    private IDisposable? Show(EditViewModel editor, WebBrowserTabViewModel tab)
+    private IDisposable Show(EditViewModel editor, WebBrowserTabViewModel tab)
     {
-        if (!ReferenceEquals(editors.SelectedTabItem.Value?.Context.Value, editor))
-            editors.ActivateTabItem(editor.Scene);
+        EditorTabItem? earlier = editors.SelectedTabItem.Value;
+        if (ReferenceEquals(earlier?.Context.Value, editor)) earlier = null;
+        else editors.ActivateTabItem(editor.Scene);
 
         BeutlToolDockable? dockable = FindDockable(editor, tab);
         IDockable? front = (dockable?.Owner as IDock)?.ActiveDockable;
         editor.OpenToolTab(tab);
-        if (dockable is null || front is null || ReferenceEquals(front, dockable)) return null;
         return Disposable.Create(() =>
         {
-            // Unless the user has gone to another tab, or closed the one that was in front.
-            if (dockable.Owner is IDock dock && ReferenceEquals(dock.ActiveDockable, dockable)
+            // Unless the user has gone to another tab or scene, or closed the one that was in front.
+            if (front is not null && dockable?.Owner is IDock dock && ReferenceEquals(dock.ActiveDockable, dockable)
                 && dock.VisibleDockables?.Contains(front) == true)
             {
                 editor.DockHost.Factory.SetActiveDockable(front);
+            }
+
+            if (earlier is not null && editors.TabItems.Contains(earlier)
+                && ReferenceEquals(editors.SelectedTabItem.Value?.Context.Value, editor))
+            {
+                editors.ActivateTabItem(earlier.Context.Value.Object);
             }
         });
     }

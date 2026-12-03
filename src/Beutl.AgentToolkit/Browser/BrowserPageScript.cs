@@ -26,9 +26,10 @@ internal static class BrowserPageScript
     // anything the caller wrote is reached, whatever that text does to the rest of the script. The statement
     // calls nothing and reads only location, which no script can redeclare: a function the caller's text
     // declares is hoisted above it, so a name it called (Error, say) could be the caller's.
-    internal static string Evaluate(string code, bool asExpression, int maxChars, string host)
+    // run names the call: of the scripts that carry the same one, a page runs only the first.
+    internal static string Evaluate(string code, bool asExpression, int maxChars, string host, string run)
         => "if(location.hostname!==" + JsonSerializer.Serialize(host) + ")throw \"The tab shows another site.\";\n"
-           + Build("evaluate", new JsonObject { ["maxChars"] = maxChars },
+           + Build("evaluate", new JsonObject { ["maxChars"] = maxChars, ["run"] = run },
                asExpression ? "async function(){return (\n" + code + "\n);}" : "async function(){\n" + code + "\n}", host);
 
     internal static string Library => s_library.Value;
