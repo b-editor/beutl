@@ -21,10 +21,10 @@ public class ReadableJsonEncoderTests
     [Test]
     public void WhatJsonNeedsEscaped_IsEscaped()
     {
-        string json = JsonSerializer.Serialize("a\"b\\c\nd\te\u0001f\u007Fg h<i>&'", s_options);
+        string json = JsonSerializer.Serialize("a\"b\\c\nd\te\u0001f\u007Fg\u2028h<i>&'", s_options);
 
         Assert.That(json, Is.EqualTo("""
-            "a\"b\\c\nd\te\u0001f\u007Fg h<i>&'"
+            "a\"b\\c\nd\te\u0001f\u007Fg\u2028h<i>&'"
             """));
     }
 
