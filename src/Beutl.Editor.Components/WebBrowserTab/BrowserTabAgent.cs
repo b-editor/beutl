@@ -176,8 +176,7 @@ internal sealed class BrowserTabAgent : IDisposable
 
             Uri site = destination ?? _currentUri();
             bool web = IsWebSite(site);
-            // The name as the page itself reports it, which is also the form that cannot pass for another site's.
-            string host = web ? site.IdnHost : "";
+            string host = HostOf(site);
             if (!web && access == BrowserAgentAccess.Act)
             {
                 // No site means nobody to ask about, and a script in a blank tab could still send the tab anywhere.
@@ -228,6 +227,10 @@ internal sealed class BrowserTabAgent : IDisposable
 
     internal static BrowserAgentException Stopped()
         => new(BrowserAgentRefusal.Stopped, "The user stopped the agent in this browser tab.");
+
+    // The site's name as its pages report it, which is also the form that cannot pass for another site's. Empty
+    // for an address that is no web site.
+    internal static string HostOf(Uri uri) => IsWebSite(uri) ? uri.IdnHost : "";
 
     internal static bool IsWebSite(Uri uri)
         => (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps) && !string.IsNullOrEmpty(uri.Host);

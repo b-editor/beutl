@@ -192,6 +192,17 @@ internal sealed class EditorBrowserPage(
     public ValueTask<string?> RunScriptAsync(string script, CancellationToken cancellationToken)
         => OnTabAsync(async token =>
         {
+            // The page script checks the site itself. This is the same check where the tab already knows it has
+            // gone elsewhere, before anything is sent to the page.
+            if (BrowserTabAgent.HostOf(tab.CurrentUri) != operation.Host)
+            {
+                throw new ReconcileException(new ToolError(
+                    ErrorCode.BrowserPageChanged,
+                    $"The tab now shows {(tab.CurrentUri.IdnHost is { Length: > 0 } now ? now : "a blank page")}, not {(operation.Host.Length > 0 ? operation.Host : "a blank page")}.",
+                    "tabId",
+                    "Call the tool again to work on the page the tab shows now."));
+            }
+
             string? result;
             try
             {

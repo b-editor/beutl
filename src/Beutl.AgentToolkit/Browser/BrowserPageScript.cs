@@ -20,9 +20,16 @@ internal static class BrowserPageScript
 
     // The caller's code becomes source of the call, since a page can forbid eval. As an expression its
     // value is returned; as a function body it returns what the code returns.
-    internal static string Evaluate(string code, bool asExpression, int maxChars, string? host)
-        => Build("evaluate", new JsonObject { ["maxChars"] = maxChars },
-            asExpression ? "async function(){return (\n" + code + "\n);}" : "async function(){\n" + code + "\n}", host);
+    //
+    // Code that is source can close the function it is put in and run outside the library, past the library's
+    // own check of the site. So the script's first statement is that check: on another site it throws before
+    // anything the caller wrote is reached, whatever that text does to the rest of the script.
+    internal static string Evaluate(string code, bool asExpression, int maxChars, string host)
+        => "if(location.hostname!==" + JsonSerializer.Serialize(host) + ")throw new Error(\"The tab shows another site.\");\n"
+           + Build("evaluate", new JsonObject { ["maxChars"] = maxChars },
+               asExpression ? "async function(){return (\n" + code + "\n);}" : "async function(){\n" + code + "\n}", host);
+
+    internal static string Library => s_library.Value;
 
     private static string Build(string operation, JsonObject arguments, string code, string? host)
         => "(" + s_library.Value + ")(" + JsonSerializer.Serialize(operation) + "," + arguments.ToJsonString() + ","

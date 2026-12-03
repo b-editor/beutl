@@ -252,6 +252,22 @@ public sealed class BrowserToolsTests
     }
 
     [Test]
+    public void Evaluated_code_is_never_reached_on_another_site()
+    {
+        // Code that closes the function it is put in would run outside the library and its check of the site.
+        string escaping = "1);},\"x\");window.escaped=true;(async function(){return (1";
+        string script = BrowserPageScript.Evaluate(escaping, asExpression: true, 100, "allowed.example");
+
+        Assert.Multiple(() =>
+        {
+            // So the first statement, which nothing after it can change, throws on any other site.
+            Assert.That(script, Does.StartWith(
+                "if(location.hostname!==\"allowed.example\")throw new Error(\"The tab shows another site.\");\n(//"));
+            Assert.That(script.IndexOf(escaping, StringComparison.Ordinal), Is.GreaterThan(BrowserPageScript.Library.Length));
+        });
+    }
+
+    [Test]
     public void The_page_script_is_one_call_of_the_embedded_function()
     {
         string script = BrowserPageScript.Call("info", new JsonObject { ["text"] = "</script>\u2028" }, "example.com");
@@ -267,8 +283,6 @@ public sealed class BrowserToolsTests
 
     private sealed class FakeDriver : IBrowserDriver
     {
-        private static readonly int s_prefix = BrowserPageScript.Call("x", new JsonObject(), null).Length - "\"x\",{},null,null)".Length;
-
         public List<BrowserTabInfo> Tabs { get; } = [new("tab1", "https://example.com/", "Example", false, true)];
 
         public List<(string? TabId, BrowserPageRequest Request)> Requests { get; } = [];
@@ -317,7 +331,8 @@ public sealed class BrowserToolsTests
             public ValueTask<string?> RunScriptAsync(string script, CancellationToken cancellationToken)
             {
                 // "operation",{arguments},code,host) follows the function.
-                string call = script[s_prefix..^1];
+                string library = BrowserPageScript.Library;
+                string call = script[(script.IndexOf(library, StringComparison.Ordinal) + library.Length + ")(".Length)..^1];
                 var reader = new Utf8JsonReader(System.Text.Encoding.UTF8.GetBytes(call), new JsonReaderOptions { AllowMultipleValues = true });
                 string operation = JsonElement.ParseValue(ref reader).GetString()!;
                 int argumentsStart = checked((int)reader.BytesConsumed) + 1;
