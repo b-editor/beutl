@@ -13,6 +13,7 @@ using Microsoft.Extensions.Logging;
 using Reactive.Bindings;
 using Reactive.Bindings.Extensions;
 using ExtensionGuard = Beutl.Api.Services.ExtensionGuard;
+using PackageInstaller = Beutl.Api.Services.PackageInstaller;
 
 namespace Beutl.Editor.Components.FileBrowserTab.ViewModels;
 
@@ -28,6 +29,8 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
     private readonly MediaFileSearcher _mediaSearcher;
     // Canceled when the tab closes, which stops a copy or move before its next entry.
     private readonly CancellationTokenSource _transferCancellation = new();
+    // Counts the refreshes that may have found a new package title, so that the header is read again.
+    private readonly ReactivePropertySlim<int> _packageTitleRefreshes = new();
     private string? _projectDirectory;
     private int _decoderRefreshQueued;
     private int _watchRequest;
@@ -74,8 +77,8 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
 
         _projectDirectory = EditorContextDirectories.GetProjectOrSceneDirectory(_editorContext);
 
-        Header = RootPath.CombineLatest(ActiveStorageProvider,
-                (path, provider) => provider?.DisplayName ?? CreateHeader(path))
+        Header = RootPath.CombineLatest(ActiveStorageProvider, _packageTitleRefreshes,
+                (path, provider, _) => provider?.DisplayName ?? CreateHeader(path))
             .ToReadOnlyReactivePropertySlim(CreateHeader(RootPath.Value))
             .AddTo(_disposables)!;
 
@@ -163,6 +166,7 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
         if (string.IsNullOrEmpty(root))
             return;
 
+        RefreshPackageTitles();
         try
         {
             bool tree = ViewMode.Value == FileBrowserViewMode.Tree;
@@ -226,7 +230,11 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
         string trimmed = rootPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         string name = Path.GetFileName(trimmed);
         // Filesystem roots have no filename component.
-        return string.IsNullOrEmpty(name) ? rootPath : name;
+        if (string.IsNullOrEmpty(name))
+            return rootPath;
+
+        // The tab names the directory the way its row and breadcrumb do.
+        return PackageInstaller.FindDataPackageDisplayName(trimmed) ?? name;
     }
 
     // Each item classifies itself once, when it is built. Decoding extensions register on a
@@ -395,8 +403,23 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
         foreach (string segment in segments)
         {
             accumulated = Path.Combine(accumulated, segment);
-            BreadcrumbItems.Add(new BreadcrumbPathItem(segment, accumulated));
+            BreadcrumbItems.Add(new BreadcrumbPathItem(
+                PackageInstaller.FindDataPackageDisplayName(accumulated) ?? segment, accumulated));
         }
+    }
+
+    // Updating a package can change the title of the browsed directory, or of one above it, under the same path.
+    private void RefreshPackageTitles()
+    {
+        for (int i = 1; i < BreadcrumbItems.Count; i++)
+        {
+            BreadcrumbPathItem item = BreadcrumbItems[i];
+            string name = PackageInstaller.FindDataPackageDisplayName(item.FullPath) ?? Path.GetFileName(item.FullPath);
+            if (name != item.Name)
+                BreadcrumbItems[i] = new BreadcrumbPathItem(name, item.FullPath);
+        }
+
+        _packageTitleRefreshes.Value++;
     }
 
     public void NavigateToHome()
@@ -426,6 +449,7 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
         }
         else
         {
+            RefreshPackageTitles();
             RefreshItems();
         }
     }
