@@ -11,7 +11,7 @@
              x:DataType="vm:AiVideoEditingViewModel">
     <UserControl.Resources>
         <DataTemplate x:Key="SourceTemplate" x:DataType="vm:AiVideoGenerationDialogViewModel">
-            <StackPanel Spacing="8">
+            <live:RevealStackPanel Spacing="8">
                 <tools:AiRecoveryPanel Feature="AiWorkspace.VideoEditing" />
                 <StackPanel x:Name="SourceField" tools:AiFileDrop.Target="SourceVideo"
                             Spacing="4" IsEnabled="{CompiledBinding !IsGenerating.Value}">
@@ -30,28 +30,28 @@
                                 ToolTip.Tip="{x:Static lang:Strings.AiEditBrowse}" />
                     </Grid>
                 </StackPanel>
-            </StackPanel>
+            </live:RevealStackPanel>
         </DataTemplate>
         <DataTemplate x:Key="EditorTemplate" x:DataType="vm:AiVideoGenerationDialogViewModel">
-            <StackPanel Spacing="8">
-                <StackPanel x:Name="ModelField" Spacing="4" IsVisible="{CompiledBinding ModelPicker.HasChoice.Value}">
+            <live:RevealStackPanel Spacing="8">
+                <StackPanel x:Name="ModelField" Spacing="4" live:RevealStackPanel.IsShown="{CompiledBinding ModelPicker.HasChoice.Value}">
                     <TextBlock Text="{x:Static lang:Strings.AiModel}" />
                     <ComboBox HorizontalAlignment="Stretch" ItemsSource="{CompiledBinding ModelPicker.Options}"
                               SelectedItem="{CompiledBinding ModelPicker.Selected.Value}"
                               IsEnabled="{CompiledBinding ModelPicker.IsSelectionEnabled.Value}"
                               AutomationProperties.Name="{x:Static lang:Strings.AiModel}" />
                 </StackPanel>
-                <StackPanel x:Name="PromptField" Spacing="4">
+                <live:RevealStackPanel x:Name="PromptField" Spacing="4">
                     <TextBlock Text="{x:Static lang:Strings.AiPrompt}" />
                     <TextBox AcceptsReturn="True" Height="72" TextWrapping="Wrap"
                              Text="{CompiledBinding Prompt.Value}" MaxLength="{CompiledBinding MaxPromptLength.Value}"
                              PlaceholderText="{x:Static lang:Strings.AiVideoEditPromptPlaceholder}"
                              AutomationProperties.Name="{x:Static lang:Strings.AiPrompt}" />
-                    <live:SafeLiveRegionTextBlock Text="{CompiledBinding VisiblePromptValidationError.Value}" TextWrapping="Wrap"
-                               IsVisible="{CompiledBinding VisiblePromptValidationError.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
+                    <live:SafeLiveRegionTextBlock Message="{CompiledBinding VisiblePromptValidationError.Value}" TextWrapping="Wrap"
+                               live:RevealStackPanel.IsShown="{CompiledBinding VisiblePromptValidationError.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
                                Foreground="{DynamicResource SystemFillColorCautionBrush}" AutomationProperties.LiveSetting="Assertive" />
-                </StackPanel>
-                <StackPanel x:Name="DurationField" Spacing="4" IsVisible="{CompiledBinding CanChooseDuration}">
+                </live:RevealStackPanel>
+                <StackPanel x:Name="DurationField" Spacing="4" live:RevealStackPanel.IsShown="{CompiledBinding CanChooseDuration}">
                     <Grid ColumnDefinitions="*,Auto">
                         <TextBlock Text="{CompiledBinding DurationLabel}" VerticalAlignment="Center" />
                         <TextBlock Grid.Column="1" Text="{CompiledBinding SelectedDuration.Value}" VerticalAlignment="Center"
@@ -61,7 +61,7 @@
                             Value="{CompiledBinding DurationIndex.Value}" IsSnapToTickEnabled="True" TickFrequency="1" TickPlacement="BottomRight"
                             AutomationProperties.Name="{CompiledBinding DurationLabel}" />
                 </StackPanel>
-                <StackPanel Spacing="8" IsVisible="{CompiledBinding IsMotionControl}" IsEnabled="{CompiledBinding !IsGenerating.Value}">
+                <StackPanel Spacing="8" live:RevealStackPanel.IsShown="{CompiledBinding IsMotionControl}" IsEnabled="{CompiledBinding !IsGenerating.Value}">
                     <StackPanel tools:AiFileDrop.Target="CharacterImage" Spacing="4">
                         <TextBlock Text="{x:Static lang:Strings.AiCharacterImage}" />
                         <Grid ColumnDefinitions="*,Auto">
@@ -88,11 +88,11 @@
                                   SelectedItem="{CompiledBinding Quality.Value}" AutomationProperties.Name="{x:Static lang:Strings.AiMotionQuality}" />
                     </StackPanel>
                 </StackPanel>
-                <live:SafeLiveRegionTextBlock Text="{CompiledBinding InputError.Value}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                <live:SafeLiveRegionTextBlock Message="{CompiledBinding InputError.Value}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
                            Foreground="{DynamicResource SystemFillColorCautionBrush}"
-                           IsVisible="{CompiledBinding InputError.Value, Converter={x:Static ObjectConverters.IsNotNull}}" />
-            <StackPanel Spacing="8">
-                <StackPanel IsVisible="{CompiledBinding Usage.HasSnapshot.Value}" Spacing="4">
+                           live:RevealStackPanel.IsShown="{CompiledBinding InputError.Value, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <live:RevealStackPanel Spacing="8">
+                <StackPanel live:RevealStackPanel.IsShown="{CompiledBinding Usage.HasSnapshot.Value}" Spacing="4">
                     <tools:AiUsageSummaryView DataContext="{CompiledBinding Usage}" />
                     <tools:AiUsageEstimateView DataContext="{CompiledBinding EstimatedUsage}" />
                 </StackPanel>
@@ -104,54 +104,58 @@
                                 Command="{CompiledBinding Generate}"
                                 Content="{x:Static lang:Strings.AiEditRun}"
                                 IsEnabled="{CompiledBinding CanGenerate.Value}" />
-                    <Button Grid.Column="1"
-                                Margin="8,0,0,0"
-                                usage:UsageTracking.Feature="AiWorkspace.VideoEditing.StopGenerating"
+                    <live:RevealHost Grid.Column="1"
+                                     Padding="8,0,0,0"
+                                     From="Right"
+                                     IsOpen="{CompiledBinding IsGenerating.Value}">
+                        <Button usage:UsageTracking.Feature="AiWorkspace.VideoEditing.StopGenerating"
                                 AutomationProperties.Name="{x:Static lang:Strings.Cancel}"
                                 Command="{CompiledBinding StopGenerating}"
-                                Content="{x:Static lang:Strings.Cancel}"
-                                IsVisible="{CompiledBinding IsGenerating.Value}" />
+                                Content="{x:Static lang:Strings.Cancel}" />
+                    </live:RevealHost>
                 </Grid>
-            </StackPanel>
+            </live:RevealStackPanel>
 
             <Border Padding="16"
                     Background="{DynamicResource ControlFillColorDefaultBrush}"
                     CornerRadius="8">
                 <Grid>
-                    <StackPanel HorizontalAlignment="Center"
-                                VerticalAlignment="Center"
-                                Spacing="8">
+                    <live:RevealStackPanel HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"
+                                           Spacing="8">
                         <icons:FluentIcon FontSize="24"
                                            Icon="VideoClipWand"
                                            Opacity="0.6" />
-                        <live:SafeLiveRegionTextBlock HorizontalAlignment="Center"
-                                   AutomationProperties.LiveSetting="Polite"
-                                   AutomationProperties.Name="{CompiledBinding StatusText.Value}"
-                                   Opacity="0.6"
-                                   Text="{CompiledBinding StatusText.Value}"
-                                   TextAlignment="Center"
-                                   TextWrapping="Wrap" />
+                        <live:SmoothHeight>
+                            <live:SafeLiveRegionTextBlock HorizontalAlignment="Center"
+                                       AutomationProperties.LiveSetting="Polite"
+                                       AutomationProperties.Name="{CompiledBinding StatusText.Value}"
+                                       Opacity="0.6"
+                                       Text="{CompiledBinding StatusText.Value}"
+                                       TextAlignment="Center"
+                                       TextWrapping="Wrap" />
+                        </live:SmoothHeight>
                         <Button usage:UsageTracking.Feature="AiWorkspace.VideoEditing.OpenResult"
                                     AutomationProperties.Name="{x:Static lang:Strings.AiVideoOpenPreview}"
                                     Command="{CompiledBinding OpenResult}"
                                     Content="{x:Static lang:Strings.AiVideoOpenPreview}"
-                                    IsVisible="{CompiledBinding ResultVideoPath.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                    live:RevealStackPanel.IsShown="{CompiledBinding ResultVideoPath.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
                                     ToolTip.Tip="{x:Static lang:Strings.AiVideoOpenPreview}" />
-                    </StackPanel>
+                    </live:RevealStackPanel>
                 </Grid>
             </Border>
 
             <live:SafeLiveRegionTextBlock AutomationProperties.LiveSetting="Assertive"
                        AutomationProperties.Name="{CompiledBinding Error.Value}"
                        Foreground="{DynamicResource SystemFillColorCautionBrush}"
-                       IsVisible="{CompiledBinding Error.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
-                       Text="{CompiledBinding Error.Value}"
+                       live:RevealStackPanel.IsShown="{CompiledBinding Error.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
+                       Message="{CompiledBinding Error.Value}"
                        TextWrapping="Wrap" />
 
             <tools:AiJoinProPanel Feature="AiWorkspace.VideoEditing" />
 
             <tools:AiResultActionsPanel Feature="AiWorkspace.VideoEditing" />
-            </StackPanel>
+            </live:RevealStackPanel>
         </DataTemplate>
     </UserControl.Resources>
     <ScrollViewer HorizontalScrollBarVisibility="Disabled">

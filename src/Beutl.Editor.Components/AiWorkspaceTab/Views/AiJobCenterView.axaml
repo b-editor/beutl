@@ -39,73 +39,82 @@
             </Button>
         </Grid>
 
-        <tools:AiUsageSummaryView Grid.Row="1"
-                                  Margin="8,0"
-                                  DataContext="{CompiledBinding Usage}" />
+        <live:RevealHost Grid.Row="1" IsOpen="{CompiledBinding Usage.HasSnapshot.Value}">
+            <tools:AiUsageSummaryView Margin="8,0" DataContext="{CompiledBinding Usage}" />
+        </live:RevealHost>
 
-        <live:SafeLiveRegionTextBlock Grid.Row="2"
-                   Margin="8"
-                   AutomationProperties.LiveSetting="Assertive"
-                   AutomationProperties.Name="{CompiledBinding Error.Value}"
-                   Foreground="{DynamicResource SystemFillColorCautionBrush}"
-                   IsVisible="{CompiledBinding Error.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
-                   Text="{CompiledBinding Error.Value}"
-                   TextWrapping="Wrap" />
+        <live:RevealHost Grid.Row="2" IsOpen="{CompiledBinding Error.Value, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <live:SafeLiveRegionTextBlock Margin="8"
+                                          AutomationProperties.LiveSetting="Assertive"
+                                          AutomationProperties.Name="{CompiledBinding Error.Value}"
+                                          Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                                          Message="{CompiledBinding Error.Value}"
+                                          TextWrapping="Wrap" />
+        </live:RevealHost>
 
-        <Border Grid.Row="3"
-                Margin="8,0,8,8"
-                Padding="10"
-                BorderBrush="{DynamicResource AccentFillColorDefaultBrush}"
-                BorderThickness="1"
-                CornerRadius="7"
-                IsVisible="{CompiledBinding IsConfirmationOpen.Value}">
-            <StackPanel Spacing="8">
-                <TextBlock FontWeight="SemiBold"
-                           Text="{CompiledBinding ConfirmationTitle.Value}" />
-                <live:SafeLiveRegionTextBlock AutomationProperties.LiveSetting="Polite"
-                           AutomationProperties.Name="{CompiledBinding ConfirmationMessage.Value}"
-                           Text="{CompiledBinding ConfirmationMessage.Value}"
-                           TextWrapping="Wrap" />
-                <WrapPanel HorizontalAlignment="Right" Orientation="Horizontal">
-                    <ui:FAProgressRing Width="18"
-                                     Height="18"
-                                     Margin="0,0,8,8"
-                                     AutomationProperties.Name="{x:Static lang:Strings.AiJobCenter_CheckingRetryCost}"
-                                     IsIndeterminate="True"
-                                     IsVisible="{CompiledBinding IsConfirmationLoading.Value}" />
-                    <Button Margin="0,0,8,8"
-                            usage:UsageTracking.Feature="AiWorkspace.JobCenter.CancelConfirmation"
-                            AutomationProperties.Name="{x:Static lang:Strings.Cancel}"
-                            Click="OnCancelConfirmationClick"
-                            Content="{x:Static lang:Strings.Cancel}" />
-                    <Button Margin="0,0,0,8"
-                            usage:UsageTracking.Feature="AiWorkspace.JobCenter.Confirm"
-                            AutomationProperties.Name="{CompiledBinding ConfirmationActionText.Value}"
-                            Click="OnConfirmClick"
-                            Content="{CompiledBinding ConfirmationActionText.Value}"
-                            IsEnabled="{CompiledBinding CanConfirm.Value}" />
-                </WrapPanel>
-            </StackPanel>
-        </Border>
+        <live:RevealHost Grid.Row="3" IsOpen="{CompiledBinding IsConfirmationOpen.Value}">
+            <Border Margin="8,0,8,8"
+                    Padding="10"
+                    BorderBrush="{DynamicResource AccentFillColorDefaultBrush}"
+                    BorderThickness="1"
+                    CornerRadius="7">
+                <StackPanel Spacing="8">
+                    <TextBlock FontWeight="SemiBold"
+                               Text="{CompiledBinding ConfirmationTitle.Value}" />
+                    <live:SafeLiveRegionTextBlock AutomationProperties.LiveSetting="Polite"
+                               AutomationProperties.Name="{CompiledBinding ConfirmationMessage.Value}"
+                               Text="{CompiledBinding ConfirmationMessage.Value}"
+                               TextWrapping="Wrap" />
+                    <WrapPanel HorizontalAlignment="Right" Orientation="Horizontal">
+                        <ui:FAProgressRing Width="18"
+                                         Height="18"
+                                         Margin="0,0,8,8"
+                                         AutomationProperties.Name="{x:Static lang:Strings.AiJobCenter_CheckingRetryCost}"
+                                         IsIndeterminate="True"
+                                         IsVisible="{CompiledBinding IsConfirmationLoading.Value}" />
+                        <Button Margin="0,0,8,8"
+                                usage:UsageTracking.Feature="AiWorkspace.JobCenter.CancelConfirmation"
+                                AutomationProperties.Name="{x:Static lang:Strings.Cancel}"
+                                Click="OnCancelConfirmationClick"
+                                Content="{x:Static lang:Strings.Cancel}" />
+                        <Button Margin="0,0,0,8"
+                                usage:UsageTracking.Feature="AiWorkspace.JobCenter.Confirm"
+                                AutomationProperties.Name="{CompiledBinding ConfirmationActionText.Value}"
+                                Click="OnConfirmClick"
+                                Content="{CompiledBinding ConfirmationActionText.Value}"
+                                IsEnabled="{CompiledBinding CanConfirm.Value}" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+        </live:RevealHost>
 
         <Grid Grid.Row="4">
             <live:EmptyState Margin="16"
                              Title="{x:Static lang:Strings.AiJobCenter_Empty}"
+                             live:RevealMotion.Mode="Fade"
                              AutomationProperties.LiveSetting="Polite"
                              IsVisible="{CompiledBinding ShowEmptyState.Value}" />
 
-            <Grid RowDefinitions="*,Auto"
-                  IsVisible="{CompiledBinding HasJobs.Value}">
+            <Grid live:RevealMotion.Mode="Fade"
+                  IsVisible="{CompiledBinding HasJobs.Value}"
+                  RowDefinitions="*,Auto">
                 <ScrollViewer Grid.Row="0"
                               Margin="4"
+                              live:ImplicitMotion.AnimatesClamps="True"
+                              live:ImplicitMotion.UnclipsMoves="True"
                               HorizontalScrollBarVisibility="Disabled"
                               VerticalScrollBarVisibility="Auto">
+                    <!--  The list is virtualized, so its cards move when they are drawn rather than in the layout.  -->
                     <ItemsControl x:Name="JobList"
+                                  live:ItemsMotion.RevealsAddedItems="True"
                                   AutomationProperties.Name="{x:Static lang:Strings.AiJobCenterSection}"
                                   ItemsSource="{CompiledBinding Jobs}">
                         <ItemsControl.ItemContainerTheme>
                             <ControlTheme TargetType="ContentPresenter">
                                 <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                <Setter Property="live:ImplicitMotion.AnimatesOffset" Value="True" />
+                                <!--  A new card shows only where those that make way for it have left it.  -->
+                                <Setter Property="Background" Value="{DynamicResource DockSurfacePanelBrush}" />
                             </ControlTheme>
                         </ItemsControl.ItemContainerTheme>
                         <ItemsControl.ItemsPanel>
@@ -125,6 +134,7 @@
                                                  Unloaded="OnJobCardUnloaded">
                                     <StackPanel Spacing="7">
                                         <Border Height="96"
+                                                live:RevealMotion.Mode="Fade"
                                                 Background="{DynamicResource ControlFillColorDefaultBrush}"
                                                 CornerRadius="4"
                                                 IsVisible="{CompiledBinding Preview, Converter={x:Static ObjectConverters.IsNotNull}}">

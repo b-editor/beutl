@@ -9,6 +9,8 @@ namespace Beutl.Controls;
 // as it closes. Nothing is drawn over anything else on the way, and no hole is left where the child was.
 //
 // Open, it goes along with the child's height at once.
+//
+// From the left or the right it opens its width, for a child that comes in beside something.
 public sealed partial class RevealHost : HeightMotionHost
 {
     // Whether the host has been laid out. What it starts with shows at once.
@@ -17,7 +19,7 @@ public sealed partial class RevealHost : HeightMotionHost
     // Whether it has opened or closed in view since it was laid out.
     private bool _turned;
 
-    private double _childHeight;
+    private double _childLength;
 
     static RevealHost()
     {
@@ -28,7 +30,7 @@ public sealed partial class RevealHost : HeightMotionHost
     public partial bool IsOpen { get; set; }
 
     // The side the child comes in from: Top for one that pushes down what is below it, Bottom for one that pushes up what
-    // is above it.
+    // is above it, Left and Right likewise for what is beside it.
     [GeneratedStyledProperty(DefaultValue = Dock.Top)]
     public partial Dock From { get; set; }
 
@@ -37,7 +39,9 @@ public sealed partial class RevealHost : HeightMotionHost
     [GeneratedStyledProperty]
     public partial ITemplate<Control?>? ChildTemplate { get; set; }
 
-    private protected override bool KeepsBottom => From == Dock.Top;
+    private protected override bool KeepsEnd => From is Dock.Top or Dock.Left;
+
+    private protected override bool IsSideways => From is Dock.Left or Dock.Right;
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
@@ -59,15 +63,21 @@ public sealed partial class RevealHost : HeightMotionHost
     {
         bool moves = _turned || (IsMoving && Motion.CanMove);
         _laidOut = true;
-        if (!IsOpen && !moves) return default(Size).WithHeight(Motion.SetTo(0));
+        if (!IsOpen && !moves)
+        {
+            Motion.SetTo(0);
+            return default;
+        }
 
         Size natural = MeasureChild(availableSize);
+        double length = IsSideways ? natural.Width : natural.Height;
         // A child that changes as the host turns, as a list that a row goes out of does, is not held to its old height.
-        if (moves && _childHeight > 0 && _childHeight != natural.Height)
-            Motion.Rescale(natural.Height / _childHeight);
-        _childHeight = natural.Height;
-        double target = IsOpen ? natural.Height : 0;
-        Size size = natural.WithHeight(moves ? Motion.MoveTo(target) : Motion.SetTo(target));
+        if (moves && _childLength > 0 && _childLength != length)
+            Motion.Rescale(length / _childLength);
+        _childLength = length;
+        double target = IsOpen ? length : 0;
+        double taken = moves ? Motion.MoveTo(target) : Motion.SetTo(target);
+        Size size = IsSideways ? natural.WithWidth(taken) : natural.WithHeight(taken);
         _turned = false;
         // Opened and closed again before it was laid out.
         if (!IsOpen && !IsMoving) UpdateChild();

@@ -20,6 +20,7 @@
                 <ResourceInclude Source="/Styling/ToggleSwitchStyles.axaml" />
                 <ResourceInclude Source="/Styling/ToggleButtonStyles.axaml" />
                 <ResourceInclude Source="/Styling/ToolTabBar.axaml" />
+                <ResourceInclude Source="/Styling/RevealExpander.axaml" />
                 <ResourceInclude Source="/Styling/EmptyState.axaml" />
                 <ResourceInclude Source="/Styling/LargeContentDialog.axaml" />
                 <ResourceInclude Source="/Styling/StatusLabel.axaml" />

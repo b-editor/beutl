@@ -1,4 +1,5 @@
-﻿using Avalonia.Automation.Peers;
+﻿using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 
 namespace Beutl.Controls;
@@ -7,8 +8,24 @@ namespace Beutl.Controls;
 /// Keeps live-region announcements enabled without passing an empty name to
 /// Avalonia.Native on macOS, where that name becomes a nil NSDictionary value.
 /// </summary>
-public class SafeLiveRegionTextBlock : TextBlock
+public partial class SafeLiveRegionTextBlock : TextBlock
 {
+    // Set in place of Text for a message that goes as the block leaves over a moment: the text stays until the block has
+    // hidden, and goes then, so that the same message is announced when it comes again.
+    [GeneratedStyledProperty]
+    public partial string? Message { get; set; }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == MessageProperty
+                ? !string.IsNullOrEmpty(Message) || !IsVisible
+                : change.Property == IsVisibleProperty && !IsVisible && IsSet(MessageProperty))
+        {
+            SetCurrentValue(TextProperty, Message);
+        }
+    }
+
     protected override AutomationPeer OnCreateAutomationPeer()
         => new SafeLiveRegionTextBlockAutomationPeer(this);
 

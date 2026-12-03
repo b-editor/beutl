@@ -501,6 +501,17 @@ public sealed partial class AiJobCenterViewModel : IDisposable, IAsyncDisposable
 
     private void SynchronizeJobs(IReadOnlyList<AiJobItemViewModel> desired)
     {
+        // First, so that the jobs below one that goes just move up.
+        HashSet<AiJobItemViewModel> kept = [.. desired];
+        for (int index = _jobs.Count - 1; index >= 0; index--)
+        {
+            AiJobItemViewModel stale = _jobs[index];
+            if (kept.Contains(stale)) continue;
+
+            _jobs.RemoveAt(index);
+            stale.Dispose();
+        }
+
         for (int index = 0; index < desired.Count; index++)
         {
             AiJobItemViewModel item = desired[index];
@@ -516,13 +527,6 @@ public sealed partial class AiJobCenterViewModel : IDisposable, IAsyncDisposable
             {
                 _jobs.Insert(index, item);
             }
-        }
-
-        while (_jobs.Count > desired.Count)
-        {
-            AiJobItemViewModel stale = _jobs[^1];
-            _jobs.RemoveAt(_jobs.Count - 1);
-            stale.Dispose();
         }
     }
 

@@ -23,7 +23,7 @@ public sealed partial class SmoothHeight : HeightMotionHost
     [GeneratedStyledProperty]
     public partial bool TakesFirstAtOnce { get; set; }
 
-    private protected override bool KeepsBottom => Anchor == Dock.Bottom;
+    private protected override bool KeepsEnd => Anchor == Dock.Bottom;
 
     private protected override void OnLeft()
     {
