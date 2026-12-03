@@ -67,7 +67,7 @@ public class GlobalConfigurationAutoSaveTests
         Assert.That(unsaved, Is.Empty);
     }
 
-    // Each changes one setting only, since any save writes every section.
+    // Each changes one setting only, since any save writes every setting changed since the last one.
     [Test]
     public void Gpu_choice_is_saved_as_soon_as_it_changes()
     {
