@@ -29,6 +29,17 @@ internal sealed record SettingsSyncEnvironmentIdentity(
             homePath,
             (readMachineId ?? SettingsSyncMachineId.Read)());
 
+    // What an OS is called where it is shown, from how ForThisMachine spells it. Another spelling, such as that of an
+    // OS a newer build runs on, is shown as it is.
+    public static string OsDisplayName(string os)
+        => os.ToUpperInvariant() switch
+        {
+            "WINDOWS" => "Windows",
+            "OSX" => "macOS",
+            "LINUX" => "Linux",
+            _ => os,
+        };
+
     // Home paths are case-insensitive on Windows and macOS.
     public bool Matches(SettingsSyncEnvironmentFile file)
         => IsSameMachine(file)

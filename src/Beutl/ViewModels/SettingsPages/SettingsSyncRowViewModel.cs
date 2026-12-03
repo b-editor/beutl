@@ -209,11 +209,5 @@ internal sealed record SettingsSyncGroupEnvironment(string Id, string Name, stri
         _ => Icon.Desktop,
     };
 
-    public string OsName => Os.ToUpperInvariant() switch
-    {
-        "WINDOWS" => "Windows",
-        "OSX" => "macOS",
-        "LINUX" => "Linux",
-        _ => Os,
-    };
+    public string OsName => SettingsSyncEnvironmentIdentity.OsDisplayName(Os);
 }

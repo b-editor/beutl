@@ -285,21 +285,12 @@ internal sealed partial class SettingsSyncSectionViewModel : IDisposable
             _ => duringAction ? SettingsStrings.SettingsSync_Action_Failed : SettingsStrings.SettingsSync_Status_Failed,
         };
 
-    private static string OsName(string os)
-        => os.ToUpperInvariant() switch
-        {
-            "WINDOWS" => "Windows",
-            "OSX" => "macOS",
-            "LINUX" => "Linux",
-            _ => os,
-        };
-
     private static string EnvironmentDetails(string? os, DateTimeOffset? lastSyncAt)
     {
         string? synced = lastSyncAt is { } time
             ? string.Format(SettingsStrings.SettingsSync_LastSynced, FormatTime(time))
             : null;
-        string?[] parts = [string.IsNullOrEmpty(os) ? null : OsName(os), synced];
+        string?[] parts = [string.IsNullOrEmpty(os) ? null : SettingsSyncEnvironmentIdentity.OsDisplayName(os), synced];
         return string.Join(" · ", parts.Where(part => part is not null));
     }
 
