@@ -110,10 +110,11 @@ public static partial class UiMotion
         Run(target, duration, progress => target.Opacity = from * (1 - progress), completed);
     }
 
-    // Moves a drawn value from `from` to `to` over Fast; one already within tolerance of `to` settles at once.
+    // Moves a drawn value, such as a size, from `from` to `to` over Fast. One already within tolerance of `to` settles
+    // at once, and so does every one where motion is reduced.
     internal static void Tween(Visual target, double from, double to, double tolerance, Action<double> apply)
     {
-        if (Math.Abs(from - to) < tolerance)
+        if (Math.Abs(from - to) < tolerance || IsReduced(target))
         {
             Cancel(target);
             apply(to);

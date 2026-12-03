@@ -84,6 +84,18 @@ public sealed class ReduceMotionTests
     }
 
     [AvaloniaTest]
+    public void A_size_that_would_tween_is_at_its_end_at_once()
+    {
+        var target = new Border { Width = 40, Height = 40 };
+        using var scene = new Scene(target);
+        var sizes = new List<double>();
+
+        UiMotion.Tween(target, 1, 2, 0.001, sizes.Add);
+
+        Assert.That(sizes, Is.EqualTo(new[] { 2d }));
+    }
+
+    [AvaloniaTest]
     public void An_overlay_fades_in_without_its_surface_growing()
     {
         var surface = new Border { Width = 100, Height = 60 };

@@ -130,8 +130,10 @@ public partial class ProjectListView : UserControl
     {
         double full = paneContent.Width + pane.BorderThickness.Right;
         bool moving = pane.IsSet(WidthProperty);
-        // Before it is first laid out, as when the window opens narrow, it takes its state at once.
-        if (!animate || TopLevel.GetTopLevel(this) is null || !IsLoaded || (!moving && pane.IsVisible == expanded))
+        // Before it is first laid out, as when the window opens narrow, it takes its state at once, and so where
+        // motion is reduced.
+        if (!animate || UiMotion.IsReduced(this) || TopLevel.GetTopLevel(this) is null || !IsLoaded
+            || (!moving && pane.IsVisible == expanded))
         {
             UiMotion.Cancel(pane);
             Settle(expanded);

@@ -11,6 +11,7 @@ using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Beutl.Api.Clients;
 using Beutl.Configuration;
+using Beutl.Controls;
 using Beutl.Controls.Styling.Themes;
 using Beutl.Language;
 using Beutl.Services;
@@ -512,6 +513,43 @@ public class ProjectListTests
         }
         finally
         {
+            view.DataContext = null;
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task With_motion_reduced_the_toggle_opens_and_closes_the_pane_at_once()
+    {
+        await TestShell.OpenNewSceneEditorAsync("reduced");
+        ViewConfig.IsProjectListExpanded.Value = true;
+        ViewConfig.ReduceMotion.Value = true;
+        var view = new MainView { DataContext = TestShell.MainViewModel };
+        var window = new Window { Width = 1200, Height = 700 };
+        ControlConfiguration.SetConfiguration(window, TestShell.Configuration);
+        try
+        {
+            window.Show();
+            window.Content = view;
+            HeadlessTestHelpers.Render();
+            ProjectListView list = view.GetVisualDescendants().OfType<ProjectListView>().Single();
+            Control pane = list.FindControl<Control>("pane")!;
+            Button toggle = view.FindControl<Button>("ProjectListToggle")!;
+
+            foreach (bool expanded in new[] { false, true })
+            {
+                HeadlessTestHelpers.Click(toggle);
+                Assert.Multiple(() =>
+                {
+                    Assert.That(pane.IsSet(Layoutable.WidthProperty), Is.False, "The pane's width is on its way.");
+                    Assert.That(pane.IsVisible, Is.EqualTo(expanded));
+                });
+            }
+        }
+        finally
+        {
+            ViewConfig.ReduceMotion.Value = false;
             view.DataContext = null;
             window.Close();
             HeadlessTestHelpers.Settle();
