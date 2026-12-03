@@ -465,11 +465,8 @@ internal sealed partial class SettingsSyncService : IDisposable
         foreach (SettingsSyncWrite write in writes)
         {
             // A write for another environment splits the key there, not here.
-            if (write.EnvironmentId is not null
-                || !SettingsSyncScopes.All.TryGetValue(write.Key, out SettingSyncScope scope) || scope != SettingSyncScope.Shared)
-            {
+            if (write.EnvironmentId is not null || !SettingsSyncScopes.IsShared(write.Key))
                 continue;
-            }
 
             if (write is { Slot: SettingsSyncSlot.Environment, Removed: false })
             {

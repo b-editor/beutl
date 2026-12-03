@@ -1,5 +1,4 @@
 ﻿using System.Text.Json.Nodes;
-using Beutl.Configuration;
 
 namespace Beutl.Api.Services.SettingsSync;
 
@@ -247,7 +246,7 @@ internal sealed partial class SettingsSyncService
 
     private static void RequireSharedKey(string key)
     {
-        if (!SettingsSyncScopes.All.TryGetValue(key, out SettingSyncScope scope) || scope != SettingSyncScope.Shared)
+        if (!SettingsSyncScopes.IsShared(key))
             throw new ArgumentException($"{key} is not a Shared setting.", nameof(key));
     }
 

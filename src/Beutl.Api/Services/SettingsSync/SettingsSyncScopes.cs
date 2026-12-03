@@ -22,6 +22,17 @@ internal static class SettingsSyncScopes
     public static bool TryGetScope(string section, string key, out SettingSyncScope scope)
         => All.TryGetValue($"{section}.{key}", out scope);
 
+    // The scope of a synced setting, by its "Section.Key". False for a key this build does not know and for a NotSynced
+    // one.
+    public static bool IsSynced(string key, out SettingSyncScope scope)
+        => All.TryGetValue(key, out scope) && scope != SettingSyncScope.NotSynced;
+
+    public static bool IsSynced(string key) => IsSynced(key, out _);
+
+    // Whether the setting is a Shared one: the only kind an environment can split from the default and put back on it.
+    public static bool IsShared(string key)
+        => All.TryGetValue(key, out SettingSyncScope scope) && scope == SettingSyncScope.Shared;
+
     // Whether another environment may only show the setting. Every place that writes for another environment asks here.
     public static bool IsOwnEnvironmentOnly(string key) => OwnEnvironmentOnly.Contains(key);
 
