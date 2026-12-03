@@ -73,7 +73,12 @@ public sealed partial class Extrusion3D : Object3D, IFlowInputOperator
         // Moves whenever reconciliation changes the children, so a layout can tell that the outline may differ.
         private int _childrenRevision;
 
-        private (int Children, Size Canvas, long Fonts)? _builtFrom;
+        // What the last layout read. While it stays as it is, the drawables paint what they painted then.
+        private (int Children, Size Canvas, long Fonts)? _laidOutFrom;
+
+        // The paths the meshes were built from, or null before the first layout.
+        private PaintedPaths? _builtFrom;
+
         private bool _hasOutline;
         private Vector2 _center;
         private Size _canvasSize;
@@ -116,31 +121,41 @@ public sealed partial class Extrusion3D : Object3D, IFlowInputOperator
         public override Mesh.Resource? GetMesh() => _hasOutline ? _faces : null;
 
         /// <summary>
-        /// Lays the drawables out on a 2D canvas of <paramref name="canvasSize"/> and rebuilds the solid when what
-        /// they paint may have changed.
+        /// Lays the drawables out on a 2D canvas of <paramref name="canvasSize"/> and rebuilds the solid when the
+        /// paths they paint have changed.
         /// </summary>
         internal override void UpdateLayout(Size canvasSize, float density)
         {
             // The children's versions miss a font revision that reshapes text before the text reconciles again.
             (int, Size, long) key = (_childrenRevision, canvasSize, _fonts?.Revision ?? 0);
-            if (_builtFrom == key)
+            if (_laidOutFrom == key)
                 return;
 
-            Build(canvasSize);
-            _canvasSize = canvasSize;
-            _builtFrom = key;
-        }
-
-        private void Build(Size canvasSize)
-        {
-            ExtrusionOutline? outline = null;
-            if (Children.Count > 0 && canvasSize.Width > 0 && canvasSize.Height > 0)
+            // The key also moves when the drawables paint the paths they painted before, as with an animated fill
+            // color or a canvas resized around drawables aligned to its top-left corner. Building is the slow part,
+            // so the meshes stay until the paths themselves differ.
+            PaintedPaths painted = Children.Count > 0 && canvasSize.Width > 0 && canvasSize.Height > 0
+                ? PaintedArea.CollectPaths(Children, canvasSize)
+                : new PaintedPaths();
+            if (_builtFrom is { } built && painted.Matches(built))
             {
-                using SKPath? area = PaintedArea.Collect(Children, canvasSize);
-                if (area != null)
-                    outline = ExtrusionOutline.Create(area);
+                painted.Dispose();
+            }
+            else
+            {
+                Build(painted);
+                _builtFrom?.Dispose();
+                _builtFrom = painted;
             }
 
+            _canvasSize = canvasSize;
+            _laidOutFrom = key;
+        }
+
+        private void Build(PaintedPaths painted)
+        {
+            using SKPath? area = painted.Unite();
+            ExtrusionOutline? outline = area != null ? ExtrusionOutline.Create(area) : null;
             if (outline == null)
             {
                 _hasOutline = false;
@@ -179,6 +194,7 @@ public sealed partial class Extrusion3D : Object3D, IFlowInputOperator
             if (disposing)
             {
                 _children.Dispose();
+                _builtFrom?.Dispose();
                 _faces.Dispose();
                 _walls.Dispose();
             }
