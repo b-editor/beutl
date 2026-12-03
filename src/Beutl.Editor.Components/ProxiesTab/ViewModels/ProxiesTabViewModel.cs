@@ -50,11 +50,20 @@ public sealed partial class ProxiesTabViewModel : IDisposable, IToolContext
     private readonly IProxyJobQueue? _queue;
     private readonly IProxyStoreCapInfo? _storeCapInfo;
     private readonly ProxyStoreConfig _config;
+    private readonly Action<Action> _runOnUI;
     private bool _isDisposed;
     private int _refreshScheduled;
 
     public ProxiesTabViewModel(IEditorContext editorContext)
+        : this(editorContext, runOnUI: null)
     {
+    }
+
+    // Test seam: unit tests run without a pumping Avalonia dispatcher, so they can inject an
+    // inline UI runner instead of depending on which thread first initialized Dispatcher.UIThread.
+    internal ProxiesTabViewModel(IEditorContext editorContext, Action<Action>? runOnUI)
+    {
+        _runOnUI = runOnUI ?? RunOnDispatcherUIThread;
         ProbeSourceFrameSizeAsync = path => ProbeSourceFrameSizeFromMetadataAsync(ExtensionGuard.RequireService<FileThumbnailService>(editorContext), path);
         Notify = editorContext.GetRequiredService<INotificationService>().Show;
         _scene = editorContext.GetService<Scene>()!;
