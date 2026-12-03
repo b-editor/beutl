@@ -856,7 +856,7 @@ Beutl.Utilities
   keys: Animations, CastShadows, Children, Expressions, Id, IsEnabled, Material, Name, Position, ReceiveShadows, Rotation, Scale
 [Beutl.Engine]Beutl.Graphics3D:Extrusion3D
   sealed
-  keys: Animations, BevelDepth, BevelSize, CastShadows, Children, Depth, Expressions, Id, IsEnabled, Material, Name, Position, ReceiveShadows, Rotation, Scale, ShowPaintOnFaces, SideMaterial
+  keys: Animations, BevelDepth, BevelProfile, BevelSize, CastShadows, Children, Depth, Expressions, Id, IsEnabled, Material, Name, Position, ReceiveShadows, Rotation, Scale, ShowPaintOnFaces, SideMaterial
 [Beutl.Engine]Beutl.Graphics3D:Group3D
   unsealed
   keys: Animations, CastShadows, Children, Expressions, Id, IsEnabled, Material, Name, Position, ReceiveShadows, Rotation, Scale
@@ -2150,6 +2150,10 @@ Beutl.Utilities
   Msaa2x = 1
   Msaa4x = 2
   Msaa8x = 3
+[Beutl.Engine]Beutl.Graphics3D:ExtrusionBevelProfile
+  numbers
+  Chamfer = 0
+  Round = 1
 [Beutl.Engine]Beutl.Graphics:BlendMode
   numbers
   Clear = 0

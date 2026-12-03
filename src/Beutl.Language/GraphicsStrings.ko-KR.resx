@@ -1727,6 +1727,15 @@
   <data name="Extrusion3D_BevelDepth" xml:space="preserve">
     <value>베벨 깊이</value>
   </data>
+  <data name="Extrusion3D_BevelProfile" xml:space="preserve">
+    <value>베벨 프로파일</value>
+  </data>
+  <data name="ExtrusionBevelProfile_Chamfer" xml:space="preserve">
+    <value>모따기</value>
+  </data>
+  <data name="ExtrusionBevelProfile_Round" xml:space="preserve">
+    <value>둥글게</value>
+  </data>
   <data name="Amount" xml:space="preserve">
     <value>양</value>
   </data>

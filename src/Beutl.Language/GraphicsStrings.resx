@@ -1728,6 +1728,15 @@
   <data name="Extrusion3D_BevelDepth" xml:space="preserve">
     <value>Bevel Depth</value>
   </data>
+  <data name="Extrusion3D_BevelProfile" xml:space="preserve">
+    <value>Bevel Profile</value>
+  </data>
+  <data name="ExtrusionBevelProfile_Chamfer" xml:space="preserve">
+    <value>Chamfer</value>
+  </data>
+  <data name="ExtrusionBevelProfile_Round" xml:space="preserve">
+    <value>Round</value>
+  </data>
   <data name="Amount" xml:space="preserve">
     <value>Amount</value>
   </data>
