@@ -13,6 +13,7 @@ using Beutl.Graphics3D;
 using Beutl.Graphics3D.Camera;
 using Beutl.Graphics3D.Lighting;
 using Beutl.Graphics3D.Materials;
+using Beutl.Graphics3D.Models;
 using Beutl.Graphics3D.Primitives;
 using Beutl.Graphics3D.Skyboxes;
 using Beutl.Media;
@@ -697,5 +698,200 @@ public sealed class Scene3DToolsTests
             Assert.That(measureResult.IsSuccess, Is.False);
             Assert.That(measureResult.Error?.Code, Is.EqualTo(ErrorCode.ValidationRejected));
         });
+    }
+
+    [Test]
+    public void MeasureObjectBounds_validates_scene3d_element_ownership_and_measures_empty_nested_scene3d()
+    {
+        Scene scene = TestWorkspace.CreateScene("scene3d-nested-ownership");
+        scene.Duration.Value = MediaTime.FromSeconds(4);
+
+        var emptyScene3D = new Scene3D
+        {
+            RenderWidth = { Value = 1280f },
+            RenderHeight = { Value = 720f }
+        };
+        var group = new DrawableGroup
+        {
+            Transform = { Value = new TranslateTransform(120, -40) },
+            Children = { emptyScene3D }
+        };
+        var ownerElement = new Element { Length = { Value = MediaTime.FromSeconds(4) }, ZIndex = { Value = 5 } };
+        ownerElement.AddObject(group);
+
+        var otherElement = new Element { Length = { Value = MediaTime.FromSeconds(4) }, ZIndex = { Value = 6 } };
+        otherElement.AddObject(new RectShape { Width = { Value = 100 }, Height = { Value = 100 } });
+
+        scene.Children.Add(ownerElement);
+        scene.Children.Add(otherElement);
+
+        using var session = new AgentToolkitTestSession(scene);
+        AgentSessionManager sessions = TestSessions.CreateManager(session);
+        var queryTools = new QueryTools(sessions, new SchemaGenerator(_library), TestFonts.Manager);
+
+        ToolResult<ObjectBoundsMeasurementResponse> mismatch = queryTools.MeasureObjectBounds(
+            emptyScene3D.Id.Value.ToString(),
+            elementId: otherElement.Id.Value.ToString());
+        ToolResult<ObjectBoundsMeasurementResponse> matching = queryTools.MeasureObjectBounds(
+            emptyScene3D.Id.Value.ToString(),
+            elementId: ownerElement.Id.Value.ToString());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(mismatch.IsSuccess, Is.False);
+            Assert.That(mismatch.Error?.Code, Is.EqualTo(ErrorCode.ValidationRejected));
+            Assert.That(matching.IsSuccess, Is.True, matching.Error?.Message);
+            Assert.That(matching.Value!.Objects, Has.Count.EqualTo(1));
+            Assert.That(matching.Value.Objects[0].MeasurementKind, Is.EqualTo("scene3d-render-target-bounds"));
+            // 1280x720 centered in 1920x1080 is (320, 180), shifted by (+120, -40) => (440, 140).
+            Assert.That(matching.Value.Objects[0].TransformedBounds.Left, Is.EqualTo(440d).Within(1d));
+            Assert.That(matching.Value.Objects[0].TransformedBounds.Top, Is.EqualTo(140d).Within(1d));
+            Assert.That(matching.Value.Objects3D, Is.Empty);
+        });
+    }
+
+    [Test]
+    public void MeasureObjectBounds_ignores_scene3d_inside_disabled_drawable_group_at_explicit_time()
+    {
+        Scene scene = TestWorkspace.CreateScene("scene3d-disabled-drawable-group");
+        scene.Duration.Value = MediaTime.FromSeconds(4);
+
+        var cube = new Cube3D { Name = { Value = "Cube under disabled 2D group" } };
+        var scene3D = new Scene3D
+        {
+            Objects = { cube },
+            Lights = { new DirectionalLight3D() }
+        };
+        var disabledGroup = new DrawableGroup
+        {
+            IsEnabled = { Value = false },
+            Children = { scene3D }
+        };
+        var element = new Element { Length = { Value = MediaTime.FromSeconds(4) }, ZIndex = { Value = 5 } };
+        element.AddObject(disabledGroup);
+        scene.Children.Add(element);
+
+        using var session = new AgentToolkitTestSession(scene);
+        AgentSessionManager sessions = TestSessions.CreateManager(session);
+        var queryTools = new QueryTools(sessions, new SchemaGenerator(_library), TestFonts.Manager);
+
+        ObjectBoundsMeasurementResponse explicitResult = queryTools.MeasureObjectBounds(timeSeconds: 0).Value!;
+
+        Assert.That(explicitResult.Objects3D, Is.Null);
+    }
+
+    [Test]
+    public void MeasureObjectBounds_skips_empty_expression_portal_and_pre_scene_start_overlaps()
+    {
+        Scene scene = TestWorkspace.CreateScene("scene3d-expression-portal-overlap");
+        scene.Start.Value = MediaTime.FromSeconds(5);
+        scene.Duration.Value = MediaTime.FromSeconds(10);
+
+        // 1) Pre-scene-start overlap (0..4s) before scene.Start (5s): must be ignored.
+        var preStartScene = new Scene3D();
+        var preStartElement = new Element
+        {
+            Start = { Value = MediaTime.Zero },
+            Length = { Value = MediaTime.FromSeconds(4) },
+            ZIndex = { Value = 1 }
+        };
+        preStartElement.AddObject(preStartScene);
+        ((PortalObject)preStartElement.Objects[0]).Count.Value = 10;
+
+        // 2) Active at scene.Start (5..15s) with expression-backed portal evaluating to Count=0.
+        var emptyPortalScene = new Scene3D();
+        var emptyPortalElement = new Element
+        {
+            Start = { Value = MediaTime.FromSeconds(5) },
+            Length = { Value = MediaTime.FromSeconds(10) },
+            ZIndex = { Value = 5 }
+        };
+        emptyPortalElement.AddObject(emptyPortalScene);
+        var emptyPortal = (PortalObject)emptyPortalElement.Objects[0];
+        emptyPortal.Count.Expression = Beutl.Engine.Expressions.Expression.Create<int>("0");
+
+        // 3) Later consuming Scene3D starting at absolute 9s (scene-relative 4s).
+        var consumingScene = new Scene3D();
+        var consumingElement = new Element
+        {
+            Start = { Value = MediaTime.FromSeconds(9) },
+            Length = { Value = MediaTime.FromSeconds(6) },
+            ZIndex = { Value = 10 }
+        };
+        consumingElement.AddObject(consumingScene);
+        ((PortalObject)consumingElement.Objects[0]).Count.Value = 1;
+
+        var cube = new Cube3D { Name = { Value = "Delayed consumed cube" } };
+        var cubeElement = new Element
+        {
+            Start = { Value = MediaTime.Zero },
+            Length = { Value = MediaTime.FromSeconds(15) },
+            ZIndex = { Value = 11 }
+        };
+        cubeElement.AddObject(cube);
+
+        scene.Children.Add(preStartElement);
+        scene.Children.Add(emptyPortalElement);
+        scene.Children.Add(consumingElement);
+        scene.Children.Add(cubeElement);
+
+        using var session = new AgentToolkitTestSession(scene);
+        AgentSessionManager sessions = TestSessions.CreateManager(session);
+        var queryTools = new QueryTools(sessions, new SchemaGenerator(_library), TestFonts.Manager);
+
+        ObjectBoundsMeasurementResponse result = queryTools.MeasureObjectBounds(cube.Id.Value.ToString()).Value!;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Time, Is.EqualTo("00:00:04"));
+            Assert.That(result.Objects3D, Has.Count.EqualTo(1));
+            Assert.That(result.Objects3D![0].Scene3DId, Is.EqualTo(consumingScene.Id.Value.ToString()));
+        });
+    }
+
+    [Test]
+    public void ReadScene3D_classifies_diagonal_triangle_outside_viewport_corner_as_outside_frustum()
+    {
+        Scene scene = TestWorkspace.CreateScene("scene3d-diagonal-outside-triangle");
+        scene.Duration.Value = MediaTime.FromSeconds(4);
+
+        // At z=0 on a 1920x1080 Scene3D with default camera, NDC (1, 1) is world (960, -540).
+        // NDC (0.5, 2), (2, 0.5), (2, 2) => world (480, -1080), (1920, -270), (1920, -1080).
+        // Their bounding rectangle overlaps the viewport, but the triangle itself lies wholly outside.
+        string objPath = Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, "corner-outside.obj");
+        File.WriteAllText(
+            objPath,
+            """
+            v 480 -1080 0
+            v 1920 -270 0
+            v 1920 -1080 0
+            f 1 2 3
+            """);
+
+        var modelSource = new ModelSource();
+        modelSource.ReadFrom(new Uri(objPath));
+        var model = new Model3D
+        {
+            Name = { Value = "Corner triangle" },
+            Source = { Value = modelSource }
+        };
+        model.SourceChanged();
+
+        var scene3D = new Scene3D
+        {
+            Objects = { model },
+            Lights = { new DirectionalLight3D() }
+        };
+        var element = new Element { Length = { Value = MediaTime.FromSeconds(4) }, ZIndex = { Value = 5 } };
+        element.AddObject(scene3D);
+        scene.Children.Add(element);
+
+        using var session = new AgentToolkitTestSession(scene);
+        AgentSessionManager sessions = TestSessions.CreateManager(session);
+        var tools = new Scene3DTools(sessions);
+
+        Object3DNodeSummary modelNode = tools.ReadScene3D().Value!.Scenes.Single().Objects.Single();
+
+        Assert.That(modelNode.Bounds!.FrustumVisibility, Is.EqualTo("outside-frustum"));
     }
 }

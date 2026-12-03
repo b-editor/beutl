@@ -855,6 +855,46 @@ public sealed class SchemaGenerationTests
     }
 
     [Test]
+    public void New_model3d_with_non_array_children_is_rejected_even_when_source_is_valid()
+    {
+        Scene scene = TestWorkspace.CreateScene("model3d-invalid-children");
+        using var session = new AgentToolkitTestSession(scene);
+
+        string objModelPath = Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, "valid.obj");
+        File.WriteAllText(
+            objModelPath,
+            """
+            v 0 0 0
+            v 1 0 0
+            v 0 1 0
+            f 1 2 3
+            """);
+
+        JsonObject desired = session.Documents.Read(scene);
+        desired["Elements"] = new JsonArray
+        {
+            new JsonObject
+            {
+                ["Start"] = "00:00:00",
+                ["Length"] = "00:00:04",
+                ["ZIndex"] = 0,
+                ["Objects"] = new JsonArray
+                {
+                    new JsonObject
+                    {
+                        ["$type"] = typeof(Model3D).FullName,
+                        ["Source"] = objModelPath,
+                        ["Children"] = "invalid"
+                    }
+                }
+            }
+        };
+
+        ReconcileException? ex = Assert.Throws<ReconcileException>(() => new Reconciler(TestFonts.Manager).Apply(session, desired));
+        Assert.That(ex!.Error.Code, Is.EqualTo(ErrorCode.ValidationRejected));
+    }
+
+    [Test]
     public void Scene3D_camera_rig_example_applies_through_merge_patch_and_reconciler()
     {
         Scene scene = TestWorkspace.CreateScene("scene3d-camera-rig");

@@ -31,7 +31,7 @@ public sealed class Scene3DTools(AgentSessionManager sessions, DecoderRegistry? 
     [McpServerTool(Name = "read_scene3d")]
     [Description("Inspects evaluated 3D scene structure (Scene3D) in the current scene without requiring a GPU: cameras, skyboxes, lights, recursive Object3D hierarchies (including PortalObject flow inputs, Group3D, Model3D generated MeshObject3D children, DrawableObject3D, Extrusion3D), materials, world orientations (Quaternion), 3D bounding boxes, 2D camera-projected bounds, and diagnostics. Omit scene3dId for a whole-scene read; orphanedItems (unconsumed Object3D/Light3D Elements) are reported only when scene3dId is omitted. In live MCP, pass sceneId on each call.")]
     public ToolResult<ReadScene3DResponse> ReadScene3D(
-        [Description("Optional Id of a Scene3D object or of an Element that directly contains a Scene3D. Omit to inspect all Scene3D instances and check for orphanedItems.")]
+        [Description("Optional Id of a Scene3D object or of an Element that contains exactly one Scene3D in its hierarchy (including nested inside a DrawableGroup). If an Element contains multiple Scene3D instances, pass the specific Scene3D Id. Omit to inspect all Scene3D instances and check for orphanedItems.")]
         string? scene3dId = null,
         [Description("Optional scene-relative evaluation time in seconds. Defaults to 0, or to the target Scene3D Element's Start time when scene3dId is given and it is inactive at 0.")]
         double? timeSeconds = null,

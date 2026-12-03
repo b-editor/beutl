@@ -356,16 +356,22 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
         bool shouldRegenerateModelChildren = false;
         if (target is Model3D modelBeforePopulate)
         {
-            if (isNew)
+            bool hasChildrenProperty = desired.TryGetPropertyValue(nameof(Group3D.Children), out JsonNode? desiredChildrenNode);
+            if (!hasChildrenProperty)
             {
-                shouldRegenerateModelChildren = !desired.TryGetPropertyValue(nameof(Group3D.Children), out JsonNode? newChildrenNode)
-                    || newChildrenNode is not JsonArray { Count: > 0 };
+                shouldRegenerateModelChildren = true;
             }
-            else
+            else if (desiredChildrenNode is JsonArray desiredChildrenArray)
             {
-                JsonObject currentModelJson = SerializeCurrent(modelBeforePopulate);
-                shouldRegenerateModelChildren = !desired.TryGetPropertyValue(nameof(Group3D.Children), out JsonNode? desiredChildrenNode)
-                    || JsonNode.DeepEquals(currentModelJson[nameof(Group3D.Children)], desiredChildrenNode);
+                if (isNew)
+                {
+                    shouldRegenerateModelChildren = desiredChildrenArray.Count == 0;
+                }
+                else
+                {
+                    JsonObject currentModelJson = SerializeCurrent(modelBeforePopulate);
+                    shouldRegenerateModelChildren = JsonNode.DeepEquals(currentModelJson[nameof(Group3D.Children)], desiredChildrenArray);
+                }
             }
         }
 
