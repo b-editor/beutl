@@ -87,7 +87,7 @@ internal sealed class EditorBrowserDriver(EditorService editors) : IBrowserDrive
             {
                 BrowserTabAgentOperation operation = await tab.Agent.AcquireAsync(
                     request.Access == BrowserAccess.Act ? BrowserAgentAccess.Act : BrowserAgentAccess.Read,
-                    request.Destination, navigating: !request.WaitForLoad, () => editor.OpenToolTab(tab), cancellationToken);
+                    request.Destination, navigating: !request.WaitForLoad, () => Show(editor, tab), cancellationToken);
                 return new EditorBrowserPage(tab, operation, () => Describe(editor, tab));
             }
             catch (Exception ex) when (ToToolError(ex) is { } error)
@@ -144,15 +144,30 @@ internal sealed class EditorBrowserDriver(EditorService editors) : IBrowserDrive
         return tabs[0];
     }
 
+    // Brings the tab in front of the user, who may be looking at another scene.
+    private void Show(EditViewModel editor, WebBrowserTabViewModel tab)
+    {
+        if (!ReferenceEquals(editors.SelectedTabItem.Value?.Context.Value, editor))
+            editors.ActivateTabItem(editor.Scene);
+        editor.OpenToolTab(tab);
+    }
+
+    // An address can carry what only the user should see, such as a search or a token, and so can a title. Of a site
+    // they have not let the agent read, the agent learns only which one it is.
     private static BrowserTabInfo Describe(EditViewModel editor, WebBrowserTabViewModel tab)
-        => new(
+    {
+        Uri uri = tab.CurrentUri;
+        string host = BrowserTabAgent.HostOf(uri);
+        bool readable = host.Length == 0 || BrowserAgentPermissions.IsAllowed(tab.Profile, host, BrowserAgentAccess.Read);
+        return new BrowserTabInfo(
             tab.Agent.Id,
-            tab.CurrentUri.AbsoluteUri,
-            tab.PageTitle,
+            readable ? uri.AbsoluteUri : uri.GetComponents(UriComponents.SchemeAndServer, UriFormat.UriEscaped),
+            readable ? tab.PageTitle : null,
             tab.IsLoading.Value,
             tab.IsSelected.Value,
             editor.Scene.Id.Value.ToString(),
             editor.Scene.Name.Value);
+    }
 
     internal static ReconcileException Unavailable(string message, string? hint = null)
         => new(new ToolError(ErrorCode.BrowserUnavailable, message, null, hint));
@@ -240,6 +255,13 @@ internal sealed class EditorBrowserPage(
             }
 
             return Task.FromResult<object?>(null);
+        }, cancellationToken).ConfigureAwait(false);
+
+    public async ValueTask DelayAsync(TimeSpan duration, CancellationToken cancellationToken)
+        => await OnTabAsync<object?>(async token =>
+        {
+            await Task.Delay(duration, token);
+            return null;
         }, cancellationToken).ConfigureAwait(false);
 
     public ValueTask<BrowserTabInfo> SettleAsync(TimeSpan timeout, CancellationToken cancellationToken)

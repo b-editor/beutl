@@ -34,6 +34,9 @@ internal static partial class NativeBrowserFrameTestHost
         <button id="del" onclick="window.deleted = confirm('Delete rain?')">Delete</button>
         <button id="later" onclick="setTimeout(() => { document.getElementById('status').textContent = 'Results ready'; }, 600)">Load results</button>
         <div id="status"></div>
+        <iframe id="frame" srcdoc="<button id='inner' onclick=&quot;parent.framed = confirm('Frame?')&quot;>In frame</button>"></iframe>
+        <p id="long"></p>
+        <script>document.getElementById('long').textContent = 'start ' + '雨😀'.repeat(900) + ' end';</script>
         <div id="tall">tall</div>
         </main>
         <script>window.addEventListener('load', () => window.invokeCSharpAction('ready'));</script>
@@ -139,6 +142,24 @@ internal static partial class NativeBrowserFrameTestHost
         Value(await tools.BrowserHandleDialog(true, cancellationToken: token));
         Value(await tools.BrowserClick(@ref: delete, cancellationToken: token));
         Assert.That(Value(await tools.BrowserEvaluate("window.deleted", cancellationToken: token)).Result, Is.EqualTo("true"));
+
+        // A frame has its own confirm, which is answered as the page's own is.
+        BrowserMatch inner = Value(await tools.BrowserFind(query: "In frame", cancellationToken: token)).Matches[0];
+        Assert.That(Value(await tools.BrowserClick(@ref: inner.Ref, cancellationToken: token)).Dialogs,
+            Is.EqualTo(new[] { new BrowserDialog("confirm", "Frame?", false) }));
+
+        // A paragraph longer than a part goes on in the next one, with nothing left out and no character cut in half.
+        var article = new System.Text.StringBuilder();
+        int? cursor = 0;
+        while (cursor is { } from)
+        {
+            BrowserReadPageResponse part = Value(await tools.BrowserReadPage(
+                mode: "text", cursor: from, maxChars: 1000, cancellationToken: token));
+            Assert.That(part.Content.Length, Is.LessThanOrEqualTo(1000));
+            article.Append(part.Content);
+            cursor = part.NextCursor;
+        }
+        Assert.That(article.ToString(), Does.Contain("start " + string.Concat(Enumerable.Repeat("雨😀", 900)) + " end"));
 
         // Content that arrives later is waited for, and a wait for what never comes ends in time.
         string later = Value(await tools.BrowserFind(selector: "#later", cancellationToken: token)).Matches.Single().Ref;

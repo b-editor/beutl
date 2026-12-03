@@ -28,7 +28,10 @@ public readonly record struct BrowserPageRequest(BrowserAccess Access, Uri? Dest
 
 /// <summary>A browser tab as the tools report it.</summary>
 /// <param name="TabId">The ID the browser tools take.</param>
-/// <param name="Url">The address the tab shows, or <c>about:blank</c>.</param>
+/// <param name="Url">
+/// The address the tab shows, or <c>about:blank</c>. For a site the agent may not read, only its scheme and host.
+/// </param>
+/// <param name="Title">The page's title, or null when it has none or the agent may not read the site.</param>
 /// <param name="IsSelected">Whether the tab is the one in front of its dock.</param>
 /// <param name="SceneId">The scene whose editor holds the tab, when the host has scenes.</param>
 public sealed record BrowserTabInfo(
@@ -76,6 +79,9 @@ public interface IBrowserPage : IAsyncDisposable
     ValueTask<string?> RunScriptAsync(string script, CancellationToken cancellationToken);
 
     ValueTask NavigateAsync(BrowserNavigation navigation, Uri? url, CancellationToken cancellationToken);
+
+    /// <summary>Waits for a time, or fails as the other calls do once the user stops the agent in the tab.</summary>
+    ValueTask DelayAsync(TimeSpan duration, CancellationToken cancellationToken);
 
     /// <summary>
     /// Waits for a navigation the last action may have started, and until the tab has stopped loading or

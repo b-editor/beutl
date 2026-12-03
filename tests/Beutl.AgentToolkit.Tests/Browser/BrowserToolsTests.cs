@@ -236,6 +236,9 @@ public sealed class BrowserToolsTests
             Assert.That(driver.Requests[0].Request, Is.EqualTo(new BrowserPageRequest(BrowserAccess.Read)));
             Assert.That(timedOut.Value!.Satisfied, Is.False);
             Assert.That(timedOut.Value.Matched, Is.Null);
+            // Every wait goes through the tab, which ends it when the user stops the agent.
+            Assert.That(driver.Delays[0], Is.EqualTo(TimeSpan.FromMilliseconds(200)));
+            Assert.That(driver.Delays[^1], Is.EqualTo(TimeSpan.FromMilliseconds(100)));
             // A plain wait sends the page nothing.
             Assert.That(slept.Value!.Matched, Is.EqualTo("time"));
             Assert.That(driver.Calls, Has.Count.EqualTo(before));
@@ -413,6 +416,8 @@ public sealed class BrowserToolsTests
 
         public List<Uri?> Opened { get; } = [];
 
+        public List<TimeSpan> Delays { get; } = [];
+
         public int Settled { get; private set; }
 
         public int Released { get; private set; }
@@ -471,6 +476,12 @@ public sealed class BrowserToolsTests
             {
                 driver.Navigations.Add((navigation, url));
                 return ValueTask.CompletedTask;
+            }
+
+            public async ValueTask DelayAsync(TimeSpan duration, CancellationToken cancellationToken)
+            {
+                driver.Delays.Add(duration);
+                await Task.Delay(duration, cancellationToken);
             }
 
             public ValueTask<BrowserTabInfo> SettleAsync(TimeSpan timeout, CancellationToken cancellationToken)

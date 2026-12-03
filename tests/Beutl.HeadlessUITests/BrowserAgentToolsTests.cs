@@ -5,7 +5,10 @@ using Avalonia.Headless.NUnit;
 using Avalonia.Interactivity;
 using Avalonia.Styling;
 using Beutl.AgentHost;
+using Beutl.AgentToolkit.Browser;
 using Beutl.AgentToolkit.Common;
+using Beutl.AgentToolkit.Reconciliation;
+using Beutl.AgentToolkit.Sessions;
 using Beutl.Configuration;
 using Beutl.Editor.Components.WebBrowserTab;
 using Beutl.Editor.Components.WebBrowserTab.ViewModels;
@@ -97,7 +100,7 @@ public sealed class BrowserAgentToolsTests
             Assert.That(status.Text, Is.EqualTo(string.Format(Strings.BrowserAgentAllowAct, "sounds.example")));
             HeadlessCapture.SaveIfRequested(window, nameof(BrowserAgentToolsTests), $"ask-act-{width}-{light}");
             Click(view, "AgentDenyButton");
-            BrowserAgentException denied = await Assert.ThrowsAsync<BrowserAgentException>(async () => await act);
+            BrowserAgentException denied = (await Assert.ThrowsAsync<BrowserAgentException>(async () => await act))!;
             Assert.Multiple(() =>
             {
                 Assert.That(denied.Refusal, Is.EqualTo(BrowserAgentRefusal.Denied));
@@ -234,6 +237,35 @@ public sealed class BrowserAgentToolsTests
     }
 
     [AvaloniaTest]
+    public async Task Stop_ends_a_wait_that_asks_the_page_nothing()
+    {
+        using var root = new TemporaryDirectory();
+        Directory.CreateDirectory(root.Path);
+        using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(), s_page, new BrowserProfile(Path.Combine(root.Path, "profile.json")));
+        using var view = CreateView(vm, _ => "{}");
+        var window = new Window { Content = view, Width = 400, Height = 300 };
+        try
+        {
+            window.Show();
+            vm.CompleteNavigation(s_page, true, false, false);
+            BrowserAgentPermissions.Allow(vm.Profile, "sounds.example", BrowserAgentAccess.Read, always: false);
+            await using var page = new EditorBrowserPage(
+                vm, await vm.Agent.AcquireAsync(BrowserAgentAccess.Read, null, false, () => { }, default),
+                () => new BrowserTabInfo(vm.Agent.Id, vm.CurrentUri.AbsoluteUri, null, false, true));
+
+            Task waiting = page.DelayAsync(TimeSpan.FromMinutes(1), default).AsTask();
+            HeadlessTestHelpers.Settle();
+            Assert.That(waiting.IsCompleted, Is.False);
+            Click(view, "AgentStopButton");
+
+            ReconcileException stopped = (await Assert.ThrowsAsync<ReconcileException>(
+                async () => await waiting.WaitAsync(TimeSpan.FromSeconds(10))))!;
+            Assert.That(stopped.Error.Code, Is.EqualTo(ErrorCode.BrowserPermissionDenied));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTest]
     public async Task The_browser_tools_drive_a_tab_of_the_open_scene_over_mcp()
     {
         await TestReset.ResetShellAsync();
@@ -290,18 +322,40 @@ public sealed class BrowserAgentToolsTests
             {
                 ["page"] = new JsonObject
                 {
-                    ["url"] = s_page.AbsoluteUri, ["title"] = "Library", ["readyState"] = "complete", ["scrollX"] = 0,
-                    ["scrollY"] = 0, ["viewportWidth"] = 800, ["viewportHeight"] = 600, ["pageWidth"] = 800, ["pageHeight"] = 600
+                    ["url"] = s_page.AbsoluteUri,
+                    ["title"] = "Library",
+                    ["readyState"] = "complete",
+                    ["scrollX"] = 0,
+                    ["scrollY"] = 0,
+                    ["viewportWidth"] = 800,
+                    ["viewportHeight"] = 600,
+                    ["pageWidth"] = 800,
+                    ["pageHeight"] = 600
                 },
-                ["content"] = "link \"Rain\" [e1]", ["cursor"] = 0, ["nextCursor"] = null, ["totalLines"] = 1,
-                ["truncated"] = false, ["element"] = "link \"Rain\" [e1]", ["obscuredBy"] = null
+                ["content"] = "link \"Rain\" [e1]",
+                ["cursor"] = 0,
+                ["nextCursor"] = null,
+                ["totalLines"] = 1,
+                ["truncated"] = false,
+                ["element"] = "link \"Rain\" [e1]",
+                ["obscuredBy"] = null
             }.ToJsonString());
         });
         var window = new Window { Content = view, Width = 480, Height = 360 };
         try
         {
             window.Show();
-            vm.CompleteNavigation(s_page, true, false, false);
+            var address = new Uri(s_page, "?q=private");
+            vm.CompleteNavigation(address, true, false, false);
+            vm.SetPageTitle(address, "Private search");
+
+            // Of a site the user has not let the agent read, the listing names only the site.
+            JsonNode hidden = Success(await client.CallToolAsync("list_browser_tabs"))["tabs"]!.AsArray().Single()!;
+            Assert.Multiple(() =>
+            {
+                Assert.That(hidden["url"]!.GetValue<string>(), Is.EqualTo("https://sounds.example"));
+                Assert.That(hidden["title"], Is.Null);
+            });
 
             // The call waits for the user, who allows the site in the tab.
             Task<ModelContextProtocol.Protocol.CallToolResult> reading = client.CallToolAsync("browser_read_page").AsTask();
@@ -319,16 +373,25 @@ public sealed class BrowserAgentToolsTests
                 Assert.That(scripts.Single(), Does.EndWith(",null,\"sounds.example\")"));
             });
 
+            // The user has gone to another scene. The question brings the tab's own scene back, or they would not see it.
+            Scene second = ProjectOperations.AddScene(project, new SceneCreateOptions(
+                640, 360, TimeSpan.Zero, TimeSpan.FromSeconds(5), "Second"));
+            ProjectOperations.Save(project);
+            TestShell.Editor.ActivateTabItem(second);
+            HeadlessTestHelpers.Settle();
+            Assert.That(TestShell.Editor.SelectedTabItem.Value!.Context.Value, Is.Not.SameAs(editor));
+
             // Acting is refused when the user says no, and nothing reaches the page.
             Task<ModelContextProtocol.Protocol.CallToolResult> clicking = client.CallToolAsync(
                 "browser_click", new Dictionary<string, object?> { ["ref"] = "e1", ["tabId"] = tabId }).AsTask();
             await HeadlessTestHelpers.WaitUntilAsync(() => vm.Agent.Request.Value is { Access: BrowserAgentAccess.Act });
+            Assert.That(TestShell.Editor.SelectedTabItem.Value!.Context.Value, Is.SameAs(editor));
             Click(view, "AgentDenyButton");
             AssertError(await clicking, ErrorCode.BrowserPermissionDenied);
             Assert.That(scripts, Has.Count.EqualTo(1));
 
             JsonObject listed = Success(await client.CallToolAsync("list_browser_tabs"));
-            Assert.That(listed["tabs"]!.AsArray().Select(tab => tab!["url"]!.GetValue<string>()), Is.EqualTo(new[] { s_page.AbsoluteUri }));
+            Assert.That(listed["tabs"]!.AsArray().Select(tab => tab!["url"]!.GetValue<string>()), Is.EqualTo(new[] { address.AbsoluteUri }));
 
             JsonObject closed = Success(await client.CallToolAsync("close_browser_tab", new Dictionary<string, object?> { ["tabId"] = tabId }));
             Assert.That(closed["tabs"]!.AsArray(), Is.Empty);

@@ -118,7 +118,7 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
         + "as cancelled, and listed in dialogs. To answer OK, call browser_handle_dialog first and repeat the action.";
 
     [McpServerTool(Name = ListTabsToolName, ReadOnly = true)]
-    [Description("Lists the browser tabs of this Beutl instance with their tabId, address, title and scene. The browser tab is Beutl's built-in web browser: it shares the user's sign-ins, and files it downloads go into the project.")]
+    [Description("Lists the browser tabs of this Beutl instance with their tabId, address, title and scene. The browser tab is Beutl's built-in web browser: it shares the user's sign-ins, and files it downloads go into the project. For a site the user has not allowed the agent to read, url is only the site and title is left out.")]
     public ValueTask<ToolResult<ListBrowserTabsResponse>> ListBrowserTabs(CancellationToken cancellationToken)
         => ExecuteAsync(async () => new ListBrowserTabsResponse(await driver.ListTabsAsync(cancellationToken).ConfigureAwait(false)));
 
@@ -168,7 +168,7 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
         });
 
     [McpServerTool(Name = "browser_read_page", ReadOnly = true)]
-    [Description("Reads the page a browser tab shows as an outline: one line per element with its role, name, a ref in brackets and attributes, indented by nesting. Pass a ref to the action tools. mode \"all\" (default) includes text, \"interactive\" lists only links, buttons and fields, and \"text\" returns the plain text for reading an article. A long page comes in parts: pass nextCursor as cursor for the next part, or narrow with ref or viewportOnly. Frames from other sites are listed but not read; navigate to their src to read them." + Untrusted)]
+    [Description("Reads the page a browser tab shows as an outline: one line per element with its role, name, a ref in brackets and attributes, indented by nesting. Pass a ref to the action tools. mode \"all\" (default) includes text, \"interactive\" lists only links, buttons and fields, and \"text\" returns the plain text for reading an article. A long page comes in parts, and a long paragraph can go on in the next one: pass nextCursor as cursor for the next part, or narrow with ref or viewportOnly. Frames from other sites are listed but not read; navigate to their src to read them." + Untrusted)]
     public ValueTask<ToolResult<BrowserReadPageResponse>> BrowserReadPage(
         [Description(TabIdDescription)]
         string? tabId = null,
@@ -371,7 +371,7 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
             double Waited() => Math.Round((Environment.TickCount64 - started) / 1000.0, 1);
             if (arguments.Count == 0)
             {
-                await Task.Delay(limit, cancellationToken).ConfigureAwait(false);
+                await page.DelayAsync(limit, cancellationToken).ConfigureAwait(false);
                 return new BrowserWaitResponse(State(page.Tab), true, "time", null, Waited());
             }
 
@@ -386,7 +386,7 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
                 if (Environment.TickCount64 - started >= limit.TotalMilliseconds)
                     return new BrowserWaitResponse(State(page.Tab), false, null, null, Waited());
 
-                await Task.Delay(s_waitPollInterval, cancellationToken).ConfigureAwait(false);
+                await page.DelayAsync(s_waitPollInterval, cancellationToken).ConfigureAwait(false);
             }
         });
 
@@ -583,7 +583,7 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
                         "Raise timeoutSeconds, or have the script return sooner and check on the page with another call."));
                 }
 
-                await Task.Delay(s_evaluatePollInterval, cancellationToken).ConfigureAwait(false);
+                await page.DelayAsync(s_evaluatePollInterval, cancellationToken).ConfigureAwait(false);
             }
         });
 

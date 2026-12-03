@@ -5,6 +5,7 @@
     'use strict';
 
     var KEY = '__beutlAgent';
+    var HOOKED = '__beutlAgentHooked';
     var state = window[KEY];
     if (!state || state.v !== 1) {
         // Refs carry three letters of their own document, so a ref from a page the tab has left names nothing in
@@ -21,6 +22,9 @@
 
     // How long after an agent's action a dialog the page opens counts as an answer to that action.
     var DIALOG_WINDOW = 5000;
+    // The longest piece of a line a page of the outline is made of. It is no longer than the smallest maxChars, so
+    // a piece always fits, and it does not depend on maxChars, so a cursor means the same in every call.
+    var PIECE_LIMIT = 1000;
     var MAX_NODES = 60000;
     var NAME_LIMIT = 120;
     var TEXT_LIMIT = 400;
@@ -51,41 +55,63 @@
     // once, as cancelled unless handleDialog said otherwise. Any other still reaches the user, and so does one
     // that follows the user's own click or key press, which script events never look like.
     function installDialogs() {
-        if (state.dialogsInstalled) return;
-        state.dialogsInstalled = true;
-        state.dialogs = [];
-        state.nextAnswer = null;
-        state.answer = null;
-        state.lastAction = 0;
-        state.lastUserInput = 0;
+        if (!state.dialogs) {
+            state.dialogs = [];
+            state.nextAnswer = null;
+            state.answer = null;
+            state.lastAction = 0;
+            state.lastUserInput = 0;
+        }
+        hookWindow(window);
+    }
+
+    // A frame has its own alert, confirm and prompt, and its input events never reach the page around it, so each
+    // frame the tools can reach is hooked too. The mark is on the window itself: a frame that loads another page
+    // gets a new window, which is hooked again.
+    function hookWindow(view) {
+        if (!Object.prototype.hasOwnProperty.call(view, HOOKED)) {
+            Object.defineProperty(view, HOOKED, { value: true });
+            hookInput(view);
+            ['alert', 'confirm', 'prompt'].forEach(function (name) { hookDialog(view, name); });
+        }
+        var frames = view.document.querySelectorAll('iframe,frame');
+        for (var i = 0; i < frames.length; i++) {
+            try {
+                if (frames[i].contentDocument) hookWindow(frames[i].contentWindow);
+            } catch (e) { /* a frame of another site, which the tools do not reach */ }
+        }
+    }
+
+    function hookInput(view) {
         // The end of a press counts as well: a click the user began before an agent's action runs its handler after it.
         ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'keydown', 'keyup', 'touchstart', 'touchend'].forEach(function (type) {
-            window.addEventListener(type, function (event) {
+            view.addEventListener(type, function (event) {
                 if (!event.isTrusted) return;
                 state.lastUserInput = Date.now();
                 // The user has taken over; an answer the agent chose is not for what they do.
                 state.answer = null;
             }, true);
         });
-        ['alert', 'confirm', 'prompt'].forEach(function (name) {
-            var original = window[name];
-            if (typeof original !== 'function') return;
-            window[name] = function (message, value) {
-                if (Date.now() - state.lastAction > DIALOG_WINDOW || state.lastUserInput >= state.lastAction)
-                    return original.apply(window, arguments);
-                var text = String(message === undefined ? '' : message);
-                // The answer the agent chose is for the dialog it named, once.
-                var answer = state.answer;
-                if (answer && answer.message && text.indexOf(answer.message) < 0) answer = null;
-                else state.answer = null;
-                var accepted = name === 'alert' || !!(answer && answer.accept);
-                if (state.dialogs.length < 20) state.dialogs.push({ type: name, message: clip(text, 500), accepted: accepted });
-                if (name === 'alert') return undefined;
-                if (name === 'confirm') return accepted;
-                if (!accepted) return null;
-                return answer.text != null ? String(answer.text) : (value == null ? '' : String(value));
-            };
-        });
+    }
+
+    function hookDialog(view, name) {
+        var original = view[name];
+        if (typeof original !== 'function') return;
+        view[name] = function (message, value) {
+            if (Date.now() - state.lastAction > DIALOG_WINDOW || state.lastUserInput >= state.lastAction)
+                return original.apply(view, arguments);
+            var text = String(message === undefined ? '' : message);
+            // The answer the agent chose is for the dialog it named, once.
+            var answer = state.answer;
+            if (answer && answer.message && text.indexOf(answer.message) < 0) answer = null;
+            else state.answer = null;
+            var accepted = name === 'alert' || !!(answer && answer.accept);
+            if (state.dialogs.length < 20) state.dialogs.push({ type: name, message: clip(text, 500), accepted: accepted });
+            if (name === 'alert') return undefined;
+            if (name === 'confirm') return accepted;
+            if (!accepted) return null;
+            return answer.text != null ? String(answer.text) : (value == null ? '' : String(value));
+        };
     }
 
     // Starts an agent's action. The answer handleDialog chose belongs to this action alone: an action that
@@ -145,6 +171,11 @@
 
     function collapse(text) {
         return String(text == null ? '' : text).replace(/\s+/g, ' ').trim();
+    }
+
+    // Half a character, which a page can hold and a cut can leave, is escaped by JSON.stringify and refused by the host.
+    function answerText(result) {
+        return JSON.stringify(result).replace(/\\ud[89a-f][0-9a-f]{2}/gi, '\\ufffd');
     }
 
     function clip(text, limit) {
@@ -527,6 +558,19 @@
         };
     }
 
+    // Cuts a line into pieces, never between the two halves of one character.
+    function piecesOf(line) {
+        var pieces = [];
+        var from = 0;
+        do {
+            var to = Math.min(from + PIECE_LIMIT, line.length);
+            if (to < line.length && line.charCodeAt(to - 1) >= 0xD800 && line.charCodeAt(to - 1) <= 0xDBFF) to--;
+            pieces.push({ text: line.slice(from, to), continues: from > 0 });
+            from = to;
+        } while (from < line.length);
+        return pieces;
+    }
+
     function readPage(a) {
         var mode = a.mode || 'all';
         var root = a.ref ? resolve(a.ref) : document;
@@ -539,23 +583,23 @@
         }
         var start = Math.max(0, a.cursor | 0);
         var limit = a.maxChars | 0;
-        var lines = [];
-        var used = 0;
+        var pieces = [];
+        entries.forEach(function (entry) { pieces.push.apply(pieces, piecesOf(formatEntry(entry, mode))); });
+        var content = '';
         var index = start;
-        for (; index < entries.length; index++) {
-            var line = formatEntry(entries[index], mode);
-            // A single line longer than the limit is cut so that a page always makes progress.
-            if (line.length > limit) line = line.slice(0, limit);
-            if (lines.length && used + line.length + 1 > limit) break;
-            lines.push(line);
-            used += line.length + 1;
+        for (; index < pieces.length; index++) {
+            var piece = pieces[index];
+            // A long line goes on where the part before it stopped, with no line break inside it.
+            var added = (index > start && !piece.continues ? '\n' : '') + piece.text;
+            if (index > start && content.length + added.length > limit) break;
+            content += added;
         }
         return {
             page: pageInfo(),
-            content: lines.join('\n'),
+            content: content,
             cursor: start,
-            nextCursor: index < entries.length ? index : null,
-            totalLines: entries.length,
+            nextCursor: index < pieces.length ? index : null,
+            totalLines: pieces.length,
             truncated: collected.truncated
         };
     }
@@ -1169,7 +1213,7 @@
 
     function evaluatePoll(a) {
         // A script that is still running keeps its dialogs the agent's, until the user does something themselves.
-        if (state.dialogsInstalled && state.lastUserInput < state.lastAction) state.lastAction = Date.now();
+        if (state.dialogs && state.lastUserInput < state.lastAction) state.lastAction = Date.now();
         var slot = state.pending[a.id];
         if (!slot) return { page: pageInfo(), exception: 'The page was replaced before the promise settled.' };
         if (!slot.done) {
@@ -1204,11 +1248,11 @@
             case 'syntaxError': result = syntaxError(args); break;
             default: throw fail('invalid_argument', 'Unknown operation ' + op + '.');
         }
-        return JSON.stringify(result);
+        return answerText(result);
     } catch (error) {
         // An action that failed opens nothing the agent chose an answer for.
         state.answer = null;
-        return JSON.stringify({
+        return answerText({
             error: {
                 code: error && error.beutlCode ? error.beutlCode : 'script_failed',
                 message: error && error.message ? String(error.message) : String(error)
