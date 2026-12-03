@@ -68,7 +68,7 @@ internal static class ExtrusionMeshBuilder
     }
 
     /// <summary>
-    /// Builds the front and back faces with their edges bevelled: a flat chamfer from the outline, which it leaves
+    /// Builds the front and back faces with their edges bevelled, from the outline, which a bevel leaves
     /// <paramref name="bevelDepth"/> behind each face, to the face <see cref="ExtrusionBevel.Size"/> inside it.
     /// </summary>
     /// <param name="outline">The outline to build the faces of.</param>
@@ -78,6 +78,7 @@ internal static class ExtrusionMeshBuilder
     /// faces without a bevel.
     /// </param>
     /// <param name="paintBounds">As for the faces without a bevel.</param>
+    /// <param name="profile">The shape of the bevel across its width.</param>
     /// <remarks>
     /// <para>
     /// The flat part of a face is the bevel's inner outline, and the bevel covers the band around it. A point of the
@@ -88,7 +89,7 @@ internal static class ExtrusionMeshBuilder
     /// is then as steep as the others, and the back is the mirror of the front.
     /// </para>
     /// <para>
-    /// A bevel vertex takes the normal of the chamfer on the ring edges at its point, not of its triangle: along
+    /// A vertex of a chamfer takes the normal of the chamfer on the ring edges at its point, not of its triangle: along
     /// (n.x * depth, n.y * depth, -size) on the front for an edge whose normal on the canvas is n, away from the
     /// outline's area. As on the walls, the normal is shared across a ring point where the edges turn by less
     /// than 30 degrees, so a curve is smooth, and at a sharper corner each side of the line that halves the corner
@@ -98,16 +99,35 @@ internal static class ExtrusionMeshBuilder
     /// </para>
     /// <para>
     /// The texture coordinates are those the faces give the same X and Y, and the tangent runs along U on the
-    /// chamfer.
+    /// bevel.
+    /// </para>
+    /// <para>
+    /// <see cref="ExtrusionBevelProfile.Round"/> builds a quarter of an ellipse whose radii are the bevel's size
+    /// and <paramref name="bevelDepth"/>. A point of the band at height h, of the size s, lies
+    /// <paramref name="bevelDepth"/> * (1 - sqrt(1 - (1 - h / s)^2)) behind the front face, or before the back
+    /// face: the outline where the chamfer has it, the inner outline on the face, and what is between them
+    /// farther out than the chamfer. The band is cut into <see cref="ExtrusionBandSteps.Count"/> steps that follow
+    /// the curve, see <see cref="ExtrusionBandSteps"/>. A ridge lies where the rule puts its height, below the
+    /// face, and the two sides still meet in a crease there.
+    /// </para>
+    /// <para>
+    /// Its normals follow the curve and not the steps: a vertex has the normal of the ellipse at its height,
+    /// which points along the canvas on the outline, as the wall's does, and along Z on the inner outline, as
+    /// the face's does. Its direction on the canvas is the one the chamfer has there, so the normals are shared
+    /// and kept apart where the chamfer's are, but for a few corners on the outline that take their triangle's own.
     /// </para>
     /// </remarks>
     public static ExtrusionMeshPart BuildFaces(
-        ExtrusionOutline outline, ExtrusionBevel? bevel, float bevelDepth, Rect? paintBounds = null)
+        ExtrusionOutline outline, ExtrusionBevel? bevel, float bevelDepth, Rect? paintBounds = null,
+        ExtrusionBevelProfile profile = ExtrusionBevelProfile.Chamfer)
     {
         ArgumentNullException.ThrowIfNull(outline);
         bevelDepth = ClampBevelDepth(bevelDepth);
         if (bevel == null || bevelDepth == 0)
             return BuildFaces(outline, paintBounds);
+
+        if (profile == ExtrusionBevelProfile.Round)
+            return BuildRoundedFaces(outline, bevel, bevelDepth, paintBounds);
 
         var mapping = new FaceMapping(outline, paintBounds);
         var vertices = new List<Vertex3D>(((bevel.Inner?.Points.Length ?? 0) + bevel.BandCorners.Vertices.Length) * 2);
@@ -119,6 +139,32 @@ internal static class ExtrusionMeshBuilder
         band.Append(front: true);
         band.Append(front: false);
         return new ExtrusionMeshPart([.. vertices], [.. indices]);
+    }
+
+    private static ExtrusionMeshPart BuildRoundedFaces(
+        ExtrusionOutline outline, ExtrusionBevel bevel, float bevelDepth, Rect? paintBounds)
+    {
+        var mapping = new FaceMapping(outline, paintBounds);
+        ExtrusionBandSteps steps = bevel.BandSteps;
+        // The steps have several times the chamfer's vertices, and this runs each time a depth changes, so the
+        // arrays are filled in place.
+        int flatPoints = bevel.Inner?.Points.Length ?? 0;
+        int flatCorners = bevel.Inner?.Triangles.Length ?? 0;
+        var vertices = new Vertex3D[(flatPoints + steps.Vertices.Length) * 2];
+        var indices = new uint[(flatCorners + steps.Corners.Length) * 2];
+        if (bevel.Inner is { } inner)
+        {
+            var flatVertices = new List<Vertex3D>(flatPoints * 2);
+            var flatIndices = new List<uint>(flatCorners * 2);
+            AppendFlatFaces(inner, mapping, flatVertices, flatIndices);
+            flatVertices.CopyTo(vertices);
+            flatIndices.CopyTo(indices);
+        }
+
+        var band = new RoundBandBuilder(steps, bevelDepth, mapping);
+        band.Write(front: true, vertices, flatPoints * 2, indices, flatCorners * 2);
+        band.Write(front: false, vertices, (flatPoints * 2) + steps.Vertices.Length, indices, (flatCorners * 2) + steps.Corners.Length);
+        return new ExtrusionMeshPart(vertices, indices);
     }
 
     /// <summary>
@@ -396,6 +442,92 @@ internal static class ExtrusionMeshBuilder
                 new Vector3(position.X, position.Y, z),
                 new Vector3((float)x, (float)y, (float)towardFace),
                 front ? mapping.Front(position) : mapping.Back(position),
+                tangent);
+        }
+    }
+
+    // Writes the bevels of a rounded profile from the band as it is cut into steps. As for the chamfer, only what
+    // the depth decides is worked out here.
+    private readonly struct RoundBandBuilder(ExtrusionBandSteps steps, float bevelDepth, FaceMapping mapping)
+    {
+        private readonly double _depth = bevelDepth;
+        private readonly float _frontEdgeZ = FrontEdgeZ(bevelDepth);
+        private readonly float _backEdgeZ = BackEdgeZ(bevelDepth);
+
+        public void Write(bool front, Vertex3D[] vertices, int firstVertex, uint[] indices, int firstIndex)
+        {
+            ExtrusionBandSteps.Vertex[] source = steps.Vertices;
+            for (int i = 0; i < source.Length; i++)
+                vertices[firstVertex + i] = Create(source[i], front);
+
+            int[] corners = steps.Corners;
+            uint first = (uint)firstVertex;
+            for (int t = 0; t < corners.Length; t += 3)
+            {
+                // As on the flat faces: the band's triangles wind into the solid from the back, and the front
+                // reverses them.
+                indices[firstIndex + t] = first + (uint)corners[t];
+                indices[firstIndex + t + 1] = first + (uint)corners[front ? t + 2 : t + 1];
+                indices[firstIndex + t + 2] = first + (uint)corners[front ? t + 1 : t + 2];
+            }
+        }
+
+        // The vertex on the ellipse whose radii are the bevel's size, which the vertex's run stands for, and its
+        // depth.
+        private Vertex3D Create(in ExtrusionBandSteps.Vertex vertex, bool front)
+        {
+            float z;
+            if (vertex.TowardFace == 0)
+            {
+                // The outline's points take the Z the walls take, so the two meet at the same floats.
+                z = front ? _frontEdgeZ : _backEdgeZ;
+            }
+            else if (vertex.Outward == 0)
+            {
+                z = front ? FrontZ : BackZ;
+            }
+            else
+            {
+                // From the face, in double: a point near the full height lies near the face.
+                double behind = _depth * (1 - vertex.TowardFace);
+                z = (float)(front ? FrontZ + behind : BackZ - behind);
+            }
+
+            // The normal of the ellipse: the chamfer's two parts, each by how far the curve has turned toward the
+            // other. In double: the size may be far beyond the depth.
+            double x = vertex.NormalX * _depth * vertex.Outward;
+            double y = vertex.NormalY * _depth * vertex.Outward;
+            double towardFace = (front ? -vertex.Run : vertex.Run) * vertex.TowardFace;
+            double length = Math.Sqrt(x * x + y * y + towardFace * towardFace);
+            if (length > 0)
+            {
+                x /= length;
+                y /= length;
+                towardFace /= length;
+            }
+            else
+            {
+                // A level part of the band at the outline's height has no direction on the canvas to face.
+                (x, y, towardFace) = (0, 0, front ? -1 : 1);
+            }
+
+            // The tangent runs along U on the curve: in the plane of X and Z, at a right angle to the normal. On
+            // the outline the normal lies on the canvas, and where it has no X there the curve runs along X itself.
+            float alongU = front || !mapping.MirrorsBack ? 1 : -1;
+            double sign = front ? -alongU : alongU;
+            double tangentLength = Math.Sqrt(x * x + towardFace * towardFace);
+            Vector4 tangent = tangentLength > 0
+                ? new Vector4(
+                    (float)(sign * towardFace / tangentLength),
+                    0,
+                    (float)(-sign * x / tangentLength),
+                    front ? FaceMapping.FrontTangent.W : mapping.BackTangent.W)
+                : new Vector4(alongU, 0, 0, front ? FaceMapping.FrontTangent.W : mapping.BackTangent.W);
+
+            return new Vertex3D(
+                new Vector3(vertex.Position.X, vertex.Position.Y, z),
+                new Vector3((float)x, (float)y, (float)towardFace),
+                front ? mapping.Front(vertex.Position) : mapping.Back(vertex.Position),
                 tangent);
         }
     }

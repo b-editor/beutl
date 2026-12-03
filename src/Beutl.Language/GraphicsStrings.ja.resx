@@ -1723,6 +1723,15 @@
   <data name="Extrusion3D_BevelDepth" xml:space="preserve">
     <value>ベベルの深度</value>
   </data>
+  <data name="Extrusion3D_BevelProfile" xml:space="preserve">
+    <value>ベベルの形状</value>
+  </data>
+  <data name="ExtrusionBevelProfile_Chamfer" xml:space="preserve">
+    <value>面取り</value>
+  </data>
+  <data name="ExtrusionBevelProfile_Round" xml:space="preserve">
+    <value>丸み</value>
+  </data>
   <data name="Amount" xml:space="preserve">
     <value>量</value>
   </data>

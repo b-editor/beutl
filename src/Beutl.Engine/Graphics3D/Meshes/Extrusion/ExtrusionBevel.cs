@@ -20,6 +20,8 @@ namespace Beutl.Graphics3D.Meshes;
 /// </remarks>
 internal sealed class ExtrusionBevel
 {
+    private ExtrusionBandSteps? _bandSteps;
+
     /// <summary>
     /// The smallest size a bevel is built for. A smaller one would bring the flat area's rings within rounding of
     /// the outline's, and is far below what shows.
@@ -76,6 +78,13 @@ internal sealed class ExtrusionBevel
     /// are chosen here, with the outlines, so a change of a depth only moves them.
     /// </summary>
     public ExtrusionBandCorners BandCorners { get; }
+
+    /// <summary>
+    /// Gets the vertices the bevels of <see cref="Band"/> are built from when their profile is rounded. Only a
+    /// rounded bevel needs them, so they are made when one first asks, and kept: like <see cref="BandCorners"/>,
+    /// they follow from the outlines and the size alone.
+    /// </summary>
+    public ExtrusionBandSteps BandSteps => _bandSteps ??= ExtrusionBandSteps.Create(this);
 
     /// <summary>
     /// Creates the outlines of a bevel of <paramref name="size"/> on <paramref name="outline"/>.

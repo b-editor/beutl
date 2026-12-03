@@ -31,9 +31,10 @@ namespace Beutl.Graphics3D;
 /// color map.
 /// </para>
 /// <para>
-/// <see cref="BevelSize"/> and <see cref="BevelDepth"/> bevel the edges of both faces with a flat chamfer that is
-/// cut inward: the silhouette and the solid's placement stay as they are without one, and the flat part of each
-/// face shrinks. The bevel belongs to the faces, so it shows what they show.
+/// <see cref="BevelSize"/> and <see cref="BevelDepth"/> bevel the edges of both faces, with a flat chamfer or, by
+/// <see cref="BevelProfile"/>, a rounded one. The bevel is cut inward: the silhouette and the solid's placement
+/// stay as they are without one, and the flat part of each face shrinks. The bevel belongs to the faces, so it
+/// shows what they show.
 /// </para>
 /// </remarks>
 [Display(Name = nameof(GraphicsStrings.Extrusion3D), ResourceType = typeof(GraphicsStrings))]
@@ -74,6 +75,19 @@ public sealed partial class Extrusion3D : Object3D, IFlowInputOperator
     [Display(Name = nameof(GraphicsStrings.Extrusion3D_BevelDepth), ResourceType = typeof(GraphicsStrings))]
     [Range(0f, float.MaxValue), NumberStep(1, 0.1)]
     public IExpressionProperty<float> BevelDepth { get; } = Property.CreateAnimatable(4f);
+
+    /// <summary>
+    /// Gets the shape of the bevel across its width.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="ExtrusionBevelProfile.Chamfer"/>, the default, is a flat slope.
+    /// <see cref="ExtrusionBevelProfile.Round"/> is a quarter of an ellipse whose radii are <see cref="BevelSize"/>
+    /// and <see cref="BevelDepth"/>: it leaves the side wall along the wall and arrives on the face along the
+    /// face. It is built from a fixed number of flat steps and shaded as the curve, and has several times the
+    /// chamfer's triangles.
+    /// </remarks>
+    [Display(Name = nameof(GraphicsStrings.Extrusion3D_BevelProfile), ResourceType = typeof(GraphicsStrings))]
+    public IExpressionProperty<ExtrusionBevelProfile> BevelProfile { get; } = Property.CreateExpression(ExtrusionBevelProfile.Chamfer);
 
     /// <summary>
     /// Gets whether the front and back faces show the drawables as 2D draws them.
@@ -136,7 +150,7 @@ public sealed partial class Extrusion3D : Object3D, IFlowInputOperator
         private float? _bevelOutlinesSize;
 
         // What the meshes were built from. They are built from kept outlines, so this is the fast part.
-        private (ExtrusionOutline? Outline, ExtrusionBevel? Bevel, float BevelDepth, bool ForPaint)? _meshesBuiltFrom;
+        private (ExtrusionOutline? Outline, ExtrusionBevel? Bevel, float BevelDepth, ExtrusionBevelProfile Profile, bool ForPaint)? _meshesBuiltFrom;
 
         // Whether the faces were built to show the paint: their texture coordinates differ.
         private bool _builtForPaint;
@@ -195,7 +209,8 @@ public sealed partial class Extrusion3D : Object3D, IFlowInputOperator
         /// <summary>
         /// Lays the drawables out on a 2D canvas of <paramref name="canvasSize"/> and rebuilds what has changed of the
         /// solid: its outline when the paths they paint differ, the bevel's outlines when the outline or the bevel's
-        /// size does, and the meshes when either of those, the bevel's depth or what the faces show does.
+        /// size does, and the meshes when either of those, the bevel's depth, its profile or what the faces show
+        /// does.
         /// </summary>
         internal override void UpdateLayout(Size canvasSize, float density)
         {
@@ -238,11 +253,12 @@ public sealed partial class Extrusion3D : Object3D, IFlowInputOperator
             }
 
             // Without the bevel's outlines the meshes are those of a solid without a bevel, whatever its depth.
-            (ExtrusionOutline?, ExtrusionBevel?, float, bool) meshes = (
-                _outline, _bevelOutlines, _bevelOutlines != null ? bevel.Depth : 0, ShowPaintOnFaces);
+            (ExtrusionOutline?, ExtrusionBevel?, float, ExtrusionBevelProfile, bool) meshes = (
+                _outline, _bevelOutlines, _bevelOutlines != null ? bevel.Depth : 0,
+                _bevelOutlines != null ? bevel.Profile : default, ShowPaintOnFaces);
             if (_meshesBuiltFrom != meshes)
             {
-                BuildMeshes(_outline, _bevelOutlines, meshes.Item3, ShowPaintOnFaces);
+                BuildMeshes(_outline, _bevelOutlines, meshes.Item3, meshes.Item4, ShowPaintOnFaces);
                 _meshesBuiltFrom = meshes;
                 _builtForPaint = ShowPaintOnFaces;
             }
@@ -253,9 +269,10 @@ public sealed partial class Extrusion3D : Object3D, IFlowInputOperator
             _laidOutFrom = key;
         }
 
-        // The bevel the properties ask for: its size, and its depth as a share of the solid's, which is what the
-        // meshes are built with. Both are zero unless both are above zero, so a value that is negative or not a
-        // number gives no bevel, and Depth does not reach a solid without one.
+        // The bevel the properties ask for: its size, its depth as a share of the solid's, which is what the
+        // meshes are built with, and its profile. The size and the depth are zero unless both are above zero, so
+        // a value that is negative or not a number gives no bevel, and neither Depth nor the profile reaches a
+        // solid without one.
         private Bevel GetBevel()
         {
             float size = BevelSize;
@@ -265,7 +282,7 @@ public sealed partial class Extrusion3D : Object3D, IFlowInputOperator
 
             float depth = ClampedDepth;
             float share = Math.Min(bevelDepth, depth / 2) / depth;
-            return share > 0 ? new Bevel(size, share) : default;
+            return share > 0 ? new Bevel(size, share, BevelProfile) : default;
         }
 
         // The outline, and what follows from it alone: the solid's center and the rectangle of the paint. A bevel
@@ -290,7 +307,8 @@ public sealed partial class Extrusion3D : Object3D, IFlowInputOperator
             _paintBounds = ToPaintGrid(_outline.Bounds);
         }
 
-        private void BuildMeshes(ExtrusionOutline? outline, ExtrusionBevel? bevel, float bevelDepth, bool forPaint)
+        private void BuildMeshes(
+            ExtrusionOutline? outline, ExtrusionBevel? bevel, float bevelDepth, ExtrusionBevelProfile profile, bool forPaint)
         {
             if (outline == null)
             {
@@ -300,7 +318,7 @@ public sealed partial class Extrusion3D : Object3D, IFlowInputOperator
             }
 
             Rect? paintBounds = forPaint ? _paintBounds : null;
-            SetGeometry(_faces, ExtrusionMeshBuilder.BuildFaces(outline, bevel, bevelDepth, paintBounds));
+            SetGeometry(_faces, ExtrusionMeshBuilder.BuildFaces(outline, bevel, bevelDepth, paintBounds, profile));
             SetGeometry(_walls, ExtrusionMeshBuilder.BuildWalls(outline, bevel != null ? bevelDepth : 0));
         }
 
@@ -347,8 +365,8 @@ public sealed partial class Extrusion3D : Object3D, IFlowInputOperator
             }
         }
 
-        // A bevel as the meshes are built with it: its size on the canvas, and its depth as a share of the solid's.
-        // The default is no bevel.
-        private readonly record struct Bevel(float Size, float Depth);
+        // A bevel as the meshes are built with it: its size on the canvas, its depth as a share of the solid's, and
+        // its profile. The default is no bevel.
+        private readonly record struct Bevel(float Size, float Depth, ExtrusionBevelProfile Profile);
     }
 }

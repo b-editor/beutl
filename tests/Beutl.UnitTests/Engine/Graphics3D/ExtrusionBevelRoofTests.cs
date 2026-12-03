@@ -196,7 +196,7 @@ public class ExtrusionBevelRoofTests
         }
     }
 
-    private static IEnumerable<TestCaseData> AxisAlignedCases()
+    internal static IEnumerable<TestCaseData> AxisAlignedCases()
     {
         (string Name, Func<SKPath> Create, float Size)[] cases =
         [
@@ -451,7 +451,7 @@ public class ExtrusionBevelRoofTests
     }
 
     // The Z of the front face at a point of the canvas, as a ray from before the solid finds it.
-    private static float? FrontZAt(Mesh.Resource mesh, float x, float y)
+    internal static float? FrontZAt(Mesh.Resource mesh, float x, float y)
     {
         return HitTester3D.RayIntersectsMesh(new Ray3D(new Vector3(x, y, -10), Vector3.UnitZ), mesh, cullBackFaces: true,
             mirrored: false, cutout: null, out float distance) ? distance - 10 : null;
@@ -484,7 +484,7 @@ public class ExtrusionBevelRoofTests
 
     // How far inside an outline whose edges all run along X or Y its mitred offset reaches a point of its area,
     // at most the size.
-    private static double IdealHeight(ExtrusionOutline outline, double x, double y, float size)
+    internal static double IdealHeight(ExtrusionOutline outline, double x, double y, float size)
     {
         double nearest = size;
         foreach (ExtrusionRing ring in outline.Rings)

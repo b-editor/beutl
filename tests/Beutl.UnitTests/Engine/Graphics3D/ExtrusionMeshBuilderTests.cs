@@ -272,7 +272,7 @@ public class ExtrusionMeshBuilderTests
     // Each case with faces mapped for a material's texture and for the paint. SharesEdges marks a solid that
     // touches itself along an edge, which a pinched outline does. A part without a flat face does not, even at the
     // deepest bevel: its front and its back bevel rise to their own ridges and meet only along the outline.
-    private static IEnumerable<TestCaseData> BevelCases()
+    internal static IEnumerable<TestCaseData> BevelCases()
     {
         var cases = new List<BevelCase>
         {
@@ -321,7 +321,7 @@ public class ExtrusionMeshBuilderTests
     }
 
     // A rectangle for the paint that is not the outline's bounds, so the two mappings differ in every vertex.
-    private static Rect? PaintBounds(ExtrusionOutline outline, bool forPaint)
+    internal static Rect? PaintBounds(ExtrusionOutline outline, bool forPaint)
     {
         Rect bounds = outline.Bounds;
         return forPaint ? new Rect(bounds.X - 3, bounds.Y - 2, bounds.Width + 7, bounds.Height + 5) : null;

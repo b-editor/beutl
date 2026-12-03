@@ -1727,6 +1727,15 @@
   <data name="Extrusion3D_BevelDepth" xml:space="preserve">
     <value>Profundidad del bisel</value>
   </data>
+  <data name="Extrusion3D_BevelProfile" xml:space="preserve">
+    <value>Perfil del bisel</value>
+  </data>
+  <data name="ExtrusionBevelProfile_Chamfer" xml:space="preserve">
+    <value>Chaflán</value>
+  </data>
+  <data name="ExtrusionBevelProfile_Round" xml:space="preserve">
+    <value>Redondeado</value>
+  </data>
   <data name="Amount" xml:space="preserve">
     <value>Cantidad</value>
   </data>

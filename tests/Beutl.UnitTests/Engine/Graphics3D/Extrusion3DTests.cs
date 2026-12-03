@@ -1475,6 +1475,7 @@ public class Extrusion3DTests
         {
             Assert.That(extrusion.BevelSize.Value, Is.Zero);
             Assert.That(extrusion.BevelDepth.Value, Is.EqualTo(4));
+            Assert.That(extrusion.BevelProfile.Value, Is.EqualTo(ExtrusionBevelProfile.Chamfer));
             Assert.That(resource.BevelOutlines, Is.Null);
             AssertMeshes(resource, ExtrusionMeshBuilder.BuildFaces(outline), ExtrusionMeshBuilder.BuildWalls(outline), "By default");
         }
@@ -1564,6 +1565,85 @@ public class Extrusion3DTests
                     ExtrusionMeshBuilder.BuildFaces(outline, bevel, bevelDepth / depth),
                     ExtrusionMeshBuilder.BuildWalls(outline, bevelDepth / depth), what);
             }
+        }
+    }
+
+    // The steps of a rounded bevel lie where the size puts them, so they too are kept when a depth changes.
+    [Test]
+    public void WithARoundBevel_TheDepthAndTheBevelsDepth_StillRewriteOnlyTheMeshes()
+    {
+        Extrusion3D extrusion = CreateBevelled(12, 4, CreateText("Beutl"));
+        extrusion.BevelProfile.Value = ExtrusionBevelProfile.Round;
+        using Extrusion3D.Resource resource = LayOut(extrusion, s_canvas);
+        ExtrusionOutline outline = resource.Outline!;
+        ExtrusionBevel bevel = resource.BevelOutlines!;
+        ExtrusionBandSteps steps = bevel.BandSteps;
+
+        foreach ((float depth, float bevelDepth) in new[] { (40f, 4f), (100f, 4f), (100f, 10f) })
+        {
+            extrusion.Depth.Value = depth;
+            extrusion.BevelDepth.Value = bevelDepth;
+            Reconcile(extrusion, resource);
+            resource.UpdateLayout(s_canvas, density: 1);
+
+            string what = $"A bevel {bevelDepth} deep on a solid {depth} deep";
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(resource.Outline, Is.SameAs(outline), $"{what}: the outline");
+                Assert.That(resource.BevelOutlines, Is.SameAs(bevel), $"{what}: the bevel's outlines");
+                Assert.That(bevel.BandSteps, Is.SameAs(steps), $"{what}: the steps");
+                AssertMeshes(resource,
+                    ExtrusionMeshBuilder.BuildFaces(outline, bevel, bevelDepth / depth, profile: ExtrusionBevelProfile.Round),
+                    ExtrusionMeshBuilder.BuildWalls(outline, bevelDepth / depth), what);
+            }
+        }
+    }
+
+    [Test]
+    public void ChangingTheBevelsProfile_RewritesTheMeshes_FromTheOutlinesTheResourceKeeps()
+    {
+        Extrusion3D extrusion = CreateBevelled(6, 4, CreateText("Beutl"));
+        using Extrusion3D.Resource resource = LayOut(extrusion, s_canvas);
+        ExtrusionOutline outline = resource.Outline!;
+        ExtrusionBevel bevel = resource.BevelOutlines!;
+
+        foreach (ExtrusionBevelProfile profile in new[] { ExtrusionBevelProfile.Round, ExtrusionBevelProfile.Chamfer })
+        {
+            MeshState faces = MeshState.Of(resource, 0);
+            extrusion.BevelProfile.Value = profile;
+            Reconcile(extrusion, resource);
+            resource.UpdateLayout(s_canvas, density: 1);
+
+            using (Assert.EnterMultipleScope())
+            {
+                faces.AssertRebuilt(resource, 0);
+                Assert.That(resource.Outline, Is.SameAs(outline), $"{profile}: the outline");
+                Assert.That(resource.BevelOutlines, Is.SameAs(bevel), $"{profile}: the bevel's outlines");
+                AssertMeshes(resource,
+                    ExtrusionMeshBuilder.BuildFaces(outline, bevel, 4f / 40, profile: profile),
+                    ExtrusionMeshBuilder.BuildWalls(outline, 4f / 40), $"{profile}");
+            }
+        }
+    }
+
+    [Test]
+    public void WithoutABevel_ChangingItsProfile_BuildsNothingAgain()
+    {
+        Extrusion3D extrusion = CreateBevelled(0, 4, CreateText("Beutl"));
+        using Extrusion3D.Resource resource = LayOut(extrusion, s_canvas);
+        MeshState faces = MeshState.Of(resource, 0);
+        MeshState walls = MeshState.Of(resource, 1);
+        int laidOut = resource.Version;
+
+        extrusion.BevelProfile.Value = ExtrusionBevelProfile.Round;
+        Reconcile(extrusion, resource);
+        resource.UpdateLayout(s_canvas, density: 1);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(resource.Version, Is.Not.EqualTo(laidOut), "The profile must reach the resource.");
+            faces.AssertUnchanged(resource, 0);
+            walls.AssertUnchanged(resource, 1);
         }
     }
 
@@ -1783,12 +1863,18 @@ public class Extrusion3DTests
     [Test]
     public void TheBevel_IsSavedAndLoaded_AndIsOffInAFileWithoutIt()
     {
-        var extrusion = new Extrusion3D { BevelSize = { Value = 6.5f }, BevelDepth = { Value = 2.5f } };
+        var extrusion = new Extrusion3D
+        {
+            BevelSize = { Value = 6.5f },
+            BevelDepth = { Value = 2.5f },
+            BevelProfile = { Value = ExtrusionBevelProfile.Round },
+        };
 
         JsonObject saved = CoreSerializer.SerializeToJsonObject(extrusion);
         var loaded = (Extrusion3D)CoreSerializer.DeserializeFromJsonObject(saved, typeof(Extrusion3D));
         JsonObject older = CoreSerializer.SerializeToJsonObject(extrusion);
-        bool removed = older.Remove(nameof(Extrusion3D.BevelSize)) & older.Remove(nameof(Extrusion3D.BevelDepth));
+        bool removed = older.Remove(nameof(Extrusion3D.BevelSize)) & older.Remove(nameof(Extrusion3D.BevelDepth))
+            & older.Remove(nameof(Extrusion3D.BevelProfile));
         var fromOlder = (Extrusion3D)CoreSerializer.DeserializeFromJsonObject(older, typeof(Extrusion3D));
 
         using (Assert.EnterMultipleScope())
@@ -1797,9 +1883,64 @@ public class Extrusion3DTests
             Assert.That(saved[nameof(Extrusion3D.BevelDepth)]?.GetValue<float>(), Is.EqualTo(2.5f));
             Assert.That(loaded.BevelSize.Value, Is.EqualTo(6.5f));
             Assert.That(loaded.BevelDepth.Value, Is.EqualTo(2.5f));
+            Assert.That(loaded.BevelProfile.Value, Is.EqualTo(ExtrusionBevelProfile.Round));
             Assert.That(removed, Is.True);
             Assert.That(fromOlder.BevelSize.Value, Is.Zero);
             Assert.That(fromOlder.BevelDepth.Value, Is.EqualTo(4));
+            Assert.That(fromOlder.BevelProfile.Value, Is.EqualTo(ExtrusionBevelProfile.Chamfer));
+        }
+    }
+
+    // Light that travels straight away from the viewer falls along the walls and straight onto the face. A chamfer
+    // is as bright across its whole width, and a rounded bevel brightens all the way from the wall to the face.
+    [TestCase(ExtrusionBevelProfile.Chamfer)]
+    [TestCase(ExtrusionBevelProfile.Round)]
+    public void TheBevel_IsLitAsItsProfileTurns(ExtrusionBevelProfile profile)
+    {
+        Object3DPartTests.RequireRenderer();
+        Extrusion3D extrusion = CreateBevelled(60, 60, CreateRect(0, 0, 400, 250, Colors.Red));
+        extrusion.BevelProfile.Value = profile;
+        extrusion.Depth.Value = 150;
+        extrusion.Material.Value = new BasicMaterial { SpecularColor = { Value = Colors.Black } };
+        var scene = new Scene3D
+        {
+            RenderWidth = { Value = s_paintCanvas.Width },
+            RenderHeight = { Value = s_paintCanvas.Height },
+            AmbientIntensity = { Value = 0f },
+        };
+        scene.Lights.Add(new DirectionalLight3D { Direction = { Value = Vector3.UnitZ } });
+        scene.Objects.Add(extrusion);
+
+        byte[] frame = VulkanTestEnvironment.InvokeOnRenderThread(() =>
+        {
+            using var resource = (Scene3D.Resource)scene.ToResource(CreateContext());
+            return RenderScene(resource);
+        });
+
+        // 12, 24, 36 and 48 inside the left edge, on the bevel's surface.
+        int[] across =
+        [
+            .. new[] { 0.2f, 0.4f, 0.6f, 0.8f }.Select(share =>
+            {
+                float lacks = 1 - share;
+                float behind = profile == ExtrusionBevelProfile.Round ? 1 - MathF.Sqrt(1 - (lacks * lacks)) : lacks;
+                return PixelAt(frame, ProjectToCanvas(new Vector3(-200 + (60 * share), 0, 60 * behind), s_paintCanvas)).G;
+            }),
+        ];
+        int face = PixelAt(frame, new Vector2(320, 540)).G;
+        TestContext.Out.WriteLine($"across the bevel {string.Join(", ", across)}; face {face}");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(face, Is.GreaterThan(across[0] + 16), "The face is brighter than the bevel beside the wall.");
+            if (profile == ExtrusionBevelProfile.Chamfer)
+            {
+                Assert.That(across.Max() - across.Min(), Is.LessThanOrEqualTo(3), "One slope has one brightness.");
+            }
+            else
+            {
+                for (int i = 1; i < across.Length; i++)
+                    Assert.That(across[i], Is.GreaterThan(across[i - 1] + 3), $"Step {i} toward the face");
+            }
         }
     }
 
