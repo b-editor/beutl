@@ -23,9 +23,11 @@ internal static class BrowserPageScript
     //
     // Code that is source can close the function it is put in and run outside the library, past the library's
     // own check of the site. So the script's first statement is that check: on another site it throws before
-    // anything the caller wrote is reached, whatever that text does to the rest of the script.
+    // anything the caller wrote is reached, whatever that text does to the rest of the script. The statement
+    // calls nothing and reads only location, which no script can redeclare: a function the caller's text
+    // declares is hoisted above it, so a name it called (Error, say) could be the caller's.
     internal static string Evaluate(string code, bool asExpression, int maxChars, string host)
-        => "if(location.hostname!==" + JsonSerializer.Serialize(host) + ")throw new Error(\"The tab shows another site.\");\n"
+        => "if(location.hostname!==" + JsonSerializer.Serialize(host) + ")throw \"The tab shows another site.\";\n"
            + Build("evaluate", new JsonObject { ["maxChars"] = maxChars },
                asExpression ? "async function(){return (\n" + code + "\n);}" : "async function(){\n" + code + "\n}", host);
 

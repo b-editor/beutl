@@ -133,6 +133,22 @@ internal static partial class NativeBrowserFrameTestHost
         Assert.That(back.Page.Url, Is.EqualTo(page.AbsoluteUri));
         Assert.That(Value(await tools.BrowserReadPage(mode: "interactive", cancellationToken: token)).Content,
             Does.Contain("button \"Download rain\""));
+
+        // Evaluated code is source of the script, so it can close its function and declare what it likes. On a site
+        // other than the allowed one none of it may run, not even a function hoisted above the check of the site.
+        const string escaping = "1);},\"x\");function Error(){window.escaped=true}var location={hostname:\"other.example\"};"
+            + "window.escaped=true;(async function(){return (1";
+        try
+        {
+            await browser.InvokeScript(BrowserPageScript.Evaluate(escaping, asExpression: true, 100, "other.example"))
+                .WaitAsync(TimeSpan.FromSeconds(5), token);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // The engine reports the script's refusal in its own way.
+        }
+        Assert.That(Value(await tools.BrowserEvaluate("String(window.escaped)", cancellationToken: token)).Result,
+            Is.EqualTo("\"undefined\""));
         Console.WriteLine("The browser tools read, typed, clicked, evaluated and navigated in the system web view.");
     }
 

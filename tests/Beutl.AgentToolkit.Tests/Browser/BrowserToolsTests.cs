@@ -260,9 +260,10 @@ public sealed class BrowserToolsTests
 
         Assert.Multiple(() =>
         {
-            // So the first statement, which nothing after it can change, throws on any other site.
+            // So the first statement throws on any other site. It calls nothing: a function declared later in the
+            // script is hoisted above it, and would stand in for whatever it called.
             Assert.That(script, Does.StartWith(
-                "if(location.hostname!==\"allowed.example\")throw new Error(\"The tab shows another site.\");\n(//"));
+                "if(location.hostname!==\"allowed.example\")throw \"The tab shows another site.\";\n(//"));
             Assert.That(script.IndexOf(escaping, StringComparison.Ordinal), Is.GreaterThan(BrowserPageScript.Library.Length));
         });
     }
