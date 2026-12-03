@@ -288,6 +288,12 @@ public sealed class MainMenuBuilderTests
                 Assert.That(NativePresets().Menu!.Items.OfType<NativeMenuItem>().Select(item => item.Header),
                     Does.Contain("Renamed preset").And.Not.Contain("Menu preset"));
                 Assert.That(NativePresets().Menu!.Items[builtInNames.Length], Is.TypeOf<NativeMenuItemSeparator>());
+                NativeMenuItem[] nativeItems = [.. NativePresets().Menu!.Items.OfType<NativeMenuItem>()];
+                Assert.That(nativeItems.Take(builtInNames.Length).Select(item => item.Command),
+                    Is.All.InstanceOf<MainMenuBuilder.DialogGuardedCommand>(),
+                    "The native menu stays usable while the new scene dialog is open.");
+                Assert.That(nativeItems.Skip(builtInNames.Length + 1).Select(item => item.Command),
+                    Is.All.InstanceOf<MainMenuBuilder.DialogGuardedCommand>());
             });
 
             presets.Remove(preset);

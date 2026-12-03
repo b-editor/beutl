@@ -260,7 +260,9 @@ public sealed partial class MainViewModel : IContextCommandStateNotifier
             .. BuiltInDockLayouts.All.Select(layout => new MainMenuItem(BuiltInDockLayouts.GetDisplayName(layout))
             {
                 Command = MenuBar.ApplyBuiltInDockLayout,
-                CommandParameter = new BuiltInDockLayoutItem(layout, BuiltInDockLayouts.GetDisplayName(layout))
+                CommandParameter = new BuiltInDockLayoutItem(layout, BuiltInDockLayouts.GetDisplayName(layout)),
+                // The native menu stays usable while a dialog is open, and the editor behind it is still selected.
+                BlockNativeCommandWhileDialogOpen = true
             })
         ];
         // Saved layouts follow under a separator. A rename replaces the entry.
@@ -273,7 +275,8 @@ public sealed partial class MainViewModel : IContextCommandStateNotifier
             .Transform(preset => new MainMenuItem(preset.Name.Value)
             {
                 Command = MenuBar.ApplyDockLayout,
-                CommandParameter = preset
+                CommandParameter = preset,
+                BlockNativeCommandWhileDialogOpen = true
             }, transformOnRefresh: true)
             .ToCollection()
             .Subscribe(presets =>
