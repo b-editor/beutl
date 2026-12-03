@@ -207,8 +207,14 @@ public partial class ProjectListView : UserControl
             return;
         }
 
-        _resizeWidth = viewModel.CoercePaneWidth(Math.Round(width));
-        paneContent.Width = _resizeWidth.Value;
+        double dragged = viewModel.CoercePaneWidth(Math.Round(width));
+        // Until the edge moves there is nothing to keep: the pointer only went along the edge, or pulled it against
+        // the limit the window sets.
+        if (_resizeWidth is null && dragged == paneContent.Width)
+            return;
+
+        _resizeWidth = dragged;
+        paneContent.Width = dragged;
     }
 
     private void OnResizeGripPointerReleased(object? sender, PointerReleasedEventArgs e)

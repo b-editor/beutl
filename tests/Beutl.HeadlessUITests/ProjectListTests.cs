@@ -1123,13 +1123,16 @@ public class ProjectListTests
             });
 
             // A window that leaves the editor too little beside the list shows the list narrower. A press on the
-            // grip that moves nothing keeps what was dragged, and the list is as wide again once the window is.
+            // grip that does not move the edge, the pointer going along it or pulling it against that limit, keeps
+            // what was dragged, and the list is as wide again once the window is.
             window.Width = 1040;
             await SettlePaneAsync(list);
             Assert.That(list.Bounds.Width, Is.EqualTo(1040 - 768 + 1));
             TimelineTestHost.WaitForHitTest(window, grip, new Point(272.5, y + 20));
             window.MouseDown(new Point(272.5, y + 20), MouseButton.Left);
-            window.MouseUp(new Point(272.5, y + 20), MouseButton.Left);
+            window.MouseMove(new Point(272.5, y + 60), RawInputModifiers.LeftMouseButton);
+            window.MouseMove(new Point(400.5, y + 60), RawInputModifiers.LeftMouseButton);
+            window.MouseUp(new Point(400.5, y + 60), MouseButton.Left);
             HeadlessTestHelpers.Render();
             Assert.That(ViewConfig.ProjectListWidth.Value, Is.EqualTo(300));
             window.Width = 1400;
