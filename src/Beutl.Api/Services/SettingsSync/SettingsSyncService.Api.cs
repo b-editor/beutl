@@ -1,5 +1,4 @@
 ﻿using System.Text.Json.Nodes;
-using Beutl.Configuration;
 
 namespace Beutl.Api.Services.SettingsSync;
 
@@ -138,12 +137,26 @@ internal sealed partial class SettingsSyncService
             _store.Locked(() => _store.ReadDocument(SettingsSyncEnvironmentsDocument.DocumentName))?.Content,
             _environment.Id);
 
+    // The rename box of the Account settings page stops at the same length (SettingsSyncSection.axaml).
+    public const int MaxEnvironmentNameLength = 80;
+
+    // Whether RenameEnvironmentAsync takes the name: trimmed, it has 1 to MaxEnvironmentNameLength characters and no
+    // control character. A caller that has to answer a bad name itself, as the rename box does, asks here first.
+    public static bool IsValidEnvironmentName(string name)
+    {
+        string trimmed = name.Trim();
+        return trimmed.Length is > 0 and <= MaxEnvironmentNameLength && !trimmed.Any(char.IsControl);
+    }
+
     // Renames this environment here, and in the cloud with the cycle it starts.
     public async Task RenameEnvironmentAsync(string name, CancellationToken cancellationToken = default)
     {
         string trimmed = name.Trim();
-        if (trimmed.Length is 0 or > 80 || trimmed.Any(char.IsControl))
-            throw new ArgumentException("An environment name has 1 to 80 characters and no control characters.", nameof(name));
+        if (!IsValidEnvironmentName(trimmed))
+        {
+            throw new ArgumentException(
+                $"An environment name has 1 to {MaxEnvironmentNameLength} characters and no control characters.", nameof(name));
+        }
 
         SettingsSyncEnvironmentFile renamed = EnvironmentSnapshot();
         renamed.Name = trimmed;
@@ -247,7 +260,7 @@ internal sealed partial class SettingsSyncService
 
     private static void RequireSharedKey(string key)
     {
-        if (!SettingsSyncScopes.All.TryGetValue(key, out SettingSyncScope scope) || scope != SettingSyncScope.Shared)
+        if (!SettingsSyncScopes.IsShared(key))
             throw new ArgumentException($"{key} is not a Shared setting.", nameof(key));
     }
 
@@ -289,41 +302,25 @@ internal sealed partial class SettingsSyncService
     private async Task UpdateRemoteAsync(
         SettingsSyncAccount account, string name, Func<JsonObject, bool> change, CancellationToken cancellationToken)
     {
-        for (int attempt = 0; ; attempt++)
+        if (await ReadModifyWriteAsync(account, name, remote =>
+            {
+                var copy = (JsonObject?)remote?.Content.DeepClone();
+                return ValueTask.FromResult(copy is not null && change(copy) ? copy : null);
+            }, cancellationToken).ConfigureAwait(false) is not var (content, revision))
         {
-            SettingsSyncRemoteDocument? remote = await account.Server.GetAsync(name, cancellationToken).ConfigureAwait(false);
-            if (remote is null)
-                return;
-
-            if (!SettingsSyncDocument.IsSupported(remote.Content))
-                throw new SettingsSyncException(SettingsSyncErrorKind.UnsupportedSchema, name);
-
-            var content = (JsonObject)remote.Content.DeepClone();
-            if (!change(content))
-                return;
-
-            long revision;
-            try
-            {
-                revision = await account.Server.PutAsync(name, remote.Revision, content, cancellationToken).ConfigureAwait(false);
-            }
-            catch (SettingsSyncException ex) when (ex.Kind == SettingsSyncErrorKind.Conflict && attempt < MaxConflictRetries)
-            {
-                continue;
-            }
-
-            _store.Locked(() =>
-            {
-                SettingsSyncStateFile state = _store.ReadState();
-                if (!state.Enabled || state.AccountId != account.Id)
-                    return;
-
-                _store.WriteDocument(name, revision, content);
-                DocumentState(state, name).Revision = revision;
-                _store.WriteState(state);
-            });
             return;
         }
+
+        _store.Locked(() =>
+        {
+            SettingsSyncStateFile state = _store.ReadState();
+            if (!state.Enabled || state.AccountId != account.Id)
+                return;
+
+            _store.WriteDocument(name, revision, content);
+            DocumentState(state, name).Revision = revision;
+            _store.WriteState(state);
+        });
     }
 }
 
