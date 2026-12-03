@@ -1,6 +1,7 @@
 ﻿using System.Collections.ObjectModel;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Beutl.Configuration;
 
 namespace Beutl.Editor.Components.WebBrowserTab;
 
@@ -40,6 +41,8 @@ internal sealed record BrowserDownloadRecord(string Url, string FilePath, DateTi
 // the settings, as the profile's properties name them.
 internal sealed record BrowserProfileEdit(BrowserBookmark[] Bookmarks, string[] RemovedBookmarks, string[] Settings);
 
+// Another Beutl instance on the home has a profile on the same file. So every edit is made to the file as it is by
+// then (#5235), and none takes the other instance's bookmarks, downloads or settings into this profile.
 internal sealed class BrowserProfile
 {
     // Cap on the stored bookmarks and on the stored download history, each.
@@ -62,28 +65,41 @@ internal sealed class BrowserProfile
         if (!File.Exists(fileName)) return;
         try
         {
-            var data = JsonSerializer.Deserialize<ProfileData>(File.ReadAllText(fileName));
-            if (data == null || data.Version != 1) throw new JsonException("Unsupported browser profile.");
-            BrowserBookmark[] bookmarks = SanitizeBookmarks(data.Bookmarks);
-            BrowserDownloadRecord[] downloads = SanitizeDownloads(data);
-            BrowserSearchEngine engine = Enum.IsDefined(data.Engine) ? data.Engine : BrowserSearchEngine.Google;
-            Engine = engine;
+            ProfileData data = Read(fileName);
+            Engine = data.Engine;
             SuggestionsEnabled = data.SuggestionsEnabled;
             RecordDownloads = data.RecordDownloads;
             BlockAds = data.BlockAds;
-            if (data.AdBlockListUrls is { Length: > 0 })
-            {
-                try { AdBlockListUrls = BrowserAdBlockFilterStore.ParseUrls(string.Join('\n', data.AdBlockListUrls)); }
-                catch (InvalidDataException) { }
-            }
-            foreach (BrowserBookmark item in bookmarks) Bookmarks.Add(item);
-            foreach (BrowserDownloadRecord item in downloads) Downloads.Add(item);
+            AdBlockListUrls = data.AdBlockListUrls ?? [];
+            foreach (BrowserBookmark item in data.Bookmarks ?? []) Bookmarks.Add(item);
+            foreach (BrowserDownloadRecord item in data.Downloads ?? []) Downloads.Add(item);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
             Error = ex.Message;
             _corrupt = true;
         }
+    }
+
+    // The profile a file holds, as a profile shows it and a save changes it: without what the browser does not keep,
+    // and with the default in place of a search engine or filter lists it cannot use.
+    private static ProfileData Read(string fileName)
+    {
+        var data = JsonSerializer.Deserialize<ProfileData>(File.ReadAllText(fileName));
+        if (data == null || data.Version != 1) throw new JsonException("Unsupported browser profile.");
+        string[] adBlockListUrls = [BrowserAdBlockFilterStore.EasyListUrl];
+        if (data.AdBlockListUrls is { Length: > 0 })
+        {
+            try { adBlockListUrls = BrowserAdBlockFilterStore.ParseUrls(string.Join('\n', data.AdBlockListUrls)); }
+            catch (InvalidDataException) { }
+        }
+        return data with
+        {
+            Engine = Enum.IsDefined(data.Engine) ? data.Engine : BrowserSearchEngine.Google,
+            Bookmarks = SanitizeBookmarks(data.Bookmarks),
+            Downloads = SanitizeDownloads(data),
+            AdBlockListUrls = adBlockListUrls
+        };
     }
 
     private static BrowserBookmark[] SanitizeBookmarks(IEnumerable<BrowserBookmark>? bookmarks)
@@ -134,8 +150,7 @@ internal sealed class BrowserProfile
         if (!IsAllowedUrl(uri.AbsoluteUri)) return false;
         var item = new BrowserBookmark(uri.AbsoluteUri, string.IsNullOrWhiteSpace(title) ? uri.Host : title);
         BrowserBookmark[] previous = Bookmarks.Where(x => x.Url == uri.AbsoluteUri).ToArray();
-        BrowserBookmark[] candidate = Bookmarks.Except(previous).Prepend(item).Take(MaxEntries).ToArray();
-        if (!Save(Snapshot() with { Bookmarks = candidate })) return false;
+        if (!Save(data => data with { Bookmarks = (data.Bookmarks ?? []).Where(x => x.Url != item.Url).Prepend(item).Take(MaxEntries).ToArray() })) return false;
         foreach (BrowserBookmark duplicate in previous) Bookmarks.Remove(duplicate);
         Bookmarks.Insert(0, item);
         // The one that falls off the end is not raised as removed: it only made room here.
@@ -146,9 +161,10 @@ internal sealed class BrowserProfile
 
     internal bool RemoveBookmark(BrowserBookmark item)
     {
-        var candidate = Bookmarks.ToList();
-        candidate.Remove(item);
-        if (!Save(Snapshot() with { Bookmarks = candidate.ToArray() })) return false;
+        // A bookmark is its address, so the file's bookmark of this address goes, whatever its title is there by now.
+        // One that is no longer here, as from a menu that was open across its removal, removes nothing there either.
+        bool here = Bookmarks.Contains(item);
+        if (!Save(data => here ? data with { Bookmarks = (data.Bookmarks ?? []).Where(x => x.Url != item.Url).ToArray() } : data)) return false;
         if (Bookmarks.Remove(item)) Edited?.Invoke(new BrowserProfileEdit([], [item.Url], []));
         return true;
     }
@@ -159,7 +175,7 @@ internal sealed class BrowserProfile
     internal bool ReplaceBookmarks(IEnumerable<BrowserBookmark> bookmarks)
     {
         BrowserBookmark[] candidate = SanitizeBookmarks(bookmarks);
-        if (!Save(Snapshot() with { Bookmarks = candidate })) return false;
+        if (!Save(data => data with { Bookmarks = candidate })) return false;
         // In place, so that a list showing them keeps the rows that stay.
         for (int i = Bookmarks.Count - 1; i >= 0; i--)
         {
@@ -183,9 +199,12 @@ internal sealed class BrowserProfile
 
     internal bool RemoveDownload(BrowserDownloadRecord item)
     {
-        var candidate = Downloads.ToList();
-        candidate.Remove(item);
-        if (!Save(Snapshot() with { Downloads = candidate.ToArray() })) return false;
+        if (!Save(data =>
+        {
+            var candidate = (data.Downloads ?? []).ToList();
+            candidate.Remove(item);
+            return data with { Downloads = candidate.ToArray() };
+        })) return false;
         Downloads.Remove(item);
         return true;
     }
@@ -201,7 +220,7 @@ internal sealed class BrowserProfile
             Generated = generated,
             Method = method is null or "GET" ? null : method
         };
-        if (!Save(Snapshot() with { Downloads = Downloads.Prepend(item).Take(MaxEntries).ToArray() })) return false;
+        if (!Save(data => data with { Downloads = (data.Downloads ?? []).Prepend(item).Take(MaxEntries).ToArray() })) return false;
         Downloads.Insert(0, item);
         if (Downloads.Count > MaxEntries) Downloads.RemoveAt(MaxEntries);
         return true;
@@ -217,13 +236,22 @@ internal sealed class BrowserProfile
     private string[]? StoreSettings(BrowserSearchEngine engine, bool suggestionsEnabled, bool recordDownloads, bool blockAds, string[] adBlockListUrls)
     {
         string[] validated = BrowserAdBlockFilterStore.ParseUrls(string.Join('\n', adBlockListUrls));
-        if (!Save(Snapshot() with { Engine = engine, SuggestionsEnabled = suggestionsEnabled, RecordDownloads = recordDownloads, BlockAds = blockAds, AdBlockListUrls = validated })) return null;
         var changed = new List<string>();
         if (Engine != engine) changed.Add(nameof(Engine));
         if (SuggestionsEnabled != suggestionsEnabled) changed.Add(nameof(SuggestionsEnabled));
         if (RecordDownloads != recordDownloads) changed.Add(nameof(RecordDownloads));
         if (BlockAds != blockAds) changed.Add(nameof(BlockAds));
         if (!AdBlockListUrls.SequenceEqual(validated)) changed.Add(nameof(AdBlockListUrls));
+        // A caller passes every setting, also those it leaves as they are here. Only the ones that change are this
+        // edit's: the others stay as the file has them, where another instance may have changed them.
+        if (!Save(data => data with
+        {
+            Engine = changed.Contains(nameof(Engine)) ? engine : data.Engine,
+            SuggestionsEnabled = changed.Contains(nameof(SuggestionsEnabled)) ? suggestionsEnabled : data.SuggestionsEnabled,
+            RecordDownloads = changed.Contains(nameof(RecordDownloads)) ? recordDownloads : data.RecordDownloads,
+            BlockAds = changed.Contains(nameof(BlockAds)) ? blockAds : data.BlockAds,
+            AdBlockListUrls = changed.Contains(nameof(AdBlockListUrls)) ? validated : data.AdBlockListUrls
+        })) return null;
         Engine = engine;
         SuggestionsEnabled = suggestionsEnabled;
         RecordDownloads = recordDownloads;
@@ -241,24 +269,35 @@ internal sealed class BrowserProfile
 
     internal bool ClearHistory()
     {
-        if (!Save(Snapshot() with { Downloads = [] })) return false;
+        if (!Save(data => data with { Downloads = [] })) return false;
         Downloads.Clear();
         HistoryCleared?.Invoke();
         return true;
     }
 
-    private bool Save(ProfileData snapshot)
+    // Saves the profile with an edit, which the caller then makes to this profile. The edit is made to the content
+    // the file has by then, so it changes only what it is about and takes the rest from the content it is given.
+    private bool Save(Func<ProfileData, ProfileData> edit)
     {
         string temporary = _fileName + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(_fileName)!);
+            // Held from the read of the file to its replacement, so that the other instance's save cannot fall
+            // between the two and be lost. A profile with a write seam does not write the file.
+            using FileStream? fileLock = _writeSnapshot == null ? ConfigurationFileLock.TryAcquire(_fileName) : null;
+            ProfileData? current = null;
             if (_corrupt && File.Exists(_fileName))
             {
+                // This profile shows nothing of the file it could not read, so the file is replaced by what it holds.
                 File.Copy(_fileName, _fileName + ".recovery-" + Guid.NewGuid().ToString("N"));
                 _corrupt = false;
             }
-            string json = JsonSerializer.Serialize(snapshot);
+            else if (_writeSnapshot == null)
+            {
+                current = ReadCurrent();
+            }
+            string json = JsonSerializer.Serialize(edit(current ?? Snapshot()));
             if (_writeSnapshot != null) _writeSnapshot(json);
             else
             {
@@ -278,6 +317,20 @@ internal sealed class BrowserProfile
         {
             try { if (File.Exists(temporary)) File.Delete(temporary); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Error ??= ex.Message; }
+        }
+    }
+
+    // The profile the file holds now, for a save to change. Null when there is no file or it cannot be read as a
+    // profile, and the save then writes what this profile holds.
+    private ProfileData? ReadCurrent()
+    {
+        try
+        {
+            return File.Exists(_fileName) ? Read(_fileName) : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return null;
         }
     }
 
