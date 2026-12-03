@@ -10,12 +10,13 @@ public enum BuiltInDockLayout
 {
     /// <summary>
     /// The library and files at the left, the preview in the middle, the properties and output at the right, and
-    /// the timeline under them: the layout a landscape scene opens in.
+    /// the timeline under them, with the project list closed: the layout a landscape scene opens in.
     /// </summary>
     Landscape,
 
     /// <summary>
-    /// The preview at the left, and the tools over the timeline at the right: the layout a portrait scene opens in.
+    /// The preview at the left, and the tools over the timeline at the right, with the project list closed: the
+    /// layout a portrait scene opens in.
     /// </summary>
     Portrait,
 
@@ -46,7 +47,7 @@ public static class BuiltInDockLayouts
     public static BuiltInDockLayout DefaultFor(int width, int height)
         => height > width ? BuiltInDockLayout.Portrait : BuiltInDockLayout.Landscape;
 
-    /// <summary>Whether applying the layout also opens the project list beside the editor.</summary>
+    /// <summary>Whether the layout has the project list open beside the editor; the others close it.</summary>
     public static bool ShowsProjectList(BuiltInDockLayout layout) => layout == BuiltInDockLayout.Agent;
 
     /// <summary>

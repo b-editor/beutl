@@ -7,7 +7,8 @@ namespace Beutl.Views.Dialogs;
 
 /// <summary>
 /// A small picture of a dock layout: its panes as boxes, the preview marked with a play sign, the timeline with clips
-/// and a playhead, the agent with messages, and the other tools with lines of text.
+/// and a playhead, the agent with messages, the project list with its projects, and the other tools with lines of
+/// text.
 /// </summary>
 public sealed partial class DockLayoutSketchView : Control
 {
@@ -87,6 +88,9 @@ public sealed partial class DockLayoutSketchView : Control
             case DockSketchPaneKind.Agent:
                 DrawMessages(context, rect);
                 break;
+            case DockSketchPaneKind.ProjectList:
+                DrawProjects(context, rect);
+                break;
             default:
                 DrawLines(context, rect);
                 break;
@@ -156,6 +160,27 @@ public sealed partial class DockLayoutSketchView : Control
 
             context.DrawRectangle(
                 brush, null, new Rect(rect.X + 4, y, Math.Max(0, (rect.Width - 8) * lengths[i]), height), 1, 1);
+        }
+    }
+
+    // The projects one under another, each across the pane, with the open one marked.
+    private void DrawProjects(DrawingContext context, Rect rect)
+    {
+        if (DetailBrush is not { } brush) return;
+
+        const int count = 4;
+        const double height = 3;
+        const double step = 6;
+        double width = rect.Width - 6;
+        if (width <= 0) return;
+
+        for (int i = 0; i < count; i++)
+        {
+            double y = rect.Y + 4 + (i * step);
+            if (y + height > rect.Bottom - 3) break;
+
+            context.DrawRectangle(
+                i == 0 ? AccentBrush ?? brush : brush, null, new Rect(rect.X + 3, y, width, height), 1, 1);
         }
     }
 

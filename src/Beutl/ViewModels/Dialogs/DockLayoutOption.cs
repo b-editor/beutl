@@ -26,8 +26,13 @@ public sealed class DockLayoutOption
     /// <summary>Gets a saved or template layout, in the shape a scene's view state keeps it, or null for a built-in one.</summary>
     public JsonObject? Layout { get; }
 
-    /// <summary>Gets whether the layout opens the project list beside the editor, as the agent layout does.</summary>
-    public bool ShowsProjectList => BuiltIn is { } builtIn && BuiltInDockLayouts.ShowsProjectList(builtIn);
+    /// <summary>
+    /// Gets whether the project list is open beside the editor in the layout, as in the agent layout, or null when
+    /// the layout does not say.
+    /// </summary>
+    public bool? ShowsProjectList => BuiltIn is { } builtIn
+        ? BuiltInDockLayouts.ShowsProjectList(builtIn)
+        : DockLayoutProjectList.Find(Layout!);
 
     public static DockLayoutOption ForBuiltIn(BuiltInDockLayout layout)
         => new(BuiltInDockLayouts.GetDisplayName(layout), DockLayoutSketch.For(layout), layout, null);
@@ -40,7 +45,13 @@ public sealed class DockLayoutOption
 
     /// <summary>A view state that opens a new scene in this layout.</summary>
     public JsonObject CreateSceneViewState()
-        => BuiltIn is { } builtIn
-            ? BuiltInDockLayouts.CreateViewState(builtIn)
-            : (JsonObject)Layout!.DeepClone();
+    {
+        if (BuiltIn is { } builtIn)
+            return BuiltInDockLayouts.CreateViewState(builtIn);
+
+        // The project list is the project's to keep, not the scene's.
+        var viewState = (JsonObject)Layout!.DeepClone();
+        viewState.Remove(DockLayoutProjectList.Key);
+        return viewState;
+    }
 }

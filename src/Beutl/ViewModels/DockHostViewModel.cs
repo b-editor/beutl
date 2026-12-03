@@ -225,8 +225,8 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
     }
 
     /// <summary>
-    /// Replaces the current layout with <paramref name="layout"/> and the tools it opens, and opens the project list
-    /// when the layout keeps it open.
+    /// Replaces the current layout with <paramref name="layout"/> and the tools it opens, and opens or closes the
+    /// project list as the layout has it.
     /// </summary>
     public void ApplyBuiltInLayout(BuiltInDockLayout layout)
     {
@@ -246,11 +246,12 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
         OpenDefaultTabs();
         _editViewModel.OpenSelectionInPropertyTabs();
 
-        if (BuiltInDockLayouts.ShowsProjectList(layout))
-        {
-            _editViewModel.GetRequiredService<GlobalConfiguration>().ViewConfig.IsProjectListExpanded.Value = true;
-        }
+        IsProjectListExpanded.Value = BuiltInDockLayouts.ShowsProjectList(layout);
     }
+
+    // The project list is the window's, not the dock's, but a layout keeps whether it is open with it.
+    private IProperty<bool> IsProjectListExpanded
+        => _editViewModel.GetRequiredService<GlobalConfiguration>().ViewConfig.IsProjectListExpanded;
 
     public void Dispose()
     {
@@ -337,8 +338,8 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
     }
 
     /// <summary>
-    /// Captures the current layout in the same shape <see cref="WriteToJson"/> writes, for
-    /// <see cref="ApplyLayout"/> to restore later.
+    /// Captures the current layout in the same shape <see cref="WriteToJson"/> writes, and whether the project list
+    /// is open with it, for <see cref="ApplyLayout"/> to restore later.
     /// </summary>
     /// <remarks>
     /// Per-tool state (selected element ids, search text, ...) is dropped; it belongs to the scene
@@ -351,19 +352,30 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
         {
             ["_dockVersion"] = DockVersion,
             ["DockLayout"] = DockLayoutJsonWriter.SaveNode(Layout.Value, includeToolState: false),
+            [DockLayoutProjectList.Key] = IsProjectListExpanded.Value,
         };
     }
 
     /// <summary>
-    /// Replaces the current layout with a previously captured one.
+    /// Replaces the current layout with a previously captured one, and opens or closes the project list as it was
+    /// captured. A layout that does not say leaves the project list as it is.
     /// </summary>
     /// <remarks>
     /// The outgoing tool contexts are disposed and the incoming layout builds fresh ones against
     /// this editor, so a layout captured elsewhere restores the arrangement only.
     /// </remarks>
     public bool ApplyLayout(JsonObject layout)
-        => ApplyLayout(layout, openDefaultTabs: true);
+    {
+        if (!ApplyLayout(layout, openDefaultTabs: true))
+            return false;
 
+        if (DockLayoutProjectList.Find(layout) is { } expanded)
+            IsProjectListExpanded.Value = expanded;
+
+        return true;
+    }
+
+    // The project list stays as it is: the other scene's editor is in the same window.
     internal void InheritLayout(DockHostViewModel source)
         => ApplyLayout(source.CaptureLayout(), openDefaultTabs: source.HasOpenTabs());
 

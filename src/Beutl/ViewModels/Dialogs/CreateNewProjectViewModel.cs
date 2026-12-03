@@ -477,7 +477,7 @@ public sealed class CreateNewProjectViewModel : NewDocumentViewModel, IDisposabl
         }
     }
 
-    // Opens the project's first scene in layout, and the project list with it when the layout keeps it open. The
+    // Opens the project's first scene in layout, with the project list open or closed as the layout has it. The
     // scene's view state is where the editor finds its layout; a layout that cannot be written leaves the default.
     private void WriteLayout(Project project, DockLayoutOption layout)
     {
@@ -501,8 +501,9 @@ public sealed class CreateNewProjectViewModel : NewDocumentViewModel, IDisposabl
                 }
             }
 
-            if (layout.ShowsProjectList && project.Uri is { IsFile: true } projectUri)
-                ProjectViewState.SaveProjectListExpanded(projectUri.LocalPath, true);
+            // A layout that does not say leaves the project list as it was last used.
+            if (layout.ShowsProjectList is { } expanded && project.Uri is { IsFile: true } projectUri)
+                ProjectViewState.SaveProjectListExpanded(projectUri.LocalPath, expanded);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
