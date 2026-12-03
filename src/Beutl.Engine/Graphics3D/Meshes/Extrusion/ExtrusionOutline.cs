@@ -15,6 +15,24 @@ namespace Beutl.Graphics3D.Meshes;
 internal readonly record struct ExtrusionRing(int Start, int Count, bool IsHole);
 
 /// <summary>
+/// An edge from one point of an outline to another, as the tables of edges hold it.
+/// </summary>
+/// <remarks>
+/// The two numbers are not packed into a <see cref="long"/>, whose hash code is one half exclusive-or the other.
+/// The edges of a ring join points numbered next to each other, so the thousands of edges a long ring has would
+/// share about a dozen hash codes.
+/// </remarks>
+/// <param name="From">The number of the point the edge starts at.</param>
+/// <param name="To">The number of the point the edge ends at.</param>
+internal readonly record struct ExtrusionEdge(int From, int To)
+{
+    /// <summary>
+    /// Gets the same edge run the other way.
+    /// </summary>
+    public ExtrusionEdge Reversed => new(To, From);
+}
+
+/// <summary>
 /// The area a path fills, as closed polyline rings and triangles that cover the area, in the path's
 /// coordinates.
 /// </summary>
@@ -526,12 +544,6 @@ internal sealed class ExtrusionOutline
         return false;
     }
 
-    private static long Key(int from, int to) => ((long)from << 32) | (uint)to;
-
-    private static int From(long key) => (int)(key >> 32);
-
-    private static int To(long key) => (int)(uint)key;
-
     private readonly record struct DPoint(double X, double Y)
     {
         public double LengthSquared => X * X + Y * Y;
@@ -741,16 +753,16 @@ internal sealed class ExtrusionOutline
         // where the band should slope. Ring edges are never turned, so the band stays closed by its rings.
         public void SpanSides()
         {
-            var owners = new Dictionary<long, int>(_triangles.Count);
-            var pending = new Stack<long>();
+            var owners = new Dictionary<ExtrusionEdge, int>(_triangles.Count);
+            var pending = new Stack<ExtrusionEdge>();
             for (int t = 0; t < _triangles.Count; t += 3)
             {
                 for (int e = 0; e < 3; e++)
                 {
                     int from = _triangles[t + e];
                     int to = _triangles[t + (e + 1) % 3];
-                    owners[Key(from, to)] = t;
-                    pending.Push(Key(from, to));
+                    owners[new(from, to)] = t;
+                    pending.Push(new(from, to));
                 }
             }
 
@@ -758,9 +770,9 @@ internal sealed class ExtrusionOutline
             // and so undoes the fans earcut draws from one point. An edge is turned when the corners opposite it
             // see it under more than half a turn together. Every such turn brings the triangulation nearer, so
             // they end; the count only bounds what rounding could add.
-            for (int turns = _triangles.Count * 8; turns > 0 && pending.TryPop(out long key);)
+            for (int turns = _triangles.Count * 8; turns > 0 && pending.TryPop(out ExtrusionEdge edge);)
             {
-                if (FindQuad(key, out Quad quad) && OppositeAnglesExceedHalfATurn(quad) && Turn(quad))
+                if (FindQuad(edge, out Quad quad) && OppositeAnglesExceedHalfATurn(quad) && Turn(quad))
                     turns--;
             }
 
@@ -769,25 +781,25 @@ internal sealed class ExtrusionOutline
             // other outline is farther from them than they are from each other. Each turn leaves one such edge
             // fewer, so these end too.
             pending.Clear();
-            foreach (long key in owners.Keys)
+            foreach (ExtrusionEdge edge in owners.Keys)
             {
-                if (_inner[From(key)] == _inner[To(key)])
-                    pending.Push(key);
+                if (_inner[edge.From] == _inner[edge.To])
+                    pending.Push(edge);
             }
 
-            while (pending.TryPop(out long key))
+            while (pending.TryPop(out ExtrusionEdge edge))
             {
-                if (_inner[From(key)] == _inner[To(key)] && FindQuad(key, out Quad quad) && _inner[quad.W] != _inner[quad.X])
+                if (_inner[edge.From] == _inner[edge.To] && FindQuad(edge, out Quad quad) && _inner[quad.W] != _inner[quad.X])
                     Turn(quad);
             }
 
             // The two triangles on the edge from u to v, which run u, v, w and v, u, x.
-            bool FindQuad(long key, out Quad quad)
+            bool FindQuad(ExtrusionEdge edge, out Quad quad)
             {
-                int u = From(key);
-                int v = To(key);
+                int u = edge.From;
+                int v = edge.To;
                 // A ring edge has no triangle on its other side, and an edge turned earlier is gone.
-                if (!owners.TryGetValue(key, out int t) || !owners.TryGetValue(Key(v, u), out int other))
+                if (!owners.TryGetValue(edge, out int t) || !owners.TryGetValue(edge.Reversed, out int other))
                 {
                     quad = default;
                     return false;
@@ -813,15 +825,15 @@ internal sealed class ExtrusionOutline
             bool Turn(Quad quad)
             {
                 (int u, int v, int w, int x) = (quad.U, quad.V, quad.W, quad.X);
-                if (owners.ContainsKey(Key(w, x)) || owners.ContainsKey(Key(x, w))
+                if (owners.ContainsKey(new(w, x)) || owners.ContainsKey(new(x, w))
                     || !(Cross(_positions[u], _positions[x], _positions[w]) < 0)
                     || !(Cross(_positions[x], _positions[v], _positions[w]) < 0))
                 {
                     return false;
                 }
 
-                owners.Remove(Key(u, v));
-                owners.Remove(Key(v, u));
+                owners.Remove(new(u, v));
+                owners.Remove(new(v, u));
                 Set(quad.T, u, x, w);
                 Set(quad.Other, x, v, w);
                 return true;
@@ -836,8 +848,8 @@ internal sealed class ExtrusionOutline
                 {
                     int from = _triangles[t + e];
                     int to = _triangles[t + (e + 1) % 3];
-                    owners[Key(from, to)] = t;
-                    pending.Push(Key(from, to));
+                    owners[new(from, to)] = t;
+                    pending.Push(new(from, to));
                 }
             }
 
@@ -862,12 +874,12 @@ internal sealed class ExtrusionOutline
         // one triangle runs are the ring edges, each in the ring's direction.
         public bool IsClosedByItsRings()
         {
-            var faceEdges = new HashSet<long>(_triangles.Count);
+            var faceEdges = new HashSet<ExtrusionEdge>(_triangles.Count);
             for (int t = 0; t < _triangles.Count; t += 3)
             {
                 for (int e = 0; e < 3; e++)
                 {
-                    if (!faceEdges.Add(Key(_triangles[t + e], _triangles[t + (e + 1) % 3])))
+                    if (!faceEdges.Add(new(_triangles[t + e], _triangles[t + (e + 1) % 3])))
                         return false;
                 }
             }
@@ -879,7 +891,7 @@ internal sealed class ExtrusionOutline
                 {
                     int from = ring[i];
                     int to = ring[(i + 1) % ring.Count];
-                    if (!faceEdges.Contains(Key(from, to)) || faceEdges.Contains(Key(to, from)))
+                    if (!faceEdges.Contains(new(from, to)) || faceEdges.Contains(new(to, from)))
                         return false;
 
                     ringEdges++;
@@ -887,9 +899,9 @@ internal sealed class ExtrusionOutline
             }
 
             int unpaired = 0;
-            foreach (long key in faceEdges)
+            foreach (ExtrusionEdge edge in faceEdges)
             {
-                if (!faceEdges.Contains(Key(To(key), From(key))))
+                if (!faceEdges.Contains(edge.Reversed))
                     unpaired++;
             }
 
@@ -923,32 +935,32 @@ internal sealed class ExtrusionOutline
         {
             for (int round = 0; round < MaxConformRounds; round++)
             {
-                var faceEdges = new Dictionary<long, int>(_triangles.Count);
+                var faceEdges = new Dictionary<ExtrusionEdge, int>(_triangles.Count);
                 for (int t = 0; t < _triangles.Count; t += 3)
                 {
                     for (int e = 0; e < 3; e++)
-                        faceEdges.TryAdd(Key(_triangles[t + e], _triangles[t + (e + 1) % 3]), t);
+                        faceEdges.TryAdd(new(_triangles[t + e], _triangles[t + (e + 1) % 3]), t);
                 }
 
-                var ringEdges = new HashSet<long>();
+                var ringEdges = new HashSet<ExtrusionEdge>();
                 foreach (List<int> ring in _rings)
                 {
                     for (int i = 0; i < ring.Count; i++)
-                        ringEdges.Add(Key(ring[i], ring[(i + 1) % ring.Count]));
+                        ringEdges.Add(new(ring[i], ring[(i + 1) % ring.Count]));
                 }
 
-                var unpairedFaceEdges = new List<long>();
-                foreach (long key in faceEdges.Keys)
+                var unpairedFaceEdges = new List<ExtrusionEdge>();
+                foreach (ExtrusionEdge edge in faceEdges.Keys)
                 {
-                    if (!faceEdges.ContainsKey(Key(To(key), From(key))) && !ringEdges.Contains(key))
-                        unpairedFaceEdges.Add(key);
+                    if (!faceEdges.ContainsKey(edge.Reversed) && !ringEdges.Contains(edge))
+                        unpairedFaceEdges.Add(edge);
                 }
 
-                var unpairedRingEdges = new HashSet<long>();
-                foreach (long key in ringEdges)
+                var unpairedRingEdges = new HashSet<ExtrusionEdge>();
+                foreach (ExtrusionEdge edge in ringEdges)
                 {
-                    if (!faceEdges.ContainsKey(key))
-                        unpairedRingEdges.Add(key);
+                    if (!faceEdges.ContainsKey(edge))
+                        unpairedRingEdges.Add(edge);
                 }
 
                 if (unpairedFaceEdges.Count == 0 && unpairedRingEdges.Count == 0)
@@ -956,10 +968,10 @@ internal sealed class ExtrusionOutline
 
                 // A point inside an unpaired edge is the end of an unpaired edge on the other side of it.
                 var candidates = new HashSet<int>();
-                foreach (long key in unpairedFaceEdges.Concat(unpairedRingEdges))
+                foreach (ExtrusionEdge edge in unpairedFaceEdges.Concat(unpairedRingEdges))
                 {
-                    candidates.Add(From(key));
-                    candidates.Add(To(key));
+                    candidates.Add(edge.From);
+                    candidates.Add(edge.To);
                 }
 
                 bool changed = SplitRingEdges(unpairedRingEdges, candidates);
@@ -969,7 +981,7 @@ internal sealed class ExtrusionOutline
             }
         }
 
-        private bool SplitRingEdges(HashSet<long> edges, HashSet<int> candidates)
+        private bool SplitRingEdges(HashSet<ExtrusionEdge> edges, HashSet<int> candidates)
         {
             bool changed = false;
             var inside = new List<(double T, int Id)>();
@@ -982,7 +994,7 @@ internal sealed class ExtrusionOutline
                     int a = ring[i];
                     int b = ring[(i + 1) % ring.Count];
                     split?.Add(a);
-                    if (!edges.Contains(Key(a, b)))
+                    if (!edges.Contains(new(a, b)))
                         continue;
 
                     FindInside(a, b, candidates, inside);
@@ -1002,20 +1014,20 @@ internal sealed class ExtrusionOutline
             return changed;
         }
 
-        private bool SplitTriangles(List<long> edges, Dictionary<long, int> owners, HashSet<int> candidates)
+        private bool SplitTriangles(List<ExtrusionEdge> edges, Dictionary<ExtrusionEdge, int> owners, HashSet<int> candidates)
         {
             bool changed = false;
             // A triangle is split once a round; the next round sees its pieces.
             var split = new HashSet<int>();
             var inside = new List<(double T, int Id)>();
-            foreach (long key in edges)
+            foreach (ExtrusionEdge edge in edges)
             {
-                int t = owners[key];
+                int t = owners[edge];
                 if (split.Contains(t))
                     continue;
 
-                int u = From(key);
-                int v = To(key);
+                int u = edge.From;
+                int v = edge.To;
                 FindInside(u, v, candidates, inside);
                 if (inside.Count == 0)
                     continue;

@@ -15,6 +15,21 @@ public class ExtrusionOutlineTests
     // How far a path operation moves a point at most: a few thousandths of a unit at these coordinates.
     private const double Rounding = 5e-3;
 
+    [Test]
+    public void EdgesOfALongRing_DoNotShareHashCodes()
+    {
+        const int Count = 20_000;
+        IEnumerable<ExtrusionEdge> ring = Enumerable.Range(0, Count).Select(i => new ExtrusionEdge(i, (i + 1) % Count));
+
+        int hashCodes = ring.SelectMany(edge => new[] { edge, edge.Reversed })
+            .Select(edge => edge.GetHashCode())
+            .Distinct()
+            .Count();
+
+        // The tables of edges take time quadratic in the ring when its edges share their hash codes.
+        Assert.That(hashCodes, Is.GreaterThan(2 * Count * 9 / 10));
+    }
+
     [TestCaseSource(typeof(ExtrusionTestShapes), nameof(All))]
     public void TrianglesCoverExactlyTheFilledArea(Shape shape)
     {
