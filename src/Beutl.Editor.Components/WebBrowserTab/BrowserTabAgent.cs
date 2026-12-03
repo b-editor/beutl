@@ -206,6 +206,8 @@ internal sealed class BrowserTabAgent : IDisposable
         catch (Exception ex)
         {
             bool stopped = operation.IsCancellationRequested && !cancellationToken.IsCancellationRequested;
+            // Nothing was done in the tab, so it does not go on saying that an agent operates it.
+            if (!_disposed) _isActive.Value = false;
             Release(operation);
             // A tab that closes while a call waits ends the call as a closed tab, not as the user's refusal.
             if (_disposed && ex is OperationCanceledException or BrowserAgentException) throw new ObjectDisposedException(nameof(BrowserTabAgent));
@@ -231,8 +233,9 @@ internal sealed class BrowserTabAgent : IDisposable
         => new(BrowserAgentRefusal.Stopped, "The user stopped the agent in this browser tab.");
 
     // The site's name as its pages report it, which is also the form that cannot pass for another site's. Empty
-    // for an address that is no web site.
-    internal static string HostOf(Uri uri) => IsWebSite(uri) ? uri.IdnHost : "";
+    // for an address that is no web site. Pages write an IPv6 address in brackets, which IdnHost leaves out.
+    internal static string HostOf(Uri uri)
+        => !IsWebSite(uri) ? "" : uri.HostNameType == UriHostNameType.IPv6 ? uri.Host : uri.IdnHost;
 
     internal static bool IsWebSite(Uri uri)
         => (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps) && !string.IsNullOrEmpty(uri.Host);

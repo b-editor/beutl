@@ -673,7 +673,12 @@
 
     function focusedIn(doc) {
         var active = doc.activeElement;
-        while (active && active.shadowRoot && active.shadowRoot.activeElement) active = active.shadowRoot.activeElement;
+        // A shadow root and a frame have a focus of their own; a frame of another site does not show it.
+        for (var inner = active; inner;) {
+            active = inner;
+            inner = (active.shadowRoot && active.shadowRoot.activeElement)
+                || (active.tagName === 'IFRAME' && active.contentDocument && active.contentDocument.activeElement);
+        }
         return active || doc.body;
     }
 

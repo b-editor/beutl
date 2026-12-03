@@ -104,6 +104,8 @@ public sealed class BrowserAgentToolsTests
             Assert.Multiple(() =>
             {
                 Assert.That(denied.Refusal, Is.EqualTo(BrowserAgentRefusal.Denied));
+                // Nothing was done in the tab, so it stops saying that an agent operates it.
+                Assert.That(panel.IsVisible, Is.False);
                 Assert.That(BrowserAgentPermissions.IsAllowed(profile, "sounds.example", BrowserAgentAccess.Act), Is.False);
                 Assert.That(BrowserAgentPermissions.IsAllowed(profile, "sounds.example", BrowserAgentAccess.Read), Is.True);
             });
@@ -244,6 +246,15 @@ public sealed class BrowserAgentToolsTests
         }
         finally { window.Close(); }
     }
+
+    // The page script compares the site with location.hostname, so both must write it the same way.
+    [TestCase("https://Sounds.Example:8080/a", "sounds.example")]
+    [TestCase("http://[::1]:8080/", "[::1]")]
+    [TestCase("http://127.0.0.1/", "127.0.0.1")]
+    [TestCase("https://bücher.example/", "xn--bcher-kva.example")]
+    [TestCase("about:blank", "")]
+    public void A_site_is_named_as_its_pages_name_it(string address, string host)
+        => Assert.That(BrowserTabAgent.HostOf(new Uri(address)), Is.EqualTo(host));
 
     [AvaloniaTest]
     public async Task Stop_ends_a_wait_that_asks_the_page_nothing()

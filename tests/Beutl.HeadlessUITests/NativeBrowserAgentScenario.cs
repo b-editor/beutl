@@ -50,7 +50,7 @@ internal static partial class NativeBrowserFrameTestHost
         server.Urls.Add("http://127.0.0.1:0");
         server.MapGet("/", () => Results.Content(AgentPage, "text/html"));
         server.MapGet("/frame", () => Results.Content(
-            "<!doctype html><button onclick=\"confirm('Frame?')\">In frame</button>", "text/html"));
+            "<!doctype html><button onclick=\"confirm('Frame?')\">In frame</button><input aria-label='Frame field'>", "text/html"));
         server.MapGet("/next", () => Results.Content(
             "<!doctype html><title>Second page</title><h1>Second page</h1>"
             + "<script>window.addEventListener('load', () => window.invokeCSharpAction('ready'));</script>", "text/html"));
@@ -159,6 +159,13 @@ internal static partial class NativeBrowserFrameTestHost
         BrowserMatch inner = Value(await tools.BrowserFind(query: "In frame", cancellationToken: token)).Matches[0];
         Assert.That(Value(await tools.BrowserClick(@ref: inner.Ref, cancellationToken: token)).Dialogs,
             Is.EqualTo(new[] { new BrowserDialog("confirm", "Frame?", false) }));
+
+        // The focus can be in the frame, where text without a ref then goes.
+        BrowserMatch field = Value(await tools.BrowserFind(query: "Frame field", cancellationToken: token)).Matches[0];
+        Value(await tools.BrowserClick(@ref: field.Ref, cancellationToken: token));
+        BrowserTypeResponse framed = Value(await tools.BrowserType("in the frame", cancellationToken: token));
+        Assert.That(framed.Value, Is.EqualTo("in the frame"));
+        Assert.That(framed.Element, Does.Contain(field.Ref));
 
         // A paragraph longer than a part goes on in the next one, with nothing left out and no character cut in half.
         var article = new System.Text.StringBuilder();
