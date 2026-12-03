@@ -38,6 +38,9 @@ public sealed record BrowserFindResponse(BrowserPageState Page, IReadOnlyList<Br
 public sealed record BrowserClickResponse(
     BrowserPageState Page, string? Element, string? ObscuredBy, IReadOnlyList<BrowserTabInfo>? OpenedTabs)
 {
+    /// <summary>A file the tab now asks the user about. browser_download without url and ref saves it.</summary>
+    public string? OfferedDownload { get; init; }
+
     /// <summary>The dialogs the page opened since the last result that listed them, already answered.</summary>
     public IReadOnlyList<BrowserDialog>? Dialogs { get; init; }
 }
@@ -83,6 +86,15 @@ public sealed record BrowserEvaluateResponse(
     public IReadOnlyList<BrowserDialog>? Dialogs { get; init; }
 }
 
+/// <param name="Status">completed, or running when the file takes longer than the call waited.</param>
+/// <param name="FilePath">The saved file, in the project's resources.</param>
+public sealed record BrowserDownloadResponse(
+    BrowserPageState Page, string Status, string? FileName, string? FilePath, long ReceivedBytes, long? TotalBytes)
+{
+    /// <summary>The dialogs the page opened since the last result that listed them, already answered.</summary>
+    public IReadOnlyList<BrowserDialog>? Dialogs { get; init; }
+}
+
 /// <summary>
 /// The browser tools. They work through the <see cref="IBrowserDriver"/> of the host that registers them,
 /// so the same tools drive the editor's browser tabs and, later, a browser with no editor open.
@@ -110,6 +122,11 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
     private const int MaxEvaluateChars = 20_000;
 
     private static readonly TimeSpan s_settleTimeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan s_downloadPollInterval = TimeSpan.FromMilliseconds(200);
+
+    // A site may prepare the file before it answers. One that starts later makes the tab ask the user.
+    private static readonly TimeSpan s_downloadStartTimeout = TimeSpan.FromSeconds(15);
+
     private static readonly TimeSpan s_evaluatePollInterval = TimeSpan.FromMilliseconds(50);
     private static readonly TimeSpan s_waitPollInterval = TimeSpan.FromMilliseconds(200);
 
@@ -262,7 +279,7 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
         });
 
     [McpServerTool(Name = "browser_click")]
-    [Description("Clicks an element of the page a browser tab shows, by ref or at a viewport point, then waits for a navigation the click starts. The click is made of script events, which a few sites ignore. obscuredBy names an element that covers the target, such as a cookie banner. openedTabs lists tabs that opened during the call. The user is asked the first time an agent uses the browser." + DialogNote + Untrusted)]
+    [Description("Clicks an element of the page a browser tab shows, by ref or at a viewport point, then waits for a navigation the click starts. The click is made of script events, which a few sites ignore. obscuredBy names an element that covers the target, such as a cookie banner. openedTabs lists tabs that opened during the call. To save a file, use browser_download instead: a click only makes the tab ask the user about it, which offeredDownload then names. The user is asked the first time an agent uses the browser." + DialogNote + Untrusted)]
     public ValueTask<ToolResult<BrowserClickResponse>> BrowserClick(
         [Description(RefDescription + " Give this, or x and y.")]
         string? @ref = null,
@@ -289,12 +306,114 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
             HashSet<string> before = await TabIdsAsync(cancellationToken).ConfigureAwait(false);
             JsonElement result = await CallAsync(page, "click", arguments, cancellationToken).ConfigureAwait(false);
             BrowserTabInfo tab = await page.SettleAsync(s_settleTimeout, cancellationToken).ConfigureAwait(false);
+            BrowserDownload download = await page.ReadDownloadAsync(cancellationToken).ConfigureAwait(false);
             return new BrowserClickResponse(
                 State(tab), Text(result, "element"), Text(result, "obscuredBy"),
                 await OpenedSinceAsync(before, cancellationToken).ConfigureAwait(false))
             {
+                OfferedDownload = download.State == BrowserDownloadState.Offered ? download.FileName : null,
                 Dialogs = Dialogs(result)
             };
+        });
+
+    [McpServerTool(Name = "browser_download")]
+    [Description("Saves a file from the page a browser tab shows into the project's resources/downloads folder, without asking the user, and returns its filePath for the timeline tools. Give ref for a download button or link, or for an image, video or audio element, whose file is saved; or url for a file's address. Without either, it saves the file the tab is asking the user about, or waits on for one that is still being saved. The file is requested with the tab's sign-ins. status is running when the file takes longer than waitSeconds: it goes on being saved, so call again without ref and url. Check that the site's license allows the use. The user is asked the first time an agent uses the browser." + DialogNote + Untrusted)]
+    public ValueTask<ToolResult<BrowserDownloadResponse>> BrowserDownload(
+        [Description(RefDescription + " Give this or url.")]
+        string? @ref = null,
+        [Description("http or https address of the file.")]
+        string? url = null,
+        [Description(TabIdDescription)]
+        string? tabId = null,
+        [Description("Longest wait for the file to be saved, 1 to 600 seconds.")]
+        int waitSeconds = 45,
+        CancellationToken cancellationToken = default)
+        => ExecuteAsync(async () =>
+        {
+            bool hasRef = !string.IsNullOrWhiteSpace(@ref);
+            bool hasUrl = !string.IsNullOrWhiteSpace(url);
+            if (hasRef && hasUrl)
+                throw ReconcileException.Rejected("Give ref or url, not both.", nameof(url));
+            Uri? address = hasUrl ? ParseUrl(url!) : null;
+
+            await using IBrowserPage page = await driver
+                .AcquirePageAsync(tabId, new BrowserPageRequest(BrowserAccess.Act), cancellationToken).ConfigureAwait(false);
+            HashSet<string> before = await TabIdsAsync(cancellationToken).ConfigureAwait(false);
+            IReadOnlyList<BrowserDialog>? dialogs = null;
+            if (address is not null)
+            {
+                await page.StartDownloadAsync(new BrowserDownloadRequest(address), cancellationToken).ConfigureAwait(false);
+            }
+            else if (hasRef)
+            {
+                var arguments = new JsonObject { ["ref"] = @ref!.Trim() };
+                JsonElement target = await CallAsync(page, "downloadTarget", arguments, cancellationToken).ConfigureAwait(false);
+                if (Text(target, "url") is { } file)
+                {
+                    await page.StartDownloadAsync(
+                        new BrowserDownloadRequest(
+                            ParseUrl(file), Text(target, "name"), target.GetProperty("sendReferrer").ValueKind == JsonValueKind.True),
+                        cancellationToken).ConfigureAwait(false);
+                }
+                else
+                {
+                    // What the click starts is taken as it starts, before the tab asks about it.
+                    await page.StartDownloadAsync(null, cancellationToken).ConfigureAwait(false);
+                    arguments["button"] = "left";
+                    arguments["doubleClick"] = false;
+                    dialogs = Dialogs(await CallAsync(page, "click", arguments, cancellationToken).ConfigureAwait(false));
+                }
+            }
+            else
+            {
+                BrowserDownload waiting = await page.ReadDownloadAsync(cancellationToken).ConfigureAwait(false);
+                if (waiting.State == BrowserDownloadState.None)
+                {
+                    throw ReconcileException.Rejected(
+                        "The tab has no file to save.", "ref", "Give ref, from browser_read_page or browser_find, or url.");
+                }
+
+                if (waiting.State == BrowserDownloadState.Offered)
+                    await page.StartDownloadAsync(null, cancellationToken).ConfigureAwait(false);
+            }
+
+            DateTime started = DateTime.UtcNow;
+            TimeSpan wait = TimeSpan.FromSeconds(Math.Clamp(waitSeconds, 1, 600));
+            while (true)
+            {
+                BrowserDownload download = await page.ReadDownloadAsync(cancellationToken).ConfigureAwait(false);
+                TimeSpan waited = DateTime.UtcNow - started;
+                if (download.State == BrowserDownloadState.Failed)
+                {
+                    throw new ReconcileException(new ToolError(
+                        ErrorCode.BrowserDownloadFailed, "The file was not saved. " + download.Error, null,
+                        "The address may lead to a page instead of a file, or need a sign-in. Look at the page before trying again."));
+                }
+
+                if (download.State == BrowserDownloadState.None && waited >= (wait < s_downloadStartTimeout ? wait : s_downloadStartTimeout))
+                {
+                    IReadOnlyList<BrowserTabInfo>? opened = await OpenedSinceAsync(before, cancellationToken).ConfigureAwait(false);
+                    throw new ReconcileException(new ToolError(
+                        ErrorCode.BrowserDownloadFailed,
+                        opened is null
+                            ? "The click started no download."
+                            : $"The click opened {string.Join(", ", opened.Select(tab => tab.TabId))} and started no download here.",
+                        "ref",
+                        "Read the page: it may show another step, such as a format to choose or a sign-in."));
+                }
+
+                if (download.State == BrowserDownloadState.Completed || (download.State == BrowserDownloadState.Running && waited >= wait))
+                {
+                    return new BrowserDownloadResponse(
+                        State(page.Tab), download.State == BrowserDownloadState.Completed ? "completed" : "running",
+                        download.FileName, download.FilePath, download.ReceivedBytes, download.TotalBytes)
+                    {
+                        Dialogs = dialogs
+                    };
+                }
+
+                await page.DelayAsync(s_downloadPollInterval, cancellationToken).ConfigureAwait(false);
+            }
         });
 
     [McpServerTool(Name = "browser_hover")]

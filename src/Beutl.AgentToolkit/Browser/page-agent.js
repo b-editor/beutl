@@ -830,6 +830,34 @@
         return takeDialogs({ page: pageInfo(), element: el.isConnected ? describe(el).line : null, obscuredBy: obscuredBy });
     }
 
+    // The address of the file an element stands for, or none for an element that has to be clicked to learn it.
+    function downloadTarget(a) {
+        var el = resolve(a.ref);
+        var link = el.closest('a[href], area[href]');
+        if (link) {
+            var url = new URL(link.href, link.baseURI);
+            var page = new URL(link.ownerDocument.URL);
+            var here = url.origin === page.origin && url.pathname === page.pathname && url.search === page.search;
+            var media = /\.(mp4|webm|mov|mkv|avi|mpeg|mp3|m4a|wav|flac|ogg|opus|aac|jpg|jpeg|png|gif|webp|bmp|svg)$/i.test(url.pathname);
+            if (/^https?:$/.test(url.protocol) && !here && (link.hasAttribute('download') || media)) {
+                return fileOf(url.href, link.getAttribute('download'), link);
+            }
+        }
+        if (/^(IMG|VIDEO|AUDIO)$/.test(el.tagName)) {
+            var source = el.currentSrc || el.src;
+            if (/^https?:/i.test(source)) return fileOf(source, null, el);
+            throw fail('unsupported_element', source
+                ? 'The page made this ' + el.tagName.toLowerCase() + ' itself, so it has no address to save. Look for a download button.'
+                : 'This ' + el.tagName.toLowerCase() + ' has no file yet. It may load once it is played or scrolled to.');
+        }
+        return { url: null };
+    }
+
+    function fileOf(url, name, el) {
+        var silent = el.referrerPolicy === 'no-referrer' || (el.relList && el.relList.contains('noreferrer'));
+        return { url: url, name: name || null, sendReferrer: !silent };
+    }
+
     function setNativeValue(el, value) {
         var view = viewOf(el);
         var prototype = el.tagName === 'TEXTAREA' ? view.HTMLTextAreaElement.prototype : view.HTMLInputElement.prototype;
@@ -1263,6 +1291,7 @@
             case 'readPage': result = takeDialogs(readPage(args)); break;
             case 'find': result = find(args); break;
             case 'click': result = click(args); break;
+            case 'downloadTarget': result = downloadTarget(args); break;
             case 'hover': result = hover(args); break;
             case 'type': result = takeDialogs(type(args)); break;
             case 'pressKey': result = takeDialogs(pressKey(args)); break;

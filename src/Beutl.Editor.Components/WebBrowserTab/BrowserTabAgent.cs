@@ -102,6 +102,19 @@ internal interface IBrowserTabAgentPage
     bool Reload();
 
     void StopLoading();
+
+    // The name of the file the tab asks the user about.
+    string? OfferedDownload { get; }
+
+    // The file an agent saves or saved last.
+    BrowserAgentDownload? Download { get; }
+
+    // Saves uri into the project without asking, or, without one, the file the tab asks about or the next one the page
+    // starts. Null is returned when the tab saves something else.
+    BrowserAgentDownload? StartDownload(string directory, Uri? uri, string? name, bool sendReferrer);
+
+    // Lets the files the page starts from now on go to the user again.
+    void EndDownloadWait();
 }
 
 /// <summary>
@@ -236,6 +249,7 @@ internal sealed class BrowserTabAgent : IDisposable
     public void Stop()
     {
         BrowserAgentPermissions.Suspend();
+        Page?.Download?.Cancel();
         _answer?.TrySetResult(BrowserAgentAnswer.Deny);
         _operation?.Cancel();
         _idleTimer?.Dispose();

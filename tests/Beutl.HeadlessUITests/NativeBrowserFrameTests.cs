@@ -107,12 +107,13 @@ internal static partial class NativeBrowserFrameTestHost
                 exitCode = 0;
                 return;
             }
-            if (scenario is "--native-browser-agent" or "--native-browser-agent-background")
+            if (scenario is "--native-browser-agent" or "--native-browser-agent-background" or "--native-browser-agent-download")
             {
                 window = new Window { Width = 800, Height = 600, Opacity = 0, ShowActivated = false, ShowInTaskbar = false };
                 window.Show();
                 using var agentTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(75));
                 if (scenario == "--native-browser-agent") await CheckAgentToolsAsync(window, agentTimeout.Token);
+                else if (scenario == "--native-browser-agent-download") await CheckAgentDownloadsAsync(window, agentTimeout.Token);
                 else await CheckAgentInBackgroundAsync(window, agentTimeout.Token);
                 exitCode = 0;
                 return;
@@ -1623,6 +1624,7 @@ public class NativeBrowserFrameTests
     [TestCase("--native-browser-download-referrers", TestName = "PageLinkDownloadsHonorTheDocumentReferrerPolicy", IncludePlatform = "Win,MacOSX,Linux")]
     [TestCase("--native-browser-adblock-reference", TestName = "WindowsAdBlockBackendKeepsTheAdaptersWebViewReference", IncludePlatform = "Win")]
     [TestCase("--native-browser-agent", TestName = "AgentBrowserToolsOperateTheSystemWebView", IncludePlatform = "Win,MacOSX,Linux")]
+    [TestCase("--native-browser-agent-download", TestName = "AgentBrowserToolsSaveThePagesFiles", IncludePlatform = "Win,MacOSX,Linux")]
     [TestCase("--native-browser-agent-background", TestName = "AgentBrowserToolsOperateATabBehindAnotherOne", IncludePlatform = "Win,MacOSX,Linux")]
     public async Task NativeNavigation(string scenario)
     {

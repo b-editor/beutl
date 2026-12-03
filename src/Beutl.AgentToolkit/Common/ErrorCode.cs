@@ -29,4 +29,5 @@ public static class ErrorCode
     public const string BrowserPermissionDenied = "browser_permission_denied";
     public const string BrowserPageChanged = "browser_page_changed";
     public const string BrowserScriptFailed = "browser_script_failed";
+    public const string BrowserDownloadFailed = "browser_download_failed";
 }

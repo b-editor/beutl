@@ -323,8 +323,49 @@ internal sealed class EditorBrowserPage(
             return _tab = describe();
         }, cancellationToken);
 
+    public async ValueTask StartDownloadAsync(BrowserDownloadRequest? request, CancellationToken cancellationToken)
+        => await OnTabAsync<object?>(_ =>
+        {
+            RequireSite();
+            IBrowserTabAgentPage page = RequirePage();
+            if (tab.ProjectDownloadDirectory is not { } directory)
+                throw EditorBrowserDriver.Unavailable("The tab's scene is in no saved project to download into.");
+            if (page.StartDownload(directory, request?.Url, request?.FileName, request?.SendReferrer ?? true) is null)
+            {
+                throw new ReconcileException(page.OfferedDownload is { } offered
+                    ? new ToolError(ErrorCode.BrowserDownloadFailed, $"The tab is asking the user about {offered}.", null,
+                        "Call browser_download without ref and url to save that file first.")
+                    : new ToolError(ErrorCode.BrowserDownloadFailed, "The tab is still saving another file.", null,
+                        "Call browser_download without ref and url to wait for it."));
+            }
+
+            return Task.FromResult<object?>(null);
+        }, cancellationToken).ConfigureAwait(false);
+
+    public ValueTask<BrowserDownload> ReadDownloadAsync(CancellationToken cancellationToken)
+        => OnTabAsync(_ =>
+        {
+            IBrowserTabAgentPage? page = tab.Agent.Page;
+            BrowserDownload download = page switch
+            {
+                { Download: { IsWaiting: true } } => new BrowserDownload(BrowserDownloadState.None),
+                { OfferedDownload: { } offered } => new BrowserDownload(BrowserDownloadState.Offered, offered),
+                { Download: { } last } => new BrowserDownload(
+                    last.FilePath != null ? BrowserDownloadState.Completed
+                    : last.Error != null ? BrowserDownloadState.Failed : BrowserDownloadState.Running,
+                    last.FileName, last.FilePath, last.Progress.Received, last.Progress.Total, last.Error),
+                _ => new BrowserDownload(BrowserDownloadState.None)
+            };
+            return Task.FromResult(download);
+        }, cancellationToken);
+
     public async ValueTask DisposeAsync()
-        => await Dispatcher.UIThread.InvokeAsync(operation.Dispose);
+        => await Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            // A file the page starts from now on is the user's to decide about.
+            tab.Agent.Page?.EndDownloadWait();
+            operation.Dispose();
+        });
 
     private void RequireSite()
     {

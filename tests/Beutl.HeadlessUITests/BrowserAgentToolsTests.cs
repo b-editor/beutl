@@ -348,7 +348,7 @@ public sealed class BrowserAgentToolsTests
         [
             "list_browser_tabs", "open_browser_tab", "close_browser_tab", "browser_navigate", "browser_read_page",
             "browser_find", "browser_click", "browser_hover", "browser_type", "browser_press_key", "browser_scroll",
-            "browser_evaluate", "browser_wait_for", "browser_handle_dialog"
+            "browser_evaluate", "browser_wait_for", "browser_handle_dialog", "browser_download"
         ];
         Assert.Multiple(() =>
         {
@@ -499,6 +499,113 @@ public sealed class BrowserAgentToolsTests
                 ErrorCode.StaleHandle);
         }
         finally { window.Close(); }
+    }
+
+    [AvaloniaTest]
+    public async Task An_agent_saves_files_without_the_question_and_the_rest_stay_the_users()
+    {
+        using var root = new TemporaryDirectory();
+        Directory.CreateDirectory(root.Path);
+        var project = new Project { Uri = new Uri(Path.Combine(root.Path, "project.bep")) };
+        var scene = new Scene { Uri = new Uri(Path.Combine(root.Path, "scene.scene")) };
+        project.Items.Add(scene);
+        var editor = new BrowserEditorContext(scene);
+        using var vm = new WebBrowserTabViewModel(editor, s_page, new BrowserProfile(Path.Combine(root.Path, "profile.json")));
+        using var view = CreateView(vm, _ => "{}");
+        var window = new Window { Content = view, Width = 480, Height = 420 };
+        try
+        {
+            window.Show();
+            vm.CompleteNavigation(s_page, true, false, false);
+            BrowserAgentPermissions.Allow(vm.Profile, always: false);
+            Grid options = view.FindControl<Grid>("ToolPanel")!;
+
+            // The file a page starts during the call is saved into the project, and not put on the timeline.
+            await using (EditorBrowserPage page = await AcquireAsync())
+            {
+                Assert.That((await page.ReadDownloadAsync(default)).State, Is.EqualTo(BrowserDownloadState.None));
+                await page.StartDownloadAsync(null, default);
+                view.OnGeneratedDownloadRequested(null, "rain.mp3", new MemoryDownloadSource("rain.mp3"));
+                BrowserDownload saved = await FinishAsync(page);
+                Assert.Multiple(() =>
+                {
+                    Assert.That(saved.State, Is.EqualTo(BrowserDownloadState.Completed), saved.Error);
+                    Assert.That(saved.FilePath, Is.EqualTo(Path.Combine(root.Path, "resources", "downloads", "rain.mp3")));
+                    Assert.That(File.Exists(saved.FilePath), Is.True);
+                    Assert.That(saved.ReceivedBytes, Is.EqualTo(3));
+                    Assert.That(options.IsVisible, Is.False);
+                    Assert.That(editor.Imported, Is.Empty);
+                });
+
+                // A call that starts nothing leaves nothing waiting.
+                await page.StartDownloadAsync(null, default);
+            }
+
+            view.OnGeneratedDownloadRequested(null, "wind.mp3", new MemoryDownloadSource("wind.mp3"));
+            await HeadlessTestHelpers.WaitUntilAsync(() => options.IsVisible);
+
+            // The agent learns of the file the tab asks about, and can take it.
+            await using (EditorBrowserPage page = await AcquireAsync())
+            {
+                BrowserDownload offered = await page.ReadDownloadAsync(default);
+                Assert.That(offered, Is.EqualTo(new BrowserDownload(BrowserDownloadState.Offered, "wind.mp3")));
+                ReconcileException busy = (await Assert.ThrowsAsync<ReconcileException>(
+                    async () => await page.StartDownloadAsync(new BrowserDownloadRequest(new Uri("https://a.example/b.mp3")), default)))!;
+                Assert.That(busy.Error.Code, Is.EqualTo(ErrorCode.BrowserDownloadFailed));
+                await page.StartDownloadAsync(null, default);
+                BrowserDownload taken = await FinishAsync(page);
+                Assert.That(Path.GetFileName(taken.FilePath), Is.EqualTo("wind.mp3"), taken.Error);
+                Assert.That(options.IsVisible, Is.False);
+            }
+
+            // Stop ends a file that is being saved.
+            await using (EditorBrowserPage page = await AcquireAsync())
+            {
+                await page.StartDownloadAsync(null, default);
+                view.OnGeneratedDownloadRequested(null, "slow.mp3", new MemoryDownloadSource("slow.mp3", endless: true));
+                await HeadlessTestHelpers.WaitUntilAsync(() => ((IBrowserTabAgentPage)view).Download!.IsRunning);
+                Assert.That((await page.ReadDownloadAsync(default)).State, Is.EqualTo(BrowserDownloadState.Running));
+                vm.Agent.Stop();
+                await HeadlessTestHelpers.WaitUntilAsync(() => ((IBrowserTabAgentPage)view).Download!.Error != null);
+            }
+
+            Assert.That(Directory.GetFiles(Path.Combine(root.Path, "resources", "downloads")).Select(Path.GetFileName),
+                Is.EquivalentTo(new[] { "rain.mp3", "wind.mp3" }));
+        }
+        finally { window.Close(); }
+
+        async Task<EditorBrowserPage> AcquireAsync()
+            => new(vm, await vm.Agent.AcquireAsync(BrowserAgentAccess.Act, null, false, () => { }, () => null, default),
+                () => new BrowserTabInfo(vm.Agent.Id, vm.CurrentUri.AbsoluteUri, null, false, true));
+
+        static async Task<BrowserDownload> FinishAsync(EditorBrowserPage page)
+        {
+            BrowserDownload? download = null;
+            for (int i = 0; i < 200; i++)
+            {
+                download = await page.ReadDownloadAsync(default);
+                if (download.State is BrowserDownloadState.Completed or BrowserDownloadState.Failed) return download;
+                await Task.Delay(20);
+            }
+
+            throw new TimeoutException("The download ended as " + download);
+        }
+    }
+
+    private sealed class MemoryDownloadSource(string name, bool endless = false) : IBrowserDownloadSource
+    {
+        public bool IsGenerated => true;
+
+        public async Task<string> SaveAsync(string directory, IProgress<(long Received, long? Total)>? progress, CancellationToken cancellationToken)
+        {
+            if (endless) await Task.Delay(Timeout.Infinite, cancellationToken);
+            await using var input = new MemoryStream([1, 2, 3]);
+            return await BrowserMediaDownload.SaveAsync(input, directory, name, progress, cancellationToken, input.Length);
+        }
+
+        public void Dispose()
+        {
+        }
     }
 
     private static WebBrowserTabView CreateView(WebBrowserTabViewModel vm, Func<string, string?> page)

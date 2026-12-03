@@ -130,11 +130,13 @@ Both asset tools use the open project in a live editor. Pass `sceneId` to identi
 | Answer a page's dialogs | `browser_handle_dialog` | An alert, confirm, or prompt opened after an agent action is answered at once and listed in the action's `dialogs`. A confirm or prompt is cancelled unless this tool chose OK. The choice holds for the next action only, and for the dialog whose message it names. |
 | Run a script in the page | `browser_evaluate` | Takes an expression, or statements that end with `return`, and waits for a promise. Regular expression literals, the division operator, and comments are refused. |
 | Take a screenshot of a page | — | No tool yet. |
-| Download a file into the project | — | No tool yet. A click that starts a download shows the tab's own download confirmation to the user. |
+| Download a file into the project | `browser_download` | Saves the file of a link, download button, image, video, or audio element, or of an address, into the project's `resources/downloads` without asking, and returns its path. `status` is `running` when the file takes longer than the wait; call again without `ref` and `url` to wait on. |
 
 The browser tools work on the browser tabs of a running editor, so pass `instanceId` from the installed stdio server. `tabId` selects a tab; without it a call uses the tab the agent used last, or the selected one.
 
 The tools work on a tab whether or not it is in front, and leave the tab in front where it is, so an agent and its browser can share a dock. `open_browser_tab` and pages that open a new tab during a call open it behind. Only the question below brings a tab to the front, and the tab that was there returns with the answer.
+
+A download that `browser_click` starts makes the tab ask the user where to save it, as their own click does, and the result names the file in `offeredDownload`. `browser_download` without `ref` and `url` saves that file. Files saved by the tool are not put on the timeline, and extensions that take over downloads are not asked.
 
 The browser tab shares the user's sign-ins. The first time an agent uses it, the tab asks the user once, for every site and for reading and acting alike. They can allow it until Beutl closes, or always, which the browser profile keeps and a switch in the browser settings turns off. A refusal returns `browser_permission_denied`. Until it is allowed, the tools report only the scheme and host of a tab's page, without the rest of the address or the title. While an agent operates a tab, the tab says so and offers a Stop button, which ends the running call; the next call then asks the user again before it continues.
 

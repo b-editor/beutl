@@ -148,6 +148,100 @@ public sealed class BrowserToolsTests
     }
 
     [Test]
+    public async Task Click_names_the_file_the_tab_then_asks_about()
+    {
+        var driver = new FakeDriver { Answer = _ => Reply("""{"element":"button \"Download\" [e2]"}""") };
+        driver.Downloads.Enqueue(new BrowserDownload(BrowserDownloadState.Offered, "rain.mp3"));
+
+        ToolResult<BrowserClickResponse> result = await new BrowserTools(driver).BrowserClick(@ref: "e2");
+
+        Assert.That(result.Value?.OfferedDownload, Is.EqualTo("rain.mp3"), result.Error?.Message);
+        Assert.That(driver.StartedDownloads, Is.Empty);
+    }
+
+    [Test]
+    public async Task Download_saves_an_address_and_the_file_of_an_element_without_a_click()
+    {
+        var driver = new FakeDriver
+        {
+            Answer = operation => operation == "downloadTarget"
+                ? """{"url":"https://cdn.example/a/rain.mp3","name":"Rain.mp3","sendReferrer":false}""" : null
+        };
+        driver.Downloads.Enqueue(new BrowserDownload(BrowserDownloadState.Running, "rain.mp3"));
+        driver.Downloads.Enqueue(new BrowserDownload(BrowserDownloadState.Completed, "rain.mp3", "/p/resources/downloads/rain.mp3", 3, 3));
+        var tools = new BrowserTools(driver);
+
+        ToolResult<BrowserDownloadResponse> address = await tools.BrowserDownload(url: "https://cdn.example/rain.mp3");
+        ToolResult<BrowserDownloadResponse> element = await tools.BrowserDownload(@ref: "e4");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(address.Value?.Status, Is.EqualTo("completed"), address.Error?.Message);
+            Assert.That(address.Value?.FilePath, Is.EqualTo("/p/resources/downloads/rain.mp3"));
+            Assert.That(element.Value?.ReceivedBytes, Is.EqualTo(3), element.Error?.Message);
+            Assert.That(driver.StartedDownloads, Is.EqualTo(new[]
+            {
+                new BrowserDownloadRequest(new Uri("https://cdn.example/rain.mp3")),
+                new BrowserDownloadRequest(new Uri("https://cdn.example/a/rain.mp3"), "Rain.mp3", SendReferrer: false)
+            }));
+            Assert.That(driver.Calls.Select(call => call.Operation), Is.EqualTo(new[] { "downloadTarget" }));
+            Assert.That(driver.Requests.Select(request => request.Request.Access), Is.All.EqualTo(BrowserAccess.Act));
+        });
+    }
+
+    [Test]
+    public async Task Download_takes_what_a_click_starts_and_reports_a_click_that_starts_nothing()
+    {
+        var driver = new FakeDriver { Answer = operation => operation == "downloadTarget" ? """{"url":null}""" : Reply("""{"element":null}""") };
+        driver.Downloads.Enqueue(new BrowserDownload(BrowserDownloadState.None));
+        driver.Downloads.Enqueue(new BrowserDownload(BrowserDownloadState.Completed, "rain.wav", "/p/rain.wav"));
+
+        ToolResult<BrowserDownloadResponse> saved = await new BrowserTools(driver).BrowserDownload(@ref: "e4");
+
+        Assert.That(saved.Value?.FilePath, Is.EqualTo("/p/rain.wav"), saved.Error?.Message);
+        // The tab takes the file before the click can start it, or the user would be asked.
+        Assert.That(driver.StartedDownloads, Is.EqualTo(new BrowserDownloadRequest?[] { null }));
+        Assert.That(driver.Events, Is.EqualTo(new[] { "downloadTarget", "start", "click" }));
+
+        driver.Downloads.Enqueue(new BrowserDownload(BrowserDownloadState.None));
+        ToolResult<BrowserDownloadResponse> nothing = await new BrowserTools(driver).BrowserDownload(@ref: "e4", waitSeconds: 1);
+        Assert.That(nothing.Error?.Code, Is.EqualTo(ErrorCode.BrowserDownloadFailed));
+        Assert.That(nothing.Error?.Message, Does.Contain("started no download"));
+    }
+
+    [Test]
+    public async Task Download_without_a_target_takes_the_offered_file_and_waits_on_for_a_slow_one()
+    {
+        var driver = new FakeDriver();
+        var tools = new BrowserTools(driver);
+        driver.Downloads.Enqueue(new BrowserDownload(BrowserDownloadState.None));
+        Assert.That((await tools.BrowserDownload()).Error?.Code, Is.EqualTo(ErrorCode.ValidationRejected));
+
+        driver.Downloads.Enqueue(new BrowserDownload(BrowserDownloadState.Offered, "clip.mp4"));
+        driver.Downloads.Enqueue(new BrowserDownload(BrowserDownloadState.Running, "clip.mp4", null, 10, 100));
+        ToolResult<BrowserDownloadResponse> running = await tools.BrowserDownload(waitSeconds: 1);
+        Assert.Multiple(() =>
+        {
+            Assert.That(running.Value?.Status, Is.EqualTo("running"), running.Error?.Message);
+            Assert.That(running.Value?.TotalBytes, Is.EqualTo(100));
+            Assert.That(driver.StartedDownloads, Has.Count.EqualTo(1));
+        });
+
+        driver.Downloads.Enqueue(new BrowserDownload(BrowserDownloadState.Failed, "clip.mp4", Error: "The response is a page."));
+        ToolResult<BrowserDownloadResponse> failed = await tools.BrowserDownload();
+        Assert.Multiple(() =>
+        {
+            Assert.That(failed.Error?.Code, Is.EqualTo(ErrorCode.BrowserDownloadFailed));
+            Assert.That(failed.Error?.Message, Does.Contain("The response is a page."));
+            // It was being saved already, and is not started again.
+            Assert.That(driver.StartedDownloads, Has.Count.EqualTo(1));
+        });
+
+        Assert.That((await tools.BrowserDownload(@ref: "e1", url: "https://a.example/b.mp3")).Error?.Code, Is.EqualTo(ErrorCode.ValidationRejected));
+        Assert.That((await tools.BrowserDownload(url: "file:///etc/passwd")).Error?.Code, Is.EqualTo(ErrorCode.ValidationRejected));
+    }
+
+    [Test]
     public async Task Typing_with_enter_presses_the_key_on_the_same_field_and_waits_for_the_page()
     {
         var driver = new FakeDriver();
@@ -423,6 +517,15 @@ public sealed class BrowserToolsTests
 
         public List<TimeSpan> Delays { get; } = [];
 
+        // The tab's file at each look. The last one stays.
+        public Queue<BrowserDownload> Downloads { get; } = [];
+
+        public List<BrowserDownloadRequest?> StartedDownloads { get; } = [];
+
+        public List<string> Events { get; } = [];
+
+        private BrowserDownload _download = new(BrowserDownloadState.None);
+
         public int Settled { get; private set; }
 
         public int Released { get; private set; }
@@ -477,6 +580,7 @@ public sealed class BrowserToolsTests
                 string code = rest[..(hostStart - 1)];
 
                 driver.Calls.Add((operation, arguments, host));
+                driver.Events.Add(operation);
                 driver.Codes.Add(code == "null" ? null : code);
                 return ValueTask.FromResult(driver.AnswerScript is { } answer
                     ? answer(operation, arguments, code == "null" ? null : code)
@@ -499,6 +603,19 @@ public sealed class BrowserToolsTests
             {
                 driver.Settled++;
                 return ValueTask.FromResult(Tab);
+            }
+
+            public ValueTask StartDownloadAsync(BrowserDownloadRequest? request, CancellationToken cancellationToken)
+            {
+                driver.StartedDownloads.Add(request);
+                driver.Events.Add("start");
+                return ValueTask.CompletedTask;
+            }
+
+            public ValueTask<BrowserDownload> ReadDownloadAsync(CancellationToken cancellationToken)
+            {
+                if (driver.Downloads.TryDequeue(out BrowserDownload? next)) driver._download = next;
+                return ValueTask.FromResult(driver._download);
             }
 
             public ValueTask DisposeAsync()
