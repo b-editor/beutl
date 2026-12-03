@@ -1194,6 +1194,71 @@ public sealed class AgentTabPhase3Tests
         }
     }
 
+    // A flyout stops growing at the theme's width. A bar wider than that must not hand its own width to the popup's
+    // content, which would then be cut off at both sides.
+    [AvaloniaTest]
+    [TestCase(700, true)]
+    [TestCase(360, false)]
+    public async Task BackgroundPopupKeepsItsContentInsideWhateverTheBarsWidth(int tabWidth, bool barIsWider)
+    {
+        using var theme = AgentTabViewTests.UseDockTheme(ThemeVariant.Dark);
+        await using var workspace = new AgentTabTestWorkspace();
+        using var model = workspace.CreateWorkspace(workspace.Editor);
+        await model.InitializeAsync();
+        workspace.Bridge.Script = (request, ct) =>
+        {
+            var (thread, turn, _, _) = request;
+            workspace.Bridge.Emit(new AgentToolCallStarted(thread, turn, DateTimeOffset.UtcNow, "command", "Bash",
+                IsBackground: true, BackgroundTitle: "Render reference frames"));
+            return Task.Delay(Timeout.InfiniteTimeSpan, ct);
+        };
+
+        bool overlays = TestAppBuilder.HeadlessOptions.OverlayPopups;
+        TestAppBuilder.HeadlessOptions.OverlayPopups = true;
+        var view = new AgentTabView { DataContext = model };
+        // The dock window takes 34 around the tab.
+        var window = AgentTabViewTests.CreateDockWindow(view, ThemeVariant.Dark, tabWidth + 34, 610);
+        Task? run = null;
+        try
+        {
+            window.Show();
+            model.Prompt = "Render reference frames.";
+            run = model.SendAsync();
+            await HeadlessTestHelpers.WaitUntilAsync(() => model.BackgroundCommands.HasItems);
+            FrameClock.SkipMotion(window);
+
+            var bar = view.GetVisualDescendants().OfType<AgentBackgroundWorkBar>().Single();
+            var card = Find<Border>(bar, "WorkCard");
+            Assert.That(bar.TryFindResource("FlyoutThemeMaxWidth", bar.ActualThemeVariant, out object? resource), Is.True);
+            double maxWidth = (double)resource!;
+            Assert.That(card.Bounds.Width > maxWidth, Is.EqualTo(barIsWider), "The bar's width against the flyout's");
+
+            Click(Find<ContentControl>(bar, "BackgroundCommandSection").GetVisualDescendants().OfType<Button>().Single());
+            var flyout = (Flyout)FlyoutBase.GetAttachedFlyout(card)!;
+            var body = (Grid)flyout.Content!;
+            await HeadlessTestHelpers.WaitUntilAsync(() => flyout.IsOpen && body.FindAncestorOfType<FlyoutPresenter>() is not null);
+            HeadlessTestHelpers.Render(2);
+            var presenter = body.FindAncestorOfType<FlyoutPresenter>()!;
+            double left = body.TranslatePoint(default, presenter)!.Value.X;
+
+            Assert.That(presenter.Bounds.Width, Is.LessThanOrEqualTo(maxWidth));
+            Assert.That(left, Is.GreaterThanOrEqualTo(0), "The content's left edge is inside the popup.");
+            Assert.That(left + body.Bounds.Width, Is.LessThanOrEqualTo(presenter.Bounds.Width), "The content's right edge is inside the popup.");
+            if (!barIsWider)
+                Assert.That(body.Bounds.Width, Is.EqualTo(card.Bounds.Width - 2).Within(0.5), "A narrow popup follows the bar.");
+            flyout.Hide();
+        }
+        finally
+        {
+            await model.StopAsync();
+            if (run is not null)
+                await run.WaitAsync(TimeSpan.FromSeconds(10));
+            window.Close();
+            HeadlessTestHelpers.Settle();
+            TestAppBuilder.HeadlessOptions.OverlayPopups = overlays;
+        }
+    }
+
     private static T? TryFind<T>(Control root, string name, object? dataContext = null) where T : Control
         => root.GetVisualDescendants().OfType<T>().FirstOrDefault(control => control.Name == name
             && (dataContext is null || ReferenceEquals(control.DataContext, dataContext)));
