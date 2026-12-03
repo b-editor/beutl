@@ -531,8 +531,7 @@ public sealed class AiCompactPresentationTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(
-                view.GetLogicalDescendants().OfType<Border>()
-                    .Any(border => border.IsVisible && border.Height == 320),
+                view.FindControl<Control>("PictureHost")!.IsEffectivelyVisible,
                 Is.False,
                 "An empty 320px box would be most of a docked tab.");
             Assert.That(
