@@ -33,6 +33,77 @@ internal static class BrowserPageScript
 
     internal static string Library => s_library.Value;
 
+    internal const string EvaluatedCodeHint =
+        "Write the script without regular expression literals, the division operator and comments: use new RegExp(\"...\"), "
+        + "multiply instead of dividing, and leave comments out. A slash inside a string or a template literal is fine.";
+
+    // Why code cannot be made source of a script, or null when it can.
+    //
+    // Code that closes the function it is put in reaches the top of the script, where even a function it only
+    // declares replaces a global of the page before any check has run. So code is taken only when it provably
+    // stays inside: every bracket it closes is one it opened. Counting brackets needs the strings, templates,
+    // comments and regular expressions told apart, and whether a slash starts a regular expression depends on
+    // the grammar around it. This does not guess: a slash in code is refused, and with it comments and
+    // regular expressions, which all begin with one. What is left reads the same way in every engine.
+    internal static string? CheckEvaluatedCode(string code)
+    {
+        const int Template = -1;
+        // The bracket depth of each stretch of code, innermost last. A template literal lies between two of
+        // them: the code around it, and the code of one of its substitutions.
+        var frames = new Stack<int>();
+        frames.Push(0);
+        for (int i = 0; i < code.Length; i++)
+        {
+            char c = code[i];
+            if (frames.Peek() == Template)
+            {
+                if (c == '\\') i++;
+                else if (c == '`') frames.Pop();
+                else if (c == '$' && i + 1 < code.Length && code[i + 1] == '{')
+                {
+                    frames.Push(0);
+                    i++;
+                }
+
+                continue;
+            }
+
+            switch (c)
+            {
+                case '\'' or '"':
+                    int end = i + 1;
+                    while (end < code.Length && code[end] != c)
+                    {
+                        if (code[end] is '\n' or '\r') return "A string literal runs past the end of its line.";
+                        end += code[end] == '\\' ? 2 : 1;
+                    }
+
+                    if (end >= code.Length) return "A string literal is not closed.";
+                    i = end;
+                    break;
+                case '`':
+                    frames.Push(Template);
+                    break;
+                case '/':
+                    return "The script has a slash outside a string: a regular expression literal, a division or a comment.";
+                case '<' when string.CompareOrdinal(code, i, "<!--", 0, 4) == 0:
+                case '-' when string.CompareOrdinal(code, i, "-->", 0, 3) == 0:
+                    return "The script has an HTML comment marker (<!-- or -->).";
+                case '(' or '[' or '{':
+                    frames.Push(frames.Pop() + 1);
+                    break;
+                case ')' or ']' or '}':
+                    int depth = frames.Pop();
+                    if (depth > 0) frames.Push(depth - 1);
+                    // The brace that ends a template's substitution leaves the code of that substitution.
+                    else if (c != '}' || frames.Count == 0) return "The script closes a bracket it did not open.";
+                    break;
+            }
+        }
+
+        return frames.Count == 1 && frames.Peek() == 0 ? null : "A bracket or a template literal is not closed.";
+    }
+
     private static string Build(string operation, JsonObject arguments, string code, string? host)
         => "(" + s_library.Value + ")(" + JsonSerializer.Serialize(operation) + "," + arguments.ToJsonString() + ","
            + code + "," + (host is null ? "null" : JsonSerializer.Serialize(host)) + ")";

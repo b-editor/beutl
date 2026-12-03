@@ -234,7 +234,7 @@ public sealed class BrowserToolsTests
         {
             AnswerScript = (operation, _, _) => operation == "syntaxError" ? """{"message":"SyntaxError: Unexpected token"}""" : null
         };
-        ToolResult<BrowserEvaluateResponse> syntax = await new BrowserTools(unparsed).BrowserEvaluate("return (");
+        ToolResult<BrowserEvaluateResponse> syntax = await new BrowserTools(unparsed).BrowserEvaluate("return 1 +;");
 
         var hanging = new FakeDriver { Answer = _ => """{"pending":"p1"}""" };
         ToolResult<BrowserEvaluateResponse> timeout = await new BrowserTools(hanging)
@@ -265,6 +265,47 @@ public sealed class BrowserToolsTests
             Assert.That(script, Does.StartWith(
                 "if(location.hostname!==\"allowed.example\")throw \"The tab shows another site.\";\n(//"));
             Assert.That(script.IndexOf(escaping, StringComparison.Ordinal), Is.GreaterThan(BrowserPageScript.Library.Length));
+        });
+    }
+
+    [TestCase("document.title")]
+    [TestCase("[...document.querySelectorAll('a')].map(a => a.href)")]
+    [TestCase("\"https://example.com/a/b\" + 'c/d'")]
+    [TestCase("`a/${ { x: [1, 2] }.x[0] }/b ${`nested ${1} / `}`")]
+    [TestCase("const s = 'it\\'s } ) ]'; return s;")]
+    [TestCase("await new Promise(done => setTimeout(done, 20));\nreturn ({ a: [1, 2] });")]
+    [TestCase("`\\${ not code ) \\` still text`")]
+    public void Code_that_stays_inside_its_function_is_taken(string code)
+        => Assert.That(BrowserPageScript.CheckEvaluatedCode(code), Is.Null);
+
+    // Each of these closes its wrapper in some engine's reading, or cannot be read without knowing the grammar.
+    [TestCase("1);},\"x\");function fetch(){}(async function(){return (1")]
+    [TestCase("}")]
+    [TestCase("a / b")]
+    [TestCase("/re/.test(x)")]
+    [TestCase("1 // comment")]
+    [TestCase("/* ) */ 1")]
+    [TestCase("x = /\"/; 1); evil(); ((\"\")")]
+    [TestCase("<!-- `\n); evil(); (/\\`/, /`/")]
+    [TestCase("a --> b")]
+    [TestCase("`${a / b}`")]
+    [TestCase("`${ `")]
+    [TestCase("(")]
+    [TestCase("\"abc")]
+    [TestCase("'a\nb'")]
+    [TestCase("`a${1}}`}")]
+    public async Task Code_that_could_leave_its_function_never_reaches_the_page(string code)
+    {
+        var driver = new FakeDriver();
+
+        ToolResult<BrowserEvaluateResponse> result = await new BrowserTools(driver).BrowserEvaluate(code);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(BrowserPageScript.CheckEvaluatedCode(code), Is.Not.Null);
+            Assert.That(result.Error?.Code, Is.EqualTo(ErrorCode.ValidationRejected));
+            Assert.That(result.Error?.Hint, Is.EqualTo(BrowserPageScript.EvaluatedCodeHint));
+            Assert.That(driver.Requests, Is.Empty);
         });
     }
 

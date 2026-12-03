@@ -359,7 +359,7 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
         });
 
     [McpServerTool(Name = "browser_evaluate")]
-    [Description("Runs JavaScript in the page a browser tab shows and returns its result as JSON text. script is an expression (document.title), or statements that end with return; await works in both. An element in the result comes back as its outline line with a ref. exception carries what the script threw. The user is asked once to allow the agent to act on each site." + Untrusted)]
+    [Description("Runs JavaScript in the page a browser tab shows and returns its result as JSON text. script is an expression (document.title), or statements that end with return; await works in both. Regular expression literals, the division operator and comments are not accepted (use new RegExp(\"...\"), multiply instead of dividing); a slash inside a string or template literal is fine. An element in the result comes back as its outline line with a ref. exception carries what the script threw. The user is asked once to allow the agent to act on each site." + Untrusted)]
     public ValueTask<ToolResult<BrowserEvaluateResponse>> BrowserEvaluate(
         [Description("JavaScript: an expression, or statements with return.")]
         string script,
@@ -372,6 +372,8 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
         {
             if (string.IsNullOrWhiteSpace(script))
                 throw ReconcileException.Rejected("script must not be empty.", nameof(script));
+            if (BrowserPageScript.CheckEvaluatedCode(script) is { } unsafeCode)
+                throw ReconcileException.Rejected(unsafeCode, nameof(script), BrowserPageScript.EvaluatedCodeHint);
 
             await using IBrowserPage page = await driver
                 .AcquirePageAsync(tabId, new BrowserPageRequest(BrowserAccess.Act), cancellationToken).ConfigureAwait(false);
