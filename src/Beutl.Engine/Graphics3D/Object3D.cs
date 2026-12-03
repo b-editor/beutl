@@ -5,6 +5,7 @@ using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Graphics3D.Materials;
 using Beutl.Graphics3D.Meshes;
+using Beutl.Graphics3D.Textures;
 using Beutl.Language;
 using Beutl.Utilities;
 
@@ -116,6 +117,24 @@ public abstract partial class Object3D : EngineObject
         /// opaque material.
         /// </summary>
         internal virtual Material3D.Resource? GetPartMaterial(int index) => Material;
+
+        /// <summary>
+        /// A color map the object supplies for part <paramref name="index"/>, shown in place of the color map of the
+        /// part's material. Its alpha is coverage, not opacity: its color shows at full strength wherever it has
+        /// any, and the material's own color where it has none.
+        /// </summary>
+        /// <remarks>
+        /// The map belongs to the part, not to the material, so parts that share a material can differ in it. Only
+        /// the built-in materials show it.
+        /// </remarks>
+        internal virtual TextureSource.Resource? GetPartColorMap(int index) => null;
+
+        /// <summary>
+        /// What cuts holes in part <paramref name="index"/>. A part that supplies its color map takes none from its
+        /// material, whose own map is not shown there.
+        /// </summary>
+        internal AlphaCutout? GetPartCutout(int index)
+            => GetPartColorMap(index) is null ? GetPartMaterial(index)?.Cutout : null;
 
         /// <summary>
         /// Whether the object casts shadows and part <paramref name="index"/> draws something that could cast them.

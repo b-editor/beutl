@@ -279,7 +279,7 @@ void main() {
 
         Material3D.Resource? material = obj.GetPartMaterial(part);
         bool doubleSided = material?.IsDoubleSided == true;
-        if (material?.Cutout is { } cutout
+        if (obj.GetPartCutout(part) is { } cutout
             && cutout.Map.GetTexture(Context, SurfaceDensity) is { } map)
         {
             var ubo = new CutoutUBO { Cutout = cutout.ShaderParameters };

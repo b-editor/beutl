@@ -96,13 +96,13 @@ public sealed partial class BasicMaterial : Material3D
             var renderPass = context.RenderPass;
             var graphicsContext = context.GraphicsContext;
 
-            ITexture2D? diffuseTex = DiffuseMap?.GetTexture(graphicsContext, context.SurfaceDensity);
-            int hasTexture = diffuseTex != null ? 1 : 0;
+            ITexture2D? diffuseTex = MaterialGpuResources.ResolveColorMap(context, DiffuseMap, out bool diffuseFromPart);
+            int hasTexture = (diffuseTex != null ? 1 : 0) | (diffuseFromPart ? 4 : 0);
 
             // Recorded draws must retain immutable bindings until the backend completes them.
             MaterialDrawBindings bindings = _pipelineState.DrawBindings.Acquire();
 
-            _pipelineState.UpdateTexture(bindings, 1, diffuseTex);
+            _pipelineState.UpdateColorMap(graphicsContext, bindings, 1, diffuseTex, diffuseFromPart);
 
             // Convert shininess to roughness (inverse relationship)
             // Shininess 1 -> Roughness 1.0, Shininess 256 -> Roughness ~0.04
@@ -139,6 +139,7 @@ public sealed partial class BasicMaterial : Material3D
             public Matrix4x4 Projection;
             public Vector4 Albedo;
             public float Roughness;
+            // bit flags: 1=diffuse map, 2=no shadows, 4=the diffuse map is the part's, whose alpha is coverage
             public int HasTexture;
             private Vector2 _pad;
         }
@@ -199,6 +200,8 @@ public sealed partial class BasicMaterial : Material3D
 
             layout(binding = 1) uniform sampler2D diffuseMap;
 
+            {{MaterialGpuResources.PartColorMapShaderSource}}
+
             // G-Buffer outputs
             layout(location = 0) out vec4 outPosition;       // World position (RGB) + Valid flag (A)
             layout(location = 1) out vec4 outNormalMetallic; // Normal (RGB encoded) + Metallic (A)
@@ -212,7 +215,7 @@ public sealed partial class BasicMaterial : Material3D
                 vec4 finalAlbedo = material.albedo;
                 if ((material.hasTexture & 1) != 0) {
                     vec4 texColor = texture(diffuseMap, fragTexCoord);
-                    finalAlbedo *= texColor;
+                    finalAlbedo *= (material.hasTexture & 4) != 0 ? partColorMap(texColor) : texColor;
                 }
 
                 // Output world position with valid flag

@@ -100,13 +100,13 @@ public sealed partial class TransparentMaterial : Material3D
             var renderPass = context.RenderPass;
             var graphicsContext = context.GraphicsContext;
 
-            ITexture2D? colorTex = ColorMap?.GetTexture(graphicsContext, context.SurfaceDensity);
-            int hasTexture = colorTex != null ? 1 : 0;
+            ITexture2D? colorTex = MaterialGpuResources.ResolveColorMap(context, ColorMap, out bool colorFromPart);
+            int hasTexture = (colorTex != null ? 1 : 0) | (colorFromPart ? 2 : 0);
 
             // Recorded draws must retain immutable bindings until the backend completes them.
             MaterialDrawBindings bindings = _pipelineState.DrawBindings.Acquire();
 
-            _pipelineState.UpdateTexture(bindings, 1, colorTex);
+            _pipelineState.UpdateColorMap(graphicsContext, bindings, 1, colorTex, colorFromPart);
 
             Vector3 lightDirection = context.LightDirection;
             Vector3 lightColor = context.LightColor;
@@ -153,7 +153,7 @@ public sealed partial class TransparentMaterial : Material3D
             public float Opacity;            // 4 bytes
             public float IndexOfRefraction;  // 4 bytes
             public float Roughness;          // 4 bytes
-            public int HasTexture;           // 4 bytes
+            public int HasTexture;           // 4 bytes, bit flags: 1=color map, 2=the map is the part's, whose alpha is coverage
         }
 
         // Both stages bind this block at descriptor binding 0, so they must declare the same fields in
@@ -219,6 +219,8 @@ public sealed partial class TransparentMaterial : Material3D
 
             layout(binding = 1) uniform sampler2D colorMap;
 
+            {{MaterialGpuResources.PartColorMapShaderSource}}
+
             layout(location = 0) out vec4 outColor;
 
             // Fresnel-Schlick approximation
@@ -239,7 +241,10 @@ public sealed partial class TransparentMaterial : Material3D
                 float fresnel = fresnelSchlick(NdotV, F0);
                 
                 // Get base color from texture or uniform
-                vec4 texColor = material.hasTexture != 0 ? texture(colorMap, fragTexCoord) : vec4(1.0);
+                vec4 texColor = (material.hasTexture & 1) != 0 ? texture(colorMap, fragTexCoord) : vec4(1.0);
+                if ((material.hasTexture & 2) != 0) {
+                    texColor = partColorMap(texColor);
+                }
                 vec4 baseColor = material.baseColor * texColor;
                 
                 // Simple diffuse lighting

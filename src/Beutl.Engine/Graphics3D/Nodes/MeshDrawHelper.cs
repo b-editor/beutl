@@ -29,7 +29,8 @@ internal static class MeshDrawHelper
 
     /// <summary>
     /// Draws part <paramref name="part"/> of <paramref name="obj"/> with its material, or with
-    /// <paramref name="defaultMaterial"/> when the part has none.
+    /// <paramref name="defaultMaterial"/> when the part has none. The material is handed the color map the object
+    /// supplies for the part, if any.
     /// </summary>
     public static void DrawPart(
         in RenderContext3D context,
@@ -47,7 +48,8 @@ internal static class MeshDrawHelper
             return;
 
         materialResource.EnsurePipeline(context);
-        materialResource.Bind(context, obj, worldMatrix);
+        // The map goes with this draw and not onto the material resource, which other parts may draw with.
+        materialResource.Bind(context with { PartColorMap = obj.GetPartColorMap(part) }, obj, worldMatrix);
 
         Draw(context.RenderPass, meshResource);
     }

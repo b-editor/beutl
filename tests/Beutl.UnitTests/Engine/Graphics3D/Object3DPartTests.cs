@@ -281,7 +281,7 @@ public class Object3DPartTests
             Is.EqualTo(new Rect?[] { new Rect(0, 0, 11, 7) }));
     }
 
-    private static IGraphicsContext RequireRenderer()
+    internal static IGraphicsContext RequireRenderer()
     {
         IGraphicsContext graphics = VulkanTestEnvironment.EnsureAvailable();
         if (!graphics.Supports3DRendering)
@@ -289,11 +289,11 @@ public class Object3DPartTests
         return graphics;
     }
 
-    private static Camera3D.Resource CreateDefaultCamera()
+    internal static Camera3D.Resource CreateDefaultCamera()
         => (Camera3D.Resource)new PerspectiveCamera().ToResource(CompositionContext.Default);
 
     // Boxes 300 wide whose centers lie 300 left and right of the view's center.
-    private static TwoPartTestObject3D SideBySide(Material3D first, Material3D? second) => new()
+    internal static TwoPartTestObject3D SideBySide(Material3D first, Material3D? second) => new()
     {
         FirstMesh = { Value = Box(new Vector3(300), new Vector3(-300, 0, 0)) },
         SecondMesh = { Value = Box(new Vector3(300), new Vector3(300, 0, 0)) },
@@ -303,7 +303,7 @@ public class Object3DPartTests
 
     // Where the front face of a box from SideBySide centred at x shows in a FrameWidth x FrameHeight frame of the
     // default camera; x = 0 is the gap between them.
-    private static (int X, int Y) FrontOf(float x)
+    internal static (int X, int Y) FrontOf(float x)
     {
         using Camera3D.Resource camera = CreateDefaultCamera();
         Matrix4x4 viewProjection = camera.GetViewMatrix() * camera.GetProjectionMatrix((float)FrameWidth / FrameHeight);
@@ -312,7 +312,7 @@ public class Object3DPartTests
         return ((int)((clip.X / clip.W + 1) / 2 * FrameWidth), (int)((1 - clip.Y / clip.W) / 2 * FrameHeight));
     }
 
-    private static ModelMesh Box(Vector3 size, Vector3 center)
+    internal static ModelMesh Box(Vector3 size, Vector3 center)
         => Transformed(new CubeMesh.Resource { Width = size.X, Height = size.Y, Depth = size.Z }, Matrix4x4.CreateTranslation(center));
 
     private static ModelMesh AwayFacingQuad(float x)
@@ -341,6 +341,26 @@ public class Object3DPartTests
     private static (int Left, int Right) CountShadowedPixels(
         IGraphicsContext graphics, string lightType, Func<Material3D> secondMaterial)
     {
+        return CountShadowedPixels(graphics, lightType, () =>
+        {
+            TwoPartTestObject3D casters = ShadowCasters();
+            casters.SecondMaterial.Value = secondMaterial();
+            return casters;
+        });
+    }
+
+    // Two flat boxes above the floor of CountShadowedPixels, the first over its left half and the second over its
+    // right half.
+    internal static TwoPartTestObject3D ShadowCasters() => new()
+    {
+        FirstMesh = { Value = Box(new Vector3(3, 0.1f, 3), new Vector3(-2.5f, 3, 0)) },
+        SecondMesh = { Value = Box(new Vector3(3, 0.1f, 3), new Vector3(2.5f, 3, 0)) },
+    };
+
+    // How many pixels the shadows of casters darken on each half of the frame.
+    internal static (int Left, int Right) CountShadowedPixels(
+        IGraphicsContext graphics, string lightType, Func<Object3D> casters)
+    {
         var camera = new PerspectiveCamera
         {
             Position = { Value = new Vector3(0, 10, 10) },
@@ -357,12 +377,7 @@ public class Object3DPartTests
                 Position = { Value = new Vector3(0, -1.05f, 0) },
                 Material = { Value = new PBRMaterial { Albedo = { Value = new Color(255, 180, 180, 180) }, Roughness = { Value = 0.8f } } },
             },
-            new TwoPartTestObject3D
-            {
-                FirstMesh = { Value = Box(new Vector3(3, 0.1f, 3), new Vector3(-2.5f, 3, 0)) },
-                SecondMesh = { Value = Box(new Vector3(3, 0.1f, 3), new Vector3(2.5f, 3, 0)) },
-                SecondMaterial = { Value = secondMaterial() },
-            },
+            casters(),
         ];
 
         using Bitmap shadowed = Render(
@@ -415,7 +430,7 @@ public class Object3DPartTests
     private static float Luma(Span<byte> bgraRow, int x)
         => (0.2126f * bgraRow[x * 4 + 2]) + (0.7152f * bgraRow[x * 4 + 1]) + (0.0722f * bgraRow[x * 4]);
 
-    private static void AssertColorAt(Bitmap frame, (int X, int Y) pixel, (int R, int G, int B) expected, string what)
+    internal static void AssertColorAt(Bitmap frame, (int X, int Y) pixel, (int R, int G, int B) expected, string what)
     {
         Span<byte> row = frame.GetRow(pixel.Y);
         (int R, int G, int B) actual = (row[pixel.X * 4 + 2], row[pixel.X * 4 + 1], row[pixel.X * 4]);
@@ -427,7 +442,7 @@ public class Object3DPartTests
 
     // Renders on the render thread, where the resources that own device objects are made and disposed, and returns
     // the frame as premultiplied linear BGRA bytes.
-    private static Bitmap Render(
+    internal static Bitmap Render(
         IGraphicsContext graphics,
         Camera3D camera,
         Object3D[] objects,

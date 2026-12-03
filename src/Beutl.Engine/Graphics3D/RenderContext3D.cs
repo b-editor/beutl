@@ -2,6 +2,7 @@
 using Beutl.Composition;
 using Beutl.Graphics.Backend;
 using Beutl.Graphics3D.Lighting;
+using Beutl.Graphics3D.Textures;
 
 namespace Beutl.Graphics3D;
 
@@ -94,6 +95,15 @@ public readonly struct RenderContext3D
     /// can rasterize at this density instead of a fixed pixel count.
     /// </summary>
     public float SurfaceDensity { get; }
+
+    /// <summary>
+    /// The color map the object supplies for the part being drawn (<see cref="Object3D.Resource.GetPartColorMap"/>),
+    /// which the built-in materials show in place of their own color map.
+    /// </summary>
+    /// <remarks>
+    /// It is set for one draw. A material resource must not keep it: other parts draw with the same resource.
+    /// </remarks>
+    internal TextureSource.Resource? PartColorMap { get; init; }
 
     /// <summary>
     /// Gets the primary directional light direction, which <see cref="Materials.TransparentMaterial"/> lights with.

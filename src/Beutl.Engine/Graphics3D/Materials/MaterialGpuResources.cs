@@ -1,10 +1,47 @@
 ﻿using System.Runtime.InteropServices;
 using Beutl.Graphics.Backend;
+using Beutl.Graphics3D.Textures;
 
 namespace Beutl.Graphics3D.Materials;
 
 internal static class MaterialGpuResources
 {
+    /// <summary>
+    /// GLSL for a fragment shader: what a texel of a color map supplied by a part of an object contributes
+    /// (<see cref="Object3D.Resource.GetPartColorMap"/>).
+    /// </summary>
+    /// <remarks>
+    /// The map's alpha is coverage, not opacity. Where it has any, its color shows at full strength: the texel is
+    /// premultiplied, so dividing by its alpha keeps an anti-aliased edge from darkening. Where it has none, white
+    /// leaves the material's own color.
+    /// </remarks>
+    public const string PartColorMapShaderSource = """
+        vec4 partColorMap(vec4 texel) {
+            // Both sides of a select may be evaluated, so the division is safe for an empty texel as well.
+            return texel.a >= 1.0 / 255.0 ? vec4(texel.rgb / max(texel.a, 1.0 / 255.0), 1.0) : vec4(1.0);
+        }
+        """;
+
+    /// <summary>
+    /// Resolves the texture of a material's color map for one draw: that of the map the part being drawn supplies
+    /// when it supplies one, and that of <paramref name="ownMap"/> otherwise.
+    /// </summary>
+    /// <param name="suppliedByPart">
+    /// Whether the texture is the part's, which is read with <see cref="PartColorMapShaderSource"/> and sampled
+    /// clamped.
+    /// </param>
+    public static ITexture2D? ResolveColorMap(
+        in RenderContext3D context, TextureSource.Resource? ownMap, out bool suppliedByPart)
+    {
+        // A part's map without a texture leaves the plain material color: the material's own map is not shown on
+        // that part, so it is no fallback.
+        ITexture2D? texture = context.PartColorMap is { } partMap
+            ? partMap.GetTexture(context.GraphicsContext, context.SurfaceDensity)
+            : ownMap?.GetTexture(context.GraphicsContext, context.SurfaceDensity);
+        suppliedByPart = context.PartColorMap != null && texture != null;
+        return texture;
+    }
+
     public static IBuffer CreateUniformBuffer<TUbo>(IGraphicsContext graphicsContext)
         where TUbo : struct
     {

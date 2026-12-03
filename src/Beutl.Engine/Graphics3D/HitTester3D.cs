@@ -289,7 +289,7 @@ public static class HitTester3D
                     mesh,
                     cullBackFaces: material?.IsDoubleSided != true,
                     mirrored,
-                    material?.Cutout,
+                    obj.GetPartCutout(part),
                     out float localDistance,
                     surfaceDensity))
             {

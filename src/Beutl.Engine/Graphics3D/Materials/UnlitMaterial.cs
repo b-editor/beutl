@@ -144,12 +144,16 @@ public sealed partial class UnlitMaterial : Material3D
             if (pipeline == null || drawBindings == null || _sampler == null)
                 return;
 
-            // An opaque material ignores the map's alpha, so what the map stores under alpha 0 shows too.
-            ITexture2D? straightColorTex = AlphaMode == Materials.AlphaMode.Opaque
+            // An opaque material ignores the map's alpha, so what the map stores under alpha 0 shows too. A map the
+            // part supplies takes the place of both maps of the material, and its alpha is coverage, which the shader
+            // divides out, so it needs no straight colors.
+            ITexture2D? straightColorTex = AlphaMode == Materials.AlphaMode.Opaque && context.PartColorMap == null
                 ? EffectiveColorMap?.GetStraightColorTexture(context.GraphicsContext)
                 : null;
+            bool colorFromPart = false;
             ITexture2D? colorTex = straightColorTex
-                ?? EffectiveColorMap?.GetTexture(context.GraphicsContext, context.SurfaceDensity);
+                ?? MaterialGpuResources.ResolveColorMap(context, EffectiveColorMap, out colorFromPart);
+            float coverage = colorFromPart ? 1f : 0f;
 
             // Recorded draws must retain immutable bindings until the backend completes them.
             MaterialDrawBindings bindings = drawBindings.Acquire();
@@ -166,9 +170,9 @@ public sealed partial class UnlitMaterial : Material3D
                     : Color.ToLinearPremultiplied() * Opacity,
                 Alpha = AlphaMode switch
                 {
-                    Materials.AlphaMode.Opaque => new Vector4(0f, straightColorTex != null ? 2f : 1f, 0f, 0f),
-                    Materials.AlphaMode.Mask => new Vector4(AlphaCutoff, 1f, 0f, 0f),
-                    _ => new Vector4(1f / 255f, 0f, 0f, 0f),
+                    Materials.AlphaMode.Opaque => new Vector4(0f, straightColorTex != null ? 2f : 1f, coverage, 0f),
+                    Materials.AlphaMode.Mask => new Vector4(AlphaCutoff, 1f, coverage, 0f),
+                    _ => new Vector4(1f / 255f, 0f, coverage, 0f),
                 },
             };
 
@@ -211,7 +215,9 @@ public sealed partial class UnlitMaterial : Material3D
                 mat4 view;
                 mat4 projection;
                 vec4 baseColor;
-                vec4 alpha; // x: the alpha a pixel needs to be kept, y: 1 when kept pixels are opaque, 2 when also not premultiplied.
+                // x: the alpha a pixel needs to be kept, y: 1 when kept pixels are opaque, 2 when also not premultiplied,
+                // z: 1 when the map is the part's, whose alpha is coverage.
+                vec4 alpha;
             } material;
             """;
 
@@ -243,10 +249,17 @@ public sealed partial class UnlitMaterial : Material3D
 
             layout(binding = 1) uniform sampler2D colorMap;
 
+            {{MaterialGpuResources.PartColorMapShaderSource}}
+
             layout(location = 0) out vec4 outColor;
 
             void main() {
-                vec4 color = material.baseColor * texture(colorMap, fragTexCoord);
+                vec4 texel = texture(colorMap, fragTexCoord);
+                if (material.alpha.z != 0.0) {
+                    texel = partColorMap(texel);
+                }
+
+                vec4 color = material.baseColor * texel;
                 if (color.a < material.alpha.x) {
                     discard;
                 }

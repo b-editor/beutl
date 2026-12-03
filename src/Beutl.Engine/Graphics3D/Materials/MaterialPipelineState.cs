@@ -12,6 +12,7 @@ internal sealed class MaterialPipelineState
 {
     private IRenderPass3D? _renderPass;
     private ITexture2D?[] _fallbackTextures = [];
+    private ISampler? _clampSampler;
 
     public IPipeline3D? Pipeline { get; private set; }
 
@@ -69,6 +70,26 @@ internal sealed class MaterialPipelineState
         bindings.Descriptors.UpdateTexture(binding, texture ?? _fallbackTextures[fallbackTexture]!, Sampler!);
     }
 
+    /// <summary>
+    /// Binds a color map at <paramref name="binding"/> as <see cref="UpdateTexture"/> does with the first fallback
+    /// texture, but samples a map the part being drawn supplied (<paramref name="suppliedByPart"/>) clamped to its
+    /// edges.
+    /// </summary>
+    /// <remarks>Such a map covers the part once, so its far edge must not bleed in at its border.</remarks>
+    public void UpdateColorMap(
+        IGraphicsContext graphicsContext, MaterialDrawBindings bindings, int binding, ITexture2D? texture, bool suppliedByPart)
+    {
+        if (texture == null || !suppliedByPart)
+        {
+            UpdateTexture(bindings, binding, texture);
+            return;
+        }
+
+        // Made on first use: few materials ever draw a part's map.
+        _clampSampler ??= MaterialGpuResources.CreateLinearClampSampler(graphicsContext);
+        bindings.Descriptors.UpdateTexture(binding, texture, _clampSampler);
+    }
+
     public void Dispose()
     {
         _renderPass = null;
@@ -76,6 +97,8 @@ internal sealed class MaterialPipelineState
         DrawBindings = null;
         Sampler?.Dispose();
         Sampler = null;
+        _clampSampler?.Dispose();
+        _clampSampler = null;
 
         foreach (ITexture2D? texture in _fallbackTextures)
         {
