@@ -30,7 +30,7 @@ internal sealed class OutputPresetSyncStore
     private const string NameProperty = nameof(OutputPresetItem.Name);
     private const string PresetKeyProperty = nameof(OutputPresetItem.PresetKey);
     // An absolute path of the PC a preset was made on with "Convert to preset". Applying a preset ignores it.
-    private const string DestinationFileProperty = "DestinationFile";
+    internal const string DestinationFileProperty = "DestinationFile";
 
     private readonly ILogger _logger = Log.CreateLogger<OutputPresetSyncStore>();
     private readonly string _filePath;
