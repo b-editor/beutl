@@ -1,5 +1,6 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using System.Globalization;
+using System.Numerics;
 using System.Reflection;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
@@ -10,6 +11,14 @@ using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Graphics.Shapes;
 using Beutl.Graphics.Transformation;
+using Beutl.Graphics3D;
+using Beutl.Graphics3D.Camera;
+using Beutl.Graphics3D.Lighting;
+using Beutl.Graphics3D.Materials;
+using Beutl.Graphics3D.Models;
+using Beutl.Graphics3D.Primitives;
+using Beutl.Graphics3D.Skyboxes;
+using Beutl.Graphics3D.Textures;
 using Beutl.Media;
 using Beutl.ProjectSystem;
 using Beutl.Services;
@@ -54,7 +63,33 @@ public sealed partial class SchemaGenerator
         ["skew"] = [nameof(SkewTransform)],
         ["skewtransform"] = [nameof(SkewTransform)],
         ["matrix"] = [nameof(MatrixTransform)],
-        ["matrixtransform"] = [nameof(MatrixTransform)]
+        ["matrixtransform"] = [nameof(MatrixTransform)],
+        ["3d"] = [nameof(Scene3D)],
+        ["scene3d"] = [nameof(Scene3D)],
+        ["camera"] = [nameof(PerspectiveCamera), nameof(OrthographicCamera)],
+        ["camera3d"] = [nameof(PerspectiveCamera), nameof(OrthographicCamera)],
+        ["light"] = [nameof(DirectionalLight3D), nameof(PointLight3D), nameof(SpotLight3D)],
+        ["light3d"] = [nameof(DirectionalLight3D), nameof(PointLight3D), nameof(SpotLight3D)],
+        ["material"] = [nameof(PBRMaterial), nameof(BasicMaterial), nameof(UnlitMaterial), nameof(TransparentMaterial)],
+        ["material3d"] = [nameof(PBRMaterial), nameof(BasicMaterial), nameof(UnlitMaterial), nameof(TransparentMaterial)],
+        ["skybox"] = [nameof(ProceduralSkybox), nameof(EquirectangularSkybox), nameof(CubemapSkybox)],
+        ["skybox3d"] = [nameof(ProceduralSkybox), nameof(EquirectangularSkybox), nameof(CubemapSkybox)],
+        ["primitive3d"] = [nameof(Cube3D), nameof(Sphere3D), nameof(Plane3D), nameof(Cylinder3D), nameof(Cone3D), nameof(Torus3D), nameof(Capsule3D)],
+        ["cube"] = [nameof(Cube3D)],
+        ["sphere"] = [nameof(Sphere3D)],
+        ["plane"] = [nameof(Plane3D)],
+        ["cylinder"] = [nameof(Cylinder3D)],
+        ["cone"] = [nameof(Cone3D)],
+        ["torus"] = [nameof(Torus3D)],
+        ["capsule"] = [nameof(Capsule3D)],
+        ["model"] = [nameof(Model3D)],
+        ["model3d"] = [nameof(Model3D)],
+        ["group3d"] = [nameof(Group3D)],
+        ["extrusion"] = [nameof(Extrusion3D)],
+        ["extrusion3d"] = [nameof(Extrusion3D)],
+        ["card3d"] = [nameof(DrawableObject3D)],
+        ["texture"] = [nameof(ImageTextureSource), nameof(DrawableTextureSource)],
+        ["texturesource"] = [nameof(ImageTextureSource), nameof(DrawableTextureSource)]
     };
 
     // The category aliases get_schema accepts. get_started lists the Listed ones, and the text
@@ -216,6 +251,10 @@ public sealed partial class SchemaGenerator
             {
                 description += " DrawableTimeController consumes only the first upstream Drawable; other drawables remain in the flow without being retimed. To retime several drawables together, feed them through a DrawableGroup first, then place another PortalObject(Count=0, Clear=false) and the controller after that group.";
             }
+            else if (type == typeof(Scene3D))
+            {
+                description += " Beutl 3D shares the 2D axes (+X right, +Y down, +Z away from the viewer; 1 unit = 1 px at z = 0 for a 1080 px render height under the default PerspectiveCamera at (0,0,-935.3074) with Up=(0,-1,0), scaling proportionally at other render heights). Use read_scene3d to inspect evaluated 3D hierarchy, cameras, lights, materials, world orientations, and projected bounds, list_examples(category: '3d') to discover 3D recipes, and get_examples(name: ...) to fetch one recipe patch.";
+            }
         }
 
         return new TypeDescriptor(
@@ -264,13 +303,16 @@ public sealed partial class SchemaGenerator
                 EnumJsonValueNormalizer.GetEnumNames(property.ValueType));
     }
 
-    // Documents show times as TimeSpan strings, while files hold flicks. A Vector3 only has fields,
-    // so without its converter it would print as {} and hide the "x,y,z" form documents take.
+    // Documents show times as TimeSpan strings, while files hold flicks. Vector/Quaternion structs only have fields,
+    // so without their converters they would print as {} and hide the comma-separated form documents take.
     private static object? DocumentDefault(IProperty property)
         => property.DefaultValue switch
         {
             MediaTime time => time.ToTimeSpan().ToString("c"),
-            System.Numerics.Vector3 vector => System.Text.Json.JsonSerializer.SerializeToElement(vector, JsonHelper.SerializerOptions).GetString(),
+            Vector2 vector => System.Text.Json.JsonSerializer.SerializeToElement(vector, JsonHelper.SerializerOptions).GetString(),
+            Vector3 vector => System.Text.Json.JsonSerializer.SerializeToElement(vector, JsonHelper.SerializerOptions).GetString(),
+            Vector4 vector => System.Text.Json.JsonSerializer.SerializeToElement(vector, JsonHelper.SerializerOptions).GetString(),
+            Quaternion quaternion => System.Text.Json.JsonSerializer.SerializeToElement(quaternion, JsonHelper.SerializerOptions).GetString(),
             var value => value,
         };
 
@@ -344,9 +386,26 @@ public sealed partial class SchemaGenerator
             hints.Add("Start with AlignmentX=Center and AlignmentY=Center, then choose each axis independently to suit the object, layout, and intended motion: Left/Center/Right on X and Top/Center/Bottom on Y. Preserve existing intentional alignment. Use TranslateTransform.X/Y to offset the chosen alignment. When animating alignment or drawable size, check for unintended shifts of the placement anchor. For a normal drawable with both axes centered and only translation, an intended center (cx, cy) uses X=cx-frameWidth/2 and Y=cy-frameHeight/2. Check measure_object_bounds for geometry offsets or compound transforms.");
         }
 
+        else if (typeof(Object3D).IsAssignableFrom(ownerType) && propertyName == nameof(Object3D.Rotation))
+        {
+            hints.Add("Euler angles in degrees as 'pitch,yaw,roll' (X=Pitch, Y=Yaw, Z=Roll), applied via CreateFromYawPitchRoll(Y, X, Z). Use read_scene3d or measure_object_bounds to inspect the resulting world orientation quaternion.");
+        }
+
         if (type == typeof(FontWeight))
         {
             hints.Add("Also takes the integer list_fonts reports: 100 Thin, 200 UltraLight, 300 Light, 350 SemiLight, 400 Regular, 500 Medium, 600 SemiBold, 700 Bold, 800 UltraBold, 900 Black, 950 UltraBlack. A variable font lists one typeface but renders any weight along its axis.");
+        }
+        else if (type == typeof(Vector3))
+        {
+            hints.Add(ValidationEvaluator.Vector3ValueHint);
+        }
+        else if (type == typeof(Quaternion))
+        {
+            hints.Add(ValidationEvaluator.QuaternionValueHint);
+        }
+        else if (type == typeof(ModelSource))
+        {
+            hints.Add("Pass a model file path string (e.g. .glb, .gltf, .obj). Changing Model3D.Source regenerates its MeshObject3D Children; Model3D defaults to Scale '100,100,100' (1 meter = 100 px). Call read_scene3d after swapping Source to inspect generated child MeshObject3D Ids before overriding per-part materials.");
         }
         else if (type == typeof(Color))
         {
@@ -392,6 +451,20 @@ public sealed partial class SchemaGenerator
         converter ??= property.ValueType.GetCustomAttribute<JsonConverterAttribute>();
 
         Type? converterType = converter?.ConverterType;
+        if (converterType is null)
+        {
+            Type valueType = Nullable.GetUnderlyingType(property.ValueType) ?? property.ValueType;
+            if (valueType == typeof(Vector2)
+                || valueType == typeof(Vector3)
+                || valueType == typeof(Vector4)
+                || valueType == typeof(Quaternion))
+            {
+                converterType = JsonHelper.SerializerOptions.Converters
+                    .FirstOrDefault(candidate => candidate.CanConvert(valueType))
+                    ?.GetType();
+            }
+        }
+
         return converterType?.FullName ?? converterType?.Name;
     }
 

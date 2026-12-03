@@ -89,6 +89,7 @@ public sealed partial class QueryTools(
                 "Use measure_object_bounds for actual bounds and transforms. Start with Drawable AlignmentX/AlignmentY at Center, then choose Left/Right and Top/Bottom independently when they better suit the object, layout, or motion. TranslateTransform.X/Y offsets the chosen alignment; check animation for unintended anchor shifts. ScaleTransform uses percentages. Beutl source code is not required.",
                 "Call validate_shader to check compilation. A successful compilation does not verify rendered output; render_still and render_storyboard return rendered evidence.",
                 "For GPU passes in GLSL without C#, with several passes, inputs and intermediate images, add a NodeGraphFilterEffect (or a NodeGraphDrawable) with apply_edit, read get_node_graph_guide, and build its graph with edit_node_graph; read_node_graph shows the graph's ports and diagnostics. Built-in effects need no graph.",
+                "For 3D scenes (Scene3D), Beutl uses +X right, +Y down, +Z away from the viewer (1 unit = 1 px at z = 0 for a 1080 px render height with the default PerspectiveCamera at (0,0,-935.3074) and Up=(0,-1,0); other render heights scale proportionally). Use read_scene3d to inspect evaluated 3D hierarchies, cameras, lights, materials, world orientation quaternions, and projected 2D bounds without requiring a GPU. Use list_examples(category: '3d') to discover 3D recipes, then get_examples(name: ...) to fetch one recipe patch.",
                 "measure_frame_differences reports numerical changes between frames; analyze_audio_rhythm reports estimated beats and onsets. Measurements are data, not quality or completion verdicts.",
                 "For file-backed sessions, save_project persists edits. In LiveEditor sessions, use the editor's normal save behavior as reported by read_operation_status.",
                 "export_video writes to the requested path. Exported pixels follow the file's declared transfer, BT.709 by default, so a tool that decodes without converting reads mid grays darker (#80 as #75); that is correct and needs no grading afterwards. Successful validation, rendering, saving, or exporting confirms that operation only; the agent evaluates the result against the user's request."
@@ -464,7 +465,9 @@ public sealed record ObjectBoundsMeasurementResponse(
     bool TimeFiltered,
     string CoordinateSpace,
     string MeasurementNote,
-    IReadOnlyList<ObjectBoundsMeasurement> Objects);
+    IReadOnlyList<ObjectBoundsMeasurement> Objects,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<Object3DBoundsMeasurement>? Objects3D = null);
 
 public sealed record RenderCompositionPatchResponse(
     string SchemaVersion,

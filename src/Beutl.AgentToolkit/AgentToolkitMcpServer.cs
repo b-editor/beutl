@@ -123,6 +123,7 @@ public static class AgentToolkitMcpServer
             .WithTools<TimelineEditTools>()
             .WithTools<ElementTemplateTools>()
             .WithTools<NodeGraphTools>()
+            .WithTools<Scene3DTools>()
             .WithTools<HistoryTools>()
             .WithTools<MissingMediaTools>()
             .WithTools<ProjectAssetTools>()

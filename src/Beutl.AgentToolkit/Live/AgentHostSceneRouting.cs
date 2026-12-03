@@ -25,7 +25,7 @@ public static class AgentHostSceneRouting
         "split_on_silence", "find_gaps", "close_all_gaps",
         "save_element_template", "add_element_from_template", "save_object_template", "apply_object_template",
         "read_version_control_status", "read_version_control_history", "commit_project",
-        "read_node_graph", "edit_node_graph",
+        "read_node_graph", "edit_node_graph", "read_scene3d",
         "generate_proxies", "read_proxy_status", "remove_proxies", "scan_missing_media", "relink_missing_media",
         "import_subtitles", "list_subtitles", "export_subtitles",
         "plan_composition", "apply_composition", "measure_object_bounds",
