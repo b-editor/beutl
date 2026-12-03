@@ -206,7 +206,7 @@ public class SettingsGroupTests
                 .. cards.Children.Skip(cards.Children.IndexOf(blockAds) + 1),
                 .. page.Children.Skip(page.Children.IndexOf(group) + 1),
             ];
-            Assert.That(below, Has.Length.EqualTo(4));
+            Assert.That(below, Has.Length.EqualTo(5));
             await UntilMoving(below);
             Assert.That(ImplicitMotion.GetAnimatesClamps((ScrollViewer)page.Parent!), Is.True);
 
