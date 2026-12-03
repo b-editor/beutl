@@ -33,6 +33,13 @@ public static partial class UiMotion
     private static readonly ConditionalWeakTable<Visual, object> s_runs = new();
     private static readonly ConditionalWeakTable<Visual, Transform> s_transforms = new();
 
+    // Whether the Reduce motion setting is on for the window the target is in. Nothing travels or changes size over time
+    // there: what appears still fades, in place, and what would move or resize is where it ends at once.
+    public static bool IsReduced(Visual target)
+    {
+        return ControlConfiguration.GetConfiguration(target)?.ViewConfig.ReduceMotion.Value ?? false;
+    }
+
     // Calls apply with eased progress from 0 to 1 on each frame, then completed. A newer run on the same target
     // supersedes this one, which then stops without calling completed. A target not in a window finishes at once.
     public static void Run(Visual target, TimeSpan duration, Action<double> apply, Action? completed = null)
@@ -103,10 +110,11 @@ public static partial class UiMotion
         Run(target, duration, progress => target.Opacity = from * (1 - progress), completed);
     }
 
-    // Moves a drawn value from `from` to `to` over Fast; one already within tolerance of `to` settles at once.
+    // Moves a drawn value, such as a size, from `from` to `to` over Fast. One already within tolerance of `to` settles
+    // at once, and so does every one where motion is reduced.
     internal static void Tween(Visual target, double from, double to, double tolerance, Action<double> apply)
     {
-        if (Math.Abs(from - to) < tolerance)
+        if (Math.Abs(from - to) < tolerance || IsReduced(target))
         {
             Cancel(target);
             apply(to);
@@ -117,7 +125,7 @@ public static partial class UiMotion
     }
 
     // Fades the target in while it moves down into place from just above. A target with a transform of its own, or
-    // where Slides is off, only fades.
+    // where Slides is off or motion is reduced, only fades.
     public static void Reveal(Visual target, TimeSpan duration, Action? completed = null)
     {
         Reveal(target, new Vector(0, -RevealOffset), duration, completed);
@@ -145,11 +153,14 @@ public static partial class UiMotion
         Move(target, from, default, target.Opacity, 1, duration, completed);
     }
 
-    // Fades the target in while growing gently into place. A target with a transform of its own only fades.
+    // Fades the target in while growing gently into place. A target with a transform of its own, or where motion is
+    // reduced, only fades.
     public static void Pop(Visual target, TimeSpan duration, double startScale = PopStartScale, Action? completed = null)
     {
         Cancel(target);
-        ScaleTransform? grow = target.RenderTransform is null ? new ScaleTransform(startScale, startScale) : null;
+        ScaleTransform? grow = target.RenderTransform is null && !IsReduced(target)
+            ? new ScaleTransform(startScale, startScale)
+            : null;
         Fade(target, 0, 1, duration, grow, (transform, progress) =>
         {
             double scale = startScale + ((1 - startScale) * progress);
@@ -172,7 +183,7 @@ public static partial class UiMotion
     private static void Move(
         Visual target, Vector from, Vector to, double fromOpacity, double toOpacity, TimeSpan duration, Action? completed)
     {
-        TranslateTransform? slide = target.RenderTransform is null && from != to && GetSlides(target)
+        TranslateTransform? slide = target.RenderTransform is null && from != to && GetSlides(target) && !IsReduced(target)
             ? new TranslateTransform(from.X, from.Y)
             : null;
         Fade(target, fromOpacity, toOpacity, duration, slide, (transform, progress) =>

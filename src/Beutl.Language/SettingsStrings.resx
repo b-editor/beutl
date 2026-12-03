@@ -108,6 +108,14 @@
     <value>Shows right-click menus as standard macOS menus.</value>
     <comment/>
   </data>
+  <data name="ReduceMotion" xml:space="preserve">
+    <value>Reduce motion</value>
+    <comment/>
+  </data>
+  <data name="ReduceMotion_Description" xml:space="preserve">
+    <value>Controls fade in place instead of sliding, growing or pushing their neighbours aside.</value>
+    <comment/>
+  </data>
   <data name="Telemetry_Beutl_Application" xml:space="preserve">
     <value>Application</value>
     <comment/>

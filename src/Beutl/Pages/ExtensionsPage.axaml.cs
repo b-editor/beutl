@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Beutl.Api.Objects;
+using Beutl.Controls;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Logging;
 using Beutl.Pages.ExtensionsPages;
@@ -177,7 +178,10 @@ public sealed partial class ExtensionsPage : Window
 
         if (e.NavigationTransitionInfo is FAEntranceNavigationTransitionInfo entrance)
         {
-            entrance.FromHorizontalOffset = ComputeEntranceOffset(e.NavigationMode, type1, type2);
+            // Where motion is reduced the page still fades in, in place.
+            entrance.FromHorizontalOffset = UiMotion.IsReduced(this)
+                ? 0
+                : ComputeEntranceOffset(e.NavigationMode, type1, type2);
             entrance.FromVerticalOffset = 0;
         }
     }

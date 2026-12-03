@@ -73,6 +73,10 @@ public sealed partial class ViewConfig : ConfigurationBase
     [SyncScope(SettingSyncScope.Shared)]
     public IProperty<bool> UseNativeContextMenus { get; } = Property.CreateValue(true);
 
+    // Whether nothing in the UI travels or changes size over time: what appears still fades, in place.
+    [SyncScope(SettingSyncScope.Shared)]
+    public IProperty<bool> ReduceMotion { get; } = Property.CreateValue(false);
+
     [NotAutoSerialized]
     [SyncScope(SettingSyncScope.NotSynced)]
     public IListProperty<string> RecentFiles { get; } = new ListProperty<string> { AffectsRender = false };
@@ -166,7 +170,7 @@ public sealed partial class ViewConfig : ConfigurationBase
     protected override void OnPropertyChanged(PropertyChangedEventArgs args)
     {
         base.OnPropertyChanged(args);
-        if (args.PropertyName is nameof(Theme) or nameof(UICulture) or nameof(UseCustomAccentColor) or nameof(CustomAccentColor) or nameof(RecentProjectsLayout) or nameof(IsProjectListExpanded) or nameof(ProjectListWidth) or nameof(UseNativeContextMenus) or nameof(LastOpenedProjectFile) or nameof(LastProjectTemplate))
+        if (args.PropertyName is nameof(Theme) or nameof(UICulture) or nameof(UseCustomAccentColor) or nameof(CustomAccentColor) or nameof(RecentProjectsLayout) or nameof(IsProjectListExpanded) or nameof(ProjectListWidth) or nameof(UseNativeContextMenus) or nameof(ReduceMotion) or nameof(LastOpenedProjectFile) or nameof(LastProjectTemplate))
         {
             OnChanged();
         }

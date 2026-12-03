@@ -54,6 +54,7 @@ public sealed class ElementScopeView : Rectangle
         await Dispatcher.UIThread.InvokeAsync(async () =>
         {
             var animation = TimelineSettleAnimation.Create(
+                this,
                 [
                     new Setter(MarginProperty, Margin),
                     new Setter(WidthProperty, Width),

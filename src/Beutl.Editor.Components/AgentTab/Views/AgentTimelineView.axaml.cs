@@ -163,11 +163,19 @@ internal sealed partial class AgentTimelineView : UserControl
 
     private void OnScrollToBottom(object? sender, RoutedEventArgs e) => GlideToEnd();
 
-    // Scrolls to the end in a moment, wherever the end goes meanwhile, and stops where the user scrolls.
+    // Scrolls to the end in a moment, wherever the end goes meanwhile, and stops where the user scrolls. Where motion is
+    // reduced it is there at once.
     private void GlideToEnd()
     {
         if (DistanceToEnd <= 0 || TopLevel.GetTopLevel(this) is not { } topLevel)
             return;
+
+        if (UiMotion.IsReduced(this))
+        {
+            _gliding = false;
+            TimelineScroll.Offset = TimelineScroll.Offset.WithY(EndOffset);
+            return;
+        }
 
         bool starts = !_gliding;
         _gliding = true;

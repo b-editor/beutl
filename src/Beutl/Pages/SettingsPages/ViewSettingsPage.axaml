@@ -183,6 +183,21 @@
                                               Theme="{StaticResource CompactToggleSwitchStyle}" />
                             </ctrls:OptionsDisplayItem.ActionButton>
                         </ctrls:OptionsDisplayItem>
+
+                        <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.ReduceMotion_Description}"
+                                                  Header="{x:Static lang:SettingsStrings.ReduceMotion}"
+                                                  local:SettingsSyncRow.Keys="View.ReduceMotion">
+                            <ctrls:OptionsDisplayItem.Icon>
+                                <icons:FluentIcon Icon="SlideTransition" />
+                            </ctrls:OptionsDisplayItem.Icon>
+
+                            <ctrls:OptionsDisplayItem.ActionButton>
+                                <ToggleSwitch AutomationProperties.Name="{x:Static lang:SettingsStrings.ReduceMotion}"
+                                              Classes="left"
+                                              IsChecked="{CompiledBinding ReduceMotion.Value}"
+                                              Theme="{StaticResource CompactToggleSwitchStyle}" />
+                            </ctrls:OptionsDisplayItem.ActionButton>
+                        </ctrls:OptionsDisplayItem>
                     </ctrls:OptionsGroupPanel>
                 </Border>
 

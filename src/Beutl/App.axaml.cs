@@ -103,10 +103,11 @@ public sealed class App : Application
     {
         using Activity? activity = Telemetry.StartActivity("App.Initialize");
 
-        FAUISettings.SetAnimationsEnabledAtAppLevel(true);
-
         GlobalConfiguration config = _configuration;
         ViewConfig view = config.ViewConfig;
+
+        // Beutl's own motion reads the setting where it runs (UiMotion.IsReduced); FluentAvalonia has one switch.
+        view.ReduceMotion.GetObservable().Subscribe(reduced => FAUISettings.SetAnimationsEnabledAtAppLevel(!reduced));
 
         GraphicsContextFactory.SelectGpuByName(config.GraphicsConfig.SelectedGpuName.Value);
 

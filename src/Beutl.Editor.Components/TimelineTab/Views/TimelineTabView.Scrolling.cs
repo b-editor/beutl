@@ -144,6 +144,7 @@ public sealed partial class TimelineTabView
             using var cancellation = new CancellationTokenSource();
             _scrollCts = cancellation;
             var anm = TimelineSettleAnimation.Create(
+                this,
                 TimeSpan.FromSeconds(0.5),
                 FillMode.None,
                 [new Setter(ScrollViewer.OffsetProperty, ContentScroll.Offset)],
@@ -200,6 +201,7 @@ public sealed partial class TimelineTabView
             if (value != _fitScale) StopZooming();
         });
         var anm = TimelineSettleAnimation.Create(
+            this,
             TimeSpan.FromSeconds(0.5),
             FillMode.None,
             [new Setter(ZoomProgressProperty, 0d)],

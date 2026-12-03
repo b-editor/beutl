@@ -64,6 +64,13 @@ public sealed class ViewSettingsPageViewModel : PageContext, IDisposable
             .Subscribe(value => _config.UseNativeContextMenus.Value = value)
             .DisposeWith(_disposables);
 
+        ReduceMotion = _config.ReduceMotion.GetObservable()
+            .ToReactiveProperty()
+            .DisposeWith(_disposables);
+        ReduceMotion.Skip(1)
+            .Subscribe(value => _config.ReduceMotion.Value = value)
+            .DisposeWith(_disposables);
+
         bool result = Color.TryParse(_config.CustomAccentColor.Value, out Color customColor);
 
         UseCustomAccent = new ReactiveProperty<bool>(_config.UseCustomAccentColor.Value);
@@ -124,6 +131,8 @@ public sealed class ViewSettingsPageViewModel : PageContext, IDisposable
     public IEnumerable<CultureInfo> Cultures { get; } = LocalizeService.Instance.SupportedCultures();
 
     public ReactiveProperty<bool> UseNativeContextMenus { get; }
+
+    public ReactiveProperty<bool> ReduceMotion { get; }
 
     // macOS only: elsewhere context menus have no native form here.
     public bool IsNativeContextMenuSupported { get; internal init; } = OperatingSystem.IsMacOS();

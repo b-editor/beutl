@@ -5,8 +5,8 @@ using Avalonia.Media;
 namespace Beutl.Controls;
 
 // Shows and hides an overlay (the command palette, the tab switcher) in place of binding its IsVisible: it fades in
-// while its surface grows slightly into place. It hides at once, because the overlays empty their lists as they close
-// and a fade would show the empty card.
+// while its surface grows slightly into place, or only fades where motion is reduced. It hides at once, because the
+// overlays empty their lists as they close and a fade would show the empty card.
 public static partial class OverlayMotion
 {
     private const double SurfaceStartScale = 0.97;
@@ -36,7 +36,7 @@ public static partial class OverlayMotion
                 return;
             }
 
-            ScaleTransform? grow = surface is { RenderTransform: null or ScaleTransform }
+            ScaleTransform? grow = surface is { RenderTransform: null or ScaleTransform } && !UiMotion.IsReduced(overlay)
                 ? new ScaleTransform(SurfaceStartScale, SurfaceStartScale)
                 : null;
             if (grow != null) surface!.RenderTransform = grow;

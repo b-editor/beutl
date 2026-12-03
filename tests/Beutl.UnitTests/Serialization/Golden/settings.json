@@ -8,6 +8,7 @@
     "IsProjectListExpanded": false,
     "ProjectListWidth": 320,
     "UseNativeContextMenus": false,
+    "ReduceMotion": true,
     "LastOpenedProjectFile": "/golden/p.bproj",
     "LastProjectTemplate": "builtin:square",
     "Theme": "beutl.dark.border",
