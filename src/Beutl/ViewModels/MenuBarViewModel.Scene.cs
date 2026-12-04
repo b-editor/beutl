@@ -16,9 +16,9 @@ public partial class MenuBarViewModel
     [MemberNotNull(nameof(NewScene), nameof(RenameScene), nameof(ImportMedia), nameof(DeleteLayer), nameof(CutLayer), nameof(PasteLayer), nameof(CopyLayer), nameof(SelectAll), nameof(ShowSceneSettings), nameof(RemoveFromProject), nameof(ShowUndisplayableData))]
     private void InitializeSceneCommands(IObservable<bool> isSceneOpened)
     {
-        IObservable<bool> isProjectOpenedAndTabOpened = _projectService.IsOpened
-            .CombineLatest(_editorService.SelectedTabItem)
-            .Select(i => i is { First: true, Second: not null });
+        IObservable<bool> isProjectOpenedAndTabOpened = Follow(IsProjectOpened
+            .CombineLatest(_shownTab)
+            .Select(i => i is { First: true, Second: not null }));
 
         // A scene belongs to a project.
         NewScene = new AsyncReactiveCommand(IsProjectOpened);
@@ -81,7 +81,7 @@ public partial class MenuBarViewModel
 
     private bool TryGetSelectedEditViewModel([NotNullWhen(true)] out EditViewModel? viewModel)
     {
-        if (_editorService.SelectedTabItem.Value?.Context.Value is EditViewModel editViewModel)
+        if (_shownTab.Value?.Context.Value is EditViewModel editViewModel)
         {
             viewModel = editViewModel;
             return true;

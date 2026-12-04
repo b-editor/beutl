@@ -70,8 +70,8 @@ public partial class CommandPaletteView : UserControl
         }
         else
         {
-            // Focus left null after closing keeps Ctrl+Shift+P from reaching MainView, so return it to the
-            // element focused before opening, or to MainView.
+            // Focus left null after closing keeps Ctrl+Shift+P from reaching the window's commands, so return it to the
+            // element focused before opening, or to the view they are attached to.
             WeakReference<IInputElement>? captured = _previouslyFocused;
             _previouslyFocused = null;
 
@@ -97,12 +97,12 @@ public partial class CommandPaletteView : UserControl
                     return;
                 }
 
-                MainView? mainView = this.FindAncestorOfType<MainView>();
-                if (mainView is null || !mainView.Focus())
+                Control? windowView = CommandWindowView.Find(this);
+                if (windowView is null || !windowView.Focus())
                 {
                     _logger.LogWarning(
-                        "Failed to restore focus after command palette closed (mainViewFound={Found}). Ctrl+Shift+P may stop responding.",
-                        mainView is not null);
+                        "Failed to restore focus after command palette closed (windowViewFound={Found}). Ctrl+Shift+P may stop responding.",
+                        windowView is not null);
                 }
             }, DispatcherPriority.Background);
         }

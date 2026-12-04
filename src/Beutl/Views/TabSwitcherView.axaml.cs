@@ -127,11 +127,11 @@ public sealed partial class TabSwitcherView : UserControl
             return;
         }
 
-        if (this.FindAncestorOfType<MainView>() is not { IsEnabled: true, DataContext: MainViewModel main }
+        if (CommandWindowView.Find(this) is not { IsEnabled: true, DataContext: ICommandWindow window }
             || FindNavigationCommand(e) is not { } commandName)
             return;
 
-        e.Handled = main.CommandPalette.IsOpen.Value
+        e.Handled = window.Commands.CommandPalette.IsOpen.Value
                     || (e.Source as Visual)?.FindAncestorOfType<FAContentDialog>(includeSelf: true) is not null
                     || vm.ExecuteCommand(new(commandName) { KeyEventArgs = e });
     }
@@ -139,8 +139,8 @@ public sealed partial class TabSwitcherView : UserControl
     private string? FindNavigationCommand(KeyEventArgs e)
     {
         if (TabSwitcherViewModel.IsTextInputGesture(e)) return null;
-        if (this.FindAncestorOfType<MainView>()?.DataContext is not MainViewModel main) return null;
-        return main.ContextCommandManager?.GetDefinitions<MainViewExtension>()
+        if (CommandWindowView.Find(this)?.DataContext is not ICommandWindow window) return null;
+        return window.Commands.ContextCommandManager.GetDefinitions<MainViewExtension>()
             .FirstOrDefault(command => TabSwitcherViewModel.IsNavigationCommand(command.Definition.Id)
                                        && ContextCommandManager.Matches(command, e))?.Definition.Id;
     }
@@ -219,22 +219,22 @@ public sealed partial class TabSwitcherView : UserControl
         Dispatcher.UIThread.Post(() =>
         {
             if (DataContext is TabSwitcherViewModel { IsOpen.Value: true }) return;
-            var main = this.FindAncestorOfType<MainView>();
+            Control? windowView = CommandWindowView.Find(this);
             Visual? root = item.Tool is BeutlToolDockable { ToolContent: { } toolContent }
-                ? TopLevel.GetTopLevel(toolContent) : main;
+                ? TopLevel.GetTopLevel(toolContent) : windowView;
             Control? content = item.Tool is { } tool
                 ? root?.GetVisualDescendants().OfType<ToolTabContent>()
                     .FirstOrDefault(control => ReferenceEquals(control.DataContext, tool))
-                : main?.FindControl<EditorHostView>("EditorHost");
+                : windowView?.GetVisualDescendants().OfType<EditorHostView>().FirstOrDefault();
             if (item.Tool is PlayerToolDockable preview)
             {
-                Visual? previewRoot = preview.Factory?.FindRoot(preview, _ => true)?.Window?.Host as Visual ?? main;
+                Visual? previewRoot = preview.Factory?.FindRoot(preview, _ => true)?.Window?.Host as Visual ?? windowView;
                 content = previewRoot?.GetVisualDescendants().OfType<PlayerView>()
                     .FirstOrDefault(view => ReferenceEquals(view.DataContext, preview.Player));
             }
             else if (item.Tool is NewToolTabDockable newTab)
             {
-                Visual? newTabRoot = newTab.Factory?.FindRoot(newTab, _ => true)?.Window?.Host as Visual ?? main;
+                Visual? newTabRoot = newTab.Factory?.FindRoot(newTab, _ => true)?.Window?.Host as Visual ?? windowView;
                 content = newTabRoot?.GetVisualDescendants().OfType<NewToolTabView>()
                     .FirstOrDefault(view => ReferenceEquals(view.DataContext, newTab));
             }
@@ -242,7 +242,7 @@ public sealed partial class TabSwitcherView : UserControl
                 ? playerView.FindControl<Control>("framePanel")
                 : content?.GetVisualDescendants().OfType<Control>()
                     .FirstOrDefault(control => control.Focusable && control.IsEffectivelyVisible && control.IsEffectivelyEnabled);
-            (focusTarget ?? content ?? main)?.Focus();
+            (focusTarget ?? content ?? windowView)?.Focus();
         }, DispatcherPriority.Background);
     }
 

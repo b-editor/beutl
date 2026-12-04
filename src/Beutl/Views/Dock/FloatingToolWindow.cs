@@ -38,11 +38,11 @@ internal sealed class FloatingToolWindow : HostWindow
             .Subscribe(UpdateSceneVisibility);
         if (OperatingSystem.IsMacOS()
             && NativeMenu.GetMenu(this) is null
-            && AppHelper.GetTopLevel()?.DataContext is MainViewModel main)
+            && AppHelper.GetTopLevel()?.DataContext is ICommandWindow main)
         {
             // Built for this window, so that the Edit entries act on the control with its focus.
             var menu = new NativeMenu();
-            MainMenuBuilder.AddMenus(menu, main.MenuItems, this, _menuSubscriptions);
+            MainMenuBuilder.AddMenus(menu, main.Commands.MenuItems, this, _menuSubscriptions);
             NativeMenu.SetMenu(this, menu);
         }
     }
@@ -101,7 +101,7 @@ internal sealed class FloatingToolWindow : HostWindow
             commands.HandleKeyDown(_editor.Extension, _editor, e);
 
         if (e.Handled
-            || AppHelper.GetTopLevel() is not { DataContext: MainViewModel main } mainWindow
+            || AppHelper.GetTopLevel() is not { DataContext: ICommandWindow main } mainWindow
             || IsExitKey(commands, e))
         {
             return;
@@ -121,6 +121,6 @@ internal sealed class FloatingToolWindow : HostWindow
                 .FirstOrDefault(entry => entry.Definition.Id == MainViewExtension.ExitCommandId) is { } exit
             && ContextCommandManager.Matches(exit, e);
 
-    private static bool IsOverlayOpen(MainViewModel main)
-        => main.TabSwitcher.IsOpen.Value || main.CommandPalette.IsOpen.Value;
+    private static bool IsOverlayOpen(ICommandWindow main)
+        => main.Commands.TabSwitcher.IsOpen.Value || main.Commands.CommandPalette.IsOpen.Value;
 }

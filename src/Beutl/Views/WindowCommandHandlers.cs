@@ -11,6 +11,7 @@ using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.Components.VersionControl.Views;
 using Beutl.Editor.Services;
 using Beutl.Editor.VersionControl;
+using Beutl.Logging;
 using Beutl.Models;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
@@ -20,101 +21,118 @@ using Beutl.ViewModels;
 using Beutl.ViewModels.Dialogs;
 using Beutl.Views.Dialogs;
 using FluentAvalonia.UI.Controls;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Reactive.Bindings.Extensions;
 
 namespace Beutl.Views;
 
-public partial class MainView
+// What the commands of a window do that takes a window: their dialogs and pickers, the windows they open, and the state of
+// the window itself. All of it happens on the window that the commands are used in, and on the scene that it shows.
+internal sealed partial class WindowCommandHandlers : IDisposable
 {
+    private readonly Control _view;
+    private readonly WindowCommands _commands;
+    private readonly MainViewModel _main;
+    private readonly ToolWindowLauncher _toolWindowLauncher;
+    private readonly ILogger _logger = Log.CreateLogger<WindowCommandHandlers>();
+    private readonly CompositeDisposable _disposables = [];
     private readonly CaptionTemplateChooser _captionTemplateChooser = new();
 
-    private void InitializeCommands(MainViewModel viewModel)
+    // view is the content of the window, MainView in the main window. The window is looked up from it when a command is used,
+    // as the view can get its commands before it is shown. toolWindowLauncher is shared by the windows that are to show a
+    // single-instance tool window only once between them.
+    public WindowCommandHandlers(
+        Control view, WindowCommands commands, INotificationService notifications, ToolWindowLauncher toolWindowLauncher)
     {
-        viewModel.VersionControl.RequestIdentityAsync = RequestGitIdentityAsync;
-        viewModel.MenuBar.CreateNewProject.Subscribe(async () =>
+        _view = view;
+        _commands = commands;
+        _main = commands.Main;
+        Notifications = notifications;
+        _toolWindowLauncher = toolWindowLauncher;
+        InitializeCommands(commands.MenuBar);
+    }
+
+    private INotificationService Notifications { get; }
+
+    public void Dispose() => _disposables.Dispose();
+
+    private void InitializeCommands(MenuBarViewModel menuBar)
+    {
+        menuBar.CreateNewProject.Subscribe(async () =>
         {
             var dialog = new CreateNewProject();
             dialog.DataContext = new CreateNewProjectViewModel(
-                viewModel.ProjectService,
-                viewModel.VersionControl, viewModel.Configuration,
+                _main.ProjectService,
+                _main.VersionControl, _main.Configuration,
                 templateLibrary: ProjectTemplateLibrary.CreateDefault());
-            await ShowMainDialogAsync(dialog);
+            await ShowDialogAsync(dialog);
         }).AddTo(_disposables);
 
-        viewModel.MenuBar.OpenProject.Subscribe(OnOpenProject).AddTo(_disposables);
-        viewModel.MenuBar.CloneRepository.Subscribe(async () =>
+        menuBar.OpenProject.Subscribe(OnOpenProject).AddTo(_disposables);
+        menuBar.CloneRepository.Subscribe(async () =>
         {
-            if (TopLevel.GetTopLevel(this) is not Window owner)
+            if (TopLevel.GetTopLevel(_view) is not Window owner)
                 return;
             try
             {
-                await viewModel.RepositoryClone.OpenAsync(owner);
+                await _main.RepositoryClone.OpenAsync(owner);
             }
             catch (Exception ex)
             {
                 await ex.Handle(Notifications);
             }
         }).AddTo(_disposables);
-        viewModel.MenuBar.OpenFile.Subscribe(OnOpenFile).AddTo(_disposables);
-        viewModel.MenuBar.ImportMedia.Subscribe(OnImportMedia).AddTo(_disposables);
-        viewModel.MenuBar.ExportSubtitles.Subscribe(OnExportSubtitles).AddTo(_disposables);
-        viewModel.MenuBar.EnableVersionControl.Subscribe(
-            () => EnableVersionControlAsync(viewModel)).AddTo(_disposables);
-        viewModel.MenuBar.CommitVersion.Subscribe(
-            () => CommitVersionAsync(viewModel)).AddTo(_disposables);
+        menuBar.OpenFile.Subscribe(OnOpenFile).AddTo(_disposables);
+        menuBar.ImportMedia.Subscribe(OnImportMedia).AddTo(_disposables);
+        menuBar.ExportSubtitles.Subscribe(OnExportSubtitles).AddTo(_disposables);
+        menuBar.EnableVersionControl.Subscribe(EnableVersionControlAsync).AddTo(_disposables);
+        menuBar.CommitVersion.Subscribe(CommitVersionAsync).AddTo(_disposables);
 
-        viewModel.MenuBar.RemoveFromProject.Subscribe(OnRemoveFromProject).AddTo(_disposables);
+        menuBar.RemoveFromProject.Subscribe(OnRemoveFromProject).AddTo(_disposables);
 
-        viewModel.MenuBar.NewScene.Subscribe(async () =>
+        menuBar.NewScene.Subscribe(async () =>
         {
             var dialog = new CreateNewScene();
-            dialog.DataContext = new CreateNewSceneViewModel(viewModel.ProjectService, viewModel.EditorService);
-            await ShowMainDialogAsync(dialog);
+            dialog.DataContext = new CreateNewSceneViewModel(_main.ProjectService, _main.EditorService);
+            await ShowDialogAsync(dialog);
         }).AddTo(_disposables);
 
-        viewModel.MenuBar.Exit.Subscribe(() =>
+        menuBar.Exit.Subscribe(() =>
         {
             if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime applicationLifetime)
             {
                 // A forced Shutdown() raises Exit before the asynchronous project close
                 // can finish; the request form lets AppRuntime drain it first.
-                viewModel.RequestExit(applicationLifetime);
+                _main.RequestExit(applicationLifetime);
             }
         }).AddTo(_disposables);
 
-        viewModel.MenuBar.ExportProject.Subscribe(OnExportProject).AddTo(_disposables);
-        viewModel.MenuBar.SaveAsProjectTemplate.Subscribe(OnSaveAsProjectTemplate).AddTo(_disposables);
-        viewModel.MenuBar.ImportProject.Subscribe(OnImportProject).AddTo(_disposables);
-        viewModel.MenuBar.ShowSettings.Subscribe(OpenSettingsDialog).AddTo(_disposables);
-        viewModel.MenuBar.OpenToolWindow.Subscribe(OpenToolWindow).AddTo(_disposables);
-        viewModel.MenuBar.ShowTutorials.Subscribe(OpenTutorialsDialog).AddTo(_disposables);
-        viewModel.MenuBar.ShowInformation.Subscribe(GoToInformationPage).AddTo(_disposables);
-        viewModel.MenuBar.CollectGarbage.Subscribe(RunGcCollect).AddTo(_disposables);
-        viewModel.MenuBar.MonitorKeyModifiers.Subscribe(OpenKeyModifierMonitor).AddTo(_disposables);
-        viewModel.MenuBar.ThrowUnhandledException.Subscribe(ThrowDebugException).AddTo(_disposables);
-        viewModel.MenuBar.StartWindowCapture.Subscribe(StartWindowCapture).AddTo(_disposables);
-        viewModel.MenuBar.StopWindowCapture.Subscribe(StopWindowCapture).AddTo(_disposables);
-        viewModel.MenuBar.CloseTab.Subscribe(() => CloseTab(viewModel)).AddTo(_disposables);
-        viewModel.MenuBar.MinimizeWindow.Subscribe(MinimizeWindow).AddTo(_disposables);
-        viewModel.MenuBar.ZoomWindow.Subscribe(ToggleZoom).AddTo(_disposables);
-        viewModel.MenuBar.ToggleFullScreen.Subscribe(ToggleFullScreen).AddTo(_disposables);
+        menuBar.ExportProject.Subscribe(OnExportProject).AddTo(_disposables);
+        menuBar.SaveAsProjectTemplate.Subscribe(OnSaveAsProjectTemplate).AddTo(_disposables);
+        menuBar.ImportProject.Subscribe(OnImportProject).AddTo(_disposables);
+        menuBar.ShowSettings.Subscribe(OpenSettingsDialog).AddTo(_disposables);
+        menuBar.OpenToolWindow.Subscribe(OpenToolWindow).AddTo(_disposables);
+        menuBar.ShowTutorials.Subscribe(OpenTutorialsDialog).AddTo(_disposables);
+        menuBar.ShowInformation.Subscribe(GoToInformationPage).AddTo(_disposables);
+        menuBar.CloseTab.Subscribe(CloseTab).AddTo(_disposables);
+        menuBar.MinimizeWindow.Subscribe(MinimizeWindow).AddTo(_disposables);
+        menuBar.ZoomWindow.Subscribe(ToggleZoom).AddTo(_disposables);
+        menuBar.ToggleFullScreen.Subscribe(ToggleFullScreen).AddTo(_disposables);
     }
 
-    private async Task EnableVersionControlAsync(MainViewModel viewModel)
+    private async Task EnableVersionControlAsync()
     {
         try
         {
-            GitAvailability availability = await viewModel.VersionControl.GetAvailabilityAsync();
+            GitAvailability availability = await _main.VersionControl.GetAvailabilityAsync();
             if (availability.State != GitAvailabilityState.Installed)
             {
                 return;
             }
 
-            Project project = viewModel.ProjectService.CurrentProject.Value
+            Project project = _main.ProjectService.CurrentProject.Value
                               ?? throw new InvalidOperationException("No project is open.");
-            await viewModel.VersionControl.InitializeCurrentProjectAsync(project);
+            await _main.VersionControl.InitializeCurrentProjectAsync(project);
         }
         catch (Exception ex)
         {
@@ -122,35 +140,11 @@ public partial class MainView
         }
     }
 
-    private async Task<GitIdentity?> RequestGitIdentityAsync(CancellationToken cancellationToken)
+    private async Task CommitVersionAsync()
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        var viewModel = new GitIdentityDialogViewModel();
-        var flyout = new VersionControlPickerFlyout();
-        VersionControlIdentityInput? input = await flyout.ShowIdentityAsync(
-            GetVersionControlFlyoutAnchor(),
-            Strings.VersionControl_IdentityTitle,
-            Strings.VersionControl_IdentityName,
-            Strings.VersionControl_IdentityEmail,
-            viewModel.Name.Value,
-            viewModel.Email.Value,
-            cancellationToken);
-        cancellationToken.ThrowIfCancellationRequested();
-        if (input is not { } identity)
-        {
-            return null;
-        }
-
-        viewModel.Name.Value = identity.Name;
-        viewModel.Email.Value = identity.Email;
-        return viewModel.CreateIdentity();
-    }
-
-    private async Task CommitVersionAsync(MainViewModel viewModel)
-    {
-        Project? expectedProject = viewModel.ProjectService.CurrentProject.Value;
+        Project? expectedProject = _main.ProjectService.CurrentProject.Value;
         IProjectVersionControlService? expectedService =
-            viewModel.VersionControl.CurrentService;
+            _main.VersionControl.CurrentService;
         if (expectedProject is null || expectedService is null)
         {
             return;
@@ -167,23 +161,32 @@ public partial class MainView
             return;
         }
 
-        await viewModel.CommitVersionAsync(expectedProject, expectedService, message);
+        await _commands.CommitVersionAsync(expectedProject, expectedService, message);
     }
 
-    private Control GetVersionControlFlyoutAnchor()
+    // The focused control, or the content of the window when the focus is in another window with commands of its own. Avalonia
+    // keeps one focus for the whole app, and a floating tool window, which has no such commands, hands its keys to this window.
+    internal Control GetVersionControlFlyoutAnchor()
+    {
+        Control anchor = GetVersionControlFlyoutAnchor(_view);
+        return TopLevel.GetTopLevel(anchor)?.DataContext is ICommandWindow window && window.Commands != _commands
+            ? _view
+            : anchor;
+    }
+
+    internal static Control GetVersionControlFlyoutAnchor(Control view)
     {
         Control? focused =
-            TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Control;
+            TopLevel.GetTopLevel(view)?.FocusManager?.GetFocusedElement() as Control;
         return focused is not MenuItem && focused?.IsAttachedToVisualTree() == true
             ? focused
-            : this;
+            : view;
     }
 
     private async void OnRemoveFromProject(EditorTabItem? item)
     {
-        if (DataContext is not MainViewModel mv) return;
-        Project? project = mv.ProjectService.CurrentProject.Value;
-        EditorTabItem? selectedTabItem = item ?? mv.EditorService.SelectedTabItem.Value;
+        Project? project = _main.ProjectService.CurrentProject.Value;
+        EditorTabItem? selectedTabItem = item ?? _commands.ShownTab.Value;
 
         if (project != null && selectedTabItem != null)
         {
@@ -200,14 +203,14 @@ public partial class MainView
                 Content = MessageStrings.ConfirmExcludeItem + "\n" + filePath
             };
 
-            if (await ShowMainDialogAsync(dialog) == FAContentDialogResult.Primary)
+            if (await ShowDialogAsync(dialog) == FAContentDialogResult.Primary)
             {
                 try
                 {
                     if (projItem is Scene scene)
                     {
-                        SceneRemovalResult result = await mv.EditorService.RemoveSceneFromProjectAsync(
-                            mv.ProjectService, project, scene, CancellationToken.None);
+                        SceneRemovalResult result = await _main.EditorService.RemoveSceneFromProjectAsync(
+                            _main.ProjectService, project, scene, CancellationToken.None);
                         if (result is SceneRemovalResult.LastScene or SceneRemovalResult.UnsavedChanges)
                         {
                             Notifications.ShowWarning(Strings.RemoveFromProjectMenu, result == SceneRemovalResult.LastScene
@@ -232,7 +235,7 @@ public partial class MainView
 
     private async Task OnOpenFile()
     {
-        if (TopLevel.GetTopLevel(this) is not Window window || DataContext is not MainViewModel viewModel)
+        if (TopLevel.GetTopLevel(_view) is not Window window)
         {
             return;
         }
@@ -240,7 +243,7 @@ public partial class MainView
         var options = new FilePickerOpenOptions
         {
             AllowMultiple = true,
-            FileTypeFilter = [.. viewModel.ExtensionProvider.GetExtensions<EditorExtension>()
+            FileTypeFilter = [.. _main.ExtensionProvider.GetExtensions<EditorExtension>()
                 .Select(e => e.GetFilePickerFileType())]
         };
 
@@ -249,16 +252,15 @@ public partial class MainView
         {
             if (file.TryGetLocalPath() is { } path)
             {
-                viewModel.MenuBar.OpenFileCore(path);
+                _commands.MenuBar.OpenFileCore(path);
             }
         }
     }
 
     private async Task OnImportMedia()
     {
-        if (TopLevel.GetTopLevel(this) is not Window window
-            || DataContext is not MainViewModel viewModel
-            || viewModel.EditorService.SelectedTabItem.Value?.Context.Value is not EditViewModel { IsEnabled.Value: true } editor) // Suspended editors take no edits, as with drag and drop.
+        if (TopLevel.GetTopLevel(_view) is not Window window
+            || _commands.EnabledSceneEditor is not { } editor) // Suspended editors take no edits, as with drag and drop.
         {
             return;
         }
@@ -269,8 +271,8 @@ public partial class MainView
                 new FilePickerOpenOptions { AllowMultiple = true });
             using IDisposable fileOwnership = SharedFilePickerOptions.OwnStorageFiles(files);
             // A scene can be closed or switched, or its editor suspended by a pull, while the picker is open.
-            if (DataContext != viewModel || TopLevel.GetTopLevel(this) != window
-                || viewModel.EditorService.SelectedTabItem.Value?.Context.Value != editor || !editor.IsEnabled.Value
+            if (_disposables.IsDisposed || TopLevel.GetTopLevel(_view) != window
+                || _commands.EnabledSceneEditor != editor
                 || SceneFileDrop.GetLocalPaths(files) is not { Length: > 0 } paths)
             {
                 return;
@@ -278,7 +280,7 @@ public partial class MainView
 
             Scene scene = editor.Scene;
             (MediaTime start, int layer) = PlayheadPlacement.Find(editor, scene);
-            await SceneFileDrop.AddAsync(editor, scene, paths, start, layer, this, _captionTemplateChooser,
+            await SceneFileDrop.AddAsync(editor, scene, paths, start, layer, _view, _captionTemplateChooser,
                 editor.FindToolTab<TimelineTabViewModel>());
         }
         catch (Exception ex)
@@ -289,7 +291,7 @@ public partial class MainView
 
     private async Task OnOpenProject()
     {
-        if (TopLevel.GetTopLevel(this) is Window window)
+        if (TopLevel.GetTopLevel(_view) is Window window)
         {
             var options = new FilePickerOpenOptions
             {
@@ -306,20 +308,19 @@ public partial class MainView
             if (result.Count > 0
                 && result[0].TryGetLocalPath() is string localPath)
             {
-                if (DataContext is MainViewModel mv) await mv.ProjectService.OpenProject(localPath);
+                if (!_disposables.IsDisposed) await _main.ProjectService.OpenProject(localPath);
             }
         }
     }
 
     private async Task OnExportProject()
     {
-        if (TopLevel.GetTopLevel(this) is not Window window)
+        if (TopLevel.GetTopLevel(_view) is not Window window)
         {
             return;
         }
 
-        if (DataContext is not MainViewModel exportVm) return;
-        Project? project = exportVm.ProjectService.CurrentProject.Value;
+        Project? project = _main.ProjectService.CurrentProject.Value;
         if (project?.Uri == null)
         {
             return;
@@ -341,7 +342,7 @@ public partial class MainView
         {
             try
             {
-                ExportResult result = await exportVm.ExportProjectAsync(project, outputPath);
+                ExportResult result = await _main.ExportProjectAsync(project, outputPath);
 
                 ReportExportResult(result);
             }
@@ -361,8 +362,7 @@ public partial class MainView
     // Exports the project into the project templates under its own name, or a numbered one when a template has it.
     private async Task OnSaveAsProjectTemplate()
     {
-        if (DataContext is not MainViewModel viewModel
-            || viewModel.ProjectService.CurrentProject.Value is not { Uri: { IsFile: true } projectUri } project)
+        if (_main.ProjectService.CurrentProject.Value is not { Uri: { IsFile: true } projectUri } project)
         {
             return;
         }
@@ -373,7 +373,7 @@ public partial class MainView
         try
         {
             Directory.CreateDirectory(library.DirectoryPath);
-            ExportResult result = await viewModel.ExportProjectAsync(project, outputPath);
+            ExportResult result = await _main.ExportProjectAsync(project, outputPath);
             if (!result.Success)
             {
                 Notifications.ShowError(Strings.SaveAsTemplate, MessageStrings.OperationFailed);
@@ -435,7 +435,7 @@ public partial class MainView
 
     private async Task OnImportProject()
     {
-        if (TopLevel.GetTopLevel(this) is not Window window)
+        if (TopLevel.GetTopLevel(_view) is not Window window)
         {
             return;
         }
@@ -471,7 +471,7 @@ public partial class MainView
 
             if (project?.Uri != null)
             {
-                if (DataContext is MainViewModel importVm) await importVm.ProjectService.OpenProject(project.Uri.LocalPath);
+                if (!_disposables.IsDisposed) await _main.ProjectService.OpenProject(project.Uri.LocalPath);
                 Notifications.ShowSuccess(Strings.ImportProject, MessageStrings.OperationCompletedSuccessfully);
             }
             else

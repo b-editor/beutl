@@ -4,7 +4,8 @@ namespace Beutl.ViewModels;
 
 public partial class MenuBarViewModel
 {
-    // MainView runs these, since it owns the dialogs and windows they open.
+    // WindowCommandHandlers runs these, as they take the window for what they open or change. The ones for debugging are run
+    // by MainView.
     public ReactiveCommandSlim ShowSettings { get; } = new();
 
     public ReactiveCommandSlim<ToolWindowExtension> OpenToolWindow { get; } = new();
@@ -31,7 +32,7 @@ public partial class MenuBarViewModel
 
     public ReactiveCommandSlim ToggleFullScreen { get; } = new();
 
-    // MainViewModel runs these.
+    // WindowCommands runs these.
     public ReactiveCommandSlim<ToolTabExtension> OpenToolTab { get; } = new();
 
     public ReactiveCommandSlim<EditorExtension> SwitchEditor { get; } = new();
