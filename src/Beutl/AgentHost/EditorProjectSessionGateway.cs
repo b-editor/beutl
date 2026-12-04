@@ -28,13 +28,16 @@ public sealed class EditorProjectSessionGateway(
 
             // The client works with this window. One that has the project is not brought to the front for it, as the
             // user did not ask for that.
-            if (projectService.Sessions.FindElsewhere(fullPath) is not null)
+            if (projectService.Sessions.FindElsewhere(fullPath) is { } window)
             {
+                string? instance = FindInstance(window);
                 throw new ReconcileException(new ToolError(
                     ErrorCode.ValidationRejected,
-                    $"'{fullPath}' is open in another window of the Beutl editor.",
+                    $"'{fullPath}' is open in {DescribeOtherWindow(instance)}.",
                     fullPath,
-                    "Work on the project in the window that has it, or close it there first."));
+                    instance is null
+                        ? "Work on the project in the window that has it, or close it there first."
+                        : $"Pass instanceId '{instance}' on every call to work on the project in the window that has it, or close it there first."));
             }
 
             ProjectSession? session = await projectService.EnsureSessionAsync(fullPath);
@@ -249,17 +252,29 @@ public sealed class EditorProjectSessionGateway(
     private static bool IsAt(Project project, string fullPath)
         => project.Uri is { IsFile: true } uri && FilePathComparison.AreSameCanonicalPath(uri.LocalPath, fullPath);
 
+    // What an agent passes as instanceId to work in window. Null while that one has no live MCP endpoint.
+    private static string? FindInstance(ProjectSessionRegistry window)
+        => window.Services.Select(static services => services.Editors.AgentHost)
+            .FirstOrDefault(static host => host is { IsRunning: true })?.InstanceId;
+
+    private static string DescribeOtherWindow(string? instance)
+        => instance is null
+            ? "another window of the Beutl editor"
+            : $"another window of the Beutl editor, instance '{instance}'";
+
     // create_project cannot overwrite a project loaded in the editor, active or not: saving over it would leave the
     // loaded session on the stale in-memory scenes while a new file sits on disk.
     private void RequireNotLoaded(string fullPath)
     {
-        if (projectService.Sessions.FindElsewhere(fullPath) is not null)
+        if (projectService.Sessions.FindElsewhere(fullPath) is { } window)
         {
+            string? instance = FindInstance(window);
             throw new ReconcileException(new ToolError(
                 ErrorCode.ValidationRejected,
-                $"'{fullPath}' is already open in another window of the Beutl editor; close it there before recreating that project.",
+                $"'{fullPath}' is already open in {DescribeOtherWindow(instance)}; close it there before recreating that project.",
                 fullPath,
-                "Close the project in the window that has it first, or create the new project at a different path."));
+                "Close the project in the window that has it first, or create the new project at a different path."
+                + (instance is null ? "" : $" To work on the project as it is, pass instanceId '{instance}' on every call.")));
         }
 
         if (projectService.Sessions.Find(fullPath) is { FilePath: { } loadedPath })

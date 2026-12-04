@@ -82,6 +82,8 @@ public sealed partial class EditorService
     internal ProjectAssetCoordinator? ProjectAssets => ActiveWorkspace.Value.ProjectAssets;
     internal Beutl.Editor.Components.AiWorkspaceTab.IAiWorkspaceHost? AiWorkspaceHost { get; set; }
     internal Beutl.Editor.Components.AgentTab.IAgentWorkspaceHost? AgentWorkspaceHost { get; set; }
+    // The live MCP endpoint of the window.
+    internal Beutl.AgentHost.AgentHostEndpoint? AgentHost { get; set; }
     internal Beutl.Api.BeutlApiApplication? ApiApplication { get; set; }
     internal Task<bool> ExtensionStartupRestrictedMode { get; set; } = Task.FromResult(false);
     // The main window that shows the editors. Null before it is made, once it has closed or is about to while other windows
