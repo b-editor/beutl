@@ -16,7 +16,7 @@ public sealed class AgentHostTools(
     ProjectService projects, EditorService editors, EditorProjectSessionGateway gateway) : ToolBase
 {
     [McpServerTool(Name = "list_scenes")]
-    [Description("Lists scenes available in this Beutl instance without changing the editor selection. Pass a returned sceneId on each document, edit, history or render call. Each scene call resolves its own target while preserving the visible editor selection; no attach or prior call is required. instanceId selects the Beutl process independently.")]
+    [Description("Lists scenes available in this Beutl instance without changing the editor selection. Pass a returned sceneId on each document, edit, history or render call. Each scene call resolves its own target while preserving the visible editor selection; no attach or prior call is required. instanceId selects the Beutl window independently.")]
     public ToolResult<ListScenesResponse> ListScenes()
         => Execute(() => Dispatcher.UIThread.Invoke(() => new ListScenesResponse(
             projects.CurrentProject.Value?.Uri?.LocalPath,

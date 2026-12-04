@@ -11,9 +11,9 @@ using ModelContextProtocol.Server;
 
 namespace Beutl.AgentToolkit.Live;
 
-// Talks to the Beutl processes of one profile: proves a process's identity with the shared live
-// MCP token before any credential is sent to its port, then forwards MCP calls over its loopback
-// endpoint. Shared by the in-process instance router and by the stdio live MCP broker.
+// Talks to the Beutl instances of one profile, one for each main window: proves an instance's identity
+// with the shared live MCP token before any credential is sent to its port, then forwards MCP calls over
+// its loopback endpoint. Shared by the in-process instance router and by the stdio live MCP broker.
 public sealed class AgentHostPeerClient(
     AgentHostInstanceRegistry registry, AgentHostInstanceAuthentication authentication, Guid? agentThreadId = null,
     string? clientId = null)

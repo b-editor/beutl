@@ -10,8 +10,9 @@ using ModelContextProtocol.Server;
 
 namespace Beutl.AgentHost;
 
-// Routes a tool call carrying an instanceId to the right Beutl process of this profile. Discovery,
-// identity proof and forwarding are the AgentHostPeerClient the live MCP broker uses as well.
+// Routes a tool call carrying an instanceId to the right main window of this profile, in this process or
+// in another one. Discovery, identity proof and forwarding are the AgentHostPeerClient the live MCP broker
+// uses as well.
 internal sealed class AgentHostInstanceRouter
 {
     internal const string InstanceHeader = AgentHostPeerClient.InstanceHeader;
@@ -80,7 +81,7 @@ internal sealed class AgentHostInstanceRouter
                 return LiveToolRouting.EditSchema(tool, (_, properties) => properties["instanceId"] = new JsonObject
                 {
                     ["type"] = "string",
-                    ["description"] = "Target Beutl instance ID from list_instances. Pass the same ID on every call, including scene discovery, read, edit, history, render and job polling. Omit to operate on the connected instance."
+                    ["description"] = "Target Beutl instance ID from list_instances, which lists one for each main window. Pass the same ID on every call, including scene discovery, read, edit, history, render and job polling. Omit to operate on the connected instance."
                 });
             }).ToArray();
             return result;
