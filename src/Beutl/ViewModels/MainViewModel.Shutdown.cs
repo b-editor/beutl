@@ -94,6 +94,37 @@ public partial class MainViewModel
     // The turn of this window in an exit, which closes every one.
     internal Task<bool> TryDisposeForExitAsync() => TryDisposeAsync(exitUnderWay: null);
 
+    // For an exit of several windows, which closes none before everything is saved: saves every project of this one as its
+    // close does, the one on screen last, and closes nothing. False when one cannot be saved and the user keeps it open. The
+    // close of the window saves what changes after this, and the scenes that belong to no project.
+    internal async Task<bool> TrySaveProjectsForExitAsync()
+    {
+        bool saved = true;
+        // A switch or a version-control operation under way finishes first, and none begins before everything is saved.
+        await _projectService.RunExclusiveOfTransitionsAsync(async () =>
+        {
+            ProjectSessionRegistry sessions = _projectService.Sessions;
+            ProjectSession[] loaded =
+                [.. sessions.Sessions.OrderBy(session => ReferenceEquals(session, sessions.ActiveSession.Value))];
+            foreach (ProjectSession session in loaded)
+            {
+                if (!await EditorHost.TrySaveForExitAsync(session))
+                {
+                    saved = false;
+                    return;
+                }
+            }
+        });
+        return saved;
+    }
+
+    // That exit has ended, and with it what the user agreed to lose.
+    internal void KeepUnsavedProjects()
+    {
+        foreach (ProjectSession session in _projectService.Sessions.Sessions)
+            session.MayCloseWithoutSaving = false;
+    }
+
     internal bool IsClosing
     {
         get
@@ -376,6 +407,8 @@ public partial class MainViewModel
     internal Task<bool> RestartAsync() => _app.RestartAsync();
 
     internal bool IsRestartRequested => _app.IsRestartRequested;
+
+    internal bool WasExitDeclined => _app.WasExitDeclined;
 
     internal Task<bool> TryDisposeForUpdateAsync(Func<bool> startInstaller) => _app.TryExitForUpdateAsync(startInstaller);
 

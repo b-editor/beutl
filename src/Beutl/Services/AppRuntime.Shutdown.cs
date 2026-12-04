@@ -56,6 +56,7 @@ internal sealed partial class AppRuntime
         // Those that failed stay for the last window to report, as nobody may have waited for them.
         _windowDisposals.RemoveAll(static finished => finished.IsCompletedSuccessfully);
         _windowDisposals.Add(disposal);
+        WindowClosed?.Invoke(window, disposal);
         return disposal;
     }
 

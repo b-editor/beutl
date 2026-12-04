@@ -30,6 +30,10 @@ internal sealed class ProjectSession : IDisposable
     // which for a project loaded in the background comes after it was read.
     internal bool NoticesShown { get; set; }
 
+    // Whether the user agreed that the exit under way closes the project without the changes that could not be saved. Its
+    // close then goes on without asking once more. Never for a close that no user asked for.
+    internal bool MayCloseWithoutSaving { get; set; }
+
     public bool IsAt(string file)
         => FilePath is { } path && FilePathComparison.AreSameCanonicalPath(path, file);
 

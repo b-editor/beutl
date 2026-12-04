@@ -116,15 +116,31 @@ internal partial class VersionControlCoordinator
     // exception when the save threw one.
     private const string CloseSnapshotSaveFailure = "The project could not be saved for the close snapshot.";
 
+    // Whether the close of the tracked project records a snapshot, for which it saves the project file too.
+    internal bool SnapshotsOnClose
+        => _config.AutoCommitOnClose.Value && _state.OwnedService?.Repository is not null && TrackedProject is not null;
+
+    // Saves what the close snapshot would record, without closing. False when that fails.
+    internal async Task<bool> TrySaveProjectAsync()
+    {
+        // The close ends an operation that is at work on the files, which can take a while, and saves after it.
+        if (Workspace.IsWorktreeMutationActive || TrackedProject is not { } project)
+            return true;
+
+        using IProjectFileWriteLease write = await Workspace.BeginProjectFileWriteAsync(CancellationToken.None);
+        return await TrySaveOpenProjectAsync(project, CancellationToken.None);
+    }
+
+    internal Task<bool> AskToCloseWithoutSnapshotAsync(ProjectSession session)
+        => ConfirmCloseWithoutSnapshotAsync(GetProjectFile(session), CancellationToken.None);
+
     // The close snapshot runs from ClosingFinalizing, by which point the editor host has disposed
     // every tab, so in-memory edits can only reach disk from this earlier ClosingPreparing phase.
     private async Task TrySaveForCloseSnapshotAsync(
         PreparedClose close,
         CancellationToken cancellationToken)
     {
-        if (!_config.AutoCommitOnClose.Value
-            || _state.OwnedService?.Repository is null
-            || TrackedProject is not { } project)
+        if (!SnapshotsOnClose || TrackedProject is not { } project)
         {
             return;
         }
@@ -157,7 +173,8 @@ internal partial class VersionControlCoordinator
                 throw new ProjectCloseAbortedException(MessageStrings.OperationFailed);
             }
 
-            if (await ConfirmCloseWithoutSnapshotAsync(GetProjectFile(close), cancellationToken))
+            if (close.Context.Session.MayCloseWithoutSaving
+                || await ConfirmCloseWithoutSnapshotAsync(GetProjectFile(close), cancellationToken))
             {
                 close.SnapshotDeclined = true;
                 close.Context.PreparedEditorService = _editorService;
@@ -175,8 +192,9 @@ internal partial class VersionControlCoordinator
     }
 
     // The file of the closing project, or its name when it has none, for the messages about its close.
-    private static string GetProjectFile(PreparedClose close)
-        => close.Context.Session.FilePath ?? close.Context.Session.Project.Name.Value;
+    private static string GetProjectFile(PreparedClose close) => GetProjectFile(close.Context.Session);
+
+    private static string GetProjectFile(ProjectSession session) => session.FilePath ?? session.Project.Name.Value;
 
     // Runs once the close finishes or is aborted: the editors come back before operations can start
     // again, and the close stays on screen until both are done.

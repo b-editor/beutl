@@ -8,8 +8,10 @@ using Microsoft.Extensions.Logging;
 namespace Beutl.Services;
 
 // How Beutl exits, with all of its windows. An exit, a restart and an update close every open window, one after the other,
-// and the last one takes the steps in AppRuntime.Shutdown.cs with it. App registers the runtime with the lifetime, so the
-// requests of the system get here too. Used on the UI thread.
+// and the last one takes the steps in AppRuntime.Shutdown.cs with it. With several windows open, what usually keeps one of
+// them open comes before the first one closes: the question about running exports, asked once for all of them, and saving
+// the projects of every window. App registers the runtime with the lifetime, so the requests of the system get here too.
+// Used on the UI thread.
 internal sealed partial class AppRuntime
 {
     private IClassicDesktopStyleApplicationLifetime? _desktopLifetime;
@@ -22,6 +24,9 @@ internal sealed partial class AppRuntime
 
     // The exit that is closing the windows now, or null.
     public Task<bool>? ExitUnderWay => _exitTask is { IsCompleted: false } exit ? exit : null;
+
+    // Whether the last exit was given up because the user kept the exports running.
+    public bool WasExitDeclined => _windows.Exists(static window => window.ExitPrompt.WasDeclined);
 
     // Quits as Exit does. The package tools then apply the scheduled changes without waiting for Start
     // and offer to start Beutl when they finish.
@@ -69,9 +74,11 @@ internal sealed partial class AppRuntime
         return TryExitAsync(startInstaller);
     }
 
-    // Closes every open window. False when one of them refuses, which ends the exit: it stays open with those after it, and
-    // those that closed before it stay closed. A request that comes meanwhile joins this exit, so that no window saves or
-    // asks twice. One that was refused or failed does not answer the next request, which begins with the windows left.
+    // Closes every open window. False when the user keeps Beutl open, or a window refuses. The first leaves every window as it
+    // is. The second is rare with several windows, which saved everything before: the window that refuses stays open with
+    // those after it, and those that closed before it stay closed. A request that comes meanwhile joins this exit, so that no
+    // window saves or asks twice. One that was refused or failed does not answer the next request, which begins with the
+    // windows left.
     private Task<bool> TryExitAsync(Func<bool>? startInstaller = null)
     {
         if (ExitUnderWay is { } exit)
@@ -106,20 +113,86 @@ internal sealed partial class AppRuntime
     private async Task<bool> CloseWindowsAsync(Func<bool>? startInstaller)
     {
         _startInstaller = startInstaller;
+        bool prepared = false, closed = false;
         try
         {
-            // Looked up again each time, as a window that was closing before the exit began can have gone meanwhile.
+            // The close of a single window asks and saves before it closes anything.
+            if (_windows.Count > 1)
+            {
+                prepared = true;
+                if (!await PrepareWindowsAsync())
+                    return false;
+            }
+
+            // Looked up again each time, as the user can have gone to another window meanwhile, and one that was closing
+            // before the exit began can have gone.
             while (GetOpenWindowsInClosingOrder() is [MainViewModel window, ..])
             {
                 if (!await window.TryDisposeForExitAsync())
                     return false;
             }
 
-            return true;
+            return closed = true;
         }
         finally
         {
             _startInstaller = null;
+            if (prepared && !closed)
+                TakeBackAnswers();
+        }
+    }
+
+    // Asks what the windows would ask, and saves what they would save, with every window still open. False when the user
+    // keeps Beutl open.
+    private async Task<bool> PrepareWindowsAsync()
+    {
+        // A window that was closing before the exit began asks and saves by itself, and the exit joins it when its turn comes.
+        MainViewModel[] windows = [.. GetOpenWindowsInClosingOrder().Where(static window => !window.IsClosing)];
+        if (!await StopOutputsAsync(windows))
+            return false;
+
+        foreach (MainViewModel window in windows)
+        {
+            if (!await window.TrySaveProjectsForExitAsync())
+                return false;
+        }
+
+        return true;
+    }
+
+    // Asks once about the exports of all windows, in the one the user was in last, and stops them. False when the user keeps
+    // them running.
+    private static async Task<bool> StopOutputsAsync(MainViewModel[] windows)
+    {
+        foreach (MainViewModel window in windows)
+            window.ExitPrompt.ForgetAnswer();
+
+        // The window that would ask first asks for the others. Without a question, as in a shutdown of the system, each
+        // window stops its own when its turn comes: one that refuses before leaves them running.
+        MainViewModel? asking = windows.FirstOrDefault(static window => !window.EditorService.RunningOutputs.Value.IsEmpty);
+        if (asking is null || asking.ExitPrompt.IsQuestionSkipped)
+            return true;
+
+        if (!await asking.ExitPrompt.TryStopOutputsAsync(
+                [.. windows.Select(static window => window.EditorService)], windows[^1].EditorService.Window))
+        {
+            return false;
+        }
+
+        // An export that starts from here on is stopped with its window.
+        foreach (MainViewModel window in windows)
+            window.ExitPrompt.SkipQuestion();
+
+        return true;
+    }
+
+    // What the user agreed to was for the exit that has ended with windows open.
+    private void TakeBackAnswers()
+    {
+        foreach (MainViewModel window in _windows)
+        {
+            window.ExitPrompt.AskAgain();
+            window.KeepUnsavedProjects();
         }
     }
 

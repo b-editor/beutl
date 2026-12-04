@@ -12,9 +12,9 @@ using Microsoft.Extensions.Logging;
 namespace Beutl.Services;
 
 /// <summary>
-/// Asks before a main window closes while outputs of its projects run, and stops them if the user agrees. An output writes
-/// its files only once it is complete, so one that ends with the process leaves nothing but its temporary files.
-/// Used on the UI thread only.
+/// Asks before a main window closes while outputs of its projects run, and stops them if the user agrees. An exit of several
+/// windows asks once for all of them. An output writes its files only once it is complete, so one that ends with the process
+/// leaves nothing but its temporary files. Used on the UI thread only.
 /// </summary>
 internal sealed class RunningOutputsExitPrompt(EditorService editorService)
 {
@@ -28,9 +28,13 @@ internal sealed class RunningOutputsExitPrompt(EditorService editorService)
     // Whether the last exit was given up because the user kept Beutl open.
     internal bool WasDeclined { get; private set; }
 
+    internal void ForgetAnswer() => WasDeclined = false;
+
     // For an exit that does not wait for an answer, such as a shutdown of the system: the outputs are stopped without
     // asking, also while the question is on show.
     internal void SkipQuestion() => _skipped.Cancel();
+
+    internal bool IsQuestionSkipped => _skipped.IsCancellationRequested;
 
     internal void AskAgain()
     {
@@ -39,30 +43,32 @@ internal sealed class RunningOutputsExitPrompt(EditorService editorService)
     }
 
     // False when the user keeps Beutl open, which leaves the outputs running.
-    internal async Task<bool> TryStopOutputsAsync()
+    internal Task<bool> TryStopOutputsAsync() => TryStopOutputsAsync([editorService], editorService.Window);
+
+    // The same for the outputs of several windows, asking in window.
+    internal async Task<bool> TryStopOutputsAsync(EditorService[] editors, Window? window)
     {
         WasDeclined = false;
-        if (editorService.RunningOutputs.Value.IsEmpty)
+        if (Array.TrueForAll(editors, static service => service.RunningOutputs.Value.IsEmpty))
             return true;
 
-        if (!_skipped.IsCancellationRequested && !await AskAsync(_skipped.Token))
+        if (!_skipped.IsCancellationRequested && !await AskAsync(editors, window, _skipped.Token))
         {
             WasDeclined = true;
             return false;
         }
 
-        await StopOutputsAsync();
+        await StopOutputsAsync(editors);
         return true;
     }
 
-    private async Task<bool> AskAsync(CancellationToken skipped)
+    private async Task<bool> AskAsync(EditorService[] editors, Window? window, CancellationToken skipped)
     {
         // The taskbar and the Dock can close a window while it is minimized, or while the user is in another one.
-        Window? window = editorService.Window;
         if (window is not null)
             MainWindows.BringToFront(window);
 
-        FAContentDialog dialog = CreateDialog(editorService.RunningOutputs.Value.Select(TitleBarStatusViewModel.DescribeOutput));
+        FAContentDialog dialog = CreateDialog(GetRunningOutputs(editors).Select(TitleBarStatusViewModel.DescribeOutput));
         try
         {
             Task<FAContentDialogResult> answer = ConfirmAsync?.Invoke(dialog, skipped) ?? ShowAsync(dialog, window, skipped);
@@ -81,16 +87,21 @@ internal sealed class RunningOutputsExitPrompt(EditorService editorService)
         return await shown;
     }
 
-    private async Task StopOutputsAsync()
+    private static OutputProfileItem[] GetRunningOutputs(EditorService[] editors)
+        => [.. editors.SelectMany(static service => service.RunningOutputs.Value)];
+
+    private async Task StopOutputsAsync(EditorService[] editors)
     {
-        foreach (OutputProfileItem output in editorService.RunningOutputs.Value)
+        foreach (OutputProfileItem output in GetRunningOutputs(editors))
         {
             output.StopWithItsRun();
         }
 
         try
         {
-            await editorService.RunningOutputs.Where(outputs => outputs.IsEmpty).FirstAsync().ToTask().WaitAsync(s_stopTimeout);
+            await Task.WhenAll(editors.Select(static service
+                    => service.RunningOutputs.Where(static outputs => outputs.IsEmpty).FirstAsync().ToTask()))
+                .WaitAsync(s_stopTimeout);
         }
         catch (TimeoutException ex)
         {

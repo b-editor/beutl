@@ -225,7 +225,7 @@ public sealed class AppRuntimeShutdownTests
         await first.WaitForShutdownRequestAsync().WaitAsync(s_timeout);
         HeadlessTestHelpers.Settle();
         Assert.That(harness.Log, Is.EquivalentTo(agree
-            ? new[] { "second asks", "first asks", "second drained", "first drained", "hand-off", "exit" }
+            ? new[] { "second asks", "second drained", "first drained", "hand-off", "exit" }
             : ["second asks"]));
     }
 
@@ -390,7 +390,7 @@ public sealed class AppRuntimeShutdownTests
 
         Assert.That(harness.Log, Is.EquivalentTo(new[]
         {
-            "third drained", "second asks", "second drained", "first asks", "first drained", "hand-off", "exit",
+            "third drained", "second asks", "second drained", "first drained", "hand-off", "exit",
         }));
     }
 

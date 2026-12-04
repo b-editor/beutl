@@ -180,7 +180,7 @@ public class UpdateDialogViewModel
                 return true;
             }))
         {
-            ProgressText.Value = main.ExitPrompt.WasDeclined ? MessageStrings.Canceled : MessageStrings.OperationFailed;
+            ProgressText.Value = main.WasExitDeclined ? MessageStrings.Canceled : MessageStrings.OperationFailed;
             return false;
         }
 

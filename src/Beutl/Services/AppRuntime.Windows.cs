@@ -24,6 +24,9 @@ internal sealed partial class AppRuntime
     // Raised when another window has become LastUsedWindow: the user has moved to it, or the one used after it has closed.
     public event Action<MainViewModel>? LastUsedWindowChanged;
 
+    // Raised with the disposal of a window once its close was accepted while others are open.
+    public event Action<MainViewModel, Task>? WindowClosed;
+
     // Whether the extensions were started in the restricted mode, known once they have loaded. No startup tasks, no
     // restricted mode.
     public Task<bool> ExtensionStartupRestrictedMode { get; private set; } = Task.FromResult(false);

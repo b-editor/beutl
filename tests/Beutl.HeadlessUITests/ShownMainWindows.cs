@@ -162,11 +162,11 @@ internal sealed class ShownMainWindows : IAsyncDisposable
         return output;
     }
 
-    // While the returned object is not disposed, the scene cannot be saved.
-    public static IDisposable FailToSave(Scene scene)
+    // While the returned object is not disposed, the scenes and projects cannot be saved.
+    public static IDisposable FailToSave(params CoreObject[] documents)
         => StorageWriteTransaction.InjectFaultsForTesting((step, path) =>
         {
-            if (step == StorageWriteStep.Replace && path == scene.Uri!.LocalPath)
+            if (step == StorageWriteStep.Replace && documents.Any(document => path == document.Uri!.LocalPath))
                 throw new IOException("save failed");
         });
 

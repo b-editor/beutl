@@ -43,6 +43,7 @@ internal sealed class MainWindows : IDisposable
         _createWindow = createWindow ?? (static () => OperatingSystem.IsMacOS() ? new MacWindow() : new MainWindow());
         _keepAwake = keepAwake ?? KeepAwakeWhileOutputsRun;
         _runtime.LastUsedWindowChanged += OnLastUsedWindowChanged;
+        _runtime.WindowClosed += OnWindowClosed;
         _runtime.LoadedProjects.RequestedElsewhere += OnProjectRequestedElsewhere;
         // Windows of any kind, as the user is in a main window while in one that belongs to it.
         _openings = Window.WindowOpenedEvent.AddClassHandler(typeof(Window), OnAnyWindowOpening);
@@ -199,6 +200,15 @@ internal sealed class MainWindows : IDisposable
             _lifetime.MainWindow = window;
     }
 
+    // An exit closes the view models, and the lifetime then closes the last window. Those before it go as soon as they have
+    // drained: a window after them can still refuse, and they would stay on the screen with nothing behind them.
+    private async void OnWindowClosed(MainViewModel viewModel, Task disposal)
+    {
+        await disposal.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
+        // For a window that is closing itself, this is one more request to do so.
+        Find(viewModel)?.Close();
+    }
+
     // A window was asked for a project that another one has, perhaps in the background or still opening. The user is shown
     // the project where it is.
     private async void OnProjectRequestedElsewhere(ProjectSessionRegistry holder, string file)
@@ -262,6 +272,7 @@ internal sealed class MainWindows : IDisposable
     public void Dispose()
     {
         _runtime.LastUsedWindowChanged -= OnLastUsedWindowChanged;
+        _runtime.WindowClosed -= OnWindowClosed;
         _runtime.LoadedProjects.RequestedElsewhere -= OnProjectRequestedElsewhere;
         _openings.Dispose();
         foreach (MainWindowEntry entry in _windows.ToArray())

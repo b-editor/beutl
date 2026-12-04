@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using Avalonia.Threading;
 using Beutl.Logging;
 using Beutl.Services;
+using Beutl.Views;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Reactive.Bindings;
@@ -259,8 +260,33 @@ public class EditorHostViewModel
     // A close that no user asked for, such as an idle unload, never asks and keeps what could not be saved (#4920).
     private async Task<bool> MayCloseWithoutSavingAsync(ProjectService.ProjectCloseContext? closeContext)
         => closeContext is { IsAutomatic: false }
-           && await ConfirmCloseWithoutSavingAsync(
-               closeContext.Session.FilePath ?? closeContext.Session.Project.Name.Value, CancellationToken.None);
+           && (closeContext.Session.MayCloseWithoutSaving || await AskToCloseWithoutSavingAsync(closeContext.Session));
+
+    private Task<bool> AskToCloseWithoutSavingAsync(ProjectSession session)
+        => ConfirmCloseWithoutSavingAsync(session.FilePath ?? session.Project.Name.Value, CancellationToken.None);
+
+    // An exit of several windows saves every project before it closes one. This saves what the close of session saves, and
+    // asks what it asks when that fails. False when the user keeps the project open.
+    internal async Task<bool> TrySaveForExitAsync(ProjectSession session)
+    {
+        EditorWorkspace workspace = _editorService.WorkspaceFor(session);
+        var versionControl = workspace.VersionControl as VersionControlCoordinator;
+        bool hasSnapshot = versionControl?.SnapshotsOnClose == true;
+        if (hasSnapshot
+                ? await versionControl!.TrySaveProjectAsync()
+                : await workspace.SaveSceneEditorsBeforeCloseAsync(workspace.TabItems))
+        {
+            return true;
+        }
+
+        if (_editorService.Window is { } window)
+            MainWindows.BringToFront(window);
+
+        session.MayCloseWithoutSaving = hasSnapshot
+            ? await versionControl!.AskToCloseWithoutSnapshotAsync(session)
+            : await AskToCloseWithoutSavingAsync(session);
+        return session.MayCloseWithoutSaving;
+    }
 
     private async Task DisposeTabsAsync(IEnumerable<EditorTabItem> items)
     {
