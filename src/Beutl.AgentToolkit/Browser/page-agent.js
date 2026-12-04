@@ -263,7 +263,7 @@
             el = focusedIn(document);
         }
         if (!el || !isOtherSiteFrame(el)) return null;
-        if (a.ref && (op === 'click' || op === 'hover' || (op === 'downloadTarget' && !a.pageOnly)))
+        if (a.ref && (/^(click|hover|type|pressKey)$/.test(op) || (op === 'downloadTarget' && !a.pageOnly)))
             throw fail('unsupported_element', 'This is a frame of another site. Read it with browser_read_page and its ref, and use a ref from there.');
         return { path: framePath(el.contentWindow), x: point && point.x, y: point && point.y };
     }

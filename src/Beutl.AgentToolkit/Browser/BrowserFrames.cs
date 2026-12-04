@@ -48,12 +48,17 @@ internal static partial class BrowserFrames
                 .RunScriptAsync(BrowserPageScript.Call(operation, arguments, frame?.Host ?? page.Host), cancellationToken).ConfigureAwait(false));
             if (!result.TryGetProperty("frame", out JsonElement place) || place.ValueKind != JsonValueKind.Object)
                 return new BrowserScriptAnswer(result, frame?.Url);
-            // A page could answer this for anything. A click on one of its own elements must not end up in another site.
+            // A page could answer this for anything. What is done to one of its elements must not end up in another site, and
+            // it can only hand on to a frame inside itself.
             bool byPoint = arguments.ContainsKey("x");
-            if (depth == MaxDepth || (!byPoint && operation is "click" or "hover"))
-                throw new ReconcileException(new ToolError(ErrorCode.BrowserScriptFailed, "The page gave no usable answer."));
-
             string path = string.Join(',', place.GetProperty("path").EnumerateArray().Select(index => index.GetInt32()));
+            if (depth == MaxDepth
+                || (arguments.ContainsKey("ref") && operation is "click" or "hover" or "type" or "pressKey")
+                || (frame is not null && !path.StartsWith(frame.Path + ",", StringComparison.Ordinal)))
+            {
+                throw new ReconcileException(new ToolError(ErrorCode.BrowserScriptFailed, "The page gave no usable answer."));
+            }
+
             frame = await FindAsync(page, _ => true, probe => probe.Path == path, cancellationToken).ConfigureAwait(false)
                 ?? throw new ReconcileException(new ToolError(
                     ErrorCode.BrowserUnavailable, "The frame cannot be reached. It may still be loading.", "ref",
