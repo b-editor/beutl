@@ -25,6 +25,7 @@ internal sealed class OutputSleepBlocker : IDisposable
     private bool _wanted;
     private long _lastEnded;
     private bool _isFollowing;
+    private Task _worker = Task.CompletedTask;
 
     // Of the worker alone.
     private bool _isApplied;
@@ -47,6 +48,15 @@ internal sealed class OutputSleepBlocker : IDisposable
         Request(false);
     }
 
+    // For tests: completes when the worker has caught up with the outputs.
+    internal Task WaitForWorkerAsync()
+    {
+        lock (_sync)
+        {
+            return _worker;
+        }
+    }
+
     private void Request(bool wanted)
     {
         lock (_sync)
@@ -59,9 +69,8 @@ internal sealed class OutputSleepBlocker : IDisposable
                 return;
 
             _isFollowing = true;
+            _worker = Task.Run(FollowAsync);
         }
-
-        _ = Task.Run(FollowAsync);
     }
 
     private async Task FollowAsync()

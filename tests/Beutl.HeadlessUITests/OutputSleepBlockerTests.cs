@@ -109,7 +109,7 @@ public sealed class OutputSleepBlockerTests : IDisposable
 
     [TestCase(false)]
     [TestCase(true)]
-    public void A_system_that_refuses_does_not_reach_the_output_and_is_asked_again(bool throwsAtOnce)
+    public async Task A_system_that_refuses_does_not_reach_the_output_and_is_asked_again(bool throwsAtOnce)
     {
         using var blocker = new OutputSleepBlocker(_outputs, () =>
         {
@@ -122,9 +122,10 @@ public sealed class OutputSleepBlockerTests : IDisposable
         {
             Assert.DoesNotThrow(() => _outputs.OnNext(s_one));
             Assert.That(NextCall(), Is.EqualTo("acquire"));
-            AssertNoCall();
+            await blocker.WaitForWorkerAsync().WaitAsync(s_timeout);
             Assert.DoesNotThrow(() => _outputs.OnNext(s_none));
-            AssertNoCall();
+            await blocker.WaitForWorkerAsync().WaitAsync(s_timeout);
+            Assert.That(_calls, Is.Empty);
         }
     }
 
