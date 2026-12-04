@@ -66,11 +66,11 @@ Use Vulkan-based GPU rendering, with MoltenVK on macOS and a software fallback w
 
 ### AI Agents
 
-Ask in the Agent tab and watch the edit take shape in the project you have open. With Generative UI, the agent builds the controls you need right in the conversation: options to pick from, a curve to drag. Every edit lands on the timeline as ordinary layers, keyframes, and effects, so you can take over at any point and keep going. Its edits and yours share one undo history.
+Ask in the Agent tab and AI edits your open project. Take over at any point.
 
 https://github.com/user-attachments/assets/ba4720a7-014f-4b61-9cfd-6c88c66a425c
 
-_Beutl's Agent tab replaying recorded agent edits, sped up. The agent fixes a defect it found in its own render and offers four looks. The chosen one is then tuned by hand and opened in the Graph Editor._
+_The Agent tab. The agent's edits are a sped-up replay._
 
 To use an agent outside the Agent tab, select your client in **Settings → AI Agents**, enable **MCP server**, and choose **Install** to register `beutl-agent`. Clients that support Skills over MCP discover the bundled skills through that connection. The `get_started` tool provides the resource URIs, and the **Skills** option installs local copies. [MCP Skills extension](https://github.com/modelcontextprotocol/ext-skills)
 
