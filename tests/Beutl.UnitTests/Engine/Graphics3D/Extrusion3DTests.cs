@@ -385,6 +385,122 @@ public class Extrusion3DTests
         }
     }
 
+    private static TextBlock CreateTextWithPen(StrokeAlignment alignment, StrokeOrder order, bool split)
+    {
+        TextBlock text = CreateLine("書道龍拡張夏可");
+        text.SplitByCharacters.Value = split;
+        text.Pen.Value = new Pen
+        {
+            Thickness = { Value = 8 },
+            Brush = { Value = Brushes.White },
+            StrokeAlignment = { Value = alignment },
+            StrokeOrder = { Value = order },
+        };
+        return text;
+    }
+
+    // Such a stroke ends exactly at the letters' edge, along which path operations leave out areas or fail. With strokes
+    // below the fill the two are painted by nodes of their own, and with split characters so is every letter.
+    [Test]
+    public void TextWithAPenAlongTheLettersEdge_CoversItsFillAndItsStroke(
+        [Values(StrokeAlignment.Outside, StrokeAlignment.Inside)] StrokeAlignment alignment,
+        [Values] StrokeOrder order,
+        [Values] bool split)
+    {
+        CompositionContext context = CreateContext();
+        // The pen outside the letters paints, together with the fill, what a centered one of twice its thickness does.
+        TextBlock band = CreateTextWithPen(StrokeAlignment.Center, StrokeOrder.AboveFill, split: false);
+        band.Fill.Value = null;
+        band.Pen.Value!.Thickness.Value *= 2;
+        using Drawable.Resource fillResource = CreateLine("書道龍拡張夏可").ToResource(context);
+        using Drawable.Resource bandResource = band.ToResource(context);
+        using SKPath fillPath = PaintedPath(fillResource);
+        using SKPath bandPath = PaintedPath(bandResource);
+        SKPath[] expected = alignment == StrokeAlignment.Outside ? [fillPath, bandPath] : [fillPath];
+
+        using Extrusion3D.Resource extrusion = LayOut(CreateTextWithPen(alignment, order, split));
+
+        Assert.That(extrusion.Outline, Is.Not.Null);
+        using SKPath outline = CreatePath(extrusion.Outline!);
+        (int different, int covered) = ComparePainted(expected, outline);
+        TestContext.Out.WriteLine($"{covered} pixels painted, {different} painted differently");
+        Assert.That(different, Is.Zero);
+    }
+
+    // The stroke is collected once, not for each of the passes that paint the text, and not at all inside the letters.
+    [Test]
+    public void TextWithAPenAlongTheLettersEdge_GivesTheFillAndTheBandAlongIt(
+        [Values(StrokeAlignment.Outside, StrokeAlignment.Inside)] StrokeAlignment alignment,
+        [Values] StrokeOrder order)
+    {
+        CompositionContext context = CreateContext();
+        TextBlock band = CreateTextWithPen(StrokeAlignment.Center, StrokeOrder.AboveFill, split: false);
+        band.Fill.Value = null;
+        band.Pen.Value!.Thickness.Value *= 2;
+        using Drawable.Resource fillResource = CreateLine("書道龍拡張夏可").ToResource(context);
+        using Drawable.Resource bandResource = band.ToResource(context);
+        using Drawable.Resource text = CreateTextWithPen(alignment, order, split: false).ToResource(context);
+
+        using PaintedPaths painted = PaintedArea.CollectPaths([text], s_canvas);
+
+        SKPath fillPath = PaintedPath(fillResource);
+        SKPath bandPath = PaintedPath(bandResource);
+        // The pass below the fill comes first.
+        using var expected = new PaintedPaths((alignment, order) switch
+        {
+            (StrokeAlignment.Inside, _) => [fillPath],
+            (_, StrokeOrder.BelowFill) => [bandPath, fillPath],
+            _ => [fillPath, bandPath],
+        });
+        Assert.That(painted.Matches(expected), Is.True);
+    }
+
+    // Without a painted fill the stroke is all there is, so it stays as it is drawn: a ring that ends at the edge.
+    [TestCase(StrokeAlignment.Outside, 420 * 270 - 400 * 250)]
+    [TestCase(StrokeAlignment.Inside, 400 * 250 - 380 * 230)]
+    public void AStrokeAlone_EndsAtTheEdgeOfTheFillItDoesNotHave(StrokeAlignment alignment, float expected)
+    {
+        RectShape rect = CreateRect(0, 0);
+        rect.Fill.Value = null;
+        rect.Pen.Value = new Pen
+        {
+            Thickness = { Value = 10 },
+            Brush = { Value = Brushes.White },
+            StrokeAlignment = { Value = alignment },
+        };
+
+        using Extrusion3D.Resource extrusion = LayOut(rect);
+
+        Assert.That(OutlineArea(extrusion.Outline!), Is.EqualTo(expected).Within(0.1));
+    }
+
+    // An offset pushes the stroke off the fill, so the gap between the two stays open.
+    [Test]
+    public void AStrokeOutsideWithAnOffset_KeepsTheGapToTheFill()
+    {
+        RectShape rect = CreateRect(0, 0);
+        rect.Pen.Value = new Pen
+        {
+            Thickness = { Value = 10 },
+            Offset = { Value = 20 },
+            Brush = { Value = Brushes.White },
+            StrokeAlignment = { Value = StrokeAlignment.Outside },
+        };
+
+        using Extrusion3D.Resource extrusion = LayOut(rect);
+
+        // The fill, and the ring from 20 to 30 outside its edge.
+        Assert.That(OutlineArea(extrusion.Outline!), Is.EqualTo(400 * 250 + 460 * 310 - 440 * 290).Within(0.1));
+    }
+
+    private static SKPath CreatePath(ExtrusionOutline outline)
+    {
+        using var builder = new SKPathBuilder { FillType = SKPathFillType.EvenOdd };
+        foreach (ExtrusionRing ring in outline.Rings)
+            ExtrusionOutline.AppendContour(builder, outline.Points.AsSpan(ring.Start, ring.Count));
+        return builder.Detach();
+    }
+
     // The first of the two paths overlaps itself, so resolving it alone leaves one contour of its two.
     [Test]
     public void AUnionThatFailsOnce_IsTriedAgainOnThePathsResolvedAlone()
