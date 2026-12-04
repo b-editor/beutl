@@ -4,7 +4,6 @@ using Beutl.AgentHost;
 using Beutl.Api.Objects;
 using Beutl.Api.Services;
 using Beutl.Configuration;
-using Beutl.Editor.Components.OutputTab;
 using Beutl.Graphics.Backend;
 using Beutl.Graphics.Rendering;
 using Beutl.Logging;
@@ -66,7 +65,7 @@ public sealed class TitleBarStatusViewModel : IDisposable
             .DisposeWith(_disposables);
 
         RunningOutputs = editorService.RunningOutputs
-            .Select(items => items.Select(DescribeOutput).ToArray())
+            .Select(outputs => outputs.Select(output => output.Title).ToArray())
             .ObserveOnUIDispatcher()
             .ToReadOnlyReactivePropertySlim([])
             .DisposeWith(_disposables);
@@ -370,13 +369,6 @@ public sealed class TitleBarStatusViewModel : IDisposable
                 return false;
             }
         });
-    }
-
-    internal static string DescribeOutput(OutputProfileItem item)
-    {
-        string name = item.Context.Name.Value;
-        string? file = item.Context.Object.Uri is { } uri ? Path.GetFileName(uri.LocalPath) : null;
-        return string.IsNullOrEmpty(file) ? name : $"{file} - {name}";
     }
 
     private sealed record GraphicsStatus(

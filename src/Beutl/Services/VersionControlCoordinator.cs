@@ -110,7 +110,7 @@ internal sealed partial class VersionControlCoordinator :
         _serviceFactory = serviceFactory;
         _dispatcher = Dispatcher.UIThread;
         _notifications = editorService.AppServices.GetRequiredService<INotificationService>();
-        _prompts = new VersionControlConfirmationPresenter(_dispatcher, _notifications);
+        _prompts = new VersionControlConfirmationPresenter(_dispatcher, _notifications, () => _editorService.Window);
         ConfirmRestoreAsync = _prompts.ShowRestoreConfirmationAsync;
         ConfirmSwitchBranchAsync = ShowSwitchBranchConfirmationAsync;
         ConfirmPullAsync = _prompts.ShowPullConfirmationAsync;

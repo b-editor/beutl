@@ -97,7 +97,7 @@ public class VideoExporterFileSafetyTests
 
         ExportVideoResponse response = await exporter.ExportAsync(
             CreateScene(), _destination, new Rational(30, 1), 44100, 1, CancellationToken.None, TestFonts.Manager,
-            onFrameProgress: (done, total) =>
+            onProgress: (done, total) =>
             {
                 if (done != total) return;
                 Assert.That(File.ReadAllText(_destination), Is.EqualTo("complete"));
@@ -152,7 +152,7 @@ public class VideoExporterFileSafetyTests
 
         Exception? failure = await Assert.CatchAsync<Exception>(async () => await exporter.ExportAsync(
             CreateScene(), _destination, new Rational(30, 1), 44100, 1, CancellationToken.None, TestFonts.Manager,
-            onFrameProgress: (done, total) => completed |= done == total));
+            onProgress: (done, total) => completed |= done == total));
 
         Assert.That(failure, Is.InstanceOf<IOException>().Or.InstanceOf<UnauthorizedAccessException>());
         Assert.That(completed, Is.False);
@@ -178,7 +178,7 @@ public class VideoExporterFileSafetyTests
 
         await Assert.CatchAsync<OperationCanceledException>(async () => await exporter.ExportAsync(
             CreateScene(), _destination, new Rational(30, 1), 44100, 1, cancellation.Token, TestFonts.Manager,
-            onFrameProgress: (_, _) => cancellation.Cancel()));
+            onProgress: (_, _) => cancellation.Cancel()));
 
         AssertPreviousOutputAndNoStaging();
     }

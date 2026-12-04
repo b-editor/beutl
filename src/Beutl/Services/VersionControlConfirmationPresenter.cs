@@ -9,7 +9,9 @@ using Beutl.Services;
 
 namespace Beutl.Services;
 
-internal sealed class VersionControlConfirmationPresenter(Dispatcher dispatcher, INotificationService notifications)
+// findWindow gives the window to ask in. Without one, or while there is none, that is the one the user was in last.
+internal sealed class VersionControlConfirmationPresenter(
+    Dispatcher dispatcher, INotificationService notifications, Func<Window?>? findWindow = null)
 {
     internal Task<bool> ShowRestoreConfirmationAsync(
         CancellationToken cancellationToken)
@@ -97,21 +99,17 @@ internal sealed class VersionControlConfirmationPresenter(Dispatcher dispatcher,
         return await confirmation.WaitAsync(cancellationToken);
     }
 
-    private static Control? GetFlyoutAnchor()
+    private Control? GetFlyoutAnchor()
     {
-        if (Application.Current?.ApplicationLifetime
-                is not IClassicDesktopStyleApplicationLifetime
-                {
-                    MainWindow: { } mainWindow,
-                })
-        {
+        Window? window = findWindow?.Invoke()
+                         ?? (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+        if (window is null)
             return null;
-        }
 
-        Control? focused = mainWindow.FocusManager?.GetFocusedElement() as Control;
+        Control? focused = window.FocusManager?.GetFocusedElement() as Control;
         return focused?.IsAttachedToVisualTree() == true
             ? focused
-            : mainWindow;
+            : window;
     }
 
     private static string FormatPathList(IReadOnlyList<string> paths)

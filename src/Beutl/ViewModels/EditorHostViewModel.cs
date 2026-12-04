@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using Avalonia.Threading;
 using Beutl.Logging;
 using Beutl.Services;
+using Beutl.Views;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Reactive.Bindings;
@@ -31,7 +32,8 @@ public class EditorHostViewModel
             .ToReadOnlyReactivePropertySlim();
         ConfirmCloseWithoutSavingAsync = (project, cancellationToken) =>
             new VersionControlConfirmationPresenter(
-                    Dispatcher.UIThread, _editorService.AppServices.GetRequiredService<INotificationService>())
+                    Dispatcher.UIThread, _editorService.AppServices.GetRequiredService<INotificationService>(),
+                    () => _editorService.Window)
                 .ShowConfirmationAsync(
                     MessageStrings.CloseWithoutSaving_Title,
                     $"{MessageStrings.CloseWithoutSaving_Content}\n\n{project}",
@@ -258,8 +260,33 @@ public class EditorHostViewModel
     // A close that no user asked for, such as an idle unload, never asks and keeps what could not be saved (#4920).
     private async Task<bool> MayCloseWithoutSavingAsync(ProjectService.ProjectCloseContext? closeContext)
         => closeContext is { IsAutomatic: false }
-           && await ConfirmCloseWithoutSavingAsync(
-               closeContext.Session.FilePath ?? closeContext.Session.Project.Name.Value, CancellationToken.None);
+           && (closeContext.Session.MayCloseWithoutSaving || await AskToCloseWithoutSavingAsync(closeContext.Session));
+
+    private Task<bool> AskToCloseWithoutSavingAsync(ProjectSession session)
+        => ConfirmCloseWithoutSavingAsync(session.FilePath ?? session.Project.Name.Value, CancellationToken.None);
+
+    // An exit of several windows saves every project before it closes one. This saves what the close of session saves, and
+    // asks what it asks when that fails. False when the user keeps the project open.
+    internal async Task<bool> TrySaveForExitAsync(ProjectSession session)
+    {
+        EditorWorkspace workspace = _editorService.WorkspaceFor(session);
+        var versionControl = workspace.VersionControl as VersionControlCoordinator;
+        bool hasSnapshot = versionControl?.SnapshotsOnClose == true;
+        if (hasSnapshot
+                ? await versionControl!.TrySaveProjectAsync()
+                : await workspace.SaveSceneEditorsBeforeCloseAsync(workspace.TabItems))
+        {
+            return true;
+        }
+
+        if (_editorService.Window is { } window)
+            MainWindows.BringToFront(window);
+
+        session.MayCloseWithoutSaving = hasSnapshot
+            ? await versionControl!.AskToCloseWithoutSnapshotAsync(session)
+            : await AskToCloseWithoutSavingAsync(session);
+        return session.MayCloseWithoutSaving;
+    }
 
     private async Task DisposeTabsAsync(IEnumerable<EditorTabItem> items)
     {
@@ -396,14 +423,18 @@ public class EditorHostViewModel
         long generation,
         bool activateAddedItems)
     {
+        Project project;
         lock (_operationGate)
         {
+            // The property hands out the events of the list in it.
             if (generation != _subscriptionGeneration
                 || _subscribedProject is null
-                || !ReferenceEquals(sender, _subscribedProject.Items))
+                || !ReferenceEquals(sender, _subscribedProject.Items.Value))
             {
                 return;
             }
+
+            project = _subscribedProject;
         }
 
         try
@@ -422,10 +453,22 @@ public class EditorHostViewModel
             else if (e.Action == NotifyCollectionChangedAction.Remove &&
                      e.OldItems != null)
             {
+                // Whoever removed the item still has to write the project, and puts it back when that fails.
+                await Task.Yield();
                 foreach (ProjectItem item in e.OldItems.OfType<ProjectItem>())
                 {
+                    if (project.Items.Contains(item))
+                        continue;
+
                     try
                     {
+                        // Nothing else selects another tab when the one on screen closes.
+                        if (ReferenceEquals(_editorService.SelectedTabItem.Value?.Context.Value?.Object, item)
+                            && project.Items.FirstOrDefault() is { } next)
+                        {
+                            _editorService.ActivateTabItem(next);
+                        }
+
                         await _editorService.CloseTabItem(item);
                     }
                     catch (OperationCanceledException)

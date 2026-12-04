@@ -1,4 +1,5 @@
-﻿using System.Text.RegularExpressions;
+﻿using System.Diagnostics;
+using System.Text.RegularExpressions;
 using Avalonia.Controls;
 using Avalonia.Platform;
 using Beutl.AgentHost;
@@ -219,7 +220,7 @@ internal static partial class NativeBrowserFrameTestHost
         Assert.That((await tools.BrowserClick(@ref: next, cancellationToken: token)).Error?.Code, Is.EqualTo(ErrorCode.StaleHandle));
         Assert.That((await tools.BrowserFind(selector: "a", @ref: next, cancellationToken: token)).Error?.Code, Is.EqualTo(ErrorCode.StaleHandle));
 
-        BrowserNavigateResponse back = Value(await tools.BrowserNavigate(action: "back", cancellationToken: token));
+        BrowserNavigateResponse back = Value(await tools.BrowserNavigate(action: "back", waitSeconds: 60, cancellationToken: token));
         Assert.That(back.Page.Url, Is.EqualTo(page.AbsoluteUri));
         Assert.That(Value(await tools.BrowserReadPage(mode: "interactive", cancellationToken: token)).Content,
             Does.Contain("button \"Download rain\""));
@@ -266,8 +267,7 @@ internal static partial class NativeBrowserFrameTestHost
         using var background = new Beutl.Views.BackgroundToolContent(view, () => window);
         var tools = new BrowserTools(new TabDriver(vm));
 
-        BrowserNavigateResponse opened = Value(await tools.BrowserNavigate(url: page.AbsoluteUri, cancellationToken: token));
-        Assert.That(opened.Page.IsLoading, Is.False);
+        await OpenAsync(tools, page.AbsoluteUri, token);
         Assert.That(background.IsParked, Is.True);
         await CheckAwakeAsync("never shown");
         string button = Value(await tools.BrowserFind(selector: "#b", cancellationToken: token)).Matches.Single().Ref;
@@ -302,8 +302,8 @@ internal static partial class NativeBrowserFrameTestHost
         using var popupView = CreateAgentView(popup);
         using var popupBackground = new Beutl.Views.BackgroundToolContent(popupView, () => window);
         var popupTools = new BrowserTools(new TabDriver(popup));
-        Value(await popupTools.BrowserNavigate(url: new Uri(page, "/?next").AbsoluteUri, cancellationToken: token));
-        BrowserNavigateResponse back = Value(await popupTools.BrowserNavigate(action: "back", cancellationToken: token));
+        await OpenAsync(popupTools, new Uri(page, "/?next").AbsoluteUri, token);
+        BrowserNavigateResponse back = Value(await popupTools.BrowserNavigate(action: "back", waitSeconds: 60, cancellationToken: token));
         Assert.That(back.Page.Url, Is.EqualTo(new Uri(page, "/?popup").AbsoluteUri));
         Console.WriteLine("The browser tools operated a tab behind another one.");
 
@@ -343,7 +343,7 @@ internal static partial class NativeBrowserFrameTestHost
         Assert.That(editor.IsFocused, Is.True);
 
         // The page has a field that takes the focus as soon as it is open.
-        Value(await tools.BrowserNavigate(url: server.Urls.Single() + "/", cancellationToken: token));
+        await OpenAsync(tools, server.Urls.Single() + "/", token);
         await CheckAsync("behind");
         ((ContentControl)view.Parent!).Content = null;
         tab.Content = view;
@@ -462,6 +462,9 @@ internal static partial class NativeBrowserFrameTestHost
             window.Content = new ContentControl();
             using var background = new Beutl.Views.BackgroundToolContent(view, () => window);
             var tools = new BrowserTools(new TabDriver(vm));
+            // The page that the tab starts with can take longer than a tool waits for it.
+            while ((await tools.BrowserFind(selector: "#nothing", cancellationToken: token)).Value?.Matches.Any() != true)
+                await Task.Delay(200, token);
 
             foreach ((string id, string name, int length) in new[]
             {
@@ -538,7 +541,7 @@ internal static partial class NativeBrowserFrameTestHost
         BrowserAgentPermissions.Allow(vm.Profile, always: false);
         using var background = new Beutl.Views.BackgroundToolContent(view, () => window);
         var tools = new BrowserTools(new TabDriver(vm));
-        Value(await tools.BrowserNavigate(url: server.Urls.Single() + "/", cancellationToken: token));
+        await OpenAsync(tools, server.Urls.Single() + "/", token);
 
         await CheckAsync("never shown", "255,0,0");
         ((ContentControl)view.Parent!).Content = null;
@@ -672,7 +675,7 @@ internal static partial class NativeBrowserFrameTestHost
         BrowserAgentPermissions.Allow(vm.Profile, always: false);
         window.Content = view;
         var tools = new BrowserTools(new TabDriver(vm));
-        Value(await tools.BrowserNavigate(url: server.Urls.Single() + "/", cancellationToken: token));
+        await OpenAsync(tools, server.Urls.Single() + "/", token);
 
         async Task<BrowserMatch> FindAsync(string selector, string? frame = null)
             => Value(await tools.BrowserFind(selector: selector, @ref: frame, cancellationToken: token)).Matches.First();
@@ -851,7 +854,7 @@ internal static partial class NativeBrowserFrameTestHost
             BrowserAgentPermissions.Allow(vm.Profile, always: false);
             window.Content = view;
             var tools = new BrowserTools(new TabDriver(vm));
-            Value(await tools.BrowserNavigate(url: server.Urls.Single() + "/", cancellationToken: token));
+            await OpenAsync(tools, server.Urls.Single() + "/", token);
 
             // The field is hidden, and found all the same. Its label stands for it.
             BrowserUploadResponse sent = Value(await tools.BrowserUploadFile(await RefAsync("#field"), [FileAt(0), FileAt(1)], cancellationToken: token));
@@ -979,7 +982,7 @@ internal static partial class NativeBrowserFrameTestHost
             BrowserAgentPermissions.Allow(vm.Profile, always: false);
             window.Content = view;
             var tools = new BrowserTools(new TabDriver(vm));
-            Value(await tools.BrowserNavigate(url: site + "/", cancellationToken: token));
+            await OpenAsync(tools, site + "/", token);
 
             BrowserReadPageResponse outer = Value(await tools.BrowserReadPage(cancellationToken: token));
             Console.WriteLine(outer.Content);
@@ -1045,8 +1048,8 @@ internal static partial class NativeBrowserFrameTestHost
             Value(await tools.BrowserClick(@ref: Ref("link \"More\""), cancellationToken: token));
             await ReadAsync(frame, "Second page of the player");
             Assert.That((await tools.BrowserClick(@ref: Ref("button \"Play\""), cancellationToken: token)).Error?.Code, Is.EqualTo(ErrorCode.StaleHandle));
-            Value(await tools.BrowserNavigate(url: site + "/next", cancellationToken: token));
-            Value(await tools.BrowserNavigate(action: "back", cancellationToken: token));
+            await OpenAsync(tools, site + "/next", token);
+            Value(await tools.BrowserNavigate(action: "back", waitSeconds: 60, cancellationToken: token));
             frame = Value(await tools.BrowserFind(selector: "#player", cancellationToken: token)).Matches.Single().Ref;
             BrowserReadPageResponse returned = await ReadAsync(frame, "player");
             // A ref read now is good now, also when the engine kept the page as it was.
@@ -1057,7 +1060,7 @@ internal static partial class NativeBrowserFrameTestHost
             {
                 // The page can be done before its frames are, and the click's answer is a moment later still.
                 string last = "";
-                for (int attempt = 0; attempt < 30; attempt++)
+                for (var waited = Stopwatch.StartNew(); waited.Elapsed < TimeSpan.FromSeconds(60);)
                 {
                     ToolResult<BrowserReadPageResponse> read = await tools.BrowserReadPage(@ref: element, cancellationToken: token);
                     if (read.Value?.Content.Contains(text, StringComparison.Ordinal) == true) return read.Value;
@@ -1118,8 +1121,8 @@ internal static partial class NativeBrowserFrameTestHost
         BrowserAgentPermissions.Allow(vm.Profile, always: false);
         window.Content = view;
         var tools = new BrowserTools(new TabDriver(vm));
-        Value(await tools.BrowserNavigate(url: site + "/", cancellationToken: token));
-        Assert.That(Value(await tools.BrowserEvaluate("window.many", cancellationToken: token)).Result, Is.EqualTo("\"done\""));
+        await OpenAsync(tools, site + "/", token);
+        Assert.That(Value(await tools.BrowserEvaluate("window.many", timeoutSeconds: 60, cancellationToken: token)).Result, Is.EqualTo("\"done\""));
 
         BrowserNetworkRequestsResponse media = Value(await tools.BrowserNetworkRequests(type: "media", cancellationToken: token));
         BrowserNetworkRequestsResponse all = Value(await tools.BrowserNetworkRequests(limit: 200, cancellationToken: token));
@@ -1196,6 +1199,13 @@ internal static partial class NativeBrowserFrameTestHost
         return browser;
     }, () => (true, null, false))
     { DataContext = tab };
+
+    // Waits longer than the tools do by themselves, as the first page also waits for the engine to start.
+    private static async Task OpenAsync(BrowserTools tools, string url, CancellationToken token)
+    {
+        BrowserNavigateResponse opened = Value(await tools.BrowserNavigate(url: url, waitSeconds: 60, cancellationToken: token));
+        Assert.That(opened.Page.IsLoading, Is.False, url);
+    }
 
     private static T Value<T>(ToolResult<T> result)
     {

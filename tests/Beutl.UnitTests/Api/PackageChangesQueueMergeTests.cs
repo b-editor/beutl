@@ -55,7 +55,6 @@ public sealed class PackageChangesQueueMergeTests
         Assert.Multiple(() =>
         {
             Assert.That(b.GetInstalls(), Is.Empty);
-            Assert.That(b.HasPendingChange(s_first.Id), Is.False);
             Assert.That(states, Is.EqualTo(new[] { PackageChangesQueue.EventType.None }), "only the state on subscribing");
             // What the hand-off to the package tools runs is the file's.
             Assert.That(b.GetProfileChanges().Installs, Is.EqualTo(new[] { s_first }));

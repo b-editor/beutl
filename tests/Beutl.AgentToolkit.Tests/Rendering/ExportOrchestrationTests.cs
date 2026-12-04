@@ -144,7 +144,7 @@ public sealed class ExportOrchestrationTests
             1,
             CancellationToken.None,
             TestFonts.Manager,
-            onFrameProgress: (completed, total) => progress.Add((completed, total)));
+            onProgress: (completed, total) => progress.Add((completed, total)));
 
         Assert.Multiple(() =>
         {
@@ -191,6 +191,31 @@ public sealed class ExportOrchestrationTests
             Assert.That(response.Frames, Is.Zero);
             Assert.That(response.Samples, Is.EqualTo(4410));
         });
+    }
+
+    [Test]
+    public async Task Audio_only_progress_follows_the_samples_and_reaches_total_only_after_publishing()
+    {
+        string output = Path.Combine(TestWorkspace.CreateDirectory(), "sound.audio-progress");
+        var progress = new List<(long Completed, long Total, bool Published)>();
+        var encoder = new DelegateEncoder(".audio-progress", async (controller, _, samples, token) =>
+        {
+            for (int block = 0; block < 4; block++)
+            {
+                using AudioBuffer? audio = await samples.ReadNextSamples(4410);
+            }
+            await File.WriteAllTextAsync(controller.OutputFile, "encoded output", token);
+        }, videoEnabled: false);
+        var exporter = new VideoExporter(new EncoderRegistration(encoder), new DecoderRegistry(new()));
+        var scene = new Scene(64, 64, "audio-progress") { Duration = { Value = MediaTime.FromSeconds(0.4) } };
+
+        await exporter.ExportAsync(scene, output, new Rational(30, 1), 44100, 1, CancellationToken.None, TestFonts.Manager,
+            onProgress: (completed, total) => progress.Add((completed, total, File.Exists(output))));
+
+        Assert.That(progress, Is.EqualTo(new[]
+        {
+            (100L, 400L, false), (200L, 400L, false), (300L, 400L, false), (399L, 400L, false), (400L, 400L, true)
+        }));
     }
 
     [Test]

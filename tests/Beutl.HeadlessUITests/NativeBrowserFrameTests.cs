@@ -34,6 +34,9 @@ namespace Beutl.HeadlessUITests;
 // WKWebView must run on the process main thread, outside the headless dispatcher.
 internal static partial class NativeBrowserFrameTestHost
 {
+    // A hosted runner can take ten times as long as a desktop, and an engine starts for every scenario (#4749).
+    internal static readonly TimeSpan ScenarioLimit = TimeSpan.FromSeconds(150);
+
     internal static int Run(string[] args)
     {
         BeutlHomeIsolation.Begin("beutl-native-browser-frames");
@@ -59,7 +62,7 @@ internal static partial class NativeBrowserFrameTestHost
             {
                 window = new Window { Width = 480, Height = 320, Opacity = 0, ShowActivated = false, ShowInTaskbar = false };
                 window.Show();
-                using var downloadTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(75));
+                using var downloadTimeout = new CancellationTokenSource(ScenarioLimit);
                 await CheckDownloadMethodsAsync(window, downloadTimeout.Token);
                 exitCode = 0;
                 return;
@@ -68,7 +71,7 @@ internal static partial class NativeBrowserFrameTestHost
             {
                 window = new Window { Width = 480, Height = 320, Opacity = 0, ShowActivated = false, ShowInTaskbar = false };
                 window.Show();
-                using var downloadTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(75));
+                using var downloadTimeout = new CancellationTokenSource(ScenarioLimit);
                 await CheckPageLinkDownloadReferrersAsync(window, downloadTimeout.Token);
                 exitCode = 0;
                 return;
@@ -77,7 +80,7 @@ internal static partial class NativeBrowserFrameTestHost
             {
                 window = new Window { Width = 480, Height = 320, Opacity = 0, ShowActivated = false, ShowInTaskbar = false };
                 window.Show();
-                using var referrerTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(75));
+                using var referrerTimeout = new CancellationTokenSource(ScenarioLimit);
                 await CheckNewTabReferrersAsync(window, referrerTimeout.Token);
                 exitCode = 0;
                 return;
@@ -86,7 +89,7 @@ internal static partial class NativeBrowserFrameTestHost
             {
                 window = new Window { Width = 480, Height = 320, Opacity = 0, ShowActivated = false, ShowInTaskbar = false };
                 window.Show();
-                using var cookieTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+                using var cookieTimeout = new CancellationTokenSource(ScenarioLimit);
                 exitCode = await CheckLinuxCookieClearAsync(window, cookieTimeout.Token) ? 0 : SkippedExitCode;
                 return;
             }
@@ -94,7 +97,7 @@ internal static partial class NativeBrowserFrameTestHost
             {
                 window = new Window { Width = 480, Height = 320, Opacity = 0, ShowActivated = false, ShowInTaskbar = false };
                 window.Show();
-                using var focusTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+                using var focusTimeout = new CancellationTokenSource(ScenarioLimit);
                 exitCode = await CheckLinuxFocusAsync(window, focusTimeout.Token) ? 0 : SkippedExitCode;
                 return;
             }
@@ -102,7 +105,7 @@ internal static partial class NativeBrowserFrameTestHost
             {
                 window = new Window { Width = 480, Height = 320, Opacity = 0, ShowActivated = false, ShowInTaskbar = false };
                 window.Show();
-                using var navigationTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+                using var navigationTimeout = new CancellationTokenSource(ScenarioLimit);
                 await CheckDirectStartupNavigationAsync(window, navigationTimeout.Token);
                 exitCode = 0;
                 return;
@@ -114,7 +117,7 @@ internal static partial class NativeBrowserFrameTestHost
             {
                 window = new Window { Width = 800, Height = 600, Opacity = 0, ShowActivated = false, ShowInTaskbar = false };
                 window.Show();
-                using var agentTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(75));
+                using var agentTimeout = new CancellationTokenSource(ScenarioLimit);
                 if (scenario == "--native-browser-agent") await CheckAgentToolsAsync(window, agentTimeout.Token);
                 else if (scenario == "--native-browser-agent-download") await CheckAgentDownloadsAsync(window, agentTimeout.Token);
                 else if (scenario == "--native-browser-agent-form") await CheckAgentFormAsync(window, agentTimeout.Token);
@@ -131,7 +134,7 @@ internal static partial class NativeBrowserFrameTestHost
             {
                 window = new Window { Width = 480, Height = 320, Opacity = 0, ShowActivated = false, ShowInTaskbar = false };
                 window.Show();
-                using var adBlockTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+                using var adBlockTimeout = new CancellationTokenSource(ScenarioLimit);
                 await CheckAdBlockReferenceAsync(window, adBlockTimeout.Token);
                 exitCode = 0;
                 return;
@@ -140,7 +143,7 @@ internal static partial class NativeBrowserFrameTestHost
             {
                 window = new Window { Width = 480, Height = 320, Opacity = 0, ShowActivated = false, ShowInTaskbar = false };
                 window.Show();
-                using var navigationTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+                using var navigationTimeout = new CancellationTokenSource(ScenarioLimit);
                 await CheckSupersededNavigationAsync(window, navigationTimeout.Token);
                 exitCode = 0;
                 return;
@@ -174,7 +177,7 @@ internal static partial class NativeBrowserFrameTestHost
             using var view = new WebBrowserTabView(_ => webView, () => (true, null, false)) { DataContext = vm };
             window = new Window { Content = view, Width = 640, Height = 480, ShowActivated = false, ShowInTaskbar = false };
             window.Show();
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(windowsHistory ? 30 : 10));
+            using var timeout = new CancellationTokenSource(ScenarioLimit);
             if (scenario == "--native-browser-history")
             {
                 await CheckHistoryAsync(view, webView, vm, timeout.Token);
@@ -1668,7 +1671,8 @@ public class NativeBrowserFrameTests
         var errorBuffer = new StringBuilder();
         Task output = CaptureAsync(process.StandardOutput, outputBuffer);
         Task error = CaptureAsync(process.StandardError, errorBuffer);
-        int timeoutSeconds = scenario is "--native-browser-referrers" or "--native-browser-download-referrers" or "--native-browser-download-methods" ? 120 : 90;
+        // The scenario counts from when the host has started.
+        int timeoutSeconds = (int)NativeBrowserFrameTestHost.ScenarioLimit.TotalSeconds + 60;
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(timeoutSeconds));
         void Kill() { try { process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { } }
         try { await process.WaitForExitAsync(timeout.Token); }

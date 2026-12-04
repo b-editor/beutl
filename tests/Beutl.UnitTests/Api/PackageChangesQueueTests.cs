@@ -49,6 +49,21 @@ public sealed class PackageChangesQueueTests
         }
     }
 
+    // Installed is 1.0.0, and the automatic update is to 2.0.0.
+    [TestCase("0.5.0", false)]
+    [TestCase("1.0.0", true)]
+    [TestCase("2.0.0", true)]
+    [TestCase("2.5.0", false)]
+    public void An_automatic_update_goes_ahead_when_it_covers_the_queued_one(string queued, bool allowed)
+    {
+        var installed = new PackageIdentity("Queued.Update", NuGetVersion.Parse("1.0.0"));
+        var queue = new PackageChangesQueue(_path);
+        queue.InstallQueue(new PackageIdentity("queued.update", NuGetVersion.Parse(queued)));
+        queue.UninstallQueue(s_uninstall);
+
+        Assert.That(queue.AllowsUpdate(installed, NuGetVersion.Parse("2.0.0")), Is.EqualTo(allowed));
+    }
+
     [Test]
     public void A_change_the_last_save_did_not_write_goes_on_the_command_line()
     {

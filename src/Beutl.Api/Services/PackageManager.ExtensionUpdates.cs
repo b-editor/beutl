@@ -35,10 +35,12 @@ public sealed partial class PackageManager
             {
                 try
                 {
-                    bool IsCurrent() => policy.ShouldUpdateExtensions(appUpdate) && !queue.HasPendingChange(name)
+                    NuGetVersion version = NuGetVersion.Parse(update.NewVersion.Version.Value);
+                    bool IsCurrent() => policy.ShouldUpdateExtensions(appUpdate) && queue.AllowsUpdate(installed, version)
                         && installed.Equals(installedPackageRepository.GetLatestLocalPackage(name));
                     var result = await apiApplication.GetResource<PackageInstaller>()
                         .StageExtensionUpdateAsync(installed, update.NewVersion, host, appUpdate, token, IsCurrent).ConfigureAwait(false);
+                    _logger.LogInformation("Automatic update of {Package} to {Version} for Beutl {Host}: {Result}", name, version, host, result);
                     if (result == ExtensionUpdateStageResult.Ready) staged++;
                     if (result != ExtensionUpdateStageResult.RequiresLicenseAcceptance) continue;
                 }

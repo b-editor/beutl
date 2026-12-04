@@ -1,5 +1,6 @@
 ﻿using System.Globalization;
 using System.Reactive.Disposables;
+using System.Reactive.Linq;
 using Beutl.AgentToolkit.NodeGraphs;
 using Beutl.Collections;
 using Beutl.Editor.Services;
@@ -45,7 +46,9 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
         FontManager fonts,
         int? crf = null,
         int? bitrate = null,
-        Action<long, long>? onFrameProgress = null)
+        // Called with (done, total) in frames or, for a format without video, in milliseconds of audio. Done reaches total
+        // once the file is in place.
+        Action<long, long>? onProgress = null)
     {
         ArgumentNullException.ThrowIfNull(scene);
         ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
@@ -115,13 +118,14 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
                 });
             IFrameProvider frameProvider = providers.FrameProvider;
             ISampleProvider sampleProvider = providers.SampleProvider;
-            using IDisposable frameProgressSubscription = onFrameProgress is null
+            long totalProgress = videoEnabled ? frameProvider.FrameCount : ToMilliseconds(scene.Duration.Value);
+            // Both signals come before the encoder gets what they name, so not even the last one is the end.
+            IObservable<long> progress = videoEnabled
+                ? providers.FrameProgress.Select(time => time.ToFrame(frameRate, MidpointRounding.AwayFromZero))
+                : providers.SampleProgress.Select(ToMilliseconds);
+            using IDisposable progressSubscription = onProgress is null
                 ? Disposable.Empty
-                : providers.FrameProgress.Subscribe(time => onFrameProgress(
-                    // ReadNextFrame emits this signal before returning the frame, so only preceding frames
-                    // are complete at this point.
-                    Math.Min(time.ToFrame(frameRate, MidpointRounding.AwayFromZero), frameProvider.FrameCount),
-                    frameProvider.FrameCount));
+                : progress.Subscribe(done => onProgress(Math.Max(0, Math.Min(done, totalProgress - 1)), totalProgress));
 
             int requestedAudioBitrate = controller.AudioSettings.Bitrate.Value;
             await controller.Encode(frameProvider, sampleProvider, cancellationToken).ConfigureAwait(false);
@@ -146,7 +150,7 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
             }
 
             output.Commit(controller.OutputFiles, cancellationToken);
-            onFrameProgress?.Invoke(frameProvider.FrameCount, frameProvider.FrameCount);
+            onProgress?.Invoke(totalProgress, totalProgress);
             AudioLoudnessReadings? audio = audioEnabled && sampleProvider.SampleCount > 0
                 ? MeasureExportedAudio(outputPath, warnings, cancellationToken)
                 : null;
@@ -193,6 +197,8 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
 
         throw ffmpegFailure ?? new CodecUnavailableException("FFmpeg libraries are not available.");
     }
+
+    private static long ToMilliseconds(MediaTime time) => (long)time.ToTimeSpan().TotalMilliseconds;
 
     private static List<string> ConfigureController(
         EncodingController controller,

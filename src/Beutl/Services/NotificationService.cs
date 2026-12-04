@@ -29,11 +29,8 @@ public sealed class NotificationServiceHandler : INotificationServiceHandler
         // ShowCoreAsync 側の Expiration 待機が後から `if (!infoBar.IsOpen) return;` を
         // 通過して HiddenNotificationPanel に積み直さないように、ここで明示的に閉じる
         infoBar.IsOpen = false;
-        if (_findMainView() is MainView mainView)
-        {
-            mainView.NotificationPanel.Children.Remove(infoBar);
-            mainView.HiddenNotificationPanel.Children.Remove(infoBar);
-        }
+        // The user can be in another window by now, so it is taken from where it is and not looked for.
+        (infoBar.Parent as Panel)?.Children.Remove(infoBar);
     }
 
     public void Show(Notification notification)
@@ -68,6 +65,11 @@ public sealed class NotificationServiceHandler : INotificationServiceHandler
                     FAInfoBar infoBar = BuildInfoBar(notification, dismissed, closeNotification);
                     mainView.NotificationPanel.Children.Add(infoBar);
                     shown = true;
+                    // It stays in the window that shows it and goes with that one, however long it would have lasted.
+                    Window? window = TopLevel.GetTopLevel(mainView) as Window;
+                    void OnWindowClosed(object? sender, EventArgs e) => dismissed.TrySetResult();
+                    window?.Closed += OnWindowClosed;
+                    using IDisposable closing = Disposable.Create(() => window?.Closed -= OnWindowClosed);
                     using CancellationTokenRegistration registration = notification.CancellationToken.Register(
                         () => Dispatcher.UIThread.Post(() =>
                         {
@@ -90,12 +92,9 @@ public sealed class NotificationServiceHandler : INotificationServiceHandler
                     await Task.Delay(167);
                     if (dismissed.Task.IsCompleted) return;
 
-                    if (_findMainView() is MainView mv)
-                    {
-                        mv.NotificationPanel.Children.Remove(infoBar);
-                        mv.HiddenNotificationPanel.Children.Add(infoBar);
-                        infoBar.IsOpen = true;
-                    }
+                    mainView.NotificationPanel.Children.Remove(infoBar);
+                    mainView.HiddenNotificationPanel.Children.Add(infoBar);
+                    infoBar.IsOpen = true;
 
                     if (notification.CancellationToken.CanBeCanceled)
                         await dismissed.Task;

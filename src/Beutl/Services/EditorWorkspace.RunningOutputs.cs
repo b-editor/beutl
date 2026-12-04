@@ -8,10 +8,10 @@ internal sealed partial class EditorWorkspace : IOutputRunHost
 
     // The output keeps the project's session busy and counts among the running outputs of the editor service, which
     // shows those of every project.
-    internal IDisposable TrackRunningOutput(OutputProfileItem item)
+    internal IDisposable TrackRunningOutput(IRunningOutput output)
     {
         IDisposable activity = Activity.Begin(SessionActivityKind.Output);
-        IDisposable shown = Owner.TrackRunningOutputOfAnyProject(item);
+        IDisposable shown = Owner.TrackRunningOutputOfAnyProject(output);
         return Disposable.Create(() =>
         {
             shown.Dispose();

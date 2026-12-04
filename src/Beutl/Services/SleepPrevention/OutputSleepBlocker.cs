@@ -32,7 +32,7 @@ internal sealed class OutputSleepBlocker : IDisposable
     private IDisposable? _block;
 
     internal OutputSleepBlocker(
-        IObservable<ImmutableArray<OutputProfileItem>> runningOutputs,
+        IObservable<ImmutableArray<IRunningOutput>> runningOutputs,
         Func<Task<IDisposable>> acquire,
         TimeSpan releaseDelay,
         TimeProvider? time = null)

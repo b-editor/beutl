@@ -1,5 +1,4 @@
-﻿using Avalonia.Controls;
-using Avalonia.Threading;
+﻿using Avalonia.Threading;
 using Beutl.Api;
 using Beutl.Api.Clients;
 using Beutl.Editor.Components.Helpers;
@@ -157,11 +156,11 @@ public sealed class CheckForUpdatesTask : StartupTask
                 CloseButtonText = Strings.Close,
             };
 
-            FAContentDialogResult answer = await dialog.ShowAsync();
+            FAContentDialogResult answer = await dialog.ShowForLastUsedWindowAsync();
             HandleUpgradeRequiredAnswer(
                 answer,
                 () => AppUpdateController.OpenUrl(notifications, releaseUrl),
-                () => (AppHelper.GetTopLevel() as Window)?.Close());
+                App.CloseEveryWindow);
         });
     }
 

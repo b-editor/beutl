@@ -71,7 +71,8 @@ internal class PackageOperationHandler
                 return false;
             await loadPreceding();
             using var lease = await _app.Lock.LockAsync(token);
-            if (!_installedPackageRepository.ExistsPackage(installed) || _queue.HasPendingChange(installed.Id)) return false;
+            if (!_installedPackageRepository.ExistsPackage(installed)
+                || !_queue.AllowsUpdate(installed, update.Package.Version)) return false;
             if (!await _packageInstaller.ResolveStagedExtensionAsync(update, token)
                 || !policy.ShouldUpdateExtensions(update.WithAppUpdate)) return false;
             try
@@ -81,9 +82,13 @@ internal class PackageOperationHandler
             catch (PackageApiMismatchException)
             {
                 _packageInstaller.RejectStagedExtensionUpdate(installed, update.Package, host);
+                // The package tools would install it, and it would fail the same check on the next launch.
+                _queue.Remove(update.Package, PackageChangesQueue.EventType.Install);
                 await DeleteVersionFilesAsync([update.Package], s_logger);
                 throw;
             }
+            // An update the user queued is done with this one.
+            _queue.Cancel(installed.Id);
             await DeleteVersionFilesAsync([installed], s_logger);
             return true;
         }

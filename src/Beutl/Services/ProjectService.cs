@@ -2,6 +2,7 @@
 using Avalonia.Threading;
 using Beutl.Configuration;
 using Beutl.Editor;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Logging;
 using Beutl.Models;
 using Beutl.ProjectSystem;
@@ -518,7 +519,8 @@ public sealed partial class ProjectService
                     Content = string.Format(MessageStrings.ProjectVersionMismatch_Content, unsupported.RequiredVersion),
                     PrimaryButtonText = Strings.Close
                 };
-                await dialog.ShowAsync();
+                // In the window of this project, as its transition waits for the answer, and another window can close.
+                await (_editorService?.Window is { } window ? dialog.ShowForAsync(window) : dialog.ShowAsync());
                 usage?.Complete("skipped");
             }
             else

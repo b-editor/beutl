@@ -557,7 +557,7 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset
 
         if (publishedPath != null)
         {
-            ShowCompletionNotification(publishedPath);
+            ExportNotices.ShowCompleted(Notifications, publishedPath);
         }
     }
 
@@ -667,68 +667,6 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset
             < (long)gb => $"{bytes / mb:0.0} MB",
             _ => $"{bytes / gb:0.00} GB"
         };
-    }
-
-    private void ShowCompletionNotification(string path)
-    {
-        try
-        {
-            string fileName = Path.GetFileName(path);
-            Notifications.ShowSuccess(
-                Strings.Completed,
-                string.Format(MessageStrings.ExportCompleted_File, fileName),
-                expiration: TimeSpan.FromSeconds(5),
-                actions: [new(Strings.OpenFolder, () => OpenContainingFolder(path))]);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Failed to show completion notification.");
-        }
-    }
-
-    private void OpenContainingFolder(string filePath)
-    {
-        try
-        {
-            string? folder = Path.GetDirectoryName(filePath);
-            if (string.IsNullOrEmpty(folder)) return;
-
-            if (OperatingSystem.IsWindows())
-            {
-                if (File.Exists(filePath))
-                {
-                    var psi = new ProcessStartInfo("explorer.exe") { UseShellExecute = true };
-                    psi.ArgumentList.Add($"/select,{filePath}");
-                    Process.Start(psi);
-                }
-                else
-                {
-                    Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true });
-                }
-            }
-            else if (OperatingSystem.IsMacOS())
-            {
-                var psi = new ProcessStartInfo("open") { UseShellExecute = false };
-                if (File.Exists(filePath))
-                {
-                    psi.ArgumentList.Add("-R");
-                    psi.ArgumentList.Add(filePath);
-                }
-                else
-                {
-                    psi.ArgumentList.Add(folder);
-                }
-                Process.Start(psi);
-            }
-            else
-            {
-                Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true });
-            }
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Failed to open containing folder for {Path}", filePath);
-        }
     }
 
     private void ClearEditViewModelCaches()

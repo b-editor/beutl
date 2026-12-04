@@ -71,6 +71,8 @@ public sealed class AutomaticExtensionUpdateTests
                 var local = TestPackages.CreateExtracted(installed, false, loadable: true, cleanup);
                 var repository = app.GetResource<InstalledPackageRepository>();
                 repository.UpgradePackagesAndDeferNotifications(installed)();
+                // The user's own update of an extension in use is queued for the package tools, which may not get to it.
+                app.GetResource<PackageChangesQueue>().InstallQueue(candidate);
                 if (appUpdate)
                 {
                     manager.Load(local);
@@ -111,6 +113,7 @@ public sealed class AutomaticExtensionUpdateTests
             handler.Queue.UninstallQueue(installed);
             Assert.That(await Apply(host), Is.False);
             handler.Queue.Cancel(installed.Id);
+            handler.Queue.InstallQueue(candidate);
             var updateNotices = notifications.All.Where(n => n.Title == ExtensionsStrings.AutomaticExtensionUpdateCompleted);
             Assert.That(updateNotices, Is.Empty);
 
@@ -122,6 +125,7 @@ public sealed class AutomaticExtensionUpdateTests
             var restartedManager = restarted.GetResource<PackageManager>();
             Assert.That(restartedManager.FindLoadedPackage(installed.Id).Single().Version, Is.EqualTo(compatible ? "2.0.0" : "1.0.0"));
             Assert.That(PackageInstaller.FindStagedExtensionUpdate(installed, host, true), Is.Null);
+            Assert.That(handler.Queue.GetInstalls(), Does.Not.Contain(candidate), "The package tools would install it on the way out.");
             if (!compatible)
             {
                 Assert.That(await Apply(host), Is.False);

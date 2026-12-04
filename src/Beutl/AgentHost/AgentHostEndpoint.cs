@@ -2,11 +2,13 @@
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using Avalonia.Threading;
 using Beutl.AgentToolkit;
 using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Feedback;
 using Beutl.AgentToolkit.Live;
+using Beutl.AgentToolkit.Rendering;
 using Beutl.AgentToolkit.Sessions;
 using Beutl.AgentToolkit.Tools;
 using Beutl.Configuration;
@@ -162,6 +164,9 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
     internal string? FeedbackTraceId => _feedbackTraceId;
 
     internal AgentTurnHistoryTracker TurnHistory { get; } = new();
+
+    // Test seam: exports with these encoders instead of the registered ones.
+    internal EncoderRegistration? Encoders { get; init; }
 
     // The open editor that owns the history: a tab of the active project, a background one, or one of another loaded project.
     internal EditViewModel? FindEditor(HistoryManager history)
@@ -459,15 +464,19 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
             .AddSingleton<CompositionPlanStore>()
             .AddSingleton(_ => FeedbackClient.CreateDefault(traceId: _feedbackTraceId))
             .AddScoped<AgentSessionManager>()
-            .AddScoped<IOutputOperationLeaseProvider>(services =>
-                new AgentOutputOperationLeaseProvider(_editorService, services.GetRequiredService<AgentSessionManager>()))
+            .AddScoped(services => new AgentOutputHost(_editorService, services.GetRequiredService<AgentSessionManager>()))
+            .AddScoped<IOutputOperationLeaseProvider>(services => services.GetRequiredService<AgentOutputHost>())
+            .AddScoped<IExportObserver>(services => services.GetRequiredService<AgentOutputHost>())
             .AddAgentToolkitRendering()
             .AddSingleton<ProxyTools.JobHistory>()
             // A job keeps the project it saves its result for busy, even once another project is active.
             .AddSingleton(_ => new AgentAiJobManager(AgentAiJobManager.ActivityOf(_editorService)))
             .AddSingleton(_aiBackend)
             .AddSingleton<Beutl.AgentToolkit.Browser.IBrowserDriver>(new EditorBrowserDriver(_editorService));
+        if (Encoders is { } encoders)
+            builder.Services.AddSingleton(encoders);
 
+        JsonSerializerOptions toolSerializerOptions = ToolResultExtensions.CreateToolSerializerOptions();
         builder.Services
             .AddMcpServer()
             .WithHttpTransport(options =>
@@ -491,15 +500,15 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
                 filters.AddFontRefreshFilter();
                 filters.AddToolkitCallToolErrorFilter();
             })
-            .WithTools<AgentHostInstanceTools>(ToolResultExtensions.ToolSerializerOptions)
-            .WithTools<AgentHostTools>(ToolResultExtensions.ToolSerializerOptions)
-            .WithTools<AgentHostUiTools>(ToolResultExtensions.ToolSerializerOptions)
-            .WithTools<AgentHostExtensionTools>(ToolResultExtensions.ToolSerializerOptions)
-            .WithTools<ProxyTools>(ToolResultExtensions.ToolSerializerOptions)
-            .WithTools<Beutl.AgentToolkit.Browser.BrowserTools>(ToolResultExtensions.ToolSerializerOptions)
-            .WithSharedAgentToolkitTools()
+            .WithTools<AgentHostInstanceTools>(toolSerializerOptions)
+            .WithTools<AgentHostTools>(toolSerializerOptions)
+            .WithTools<AgentHostUiTools>(toolSerializerOptions)
+            .WithTools<AgentHostExtensionTools>(toolSerializerOptions)
+            .WithTools<ProxyTools>(toolSerializerOptions)
+            .WithTools<Beutl.AgentToolkit.Browser.BrowserTools>(toolSerializerOptions)
+            .WithSharedAgentToolkitTools(toolSerializerOptions)
             .WithAgentToolkitSkills()
-            .WithTools<AgentHostAiTools>(ToolResultExtensions.ToolSerializerOptions);
+            .WithTools<AgentHostAiTools>(toolSerializerOptions);
 
         WebApplication app = builder.Build();
         app.Use(RequireToken);

@@ -1,4 +1,5 @@
 ﻿using System.Globalization;
+using System.Text.Json;
 using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Feedback;
 using Beutl.AgentToolkit.Installation;
@@ -53,6 +54,7 @@ public static class AgentToolkitMcpServer
             .AddSingleton(_ => TypeRegistration.CreateLibraryService())
             .AddSingleton<SchemaGenerator>()
             .AddSingleton<IOutputOperationLeaseProvider>(StandaloneOutputOperationLeaseProvider.Instance)
+            .AddSingleton<IExportObserver>(UnobservedExports.Instance)
             .AddAgentToolkitRendering()
             .AddSingleton<FileSessionSource>()
             .AddSingleton<IProjectSessionGateway, FileProjectSessionGateway>()
@@ -100,7 +102,7 @@ public static class AgentToolkitMcpServer
 
     internal static string GetSkillUri(string name) => $"skill://beutl/{Uri.EscapeDataString(name)}/SKILL.md";
 
-    // The services and tools both hosts share; each host adds its own lease provider, sessions and tools.
+    // The services and tools both hosts share; each host adds its own lease provider, export observer, sessions and tools.
     public static IServiceCollection AddAgentToolkitRendering(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
@@ -114,25 +116,28 @@ public static class AgentToolkitMcpServer
             .AddSingleton<RenderJobManager>();
     }
 
-    public static IMcpServerBuilder WithSharedAgentToolkitTools(this IMcpServerBuilder builder)
+    // serializerOptions are those of the host's other tools, when it has its own (CreateToolSerializerOptions).
+    public static IMcpServerBuilder WithSharedAgentToolkitTools(
+        this IMcpServerBuilder builder, JsonSerializerOptions? serializerOptions = null)
     {
         ArgumentNullException.ThrowIfNull(builder);
+        serializerOptions ??= ToolResultExtensions.ToolSerializerOptions;
         return builder
-            .WithTools<SessionTools>(ToolResultExtensions.ToolSerializerOptions)
-            .WithTools<SceneTools>(ToolResultExtensions.ToolSerializerOptions)
-            .WithTools<VersionControlTools>(ToolResultExtensions.ToolSerializerOptions)
-            .WithTools<QueryTools>(ToolResultExtensions.ToolSerializerOptions)
-            .WithTools<EditTools>(ToolResultExtensions.ToolSerializerOptions)
-            .WithTools<MarkerTools>(ToolResultExtensions.ToolSerializerOptions)
-            .WithTools<TimelineEditTools>(ToolResultExtensions.ToolSerializerOptions)
-            .WithTools<ElementTemplateTools>(ToolResultExtensions.ToolSerializerOptions)
-            .WithTools<NodeGraphTools>(ToolResultExtensions.ToolSerializerOptions)
-            .WithTools<Scene3DTools>(ToolResultExtensions.ToolSerializerOptions)
-            .WithTools<HistoryTools>(ToolResultExtensions.ToolSerializerOptions)
-            .WithTools<MissingMediaTools>(ToolResultExtensions.ToolSerializerOptions)
-            .WithTools<ProjectAssetTools>(ToolResultExtensions.ToolSerializerOptions)
-            .WithTools<SubtitleTools>(ToolResultExtensions.ToolSerializerOptions)
-            .WithTools<FeedbackTools>(ToolResultExtensions.ToolSerializerOptions)
-            .WithTools<RenderTools>(ToolResultExtensions.ToolSerializerOptions);
+            .WithTools<SessionTools>(serializerOptions)
+            .WithTools<SceneTools>(serializerOptions)
+            .WithTools<VersionControlTools>(serializerOptions)
+            .WithTools<QueryTools>(serializerOptions)
+            .WithTools<EditTools>(serializerOptions)
+            .WithTools<MarkerTools>(serializerOptions)
+            .WithTools<TimelineEditTools>(serializerOptions)
+            .WithTools<ElementTemplateTools>(serializerOptions)
+            .WithTools<NodeGraphTools>(serializerOptions)
+            .WithTools<Scene3DTools>(serializerOptions)
+            .WithTools<HistoryTools>(serializerOptions)
+            .WithTools<MissingMediaTools>(serializerOptions)
+            .WithTools<ProjectAssetTools>(serializerOptions)
+            .WithTools<SubtitleTools>(serializerOptions)
+            .WithTools<FeedbackTools>(serializerOptions)
+            .WithTools<RenderTools>(serializerOptions);
     }
 }
