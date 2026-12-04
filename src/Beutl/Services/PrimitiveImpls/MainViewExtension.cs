@@ -47,11 +47,11 @@ public class MainViewExtension : ViewExtension
         Menu("main.saveAll", Strings.SaveAll, Strings.SaveAll_Description,
             [new("Ctrl+Shift+S"), new("Cmd+Shift+S", OSPlatform.OSX)], menuBar => menuBar.SaveAll),
         Palette("main.openRecentProject", Strings.OpenRecentProject,
-            main => main.MenuBar.RecentProjectItems.Count > 0, (main, interaction) => main.OpenRecentProjectAsync(interaction)),
+            main => main.MenuBar.RecentProjectItems.Count > 0, (main, interaction) => main.Commands.OpenRecentProjectAsync(interaction)),
         Palette("main.openRecentFile", Strings.OpenRecentFile,
-            main => main.MenuBar.RecentFileItems.Count > 0, (main, interaction) => main.OpenRecentFileAsync(interaction)),
+            main => main.MenuBar.RecentFileItems.Count > 0, (main, interaction) => main.Commands.OpenRecentFileAsync(interaction)),
         Palette("main.changeTheme", Strings.ChangeTheme,
-            _ => ThemeRegistry.Enumerate().Count > 1, (main, interaction) => main.ChangeThemeAsync(interaction)),
+            _ => ThemeRegistry.Enumerate().Count > 1, (main, interaction) => main.Commands.ChangeThemeAsync(interaction)),
         OpenAiPage("main.openAiImageGeneration", Strings.AiImageGeneration, AiWorkspaceSection.ImageGeneration),
         OpenAiPage("main.openAiImageEdit", Strings.AiImageEdit, AiWorkspaceSection.ImageEdit),
         OpenAiPage("main.openAiVideoGeneration", Strings.AiVideoGeneration, AiWorkspaceSection.VideoGeneration),
@@ -65,7 +65,7 @@ public class MainViewExtension : ViewExtension
             CanExecuteOn = (main, _) => ((ICommand)main.MenuBar.CommitVersion).CanExecute(null),
             // The palette asks for the message; otherwise the menu's flyout does.
             ExecuteOnAsync = (main, execution) => execution.Interaction is { } interaction
-                ? main.CommitVersionAsync(interaction)
+                ? main.Commands.CommitVersionAsync(interaction)
                 : MenuBarViewModel.ExecuteCommandAsync(main.MenuBar.CommitVersion)
         },
         Menu(CloseTabCommandId, Strings.CloseTab, "",

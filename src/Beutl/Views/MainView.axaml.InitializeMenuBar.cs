@@ -167,7 +167,7 @@ public partial class MainView
             return;
         }
 
-        await viewModel.CommitVersionAsync(expectedProject, expectedService, message);
+        await viewModel.Commands.CommitVersionAsync(expectedProject, expectedService, message);
     }
 
     private Control GetVersionControlFlyoutAnchor()

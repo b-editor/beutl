@@ -8,7 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Beutl.ViewModels;
 
 // MainView commands that take their arguments from the command palette's input and pick steps.
-public sealed partial class MainViewModel
+internal sealed partial class WindowCommands
 {
     internal async Task OpenRecentProjectAsync(IContextCommandInteraction interaction)
     {

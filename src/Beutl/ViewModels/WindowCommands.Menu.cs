@@ -15,7 +15,7 @@ using Reactive.Bindings.Extensions;
 
 namespace Beutl.ViewModels;
 
-public sealed partial class MainViewModel : IContextCommandStateNotifier
+internal sealed partial class WindowCommands
 {
     // The followed lists subscribe to app-wide sources such as the dock layout presets, so disposal ends them.
     private readonly CompositeDisposable _menuSubscriptions = [];
@@ -28,9 +28,7 @@ public sealed partial class MainViewModel : IContextCommandStateNotifier
             ? editor
             : null;
 
-    IObservable<Unit> IContextCommandStateNotifier.CanExecuteChanged => EditorAvailabilityChanges;
-
-    private IObservable<Unit> EditorAvailabilityChanges =>
+    public IObservable<Unit> EditorAvailabilityChanges =>
         _editorAvailabilityChanges ??= ObserveSelectedEditor()
             .Select(editor => editor?.IsEnabled.Select(_ => Unit.Default) ?? Observable.Return(Unit.Default))
             .Switch()

@@ -301,7 +301,7 @@ public partial class MainViewModel
         try
         {
             _app.DisposeSettingsSync();
-            _menuSubscriptions.Dispose();
+            Commands.DisposeMenus();
             _projectColorPalettesSubscription.Dispose();
             _projectColorPalettesAttachment.Dispose();
             _app.DisposeNotifiers();

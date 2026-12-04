@@ -31,7 +31,7 @@ public partial class MenuBarViewModel
 
     public ReactiveCommandSlim ToggleFullScreen { get; } = new();
 
-    // MainViewModel runs these.
+    // WindowCommands runs these.
     public ReactiveCommandSlim<ToolTabExtension> OpenToolTab { get; } = new();
 
     public ReactiveCommandSlim<EditorExtension> SwitchEditor { get; } = new();
