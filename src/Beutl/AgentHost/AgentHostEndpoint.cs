@@ -2,6 +2,7 @@
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using Avalonia.Threading;
 using Beutl.AgentToolkit;
 using Beutl.AgentToolkit.Common;
@@ -454,6 +455,7 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
             .AddSingleton(_aiBackend)
             .AddSingleton<Beutl.AgentToolkit.Browser.IBrowserDriver>(new EditorBrowserDriver(_editorService));
 
+        JsonSerializerOptions toolSerializerOptions = ToolResultExtensions.CreateToolSerializerOptions();
         builder.Services
             .AddMcpServer()
             .WithHttpTransport(options =>
@@ -477,15 +479,15 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
                 filters.AddFontRefreshFilter();
                 filters.AddToolkitCallToolErrorFilter();
             })
-            .WithTools<AgentHostInstanceTools>(ToolResultExtensions.ToolSerializerOptions)
-            .WithTools<AgentHostTools>(ToolResultExtensions.ToolSerializerOptions)
-            .WithTools<AgentHostUiTools>(ToolResultExtensions.ToolSerializerOptions)
-            .WithTools<AgentHostExtensionTools>(ToolResultExtensions.ToolSerializerOptions)
-            .WithTools<ProxyTools>(ToolResultExtensions.ToolSerializerOptions)
-            .WithTools<Beutl.AgentToolkit.Browser.BrowserTools>(ToolResultExtensions.ToolSerializerOptions)
-            .WithSharedAgentToolkitTools()
+            .WithTools<AgentHostInstanceTools>(toolSerializerOptions)
+            .WithTools<AgentHostTools>(toolSerializerOptions)
+            .WithTools<AgentHostUiTools>(toolSerializerOptions)
+            .WithTools<AgentHostExtensionTools>(toolSerializerOptions)
+            .WithTools<ProxyTools>(toolSerializerOptions)
+            .WithTools<Beutl.AgentToolkit.Browser.BrowserTools>(toolSerializerOptions)
+            .WithSharedAgentToolkitTools(toolSerializerOptions)
             .WithAgentToolkitSkills()
-            .WithTools<AgentHostAiTools>(ToolResultExtensions.ToolSerializerOptions);
+            .WithTools<AgentHostAiTools>(toolSerializerOptions);
 
         WebApplication app = builder.Build();
         app.Use(RequireToken);

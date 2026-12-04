@@ -113,7 +113,7 @@ internal sealed class MainWindows : IDisposable
         // Coming back to Beutl fetches what other environments changed (#5189). The service is looked up each time: it is
         // null when the home's sync files cannot be used.
         window.Activated += (_, _) => _runtime.SettingsSync?.OnMainWindowActivated();
-        window.Closed += (_, _) => Remove(entry);
+        window.Closed += (_, _) => OnClosed(entry);
         return window;
     }
 
@@ -122,6 +122,15 @@ internal sealed class MainWindows : IDisposable
             editors.RunningOutputs,
             static () => SleepInhibitor.AcquireAsync(Strings.Output_KeepAwakeReason),
             OutputSleepBlocker.DefaultReleaseDelay);
+
+    private void OnClosed(MainWindowEntry entry)
+    {
+        Remove(entry);
+        // Its menus follow the key map, which the windows share, for as long as it has a view model, and would keep it. The last
+        // one goes with the process.
+        if (_windows.Count > 0)
+            entry.Window.DataContext = null;
+    }
 
     private void Remove(MainWindowEntry entry)
     {
