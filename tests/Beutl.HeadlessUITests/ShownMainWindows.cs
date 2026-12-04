@@ -115,6 +115,13 @@ internal sealed class ShownMainWindows : IAsyncDisposable
         HeadlessTestHelpers.Settle();
     }
 
+    // From here on only Beutl can still hold the window, which has closed.
+    public void Forget(MainViewModel viewModel)
+    {
+        Made.Remove(WindowOf(viewModel));
+        _opened.RemoveAll(window => ReferenceEquals(window.ViewModel, viewModel));
+    }
+
     public Task WaitForAsync(string entry)
         => HeadlessTestHelpers.WaitUntilAsync(() => Log.Contains(entry), s_timeout, $"'{entry}' is missing.");
 

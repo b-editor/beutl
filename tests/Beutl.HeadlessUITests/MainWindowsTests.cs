@@ -493,6 +493,50 @@ public sealed class MainWindowsTests
             => window.EditorService.ActiveWorkspace.Value.Activity.CountOf(SessionActivityKind.AiGeneration);
     }
 
+    // Beutl can run for days with other windows open, so nothing that they share may keep one that has closed.
+    [AvaloniaTest]
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task A_window_that_has_closed_can_be_collected(bool closesFirst)
+    {
+        await using ShownMainWindows windows = await ShownMainWindows.StartAsync(2, withViews: true);
+        (int closed, int left) = closesFirst ? (0, 1) : (1, 0);
+        await TwoMainWindows.OpenProjectAsync(windows[left], TwoMainWindows.WriteProject("left"));
+
+        WeakReference[] gone = await UseAndCloseAsync(windows, closed);
+
+        await HeadlessTestHelpers.WaitUntilAsync(() =>
+        {
+            HeadlessTestHelpers.Render();
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+            return gone.All(static reference => !reference.IsAlive);
+        }, s_timeout, "Something still holds the window.");
+
+        // In a method of its own, which keeps nothing of the window in a local of the test.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        static async Task<WeakReference[]> UseAndCloseAsync(ShownMainWindows windows, int index)
+        {
+            MainViewModel viewModel = windows[index];
+            windows.Use(viewModel);
+            await TwoMainWindows.OpenProjectAsync(viewModel, TwoMainWindows.WriteProject("background"));
+            await TwoMainWindows.OpenProjectAsync(viewModel, TwoMainWindows.WriteProject("closed"));
+            HeadlessTestHelpers.Render(2);
+            TwoMainWindows.Edit(viewModel, 41);
+            FloatTool(TwoMainWindows.EditorOf(viewModel));
+            await viewModel.AgentHostEndpoint.StartAsync().WaitAsync(s_timeout);
+            WeakReference[] references =
+            [
+                new(viewModel), new(windows.WindowOf(viewModel)), new(viewModel.EditorService), new(TwoMainWindows.EditorOf(viewModel)),
+            ];
+
+            await windows.CloseAsync(viewModel);
+            windows.Forget(viewModel);
+            return references;
+        }
+    }
+
     private static async Task ExportAsync(EditViewModel editor)
     {
         string destination = Path.Combine(Path.GetDirectoryName(editor.Scene.Uri!.LocalPath)!, "movie.mp4");
