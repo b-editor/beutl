@@ -192,9 +192,9 @@ public sealed class MultiWindowGuardTests
             windows.First.ProjectService.EnsureSessionAsync(files[0]),
             windows.Second.ProjectService.EnsureSessionAsync(files[1]),
         ];
-        Assert.That(work.Select(task => task.IsCompleted), Is.All.False);
         try
         {
+            Assert.That(work.Select(task => task.IsCompleted), Is.All.False);
             await Task.WhenAll(work).WaitAsync(s_timeout);
         }
         finally
@@ -326,7 +326,7 @@ public sealed class MultiWindowGuardTests
         Assert.That(BeutlApplication.Current.Projects, Is.Empty);
     }
 
-    public enum Obstacle { CannotBeSaved, OwnCannotBeSaved, Exporting, BeingEdited, BeingOpened }
+    public enum Obstacle { CannotBeSaved, OwnCannotBeSaved, OwnFileCannotBeSaved, Exporting, BeingEdited, BeingOpened }
 
     [AvaloniaTest]
     public async Task A_package_change_closes_nothing_when_one_of_the_projects_cannot_close([Values] Obstacle obstacle)
@@ -352,6 +352,7 @@ public sealed class MultiWindowGuardTests
         {
             Obstacle.CannotBeSaved => FailToSave(other),
             Obstacle.OwnCannotBeSaved => FailToSave(own),
+            Obstacle.OwnFileCannotBeSaved => FailToSave(active),
             Obstacle.Exporting => editor.Workspace.TryBeginOutputOperation(),
             Obstacle.BeingEdited => editor.HistoryManager.BeginEdit("Drag"),
             _ => null,
@@ -374,10 +375,49 @@ public sealed class MultiWindowGuardTests
             Assert.That(editor.HistoryManager.CanUndo, Is.True, "Its history is as it was.");
             Assert.That(notifications.All.Select(shown => shown.Message), Is.EqualTo(new[]
             {
-                obstacle is Obstacle.CannotBeSaved or Obstacle.OwnCannotBeSaved
+                obstacle is Obstacle.CannotBeSaved or Obstacle.OwnCannotBeSaved or Obstacle.OwnFileCannotBeSaved
                     ? MessageStrings.FileSaveException
                     : Strings.Output_WorkspaceBusy,
             }));
+        });
+    }
+
+    // The save of the active project waits for the operation, which has replaced the files of the project by then, and has
+    // opened it from them again.
+    [AvaloniaTest]
+    public async Task A_package_change_does_not_write_over_what_version_control_has_restored()
+    {
+        await using TwoMainWindows windows = await TwoMainWindows.OpenAsync();
+        string file = TwoMainWindows.WriteProject("restored");
+        await TwoMainWindows.OpenProjectAsync(windows.First, file);
+        ProjectSession other = await TwoMainWindows.OpenProjectAsync(windows.Second, TwoMainWindows.WriteProject("other"));
+        ProjectService projects = windows.First.ProjectService;
+        Project active = projects.CurrentProject.Value!;
+        Task<bool> closing;
+        byte[] restored;
+        await using (ProjectService.ProjectTransitionScope transition =
+                     await projects.BeginVersionControlTransitionAsync(this, CancellationToken.None))
+        using (IDisposable? mutation = windows.First.EditorService.ActiveWorkspace.Value.TryBeginWorktreeMutation())
+        {
+            Assert.That(mutation, Is.Not.Null);
+            closing = CreateHandler(windows.First).HandleProjectCloseChoice(FAContentDialogResult.Secondary, active);
+            HeadlessTestHelpers.Settle();
+            Assert.That(closing.IsCompleted, Is.False);
+
+            await transition.CloseProjectAsync();
+            var replacement = CoreSerializer.RestoreFromUri<Project>(active.Uri!);
+            replacement.Name.Value = "As it was";
+            CoreSerializer.StoreToUri(replacement, replacement.Uri!, CoreSerializationMode.Write);
+            restored = File.ReadAllBytes(file);
+            await transition.OpenProjectAsync(file);
+        }
+
+        Assert.That(await closing.WaitAsync(s_timeout), Is.False);
+        Assert.Multiple(() =>
+        {
+            Assert.That(File.ReadAllBytes(file), Is.EqualTo(restored));
+            Assert.That(projects.CurrentProject.Value?.Name.Value, Is.EqualTo("As it was"));
+            Assert.That(windows.Second.ProjectService.Sessions.ActiveSession.Value, Is.SameAs(other));
         });
     }
 
@@ -588,10 +628,10 @@ public sealed class MultiWindowGuardTests
     private static PackageOperationHandler CreateHandler(MainViewModel window)
         => new(window._beutlClients, window.EditorService, window.ProjectService);
 
-    private static IDisposable FailToSave(Scene scene)
+    private static IDisposable FailToSave(CoreObject document)
         => StorageWriteTransaction.InjectFaultsForTesting((step, path) =>
         {
-            if (step == StorageWriteStep.Replace && path == scene.Uri!.LocalPath)
+            if (step == StorageWriteStep.Replace && path == document.Uri!.LocalPath)
                 throw new IOException("save failed");
         });
 }

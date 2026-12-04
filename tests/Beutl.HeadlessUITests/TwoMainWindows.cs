@@ -163,17 +163,14 @@ internal sealed class TwoMainWindows : IAsyncDisposable
             foreach (HeldOpening held in _heldOpenings)
                 held.Release();
 
-            foreach (MainViewModel window in new[] { First, Second })
+            // The second one goes even when the first cannot, as its projects would stay on the ledger for the next test.
+            try
             {
-                // What a test left unsaved must not keep its window open.
-                window.EditorService.SelectedTabItem.Value = null;
-                foreach (EditorTabItem tab in window.EditorService.TabItems.ToArray())
-                    await window.EditorService.CloseTabItem(tab, saveChanges: false).AsTask().WaitAsync(s_timeout);
-                foreach (EditorTabItem tab in window.EditorService.TakeAllInactiveTabs())
-                    await tab.DisposeAsync().AsTask().WaitAsync(s_timeout);
-
-                window.Dispose();
-                await window.WaitForDisposalAsync().WaitAsync(s_timeout);
+                await CloseAsync(First);
+            }
+            finally
+            {
+                await CloseAsync(Second);
             }
         }
         finally
@@ -187,6 +184,19 @@ internal sealed class TwoMainWindows : IAsyncDisposable
             ViewConfig.IsProjectListExpanded.Value = _oldProjectListExpanded;
             HeadlessTestHelpers.Settle();
         }
+
+        static async Task CloseAsync(MainViewModel window)
+        {
+            // What a test left unsaved must not keep its window open.
+            window.EditorService.SelectedTabItem.Value = null;
+            foreach (EditorTabItem tab in window.EditorService.TabItems.ToArray())
+                await window.EditorService.CloseTabItem(tab, saveChanges: false).AsTask().WaitAsync(s_timeout);
+            foreach (EditorTabItem tab in window.EditorService.TakeAllInactiveTabs())
+                await tab.DisposeAsync().AsTask().WaitAsync(s_timeout);
+
+            window.Dispose();
+            await window.WaitForDisposalAsync().WaitAsync(s_timeout);
+        }
     }
 
     internal sealed class HeldOpening
@@ -196,8 +206,11 @@ internal sealed class TwoMainWindows : IAsyncDisposable
 
         public HeldOpening(ProjectService projects, string file)
         {
-            projects.Opening += _ =>
+            projects.Opening += opening =>
             {
+                if (opening != file)
+                    return Task.CompletedTask;
+
                 _begun.TrySetResult();
                 return _released.Task;
             };
