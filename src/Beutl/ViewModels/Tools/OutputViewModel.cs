@@ -275,7 +275,7 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset
         if (videoEnabled)
             EnsureSupersamplingFits();
 
-        // The Encode button stays disabled without them, but a run of the checked profiles can reach a profile that
+        // The Export button stays disabled without them, but a run of the checked profiles can reach a profile that
         // lacks one.
         if (destinationFile == null)
             throw ReportMissingSetting(Strings.Output_DestinationMissing, nameof(DestinationFile));

@@ -140,7 +140,7 @@ because the new name conflicts with an existing folder.</value>
     <value>3D anti-aliasing was reduced to {0}x because there was not enough GPU memory.</value>
   </data>
   <data name="OutputException" xml:space="preserve">
-    <value>An exception occurred during output.</value>
+    <value>An exception occurred during export.</value>
   </data>
   <data name="PreviousSessionErrorTitle" xml:space="preserve">
     <value>Looks like it ended with an error last time.</value>

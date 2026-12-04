@@ -16,7 +16,7 @@
              mc:Ignorable="d">
     <StackPanel Spacing="4">
         <StackPanel Margin="8,4" Spacing="6">
-            <!-- The buttons stay on top, so that Cancel takes the place of the Encode just pressed. -->
+            <!-- The buttons stay on top, so that Cancel takes the place of the Export just pressed. -->
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                 <TextBlock VerticalAlignment="Center"
                            Text="{Binding ProgressText.Value}"

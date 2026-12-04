@@ -352,13 +352,13 @@
     <value>さらに表示</value>
   </data>
   <data name="Output" xml:space="preserve">
-    <value>出力</value>
+    <value>書き出し</value>
   </data>
   <data name="Output_WorkspaceBusy" xml:space="preserve">
     <value>別のワークスペース操作を実行中です。完了後に再試行してください。</value>
   </data>
   <data name="Output_ProfileRunning" xml:space="preserve">
-    <value>この出力プロファイルは実行中です。完了を待つかキャンセルしてから削除してください。</value>
+    <value>このプロファイルは書き出し中です。完了を待つかキャンセルしてから削除してください。</value>
   </data>
   <data name="Output_ExportCheckedCompleted" xml:space="preserve">
     <value>チェックした {1} 個のプロファイルのうち {0} 個を書き出しました。</value>
@@ -577,7 +577,7 @@
     <value>プロファイルを追加</value>
   </data>
   <data name="Encode" xml:space="preserve">
-    <value>エンコード</value>
+    <value>書き出す</value>
   </data>
   <data name="DestinationToSaveTo_Tip" xml:space="preserve">
     <value>保存先を設定</value>
@@ -1809,7 +1809,7 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>Discord 8MB 制限 (約 1 分)</value>
   </data>
   <data name="Encoding" xml:space="preserve">
-    <value>エンコード中...</value>
+    <value>書き出し中...</value>
   </data>
   <data name="RemainingTime" xml:space="preserve">
     <value>残り時間</value>

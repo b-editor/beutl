@@ -968,7 +968,7 @@
     <value>Diseños de acoplamiento</value>
   </data>
   <data name="SettingsSync_Category_OutputPresets" xml:space="preserve">
-    <value>Ajustes preestablecidos de salida</value>
+    <value>Ajustes preestablecidos de exportación</value>
   </data>
   <data name="SettingsSync_Categories" xml:space="preserve">
     <value>Qué sincronizar</value>

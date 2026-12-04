@@ -140,7 +140,7 @@
     <value>由于 GPU 内存不足，3D 抗锯齿已降至 {0}x。</value>
   </data>
   <data name="OutputException" xml:space="preserve">
-    <value>输出期间发生异常。</value>
+    <value>导出期间发生异常。</value>
   </data>
   <data name="PreviousSessionErrorTitle" xml:space="preserve">
     <value>上次似乎以错误结束。</value>
