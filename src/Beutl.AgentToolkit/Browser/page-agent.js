@@ -872,21 +872,61 @@
         return policy === 'no-referrer' || policy === 'same-origin' ? policy : policy ? 'origin' : 'document';
     }
 
-    // Where an element is in the viewport of the page, which is not its own when it is in a frame.
-    function viewportRect(el) {
+    function intersect(a, b) {
+        return {
+            left: Math.max(a.left, b.left), top: Math.max(a.top, b.top),
+            right: Math.min(a.right, b.right), bottom: Math.min(a.bottom, b.bottom)
+        };
+    }
+
+    // What an element shows its content in: the box inside its borders, in the viewport of its own document.
+    function innerBox(el) {
         var rect = el.getBoundingClientRect();
-        var box = { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom };
+        // Drawings have no borders, and no layout sizes to compare with.
+        if (el.offsetWidth === undefined) return rect;
+        // A transform scales the rectangle, but not the sizes of the layout.
+        var scaleX = rect.width / el.offsetWidth || 1;
+        var scaleY = rect.height / el.offsetHeight || 1;
+        var left = rect.left + el.clientLeft * scaleX;
+        var top = rect.top + el.clientTop * scaleY;
+        return {
+            left: left, top: top, right: left + el.clientWidth * scaleX, bottom: top + el.clientHeight * scaleY,
+            scaleX: scaleX, scaleY: scaleY
+        };
+    }
+
+    // The part of an element that the areas around it leave visible, in the viewport of its own document.
+    function unclippedBox(el) {
+        var box = el.getBoundingClientRect();
+        var doc = el.ownerDocument;
+        var position = styleOf(el).position;
+        for (var current = el; position !== 'fixed';) {
+            current = current.assignedSlot || current.parentElement || (current.getRootNode && current.getRootNode().host);
+            // What the document itself cuts off is the viewport's part.
+            if (!current || current === doc.body || current === doc.documentElement) break;
+            var style = styleOf(current);
+            // An element placed by an ancestor further out is not in the areas between.
+            if (position === 'absolute' && style.position === 'static') continue;
+            position = style.position;
+            if (style.display !== 'contents' && style.display !== 'inline' && (style.overflowX !== 'visible' || style.overflowY !== 'visible'))
+                box = intersect(box, innerBox(current));
+        }
+        return box;
+    }
+
+    // Where an element is visible in the viewport of the page, which is not its own when it is in a frame.
+    function viewportRect(el) {
+        var box = unclippedBox(el);
         for (var view = viewOf(el); view !== window; view = view.parent) {
             var frame = view.frameElement;
-            var outer = frame.getBoundingClientRect();
+            var inner = innerBox(frame);
             var style = styleOf(frame);
-            var x = outer.left + frame.clientLeft + (parseFloat(style.paddingLeft) || 0);
-            var y = outer.top + frame.clientTop + (parseFloat(style.paddingTop) || 0);
-            // A frame shows no more of its page than its own box.
-            box = {
-                left: Math.max(box.left + x, outer.left), top: Math.max(box.top + y, outer.top),
-                right: Math.min(box.right + x, outer.right), bottom: Math.min(box.bottom + y, outer.bottom)
-            };
+            var x = inner.left + (parseFloat(style.paddingLeft) || 0) * inner.scaleX;
+            var y = inner.top + (parseFloat(style.paddingTop) || 0) * inner.scaleY;
+            box = intersect({
+                left: x + box.left * inner.scaleX, top: y + box.top * inner.scaleY,
+                right: x + box.right * inner.scaleX, bottom: y + box.bottom * inner.scaleY
+            }, intersect(inner, unclippedBox(frame)));
         }
         return box;
     }

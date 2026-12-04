@@ -429,9 +429,12 @@ internal static partial class NativeBrowserFrameTestHost
             html{scroll-behavior:smooth} body{margin:0;background:#fff}
             #top{width:100px;height:80px;background:#f00} #far{margin:2000px 0 0 40px;width:120px;height:60px;background:#00f}
             iframe{display:block;margin:20px 0 0 30px;border:5px solid #000;padding:7px;width:200px;height:120px}
+            #half{transform:scale(.5);transform-origin:0 0}
+            #list{box-sizing:border-box;width:140px;height:90px;border:5px solid #000;overflow:hidden auto} #long{height:700px;background:#808}
             #area{width:200px;height:100px;overflow:auto;margin-bottom:2000px} #inner{margin-top:400px;width:80px;height:40px;background:#0a0}
             </style>
-            <div id="top"></div><div id="far"></div><iframe src="/frame"></iframe><div id="area"><div id="inner"></div></div>
+            <div id="top"></div><div id="far"></div><iframe src="/frame"></iframe><iframe id="half" src="/frame"></iframe>
+            <div id="list"><div id="long"></div></div><div id="area"><div id="inner"></div></div>
             <div id="tall" style="width:50px;height:3000px;background:#f0f"></div><div id="none" hidden></div>
             """, "text/html"));
         server.MapGet("/frame", () => Results.Content(
@@ -462,7 +465,11 @@ internal static partial class NativeBrowserFrameTestHost
         await CheckElementAsync("#far", 120, 60, new SKColor(0, 0, 255));
         await CheckElementAsync("#inner", 80, 40, new SKColor(0, 170, 0));
         string framed = Value(await tools.BrowserReadPage(mode: "interactive", cancellationToken: token)).Content;
-        await CheckRefAsync("frame", Regex.Match(framed, @"button \[(e\w+)\]").Groups[1].Value, 50, 30, new SKColor(0, 255, 255));
+        MatchCollection buttons = Regex.Matches(framed, @"button \[(e\w+)\]");
+        await CheckRefAsync("frame", buttons[0].Groups[1].Value, 50, 30, new SKColor(0, 255, 255));
+        await CheckRefAsync("scaled frame", buttons[1].Groups[1].Value, 25, 15, new SKColor(0, 255, 255));
+        // One longer than the area around it ends where the area does. A scroll bar can take some of the width.
+        await CheckElementAsync("#long", 130, 80, new SKColor(136, 0, 136), widthTolerance: 20);
         int height = Value(await tools.BrowserReadPage(cancellationToken: token)).Viewport.Height;
         await CheckElementAsync("#tall", 50, height, new SKColor(255, 0, 255));
         Assert.That(Json(await tools.BrowserScreenshot(@ref: await RefAsync("#none"), cancellationToken: token))["error"]!["code"]!.GetValue<string>(),
@@ -486,19 +493,19 @@ internal static partial class NativeBrowserFrameTestHost
             }
         }
 
-        async Task CheckElementAsync(string selector, int width, int height, SKColor color)
-            => await CheckRefAsync(selector, await RefAsync(selector), width, height, color);
+        async Task CheckElementAsync(string selector, int width, int height, SKColor color, int widthTolerance = 1)
+            => await CheckRefAsync(selector, await RefAsync(selector), width, height, color, widthTolerance);
 
         async Task<string> RefAsync(string selector)
             => Value(await tools.BrowserFind(selector: selector, cancellationToken: token)).Matches.Single().Ref;
 
-        async Task CheckRefAsync(string name, string element, int width, int height, SKColor color)
+        async Task CheckRefAsync(string name, string element, int width, int height, SKColor color, int widthTolerance = 1)
         {
             (System.Text.Json.Nodes.JsonNode result, SKBitmap image) = Picture(
                 await tools.BrowserScreenshot(@ref: element, cancellationToken: token), name);
             using (image)
             {
-                Assert.That(result["region"]!["width"]!.GetValue<int>(), Is.EqualTo(width).Within(1), name);
+                Assert.That(result["region"]!["width"]!.GetValue<int>(), Is.EqualTo(width).Within(widthTolerance), name);
                 Assert.That(result["region"]!["height"]!.GetValue<int>(), Is.EqualTo(height).Within(1), name);
                 foreach ((int x, int y) in new[] { (4, 4), (image.Width - 5, 4), (4, image.Height - 5), (image.Width - 5, image.Height - 5) })
                     AssertNear(image.GetPixel(x, y), color, $"{name} at {x}, {y}");
