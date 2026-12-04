@@ -73,11 +73,15 @@ internal sealed partial class LinuxBrowserFrames : IBrowserFrameScripts, IDispos
         _script = _api.AddScript(manager);
     });
 
-    public IReadOnlyList<Func<string, Task<string?>>> Frames
+    public IReadOnlyList<BrowserFrameScript> Frames
     {
         get
         {
-            lock (_frames) return _frames.Values.Select(frame => (Func<string, Task<string?>>)(script => RunAsync(frame, script))).ToArray();
+            lock (_frames)
+            {
+                return _frames.Values.OrderBy(frame => frame.Id)
+                    .Select(frame => new BrowserFrameScript(frame.Id, script => RunAsync(frame, script))).ToArray();
+            }
         }
     }
 
@@ -173,7 +177,9 @@ internal sealed partial class LinuxBrowserFrames : IBrowserFrameScripts, IDispos
 
     private sealed class Frame
     {
-        // Both are touched on the GLib thread only.
+        internal int Id { get; } = BrowserFrameScript.NextId();
+
+        // These are touched on the GLib thread only.
         internal nint Reply;
         internal TaskCompletionSource<string?>? Running;
     }

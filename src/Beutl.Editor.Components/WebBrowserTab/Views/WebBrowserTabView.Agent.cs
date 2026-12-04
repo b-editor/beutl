@@ -21,7 +21,7 @@ internal partial class WebBrowserTabView : IBrowserTabAgentPage
 
     internal IBrowserFrameScripts? PageFrames { get; set; }
 
-    IReadOnlyList<Func<string, Task<string?>>> IBrowserTabAgentPage.Frames => (PageFrames ?? _frameScripts)?.Frames ?? [];
+    IReadOnlyList<BrowserFrameScript> IBrowserTabAgentPage.Frames => (PageFrames ?? _frameScripts)?.Frames ?? [];
 
     internal Func<Task<byte[]>>? PageCapturer { get; set; }
 

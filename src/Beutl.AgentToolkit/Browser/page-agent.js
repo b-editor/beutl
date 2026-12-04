@@ -201,8 +201,8 @@
     function refOf(el) {
         var id = state.ids.get(el);
         if (!id) {
-            // A frame of another site runs this script by itself, and its refs say so.
-            id = (window === window.top ? 'e' : 'f') + state.next++ + state.token;
+            // A frame of another site runs this script by itself. The host finds it again by the number it gave the frame.
+            id = (args.frameId ? 'f' + args.frameId : '') + 'e' + state.next++ + state.token;
             state.ids.set(el, id);
             state.byId.set(id, typeof WeakRef === 'function' ? new WeakRef(el) : { deref: function () { return el; } });
         }
@@ -689,7 +689,7 @@
         // An address or a value that holds the text counts for less than a name that does.
         var byAttribute = [];
         entries.forEach(function (entry) {
-            var haystack = (entry.line ? entry.line.replace(/ \[[ef]\d+[a-z]{3}\]/, '') : entry.text).toLowerCase();
+            var haystack = (entry.line ? entry.line.replace(/ \[(f\d+)?e\d+[a-z]{3}\]/, '') : entry.text).toLowerCase();
             var position = haystack.indexOf(query);
             if (position < 0 || !entry.el || seen.has(entry.el)) return;
             seen.add(entry.el);

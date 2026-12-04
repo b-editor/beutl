@@ -105,22 +105,37 @@ internal static class BrowserPageScript
         return frames.Count == 1 && frames.Peek() == 0 ? null : "A bracket or a template literal is not closed.";
     }
 
-    // Tells which frame of the tab it runs in. It is small, since it runs in every frame there is.
-    internal static string FrameProbe(string? elementRef)
-        => """
-            (function(ref){
-                var path = [];
-                for (var view = window; view !== view.top; view = view.parent) {
-                    var index = 0;
-                    while (index < view.parent.length && view.parent[index] !== view) index++;
-                    path.unshift(index);
+    // Tells which frame of the tab it runs in: its place in each window around it, from the outside in, then its site and
+    // address. It runs in the page's own world, where a frame could pass for another if it had a say in this. So it calls
+    // no function, and reads only what no page can replace: window, top, location, and the frames of a window by number.
+    internal const string FrameProbe = """
+        (function(){
+            function search(view, path, depth) {
+                for (var i = 0; i < view.length && depth < 12; i++) {
+                    var here = path === '' ? '' + i : path + ',' + i;
+                    if (view[i] === window) return here;
+                    var inner = search(view[i], here, depth + 1);
+                    if (inner !== null) return inner;
                 }
-                var state = window.__beutlAgent;
-                return JSON.stringify({
-                    path: path, host: location.hostname, url: location.href, hasRef: !!(ref && state && state.byId && state.byId.has(ref))
-                });
-            })(
-            """ + JsonSerializer.Serialize(elementRef) + ")";
+                return null;
+            }
+            var place = search(top, '', 0);
+            return place === null ? '' : place + '\n' + location.hostname + '\n' + location.href;
+        })()
+        """;
+
+    internal static (string Path, string Host, string Url)? ReadFrameProbe(string? raw)
+    {
+        if (string.IsNullOrEmpty(raw)) return null;
+        // As in TryParse, an engine hands the string back as it is or as a JSON literal.
+        if (raw[0] == '"')
+        {
+            try { raw = JsonSerializer.Deserialize<string>(raw) ?? ""; }
+            catch (JsonException) { return null; }
+        }
+
+        return raw.Split('\n', 3) is [{ Length: > 0 } path, var host, var url] ? (path, host, url) : null;
+    }
 
     private static string Build(string operation, JsonObject arguments, string code, string? host)
         => "(" + s_library.Value + ")(" + JsonSerializer.Serialize(operation) + "," + arguments.ToJsonString() + ","

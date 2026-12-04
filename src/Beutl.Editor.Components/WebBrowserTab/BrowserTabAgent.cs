@@ -93,8 +93,8 @@ internal interface IBrowserTabAgentPage
 
     Task<string?> RunScriptAsync(string script);
 
-    // Runs a script in each frame of the page, as IBrowserFrameScripts says.
-    IReadOnlyList<Func<string, Task<string?>>> Frames { get; }
+    // The frames of the page, as IBrowserFrameScripts says.
+    IReadOnlyList<BrowserFrameScript> Frames { get; }
 
     // What the tab shows of its page, as an encoded image.
     Task<byte[]> CaptureAsync();

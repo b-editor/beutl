@@ -144,7 +144,7 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
     private const string TabIdDescription =
         "Browser tab ID from list_browser_tabs. Omit to use the tab the agent used last, or the selected one.";
 
-    private const string RefDescription = "Element ref from browser_read_page or browser_find, such as e12abc, or f12abc in a frame of another site.";
+    private const string RefDescription = "Element ref from browser_read_page or browser_find, such as e12abc, or f3e12abc in a frame of another site.";
 
     private const int DefaultPageChars = 12_000;
     private const int MinPageChars = 1_000;
@@ -331,7 +331,7 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
             bool hasRef = !string.IsNullOrWhiteSpace(@ref);
             var arguments = new JsonObject();
             if (hasRef) arguments["ref"] = @ref!.Trim();
-            if (hasRef && @ref!.Trim() is ['f', ..])
+            if (hasRef && BrowserFrames.IsInFrame(@ref!.Trim()))
             {
                 throw ReconcileException.Rejected(
                     "An element in a frame of another site cannot be taken by itself.", nameof(@ref), "Pass the ref of the frame, or none.");
@@ -462,6 +462,9 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
                     .CallAsync(page, "downloadTarget", arguments, cancellationToken).ConfigureAwait(false);
                 // What its response allows is known of the page alone, so from a frame a server learns the site at most.
                 string? referrer = frame is not null && Text(target, "referrer") == "document" ? "origin" : Text(target, "referrer");
+                // A frame without an address of its own has no site to tell, and the page around it did not ask for the file.
+                Uri? document = Uri.TryCreate(frame, UriKind.Absolute, out Uri? parsed) && parsed.Scheme is "http" or "https" ? parsed : null;
+                if (frame is not null && document is null) referrer = null;
                 // Of an address the caller gave, the page only says what its server may learn. It cannot put another in its place.
                 Uri? file = address ?? (Text(target, "url") is { } found ? ParseUrl(found) : null);
                 if (file is not null)
@@ -473,7 +476,7 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
                             "origin" => BrowserReferrer.Origin,
                             "same-origin" => BrowserReferrer.SameOrigin,
                             _ => BrowserReferrer.None
-                        }, Uri.TryCreate(frame, UriKind.Absolute, out Uri? document) && document.Scheme.StartsWith("http", StringComparison.Ordinal) ? document : null),
+                        }, document),
                         cancellationToken).ConfigureAwait(false);
                 }
                 else

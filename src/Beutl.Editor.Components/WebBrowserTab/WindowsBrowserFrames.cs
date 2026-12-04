@@ -27,8 +27,8 @@ internal sealed partial class WindowsBrowserFrames : IBrowserFrameScripts, IDisp
         Trace.TraceError("WebView2 does not report its frames: 0x{0:X8}", hr);
     }
 
-    public IReadOnlyList<Func<string, Task<string?>>> Frames
-        => _frames.Select(frame => (Func<string, Task<string?>>)frame.RunScriptAsync).ToArray();
+    public IReadOnlyList<BrowserFrameScript> Frames
+        => _frames.Select(frame => new BrowserFrameScript(frame.Id, frame.RunScriptAsync)).ToArray();
 
     private void Add(nint args)
     {
@@ -51,6 +51,8 @@ internal sealed partial class WindowsBrowserFrames : IBrowserFrameScripts, IDisp
         private readonly WindowsBrowserFrames _owner;
         private readonly long _destroyedToken, _childToken;
         private nint _frame, _scripts, _children;
+
+        internal int Id { get; } = BrowserFrameScript.NextId();
 
         // Takes over the reference to an ICoreWebView2Frame.
         internal Frame(WindowsBrowserFrames owner, nint frame)

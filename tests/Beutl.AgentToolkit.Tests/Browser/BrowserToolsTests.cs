@@ -296,6 +296,64 @@ public sealed class BrowserToolsTests
     }
 
     [Test]
+    public async Task An_operation_goes_on_in_the_frame_the_page_names()
+    {
+        var driver = new FakeDriver();
+        var gone = new FakeFrame(1, "1", "gone.example") { Answers = false };
+        var player = new FakeFrame(3, "1", "player.example") { Answer = _ => Reply("""{"element":"button [f3e1abc]","obscuredBy":null}""") };
+        driver.Frames.AddRange([gone, new FakeFrame(2, "0", "ads.example"), player]);
+        // What the page answers for a point in its second frame.
+        driver.Answer = _ => """{"frame":{"path":[1],"x":12.5,"y":40}}""";
+
+        ToolResult<BrowserClickResponse> clicked = await new BrowserTools(driver).BrowserClick(x: 60, y: 90);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(clicked.IsSuccess, Is.True, clicked.Error?.Message);
+            Assert.That(clicked.Value!.Element, Is.EqualTo("button [f3e1abc]"));
+            string call = player.Calls.Single();
+            // It is bound to the site of the frame, and its point is the frame's own.
+            Assert.That(call, Does.StartWith("\"click\"").And.EndWith(",null,\"player.example\")"));
+            Assert.That(call, Does.Contain("\"x\":12.5").And.Contain("\"y\":40").And.Contain("\"frameId\":3"));
+        });
+
+        // A ref of a frame names the frame that has it, and the page is not asked.
+        driver.Calls.Clear();
+        player.Answer = _ => Reply("""{"content":"text","cursor":0,"nextCursor":null,"totalLines":1,"truncated":false}""");
+        BrowserReadPageResponse read = (await new BrowserTools(driver).BrowserReadPage(@ref: "f3e7abc")).Value!;
+        ToolResult<BrowserReadPageResponse> stale = await new BrowserTools(driver).BrowserReadPage(@ref: "f4e7abc");
+        Assert.Multiple(() =>
+        {
+            Assert.That(driver.Calls, Is.Empty);
+            Assert.That(read.Frame, Is.EqualTo("https://player.example/frame"));
+            // The page is the one around it.
+            Assert.That(read.Page.Url, Is.EqualTo("https://example.com/"));
+            Assert.That(stale.Error?.Code, Is.EqualTo(ErrorCode.StaleHandle));
+        });
+
+        // A click on an element of the page stays in the page, whatever the page answers.
+        player.Calls.Clear();
+        Assert.That((await new BrowserTools(driver).BrowserClick(@ref: "e1abc")).Error?.Code, Is.EqualTo(ErrorCode.BrowserScriptFailed));
+        Assert.That(player.Calls, Is.Empty);
+
+        driver.Frames.Remove(player);
+        Assert.That((await new BrowserTools(driver).BrowserReadPage(@ref: "e2")).Error?.Code, Is.EqualTo(ErrorCode.BrowserUnavailable));
+    }
+
+    [Test]
+    public async Task A_file_found_in_a_frame_is_requested_as_from_there()
+    {
+        var driver = new FakeDriver();
+        driver.Answer = _ => """{"frame":{"path":[0],"x":null,"y":null}}""";
+        driver.Frames.Add(new FakeFrame(1, "0", "player.example") { Answer = _ => Reply("""{"referrer":"document"}""") });
+        driver.Downloads.Enqueue(new BrowserDownload(BrowserDownloadState.Completed, "a.mp4", "/p/a.mp4"));
+
+        Assert.That((await new BrowserTools(driver).BrowserDownload(url: "https://cdn.example/a.mp4", @ref: "e2")).Error, Is.Null);
+        Assert.That(driver.StartedDownloads.Single(), Is.EqualTo(new BrowserDownloadRequest(
+            new Uri("https://cdn.example/a.mp4"), null, BrowserReferrer.Origin, new Uri("https://player.example/frame"))));
+    }
+
+    [Test]
     public async Task Download_saves_an_address_and_the_file_of_an_element_without_a_click()
     {
         var driver = new FakeDriver
@@ -376,7 +434,6 @@ public sealed class BrowserToolsTests
             Assert.That(driver.StartedDownloads, Has.Count.EqualTo(1));
         });
 
-        Assert.That((await tools.BrowserDownload(@ref: "e1", url: "https://a.example/b.mp3")).Error?.Code, Is.EqualTo(ErrorCode.ValidationRejected));
         Assert.That((await tools.BrowserDownload(url: "file:///etc/passwd")).Error?.Code, Is.EqualTo(ErrorCode.ValidationRejected));
     }
 
@@ -639,6 +696,29 @@ public sealed class BrowserToolsTests
         });
     }
 
+    private sealed class FakeFrame(int id, string path, string host) : IBrowserFrame
+    {
+        public int Id => id;
+
+        // One of a page that was left never answers.
+        public bool Answers { get; init; } = true;
+
+        public List<string> Calls { get; } = [];
+
+        public Func<string, string?> Answer { get; set; } = _ => null;
+
+        public async ValueTask<string?> RunScriptAsync(string script, CancellationToken cancellationToken)
+        {
+            if (!Answers) await Task.Delay(Timeout.Infinite, cancellationToken);
+            string library = BrowserPageScript.Library;
+            int start = script.IndexOf(library, StringComparison.Ordinal);
+            if (start < 0) return $"{path}\n{host}\nhttps://{host}/frame";
+
+            Calls.Add(script[(start + library.Length + ")(".Length)..]);
+            return Answer(script);
+        }
+    }
+
     private sealed class FakeDriver : IBrowserDriver
     {
         public List<BrowserTabInfo> Tabs { get; } = [new("tab1", "https://example.com/", "Example", false, true)];
@@ -666,6 +746,8 @@ public sealed class BrowserToolsTests
         public List<string> Events { get; } = [];
 
         public byte[] Capture { get; set; } = [];
+
+        public List<IBrowserFrame> Frames { get; } = [];
 
         // Not the tab's address: the call stays bound to the site it was allowed for.
         public string Host { get; set; } = "allowed.example";
@@ -731,6 +813,9 @@ public sealed class BrowserToolsTests
                     ? answer(operation, arguments, code == "null" ? null : code)
                     : driver.Answer(operation));
             }
+
+            public ValueTask<IReadOnlyList<IBrowserFrame>> ListFramesAsync(CancellationToken cancellationToken)
+                => ValueTask.FromResult<IReadOnlyList<IBrowserFrame>>(driver.Frames.ToArray());
 
             public ValueTask<byte[]> CaptureAsync(CancellationToken cancellationToken)
             {

@@ -103,6 +103,16 @@ public interface IBrowserScriptTarget
     ValueTask<string?> RunScriptAsync(string script, CancellationToken cancellationToken);
 }
 
+/// <summary>A frame of a page.</summary>
+public interface IBrowserFrame : IBrowserScriptTarget
+{
+    /// <summary>
+    /// A number the host gives the frame and no other, whatever the frame says of itself. It stays when the frame goes to
+    /// another address, unless the engine makes a new frame of it.
+    /// </summary>
+    int Id { get; }
+}
+
 /// <summary>A tab held for one tool call. Disposing it lets the next call in.</summary>
 public interface IBrowserPage : IBrowserScriptTarget, IAsyncDisposable
 {
@@ -118,10 +128,10 @@ public interface IBrowserPage : IBrowserScriptTarget, IAsyncDisposable
 
     /// <summary>
     /// The frames of the page, whatever site they are from, for what the main frame cannot reach. One that is no longer
-    /// there runs nothing or never answers, and one can be listed more than once. An engine that cannot reach into frames
-    /// lists none.
+    /// there runs nothing or never answers, and one can be listed under several IDs. An engine that cannot reach into
+    /// frames lists none.
     /// </summary>
-    ValueTask<IReadOnlyList<IBrowserScriptTarget>> ListFramesAsync(CancellationToken cancellationToken);
+    ValueTask<IReadOnlyList<IBrowserFrame>> ListFramesAsync(CancellationToken cancellationToken);
 
     /// <summary>Takes a picture of what the tab shows of its page, as an encoded image in the engine's own resolution.</summary>
     ValueTask<byte[]> CaptureAsync(CancellationToken cancellationToken);

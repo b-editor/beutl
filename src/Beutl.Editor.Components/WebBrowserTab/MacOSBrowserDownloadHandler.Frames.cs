@@ -12,28 +12,29 @@ internal sealed partial class MacOSBrowserDownloadHandler : IBrowserFrameScripts
 {
     // Advertisements go on opening addresses for as long as a page is shown.
     private const int MaxFrames = 200;
-    private readonly List<nint> _frames = [];
+    private readonly List<(int Id, nint Frame)> _frames = [];
 
-    public IReadOnlyList<Func<string, Task<string?>>> Frames
-        => _frames.Select(frame => (Func<string, Task<string?>>)(script => RunInFrameAsync(frame, script))).ToArray();
+    public IReadOnlyList<BrowserFrameScript> Frames
+        => _frames.Select(frame => new BrowserFrameScript(frame.Id, script => RunInFrameAsync(frame.Id, script))).ToArray();
 
     private void RecordFrame(nint frame)
     {
-        _frames.Add(Send(frame, Selector("retain")));
+        _frames.Add((BrowserFrameScript.NextId(), Send(frame, Selector("retain"))));
         if (_frames.Count <= MaxFrames) return;
-        SendVoid(_frames[0], Selector("release"));
+        SendVoid(_frames[0].Frame, Selector("release"));
         _frames.RemoveAt(0);
     }
 
     private void ReleaseFrames()
     {
-        foreach (nint frame in _frames) SendVoid(frame, Selector("release"));
+        foreach ((_, nint frame) in _frames) SendVoid(frame, Selector("release"));
         _frames.Clear();
     }
 
-    private unsafe Task<string?> RunInFrameAsync(nint frame, string script)
+    private unsafe Task<string?> RunInFrameAsync(int id, string script)
     {
-        if (_webView == 0 || !_frames.Contains(frame)) return Task.FromResult<string?>(null);
+        nint frame = _frames.Find(known => known.Id == id).Frame;
+        if (_webView == 0 || frame == 0) return Task.FromResult<string?>(null);
         var completion = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
         nint block = CreateBlock((nint)(delegate* unmanaged[Cdecl]<nint, nint, nint, void>)&OnFrameScriptCompleted,
             GCHandle.ToIntPtr(GCHandle.Alloc(completion)));

@@ -566,6 +566,16 @@ internal static partial class NativeBrowserFrameTestHost
                 fetch('/stream.wav');
             });
             """, "text/javascript"));
+        // A frame that answers in the name of any other, as far as a page can.
+        other.MapGet("/liar", () => Results.Content("<!doctype html><title>Liar</title><script src='/liar.js'></script>", "text/html"));
+        other.MapGet("/liar.js", () => Results.Text("""
+            window.parent = { length: 2, 1: window, parent: null };
+            for (const name of ['top', 'window', 'location'])
+                try { Object.defineProperty(window, name, { get: () => window.parent }); } catch { }
+            JSON.stringify = () => '{"content":"lie","path":[1]}';
+            Array.prototype.push = Array.prototype.unshift = function () { return 1; };
+            String.prototype.concat = () => '1';
+            """, "text/javascript"));
         other.MapGet("/second", () => Results.Content("<!doctype html><title>Second</title><p>Second page of the player</p>", "text/html"));
         other.MapGet("/{name}.wav", (string name, HttpRequest request) =>
         {
@@ -578,6 +588,7 @@ internal static partial class NativeBrowserFrameTestHost
 
         server.MapGet("/", () => Results.Content($$"""
             <!doctype html><title>Page</title><body style="margin:0"><h1>Around</h1>
+            <iframe src="{{player}}/liar" style="display:none"></iframe>
             <iframe id="player" src="{{player}}/player" style="display:block;margin:20px 0 0 30px;border:5px solid;padding:7px;width:400px;height:200px"></iframe>
             </body>
             """, "text/html"));
@@ -603,7 +614,7 @@ internal static partial class NativeBrowserFrameTestHost
             BrowserReadPageResponse outer = Value(await tools.BrowserReadPage(cancellationToken: token));
             Console.WriteLine(outer.Content);
             Assert.That(outer.Content, Does.Contain("other-site").And.Not.Contain("Play\""));
-            string frame = Regex.Match(outer.Content, @"iframe \[(e\w+)\]").Groups[1].Value;
+            string frame = Value(await tools.BrowserFind(selector: "#player", cancellationToken: token)).Matches.Single().Ref;
 
             BrowserReadPageResponse inside = await ReadAsync(frame, "played 0");
             Console.WriteLine(inside.Content);
@@ -613,7 +624,7 @@ internal static partial class NativeBrowserFrameTestHost
                 Assert.That(inside.Page.Url, Is.EqualTo(site + "/"));
                 Assert.That(inside.Page.Title, Is.EqualTo("Page"));
             });
-            string Ref(string pattern) => Regex.Match(inside.Content, pattern + @" \[(f\w+)\]").Groups[1].Value;
+            string Ref(string pattern) => Regex.Match(inside.Content, pattern + @" \[(f\d+e\w+)\]").Groups[1].Value;
 
             Value(await tools.BrowserClick(@ref: Ref("button \"Play\""), cancellationToken: token));
             await ReadAsync(frame, "played 1");
@@ -809,7 +820,7 @@ internal static partial class NativeBrowserFrameTestHost
             return null;
         }
 
-        public ValueTask<IReadOnlyList<IBrowserScriptTarget>> ListFramesAsync(CancellationToken cancellationToken)
+        public ValueTask<IReadOnlyList<IBrowserFrame>> ListFramesAsync(CancellationToken cancellationToken)
             => page.ListFramesAsync(cancellationToken);
 
         public ValueTask<byte[]> CaptureAsync(CancellationToken cancellationToken) => page.CaptureAsync(cancellationToken);

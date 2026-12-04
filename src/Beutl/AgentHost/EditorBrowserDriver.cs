@@ -267,9 +267,9 @@ internal sealed class EditorBrowserPage(
     public ValueTask<string?> RunScriptAsync(string script, CancellationToken cancellationToken)
         => RunScriptAsync(source => RequirePage().RunScriptAsync(source), script, cancellationToken);
 
-    public ValueTask<IReadOnlyList<IBrowserScriptTarget>> ListFramesAsync(CancellationToken cancellationToken)
-        => OnTabAsync(_ => Task.FromResult<IReadOnlyList<IBrowserScriptTarget>>(
-            RequirePage().Frames.Select(run => new Frame(this, run)).ToArray()), cancellationToken);
+    public ValueTask<IReadOnlyList<IBrowserFrame>> ListFramesAsync(CancellationToken cancellationToken)
+        => OnTabAsync(_ => Task.FromResult<IReadOnlyList<IBrowserFrame>>(
+            RequirePage().Frames.Select(frame => new Frame(this, frame)).ToArray()), cancellationToken);
 
     private ValueTask<string?> RunScriptAsync(Func<string, Task<string?>> run, string script, CancellationToken cancellationToken)
         => OnTabAsync(async token =>
@@ -400,10 +400,12 @@ internal sealed class EditorBrowserPage(
             operation.Dispose();
         });
 
-    private sealed class Frame(EditorBrowserPage page, Func<string, Task<string?>> run) : IBrowserScriptTarget
+    private sealed class Frame(EditorBrowserPage page, BrowserFrameScript frame) : IBrowserFrame
     {
+        public int Id => frame.Id;
+
         public ValueTask<string?> RunScriptAsync(string script, CancellationToken cancellationToken)
-            => page.RunScriptAsync(run, script, cancellationToken);
+            => page.RunScriptAsync(frame.RunScriptAsync, script, cancellationToken);
     }
 
     private void RequireSite()
