@@ -79,8 +79,8 @@ public sealed class AppRuntimeShutdownTests
         // Both closes are under way before either window has gone.
         Harness.OpenEditedScene(first);
         Harness.OpenEditedScene(second);
-        IDisposable firstSave = await first.EditorService.BeginProjectFileWriteAsync(CancellationToken.None);
-        IDisposable secondSave = await second.EditorService.BeginProjectFileWriteAsync(CancellationToken.None);
+        using IDisposable firstSave = await first.EditorService.BeginProjectFileWriteAsync(CancellationToken.None);
+        using IDisposable secondSave = await second.EditorService.BeginProjectFileWriteAsync(CancellationToken.None);
         Task<bool> firstClose = first.TryDisposeForWindowCloseAsync();
         Task<bool> secondClose = second.TryDisposeForWindowCloseAsync();
         Assert.That(firstClose.IsCompleted || secondClose.IsCompleted, Is.False);
