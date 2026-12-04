@@ -7,8 +7,11 @@ using Beutl.AgentToolkit.Reconciliation;
 
 namespace Beutl.AgentToolkit.Browser;
 
-/// <summary>What the page script answered, and the address of the frame it ran in, or null for the page itself.</summary>
-internal readonly record struct BrowserScriptAnswer(JsonElement Result, string? Frame);
+/// <summary>What the page script answered, the address of the frame it ran in, or null for the page itself, and its site.</summary>
+internal readonly record struct BrowserScriptAnswer(JsonElement Result, string? Frame, string Host)
+{
+    internal void Deconstruct(out JsonElement result, out string? frame) => (result, frame) = (Result, Frame);
+}
 
 // Runs an operation of the page script where its target is. The script in the page cannot reach into a frame of another
 // site: it answers where that frame is, and the host runs the script in the frame itself. The page never carries the
@@ -26,8 +29,9 @@ internal static partial class BrowserFrames
     // Whether a ref names an element in a frame of another site.
     internal static bool IsInFrame(string elementRef) => FrameRef().IsMatch(elementRef);
 
+    // site is the one the call is for, when it was settled earlier. A frame that has gone to another by now gets nothing.
     internal static async ValueTask<BrowserScriptAnswer> CallAsync(
-        IBrowserPage page, string operation, JsonObject arguments, CancellationToken cancellationToken)
+        IBrowserPage page, string operation, JsonObject arguments, CancellationToken cancellationToken, string? site = null)
     {
         Frame? frame = null;
         string? elementRef = arguments["ref"]?.GetValue<string>();
@@ -42,18 +46,25 @@ internal static partial class BrowserFrames
 
         for (int depth = 0; ; depth++)
         {
+            // The script checks this too. Here, what it carries is not even sent.
+            if (site is not null && site != (frame?.Host ?? page.Host))
+            {
+                throw new ReconcileException(new ToolError(
+                    ErrorCode.BrowserPageChanged, $"The frame no longer shows {site}.", "ref", "Call browser_read_page to see what it shows now."));
+            }
+
             if (frame is not null) arguments["frameId"] = frame.Target.Id;
             IBrowserScriptTarget target = frame is null ? page : frame.Target;
             JsonElement result = BrowserPageScript.Parse(await target
-                .RunScriptAsync(BrowserPageScript.Call(operation, arguments, frame?.Host ?? page.Host), cancellationToken).ConfigureAwait(false));
+                .RunScriptAsync(BrowserPageScript.Call(operation, arguments, site ?? frame?.Host ?? page.Host), cancellationToken).ConfigureAwait(false));
             if (!result.TryGetProperty("frame", out JsonElement place) || place.ValueKind != JsonValueKind.Object)
-                return new BrowserScriptAnswer(result, frame?.Url);
+                return new BrowserScriptAnswer(result, frame?.Url, frame?.Host ?? page.Host);
             // A page could answer this for anything. What is done to one of its elements must not end up in another site, and
             // it can only hand on to a frame inside itself.
             bool byPoint = arguments.ContainsKey("x");
             string path = string.Join(',', place.GetProperty("path").EnumerateArray().Select(index => index.GetInt32()));
             if (depth == MaxDepth
-                || (arguments.ContainsKey("ref") && operation is "click" or "hover" or "type" or "pressKey")
+                || (arguments.ContainsKey("ref") && operation is "click" or "hover" or "type" or "pressKey" or "uploadTarget" or "uploadPart" or "uploadEnd")
                 || (frame is not null && !path.StartsWith(frame.Path + ",", StringComparison.Ordinal)))
             {
                 throw new ReconcileException(new ToolError(ErrorCode.BrowserScriptFailed, "The page gave no usable answer."));

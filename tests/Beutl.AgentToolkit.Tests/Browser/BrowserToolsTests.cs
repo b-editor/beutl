@@ -418,6 +418,27 @@ public sealed class BrowserToolsTests
     }
 
     [Test]
+    public async Task A_file_does_not_follow_a_frame_to_another_site()
+    {
+        var content = new MemoryStream("secret"u8.ToArray());
+        var driver = new FakeDriver { Uploads = [new BrowserUpload("a.txt", content)] };
+        var frame = new FakeFrame(5, "0", "player.example") { Answer = _ => Reply("""{"element":"filechooser [f5e1abc]"}""") };
+        driver.Frames.Add(frame);
+        // The frame goes elsewhere while the user is asked.
+        driver.OnOpenUploads = () => frame.Host = "evil.example";
+
+        ToolResult<BrowserUploadResponse> result = await new BrowserTools(driver).BrowserUploadFile("f5e1abc", [Path.GetFullPath("/a.txt")]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(driver.Events, Is.EqualTo(new[] { "open player.example" }));
+            Assert.That(result.Error?.Code, Is.EqualTo(ErrorCode.BrowserPageChanged));
+            Assert.That(frame.Calls.Select(call => call.Split(',')[0]), Is.EqualTo(new[] { "\"uploadTarget\"" }));
+            Assert.That(content.CanRead, Is.False);
+        });
+    }
+
+    [Test]
     public async Task Download_saves_an_address_and_the_file_of_an_element_without_a_click()
     {
         var driver = new FakeDriver
@@ -764,6 +785,8 @@ public sealed class BrowserToolsTests
     {
         public int Id => id;
 
+        public string Host { get; set; } = host;
+
         // One of a page that was left never answers.
         public bool Answers { get; init; } = true;
 
@@ -776,7 +799,7 @@ public sealed class BrowserToolsTests
             if (!Answers) await Task.Delay(Timeout.Infinite, cancellationToken);
             string library = BrowserPageScript.Library;
             int start = script.IndexOf(library, StringComparison.Ordinal);
-            if (start < 0) return $"{path}\n{host}\nhttps://{host}/frame";
+            if (start < 0) return $"{path}\n{Host}\nhttps://{Host}/frame";
 
             Calls.Add(script[(start + library.Length + ")(".Length)..]);
             return Answer(script);
@@ -812,6 +835,8 @@ public sealed class BrowserToolsTests
         public byte[] Capture { get; set; } = [];
 
         public IReadOnlyList<BrowserUpload> Uploads { get; init; } = [];
+
+        public Action? OnOpenUploads { get; set; }
 
         public List<IBrowserFrame> Frames { get; } = [];
 
@@ -887,6 +912,7 @@ public sealed class BrowserToolsTests
                 IReadOnlyList<string> paths, string site, long maxBytes, CancellationToken cancellationToken)
             {
                 driver.Events.Add("open " + site);
+                driver.OnOpenUploads?.Invoke();
                 return ValueTask.FromResult(driver.Uploads);
             }
 

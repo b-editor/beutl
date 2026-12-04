@@ -952,6 +952,8 @@
 
     // The files come in parts, since one script cannot carry a large file.
     function uploadPart(a) {
+        // Another document has no such element, and is told nothing.
+        resolve(a.ref);
         if (a.first) state.upload = { run: a.run, files: a.files.map(function (file) { return { name: file.name, type: file.type, parts: [] }; }) };
         if (!state.upload || state.upload.run !== a.run) throw fail('page_changed', 'The page was replaced while the files were sent.');
         if (a.data) {

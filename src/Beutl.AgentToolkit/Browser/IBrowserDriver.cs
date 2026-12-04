@@ -141,7 +141,7 @@ public interface IBrowserPage : IBrowserScriptTarget, IAsyncDisposable
 
     /// <summary>
     /// Opens files to send to a page of <paramref name="site"/>. The user is asked first, each time, unless all of them
-    /// are the project's own.
+    /// are media of the project.
     /// </summary>
     /// <param name="maxBytes">The most all of them may hold together.</param>
     ValueTask<IReadOnlyList<BrowserUpload>> OpenUploadsAsync(

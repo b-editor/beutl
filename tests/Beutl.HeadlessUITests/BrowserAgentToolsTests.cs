@@ -366,7 +366,7 @@ public sealed class BrowserAgentToolsTests
     [AvaloniaTest]
     [TestCase(360, false)]
     [TestCase(640, true)]
-    public async Task Files_from_outside_the_project_are_asked_about_each_time(int width, bool light)
+    public async Task Files_that_are_no_media_of_the_project_are_asked_about_each_time(int width, bool light)
     {
         using var root = new TemporaryDirectory();
         string projectDirectory = Path.Combine(root.Path, "Trailer");
@@ -458,20 +458,19 @@ public sealed class BrowserAgentToolsTests
     }
 
     [Test]
-    public void A_project_file_is_in_a_folder_of_the_projects_own()
+    public void Only_media_in_the_projects_resources_goes_without_a_question()
     {
-        string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        string project = Path.Combine(home, "beutl-test-project");
+        string project = FilePathComparison.ResolveCanonicalPath(Path.Combine(Path.GetTempPath(), "beutl-test-project"));
+        string At(params string[] parts) => Path.Combine([project, .. parts]);
         Assert.Multiple(() =>
         {
-            Assert.That(BrowserAgentUpload.IsProjectFile(Path.Combine(project, "a", "b.png"), project), Is.True);
-            Assert.That(BrowserAgentUpload.IsProjectFile(Path.Combine(project, ".git", "config"), project), Is.False);
-            Assert.That(BrowserAgentUpload.IsProjectFile(project + "-other" + Path.DirectorySeparatorChar + "b.png", project), Is.False);
-            Assert.That(BrowserAgentUpload.IsProjectFile(Path.Combine(home, "b.png"), project), Is.False);
-            // A project saved among everything else.
-            Assert.That(BrowserAgentUpload.IsProjectFile(Path.Combine(home, "b.png"), home), Is.False);
-            Assert.That(BrowserAgentUpload.IsProjectFile(Path.Combine(home, "b.png"), Path.GetPathRoot(home)), Is.False);
-            Assert.That(BrowserAgentUpload.IsProjectFile(Path.Combine(home, "b.png"), null), Is.False);
+            Assert.That(BrowserAgentUpload.IsProjectMedia(At("resources", "a", "b.PNG"), project), Is.True);
+            Assert.That(BrowserAgentUpload.IsProjectMedia(At("resources", "id_rsa"), project), Is.False);
+            Assert.That(BrowserAgentUpload.IsProjectMedia(At("resources", ".hidden", "b.png"), project), Is.False);
+            Assert.That(BrowserAgentUpload.IsProjectMedia(At("b.png"), project), Is.False);
+            Assert.That(BrowserAgentUpload.IsProjectMedia(At("..", "resources", "b.png"), project), Is.False);
+            Assert.That(BrowserAgentUpload.IsProjectMedia(project + "-other" + Path.DirectorySeparatorChar + "b.png", project), Is.False);
+            Assert.That(BrowserAgentUpload.IsProjectMedia(At("resources", "b.png"), null), Is.False);
         });
     }
 

@@ -307,7 +307,7 @@ internal sealed class EditorBrowserPage(
             {
                 string? project = tab.ProjectDirectory;
                 string[] outside = await Task.Run(
-                    () => files.Select(file => file.Path).Where(path => !BrowserAgentUpload.IsProjectFile(path, project)).ToArray(), token);
+                    () => files.Select(file => file.Path).Where(path => !BrowserAgentUpload.IsProjectMedia(path, project)).ToArray(), token);
                 if (outside.Length > 0) await tab.Agent.AskUploadAsync(new BrowserAgentUpload(site, outside), show, token);
                 return (IReadOnlyList<BrowserUpload>)files.Select(file => file.Upload).ToArray();
             }

@@ -2,41 +2,25 @@
 
 /// <summary>The files an agent wants to give to a page, as the user is asked about them.</summary>
 /// <param name="Site">The site whose page gets them.</param>
-/// <param name="Paths">Where the files that are not the project's own are, with links followed.</param>
+/// <param name="Paths">Where the files the user is asked about are, with links followed.</param>
 internal sealed record BrowserAgentUpload(string Site, IReadOnlyList<string> Paths)
 {
-    private static readonly Environment.SpecialFolder[] s_sharedFolders =
+    private static readonly string[] s_mediaExtensions =
     [
-        Environment.SpecialFolder.UserProfile, Environment.SpecialFolder.DesktopDirectory, Environment.SpecialFolder.MyDocuments,
-        Environment.SpecialFolder.MyVideos, Environment.SpecialFolder.MyMusic, Environment.SpecialFolder.MyPictures
+        ".mp4", ".m4v", ".mov", ".webm", ".mkv", ".avi", ".mp3", ".m4a", ".wav", ".flac", ".ogg", ".opus", ".aac",
+        ".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".bmp"
     ];
 
     /// <summary>
-    /// Whether a file is the project's own: in its folder and not hidden there. A project saved right in a folder that
-    /// holds everything else too, such as the user's documents, has no folder of its own.
+    /// Whether a file is media of the project, which may go without a question: an image, video or sound in the folder
+    /// Beutl keeps those in. An agent can make a project anywhere, so what else lies near a project says nothing.
     /// </summary>
-    internal static bool IsProjectFile(string path, string? projectDirectory)
+    internal static bool IsProjectMedia(string path, string? projectDirectory)
     {
-        if (projectDirectory is null) return false;
-        string root = FilePathComparison.ResolveCanonicalPath(projectDirectory);
-        foreach (Environment.SpecialFolder folder in s_sharedFolders)
-        {
-            if (Environment.GetFolderPath(folder) is { Length: > 0 } shared
-                && GetPartsWithin(root, FilePathComparison.ResolveCanonicalPath(shared)) is not null)
-            {
-                return false;
-            }
-        }
-
-        return GetPartsWithin(root, path) is { Length: > 0 } parts && !parts.Any(part => part.StartsWith('.'));
-    }
-
-    // The folders and the name below root, none for root itself, or null for a path that is elsewhere.
-    private static string[]? GetPartsWithin(string root, string path)
-    {
-        string relative = Path.GetRelativePath(root, path);
-        if (relative == ".") return [];
+        if (projectDirectory is null || !s_mediaExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase)) return false;
+        string project = FilePathComparison.ResolveCanonicalPath(projectDirectory);
+        string relative = Path.GetRelativePath(project, path);
         string[] parts = relative.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-        return Path.IsPathRooted(relative) || parts[0] == ".." ? null : parts;
+        return !Path.IsPathRooted(relative) && parts is ["resources", _, ..] && !parts.Any(part => part.StartsWith('.'));
     }
 }

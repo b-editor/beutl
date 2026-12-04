@@ -3,7 +3,8 @@ using Beutl.AgentToolkit.Reconciliation;
 
 namespace Beutl.AgentToolkit.Browser;
 
-// Sends files into a page in parts, as arguments of the page script.
+// Sends files into a page in parts, as arguments of the page script. All of it goes to the site the user was asked about,
+// and to the document that took the first part.
 internal static class BrowserUploads
 {
     internal const int MaxFiles = 20;
@@ -42,7 +43,7 @@ internal static class BrowserUploads
     };
 
     internal static async ValueTask<BrowserScriptAnswer> SendAsync(
-        IBrowserPage page, string elementRef, IReadOnlyList<BrowserUpload> files, CancellationToken cancellationToken)
+        IBrowserPage page, string elementRef, string site, IReadOnlyList<BrowserUpload> files, CancellationToken cancellationToken)
     {
         string run = Guid.NewGuid().ToString("N");
         var names = new JsonArray(files.Select(file => (JsonNode)new JsonObject
@@ -51,7 +52,7 @@ internal static class BrowserUploads
             ["type"] = s_types.GetValueOrDefault(Path.GetExtension(file.Name), "")
         }).ToArray());
         await BrowserFrames.CallAsync(page, "uploadPart",
-            new JsonObject { ["ref"] = elementRef, ["run"] = run, ["first"] = true, ["files"] = names }, cancellationToken).ConfigureAwait(false);
+            new JsonObject { ["ref"] = elementRef, ["run"] = run, ["first"] = true, ["files"] = names }, cancellationToken, site).ConfigureAwait(false);
 
         byte[] buffer = new byte[PartBytes];
         for (int index = 0; index < files.Count; index++)
@@ -71,11 +72,11 @@ internal static class BrowserUploads
                     ["run"] = run,
                     ["index"] = index,
                     ["data"] = Convert.ToBase64String(buffer, 0, read)
-                }, cancellationToken).ConfigureAwait(false);
+                }, cancellationToken, site).ConfigureAwait(false);
             }
         }
 
         return await BrowserFrames
-            .CallAsync(page, "uploadEnd", new JsonObject { ["ref"] = elementRef, ["run"] = run }, cancellationToken).ConfigureAwait(false);
+            .CallAsync(page, "uploadEnd", new JsonObject { ["ref"] = elementRef, ["run"] = run }, cancellationToken, site).ConfigureAwait(false);
     }
 }

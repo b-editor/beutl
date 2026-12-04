@@ -584,9 +584,10 @@ internal static partial class NativeBrowserFrameTestHost
             project.Items.Add(scene);
             byte[] clip = new byte[2_500_000];
             new Random(1).NextBytes(clip);
-            string[] files = ["clip.mp4", "\u7d20\u6750.png", "drop.wav", "inner.txt"];
-            foreach (string file in files) File.WriteAllBytes(Path.Combine(root, file), file == "clip.mp4" ? clip : System.Text.Encoding.UTF8.GetBytes(file));
-            string FileAt(int index) => Path.Combine(root, files[index]);
+            string[] files = ["clip.mp4", "\u7d20\u6750.png", "drop.wav", "inner.jpg"];
+            string resources = Directory.CreateDirectory(Path.Combine(root, "resources")).FullName;
+            foreach (string file in files) File.WriteAllBytes(Path.Combine(resources, file), file == "clip.mp4" ? clip : System.Text.Encoding.UTF8.GetBytes(file));
+            string FileAt(int index) => Path.Combine(resources, files[index]);
 
             using var vm = new WebBrowserTabViewModel(
                 new BrowserEditorContext(scene), WebBrowserTabViewModel.BlankPage, new BrowserProfile(Path.Combine(root, "profile.json")));
@@ -635,7 +636,7 @@ internal static partial class NativeBrowserFrameTestHost
                     foreach (string name in names)
                     {
                         Assert.That(received, Does.ContainKey(name));
-                        Assert.That(received[name].Content.AsSpan().SequenceEqual(File.ReadAllBytes(Path.Combine(root, name))), Is.True, name);
+                        Assert.That(received[name].Content.AsSpan().SequenceEqual(File.ReadAllBytes(Path.Combine(resources, name))), Is.True, name);
                     }
 
                     if (names.Contains("clip.mp4")) Assert.That(received["clip.mp4"].Type, Is.EqualTo("video/mp4"));
