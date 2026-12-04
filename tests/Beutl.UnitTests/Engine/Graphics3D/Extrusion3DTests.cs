@@ -305,6 +305,29 @@ public class Extrusion3DTests
         // under one winding rule the rect would cut the text where it should cover it.
         yield return Case("TextUnderARect", () => [CreateText("夏可B8"), CreateRect(0, 0)]);
 
+        // A stroke that ends exactly at the letters' edge, so the two paths share it point for point.
+        foreach (StrokeAlignment alignment in new[] { StrokeAlignment.Outside, StrokeAlignment.Inside })
+        {
+            yield return Case($"TextAndItsStroke{alignment}AsAnotherDrawable", () =>
+            {
+                TextBlock stroke = CreateTextWithPen(alignment, StrokeOrder.AboveFill, split: false);
+                stroke.Fill.Value = null;
+                return [CreateLine(PenText), stroke];
+            });
+        }
+
+        yield return Case("TheSameTextThreeTimes", () => [CreateLine("夏可B8"), CreateLine("夏可B8"), CreateLine("夏可B8")]);
+
+        // Edge to edge, where the edges are whole numbers and where they are not.
+        yield return Case("RectsEdgeToEdge", () =>
+            [.. Enumerable.Range(0, 30).Select(i => (Drawable)new RectShape
+            {
+                Width = { Value = 33.3f },
+                Height = { Value = 20 },
+                Fill = { Value = Brushes.White },
+                Transform = { Value = new TranslateTransform((i % 6) * 33.3f, (i / 6) * 20) },
+            })]);
+
         yield return Case("EllipsesInARowThatOverlapTheirNeighbours", () =>
             [.. Enumerable.Range(0, 48).Select(i => (Drawable)new EllipseShape
             {
@@ -328,7 +351,7 @@ public class Extrusion3DTests
 
     private static Pen CreateTextPen() => new() { Thickness = { Value = 2 }, Brush = { Value = Brushes.White } };
 
-    // The united path is held against what the paths paint one by one, which no path operation has a part in.
+    // The outline is held against what the paths paint one by one, which no union has a part in.
     [TestCaseSource(nameof(DrawablesToUnite))]
     public void TheUnion_PaintsWhatItsPathsPaint_EachByItsOwnFillRule(Func<Drawable[]> create)
     {
@@ -341,10 +364,11 @@ public class Extrusion3DTests
             using var onePathEach = new PaintedPaths([.. paths.Select(path => new SKPath(path))]);
             Assert.That(painted.Matches(onePathEach), Is.True, "The drawables together paint the path of each.");
 
-            using SKPath? united = painted.Unite();
+            ExtrusionOutline? outline = ExtrusionOutline.Create(painted.Paths);
 
-            Assert.That(united, Is.Not.Null);
-            (int different, int covered) = ComparePainted(paths, united!);
+            Assert.That(outline, Is.Not.Null);
+            using SKPath united = CreatePath(outline!);
+            (int different, int covered) = ComparePainted(paths, united);
             TestContext.Out.WriteLine($"{paths.Length} paths, {covered} pixels painted, {different} painted differently");
             using (Assert.EnterMultipleScope())
             {
@@ -385,9 +409,12 @@ public class Extrusion3DTests
         }
     }
 
+    // Skia's path operations get this text wrong with a pen along its edge.
+    private const string PenText = "書道龍拡張夏可";
+
     private static TextBlock CreateTextWithPen(StrokeAlignment alignment, StrokeOrder order, bool split)
     {
-        TextBlock text = CreateLine("書道龍拡張夏可");
+        TextBlock text = CreateLine(PenText);
         text.SplitByCharacters.Value = split;
         text.Pen.Value = new Pen
         {
@@ -412,7 +439,7 @@ public class Extrusion3DTests
         TextBlock band = CreateTextWithPen(StrokeAlignment.Center, StrokeOrder.AboveFill, split: false);
         band.Fill.Value = null;
         band.Pen.Value!.Thickness.Value *= 2;
-        using Drawable.Resource fillResource = CreateLine("書道龍拡張夏可").ToResource(context);
+        using Drawable.Resource fillResource = CreateLine(PenText).ToResource(context);
         using Drawable.Resource bandResource = band.ToResource(context);
         using SKPath fillPath = PaintedPath(fillResource);
         using SKPath bandPath = PaintedPath(bandResource);
@@ -437,7 +464,7 @@ public class Extrusion3DTests
         TextBlock band = CreateTextWithPen(StrokeAlignment.Center, StrokeOrder.AboveFill, split: false);
         band.Fill.Value = null;
         band.Pen.Value!.Thickness.Value *= 2;
-        using Drawable.Resource fillResource = CreateLine("書道龍拡張夏可").ToResource(context);
+        using Drawable.Resource fillResource = CreateLine(PenText).ToResource(context);
         using Drawable.Resource bandResource = band.ToResource(context);
         using Drawable.Resource text = CreateTextWithPen(alignment, order, split: false).ToResource(context);
 
@@ -499,59 +526,6 @@ public class Extrusion3DTests
         foreach (ExtrusionRing ring in outline.Rings)
             ExtrusionOutline.AppendContour(builder, outline.Points.AsSpan(ring.Start, ring.Count));
         return builder.Detach();
-    }
-
-    // The first of the two paths overlaps itself, so resolving it alone leaves one contour of its two.
-    [Test]
-    public void AUnionThatFailsOnce_IsTriedAgainOnThePathsResolvedAlone()
-    {
-        using SKPath first = ExtrusionTestShapes.Get("OverlappingRectanglesUnderWinding").Create();
-        using SKPath second = ExtrusionTestShapes.Polygon(SKPathFillType.Winding, ExtrusionTestShapes.Square(15, 0, 40, 5));
-        using var painted = new PaintedPaths([new SKPath(first), new SKPath(second)]);
-        var contoursOfFirst = new List<int>();
-
-        using SKPath? united = painted.Unite((a, b) =>
-        {
-            contoursOfFirst.Add(ExtrusionOutline.Flatten(a, ExtrusionOutline.DefaultTolerance).Count);
-            return contoursOfFirst.Count == 1 ? null : a.Op(b, SKPathOp.Union);
-        });
-
-        using var asGiven = new PaintedPaths([new SKPath(first), new SKPath(second)]);
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(contoursOfFirst, Is.EqualTo(new[] { 2, 1 }));
-            Assert.That(united, Is.Not.Null);
-            // 700 of the two squares and 125 of the strip, less the 25 the strip shares with a square.
-            Assert.That(OutlineArea(ExtrusionOutline.Create(united!)!), Is.EqualTo(800).Within(1e-3));
-            Assert.That(painted.Matches(asGiven), Is.True, "The paths stay as they were collected.");
-        }
-    }
-
-    // The area is that of all paths or none: a pair that cannot be united ends the union.
-    [Test]
-    public void AUnionThatKeepsFailing_GivesNoArea_AndLeavesThePathsAsTheyAre()
-    {
-        SKPath[] squares =
-        [
-            .. Enumerable.Range(0, 3).Select(i => ExtrusionTestShapes.Polygon(
-                SKPathFillType.Winding, ExtrusionTestShapes.Square(i * 5, 0, (i * 5) + 10, 10))),
-        ];
-        using var painted = new PaintedPaths([.. squares.Select(square => new SKPath(square))]);
-        int tries = 0;
-
-        using SKPath? united = painted.Unite((_, _) =>
-        {
-            tries++;
-            return null;
-        });
-
-        using var asGiven = new PaintedPaths([.. squares]);
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(united, Is.Null);
-            Assert.That(tries, Is.EqualTo(2), "One pair is tried as it is and once resolved; no other pair is tried.");
-            Assert.That(painted.Matches(asGiven), Is.True, "The paths stay as they were collected.");
-        }
     }
 
     // A shadow far off the rect changes what is drawn but not the outline, which is taken before filter effects.
@@ -1037,7 +1011,8 @@ public class Extrusion3DTests
         translate.AddChild(set);
         root.AddChild(translate);
 
-        using SKPath area = PaintedArea.Collect(root)!;
+        using PaintedPaths painted = PaintedArea.CollectPaths(root);
+        using SKPath area = CreatePath(ExtrusionOutline.Create(painted.Paths)!);
 
         using (Assert.EnterMultipleScope())
         {
@@ -1060,8 +1035,8 @@ public class Extrusion3DTests
         root.AddChild(new EllipseRenderNode(new Rect(1000, 0, 200, 100), Brushes.Resource.White, null));
         root.AddChild(new EllipseRenderNode(new Rect(0, 1000, 100, 100), null, null));
 
-        using SKPath area = PaintedArea.Collect(root)!;
-        ExtrusionOutline outline = ExtrusionOutline.Create(area)!;
+        using PaintedPaths painted = PaintedArea.CollectPaths(root);
+        ExtrusionOutline outline = ExtrusionOutline.Create(painted.Paths)!;
 
         // The stroked rect's ring and the filled ellipse; the ellipse with neither paints nothing.
         double expected = 420 * 270 - 380 * 230 + Math.PI * 100 * 50;
@@ -1095,7 +1070,8 @@ public class Extrusion3DTests
             }
         }
 
-        using SKPath area = PaintedArea.Collect(root)!;
+        using PaintedPaths painted = PaintedArea.CollectPaths(root);
+        using SKPath area = CreatePath(ExtrusionOutline.Create(painted.Paths)!);
 
         Assert.That(area.TightBounds, Is.EqualTo(new SKRect(760, 415, 1160, 665)));
     }
@@ -2466,8 +2442,7 @@ public class Extrusion3DTests
     private static ExtrusionOutline OutlineOf(Extrusion3D.Resource resource, Size canvas)
     {
         using PaintedPaths painted = PaintedArea.CollectPaths(resource.Children, canvas);
-        using SKPath area = painted.Unite()!;
-        return ExtrusionOutline.Create(area)!;
+        return ExtrusionOutline.Create(painted.Paths)!;
     }
 
     private static Scene3D CreateScene(Size canvas, params Object3D[] objects)
@@ -2746,16 +2721,12 @@ public class Extrusion3DTests
         return area;
     }
 
-    // The one path the drawable paints, on the canvas. A single path comes back from the union as it was
-    // collected, and a list of it alone matches what was collected only when nothing else was.
+    // The one path the drawable paints, on the canvas.
     private static SKPath PaintedPath(Drawable.Resource drawable)
     {
         using PaintedPaths painted = PaintedArea.CollectPaths([drawable], s_canvas);
-        SKPath? path = painted.Unite();
-        Assert.That(path, Is.Not.Null, "The drawable must paint a path.");
-        using var alone = new PaintedPaths([new SKPath(path!)]);
-        Assert.That(painted.Matches(alone), Is.True, "The drawable must paint a single path.");
-        return path!;
+        Assert.That(painted.Paths, Has.Count.EqualTo(1), "The drawable must paint a single path.");
+        return new SKPath(painted.Paths[0]);
     }
 
     // Fills the paths, each by its own rule, and the united path, without antialiasing at four pixels per unit, and

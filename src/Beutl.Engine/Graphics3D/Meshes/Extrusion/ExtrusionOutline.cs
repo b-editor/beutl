@@ -65,7 +65,7 @@ internal sealed class ExtrusionOutline
     private const double NegligibleAreaRatio = 1e-9;
 
     // Points closer than this fraction of the largest coordinate to a ring or an edge count as touching it:
-    // Simplify can place a point where two rings touch a few float steps off the other ring's edge.
+    // a union can place a point where two rings touch a few float steps off the other ring's edge.
     private const double TouchTolerance = 1e-6;
 
     private ExtrusionOutline(Vector2[] points, ExtrusionRing[] rings, int[] triangles, Rect bounds)
@@ -114,53 +114,36 @@ internal sealed class ExtrusionOutline
     /// <param name="path">The path. Open contours are closed, as filling does, and an inverse fill type is read as its
     /// plain counterpart, since the area outside a path has no outline.</param>
     /// <param name="tolerance">The largest distance between a curve and the polyline that replaces it.</param>
-    /// <returns>
-    /// The outline, or null when the path fills nothing or its overlaps and self-intersections cannot be
-    /// resolved.
-    /// </returns>
+    /// <returns>The outline, or null when the path fills nothing.</returns>
     public static ExtrusionOutline? Create(SKPath path, float tolerance = DefaultTolerance)
     {
-        return Create(path, tolerance, static flattened => flattened.Simplify());
+        ArgumentNullException.ThrowIfNull(path);
+        return Create([path], tolerance);
     }
 
-    /// <param name="path">The path.</param>
+    /// <summary>
+    /// Creates the outline of the area <paramref name="paths"/> fill together, each by its own rule.
+    /// </summary>
+    /// <param name="paths">The paths, read as <see cref="Create(SKPath, float)"/> reads one.</param>
     /// <param name="tolerance">The largest distance between a curve and the polyline that replaces it.</param>
-    /// <param name="simplify">
-    /// Returns the flattened path with its overlaps and self-intersections resolved, or null when it cannot.
-    /// </param>
-    internal static ExtrusionOutline? Create(SKPath path, float tolerance, Func<SKPath, SKPath?> simplify)
+    /// <returns>The outline, or null when the paths fill nothing.</returns>
+    public static ExtrusionOutline? Create(IReadOnlyList<SKPath> paths, float tolerance = DefaultTolerance)
     {
-        ArgumentNullException.ThrowIfNull(path);
-        ArgumentNullException.ThrowIfNull(simplify);
+        ArgumentNullException.ThrowIfNull(paths);
         if (!(tolerance > 0) || !float.IsFinite(tolerance))
             throw new ArgumentOutOfRangeException(nameof(tolerance), tolerance, "The tolerance must be positive and finite.");
 
-        List<Vector2[]> contours = Flatten(path, tolerance);
-        if (contours.Count == 0)
-            return null;
+        // Triangulating paths that may still cross would give overlapping or missing faces.
+        return PathUnion.Unite(paths, tolerance) is { } rings ? Build(rings) : null;
+    }
 
-        SKPathFillType fillType = path.FillType is SKPathFillType.EvenOdd or SKPathFillType.InverseEvenOdd
-            ? SKPathFillType.EvenOdd
-            : SKPathFillType.Winding;
-        using SKPath flattened = CreatePath(contours, fillType);
-
-        // Triangulating a path that may still cross itself would give overlapping or missing faces.
-        SKPath? simplified = simplify(flattened);
-        if (simplified == null)
-            return null;
-
-        List<Vector2[]> rings;
-        try
-        {
-            rings = Flatten(simplified, tolerance);
-        }
-        finally
-        {
-            if (!ReferenceEquals(simplified, flattened))
-                simplified.Dispose();
-        }
-
-        return Build(rings);
+    /// <summary>
+    /// Creates the outline of the area <paramref name="path"/> fills, whose contours cross neither each other nor
+    /// themselves, as those a path operation returns do not.
+    /// </summary>
+    internal static ExtrusionOutline? CreateFromResolved(SKPath path)
+    {
+        return Build(Flatten(path, DefaultTolerance));
     }
 
     /// <summary>
@@ -275,18 +258,6 @@ internal sealed class ExtrusionOutline
         if (current.Count > 0)
             contours.Add([.. current]);
         current.Clear();
-    }
-
-    private static SKPath CreatePath(List<Vector2[]> contours, SKPathFillType fillType)
-    {
-        using var builder = new SKPathBuilder { FillType = fillType };
-        foreach (Vector2[] contour in contours)
-        {
-            if (contour.Length >= 3)
-                AppendContour(builder, contour);
-        }
-
-        return builder.Detach();
     }
 
     internal static void AppendContour(SKPathBuilder builder, ReadOnlySpan<Vector2> points, bool closed = true)
