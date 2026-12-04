@@ -295,6 +295,25 @@ public sealed class BrowserToolsTests
             Is.LessThan(24), $"{actual} is not {expected}");
 
     [Test]
+    public async Task A_file_that_is_still_loading_is_waited_for()
+    {
+        var driver = new FakeDriver();
+        int looks = 0;
+        driver.Answer = _ => ++looks < 3
+            ? Reply("""{"total":0,"requests":[]}""")
+            : Reply("""{"total":1,"requests":[{"url":"https://cdn.example/a.mp3","type":"media","status":null,"bytes":null,"count":1,"secondsAgo":0,"element":null}]}""");
+
+        BrowserNetworkRequestsResponse found = (await new BrowserTools(driver).BrowserNetworkRequests(type: "media")).Value!;
+        Assert.That(found.Requests.Single().Url, Is.EqualTo("https://cdn.example/a.mp3"));
+        Assert.That(looks, Is.EqualTo(3));
+
+        // A page that has loaded nothing at all is told at once.
+        looks = 0;
+        Assert.That((await new BrowserTools(driver).BrowserNetworkRequests()).Value!.Total, Is.Zero);
+        Assert.That(looks, Is.EqualTo(1));
+    }
+
+    [Test]
     public async Task Requests_are_listed_with_what_the_engine_tells_of_them()
     {
         var driver = new FakeDriver();

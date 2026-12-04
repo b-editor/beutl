@@ -1347,9 +1347,9 @@
                 if (!item) return;
                 item.count++;
                 if (entry.responseStatus) item.status = entry.responseStatus;
-                // A part of a file tells less than the whole of it.
-                var bytes = entry.encodedBodySize || entry.transferSize;
-                if (bytes) item.bytes = Math.max(item.bytes || 0, bytes);
+                // A part of a file tells less than the whole of it, and an answer without a body nothing: what was
+                // transferred is then its headers, as for a file that the cache still had.
+                if (entry.encodedBodySize) item.bytes = Math.max(item.bytes || 0, entry.encodedBodySize);
             });
             found.media.forEach(function (el) {
                 var item = add(el.currentSrc || el.src, el.tagName.toLowerCase(), '', clock.timeOrigin);
