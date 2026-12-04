@@ -1,6 +1,7 @@
 ﻿using System.Reactive.Linq;
 using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
+using Beutl.AgentToolkit.Sessions;
 using Beutl.Api.Services;
 using Beutl.Editor;
 using Beutl.Editor.Components.OutputTab;
@@ -380,6 +381,32 @@ public sealed class EditorServiceTests
         Assert.That(
             await editorService.SaveProjectFilesAsync(project, CancellationToken.None),
             Is.True);
+    }
+
+    [AvaloniaTest]
+    public async Task A_scene_that_is_removed_from_the_project_closes_and_another_one_shows([Values] bool shown)
+    {
+        (Project project, Scene first, _) = await TestShell.OpenNewSceneAsync($"RemovedScene{shown}");
+        Scene second = ProjectOperations.AddScene(project,
+            new SceneCreateOptions(640, 480, TimeSpan.Zero, TimeSpan.FromSeconds(5), "Second"));
+        ProjectOperations.Save(project);
+        TestShell.Editor.ActivateTabItem(second);
+        if (!shown)
+            TestShell.Editor.ActivateTabItem(first);
+        HeadlessTestHelpers.Settle();
+        EditorTabItem tab = TestShell.Editor.TabItems.Single(item => item.Context.Value.Object == second);
+
+        Assert.That(
+            await TestShell.Editor.RemoveSceneFromProjectAsync(TestShell.Project, project, second, CancellationToken.None),
+            Is.EqualTo(SceneRemovalResult.Removed));
+        await HeadlessTestHelpers.WaitUntilAsync(() => tab.Context.Value is null, message: "The tab stayed open.");
+
+        EditorTabItem left = TestShell.Editor.TabItems.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(left.Context.Value.Object, Is.SameAs(first));
+            Assert.That(TestShell.Editor.SelectedTabItem.Value, Is.SameAs(left));
+        });
     }
 
     [Test]
