@@ -956,6 +956,10 @@
         resolve(a.ref);
         if (a.first) state.upload = { run: a.run, files: a.files.map(function (file) { return { name: file.name, type: file.type, parts: [] }; }) };
         if (!state.upload || state.upload.run !== a.run) throw fail('page_changed', 'The page was replaced while the files were sent.');
+        // Once the user has stopped the agent, nothing more arrives, not even word that it is over.
+        var upload = state.upload;
+        clearTimeout(upload.timer);
+        upload.timer = setTimeout(function () { if (state.upload === upload) state.upload = null; }, 30000);
         if (a.data) {
             var text = atob(a.data);
             var bytes = new Uint8Array(text.length);
@@ -970,6 +974,7 @@
         var upload = state.upload;
         state.upload = null;
         if (!upload || upload.run !== a.run) throw fail('page_changed', 'The page was replaced while the files were sent.');
+        clearTimeout(upload.timer);
         var el = resolve(a.ref);
         agentActs();
         var view = viewOf(el);
