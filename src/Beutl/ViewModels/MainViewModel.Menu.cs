@@ -451,7 +451,7 @@ public sealed partial class MainViewModel : IContextCommandStateNotifier
 
         if (ExtensionGuard.Call(editorExtension, AppServices.GetService<INotificationService>(), () => editorExtension.TryCreateContext(
                 selectedTab.Context.Value.Object,
-                new EditorContextServices(_editorService, _extensionProvider),
+                new EditorContextServices(_editorService, ExtensionProvider),
                 out IEditorContext? created) ? created : null, out bool declined)
             is { } context)
         {

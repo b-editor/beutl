@@ -19,18 +19,16 @@ public partial class MainViewModel : IAiWorkspaceHost
             _beutlClients.GetResource<IAiEntitlementService>(),
             _beutlClients.GetResource<IAiOperationAvailabilityService>(),
             _beutlClients.GetResource<IAiModelCatalogService>(),
-            _aiPlanCoordinator,
+            _app.AiPlanCoordinator,
             _beutlClients.GetResource<IAiImageGenerationService>(),
             _beutlClients.GetResource<IAuthenticatedContentService>(),
             _beutlClients.GetResource<IAiJobClient>(),
             _beutlClients.GetResource<IAiJobKindRegistry>(),
             editViewModel,
-            _aiRequestRecoveryContext), static page => page.IsGenerating);
+            _app.AiRequestRecoveryContext), static page => page.IsGenerating);
 
     internal AiGenerativeModelCatalog CreateGenerativeModelCatalog()
-        => new(
-            _beutlClients.GetResource<IAiModelCatalogService>(),
-            _beutlClients.GetResource<IAiEntitlementService>());
+        => _app.CreateGenerativeModelCatalog();
 
     internal Beutl.NodeGraph.Generative.IGenerativeNodeExecutor CreateGenerativeNodeExecutor(Beutl.ProjectSystem.Scene scene)
         => new AiGenerativeNodeExecutor(
@@ -43,14 +41,14 @@ public partial class MainViewModel : IAiWorkspaceHost
             _beutlClients.GetResource<IAiImageEditingService>(),
             _beutlClients.GetResource<IAiVideoService>(),
             _beutlClients.GetResource<IAiJobKindRegistry>(), AppServices.GetRequiredService<DecoderRegistry>(),
-            _aiRequestRecoveryContext, _beutlClients.GetResource<IAiJobClient>())
+            _app.AiRequestRecoveryContext, _beutlClients.GetResource<IAiJobClient>())
         {
             // The project is read when the generation starts, so a scene moved meanwhile leases where it is then.
             BeginActivity = () => _editorService.WorkspaceFor(scene).Activity.Begin(SessionActivityKind.AiGeneration),
         };
 
     internal Beutl.NodeGraph.Generative.IGenerativePromptLibrary CreateGenerativePromptLibrary()
-        => new AiGenerativePromptLibrary(PromptLibraryProvider.For(_aiRequestRecoveryContext));
+        => _app.CreateGenerativePromptLibrary();
 
     internal AiImageEditDialogViewModel CreateAiImageEditToolViewModel(EditViewModel editViewModel)
         => HoldSessionWhileRunning(editViewModel, new AiImageEditDialogViewModel(
@@ -58,17 +56,17 @@ public partial class MainViewModel : IAiWorkspaceHost
             _beutlClients.GetResource<IAiEntitlementService>(),
             _beutlClients.GetResource<IAiOperationAvailabilityService>(),
             _beutlClients.GetResource<IAiModelCatalogService>(),
-            _aiPlanCoordinator,
+            _app.AiPlanCoordinator,
             _beutlClients.GetResource<IAiImageEditingService>(),
             _beutlClients.GetResource<IAuthenticatedContentService>(),
             _beutlClients.GetResource<IAiJobClient>(),
             _beutlClients.GetResource<IAiJobKindRegistry>(),
             editViewModel,
-            _aiRequestRecoveryContext), static page => page.IsEditing);
+            _app.AiRequestRecoveryContext), static page => page.IsEditing);
 
     internal AiSubtitleDialogViewModel CreateAiSubtitleToolViewModel(EditViewModel? editViewModel)
     {
-        _captionCatalog.RefreshObjectTemplates(CaptionCatalog.FindObjectTemplates(_objectTemplateService));
+        _app.CaptionCatalog.RefreshObjectTemplates(CaptionCatalog.FindObjectTemplates(_objectTemplateService));
         // The editor's, so caption previews draw the project's bundled fonts.
         var renderServices = editViewModel?.GetService(typeof(SceneRenderServices)) as SceneRenderServices
             ?? new SceneRenderServices(
@@ -81,13 +79,13 @@ public partial class MainViewModel : IAiWorkspaceHost
             _beutlClients.GetResource<IAiEntitlementService>(),
             _beutlClients.GetResource<IAiOperationAvailabilityService>(),
             _beutlClients.GetResource<IAiModelCatalogService>(),
-            _aiPlanCoordinator,
+            _app.AiPlanCoordinator,
             _beutlClients.GetResource<IAiTranscriptionService>(),
             _beutlClients.GetResource<IAiCaptionTranslationService>(),
-            _captionCatalog,
+            _app.CaptionCatalog,
             CaptionDraftStoreProvider.Current,
             CreateCaptionDraftScopes(editViewModel),
-            editViewModel, _aiRequestRecoveryContext), static page => page.IsSubtitleOperationActive);
+            editViewModel, _app.AiRequestRecoveryContext), static page => page.IsSubtitleOperationActive);
     }
 
     private IObservable<CaptionDraftScope?> CreateCaptionDraftScopes(EditViewModel? editViewModel)
@@ -107,14 +105,14 @@ public partial class MainViewModel : IAiWorkspaceHost
             _beutlClients.GetResource<IAiEntitlementService>(),
             _beutlClients.GetResource<IAiOperationAvailabilityService>(),
             _beutlClients.GetResource<IAiModelCatalogService>(),
-            _aiPlanCoordinator,
+            _app.AiPlanCoordinator,
             _beutlClients.GetResource<IAiVideoService>(),
             _beutlClients.GetResource<IAuthenticatedContentService>(),
             _beutlClients.GetResource<IAiJobKindRegistry>(),
             _beutlClients.GetResource<IAiJobMonitor>(),
             _beutlClients.GetResource<IAiJobClient>(),
             editViewModel,
-            _aiRequestRecoveryContext, sourceMode), static page => page.IsGenerating);
+            _app.AiRequestRecoveryContext, sourceMode), static page => page.IsGenerating);
 
     // An AI page of an editor keeps the session of the editor's project busy while it generates, edits or runs a
     // subtitle job, wherever the page is: the AI tabs of one editor can be many, each with its own pages. The hold
@@ -200,7 +198,7 @@ public partial class MainViewModel : IAiWorkspaceHost
             section => CreateAiPage(section, editViewModel),
             entitlementService.Entitlements,
             _beutlClients.AuthenticatedUser,
-            _aiPlanCoordinator,
+            _app.AiPlanCoordinator,
             token => _beutlClients.SignInAsync(token),
             entitlementService);
 
@@ -249,7 +247,7 @@ public partial class MainViewModel : IAiWorkspaceHost
             _beutlClients.GetResource<IAiJobClient>(),
             _beutlClients.GetResource<IAiJobMonitor>(),
             _beutlClients.GetResource<IAiJobKindRegistry>(),
-            _aiJobResultHandlers,
-            _aiRequestRecoveryContext,
+            _app.AiJobResultHandlers,
+            _app.AiRequestRecoveryContext,
             result => PresentCaptionResultAsync(editViewModel, result));
 }
