@@ -1,4 +1,5 @@
 ﻿using System.Collections.Immutable;
+using System.Diagnostics;
 using Beutl.Editor.Components.OutputTab;
 using Beutl.Logging;
 using Microsoft.Extensions.Logging;
@@ -22,6 +23,7 @@ internal sealed class OutputSleepBlocker : IDisposable
     private readonly IDisposable _subscription;
     private readonly object _sync = new();
     private bool _wanted;
+    private long _lastEnded;
     private bool _isFollowing;
 
     // Of the worker alone.
@@ -49,6 +51,9 @@ internal sealed class OutputSleepBlocker : IDisposable
     {
         lock (_sync)
         {
+            if (_wanted && !wanted)
+                _lastEnded = Stopwatch.GetTimestamp();
+
             _wanted = wanted && !_disposed.IsCancellationRequested;
             if (_isFollowing || _wanted == _isApplied)
                 return;
@@ -64,9 +69,11 @@ internal sealed class OutputSleepBlocker : IDisposable
         while (true)
         {
             bool wanted;
+            TimeSpan remaining;
             lock (_sync)
             {
                 wanted = _wanted;
+                remaining = _releaseDelay - Stopwatch.GetElapsedTime(_lastEnded);
                 if (wanted == _isApplied)
                 {
                     _isFollowing = false;
@@ -74,14 +81,12 @@ internal sealed class OutputSleepBlocker : IDisposable
                 }
             }
 
-            if (!wanted)
+            // Looks again after the delay, in which outputs can have started and ended. A request the system refused has
+            // nothing to keep, so the next output asks again.
+            if (!wanted && _block is not null && remaining > TimeSpan.Zero && !_disposed.IsCancellationRequested)
             {
-                await Task.Delay(_releaseDelay, _disposed.Token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-                lock (_sync)
-                {
-                    if (_wanted)
-                        continue;
-                }
+                await Task.Delay(remaining, _disposed.Token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                continue;
             }
 
             try
@@ -103,7 +108,7 @@ internal sealed class OutputSleepBlocker : IDisposable
                     wanted ? "kept from" : "allowed to");
             }
 
-            // Also after a failure: the next output after these tries again.
+            // Also after a failure, so the outputs that run on do not ask over and over.
             lock (_sync)
             {
                 _isApplied = wanted;

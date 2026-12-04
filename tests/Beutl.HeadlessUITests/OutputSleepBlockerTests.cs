@@ -61,6 +61,21 @@ public sealed class OutputSleepBlockerTests : IDisposable
     }
 
     [Test]
+    public void The_delay_starts_over_with_each_output_that_ends()
+    {
+        using OutputSleepBlocker blocker = Create(TimeSpan.FromSeconds(2));
+        _outputs.OnNext(s_one);
+        Assert.That(NextCall(), Is.EqualTo("acquire"));
+        _outputs.OnNext(s_none);
+        Thread.Sleep(1500);
+
+        _outputs.OnNext(s_one);
+        _outputs.OnNext(s_none);
+        Assert.That(_calls.TryTake(out string? call, TimeSpan.FromSeconds(1)), Is.False, call);
+        Assert.That(NextCall(), Is.EqualTo("release"));
+    }
+
+    [Test]
     public void An_output_that_ends_before_the_system_has_answered_still_lets_go()
     {
         var answer = new TaskCompletionSource<IDisposable>();
@@ -101,7 +116,7 @@ public sealed class OutputSleepBlockerTests : IDisposable
             _calls.Add("acquire");
             var refused = new InvalidOperationException("refused");
             return throwsAtOnce ? throw refused : Task.FromException<IDisposable>(refused);
-        }, TimeSpan.Zero);
+        }, s_never);
 
         for (int i = 0; i < 2; i++)
         {
