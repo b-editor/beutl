@@ -35,6 +35,9 @@
   <data name="Package_LatestRelease" xml:space="preserve">
     <value>Latest release</value>
   </data>
+  <data name="Package_Id" xml:space="preserve">
+    <value>Package ID</value>
+  </data>
   <data name="Package_Tags" xml:space="preserve">
     <value>Tags</value>
   </data>

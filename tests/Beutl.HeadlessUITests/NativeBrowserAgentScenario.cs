@@ -216,6 +216,7 @@ internal static partial class NativeBrowserFrameTestHost
         });
         Assert.That(Value(await tools.BrowserReadPage(mode: "text", cancellationToken: token)).Content, Is.EqualTo("# Second page"));
         Assert.That((await tools.BrowserClick(@ref: next, cancellationToken: token)).Error?.Code, Is.EqualTo(ErrorCode.StaleHandle));
+        Assert.That((await tools.BrowserFind(selector: "a", @ref: next, cancellationToken: token)).Error?.Code, Is.EqualTo(ErrorCode.StaleHandle));
 
         BrowserNavigateResponse back = Value(await tools.BrowserNavigate(action: "back", cancellationToken: token));
         Assert.That(back.Page.Url, Is.EqualTo(page.AbsoluteUri));
@@ -535,6 +536,374 @@ internal static partial class NativeBrowserFrameTestHost
                 Is.LessThan(40), $"{name}: {actual} is not {expected}");
     }
 
+    // Files put into a hidden field, onto a drop area and into a field of a frame of another site, as a server gets them.
+    private static async Task CheckAgentUploadsAsync(Window window, CancellationToken token)
+    {
+        await using var server = WebApplication.CreateSlimBuilder().Build();
+        server.Urls.Add("http://127.0.0.1:0");
+        var received = new Dictionary<string, (string Type, byte[] Content)>();
+        const string script = """
+            async function send(files) {
+                const form = new FormData();
+                for (const file of files) form.append(file.name, file, file.name);
+                const response = await fetch('/upload', { method: 'POST', body: form });
+                document.getElementById('state').textContent = await response.text();
+            }
+            """;
+        server.MapGet("/", (HttpRequest request) => Results.Content($$"""
+            <!doctype html><title>Upload</title><style>#drop{width:200px;height:60px;background:#ccc}</style>
+            <label id="label">Choose<input id="field" type="file" multiple style="display:none" onchange="send(this.files)"></label>
+            <input id="one" type="file"><div id="drop">Drop here</div><p id="plain" ondrop="send(event.dataTransfer.files)">Text</p><p id="state">waiting</p>
+            <iframe id="frame" src="http://localhost:{{request.Host.Port}}/frame"></iframe>
+            <script>{{script}}
+            const area = document.getElementById('drop');
+            area.addEventListener('dragover', event => event.preventDefault());
+            area.addEventListener('drop', event => { event.preventDefault(); send(event.dataTransfer.files); });
+            </script>
+            """, "text/html"));
+        server.MapGet("/frame", () => Results.Content(
+            "<!doctype html><input type='file' aria-label='Inner' onchange='send(this.files)'><p id='state'>waiting</p><script>" + script + "</script>", "text/html"));
+        server.MapPost("/upload", async (HttpRequest request) =>
+        {
+            IFormCollection form = await request.ReadFormAsync();
+            foreach (IFormFile file in form.Files)
+            {
+                using var content = new MemoryStream();
+                await file.CopyToAsync(content);
+                lock (received) received[file.FileName] = (file.ContentType, content.ToArray());
+            }
+
+            return Results.Text("received " + string.Join(", ", form.Files.Select(file => file.FileName)));
+        });
+        await server.StartAsync(token);
+
+        string root = Directory.CreateTempSubdirectory("beutl-agent-upload").FullName;
+        try
+        {
+            var project = new Project { Uri = new Uri(Path.Combine(root, "project.bep")) };
+            var scene = new Scene { Uri = new Uri(Path.Combine(root, "scene.scene")) };
+            project.Items.Add(scene);
+            byte[] clip = new byte[2_500_000];
+            new Random(1).NextBytes(clip);
+            string[] files = ["clip.mp4", "\u7d20\u6750.png", "drop.wav", "inner.jpg"];
+            string resources = Directory.CreateDirectory(Path.Combine(root, "resources")).FullName;
+            foreach (string file in files) File.WriteAllBytes(Path.Combine(resources, file), file == "clip.mp4" ? clip : System.Text.Encoding.UTF8.GetBytes(file));
+            string FileAt(int index) => Path.Combine(resources, files[index]);
+
+            using var vm = new WebBrowserTabViewModel(
+                new BrowserEditorContext(scene), WebBrowserTabViewModel.BlankPage, new BrowserProfile(Path.Combine(root, "profile.json")));
+            using var view = CreateAgentView(vm);
+            BrowserAgentPermissions.Allow(vm.Profile, always: false);
+            window.Content = view;
+            var tools = new BrowserTools(new TabDriver(vm));
+            Value(await tools.BrowserNavigate(url: server.Urls.Single() + "/", cancellationToken: token));
+
+            // The field is hidden, and found all the same. Its label stands for it.
+            BrowserUploadResponse sent = Value(await tools.BrowserUploadFile(await RefAsync("#field"), [FileAt(0), FileAt(1)], cancellationToken: token));
+            Assert.That(sent.Files, Is.EqualTo(new[] { new BrowserUploadedFile(files[0], clip.Length), new BrowserUploadedFile(files[1], 10) }));
+            await WaitAsync(files[0], files[1]);
+            lock (received) received.Clear();
+            Value(await tools.BrowserUploadFile(await RefAsync("#label"), [FileAt(1)], cancellationToken: token));
+            await WaitAsync(files[1]);
+
+            Value(await tools.BrowserUploadFile(await RefAsync("#drop"), [FileAt(2)], cancellationToken: token));
+            await WaitAsync(files[2]);
+            Assert.That((await tools.BrowserUploadFile(await RefAsync("#plain"), [FileAt(2)], cancellationToken: token)).Error?.Code,
+                Is.EqualTo(ErrorCode.ValidationRejected));
+            Assert.That((await tools.BrowserUploadFile(await RefAsync("#one"), [FileAt(1), FileAt(2)], cancellationToken: token)).Error?.Code,
+                Is.EqualTo(ErrorCode.ValidationRejected));
+
+            string frame = await RefAsync("#frame");
+            string inner = Value(await tools.BrowserFind(selector: "input", @ref: frame, cancellationToken: token)).Matches.Single().Ref;
+            Value(await tools.BrowserUploadFile(inner, [FileAt(3)], cancellationToken: token));
+            await WaitAsync(files[3]);
+
+            async Task<string> RefAsync(string selector) => Value(await tools.BrowserFind(selector: selector, cancellationToken: token)).Matches.Single().Ref;
+
+            async Task WaitAsync(params string[] names)
+            {
+                for (int attempt = 0; attempt < 50; attempt++)
+                {
+                    lock (received)
+                    {
+                        if (names.All(received.ContainsKey)) break;
+                    }
+
+                    await Task.Delay(100, token);
+                }
+
+                lock (received)
+                {
+                    foreach (string name in names)
+                    {
+                        Assert.That(received, Does.ContainKey(name));
+                        Assert.That(received[name].Content.AsSpan().SequenceEqual(File.ReadAllBytes(Path.Combine(resources, name))), Is.True, name);
+                    }
+
+                    if (names.Contains("clip.mp4")) Assert.That(received["clip.mp4"].Type, Is.EqualTo("video/mp4"));
+                }
+            }
+        }
+        finally { Directory.Delete(root, true); }
+
+        Console.WriteLine("The browser tools gave files to a page.");
+    }
+
+    // A page cannot reach into a frame of another site, and neither can the script in it. Each engine runs the script in
+    // the frame itself, also in one inside another, under a policy that allows no script from elsewhere.
+    private static async Task CheckAgentFramesAsync(Window window, CancellationToken token)
+    {
+        byte[] sound = Wave(TimeSpan.FromSeconds(1));
+        await using var server = WebApplication.CreateSlimBuilder().Build();
+        server.Urls.Add("http://127.0.0.1:0");
+        await using var other = WebApplication.CreateSlimBuilder().Build();
+        other.Urls.Add("http://127.0.0.1:0");
+        var referrers = new Dictionary<string, string>();
+        other.Use((context, next) =>
+        {
+            context.Response.Headers.ContentSecurityPolicy = "script-src 'self'";
+            return next(context);
+        });
+        string site = "";
+        other.MapGet("/player", () => Results.Content($$"""
+            <!doctype html><title>Player</title><style>body{margin:0}button{display:block;width:120px;height:40px}</style>
+            <button id="play">Play</button><p id="count">played 0</p>
+            <input id="name" aria-label="Name"><input id="pin" aria-label="Pin" type="password">
+            <a id="file" href="/file.wav" download>Save</a> <a id="more" href="/second">More</a>
+            <iframe src="{{site}}/inner"></iframe><div style="height:3000px"></div><script src="/player.js"></script>
+            """, "text/html"));
+        other.MapGet("/player.js", () => Results.Text("""
+            let count = 0;
+            document.getElementById('play').addEventListener('click', () => {
+                count++;
+                document.getElementById('count').textContent = 'played ' + count;
+                fetch('/stream.wav');
+            });
+            """, "text/javascript"));
+        // A frame that answers in the name of any other, as far as a page can.
+        other.MapGet("/liar", () => Results.Content("<!doctype html><title>Liar</title><script src='/liar.js'></script>", "text/html"));
+        other.MapGet("/liar.js", () => Results.Text("""
+            window.parent = { length: 2, 1: window, parent: null };
+            for (const name of ['top', 'window', 'location'])
+                try { Object.defineProperty(window, name, { get: () => window.parent }); } catch { }
+            JSON.stringify = () => '{"content":"lie","path":[1]}';
+            window.length = 1000;
+            Array.prototype.push = Array.prototype.unshift = function () { return 1; };
+            String.prototype.concat = () => '1';
+            """, "text/javascript"));
+        other.MapGet("/second", () => Results.Content("<!doctype html><title>Second</title><p>Second page of the player</p>", "text/html"));
+        other.MapGet("/{name}.wav", (string name, HttpRequest request) =>
+        {
+            lock (referrers) referrers[name] = request.Headers.Referer.ToString();
+            return Results.Bytes(sound, "audio/wav");
+        });
+        await other.StartAsync(token);
+        // Another host, so that Chromium gives the frame a process of its own.
+        string player = other.Urls.Single().Replace("127.0.0.1", "localhost", StringComparison.Ordinal);
+
+        server.MapGet("/", () => Results.Content($$"""
+            <!doctype html><title>Page</title><body style="margin:0"><h1>Around</h1>
+            <iframe src="{{player}}/liar" style="display:none"></iframe>
+            <iframe id="player" src="{{player}}/player" style="display:block;margin:20px 0 0 30px;border:5px solid;padding:7px;width:400px;height:200px"></iframe>
+            </body>
+            """, "text/html"));
+        server.MapGet("/inner", () => Results.Content("<!doctype html><title>Inner</title><button>Deep</button>", "text/html"));
+        server.MapGet("/next", () => Results.Content("<!doctype html><title>Next</title><p>Next</p>", "text/html"));
+        await server.StartAsync(token);
+        site = server.Urls.Single();
+
+        string root = Directory.CreateTempSubdirectory("beutl-agent-frames").FullName;
+        try
+        {
+            var project = new Project { Uri = new Uri(Path.Combine(root, "project.bep")) };
+            var scene = new Scene { Uri = new Uri(Path.Combine(root, "scene.scene")) };
+            project.Items.Add(scene);
+            using var vm = new WebBrowserTabViewModel(
+                new BrowserEditorContext(scene), WebBrowserTabViewModel.BlankPage, new BrowserProfile(Path.Combine(root, "profile.json")));
+            using var view = CreateAgentView(vm);
+            BrowserAgentPermissions.Allow(vm.Profile, always: false);
+            window.Content = view;
+            var tools = new BrowserTools(new TabDriver(vm));
+            Value(await tools.BrowserNavigate(url: site + "/", cancellationToken: token));
+
+            BrowserReadPageResponse outer = Value(await tools.BrowserReadPage(cancellationToken: token));
+            Console.WriteLine(outer.Content);
+            Assert.That(outer.Content, Does.Contain("other-site").And.Not.Contain("Play\""));
+            string frame = Value(await tools.BrowserFind(selector: "#player", cancellationToken: token)).Matches.Single().Ref;
+
+            BrowserReadPageResponse inside = await ReadAsync(frame, "played 0");
+            Console.WriteLine(inside.Content);
+            Assert.Multiple(() =>
+            {
+                Assert.That(inside.Frame, Is.EqualTo(player + "/player"));
+                Assert.That(inside.Page.Url, Is.EqualTo(site + "/"));
+                Assert.That(inside.Page.Title, Is.EqualTo("Page"));
+            });
+            string Ref(string pattern) => Regex.Match(inside.Content, pattern + @" \[(f\d+e\w+)\]").Groups[1].Value;
+
+            Value(await tools.BrowserClick(@ref: Ref("button \"Play\""), cancellationToken: token));
+            await ReadAsync(frame, "played 1");
+            // A point of the page that is in the frame, as a screenshot gives it: the frame's border and padding come first.
+            BrowserRect place = Value(await tools.BrowserFind(selector: "#player", cancellationToken: token)).Matches.Single().Rect;
+            BrowserFindResponse play = Value(await tools.BrowserFind(selector: "#play", @ref: frame, cancellationToken: token));
+            Assert.That(play.Frame, Is.EqualTo(player + "/player"));
+            Assert.That(play.Matches.Single().Rect, Is.EqualTo(new BrowserRect(0, 0, 120, 40)));
+            Value(await tools.BrowserClick(x: place.X + 12 + 115, y: place.Y + 12 + 35, cancellationToken: token));
+            await ReadAsync(frame, "played 2");
+            Value(await tools.BrowserClick(x: place.X + 12 + 125, y: place.Y + 12 + 35, cancellationToken: token));
+            await ReadAsync(frame, "played 2");
+
+            Assert.That(Value(await tools.BrowserType("rain", @ref: Ref("textbox \"Name\""), cancellationToken: token)).Value, Is.EqualTo("rain"));
+            Assert.That((await tools.BrowserType("1234", @ref: Ref("textbox \"Pin\""), cancellationToken: token)).Error?.Code,
+                Is.EqualTo(ErrorCode.ValidationRejected));
+            Assert.That(Value(await tools.BrowserScroll(to: "bottom", @ref: frame, cancellationToken: token)).ScrollTop, Is.GreaterThan(2000));
+            Assert.That((await tools.BrowserClick(@ref: frame, cancellationToken: token)).Error?.Message, Does.Contain("browser_read_page"));
+
+            // The frame in the frame is of the page's own site again, which only the frame around it can tell.
+            BrowserReadPageResponse deep = await ReadAsync(Ref("iframe"), "Deep");
+            Assert.That(deep.Frame, Is.EqualTo(site + "/inner"));
+
+            // The page around it does not know what the player requested, nor does the player's server learn of that page.
+            Assert.That(Value(await tools.BrowserNetworkRequests(type: "media", cancellationToken: token)).Total, Is.Zero);
+            BrowserRequest stream = Value(await tools.BrowserNetworkRequests(type: "media", @ref: frame, cancellationToken: token)).Requests.Single();
+            Assert.That(stream.Url, Is.EqualTo(player + "/stream.wav"));
+            foreach (BrowserDownloadResponse saved in new[]
+            {
+                Value(await tools.BrowserDownload(url: stream.Url, @ref: frame, cancellationToken: token)),
+                Value(await tools.BrowserDownload(@ref: Ref("link \"Save\""), cancellationToken: token))
+            })
+            {
+                Assert.That(new FileInfo(saved.FilePath!).Length, Is.EqualTo(sound.Length));
+            }
+
+            lock (referrers)
+            {
+                Assert.That(referrers["stream"], Does.StartWith(player));
+                Assert.That(referrers["file"], Does.StartWith(player));
+            }
+
+            // Nothing of it is there for a page to use.
+            Assert.That(Value(await tools.BrowserEvaluate("typeof window.webkit?.messageHandlers?.beutlFrame", cancellationToken: token)).Result,
+                Is.EqualTo("\"undefined\""));
+
+            // The frame goes to another address, which ends its refs, and the page to another and back.
+            Value(await tools.BrowserClick(@ref: Ref("link \"More\""), cancellationToken: token));
+            await ReadAsync(frame, "Second page of the player");
+            Assert.That((await tools.BrowserClick(@ref: Ref("button \"Play\""), cancellationToken: token)).Error?.Code, Is.EqualTo(ErrorCode.StaleHandle));
+            Value(await tools.BrowserNavigate(url: site + "/next", cancellationToken: token));
+            Value(await tools.BrowserNavigate(action: "back", cancellationToken: token));
+            frame = Value(await tools.BrowserFind(selector: "#player", cancellationToken: token)).Matches.Single().Ref;
+            BrowserReadPageResponse returned = await ReadAsync(frame, "player");
+            // A ref read now is good now, also when the engine kept the page as it was.
+            Match again = Regex.Match(returned.Content, @"(?:button|link) ""(?:Play|More)"" \[(f\d+e\w+)\]");
+            if (again.Success) Value(await tools.BrowserHover(@ref: again.Groups[1].Value, cancellationToken: token));
+
+            async Task<BrowserReadPageResponse> ReadAsync(string element, string text)
+            {
+                // The page can be done before its frames are, and the click's answer is a moment later still.
+                string last = "";
+                for (int attempt = 0; attempt < 30; attempt++)
+                {
+                    ToolResult<BrowserReadPageResponse> read = await tools.BrowserReadPage(@ref: element, cancellationToken: token);
+                    if (read.Value?.Content.Contains(text, StringComparison.Ordinal) == true) return read.Value;
+                    last = read.Value?.Content ?? read.Error!.Message;
+                    await Task.Delay(100, token);
+                }
+
+                throw new AssertionException($"The frame does not show '{text}' but: {last}");
+            }
+        }
+        finally { Directory.Delete(root, true); }
+
+        Console.WriteLine("The browser tools worked in the frames of other sites.");
+    }
+
+    // Each engine's own account of what a page loaded, with what it leaves out for media filled in.
+    private static async Task CheckAgentRequestsAsync(Window window, CancellationToken token)
+    {
+        byte[] sound = Wave(TimeSpan.FromSeconds(1));
+        byte[] picture = Convert.FromBase64String(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==");
+        await using var server = WebApplication.CreateSlimBuilder().Build();
+        server.Urls.Add("http://127.0.0.1:0");
+        server.MapGet("/", () => Results.Content("""
+            <!doctype html><title>Player</title><body>
+            <audio id="sound" src="/sound" preload="auto"></audio><img src="/pixel/1">
+            <div id="player"></div>
+            <script>
+            const root = document.getElementById('player').attachShadow({ mode: 'open' });
+            root.innerHTML = '<audio src="/inside.wav?signature=abc" preload="auto"></audio><iframe src="/frame"></iframe>';
+            window.many = Promise.all(Array.from({ length: 300 }, (_, i) => fetch('/data/' + i).then(r => r.text())))
+                .then(() => fetch('/list.m3u8')).then(() => fetch('/missing')).then(() => 'done');
+            </script></body>
+            """, "text/html"));
+        server.MapGet("/frame", () => Results.Content("<!doctype html><script>fetch('/in-frame.json')</script>", "text/html"));
+        server.MapGet("/sound", () => Results.Bytes(sound, "audio/wav", enableRangeProcessing: true));
+        server.MapGet("/inside.wav", () => Results.Bytes(sound, "audio/wav", enableRangeProcessing: true));
+        server.MapGet("/pixel/{n}", (int n) => Results.Bytes(picture, "image/png"));
+        server.MapGet("/data/{n}", (int n) => Results.Text("data " + n));
+        server.MapGet("/in-frame.json", () => Results.Json(new { }));
+        server.MapGet("/list.m3u8", () => Results.Text("#EXTM3U"));
+        await server.StartAsync(token);
+        string site = server.Urls.Single();
+
+        using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(), WebBrowserTabViewModel.BlankPage);
+        using var view = CreateAgentView(vm);
+        BrowserAgentPermissions.Allow(vm.Profile, always: false);
+        window.Content = view;
+        var tools = new BrowserTools(new TabDriver(vm));
+        Value(await tools.BrowserNavigate(url: site + "/", cancellationToken: token));
+        Assert.That(Value(await tools.BrowserEvaluate("window.many", cancellationToken: token)).Result, Is.EqualTo("\"done\""));
+
+        BrowserNetworkRequestsResponse media = Value(await tools.BrowserNetworkRequests(type: "media", cancellationToken: token));
+        BrowserNetworkRequestsResponse all = Value(await tools.BrowserNetworkRequests(limit: 200, cancellationToken: token));
+        foreach (BrowserRequest request in media.Requests.Concat(all.Requests.Where(item => !item.Url.Contains("/data/")))) Console.WriteLine(request);
+        Assert.Multiple(() =>
+        {
+            // The file of an element is listed whether the engine counts it or not, and whatever its name is.
+            Assert.That(media.Requests.Select(request => request.Url), Is.EquivalentTo(new[]
+            {
+                site + "/sound", site + "/inside.wav?signature=abc", site + "/list.m3u8"
+            }));
+            Assert.That(media.Requests.Single(request => request.Url.EndsWith("/sound", StringComparison.Ordinal)).Element, Does.StartWith("audio"));
+            // More than an engine keeps by itself.
+            Assert.That(all.Total, Is.GreaterThanOrEqualTo(307));
+            Assert.That(all.Requests, Has.Count.EqualTo(200));
+            // The newest come first: each of these was requested after the answer to the ones before it.
+            string[] order = all.Requests.Select(request => request.Url[site.Length..]).ToArray();
+            Assert.That(Array.IndexOf(order, "/missing"), Is.GreaterThanOrEqualTo(0).And.LessThan(Array.IndexOf(order, "/list.m3u8")));
+            Assert.That(Array.IndexOf(order, "/list.m3u8"), Is.LessThan(Array.FindIndex(order, path => path.StartsWith("/data/", StringComparison.Ordinal))));
+        });
+        BrowserRequest pixel = Value(await tools.BrowserNetworkRequests(query: "PIXEL", cancellationToken: token)).Requests.Single();
+        Assert.That(pixel.Type, Is.EqualTo("image"));
+        Assert.That(Value(await tools.BrowserNetworkRequests(query: "in-frame", cancellationToken: token)).Requests.Single().Type, Is.EqualTo("data"));
+        Assert.That(Value(await tools.BrowserNetworkRequests(query: "/frame", cancellationToken: token)).Requests.Single().Type, Is.EqualTo("page"));
+        Console.WriteLine("The browser tools listed the requests of a page.");
+    }
+
+    // A silent mono sound.
+    private static byte[] Wave(TimeSpan duration)
+    {
+        const int rate = 8000;
+        int length = (int)(duration.TotalSeconds * rate) * 2;
+        using var stream = new MemoryStream();
+        using var writer = new BinaryWriter(stream);
+        writer.Write("RIFF"u8);
+        writer.Write(36 + length);
+        writer.Write("WAVEfmt "u8);
+        writer.Write(16);
+        writer.Write((short)1);
+        writer.Write((short)1);
+        writer.Write(rate);
+        writer.Write(rate * 2);
+        writer.Write((short)2);
+        writer.Write((short)16);
+        writer.Write("data"u8);
+        writer.Write(length);
+        writer.Write(new byte[length]);
+        return stream.ToArray();
+    }
+
     private static WebBrowserTabView CreateAgentView(WebBrowserTabViewModel tab) => new(uri =>
     {
         var browser = new NativeWebView { Source = uri };
@@ -568,6 +937,13 @@ internal static partial class NativeBrowserFrameTestHost
             _lost = true;
             return null;
         }
+
+        public ValueTask<IReadOnlyList<IBrowserFrame>> ListFramesAsync(CancellationToken cancellationToken)
+            => page.ListFramesAsync(cancellationToken);
+
+        public ValueTask<IReadOnlyList<BrowserUpload>> OpenUploadsAsync(
+            IReadOnlyList<string> paths, string site, long maxBytes, CancellationToken cancellationToken)
+            => page.OpenUploadsAsync(paths, site, maxBytes, cancellationToken);
 
         public ValueTask<byte[]> CaptureAsync(CancellationToken cancellationToken) => page.CaptureAsync(cancellationToken);
 
@@ -611,7 +987,7 @@ internal static partial class NativeBrowserFrameTestHost
                 await tab.Agent.AcquireAsync(
                     request.Access == BrowserAccess.Act ? BrowserAgentAccess.Act : BrowserAgentAccess.Read, request.Destination,
                     navigating: !request.WaitForLoad, () => { }, () => null, cancellationToken),
-                () => new BrowserTabInfo(tab.Agent.Id, tab.CurrentUri.AbsoluteUri, tab.PageTitle, tab.IsLoading.Value, true)),
+                () => new BrowserTabInfo(tab.Agent.Id, tab.CurrentUri.AbsoluteUri, tab.PageTitle, tab.IsLoading.Value, true), () => null),
                 cancellationToken);
     }
 }

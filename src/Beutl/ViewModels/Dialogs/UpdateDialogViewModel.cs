@@ -146,8 +146,6 @@ public class UpdateDialogViewModel
             if (await CreateInstallerLaunchAsync(relaunch: true) is { } startInstaller)
             {
                 _installationStarted = await InstallAndExitAsync(startInstaller);
-                if (!_installationStarted)
-                    ProgressText.Value = MessageStrings.OperationFailed;
             }
         }
         catch (OperationCanceledException) when (_cts.IsCancellationRequested)
@@ -179,7 +177,10 @@ public class UpdateDialogViewModel
                 startInstaller();
                 return true;
             }))
+        {
+            ProgressText.Value = main.ExitPrompt.WasDeclined ? MessageStrings.Canceled : MessageStrings.OperationFailed;
             return false;
+        }
 
         try
         {

@@ -113,6 +113,12 @@
   <data name="Exit" xml:space="preserve">
     <value>종료</value>
   </data>
+  <data name="ExitWhileExporting" xml:space="preserve">
+    <value>내보내기를 중지하고 종료하시겠습니까?</value>
+  </data>
+  <data name="ExitWhileExporting_StopAndExit" xml:space="preserve">
+    <value>중지하고 종료</value>
+  </data>
   <data name="Edit" xml:space="preserve">
     <value>편집</value>
   </data>
@@ -2288,6 +2294,9 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="Output_ExportingProfile" xml:space="preserve">
     <value>{1}개 중 {0}번째 내보내는 중: {2}</value>
   </data>
+  <data name="Output_KeepAwakeReason" xml:space="preserve">
+    <value>내보내기가 실행 중입니다</value>
+  </data>
   <data name="FileBrowser_WorkspaceBusy" xml:space="preserve">
     <value>프로젝트 파일이 다른 작업에 사용 중입니다. 완료된 후 다시 시도하세요.</value>
   </data>
@@ -3500,6 +3509,12 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   </data>
   <data name="BrowserAgentDeny" xml:space="preserve">
     <value>허용 안 함</value>
+  </data>
+  <data name="BrowserAgentUpload" xml:space="preserve">
+    <value>에이전트가 {0}에 파일을 보내도록 허용하시겠습니까?</value>
+  </data>
+  <data name="BrowserAgentUploadSend" xml:space="preserve">
+    <value>보내기</value>
   </data>
   <data name="BrowserAgentsAllowed" xml:space="preserve">
     <value>에이전트의 브라우저 사용 허용</value>

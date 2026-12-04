@@ -341,6 +341,7 @@ internal partial class WebBrowserTabView : UserControl, IDisposable, IWebViewRep
             _nativeBrowserHandler = MacOSBrowserDownloadHandler.TryAttach(handle, OnDownload,
                 OnGeneratedDownload, OnNativeNavigationCommitted, OnNativeNavigationStarted, OnNativeNavigationFailed,
                 OnNativeHistoryChanged, OnNativeNewWindowRequested, OnWindowOpened);
+            _frameScripts = _nativeBrowserHandler as IBrowserFrameScripts;
         }
         else if (OperatingSystem.IsWindows())
         {
@@ -354,6 +355,7 @@ internal partial class WebBrowserTabView : UserControl, IDisposable, IWebViewRep
                     if (IsCurrent()) OnNativeHistoryChanged(document);
                 });
             _nativeBrowserHandler = windows;
+            _frameScripts = windows?.Frames;
             if (windows != null) windows.TakesNextFile = () => IsAgentWaitingForDownload;
             if (windows is { HandlesNewWindows: true })
             {
@@ -379,13 +381,21 @@ internal partial class WebBrowserTabView : UserControl, IDisposable, IWebViewRep
             {
                 if (IsCurrent()) TryHandleBrowserShortcut(key, modifiers);
             });
+            LinuxBrowserFrames? frames = LinuxBrowserFrames.TryAttach(handle);
+            _frameScripts = frames;
             _nativeBrowserHandler = new CompositeDisposable(
                 pageLoad ?? Disposable.Empty,
+                (IDisposable?)frames ?? Disposable.Empty,
                 (IDisposable?)downloads ?? Disposable.Empty,
                 focus ?? Disposable.Empty);
             if (downloads != null)
             {
                 await downloads.InstallAsync();
+                if (!IsCurrent()) return;
+            }
+            if (frames != null)
+            {
+                await frames.InstallAsync();
                 if (!IsCurrent()) return;
             }
         }
@@ -409,6 +419,7 @@ internal partial class WebBrowserTabView : UserControl, IDisposable, IWebViewRep
     {
         if (sender is NativeWebView webView && !ReferenceEquals(webView, _webView)) return;
         _hasAdapter = false;
+        _frameScripts = null;
         InvalidateNativeDownloads();
         if (_pendingPageDownloadRequest?.Source != null) ClearPageDownloadRequest();
         _nativeBrowserHandler?.Dispose();

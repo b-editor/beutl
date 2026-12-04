@@ -20,6 +20,13 @@
         }
     }
 
+    // The host can know a frame by another number once its page has come back from the history. Refs given out now name
+    // the new one.
+    if (args && args.frameId && state.frameId !== args.frameId) {
+        state.frameId = args.frameId;
+        state.ids = new WeakMap();
+    }
+
     // How long after an agent's action a dialog the page opens counts as an answer to that action.
     var DIALOG_WINDOW = 5000;
     // The longest piece of a line a page of the outline is made of. It is no longer than the smallest maxChars, so
@@ -142,6 +149,12 @@
         return takeDialogs({ page: pageInfo() });
     }
 
+    function forgetAnswer() {
+        state.answer = null;
+        state.nextAnswer = null;
+        return {};
+    }
+
     function waitProbe(a) {
         var result = { page: pageInfo(), matched: null };
         var shown = collapse(document.body ? document.body.innerText : '').toLowerCase();
@@ -201,7 +214,8 @@
     function refOf(el) {
         var id = state.ids.get(el);
         if (!id) {
-            id = 'e' + state.next++ + state.token;
+            // A frame of another site runs this script by itself. The host finds it again by the number it gave the frame.
+            id = (args.frameId ? 'f' + args.frameId : '') + 'e' + state.next++ + state.token;
             state.ids.set(el, id);
             state.byId.set(id, typeof WeakRef === 'function' ? new WeakRef(el) : { deref: function () { return el; } });
         }
@@ -220,6 +234,51 @@
 
     function inputType(el) {
         return (el.getAttribute('type') || 'text').toLowerCase();
+    }
+
+    function isOtherSiteFrame(el) {
+        if (el.tagName !== 'IFRAME' && el.tagName !== 'FRAME') return false;
+        try {
+            return !el.contentDocument && !!el.contentWindow;
+        } catch (e) {
+            return true;
+        }
+    }
+
+    // Which frame of the tab a window is: its place in each window around it, from the outside in. A window can be
+    // counted and compared from any site.
+    function framePath(view) {
+        var path = [];
+        for (; view !== view.top; view = view.parent) {
+            var index = 0;
+            while (index < view.parent.length && view.parent[index] !== view) index++;
+            path.unshift(index);
+        }
+        return path;
+    }
+
+    // The operations that go on inside a frame of another site when they are for the frame itself, or a point in it.
+    var FRAME_OPERATIONS = { readPage: 1, find: 1, requests: 1, click: 1, hover: 1, type: 1, pressKey: 1, scroll: 1, downloadTarget: 1 };
+
+    // Where an operation goes on, when that is a frame this script does not reach into. The host runs it there.
+    function redirect(op, a) {
+        if (!FRAME_OPERATIONS[op]) return null;
+        var el = null;
+        var point = null;
+        if (a.ref) {
+            // A ref alone asks to bring the frame into view, which is the page's part.
+            if (op !== 'scroll' || a.direction || a.to) el = resolve(a.ref);
+        } else if (typeof a.x === 'number' && typeof a.y === 'number') {
+            var hit = elementAt(a.x, a.y);
+            el = hit.el;
+            if (el && isOtherSiteFrame(el)) point = pointInFrame(el, hit.point);
+        } else if (op === 'type' || op === 'pressKey') {
+            el = focusedIn(document);
+        }
+        if (!el || !isOtherSiteFrame(el)) return null;
+        if (a.ref && (/^(click|hover|type|pressKey)$/.test(op) || (op === 'downloadTarget' && !a.pageOnly)))
+            throw fail('unsupported_element', 'This is a frame of another site. Read it with browser_read_page and its ref, and use a ref from there.');
+        return { path: framePath(el.contentWindow), x: point && point.x, y: point && point.y };
     }
 
     function roleOf(el) {
@@ -366,6 +425,7 @@
         } else if (tag === 'IMG' || tag === 'VIDEO' || tag === 'AUDIO' || tag === 'IFRAME') {
             var source = el.currentSrc || el.src;
             if (source && source.slice(0, 5) !== 'data:') parts.push('src=' + quote(shortAddress(source), ATTRIBUTE_LIMIT));
+            if (isOtherSiteFrame(el)) parts.push('other-site');
         }
         var ariaChecked = el.getAttribute('aria-checked');
         if (ariaChecked === 'true') parts.push('checked');
@@ -622,10 +682,11 @@
         var limit = a.limit | 0;
         var matches = [];
         var total = 0;
+        var root = a.ref ? resolve(a.ref) : document;
         if (a.selector) {
             var found;
             try {
-                found = document.querySelectorAll(a.selector);
+                found = root.querySelectorAll(a.selector);
             } catch (e) {
                 throw fail('invalid_selector', 'The selector is not valid CSS: ' + e.message);
             }
@@ -635,14 +696,14 @@
         }
         var query = collapse(a.query).toLowerCase();
         if (!query) throw fail('invalid_argument', 'query must not be empty.');
-        var entries = collect(document, { mode: 'all' }).entries;
+        var entries = collect(root, { mode: 'all' }).entries;
         var seen = new Set();
         var interactive = [];
         var other = [];
         // An address or a value that holds the text counts for less than a name that does.
         var byAttribute = [];
         entries.forEach(function (entry) {
-            var haystack = (entry.line ? entry.line.replace(/ \[e\d+[a-z]{3}\]/, '') : entry.text).toLowerCase();
+            var haystack = (entry.line ? entry.line.replace(/ \[(f\d+)?e\d+[a-z]{3}\]/, '') : entry.text).toLowerCase();
             var position = haystack.indexOf(query);
             if (position < 0 || !entry.el || seen.has(entry.el)) return;
             seen.add(entry.el);
@@ -671,6 +732,30 @@
         return el;
     }
 
+    // A point of a frame element as the frame's own viewport counts it.
+    function pointInFrame(frame, point) {
+        var inner = innerBox(frame);
+        var style = styleOf(frame);
+        return {
+            x: (point.x - inner.left) / inner.scaleX - (parseFloat(style.paddingLeft) || 0),
+            y: (point.y - inner.top) / inner.scaleY - (parseFloat(style.paddingTop) || 0)
+        };
+    }
+
+    // The element at a point of the viewport, looked for in the frames of the same site too, and the point in its document.
+    function elementAt(x, y) {
+        var point = { x: x, y: y };
+        var el = deepElementFromPoint(document, x, y);
+        while (el && (el.tagName === 'IFRAME' || el.tagName === 'FRAME') && !isOtherSiteFrame(el) && el.contentDocument) {
+            var inside = pointInFrame(el, point);
+            var next = deepElementFromPoint(el.contentDocument, inside.x, inside.y);
+            if (!next) break;
+            el = next;
+            point = inside;
+        }
+        return { el: el, point: point };
+    }
+
     function focusedIn(doc) {
         var active = doc.activeElement;
         // A shadow root and a frame have a focus of their own; a frame of another site does not show it.
@@ -690,9 +775,9 @@
     function targetOf(a, allowFocused) {
         if (a.ref) return { el: resolve(a.ref), point: null };
         if (typeof a.x === 'number' && typeof a.y === 'number') {
-            var el = deepElementFromPoint(document, a.x, a.y);
-            if (!el) throw fail('no_element', 'There is no element at (' + a.x + ', ' + a.y + ').');
-            return { el: el, point: { x: a.x, y: a.y } };
+            var hit = elementAt(a.x, a.y);
+            if (!hit.el) throw fail('no_element', 'There is no element at (' + a.x + ', ' + a.y + ').');
+            return hit;
         }
         if (allowFocused) return { el: focusedIn(document), point: null };
         throw fail('invalid_argument', 'Pass ref, or x and y.');
@@ -797,7 +882,7 @@
         var el = target.el;
         if (isDisabled(el)) throw fail('element_disabled', 'The element is disabled.');
         if (el.tagName === 'INPUT' && inputType(el) === 'file')
-            throw fail('unsupported_element', 'A file chooser opens a system dialog, which these tools cannot operate.');
+            throw fail('unsupported_element', 'Use browser_upload_file for a file field. A click would open a system dialog.');
         var doc = target.doc;
         var view = target.view;
         var obscuredBy = target.obscuredBy;
@@ -832,8 +917,10 @@
 
     // The address of the file an element stands for, or none for an element that has to be clicked to learn it.
     function downloadTarget(a) {
-        if (!a.ref) return { referrer: referrerOf(document, null) };
+        if (!a.ref) return { page: pageInfo(), referrer: referrerOf(document, null) };
         var el = resolve(a.ref);
+        // The address is the caller's, and the element says only where it was found.
+        if (a.pageOnly) return { page: pageInfo(), referrer: referrerOf(el.ownerDocument, null) };
         var link = el.closest('a[href], area[href]');
         if (link) {
             var url = new URL(link.href, link.baseURI);
@@ -841,17 +928,93 @@
             var here = url.origin === page.origin && url.pathname === page.pathname && url.search === page.search;
             var media = /\.(mp4|webm|mov|mkv|avi|mpeg|mp3|m4a|wav|flac|ogg|opus|aac|jpg|jpeg|png|gif|webp|bmp|svg)$/i.test(url.pathname);
             if (/^https?:$/.test(url.protocol) && !here && (link.hasAttribute('download') || media)) {
-                return { url: url.href, name: link.getAttribute('download') || null, referrer: referrerOf(link.ownerDocument, link) };
+                return { page: pageInfo(), url: url.href, name: link.getAttribute('download') || null, referrer: referrerOf(link.ownerDocument, link) };
             }
         }
         if (/^(IMG|VIDEO|AUDIO)$/.test(el.tagName)) {
             var source = el.currentSrc || el.src;
-            if (/^https?:/i.test(source)) return { url: source, name: null, referrer: referrerOf(el.ownerDocument, el) };
+            if (/^https?:/i.test(source)) return { page: pageInfo(), url: source, name: null, referrer: referrerOf(el.ownerDocument, el) };
             throw fail('unsupported_element', source
                 ? 'The page made this ' + el.tagName.toLowerCase() + ' itself, so it has no address to save. Look for a download button.'
                 : 'This ' + el.tagName.toLowerCase() + ' has no file yet. It may load once it is played or scrolled to.');
         }
         return { url: null };
+    }
+
+    // The file field an element stands for: itself, the one its label is for, or one inside it.
+    function fileFieldOf(el) {
+        var field = el.tagName === 'LABEL' && el.control ? el.control : el;
+        if (field.tagName !== 'INPUT' || inputType(field) !== 'file') field = el.querySelector('input[type=file]');
+        return field;
+    }
+
+    function uploadTarget(a) {
+        var el = resolve(a.ref);
+        if (isOtherSiteFrame(el)) throw fail('unsupported_element', 'This is a frame of another site. Read it with browser_read_page and its ref, and use a ref from there.');
+        var field = fileFieldOf(el);
+        if (field && isDisabled(field)) throw fail('element_disabled', 'The file field is disabled.');
+        if (field && !field.multiple && a.count > 1) throw fail('invalid_argument', 'The file field takes one file.');
+        return { page: pageInfo(), element: describe(field || el).line };
+    }
+
+    // The files come in parts, since one script cannot carry a large file.
+    function uploadPart(a) {
+        // Another document has no such element, and is told nothing.
+        resolve(a.ref);
+        if (a.first) state.upload = { run: a.run, files: a.files.map(function (file) { return { name: file.name, type: file.type, parts: [] }; }) };
+        if (!state.upload || state.upload.run !== a.run) throw fail('page_changed', 'The page was replaced while the files were sent.');
+        // Once the user has stopped the agent, nothing more arrives, not even word that it is over.
+        var upload = state.upload;
+        clearTimeout(upload.timer);
+        upload.timer = setTimeout(function () { if (state.upload === upload) state.upload = null; }, 30000);
+        if (a.data) {
+            var text = atob(a.data);
+            var bytes = new Uint8Array(text.length);
+            for (var i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i);
+            state.upload.files[a.index].parts.push(bytes);
+        }
+        return {};
+    }
+
+    // Puts the files into the field as a choice by the user would, or drops them on an element that takes a drop.
+    function uploadEnd(a) {
+        var upload = state.upload;
+        state.upload = null;
+        if (!upload || upload.run !== a.run) throw fail('page_changed', 'The page was replaced while the files were sent.');
+        clearTimeout(upload.timer);
+        var el = resolve(a.ref);
+        agentActs();
+        var view = viewOf(el);
+        var transfer = new view.DataTransfer();
+        upload.files.forEach(function (file) { transfer.items.add(new view.File(file.parts, file.name, { type: file.type })); });
+        var field = fileFieldOf(el);
+        if (field) {
+            // The page can have closed it while the user was asked.
+            if (isDisabled(field)) throw fail('element_disabled', 'The file field is disabled.');
+            field.files = transfer.files;
+            if (field.files.length !== upload.files.length) throw fail('unsupported_element', 'The file field did not take the files.');
+            field.dispatchEvent(new view.Event('input', { bubbles: true, composed: true }));
+            field.dispatchEvent(new view.Event('change', { bubbles: true }));
+        } else {
+            var rect = el.getBoundingClientRect();
+            // An element says that it takes a drop by cancelling dragover, and gets none otherwise.
+            var taken = false;
+            ['dragenter', 'dragover', 'drop'].forEach(function (type) {
+                if (type === 'drop' && !taken) return;
+                var event = new view.DragEvent(type, {
+                    bubbles: true, cancelable: true, composed: true, view: view, dataTransfer: transfer,
+                    clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2
+                });
+                // Some engines leave out what a script gives the event.
+                if (event.dataTransfer !== transfer) Object.defineProperty(event, 'dataTransfer', { value: transfer });
+                if (!el.dispatchEvent(event) && type === 'dragover') taken = true;
+            });
+            if (!taken) {
+                throw fail('unsupported_element', 'The element takes no files. Give the ref of a file field, which browser_find lists'
+                    + ' with the selector input[type=file] even when it is hidden, or of an area to drop files on.');
+            }
+        }
+        return takeDialogs({ page: pageInfo(), element: el.isConnected ? describe(field || el).line : null });
     }
 
     // What the element, or else the document, lets a file's server learn of the page, by the rules of the tab's own
@@ -964,6 +1127,106 @@
         };
     }
 
+    var REQUEST_TYPES = [
+        ['media', /\.(mp4|m4v|webm|mov|mkv|avi|mpe?g|ogv|mp3|m4a|wav|flac|ogg|oga|opus|aac|m3u8|mpd|m4s|weba)$/i],
+        ['image', /\.(jpe?g|png|gif|webp|avif|bmp|svg|ico)$/i],
+        ['font', /\.(woff2?|ttf|otf)$/i],
+        ['style', /\.css$/i],
+        ['script', /\.m?js$/i]
+    ];
+    var INITIATOR_TYPES = {
+        video: 'media', audio: 'media', img: 'image', image: 'image', input: 'image', script: 'script', fetch: 'data',
+        xmlhttprequest: 'data', beacon: 'data', iframe: 'page', frame: 'page', css: 'style'
+    };
+
+    // What a request was for. Its content type says so where the engine and the server let the page know it.
+    function requestType(url, initiator, contentType) {
+        if (/^(video|audio)\/|mpegurl|dash\+xml/i.test(contentType)) return 'media';
+        if (/^image\//i.test(contentType)) return 'image';
+        if (/^font\/|font-woff/i.test(contentType)) return 'font';
+        if (/^text\/css/i.test(contentType)) return 'style';
+        var path = '';
+        try { path = new URL(url).pathname; } catch (e) { /* an address the engine wrote in a way of its own */ }
+        for (var i = 0; i < REQUEST_TYPES.length; i++) {
+            if (REQUEST_TYPES[i][1].test(path)) return REQUEST_TYPES[i][0];
+        }
+        return INITIATOR_TYPES[initiator] || 'other';
+    }
+
+    // The documents the tools reach, which are the page and its frames of the same site, each with its media elements.
+    // A player is often a component with a shadow root of its own.
+    function documentsOf(doc, found) {
+        var item = { doc: doc, media: [] };
+        found.push(item);
+        (function walk(root) {
+            var all = root.querySelectorAll('*');
+            for (var i = 0; i < all.length && i < MAX_NODES; i++) {
+                var el = all[i];
+                if (el.tagName === 'VIDEO' || el.tagName === 'AUDIO') item.media.push(el);
+                if (el.shadowRoot) walk(el.shadowRoot);
+                if (el.tagName !== 'IFRAME' && el.tagName !== 'FRAME') continue;
+                try {
+                    if (el.contentDocument) documentsOf(el.contentDocument, found);
+                } catch (e) { /* a frame of another site */ }
+            }
+        })(doc);
+        return found;
+    }
+
+    // The files the page has requested, newest first, each address once. The timeline a page keeps for itself leaves out
+    // what some engines load for a media element, so the addresses of those are added.
+    function requests(a) {
+        var query = a.query ? String(a.query).toLowerCase() : '';
+        var now = Date.now();
+        var byUrl = new Map();
+        function add(url, initiator, contentType, time) {
+            if (!/^https?:/i.test(url)) return null;
+            var known = byUrl.get(url);
+            if (!known) {
+                known = { url: url, type: requestType(url, initiator, contentType), status: null, bytes: null, count: 0, time: time, element: null };
+                byUrl.set(url, known);
+            }
+            known.time = Math.max(known.time, time);
+            return known;
+        }
+        documentsOf(document, []).forEach(function (found) {
+            var clock = (found.doc.defaultView || window).performance;
+            // Only the page itself has more room from the start. From now on its frames do as well.
+            clock.setResourceTimingBufferSize(2000);
+            clock.getEntriesByType('resource').forEach(function (entry) {
+                var item = add(entry.name, entry.initiatorType, entry.contentType || '', clock.timeOrigin + entry.startTime);
+                if (!item) return;
+                item.count++;
+                if (entry.responseStatus) item.status = entry.responseStatus;
+                // A part of a file tells less than the whole of it.
+                var bytes = entry.encodedBodySize || entry.transferSize;
+                if (bytes) item.bytes = Math.max(item.bytes || 0, bytes);
+            });
+            found.media.forEach(function (el) {
+                var item = add(el.currentSrc || el.src, el.tagName.toLowerCase(), '', clock.timeOrigin);
+                if (!item) return;
+                item.type = 'media';
+                item.element = describe(el).line;
+            });
+        });
+        var found = Array.from(byUrl.values()).filter(function (item) {
+            return (!a.type || item.type === a.type) && (!query || item.url.toLowerCase().indexOf(query) >= 0);
+        });
+        // The sort keeps the order of equals, so of two requests made together the later one comes first as well.
+        found.reverse().sort(function (x, y) { return y.time - x.time; });
+        var shown = [];
+        var length = 0;
+        for (var i = 0; i < found.length && shown.length < (a.limit | 0); i++) {
+            // An address is of no use cut short, and one can be very long.
+            length += found[i].url.length;
+            if (shown.length && length > (a.maxChars | 0)) break;
+            found[i].secondsAgo = Math.max(0, Math.round((now - found[i].time) / 100) / 10);
+            delete found[i].time;
+            shown.push(found[i]);
+        }
+        return { page: pageInfo(), requests: shown, total: found.length };
+    }
+
     function setNativeValue(el, value) {
         var view = viewOf(el);
         var prototype = el.tagName === 'TEXTAREA' ? view.HTMLTextAreaElement.prototype : view.HTMLInputElement.prototype;
@@ -1016,7 +1279,7 @@
             if (kind === 'checkbox' || kind === 'radio' || BUTTON_INPUTS[kind])
                 throw fail('unsupported_element', 'Use browser_click on a ' + kind + ' input.');
             if (kind === 'file')
-                throw fail('unsupported_element', 'A file chooser opens a system dialog, which these tools cannot operate.');
+                throw fail('unsupported_element', 'Use browser_upload_file for a file field. A click would open a system dialog.');
             if (!TEXT_INPUTS[kind]) {
                 // Dates, colors and ranges take a whole value, not typed characters.
                 el.focus({ preventScroll: true });
@@ -1391,6 +1654,8 @@
         if (typeof host === 'string' && location.hostname !== host) {
             throw fail('page_changed', 'The tab now shows ' + (location.hostname || 'a blank page') + ', not ' + (host || 'a blank page') + '.');
         }
+        var elsewhere = redirect(op, args);
+        if (elsewhere) return answerText({ frame: elsewhere });
         var result;
         switch (op) {
             case 'info': result = { page: pageInfo() }; break;
@@ -1399,6 +1664,11 @@
             case 'click': result = click(args); break;
             case 'downloadTarget': result = downloadTarget(args); break;
             case 'captureTarget': result = captureTarget(args); break;
+            case 'requests': result = requests(args); break;
+            case 'uploadTarget': result = uploadTarget(args); break;
+            case 'uploadPart': result = uploadPart(args); break;
+            case 'uploadEnd': result = uploadEnd(args); break;
+            case 'forgetAnswer': result = forgetAnswer(); break;
             case 'hover': result = hover(args); break;
             case 'type': result = takeDialogs(type(args)); break;
             case 'pressKey': result = takeDialogs(pressKey(args)); break;

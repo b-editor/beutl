@@ -80,7 +80,7 @@ public partial class MainView
             {
                 // A forced Shutdown() raises Exit before the asynchronous project close
                 // can finish; the request form lets MainViewModel drain it first.
-                applicationLifetime.TryShutdown();
+                viewModel.RequestExit(applicationLifetime);
             }
         }).AddTo(_disposables);
 

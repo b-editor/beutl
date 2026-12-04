@@ -35,6 +35,9 @@
   <data name="Package_LatestRelease" xml:space="preserve">
     <value>최신 릴리스</value>
   </data>
+  <data name="Package_Id" xml:space="preserve">
+    <value>패키지 ID</value>
+  </data>
   <data name="Package_Tags" xml:space="preserve">
     <value>태그</value>
   </data>

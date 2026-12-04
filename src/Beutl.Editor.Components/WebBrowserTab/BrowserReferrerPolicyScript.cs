@@ -7,6 +7,9 @@ internal static class BrowserReferrerPolicyScript
             if (!['https:', 'http:'].includes(location.protocol) || self.origin === 'null'
                 || typeof window.__beutlReferrerPolicy === 'function') return;
 
+            // Agents list what a page has requested, and a page with many files fills the usual 250 entries while it loads.
+            performance.setResourceTimingBufferSize(2000);
+
             const policyValue = document.createElement('a');
             const legacy = { never: 'no-referrer', always: 'unsafe-url', default: 'strict-origin-when-cross-origin',
                 'origin-when-crossorigin': 'origin-when-cross-origin' };

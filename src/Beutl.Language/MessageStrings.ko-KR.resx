@@ -560,6 +560,9 @@
   <data name="ProjectBusyCannotDeleteFromDisk" xml:space="preserve">
     <value>내보내기, 저장 또는 버전 관리 작업이 아직 프로젝트 파일을 사용하고 있습니다. 완료될 때까지 기다린 후 다시 시도하세요.</value>
   </data>
+  <data name="ExitWhileExporting" xml:space="preserve">
+    <value>다음 내보내기가 아직 실행 중입니다. 중지한 내보내기는 처음부터 다시 시작해야 합니다.</value>
+  </data>
   <data name="ProjectFilesBeingChanged" xml:space="preserve">
     <value>다른 작업이 프로젝트 파일을 변경하고 있습니다. 완료된 후 다시 시도하세요.</value>
   </data>

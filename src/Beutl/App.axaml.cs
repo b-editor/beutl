@@ -33,6 +33,7 @@ using Beutl.Pages;
 using Beutl.Pages.SettingsPages;
 using Beutl.Services;
 using Beutl.Services.PrimitiveImpls;
+using Beutl.Services.SleepPrevention;
 using Beutl.Services.StartupTasks;
 using Beutl.Services.Tutorials;
 using Beutl.ViewModels;
@@ -53,6 +54,7 @@ public sealed class App : Application
     private ThemeService? _themeService;
     private AppRuntime? _runtime;
     private MainViewModel? _mainViewModel;
+    private OutputSleepBlocker? _outputSleepBlocker;
     private readonly LibraryService _libraryService = new();
     private readonly ObjectTemplateService _objectTemplateService;
     private readonly ITutorialService _tutorialService;
@@ -234,6 +236,10 @@ public sealed class App : Application
             }
 
             HostServices.SetFrom(desktop.MainWindow, _appServices);
+            _outputSleepBlocker = new OutputSleepBlocker(
+                GetMainViewModel().EditorService.RunningOutputs,
+                static () => SleepInhibitor.AcquireAsync(Language.Strings.Output_KeepAwakeReason),
+                OutputSleepBlocker.DefaultReleaseDelay);
             desktop.MainWindow.Opened += (_, _) => _windowOpenTcs.SetResult();
             // Coming back to Beutl fetches what other environments changed (#5189). The service is looked up each time:
             // it is null when the home's sync files cannot be used.
@@ -241,6 +247,7 @@ public sealed class App : Application
             desktop.Exit += (_, _) =>
             {
                 _activationCts.Cancel();
+                _outputSleepBlocker.Dispose();
                 _appServices.Dispose();
                 _objectTemplateService.Dispose();
                 _libraryService.Dispose();

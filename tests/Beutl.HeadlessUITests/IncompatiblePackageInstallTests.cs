@@ -1,7 +1,4 @@
-﻿using System.Net;
-using System.Security.Cryptography;
-using System.Text;
-using Avalonia.Headless.NUnit;
+﻿using Avalonia.Headless.NUnit;
 using Beutl.Api;
 using Beutl.Api.Services;
 using Beutl.Language;
@@ -58,7 +55,7 @@ public sealed class IncompatiblePackageInstallTests
     {
         await TestReset.ResetShellAsync();
         var identity = new PackageIdentity(_name, NuGetVersion.Parse("1.0.0"));
-        using var store = new ServedPackage(TestPackages.CreateIncompatibleNupkg(identity, _cleanup));
+        using var store = new ServedPackage(identity, TestPackages.CreateIncompatibleNupkg(identity, _cleanup));
         using var http = new HttpClient(store, disposeHandler: false);
         await using var app = new BeutlApiApplication(http, new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.Configuration.ViewConfig, TestShell.Configuration.UpdateConfig, () => new HttpClient(store, disposeHandler: false));
         var operation = new PackageOperationHandler(app, new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices), new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications));
@@ -69,7 +66,7 @@ public sealed class IncompatiblePackageInstallTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(notifications.Single().Title, Is.EqualTo(string.Format(ExtensionsStrings.PackageNotInstalled, _name)));
+            Assert.That(notifications.Single().Title, Is.EqualTo(string.Format(ExtensionsStrings.PackageNotInstalled, TestStore.PackageDisplayName)));
             Assert.That(app.GetResource<InstalledPackageRepository>().ExistsPackage(identity), Is.False);
             Assert.That(Directory.Exists(Helper.PackagePathResolver.GetInstallPath(identity)), Is.False);
             Assert.That(File.Exists(Helper.GetNupkgFilePath(identity.Id, "1.0.0")), Is.False);
@@ -83,7 +80,7 @@ public sealed class IncompatiblePackageInstallTests
         await TestReset.ResetShellAsync();
         var oldId = new PackageIdentity(_name, NuGetVersion.Parse("1.0.0"));
         var newId = new PackageIdentity(_name, NuGetVersion.Parse("2.0.0"));
-        using var store = new ServedPackage(TestPackages.CreateIncompatibleNupkg(newId, _cleanup));
+        using var store = new ServedPackage(newId, TestPackages.CreateIncompatibleNupkg(newId, _cleanup));
         using var http = new HttpClient(store, disposeHandler: false);
         await using var app = new BeutlApiApplication(http, new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.Configuration.ViewConfig, TestShell.Configuration.UpdateConfig, () => new HttpClient(store, disposeHandler: false));
         var operation = new PackageOperationHandler(app, new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices), new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications));
@@ -100,7 +97,7 @@ public sealed class IncompatiblePackageInstallTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(notifications.Single().Title, Is.EqualTo(string.Format(ExtensionsStrings.PackageNotUpdated, _name)));
+            Assert.That(notifications.Single().Title, Is.EqualTo(string.Format(ExtensionsStrings.PackageNotUpdated, TestStore.PackageDisplayName)));
             Assert.That(manager.FindLoadedPackage(_name).Select(package => package.Version), Is.EqualTo(new[] { "1.0.0" }));
             Assert.That(repository.ExistsPackage(oldId), Is.True);
             Assert.That(Directory.Exists(old.InstalledPath), Is.True);
@@ -108,19 +105,5 @@ public sealed class IncompatiblePackageInstallTests
             Assert.That(Directory.Exists(Helper.PackagePathResolver.GetInstallPath(newId)), Is.False);
             Assert.That(app.GetResource<PackageChangesQueue>().GetInstalls(), Does.Not.Contain(newId));
         });
-    }
-
-    // Answers the asset request with the package's hash, and the download with the package.
-    private sealed class ServedPackage(byte[] nupkg) : HttpMessageHandler
-    {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-            => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = request.RequestUri!.AbsolutePath.EndsWith(".nupkg", StringComparison.Ordinal)
-                    ? new ByteArrayContent(nupkg)
-                    : new StringContent(
-                        $$"""{"id":"archive","name":"package.nupkg","contentType":"application/octet-stream","downloadUrl":"https://example.com/archive.nupkg","size":{{nupkg.Length}},"sha256":"{{Convert.ToHexString(SHA256.HashData(nupkg))}}"}""",
-                        Encoding.UTF8, "application/json"),
-            });
     }
 }

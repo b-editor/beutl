@@ -24,7 +24,7 @@
                         <ListBox.ItemTemplate>
                             <DataTemplate DataType="models:LicenseItem">
                                 <StackPanel Margin="0,4">
-                                    <TextBlock Text="{Binding Package}" />
+                                    <TextBlock Text="{Binding DisplayName}" ToolTip.Tip="{Binding Package}" />
                                     <TextBlock Text="{Binding ShortName}" />
 
                                     <Button Margin="0,2,0,0"

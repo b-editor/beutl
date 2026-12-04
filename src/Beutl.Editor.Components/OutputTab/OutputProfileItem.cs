@@ -41,6 +41,9 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController
     // Whether Export Checked Profiles exports this profile. It is saved with the profile.
     internal ReactivePropertySlim<bool> IsChecked { get; } = new();
 
+    // The run of the checked profiles that is exporting this profile now, or null. Set and read on the UI thread.
+    internal OutputBatchRun? BatchRun { get; set; }
+
     public bool TryStart([NotNullWhen(true)] out Task? execution)
     {
         IDisposable? outputOperation;
@@ -109,6 +112,13 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController
         {
             _logger.LogWarning(ex, "An output cancellation callback failed.");
         }
+    }
+
+    // Cancels this export, and starts no other where it is part of a run of the checked profiles.
+    internal void StopWithItsRun()
+    {
+        BatchRun?.StopNow();
+        Cancel();
     }
 
     private async Task RunOutputAsync(

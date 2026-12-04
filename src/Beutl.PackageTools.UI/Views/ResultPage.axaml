@@ -51,29 +51,16 @@
                                   Classes.Success="{Binding Succeeded.Value}" />
                 </Panel>
 
-                <Grid Grid.Column="2"
-                      VerticalAlignment="Center"
-                      ColumnDefinitions="*,6,Auto"
-                      RowDefinitions="Auto,Auto">
-                    <Grid HorizontalAlignment="Left" ColumnDefinitions="*,6,Auto">
-                        <TextBlock Text="{Binding Model.Id}" TextTrimming="CharacterEllipsis" />
-                    </Grid>
-
-                    <TextBlock Grid.Column="2"
-                               HorizontalAlignment="Right"
-                               VerticalAlignment="Top"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                               Text="{Binding Publisher}" />
-
-                    <TextBlock Grid.Row="1"
-                               Grid.ColumnSpan="3"
-                               FontSize="16"
+                <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                    <TextBlock FontSize="16"
                                Text="{Binding DisplayName}"
                                TextTrimming="CharacterEllipsis"
                                TextWrapping="NoWrap"
                                Theme="{StaticResource BaseTextBlockStyle}" />
-                </Grid>
-
+                    <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               Text="{Binding Publisher}"
+                               TextTrimming="CharacterEllipsis" />
+                </StackPanel>
 
                 <Button Grid.Row="1"
                         Grid.Column="2"

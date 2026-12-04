@@ -58,6 +58,7 @@ public sealed class LibraryPageViewModel : BasePageViewModel, ISupportRefreshVie
                     }
 
                     await task;
+                    UpdateLocalNames();
                 }))
             .DisposeWith(_disposables);
 
@@ -80,6 +81,7 @@ public sealed class LibraryPageViewModel : BasePageViewModel, ISupportRefreshVie
                         PackageManager manager = _clients.GetResource<PackageManager>();
                         IReadOnlyList<PackageUpdate> updates = await manager.CheckUpdate(_lifetimeCts.Token);
                         _lifetimeCts.Token.ThrowIfCancellationRequested();
+                        UpdateLocalNames();
                         // A release may have been withdrawn or its target range changed since the last check.
                         foreach (var candidate in LocalPackages.Select(row => row.LatestRelease)
                                      .Concat(Packages.OfType<RemoteUserPackageViewModel>().Select(row => row.LatestRelease)))
@@ -174,6 +176,15 @@ public sealed class LibraryPageViewModel : BasePageViewModel, ISupportRefreshVie
         {
             cancellationToken.ThrowIfCancellationRequested();
             LocalPackages.Add(new LocalUserPackageViewModel(item.Value, _clients, _editorService, _projectService));
+        }
+    }
+
+    // The store answers about the installed packages after their rows are listed.
+    private void UpdateLocalNames()
+    {
+        foreach (LocalUserPackageViewModel row in LocalPackages.Concat(Packages.OfType<LocalUserPackageViewModel>()))
+        {
+            row.UpdateDisplayName();
         }
     }
 

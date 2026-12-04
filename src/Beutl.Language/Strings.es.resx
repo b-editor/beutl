@@ -113,6 +113,12 @@
   <data name="Exit" xml:space="preserve">
     <value>Salir</value>
   </data>
+  <data name="ExitWhileExporting" xml:space="preserve">
+    <value>¿Detener la exportación y salir?</value>
+  </data>
+  <data name="ExitWhileExporting_StopAndExit" xml:space="preserve">
+    <value>Detener y salir</value>
+  </data>
   <data name="Edit" xml:space="preserve">
     <value>Editar</value>
   </data>
@@ -2288,6 +2294,9 @@ Ejemplo: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   <data name="Output_ExportingProfile" xml:space="preserve">
     <value>Exportando {0} de {1}: {2}</value>
   </data>
+  <data name="Output_KeepAwakeReason" xml:space="preserve">
+    <value>Hay una exportación en curso</value>
+  </data>
   <data name="FileBrowser_WorkspaceBusy" xml:space="preserve">
     <value>Los archivos del proyecto están ocupados con otra operación. Espera a que termine e inténtalo de nuevo.</value>
   </data>
@@ -3500,6 +3509,12 @@ Resuelve los conflictos con una herramienta externa de Git antes de editar. Es p
   </data>
   <data name="BrowserAgentDeny" xml:space="preserve">
     <value>No permitir</value>
+  </data>
+  <data name="BrowserAgentUpload" xml:space="preserve">
+    <value>¿Permitir que el agente envíe archivos a {0}?</value>
+  </data>
+  <data name="BrowserAgentUploadSend" xml:space="preserve">
+    <value>Enviar</value>
   </data>
   <data name="BrowserAgentsAllowed" xml:space="preserve">
     <value>Permitir que los agentes usen el navegador</value>

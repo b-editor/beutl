@@ -35,6 +35,7 @@ public sealed partial class MainViewModel : BasePageViewModel
     internal IServiceProvider AppServices => _app.AppServices;
     internal GlobalConfiguration Configuration => _app.Configuration;
     internal string SessionId => _app.SessionId;
+    internal RunningOutputsExitPrompt ExitPrompt { get; }
     private readonly ProjectService _projectService;
     private readonly EditorService _editorService;
     private readonly VersionControlCoordinators _versionControl;
@@ -88,6 +89,7 @@ public sealed partial class MainViewModel : BasePageViewModel
         _editorService.ProjectAssetsFactory = workspace => new ProjectAssetCoordinator(_projectService, workspace, decoders);
         // One coordinator per loaded project, each tracking its own repository.
         _versionControl = new VersionControlCoordinators(_projectService, _editorService);
+        ExitPrompt = new RunningOutputsExitPrompt(_editorService);
         _ = new ProjectThumbnailService(_projectService, _editorService, _versionControl);
         var colorPalettes = AppServices.GetRequiredService<Beutl.Controls.PropertyEditors.ColorPaletteService>();
         _projectColorPalettesSubscription = _editorService.ActiveWorkspace.Subscribe(workspace =>

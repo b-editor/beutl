@@ -560,6 +560,9 @@ Se capturaron {1} fotogramas (se descartaron {2}).</value>
   <data name="ProjectBusyCannotDeleteFromDisk" xml:space="preserve">
     <value>Una exportación, un guardado o una operación de control de versiones todavía está usando archivos del proyecto. Espera a que termine e inténtalo de nuevo.</value>
   </data>
+  <data name="ExitWhileExporting" xml:space="preserve">
+    <value>Estas exportaciones siguen en curso. Una exportación detenida tiene que empezar de nuevo.</value>
+  </data>
   <data name="ProjectFilesBeingChanged" xml:space="preserve">
     <value>Otra operación está modificando archivos del proyecto. Espera a que termine e inténtalo de nuevo.</value>
   </data>

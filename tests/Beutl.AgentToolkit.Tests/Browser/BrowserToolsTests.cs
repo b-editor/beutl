@@ -68,11 +68,15 @@ public sealed class BrowserToolsTests
             (await tools.BrowserReadPage(mode: "html")).Error,
             (await tools.BrowserFind()).Error,
             (await tools.BrowserFind(query: "a", selector: "b")).Error,
+            (await tools.BrowserNetworkRequests(type: "video")).Error,
             (await tools.BrowserClick()).Error,
             (await tools.BrowserClick(@ref: "e1", x: 1, y: 2)).Error,
             (await tools.BrowserClick(x: 1)).Error,
             (await tools.BrowserClick(@ref: "e1", button: "middle")).Error,
             (await tools.BrowserHover()).Error,
+            (await tools.BrowserUploadFile(" ", ["/a.png"])).Error,
+            (await tools.BrowserUploadFile("e1", [])).Error,
+            (await tools.BrowserUploadFile("e1", ["a.png"])).Error,
             (await tools.BrowserWaitFor(text: "x", seconds: double.NaN)).Error,
             (await tools.BrowserScroll()).Error,
             (await tools.BrowserScroll(direction: "down", to: "top")).Error,
@@ -285,6 +289,158 @@ public sealed class BrowserToolsTests
             Is.LessThan(24), $"{actual} is not {expected}");
 
     [Test]
+    public async Task Requests_are_listed_with_what_the_engine_tells_of_them()
+    {
+        var driver = new FakeDriver();
+        driver.Answer = _ => Reply("""
+            {"total":9,"requests":[
+              {"url":"https://cdn.example/a.mp4?sig=1","type":"media","status":206,"bytes":5000000000,"count":4,"secondsAgo":1.5,"element":"video [e1]"},
+              {"url":"https://cdn.example/b.mp3","type":"media","status":null,"bytes":null,"count":0,"secondsAgo":8,"element":null}]}
+            """);
+
+        ToolResult<BrowserNetworkRequestsResponse> result = await new BrowserTools(driver)
+            .BrowserNetworkRequests(type: " Media ", query: " cdn ", limit: 1000);
+
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        (string operation, JsonObject arguments, _) = driver.Calls.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(driver.Requests.Single().Request, Is.EqualTo(new BrowserPageRequest(BrowserAccess.Read)));
+            Assert.That(operation, Is.EqualTo("requests"));
+            Assert.That(arguments["type"]!.GetValue<string>(), Is.EqualTo("media"));
+            Assert.That(arguments["query"]!.GetValue<string>(), Is.EqualTo("cdn"));
+            Assert.That(arguments["limit"]!.GetValue<int>(), Is.EqualTo(200));
+            Assert.That(result.Value!.Requests, Is.EqualTo(new[]
+            {
+                new BrowserRequest("https://cdn.example/a.mp4?sig=1", "media", 206, 5_000_000_000, 4, 1.5, "video [e1]"),
+                new BrowserRequest("https://cdn.example/b.mp3", "media", null, null, 0, 8, null)
+            }));
+            Assert.That(result.Value.Total, Is.EqualTo(9));
+            Assert.That(result.Value.Notice, Is.EqualTo(BrowserTools.UntrustedNotice));
+        });
+    }
+
+    [Test]
+    public async Task An_operation_goes_on_in_the_frame_the_page_names()
+    {
+        var driver = new FakeDriver();
+        var gone = new FakeFrame(1, "1", "gone.example") { Answers = false };
+        var player = new FakeFrame(3, "1", "player.example") { Answer = _ => Reply("""{"element":"button [f3e1abc]","obscuredBy":null}""") };
+        driver.Frames.AddRange([gone, new FakeFrame(2, "0", "ads.example"), player]);
+        // What the page answers for a point in its second frame.
+        driver.Answer = _ => """{"frame":{"path":[1],"x":12.5,"y":40}}""";
+
+        ToolResult<BrowserClickResponse> clicked = await new BrowserTools(driver).BrowserClick(x: 60, y: 90);
+
+        Assert.Multiple(() =>
+        {
+            // The answer chosen for a dialog of this click is not left for one of the page's own.
+            Assert.That(driver.Events, Is.EqualTo(new[] { "click", "forgetAnswer" }));
+            Assert.That(clicked.IsSuccess, Is.True, clicked.Error?.Message);
+            Assert.That(clicked.Value!.Element, Is.EqualTo("button [f3e1abc]"));
+            string call = player.Calls.Single();
+            // It is bound to the site of the frame, and its point is the frame's own.
+            Assert.That(call, Does.StartWith("\"click\"").And.EndWith(",null,\"player.example\")"));
+            Assert.That(call, Does.Contain("\"x\":12.5").And.Contain("\"y\":40").And.Contain("\"frameId\":3"));
+        });
+
+        // A ref of a frame names the frame that has it, and the page is not asked.
+        driver.Calls.Clear();
+        player.Answer = _ => Reply("""{"content":"text","cursor":0,"nextCursor":null,"totalLines":1,"truncated":false}""");
+        BrowserReadPageResponse read = (await new BrowserTools(driver).BrowserReadPage(@ref: "f3e7abc")).Value!;
+        ToolResult<BrowserReadPageResponse> stale = await new BrowserTools(driver).BrowserReadPage(@ref: "f4e7abc");
+        Assert.Multiple(() =>
+        {
+            Assert.That(driver.Calls, Is.Empty);
+            Assert.That(read.Frame, Is.EqualTo("https://player.example/frame"));
+            // The page is the one around it.
+            Assert.That(read.Page.Url, Is.EqualTo("https://example.com/"));
+            Assert.That(stale.Error?.Code, Is.EqualTo(ErrorCode.StaleHandle));
+        });
+
+        // What is done to an element of the page stays in the page, whatever the page answers.
+        player.Calls.Clear();
+        Assert.That((await new BrowserTools(driver).BrowserClick(@ref: "e1abc")).Error?.Code, Is.EqualTo(ErrorCode.BrowserScriptFailed));
+        Assert.That((await new BrowserTools(driver).BrowserType("rain", @ref: "e1abc")).Error?.Code, Is.EqualTo(ErrorCode.BrowserScriptFailed));
+        Assert.That(player.Calls, Is.Empty);
+
+        // A frame hands on to the frames inside it, and not to the one beside it.
+        player.Answer = _ => """{"frame":{"path":[0],"x":1,"y":1}}""";
+        Assert.That((await new BrowserTools(driver).BrowserClick(x: 60, y: 90)).Error?.Code, Is.EqualTo(ErrorCode.BrowserScriptFailed));
+
+        driver.Frames.Remove(player);
+        Assert.That((await new BrowserTools(driver).BrowserReadPage(@ref: "e2")).Error?.Code, Is.EqualTo(ErrorCode.BrowserUnavailable));
+    }
+
+    [Test]
+    public async Task A_file_found_in_a_frame_is_requested_as_from_there()
+    {
+        var driver = new FakeDriver();
+        driver.Answer = _ => """{"frame":{"path":[0],"x":null,"y":null}}""";
+        driver.Frames.Add(new FakeFrame(1, "0", "player.example") { Answer = _ => Reply("""{"referrer":"document"}""") });
+        driver.Downloads.Enqueue(new BrowserDownload(BrowserDownloadState.Completed, "a.mp4", "/p/a.mp4"));
+
+        Assert.That((await new BrowserTools(driver).BrowserDownload(url: "https://cdn.example/a.mp4", @ref: "e2")).Error, Is.Null);
+        Assert.That(driver.StartedDownloads.Single(), Is.EqualTo(new BrowserDownloadRequest(
+            new Uri("https://cdn.example/a.mp4"), null, BrowserReferrer.Origin, new Uri("https://player.example/frame"))));
+    }
+
+    [Test]
+    public async Task Files_go_to_the_page_in_parts_once_the_user_has_let_them()
+    {
+        string path = Path.GetFullPath("/videos/clip.mp4");
+        byte[] content = new byte[2 * 1024 * 1024 + 5];
+        new Random(1).NextBytes(content);
+        var driver = new FakeDriver { Uploads = [new BrowserUpload("clip.mp4", new MemoryStream(content)), new BrowserUpload("empty.bin", new MemoryStream())] };
+        driver.Answer = _ => Reply("""{"element":"filechooser [e3]"}""");
+
+        ToolResult<BrowserUploadResponse> result = await new BrowserTools(driver).BrowserUploadFile(" e3 ", [path, path]);
+
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        Assert.Multiple(() =>
+        {
+            Assert.That(driver.Requests.Single().Request, Is.EqualTo(new BrowserPageRequest(BrowserAccess.Act)));
+            // The page is asked whether it takes them before the user is asked whether they may go.
+            Assert.That(driver.Events, Is.EqualTo(new[]
+            {
+                "uploadTarget", "open allowed.example", "uploadPart", "uploadPart", "uploadPart", "uploadPart", "uploadEnd"
+            }));
+            JsonObject first = driver.Calls[1].Arguments;
+            Assert.That(first["files"]!.ToJsonString(), Is.EqualTo("""[{"name":"clip.mp4","type":"video/mp4"},{"name":"empty.bin","type":""}]"""));
+            Assert.That(
+                driver.Calls.Skip(2).Take(3).SelectMany(call => Convert.FromBase64String(call.Arguments["data"]!.GetValue<string>())),
+                Is.EqualTo(content));
+            Assert.That(driver.Calls.Skip(1).Select(call => call.Arguments["run"]!.GetValue<string>()).Distinct().Count(), Is.EqualTo(1));
+            Assert.That(result.Value!.Files, Is.EqualTo(new[]
+            {
+                new BrowserUploadedFile("clip.mp4", content.Length), new BrowserUploadedFile("empty.bin", 0)
+            }));
+            Assert.That(driver.Uploads[0].Content.CanRead, Is.False);
+        });
+    }
+
+    [Test]
+    public async Task A_file_does_not_follow_a_frame_to_another_site()
+    {
+        var content = new MemoryStream("secret"u8.ToArray());
+        var driver = new FakeDriver { Uploads = [new BrowserUpload("a.txt", content)] };
+        var frame = new FakeFrame(5, "0", "player.example") { Answer = _ => Reply("""{"element":"filechooser [f5e1abc]"}""") };
+        driver.Frames.Add(frame);
+        // The frame goes elsewhere while the user is asked.
+        driver.OnOpenUploads = () => frame.Host = "evil.example";
+
+        ToolResult<BrowserUploadResponse> result = await new BrowserTools(driver).BrowserUploadFile("f5e1abc", [Path.GetFullPath("/a.txt")]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(driver.Events, Is.EqualTo(new[] { "open player.example" }));
+            Assert.That(result.Error?.Code, Is.EqualTo(ErrorCode.BrowserPageChanged));
+            Assert.That(frame.Calls.Select(call => call.Split(',')[0]), Is.EqualTo(new[] { "\"uploadTarget\"" }));
+            Assert.That(content.CanRead, Is.False);
+        });
+    }
+
+    [Test]
     public async Task Download_saves_an_address_and_the_file_of_an_element_without_a_click()
     {
         var driver = new FakeDriver
@@ -365,7 +521,6 @@ public sealed class BrowserToolsTests
             Assert.That(driver.StartedDownloads, Has.Count.EqualTo(1));
         });
 
-        Assert.That((await tools.BrowserDownload(@ref: "e1", url: "https://a.example/b.mp3")).Error?.Code, Is.EqualTo(ErrorCode.ValidationRejected));
         Assert.That((await tools.BrowserDownload(url: "file:///etc/passwd")).Error?.Code, Is.EqualTo(ErrorCode.ValidationRejected));
     }
 
@@ -628,6 +783,31 @@ public sealed class BrowserToolsTests
         });
     }
 
+    private sealed class FakeFrame(int id, string path, string host) : IBrowserFrame
+    {
+        public int Id => id;
+
+        public string Host { get; set; } = host;
+
+        // One of a page that was left never answers.
+        public bool Answers { get; init; } = true;
+
+        public List<string> Calls { get; } = [];
+
+        public Func<string, string?> Answer { get; set; } = _ => null;
+
+        public async ValueTask<string?> RunScriptAsync(string script, CancellationToken cancellationToken)
+        {
+            if (!Answers) await Task.Delay(Timeout.Infinite, cancellationToken);
+            string library = BrowserPageScript.Library;
+            int start = script.IndexOf(library, StringComparison.Ordinal);
+            if (start < 0) return $"{path}\n{Host}\nhttps://{Host}/frame";
+
+            Calls.Add(script[(start + library.Length + ")(".Length)..]);
+            return Answer(script);
+        }
+    }
+
     private sealed class FakeDriver : IBrowserDriver
     {
         public List<BrowserTabInfo> Tabs { get; } = [new("tab1", "https://example.com/", "Example", false, true)];
@@ -655,6 +835,12 @@ public sealed class BrowserToolsTests
         public List<string> Events { get; } = [];
 
         public byte[] Capture { get; set; } = [];
+
+        public IReadOnlyList<BrowserUpload> Uploads { get; init; } = [];
+
+        public Action? OnOpenUploads { get; set; }
+
+        public List<IBrowserFrame> Frames { get; } = [];
 
         // Not the tab's address: the call stays bound to the site it was allowed for.
         public string Host { get; set; } = "allowed.example";
@@ -719,6 +905,17 @@ public sealed class BrowserToolsTests
                 return ValueTask.FromResult(driver.AnswerScript is { } answer
                     ? answer(operation, arguments, code == "null" ? null : code)
                     : driver.Answer(operation));
+            }
+
+            public ValueTask<IReadOnlyList<IBrowserFrame>> ListFramesAsync(CancellationToken cancellationToken)
+                => ValueTask.FromResult<IReadOnlyList<IBrowserFrame>>(driver.Frames.ToArray());
+
+            public ValueTask<IReadOnlyList<BrowserUpload>> OpenUploadsAsync(
+                IReadOnlyList<string> paths, string site, long maxBytes, CancellationToken cancellationToken)
+            {
+                driver.Events.Add("open " + site);
+                driver.OnOpenUploads?.Invoke();
+                return ValueTask.FromResult(driver.Uploads);
             }
 
             public ValueTask<byte[]> CaptureAsync(CancellationToken cancellationToken)

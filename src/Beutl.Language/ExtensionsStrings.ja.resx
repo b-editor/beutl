@@ -18,6 +18,9 @@
   <data name="ExtensionTurnedOff" xml:space="preserve">
     <value>Beutl を再起動するまで無効にします。パッケージ: {0}</value>
   </data>
+  <data name="Package_Id" xml:space="preserve">
+    <value>パッケージ ID</value>
+  </data>
   <data name="Package_Tags" xml:space="preserve">
     <value>タグ</value>
   </data>

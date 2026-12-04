@@ -15,7 +15,7 @@ internal partial class WebBrowserTabView
         ?? (_pendingPageDownloadRequest is { } request ? NameDownload(request.Uri, request.SuggestedName) : null);
 
     BrowserAgentDownload? IBrowserTabAgentPage.StartDownload(
-        string directory, Uri? uri, string? name, BrowserReferrerPolicy? referrerPolicy)
+        string directory, Uri? uri, string? name, BrowserReferrerPolicy? referrerPolicy, Uri? document)
     {
         if (_disposed || _viewModel == null) return null;
         bool asking = _openDownloadOptions != null || _pendingPageDownloadRequest != null;
@@ -31,7 +31,7 @@ internal partial class WebBrowserTabView
         var download = _agentDownload = new BrowserAgentDownload(directory);
         if (uri != null)
         {
-            _ = DownloadMediaAsync(uri, name, DocumentReferrer, referrerPolicy ?? DocumentReferrerPolicy);
+            _ = DownloadMediaAsync(uri, name, document ?? DocumentReferrer, referrerPolicy ?? DocumentReferrerPolicy);
         }
         else if (_openDownloadOptions == null && _pendingPageDownloadRequest is { } request)
         {

@@ -113,6 +113,12 @@
   <data name="Exit" xml:space="preserve">
     <value>退出</value>
   </data>
+  <data name="ExitWhileExporting" xml:space="preserve">
+    <value>要停止导出并退出吗？</value>
+  </data>
+  <data name="ExitWhileExporting_StopAndExit" xml:space="preserve">
+    <value>停止并退出</value>
+  </data>
   <data name="Edit" xml:space="preserve">
     <value>编辑</value>
   </data>
@@ -2288,6 +2294,9 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="Output_ExportingProfile" xml:space="preserve">
     <value>正在导出第 {0} 个，共 {1} 个：{2}</value>
   </data>
+  <data name="Output_KeepAwakeReason" xml:space="preserve">
+    <value>正在导出</value>
+  </data>
   <data name="FileBrowser_WorkspaceBusy" xml:space="preserve">
     <value>项目文件正被另一项操作占用。请等待完成后重试。</value>
   </data>
@@ -3500,6 +3509,12 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   </data>
   <data name="BrowserAgentDeny" xml:space="preserve">
     <value>不允许</value>
+  </data>
+  <data name="BrowserAgentUpload" xml:space="preserve">
+    <value>允许代理向 {0} 发送文件吗？</value>
+  </data>
+  <data name="BrowserAgentUploadSend" xml:space="preserve">
+    <value>发送</value>
   </data>
   <data name="BrowserAgentsAllowed" xml:space="preserve">
     <value>允许代理使用浏览器</value>
