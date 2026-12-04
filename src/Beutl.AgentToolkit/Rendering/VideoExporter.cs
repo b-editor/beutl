@@ -2,6 +2,7 @@
 using System.Reactive.Disposables;
 using Beutl.AgentToolkit.NodeGraphs;
 using Beutl.Collections;
+using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Extensibility;
 using Beutl.Extensions.AVFoundation.Encoding;
@@ -10,17 +11,22 @@ using Beutl.Extensions.FFmpeg.Encoding;
 using Beutl.FFmpegIpc;
 using Beutl.Graphics.Rendering;
 using Beutl.IO;
+using Beutl.Logging;
 using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.Media.Encoding;
 using Beutl.Models;
 using Beutl.NodeGraph;
 using Beutl.ProjectSystem;
+using Microsoft.Extensions.Logging;
 
 namespace Beutl.AgentToolkit.Rendering;
 
 public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry decoders)
 {
+    private static readonly ILogger s_logger = Log.CreateLogger<VideoExporter>();
+    private readonly AudioLoudnessAnalyzer _loudnessAnalyzer = new(decoders);
+
     // True only when FFmpeg is the sole encoder for this container, so a missing worker leaves no
     // fallback. AVFoundation (macOS .mp4/.mov) makes this false and the export must not preflight-reject.
     public bool RequiresFFmpegWorker(string outputPath)
@@ -141,6 +147,9 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
 
             output.Commit(controller.OutputFiles, cancellationToken);
             onFrameProgress?.Invoke(frameProvider.FrameCount, frameProvider.FrameCount);
+            AudioLoudnessReadings? audio = audioEnabled && sampleProvider.SampleCount > 0
+                ? MeasureExportedAudio(outputPath, warnings, cancellationToken)
+                : null;
             return new ExportVideoResponse(
                 outputPath,
                 frameProvider.FrameCount,
@@ -148,7 +157,11 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
                 scene.Duration.Value.ToTimeSpan().ToString("c"),
                 GetEncoderName(encoder),
                 warnings)
-            { AudioChannels = controller.AudioSettings.Channels.Value };
+            {
+                AudioChannels = controller.AudioSettings.Channels.Value,
+                AudioIntegratedLufs = audio?.IntegratedLufs,
+                AudioTruePeakDbtp = audio?.TruePeakDbtp,
+            };
         }
 
         // FFmpeg registers first, but its native libraries or out-of-process worker may be absent; fall
@@ -289,6 +302,24 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
 
         return FormattableString.Invariant(
             $"AVFoundation produced an average container bitrate of {Math.Round(containerBitrate):F0} bit/s, below 50% of the requested {requestedBitrate} bit/s. This container-wide approximation includes audio and muxing overhead because the audio stream bitrate is not known; VideoToolbox treats the bitrate as a target rather than a guaranteed floor.");
+    }
+
+    // Reads back what was written: lossy encoding can raise the true peak above the mix's.
+    private AudioLoudnessReadings? MeasureExportedAudio(
+        string outputPath, List<string> warnings, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return AudioLoudnessReadings.From(
+                _loudnessAnalyzer.AnalyzeFile(outputPath, new AudioLoudnessOptions(), cancellationToken).Overall);
+        }
+        catch (Exception ex)
+        {
+            // The export is already in place, so it succeeds without the readings, also when it is cancelled here.
+            s_logger.LogWarning(ex, "The exported audio could not be measured.");
+            warnings.Add("The exported audio could not be measured, so the result has no audioIntegratedLufs and audioTruePeakDbtp.");
+            return null;
+        }
     }
 
     private static string GetEncoderName(ControllableEncodingExtension encoder)
