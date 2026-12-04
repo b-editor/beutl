@@ -354,26 +354,38 @@ public sealed class OutputViewProgressTests
         Assert.That(TestShell.MainViewModel.Status.RunningOutputs, Is.Empty);
     }
 
+    // A long image sequence takes a while to publish, so a run can still be stopped then.
     [AvaloniaTest]
-    public async Task A_run_is_finishing_once_everything_is_encoded()
+    public async Task A_run_is_publishing_once_everything_is_encoded([Values] bool stopped)
     {
-        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("output-finishing", duration: MediaTime.FromSeconds(1));
+        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("output-publishing", duration: MediaTime.FromSeconds(1));
         var encoder = new HeldEncoder();
         encoder.Release.SetResult();
         using OutputProfileItem profile = CreateHeldProfile(editor, encoder);
-        var published = new List<OutputProgress>();
-        using IDisposable subscription = ((IRunningOutput)profile).Progress.Subscribe(published.Add);
+        IRunningOutput output = profile;
+        var progress = new List<OutputProgress>();
+        using IDisposable subscription = output.Progress.Subscribe(current =>
+        {
+            progress.Add(current);
+            if (stopped && current.Stage == OutputStage.Publishing)
+                output.StopWithItsRun();
+        });
 
         Assert.That(profile.TryStart(out Task? run), Is.True);
-        await run!.WaitAsync(TimeSpan.FromSeconds(10));
+        await Task.WhenAny(run!).WaitAsync(TimeSpan.FromSeconds(10));
 
-        Assert.That(published.Select(progress => (progress.Stage, $"{progress.Ratio:0.00}")), Is.EqualTo(new[]
+        Assert.Multiple(() =>
         {
-            (OutputStage.Waiting, ""),
-            (OutputStage.Running, ""),
-            (OutputStage.Running, "0.50"),
-            (OutputStage.Finishing, "1.00")
-        }));
+            Assert.That(progress.Select(current => (current.Stage, $"{current.Ratio:0.00}")), Is.EqualTo(new[]
+            {
+                (OutputStage.Waiting, ""),
+                (OutputStage.Running, ""),
+                (OutputStage.Running, "0.50"),
+                (OutputStage.Publishing, "1.00")
+            }));
+            Assert.That(run!.IsCanceled, Is.EqualTo(stopped));
+            Assert.That(File.Exists(((OutputViewModel)profile.Context).DestinationFile.Value), Is.EqualTo(!stopped));
+        });
     }
 
     private static OutputProfileItem CreateHeldProfile(EditViewModel editor, HeldEncoder encoder)

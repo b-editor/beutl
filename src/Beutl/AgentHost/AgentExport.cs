@@ -57,7 +57,7 @@ internal sealed class AgentExport : IRunningOutput, IObservedExport
         if (done < total)
             _progress.Report((double)done / total, _elapsed.Elapsed);
         else
-            _progress.Finish();
+            _progress.CompletePublishing();
     }
 
     public async void StopWithItsRun()

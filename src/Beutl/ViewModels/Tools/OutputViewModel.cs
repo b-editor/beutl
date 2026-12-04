@@ -347,7 +347,7 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
                 stopwatch,
                 cancellationToken));
 
-            _progress.Finish();
+            _progress.Publish();
             // On a worker: a long image sequence takes many file operations, and Cancel has to stay clickable.
             (IReadOnlyList<string> published, long publishedBytes) = await Task.Run(() =>
             {

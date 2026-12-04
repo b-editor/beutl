@@ -7,8 +7,10 @@ internal enum OutputStage
     // It has to wait for its turn.
     Waiting,
     Running,
-    // Everything is encoded, and the file is put in place or checked.
-    Finishing,
+    // Everything is encoded, and the files are put in place, which takes a while for a long image sequence.
+    Publishing,
+    // The files are in place, so there is nothing left to stop. An agent's export still checks its audio.
+    Published,
 }
 
 // How far an export is, as it is shown. The ratio and the time the rest takes are null while they are not known.

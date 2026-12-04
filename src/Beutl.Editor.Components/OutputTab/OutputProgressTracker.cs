@@ -35,5 +35,7 @@ internal sealed class OutputProgressTracker : IOutputProgressSource
             elapsed < EstimateDelay ? null : OutputProgress.EstimateRemaining(ratio, elapsed));
     }
 
-    public void Finish() => _progress.Value = new OutputProgress(OutputStage.Finishing, 1);
+    public void Publish() => _progress.Value = new OutputProgress(OutputStage.Publishing, 1);
+
+    public void CompletePublishing() => _progress.Value = new OutputProgress(OutputStage.Published, 1);
 }

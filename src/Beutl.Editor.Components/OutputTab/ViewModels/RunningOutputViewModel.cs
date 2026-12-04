@@ -29,7 +29,7 @@ internal sealed class RunningOutputViewModel : IDisposable
             .DisposeWith(_disposables);
 
         CanStop = progress
-            .CombineLatest(_isStopping, (current, stopping) => !stopping && current.Stage != OutputStage.Finishing)
+            .CombineLatest(_isStopping, (current, stopping) => !stopping && current.Stage != OutputStage.Published)
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
@@ -69,7 +69,6 @@ internal sealed class RunningOutputViewModel : IDisposable
 
     public ReadOnlyReactivePropertySlim<bool> IsIndeterminate { get; }
 
-    // Not while its file is put in place or checked, as there is nothing left to stop.
     public ReadOnlyReactivePropertySlim<bool> CanStop { get; }
 
     public void Stop()
@@ -92,7 +91,7 @@ internal sealed class RunningOutputViewModel : IDisposable
         return progress switch
         {
             { Stage: OutputStage.Waiting } => Strings.Output_Waiting,
-            { Stage: OutputStage.Finishing } => Strings.Output_Finishing,
+            { Stage: OutputStage.Publishing or OutputStage.Published } => Strings.Output_Finishing,
             { Ratio: null } => null,
             { Ratio: { } ratio, Remaining: null } => FormatRatio(ratio),
             { Ratio: { } ratio, Remaining: { } remaining } =>

@@ -25,7 +25,8 @@ public sealed class RunningOutputRowTests
             AssertRow(new OutputProgress(OutputStage.Running, 0.5, TimeSpan.FromSeconds(3725)), exporting, Left(0.5, "1:02:05"), 0.5);
             AssertRow(new OutputProgress(OutputStage.Running, 0.02, TimeSpan.FromHours(30)), exporting, Left(0.02, "30:00:00"), 0.02);
             AssertRow(new OutputProgress(OutputStage.Running, 0.999, TimeSpan.Zero), exporting, Left(0.99, "0:01"), 0.999);
-            AssertRow(new OutputProgress(OutputStage.Finishing, 1), exporting, Strings.Output_Finishing, 1, canStop: false);
+            AssertRow(new OutputProgress(OutputStage.Publishing, 1), exporting, Strings.Output_Finishing, 1);
+            AssertRow(new OutputProgress(OutputStage.Published, 1), exporting, Strings.Output_Finishing, 1, canStop: false);
         });
 
         static string Left(double ratio, string time) => $"{ratio:P0} · {string.Format(Strings.Output_TimeLeft, time)}";
@@ -99,7 +100,8 @@ public sealed class RunningOutputRowTests
         tracker.Report(0.1, TimeSpan.FromSeconds(1));
         tracker.Report(0.11, TimeSpan.FromSeconds(1.05));
         tracker.Report(0.25, TimeSpan.FromSeconds(10));
-        tracker.Finish();
+        tracker.Publish();
+        tracker.CompletePublishing();
         tracker.Start();
         tracker.Report(0.5, TimeSpan.FromSeconds(1));
 
@@ -109,7 +111,8 @@ public sealed class RunningOutputRowTests
             new(OutputStage.Running),
             new(OutputStage.Running, 0.1),
             new(OutputStage.Running, 0.25, TimeSpan.FromSeconds(30)),
-            new(OutputStage.Finishing, 1),
+            new(OutputStage.Publishing, 1),
+            new(OutputStage.Published, 1),
             new(OutputStage.Running),
             new(OutputStage.Running, 0.5)
         }));
