@@ -52,6 +52,7 @@ public sealed class App : Application
     private readonly TaskCompletionSource _windowOpenTcs = new();
     private FluentAvaloniaTheme? _theme;
     private ThemeService? _themeService;
+    private AppRuntime? _runtime;
     private MainViewModel? _mainViewModel;
     private OutputSleepBlocker? _outputSleepBlocker;
     private readonly LibraryService _libraryService = new();
@@ -97,8 +98,8 @@ public sealed class App : Application
             .Add<ITutorialService>(() => _tutorialService)
             .Add(() => _colorPalettes)
             .Add<ProxyMediaServices>(() => _proxyMediaServices)
-            // Created with the main window's API application, for the Account settings page and the Settings dialog.
-            .Add<SettingsSyncService>(() => _mainViewModel?.SettingsSync);
+            // Created with the runtime's API application, for the Account settings page and the Settings dialog.
+            .Add<SettingsSyncService>(() => _runtime?.SettingsSync);
     }
 
     public override void Initialize()
@@ -242,7 +243,7 @@ public sealed class App : Application
             desktop.MainWindow.Opened += (_, _) => _windowOpenTcs.SetResult();
             // Coming back to Beutl fetches what other environments changed (#5189). The service is looked up each time:
             // it is null when the home's sync files cannot be used.
-            desktop.MainWindow.Activated += (_, _) => _mainViewModel?.SettingsSync?.OnMainWindowActivated();
+            desktop.MainWindow.Activated += (_, _) => _runtime?.SettingsSync?.OnMainWindowActivated();
             desktop.Exit += (_, _) =>
             {
                 _activationCts.Cancel();
@@ -287,7 +288,7 @@ public sealed class App : Application
             if (request is RepositoryOpenRequest repository)
                 await main.RepositoryClone.OpenAsync(mainWindow, repository, token);
             else if (request is PackageInstallRequest package)
-                await OpenPackageAsync(package, desktop.Windows, mainWindow, main, main._beutlClients, token);
+                await OpenPackageAsync(package, desktop.Windows, mainWindow, main, GetRuntime().ApiApplication, token);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
@@ -334,7 +335,7 @@ public sealed class App : Application
 
     public static ContextCommandManager? GetContextCommandManager()
     {
-        return ((App)Current!).GetMainViewModel().ContextCommandManager;
+        return ((App)Current!).GetRuntime().ContextCommandManager;
     }
 
     public static FluentAvaloniaTheme? GetFATheme()
@@ -370,9 +371,14 @@ public sealed class App : Application
         }
     }
 
+    private AppRuntime GetRuntime()
+    {
+        return _runtime ??= new AppRuntime(_appServices, _sessionId);
+    }
+
     private MainViewModel GetMainViewModel()
     {
-        return _mainViewModel ??= new MainViewModel(_appServices, _sessionId);
+        return _mainViewModel ??= new MainViewModel(GetRuntime());
     }
 
     private void AboutBeutlClicked(object? sender, EventArgs e)
