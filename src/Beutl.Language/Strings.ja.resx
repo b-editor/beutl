@@ -396,6 +396,18 @@
   <data name="Output_KeepAwakeReason" xml:space="preserve">
     <value>書き出しを実行しています</value>
   </data>
+  <data name="Output_Waiting" xml:space="preserve">
+    <value>書き出し待ち</value>
+  </data>
+  <data name="Output_TimeLeft" xml:space="preserve">
+    <value>残り {0}</value>
+  </data>
+  <data name="Output_Finishing" xml:space="preserve">
+    <value>仕上げ中...</value>
+  </data>
+  <data name="Output_Stopping" xml:space="preserve">
+    <value>停止中...</value>
+  </data>
   <data name="History" xml:space="preserve">
     <value>履歴</value>
   </data>

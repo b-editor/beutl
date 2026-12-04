@@ -2,6 +2,7 @@
 using System.Net.Sockets;
 using System.Text.Json.Nodes;
 using Beutl.AgentHost;
+using Beutl.AgentToolkit.Live;
 using Beutl.Media;
 using Beutl.ProjectSystem;
 using Beutl.Services;
@@ -19,15 +20,21 @@ internal static class AgentHostTestHelpers
         => new(new ProjectService(new Beutl.Configuration.ViewConfig(), TestShell.FontManager, TestShell.Notifications), editor, UnavailableAgentAiBackend.Instance, firstPort ?? AvailablePort(), token,
             registryDirectory: directory);
 
-    public static Task<McpClient> ConnectAsync(AgentHostEndpoint host) => ConnectAsync(host.EndpointUri!, host.Token);
+    public static Task<McpClient> ConnectAsync(AgentHostEndpoint host, Guid? agentThreadId = null)
+        => ConnectAsync(host.EndpointUri!, host.Token, agentThreadId);
 
-    public static async Task<McpClient> ConnectAsync(Uri endpoint, string token)
-        => await McpClient.CreateAsync(new HttpClientTransport(new HttpClientTransportOptions
+    public static async Task<McpClient> ConnectAsync(Uri endpoint, string token, Guid? agentThreadId = null)
+    {
+        var headers = new Dictionary<string, string> { ["Authorization"] = "Bearer " + token };
+        if (agentThreadId is { } threadId)
+            headers[AgentHostPeerClient.AgentThreadHeader] = threadId.ToString("D");
+        return await McpClient.CreateAsync(new HttpClientTransport(new HttpClientTransportOptions
         {
             Endpoint = endpoint,
             TransportMode = HttpTransportMode.StreamableHttp,
-            AdditionalHeaders = new Dictionary<string, string> { ["Authorization"] = "Bearer " + token }
+            AdditionalHeaders = headers
         }));
+    }
 
     public static int AvailablePort()
     {

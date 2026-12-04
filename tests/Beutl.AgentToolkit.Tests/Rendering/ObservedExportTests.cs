@@ -46,8 +46,8 @@ public sealed class ObservedExportTests
 
         await ExportAsync(tools, background);
 
-        Assert.That(_events, Is.EqualTo(new[] { $"begin {FileName}", "complete", "end", "release" }));
-        Assert.That(_observer.FileWasInPlaceOnCompletion, Is.True);
+        Assert.That(_events, Is.EqualTo(new[] { $"begin {FileName}", "start", "100 of 100", "complete", "end", "release" }));
+        Assert.That(_observer.FileWasInPlaceAtTheEnd, Is.True);
     }
 
     [Test]
@@ -61,13 +61,13 @@ public sealed class ObservedExportTests
         _observer.Stop();
 
         AssertStoppedByUser((await export.WaitAsync(s_timeout)).Error);
-        Assert.That(_events, Is.EqualTo(new[] { $"begin {FileName}", "end", "release" }));
+        Assert.That(_events, Is.EqualTo(new[] { $"begin {FileName}", "start", "end", "release" }));
         Assert.That(File.Exists(_output), Is.False);
     }
 
-    [TestCase(false)]
-    [TestCase(true)]
-    public async Task A_job_the_user_stopped_says_so_even_before_its_turn(bool queued)
+    [TestCase(false, new[] { "begin " + FileName, "start", "end", "release" })]
+    [TestCase(true, new[] { "begin " + FileName, "end", "release" })]
+    public async Task A_job_the_user_stopped_says_so_even_before_its_turn(bool queued, string[] expected)
     {
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var blocking = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -93,8 +93,7 @@ public sealed class ObservedExportTests
 
         Assert.That(job.State, Is.EqualTo("cancelled"));
         AssertStoppedByUser(job.Error);
-        Assert.That(started.Task.IsCompleted, Is.EqualTo(!queued));
-        Assert.That(_events, Is.EqualTo(new[] { $"begin {FileName}", "end", "release" }));
+        Assert.That(_events, Is.EqualTo(expected));
     }
 
     // The export is done once its file is in place, though its audio is still measured.
@@ -109,7 +108,7 @@ public sealed class ObservedExportTests
 
         Assert.That(job.State, Is.EqualTo("completed"));
         Assert.That(job.Result, Is.Not.Null);
-        Assert.That(_events, Is.EqualTo(new[] { $"begin {FileName}", "complete", "end", "release" }));
+        Assert.That(_events, Is.EqualTo(new[] { $"begin {FileName}", "start", "100 of 100", "complete", "end", "release" }));
     }
 
     [Test]
@@ -125,12 +124,12 @@ public sealed class ObservedExportTests
 
         Assert.That(job.State, Is.EqualTo("cancelled"));
         Assert.That(job.Error, Is.Null);
-        Assert.That(_events, Is.EqualTo(new[] { $"begin {FileName}", "end", "release" }));
+        Assert.That(_events, Is.EqualTo(new[] { $"begin {FileName}", "start", "end", "release" }));
     }
 
     // A call that waits for its export returns the failure to the agent. A job can fail after the turn that started it.
-    [TestCase(false, new[] { "begin " + FileName, "end", "release" })]
-    [TestCase(true, new[] { "begin " + FileName, "fail disk full", "end", "release" })]
+    [TestCase(false, new[] { "begin " + FileName, "start", "end", "release" })]
+    [TestCase(true, new[] { "begin " + FileName, "start", "fail disk full", "end", "release" })]
     public async Task The_host_hears_of_a_failure_only_where_no_agent_may_wait_for_it(bool background, string[] expected)
     {
         RenderTools tools = CreateTools((_, _) => throw new IOException("disk full"));
@@ -153,7 +152,7 @@ public sealed class ObservedExportTests
         RenderJobSnapshot job = await WaitForEndAsync(export.Value!.JobId!);
 
         Assert.That(job.State, Is.EqualTo("failed"));
-        Assert.That(_events, Is.EqualTo(new[] { $"begin {FileName}", "fail disk full", "end", "release" }));
+        Assert.That(_events, Is.EqualTo(new[] { $"begin {FileName}", "start", "fail disk full", "end", "release" }));
     }
 
     [Test]
@@ -229,7 +228,7 @@ public sealed class ObservedExportTests
 
         public CancellationToken StopRequested => _stop.Token;
 
-        public bool FileWasInPlaceOnCompletion { get; private set; }
+        public bool FileWasInPlaceAtTheEnd { get; private set; }
 
         public Action? OnComplete { get; set; }
 
@@ -242,9 +241,16 @@ public sealed class ObservedExportTests
             return this;
         }
 
+        public void Start() => events.Enqueue("start");
+
+        public void Report(long done, long total)
+        {
+            FileWasInPlaceAtTheEnd = File.Exists(_outputPath);
+            events.Enqueue($"{done} of {total}");
+        }
+
         public void Complete()
         {
-            FileWasInPlaceOnCompletion = File.Exists(_outputPath);
             events.Enqueue("complete");
             OnComplete?.Invoke();
         }

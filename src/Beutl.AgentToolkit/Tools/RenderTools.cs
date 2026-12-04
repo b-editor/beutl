@@ -298,6 +298,7 @@ public sealed partial class RenderTools(
 
             async Task<ExportVideoResponse> RunExportAsync(RenderJobProgressReporter progress, CancellationToken token)
             {
+                shown.Start();
                 // Re-verify at write time: background jobs are serialized, so a preceding job may
                 // have created this file after the pre-flight overwrite check passed.
                 destructiveGuard.EnsureOverwriteAllowed(resolvedPath, confirmOverwrite);
@@ -317,6 +318,7 @@ public sealed partial class RenderTools(
                         progress.Report(
                             (int)Math.Min(done, int.MaxValue), (int)Math.Min(total, int.MaxValue),
                             done < total ? "encoding" : "finishing");
+                        shown.Report(done, total);
                     }).ConfigureAwait(false);
                 shown.Complete();
                 return exported;

@@ -1,4 +1,5 @@
-﻿using System.Net;
+﻿using System.Collections.Immutable;
+using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
@@ -11,6 +12,7 @@ using Beutl.AgentToolkit.Sessions;
 using Beutl.AgentToolkit.Tools;
 using Beutl.Configuration;
 using Beutl.Editor;
+using Beutl.Editor.Components.OutputTab;
 using Beutl.Editor.Services;
 using Beutl.Extensibility;
 using Beutl.Logging;
@@ -27,6 +29,7 @@ using Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using ModelContextProtocol.Server;
+using Reactive.Bindings;
 
 namespace Beutl.AgentHost;
 
@@ -153,6 +156,8 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
 
     // Test seam: exports with these encoders instead of the registered ones.
     internal EncoderRegistration? Encoders { get; init; }
+
+    internal IReadOnlyReactiveProperty<ImmutableArray<IRunningOutput>> RunningOutputs => _editorService.RunningOutputs;
 
     // The open editor that owns the history: a tab of the active project, a background one, or one of another loaded project.
     internal EditViewModel? FindEditor(HistoryManager history)

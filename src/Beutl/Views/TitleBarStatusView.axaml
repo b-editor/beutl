@@ -2,8 +2,10 @@
              xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:icons="using:FluentIcons.Avalonia.Fluent"
              xmlns:lang="using:Beutl.Language"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:output="using:Beutl.Editor.Components.OutputTab.ViewModels"
              xmlns:views="using:Beutl.Views"
              xmlns:vm="using:Beutl.ViewModels"
              d:DesignHeight="32"
@@ -39,7 +41,7 @@
                     FlyoutPresenterTheme="{StaticResource CompactFlyoutPresenterTheme}"
                     Opening="OnFlyoutOpening"
                     Placement="BottomEdgeAlignedRight">
-                <ScrollViewer MaxHeight="560" HorizontalScrollBarVisibility="Disabled">
+                <ScrollViewer MaxHeight="640" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Width="320"
                                 Margin="12,8"
                                 Grid.IsSharedSizeScope="True"
@@ -124,7 +126,7 @@
                             <TextBlock Classes="header" Text="{x:Static lang:StatusStrings.BackgroundTasks}" />
                             <Grid Classes="rows"
                                   ColumnSpacing="12"
-                                  RowDefinitions="Auto,Auto,Auto,Auto,Auto"
+                                  RowDefinitions="Auto,Auto"
                                   RowSpacing="4">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" SharedSizeGroup="Label" />
@@ -137,23 +139,67 @@
                                            Text="{x:Static lang:Strings.Output}" />
                                 <TextBlock Grid.Row="1"
                                            Grid.Column="1"
-                                           IsVisible="{Binding !HasRunningOutputs.Value}"
-                                           Text="{x:Static lang:StatusStrings.None}" />
-                                <ItemsControl Grid.Row="1"
-                                              Grid.Column="1"
-                                              IsVisible="{Binding HasRunningOutputs.Value}"
-                                              ItemsSource="{Binding RunningOutputs.Value}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="x:String">
-                                            <TextBlock Text="{Binding}" TextWrapping="Wrap" />
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                                <TextBlock Grid.Row="2"
-                                           Classes="label"
-                                           Text="{x:Static lang:Strings.AiJobCenter}" />
-                                <WrapPanel Grid.Row="2"
-                                           Grid.Column="1"
+                                           Text="{Binding OutputsText.Value}" />
+                            </Grid>
+                            <ItemsControl x:Name="RunningOutputRows"
+                                          Margin="0,4,0,8"
+                                          IsVisible="{Binding HasRunningOutputs.Value}"
+                                          ItemsSource="{Binding RunningOutputs}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Spacing="12" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="output:RunningOutputViewModel">
+                                        <Grid ColumnDefinitions="*,Auto"
+                                              ColumnSpacing="8"
+                                              RowDefinitions="Auto,Auto,Auto"
+                                              RowSpacing="4">
+                                            <TextBlock VerticalAlignment="Center"
+                                                       Text="{Binding Title}"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       ToolTip.Tip="{Binding Title}" />
+                                            <Button Grid.Column="1"
+                                                    Width="24"
+                                                    Height="24"
+                                                    Padding="0"
+                                                    AutomationProperties.Name="{x:Static lang:Strings.Output_StopExporting}"
+                                                    Command="{Binding Stop}"
+                                                    IsEnabled="{Binding CanStop.Value}"
+                                                    Theme="{StaticResource ToolTabBarIconButtonTheme}"
+                                                    ToolTip.Tip="{x:Static lang:Strings.Output_StopExporting}">
+                                                <icons:FluentIcon FontSize="10"
+                                                                  Icon="Stop"
+                                                                  IconVariant="Filled" />
+                                            </Button>
+                                            <ProgressBar Grid.Row="1"
+                                                         Grid.ColumnSpan="2"
+                                                         Height="4"
+                                                         AutomationProperties.Name="{Binding Title}"
+                                                         IsIndeterminate="{Binding IsIndeterminate.Value}"
+                                                         Maximum="1"
+                                                         Value="{Binding Ratio.Value}" />
+                                            <TextBlock Grid.Row="2"
+                                                       Grid.ColumnSpan="2"
+                                                       FontSize="12"
+                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                       Text="{Binding Status.Value}"
+                                                       TextWrapping="Wrap" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Grid Classes="rows"
+                                  ColumnSpacing="12"
+                                  RowDefinitions="Auto,Auto,Auto"
+                                  RowSpacing="4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" SharedSizeGroup="Label" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Classes="label" Text="{x:Static lang:Strings.AiJobCenter}" />
+                                <WrapPanel Grid.Column="1"
                                            ItemSpacing="8"
                                            LineSpacing="2">
                                     <TextBlock VerticalAlignment="Center" Text="{Binding AiJobsText.Value}" />
@@ -162,17 +208,17 @@
                                                      Click="OnOpenAiJobsClick"
                                                      Content="{x:Static lang:StatusStrings.OpenAiJobs}" />
                                 </WrapPanel>
-                                <TextBlock Grid.Row="3"
+                                <TextBlock Grid.Row="1"
                                            Classes="label"
                                            Text="{x:Static lang:AgentStrings.Title}" />
-                                <TextBlock Grid.Row="3"
+                                <TextBlock Grid.Row="1"
                                            Grid.Column="1"
                                            Text="{Binding AgentsText.Value}" />
-                                <TextBlock Grid.Row="4"
+                                <TextBlock Grid.Row="2"
                                            Classes="label"
                                            IsVisible="{Binding AppUpdate.Value.IsActive}"
                                            Text="{x:Static lang:Strings.Update}" />
-                                <StackPanel Grid.Row="4"
+                                <StackPanel Grid.Row="2"
                                             Grid.Column="1"
                                             IsVisible="{Binding AppUpdate.Value.IsActive}"
                                             Spacing="2">
@@ -220,6 +266,7 @@
                                          AccentLine="{DynamicResource AccentTextFillColorPrimaryBrush}"
                                          Activities="{Binding Activities.Value}"
                                          IsUpdateInstalling="{Binding IsUpdateInstalling.Value}"
+                                         OutputProgress="{Binding OutputProgress.Value}"
                                          UpdateProgress="{Binding UpdateProgress.Value}" />
     </Button>
 </UserControl>

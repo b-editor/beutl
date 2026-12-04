@@ -2297,6 +2297,18 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="Output_KeepAwakeReason" xml:space="preserve">
     <value>내보내기가 실행 중입니다</value>
   </data>
+  <data name="Output_Waiting" xml:space="preserve">
+    <value>내보내기 대기 중</value>
+  </data>
+  <data name="Output_TimeLeft" xml:space="preserve">
+    <value>{0} 남음</value>
+  </data>
+  <data name="Output_Finishing" xml:space="preserve">
+    <value>마무리 중...</value>
+  </data>
+  <data name="Output_Stopping" xml:space="preserve">
+    <value>중지하는 중...</value>
+  </data>
   <data name="FileBrowser_WorkspaceBusy" xml:space="preserve">
     <value>프로젝트 파일이 다른 작업에 사용 중입니다. 완료된 후 다시 시도하세요.</value>
   </data>

@@ -13,6 +13,10 @@ namespace Beutl.Editor.Components.OutputTab;
 public sealed class OutputProfileItem : IDisposable, IOutputExecutionController, IRunningOutput
 {
     private const string CheckedKey = "Checked";
+
+    // Of an output that does not tell how far it is, as one of an extension.
+    private static readonly ReactivePropertySlim<OutputProgress> s_unknownProgress = new(new OutputProgress(OutputStage.Running));
+
     private readonly ILogger<OutputProfileItem> _logger = Log.CreateLogger<OutputProfileItem>();
     private readonly IOutputRunHost _runHost;
     private readonly object _outputOperationSync = new();
@@ -114,6 +118,8 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController,
         }
     }
 
+    string IRunningOutput.Name => Context.Name.Value;
+
     string IRunningOutput.Title
     {
         get
@@ -123,6 +129,13 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController,
             return string.IsNullOrEmpty(file) ? name : $"{file} - {name}";
         }
     }
+
+    bool IRunningOutput.IsByAgent => false;
+
+    Guid? IRunningOutput.AgentThreadId => null;
+
+    IReadOnlyReactiveProperty<OutputProgress> IRunningOutput.Progress
+        => (Context as IOutputProgressSource)?.Progress ?? s_unknownProgress;
 
     void IRunningOutput.StopWithItsRun()
     {

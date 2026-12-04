@@ -80,14 +80,11 @@ public sealed class TitleBarActivityIndicatorTests
     }
 
     [AvaloniaTest]
-    public void An_update_that_ends_fades_out_as_it_last_looked()
+    public void A_task_that_ends_fades_out_as_it_last_looked(
+        [Values(TitleBarActivities.Update, TitleBarActivities.Output)] TitleBarActivities kind)
     {
-        // Both install; then one ends the way the app reports it, clearing the flag with the activity.
-        TitleBarActivityIndicator[] indicators =
-        [
-            CreateIndicator(TitleBarActivities.Update, null),
-            CreateIndicator(TitleBarActivities.Update, null),
-        ];
+        // Both install or are half exported; then one ends the way the app reports it, clearing that with the activity.
+        TitleBarActivityIndicator[] indicators = [CreateIndicator(kind, 0.5), CreateIndicator(kind, 0.5)];
         foreach (TitleBarActivityIndicator indicator in indicators)
             indicator.IsUpdateInstalling = true;
 
@@ -102,6 +99,8 @@ public sealed class TitleBarActivityIndicatorTests
 
             indicators[0].Activities = TitleBarActivities.None;
             indicators[0].IsUpdateInstalling = false;
+            indicators[0].UpdateProgress = null;
+            indicators[0].OutputProgress = null;
             indicators[1].Activities = TitleBarActivities.None;
             RunTo(indicators, _ => 1 + (TitleBarActivityIndicator.FadeSeconds / 2));
 
@@ -109,7 +108,7 @@ public sealed class TitleBarActivityIndicatorTests
             Assert.That(
                 Crop(frame, new PixelRect(0, 0, 32, 32)),
                 Is.EqualTo(Crop(frame, new PixelRect(32, 0, 32, 32))),
-                "the fading update should still show the gear");
+                "the fading task should still show the gear or the lit dots");
         }
         finally
         {
@@ -125,6 +124,7 @@ public sealed class TitleBarActivityIndicatorTests
             ("idle", TitleBarActivities.None, null, false),
             ("startup", TitleBarActivities.Startup, null, false),
             ("output", TitleBarActivities.Output, null, false),
+            ("output at 40%", TitleBarActivities.Output, 0.4, false),
             ("AI job", TitleBarActivities.AiJob, null, false),
             ("download of unknown size", TitleBarActivities.Update, null, false),
             ("download at 40%", TitleBarActivities.Update, 0.4, false),
@@ -180,6 +180,47 @@ public sealed class TitleBarActivityIndicatorTests
         }
     }
 
+    // The dot after the lit ones beats, from nothing at the start to as bright as they are.
+    [AvaloniaTest]
+    public void The_lit_dots_are_the_exported_share([Values(0, 0.03, 0.5, 0.98, 1)] double progress)
+    {
+        TitleBarActivityIndicator indicator = CreateIndicator(TitleBarActivities.Output, progress);
+        var window = new Window { Width = 32, Height = 32, RequestedThemeVariant = ThemeVariant.Dark, Content = Cell(indicator) };
+        try
+        {
+            window.Show();
+            window.SetRenderScaling(4);
+            int lit = Math.Min((int)(progress * 16), 15);
+            RunTo([indicator], _ => 0);
+            // Past the fade from the idle icon.
+            RunTo([indicator], _ => 1.6);
+            Assert.That(CountLitDots(window), Is.EqualTo(lit));
+
+            RunTo([indicator], _ => 2.4);
+            Assert.That(CountLitDots(window), Is.EqualTo(lit + 1));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    // How many dots are as bright as a lit one, up to the first that is not.
+    private static int CountLitDots(Window window)
+    {
+        var (pixels, rowBytes, _) = HeadlessTestHelpers.CaptureFramePixels(window);
+        return Enumerable.Range(0, 16)
+            .TakeWhile(i =>
+            {
+                int x = (int)((7 + 2.25 + (4.5 * (i % 4))) * 4);
+                int y = (int)((7 + 2.25 + (4.5 * (i / 4))) * 4);
+                int offset = (y * rowBytes) + (x * 4);
+                // The accent is blue, and the track under it is gray.
+                return Math.Abs(pixels[offset] - pixels[offset + 2]) > 100;
+            })
+            .Count();
+    }
+
     // A sheet of moments for eyeballing the animations: a row per state, a column per moment.
     private static void CaptureSheet(string directory, ThemeVariant theme, double scale)
     {
@@ -188,6 +229,8 @@ public sealed class TitleBarActivityIndicatorTests
             ("idle", TitleBarActivities.None, null, false, 0.5, 0.2),
             ("startup", TitleBarActivities.Startup, null, false, 0.5, 0.2),
             ("output", TitleBarActivities.Output, null, false, 0.5, 0.33),
+            ("output-40", TitleBarActivities.Output, 0.4, false, 0.5, 0.2),
+            ("output-100", TitleBarActivities.Output, 1, false, 0.5, 0.2),
             ("ai", TitleBarActivities.AiJob, null, false, 0.5, 0.2),
             ("update", TitleBarActivities.Update, null, false, 0.5, 0.15),
             ("update-40", TitleBarActivities.Update, 0.4, false, 0.5, 0.2),
@@ -241,7 +284,12 @@ public sealed class TitleBarActivityIndicatorTests
 
     private static TitleBarActivityIndicator CreateIndicator(TitleBarActivities activities, double? progress)
     {
-        var indicator = new TitleBarActivityIndicator { Activities = activities, UpdateProgress = progress };
+        var indicator = new TitleBarActivityIndicator
+        {
+            Activities = activities,
+            OutputProgress = progress,
+            UpdateProgress = progress,
+        };
         indicator.Bind(TitleBarActivityIndicator.AccentProperty, indicator.GetResourceObservable("AccentFillColorDefaultBrush"));
         indicator.Bind(TitleBarActivityIndicator.AccentLineProperty, indicator.GetResourceObservable("AccentTextFillColorPrimaryBrush"));
         return indicator;

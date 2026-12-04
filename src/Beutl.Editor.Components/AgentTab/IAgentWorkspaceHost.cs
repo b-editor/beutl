@@ -1,10 +1,13 @@
-﻿using System.ComponentModel;
+﻿using System.Collections.Immutable;
+using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Media.Imaging;
 using Beutl.Agents;
 using Beutl.Configuration;
 using Beutl.Editor.Components.AgentTab.ViewModels;
+using Beutl.Editor.Components.OutputTab;
 using Beutl.ProjectSystem;
+using Reactive.Bindings;
 
 namespace Beutl.Editor.Components.AgentTab;
 
@@ -21,6 +24,8 @@ internal interface IAgentWorkspaceHost
     AgentComposerSendKey ComposerSendKey { get; }
     bool EnableNotifications { get; }
     bool EnableNotificationSound { get; }
+    // Of every project, and published from the threads the exports run on.
+    IReadOnlyReactiveProperty<ImmutableArray<IRunningOutput>> RunningOutputs { get; }
     event EventHandler<PropertyChangedEventArgs>? RuntimeSettingsChanged;
     IReadOnlyList<AgentProviderDescriptor> GetProviders();
     IReadOnlyList<AgentComposerSuggestion> BundledSkills { get; }
