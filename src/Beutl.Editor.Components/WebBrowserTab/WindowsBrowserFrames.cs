@@ -2,6 +2,7 @@
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 
+using Avalonia.Threading;
 using static Beutl.Editor.Components.WebBrowserTab.WebView2Vtable;
 
 namespace Beutl.Editor.Components.WebBrowserTab;
@@ -41,15 +42,15 @@ internal sealed partial class WindowsBrowserFrames : IBrowserFrameScripts, IDisp
     {
         if (_webView == 0) return;
         Unsubscribe(_webView, 74, _token);
-        foreach (Frame frame in _frames.ToArray()) frame.Dispose();
+        foreach (Frame frame in _frames) frame.Release();
+        _frames.Clear();
         Marshal.Release(_webView);
         _webView = 0;
     }
 
-    private sealed partial class Frame : IDisposable
+    private sealed class Frame
     {
         private readonly WindowsBrowserFrames _owner;
-        private readonly long _destroyedToken, _childToken;
         private nint _frame, _scripts, _children;
 
         internal int Id { get; } = BrowserFrameScript.NextId();
@@ -63,15 +64,16 @@ internal sealed partial class WindowsBrowserFrames : IBrowserFrameScripts, IDisp
             {
                 var scripts = new Guid("7A6A5834-D185-4DBF-B63F-4A9BC43107D4"); // ICoreWebView2Frame2
                 Marshal.ThrowExceptionForHR(Marshal.QueryInterface(frame, in scripts, out _scripts));
-                Marshal.ThrowExceptionForHR(Subscribe<IFrameDestroyedHandler>(frame, 8, new FrameDestroyedHandler(this), out _destroyedToken));
+                Marshal.ThrowExceptionForHR(Subscribe<IFrameDestroyedHandler>(frame, 8, new FrameDestroyedHandler(this), out _));
                 var children = new Guid("3598CFA2-D85D-5A9F-9228-4DDE1F59EC64"); // ICoreWebView2Frame7
                 if (Marshal.QueryInterface(frame, in children, out nint nested) < 0) return;
-                if (Subscribe<IChildFrameCreatedHandler>(nested, 30, new ChildFrameCreatedHandler(owner), out _childToken) >= 0) _children = nested;
-                else Marshal.Release(nested);
+                _children = nested;
+                int hr = Subscribe<IChildFrameCreatedHandler>(nested, 30, new ChildFrameCreatedHandler(owner), out _);
+                if (hr < 0) Trace.TraceError("WebView2 does not report the frames in a frame: 0x{0:X8}", hr);
             }
             catch
             {
-                Dispose();
+                Release();
                 throw;
             }
         }
@@ -96,19 +98,19 @@ internal sealed partial class WindowsBrowserFrames : IBrowserFrameScripts, IDisp
             return completion.Task;
         }
 
-        public void Dispose()
+        // WebView2 is still telling that the frame is gone, and ends the process when the frame is called or let go now.
+        internal void OnDestroyed()
         {
-            if (_frame == 0) return;
             _owner._frames.Remove(this);
-            if (_destroyedToken != 0) Unsubscribe(_frame, 9, _destroyedToken);
-            if (_children != 0)
-            {
-                Unsubscribe(_children, 31, _childToken);
-                Marshal.Release(_children);
-            }
+            Dispatcher.UIThread.Post(Release);
+        }
 
+        // The handlers stay with the frame, and do nothing once it is out of the list.
+        internal void Release()
+        {
+            if (_children != 0) Marshal.Release(_children);
             if (_scripts != 0) Marshal.Release(_scripts);
-            Marshal.Release(_frame);
+            if (_frame != 0) Marshal.Release(_frame);
             _frame = _scripts = _children = 0;
         }
     }
@@ -128,7 +130,7 @@ internal sealed partial class WindowsBrowserFrames : IBrowserFrameScripts, IDisp
     [GeneratedComClass]
     private sealed partial class FrameDestroyedHandler(Frame frame) : IFrameDestroyedHandler
     {
-        public void Invoke(nint sender, nint args) => frame.Dispose();
+        public void Invoke(nint sender, nint args) => frame.OnDestroyed();
     }
 
     [GeneratedComClass]
