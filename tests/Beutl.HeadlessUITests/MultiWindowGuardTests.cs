@@ -326,7 +326,7 @@ public sealed class MultiWindowGuardTests
         Assert.That(BeutlApplication.Current.Projects, Is.Empty);
     }
 
-    public enum Obstacle { CannotBeSaved, OwnCannotBeSaved, Exporting, BeingEdited, BeingOpened }
+    public enum Obstacle { CannotBeSaved, OwnCannotBeSaved, OwnFileCannotBeSaved, Exporting, BeingEdited, BeingOpened }
 
     [AvaloniaTest]
     public async Task A_package_change_closes_nothing_when_one_of_the_projects_cannot_close([Values] Obstacle obstacle)
@@ -352,6 +352,7 @@ public sealed class MultiWindowGuardTests
         {
             Obstacle.CannotBeSaved => FailToSave(other),
             Obstacle.OwnCannotBeSaved => FailToSave(own),
+            Obstacle.OwnFileCannotBeSaved => FailToSave(active),
             Obstacle.Exporting => editor.Workspace.TryBeginOutputOperation(),
             Obstacle.BeingEdited => editor.HistoryManager.BeginEdit("Drag"),
             _ => null,
@@ -374,7 +375,7 @@ public sealed class MultiWindowGuardTests
             Assert.That(editor.HistoryManager.CanUndo, Is.True, "Its history is as it was.");
             Assert.That(notifications.All.Select(shown => shown.Message), Is.EqualTo(new[]
             {
-                obstacle is Obstacle.CannotBeSaved or Obstacle.OwnCannotBeSaved
+                obstacle is Obstacle.CannotBeSaved or Obstacle.OwnCannotBeSaved or Obstacle.OwnFileCannotBeSaved
                     ? MessageStrings.FileSaveException
                     : Strings.Output_WorkspaceBusy,
             }));
@@ -588,10 +589,10 @@ public sealed class MultiWindowGuardTests
     private static PackageOperationHandler CreateHandler(MainViewModel window)
         => new(window._beutlClients, window.EditorService, window.ProjectService);
 
-    private static IDisposable FailToSave(Scene scene)
+    private static IDisposable FailToSave(CoreObject document)
         => StorageWriteTransaction.InjectFaultsForTesting((step, path) =>
         {
-            if (step == StorageWriteStep.Replace && path == scene.Uri!.LocalPath)
+            if (step == StorageWriteStep.Replace && path == document.Uri!.LocalPath)
                 throw new IOException("save failed");
         });
 }

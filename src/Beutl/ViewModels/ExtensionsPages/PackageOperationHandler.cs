@@ -646,8 +646,9 @@ internal class PackageOperationHandler
                     return false;
             }
 
-            if (savesActiveProject
-                && !await _editorService.SaveSceneEditorsBeforeCloseAsync(_editorService.TabItems.ToArray()))
+            if (savesActiveProject && activeProject is not null
+                && (!await _editorService.SaveSceneEditorsBeforeCloseAsync(_editorService.TabItems.ToArray())
+                    || !await TrySaveFilesAsync(activeProject)))
             {
                 return false;
             }
@@ -674,6 +675,26 @@ internal class PackageOperationHandler
         }
 
         return !ledger.IsOpeningElsewhere(own) && !ledger.GetProjectsOfOthers(own).Any();
+    }
+
+    // SaveAll writes the project file too, and one that cannot be written has to be found before another project closes.
+    private async Task<bool> TrySaveFilesAsync(Project project)
+    {
+        try
+        {
+            using IProjectFileWriteLease fileWrite = await _editorService.BeginProjectFileWriteAsync(CancellationToken.None);
+            if (await _editorService.SaveProjectFilesAsync(project, CancellationToken.None))
+                return true;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            s_logger.LogError(ex, "Failed to save the project before the other projects close for a package operation.");
+        }
+
+        Notifications.ShowError(
+            project.Uri is { IsFile: true } uri ? Path.GetFileNameWithoutExtension(uri.LocalPath) : project.Name.Value,
+            MessageStrings.FileSaveException);
+        return false;
     }
 
     // Whether the user or an agent is at work on a project of another window, who is not asked whether it may close.
