@@ -66,13 +66,13 @@ Vulkan tabanlı GPU işlemeyi kullanın; macOS'ta MoltenVK ve GPU bulunmadığı
 
 ### Yapay Zekâ Ajanları
 
-Bir yapay zekâ ajanı, siz izlerken açık projenizde doğrudan kurgu yapabilir. Oluşturduğu her şey zaman çizelgesine sıradan katmanlar, anahtar kareler ve efektler olarak düşer; böylece istediğiniz noktada kontrolü devralıp devam edebilirsiniz. Ajanın düzenlemeleri ve sizinkiler tek bir geri alma geçmişini paylaşır.
+Agent sekmesinde isteyin ve kurgunun açık projenizde şekillenmesini izleyin. Generative UI sayesinde ajan, ihtiyaç duyduğunuz denetimleri doğrudan konuşmanın içinde oluşturur: aralarından seçim yapabileceğiniz seçenekler, sürükleyebileceğiniz bir eğri. Her düzenleme zaman çizelgesine sıradan katmanlar, anahtar kareler ve efektler olarak düşer; böylece istediğiniz noktada kontrolü devralıp devam edebilirsiniz. Ajanın düzenlemeleri ve sizinkiler tek bir geri alma geçmişini paylaşır.
 
 https://github.com/user-attachments/assets/30d412f5-4e6e-405b-988d-342a406f595a
 
-_Beutl'un Terminal sekmesinde kayıtlı ajan düzenlemelerini hızlandırılmış olarak oynatan Claude Code. Ajan kendi çıktısında bulduğu bir kusuru düzeltir, ardından aynı proje Grafik Düzenleyicisi'nde elle inceltilir._
+_Kayıtlı ajan düzenlemelerini hızlandırılmış olarak oynatan Beutl'un Agent sekmesi. Ajan kendi çıktısında bulduğu bir kusuru düzeltir ve dört görünüm önerir. Seçilen görünüm ardından elle ayarlanır ve Grafik Düzenleyicisi'nde açılır._
 
-**Settings → AI Agents** altında istemcinizi seçin, **MCP server** seçeneğini etkinleştirin ve `beutl-agent`'ı kaydetmek için **Install** düğmesine tıklayın. MCP üzerinden Skills destekleyen istemciler paket içi yetenekleri bu bağlantı üzerinden keşfeder. `get_started` aracı kaynak URI'larını sağlar ve **Skills** seçeneği yerel kopyaları kurar. [MCP Skills uzantısı](https://github.com/modelcontextprotocol/ext-skills)
+Agent sekmesi dışındaki bir ajanı kullanmak için **Settings → AI Agents** altında istemcinizi seçin, **MCP server** seçeneğini etkinleştirin ve `beutl-agent`'ı kaydetmek için **Install** düğmesine tıklayın. MCP üzerinden Skills destekleyen istemciler paket içi yetenekleri bu bağlantı üzerinden keşfeder. `get_started` aracı kaynak URI'larını sağlar ve **Skills** seçeneği yerel kopyaları kurar. [MCP Skills uzantısı](https://github.com/modelcontextprotocol/ext-skills)
 
 ### Eklentiler
 
