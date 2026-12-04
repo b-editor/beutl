@@ -113,6 +113,12 @@
   <data name="Exit" xml:space="preserve">
     <value>Salir</value>
   </data>
+  <data name="ExitWhileExporting" xml:space="preserve">
+    <value>¿Detener la exportación y salir?</value>
+  </data>
+  <data name="ExitWhileExporting_StopAndExit" xml:space="preserve">
+    <value>Detener y salir</value>
+  </data>
   <data name="Edit" xml:space="preserve">
     <value>Editar</value>
   </data>

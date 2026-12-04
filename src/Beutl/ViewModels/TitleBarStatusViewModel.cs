@@ -372,7 +372,7 @@ public sealed class TitleBarStatusViewModel : IDisposable
         });
     }
 
-    private static string DescribeOutput(OutputProfileItem item)
+    internal static string DescribeOutput(OutputProfileItem item)
     {
         string name = item.Context.Name.Value;
         string? file = item.Context.Object.Uri is { } uri ? Path.GetFileName(uri.LocalPath) : null;

@@ -113,6 +113,12 @@
   <data name="Exit" xml:space="preserve">
     <value>종료</value>
   </data>
+  <data name="ExitWhileExporting" xml:space="preserve">
+    <value>내보내기를 중지하고 종료하시겠습니까?</value>
+  </data>
+  <data name="ExitWhileExporting_StopAndExit" xml:space="preserve">
+    <value>중지하고 종료</value>
+  </data>
   <data name="Edit" xml:space="preserve">
     <value>편집</value>
   </data>

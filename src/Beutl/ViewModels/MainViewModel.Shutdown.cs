@@ -1,4 +1,5 @@
-﻿using Avalonia.Controls.ApplicationLifetimes;
+﻿using System.Runtime.CompilerServices;
+using Avalonia.Controls.ApplicationLifetimes;
 using Beutl.Api;
 using Beutl.Api.Services;
 using Beutl.Editor.Components.Helpers;
@@ -14,6 +15,7 @@ namespace Beutl.ViewModels;
 public partial class MainViewModel
 {
     private Action? _updateOnQuit;
+    private bool _isExitRequestedInApp;
     // 1 while a restart's close is in flight or accepted, so the package hand-off carries the restart on.
     private int _restartRequested;
 
@@ -47,6 +49,8 @@ public partial class MainViewModel
             // A window or shutdown request is already closing the project. Join that
             // attempt instead of opening a second transition that would pump the UI
             // thread behind the project gate and run the close and veto handlers again.
+            // Nobody can answer a question meanwhile.
+            ExitPrompt.SkipQuestion();
             WaitOnUiThread(sharedClose);
             if (!sharedClose.GetAwaiter().GetResult())
             {
@@ -216,6 +220,10 @@ public partial class MainViewModel
 
     private async Task<bool> CloseProjectAndBeginDisposeAsync(Func<bool>? beforeDispose = null)
     {
+        // Before anything closes, so that a user who keeps Beutl open finds it as it was.
+        if (!await ExitPrompt.TryStopOutputsAsync())
+            return false;
+
         // As in BeginDisposeOrThrow: no idle project unloads while every project is saved and closed, and unloading
         // goes on if the close is refused.
         IDisposable idleUnloads = _idleUnloader.Suspend();
@@ -408,6 +416,29 @@ public partial class MainViewModel
         }
     }
 
+    // Exit in the File menu. TryShutdown raises ShutdownRequested before it returns.
+    internal void RequestExit(IClassicDesktopStyleApplicationLifetime lifetime)
+    {
+        _isExitRequestedInApp = true;
+        try
+        {
+            lifetime.TryShutdown();
+        }
+        finally
+        {
+            _isExitRequestedInApp = false;
+        }
+    }
+
+    // A shutdown or a logoff of the system. On macOS the Quit command arrives the same way, and Avalonia tells them
+    // apart. Elsewhere only the system's requests come from outside Beutl, and what Avalonia says leaves out a logoff on
+    // Windows.
+    private bool IsRequestOfSystem(ShutdownRequestedEventArgs e)
+        => OperatingSystem.IsMacOS() ? GetIsOSShutdown(e) : !_isExitRequestedInApp;
+
+    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "get_IsOSShutdown")]
+    internal static extern bool GetIsOSShutdown(ShutdownRequestedEventArgs e);
+
     internal void OnShutdownRequested(object? sender, ShutdownRequestedEventArgs e)
     {
         // Another handler already refused this request; leave the session untouched.
@@ -428,6 +459,9 @@ public partial class MainViewModel
         // still running, then ask the lifetime to shut down again. Repeated requests
         // join the in-flight drain instead of starting a second close.
         e.Cancel = true;
+        if (IsRequestOfSystem(e))
+            ExitPrompt.SkipQuestion();
+
         lock (_disposeGate)
         {
             _shutdownRequestTask ??= DrainShutdownRequestAsync(lifetime);
@@ -457,6 +491,7 @@ public partial class MainViewModel
 
         if (!closeAccepted)
         {
+            ExitPrompt.AskAgain();
             lock (_disposeGate)
             {
                 _shutdownRequestTask = null;

@@ -144,6 +144,12 @@
   <data name="Exit" xml:space="preserve">
     <value>終了</value>
   </data>
+  <data name="ExitWhileExporting" xml:space="preserve">
+    <value>書き出しを停止して終了しますか？</value>
+  </data>
+  <data name="ExitWhileExporting_StopAndExit" xml:space="preserve">
+    <value>停止して終了</value>
+  </data>
   <data name="Extensions" xml:space="preserve">
     <value>拡張機能</value>
   </data>

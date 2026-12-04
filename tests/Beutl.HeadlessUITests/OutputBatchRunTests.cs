@@ -202,7 +202,9 @@ public sealed class OutputBatchRunTests
     }
 
     [AvaloniaTest]
-    public async Task Stop_now_cancels_the_current_profile_and_starts_no_other()
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Stop_now_cancels_the_current_profile_and_starts_no_other(bool throughTheProfile)
     {
         await TestReset.ResetShellAsync();
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("batch-stop-now");
@@ -216,7 +218,10 @@ public sealed class OutputBatchRunTests
         try
         {
             await contexts[0].Started.WaitAsync(s_timeout);
-            run.StopNow();
+            if (throughTheProfile)
+                current.StopWithItsRun();
+            else
+                run.StopNow();
             await run.Completion.WaitAsync(s_timeout);
 
             Assert.Multiple(() =>
@@ -225,6 +230,7 @@ public sealed class OutputBatchRunTests
                 Assert.That(current.IsRunning.Value, Is.False);
                 Assert.That(contexts[1].RunCount, Is.Zero);
                 Assert.That(run.CanceledCount, Is.EqualTo(1));
+                Assert.That(current.BatchRun, Is.Null);
                 Assert.That(Messages(notifications, NotificationType.Information),
                     Is.EqualTo(new[] { Format(Strings.Output_ExportCheckedStopped, 0, 2) }));
             });
