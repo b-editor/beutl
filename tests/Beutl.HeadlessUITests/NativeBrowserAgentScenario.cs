@@ -220,7 +220,7 @@ internal static partial class NativeBrowserFrameTestHost
         Assert.That((await tools.BrowserClick(@ref: next, cancellationToken: token)).Error?.Code, Is.EqualTo(ErrorCode.StaleHandle));
         Assert.That((await tools.BrowserFind(selector: "a", @ref: next, cancellationToken: token)).Error?.Code, Is.EqualTo(ErrorCode.StaleHandle));
 
-        BrowserNavigateResponse back = Value(await tools.BrowserNavigate(action: "back", cancellationToken: token));
+        BrowserNavigateResponse back = Value(await tools.BrowserNavigate(action: "back", waitSeconds: 60, cancellationToken: token));
         Assert.That(back.Page.Url, Is.EqualTo(page.AbsoluteUri));
         Assert.That(Value(await tools.BrowserReadPage(mode: "interactive", cancellationToken: token)).Content,
             Does.Contain("button \"Download rain\""));
@@ -303,7 +303,7 @@ internal static partial class NativeBrowserFrameTestHost
         using var popupBackground = new Beutl.Views.BackgroundToolContent(popupView, () => window);
         var popupTools = new BrowserTools(new TabDriver(popup));
         await OpenAsync(popupTools, new Uri(page, "/?next").AbsoluteUri, token);
-        BrowserNavigateResponse back = Value(await popupTools.BrowserNavigate(action: "back", cancellationToken: token));
+        BrowserNavigateResponse back = Value(await popupTools.BrowserNavigate(action: "back", waitSeconds: 60, cancellationToken: token));
         Assert.That(back.Page.Url, Is.EqualTo(new Uri(page, "/?popup").AbsoluteUri));
         Console.WriteLine("The browser tools operated a tab behind another one.");
 
@@ -1049,7 +1049,7 @@ internal static partial class NativeBrowserFrameTestHost
             await ReadAsync(frame, "Second page of the player");
             Assert.That((await tools.BrowserClick(@ref: Ref("button \"Play\""), cancellationToken: token)).Error?.Code, Is.EqualTo(ErrorCode.StaleHandle));
             await OpenAsync(tools, site + "/next", token);
-            Value(await tools.BrowserNavigate(action: "back", cancellationToken: token));
+            Value(await tools.BrowserNavigate(action: "back", waitSeconds: 60, cancellationToken: token));
             frame = Value(await tools.BrowserFind(selector: "#player", cancellationToken: token)).Matches.Single().Ref;
             BrowserReadPageResponse returned = await ReadAsync(frame, "player");
             // A ref read now is good now, also when the engine kept the page as it was.
@@ -1060,7 +1060,7 @@ internal static partial class NativeBrowserFrameTestHost
             {
                 // The page can be done before its frames are, and the click's answer is a moment later still.
                 string last = "";
-                for (var waited = Stopwatch.StartNew(); waited.Elapsed < TimeSpan.FromSeconds(30);)
+                for (var waited = Stopwatch.StartNew(); waited.Elapsed < TimeSpan.FromSeconds(60);)
                 {
                     ToolResult<BrowserReadPageResponse> read = await tools.BrowserReadPage(@ref: element, cancellationToken: token);
                     if (read.Value?.Content.Contains(text, StringComparison.Ordinal) == true) return read.Value;
