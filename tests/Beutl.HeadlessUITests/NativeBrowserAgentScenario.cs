@@ -844,6 +844,17 @@ internal static partial class NativeBrowserFrameTestHost
         server.MapGet("/data/{n}", (int n) => Results.Text("data " + n));
         server.MapGet("/in-frame.json", () => Results.Json(new { }));
         server.MapGet("/list.m3u8", () => Results.Text("#EXTM3U"));
+        server.MapGet("/slow.wav", async () =>
+        {
+            await Task.Delay(1500);
+            return Results.Bytes(sound, "audio/wav");
+        });
+        server.MapGet("/unchanged", (HttpRequest request, HttpResponse response) =>
+        {
+            response.Headers.ETag = "\"1\"";
+            response.Headers.CacheControl = "no-cache";
+            return request.Headers.IfNoneMatch.Count > 0 ? Results.StatusCode(304) : Results.Bytes(picture, "image/png");
+        });
         await server.StartAsync(token);
         string site = server.Urls.Single();
 
@@ -878,6 +889,21 @@ internal static partial class NativeBrowserFrameTestHost
         Assert.That(pixel.Type, Is.EqualTo("image"));
         Assert.That(Value(await tools.BrowserNetworkRequests(query: "in-frame", cancellationToken: token)).Requests.Single().Type, Is.EqualTo("data"));
         Assert.That(Value(await tools.BrowserNetworkRequests(query: "/frame", cancellationToken: token)).Requests.Single().Type, Is.EqualTo("page"));
+        // An answer without a body has no size, whatever its headers took.
+        Assert.That(Value(await tools.BrowserNetworkRequests(query: "missing", cancellationToken: token)).Requests.Single().Bytes, Is.Null);
+        const string load = "(async () => { for (let i = 0; i < 2; i++) await (await fetch('/unchanged')).blob(); performance.clearResourceTimings(); await (await fetch('/unchanged')).blob(); return 'done'; })()";
+        Assert.That(Value(await tools.BrowserEvaluate(load, cancellationToken: token)).Result, Is.EqualTo("\"done\""));
+        BrowserRequest unchanged = Value(await tools.BrowserNetworkRequests(query: "unchanged", cancellationToken: token)).Requests.Single();
+        Console.WriteLine(unchanged);
+        Assert.That(unchanged.Bytes, Is.Null.Or.EqualTo(picture.Length));
+
+        // A sound that a button has just started is not there yet.
+        // WebKitGTK plays with what GStreamer plugins there are, and a bare system has none for this sound.
+        Value(await tools.BrowserEvaluate(
+            OperatingSystem.IsLinux() ? "void fetch('/slow.wav')" : "void new Audio('/slow.wav').play().catch(() => {})", cancellationToken: token));
+        BrowserRequest slow = Value(await tools.BrowserNetworkRequests(type: "media", query: "slow", cancellationToken: token)).Requests.Single();
+        Console.WriteLine(slow);
+        Assert.That(slow.Type, Is.EqualTo("media"));
         Console.WriteLine("The browser tools listed the requests of a page.");
     }
 

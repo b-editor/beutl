@@ -42,8 +42,8 @@ public sealed record BrowserFindResponse(
     BrowserPageState Page, IReadOnlyList<BrowserMatch> Matches, int Total, string Notice, string? Frame = null);
 
 /// <param name="Type">media, image, data, script, style, font, page or other.</param>
-/// <param name="Status">The HTTP status, where the engine tells the page.</param>
-/// <param name="Bytes">The size of the largest answer, where the server lets the page know it.</param>
+/// <param name="Status">The HTTP status, where the engine tells the page. WebKit, on macOS and Linux, does not.</param>
+/// <param name="Bytes">The size of the largest answer, where the server lets the page know it. None for one without a body.</param>
 /// <param name="Count">How often the page requested it. A player requests a file in parts. 0 for a file only a media element names.</param>
 /// <param name="Element">The outline line of the video or audio element that plays it.</param>
 public sealed record BrowserRequest(
@@ -173,6 +173,9 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
 
     private static readonly TimeSpan s_evaluatePollInterval = TimeSpan.FromMilliseconds(50);
     private static readonly TimeSpan s_waitPollInterval = TimeSpan.FromMilliseconds(200);
+
+    // A page lists a file once it has loaded, which for the sound of a button just clicked is a moment later.
+    private static readonly TimeSpan s_requestTimeout = TimeSpan.FromSeconds(3);
 
     private const string DialogNote =
         " An alert, confirm or prompt the page opens in answer never blocks: it is answered at once, a confirm or prompt "
@@ -388,7 +391,7 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
         });
 
     [McpServerTool(Name = "browser_network_requests", ReadOnly = true)]
-    [Description("Lists the files the page a browser tab shows has requested since it loaded, newest first, each address once. Use it with type media to find the video or sound file behind a player, after playing it: pass its url to browser_download. A player can also load a playlist (.m3u8, .mpd) and many short pieces; those are no single file to save, so look for a download button or another format. Requests of a frame of another site, such as an embedded player, are listed with the ref of that frame only; pass the same ref with the url to browser_download." + Untrusted)]
+    [Description("Lists the files the page a browser tab shows has loaded, newest first, each address once. Use it with type media to find the video or sound file behind a player, after playing it: pass its url to browser_download. A file is listed once it has loaded, so with type or query the call waits up to 3 seconds for a first match; call again for a larger file. On macOS and Linux the engine tells no status, so a file that was not found is listed like any other. A player can also load a playlist (.m3u8, .mpd) and many short pieces; those are no single file to save, so look for a download button or another format. Requests of a frame of another site, such as an embedded player, are listed with the ref of that frame only; pass the same ref with the url to browser_download." + Untrusted)]
     public ValueTask<ToolResult<BrowserNetworkRequestsResponse>> BrowserNetworkRequests(
         [Description("media, image, data (fetch and XHR), script, style, font, page or other. Omit for all.")]
         string? type = null,
@@ -414,7 +417,22 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
             if (!string.IsNullOrWhiteSpace(query)) arguments["query"] = query.Trim();
             if (!string.IsNullOrWhiteSpace(@ref)) arguments["ref"] = @ref.Trim();
 
-            (JsonElement result, string? frame) = await BrowserFrames.CallAsync(page, "requests", arguments, cancellationToken).ConfigureAwait(false);
+            bool filtered = arguments.ContainsKey("type") || arguments.ContainsKey("query");
+            long started = Environment.TickCount64;
+            JsonElement result;
+            string? frame;
+            while (true)
+            {
+                (result, frame) = await BrowserFrames.CallAsync(page, "requests", arguments, cancellationToken).ConfigureAwait(false);
+                if (!filtered || result.GetProperty("total").GetInt32() > 0
+                    || Environment.TickCount64 - started >= s_requestTimeout.TotalMilliseconds)
+                {
+                    break;
+                }
+
+                await page.DelayAsync(s_waitPollInterval, cancellationToken).ConfigureAwait(false);
+            }
+
             BrowserRequest[] requests = result.GetProperty("requests").EnumerateArray().Select(request => new BrowserRequest(
                 request.GetProperty("url").GetString()!, request.GetProperty("type").GetString()!,
                 request.GetProperty("status") is { ValueKind: JsonValueKind.Number } status ? status.GetInt32() : null,
