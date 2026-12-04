@@ -294,6 +294,7 @@ public sealed partial class RenderTools(
             // A job cancelled while it is queued never runs, so the work itself could not end it.
             IObservedExport shown = exports.Begin(scene, resolvedPath);
             outputOperation.Attach(shown);
+            bool published = false;
 
             async Task<ExportVideoResponse> RunExportAsync(RenderJobProgressReporter progress, CancellationToken token)
             {
@@ -310,9 +311,13 @@ public sealed partial class RenderTools(
                     fonts,
                     crf,
                     bitrate,
-                    (done, total) => progress.Report(
-                        (int)Math.Min(done, int.MaxValue), (int)Math.Min(total, int.MaxValue),
-                        done < total ? "encoding" : "finishing")).ConfigureAwait(false);
+                    (done, total) =>
+                    {
+                        Volatile.Write(ref published, done >= total);
+                        progress.Report(
+                            (int)Math.Min(done, int.MaxValue), (int)Math.Min(total, int.MaxValue),
+                            done < total ? "encoding" : "finishing");
+                    }).ConfigureAwait(false);
                 shown.Complete();
                 return exported;
             }
@@ -329,7 +334,7 @@ public sealed partial class RenderTools(
                                 await RunExportAsync(progress, token).ConfigureAwait(false),
                                 JsonSerializerOptions.Web)!;
                         }
-                        catch (Exception ex) when (!token.IsCancellationRequested)
+                        catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested)
                         {
                             // The agent may have ended its turn without waiting for the job.
                             shown.Fail(ex);
@@ -337,7 +342,12 @@ public sealed partial class RenderTools(
                         }
                     },
                     lease));
-                shown.StopRequested.Register(() => renderJobs.Cancel(jobId, StoppedByUser(resolvedPath)));
+                // Once its file is in place the export is done, and only its audio is still measured.
+                shown.StopRequested.Register(() =>
+                {
+                    if (!Volatile.Read(ref published))
+                        renderJobs.Cancel(jobId, StoppedByUser(resolvedPath));
+                });
                 return new ExportVideoResult("running", jobId, null);
             }
 

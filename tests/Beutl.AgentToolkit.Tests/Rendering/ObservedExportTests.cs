@@ -70,15 +70,18 @@ public sealed class ObservedExportTests
     public async Task A_job_the_user_stopped_says_so_even_before_its_turn(bool queued)
     {
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var blocking = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var releaseBlocker = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         RenderTools tools = CreateTools((_, token) => WaitForCancellationAsync(started, token));
         if (queued)
         {
             _jobs.Enqueue("blocker", async (_, _) =>
             {
+                blocking.SetResult();
                 await releaseBlocker.Task;
                 return true;
             }, new CountingLease());
+            await blocking.Task.WaitAsync(s_timeout);
         }
 
         ToolResult<ExportVideoResult> export = await tools.ExportVideo(_output, background: true);
@@ -92,6 +95,21 @@ public sealed class ObservedExportTests
         AssertStoppedByUser(job.Error);
         Assert.That(started.Task.IsCompleted, Is.EqualTo(!queued));
         Assert.That(_events, Is.EqualTo(new[] { $"begin {FileName}", "end", "release" }));
+    }
+
+    // The export is done once its file is in place, though its audio is still measured.
+    [Test]
+    public async Task A_stop_after_the_file_is_in_place_comes_too_late()
+    {
+        RenderTools tools = CreateTools(WriteAsync);
+        _observer.OnComplete = _observer.Stop;
+
+        ToolResult<ExportVideoResult> export = await tools.ExportVideo(_output, background: true);
+        RenderJobSnapshot job = await WaitForEndAsync(export.Value!.JobId!);
+
+        Assert.That(job.State, Is.EqualTo("completed"));
+        Assert.That(job.Result, Is.Not.Null);
+        Assert.That(_events, Is.EqualTo(new[] { $"begin {FileName}", "complete", "end", "release" }));
     }
 
     [Test]
@@ -120,6 +138,22 @@ public sealed class ObservedExportTests
         await ExportAsync(tools, background);
 
         Assert.That(_events, Is.EqualTo(expected));
+    }
+
+    [Test]
+    public async Task A_failure_at_the_moment_of_a_stop_is_still_a_failure()
+    {
+        RenderTools tools = CreateTools((_, _) =>
+        {
+            _observer.Stop();
+            throw new IOException("disk full");
+        });
+
+        ToolResult<ExportVideoResult> export = await tools.ExportVideo(_output, background: true);
+        RenderJobSnapshot job = await WaitForEndAsync(export.Value!.JobId!);
+
+        Assert.That(job.State, Is.EqualTo("failed"));
+        Assert.That(_events, Is.EqualTo(new[] { $"begin {FileName}", "fail disk full", "end", "release" }));
     }
 
     [Test]
@@ -197,6 +231,8 @@ public sealed class ObservedExportTests
 
         public bool FileWasInPlaceOnCompletion { get; private set; }
 
+        public Action? OnComplete { get; set; }
+
         public void Stop() => _stop.Cancel();
 
         public IObservedExport Begin(Scene scene, string outputPath)
@@ -210,6 +246,7 @@ public sealed class ObservedExportTests
         {
             FileWasInPlaceOnCompletion = File.Exists(_outputPath);
             events.Enqueue("complete");
+            OnComplete?.Invoke();
         }
 
         public void Fail(Exception exception) => events.Enqueue($"fail {exception.Message}");
