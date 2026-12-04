@@ -6,8 +6,7 @@ using SkiaSharp;
 namespace Beutl.Graphics3D.Meshes;
 
 /// <summary>
-/// The area 2D drawables paint, fill and stroke, on the canvas they are laid out on: the paths that paint it, or
-/// those paths united into one.
+/// The area 2D drawables paint, fill and stroke, on the canvas they are laid out on, as the paths that paint it.
 /// </summary>
 /// <remarks>
 /// It is the area the 2D hit test answers for, taken before filter effects. Transforms place what is painted;
@@ -91,14 +90,6 @@ internal static class PaintedArea
         }
 
         return new PaintedPaths(paths);
-    }
-
-    /// <summary>Collects the area the nodes under <paramref name="root"/> paint, in its coordinates.</summary>
-    /// <returns>The area, or null when nothing is painted or the union fails.</returns>
-    public static SKPath? Collect(RenderNode root)
-    {
-        using PaintedPaths paths = CollectPaths(root);
-        return paths.Unite();
     }
 
     // What nodes that paint the same shape have in common.

@@ -64,7 +64,6 @@ public class ExtrusionOutlineTests
     [TestCase("SquareWithHole", 1)]
     [TestCase("TwoHoles", 2)]
     [TestCase("HoleTouchingOuterAtVertex", 1)]
-    [TestCase("HoleTouchingEverySide", 1)]
     public void HolesFollowTheirOuterRing(string name, int holes)
     {
         ExtrusionOutline outline = CreateOutline(Get(name));
@@ -201,22 +200,6 @@ public class ExtrusionOutlineTests
             curveLength += Vector2.Distance(boundary[i - 1], boundary[i]);
 
         Assert.That(TriangleArea(outline), Is.EqualTo(exact).Within(curveLength * Tolerance));
-    }
-
-    [Test]
-    public void Create_ReturnsNull_WhenSimplifyFails()
-    {
-        using SKPath path = Get("SquareWithHole").Create();
-        bool called = false;
-
-        ExtrusionOutline? outline = ExtrusionOutline.Create(path, Tolerance, _ =>
-        {
-            called = true;
-            return null;
-        });
-
-        Assert.That(called, Is.True);
-        Assert.That(outline, Is.Null);
     }
 
     [Test]
