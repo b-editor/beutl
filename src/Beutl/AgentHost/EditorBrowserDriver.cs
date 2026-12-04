@@ -106,7 +106,7 @@ internal sealed class EditorBrowserDriver(EditorService editors) : IBrowserDrive
                     () => Attach(editor, tab), () => Show(editor, tab), cancellationToken);
                 // Only now: a tab the user kept the agent out of is not the one it used last.
                 _lastTabId = tab.Agent.Id;
-                return new EditorBrowserPage(tab, operation, () => Describe(editor, tab));
+                return new EditorBrowserPage(tab, operation, () => Describe(editor, tab), () => Show(editor, tab));
             }
             catch (Exception ex) when (ToToolError(ex) is { } error)
             {
@@ -235,6 +235,9 @@ internal sealed class EditorBrowserDriver(EditorService editors) : IBrowserDrive
             BrowserAgentException { Refusal: BrowserAgentRefusal.Denied } denied => new ToolError(
                 ErrorCode.BrowserPermissionDenied, denied.Message, null,
                 "Do not ask again on your own. Tell the user what you wanted the browser for, and go on without it."),
+            BrowserAgentException { Refusal: BrowserAgentRefusal.UploadDenied } denied => new ToolError(
+                ErrorCode.BrowserPermissionDenied, denied.Message, "paths",
+                "Do not ask again on your own. Tell the user which files you wanted to send and why."),
             BrowserAgentException { Refusal: BrowserAgentRefusal.Stopped } stopped => new ToolError(
                 ErrorCode.BrowserPermissionDenied, stopped.Message, null,
                 "Stop using the browser until the user asks for it again."),
@@ -245,9 +248,10 @@ internal sealed class EditorBrowserDriver(EditorService editors) : IBrowserDrive
         };
 }
 
-// A browser tab held for one tool call. describe reads the tab on the UI thread.
+// A browser tab held for one tool call. describe reads the tab, and show brings it to the front for a question, both on
+// the UI thread.
 internal sealed class EditorBrowserPage(
-    WebBrowserTabViewModel tab, BrowserTabAgentOperation operation, Func<BrowserTabInfo> describe) : IBrowserPage
+    WebBrowserTabViewModel tab, BrowserTabAgentOperation operation, Func<BrowserTabInfo> describe, Func<IDisposable?> show) : IBrowserPage
 {
     // A navigation an action starts is reported a moment after the script that caused it returns.
     private static readonly TimeSpan s_navigationStartDelay = TimeSpan.FromMilliseconds(300);
@@ -292,6 +296,61 @@ internal sealed class EditorBrowserPage(
             _tab = describe();
             return result;
         }, cancellationToken);
+
+    public ValueTask<IReadOnlyList<BrowserUpload>> OpenUploadsAsync(
+        IReadOnlyList<string> paths, string site, long maxBytes, CancellationToken cancellationToken)
+        => OnTabAsync(async token =>
+        {
+            RequireSite();
+            (BrowserUpload Upload, string Path)[] files = await Task.Run(() => Open(paths, maxBytes), token);
+            try
+            {
+                string? project = tab.ProjectDirectory;
+                string[] outside = await Task.Run(
+                    () => files.Select(file => file.Path).Where(path => !BrowserAgentUpload.IsProjectMedia(path, project)).ToArray(), token);
+                if (outside.Length > 0) await tab.Agent.AskUploadAsync(new BrowserAgentUpload(site, outside), show, token);
+                return (IReadOnlyList<BrowserUpload>)files.Select(file => file.Upload).ToArray();
+            }
+            catch (Exception ex)
+            {
+                foreach ((BrowserUpload upload, _) in files) upload.Dispose();
+                if (EditorBrowserDriver.ToToolError(ex) is { } error) throw new ReconcileException(error);
+                throw;
+            }
+        }, cancellationToken);
+
+    // The files stay open while the user is asked, so that what they allow is what is sent.
+    private static (BrowserUpload Upload, string Path)[] Open(IReadOnlyList<string> paths, long maxBytes)
+    {
+        var files = new List<(BrowserUpload Upload, string Path)>();
+        try
+        {
+            long total = 0;
+            foreach (string path in paths)
+            {
+                string file = FilePathComparison.ResolveCanonicalPath(path);
+                if (!File.Exists(file)) throw ReconcileException.Rejected($"There is no file '{path}'.", "paths");
+                var content = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
+                var upload = new BrowserUpload(Path.GetFileName(file), content);
+                files.Add((upload, file));
+                total += upload.Length;
+                if (total > maxBytes)
+                {
+                    throw ReconcileException.Rejected(
+                        $"The files hold more than {maxBytes / (1024 * 1024)} MB.", "paths", "Ask the user to choose them in the browser tab.");
+                }
+            }
+
+            return [.. files];
+        }
+        catch (Exception ex)
+        {
+            foreach ((BrowserUpload upload, _) in files) upload.Dispose();
+            if (ex is IOException or UnauthorizedAccessException)
+                throw ReconcileException.Rejected("A file cannot be read. " + ex.Message, "paths");
+            throw;
+        }
+    }
 
     public ValueTask<byte[]> CaptureAsync(CancellationToken cancellationToken)
         => OnTabAsync(async token =>

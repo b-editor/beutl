@@ -3537,6 +3537,12 @@ Resolve the conflicts with an external Git tool before editing. The project may 
   <data name="BrowserAgentDeny" xml:space="preserve">
     <value>Don't Allow</value>
   </data>
+  <data name="BrowserAgentUpload" xml:space="preserve">
+    <value>Let the agent send files to {0}?</value>
+  </data>
+  <data name="BrowserAgentUploadSend" xml:space="preserve">
+    <value>Send</value>
+  </data>
   <data name="BrowserAgentsAllowed" xml:space="preserve">
     <value>Let agents use the browser</value>
   </data>

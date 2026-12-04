@@ -80,12 +80,23 @@ internal partial class WebBrowserTabView : IBrowserTabAgentPage
     {
         bool asking = agent.IsAsking.Value;
         AgentPanel.IsVisible = asking || agent.IsActive.Value;
-        AgentStatusText.Text = asking ? Strings.BrowserAgentAllow : Strings.BrowserAgentOperating;
+        BrowserAgentUpload? upload = asking ? agent.AskedUpload : null;
+        AgentStatusText.Text = upload != null ? string.Format(Strings.BrowserAgentUpload, upload.Site)
+            : asking ? Strings.BrowserAgentAllow : Strings.BrowserAgentOperating;
+        AgentDetailText.Text = upload != null ? string.Join('\n', upload.Paths.Select(ShowPath)) : Strings.BrowserAgentAllowDetail;
         AgentDetailText.IsVisible = asking;
+        AgentAllowOnceButton.IsVisible = AgentAllowAlwaysButton.IsVisible = upload == null;
+        AgentSendFilesButton.IsVisible = upload != null;
         AgentAnswerButtons.IsVisible = asking;
         // A question has its own answers; Stop is for the work that follows.
         AgentStopButton.IsVisible = !asking;
     }
+
+    // A name can hold line breaks and marks that turn the text around, which would make it look like another.
+    private static string ShowPath(string path)
+        => string.Concat(path.Select(c => char.IsControl(c) || char.GetUnicodeCategory(c) == UnicodeCategory.Format ? '\uFFFD' : c));
+
+    private void OnAgentSendFilesClick(object? sender, RoutedEventArgs e) => _viewModel?.Agent.Answer(BrowserAgentAnswer.Once);
 
     private void OnAgentStopClick(object? sender, RoutedEventArgs e) => _viewModel?.Agent.Stop();
 

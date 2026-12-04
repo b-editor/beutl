@@ -3510,6 +3510,12 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="BrowserAgentDeny" xml:space="preserve">
     <value>허용 안 함</value>
   </data>
+  <data name="BrowserAgentUpload" xml:space="preserve">
+    <value>에이전트가 {0}에 파일을 보내도록 허용하시겠습니까?</value>
+  </data>
+  <data name="BrowserAgentUploadSend" xml:space="preserve">
+    <value>보내기</value>
+  </data>
   <data name="BrowserAgentsAllowed" xml:space="preserve">
     <value>에이전트의 브라우저 사용 허용</value>
   </data>

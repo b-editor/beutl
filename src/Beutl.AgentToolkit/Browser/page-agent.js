@@ -149,6 +149,12 @@
         return takeDialogs({ page: pageInfo() });
     }
 
+    function forgetAnswer() {
+        state.answer = null;
+        state.nextAnswer = null;
+        return {};
+    }
+
     function waitProbe(a) {
         var result = { page: pageInfo(), matched: null };
         var shown = collapse(document.body ? document.body.innerText : '').toLowerCase();
@@ -676,10 +682,11 @@
         var limit = a.limit | 0;
         var matches = [];
         var total = 0;
+        var root = a.ref ? resolve(a.ref) : document;
         if (a.selector) {
             var found;
             try {
-                found = (a.ref ? resolve(a.ref) : document).querySelectorAll(a.selector);
+                found = root.querySelectorAll(a.selector);
             } catch (e) {
                 throw fail('invalid_selector', 'The selector is not valid CSS: ' + e.message);
             }
@@ -689,7 +696,7 @@
         }
         var query = collapse(a.query).toLowerCase();
         if (!query) throw fail('invalid_argument', 'query must not be empty.');
-        var entries = collect(a.ref ? resolve(a.ref) : document, { mode: 'all' }).entries;
+        var entries = collect(root, { mode: 'all' }).entries;
         var seen = new Set();
         var interactive = [];
         var other = [];
@@ -875,7 +882,7 @@
         var el = target.el;
         if (isDisabled(el)) throw fail('element_disabled', 'The element is disabled.');
         if (el.tagName === 'INPUT' && inputType(el) === 'file')
-            throw fail('unsupported_element', 'A file chooser opens a system dialog, which these tools cannot operate.');
+            throw fail('unsupported_element', 'Use browser_upload_file for a file field. A click would open a system dialog.');
         var doc = target.doc;
         var view = target.view;
         var obscuredBy = target.obscuredBy;
@@ -932,6 +939,82 @@
                 : 'This ' + el.tagName.toLowerCase() + ' has no file yet. It may load once it is played or scrolled to.');
         }
         return { url: null };
+    }
+
+    // The file field an element stands for: itself, the one its label is for, or one inside it.
+    function fileFieldOf(el) {
+        var field = el.tagName === 'LABEL' && el.control ? el.control : el;
+        if (field.tagName !== 'INPUT' || inputType(field) !== 'file') field = el.querySelector('input[type=file]');
+        return field;
+    }
+
+    function uploadTarget(a) {
+        var el = resolve(a.ref);
+        if (isOtherSiteFrame(el)) throw fail('unsupported_element', 'This is a frame of another site. Read it with browser_read_page and its ref, and use a ref from there.');
+        var field = fileFieldOf(el);
+        if (field && isDisabled(field)) throw fail('element_disabled', 'The file field is disabled.');
+        if (field && !field.multiple && a.count > 1) throw fail('invalid_argument', 'The file field takes one file.');
+        return { page: pageInfo(), element: describe(field || el).line };
+    }
+
+    // The files come in parts, since one script cannot carry a large file.
+    function uploadPart(a) {
+        // Another document has no such element, and is told nothing.
+        resolve(a.ref);
+        if (a.first) state.upload = { run: a.run, files: a.files.map(function (file) { return { name: file.name, type: file.type, parts: [] }; }) };
+        if (!state.upload || state.upload.run !== a.run) throw fail('page_changed', 'The page was replaced while the files were sent.');
+        // Once the user has stopped the agent, nothing more arrives, not even word that it is over.
+        var upload = state.upload;
+        clearTimeout(upload.timer);
+        upload.timer = setTimeout(function () { if (state.upload === upload) state.upload = null; }, 30000);
+        if (a.data) {
+            var text = atob(a.data);
+            var bytes = new Uint8Array(text.length);
+            for (var i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i);
+            state.upload.files[a.index].parts.push(bytes);
+        }
+        return {};
+    }
+
+    // Puts the files into the field as a choice by the user would, or drops them on an element that takes a drop.
+    function uploadEnd(a) {
+        var upload = state.upload;
+        state.upload = null;
+        if (!upload || upload.run !== a.run) throw fail('page_changed', 'The page was replaced while the files were sent.');
+        clearTimeout(upload.timer);
+        var el = resolve(a.ref);
+        agentActs();
+        var view = viewOf(el);
+        var transfer = new view.DataTransfer();
+        upload.files.forEach(function (file) { transfer.items.add(new view.File(file.parts, file.name, { type: file.type })); });
+        var field = fileFieldOf(el);
+        if (field) {
+            // The page can have closed it while the user was asked.
+            if (isDisabled(field)) throw fail('element_disabled', 'The file field is disabled.');
+            field.files = transfer.files;
+            if (field.files.length !== upload.files.length) throw fail('unsupported_element', 'The file field did not take the files.');
+            field.dispatchEvent(new view.Event('input', { bubbles: true, composed: true }));
+            field.dispatchEvent(new view.Event('change', { bubbles: true }));
+        } else {
+            var rect = el.getBoundingClientRect();
+            // An element says that it takes a drop by cancelling dragover, and gets none otherwise.
+            var taken = false;
+            ['dragenter', 'dragover', 'drop'].forEach(function (type) {
+                if (type === 'drop' && !taken) return;
+                var event = new view.DragEvent(type, {
+                    bubbles: true, cancelable: true, composed: true, view: view, dataTransfer: transfer,
+                    clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2
+                });
+                // Some engines leave out what a script gives the event.
+                if (event.dataTransfer !== transfer) Object.defineProperty(event, 'dataTransfer', { value: transfer });
+                if (!el.dispatchEvent(event) && type === 'dragover') taken = true;
+            });
+            if (!taken) {
+                throw fail('unsupported_element', 'The element takes no files. Give the ref of a file field, which browser_find lists'
+                    + ' with the selector input[type=file] even when it is hidden, or of an area to drop files on.');
+            }
+        }
+        return takeDialogs({ page: pageInfo(), element: el.isConnected ? describe(field || el).line : null });
     }
 
     // What the element, or else the document, lets a file's server learn of the page, by the rules of the tab's own
@@ -1196,7 +1279,7 @@
             if (kind === 'checkbox' || kind === 'radio' || BUTTON_INPUTS[kind])
                 throw fail('unsupported_element', 'Use browser_click on a ' + kind + ' input.');
             if (kind === 'file')
-                throw fail('unsupported_element', 'A file chooser opens a system dialog, which these tools cannot operate.');
+                throw fail('unsupported_element', 'Use browser_upload_file for a file field. A click would open a system dialog.');
             if (!TEXT_INPUTS[kind]) {
                 // Dates, colors and ranges take a whole value, not typed characters.
                 el.focus({ preventScroll: true });
@@ -1582,6 +1665,10 @@
             case 'downloadTarget': result = downloadTarget(args); break;
             case 'captureTarget': result = captureTarget(args); break;
             case 'requests': result = requests(args); break;
+            case 'uploadTarget': result = uploadTarget(args); break;
+            case 'uploadPart': result = uploadPart(args); break;
+            case 'uploadEnd': result = uploadEnd(args); break;
+            case 'forgetAnswer': result = forgetAnswer(); break;
             case 'hover': result = hover(args); break;
             case 'type': result = takeDialogs(type(args)); break;
             case 'pressKey': result = takeDialogs(pressKey(args)); break;
