@@ -76,6 +76,10 @@ For `split_on_silence`, pass either `elementIds` or `layers` (timeline ZIndex va
 | Generate a composition from a built-in recipe | `list_compositions`, `get_composition`, `plan_composition`, `render_composition_patch`, `apply_composition` | Covers the MCP composition catalog and preview workflow. |
 | Authoring workflow and conventions | `get_started` | Summarizes the API workflow and links to installed agent skills. |
 
+`list_fonts` returns the registered families with their weights and styles. `projectFontsDirectory` is the project's
+`resources/fonts` folder, which need not exist yet. A `.ttf`, `.otf`, or `.ttc` file put there is registered in time for
+the next tool call. Fonts installed on the system need no restart either.
+
 `list_templates` returns each template's `templateId`, `name`, `baseType`, and concrete `type`. Filter by the
 returned `baseType` or a base type name such as `Brush` or `FilterEffect`. With `save_object_template`, pass
 the `objectId` from `read_document` and a `name` to save a template to the profile.

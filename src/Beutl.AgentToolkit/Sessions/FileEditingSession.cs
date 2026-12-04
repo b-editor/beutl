@@ -245,7 +245,42 @@ public sealed class FileEditingSession : IEditingSession, IDisposable
                 {
                     s_logger.LogWarning(e, "The project's color palettes were not copied to {Path}.", Project.Uri!.LocalPath);
                 }
+
+                CopyFontsForSaveAs(sourceProjectPath, overwrite: skipConflictCheck);
             }
+
+            // The session follows the fonts folder of the copy from here on.
+            Fonts.LoadProjectFonts(Project);
+        }
+    }
+
+    // The fonts live beside the project file as well. Links are not followed: one in a project from someone else can
+    // lead to any file, which the copy would then hold. The folder can also be that of another project, whose fonts stay
+    // unless overwriting was confirmed.
+    private void CopyFontsForSaveAs(string sourceProjectPath, bool overwrite)
+    {
+        try
+        {
+            var from = new ProjectAssetPaths(new Project { Uri = UriHelper.CreateFromPath(sourceProjectPath) });
+            var to = new ProjectAssetPaths(Project);
+            string source = Media.FontManager.GetProjectFontsDirectory(from.Root);
+            string target = Media.FontManager.GetProjectFontsDirectory(to.Root);
+            if (source == target || !from.IsWritable(source))
+                return;
+
+            foreach (string file in ProjectAssetPaths.EnumerateFiles(source, CancellationToken.None))
+            {
+                string copy = Path.Combine(target, Path.GetRelativePath(source, file));
+                to.RequireWritable(copy);
+                if (!overwrite && File.Exists(copy))
+                    continue;
+                Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
+                File.Copy(file, copy, overwrite);
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            s_logger.LogWarning(e, "The project's fonts were not copied to {Path}.", Project.Uri!.LocalPath);
         }
     }
 

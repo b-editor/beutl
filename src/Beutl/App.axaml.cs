@@ -55,6 +55,7 @@ public sealed class App : Application
     private AppRuntime? _runtime;
     private MainViewModel? _mainViewModel;
     private OutputSleepBlocker? _outputSleepBlocker;
+    private Media.FontWatcher? _fontWatcher;
     private readonly LibraryService _libraryService = new();
     private readonly ObjectTemplateService _objectTemplateService;
     private readonly ITutorialService _tutorialService;
@@ -240,6 +241,7 @@ public sealed class App : Application
                 GetMainViewModel().EditorService.RunningOutputs,
                 static () => SleepInhibitor.AcquireAsync(Language.Strings.Output_KeepAwakeReason),
                 OutputSleepBlocker.DefaultReleaseDelay);
+            _fontWatcher = new Media.FontWatcher(_fonts, _configuration.FontConfig);
             desktop.MainWindow.Opened += (_, _) => _windowOpenTcs.SetResult();
             // Coming back to Beutl fetches what other environments changed (#5189). The service is looked up each time:
             // it is null when the home's sync files cannot be used.
@@ -247,6 +249,7 @@ public sealed class App : Application
             desktop.Exit += (_, _) =>
             {
                 _activationCts.Cancel();
+                _fontWatcher.Dispose();
                 _outputSleepBlocker.Dispose();
                 _appServices.Dispose();
                 _objectTemplateService.Dispose();

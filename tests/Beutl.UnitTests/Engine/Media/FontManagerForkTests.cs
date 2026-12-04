@@ -1,7 +1,5 @@
-﻿using System.Buffers.Binary;
-using System.Runtime.CompilerServices;
+﻿using System.Runtime.CompilerServices;
 using Beutl.Composition;
-using Beutl.Configuration;
 using Beutl.Graphics;
 using Beutl.Graphics.Shapes;
 using Beutl.Media;
@@ -14,8 +12,7 @@ namespace Beutl.UnitTests.Engine.Media;
 // family/style/weight with different bytes; each is told apart by the fontRevision its head table carries.
 public class FontManagerForkTests
 {
-    private const uint HeadTag = 0x68656164;
-    private static readonly FontFamily s_family = new("Beutl Test Variable");
+    private static readonly FontFamily s_family = TestFontFiles.Variable;
     private string _root = null!;
 
     [SetUp]
@@ -212,52 +209,21 @@ public class FontManagerForkTests
             foreach (FormattedText text in line)
             {
                 using SKFont font = text.ToSKFont();
-                revisions.Add(ReadFontRevision(font.Typeface));
+                revisions.Add(TestFontFiles.Revision(font.Typeface));
             }
         }
 
         return revisions;
     }
 
-    private static uint FontRevision(FontManager fonts) => ReadFontRevision(fonts.ResolveSkia(new Typeface(s_family)));
-
-    private static uint ReadFontRevision(SKTypeface face) => BinaryPrimitives.ReadUInt32BigEndian(face.GetTableData(HeadTag).AsSpan(4));
+    private static uint FontRevision(FontManager fonts) => TestFontFiles.VariableRevision(fonts);
 
     private Project CreateProject(string name, uint fontRevision)
     {
-        string directory = Directory.CreateDirectory(Path.Combine(_root, name)).FullName;
-        byte[] font;
-        using (Stream input = typeof(FontManagerForkTests).Assembly
-                   .GetManifestResourceStream("Beutl.UnitTests.Assets.Font.BeutlTestVariable.ttf")!)
-        using (var buffer = new MemoryStream())
-        {
-            input.CopyTo(buffer);
-            font = buffer.ToArray();
-        }
-
-        BinaryPrimitives.WriteUInt32BigEndian(font.AsSpan(HeadOffset(font) + 4), fontRevision);
-        string fonts = Directory.CreateDirectory(Path.Combine(directory, "resources", "fonts")).FullName;
-        File.WriteAllBytes(Path.Combine(fonts, "font.ttf"), font);
+        string directory = Path.Combine(_root, name);
+        TestFontFiles.WriteVariable(Path.Combine(directory, "resources", "fonts", "font.ttf"), fontRevision);
         return new Project { Uri = new Uri(Path.Combine(directory, "project.bep")) };
     }
 
-    private static int HeadOffset(byte[] font)
-    {
-        int count = BinaryPrimitives.ReadUInt16BigEndian(font.AsSpan(4));
-        for (int index = 0; index < count; index++)
-        {
-            int entry = 12 + index * 16;
-            if (BinaryPrimitives.ReadUInt32BigEndian(font.AsSpan(entry)) == HeadTag)
-                return (int)BinaryPrimitives.ReadUInt32BigEndian(font.AsSpan(entry + 8));
-        }
-
-        throw new InvalidDataException("Font has no head table.");
-    }
-
-    private static FontManager CreateManager()
-    {
-        var configuration = new FontConfig();
-        configuration.FontDirectories.Clear();
-        return new FontManager(configuration);
-    }
+    private static FontManager CreateManager() => TestFontFiles.CreateManager();
 }

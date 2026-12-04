@@ -42,11 +42,10 @@ internal sealed class ProjectSessionRegistry
             throw new InvalidOperationException("The project is already loaded.");
         if (project.HierarchicalParent is not null)
             throw new InvalidOperationException("The project already has a parent.");
+        if (project.Uri is { IsFile: true } uri && Find(uri.LocalPath) is not null)
+            throw new InvalidOperationException($"A project at '{uri.LocalPath}' is already loaded.");
 
         var session = new ProjectSession(project, projectFonts);
-        if (session.FilePath is { } file && Find(file) is not null)
-            throw new InvalidOperationException($"A project at '{file}' is already loaded.");
-
         _app.Projects.Add(project);
         _sessions.Add(session);
         return session;
@@ -75,6 +74,7 @@ internal sealed class ProjectSessionRegistry
 
         _sessions.Remove(session);
         _app.Projects.Remove(session.Project);
+        session.Dispose();
         return true;
     }
 

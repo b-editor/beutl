@@ -503,7 +503,7 @@
     <value>Font</value>
   </data>
   <data name="FontDirectories_Description" xml:space="preserve">
-    <value>Fonts are loaded from these folders. Changes take effect after restart.</value>
+    <value>Fonts are loaded from these folders.</value>
   </data>
   <data name="ToneMapping" xml:space="preserve">
     <value>Tone Mapping</value>

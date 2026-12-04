@@ -474,6 +474,7 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
                     _extensionTools.TryCreateRemovedToolResult(context, out var removed)
                         ? ValueTask.FromResult(removed)
                         : next(context, cancellationToken));
+                filters.AddFontRefreshFilter();
                 filters.AddToolkitCallToolErrorFilter();
             })
             .WithTools<AgentHostInstanceTools>(ToolResultExtensions.ToolSerializerOptions)
