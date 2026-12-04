@@ -66,6 +66,10 @@ internal sealed partial class LoadedProjects
             throw new InvalidOperationException("The window is not open.");
 
         _userWindow = registry;
+        // The current window publishes what it shows itself, and can be about to show another project.
+        if (ReferenceEquals(Current, registry))
+            return;
+
         MoveToCurrent(registry);
         PublishActiveProject(registry.ActiveSession.Value);
     }

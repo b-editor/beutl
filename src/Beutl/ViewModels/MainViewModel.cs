@@ -18,7 +18,6 @@ using Beutl.Logging;
 using Beutl.Media.Decoding;
 using Beutl.Services;
 using Beutl.Services.PrimitiveImpls;
-using Beutl.Services.StartupTasks;
 using Beutl.ViewModels.ExtensionsPages;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -51,9 +50,6 @@ public sealed partial class MainViewModel : BasePageViewModel
     private readonly object _disposeGate = new();
     private Task? _disposeTask;
     private Task<bool>? _closeForShutdownTask;
-    // The palettes of the active project, given to the color pickers.
-    private readonly SerialDisposable _projectColorPalettesAttachment = new();
-    private readonly IDisposable _projectColorPalettesSubscription;
 
     public MainViewModel(IServiceProvider appServices, string sessionId)
         : this(appServices, sessionId, null)
@@ -101,11 +97,6 @@ public sealed partial class MainViewModel : BasePageViewModel
         _versionControl = new VersionControlCoordinators(_projectService, _editorService);
         ExitPrompt = new RunningOutputsExitPrompt(_editorService);
         _ = new ProjectThumbnailService(_projectService, _editorService, _versionControl);
-        var colorPalettes = AppServices.GetRequiredService<Beutl.Controls.PropertyEditors.ColorPaletteService>();
-        _projectColorPalettesSubscription = _editorService.ActiveWorkspace.Subscribe(workspace =>
-            _projectColorPalettesAttachment.Disposable = workspace.ColorPalettes is { } palettes
-                ? colorPalettes.AttachProjectHost(palettes)
-                : null);
         _editorService.ApiApplication = _beutlClients;
         // Agents generate with the signed-in account and the AI nodes' executor.
         _agentHostEndpoint = new AgentHostEndpoint(_projectService, _editorService, new AgentHostAiBackend(
@@ -375,23 +366,7 @@ public sealed partial class MainViewModel : BasePageViewModel
             _agentWorkspaceHost.RefreshProviders);
     }
 
-    public Startup RunStartupTask()
-    {
-        IsRunningStartupTasks.Value = true;
-        var startup = new Startup(_beutlClients, _projectService, _editorService);
-        _editorService.ExtensionStartupRestrictedMode = GetExtensionStartupModeAsync(startup);
-        _agentHostEndpoint.StartInBackground();
-        startup.WaitAll().ContinueWith(_ => IsRunningStartupTasks.Value = false);
-
-        return startup;
-    }
-
-    private static async Task<bool> GetExtensionStartupModeAsync(Startup startup)
-    {
-        await startup.WaitLoadingExtensions().ConfigureAwait(false);
-        return startup.GetTask<CrashRecoveryPromptTask>().IsRestrictedMode;
-    }
-
+    // The main window that the user was in last.
     internal static bool TryGetCurrent([NotNullWhen(true)] out MainViewModel? main)
     {
         if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime lifetime

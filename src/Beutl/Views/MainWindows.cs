@@ -1,0 +1,279 @@
+﻿using System.Diagnostics.CodeAnalysis;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
+using Beutl.Api;
+using Beutl.Editor.Components.Helpers;
+using Beutl.Helpers;
+using Beutl.Logging;
+using Beutl.Services;
+using Beutl.Services.SleepPrevention;
+using Beutl.ViewModels;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+
+namespace Beutl.Views;
+
+// The main windows on the screen. Every one is made here, on the runtime they share, and the first one is nothing special
+// once it is made. This tells the runtime which window the user is in, keeps the lifetime's MainWindow at that one, so that
+// code that looks it up finds a window that is open, and brings a window to the front when something is asked for there.
+// App has one of these, and a test has one with a lifetime of its own. Used on the UI thread.
+internal sealed class MainWindows : IDisposable
+{
+    private readonly ILogger _logger = Log.CreateLogger<MainWindows>();
+    private readonly AppRuntime _runtime;
+    private readonly IClassicDesktopStyleApplicationLifetime? _lifetime;
+    private readonly Func<Window> _createWindow;
+    private readonly Func<EditorService, IDisposable> _keepAwake;
+    private readonly List<MainWindowEntry> _windows = [];
+    private readonly TaskCompletionSource _opened = new();
+    private readonly IDisposable _openings;
+
+    // The lifetime is null in the previewer, which shows no window. Tests give their own way to make a window, and to keep
+    // the system awake while the outputs of one run.
+    public MainWindows(
+        AppRuntime runtime,
+        IClassicDesktopStyleApplicationLifetime? lifetime,
+        Func<Window>? createWindow = null,
+        Func<EditorService, IDisposable>? keepAwake = null)
+    {
+        _runtime = runtime;
+        _lifetime = lifetime;
+        _createWindow = createWindow ?? (static () => OperatingSystem.IsMacOS() ? new MacWindow() : new MainWindow());
+        _keepAwake = keepAwake ?? KeepAwakeWhileOutputsRun;
+        _runtime.LastUsedWindowChanged += OnLastUsedWindowChanged;
+        _runtime.LoadedProjects.RequestedElsewhere += OnProjectRequestedElsewhere;
+        // Windows of any kind, as the user is in a main window while in one that belongs to it.
+        _openings = Window.WindowOpenedEvent.AddClassHandler(typeof(Window), OnAnyWindowOpening);
+    }
+
+    // Completes once a main window has opened.
+    public Task Opened => _opened.Task;
+
+    // Opens another main window, with projects of its own and the start screen. False when Beutl is about to exit
+    // (AppRuntime.CanOpenWindow), and then nothing is made.
+    public bool TryOpen([NotNullWhen(true)] out MainViewModel? opened)
+    {
+        Dispatcher.UIThread.VerifyAccess();
+        opened = null;
+        if (!_runtime.CanOpenWindow)
+        {
+            _logger.LogInformation("Did not open another window, as Beutl is about to exit.");
+            return false;
+        }
+
+        MainViewModel viewModel = CreateViewModel();
+        try
+        {
+            Start(viewModel);
+            CreateWindow(viewModel).Show();
+        }
+        catch
+        {
+            // Without its window nothing would close it.
+            if (Find(viewModel) is { } window)
+            {
+                window.DataContext = null;
+                window.Close();
+            }
+
+            viewModel.Dispose();
+            throw;
+        }
+
+        opened = viewModel;
+        return true;
+    }
+
+    // The three steps of a main window. App takes them one by one for the first window, between its own: the view model
+    // beside the other slow parts of the startup, its start after the startup tasks, and the window once the theme is there.
+    // The lifetime then shows it.
+    public MainViewModel CreateViewModel() => new(_runtime);
+
+    // What the startup found out for every window, and the window's own live MCP endpoint.
+    public void Start(MainViewModel viewModel)
+    {
+        viewModel.EditorService.ExtensionStartupRestrictedMode = _runtime.ExtensionStartupRestrictedMode;
+        viewModel.AgentHostEndpoint.StartInBackground();
+    }
+
+    public Window CreateWindow(MainViewModel viewModel)
+    {
+        Window window = _createWindow();
+        window.DataContext = viewModel;
+        HostServices.SetFrom(window, _runtime.AppServices);
+        var entry = new MainWindowEntry(window, viewModel, _keepAwake(viewModel.EditorService));
+        _windows.Add(entry);
+        viewModel.EditorService.Window = window;
+        if (_lifetime is not null && ReferenceEquals(_runtime.LastUsedWindow, viewModel))
+            _lifetime.MainWindow = window;
+
+        window.Opened += (_, _) => _opened.TrySetResult();
+        // Coming back to Beutl fetches what other environments changed (#5189). The service is looked up each time: it is
+        // null when the home's sync files cannot be used.
+        window.Activated += (_, _) => _runtime.SettingsSync?.OnMainWindowActivated();
+        window.Closed += (_, _) => Remove(entry);
+        return window;
+    }
+
+    private static IDisposable KeepAwakeWhileOutputsRun(EditorService editors)
+        => new OutputSleepBlocker(
+            editors.RunningOutputs,
+            static () => SleepInhibitor.AcquireAsync(Strings.Output_KeepAwakeReason),
+            OutputSleepBlocker.DefaultReleaseDelay);
+
+    private void Remove(MainWindowEntry entry)
+    {
+        _windows.Remove(entry);
+        entry.ViewModel.EditorService.Window = null;
+        entry.Dispose();
+    }
+
+    // The window that shows viewModel, or null before it is made and once it has closed.
+    public Window? Find(MainViewModel viewModel)
+        => _windows.Find(entry => ReferenceEquals(entry.ViewModel, viewModel))?.Window;
+
+    // Restores it when it is minimized.
+    public static void BringToFront(Window window)
+    {
+        if (window.WindowState == WindowState.Minimized)
+            window.WindowState = WindowState.Normal;
+        window.Activate();
+    }
+
+    // Closes Beutl. With a single window it does what the close button of that window does, and otherwise what Exit does, as
+    // closing one would leave the others.
+    public void CloseAll()
+    {
+        if (_windows is [MainWindowEntry only])
+            only.Window.Close();
+        else if (_lifetime is not null)
+            _runtime.RequestExit(_lifetime);
+    }
+
+    private void OnAnyWindowOpening(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Window window)
+            return;
+
+        // A floating tool window opens again whenever its scene is shown.
+        window.Activated -= OnAnyWindowActivated;
+        window.Activated += OnAnyWindowActivated;
+    }
+
+    private void OnAnyWindowActivated(object? sender, EventArgs e)
+    {
+        if (sender is Window window && FindMainWindow(window) is { } entry)
+            _runtime.MarkUsed(entry.ViewModel);
+    }
+
+    // The main window that window is, or belongs to: tool windows, the settings and the extensions are owned by it. The
+    // presentation window has no owner, and knows the window it was opened from. Null for any other window.
+    private MainWindowEntry? FindMainWindow(Window window)
+    {
+        WindowBase? current = window;
+        while (current is not null)
+        {
+            if (_windows.Find(entry => ReferenceEquals(entry.Window, current)) is { } main)
+                return main;
+
+            current = current is PresentationWindow presentation ? presentation.EditorWindow : current.Owner;
+        }
+
+        return null;
+    }
+
+    private void OnLastUsedWindowChanged(MainViewModel viewModel)
+    {
+        if (_lifetime is not null && Find(viewModel) is { } window)
+            _lifetime.MainWindow = window;
+    }
+
+    // A window was asked for a project that another one has, perhaps in the background or still opening. The user is shown
+    // the project where it is.
+    private async void OnProjectRequestedElsewhere(ProjectSessionRegistry holder, string file)
+    {
+        if (_windows.Find(entry => ReferenceEquals(entry.ViewModel.ProjectService.Sessions, holder)) is not { } entry
+            || !_runtime.IsOpen(entry.ViewModel))
+        {
+            return;
+        }
+
+        BringToFront(entry.Window);
+        // Its close goes on with the projects it has now. One that it opened meanwhile would only be closed again.
+        if (entry.ViewModel.IsClosing)
+            return;
+
+        try
+        {
+            await entry.ViewModel.ProjectService.EnsureSessionAsync(file);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to show a project in the window that has it. File: {File}", file);
+            await ex.Handle(_runtime.AppServices.GetRequiredService<INotificationService>());
+        }
+    }
+
+    // Opens what a beutl:// link asks for, in the window used last.
+    public async Task OpenLinkAsync(BeutlLinkRequest request, BeutlApiApplication clients, CancellationToken cancellationToken)
+    {
+        if (_runtime.LastUsedWindow is not { } viewModel
+            || _windows.Find(entry => ReferenceEquals(entry.ViewModel, viewModel)) is not { } entry)
+        {
+            return;
+        }
+
+        BringToFront(entry.Window);
+        using var untilClosed = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, entry.Closed);
+        try
+        {
+            Task opening = request switch
+            {
+                RepositoryOpenRequest repository
+                    => viewModel.RepositoryClone.OpenAsync(entry.Window, repository, untilClosed.Token),
+                PackageInstallRequest package
+                    => App.OpenPackageAsync(package, WindowsOf(entry), entry.Window, viewModel, clients, untilClosed.Token),
+                _ => Task.CompletedTask,
+            };
+            // Nobody can answer a question in a window that has closed, and the links after this one wait for it.
+            await opening.WaitAsync(untilClosed.Token);
+        }
+        catch (OperationCanceledException) when (entry.Closed.IsCancellationRequested)
+        {
+            _logger.LogInformation("The window closed before it had opened a Beutl protocol link.");
+        }
+    }
+
+    // Those that belong to main whenever they are looked at, as the user can open one meanwhile.
+    private IEnumerable<Window> WindowsOf(MainWindowEntry main)
+        => _lifetime?.Windows.Where(window => ReferenceEquals(FindMainWindow(window), main)) ?? [];
+
+    public void Dispose()
+    {
+        _runtime.LastUsedWindowChanged -= OnLastUsedWindowChanged;
+        _runtime.LoadedProjects.RequestedElsewhere -= OnProjectRequestedElsewhere;
+        _openings.Dispose();
+        foreach (MainWindowEntry entry in _windows.ToArray())
+            Remove(entry);
+    }
+
+    // What a main window has until it closes.
+    private sealed class MainWindowEntry(Window window, MainViewModel viewModel, IDisposable sleepBlocker) : IDisposable
+    {
+        private readonly CancellationTokenSource _closed = new();
+
+        public Window Window { get; } = window;
+
+        public MainViewModel ViewModel { get; } = viewModel;
+
+        public CancellationToken Closed => _closed.Token;
+
+        public void Dispose()
+        {
+            _closed.Cancel();
+            sleepBlocker.Dispose();
+        }
+    }
+}

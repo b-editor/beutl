@@ -31,7 +31,8 @@ public class EditorHostViewModel
             .ToReadOnlyReactivePropertySlim();
         ConfirmCloseWithoutSavingAsync = (project, cancellationToken) =>
             new VersionControlConfirmationPresenter(
-                    Dispatcher.UIThread, _editorService.AppServices.GetRequiredService<INotificationService>())
+                    Dispatcher.UIThread, _editorService.AppServices.GetRequiredService<INotificationService>(),
+                    () => _editorService.Window)
                 .ShowConfirmationAsync(
                     MessageStrings.CloseWithoutSaving_Title,
                     $"{MessageStrings.CloseWithoutSaving_Content}\n\n{project}",

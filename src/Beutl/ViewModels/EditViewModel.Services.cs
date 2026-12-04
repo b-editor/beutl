@@ -98,13 +98,11 @@ public partial class EditViewModel : Beutl.Editor.Components.Helpers.IToolActivi
         .Add<IProxyJobQueue>(() => EditorService.AppServices.GetService<ProxyMediaServices>()?.QueueFacade)
         .Add<ProxyEvictionService>(() => EditorService.AppServices.GetService<ProxyMediaServices>()?.EvictionService)
         .Add<IProxyStoreCapInfo>(() => EditorService.AppServices.GetService<ProxyMediaServices>()?.CapInfoFacade)
-        // The API clients are reached through the main window's view model, as for the AI tool tabs.
-        .Add<IGenerativePromptLibrary>(() => _generativePromptLibrary
-            ??= MainViewModel.TryGetCurrent(out MainViewModel? main) ? main.CreateGenerativePromptLibrary() : null)
-        .Add<IGenerativeModelCatalog>(() => _generativeModelCatalog
-            ??= MainViewModel.TryGetCurrent(out MainViewModel? main) ? main.CreateGenerativeModelCatalog() : null)
-        .Add<IGenerativeNodeExecutor>(() => _generativeNodeExecutor
-            ??= MainViewModel.TryGetCurrent(out MainViewModel? main) ? main.CreateGenerativeNodeExecutor(Scene) : null)
+        // The API clients are reached through the view model of the main window that has this editor, as for the AI tool
+        // tabs. It also keeps the project busy while a node generates, which another window would do for one of its own.
+        .Add<IGenerativePromptLibrary>(() => _generativePromptLibrary ??= MainWindow?.CreateGenerativePromptLibrary())
+        .Add<IGenerativeModelCatalog>(() => _generativeModelCatalog ??= MainWindow?.CreateGenerativeModelCatalog())
+        .Add<IGenerativeNodeExecutor>(() => _generativeNodeExecutor ??= MainWindow?.CreateGenerativeNodeExecutor(Scene))
         .AddOwned<ISceneTimeRangeService>(() => new SceneTimeRangeService(HistoryManager))
         .AddOwned<IElementResizeService>(() => new ElementResizeService(HistoryManager, this.GetRequiredService<GlobalConfiguration>().EditorConfig, this.GetRequiredService<DecoderRegistry>()))
         .AddOwned<IElementSlipService>(() => new ElementSlipService(HistoryManager, this.GetRequiredService<DecoderRegistry>()))
@@ -136,6 +134,8 @@ public partial class EditViewModel : Beutl.Editor.Components.Helpers.IToolActivi
         .AddOwned<IElementObjectService>(() => new ElementObjectService(HistoryManager))
         .AddOwned<IPropertyEditorFactory>(() => new Beutl.Editor.Components.PropertyEditors.Services.PropertyEditorFactoryAdapter(ExtensionProvider))
         .AddOwned<IPropertiesEditorFactory>(() => new Beutl.Editor.Components.PropertyEditors.Services.PropertiesEditorFactoryImpl(ExtensionProvider));
+
+    private MainViewModel? MainWindow => EditorService.Window?.DataContext as MainViewModel;
 
     private ElementNudgeService CreateNudgeService()
     {

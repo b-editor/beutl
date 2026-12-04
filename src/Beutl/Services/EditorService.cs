@@ -77,6 +77,8 @@ public sealed partial class EditorService
     internal Beutl.Editor.Components.AgentTab.IAgentWorkspaceHost? AgentWorkspaceHost { get; set; }
     internal Beutl.Api.BeutlApiApplication? ApiApplication { get; set; }
     internal Task<bool> ExtensionStartupRestrictedMode { get; set; } = Task.FromResult(false);
+    // The main window that shows the editors; null before it is made and once it has closed, and for a test without one.
+    internal Avalonia.Controls.Window? Window { get; set; }
     private readonly CoreList<EditorTabItem> _tabItems;
     private readonly ILogger _logger = Log.CreateLogger<EditorService>();
     private readonly ExtensionProvider _extensionProvider;

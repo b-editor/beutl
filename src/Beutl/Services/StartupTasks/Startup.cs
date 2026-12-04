@@ -12,26 +12,42 @@ public sealed class Startup
 {
     private readonly Dictionary<Type, Lazy<StartupTask>> _tasks = [];
     private readonly BeutlApiApplication _apiApp;
-    private readonly ProjectService _projectService;
-    private readonly EditorService _editorService;
+    private readonly IServiceProvider _appServices;
+    // Those of the first main window. Null once the startup is over, as some of its tasks stay for as long as the process
+    // does, and the window can close before.
+    private ProjectService? _projectService;
+    private EditorService? _editorService;
+    private Func<bool>? _isWindowOpen;
 
     public Startup(BeutlApiApplication apiApp, ProjectService projectService, EditorService editorService)
-        : this(apiApp, projectService, editorService, editorService.AppServices.GetRequiredService<GlobalConfiguration>().LastStartedVersion)
+        : this(apiApp, projectService, editorService, static () => true)
     {
     }
 
-    internal Startup(BeutlApiApplication apiApp, ProjectService projectService, EditorService editorService, string lastStartedVersion)
+    // isWindowOpen says whether the window of the services is still open, on the UI thread.
+    internal Startup(
+        BeutlApiApplication apiApp, ProjectService projectService, EditorService editorService, Func<bool> isWindowOpen)
+        : this(apiApp, projectService, editorService,
+            editorService.AppServices.GetRequiredService<GlobalConfiguration>().LastStartedVersion, isWindowOpen)
+    {
+    }
+
+    internal Startup(
+        BeutlApiApplication apiApp, ProjectService projectService, EditorService editorService, string lastStartedVersion,
+        Func<bool>? isWindowOpen = null)
     {
         _apiApp = apiApp;
+        _appServices = editorService.AppServices;
         _projectService = projectService;
         _editorService = editorService;
+        _isWindowOpen = isWindowOpen ?? (static () => true);
         IsAppUpgrade = NuGetVersion.TryParse(lastStartedVersion, out var previous) && NuGetVersion.Parse(BeutlApplication.Version) > previous;
         Initialize();
     }
 
-    internal INotificationService Notifications => _editorService.AppServices.GetRequiredService<INotificationService>();
+    internal INotificationService Notifications => _appServices.GetRequiredService<INotificationService>();
 
-    internal GlobalConfiguration Configuration => _editorService.AppServices.GetRequiredService<GlobalConfiguration>();
+    internal GlobalConfiguration Configuration => _appServices.GetRequiredService<GlobalConfiguration>();
 
     internal bool IsAppUpgrade { get; }
 
@@ -42,6 +58,10 @@ public sealed class Startup
             RegisterAll();
             await WaitAll().ConfigureAwait(false);
         }
+
+        _projectService = null;
+        _editorService = null;
+        _isWindowOpen = null;
     }
 
     public async Task WaitAll()
@@ -49,7 +69,8 @@ public sealed class Startup
         await Task.WhenAll(_tasks.Values.Select(v => v.Value.Task)).ConfigureAwait(false);
     }
 
-    internal PackageOperationHandler CreatePackageOperations() => new(_apiApp, _editorService, _projectService);
+    // For the startup tasks, while they run.
+    internal PackageOperationHandler CreatePackageOperations() => new(_apiApp, _editorService!, _projectService!);
 
     public async Task WaitLoadingExtensions()
     {
@@ -72,7 +93,7 @@ public sealed class Startup
         Register(() => new AuthenticationTask(_apiApp, Notifications));
         Register(() => new SettingsSyncTask(
             GetTask<AuthenticationTask>(),
-            _editorService.AppServices.GetService<SettingsSyncService>()));
+            _appServices.GetService<SettingsSyncService>()));
         Register(() => new ResolvePackageDependenciesTask(
             _apiApp.GetResource<InstalledPackageRepository>(),
             _apiApp.GetResource<PackageInstaller>()));
@@ -81,11 +102,11 @@ public sealed class Startup
             _apiApp.GetResource<PackageManager>(), this));
         Register(() => new LoadPrimitiveExtensionTask(
             _apiApp.GetResource<PackageManager>(),
-            _editorService, _projectService));
+            _editorService!, _projectService!));
         Register(() => new LoadSideloadExtensionTask(_apiApp.GetResource<PackageManager>(), this));
         Register(() => new AfterLoadingExtensionsTask(this));
-        Register(() => new RestoreLastProjectTask(this, _projectService));
-        Register(() => new CheckForUpdatesTask(_apiApp, _editorService.AppServices));
+        Register(() => new RestoreLastProjectTask(this, _projectService!, _isWindowOpen!));
+        Register(() => new CheckForUpdatesTask(_apiApp, _appServices));
         Register(() => new CheckForPackageUpdatesTask(this, _apiApp.GetResource<PackageManager>(), _apiApp));
     }
 

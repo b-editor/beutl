@@ -33,7 +33,6 @@ using Beutl.Pages;
 using Beutl.Pages.SettingsPages;
 using Beutl.Services;
 using Beutl.Services.PrimitiveImpls;
-using Beutl.Services.SleepPrevention;
 using Beutl.Services.StartupTasks;
 using Beutl.Services.Tutorials;
 using Beutl.ViewModels;
@@ -49,12 +48,12 @@ namespace Beutl;
 public sealed class App : Application
 {
     private static readonly ILogger s_logger = Log.CreateLogger<App>();
-    private readonly TaskCompletionSource _windowOpenTcs = new();
     private FluentAvaloniaTheme? _theme;
     private ThemeService? _themeService;
     private AppRuntime? _runtime;
-    private MainViewModel? _mainViewModel;
-    private OutputSleepBlocker? _outputSleepBlocker;
+    private MainWindows? _windows;
+    // Of the first window, until that window is made.
+    private MainViewModel? _firstViewModel;
     private Media.FontWatcher? _fontWatcher;
     private readonly LibraryService _libraryService = new();
     private readonly ObjectTemplateService _objectTemplateService;
@@ -120,7 +119,9 @@ public sealed class App : Application
         this.AttachDeveloperTools();
 #endif
         RegisterBundledEngineFonts(_fonts);
-        _startUp = GetMainViewModel().RunStartupTask();
+        MainViewModel first = GetFirstViewModel();
+        _startUp = GetRuntime().RunStartupTasks(first);
+        GetWindows().Start(first);
         _sideloadExtensionTask = _startUp.GetTask<LoadSideloadExtensionTask>();
         _startUp.WaitAll().ContinueWith(_ => _startUp = null);
         ApplyDockStringOverrides();
@@ -185,7 +186,7 @@ public sealed class App : Application
             }
 
             // Making the view model of the first main window is slow too.
-            _ = GetMainViewModel();
+            _ = GetFirstViewModel();
             if (ApplicationLifetime is IControlledApplicationLifetime lifetime)
                 GetRuntime().RegisterExitHandler(lifetime);
         });
@@ -230,30 +231,18 @@ public sealed class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             if (OperatingSystem.IsMacOS())
-            {
                 NativeContextMenus.Install();
-                desktop.MainWindow = new MacWindow { DataContext = GetMainViewModel(), };
-            }
-            else
-            {
-                desktop.MainWindow = new MainWindow { DataContext = GetMainViewModel(), };
-            }
 
-            HostServices.SetFrom(desktop.MainWindow, _appServices);
-            _outputSleepBlocker = new OutputSleepBlocker(
-                GetMainViewModel().EditorService.RunningOutputs,
-                static () => SleepInhibitor.AcquireAsync(Language.Strings.Output_KeepAwakeReason),
-                OutputSleepBlocker.DefaultReleaseDelay);
+            MainWindows windows = GetWindows();
+            // The lifetime shows it.
+            windows.CreateWindow(GetFirstViewModel());
+            _firstViewModel = null;
             _fontWatcher = new Media.FontWatcher(_fonts, _configuration.FontConfig);
-            desktop.MainWindow.Opened += (_, _) => _windowOpenTcs.SetResult();
-            // Coming back to Beutl fetches what other environments changed (#5189). The service is looked up each time:
-            // it is null when the home's sync files cannot be used.
-            desktop.MainWindow.Activated += (_, _) => _runtime?.SettingsSync?.OnMainWindowActivated();
             desktop.Exit += (_, _) =>
             {
                 _activationCts.Cancel();
                 _fontWatcher.Dispose();
-                _outputSleepBlocker.Dispose();
+                windows.Dispose();
                 _appServices.Dispose();
                 _objectTemplateService.Dispose();
                 _libraryService.Dispose();
@@ -279,22 +268,15 @@ public sealed class App : Application
         {
             await _beutlLinkGate.WaitAsync(token);
             entered = true;
-            await _windowOpenTcs.Task.WaitAsync(token);
+            MainWindows windows = GetWindows();
+            await windows.Opened.WaitAsync(token);
             // Authentication and extension registration must finish before creating the store models.
             await WaitStartupTask().AsTask().WaitAsync(token);
-            if (ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime { MainWindow: { } mainWindow } desktop)
+            if (GetRuntime().LastUsedWindow is null)
                 return;
 
             this.TryGetFeature<IActivatableLifetime>()?.TryLeaveBackground();
-            if (mainWindow.WindowState == WindowState.Minimized)
-                mainWindow.WindowState = WindowState.Normal;
-            mainWindow.Activate();
-
-            MainViewModel main = GetMainViewModel();
-            if (request is RepositoryOpenRequest repository)
-                await main.RepositoryClone.OpenAsync(mainWindow, repository, token);
-            else if (request is PackageInstallRequest package)
-                await OpenPackageAsync(package, desktop.Windows, mainWindow, main, GetRuntime().ApiApplication, token);
+            await windows.OpenLinkAsync(request, GetRuntime().ApiApplication, token);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
@@ -311,8 +293,9 @@ public sealed class App : Application
         }
     }
 
+    // windows are mainWindow's own, whenever they are looked at.
     internal static async Task OpenPackageAsync(PackageInstallRequest request,
-        IReadOnlyList<Window> windows, Window mainWindow, MainViewModel main,
+        IEnumerable<Window> windows, Window mainWindow, MainViewModel main,
         BeutlApiApplication clients, CancellationToken token)
     {
         var package = await clients.GetResource<DiscoverService>().GetPackage(request.PackageName, token);
@@ -373,8 +356,13 @@ public sealed class App : Application
     {
         if (Current is App app)
         {
-            await app._windowOpenTcs.Task.ConfigureAwait(false);
+            await app.GetWindows().Opened.ConfigureAwait(false);
         }
+    }
+
+    internal static void CloseEveryWindow()
+    {
+        (Current as App)?._windows?.CloseAll();
     }
 
     private AppRuntime GetRuntime()
@@ -382,14 +370,20 @@ public sealed class App : Application
         return _runtime ??= new AppRuntime(_appServices, _sessionId);
     }
 
-    private MainViewModel GetMainViewModel()
+    private MainWindows GetWindows()
     {
-        return _mainViewModel ??= new MainViewModel(GetRuntime());
+        return _windows ??= new MainWindows(GetRuntime(), ApplicationLifetime as IClassicDesktopStyleApplicationLifetime);
+    }
+
+    // Only until its window is made: no window is the main one after that.
+    private MainViewModel GetFirstViewModel()
+    {
+        return _firstViewModel ??= GetWindows().CreateViewModel();
     }
 
     private void AboutBeutlClicked(object? sender, EventArgs e)
     {
-        _mainViewModel?.MenuBar.ShowInformation.Execute();
+        _runtime?.LastUsedWindow?.MenuBar.ShowInformation.Execute();
     }
 
     private void OpenSettingsClicked(object? sender, EventArgs e)
@@ -403,7 +397,7 @@ public sealed class App : Application
             return;
         }
 
-        _mainViewModel?.MenuBar.ShowSettings.Execute();
+        _runtime?.LastUsedWindow?.MenuBar.ShowSettings.Execute();
     }
 
     // The application menu's entry shows the command's gesture, which is known once the commands are registered, and

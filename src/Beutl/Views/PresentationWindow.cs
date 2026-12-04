@@ -42,6 +42,9 @@ internal sealed class PresentationWindow : Window
         ScalingChanged += (_, _) => UpdateSurfaceSize();
     }
 
+    // The window it was opened from, which is not its Owner.
+    internal Window? EditorWindow => _editorWindow;
+
     internal void ShowOnScreen(Window owner, Screen? screen, bool fullscreen)
     {
         _screen = screen;

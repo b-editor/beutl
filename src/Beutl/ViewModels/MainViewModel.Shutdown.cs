@@ -266,10 +266,12 @@ public partial class MainViewModel
             if (isLast)
                 _app.DisposeSettingsSync();
             _menuSubscriptions.Dispose();
-            _projectColorPalettesSubscription.Dispose();
-            _projectColorPalettesAttachment.Dispose();
             if (isLast)
+            {
+                _app.DisposeProjectPalettes();
                 _app.DisposeNotifiers();
+            }
+
             CommandPalette.Dispose();
             TabSwitcher.Dispose();
             Status.Dispose();

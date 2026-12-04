@@ -48,10 +48,12 @@ public class UpdateDialogViewModel
     {
         if (MainViewModel.TryGetCurrent(out var main))
         {
+            // Not main itself: the update can outlast that window.
+            BeutlApiApplication clients = main._beutlClients;
             _prepareExtensions = async (version, token) =>
             {
                 if (!NuGetVersion.TryParse(version, out var host)) return 0;
-                var manager = main._beutlClients.GetResource<PackageManager>();
+                var manager = clients.GetResource<PackageManager>();
                 var result = await manager.StageExtensionUpdatesAsync(host, appUpdate: true, token);
                 return result.Staged;
             };

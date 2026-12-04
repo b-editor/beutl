@@ -123,8 +123,9 @@ internal sealed partial class AppRuntime
         }
     }
 
-    // The newest window first and the oldest last. Every way out takes the order from here.
-    private MainViewModel[] GetOpenWindowsInClosingOrder() => [.. Enumerable.Reverse(_windows)];
+    // The window the user was in last goes last, so that its bounds are the ones kept for the next start. Every way out
+    // takes the order from here.
+    private MainViewModel[] GetOpenWindowsInClosingOrder() => [.. _windows];
 
     // For all of them, as the last window waits for the others.
     private Task WaitForLastWindowAsync() => _lastWindowDisposal ?? Task.CompletedTask;
