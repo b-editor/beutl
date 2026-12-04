@@ -360,6 +360,67 @@ public class ExtrusionBevelRoofTests
         Assert.That(ShareOffTheSlopeOfABevel(path, 22), Is.LessThan(0.005));
     }
 
+    // Where the bevels of a stroke's two sides meet, they rise from the outline to a ridge. A triangle with all its
+    // corners on the outline is level, as if there were no bevel, and stands out on a letter as a flat facet.
+    // The end of a ridge lies beside a triangle thinner than the tolerance, along a stem and at the tip of a stroke.
+    [TestCase("竹", FontWeight.Regular, 4f)]
+    [TestCase("ら", FontWeight.Regular, 3f)]
+    // The end of a ridge lies within the tolerance of the flat face.
+    [TestCase("段", FontWeight.Bold, 4f)]
+    // Two concave corners of the outline lie across a neck that is nearly closed.
+    [TestCase("種", FontWeight.Regular, 3f)]
+    public void OnALetter_NoTriangleBetweenTheBevelsIsLevel(string letter, FontWeight weight, float size)
+    {
+        using SKPath path = ExtrusionMeshBuilderTests.TextPath(letter, weight);
+        Solid solid = Build(path, size);
+        float[]? heights = solid.Bevel.BandHeights;
+        Assert.That(heights, Is.Not.Null, "The strokes are narrower than twice the size.");
+
+        ExtrusionOutline band = solid.Bevel.Band;
+        double level = band.Triangles.Chunk(3)
+            .Where(corners => corners.All(corner => heights![corner] == 0))
+            .Sum(corners => AreaOf(band.Points[corners[0]], band.Points[corners[1]], band.Points[corners[2]]));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(level, Is.LessThan(1e-3), "The area of the level triangles");
+            AssertClosedWithEveryProfile(solid, everyEdgeTwice: true);
+        }
+    }
+
+    private static IEnumerable<TestCaseData> TouchingCases()
+    {
+        foreach (string name in new[] { "HoleTouchingOuterAtVertex", "HoleTouchingEverySide", "HolesTouchingAtCorner" })
+            yield return new TestCaseData(Get(name)).SetArgDisplayNames(name);
+    }
+
+    // Where a hole touches the outline or another hole, the area comes to one point from two sides, and the ridges of
+    // both start there. Each side must get its own.
+    [TestCaseSource(nameof(TouchingCases))]
+    public void WhereRingsTouch_TheBevelsOnBothSidesOfThePointMeetInRidges(Shape shape)
+    {
+        // Beyond half the width of any part, so the bevels meet everywhere.
+        const float size = 20;
+        using SKPath path = shape.Create();
+        Solid solid = Build(path, size);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ShareOffTheSlopeOfABevel(path, size), Is.LessThan(1e-6));
+            AssertClosedWithEveryProfile(solid, everyEdgeTwice: false);
+        }
+    }
+
+    private static void AssertClosedWithEveryProfile(Solid solid, bool everyEdgeTwice)
+    {
+        foreach (ExtrusionBevelProfile profile in Enum.GetValues<ExtrusionBevelProfile>())
+        {
+            ExtrusionMeshPart faces = ExtrusionMeshBuilder.BuildFaces(solid.Outline, solid.Bevel, Depth, profile: profile);
+            ExtrusionMeshBuilderTests.MeasureClosedSolid(faces, solid.Walls, everyEdgeTwice);
+            ExtrusionMeshBuilderTests.AssertWindsInward(faces);
+        }
+    }
+
     // The share of the band's area that does not rise by one for each unit of distance, within a twentieth.
     private static double ShareOffTheSlopeOfABevel(SKPath path, float size)
     {
@@ -374,7 +435,7 @@ public class ExtrusionBevelRoofTests
         {
             int a = band.Triangles[t], b = band.Triangles[t + 1], c = band.Triangles[t + 2];
             Vector2 pa = band.Points[a], pb = band.Points[b], pc = band.Points[c];
-            double triangle = Math.Abs((((double)pb.X - pa.X) * ((double)pc.Y - pa.Y)) - (((double)pb.Y - pa.Y) * ((double)pc.X - pa.X))) / 2;
+            double triangle = AreaOf(pa, pb, pc);
             (double X, double Y)? rise = ExtrusionBandRoof.Rise(pa, pb, pc, heights![a], heights[b], heights[c]);
             double steepness = rise is { } r ? Math.Sqrt((r.X * r.X) + (r.Y * r.Y)) : 0;
             area += triangle;
@@ -385,6 +446,11 @@ public class ExtrusionBevelRoofTests
         }
 
         return offSlope / area;
+    }
+
+    private static double AreaOf(Vector2 a, Vector2 b, Vector2 c)
+    {
+        return Math.Abs((((double)b.X - a.X) * ((double)c.Y - a.Y)) - (((double)b.Y - a.Y) * ((double)c.X - a.X))) / 2;
     }
 
     // A size beyond any number that matters still gives a solid: its bevels rise by nothing that shows, so the faces

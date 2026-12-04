@@ -98,6 +98,7 @@ internal sealed class ExtrusionBandRoof
         if (mesh.Points.Count == band.Points.Length)
             return null;
 
+        mesh.JoinTouchingPoints();
         float[] allHeights = [.. heights];
         return new ExtrusionBandRoof(
             band.WithPointsInside([.. mesh.Points], [.. mesh.Triangles]),
@@ -225,6 +226,12 @@ internal sealed class ExtrusionBandRoof
         // The creases that are edges already, which no later crease may turn.
         private readonly HashSet<long> _creases = [];
 
+        // Where rings touch, the next of the points at that place, in a circle: see PartTouchingPoints.
+        private readonly Dictionary<int, int> _touching = [];
+
+        // The point of the band each of those points stands in for.
+        private readonly Dictionary<int, int> _joined = [];
+
         // The points by the cell of a grid they lie in: the first of a cell, and the next after each point.
         private readonly Dictionary<long, int> _firstInCell = [];
         private readonly List<int> _nextInCell;
@@ -264,7 +271,9 @@ internal sealed class ExtrusionBandRoof
                 _neighbours.Add(edges.TryGetValue(Key(_corners[(t * 3) + ((i + 1) % 3)], _corners[i]), out int other) ? other : -1);
             }
 
-            // Only points with a triangle: where rings touch, the triangles are on the first of the two points.
+            PartTouchingPoints();
+
+            // Only points with a triangle: nothing leads to the others.
             for (int i = 0; i < Points.Count; i++)
             {
                 if (_triangleAt[i] >= 0)
@@ -308,10 +317,95 @@ internal sealed class ExtrusionBandRoof
             if (from < 0)
                 return from != int.MinValue;
 
+            if (arc.To.Kind != ExtrusionRoof.EndKind.OutlinePoint)
+            {
+                from = Toward(
+                    from,
+                    arc.To.Kind == ExtrusionRoof.EndKind.Node ? roof.Nodes[arc.To.Index].Position : roof.Tops[arc.To.Index]);
+            }
+
             int to = Resolve(arc.To, from, roof, nodes, tops, size);
             if (to >= 0 && to != from)
-                MakeEdge(from, to, 0);
+                MakeEdge(from, Toward(to, Points[from]), 0);
             return true;
+        }
+
+        // Where rings touch, the area comes to one point from several sides, which meet only there. The band has the
+        // triangles of all of them on the first ring's point, and from the triangles of one side no way leads to those
+        // of another. So each side gets a point to itself: those of the other rings at that place, which have no
+        // triangles.
+        private void PartTouchingPoints()
+        {
+            List<int>? unused = null;
+            var started = new bool[Points.Count];
+            for (int i = 0; i < _corners.Count; i++)
+            {
+                // Each side has one triangle with a ring's edge that starts at the point.
+                int point = _corners[i];
+                if (_neighbours[i] >= 0)
+                    continue;
+
+                if (!started[point])
+                {
+                    started[point] = true;
+                    _triangleAt[point] = i / 3;
+                    continue;
+                }
+
+                unused ??= [.. Enumerable.Range(0, Points.Count).Where(other => _triangleAt[other] < 0)];
+                int found = unused.FindIndex(other => Distance(Points[other], Points[point]) <= _near);
+                if (found < 0)
+                    continue;
+
+                int own = unused[found];
+                unused.RemoveAt(found);
+                for (int t = i / 3; t >= 0;)
+                {
+                    int k = IndexOf(t, point);
+                    if (k < 0)
+                        break;
+
+                    _corners[(t * 3) + k] = own;
+                    t = _neighbours[(t * 3) + ((k + 2) % 3)];
+                }
+
+                _triangleAt[own] = i / 3;
+                _joined.Add(own, point);
+                _touching[own] = _touching.GetValueOrDefault(point, point);
+                _touching[point] = own;
+            }
+        }
+
+        // Gives the triangles on every side of a place where rings touch the same point again, as they came.
+        public void JoinTouchingPoints()
+        {
+            if (_joined.Count == 0)
+                return;
+
+            for (int i = 0; i < _corners.Count; i++)
+            {
+                if (_joined.TryGetValue(_corners[i], out int point))
+                    _corners[i] = point;
+            }
+        }
+
+        // Of the points at a place where rings touch, the one on the side the position lies on.
+        private int Toward(int point, Vector2 position)
+        {
+            if (!_touching.ContainsKey(point))
+                return point;
+
+            int candidate = point;
+            do
+            {
+                if (Walk(candidate, position, -1, null, out _) >= 0)
+                    return candidate;
+
+                candidate = _touching[candidate];
+            }
+            while (candidate != point);
+
+            return point;
         }
 
         // The slopes at the corners that lie at points after the rings'.
@@ -424,9 +518,18 @@ internal sealed class ExtrusionBandRoof
 
             if (!(nearest >= _near))
             {
-                // On an edge: between two triangles the point parts both, and along a ring it is the ring's.
-                int other = _neighbours[(triangle * 3) + nearestEdge];
-                return other >= 0 ? SplitEdge(triangle, nearestEdge, position, height) : -1;
+                // On an edge: between two triangles the point parts both, and along a ring of its own height it is the
+                // ring's.
+                bool onRing = _neighbours[(triangle * 3) + nearestEdge] < 0;
+                if (onRing && _heights[_corners[(triangle * 3) + nearestEdge]] == height)
+                    return -1;
+
+                int parted = onRing ? -1 : SplitEdge(triangle, nearestEdge, position, height);
+                // A ring's edge stays whole, and the triangle across an edge can be so thin that the point lies beside
+                // it. The point goes into the triangle that holds it then, however near the edge: without it, every
+                // crease from here on would be missing.
+                if (parted >= 0 || !(nearest > 0))
+                    return parted;
             }
 
             return Insert(triangle, position, height);
