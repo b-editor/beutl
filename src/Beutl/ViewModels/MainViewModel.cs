@@ -159,6 +159,7 @@ public sealed partial class MainViewModel : BasePageViewModel
             Configuration.EditorConfig,
             sweepInterval: ProjectIdleUnloader.DefaultSweepInterval);
         ProjectList = new ProjectListViewModel(_projectService, Configuration.ViewConfig, MenuBar, this);
+        _editorService.IsProjectListExpanded = ProjectList.IsExpanded;
 
         app.AddWindow(this);
     }
