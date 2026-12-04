@@ -299,59 +299,55 @@ public static class PenHelper
     /// Creates the stroke before its alignment cuts it: the whole band the pen draws along the edge, of which an
     /// outside-aligned stroke is the part outside the fill and an inside-aligned one the part within it.
     /// </summary>
-    internal static SKPath CreateUncutStrokePath(SKPath fillPath, Pen.Resource pen, Rect bounds)
+    internal static SKPath CreateUncutStrokePath(SKPath fillPath, Pen.Resource pen, Rect bounds, float scale = 1f)
     {
-        using SKPath? offsetFillPath = CreateOffsetPath(fillPath, pen, bounds);
+        scale = float.IsFinite(scale) && scale > 0f ? scale : 1f;
+        using SKPath? offsetFillPath = CreateOffsetPath(fillPath, pen, bounds, scale);
+        return CreateBand(offsetFillPath ?? fillPath, pen, bounds, scale);
+    }
+
+    /// <summary>Cuts the band a pen draws along the edge of <paramref name="fillPath"/> to what its alignment leaves.</summary>
+    internal static void CutStrokePath(SKPath band, SKPath fillPath, StrokeAlignment alignment)
+    {
+        switch (alignment)
+        {
+            case StrokeAlignment.Outside:
+                using (var copy = new SKPath(band))
+                {
+                    copy.Op(fillPath, SKPathOp.Difference, band);
+                }
+
+                break;
+
+            case StrokeAlignment.Inside:
+                using (var copy = new SKPath(band))
+                {
+                    copy.Op(fillPath, SKPathOp.Intersect, band);
+                }
+
+                break;
+        }
+    }
+
+    private static SKPath CreateBand(SKPath fillPath, Pen.Resource pen, Rect bounds, float scale)
+    {
         using var paint = new SKPaint();
-        ConfigureStrokePaint(pen, paint, bounds.Size);
-        return CreateStrokePath(offsetFillPath ?? fillPath, paint, bounds);
+        ConfigureStrokePaint(pen, paint, bounds.Size, scale);
+        return pen.StrokeAlignment switch
+        {
+            StrokeAlignment.Center or StrokeAlignment.Outside => CreateStrokePath(fillPath, paint, bounds),
+            StrokeAlignment.Inside => GetFillPath(paint, fillPath),
+            _ => new SKPath(),
+        };
     }
 
     internal static SKPath CreateStrokePath(SKPath fillPath, Pen.Resource pen, Rect bounds, float scale = 1f)
     {
         scale = float.IsFinite(scale) && scale > 0f ? scale : 1f;
-        SKPath? offsetFillPath = CreateOffsetPath(fillPath, pen, bounds, scale);
-        if (offsetFillPath != null)
-            fillPath = offsetFillPath;
-
-        SKPath strokePath;
-
-        using (var paint = new SKPaint())
-        {
-            ConfigureStrokePaint(pen, paint, bounds.Size, scale);
-
-            switch (pen.StrokeAlignment)
-            {
-                case StrokeAlignment.Center:
-                    strokePath = CreateStrokePath(fillPath, paint, bounds);
-                    break;
-
-                case StrokeAlignment.Outside:
-                    strokePath = CreateStrokePath(fillPath, paint, bounds);
-
-                    using (var strokePathCopy = new SKPath(strokePath))
-                    {
-                        strokePathCopy.Op(fillPath, SKPathOp.Difference, strokePath);
-                    }
-
-                    break;
-
-                case StrokeAlignment.Inside:
-                    strokePath = GetFillPath(paint, fillPath);
-
-                    using (var strokePathCopy = new SKPath(strokePath))
-                    {
-                        strokePathCopy.Op(fillPath, SKPathOp.Intersect, strokePath);
-                    }
-
-                    break;
-                default:
-                    strokePath = new SKPath();
-                    break;
-            }
-        }
-
-        offsetFillPath?.Dispose();
+        using SKPath? offsetFillPath = CreateOffsetPath(fillPath, pen, bounds, scale);
+        SKPath strokedPath = offsetFillPath ?? fillPath;
+        SKPath strokePath = CreateBand(strokedPath, pen, bounds, scale);
+        CutStrokePath(strokePath, strokedPath, pen.StrokeAlignment);
         return strokePath;
     }
 }

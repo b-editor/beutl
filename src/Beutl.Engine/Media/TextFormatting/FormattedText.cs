@@ -36,6 +36,8 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
     private SKTextBlob? _textBlob;
     private SKPath? _fillPath;
     private SKPath? _strokePath;
+    // How _strokePath has yet to be cut, or null when it is the stroke as it is drawn.
+    private StrokeAlignment? _pendingCut;
     private List<Geometry.Resource> _pathList = [];
     private GlyphPart[] _glyphParts = [];
     private readonly ScaledTextCache _scaledCache;
@@ -225,9 +227,17 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
         return _fillPath!;
     }
 
+    // The stroke as it is drawn. Cutting it to its alignment takes far longer than everything else about a text, and a
+    // text that is drawn at another density or letter by letter is only measured here, so it waits until this is asked.
     internal SKPath? GetStrokePath()
     {
         MeasureAndSetField();
+        if (_pendingCut is { } alignment)
+        {
+            PenHelper.CutStrokePath(_strokePath!, _fillPath!, alignment);
+            _pendingCut = null;
+        }
+
         return _strokePath;
     }
 
@@ -434,11 +444,12 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
 
     private readonly record struct ShapedGlyph(SKTypeface Typeface, ushort Id, SKPoint Position, float Width);
 
-    // The caller owns TextBlob, FillPath and StrokePath.
+    // The caller owns TextBlob, FillPath and StrokePath, and cuts StrokePath to PendingCut before it is drawn.
     private readonly record struct MeasuredText(
         SKTextBlob? TextBlob,
         SKPath FillPath,
         SKPath? StrokePath,
+        StrokeAlignment? PendingCut,
         FontMetrics Metrics,
         Rect Bounds,
         Rect ActualBounds,
@@ -453,6 +464,7 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
 
         (_textBlob, _fillPath, _strokePath).DisposeAll();
         (_textBlob, _fillPath, _strokePath) = (measured.TextBlob, measured.FillPath, measured.StrokePath);
+        _pendingCut = measured.PendingCut;
         _scaledCache.Clear();
     }
 
@@ -592,6 +604,7 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
 
         SKPath fillPath = fillBuilder.Detach();
         SKPath? strokePath = null;
+        StrokeAlignment? pendingCut = null;
         // Measure from the advance and the letter spacing so leading and trailing spaces count toward the width.
         int spacingCount = graphemes?.Length ?? glyphCount;
         float width = MathF.Max(0, (Math.Max(0, spacingCount - 1) * spacing) + advance);
@@ -608,18 +621,41 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
         {
             if (Pen != null && Pen.Thickness > 0)
             {
-                strokePath = PenHelper.CreateStrokePath(fillPath, Pen, actualBounds, density);
-                actualBounds = strokePath.TightBounds.ToGraphicsRect();
+                SKRect strokeBounds;
+                if (CanMeasureWithoutCut(Pen))
+                {
+                    // The farthest points of the band lie outside the letters, where an outside stroke keeps them. An
+                    // inside one reaches as far as the letters do.
+                    strokePath = PenHelper.CreateUncutStrokePath(fillPath, Pen, actualBounds, density);
+                    pendingCut = Pen.StrokeAlignment;
+                    strokeBounds = pendingCut == StrokeAlignment.Outside ? strokePath.TightBounds : fillPath.TightBounds;
+                }
+                else
+                {
+                    strokePath = PenHelper.CreateStrokePath(fillPath, Pen, actualBounds, density);
+                    strokeBounds = strokePath.TightBounds;
+                }
+
+                actualBounds = strokeBounds.ToGraphicsRect();
+                rasterBounds = rasterBounds.Union(InflateToRaster(strokeBounds).ToGraphicsRect());
             }
         }
 
-        if (strokePath is not null)
-            rasterBounds = rasterBounds.Union(InflateToRaster(strokePath.TightBounds).ToGraphicsRect());
         actualBounds = actualBounds.Union(nonOutlineBounds);
         rasterBounds = rasterBounds.IsEmpty ? actualBounds : rasterBounds.Union(actualBounds);
 
         return new MeasuredText(
-            textBlob, fillPath, strokePath, metrics, bounds, actualBounds, rasterBounds);
+            textBlob, fillPath, strokePath, pendingCut, metrics, bounds, actualBounds, rasterBounds);
+    }
+
+    // Whether the bounds of the stroke follow from what is there before it is cut. A dashed or trimmed band can reach
+    // farthest with a part that is cut away, and an offset cuts it along another edge than the letters'.
+    private static bool CanMeasureWithoutCut(Pen.Resource pen)
+    {
+        return pen.StrokeAlignment is StrokeAlignment.Outside or StrokeAlignment.Inside
+            && pen.Offset == 0
+            && pen.DashArray is not { Count: > 0 }
+            && pen is { TrimStart: 0f, TrimEnd: 100f };
     }
 
     // Sizes the glyph geometry list to one entry per glyph and returns it for filling in place.
@@ -712,6 +748,9 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
     private (SKTextBlob? TextBlob, SKPath? StrokePath, Rect RasterBounds) MeasureScaledText(float density)
     {
         MeasuredText measured = MeasureCore(density, updatePathList: false);
+        // A text is measured at another density to be drawn at it.
+        if (measured.PendingCut is { } alignment)
+            PenHelper.CutStrokePath(measured.StrokePath!, measured.FillPath, alignment);
         measured.FillPath.Dispose();
         Rect rasterBounds = measured.RasterBounds;
         return (
