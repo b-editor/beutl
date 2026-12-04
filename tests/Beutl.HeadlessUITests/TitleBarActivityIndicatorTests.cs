@@ -184,7 +184,13 @@ public sealed class TitleBarActivityIndicatorTests
     [AvaloniaTest]
     public void The_lit_dots_are_the_exported_share([Values(0, 0.03, 0.5, 0.98, 1)] double progress)
     {
-        TitleBarActivityIndicator indicator = CreateIndicator(TitleBarActivities.Output, progress);
+        // The theme's accent is the system's, which can be close to the gray of the track.
+        var indicator = new TitleBarActivityIndicator
+        {
+            Activities = TitleBarActivities.Output,
+            OutputProgress = progress,
+            Accent = Brushes.Blue,
+        };
         var window = new Window { Width = 32, Height = 32, RequestedThemeVariant = ThemeVariant.Dark, Content = Cell(indicator) };
         try
         {
@@ -215,8 +221,8 @@ public sealed class TitleBarActivityIndicatorTests
                 int x = (int)((7 + 2.25 + (4.5 * (i % 4))) * 4);
                 int y = (int)((7 + 2.25 + (4.5 * (i / 4))) * 4);
                 int offset = (y * rowBytes) + (x * 4);
-                // The accent is blue, and the track under it is gray.
-                return Math.Abs(pixels[offset] - pixels[offset + 2]) > 100;
+                // Blue and red are the first and the third byte, in an order that depends on the frame's format.
+                return Math.Abs(pixels[offset] - pixels[offset + 2]) > 200;
             })
             .Count();
     }
