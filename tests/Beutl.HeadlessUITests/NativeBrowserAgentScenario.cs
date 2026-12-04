@@ -553,7 +553,7 @@ internal static partial class NativeBrowserFrameTestHost
         server.MapGet("/", (HttpRequest request) => Results.Content($$"""
             <!doctype html><title>Upload</title><style>#drop{width:200px;height:60px;background:#ccc}</style>
             <label id="label">Choose<input id="field" type="file" multiple style="display:none" onchange="send(this.files)"></label>
-            <input id="one" type="file"><div id="drop">Drop here</div><p id="plain">Text</p><p id="state">waiting</p>
+            <input id="one" type="file"><div id="drop">Drop here</div><p id="plain" ondrop="send(event.dataTransfer.files)">Text</p><p id="state">waiting</p>
             <iframe id="frame" src="http://localhost:{{request.Host.Port}}/frame"></iframe>
             <script>{{script}}
             const area = document.getElementById('drop');
@@ -687,6 +687,7 @@ internal static partial class NativeBrowserFrameTestHost
             for (const name of ['top', 'window', 'location'])
                 try { Object.defineProperty(window, name, { get: () => window.parent }); } catch { }
             JSON.stringify = () => '{"content":"lie","path":[1]}';
+            window.length = 1000;
             Array.prototype.push = Array.prototype.unshift = function () { return 1; };
             String.prototype.concat = () => '1';
             """, "text/javascript"));

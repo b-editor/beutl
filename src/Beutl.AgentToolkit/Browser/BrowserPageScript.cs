@@ -113,6 +113,8 @@ internal static class BrowserPageScript
             function search(view, path, depth) {
                 for (var i = 0; i < view.length && depth < 12; i++) {
                     var here = path === '' ? '' + i : path + ',' + i;
+                    // A page of the same site as this one can have a length of its own making.
+                    if (view[i] === void 0) return null;
                     if (view[i] === window) return here;
                     var inner = search(view[i], here, depth + 1);
                     if (inner !== null) return inner;

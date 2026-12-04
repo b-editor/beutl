@@ -26,12 +26,16 @@ internal static class BrowserUploads
         [".m4a"] = "audio/mp4",
         [".wav"] = "audio/wav",
         [".flac"] = "audio/flac",
+        [".aac"] = "audio/aac",
+        [".opus"] = "audio/ogg",
         [".ogg"] = "audio/ogg",
         [".png"] = "image/png",
         [".jpg"] = "image/jpeg",
         [".jpeg"] = "image/jpeg",
         [".gif"] = "image/gif",
         [".webp"] = "image/webp",
+        [".avif"] = "image/avif",
+        [".bmp"] = "image/bmp",
         [".svg"] = "image/svg+xml",
         [".pdf"] = "application/pdf",
         [".zip"] = "application/zip",
@@ -57,8 +61,7 @@ internal static class BrowserUploads
         byte[] buffer = new byte[PartBytes];
         for (int index = 0; index < files.Count; index++)
         {
-            // No more than was there when the user was asked.
-            long left = files[index].Content.Length;
+            long left = files[index].Length;
             while (left > 0)
             {
                 int read = await files[index].Content

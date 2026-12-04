@@ -331,8 +331,9 @@ internal sealed class EditorBrowserPage(
                 string file = FilePathComparison.ResolveCanonicalPath(path);
                 if (!File.Exists(file)) throw ReconcileException.Rejected($"There is no file '{path}'.", "paths");
                 var content = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
-                files.Add((new BrowserUpload(Path.GetFileName(file), content), file));
-                total += content.Length;
+                var upload = new BrowserUpload(Path.GetFileName(file), content);
+                files.Add((upload, file));
+                total += upload.Length;
                 if (total > maxBytes)
                 {
                     throw ReconcileException.Rejected(

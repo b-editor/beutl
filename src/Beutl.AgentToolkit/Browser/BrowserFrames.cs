@@ -53,7 +53,14 @@ internal static partial class BrowserFrames
                     ErrorCode.BrowserPageChanged, $"The frame no longer shows {site}.", "ref", "Call browser_read_page to see what it shows now."));
             }
 
-            if (frame is not null) arguments["frameId"] = frame.Target.Id;
+            if (frame is not null)
+            {
+                arguments["frameId"] = frame.Target.Id;
+                // An answer chosen for a dialog is for the next action, which is this one, though it is not given here.
+                if (operation is "click" or "hover" or "type" or "pressKey" or "uploadEnd")
+                    await page.RunScriptAsync(BrowserPageScript.Call("forgetAnswer", [], page.Host), cancellationToken).ConfigureAwait(false);
+            }
+
             IBrowserScriptTarget target = frame is null ? page : frame.Target;
             JsonElement result = BrowserPageScript.Parse(await target
                 .RunScriptAsync(BrowserPageScript.Call(operation, arguments, site ?? frame?.Host ?? page.Host), cancellationToken).ConfigureAwait(false));

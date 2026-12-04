@@ -149,6 +149,12 @@
         return takeDialogs({ page: pageInfo() });
     }
 
+    function forgetAnswer() {
+        state.answer = null;
+        state.nextAnswer = null;
+        return {};
+    }
+
     function waitProbe(a) {
         var result = { page: pageInfo(), matched: null };
         var shown = collapse(document.body ? document.body.innerText : '').toLowerCase();
@@ -983,21 +989,25 @@
         upload.files.forEach(function (file) { transfer.items.add(new view.File(file.parts, file.name, { type: file.type })); });
         var field = fileFieldOf(el);
         if (field) {
+            // The page can have closed it while the user was asked.
+            if (isDisabled(field)) throw fail('element_disabled', 'The file field is disabled.');
             field.files = transfer.files;
             if (field.files.length !== upload.files.length) throw fail('unsupported_element', 'The file field did not take the files.');
             field.dispatchEvent(new view.Event('input', { bubbles: true, composed: true }));
             field.dispatchEvent(new view.Event('change', { bubbles: true }));
         } else {
             var rect = el.getBoundingClientRect();
+            // An element says that it takes a drop by cancelling dragover, and gets none otherwise.
             var taken = false;
             ['dragenter', 'dragover', 'drop'].forEach(function (type) {
+                if (type === 'drop' && !taken) return;
                 var event = new view.DragEvent(type, {
                     bubbles: true, cancelable: true, composed: true, view: view, dataTransfer: transfer,
                     clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2
                 });
                 // Some engines leave out what a script gives the event.
                 if (event.dataTransfer !== transfer) Object.defineProperty(event, 'dataTransfer', { value: transfer });
-                if (!el.dispatchEvent(event) && type !== 'dragenter') taken = true;
+                if (!el.dispatchEvent(event) && type === 'dragover') taken = true;
             });
             if (!taken) {
                 throw fail('unsupported_element', 'The element takes no files. Give the ref of a file field, which browser_find lists'
@@ -1658,6 +1668,7 @@
             case 'uploadTarget': result = uploadTarget(args); break;
             case 'uploadPart': result = uploadPart(args); break;
             case 'uploadEnd': result = uploadEnd(args); break;
+            case 'forgetAnswer': result = forgetAnswer(); break;
             case 'hover': result = hover(args); break;
             case 'type': result = takeDialogs(type(args)); break;
             case 'pressKey': result = takeDialogs(pressKey(args)); break;

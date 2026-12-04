@@ -97,6 +97,9 @@ public interface IBrowserDriver
 /// <summary>A file to send to a page, open for reading, so that it stays the one the user was asked about.</summary>
 public sealed record BrowserUpload(string Name, Stream Content) : IDisposable
 {
+    /// <summary>What it held when it was opened. No more of it is sent, should it grow.</summary>
+    public long Length { get; } = Content.Length;
+
     public void Dispose() => Content.Dispose();
 }
 

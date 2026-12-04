@@ -613,7 +613,7 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
                 JsonElement result = (await BrowserUploads.SendAsync(page, elementRef, site, uploads, cancellationToken).ConfigureAwait(false)).Result;
                 BrowserTabInfo tab = await page.SettleAsync(s_settleTimeout, cancellationToken).ConfigureAwait(false);
                 return new BrowserUploadResponse(
-                    State(tab), Text(result, "element"), uploads.Select(file => new BrowserUploadedFile(file.Name, file.Content.Length)).ToArray())
+                    State(tab), Text(result, "element"), uploads.Select(file => new BrowserUploadedFile(file.Name, file.Length)).ToArray())
                 {
                     Dialogs = Dialogs(result)
                 };

@@ -334,6 +334,8 @@ public sealed class BrowserToolsTests
 
         Assert.Multiple(() =>
         {
+            // The answer chosen for a dialog of this click is not left for one of the page's own.
+            Assert.That(driver.Events, Is.EqualTo(new[] { "click", "forgetAnswer" }));
             Assert.That(clicked.IsSuccess, Is.True, clicked.Error?.Message);
             Assert.That(clicked.Value!.Element, Is.EqualTo("button [f3e1abc]"));
             string call = player.Calls.Single();
