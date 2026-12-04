@@ -95,7 +95,11 @@ public sealed class RemoteUserPackageViewModel : IUserPackageViewModel
             IsBusy, "RemoteUserPackage.Update", CancellationToken.None, _logger,
             async activity =>
             {
-                if (LatestRelease.Value is not { } release || !await _handler.EnsureProjectClosed())
+                if (LatestRelease.Value is not { } release)
+                    return;
+
+                using IDisposable? projectsHeld = await _handler.CloseProjectsAsync(CancellationToken.None);
+                if (projectsHeld is null)
                     return;
 
                 StatusText.Value = ExtensionsStrings.Updating;

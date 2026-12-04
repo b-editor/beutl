@@ -402,14 +402,14 @@ internal class PackageOperationHandler
         try
         {
             isBusy.Value = true;
-            if (!await EnsureProjectClosed())
+            using IDisposable? projectsHeld = await CloseProjectsAsync(cancellationToken);
+            if (projectsHeld is null)
                 return;
 
             statusText.Value = ExtensionsStrings.Uninstalling;
 
             using var lease = await _app.Lock.LockAsync(cancellationToken);
-            // A project can open while this waits for the lock, and unloading must not race it.
-            if (!await EnsureProjectClosed())
+            if (!await EnsureProjectStillClosed(projectsHeld))
                 return;
 
             if (await UnloadAndUninstallAsync(packageName))
@@ -534,8 +534,42 @@ internal class PackageOperationHandler
         }
     }
 
+    // Closes every loaded project for a change of a package (EnsureProjectClosed), and keeps every window from opening one
+    // until the returned handle is disposed, which is once the change is done, whatever came of it. Null when a project stays
+    // open, and nothing is held back then.
+    public async Task<IDisposable?> CloseProjectsAsync(CancellationToken cancellationToken)
+    {
+        LoadedProjects ledger = _projectService.Sessions.Ledger;
+        while (await EnsureProjectClosed())
+        {
+            // Not before they are closed: a window can wait for the hold in the middle of a transition, which its projects
+            // would wait for to close.
+            IDisposable hold = await ledger.HoldEveryOpeningAsync(cancellationToken);
+            if (!ledger.Sessions.Any())
+                return hold;
+
+            // A window has opened one in between.
+            hold.Dispose();
+        }
+
+        return null;
+    }
+
+    // Called once the change has waited for the lock of the package operations. The hold leaves a single window alone, so it
+    // can have opened a project meanwhile, and unloading must not race it.
+    public async Task<bool> EnsureProjectStillClosed(IDisposable hold)
+    {
+        if (_projectService.Sessions.Sessions.Count == 0)
+            return true;
+
+        // Should another window have come since, closing the project could wait for a transition that waits for the hold.
+        hold.Dispose();
+        return await EnsureProjectClosed();
+    }
+
     // Closes every loaded project before packages change, those in the background and those of the other windows too.
-    // The dialog asks only about the active project, the one the editor of this window shows.
+    // The dialog asks only about the active project, the one the editor of this window shows, and names those of the other
+    // windows.
     public async Task<bool> EnsureProjectClosed()
     {
         Project? expectedProject = _projectService.CurrentProject.Value;
@@ -545,7 +579,7 @@ internal class PackageOperationHandler
         var dialog = new FAContentDialog
         {
             Title = ExtensionsStrings.PackageInstaller,
-            Content = ExtensionsStrings.PackageInstaller_CloseProjectConfirmation,
+            Content = GetCloseConfirmation(),
             PrimaryButtonText = Strings.OK,
             SecondaryButtonText = ExtensionsStrings.PackageInstaller_SaveAndClose,
             CloseButtonText = Strings.Cancel,
@@ -607,6 +641,19 @@ internal class PackageOperationHandler
             expectedProject,
             ProjectService.ProjectCloseIntent.DiscardChanges);
     }
+
+    private string GetCloseConfirmation()
+    {
+        ProjectSessionRegistry own = _projectService.Sessions;
+        string[] others = [.. own.Ledger.GetProjectsOfOthers(own).Select(GetDisplayName)];
+        return others.Length == 0
+            ? ExtensionsStrings.PackageInstaller_CloseProjectConfirmation
+            : $"{ExtensionsStrings.PackageInstaller_CloseProjectConfirmation}\n\n"
+              + $"{ExtensionsStrings.PackageInstaller_ProjectsOfOtherWindows}\n{string.Join('\n', others)}";
+    }
+
+    private static string GetDisplayName(Project project)
+        => project.Uri is { IsFile: true } uri ? Path.GetFileNameWithoutExtension(uri.LocalPath) : project.Name.Value;
 
     // Closes every loaded project but the active one. The projects of the other windows are on screen there, so none
     // closes unless all can: they are checked and saved first, and so is the active one when the user wants it saved,
@@ -701,9 +748,7 @@ internal class PackageOperationHandler
             s_logger.LogError(ex, "Failed to save the project before the other projects close for a package operation.");
         }
 
-        Notifications.ShowError(
-            project.Uri is { IsFile: true } uri ? Path.GetFileNameWithoutExtension(uri.LocalPath) : project.Name.Value,
-            MessageStrings.FileSaveException);
+        Notifications.ShowError(GetDisplayName(project), MessageStrings.FileSaveException);
         return false;
     }
 

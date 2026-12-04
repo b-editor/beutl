@@ -105,6 +105,9 @@
   <data name="PackageInstaller_CloseProjectConfirmation" xml:space="preserve">
     <value>当前有项目处于打开状态。修改包之前需要先关闭它。是否要关闭？</value>
   </data>
+  <data name="PackageInstaller_ProjectsOfOtherWindows" xml:space="preserve">
+    <value>其他窗口中打开的以下项目也会保存并关闭：</value>
+  </data>
   <data name="PackageInstaller_SaveAndClose" xml:space="preserve">
     <value>保存并关闭</value>
   </data>

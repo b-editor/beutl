@@ -138,6 +138,17 @@ public partial class ProjectService
         }
     }
 
+    // Takes the transition that creates a project. A package that another window changes holds back the project to load, and
+    // can take long. The window waits for that without the transition, as it can do everything else meanwhile, such as close.
+    // Null when it has closed by then.
+    private async Task<ProjectTransitionScope?> BeginCreationTransitionAsync(ProjectCreation creation)
+    {
+        (await Sessions.Ledger.BeginOpeningAsync(Sessions, CancellationToken.None)).Dispose();
+        return Sessions.Ledger.Contains(Sessions)
+            ? await BeginTransitionAsync(ProjectTransitionPurpose.Normal, creation, CancellationToken.None)
+            : null;
+    }
+
     // cancelPendingOpens is false for a transition that concerns only a session the editor does not show, such as
     // unloading it, which must not cancel the user's request to open another project. cancelOpenAttemptsThrough, when
     // given, spares the requests made after it: a close records the sequence it began with, so a project requested

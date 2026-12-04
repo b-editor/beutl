@@ -12,15 +12,21 @@ namespace Beutl.Services;
 // - A change to files that any project could use, as moving unused assets aside, first looks at what the loaded
 //   projects use. It holds the openings of the other windows back, and waits for those that have begun
 //   (HoldOpeningsAsync).
+// - A change of a package needs every project closed, and belongs to no window. It holds the openings of all windows
+//   back until it is done (HoldEveryOpeningAsync).
 //
 // Nobody waits in a circle, because of the order in which a window takes these:
-// - Its own transition comes first. No window waits for the transition of another one.
+// - Its own transition comes first. No window waits for the transition of another one, except to close its projects for
+//   a change of a package.
 // - A window that holds openings back waits for the openings that run in the others, and from then on for nothing of
 //   theirs: it took its project-file write before, or keeps its files, and it only tries for a worktree mutation.
 // - An opening that has begun waits for no window that could be waiting for it. A request that cannot begin gives its
 //   transition up before it waits.
 // - A worktree mutation that is about to close its project waits for a window that holds openings back, and for nothing
 //   else of another window.
+// - A change of a package closes the projects before it holds openings back, because a transition can be waiting for the
+//   hold. A project that was opened in between makes it let go and close once more. It takes the lock of the package
+//   operations last, which nothing that opens or closes a project waits for.
 internal sealed partial class LoadedProjects
 {
     // All of these are guarded by WorkspaceSync.
@@ -148,14 +154,15 @@ internal sealed partial class LoadedProjects
     internal async Task WaitForOthersAsync(
         ProjectFileReservation reservation, bool readsFiles, CancellationToken cancellationToken)
     {
-        // Nothing to wait for, and no folder to look up, with a single window.
-        while (_registries.Count > 1)
+        while (true)
         {
-            string directory = readsFiles ? reservation.Directory : string.Empty;
+            // No folder to look up with a single window. It can still be held back by a change of a package, when the window
+            // that began that has closed since.
+            string? directory = readsFiles && _registries.Count > 1 ? reservation.Directory : null;
             Task blocking;
             lock (WorkspaceSync)
             {
-                if (readsFiles && FindMutationOfOthers(directory, reservation.Registry) is { } mutating)
+                if (directory is not null && FindMutationOfOthers(directory, reservation.Registry) is { } mutating)
                     blocking = mutating.WorktreeMutationEnded;
                 else if (AreOpeningsHeldFrom(reservation.Registry))
                     blocking = _fileWorkEnded.Task;
@@ -202,12 +209,21 @@ internal sealed partial class LoadedProjects
     // Keeps the other windows from beginning to open a project, or to close one that is opened again, until the
     // returned handle is disposed. Completes once none of them is at it, at once when none is. The caller holds the
     // transition of its own window, which keeps that window's projects as they are.
-    internal async ValueTask<IDisposable> HoldOpeningsAsync(
+    internal ValueTask<IDisposable> HoldOpeningsAsync(
         ProjectSessionRegistry registry, CancellationToken cancellationToken)
+        => HoldOpeningsAsync(new WindowFileWork(registry), cancellationToken);
+
+    // The same for a change that belongs to no window, as that of a package, which goes on when its window closes. It
+    // keeps every window from it, also the one that began the change, and the caller holds no transition. The only window
+    // there is when it begins goes on as long as it is the only one: the extensions page is modal to it, and a change that
+    // does not end must not keep it from working.
+    internal ValueTask<IDisposable> HoldEveryOpeningAsync(CancellationToken cancellationToken)
+        => HoldOpeningsAsync(new WindowFileWork(null, _registries is [var only] ? only : null), cancellationToken);
+
+    private async ValueTask<IDisposable> HoldOpeningsAsync(WindowFileWork hold, CancellationToken cancellationToken)
     {
         // Counts before it is granted, so that it does not wait for one opening after the other. Those of two windows
         // take turns.
-        var hold = new WindowFileWork(registry);
         lock (WorkspaceSync)
         {
             _openingHolds.Add(hold);
@@ -220,9 +236,9 @@ internal sealed partial class LoadedProjects
                 Task ended;
                 lock (WorkspaceSync)
                 {
-                    ObjectDisposedException.ThrowIf(!_openingHolds.Contains(hold), registry);
+                    ObjectDisposedException.ThrowIf(!_openingHolds.Contains(hold), typeof(ProjectSessionRegistry));
                     if (ReferenceEquals(_openingHolds[0], hold)
-                        && _openings.TrueForAll(opening => ReferenceEquals(opening.Registry, registry)))
+                        && !_openings.Exists(opening => HoldsBack(hold, opening.Registry!)))
                     {
                         return Disposable.Create(() => End(_openingHolds, hold));
                     }
@@ -240,12 +256,17 @@ internal sealed partial class LoadedProjects
         }
     }
 
-    // A window goes on while the hold whose turn it is is its own, or while it is opening a project already: a hold of
-    // another window then waits for it. Called holding WorkspaceSync.
+    // A window goes on while the hold whose turn it is leaves it alone, as its own does, or while it is opening a project
+    // already: the hold then waits for it. Called holding WorkspaceSync.
     private bool AreOpeningsHeldFrom(ProjectSessionRegistry registry)
         => _openingHolds is [WindowFileWork turn, ..]
-           && !ReferenceEquals(turn.Registry, registry)
+           && HoldsBack(turn, registry)
            && !_openings.Exists(opening => ReferenceEquals(opening.Registry, registry));
+
+    private bool HoldsBack(WindowFileWork hold, ProjectSessionRegistry registry)
+        => hold.Registry is { } own
+            ? !ReferenceEquals(own, registry)
+            : _registries.Count > 1 || !ReferenceEquals(hold.OnlyWindow, registry);
 
     private void End<T>(List<T> running, T ended)
     {
@@ -284,9 +305,13 @@ internal sealed partial class LoadedProjects
 
     private static TaskCompletionSource CreateCompletion() => new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    private sealed class WindowFileWork(ProjectSessionRegistry registry)
+    // Registry is null for a hold that belongs to no window. OnlyWindow is then the window that was the only one when it
+    // began.
+    private sealed class WindowFileWork(ProjectSessionRegistry? registry, ProjectSessionRegistry? onlyWindow = null)
     {
-        public ProjectSessionRegistry Registry { get; } = registry;
+        public ProjectSessionRegistry? Registry { get; } = registry;
+
+        public ProjectSessionRegistry? OnlyWindow { get; } = onlyWindow;
     }
 }
 
