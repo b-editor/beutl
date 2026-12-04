@@ -107,7 +107,7 @@ public sealed partial class MainViewModel : BasePageViewModel
             CreateGenerativeModelCatalog,
             CreateGenerativeNodeExecutor,
             _beutlClients.GetResource<IAiModelCatalogService>(), AppServices.GetRequiredService<DecoderRegistry>(),
-            _beutlClients.GetResource<IAiJobClient>()));
+            _beutlClients.GetResource<IAiJobClient>()), _app.SessionId);
         _editorService.BrowserSettingsHost = new BrowserSettingsHost(CreateSettingsDialog);
         _editorService.StorageProviders = new Beutl.Editor.Components.FileBrowserTab.FileBrowserStorageProviderRegistry(
             new BeutlStorageProvider(AppServices.GetRequiredService<INotificationService>(), _beutlClients, CreateSettingsDialog));

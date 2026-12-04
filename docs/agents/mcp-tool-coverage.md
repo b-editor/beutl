@@ -16,6 +16,14 @@ Use `instanceId` from `list_instances` when calling from stdio. These tools work
 
 After an immediate install, refresh `tools/list` to discover any tools the extension provides.
 
+## Feedback
+
+| Tool | Usage |
+| --- | --- |
+| `send_feedback` | Reports a defect, missing capability, or confusing behavior in Beutl itself to the Beutl developers. The agent decides when to send it, and the task continues whether or not it succeeds. |
+
+The client adds the Beutl version, the OS, an optional tool name and error code, and the launch's trace ID when the host supplies one. The tool instructs the agent to leave project content, file paths, media names, prompts, and account identity out of the free-text title and message; those fields are sent as written, so a report is only as private as what the agent writes. Reports from the desktop agent appear as `Beutl Agent` in the admin feedback list; a direct API caller that sends an account token is attributed to that account. A report is rejected with `feedback_rate_limited` after 20 reports in an hour from one address or account; the agent should not retry it in the same turn.
+
 ## Projects and scenes
 
 | Editor feature | Built-in MCP tools | Coverage |

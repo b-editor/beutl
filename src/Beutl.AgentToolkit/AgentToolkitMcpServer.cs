@@ -1,6 +1,7 @@
 ﻿using System.Globalization;
 using System.Text.Json;
 using Beutl.AgentToolkit.Common;
+using Beutl.AgentToolkit.Feedback;
 using Beutl.AgentToolkit.Installation;
 using Beutl.AgentToolkit.Live;
 using Beutl.AgentToolkit.NodeGraphs;
@@ -57,7 +58,8 @@ public static class AgentToolkitMcpServer
             .AddAgentToolkitRendering()
             .AddSingleton<FileSessionSource>()
             .AddSingleton<IProjectSessionGateway, FileProjectSessionGateway>()
-            .AddSingleton<AgentSessionManager>();
+            .AddSingleton<AgentSessionManager>()
+            .AddSingleton(_ => FeedbackClient.CreateDefault());
 
         services.AddSingleton(provider => LiveMcpBroker.CreateForProfile(
             profileDirectory, provider.GetService<ILoggerFactory>()?.CreateLogger<LiveMcpBroker>(), agentThreadId));
@@ -135,6 +137,7 @@ public static class AgentToolkitMcpServer
             .WithTools<MissingMediaTools>(serializerOptions)
             .WithTools<ProjectAssetTools>(serializerOptions)
             .WithTools<SubtitleTools>(serializerOptions)
+            .WithTools<FeedbackTools>(serializerOptions)
             .WithTools<RenderTools>(serializerOptions);
     }
 }

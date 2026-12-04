@@ -7,6 +7,7 @@ using System.Text.Json;
 using Avalonia.Threading;
 using Beutl.AgentToolkit;
 using Beutl.AgentToolkit.Common;
+using Beutl.AgentToolkit.Feedback;
 using Beutl.AgentToolkit.Live;
 using Beutl.AgentToolkit.Rendering;
 using Beutl.AgentToolkit.Sessions;
@@ -44,6 +45,7 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
     private readonly EditorService _editorService;
     private readonly IAgentAiBackend _aiBackend;
     private readonly AiAgentConfig _config;
+    private readonly string? _feedbackTraceId;
     private readonly int _preferredPort;
     private readonly Func<CancellationToken, Task>? _beforeStart;
     private readonly Func<EndPoint, Socket>? _createBoundListenSocket;
@@ -63,15 +65,18 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
     private AgentHostInstanceLease? _instanceRegistration;
     private long _toolsVersion;
 
-    internal AgentHostEndpoint(ProjectService projectService, EditorService editorService, IAgentAiBackend aiBackend)
-        : this(projectService, editorService, aiBackend, editorService.AppServices.GetRequiredService<GlobalConfiguration>().AiAgentConfig)
+    internal AgentHostEndpoint(ProjectService projectService, EditorService editorService, IAgentAiBackend aiBackend,
+        string? feedbackTraceId = null)
+        : this(projectService, editorService, aiBackend,
+            editorService.AppServices.GetRequiredService<GlobalConfiguration>().AiAgentConfig,
+            feedbackTraceId: feedbackTraceId)
     {
     }
 
     internal AgentHostEndpoint(ProjectService projectService, EditorService editorService, IAgentAiBackend aiBackend,
-        AiAgentConfig config, string? tokenStoreDirectory = null)
+        AiAgentConfig config, string? tokenStoreDirectory = null, string? feedbackTraceId = null)
         : this(projectService, editorService, aiBackend, DefaultPort, "", config,
-            tokenFactory: () => ResolveToken(config, tokenStoreDirectory))
+            tokenFactory: () => ResolveToken(config, tokenStoreDirectory), feedbackTraceId: feedbackTraceId)
     {
     }
 
@@ -91,7 +96,8 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
         string token,
         Func<CancellationToken, Task>? beforeStart = null,
         string? registryDirectory = null,
-        Func<EndPoint, Socket>? createBoundListenSocket = null)
+        Func<EndPoint, Socket>? createBoundListenSocket = null,
+        string? feedbackTraceId = null)
         : this(
             projectService,
             editorService,
@@ -101,7 +107,8 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
             editorService.AppServices.GetRequiredService<GlobalConfiguration>().AiAgentConfig,
             beforeStart,
             registryDirectory,
-            createBoundListenSocket: createBoundListenSocket)
+            createBoundListenSocket: createBoundListenSocket,
+            feedbackTraceId: feedbackTraceId)
     {
     }
 
@@ -115,7 +122,8 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
         Func<CancellationToken, Task>? beforeStart = null,
         string? registryDirectory = null,
         Func<string>? tokenFactory = null,
-        Func<EndPoint, Socket>? createBoundListenSocket = null)
+        Func<EndPoint, Socket>? createBoundListenSocket = null,
+        string? feedbackTraceId = null)
     {
         ArgumentNullException.ThrowIfNull(config);
 
@@ -133,6 +141,7 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
         _editorService = editorService;
         _aiBackend = aiBackend;
         _config = config;
+        _feedbackTraceId = feedbackTraceId;
         _preferredPort = preferredPort;
         _beforeStart = beforeStart;
         _createBoundListenSocket = createBoundListenSocket;
@@ -152,6 +161,10 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
     public string Token { get; private set; }
 
     public string InstanceId => _instanceId;
+
+    // Correlates agent feedback with the launch's telemetry logs, both for the
+    // in-app client and for the stdio server's environment.
+    internal string? FeedbackTraceId => _feedbackTraceId;
 
     internal AgentTurnHistoryTracker TurnHistory { get; } = new();
 
@@ -454,6 +467,7 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
             .AddSingleton<EditorProjectSessionGateway>()
             .AddSingleton<IProjectSessionGateway>(services => services.GetRequiredService<EditorProjectSessionGateway>())
             .AddSingleton<CompositionPlanStore>()
+            .AddSingleton(_ => FeedbackClient.CreateDefault(traceId: _feedbackTraceId))
             .AddScoped<AgentSessionManager>()
             .AddScoped(services => new AgentOutputHost(_editorService, services.GetRequiredService<AgentSessionManager>()))
             .AddScoped<IOutputOperationLeaseProvider>(services => services.GetRequiredService<AgentOutputHost>())

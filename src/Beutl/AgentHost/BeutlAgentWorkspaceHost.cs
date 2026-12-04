@@ -4,6 +4,7 @@ using System.Text.Json;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using Beutl.Agents;
+using Beutl.AgentToolkit.Feedback;
 using Beutl.AgentToolkit.Installation;
 using Beutl.AgentToolkit.Live;
 using Beutl.Configuration;
@@ -300,11 +301,18 @@ internal sealed partial class BeutlAgentWorkspaceHost(
         IReadOnlyList<string> arguments = string.IsNullOrWhiteSpace(argumentsOverride)
             ? server.Arguments : AgentToolkitMcpServerCommand.ParseArguments(argumentsOverride);
         // Thread IDs only correlate undo history. The stdio broker handles profile authentication.
-        return [new StdioMcpServerSpec("beutl", server.Command, arguments, new Dictionary<string, string>
+        var environment = new Dictionary<string, string>
         {
             ["BEUTL_HOME"] = beutlHome,
             [AgentHostPeerClient.AgentThreadEnvironmentVariable] = threadId.ToString("D")
-        })];
+        };
+        // The launch's telemetry session correlates feedback with the logs a maintainer reads.
+        if (endpoint.FeedbackTraceId is { } feedbackTraceId && !string.IsNullOrWhiteSpace(feedbackTraceId))
+        {
+            environment[FeedbackClient.SessionIdEnvironmentVariable] = feedbackTraceId;
+        }
+
+        return [new StdioMcpServerSpec("beutl", server.Command, arguments, environment)];
     }
 
     private AgentContextSnapshot CaptureContext(EditViewModel editor, string projectPath, bool includeScene,
