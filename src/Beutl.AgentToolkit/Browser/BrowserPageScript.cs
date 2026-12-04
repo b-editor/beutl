@@ -29,7 +29,7 @@ internal static class BrowserPageScript
     // run names the call: of the scripts that carry the same one, a page runs only the first.
     internal static string Evaluate(string code, bool asExpression, int maxChars, string host, string run)
         => "if(location.hostname!==" + JsonSerializer.Serialize(host) + ")throw \"The tab shows another site.\";\n"
-           + Build("evaluate", new JsonObject { ["maxChars"] = maxChars, ["run"] = run },
+           + Build("evaluate", new JsonObject { ["maxChars"] = maxChars, ["run"] = run, ["again"] = !asExpression },
                asExpression ? "async function(){return (\n" + code + "\n);}" : "async function(){\n" + code + "\n}", host);
 
     internal static string Library => s_library.Value;

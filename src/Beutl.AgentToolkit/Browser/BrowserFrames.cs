@@ -57,7 +57,7 @@ internal static partial class BrowserFrames
             {
                 arguments["frameId"] = frame.Target.Id;
                 // An answer chosen for a dialog is for the next action, which is this one, though it is not given here.
-                if (operation is "click" or "hover" or "type" or "pressKey" or "uploadEnd")
+                if (operation is "click" or "hover" or "type" or "fill" or "pressKey" or "uploadEnd")
                     await page.RunScriptAsync(BrowserPageScript.Call("forgetAnswer", [], page.Host), cancellationToken).ConfigureAwait(false);
             }
 
@@ -71,7 +71,7 @@ internal static partial class BrowserFrames
             bool byPoint = arguments.ContainsKey("x");
             string path = string.Join(',', place.GetProperty("path").EnumerateArray().Select(index => index.GetInt32()));
             if (depth == MaxDepth
-                || (arguments.ContainsKey("ref") && operation is "click" or "hover" or "type" or "pressKey" or "uploadTarget" or "uploadPart" or "uploadEnd")
+                || (arguments.ContainsKey("ref") && operation is "click" or "hover" or "type" or "fill" or "pressKey" or "uploadTarget" or "uploadPart" or "uploadEnd")
                 || (frame is not null && !path.StartsWith(frame.Path + ",", StringComparison.Ordinal)))
             {
                 throw new ReconcileException(new ToolError(ErrorCode.BrowserScriptFailed, "The page gave no usable answer."));

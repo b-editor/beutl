@@ -10,6 +10,24 @@ internal static class BrowserReferrerPolicyScript
             // Agents list what a page has requested, and a page with many files fills the usual 250 entries while it loads.
             performance.setResourceTimingBufferSize(2000);
 
+            // They read what went wrong in a page as well, which is over by the time they look.
+            const errors = [];
+            function keepError(describe, source) {
+                let text;
+                try { text = String(describe()).slice(0, 1000); } catch { text = 'An error without a description'; }
+                errors.push({ text, source, time: Date.now() });
+                if (errors.length > 100) errors.shift();
+            }
+            addEventListener('error', event => {
+                if (event.message) keepError(() => event.message, event.filename ? event.filename + ':' + event.lineno : null);
+            });
+            addEventListener('unhandledrejection', event => keepError(() => {
+                // In some engines the stack begins with what the error says, in others without it.
+                const said = String(event.reason), stack = String(event.reason?.stack ?? '');
+                return 'Unhandled promise rejection: ' + (stack.includes(said) ? stack : stack ? said + '\n' + stack : said);
+            }, null));
+            Object.defineProperty(window, '__beutlErrors', { value: errors });
+
             const policyValue = document.createElement('a');
             const legacy = { never: 'no-referrer', always: 'unsafe-url', default: 'strict-origin-when-cross-origin',
                 'origin-when-crossorigin': 'origin-when-cross-origin' };

@@ -113,6 +113,40 @@ public sealed record BrowserEvaluateResponse(
     public IReadOnlyList<BrowserDialog>? Dialogs { get; init; }
 }
 
+/// <summary>One field for browser_fill_form, with one of text, options and checked.</summary>
+public sealed record BrowserFormField
+{
+    [Description("Element ref from browser_read_page or browser_find.")]
+    public required string Ref { get; init; }
+
+    [Description("Text for a text field, in place of what it holds. A date, color or range takes its whole value.")]
+    public string? Text { get; init; }
+
+    [Description("Labels or values of the options to choose in a list (select). In a list that takes several, all others are cleared.")]
+    public string[]? Options { get; init; }
+
+    [Description("Whether a checkbox, radio button or switch is on.")]
+    public bool? Checked { get; init; }
+}
+
+/// <param name="Value">What the field holds now: its text, the values of the chosen options, or checked or unchecked.</param>
+/// <param name="Error">Why the field was not filled.</param>
+public sealed record BrowserFilledField(string Ref, string? Element, string? Value, string? Error);
+
+/// <param name="Failed">How many fields have an error. The others are filled all the same.</param>
+public sealed record BrowserFillFormResponse(BrowserPageState Page, IReadOnlyList<BrowserFilledField> Fields, int Failed)
+{
+    /// <summary>The dialogs the page opened since the last result that listed them, already answered.</summary>
+    public IReadOnlyList<BrowserDialog>? Dialogs { get; init; }
+}
+
+/// <param name="Level">error, warning, info or debug.</param>
+/// <param name="Source">The script and line of an error the page did not catch, where the engine tells them.</param>
+public sealed record BrowserConsoleMessage(string Level, string Text, string? Source, double SecondsAgo);
+
+public sealed record BrowserConsoleMessagesResponse(
+    BrowserPageState Page, IReadOnlyList<BrowserConsoleMessage> Messages, int Total, string Notice);
+
 public sealed record BrowserUploadedFile(string Name, long Bytes);
 
 /// <param name="Element">The outline line of the file field, or of the element the files were dropped on.</param>
@@ -160,6 +194,8 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
     private const int MaxPageChars = 40_000;
     private const int MaxEvaluateChars = 20_000;
     private const int MaxRequestChars = 20_000;
+    private const int MaxConsoleChars = 20_000;
+    private const int MaxFormFields = 50;
     private const int DefaultScreenshotSize = 1024;
     private const int MinScreenshotSize = 256;
     private const int MaxScreenshotSize = 2048;
@@ -242,6 +278,10 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
         string? @ref = null,
         [Description("Leave out what is scrolled out of view.")]
         bool viewportOnly = false,
+        [Description("Deepest nesting to list, 0 for the outermost lines alone. A line then ends in (+12 inside) when 12 more are in it: read them with its ref. Not for mode text.")]
+        int? depth = null,
+        [Description("Add box=x,y,width,height to each line, in CSS pixels of the viewport, as browser_click takes a point.")]
+        bool boxes = false,
         [Description("Line to start from: nextCursor of the previous part. Default 0.")]
         int cursor = 0,
         [Description("Most characters to return, 1000 to 40000. Default 12000.")]
@@ -253,6 +293,8 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
                 throw ReconcileException.Rejected("mode must be all, interactive or text.", nameof(mode));
             if (cursor < 0)
                 throw ReconcileException.Rejected("cursor must not be negative.", nameof(cursor));
+            if (depth is < 0)
+                throw ReconcileException.Rejected("depth must not be negative.", nameof(depth));
 
             await using IBrowserPage page = await driver
                 .AcquirePageAsync(tabId, new BrowserPageRequest(BrowserAccess.Read), cancellationToken).ConfigureAwait(false);
@@ -263,6 +305,8 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
                 ["cursor"] = cursor,
                 ["maxChars"] = Math.Clamp(maxChars, MinPageChars, MaxPageChars)
             };
+            if (depth is not null) arguments["depth"] = depth;
+            if (boxes) arguments["boxes"] = true;
             if (!string.IsNullOrWhiteSpace(@ref)) arguments["ref"] = @ref.Trim();
 
             (JsonElement result, string? frame) = await BrowserFrames.CallAsync(page, "readPage", arguments, cancellationToken).ConfigureAwait(false);
@@ -438,6 +482,8 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
         [Description("left (default) or right. A right click sends the page a contextmenu event.")]
         string button = "left",
         bool doubleClick = false,
+        [Description("Keys held during the click: Control, Shift, Alt, Meta, or ControlOrMeta for Meta on macOS and Control elsewhere. They reach what the page's scripts do with a click, such as selecting several items. To open a link in a new tab, use open_browser_tab.")]
+        string[]? modifiers = null,
         CancellationToken cancellationToken = default)
         => ExecuteAsync(async () =>
         {
@@ -446,6 +492,7 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
             JsonObject arguments = Target(@ref, x, y, required: true);
             arguments["button"] = button;
             arguments["doubleClick"] = doubleClick;
+            if (modifiers is { Length: > 0 }) arguments["modifiers"] = new JsonArray(modifiers.Select(name => (JsonNode?)name).ToArray());
 
             await using IBrowserPage page = await driver
                 .AcquirePageAsync(tabId, new BrowserPageRequest(BrowserAccess.Act), cancellationToken).ConfigureAwait(false);
@@ -767,6 +814,59 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
             };
         });
 
+    [McpServerTool(Name = "browser_fill_form")]
+    [Description("Fills several fields of the page a browser tab shows in one call: text fields, lists, checkboxes, radio buttons and switches. Each field has its ref and one of text, options and checked. A field that cannot be filled has an error, and the others are filled all the same, so look at failed. Nothing is submitted: click the form's button afterwards. Passwords, sign-in codes and payment card fields are refused: ask the user to fill those in the tab." + DialogNote + Untrusted)]
+    public ValueTask<ToolResult<BrowserFillFormResponse>> BrowserFillForm(
+        [Description("The fields, 50 at most, in the order to fill them.")]
+        BrowserFormField[] fields,
+        [Description(TabIdDescription)]
+        string? tabId = null,
+        CancellationToken cancellationToken = default)
+        => ExecuteAsync(async () =>
+        {
+            if (fields is not { Length: > 0 and <= MaxFormFields })
+                throw ReconcileException.Rejected($"Give 1 to {MaxFormFields} fields.", nameof(fields));
+            foreach (BrowserFormField field in fields)
+            {
+                if (string.IsNullOrWhiteSpace(field?.Ref))
+                    throw ReconcileException.Rejected("Each field needs a ref.", nameof(fields));
+                if ((field.Text is null ? 0 : 1) + (field.Options is null ? 0 : 1) + (field.Checked is null ? 0 : 1) != 1)
+                    throw ReconcileException.Rejected($"Give one of text, options and checked for {field.Ref}.", nameof(fields));
+            }
+
+            await using IBrowserPage page = await driver
+                .AcquirePageAsync(tabId, new BrowserPageRequest(BrowserAccess.Act), cancellationToken).ConfigureAwait(false);
+            var filled = new List<BrowserFilledField>();
+            var dialogs = new List<BrowserDialog>();
+            bool acted = false;
+            foreach (BrowserFormField field in fields)
+            {
+                string elementRef = field.Ref.Trim();
+                // All of it is one action: an answer chosen for a dialog is good for each field.
+                var arguments = new JsonObject { ["ref"] = elementRef, ["sameAction"] = acted };
+                if (field.Text is not null) arguments["text"] = field.Text;
+                if (field.Options is not null) arguments["options"] = new JsonArray(field.Options.Select(name => (JsonNode?)name).ToArray());
+                if (field.Checked is not null) arguments["checked"] = field.Checked;
+                try
+                {
+                    JsonElement result = (await BrowserFrames.CallAsync(page, "fill", arguments, cancellationToken).ConfigureAwait(false)).Result;
+                    acted = true;
+                    filled.Add(new BrowserFilledField(elementRef, Text(result, "element"), Text(result, "value"), null));
+                    if (Dialogs(result) is { } more) dialogs.AddRange(more);
+                }
+                catch (ReconcileException ex) when (ex.Error.Code is ErrorCode.ValidationRejected or ErrorCode.StaleHandle)
+                {
+                    filled.Add(new BrowserFilledField(elementRef, null, null, ex.Error.Message));
+                }
+            }
+
+            BrowserTabInfo tab = await page.SettleAsync(s_settleTimeout, cancellationToken).ConfigureAwait(false);
+            return new BrowserFillFormResponse(State(tab), filled, filled.Count(field => field.Error is not null))
+            {
+                Dialogs = dialogs.Count > 0 ? dialogs : null
+            };
+        });
+
     [McpServerTool(Name = "browser_press_key")]
     [Description("Presses a key on the focused element of the page a browser tab shows, or on ref. key is a name such as Enter, Tab, Escape, Backspace, Delete, Space, ArrowDown, PageDown, Home or End, or one character, with modifiers written as Control+A. The page receives script key events; the usual effect of Enter, Space, Tab, Backspace, arrow and paging keys is then carried out, and action reports it (submit, click, focus, insertText, delete, scroll, selectAll or none). Shortcuts of the browser itself, such as copy and paste, do nothing. Use browser_type for text." + DialogNote + Untrusted)]
     public ValueTask<ToolResult<BrowserPressKeyResponse>> BrowserPressKey(
@@ -845,6 +945,37 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
                 Text(result, "scrolled") ?? "page",
                 result.GetProperty("scrollLeft").GetInt32(), result.GetProperty("scrollTop").GetInt32(),
                 result.GetProperty("maxScrollLeft").GetInt32(), result.GetProperty("maxScrollTop").GetInt32());
+        });
+
+    [McpServerTool(Name = "browser_console_messages", ReadOnly = true)]
+    [Description("Lists the console messages of the page a browser tab shows, newest first, to find out why a page does not work. Errors the page did not catch are kept from when it loaded; what it writes to the console itself, from the first tool call on it. Frames of other sites are not included." + Untrusted)]
+    public ValueTask<ToolResult<BrowserConsoleMessagesResponse>> BrowserConsoleMessages(
+        [Description("error, warning, info (default) or debug: messages of this level and the more serious ones.")]
+        string level = "info",
+        [Description("Only messages that contain this text, ignoring case.")]
+        string? query = null,
+        [Description(TabIdDescription)]
+        string? tabId = null,
+        [Description("Most messages to return, 1 to 200. Default 50.")]
+        int limit = 50,
+        CancellationToken cancellationToken = default)
+        => ExecuteAsync(async () =>
+        {
+            int rank = Array.IndexOf(["error", "warning", "info", "debug"], level?.Trim().ToLowerInvariant());
+            if (rank < 0)
+                throw ReconcileException.Rejected("level must be error, warning, info or debug.", nameof(level));
+
+            await using IBrowserPage page = await driver
+                .AcquirePageAsync(tabId, new BrowserPageRequest(BrowserAccess.Read), cancellationToken).ConfigureAwait(false);
+            var arguments = new JsonObject { ["rank"] = rank, ["limit"] = Math.Clamp(limit, 1, 200), ["maxChars"] = MaxConsoleChars };
+            if (!string.IsNullOrWhiteSpace(query)) arguments["query"] = query.Trim();
+
+            JsonElement result = await CallAsync(page, "console", arguments, cancellationToken).ConfigureAwait(false);
+            BrowserConsoleMessage[] messages = result.GetProperty("messages").EnumerateArray().Select(message => new BrowserConsoleMessage(
+                message.GetProperty("level").GetString()!, message.GetProperty("text").GetString()!, Text(message, "source"),
+                message.GetProperty("secondsAgo").GetDouble())).ToArray();
+            return new BrowserConsoleMessagesResponse(
+                State(page.Tab, result.GetProperty("page")), messages, result.GetProperty("total").GetInt32(), UntrustedNotice);
         });
 
     [McpServerTool(Name = "browser_evaluate")]

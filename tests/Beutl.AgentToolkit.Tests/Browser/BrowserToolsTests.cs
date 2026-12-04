@@ -66,7 +66,13 @@ public sealed class BrowserToolsTests
         ToolError?[] errors =
         [
             (await tools.BrowserReadPage(mode: "html")).Error,
+            (await tools.BrowserReadPage(depth: -1)).Error,
             (await tools.BrowserFind()).Error,
+            (await tools.BrowserFillForm([])).Error,
+            (await tools.BrowserFillForm([new BrowserFormField { Ref = " ", Text = "a" }])).Error,
+            (await tools.BrowserFillForm([new BrowserFormField { Ref = "e1" }])).Error,
+            (await tools.BrowserFillForm([new BrowserFormField { Ref = "e1", Text = "a", Checked = true }])).Error,
+            (await tools.BrowserConsoleMessages(level: "fatal")).Error,
             (await tools.BrowserFind(query: "a", selector: "b")).Error,
             (await tools.BrowserNetworkRequests(type: "video")).Error,
             (await tools.BrowserClick()).Error,
@@ -383,6 +389,98 @@ public sealed class BrowserToolsTests
         Assert.That((await new BrowserTools(driver).BrowserDownload(url: "https://cdn.example/a.mp4", @ref: "e2")).Error, Is.Null);
         Assert.That(driver.StartedDownloads.Single(), Is.EqualTo(new BrowserDownloadRequest(
             new Uri("https://cdn.example/a.mp4"), null, BrowserReferrer.Origin, new Uri("https://player.example/frame"))));
+    }
+
+    [Test]
+    public async Task Click_and_outline_options_reach_the_page_only_when_given()
+    {
+        var driver = new FakeDriver { Answer = _ => Reply("""{"element":"option [e1]","content":"","cursor":0,"nextCursor":null,"totalLines":0,"truncated":false}""") };
+        var tools = new BrowserTools(driver);
+
+        await tools.BrowserClick(@ref: "e1");
+        await tools.BrowserClick(@ref: "e1", modifiers: ["ControlOrMeta", "Shift"]);
+        await tools.BrowserReadPage();
+        await tools.BrowserReadPage(depth: 0, boxes: true);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(driver.Calls[0].Arguments.ContainsKey("modifiers"), Is.False);
+            Assert.That(driver.Calls[1].Arguments["modifiers"]!.ToJsonString(), Is.EqualTo("""["ControlOrMeta","Shift"]"""));
+            Assert.That(driver.Calls[2].Arguments.ContainsKey("depth") || driver.Calls[2].Arguments.ContainsKey("boxes"), Is.False);
+            Assert.That(driver.Calls[3].Arguments["depth"]!.GetValue<int>(), Is.Zero);
+            Assert.That(driver.Calls[3].Arguments["boxes"]!.GetValue<bool>(), Is.True);
+        });
+    }
+
+    [Test]
+    public async Task A_form_is_filled_as_one_action_around_a_field_that_fails()
+    {
+        var driver = new FakeDriver();
+        driver.AnswerScript = (_, arguments, _) => arguments["ref"]!.GetValue<string>() switch
+        {
+            "e1" => """{"error":{"code":"sensitive_field","message":"This field takes a password."}}""",
+            "e4" => """{"error":{"code":"stale_ref","message":"Element e4 is no longer on the page."}}""",
+            var name => Reply($$"""{"element":"field [{{name}}]","value":"v","dialogs":[{"type":"alert","message":"{{name}}","accepted":true}]}""")
+        };
+
+        ToolResult<BrowserFillFormResponse> result = await new BrowserTools(driver).BrowserFillForm(
+        [
+            new BrowserFormField { Ref = "e1", Text = "secret" },
+            new BrowserFormField { Ref = " e2 ", Options = ["Rain", "Wind"] },
+            new BrowserFormField { Ref = "e3", Checked = false },
+            new BrowserFormField { Ref = "e4", Text = "" }
+        ]);
+
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        Assert.Multiple(() =>
+        {
+            Assert.That(driver.Requests.Single().Request, Is.EqualTo(new BrowserPageRequest(BrowserAccess.Act)));
+            Assert.That(driver.Calls.Select(call => call.Arguments.ToJsonString()), Is.EqualTo(new[]
+            {
+                """{"ref":"e1","sameAction":false,"text":"secret"}""",
+                // The first field did nothing, so the action begins here.
+                """{"ref":"e2","sameAction":false,"options":["Rain","Wind"]}""",
+                """{"ref":"e3","sameAction":true,"checked":false}""",
+                """{"ref":"e4","sameAction":true,"text":""}"""
+            }));
+            Assert.That(result.Value!.Fields, Is.EqualTo(new[]
+            {
+                new BrowserFilledField("e1", null, null, "This field takes a password."),
+                new BrowserFilledField("e2", "field [e2]", "v", null),
+                new BrowserFilledField("e3", "field [e3]", "v", null),
+                new BrowserFilledField("e4", null, null, "Element e4 is no longer on the page.")
+            }));
+            Assert.That(result.Value.Failed, Is.EqualTo(2));
+            Assert.That(result.Value.Dialogs!.Select(dialog => dialog.Message), Is.EqualTo(new[] { "e2", "e3" }));
+            Assert.That(driver.Settled, Is.EqualTo(1));
+        });
+
+        // A page on another site ends the call.
+        driver.AnswerScript = (_, _, _) => """{"error":{"code":"page_changed","message":"The tab now shows other.example."}}""";
+        Assert.That((await new BrowserTools(driver).BrowserFillForm([new BrowserFormField { Ref = "e1", Text = "a" }])).Error?.Code,
+            Is.EqualTo(ErrorCode.BrowserPageChanged));
+    }
+
+    [Test]
+    public async Task Console_messages_are_asked_for_by_their_weight()
+    {
+        var driver = new FakeDriver
+        {
+            Answer = _ => Reply("""{"total":3,"messages":[{"level":"error","text":"boom","source":"https://a.example/a.js:3","secondsAgo":1.5},{"level":"warning","text":"old","source":null,"secondsAgo":9}]}""")
+        };
+
+        BrowserConsoleMessagesResponse result = (await new BrowserTools(driver).BrowserConsoleMessages(level: "Warning", query: " o ", limit: 500)).Value!;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(driver.Calls.Single().Arguments.ToJsonString(), Is.EqualTo("""{"rank":1,"limit":200,"maxChars":20000,"query":"o"}"""));
+            Assert.That(result.Messages, Is.EqualTo(new[]
+            {
+                new BrowserConsoleMessage("error", "boom", "https://a.example/a.js:3", 1.5), new BrowserConsoleMessage("warning", "old", null, 9)
+            }));
+            Assert.That(result.Total, Is.EqualTo(3));
+            Assert.That(result.Notice, Is.EqualTo(BrowserTools.UntrustedNotice));
+        });
     }
 
     [Test]
