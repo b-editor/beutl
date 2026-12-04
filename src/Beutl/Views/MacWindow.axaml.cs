@@ -15,7 +15,7 @@ public sealed partial class MacWindow : Window
         if (OperatingSystem.IsMacOS())
         {
             ExtendClientAreaToDecorationsHint = true;
-            ExtendClientAreaTitleBarHeightHint = 40;
+            ExtendClientAreaTitleBarHeightHint = WindowPlacement.TitleBarHeight;
         }
 
         InitializeComponent();

@@ -13,7 +13,7 @@ public sealed partial class MainWindow : FAAppWindow
         InitializeComponent();
         _closeGuard = new MainWindowCloseGuard(this, mainView);
 
-        TitleBar.Height = 40;
+        TitleBar.Height = WindowPlacement.TitleBarHeight;
         ExtendClientAreaTitleBarHeightHint = TitleBar.Height;
     }
 

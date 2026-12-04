@@ -53,9 +53,12 @@ internal sealed class MainWindows : IDisposable
     // Completes once a main window has opened.
     public Task Opened => _opened.Task;
 
-    // Opens another main window, with projects of its own and the start screen. False when Beutl is about to exit
-    // (AppRuntime.CanOpenWindow), and then nothing is made.
-    public bool TryOpen([NotNullWhen(true)] out MainViewModel? opened)
+    public bool TryOpen([NotNullWhen(true)] out MainViewModel? opened) => TryOpen(null, out opened);
+
+    // Opens another main window, with projects of its own and the start screen, beside the window it is opened from. That is
+    // the one used last when nobody says which. False when Beutl is about to exit (AppRuntime.CanOpenWindow), and then nothing
+    // is made.
+    public bool TryOpen(Window? opener, [NotNullWhen(true)] out MainViewModel? opened)
     {
         Dispatcher.UIThread.VerifyAccess();
         opened = null;
@@ -65,11 +68,17 @@ internal sealed class MainWindows : IDisposable
             return false;
         }
 
+        opener ??= _runtime.LastUsedWindow is { } lastUsed ? Find(lastUsed) : null;
         MainViewModel viewModel = CreateViewModel();
         try
         {
             Start(viewModel);
-            CreateWindow(viewModel).Show();
+            Window window = CreateWindow(viewModel);
+            // Instead of the bounds saved last, which it has got with its view model and the first window has too.
+            if (opener is not null)
+                WindowPlacement.PlaceBeside(window, opener);
+
+            window.Show();
         }
         catch
         {
