@@ -14,9 +14,21 @@ internal static class MaterialGpuResources
     /// The map's alpha is coverage, not opacity. Where it has any, its color shows at full strength: the texel is
     /// premultiplied, so dividing by its alpha keeps an anti-aliased edge from darkening. Where it has none, white
     /// leaves the material's own color.
+    /// <para>
+    /// A pixel the mesh covers only in part can have its center beside the mesh, where the coordinates run on past
+    /// what it maps to and the map may be empty. The map is then read where the mesh covers the pixel: at
+    /// <c>covered</c>, the coordinates with the <c>centroid</c> qualifier. They do not replace the ones at the center
+    /// altogether, as they would move the texels along the edges between a face's triangles, unless the part asks for
+    /// it (<see cref="Object3D.Resource.ReadsPartColorMapWhereCovered"/>).
+    /// </para>
     /// </remarks>
     public const string PartColorMapShaderSource = """
-        vec4 partColorMap(vec4 texel) {
+        vec4 partColorMap(sampler2D map, vec2 center, vec2 covered, bool alwaysCovered) {
+            vec4 texel = texture(map, alwaysCovered ? covered : center);
+            if (texel.a < 1.0 / 255.0) {
+                texel = textureLod(map, covered, 0.0);
+            }
+
             // Both sides of a select may be evaluated, so the division is safe for an empty texel as well.
             return texel.a >= 1.0 / 255.0 ? vec4(texel.rgb / max(texel.a, 1.0 / 255.0), 1.0) : vec4(1.0);
         }

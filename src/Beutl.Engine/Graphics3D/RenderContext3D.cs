@@ -106,6 +106,12 @@ public readonly struct RenderContext3D
     internal TextureSource.Resource? PartColorMap { get; init; }
 
     /// <summary>
+    /// Whether <see cref="PartColorMap"/> is always read where the part covers the pixel
+    /// (<see cref="Object3D.Resource.ReadsPartColorMapWhereCovered"/>).
+    /// </summary>
+    internal bool ReadsPartColorMapWhereCovered { get; init; }
+
+    /// <summary>
     /// Gets the primary directional light direction, which <see cref="Materials.TransparentMaterial"/> lights with.
     /// Returns (0, -1, -1) if no directional light is present.
     /// </summary>

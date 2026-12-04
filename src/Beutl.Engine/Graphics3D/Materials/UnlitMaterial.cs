@@ -154,6 +154,7 @@ public sealed partial class UnlitMaterial : Material3D
             ITexture2D? colorTex = straightColorTex
                 ?? MaterialGpuResources.ResolveColorMap(context, EffectiveColorMap, out colorFromPart);
             float coverage = colorFromPart ? 1f : 0f;
+            float alwaysCovered = context.ReadsPartColorMapWhereCovered ? 1f : 0f;
 
             // Recorded draws must retain immutable bindings until the backend completes them.
             MaterialDrawBindings bindings = drawBindings.Acquire();
@@ -170,9 +171,9 @@ public sealed partial class UnlitMaterial : Material3D
                     : Color.ToLinearPremultiplied() * Opacity,
                 Alpha = AlphaMode switch
                 {
-                    Materials.AlphaMode.Opaque => new Vector4(0f, straightColorTex != null ? 2f : 1f, coverage, 0f),
-                    Materials.AlphaMode.Mask => new Vector4(AlphaCutoff, 1f, coverage, 0f),
-                    _ => new Vector4(1f / 255f, 0f, coverage, 0f),
+                    Materials.AlphaMode.Opaque => new Vector4(0f, straightColorTex != null ? 2f : 1f, coverage, alwaysCovered),
+                    Materials.AlphaMode.Mask => new Vector4(AlphaCutoff, 1f, coverage, alwaysCovered),
+                    _ => new Vector4(1f / 255f, 0f, coverage, alwaysCovered),
                 },
             };
 
@@ -216,7 +217,8 @@ public sealed partial class UnlitMaterial : Material3D
                 mat4 projection;
                 vec4 baseColor;
                 // x: the alpha a pixel needs to be kept, y: 1 when kept pixels are opaque, 2 when also not premultiplied,
-                // z: 1 when the map is the part's, whose alpha is coverage.
+                // z: 1 when the map is the part's, whose alpha is coverage, w: 1 when it is always read where the part
+                // covers the pixel.
                 vec4 alpha;
             } material;
             """;
@@ -232,10 +234,12 @@ public sealed partial class UnlitMaterial : Material3D
             {{MaterialUboSource}}
 
             layout(location = 0) out vec2 fragTexCoord;
+            layout(location = 1) centroid out vec2 fragCoveredTexCoord;
 
             void main() {
                 gl_Position = material.projection * material.view * material.model * vec4(inPosition, 1.0);
                 fragTexCoord = inTexCoord;
+                fragCoveredTexCoord = inTexCoord;
             }
             """;
 
@@ -244,6 +248,7 @@ public sealed partial class UnlitMaterial : Material3D
             #version 450
 
             layout(location = 0) in vec2 fragTexCoord;
+            layout(location = 1) centroid in vec2 fragCoveredTexCoord;
 
             {{MaterialUboSource}}
 
@@ -254,10 +259,9 @@ public sealed partial class UnlitMaterial : Material3D
             layout(location = 0) out vec4 outColor;
 
             void main() {
-                vec4 texel = texture(colorMap, fragTexCoord);
-                if (material.alpha.z != 0.0) {
-                    texel = partColorMap(texel);
-                }
+                vec4 texel = material.alpha.z != 0.0
+                    ? partColorMap(colorMap, fragTexCoord, fragCoveredTexCoord, material.alpha.w != 0.0)
+                    : texture(colorMap, fragTexCoord);
 
                 vec4 color = material.baseColor * texel;
                 if (color.a < material.alpha.x) {

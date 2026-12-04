@@ -1721,6 +1721,9 @@
   <data name="Extrusion3D_ShowPaintOnFaces" xml:space="preserve">
     <value>在正面和背面显示 2D 绘制内容</value>
   </data>
+  <data name="Extrusion3D_ShowPaintOnSides" xml:space="preserve">
+    <value>在侧面显示 2D 边缘颜色</value>
+  </data>
   <data name="Extrusion3D_BevelSize" xml:space="preserve">
     <value>斜角大小</value>
   </data>

@@ -1144,6 +1144,7 @@ public class Extrusion3DTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(extrusion.ShowPaintOnFaces.Value, Is.False);
+            Assert.That(extrusion.ShowPaintOnSides.Value, Is.False);
             Assert.That(resource.GetPartColorMap(0), Is.Null);
             Assert.That(resource.GetPartColorMap(1), Is.Null);
             Assert.That(faces, Is.EqualTo(ExtrusionMeshBuilder.BuildFaces(OutlineOf(resource, s_canvas)).Vertices));
@@ -1228,6 +1229,63 @@ public class Extrusion3DTests
         }
     }
 
+    // The sides have an option of their own: it maps the walls for the paint, leaves what the faces show alone, and
+    // moves with what is painted as the faces' option does.
+    [TestCase(false)]
+    [TestCase(true)]
+    public void TurningThePaintOnOrOffOnTheSides_BuildsTheWallsForThatState_AndLeavesTheFacesAsTheyAre(bool onFaces)
+    {
+        var brush = new SolidColorBrush(Colors.Red);
+        RectShape rect = CreateRect(100.4f, 50.3f);
+        rect.Fill.Value = brush;
+        var extrusion = new Extrusion3D { ShowPaintOnFaces = { Value = onFaces } };
+        extrusion.Children.Add(rect);
+        using Extrusion3D.Resource resource = LayOut(extrusion, s_canvas);
+        ExtrusionOutline outline = OutlineOf(resource, s_canvas);
+        // As for the faces, the paint covers the rect grown to multiples of four units.
+        Vertex3D[] forThePaint = ExtrusionMeshBuilder.BuildWalls(outline, 0, new Rect(860, 464, 404, 252)).Vertices;
+        Vertex3D[] faces = MeshState.Of(resource, 0).Vertices;
+        MeshState off = MeshState.Of(resource, 1);
+
+        extrusion.ShowPaintOnSides.Value = true;
+        Reconcile(extrusion, resource);
+        resource.UpdateLayout(s_canvas, density: 1);
+
+        MeshState on = MeshState.Of(resource, 1);
+        using (Assert.EnterMultipleScope())
+        {
+            off.AssertRebuilt(resource, 1);
+            Assert.That(on.Vertices, Is.EqualTo(forThePaint));
+            Assert.That(on.Vertices, Is.Not.EqualTo(off.Vertices));
+            Assert.That(on.Indices, Is.EqualTo(off.Indices));
+            Assert.That(MeshState.Of(resource, 0).Vertices, Is.EqualTo(faces), "The faces do not depend on the option.");
+            Assert.That(resource.GetPartColorMap(0) != null, Is.EqualTo(onFaces));
+            Assert.That(resource.GetPartColorMap(1), Is.Not.Null);
+        }
+
+        brush.Color.Value = Colors.Blue;
+        Reconcile(extrusion, resource);
+        resource.UpdateLayout(s_canvas, density: 1);
+
+        using (Assert.EnterMultipleScope())
+        {
+            on.AssertUnchanged(resource, 1);
+            Assert.That(resource.GetPartColorMap(1), Is.Not.Null);
+        }
+
+        extrusion.ShowPaintOnSides.Value = false;
+        Reconcile(extrusion, resource);
+        resource.UpdateLayout(s_canvas, density: 1);
+
+        using (Assert.EnterMultipleScope())
+        {
+            on.AssertRebuilt(resource, 1);
+            Assert.That(MeshState.Of(resource, 1).Vertices, Is.EqualTo(off.Vertices));
+            Assert.That(resource.GetPartColorMap(0) != null, Is.EqualTo(onFaces));
+            Assert.That(resource.GetPartColorMap(1), Is.Null);
+        }
+    }
+
     // The texture covers the outline's bounds grown to multiples of four canvas units, also where the outline reaches
     // outside the canvas. It follows the outline alone: the density changes neither it nor the faces mapped to it.
     [Test]
@@ -1282,35 +1340,43 @@ public class Extrusion3DTests
     [Test]
     public void WithoutAnOutline_ThereIsNoPaintToShow()
     {
-        var extrusion = new Extrusion3D { ShowPaintOnFaces = { Value = true } };
+        var extrusion = new Extrusion3D { ShowPaintOnFaces = { Value = true }, ShowPaintOnSides = { Value = true } };
         extrusion.Children.Add(CreateRect(0, 0));
         using Extrusion3D.Resource resource = LayOut(extrusion, s_canvas);
         Assert.That(resource.GetPartColorMap(0), Is.Not.Null);
+        Assert.That(resource.GetPartColorMap(1), Is.Not.Null);
 
         extrusion.Children.Clear();
         Reconcile(extrusion, resource);
         resource.UpdateLayout(s_canvas, density: 1);
 
         Assert.That(resource.GetPartColorMap(0), Is.Null);
+        Assert.That(resource.GetPartColorMap(1), Is.Null);
     }
 
-    [Test]
-    public void ThePaintOption_IsSavedAndLoaded_AndIsOffInAFileWithoutIt()
+    [TestCase(nameof(Extrusion3D.ShowPaintOnFaces))]
+    [TestCase(nameof(Extrusion3D.ShowPaintOnSides))]
+    public void ThePaintOptions_AreSavedAndLoaded_AndAreOffInAFileWithoutThem(string name)
     {
-        var extrusion = new Extrusion3D { ShowPaintOnFaces = { Value = true } };
+        IExpressionProperty<bool> Option(Extrusion3D owner)
+            => name == nameof(Extrusion3D.ShowPaintOnFaces) ? owner.ShowPaintOnFaces : owner.ShowPaintOnSides;
+
+        var extrusion = new Extrusion3D();
+        Option(extrusion).Value = true;
 
         JsonObject saved = CoreSerializer.SerializeToJsonObject(extrusion);
         var loaded = (Extrusion3D)CoreSerializer.DeserializeFromJsonObject(saved, typeof(Extrusion3D));
         JsonObject older = CoreSerializer.SerializeToJsonObject(extrusion);
-        bool removed = older.Remove(nameof(Extrusion3D.ShowPaintOnFaces));
+        bool removed = older.Remove(name);
         var fromOlder = (Extrusion3D)CoreSerializer.DeserializeFromJsonObject(older, typeof(Extrusion3D));
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(saved[nameof(Extrusion3D.ShowPaintOnFaces)]?.GetValue<bool>(), Is.True);
-            Assert.That(loaded.ShowPaintOnFaces.Value, Is.True);
+            Assert.That(saved[name]?.GetValue<bool>(), Is.True);
+            Assert.That(Option(loaded).Value, Is.True);
+            Assert.That(loaded.ShowPaintOnFaces.Value && loaded.ShowPaintOnSides.Value, Is.False, "Only one of the two is on.");
             Assert.That(removed, Is.True);
-            Assert.That(fromOlder.ShowPaintOnFaces.Value, Is.False);
+            Assert.That(Option(fromOlder).Value, Is.False);
         }
     }
 
@@ -1364,6 +1430,153 @@ public class Extrusion3DTests
         {
             AssertPixel(frame, 110, 540, (255, 0, 0, 255), "the front face");
             AssertPixel(frame, wall.X, 540, sideMaterial ? (0, 0, 255, 255) : (255, 255, 255, 255), "the right wall");
+        }
+    }
+
+    // The same solid with the paint on its sides: the wall shows the color at the edge beside it, which is the fill's
+    // gradient all the way back or the stroke around it, times the color of its material. The faces' option is off, so
+    // the front face keeps the plain material.
+    [TestCase(0f, false)]
+    [TestCase(0f, true)]
+    [TestCase(1f, false)]
+    [TestCase(8f, false)]
+    public void TheSides_ShowTheColorAtTheEdge_AlongTheirDepth(float stroke, bool sideMaterial)
+    {
+        Object3DPartTests.RequireRenderer();
+        // Red down to y = 540, the middle of the canvas, and green below it.
+        var halves = new LinearGradientBrush
+        {
+            StartPoint = { Value = RelativePoint.TopLeft },
+            EndPoint = { Value = new RelativePoint(0, 1, RelativeUnit.Relative) },
+        };
+        halves.GradientStops.AddRange([new(Colors.Red, 0), new(Colors.Red, 0.5f), new(Colors.Lime, 0.5f), new(Colors.Lime, 1)]);
+        RectShape rect = CreateRect(-210, 0, 120, 250, Colors.White);
+        rect.Fill.Value = halves;
+        if (stroke > 0)
+        {
+            rect.Pen.Value = new Pen
+            {
+                Brush = { Value = new SolidColorBrush(Colors.Blue) },
+                Thickness = { Value = stroke },
+                StrokeAlignment = { Value = StrokeAlignment.Outside },
+            };
+        }
+
+        Extrusion3D extrusion = CreatePaintedExtrusion(new UnlitMaterial(), rect);
+        extrusion.ShowPaintOnFaces.Value = false;
+        extrusion.ShowPaintOnSides.Value = true;
+        extrusion.Depth.Value = 200;
+        if (sideMaterial)
+            extrusion.SideMaterial.Value = new UnlitMaterial { Color = { Value = Colors.Yellow } };
+
+        byte[] frame = VulkanTestEnvironment.InvokeOnRenderThread(() =>
+        {
+            using var scene = (Scene3D.Resource)CreateScene(s_paintCanvas, extrusion).ToResource(CreateContext());
+            return RenderScene(scene);
+        });
+
+        (int R, int G, int B, int A) upper = stroke > 0 ? (0, 0, 255, 255) : (255, 0, 0, 255);
+        (int R, int G, int B, int A) lower = stroke > 0 ? (0, 0, 255, 255) : (0, 255, 0, 255);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(PixelAt(frame, new Vector2(110, 500)), Is.EqualTo((255, 255, 255, 255)), "the front face");
+            // The right wall runs from the front face's edge at x = 170, or the stroke's, back to z = 200.
+            foreach (float z in new[] { 40f, 100f, 160f })
+            {
+                foreach (float y in new[] { -100f, -20f, 20f, 100f })
+                {
+                    Vector2 wall = ProjectToCanvas(new Vector3(170 + stroke - 320, y, z), s_paintCanvas);
+                    Assert.That(PixelAt(frame, wall), Is.EqualTo(y < 0 ? upper : lower), $"the right wall at y = {y}, z = {z}");
+                }
+            }
+        }
+    }
+
+    // The glyphs' curves, tips and holes: wherever a wall of the text shows, it is the thin stroke's green. It must miss
+    // neither outward, where nothing is painted and the white of the material would show, nor inward, at the magenta
+    // fill. That holds for the pixels along the walls' edges too, whose centers can lie beside the wall. The faces are
+    // black, so red is wrong anywhere in the frame.
+    [TestCase("Unlit")]
+    [TestCase("PBR")]
+    [TestCase("Basic")]
+    [TestCase("Transparent")]
+    public void TheSidesOfText_ShowItsThinStroke(string kind)
+    {
+        Object3DPartTests.RequireRenderer();
+        TextBlock text = CreateText("永Beuk&\nAW@龍", 0, 0);
+        text.Size.Value = 120;
+        text.FontWeight.Value = FontWeight.Bold;
+        text.Fill.Value = new SolidColorBrush(Colors.Magenta);
+        text.Pen.Value = new Pen { Brush = { Value = new SolidColorBrush(Colors.Lime) }, Thickness = { Value = 2 } };
+        Extrusion3D extrusion = CreatePaintedExtrusion(new UnlitMaterial { Color = { Value = Colors.Black } }, text);
+        extrusion.ShowPaintOnFaces.Value = false;
+        extrusion.ShowPaintOnSides.Value = true;
+        extrusion.SideMaterial.Value = kind switch
+        {
+            "PBR" => new PBRMaterial(),
+            "Basic" => new BasicMaterial(),
+            "Transparent" => new TransparentMaterial { Color = { Value = Colors.White }, Opacity = { Value = 1 } },
+            _ => new UnlitMaterial(),
+        };
+        extrusion.Depth.Value = 60;
+        extrusion.Rotation.Value = new Vector3(60, 10, 0);
+
+        byte[] frame = VulkanTestEnvironment.InvokeOnRenderThread(() =>
+        {
+            using var scene = (Scene3D.Resource)CreateScene(s_paintCanvas, extrusion).ToResource(CreateContext());
+            return RenderScene(scene);
+        });
+
+        int green = 0;
+        int red = 0;
+        for (int i = 0; i < frame.Length; i += 4)
+        {
+            green += frame[i + 1] > 192 && frame[i + 2] < 64 ? 1 : 0;
+            red += frame[i + 2] >= 64 ? 1 : 0;
+        }
+
+        TestContext.Out.WriteLine($"green {green}, red {red}");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(green, Is.GreaterThan(10_000), "The walls must cover enough of the frame.");
+            Assert.That(red, Is.Zero, "The walls show the stroke alone.");
+        }
+    }
+
+    // The same text with the paint on its faces alone, all of it green: seen from the side, where a pixel
+    // spans several units of the face, no pixel along its edges shows the white of its material.
+    [Test]
+    public void TheEdgesOfTheFaces_ShowThePaint()
+    {
+        Object3DPartTests.RequireRenderer();
+        TextBlock text = CreateText("永Beuk&\nAW@龍", 0, 0);
+        text.Size.Value = 120;
+        text.FontWeight.Value = FontWeight.Bold;
+        text.Fill.Value = new SolidColorBrush(Colors.Lime);
+        Extrusion3D extrusion = CreatePaintedExtrusion(new UnlitMaterial(), text);
+        extrusion.SideMaterial.Value = new UnlitMaterial { Color = { Value = Colors.Black } };
+        extrusion.Depth.Value = 60;
+        extrusion.Rotation.Value = new Vector3(10, 70, 0);
+
+        byte[] frame = VulkanTestEnvironment.InvokeOnRenderThread(() =>
+        {
+            using var scene = (Scene3D.Resource)CreateScene(s_paintCanvas, extrusion).ToResource(CreateContext());
+            return RenderScene(scene);
+        });
+
+        int green = 0;
+        int red = 0;
+        for (int i = 0; i < frame.Length; i += 4)
+        {
+            green += frame[i + 1] > 192 && frame[i + 2] < 64 ? 1 : 0;
+            red += frame[i + 2] >= 32 ? 1 : 0;
+        }
+
+        TestContext.Out.WriteLine($"green {green}, red {red}");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(green, Is.GreaterThan(5_000), "The faces must cover enough of the frame.");
+            Assert.That(red, Is.Zero, "The faces show the paint alone.");
         }
     }
 

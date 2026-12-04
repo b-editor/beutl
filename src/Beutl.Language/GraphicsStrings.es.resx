@@ -1721,6 +1721,9 @@
   <data name="Extrusion3D_ShowPaintOnFaces" xml:space="preserve">
     <value>Mostrar el dibujo 2D en las caras frontal y trasera</value>
   </data>
+  <data name="Extrusion3D_ShowPaintOnSides" xml:space="preserve">
+    <value>Mostrar los colores del borde 2D en los laterales</value>
+  </data>
   <data name="Extrusion3D_BevelSize" xml:space="preserve">
     <value>Tamaño del bisel</value>
   </data>

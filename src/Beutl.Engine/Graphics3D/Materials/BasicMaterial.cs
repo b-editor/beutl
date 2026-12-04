@@ -97,7 +97,8 @@ public sealed partial class BasicMaterial : Material3D
             var graphicsContext = context.GraphicsContext;
 
             ITexture2D? diffuseTex = MaterialGpuResources.ResolveColorMap(context, DiffuseMap, out bool diffuseFromPart);
-            int hasTexture = (diffuseTex != null ? 1 : 0) | (diffuseFromPart ? 4 : 0);
+            int hasTexture = (diffuseTex != null ? 1 : 0) | (diffuseFromPart ? 4 : 0)
+                | (context.ReadsPartColorMapWhereCovered ? 8 : 0);
 
             // Recorded draws must retain immutable bindings until the backend completes them.
             MaterialDrawBindings bindings = _pipelineState.DrawBindings.Acquire();
@@ -139,7 +140,8 @@ public sealed partial class BasicMaterial : Material3D
             public Matrix4x4 Projection;
             public Vector4 Albedo;
             public float Roughness;
-            // bit flags: 1=diffuse map, 2=no shadows, 4=the diffuse map is the part's, whose alpha is coverage
+            // bit flags: 1=diffuse map, 2=no shadows, 4=the diffuse map is the part's, whose alpha is coverage,
+            // 8=and is always read where the part covers the pixel
             public int HasTexture;
             private Vector2 _pad;
         }
@@ -174,6 +176,7 @@ public sealed partial class BasicMaterial : Material3D
             layout(location = 0) out vec3 fragWorldPos;
             layout(location = 1) out vec3 fragNormal;
             layout(location = 2) out vec2 fragTexCoord;
+            layout(location = 3) centroid out vec2 fragCoveredTexCoord;
 
             void main() {
                 vec4 worldPos = material.model * vec4(inPosition, 1.0);
@@ -182,6 +185,7 @@ public sealed partial class BasicMaterial : Material3D
                 fragWorldPos = worldPos.xyz;
                 fragNormal = mat3(transpose(inverse(material.model))) * inNormal;
                 fragTexCoord = inTexCoord;
+                fragCoveredTexCoord = inTexCoord;
             }
             """;
 
@@ -195,6 +199,7 @@ public sealed partial class BasicMaterial : Material3D
             layout(location = 0) in vec3 fragWorldPos;
             layout(location = 1) in vec3 fragNormal;
             layout(location = 2) in vec2 fragTexCoord;
+            layout(location = 3) centroid in vec2 fragCoveredTexCoord;
 
             {{MaterialUboSource}}
 
@@ -214,8 +219,9 @@ public sealed partial class BasicMaterial : Material3D
                 // Sample diffuse texture if available
                 vec4 finalAlbedo = material.albedo;
                 if ((material.hasTexture & 1) != 0) {
-                    vec4 texColor = texture(diffuseMap, fragTexCoord);
-                    finalAlbedo *= (material.hasTexture & 4) != 0 ? partColorMap(texColor) : texColor;
+                    finalAlbedo *= (material.hasTexture & 4) != 0
+                        ? partColorMap(diffuseMap, fragTexCoord, fragCoveredTexCoord, (material.hasTexture & 8) != 0)
+                        : texture(diffuseMap, fragTexCoord);
                 }
 
                 // Output world position with valid flag

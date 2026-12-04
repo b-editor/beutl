@@ -49,7 +49,12 @@ internal static class MeshDrawHelper
 
         materialResource.EnsurePipeline(context);
         // The map goes with this draw and not onto the material resource, which other parts may draw with.
-        materialResource.Bind(context with { PartColorMap = obj.GetPartColorMap(part) }, obj, worldMatrix);
+        RenderContext3D partContext = context with
+        {
+            PartColorMap = obj.GetPartColorMap(part),
+            ReadsPartColorMapWhereCovered = obj.ReadsPartColorMapWhereCovered(part),
+        };
+        materialResource.Bind(partContext, obj, worldMatrix);
 
         Draw(context.RenderPass, meshResource);
     }

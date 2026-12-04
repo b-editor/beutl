@@ -130,6 +130,36 @@ public class ExtrusionMeshBuilderTests
         }
     }
 
+    // Walls that show the paint read it where the ring point lies, a little inside the area, and at the same place at
+    // both ends of the depth. That is toward the middle of the square at an outer corner and away from the middle of
+    // the hole at a hole's. Nothing else about the walls changes.
+    [TestCase(0f)]
+    [TestCase(0.2f)]
+    public void WallsForThePaint_ReadItJustInsideTheArea_AtOnePlaceAlongTheDepth(float bevelDepth)
+    {
+        ExtrusionOutline outline = CreateOutline(Get("SquareWithHole"));
+        ExtrusionMeshPart forAMaterial = ExtrusionMeshBuilder.BuildWalls(outline, bevelDepth);
+        ExtrusionMeshPart walls = ExtrusionMeshBuilder.BuildWalls(outline, bevelDepth, new Rect(-2, -1, 64, 32));
+        float step = 0.1f / MathF.Sqrt(2);
+
+        Assert.That(walls.Vertices, Has.Length.EqualTo(forAMaterial.Vertices.Length));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(walls.Indices, Is.EqualTo(forAMaterial.Indices));
+            for (int i = 0; i < walls.Vertices.Length; i++)
+            {
+                Vertex3D vertex = walls.Vertices[i];
+                Assert.That(vertex with { TexCoord = forAMaterial.Vertices[i].TexCoord }, Is.EqualTo(forAMaterial.Vertices[i]));
+
+                // The square spans 0 to 30 and its hole 10 to 20.
+                float x = vertex.Position.X + (vertex.Position.X is 0 or 20 ? step : -step);
+                float y = vertex.Position.Y + (vertex.Position.Y is 0 or 20 ? step : -step);
+                Assert.That(vertex.TexCoord.X, Is.EqualTo((x + 2) / 64).Within(1e-5), $"{vertex.Position}: U");
+                Assert.That(vertex.TexCoord.Y, Is.EqualTo((y + 1) / 32).Within(1e-5), $"{vertex.Position}: V");
+            }
+        }
+    }
+
     [TestCase("Cube")]
     [TestCase("Faces")]
     [TestCase("FacesForThePaint")]
