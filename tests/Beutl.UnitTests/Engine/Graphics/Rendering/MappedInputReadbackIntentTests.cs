@@ -2,6 +2,7 @@
 using Beutl.Graphics;
 using Beutl.Graphics.Effects;
 using Beutl.Graphics.Rendering;
+using Beutl.Graphics.Rendering.Requests;
 using Beutl.Media;
 
 namespace Beutl.UnitTests.Engine.Graphics.Rendering;
@@ -75,13 +76,18 @@ public sealed class MappedInputReadbackIntentTests
     [Test]
     public void LayerEffectPreviewAllocationFailureKeepsTheSource()
     {
+        using var factory = new FailureTestTargetFactory(failAt: 0);
+        using var pool = new RenderTargetPool(factory);
+        using RenderTargetLeaseSession session = pool.BeginSession(RenderIntent.Preview);
+        var bounds = new Rect(0, 0, 1, 1);
         using var source = new CpuRenderTarget(new PixelSize(1, 1));
-        using var targets = new EffectTargets { new EffectTarget(source, Rect.Empty) };
+        using var targets = new EffectTargets { new EffectTarget(source, bounds) };
         EffectTarget original = targets[0];
 
         Assert.That(
-            () => ApplyCustomDirect(new LayerEffect(), Rect.Empty, targets, RenderIntent.Preview),
+            () => ApplyCustomDirect(new LayerEffect(), bounds, targets, RenderIntent.Preview, session),
             Throws.Nothing);
+        Assert.That(factory.CreateCalls, Is.EqualTo(1));
         Assert.That(targets[0], Is.SameAs(original));
         Assert.That(original.RenderTarget, Is.Not.Null);
     }
@@ -90,16 +96,20 @@ public sealed class MappedInputReadbackIntentTests
         FilterEffect effect,
         Rect bounds,
         EffectTargets targets,
-        RenderIntent intent)
+        RenderIntent intent,
+        RenderTargetLeaseSession session)
     {
         using FilterEffect.Resource resource = effect.ToResource(CompositionContext.Default);
         using var recording = new FilterEffectContext(bounds, outputScale: 1f, workingScale: 1f);
         recording.ApplyTransactional(resource);
         IFEItem_Custom item = recording.GetOrderedItems().OfType<IFEItem_Custom>().Single();
-        item.Accepts(CreateContext(targets, intent));
+        item.Accepts(CreateContext(targets, intent, session));
     }
 
-    private static CustomFilterEffectContext CreateContext(EffectTargets targets, RenderIntent intent)
+    private static CustomFilterEffectContext CreateContext(
+        EffectTargets targets,
+        RenderIntent intent,
+        RenderTargetLeaseSession? session = null)
         => new(
             targets,
             new FilterEffectExecutionSettings(intent, RenderRequestPurpose.Auxiliary)
@@ -107,6 +117,7 @@ public sealed class MappedInputReadbackIntentTests
                 OutputScale = 1f,
                 WorkingScale = 1f,
                 MaxWorkingScale = 1f,
+                RenderTargetLeaseSession = session,
             });
 
     private static EffectTarget CreateUnallocatableSourceTarget()
