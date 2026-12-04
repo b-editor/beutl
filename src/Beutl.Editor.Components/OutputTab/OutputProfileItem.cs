@@ -10,7 +10,7 @@ using Reactive.Bindings;
 
 namespace Beutl.Editor.Components.OutputTab;
 
-public sealed class OutputProfileItem : IDisposable, IOutputExecutionController
+public sealed class OutputProfileItem : IDisposable, IOutputExecutionController, IRunningOutput
 {
     private const string CheckedKey = "Checked";
     private readonly ILogger<OutputProfileItem> _logger = Log.CreateLogger<OutputProfileItem>();
@@ -114,8 +114,17 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController
         }
     }
 
-    // Cancels this export, and starts no other where it is part of a run of the checked profiles.
-    internal void StopWithItsRun()
+    string IRunningOutput.Title
+    {
+        get
+        {
+            string name = Context.Name.Value;
+            string? file = Context.Object.Uri is { } uri ? Path.GetFileName(uri.LocalPath) : null;
+            return string.IsNullOrEmpty(file) ? name : $"{file} - {name}";
+        }
+    }
+
+    void IRunningOutput.StopWithItsRun()
     {
         BatchRun?.StopNow();
         Cancel();

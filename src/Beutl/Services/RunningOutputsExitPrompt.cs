@@ -6,7 +6,6 @@ using Avalonia.Media;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.OutputTab;
 using Beutl.Logging;
-using Beutl.ViewModels;
 using FluentAvalonia.UI.Controls;
 using Microsoft.Extensions.Logging;
 
@@ -71,7 +70,7 @@ internal sealed class RunningOutputsExitPrompt(EditorService editorService)
             window.Activate();
         }
 
-        FAContentDialog dialog = CreateDialog(editorService.RunningOutputs.Value.Select(TitleBarStatusViewModel.DescribeOutput));
+        FAContentDialog dialog = CreateDialog(editorService.RunningOutputs.Value.Select(output => output.Title));
         try
         {
             return await ConfirmAsync(dialog, skipped).WaitAsync(skipped) == FAContentDialogResult.Primary;
@@ -84,7 +83,7 @@ internal sealed class RunningOutputsExitPrompt(EditorService editorService)
 
     private async Task StopOutputsAsync()
     {
-        foreach (OutputProfileItem output in editorService.RunningOutputs.Value)
+        foreach (IRunningOutput output in editorService.RunningOutputs.Value)
         {
             output.StopWithItsRun();
         }

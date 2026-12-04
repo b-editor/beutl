@@ -13,12 +13,12 @@ public sealed class OutputSleepBlockerTests : IDisposable
 {
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan s_releaseDelay = TimeSpan.FromSeconds(10);
-    private static readonly ImmutableArray<OutputProfileItem> s_none = [];
+    private static readonly ImmutableArray<IRunningOutput> s_none = [];
     // The blocker only looks at whether there are any.
-    private static readonly ImmutableArray<OutputProfileItem> s_one = [null!];
-    private static readonly ImmutableArray<OutputProfileItem> s_two = [null!, null!];
+    private static readonly ImmutableArray<IRunningOutput> s_one = [null!];
+    private static readonly ImmutableArray<IRunningOutput> s_two = [null!, null!];
 
-    private readonly BehaviorSubject<ImmutableArray<OutputProfileItem>> _outputs = new(s_none);
+    private readonly BehaviorSubject<ImmutableArray<IRunningOutput>> _outputs = new(s_none);
     private readonly BlockingCollection<string> _calls = [];
     private readonly FakeTimeProvider _time = new();
 
