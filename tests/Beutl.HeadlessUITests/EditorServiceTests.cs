@@ -10,9 +10,11 @@ using Beutl.Editor.VersionControl;
 using Beutl.Extensibility;
 using Beutl.Media;
 using Beutl.ProjectSystem;
+using Beutl.Serialization;
 using Beutl.Services;
 using Beutl.Services.PrimitiveImpls;
 using Beutl.Testing.Headless;
+using Beutl.ViewModels;
 using Reactive.Bindings;
 
 namespace Beutl.HeadlessUITests;
@@ -386,15 +388,10 @@ public sealed class EditorServiceTests
     [AvaloniaTest]
     public async Task A_scene_that_is_removed_from_the_project_closes_and_another_one_shows([Values] bool shown)
     {
-        (Project project, Scene first, _) = await TestShell.OpenNewSceneAsync($"RemovedScene{shown}");
-        Scene second = ProjectOperations.AddScene(project,
-            new SceneCreateOptions(640, 480, TimeSpan.Zero, TimeSpan.FromSeconds(5), "Second"));
-        ProjectOperations.Save(project);
-        TestShell.Editor.ActivateTabItem(second);
+        (Project project, Scene first, Scene second, EditorTabItem tab) = await OpenTwoScenesAsync($"RemovedScene{shown}");
         if (!shown)
             TestShell.Editor.ActivateTabItem(first);
         HeadlessTestHelpers.Settle();
-        EditorTabItem tab = TestShell.Editor.TabItems.Single(item => item.Context.Value.Object == second);
 
         Assert.That(
             await TestShell.Editor.RemoveSceneFromProjectAsync(TestShell.Project, project, second, CancellationToken.None),
@@ -407,6 +404,50 @@ public sealed class EditorServiceTests
             Assert.That(left.Context.Value.Object, Is.SameAs(first));
             Assert.That(TestShell.Editor.SelectedTabItem.Value, Is.SameAs(left));
         });
+    }
+
+    [AvaloniaTest]
+    public async Task A_scene_stays_open_with_its_history_when_its_removal_cannot_be_saved()
+    {
+        (Project project, _, Scene second, EditorTabItem tab) = await OpenTwoScenesAsync("KeptScene");
+        var editor = (EditViewModel)tab.Context.Value;
+        editor.HistoryManager.ExecuteInTransaction(() => second.Duration.Value = MediaTime.FromSeconds(7), "Edit");
+        Assert.That(await editor.SaveAsync(), Is.True);
+
+        using (StorageWriteTransaction.InjectFaultsForTesting((step, path) =>
+               {
+                   if (step == StorageWriteStep.Replace && path == project.Uri!.LocalPath)
+                       throw new IOException("The project cannot be written.");
+               }))
+        {
+            await Assert.CatchAsync<IOException>(async () => await TestShell.Editor.RemoveSceneFromProjectAsync(
+                TestShell.Project, project, second, CancellationToken.None));
+        }
+
+        // The tab would close once the write has ended.
+        using (await TestShell.Editor.BeginProjectFileWriteAsync(CancellationToken.None))
+            HeadlessTestHelpers.Settle();
+        await Task.Delay(100);
+        HeadlessTestHelpers.Settle();
+        Assert.Multiple(() =>
+        {
+            Assert.That(project.Items, Does.Contain(second));
+            Assert.That(TestShell.Editor.SelectedTabItem.Value, Is.SameAs(tab));
+            Assert.That(tab.Context.Value, Is.SameAs(editor));
+            Assert.That(editor.HistoryManager.CanUndo, Is.True);
+        });
+    }
+
+    // A project with two scenes, of which the second one is on screen in the tab returned.
+    private static async Task<(Project Project, Scene First, Scene Second, EditorTabItem Tab)> OpenTwoScenesAsync(string name)
+    {
+        (Project project, Scene first, _) = await TestShell.OpenNewSceneAsync(name);
+        Scene second = ProjectOperations.AddScene(project,
+            new SceneCreateOptions(640, 480, TimeSpan.Zero, TimeSpan.FromSeconds(5), "Second"));
+        ProjectOperations.Save(project);
+        TestShell.Editor.ActivateTabItem(second);
+        HeadlessTestHelpers.Settle();
+        return (project, first, second, TestShell.Editor.SelectedTabItem.Value!);
     }
 
     [Test]

@@ -426,8 +426,13 @@ public class EditorHostViewModel
             else if (e.Action == NotifyCollectionChangedAction.Remove &&
                      e.OldItems != null)
             {
+                // Whoever removed the item still has to write the project, and puts it back when that fails.
+                await Task.Yield();
                 foreach (ProjectItem item in e.OldItems.OfType<ProjectItem>())
                 {
+                    if (project.Items.Contains(item))
+                        continue;
+
                     try
                     {
                         // Nothing else selects another tab when the one on screen closes.
