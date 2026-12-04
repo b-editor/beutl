@@ -307,8 +307,7 @@ public sealed partial class Extrusion3D : Object3D, IFlowInputOperator
         // moves neither.
         private void BuildOutline(PaintedPaths paths)
         {
-            using SKPath? area = paths.Unite();
-            _outline = area != null ? ExtrusionOutline.Create(area) : null;
+            _outline = ExtrusionOutline.Create(paths.Paths);
             _bevelOutlines = null;
             _bevelOutlinesSize = null;
             if (_outline == null)

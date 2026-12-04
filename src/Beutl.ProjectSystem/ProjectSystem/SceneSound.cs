@@ -70,7 +70,7 @@ public sealed partial class SceneSound : Sound, ITimeMappedSource
 
         partial void PostReconcile(SceneSound obj, CompositionContext context)
         {
-            SceneCompositor.Refresh(ref _compositor, ReferencedScene, context);
+            SceneCompositor.Refresh(ref _compositor, ReferencedScene, obj, context);
         }
 
         partial void PostDispose(bool disposing)

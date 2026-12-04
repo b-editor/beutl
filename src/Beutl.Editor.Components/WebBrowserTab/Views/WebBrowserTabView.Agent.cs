@@ -1,4 +1,5 @@
 ﻿using Avalonia.Interactivity;
+using Avalonia.Platform;
 
 using Beutl.Editor.Components.WebBrowserTab.ViewModels;
 
@@ -64,7 +65,11 @@ internal partial class WebBrowserTabView : IBrowserTabAgentPage
         BrowserTabAgent agent = viewModel.Agent;
         agent.Page = this;
         _agentSubscription = new CompositeDisposable(
-            agent.IsActive.Subscribe(_ => UpdateAgentPanel(agent)),
+            agent.IsActive.Subscribe(active =>
+            {
+                UpdateAgentPanel(agent);
+                KeepFocusFromPage(_webView?.TryGetPlatformHandle(), active);
+            }),
             agent.IsAsking.Subscribe(_ => UpdateAgentPanel(agent)));
     }
 
@@ -74,6 +79,14 @@ internal partial class WebBrowserTabView : IBrowserTabAgentPage
         _agentSubscription = null;
         if (ReferenceEquals(viewModel.Agent.Page, this)) viewModel.Agent.Page = null;
         AgentPanel.IsVisible = false;
+        KeepFocusFromPage(_webView?.TryGetPlatformHandle(), false);
+    }
+
+    // What an agent does in the page must not take the keyboard from what the user works in. It lasts as long as the agent
+    // is active, since a page can focus a field some time after the click that opened it.
+    private static void KeepFocusFromPage(IPlatformHandle? handle, bool keep)
+    {
+        if (OperatingSystem.IsMacOS() && handle is IAppleWKWebViewPlatformHandle apple) MacOSWebViewFocus.SetUserOnly(apple, keep);
     }
 
     private void UpdateAgentPanel(BrowserTabAgent agent)

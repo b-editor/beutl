@@ -110,7 +110,7 @@ internal static partial class NativeBrowserFrameTestHost
             if (scenario is "--native-browser-agent" or "--native-browser-agent-background" or "--native-browser-agent-download"
                 or "--native-browser-agent-screenshot" or "--native-browser-agent-requests"
                 or "--native-browser-agent-frames" or "--native-browser-agent-upload"
-                or "--native-browser-agent-form")
+                or "--native-browser-agent-form" or "--native-browser-agent-focus")
             {
                 window = new Window { Width = 800, Height = 600, Opacity = 0, ShowActivated = false, ShowInTaskbar = false };
                 window.Show();
@@ -118,6 +118,7 @@ internal static partial class NativeBrowserFrameTestHost
                 if (scenario == "--native-browser-agent") await CheckAgentToolsAsync(window, agentTimeout.Token);
                 else if (scenario == "--native-browser-agent-download") await CheckAgentDownloadsAsync(window, agentTimeout.Token);
                 else if (scenario == "--native-browser-agent-form") await CheckAgentFormAsync(window, agentTimeout.Token);
+                else if (scenario == "--native-browser-agent-focus") await CheckAgentFocusAsync(window, agentTimeout.Token);
                 else if (scenario == "--native-browser-agent-upload") await CheckAgentUploadsAsync(window, agentTimeout.Token);
                 else if (scenario == "--native-browser-agent-frames") await CheckAgentFramesAsync(window, agentTimeout.Token);
                 else if (scenario == "--native-browser-agent-requests") await CheckAgentRequestsAsync(window, agentTimeout.Token);
@@ -1638,6 +1639,7 @@ public class NativeBrowserFrameTests
     [TestCase("--native-browser-agent-upload", TestName = "AgentBrowserToolsGiveFilesToAPage", IncludePlatform = "Win,MacOSX,Linux")]
     [TestCase("--native-browser-agent-frames", TestName = "AgentBrowserToolsWorkInFramesOfOtherSites", IncludePlatform = "Win,MacOSX,Linux")]
     [TestCase("--native-browser-agent-requests", TestName = "AgentBrowserToolsListThePagesRequests", IncludePlatform = "Win,MacOSX,Linux")]
+    [TestCase("--native-browser-agent-focus", TestName = "AgentBrowserToolsLeaveTheFocusInTheEditor", IncludePlatform = "Win,MacOSX,Linux")]
     [TestCase("--native-browser-agent-background", TestName = "AgentBrowserToolsOperateATabBehindAnotherOne", IncludePlatform = "Win,MacOSX,Linux")]
     public async Task NativeNavigation(string scenario)
     {

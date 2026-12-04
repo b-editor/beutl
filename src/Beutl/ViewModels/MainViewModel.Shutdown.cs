@@ -1,9 +1,6 @@
-﻿using System.Runtime.CompilerServices;
-using Avalonia.Controls.ApplicationLifetimes;
+﻿using Avalonia.Controls.ApplicationLifetimes;
 using Beutl.Api.Services;
-using Beutl.Editor.Components.Helpers;
 using Beutl.Services;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Reactive.Bindings;
 
@@ -11,8 +8,6 @@ namespace Beutl.ViewModels;
 
 public partial class MainViewModel
 {
-    private bool _isExitRequestedInApp;
-
     public override void Dispose()
     {
         try
@@ -74,13 +69,10 @@ public partial class MainViewModel
                 idleUnloads.Dispose();
         }
 
-        lock (_disposeGate)
-        {
-            _disposeTask ??= DisposeCoreAsync();
-        }
+        BeginDisposal();
     }
 
-    private static void WaitOnUiThread(Task task)
+    internal static void WaitOnUiThread(Task task)
     {
         if (Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
         {
@@ -96,11 +88,28 @@ public partial class MainViewModel
         }
     }
 
-    internal Task<bool> TryDisposeForWindowCloseAsync()
+    // Closes this window alone. The disposal of the last one shuts down the rest of Beutl too.
+    internal Task<bool> TryDisposeForWindowCloseAsync() => TryDisposeAsync(_app.ExitUnderWay);
+
+    // The turn of this window in an exit, which closes every one.
+    internal Task<bool> TryDisposeForExitAsync() => TryDisposeAsync(exitUnderWay: null);
+
+    internal bool IsClosing
+    {
+        get
+        {
+            lock (_disposeGate)
+            {
+                return _closeForShutdownTask is { IsCompleted: false };
+            }
+        }
+    }
+
+    private Task<bool> TryDisposeAsync(Task<bool>? exitUnderWay)
     {
         lock (_disposeGate)
         {
-            // The window closing path and the desktop shutdown request share one close
+            // The window closing path and an exit share one close
             // attempt so that overlapping requests neither save twice nor prompt twice.
             // A vetoed or failed attempt must not answer the next request.
             if (_closeForShutdownTask is { IsCompleted: true } finished
@@ -109,83 +118,27 @@ public partial class MainViewModel
                 _closeForShutdownTask = null;
             }
 
-            return _closeForShutdownTask ??= CloseProjectAndBeginDisposeAsync(_app.CreateUpdateOnQuitStep());
+            // An exit under way gets to this window in its turn. Closed beside it, this window and the one the exit is
+            // closing could each find the other still open, and neither would start the installer of an update.
+            if (_closeForShutdownTask is null && exitUnderWay is not null)
+                return JoinExitAsync(exitUnderWay);
+
+            return _closeForShutdownTask ??= CloseProjectAndBeginDisposeAsync();
         }
     }
 
-    internal void SetUpdateOnQuit(Action? startInstaller) => _app.SetUpdateOnQuit(startInstaller);
-
-    internal bool IsRestartRequested => _app.IsRestartRequested;
-
-    // Quits as Exit does. The package tools then apply the scheduled changes without waiting for Start
-    // and offer to start Beutl when they finish.
-    // False when the close was refused: Beutl keeps running, and quitting later does not restart it.
-    internal async Task<bool> RestartAsync()
+    // Whoever asked for the exit hears how it ended. This answers whether it closed the window, which it can have done
+    // before it was refused by another one.
+    private async Task<bool> JoinExitAsync(Task exit)
     {
-        _app.IsRestartRequested = true;
-        bool accepted = false;
-        try
-        {
-            accepted = await TryDisposeForWindowCloseAsync();
-        }
-        finally
-        {
-            if (!accepted)
-                _app.IsRestartRequested = false;
-        }
-
-        if (!accepted)
-            return false;
-
-        try
-        {
-            await WaitForDisposalAsync();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Cleanup failed after the restart was accepted.");
-        }
-
-        _desktopLifetime?.TryShutdown();
-        return true;
-    }
-
-    internal Task<bool> TryDisposeForUpdateAsync(Func<bool> startInstaller)
-    {
-        ArgumentNullException.ThrowIfNull(startInstaller);
-        TaskCompletionSource<bool> completion;
+        await exit.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
         lock (_disposeGate)
         {
-            // An update must not launch from a second, overlapping close request.
-            if (_disposeTask is not null || _closeForShutdownTask is { IsCompleted: false })
-                return Task.FromResult(false);
-
-            completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-            _closeForShutdownTask = completion.Task;
-        }
-
-        // Publish the shared close before invoking callbacks that may re-enter the shell.
-        _ = CompleteUpdateCloseAsync(startInstaller, completion);
-        return completion.Task;
-    }
-
-    private async Task CompleteUpdateCloseAsync(Func<bool> startInstaller, TaskCompletionSource<bool> completion)
-    {
-        try
-        {
-            completion.TrySetResult(await CloseProjectAndBeginDisposeAsync(startInstaller));
-        }
-        catch (OperationCanceledException ex)
-        {
-            completion.TrySetCanceled(ex.CancellationToken);
-        }
-        catch (Exception ex)
-        {
-            completion.TrySetException(ex);
+            return _disposeTask is not null;
         }
     }
 
-    private async Task<bool> CloseProjectAndBeginDisposeAsync(Func<bool>? beforeDispose = null)
+    private async Task<bool> CloseProjectAndBeginDisposeAsync()
     {
         // Before anything closes, so that a user who keeps Beutl open finds it as it was.
         if (!await ExitPrompt.TryStopOutputsAsync())
@@ -197,7 +150,7 @@ public partial class MainViewModel
         bool closed = false;
         try
         {
-            if (beforeDispose is null)
+            if (!_app.HasInstallerToStart)
             {
                 await _projectService.CloseAllProjectsAsync();
                 if (!await _editorService.SaveSceneEditorsBeforeCloseAsync(_editorService.TabItems.ToArray()))
@@ -207,7 +160,7 @@ public partial class MainViewModel
             {
                 await _projectService.CloseAllProjectsAsync(async () =>
                     await _editorService.SaveSceneEditorsBeforeCloseAsync(_editorService.TabItems.ToArray())
-                    && beforeDispose());
+                    && _app.TryStartInstaller(this));
             }
 
             closed = true;
@@ -222,12 +175,18 @@ public partial class MainViewModel
                 idleUnloads.Dispose();
         }
 
+        _app.StartUpdateOnQuitWithLastWindow(this);
+        BeginDisposal();
+        return true;
+    }
+
+    // The close was accepted: the window is no longer open, and from here on its disposal goes through.
+    private void BeginDisposal()
+    {
         lock (_disposeGate)
         {
-            _disposeTask ??= DisposeCoreAsync();
+            _disposeTask ??= _app.BeginWindowDisposal(this, DisposeCoreAsync);
         }
-
-        return true;
     }
 
     internal Task WaitForDisposalAsync()
@@ -238,37 +197,37 @@ public partial class MainViewModel
         }
     }
 
-    // For tests: completes when the shutdown request in flight, if any, has finished.
-    internal Task WaitForShutdownRequestAsync()
-    {
-        lock (_disposeGate)
-        {
-            return _shutdownRequestTask ?? Task.CompletedTask;
-        }
-    }
-
-    private bool IsDisposalComplete()
-    {
-        lock (_disposeGate)
-        {
-            return _disposeTask is { IsCompleted: true };
-        }
-    }
-
-    private async Task DisposeCoreAsync()
+    // Disposes what belongs to this window. The last one (isLast) also takes the steps of _app, which shut down what the
+    // windows share. A step that fails must not keep those after it from running, least of all the package hand-off.
+    private async Task DisposeCoreAsync(bool isLast)
     {
         // Shutdown runs in this order: idle unloads are suspended, every loaded project is saved and closed (above),
         // the unloader stops for good here, the agents and the editor services go away, and only then does
         // CompleteShutdownAsync wait up to five seconds for the package installer to go idle before the hand-off.
-        _idleUnloader.Dispose();
         try
         {
-            _app.BeginPackageInstallerShutdown();
+            _idleUnloader.Dispose();
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to begin package installer shutdown.");
+            _logger.LogError(ex, "Failed to stop unloading idle projects during shutdown.");
         }
+
+        if (isLast)
+        {
+            // Windows that closed before this one can still be draining. Their agent threads need the runtime, their
+            // paid-AI work the recovery locks and the API client, so nothing the windows share goes before they are done.
+            await _app.WaitForOtherWindowsAsync();
+            try
+            {
+                _app.BeginPackageInstallerShutdown();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to begin package installer shutdown.");
+            }
+        }
+
         try
         {
             if (_editorService.AgentWorkspaceHost is { } workspace)
@@ -278,14 +237,18 @@ public partial class MainViewModel
         {
             _logger.LogError(ex, "Failed to stop the external agent threads during shutdown.");
         }
-        try
+
+        if (isLast)
         {
-            // In-flight turns may still need the live MCP endpoint while cancellation drains.
-            await _app.DisposeAgentRuntimeAsync();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to stop the external agent runtime during shutdown.");
+            try
+            {
+                // In-flight turns may still need the live MCP endpoint while cancellation drains.
+                await _app.DisposeAgentRuntimeAsync();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to stop the external agent runtime during shutdown.");
+            }
         }
 
         try
@@ -300,12 +263,13 @@ public partial class MainViewModel
         }
         try
         {
-            _app.DisposeSettingsSync();
+            if (isLast)
+                _app.DisposeSettingsSync();
             Commands.DisposeMenus();
             _projectColorPalettesSubscription.Dispose();
             _projectColorPalettesAttachment.Dispose();
-            _app.DisposeNotifiers();
-            _app.RemoveWindow(this);
+            if (isLast)
+                _app.DisposeNotifiers();
             CommandPalette.Dispose();
             TabSwitcher.Dispose();
             Status.Dispose();
@@ -327,11 +291,20 @@ public partial class MainViewModel
         }
 
         await CloseEditorSessionAsync();
+        if (!isLast)
+            return;
 
-        // Recovery source publication markers belong to the editor operations
-        // above. Release their cross-process locks only after every tab has
-        // canceled and drained its paid-AI work.
-        _app.DisposeAiRequestRecovery();
+        try
+        {
+            // Recovery source publication markers belong to the editor operations
+            // above. Release their cross-process locks only after every tab of every
+            // window has canceled and drained its paid-AI work.
+            _app.DisposeAiRequestRecovery();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to release the recovery of AI requests during shutdown.");
+        }
 
         try
         {
@@ -343,154 +316,6 @@ public partial class MainViewModel
         }
 
         await _app.CompleteShutdownAsync();
-    }
-
-    private void OnExit(object? sender, ControlledApplicationLifetimeExitEventArgs e)
-    {
-        Volatile.Write(ref _exitObserved, 1);
-        if (sender is IControlledApplicationLifetime lifetime)
-        {
-            lifetime.Exit -= OnExit;
-            if (lifetime is IClassicDesktopStyleApplicationLifetime desktop)
-            {
-                desktop.ShutdownRequested -= OnShutdownRequested;
-            }
-        }
-
-        // Exit stops the dispatcher as soon as this handler returns, so anything still
-        // pending here is lost. The desktop shutdown request is intercepted below to
-        // drain the asynchronous close first; this remains the synchronous fallback for
-        // forced Shutdown() callers and non-desktop lifetimes.
-        CompleteShutdown();
-    }
-
-    internal void RegisterExitHandler(IControlledApplicationLifetime lifetime)
-    {
-        ArgumentNullException.ThrowIfNull(lifetime);
-        lifetime.Exit += OnExit;
-
-        if (lifetime is IClassicDesktopStyleApplicationLifetime desktop)
-        {
-            _desktopLifetime = desktop;
-            desktop.ShutdownRequested += OnShutdownRequested;
-        }
-    }
-
-    // Exit in the File menu. TryShutdown raises ShutdownRequested before it returns.
-    internal void RequestExit(IClassicDesktopStyleApplicationLifetime lifetime)
-    {
-        _isExitRequestedInApp = true;
-        try
-        {
-            lifetime.TryShutdown();
-        }
-        finally
-        {
-            _isExitRequestedInApp = false;
-        }
-    }
-
-    // A shutdown or a logoff of the system. On macOS the Quit command arrives the same way, and Avalonia tells them
-    // apart. Elsewhere only the system's requests come from outside Beutl, and what Avalonia says leaves out a logoff on
-    // Windows.
-    private bool IsRequestOfSystem(ShutdownRequestedEventArgs e)
-        => OperatingSystem.IsMacOS() ? GetIsOSShutdown(e) : !_isExitRequestedInApp;
-
-    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "get_IsOSShutdown")]
-    internal static extern bool GetIsOSShutdown(ShutdownRequestedEventArgs e);
-
-    internal void OnShutdownRequested(object? sender, ShutdownRequestedEventArgs e)
-    {
-        // Another handler already refused this request; leave the session untouched.
-        if (e.Cancel)
-            return;
-
-        // The reissued request, or a window that finished draining on its own: let
-        // the lifetime raise Exit and stop the dispatcher.
-        if (IsDisposalComplete())
-            return;
-
-        IClassicDesktopStyleApplicationLifetime? lifetime =
-            sender as IClassicDesktopStyleApplicationLifetime ?? _desktopLifetime;
-        if (lifetime is null)
-            return;
-
-        // Refuse this request while the close and disposal drain with the dispatcher
-        // still running, then ask the lifetime to shut down again. Repeated requests
-        // join the in-flight drain instead of starting a second close.
-        e.Cancel = true;
-        if (IsRequestOfSystem(e))
-            ExitPrompt.SkipQuestion();
-
-        lock (_disposeGate)
-        {
-            _shutdownRequestTask ??= DrainShutdownRequestAsync(lifetime);
-        }
-    }
-
-    private async Task DrainShutdownRequestAsync(IClassicDesktopStyleApplicationLifetime lifetime)
-    {
-        // Publish the in-flight request before a synchronous veto can clear it.
-        await Task.Yield();
-        bool closeAccepted = false;
-        try
-        {
-            closeAccepted = await TryDisposeForWindowCloseAsync();
-            if (closeAccepted)
-            {
-                await WaitForDisposalAsync();
-            }
-        }
-        catch (Exception ex)
-        {
-            // A failed close leaves the project open for a retry; once the close was
-            // accepted a cached cleanup failure cannot keep the process alive.
-            _logger.LogError(ex, "Failed to drain the editor session for a shutdown request.");
-            await ex.Handle(AppServices.GetRequiredService<INotificationService>());
-        }
-
-        if (!closeAccepted)
-        {
-            ExitPrompt.AskAgain();
-            lock (_disposeGate)
-            {
-                _shutdownRequestTask = null;
-            }
-
-            return;
-        }
-
-        // A window that drained in parallel may have completed the shutdown already.
-        if (Volatile.Read(ref _exitObserved) != 0)
-            return;
-
-        lifetime.TryShutdown();
-    }
-
-    internal void CompleteShutdown()
-    {
-        Dispose();
-
-        Task? disposal;
-        lock (_disposeGate)
-        {
-            disposal = _disposeTask;
-        }
-
-        if (disposal is null || disposal.IsCompleted)
-            return;
-
-        // Exit stops the dispatcher as soon as the handler returns, so a disposal that
-        // is still running (a forced Shutdown() during a window close, for example)
-        // would lose its editor teardown and package handoff. Pump it to completion.
-        try
-        {
-            WaitOnUiThread(disposal);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Disposal failed while draining for application exit.");
-        }
     }
 
     // Disposes the tabs of every session, the active one's and those put aside, then unloads every session.
@@ -529,6 +354,26 @@ public partial class MainViewModel
             _logger.LogError(ex, "Failed to close the loaded projects during shutdown.");
         }
     }
+
+    // The exit closes every window and ends the process, so the runtime runs it (AppRuntime.Exit.cs). What asks for one
+    // has a window at hand.
+    internal void RegisterExitHandler(IControlledApplicationLifetime lifetime) => _app.RegisterExitHandler(lifetime);
+
+    internal void RequestExit(IClassicDesktopStyleApplicationLifetime lifetime) => _app.RequestExit(lifetime);
+
+    internal Task<bool> RestartAsync() => _app.RestartAsync();
+
+    internal bool IsRestartRequested => _app.IsRestartRequested;
+
+    internal Task<bool> TryDisposeForUpdateAsync(Func<bool> startInstaller) => _app.TryExitForUpdateAsync(startInstaller);
+
+    internal void SetUpdateOnQuit(Action? startInstaller) => _app.SetUpdateOnQuit(startInstaller);
+
+    internal Task WaitForShutdownRequestAsync() => _app.WaitForShutdownRequestAsync();
+
+    internal void CompleteShutdown() => _app.CompleteShutdown();
+
+    internal static bool GetIsOSShutdown(ShutdownRequestedEventArgs e) => AppRuntime.GetIsOSShutdown(e);
 
     internal static ProcessStartInfo? CreateHandoffStartInfo(PackageChangesQueue queue, bool restart, string sessionId)
         => AppRuntime.CreateHandoffStartInfo(queue, restart, sessionId);

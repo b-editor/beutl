@@ -209,6 +209,33 @@ public class SceneLatencyAlignmentTests
         });
     }
 
+    // The second block is in part read ahead with the first one. An edit drops it, whichever scene it is in.
+    [TestCase(false)]
+    [TestCase(true)]
+    public void AnEditIsHeardFromTheStartOfTheNextBlock(bool inNestedScene)
+    {
+        const int frames = 2 * Rate;
+        AudioTestWaves.WithTemporaryWave(Rate, frames, _ => (0.125f, 0.125f), source =>
+        {
+            Scene nested = CreateScene(frames);
+            AddSound(nested, source, 0, frames);
+            Scene parent = CreateScene(frames);
+            AddSound(parent, source, 0, frames, CreateLimiter());
+            var embed = new Element { Length = { Value = SampleTime(frames) }, ZIndex = { Value = 1 } };
+            embed.AddObject(new SceneSound { ReferencedScene = { Value = nested } });
+            parent.Children.Add(embed);
+            using var preview = CreateComposer(parent);
+            MediaTime end = parent.Duration.Value;
+
+            using var first = preview.ComposePlayback(SampleRange(0, Rate), end)!;
+            ((Sound)(inNestedScene ? nested : parent).Children[0].Objects[0]).Gain.Value = 50;
+            using var second = preview.ComposePlayback(SampleRange(Rate, Rate), end)!;
+
+            Assert.That(first.GetChannelData(0).ToArray(), Is.All.EqualTo(0.25f));
+            Assert.That(second.GetChannelData(0).ToArray(), Is.All.EqualTo(0.1875f));
+        });
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public void ASceneShorterThanLookaheadRetainsTheEntireClip(bool includeDry)

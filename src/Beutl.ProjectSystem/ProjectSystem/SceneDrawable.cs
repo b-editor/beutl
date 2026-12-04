@@ -94,7 +94,7 @@ public sealed partial class SceneDrawable : Drawable, ITimeMappedSource
                 changed = true;
             }
 
-            SceneCompositor.Refresh(ref _compositor, ReferencedScene, context);
+            SceneCompositor.Refresh(ref _compositor, ReferencedScene, obj, context);
 
             if (ReferencedScene != null && !s_evaluatingScenes.Enter(ReferencedScene))
             {

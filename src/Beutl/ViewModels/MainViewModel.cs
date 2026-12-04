@@ -46,11 +46,8 @@ public sealed partial class MainViewModel : BasePageViewModel
     private readonly BeutlAgentWorkspaceHost _agentWorkspaceHost;
     private readonly ILogger _logger = Log.CreateLogger<MainViewModel>();
     private readonly object _disposeGate = new();
-    private int _exitObserved;
     private Task? _disposeTask;
     private Task<bool>? _closeForShutdownTask;
-    private Task? _shutdownRequestTask;
-    private IClassicDesktopStyleApplicationLifetime? _desktopLifetime;
     // The palettes of the active project, given to the color pickers.
     private readonly SerialDisposable _projectColorPalettesAttachment = new();
     private readonly IDisposable _projectColorPalettesSubscription;
@@ -360,14 +357,6 @@ public sealed partial class MainViewModel : BasePageViewModel
     {
         await startup.WaitLoadingExtensions().ConfigureAwait(false);
         return startup.GetTask<CrashRecoveryPromptTask>().IsRestrictedMode;
-    }
-
-    public void RegisterServices()
-    {
-        if (Application.Current is { ApplicationLifetime: IControlledApplicationLifetime lifetime })
-        {
-            RegisterExitHandler(lifetime);
-        }
     }
 
     internal static bool TryGetCurrent([NotNullWhen(true)] out MainViewModel? main)

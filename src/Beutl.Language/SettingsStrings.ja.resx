@@ -499,7 +499,7 @@
     <value>フォント</value>
   </data>
   <data name="FontDirectories_Description" xml:space="preserve">
-    <value>これらのフォルダーからフォントを読み込みます。変更は再起動後に反映されます。</value>
+    <value>これらのフォルダーからフォントを読み込みます。</value>
   </data>
   <data name="ToneMapping" xml:space="preserve">
     <value>トーンマッピング</value>

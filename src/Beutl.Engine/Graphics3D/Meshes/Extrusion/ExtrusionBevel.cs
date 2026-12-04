@@ -107,7 +107,7 @@ internal sealed class ExtrusionBevel
         // The path comes from a path operation, which leaves nothing to resolve.
         ExtrusionOutline? inner = innerPath.IsEmpty
             ? null
-            : ExtrusionOutline.Create(innerPath, ExtrusionOutline.DefaultTolerance, static path => path);
+            : ExtrusionOutline.CreateFromResolved(innerPath);
         if (inner == null)
             return Create(size, null, outline, new bool[outline.Rings.Length]);
 

@@ -3,7 +3,6 @@ using System.Collections.Frozen;
 using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using System.Security.Cryptography;
 using Beutl.Configuration;
 using Beutl.Graphics;
 using Beutl.Logging;
@@ -16,8 +15,8 @@ namespace Beutl.Media;
 // into it (LoadProjectFonts) ahead of its parent's: the host shares one manager, an open project forks it, and an
 // editor forks its project's. A fork asks its parent for everything it does not hold, so it sees the installed fonts,
 // the fallback order and its parent's fonts as they change, and loading fonts into it leaves its parent and siblings
-// alone.
-public sealed class FontManager
+// alone. A manager reads its files again when refreshed, which FontWatcher does as they change.
+public sealed partial class FontManager
 {
     private readonly ILogger _logger = Log.CreateLogger<FontManager>();
     private readonly Lock _gate = new();
@@ -31,34 +30,31 @@ public sealed class FontManager
     private WeakReference<Project>? _projectFontsOwner;
     private Dictionary<FontFamily, List<(FontCollection Collection, int Index)>> _lazyProjectFaces = [];
     private readonly HashSet<FontFamily> _reportedMissingFamilies = [];
-    private readonly string[] _fontDirs;
 
     // The rest belongs to the root and is left empty in a fork.
     internal readonly Dictionary<FontFamily, FrozenDictionary<Typeface, SKTypeface>> _fonts = [];
     internal readonly Dictionary<FontFamily, FontName> _fontNames = [];
-    // Faces loaded from a project, by content hash and face index. Weak, so the faces of a closed project go once
-    // nothing (a fork, or text drawn with them) holds them, and a project opened again shares the live ones.
-    private readonly Dictionary<string, WeakReference<SKTypeface>> _projectFontCache = [];
+    // Faces read into memory (ReadFontFile), by content hash and face index. Weak, so the faces of a closed project go
+    // once nothing (a fork, or text drawn with them) holds them, and a project opened again shares the live ones.
+    private readonly Dictionary<string, WeakReference<SKTypeface>> _sharedFaces = [];
     private readonly FaceCache _faces = new(FreeTypeFonts.Manager);
     private FontFamily[] _fallbackFamilies = [];
     private FontFamily? _emojiFamily;
+    // The faces given to RegisterFont, and what their families resolve to: those faces ahead of the installed ones.
+    private readonly Dictionary<FontFamily, Dictionary<Typeface, Lazy<SKTypeface?>>> _registeredFonts = [];
     private readonly Dictionary<FontFamily, Dictionary<Typeface, Lazy<SKTypeface?>>> _deferredFonts = [];
     // macOS faces after the first of a collection, loaded with their family on its first lookup.
     private readonly Dictionary<FontFamily, List<(FontCollection Collection, int Index)>> _lazyFaces = [];
+    // The faces that came from no font folder, which stay whatever happens to the files.
+    private readonly List<SKTypeface> _addedFonts = [];
 
     public FontManager(FontConfig configuration)
     {
         ArgumentNullException.ThrowIfNull(configuration);
         _root = this;
-        // A material package installs its fonts under the home directory, which is not one
-        // of the OS font directories the user configures.
-        _fontDirs =
-        [
-            .. configuration.FontDirectories,
-            BeutlEnvironment.GetMaterialsDirectoryPath()
-        ];
-
-        RegisterInstalledFonts();
+        SetFontDirectories(configuration.FontDirectories);
+        _files = [.. ScanFontFiles(_fontDirs).Select(MapFontFile)];
+        ComposeFamilies(_files.SelectMany(file => file.Families));
         DefaultTypeface = ResolveDefaultTypeface();
     }
 
@@ -66,7 +62,6 @@ public sealed class FontManager
     {
         _parent = parent;
         _root = parent._root;
-        _fontDirs = parent._fontDirs;
         DefaultTypeface = parent.DefaultTypeface;
     }
 
@@ -82,58 +77,37 @@ public sealed class FontManager
     /// </remarks>
     public FontManager Fork() => new(this);
 
-    private void RegisterInstalledFonts()
+    // Puts together what each family resolves to from the installed files, in the order they were found, the fonts added
+    // since and the registered ones. Callers hold _gate, but for the constructor.
+    private void ComposeFamilies(IEnumerable<FontFamily> families)
     {
-        var list = new List<SKTypeface>();
-
-        var names = new Dictionary<FontFamily, FontName>();
-        foreach (string file in _fontDirs
-            .Where(dir => Directory.Exists(dir))
-            .SelectMany(EnumerateFontCandidates))
+        ILookup<FontFamily, SKTypeface> faces = _files.SelectMany(file => file.Faces)
+            .ToLookup(item => item.Family, item => item.Face);
+        ILookup<FontFamily, LaterFace> laterFaces = _files.SelectMany(file => file.LaterFaces).ToLookup(item => item.Family);
+        foreach (FontFamily family in families.Distinct())
         {
-            SKTypeface? face = LoadFont(file);
+            _fonts.Remove(family);
+            _fontNames.Remove(family);
+            _lazyFaces.Remove(family);
 
-            if (face != null)
+            SKTypeface[] typefaces = [.. faces[family]];
+            if (typefaces.Length > 0)
             {
-                list.Add(face);
+                _fonts.Add(family, TypefaceCollection.Create(typefaces));
+                TryRegisterFontName(family, typefaces[0]);
             }
 
-            int count = GetFontFaceCount(file);
-            if (count > 1 && OperatingSystem.IsMacOS())
+            foreach (LaterFace later in laterFaces[family])
             {
-                // Copying every later face of the system collections would take hundreds of megabytes.
-                try
-                {
-                    using FileStream stream = File.OpenRead(file);
-                    var collection = new FontCollection(file);
-                    foreach ((int index, string family, FontName? name) in FontCollection.ReadLaterFamilies(stream, count))
-                    {
-                        AddLazyFace(_lazyFaces, new FontFamily(family), collection, index);
-                        if (name is not null) names.TryAdd(new FontFamily(family), name);
-                    }
-                }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                {
-                    _logger.LogError(ex, "Failed to load font from {File}", file);
-                }
+                AddLazyFace(_lazyFaces, family, later.Collection, later.Index);
+                if (later.Name is not null) _fontNames.TryAdd(family, later.Name);
             }
-            else
-            {
-                for (int index = 1; index < count; index++)
-                    if (LoadFont(file, index: index) is { } later) list.Add(later);
-            }
+
+            foreach (SKTypeface added in _addedFonts.Where(face => face.FamilyName == family.Name))
+                AddFont(added);
+
+            ComposeDeferredFonts(family);
         }
-
-        foreach (IGrouping<string, SKTypeface> item in list.GroupBy(i => i.FamilyName))
-        {
-            var family = new FontFamily(item.Key);
-            SKTypeface[] typefaces = [.. item];
-            _fonts.Add(family, TypefaceCollection.Create(typefaces));
-            TryRegisterFontName(family, typefaces[0]);
-        }
-
-        foreach ((FontFamily family, FontName name) in names)
-            _fontNames.TryAdd(family, name);
     }
 
     private void TryRegisterFontName(FontFamily family, SKTypeface typeface)
@@ -158,7 +132,7 @@ public sealed class FontManager
     {
         SKTypeface sk = OperatingSystem.IsLinux() ? DefaultFontResolver.Resolve() : SKTypeface.Default;
         Typeface typeface = Typeface.FromSKTypeface(sk);
-        if (!AddFont(sk) && !ReferenceEquals(sk, SKTypeface.Default))
+        if (!AddLastingFont(sk) && !ReferenceEquals(sk, SKTypeface.Default))
             sk.Dispose();
         return typeface;
     }
@@ -188,9 +162,6 @@ public sealed class FontManager
     public int FontFamilyCount => FontFamilies.Count();
 
     public Typeface DefaultTypeface { get; }
-
-    // The folders the installed fonts were read from at startup; a later change to the settings applies after restart.
-    internal IReadOnlyList<string> FontDirectories => _fontDirs;
 
     internal FontName? GetFontName(FontFamily family)
     {
@@ -222,6 +193,8 @@ public sealed class FontManager
             _emojiFamily = emojiFamily;
             Interlocked.Increment(ref _revision);
         }
+
+        RaiseChanged();
     }
 
     internal (FontFamily[] Families, FontFamily? Emoji) GetFallbackFamilies()
@@ -246,21 +219,31 @@ public sealed class FontManager
 
         lock (_gate)
         {
-            if (!_deferredFonts.TryGetValue(typeface.FontFamily, out var fonts))
-            {
-                fonts = [];
-                if (_fonts.TryGetValue(typeface.FontFamily, out var loaded))
-                {
-                    foreach (var entry in loaded)
-                        fonts.Add(entry.Key, new Lazy<SKTypeface?>(() => entry.Value));
-                }
-                _deferredFonts.Add(typeface.FontFamily, fonts);
-            }
-            // The pinned bundled face takes precedence over an installed duplicate, without
-            // opening its stream until requested. Other styles in the family remain available.
-            fonts[typeface] = new Lazy<SKTypeface?>(() => LoadRegisteredFont(typeface, openStream));
+            if (!_registeredFonts.TryGetValue(typeface.FontFamily, out var registered))
+                _registeredFonts.Add(typeface.FontFamily, registered = []);
+            registered[typeface] = new Lazy<SKTypeface?>(() => LoadRegisteredFont(typeface, openStream));
+            ComposeDeferredFonts(typeface.FontFamily);
             Interlocked.Increment(ref _revision);
         }
+
+        RaiseChanged();
+    }
+
+    // The pinned bundled face takes precedence over an installed duplicate, without
+    // opening its stream until requested. Other styles in the family remain available. Callers hold _gate.
+    private void ComposeDeferredFonts(FontFamily family)
+    {
+        if (!_registeredFonts.TryGetValue(family, out var registered))
+            return;
+
+        var fonts = new Dictionary<Typeface, Lazy<SKTypeface?>>(registered);
+        if (_fonts.TryGetValue(family, out var loaded))
+        {
+            foreach (var entry in loaded)
+                fonts.TryAdd(entry.Key, new Lazy<SKTypeface?>(() => entry.Value));
+        }
+
+        _deferredFonts[family] = fonts;
     }
 
     private SKTypeface? LoadRegisteredFont(Typeface typeface, Func<Stream> openStream)
@@ -325,43 +308,30 @@ public sealed class FontManager
     public void LoadProjectFonts(Project project)
     {
         ArgumentNullException.ThrowIfNull(project);
-        var fonts = new List<SKTypeface>();
-        var lazyFaces = new Dictionary<FontFamily, List<(FontCollection Collection, int Index)>>();
-        if (project.Uri is { IsFile: true } uri)
+        lock (_refreshGate)
         {
-            string directory = Path.Combine(Path.GetDirectoryName(uri.LocalPath)!, "resources", "fonts");
-            if (Directory.Exists(directory))
-            {
-                foreach (string file in EnumerateFontCandidates(directory))
-                    fonts.AddRange(LoadProjectFontFaces(file, lazyFaces));
-            }
+            _projectDirectory = project.Uri is { IsFile: true } uri ? Path.GetDirectoryName(uri.LocalPath) : null;
+            _projectFontsOwner = new WeakReference<Project>(project);
+            SetProjectFonts(ReadProjectFonts());
         }
 
-        lock (_gate)
-        {
-            // A bundle's family takes precedence as a unit, including nearest-weight
-            // matching. Keep system fonts separate so the next project can restore them.
-            _projectFonts = fonts.GroupBy(font => font.FamilyName).ToDictionary(
-                group => new FontFamily(group.Key), group => TypefaceCollection.Create(group.ToArray()));
-            _lazyProjectFaces = lazyFaces;
-            _projectFontsOwner = new WeakReference<Project>(project);
-            Interlocked.Increment(ref _revision);
-        }
+        RaiseChanged();
     }
 
     public void ClearProjectFonts(Project? expectedProject = null)
     {
-        lock (_gate)
+        lock (_refreshGate)
         {
             if (expectedProject is not null
                 && (_projectFontsOwner is null || !_projectFontsOwner.TryGetTarget(out Project? owner)
                     || !ReferenceEquals(owner, expectedProject)))
                 return;
-            _projectFonts = [];
-            _lazyProjectFaces = [];
+            _projectDirectory = null;
             _projectFontsOwner = null;
-            Interlocked.Increment(ref _revision);
+            SetProjectFonts([]);
         }
+
+        RaiseChanged();
     }
 
     // Adds an installed font, which every fork shares.
@@ -377,13 +347,25 @@ public sealed class FontManager
         if (typeface == null) return;
         // 重複登録された SKTypeface は AddFont 側で false が返るので、
         // 戻り値を無視せず必ず Dispose する。
-        if (!AddFont(typeface))
+        if (!AddLastingFont(typeface))
         {
             typeface.Dispose();
         }
         else
         {
             Interlocked.Increment(ref _revision);
+            RaiseChanged();
+        }
+    }
+
+    private bool AddLastingFont(SKTypeface typeface)
+    {
+        lock (_gate)
+        {
+            if (!AddFont(typeface))
+                return false;
+            _addedFonts.Add(typeface);
+            return true;
         }
     }
 
@@ -420,70 +402,6 @@ public sealed class FontManager
                 if (_deferredFonts.TryGetValue(fontFamily, out var deferred))
                     deferred[tf] = new Lazy<SKTypeface?>(() => typeface);
                 return true;
-            }
-        }
-    }
-
-    /// <summary>
-    /// Enumerates the font files under <paramref name="root"/>, skipping entries the
-    /// process cannot read.
-    /// </summary>
-    /// <remarks>
-    /// A material package can leave an unreadable subdirectory or a disconnected mount
-    /// under the scanned root. <see cref="FontManager"/> builds its map during
-    /// construction, so letting that surface would keep the process from starting.
-    /// </remarks>
-    public static IEnumerable<string> EnumerateFontCandidates(string root)
-    {
-        var pending = new Stack<string>();
-        var visited = new HashSet<string>(StringComparer.Ordinal);
-        pending.Push(root);
-        while (pending.TryPop(out string? directory))
-        {
-            string identity;
-            try { identity = FilePathComparison.ResolveCanonicalPath(directory); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { continue; }
-            if (!visited.Add(identity)) continue;
-            foreach (string entry in EnumerateDirectory(directory))
-            {
-                FileAttributes attributes;
-                try { attributes = File.GetAttributes(entry); }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { continue; }
-                if ((attributes & FileAttributes.Directory) != 0)
-                {
-                    pending.Push(entry);
-                    continue;
-                }
-                string ext = Path.GetExtension(entry);
-                if (ext.Equals(".ttf", StringComparison.OrdinalIgnoreCase)
-                    || ext.Equals(".ttc", StringComparison.OrdinalIgnoreCase)
-                    || ext.Equals(".otf", StringComparison.OrdinalIgnoreCase))
-                    yield return entry;
-            }
-        }
-    }
-
-    private static IEnumerable<string> EnumerateDirectory(string directory)
-    {
-        IEnumerator<string> entries;
-        try
-        {
-            entries = Directory.EnumerateFileSystemEntries(directory, "*", new EnumerationOptions
-            {
-                IgnoreInaccessible = true,
-                AttributesToSkip = FileAttributes.System,
-            }).GetEnumerator();
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { yield break; }
-        using (entries)
-        {
-            while (true)
-            {
-                bool hasNext;
-                try { hasNext = entries.MoveNext(); }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { yield break; }
-                if (!hasNext) yield break;
-                yield return entries.Current;
             }
         }
     }
@@ -537,47 +455,11 @@ public sealed class FontManager
         return count > 0 && count <= 1024 && 12L + count * 4 <= length ? (int)count : 0;
     }
 
-    private List<SKTypeface> LoadProjectFontFaces(
-        string file, Dictionary<FontFamily, List<(FontCollection Collection, int Index)>> lazyFaces)
-    {
-        var faces = new List<SKTypeface>();
-        SKData? data = null;
-        try
-        {
-            byte[] bytes = File.ReadAllBytes(file);
-            string hash = Convert.ToHexString(SHA256.HashData(bytes));
-            int count = GetFontFaceCount(bytes, bytes.LongLength);
-            int eager = OperatingSystem.IsMacOS() ? Math.Min(count, 1) : count;
-            for (int index = 0; index < eager; index++)
-            {
-                // The faces of one file share a single copy of it.
-                if (LoadProjectFace(hash, index, () => SKTypeface.FromData(data ??= SKData.CreateCopy(bytes), index)) is { } typeface)
-                    faces.Add(typeface);
-            }
-
-            if (eager < count)
-            {
-                var collection = new FontCollection(file, bytes) { Hash = hash };
-                foreach ((int index, string family, _) in FontCollection.ReadLaterFamilies(new MemoryStream(bytes, writable: false), count))
-                    AddLazyFace(lazyFaces, new FontFamily(family), collection, index);
-            }
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to load font from {File}", file);
-        }
-        finally
-        {
-            data?.Dispose();
-        }
-        return faces;
-    }
-
     // Every manager of a root shares the faces of the same file while any of them, or text drawn with them, holds them.
-    private SKTypeface? LoadProjectFace(string hash, int index, Func<SKTypeface?> load)
+    private SKTypeface? LoadSharedFace(string hash, int index, Func<SKTypeface?> load)
     {
         string key = hash + ":" + index;
-        Dictionary<string, WeakReference<SKTypeface>> cache = _root._projectFontCache;
+        Dictionary<string, WeakReference<SKTypeface>> cache = _root._sharedFaces;
         lock (cache)
         {
             if (cache.TryGetValue(key, out WeakReference<SKTypeface>? cached) && cached.TryGetTarget(out SKTypeface? live))
@@ -601,19 +483,6 @@ public sealed class FontManager
         }
     }
 
-    private SKTypeface? LoadFont(string file, int index = 0)
-    {
-        try
-        {
-            return SKTypeface.FromFile(file, index);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to load font from {File}", file);
-            return null;
-        }
-    }
-
     private static void AddLazyFace(
         Dictionary<FontFamily, List<(FontCollection Collection, int Index)>> lazyFaces,
         FontFamily family, FontCollection collection, int index)
@@ -629,7 +498,7 @@ public sealed class FontManager
         if (_lazyProjectFaces.Remove(family, out var projectFaces))
         {
             foreach (IGrouping<string, SKTypeface> loaded in projectFaces
-                         .Select(lazy => LoadProjectFace(lazy.Collection.Hash!, lazy.Index, () => LoadLazyFace(lazy.Collection, lazy.Index)))
+                         .Select(lazy => LoadLazyFace(lazy.Collection, lazy.Index))
                          .OfType<SKTypeface>()
                          .GroupBy(face => face.FamilyName))
             {
@@ -643,7 +512,8 @@ public sealed class FontManager
         {
             foreach ((FontCollection collection, int index) in faces)
             {
-                if (LoadLazyFace(collection, index) is { } face && !AddFont(face))
+                // A shared face can be in use elsewhere.
+                if (LoadLazyFace(collection, index) is { } face && !AddFont(face) && collection.Hash is null)
                     face.Dispose();
             }
         }
@@ -653,7 +523,9 @@ public sealed class FontManager
     {
         try
         {
-            return collection.LoadCopy(index);
+            return collection.Hash is { } hash
+                ? LoadSharedFace(hash, index, () => collection.LoadCopy(index))
+                : collection.LoadCopy(index);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

@@ -404,7 +404,7 @@ public class CompositionEvaluationServicesTests
             switch (path)
             {
                 case "reference":
-                    SceneCompositor.Refresh(ref reference, scene, source);
+                    SceneCompositor.Refresh(ref reference, scene, new SceneDrawable(), source);
                     derived = reference!;
                     break;
                 case "forwarded-context":
@@ -414,7 +414,7 @@ public class CompositionEvaluationServicesTests
                         Conditions = source.Conditions,
                         DisableResourceShare = source.DisableResourceShare,
                     };
-                    SceneCompositor.Refresh(ref reference, scene, forwarded);
+                    SceneCompositor.Refresh(ref reference, scene, new SceneDrawable(), forwarded);
                     derived = reference!;
                     break;
                 case "sample":
@@ -481,10 +481,10 @@ public class CompositionEvaluationServicesTests
         try
         {
             firstParent.EvaluateGraphics(MediaTime.Zero);
-            SceneCompositor.Refresh(ref nested, scene, current!);
+            SceneCompositor.Refresh(ref nested, scene, new SceneDrawable(), current!);
             SceneCompositor previous = nested!;
             secondParent.EvaluateGraphics(MediaTime.Zero);
-            SceneCompositor.Refresh(ref nested, scene, current!);
+            SceneCompositor.Refresh(ref nested, scene, new SceneDrawable(), current!);
             Assert.That(nested, Is.Not.SameAs(previous));
             first.EditorConfig.PreviewSourceMode.Value = PreviewSourceMode.ForceOriginal;
             nested!.EvaluateGraphics(MediaTime.Zero);

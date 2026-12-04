@@ -184,7 +184,7 @@ public class FontCollectionTests
         return collection;
     }
 
-    private static byte[] CreateCollection(params string[] names)
+    internal static byte[] CreateCollection(params string[] names)
     {
         byte[][] fonts = [.. names.Select(ReadFont)];
         int[] offsets = new int[fonts.Length];

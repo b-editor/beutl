@@ -131,6 +131,9 @@ public sealed partial class EditViewModel
             .DisposePreviousValue()
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables)!;
+        // Each renderer brings its own compositor. A replaced one is disposed and reports no more.
+        Renderer.Subscribe(renderer => renderer.Compositor.NestedSceneEdited += OnNestedSceneEdited)
+            .DisposeWith(_disposables);
 
         Player = new PlayerViewModel(this);
         Scene.SampleRate.GetObservable()
@@ -178,6 +181,9 @@ public sealed partial class EditViewModel
                 FrameCacheManager.Value.Clear();
                 Player.QueuePreviewRender();
             })
+            .DisposeWith(_disposables);
+        _fonts.Changed += OnFontsChanged;
+        Disposable.Create(() => _fonts.Changed -= OnFontsChanged)
             .DisposeWith(_disposables);
 
         // Subscribe through the swap-stable facade so a store-root change keeps delivering Changed events

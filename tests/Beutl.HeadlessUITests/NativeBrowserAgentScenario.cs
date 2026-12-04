@@ -13,6 +13,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using ModelContextProtocol.Protocol;
 using SkiaSharp;
+using static Beutl.Controls.ObjCRuntime;
 
 namespace Beutl.HeadlessUITests;
 
@@ -316,6 +317,93 @@ internal static partial class NativeBrowserFrameTestHost
             Assert.That(values.RootElement[0].GetString(), Is.EqualTo("visible"), place);
             Assert.That(values.RootElement[1].GetInt32(), Is.GreaterThan(5), place);
             Assert.That(values.RootElement[2].GetInt32(), Is.GreaterThan(300), place);
+        }
+    }
+
+    // What the user types goes on into the editor while an agent fills in a page.
+    private static async Task CheckAgentFocusAsync(Window window, CancellationToken token)
+    {
+        await using var server = WebApplication.CreateSlimBuilder().Build();
+        server.Urls.Add("http://127.0.0.1:0");
+        server.MapGet("/", () => Results.Content("""
+            <!doctype html><title>Form</title><body><input id="q" autofocus><button id="b" onclick="window.clicks=(window.clicks||0)+1">Send</button></body>
+            """, "text/html"));
+        await server.StartAsync(token);
+
+        var editor = new TextBox { Width = 200 };
+        var tab = new ContentControl { Height = 500, Content = new TextBlock { Text = "Agent" } };
+        window.Content = new StackPanel { Children = { editor, tab } };
+        NativeWebView? browser = null;
+        using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(), WebBrowserTabViewModel.BlankPage);
+        using var view = CreateAgentView(vm, created => browser = created);
+        BrowserAgentPermissions.Allow(vm.Profile, always: false);
+        using var background = new Beutl.Views.BackgroundToolContent(view, () => window);
+        var tools = new BrowserTools(new TabDriver(vm));
+        editor.Focus();
+        Assert.That(editor.IsFocused, Is.True);
+
+        // The page has a field that takes the focus as soon as it is open.
+        Value(await tools.BrowserNavigate(url: server.Urls.Single() + "/", cancellationToken: token));
+        await CheckAsync("behind");
+        ((ContentControl)view.Parent!).Content = null;
+        tab.Content = view;
+        await Task.Delay(500, token);
+        editor.Focus();
+        await CheckAsync("in front");
+
+        if (OperatingSystem.IsMacOS())
+        {
+            // The user can still go into the page, which AppKit does when they click it.
+            WithWebView((webView, nativeWindow) => SendBool(nativeWindow, Selector("makeFirstResponder:"), webView));
+            await Task.Delay(100, token);
+            Assert.That(IsWebViewFocused(), Is.True, "the user's own");
+
+            // Once the agent is done, the page is as it is for the user alone.
+            WithWebView((_, nativeWindow) => SendBool(nativeWindow, Selector("makeFirstResponder:"),
+                ((IMacOSTopLevelPlatformHandle)window.TryGetPlatformHandle()!).NSView));
+            editor.Focus();
+            Assert.That(IsWebViewFocused(), Is.False);
+            vm.Agent.Stop();
+            await browser!.InvokeScript("document.activeElement.blur(); document.getElementById('q').focus();");
+            while (!IsWebViewFocused()) await Task.Delay(20, token);
+        }
+        Console.WriteLine("The browser tools left the focus in the editor.");
+
+        async Task CheckAsync(string place)
+        {
+            string field = Value(await tools.BrowserFind(selector: "#q", cancellationToken: token)).Matches.Single().Ref;
+            string button = Value(await tools.BrowserFind(selector: "#b", cancellationToken: token)).Matches.Single().Ref;
+            Value(await tools.BrowserClick(@ref: button, cancellationToken: token));
+            await CheckFocusAsync("button clicked");
+            Value(await tools.BrowserClick(@ref: field, cancellationToken: token));
+            await CheckFocusAsync("field clicked");
+            Value(await tools.BrowserType("rain " + place, @ref: field, clear: true, cancellationToken: token));
+            await CheckFocusAsync("field filled in");
+            Assert.That(await browser!.InvokeScript("document.activeElement.id + ': ' + document.getElementById('q').value"),
+                Does.Contain("q: rain " + place));
+
+            async Task CheckFocusAsync(string step)
+            {
+                // The engine hands the focus on a moment after the script.
+                await Task.Delay(150, token);
+                Console.WriteLine($"{place}, {step}: editor focused {editor.IsFocused}");
+                Assert.That(editor.IsFocused, Is.True, place + ", " + step);
+                if (OperatingSystem.IsMacOS()) Assert.That(IsWebViewFocused(), Is.False, place + ", " + step);
+            }
+        }
+
+        bool IsWebViewFocused()
+        {
+            bool focused = false;
+            WithWebView((webView, nativeWindow) => focused = Send(nativeWindow, Selector("firstResponder")) == webView);
+            return focused;
+        }
+
+        void WithWebView(Action<nint, nint> act)
+        {
+            nint webView = ((IAppleWKWebViewPlatformHandle)browser!.TryGetPlatformHandle()!).GetWKWebViewRetained();
+            try { act(webView, Send(webView, Selector("window"))); }
+            finally { SendVoid(webView, Selector("release")); }
         }
     }
 
@@ -1097,9 +1185,10 @@ internal static partial class NativeBrowserFrameTestHost
         return stream.ToArray();
     }
 
-    private static WebBrowserTabView CreateAgentView(WebBrowserTabViewModel tab) => new(uri =>
+    private static WebBrowserTabView CreateAgentView(WebBrowserTabViewModel tab, Action<NativeWebView>? created = null) => new(uri =>
     {
         var browser = new NativeWebView { Source = uri };
+        created?.Invoke(browser);
         browser.EnvironmentRequested += (_, e) =>
         {
             if (e is AppleWKWebViewEnvironmentRequestedEventArgs apple) apple.NonPersistentDataStore = true;

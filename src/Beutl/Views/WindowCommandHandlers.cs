@@ -102,7 +102,7 @@ internal sealed partial class WindowCommandHandlers : IDisposable
             if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime applicationLifetime)
             {
                 // A forced Shutdown() raises Exit before the asynchronous project close
-                // can finish; the request form lets MainViewModel drain it first.
+                // can finish; the request form lets AppRuntime drain it first.
                 _main.RequestExit(applicationLifetime);
             }
         }).AddTo(_disposables);

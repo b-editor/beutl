@@ -1,0 +1,294 @@
+﻿using System.Runtime.CompilerServices;
+using Avalonia.Controls.ApplicationLifetimes;
+using Beutl.Editor.Components.Helpers;
+using Beutl.ViewModels;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+
+namespace Beutl.Services;
+
+// How Beutl exits, with all of its windows. An exit, a restart and an update close every open window, one after the other,
+// and the last one takes the steps in AppRuntime.Shutdown.cs with it. App registers the runtime with the lifetime, so the
+// requests of the system get here too. Used on the UI thread.
+internal sealed partial class AppRuntime
+{
+    private IClassicDesktopStyleApplicationLifetime? _desktopLifetime;
+    private bool _isExitRequestedInApp;
+    private int _exitObserved;
+    private Task? _shutdownRequestTask;
+    private Task<bool>? _exitTask;
+    // What the update whose exit is under way starts before the last window goes. Null for any other exit.
+    private Func<bool>? _startInstaller;
+
+    // The exit that is closing the windows now, or null.
+    public Task<bool>? ExitUnderWay => _exitTask is { IsCompleted: false } exit ? exit : null;
+
+    // Quits as Exit does. The package tools then apply the scheduled changes without waiting for Start
+    // and offer to start Beutl when they finish.
+    // False when the close was refused: Beutl keeps running, and quitting later does not restart it.
+    public async Task<bool> RestartAsync()
+    {
+        IsRestartRequested = true;
+        bool accepted = false;
+        try
+        {
+            accepted = await TryExitAsync();
+        }
+        finally
+        {
+            if (!accepted)
+                IsRestartRequested = false;
+        }
+
+        if (!accepted)
+            return false;
+
+        try
+        {
+            await WaitForLastWindowAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Cleanup failed after the restart was accepted.");
+        }
+
+        _desktopLifetime?.TryShutdown();
+        return true;
+    }
+
+    // Quits as Exit does, and starts the installer before the last window goes. False when the close was refused, also by
+    // startInstaller.
+    public Task<bool> TryExitForUpdateAsync(Func<bool> startInstaller)
+    {
+        ArgumentNullException.ThrowIfNull(startInstaller);
+        // An update must not launch from a second, overlapping close request. Beside a window that closes on its own it
+        // might not launch at all: each could find the other still open and leave the installer to that one.
+        if (_windows.Count == 0 || ExitUnderWay is not null || _windows.Any(static window => window.IsClosing))
+            return Task.FromResult(false);
+
+        return TryExitAsync(startInstaller);
+    }
+
+    // Closes every open window. False when one of them refuses, which ends the exit: it stays open with those after it, and
+    // those that closed before it stay closed. A request that comes meanwhile joins this exit, so that no window saves or
+    // asks twice. One that was refused or failed does not answer the next request, which begins with the windows left.
+    private Task<bool> TryExitAsync(Func<bool>? startInstaller = null)
+    {
+        if (ExitUnderWay is { } exit)
+            return exit;
+
+        // Publish the exit before invoking callbacks that may re-enter the shell.
+        var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _exitTask = completion.Task;
+        _ = CompleteExitAsync(startInstaller, completion);
+        return completion.Task;
+    }
+
+    private async Task CompleteExitAsync(Func<bool>? startInstaller, TaskCompletionSource<bool> completion)
+    {
+        try
+        {
+            completion.TrySetResult(await CloseWindowsAsync(startInstaller));
+        }
+        catch (OperationCanceledException ex)
+        {
+            completion.TrySetCanceled(ex.CancellationToken);
+        }
+        catch (Exception ex)
+        {
+            completion.TrySetException(ex);
+        }
+    }
+
+    // One after the other, so that a window that refuses leaves those after it alone, and so that the last one finds no
+    // other window open when it is to start the installer. The next window does not wait until this one has drained. The
+    // last one does, for all of them (WaitForOtherWindowsAsync).
+    private async Task<bool> CloseWindowsAsync(Func<bool>? startInstaller)
+    {
+        _startInstaller = startInstaller;
+        try
+        {
+            // Looked up again each time, as a window that was closing before the exit began can have gone meanwhile.
+            while (GetOpenWindowsInClosingOrder() is [MainViewModel window, ..])
+            {
+                if (!await window.TryDisposeForExitAsync())
+                    return false;
+            }
+
+            return true;
+        }
+        finally
+        {
+            _startInstaller = null;
+        }
+    }
+
+    // The newest window first and the oldest last. Every way out takes the order from here.
+    private MainViewModel[] GetOpenWindowsInClosingOrder() => [.. Enumerable.Reverse(_windows)];
+
+    // For all of them, as the last window waits for the others.
+    private Task WaitForLastWindowAsync() => _lastWindowDisposal ?? Task.CompletedTask;
+
+    private void OnExit(object? sender, ControlledApplicationLifetimeExitEventArgs e)
+    {
+        Volatile.Write(ref _exitObserved, 1);
+        if (sender is IControlledApplicationLifetime lifetime)
+        {
+            lifetime.Exit -= OnExit;
+            if (lifetime is IClassicDesktopStyleApplicationLifetime desktop)
+            {
+                desktop.ShutdownRequested -= OnShutdownRequested;
+            }
+        }
+
+        // Exit stops the dispatcher as soon as this handler returns, so anything still
+        // pending here is lost. The desktop shutdown request is intercepted below to
+        // drain the asynchronous close first; this remains the synchronous fallback for
+        // forced Shutdown() callers and non-desktop lifetimes.
+        CompleteShutdown();
+    }
+
+    public void RegisterExitHandler(IControlledApplicationLifetime lifetime)
+    {
+        ArgumentNullException.ThrowIfNull(lifetime);
+        lifetime.Exit += OnExit;
+
+        if (lifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        {
+            _desktopLifetime = desktop;
+            desktop.ShutdownRequested += OnShutdownRequested;
+        }
+    }
+
+    // Exit in the File menu. TryShutdown raises ShutdownRequested before it returns.
+    public void RequestExit(IClassicDesktopStyleApplicationLifetime lifetime)
+    {
+        _isExitRequestedInApp = true;
+        try
+        {
+            lifetime.TryShutdown();
+        }
+        finally
+        {
+            _isExitRequestedInApp = false;
+        }
+    }
+
+    // A shutdown or a logoff of the system. On macOS the Quit command arrives the same way, and Avalonia tells them
+    // apart. Elsewhere only the system's requests come from outside Beutl, and what Avalonia says leaves out a logoff on
+    // Windows.
+    private bool IsRequestOfSystem(ShutdownRequestedEventArgs e)
+        => OperatingSystem.IsMacOS() ? GetIsOSShutdown(e) : !_isExitRequestedInApp;
+
+    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "get_IsOSShutdown")]
+    public static extern bool GetIsOSShutdown(ShutdownRequestedEventArgs e);
+
+    private void OnShutdownRequested(object? sender, ShutdownRequestedEventArgs e)
+    {
+        // Another handler already refused this request; leave the session untouched.
+        if (e.Cancel)
+            return;
+
+        // The reissued request, or windows that finished draining on their own: let
+        // the lifetime raise Exit and stop the dispatcher.
+        if (IsShutdownComplete)
+            return;
+
+        IClassicDesktopStyleApplicationLifetime? lifetime =
+            sender as IClassicDesktopStyleApplicationLifetime ?? _desktopLifetime;
+        if (lifetime is null)
+            return;
+
+        // Refuse this request while the close and disposal drain with the dispatcher
+        // still running, then ask the lifetime to shut down again. Repeated requests
+        // join the in-flight drain instead of starting a second close.
+        e.Cancel = true;
+        if (IsRequestOfSystem(e))
+            SkipQuestions();
+
+        _shutdownRequestTask ??= DrainShutdownRequestAsync(lifetime);
+    }
+
+    // Nobody answers a question of any window now, also of those the exit has not got to yet. A copy, as a window whose
+    // question was on show can go on at once and close.
+    private void SkipQuestions()
+    {
+        foreach (MainViewModel window in _windows.ToArray())
+            window.ExitPrompt.SkipQuestion();
+    }
+
+    private async Task DrainShutdownRequestAsync(IClassicDesktopStyleApplicationLifetime lifetime)
+    {
+        // Publish the in-flight request before a synchronous veto can clear it.
+        await Task.Yield();
+        bool closeAccepted = false;
+        try
+        {
+            closeAccepted = await TryExitAsync();
+            if (closeAccepted)
+            {
+                await WaitForLastWindowAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            // A failed close leaves the project open for a retry; once the close was
+            // accepted a cached cleanup failure cannot keep the process alive.
+            _logger.LogError(ex, "Failed to drain the editor session for a shutdown request.");
+            await ex.Handle(AppServices.GetRequiredService<INotificationService>());
+        }
+
+        if (!closeAccepted)
+        {
+            foreach (MainViewModel window in _windows)
+                window.ExitPrompt.AskAgain();
+
+            _shutdownRequestTask = null;
+            return;
+        }
+
+        // A window that drained in parallel may have completed the shutdown already.
+        if (Volatile.Read(ref _exitObserved) != 0)
+            return;
+
+        lifetime.TryShutdown();
+    }
+
+    // For tests: completes when the shutdown request in flight, if any, has finished.
+    public Task WaitForShutdownRequestAsync() => _shutdownRequestTask ?? Task.CompletedTask;
+
+    // Closes and drains every window before it returns, for an exit that does not wait.
+    public void CompleteShutdown()
+    {
+        SkipQuestions();
+        foreach (MainViewModel window in GetOpenWindowsInClosingOrder())
+        {
+            try
+            {
+                window.Dispose();
+            }
+            catch (Exception ex)
+            {
+                // The windows after it still have their work to save.
+                _logger.LogError(ex, "Failed to close a window while draining for application exit.");
+            }
+        }
+
+        // The last window waits for the others, but there is no last one while a window has refused to close.
+        Task disposals = Task.WhenAll([.. _windowDisposals, WaitForLastWindowAsync()]);
+        if (disposals.IsCompleted)
+            return;
+
+        // Exit stops the dispatcher as soon as the handler returns, so a disposal that
+        // is still running (a forced Shutdown() during a window close, for example)
+        // would lose its editor teardown and package handoff. Pump it to completion.
+        try
+        {
+            MainViewModel.WaitOnUiThread(disposals);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Disposal failed while draining for application exit.");
+        }
+    }
+}

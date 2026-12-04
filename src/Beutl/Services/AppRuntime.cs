@@ -23,15 +23,16 @@ using Reactive.Bindings;
 namespace Beutl.Services;
 
 // What Beutl runs once per process, however many main windows are open: the account and its API client, the extensions,
-// settings sync, the AI jobs, the agent runtime, and what it does on its way out (AppRuntime.Shutdown.cs). App makes it
-// before the first main window, and MainViewModel, which owns what belongs to one window, is given it.
+// settings sync, the AI jobs, the agent runtime, the exit that closes the windows (AppRuntime.Exit.cs), and what Beutl does
+// on its way out (AppRuntime.Shutdown.cs). App makes it before the first main window, and MainViewModel, which owns what
+// belongs to one window, is given it.
 internal sealed partial class AppRuntime
 {
     private readonly ILogger _logger = Log.CreateLogger<AppRuntime>();
     private readonly HttpClient _authHttpClient;
     private readonly SettingsSyncLanguageNotifier? _settingsSyncLanguageNotifier;
     private readonly SettingsSyncExtensionsNotifier? _settingsSyncExtensionsNotifier;
-    // The main windows, oldest first. Used on the UI thread.
+    // The open main windows, oldest first. Used on the UI thread.
     private readonly List<MainViewModel> _windows = [];
 
     // Tests give their own hand-off and their own wait for the package installer.
@@ -175,11 +176,9 @@ internal sealed partial class AppRuntime
     public Beutl.NodeGraph.Generative.IGenerativePromptLibrary CreateGenerativePromptLibrary()
         => new AiGenerativePromptLibrary(PromptLibraryProvider.For(AiRequestRecoveryContext));
 
-    // A main window adds itself once it is made and removes itself when it is disposed, so that what belongs to no window
-    // can still open something in one.
+    // A main window adds itself once it is made, so that what belongs to no window can still open something in one, and an
+    // exit finds it. It is open until its disposal begins (BeginWindowDisposal).
     public void AddWindow(MainViewModel window) => _windows.Add(window);
-
-    public void RemoveWindow(MainViewModel window) => _windows.Remove(window);
 
     // A finished job belongs to no window, so its notification opens the job center in the newest one. The window is
     // looked up when the user clicks, because the notifier is made before any window.

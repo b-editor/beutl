@@ -487,7 +487,7 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
         });
 
     [McpServerTool(Name = "browser_click")]
-    [Description("Clicks an element of the page a browser tab shows, by ref or at a viewport point, then waits for a navigation the click starts. The click is made of script events, which a few sites ignore. obscuredBy names an element that covers the target, such as a cookie banner. openedTabs lists tabs that opened during the call. To save a file, use browser_download instead: a click only makes the tab ask the user about it, which offeredDownload then names. The user is asked the first time an agent uses the browser." + DialogNote + Untrusted)]
+    [Description("Clicks an element of the page a browser tab shows, by ref or at a viewport point, then waits for a navigation the click starts. The click is made of script events, which a few sites ignore. obscuredBy names an element that covers the target, such as a cookie banner. openedTabs lists tabs that opened during the call. To save a file, use browser_download instead: a click only makes the tab ask the user about it, which offeredDownload then names. Leave a check that the visitor is human, such as a CAPTCHA, to the user: ask them to pass it in the tab. The user is asked the first time an agent uses the browser." + DialogNote + Untrusted)]
     public ValueTask<ToolResult<BrowserClickResponse>> BrowserClick(
         [Description(RefDescription + " Give this, or x and y.")]
         string? @ref = null,

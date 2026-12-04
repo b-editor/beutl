@@ -4,14 +4,17 @@ namespace Beutl.Services;
 
 // A project loaded into the application, with the state that belongs to it rather than to the editor.
 // ProjectSessionRegistry makes and unloads sessions; while one is loaded its project is a child of the application.
-internal sealed class ProjectSession
+internal sealed class ProjectSession : IDisposable
 {
+    private readonly FontWatcher _fontWatcher;
+
     internal ProjectSession(Project project, FontManager projectFonts)
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(projectFonts);
         Project = project;
         ProjectFonts = projectFonts;
+        _fontWatcher = new FontWatcher(projectFonts);
     }
 
     public Project Project { get; }
@@ -19,7 +22,8 @@ internal sealed class ProjectSession
     // The project file; null for a project not in a file.
     public string? FilePath => Project.Uri is { IsFile: true } uri ? uri.LocalPath : null;
 
-    // A fork of the host's fonts with the project's bundled fonts. The editors of the project's scenes fork it in turn.
+    // A fork of the host's fonts with the project's bundled fonts, which follows their files while the session is loaded.
+    // The editors of the project's scenes fork it in turn.
     public FontManager ProjectFonts { get; }
 
     // Whether the notices about what the project file held were shown. They show once, on the first activation,
@@ -28,4 +32,6 @@ internal sealed class ProjectSession
 
     public bool IsAt(string file)
         => FilePath is { } path && FilePathComparison.AreSameCanonicalPath(path, file);
+
+    public void Dispose() => _fontWatcher.Dispose();
 }

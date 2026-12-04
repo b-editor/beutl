@@ -130,6 +130,12 @@ public sealed class EffectTarget : IDisposable
     internal bool KeepDeviceFootprintOnFlush { get; set; }
 
     /// <summary>
+    /// Whether the bounds this target was made for hold no whole device pixel. It has a pixel for the callback to draw
+    /// into, and the executor drops it after the callback.
+    /// </summary>
+    internal bool HoldsNoPixel { get; set; }
+
+    /// <summary>
     /// Gets or sets the logical bounds of the content, including fractional edges, during a placement-preserving
     /// custom effect callback. When this is <see langword="null"/>, use <see cref="Bounds"/> for the content.
     /// </summary>
@@ -225,6 +231,7 @@ public sealed class EffectTarget : IDisposable
             CompleteBounds = CompleteBounds,
             TextPart = TextPart,
             KeepDeviceFootprintOnFlush = KeepDeviceFootprintOnFlush,
+            HoldsNoPixel = HoldsNoPixel,
         };
     }
 
@@ -247,6 +254,7 @@ public sealed class EffectTarget : IDisposable
             CompleteBounds = CompleteBounds,
             TextPart = TextPart,
             KeepDeviceFootprintOnFlush = KeepDeviceFootprintOnFlush,
+            HoldsNoPixel = HoldsNoPixel,
         };
         _target = null;
         return result;
