@@ -183,7 +183,10 @@ public sealed class App : Application
                 s_logger.LogWarning(ex, "Proxy media services failed to initialize.");
             }
 
-            GetMainViewModel().RegisterServices();
+            // Making the view model of the first main window is slow too.
+            _ = GetMainViewModel();
+            if (ApplicationLifetime is IControlledApplicationLifetime lifetime)
+                GetRuntime().RegisterExitHandler(lifetime);
         });
     }
 

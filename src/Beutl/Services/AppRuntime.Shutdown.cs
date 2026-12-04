@@ -1,16 +1,21 @@
 ﻿using Beutl.Api;
 using Beutl.Api.Services;
 using Beutl.Helpers;
+using Beutl.ViewModels;
 using DynamicData;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace Beutl.Services;
 
-// What Beutl does on its way out. MainViewModel.DisposeCoreAsync takes these steps between those of its window, in an
-// order its comments give the reasons for.
+// What Beutl does on its way out, once per process. The last main window takes these steps with it:
+// MainViewModel.DisposeCoreAsync has them between those of its window, in an order its comments give the reasons for.
 internal sealed partial class AppRuntime
 {
+    // The disposals of the windows that closed before the last one, and that of the last one, which waits for them.
+    private readonly List<Task> _windowDisposals = [];
+    private Task? _lastWindowDisposal;
+    private bool _isLastWindowClosed;
     private readonly Action<BeutlApiApplication> _shutdownHandoff;
     private readonly Func<TimeSpan, Task>? _waitForPackageInstallerIdle;
     private PackageInstaller? _packageInstallerForShutdown;
@@ -22,7 +27,53 @@ internal sealed partial class AppRuntime
     public bool IsRestartRequested
     {
         get => Volatile.Read(ref _restartRequested) != 0;
-        set => Volatile.Write(ref _restartRequested, value ? 1 : 0);
+        private set => Volatile.Write(ref _restartRequested, value ? 1 : 0);
+    }
+
+    // Every window has closed and drained, and the process can go.
+    private bool IsShutdownComplete
+        => _windows.Count == 0 && (!_isLastWindowClosed || _lastWindowDisposal is { IsCompleted: true });
+
+    // The close of this window was accepted and its disposal begins, so it is no longer open. Whether it is the last one,
+    // which dispose is told, is decided here and not where its close began: two windows can be closing at once, and each
+    // of them began while the other was open. Once there has been a last window there is no other one, so what it takes
+    // with it goes once.
+    public Task BeginWindowDisposal(MainViewModel window, Func<bool, Task> dispose)
+    {
+        bool isLast = IsLastWindow(window);
+        _windows.Remove(window);
+        if (isLast)
+        {
+            _isLastWindowClosed = true;
+            return _lastWindowDisposal = dispose(true);
+        }
+
+        Task disposal = dispose(false);
+        // Those that failed stay for the last window to report, as nobody may have waited for them.
+        _windowDisposals.RemoveAll(static finished => finished.IsCompletedSuccessfully);
+        _windowDisposals.Add(disposal);
+        return disposal;
+    }
+
+    private bool IsLastWindow(MainViewModel window)
+        => !_isLastWindowClosed && _windows is [MainViewModel only] && ReferenceEquals(only, window);
+
+    // Waits for the windows that closed before the last one and still drain. With none of them it must not yield: Exit can
+    // be all that is left to run the disposal of a single window, which has to get as far as it can at once.
+    public async Task WaitForOtherWindowsAsync()
+    {
+        foreach (Task disposal in _windowDisposals.ToArray())
+        {
+            try
+            {
+                await disposal;
+            }
+            catch (Exception ex)
+            {
+                // What that window left undone must not keep the others, or the process, from going.
+                _logger.LogError(ex, "The disposal of another window failed during shutdown.");
+            }
+        }
     }
 
     // What to start once the session is saved and Beutl is on its way out, or null for nothing.
@@ -31,26 +82,45 @@ internal sealed partial class AppRuntime
         Volatile.Write(ref _updateOnQuit, startInstaller);
     }
 
-    public Func<bool>? CreateUpdateOnQuitStep()
+    // Whether an installer waits for the last window: that of an update whose exit is under way, or the one to start when
+    // Beutl quits.
+    public bool HasInstallerToStart => _startInstaller is not null || Volatile.Read(ref _updateOnQuit) is not null;
+
+    // Starts the installer that waits, if this window is the last one. Called once everything is saved and before the
+    // window's last project is unloaded: false, when the installer of an update did not start, keeps both open.
+    public bool TryStartInstaller(MainViewModel window)
     {
-        if (Volatile.Read(ref _updateOnQuit) is null)
-            return null;
-
-        return () =>
-        {
-            try
-            {
-                // Once only: a save that fails after this step can leave the close to be tried again.
-                Interlocked.Exchange(ref _updateOnQuit, null)?.Invoke();
-            }
-            catch (Exception ex)
-            {
-                // The user asked to quit, and the update is offered again on the next start.
-                _logger.LogError(ex, "Failed to start the update when quitting.");
-            }
-
+        if (!IsLastWindow(window))
             return true;
-        };
+
+        if (_startInstaller is { } startInstaller)
+            return startInstaller();
+
+        StartUpdateOnQuit();
+        return true;
+    }
+
+    // Called where the close of this window can no longer be refused. Two windows that close at once can each have found
+    // the other still open in TryStartInstaller, and the one that goes last then starts the update here. An update whose
+    // exit is under way has closed its windows one after the other, and its installer has started.
+    public void StartUpdateOnQuitWithLastWindow(MainViewModel window)
+    {
+        if (_startInstaller is null && IsLastWindow(window))
+            StartUpdateOnQuit();
+    }
+
+    private void StartUpdateOnQuit()
+    {
+        try
+        {
+            // Once only: a save that fails after this step can leave the close to be tried again.
+            Interlocked.Exchange(ref _updateOnQuit, null)?.Invoke();
+        }
+        catch (Exception ex)
+        {
+            // The user asked to quit, and the update is offered again on the next start.
+            _logger.LogError(ex, "Failed to start the update when quitting.");
+        }
     }
 
     public void BeginPackageInstallerShutdown()
