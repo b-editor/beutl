@@ -35,7 +35,7 @@ Use the Version Control tab for restore and branch checkout because they require
 | Editor feature | Built-in MCP tools | Coverage |
 | --- | --- | --- |
 | Inspect timeline elements, layers, and markers | `read_document_summary`, `read_document`, `list_markers` | `read_document_summary` includes marker counts when present; `list_markers` returns scene, frame-pinned, element, and property markers with resolved target details. |
-| Add, delete, move, or resize elements | `apply_edit` | Set the intended element membership, layer, and timing in the scene document. |
+| Add, delete, move, or resize elements | `apply_edit` | Set the intended element membership, layer, and timing in the scene document. The objects in an element follow its layer and timing, and an edit that sets others on one of them is refused. |
 | Change element attributes or edit layers and groups | `apply_edit` | Covers serialized element and layer attributes and group membership. Agents can set locks. Unlocking requires the user. |
 | Split one or more clips at a cut | `split_elements` | Returns the new right-half element IDs. |
 | Slip source media | `slip_elements` | Applies a shared shift to the source windows without changing element geometry. |

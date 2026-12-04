@@ -109,15 +109,20 @@ public partial class EngineObject : Hierarchical, INotifyEdited, IExpressionJson
         var start = context.GetValue<Optional<MediaTime>>(nameof(Media.TimeRange.Start));
         var duration = context.GetValue<Optional<MediaTime>>(nameof(Media.TimeRange.Duration));
         var zIndex = context.GetValue<Optional<int>>(nameof(ZIndex));
-        if (start.HasValue && duration.HasValue)
+        // An object in an element has no engine object above it and takes its range and layer from the element. JSON read
+        // into it in place, like an agent's document, can still have those from before the element changed.
+        if (HierarchicalParent is null || this.FindHierarchicalParent<EngineObject>() is not null)
         {
-            TimeRange.Value = new TimeRange(start.Value, MediaTimeJsonConverter.LengthRead(
-                context, nameof(Media.TimeRange.Start), nameof(Media.TimeRange.Duration), start.Value, duration.Value));
-        }
+            if (start.HasValue && duration.HasValue)
+            {
+                TimeRange.Value = new TimeRange(start.Value, MediaTimeJsonConverter.LengthRead(
+                    context, nameof(Media.TimeRange.Start), nameof(Media.TimeRange.Duration), start.Value, duration.Value));
+            }
 
-        if (zIndex.HasValue)
-            ZIndex.Value = zIndex.Value;
-        IsTimeAnchor.Value = start.HasValue && duration.HasValue && zIndex.HasValue;
+            if (zIndex.HasValue)
+                ZIndex.Value = zIndex.Value;
+            IsTimeAnchor.Value = start.HasValue && duration.HasValue && zIndex.HasValue;
+        }
 
         Dictionary<string, IPropertyAnimation>? animations
             = context.GetValue<Dictionary<string, IPropertyAnimation>>("Animations");
