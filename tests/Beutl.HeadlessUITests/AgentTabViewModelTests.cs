@@ -536,6 +536,13 @@ public sealed class AgentTabViewModelTests
                 label = viewModel.ShortModelName;
         };
         Assert.That(label, Is.EqualTo("Codex"));
+
+        workspace.Bridge.ModelListing = Task.FromException(new IOException("The CLI did not answer."));
+        await viewModel.OpenModelPickerAsync();
+        Assert.That(viewModel.ModelRows.First().Model.DisplayName, Is.EqualTo("GPT-6 Luna"));
+        Assert.That(label, Is.EqualTo("Codex"));
+
+        workspace.Bridge.ModelListing = Task.CompletedTask;
         await viewModel.OpenModelPickerAsync();
         Assert.That(label, Is.EqualTo("6 Luna"));
     }

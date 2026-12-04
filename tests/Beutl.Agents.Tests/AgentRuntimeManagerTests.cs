@@ -441,7 +441,7 @@ public sealed class AgentRuntimeManagerTests
         {
             var provider = AgentProviderDescriptor.Codex with { Command = Environment.ProcessPath! };
             string project = Path.Combine(directory.FullName, "project.beutl");
-            string[] builtIn = Names(AgentModelCatalog.GetFallback(provider));
+            var builtIn = Names(AgentModelCatalog.GetFallback(provider));
             string[] reported = ["GPT-6 Luna"];
             IReadOnlyList<AgentModelDescriptor>? answer = [new("gpt-6-luna", "GPT-6 Luna", "6 Luna", provider.Id, ["low", "high"])];
             var bridge = new PermissionBridge { OnListModels = () => answer ?? throw new IOException("The CLI did not answer.") };
@@ -454,8 +454,8 @@ public sealed class AgentRuntimeManagerTests
 
             answer = null;
             await using var runtime = new AgentRuntimeManager(bridge, new AgentThreadStore(directory.FullName));
+            Assert.That(await runtime.ListModelsAsync(project, provider), Is.Null);
             Assert.That(Names(await runtime.GetKnownModelsAsync(provider)), Is.EqualTo(reported));
-            Assert.That(Names(await runtime.ListModelsAsync(project, provider)), Is.EqualTo(reported));
 
             answer = [];
             Assert.That(Names(await runtime.ListModelsAsync(project, provider)), Is.EqualTo(builtIn));
@@ -488,7 +488,7 @@ public sealed class AgentRuntimeManagerTests
         }
     }
 
-    private static string[] Names(IReadOnlyList<AgentModelDescriptor> models) => [.. models.Select(model => model.DisplayName)];
+    private static string[]? Names(IReadOnlyList<AgentModelDescriptor>? models) => models?.Select(model => model.DisplayName).ToArray();
 
     private static readonly AgentTurnCallbacks s_callbacks = new(_ => { },
         (_, _) => Task.FromResult(AgentPermissionDecision.RejectOnce),

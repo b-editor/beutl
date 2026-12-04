@@ -141,7 +141,8 @@ internal sealed partial class AgentTabViewModel
         {
             Guid? threadId = _selectedThread?.ProviderId == id ? _selectedThread.Id : null;
             var catalog = await _host.Runtime.ListModelsAsync(_projectPath, provider.Descriptor, threadId, ct);
-            if (!ct.IsCancellationRequested && revision == _catalogRevision)
+            // Without an answer the stored models stay, and the picker asks again when it next opens.
+            if (catalog is not null && !ct.IsCancellationRequested && revision == _catalogRevision)
             {
                 _refreshedCatalogs.Add(id);
                 if (AreSameModels(catalog, Catalog(provider)))

@@ -60,14 +60,15 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
         => await _models.LoadAsync(provider, cancellationToken).ConfigureAwait(false) is { Count: > 0 } models
             ? models : AgentModelCatalog.GetFallback(provider);
 
-    public async Task<IReadOnlyList<AgentModelDescriptor>> ListModelsAsync(
+    // The models that the provider's CLI lists now, which are stored. Null when the CLI is missing or did not answer.
+    public async Task<IReadOnlyList<AgentModelDescriptor>?> ListModelsAsync(
         string projectPath, AgentProviderDescriptor provider, Guid? threadId = null, CancellationToken cancellationToken = default)
     {
         var models = await DiscoverAsync(provider, (executable, environment, ct) => _bridge.ListModelsAsync(new AgentModelListRequest(
                 provider.Id, provider.Kind, executable, GetWorkingDirectory(projectPath), provider.Arguments, environment, threadId), ct),
             "Could not discover models for agent provider {ProviderId}.", cancellationToken).ConfigureAwait(false);
         if (models is null)
-            return await GetKnownModelsAsync(provider, cancellationToken).ConfigureAwait(false);
+            return null;
 
         // An empty answer is kept too: the provider lists no models any more.
         await _models.SaveAsync(provider, models).ConfigureAwait(false);
