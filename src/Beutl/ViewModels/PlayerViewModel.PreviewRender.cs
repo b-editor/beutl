@@ -20,6 +20,8 @@ public partial class PlayerViewModel
     // Guarded by _renderRequestLock. Scene edits can request one follow-up while a preview is in flight.
     private bool _previewRenderScheduled;
     private bool _previewEditPending;
+    // An edit of a nested scene changed the shown frame while this editor was not on screen. Used on the UI thread only.
+    private bool _nestedEditPending;
 
     // Both displayed images retain their own reference; the caller still owns the supplied frames.
     private void UpdateImage(Ref<Bitmap> source, Ref<Bitmap>? cleanSource, MediaTime time, long playbackId = 0,
@@ -155,6 +157,7 @@ public partial class PlayerViewModel
 
                     // This render already includes edits that arrived before the handoff.
                     _previewEditPending = false;
+                    _nestedEditPending = false;
                     try
                     {
                         RenderOnRenderThread(token);
@@ -375,6 +378,7 @@ public partial class PlayerViewModel
             ? EffectEditingPlacement.Begin(stage, graph)
             : null;
         useCache &= placement is null;
+        int invalidations = cacheManager.Invalidations;
         CompositionFrame compositionFrame = EvaluatePreviewFrame(renderer, time, disabledEffects);
         if (useCache && cacheManager.TryGetWithDiagnostics(frame, out var cache, out diagnostics))
         {
@@ -398,7 +402,8 @@ public partial class PlayerViewModel
         // Onion skin, comparison and an editing stage bypass the normal frame cache.
         if (useCache && cacheManager.IsEnabled)
         {
-            cacheManager.Add(frame, bitmap, diagnostics);
+            // An edit during the render asks for another one, which must not find this frame.
+            cacheManager.Add(frame, bitmap, diagnostics, invalidations);
             cacheManager.UpdateBlocks();
         }
         return bitmap.Clone();

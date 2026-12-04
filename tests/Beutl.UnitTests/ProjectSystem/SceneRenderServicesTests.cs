@@ -98,16 +98,16 @@ public class SceneRenderServicesTests
 
         try
         {
-            SceneCompositor.Refresh(ref nested, scene, forwarded);
+            SceneCompositor.Refresh(ref nested, scene, new SceneDrawable(), forwarded);
             SceneCompositor first = nested!;
             Assert.That(first.Services, Is.EqualTo(services));
 
-            SceneCompositor.Refresh(ref nested, scene, forwarded);
+            SceneCompositor.Refresh(ref nested, scene, new SceneDrawable(), forwarded);
             Assert.That(nested, Is.SameAs(first));
 
             forwarded.Fonts = new FontManager(new FontConfig());
             forwarded.Decoders = new DecoderRegistry(new ExtensionConfig());
-            SceneCompositor.Refresh(ref nested, scene, forwarded);
+            SceneCompositor.Refresh(ref nested, scene, new SceneDrawable(), forwarded);
             Assert.That(nested, Is.Not.SameAs(first));
             Assert.That(nested!.Services, Is.EqualTo(services with { Fonts = forwarded.Fonts, Decoders = forwarded.Decoders }));
         }

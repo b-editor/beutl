@@ -225,6 +225,25 @@ public partial class EditViewModel
         return false;
     }
 
+    // SceneCompositor.NestedSceneEdited of the current renderer, raised when the frames the edit changed have left the
+    // cache.
+    internal event EventHandler? NestedSceneEdited;
+
+    private void OnNestedSceneEdited(object? sender, ElementEditedEventArgs e)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        // OnChangeOperations does not see the edit, which the other scene's history records. The frames go before the
+        // subscribers ask for a render, which would find them.
+        Rational rate = Scene.GetFrameRate();
+        FrameCacheManager.Value.DeleteAndUpdateBlocks(e.AffectedRange
+            .Select(range => FrameCacheRanges.ToFrameRange(range, rate)));
+        NestedSceneEdited?.Invoke(this, e);
+    }
+
     void IFrameCacheInvalidator.Invalidate(TimeRange range)
     {
         if (Player is { } player && FrameCacheManager.Value is { } cache)

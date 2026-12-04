@@ -55,6 +55,7 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
     private readonly EditViewModel _editViewModel;
     private readonly IEditorClock _editorClock;
     private readonly IEditorSelection _editorSelection;
+    private readonly ReadOnlyReactivePropertySlim<bool> _isOnScreen;
     private IDisposable? _currentFrameSubscription;
     private PlaybackTicker? _activeTicker;
     private readonly object _renderRequestLock = new();
@@ -176,9 +177,20 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
             })
             .DisposeWith(_disposables);
 
-        Scene.Edited += OnSceneEdited;
+        _isOnScreen = editViewModel.EditorService.IsSelectedEditor(editViewModel)
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_disposables);
+        _isOnScreen.Subscribe(onScreen =>
+            {
+                if (onScreen && _nestedEditPending && !IsPlaybackActive)
+                    QueueRender();
+            })
+            .DisposeWith(_disposables);
+
+        ReattachSceneEdited();
         // Unlike OnSceneEdited, this stays subscribed during playback and shuttle.
         Scene.Edited += CountComparisonEdit;
+        editViewModel.NestedSceneEdited += CountComparisonEdit;
 
         _isEnabled.Subscribe(async v =>
             {
@@ -337,23 +349,24 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
         }
     }
 
+    // Also hears EditViewModel.NestedSceneEdited, whose sender is the editor.
     private void OnSceneEdited(object? sender, EventArgs e)
     {
         // Edited has no thread guarantee, and HandleSceneEdited reads EditorConfig, whose values are not
         // synchronized, so it runs on the UI thread like QueueRender (a safeguard, not a known caller).
         if (Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
         {
-            HandleSceneEdited(e);
+            HandleSceneEdited(sender, e);
         }
         else
         {
             Avalonia.Threading.Dispatcher.UIThread.Post(
-                () => HandleSceneEdited(e),
+                () => HandleSceneEdited(sender, e),
                 Avalonia.Threading.DispatcherPriority.Background);
         }
     }
 
-    private void HandleSceneEdited(EventArgs e)
+    private void HandleSceneEdited(object? sender, EventArgs e)
     {
         // Runs on the UI thread (directly or via the OnSceneEdited post). A Background-priority post
         // can still be pumped after DisposeAsync nulls Scene and unsubscribes, so bail out once the
@@ -368,6 +381,14 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
         if (e is ElementEditedEventArgs elementEdited
             && !IsEditAffectingPreview(elementEdited.AffectedRange))
         {
+            return;
+        }
+
+        // While this editor is not on screen, every step of a drag in a nested scene would render it for nobody. It
+        // renders once when it is shown again.
+        if (ReferenceEquals(sender, _editViewModel) && !_isOnScreen.Value)
+        {
+            _nestedEditPending = true;
             return;
         }
 
@@ -667,7 +688,7 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
                 if (range.StartFrame < range.EndFrame)
                     loop = CreateLoopPlayback(scene, range, rate, sampleRate, startTime, selected.HasValue, generation);
             }
-            scene.Edited -= OnSceneEdited;
+            DetachSceneEdited(scene);
             _currentFrameSubscription?.Dispose();
             _currentFrameSubscription = null;
             bufferStatus.StartTime.Value = startTime;
@@ -865,9 +886,16 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
     {
         if (Scene != null)
         {
-            Scene.Edited -= OnSceneEdited;
+            DetachSceneEdited(Scene);
             Scene.Edited += OnSceneEdited;
+            _editViewModel.NestedSceneEdited += OnSceneEdited;
         }
+    }
+
+    private void DetachSceneEdited(Scene scene)
+    {
+        scene.Edited -= OnSceneEdited;
+        _editViewModel.NestedSceneEdited -= OnSceneEdited;
     }
 
     public Rational GetFrameRate() => Scene.GetFrameRate();
@@ -1020,8 +1048,9 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
         await Pause();
         EndPlaybackActivity();
         renderCts?.Dispose();
-        Scene!.Edited -= OnSceneEdited;
-        Scene.Edited -= CountComparisonEdit;
+        DetachSceneEdited(Scene!);
+        Scene!.Edited -= CountComparisonEdit;
+        _editViewModel.NestedSceneEdited -= CountComparisonEdit;
         _disposables.Dispose();
         _currentFrameSubscription?.Dispose();
         AfterRendered.Dispose();

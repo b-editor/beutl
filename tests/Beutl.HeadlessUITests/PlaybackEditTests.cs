@@ -3,6 +3,7 @@ using System.Diagnostics;
 
 using Avalonia.Headless.NUnit;
 
+using Beutl.Engine.Expressions;
 using Beutl.Graphics;
 using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Shapes;
@@ -10,6 +11,7 @@ using Beutl.Graphics.Transitions;
 using Beutl.Media;
 using Beutl.Models;
 using Beutl.ProjectSystem;
+using Beutl.Serialization;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 
@@ -81,10 +83,10 @@ public class PlaybackEditTests
     }
 
     [AvaloniaTest]
-    public async Task An_edit_after_the_last_frame_was_rendered_draws_the_queued_frames_again()
+    public async Task An_edit_after_the_last_frame_was_rendered_draws_the_queued_frames_again([Values] bool inNestedScene)
     {
         TestGpu.RequireAnyDevice();
-        (EditViewModel editor, SolidColorBrush fill) = await OpenEditor(MediaTime.FromSeconds(4d / Rate));
+        (EditViewModel editor, SolidColorBrush fill) = await OpenEditor(MediaTime.FromSeconds(4d / Rate), inNestedScene);
         using var isPlaying = new ReactivePropertySlim<bool>(true);
         using var player = new BufferedPlayer(editor, isPlaying, new Rational(Rate), CancellationToken.None);
         PlaybackRange range = PlaybackRange.From(MediaTime.Zero, editor.Scene.Start.Value, editor.Scene.Duration.Value, new Rational(Rate));
@@ -281,11 +283,25 @@ public class PlaybackEditTests
         return (element, fill);
     }
 
-    private static async Task<(EditViewModel Editor, SolidColorBrush Fill)> OpenEditor(MediaTime duration)
+    // With inNestedScene, the editor's scene draws another one that holds the rectangle.
+    private static async Task<(EditViewModel Editor, SolidColorBrush Fill)> OpenEditor(
+        MediaTime duration, bool inNestedScene = false)
     {
-        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+        (Project project, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
             "playback-edits", 320, 240, frameRate: Rate, duration: duration);
         (Element element, SolidColorBrush fill) = CreateRectangle(s_palette[0], duration);
+        if (inNestedScene)
+        {
+            string file = Path.Combine(Path.GetDirectoryName(project.Uri!.LocalPath)!, "nested", "nested.scene");
+            var nested = new Scene(320, 240, "nested") { Uri = UriHelper.CreateFromPath(file), Children = { element } };
+            project.Items.Add(nested);
+            element = new Element { Length = { Value = duration } };
+            element.AddObject(new SceneDrawable
+            {
+                ReferencedScene = { Expression = new ReferenceExpression<Scene?>(nested.Id.Value) },
+            });
+        }
+
         scene.Children.Add(element);
 
         // Let the preview render queued by the edit above finish first.

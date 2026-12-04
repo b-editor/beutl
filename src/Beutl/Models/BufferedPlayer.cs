@@ -109,6 +109,7 @@ internal sealed class BufferedPlayer : IDisposable
         });
         _scene = editViewModel.Scene;
         _scene.Edited += OnSceneEdited;
+        _editViewModel.NestedSceneEdited += OnSceneEdited;
         _editViewModel.Player.CleanPreviewChanged += OnPreviewFrameRequirementsChanged;
         _editViewModel.Player.EffectComparisonTargetChanged += OnPreviewFrameRequirementsChanged;
         if (_loop != null) _loop.PassAdded += OnPassAdded;
@@ -563,6 +564,7 @@ internal sealed class BufferedPlayer : IDisposable
 
             _isDisposed = true;
             _scene.Edited -= OnSceneEdited;
+            _editViewModel.NestedSceneEdited -= OnSceneEdited;
             _editViewModel.Player.CleanPreviewChanged -= OnPreviewFrameRequirementsChanged;
             _editViewModel.Player.EffectComparisonTargetChanged -= OnPreviewFrameRequirementsChanged;
             if (_loop != null) _loop.PassAdded -= OnPassAdded;

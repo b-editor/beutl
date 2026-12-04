@@ -131,6 +131,9 @@ public sealed partial class EditViewModel
             .DisposePreviousValue()
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables)!;
+        // Each renderer brings its own compositor. A replaced one is disposed and reports no more.
+        Renderer.Subscribe(renderer => renderer.Compositor.NestedSceneEdited += OnNestedSceneEdited)
+            .DisposeWith(_disposables);
 
         Player = new PlayerViewModel(this);
         Scene.SampleRate.GetObservable()

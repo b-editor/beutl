@@ -37,11 +37,17 @@ public sealed partial class SceneCompositor : ICompositor
     private int _audioEligibilityVersion;
 
     public SceneCompositor(Scene scene, SceneRenderServices services)
+        : this(scene, services, null)
+    {
+    }
+
+    private SceneCompositor(Scene scene, SceneRenderServices services, OuterScene? outer)
     {
         ArgumentNullException.ThrowIfNull(services);
 
         Services = services;
         Scene = scene;
+        _outer = outer;
         _layerQueries = new(this, CreateLayerQuery);
         _audioQueries = new(this, CreateAudioQuery);
         Scene.Layers.CollectionChanged += OnLayersCollectionChanged;
@@ -52,6 +58,13 @@ public sealed partial class SceneCompositor : ICompositor
         foreach (TimelineLayer layer in Scene.Layers)
         {
             ObserveLayer(layer);
+        }
+
+        if (outer is not null)
+        {
+            // The outer scene shows the scene from its start and at its size, and neither raises Edited.
+            Scene.Start.Edited += OnSceneEdited;
+            Scene.FrameSize.Edited += OnSceneEdited;
         }
     }
 
@@ -76,9 +89,9 @@ public sealed partial class SceneCompositor : ICompositor
     internal IReadOnlySet<EngineObject>? ColorStagesSkipped { get; set; }
 
     // Replaces a compositor whose scene or sharing/source settings no longer match the context and
-    // creates one for a referenced scene. The field is cleared before construction, so a constructor
+    // creates one for the scene that obj references. The field is cleared before construction, so a constructor
     // that throws leaves no disposed compositor behind.
-    internal static void Refresh(ref SceneCompositor? field, Scene? scene, CompositionContext context)
+    internal static void Refresh(ref SceneCompositor? field, Scene? scene, EngineObject obj, CompositionContext context)
     {
         SceneCompositor? parent = (context as CompositorContext)?.Compositor
             ?? context.EvaluationServices?.SessionIdentity as SceneCompositor;
@@ -99,7 +112,7 @@ public sealed partial class SceneCompositor : ICompositor
 
         if (scene != null && field == null)
         {
-            field = new SceneCompositor(scene, services)
+            field = new SceneCompositor(scene, services, FindOuter(parent, obj, context))
             {
                 DisableResourceShare = context.DisableResourceShare,
                 ForceOriginalSource = forceOriginalSource,
@@ -1057,13 +1070,20 @@ public sealed partial class SceneCompositor : ICompositor
 
     private void OnSceneEdited(object? sender, EventArgs e)
     {
+        ResetElementSnapshots();
+        NotifyOuter();
+    }
+
+    // The scene raises Edited for this change as well.
+    private void OnChildrenCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
+        => ResetElementSnapshots();
+
+    private void ResetElementSnapshots()
+    {
         Interlocked.Increment(ref _participantsVersion);
         Interlocked.Increment(ref _audioEligibilityVersion);
         _audioEligibility = null;
     }
-
-    private void OnChildrenCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
-        => OnSceneEdited(sender, e);
 
     private sealed record ParticipantSnapshot(int Version, HashSet<Element> Elements);
 
@@ -1113,6 +1133,8 @@ public sealed partial class SceneCompositor : ICompositor
         DisposeQueryPools();
         Scene.Layers.CollectionChanged -= OnLayersCollectionChanged;
         Scene.Edited -= OnSceneEdited;
+        Scene.Start.Edited -= OnSceneEdited;
+        Scene.FrameSize.Edited -= OnSceneEdited;
         Scene.Children.CollectionChanged -= OnChildrenCollectionChanged;
         Scene.Layers.Attached -= OnLayerAttached;
         Scene.Layers.Detached -= OnLayerDetached;

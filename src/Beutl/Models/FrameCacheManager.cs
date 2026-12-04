@@ -14,6 +14,8 @@ public sealed partial class FrameCacheManager : IDisposable
     private readonly ReadOnlyReactivePropertySlim<long> _maxSize;
     private long _size;
     private FrameCacheOptions _options;
+    // How often frames were dropped because what they show has changed, and not to make room.
+    private int _invalidations;
 
     public event Action<ImmutableArray<CacheBlock>>? BlocksUpdated;
 
@@ -58,15 +60,28 @@ public sealed partial class FrameCacheManager : IDisposable
 
     public PixelSize FrameSize { get; }
 
+    internal int Invalidations
+    {
+        get
+        {
+            lock (_lock)
+                return _invalidations;
+        }
+    }
+
     public void Add(int frame, Ref<Bitmap> bitmap)
         => Add(frame, bitmap, default);
 
-    internal void Add(int frame, Ref<Bitmap> bitmap, PreviewRenderDiagnostics diagnostics)
+    // invalidations is what Invalidations gave before the frame was evaluated. When frames were dropped since, this one
+    // may show what they did and is not added.
+    internal void Add(int frame, Ref<Bitmap> bitmap, PreviewRenderDiagnostics diagnostics, int? invalidations = null)
     {
         if (!IsEnabled) return;
 
         lock (_lock)
         {
+            if (invalidations.HasValue && invalidations != _invalidations) return;
+
             if (_entries.TryGetValue(frame, out CacheEntry? old))
             {
                 if (old.IsLocked)
@@ -187,6 +202,7 @@ public sealed partial class FrameCacheManager : IDisposable
     {
         lock (_lock)
         {
+            _invalidations++;
             bool removedAnyCache = false;
 
             foreach ((int Start, int End) in timeRanges)
@@ -216,6 +232,7 @@ public sealed partial class FrameCacheManager : IDisposable
     {
         lock (_lock)
         {
+            _invalidations++;
             foreach (CacheEntry item in _entries.Values)
             {
                 item.Dispose();
