@@ -5,6 +5,7 @@ using System.Text;
 using Avalonia.Threading;
 using Beutl.AgentToolkit;
 using Beutl.AgentToolkit.Common;
+using Beutl.AgentToolkit.Feedback;
 using Beutl.AgentToolkit.Live;
 using Beutl.AgentToolkit.Sessions;
 using Beutl.AgentToolkit.Tools;
@@ -444,6 +445,7 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
             .AddSingleton<EditorProjectSessionGateway>()
             .AddSingleton<IProjectSessionGateway>(services => services.GetRequiredService<EditorProjectSessionGateway>())
             .AddSingleton<CompositionPlanStore>()
+            .AddSingleton(_ => FeedbackClient.CreateDefault())
             .AddScoped<AgentSessionManager>()
             .AddScoped<IOutputOperationLeaseProvider>(services =>
                 new AgentOutputOperationLeaseProvider(_editorService, services.GetRequiredService<AgentSessionManager>()))

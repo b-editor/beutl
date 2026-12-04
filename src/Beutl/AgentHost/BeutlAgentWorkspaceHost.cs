@@ -3,6 +3,7 @@ using System.Text.Json;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using Beutl.Agents;
+using Beutl.AgentToolkit.Feedback;
 using Beutl.AgentToolkit.Installation;
 using Beutl.AgentToolkit.Live;
 using Beutl.Configuration;
@@ -24,7 +25,8 @@ namespace Beutl.AgentHost;
 
 internal sealed partial class BeutlAgentWorkspaceHost(
     AgentRuntimeManager runtime, AgentHostEndpoint endpoint, AiAgentConfig config, string beutlHome,
-    Func<SettingsDialogViewModel>? createDialog = null, IAgentNotificationSoundPlayer? soundPlayer = null) : IAgentWorkspaceHost
+    Func<SettingsDialogViewModel>? createDialog = null, IAgentNotificationSoundPlayer? soundPlayer = null,
+    string? sessionId = null) : IAgentWorkspaceHost
 {
     private static readonly ILogger s_logger = Log.CreateLogger<BeutlAgentWorkspaceHost>();
     private readonly AgentAttachmentStore _attachmentStore = new(beutlHome);
@@ -296,11 +298,18 @@ internal sealed partial class BeutlAgentWorkspaceHost(
         IReadOnlyList<string> arguments = string.IsNullOrWhiteSpace(argumentsOverride)
             ? server.Arguments : AgentToolkitMcpServerCommand.ParseArguments(argumentsOverride);
         // Thread IDs only correlate undo history. The stdio broker handles profile authentication.
-        return [new StdioMcpServerSpec("beutl", server.Command, arguments, new Dictionary<string, string>
+        var environment = new Dictionary<string, string>
         {
             ["BEUTL_HOME"] = beutlHome,
             [AgentHostPeerClient.AgentThreadEnvironmentVariable] = threadId.ToString("D")
-        })];
+        };
+        // The launch's telemetry session correlates feedback with the logs a maintainer reads.
+        if (!string.IsNullOrWhiteSpace(sessionId))
+        {
+            environment[FeedbackClient.SessionIdEnvironmentVariable] = sessionId;
+        }
+
+        return [new StdioMcpServerSpec("beutl", server.Command, arguments, environment)];
     }
 
     private AgentContextSnapshot CaptureContext(EditViewModel editor, string projectPath, bool includeScene,

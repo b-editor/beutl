@@ -27,6 +27,7 @@ public sealed class ToolSurfaceTests
         typeof(MissingMediaTools),
         typeof(ProjectAssetTools),
         typeof(SubtitleTools),
+        typeof(FeedbackTools),
         typeof(RenderTools)
     ];
 
@@ -113,7 +114,8 @@ public sealed class ToolSurfaceTests
             "measure_audio_loudness",
             "export_video",
             "read_render_job",
-            "cancel_render_job"
+            "cancel_render_job",
+            "send_feedback"
         }));
     }
 

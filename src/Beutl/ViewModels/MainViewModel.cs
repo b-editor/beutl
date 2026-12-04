@@ -124,7 +124,7 @@ public sealed partial class MainViewModel : BasePageViewModel
         string beutlHome = Path.GetFullPath(BeutlEnvironment.GetHomeDirectoryPath());
         var agentWorkspaceHost = _agentWorkspaceHost = new BeutlAgentWorkspaceHost(
             app.AgentRuntimeManager, _agentHostEndpoint, Configuration.AiAgentConfig, beutlHome, CreateSettingsDialog,
-            AppServices.GetService<IAgentNotificationSoundPlayer>());
+            AppServices.GetService<IAgentNotificationSoundPlayer>(), _app.SessionId);
         _editorService.AgentWorkspaceHost = agentWorkspaceHost;
         // An agent thread works on the project file its tab was opened for, which keys that project's session.
         agentWorkspaceHost.ThreadSessions.BeginProjectActivity =
