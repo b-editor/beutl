@@ -92,10 +92,10 @@ public class DownloadTaskModel : ITaskStepModel
                 return UnsupportedVersion();
 
             Context = await installer.PrepareForInstall(release, true, token);
-            DownloadMessage.Value = string.Format(Strings.Downloading_XXX, PackageFileName);
+            DownloadMessage.Value = string.Format(Strings.Downloading_XXX, _model.DisplayName);
             _logger.LogInformation("Downloading package file {PackageFileName}.", PackageFileName);
             await installer.DownloadPackageFile(Context, Progress, token);
-            DownloadMessage.Value = string.Format(Strings.Downloaded_XXX, PackageFileName);
+            DownloadMessage.Value = string.Format(Strings.Downloaded_XXX, _model.DisplayName);
             _logger.LogInformation("Downloaded package file {PackageFileName}.", PackageFileName);
 
             Succeeded.Value = true;

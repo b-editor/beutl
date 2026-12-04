@@ -58,7 +58,7 @@ public record PackageChangeModel(
                 using var reader = new PackageArchiveReader(localNupkgPath);
                 NuspecReader nuspec = await reader.GetNuspecReaderAsync(cancellationToken);
                 s_logger.LogInformation("Successfully read local package {PackageId} from path {Path}", package.Id, localNupkgPath);
-                return new PackageChangeModel(package.Id, package.Version, nuspec.GetTitle() ?? package.Id, false, action)
+                return new PackageChangeModel(package.Id, package.Version, PackageDisplayNames.Default.GetName(new LocalPackage(nuspec)), false, action)
                 {
                     Description = nuspec.GetDescription(),
                     Publisher = nuspec.GetAuthors()
@@ -130,7 +130,7 @@ public record PackageChangeModel(
             s_logger.LogDebug("Attempting to discover package {PackageId}", pkg.Id);
             Package package = await discover.GetPackage(pkg.Id, cancellationToken);
             s_logger.LogInformation("Successfully discovered package {PackageId}", pkg.Id);
-            item = new PackageChangeModel(pkg.Id, pkg.Version, package.DisplayName.Value ?? pkg.Id, true, action)
+            item = new PackageChangeModel(pkg.Id, pkg.Version, PackageDisplayNames.Default.GetName(pkg.Id), true, action)
             {
                 LogoUrl = package.LogoUrl.Value,
                 Publisher = package.Owner.Name,
@@ -147,7 +147,7 @@ public record PackageChangeModel(
             s_logger.LogError(ex, "An exception occurred while discovering package {PackageId}", pkg.Id);
             if (action == PackageChangeAction.Uninstall)
             {
-                item = new PackageChangeModel(pkg.Id, pkg.Version, pkg.Id, false, action);
+                item = new PackageChangeModel(pkg.Id, pkg.Version, PackageDisplayNames.Default.GetName(pkg.Id), false, action);
             }
             else if (CheckLocalSource(pkg))
             {
@@ -186,7 +186,7 @@ public record PackageChangeModel(
                 var pkg = new PackageIdentity(package.Name, new NuGetVersion(release.Version.Value));
                 s_logger.LogInformation("Successfully discovered package {PackageId} with release version {Version}", package.Name, release.Version.Value);
 
-                return new PackageChangeModel(pkg.Id, pkg.Version, package.DisplayName.Value ?? pkg.Id, true, action)
+                return new PackageChangeModel(pkg.Id, pkg.Version, PackageDisplayNames.Default.GetName(pkg.Id), true, action)
                 {
                     LogoUrl = package.LogoUrl.Value,
                     Publisher = package.Owner.Name,

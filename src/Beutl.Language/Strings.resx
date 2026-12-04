@@ -182,6 +182,9 @@
   <data name="Output_ExportingProfile" xml:space="preserve">
     <value>Exporting {0} of {1}: {2}</value>
   </data>
+  <data name="Output_KeepAwakeReason" xml:space="preserve">
+    <value>An export is running</value>
+  </data>
   <data name="History" xml:space="preserve">
     <value>History</value>
   </data>

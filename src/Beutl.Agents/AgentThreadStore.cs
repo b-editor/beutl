@@ -10,6 +10,8 @@ public sealed partial class AgentThreadStore(string? beutlHome = null)
             ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".beutl")),
         "agent-threads");
 
+    internal string BeutlHome => Path.GetDirectoryName(_root)!;
+
     public Task<IReadOnlyList<AgentThreadMetadata>> ListAsync(string projectPath, CancellationToken cancellationToken = default)
         => WithIndexLockAsync<IReadOnlyList<AgentThreadMetadata>>(projectPath, (_, threads) =>
             Task.FromResult<IReadOnlyList<AgentThreadMetadata>>(

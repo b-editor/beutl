@@ -79,7 +79,10 @@ internal class PackageOperationHandler
         catch (Exception ex) when (!token.IsCancellationRequested)
         {
             s_logger.LogWarning(ex, "Could not apply the staged update of {Package}.", installed.Id);
-            Notifications.ShowWarning(string.Format(ExtensionsStrings.PackageNotUpdated, installed.Id), ex.Message);
+            if (ex is PackageApiMismatchException mismatch)
+                AfterLoadingExtensionsTask.ShowMismatch(Notifications, ExtensionsStrings.PackageNotUpdated, mismatch);
+            else
+                Notifications.ShowWarning(string.Format(ExtensionsStrings.PackageNotUpdated, PackageDisplayNames.Default.GetName(installed.Id)), ex.Message);
             return false;
         }
     }
@@ -166,25 +169,29 @@ internal class PackageOperationHandler
         CancellationToken cancellationToken)
     {
         return InstallOrQueueCoreAsync(
-            () => DownloadAndLoadPackage(release, packageId, cancellationToken), packageId, logger, cancellationToken);
+            () => DownloadAndLoadPackage(release, packageId, cancellationToken), packageId,
+            PackageDisplayNames.Default.GetName(packageId.Id), logger, cancellationToken);
     }
 
-    public Task InstallOrQueueAsync(PackageIdentity packageId, ILogger logger, CancellationToken cancellationToken)
+    public Task InstallOrQueueAsync(LocalPackage package, ILogger logger, CancellationToken cancellationToken)
     {
+        var packageId = new PackageIdentity(package.Name, new NuGetVersion(package.Version));
         return InstallOrQueueCoreAsync(
-            () => DownloadAndLoadPackage(packageId, cancellationToken), packageId, logger, cancellationToken);
+            () => DownloadAndLoadPackage(packageId, cancellationToken), packageId,
+            PackageDisplayNames.Default.GetName(package), logger, cancellationToken);
     }
 
     private async Task InstallOrQueueCoreAsync(
         Func<Task> downloadAndLoad,
         PackageIdentity packageId,
+        string displayName,
         ILogger logger,
         CancellationToken cancellationToken)
     {
         try
         {
             await downloadAndLoad();
-            PackageNotifications.Installed(Notifications, packageId.Id);
+            PackageNotifications.Installed(Notifications, displayName);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -199,7 +206,7 @@ internal class PackageOperationHandler
         {
             logger.LogWarning(ex, "Immediate install failed, falling back to queue.");
             _queue.InstallQueue(packageId);
-            PackageNotifications.ScheduledInstallation(Notifications, packageId.Id);
+            PackageNotifications.ScheduledInstallation(Notifications, displayName);
         }
     }
 
@@ -218,6 +225,7 @@ internal class PackageOperationHandler
         PackageIdentity[] oldVersions =
             [.. _installedPackageRepository.GetLocalPackages(packageName).Where(version => !version.Equals(packageId))];
         LocalPackage[] loaded = _packageManager.FindLoadedPackage(packageName);
+        string displayName = PackageDisplayNames.Default.GetName(packageName);
         try
         {
             if (!await UnloadPackages(packageName))
@@ -247,12 +255,12 @@ internal class PackageOperationHandler
             // The update only happens at the next launch, so the old version serves until then.
             await LoadAgainAsync(loaded, logger);
             _queue.InstallQueue(packageId);
-            PackageNotifications.ScheduledUpdate(Notifications, packageId.Id);
+            PackageNotifications.ScheduledUpdate(Notifications, displayName);
             return;
         }
 
         await DeleteVersionFilesAsync(oldVersions, logger);
-        PackageNotifications.Updated(Notifications, packageId.Id);
+        PackageNotifications.Updated(Notifications, displayName);
     }
 
     // Loads the versions that an abandoned update unloaded from their files, as the next launch would.
@@ -373,6 +381,7 @@ internal class PackageOperationHandler
         CancellationToken cancellationToken)
     {
         using Activity? activity = activityName is null ? null : Telemetry.StartActivity(activityName);
+        string displayName = PackageDisplayNames.Default.GetName(packageName);
 
         try
         {
@@ -389,11 +398,11 @@ internal class PackageOperationHandler
 
             if (await UnloadAndUninstallAsync(packageName))
             {
-                PackageNotifications.Uninstalled(Notifications, packageName);
+                PackageNotifications.Uninstalled(Notifications, displayName);
             }
             else
             {
-                PackageNotifications.ScheduledUninstallation(Notifications, packageName);
+                PackageNotifications.ScheduledUninstallation(Notifications, displayName);
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -404,7 +413,7 @@ internal class PackageOperationHandler
             activity?.SetStatus(ActivityStatusCode.Error);
             logger.LogWarning(e, "Immediate uninstall failed, falling back to queue.");
             QueueUninstallAll(packageName);
-            PackageNotifications.ScheduledUninstallation(Notifications, packageName);
+            PackageNotifications.ScheduledUninstallation(Notifications, displayName);
         }
         finally
         {

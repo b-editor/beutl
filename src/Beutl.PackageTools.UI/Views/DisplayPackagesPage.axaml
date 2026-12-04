@@ -38,34 +38,31 @@
                       VerticalAlignment="Center"
                       ColumnDefinitions="*,6,Auto"
                       RowDefinitions="Auto,Auto">
-                    <Grid HorizontalAlignment="Left" ColumnDefinitions="*,6,Auto">
-                        <TextBlock Text="{Binding Id}" TextTrimming="CharacterEllipsis" />
-                        <StackPanel Grid.Column="2" Orientation="Horizontal">
-                            <icons:FluentIcon Icon="Folder">
-                                <icons:FluentIcon.IsVisible>
-                                    <MultiBinding Converter="{x:Static BoolConverters.Or}">
-                                        <Binding Converter="{x:Static BoolConverters.Not}" Path="IsRemote" />
-                                        <Binding Path="Conflict" />
-                                    </MultiBinding>
-                                </icons:FluentIcon.IsVisible>
-                            </icons:FluentIcon>
-                            <icons:FluentIcon IsVisible="{Binding IsRemote}" Icon="Cloud" />
-                        </StackPanel>
-                    </Grid>
-
-                    <TextBlock Grid.Column="2"
-                               HorizontalAlignment="Right"
-                               VerticalAlignment="Top"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                               Text="{Binding Publisher}" />
-
-                    <TextBlock Grid.Row="1"
-                               Grid.ColumnSpan="3"
+                    <TextBlock Grid.ColumnSpan="3"
                                FontSize="16"
                                Text="{Binding DisplayName}"
                                TextTrimming="CharacterEllipsis"
                                TextWrapping="NoWrap"
                                Theme="{StaticResource BaseTextBlockStyle}" />
+
+                    <TextBlock Grid.Row="1"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               Text="{Binding Publisher}"
+                               TextTrimming="CharacterEllipsis" />
+
+                    <StackPanel Grid.Row="1"
+                                Grid.Column="2"
+                                Orientation="Horizontal">
+                        <icons:FluentIcon Icon="Folder">
+                            <icons:FluentIcon.IsVisible>
+                                <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                                    <Binding Converter="{x:Static BoolConverters.Not}" Path="IsRemote" />
+                                    <Binding Path="Conflict" />
+                                </MultiBinding>
+                            </icons:FluentIcon.IsVisible>
+                        </icons:FluentIcon>
+                        <icons:FluentIcon IsVisible="{Binding IsRemote}" Icon="Cloud" />
+                    </StackPanel>
                 </Grid>
             </Grid>
         </DataTemplate>

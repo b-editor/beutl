@@ -23,6 +23,12 @@ public sealed class CheckForPackageUpdatesTaskTests
     {
         _clients = new StoreClients();
         _notifications = new NotificationCapture();
+
+        // A name the store answered with in one test would be known in the next.
+        foreach (string name in (string[])["A", "B", "C"])
+        {
+            PackageDisplayNames.Default.Remember(name, null);
+        }
     }
 
     [TearDown]
