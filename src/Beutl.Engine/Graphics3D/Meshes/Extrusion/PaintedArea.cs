@@ -166,12 +166,12 @@ internal static class PaintedArea
 
         // The stroke is the text's own pen's, as the 2D hit test reads it, whichever pass of the block painted it, so it
         // is added for the first one only. It exists only when that pen has a thickness.
-        if (!addStroke || node.Text.GetStrokePath() is not { } stroke)
+        if (!addStroke || node.Text.Pen is not { Thickness: > 0 } pen)
             return;
 
-        if (isFilled && node.Text.Pen is { } pen && EndsAtFill(pen))
+        if (isFilled && EndsAtFill(pen))
             AddStrokeOverFill(fill, pen, fill.TightBounds.ToGraphicsRect(), transform, paths);
-        else
+        else if (node.Text.GetStrokePath() is { } stroke)
             Add(stroke, transform, paths);
     }
 
