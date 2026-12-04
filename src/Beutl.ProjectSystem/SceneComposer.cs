@@ -69,7 +69,7 @@ public sealed class SceneComposer : Composer
         if (range.Duration == MediaTime.Zero)
             return new AudioBuffer(SampleRate, ChannelLayout.ChannelCount, 0);
 
-        int version = _compositor.AudioEligibilityVersion;
+        int version = _compositor.PlaybackVersion;
         bool continuous = _nextOutputTime is { } next && IsContiguous(next, range.Start)
             && _playbackEnd == sceneEnd && _playbackVersion == version && _playbackGeneration == generation;
         // Advance the output cursor only on success, so a failed read restarts the sequence.

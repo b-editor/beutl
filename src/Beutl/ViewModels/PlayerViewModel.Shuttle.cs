@@ -135,7 +135,7 @@ public partial class PlayerViewModel
 
         try
         {
-            if (!_sessionGuard.TryApply(generation, () => scene.Edited -= OnSceneEdited))
+            if (!_sessionGuard.TryApply(generation, () => DetachSceneEdited(scene)))
                 return;
 
             // Keep the render subscription and apply each tick's clock update on the UI thread.
