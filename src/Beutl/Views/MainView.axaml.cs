@@ -117,7 +117,7 @@ public sealed partial class MainView : UserControl
     private void InitializeCommands(MainViewModel viewModel)
     {
         viewModel.VersionControl.RequestIdentityAsync = RequestGitIdentityAsync;
-        new WindowCommandHandlers(this, viewModel, _toolWindowLauncher).AddTo(_disposables);
+        new WindowCommandHandlers(this, viewModel.Commands, Notifications, _toolWindowLauncher).AddTo(_disposables);
         viewModel.MenuBar.CollectGarbage.Subscribe(RunGcCollect).AddTo(_disposables);
         viewModel.MenuBar.MonitorKeyModifiers.Subscribe(OpenKeyModifierMonitor).AddTo(_disposables);
         viewModel.MenuBar.ThrowUnhandledException.Subscribe(ThrowDebugException).AddTo(_disposables);
@@ -319,7 +319,7 @@ public sealed partial class MainView : UserControl
                         Content = MessageStrings.CheckDifferentVersion_Content,
                         PrimaryButtonText = Strings.Close
                     };
-                    await WindowCommandHandlers.ShowMainDialogAsync(this, dialog);
+                    await WindowCommandHandlers.ShowDialogAsync(this, dialog);
                 }
             }
         }

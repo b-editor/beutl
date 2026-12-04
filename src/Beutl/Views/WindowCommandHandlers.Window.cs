@@ -18,7 +18,7 @@ internal sealed partial class WindowCommandHandlers
 
     private async void GoToInformationPage() => await GoToInformationPageAsync();
 
-    internal Task GoToInformationPageAsync()
+    private Task GoToInformationPageAsync()
     {
         if (SettingsDialog.Current is { DataContext: SettingsDialogViewModel openViewModel } open)
         {
@@ -32,9 +32,9 @@ internal sealed partial class WindowCommandHandlers
 
     private async Task ShowSettingsDialogAsync(Action<SettingsDialogViewModel> navigate)
     {
-        if (DataContext is MainViewModel viewModel && TopLevel.GetTopLevel(_view) is Window window)
+        if (TopLevel.GetTopLevel(_view) is Window window)
         {
-            using var dialogViewModel = viewModel.CreateSettingsDialog();
+            using var dialogViewModel = _main.CreateSettingsDialog();
             var dialog = new SettingsDialog { DataContext = dialogViewModel };
             HostServices.CopyFrom(dialog, window);
             navigate(dialogViewModel);
@@ -57,16 +57,15 @@ internal sealed partial class WindowCommandHandlers
             await ShowTutorialsDialogAsync();
     }
 
-    internal async Task ShowTutorialsDialogAsync()
+    private async Task ShowTutorialsDialogAsync()
     {
-        if (DataContext is not MainViewModel viewModel) return;
-        var dialog = new TutorialListDialog(viewModel.AppServices.GetRequiredService<Beutl.Services.Tutorials.ITutorialService>());
-        await ShowMainDialogAsync(dialog);
+        var dialog = new TutorialListDialog(_main.AppServices.GetRequiredService<Beutl.Services.Tutorials.ITutorialService>());
+        await ShowDialogAsync(dialog);
     }
 
-    private Task<FAContentDialogResult> ShowMainDialogAsync(FAContentDialog dialog) => ShowMainDialogAsync(_view, dialog);
+    private Task<FAContentDialogResult> ShowDialogAsync(FAContentDialog dialog) => ShowDialogAsync(_view, dialog);
 
-    internal static Task<FAContentDialogResult> ShowMainDialogAsync(Visual view, FAContentDialog dialog)
+    internal static Task<FAContentDialogResult> ShowDialogAsync(Visual view, FAContentDialog dialog)
     {
         TopLevel? topLevel = TopLevel.GetTopLevel(view);
         if (topLevel is WindowBase window)
@@ -77,14 +76,14 @@ internal sealed partial class WindowCommandHandlers
 
     private bool IsDialogOpen() => TopLevel.GetTopLevel(_view) is { } topLevel && FocusedEditCommand.IsDialogOpen(topLevel);
 
-    private void CloseTab(MainViewModel viewModel)
+    private void CloseTab()
     {
         if (IsDialogOpen())
             return;
 
         // With nothing left in it to close, a macOS window closes itself. On the other platforms the same key
         // would quit the app, as the main window's close does.
-        viewModel.CloseTab(() =>
+        _commands.CloseTab(() =>
         {
             if (OperatingSystem.IsMacOS())
                 (TopLevel.GetTopLevel(_view) as Window)?.Close();
