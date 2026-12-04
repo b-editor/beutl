@@ -136,6 +136,7 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
     private const int DefaultScreenshotSize = 1024;
     private const int MinScreenshotSize = 256;
     private const int MaxScreenshotSize = 2048;
+    private const int ScreenshotAttempts = 6;
 
     private static readonly TimeSpan s_settleTimeout = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan s_downloadPollInterval = TimeSpan.FromMilliseconds(200);
@@ -309,13 +310,35 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
             bool hasRef = !string.IsNullOrWhiteSpace(@ref);
             var arguments = new JsonObject();
             if (hasRef) arguments["ref"] = @ref!.Trim();
-            JsonElement target = await CallAsync(page, "captureTarget", arguments, cancellationToken).ConfigureAwait(false);
-            byte[] picture = await page.CaptureAsync(cancellationToken).ConfigureAwait(false);
-            // The picture is of whatever the tab showed by then, so the page must still be on the site of the call.
-            await CallAsync(page, "info", [], cancellationToken).ConfigureAwait(false);
+            JsonElement target, info;
+            BrowserViewport viewport;
+            byte[] picture;
+            for (int attempt = 1; ; attempt++)
+            {
+                target = await CallAsync(page, "captureTarget", arguments, cancellationToken).ConfigureAwait(false);
+                info = target.GetProperty("page");
+                viewport = Viewport(info);
+                picture = await page.CaptureAsync(cancellationToken).ConfigureAwait(false);
 
-            JsonElement info = target.GetProperty("page");
-            BrowserViewport viewport = Viewport(info);
+                // The picture is of whatever the tab showed by then. The page must still be on the site of the call, and
+                // where it was: one that is scrolling, as after a click on a link within it, is waited for.
+                JsonElement after = (await CallAsync(page, "info", [], cancellationToken).ConfigureAwait(false)).GetProperty("page");
+                if (Text(after, "url") == Text(info, "url")
+                    && Viewport(after) with { PageWidth = viewport.PageWidth, PageHeight = viewport.PageHeight } == viewport)
+                {
+                    break;
+                }
+
+                if (attempt == ScreenshotAttempts)
+                {
+                    throw new ReconcileException(new ToolError(
+                        ErrorCode.BrowserPageChanged, "The page kept moving while its picture was taken.", null,
+                        "Wait for it with browser_wait_for, then call the tool again."));
+                }
+
+                await page.DelayAsync(s_waitPollInterval, cancellationToken).ConfigureAwait(false);
+            }
+
             BrowserRect region = Rect(target.GetProperty("rect"));
             (byte[] data, int width, int height) = ScreenshotEncoder.Encode(
                 picture, region, viewport.Width, viewport.Height, Math.Clamp(maxSize, MinScreenshotSize, MaxScreenshotSize),

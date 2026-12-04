@@ -234,6 +234,28 @@ public sealed class BrowserToolsTests
         });
     }
 
+    [Test]
+    public async Task A_screenshot_waits_for_a_page_that_is_scrolling()
+    {
+        var driver = new FakeDriver { Capture = Picture(800, 600, default) };
+        int looks = 0;
+        int movesUntil = 3;
+        driver.Answer = _ => Reply("""{"rect":{"x":0,"y":0,"width":800,"height":600}}""")
+            .Replace("\"scrollY\":40", "\"scrollY\":" + Math.Min(looks++, movesUntil));
+
+        (JsonNode value, SKBitmap image) = Screenshot(await new BrowserTools(driver).BrowserScreenshot());
+        image.Dispose();
+        Assert.Multiple(() =>
+        {
+            Assert.That(value["viewport"]!["scrollY"]!.GetValue<int>(), Is.EqualTo(3));
+            Assert.That(driver.Events.Count(step => step == "capture"), Is.EqualTo(3));
+        });
+
+        movesUntil = int.MaxValue;
+        Assert.That(Json(await new BrowserTools(driver).BrowserScreenshot())["error"]!["code"]!.GetValue<string>(),
+            Is.EqualTo(ErrorCode.BrowserPageChanged));
+    }
+
     private static JsonNode Json(CallToolResult result) => JsonNode.Parse(((TextContentBlock)result.Content[0]).Text)!;
 
     private static (JsonNode Value, SKBitmap Image) Screenshot(CallToolResult result)
