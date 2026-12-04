@@ -69,6 +69,23 @@ public class NestedSceneEditTests
         Assert.That(edits.Single().AffectedRange, Is.EqualTo(new[] { Range(5, 2) }));
     }
 
+    // The presenter draws the scene with a resource of its own, also when the element of the drawable was drawn first.
+    [Test]
+    public void AnEditIsReportedForEveryElementThatShowsTheScene()
+    {
+        (Scene outer, Scene inner, RectShape shape) = CreateScenes();
+        SceneDrawable drawable = AddScene(outer, inner, start: 0, length: 1);
+        AddElement(outer, new DrawablePresenter { Target = { Value = drawable } }, start: 5, length: 2);
+        using var compositor = new SceneCompositor(outer, TestFonts.RenderServices);
+        List<ElementEditedEventArgs> edits = Observe(compositor);
+        compositor.EvaluateGraphics(MediaTime.Zero);
+        compositor.EvaluateGraphics(Seconds(6));
+
+        shape.Width.Value = 20;
+
+        Assert.That(edits.Select(edit => edit.AffectedRange.Single()), Is.EquivalentTo(new[] { Range(0, 1), Range(5, 2) }));
+    }
+
     [Test]
     public void AnEditOfASceneThatIsNoLongerReferencedIsNotReported()
     {
@@ -126,27 +143,28 @@ public class NestedSceneEditTests
 
     // As when a resource is finalized: its compositor still hears the nested scene, which stays open.
     [Test]
-    public void ANestedCompositorThatWasNotDisposedDoesNotKeepTheOuterOne()
+    public void ANestedCompositorThatWasNotDisposedKeepsNeitherTheOuterOneNorItsScene()
     {
-        (Scene outer, Scene inner, _) = CreateScenes();
-        AddElement(outer, new UndisposedSceneDrawable { Scene = inner }, start: 0, length: 1);
+        (_, Scene inner, _) = CreateScenes();
 
-        WeakReference compositor = EvaluateAndDispose(outer);
-        for (int i = 0; i < 10 && compositor.IsAlive; i++)
+        (WeakReference compositor, WeakReference scene) = EvaluateAndDispose(inner);
+        for (int i = 0; i < 10 && (compositor.IsAlive || scene.IsAlive); i++)
         {
             GC.Collect();
             GC.WaitForPendingFinalizers();
         }
 
-        Assert.That(compositor.IsAlive, Is.False);
+        Assert.That((compositor.IsAlive, scene.IsAlive), Is.EqualTo((false, false)));
         GC.KeepAlive(inner);
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        static WeakReference EvaluateAndDispose(Scene scene)
+        static (WeakReference Compositor, WeakReference Scene) EvaluateAndDispose(Scene nested)
         {
-            using var compositor = new SceneCompositor(scene, TestFonts.RenderServices);
+            var outer = new Scene(64, 48, "outer");
+            AddElement(outer, new UndisposedSceneDrawable { Scene = nested }, start: 0, length: 1);
+            using var compositor = new SceneCompositor(outer, TestFonts.RenderServices);
             compositor.EvaluateGraphics(MediaTime.Zero);
-            return new WeakReference(compositor);
+            return (new WeakReference(compositor), new WeakReference(outer));
         }
     }
 

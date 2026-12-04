@@ -23,10 +23,10 @@ public sealed partial class SceneCompositor
     // Moves with every edit that can change the sound, in this scene or in one nested in it.
     internal int PlaybackVersion => AudioEligibilityVersion + Volatile.Read(ref _nestedEdits);
 
-    // The compositor that draws this one's scene in its own, and the element there that shows it. The reference is weak:
-    // a resource that is finalized does not dispose its compositor, so the nested scene keeps that one, which must not
-    // keep the outer one too.
-    private sealed record OuterScene(WeakReference<SceneCompositor> Compositor, Element Element);
+    // The compositor that draws this one's scene in its own, and the element there that shows it. Both are held weakly: a
+    // resource that is finalized does not dispose its compositor, so the nested scene keeps that one, which must not keep
+    // the outer compositor and its scene too.
+    private sealed record OuterScene(WeakReference<SceneCompositor> Compositor, WeakReference<Element> Element);
 
     // FlowOwner is the object of the element that is being evaluated. A presenter there can show an obj of another
     // element, whose range does not tell when it is drawn. Without an element, as in a library thumbnail, there is no
@@ -36,15 +36,17 @@ public sealed partial class SceneCompositor
         if (compositor is null) return null;
 
         Element? element = context.FlowOwner?.FindHierarchicalParent<Element>() ?? obj.FindHierarchicalParent<Element>();
-        return element is null ? null : new OuterScene(new WeakReference<SceneCompositor>(compositor), element);
+        return element is null ? null : new OuterScene(new(compositor), new(element));
     }
 
     // Two scenes can show each other, but an outer compositor is older than the ones it draws with, so this ends.
     private void NotifyOuter()
     {
-        if (_outer is { } outer && outer.Compositor.TryGetTarget(out SceneCompositor? compositor))
+        if (_outer is { } outer
+            && outer.Compositor.TryGetTarget(out SceneCompositor? compositor)
+            && outer.Element.TryGetTarget(out Element? element))
         {
-            compositor.OnNestedSceneEdited(outer.Element);
+            compositor.OnNestedSceneEdited(element);
         }
     }
 
