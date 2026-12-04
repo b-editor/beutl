@@ -167,6 +167,14 @@ public sealed partial class FilterEffectExecutor
                 w,
                 hasFilter,
                 alignToDeviceGrid);
+            if (geometry.DeviceBounds.Width == 0 || geometry.DeviceBounds.Height == 0)
+            {
+                // Bounds under a pixel wide at 1x have nothing to render either.
+                CurrentTargets.RemoveAt(i);
+                i--;
+                continue;
+            }
+
             EffectTarget? newTarget = EffectTargetAllocation.Allocate(
                 _settings.RenderTargetLeaseSession,
                 geometry.Bounds,

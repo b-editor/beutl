@@ -344,8 +344,15 @@ public sealed partial class FilterEffectExecutor : IDisposable
         if (parts is not null)
             MoveCompleteBounds(parts);
 
-        foreach (EffectTarget t in CurrentTargets)
+        for (int i = CurrentTargets.Count - 1; i >= 0; i--)
         {
+            EffectTarget t = CurrentTargets[i];
+            if (t.HoldsNoPixel)
+            {
+                CurrentTargets.RemoveAt(i);
+                continue;
+            }
+
             t.ContentBounds = null;
             t.OriginalBounds = t.Bounds.WithX(0).WithY(0);
         }

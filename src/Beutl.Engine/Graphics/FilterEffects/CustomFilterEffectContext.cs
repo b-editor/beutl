@@ -218,7 +218,8 @@ public class CustomFilterEffectContext
     /// </summary>
     /// <remarks>
     /// If allocation fails, <see cref="RenderIntent.Preview"/> logs the failure and returns an empty
-    /// target, while <see cref="RenderIntent.Delivery"/> throws.
+    /// target, while <see cref="RenderIntent.Delivery"/> throws. Bounds that hold no whole device pixel are not a
+    /// failure: their target has a pixel to draw into, and it is left out of the effect's result.
     /// </remarks>
     /// <exception cref="InvalidOperationException">
     /// The allocation failed during a <see cref="RenderIntent.Delivery"/> render.
@@ -265,10 +266,15 @@ public class CustomFilterEffectContext
             StartPastRounding(covering.X, onDevice.X, w),
             StartPastRounding(covering.Y, onDevice.Y, w));
         (int width, int height) = DeviceBufferSize(bounds, w);
+        // Bounds under a pixel wide are truncated to nothing at 1x, as when an animated size passes through zero. No
+        // backend can attach that, and a refused allocation would fail the delivery or keep the unprocessed source.
+        bool holdsNoPixel = bounds.Width >= 0 && bounds.Height >= 0 && (width == 0 || height == 0);
         var deviceBounds = new PixelRect(
             deviceOrigin,
-            new PixelSize(width, height));
-        return AllocateTarget(bounds, w, deviceBounds, native);
+            holdsNoPixel ? new PixelSize(Math.Max(width, 1), Math.Max(height, 1)) : new PixelSize(width, height));
+        EffectTarget target = AllocateTarget(bounds, w, deviceBounds, native);
+        target.HoldsNoPixel = holdsNoPixel;
+        return target;
     }
 
     /// <summary>
