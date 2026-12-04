@@ -525,6 +525,13 @@ jobs:
           --filter FullyQualifiedName~HdrBitmapView
           --logger "console;verbosity=normal" --logger trx --results-directory TestResults/macos-hdr/ui
 
+      - name: Test keeping the system awake on macOS
+        run: >-
+          dotnet test tests/Beutl.HeadlessUITests/Beutl.HeadlessUITests.csproj
+          --configuration Release -f net11.0 --no-build
+          --filter FullyQualifiedName~SleepInhibitorTests
+          --logger "console;verbosity=normal" --logger trx --results-directory TestResults/macos-sleep
+
       - name: Test HDR swapchain resizing on macOS
         run: >-
           dotnet test tests/Beutl.UnitTests/Beutl.UnitTests.csproj
@@ -555,6 +562,7 @@ jobs:
           path: |
             TestResults/macos-fonts/
             TestResults/macos-hdr/
+            TestResults/macos-sleep/
             TestResults/macos-avfoundation/
           if-no-files-found: ignore
           retention-days: 7
@@ -608,6 +616,13 @@ jobs:
           --filter "FullyQualifiedName~BrowserNewTabReferrerTests|FullyQualifiedName~NativeBrowserFrameTests"
           --collect "XPlat Code Coverage" --results-directory TestResults/webview2
           -- "DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Include=[Beutl.Editor.Components]Beutl.Editor.Components.WebBrowserTab*"
+
+      - name: Test keeping the system awake on Windows
+        run: >-
+          dotnet test tests/Beutl.HeadlessUITests/Beutl.HeadlessUITests.csproj
+          --configuration Debug -f net11.0 --no-build
+          --filter FullyQualifiedName~SleepInhibitorTests
+          --logger "console;verbosity=normal"
 
       - name: Save WebView2 coverage
         uses: actions/upload-artifact@v7.0.2

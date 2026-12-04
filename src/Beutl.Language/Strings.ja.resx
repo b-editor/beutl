@@ -387,6 +387,9 @@
   <data name="Output_ExportingProfile" xml:space="preserve">
     <value>{1} 個中 {0} 個目を書き出し中: {2}</value>
   </data>
+  <data name="Output_KeepAwakeReason" xml:space="preserve">
+    <value>書き出しを実行しています</value>
+  </data>
   <data name="History" xml:space="preserve">
     <value>履歴</value>
   </data>
