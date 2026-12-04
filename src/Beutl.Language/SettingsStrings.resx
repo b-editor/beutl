@@ -984,7 +984,7 @@
     <value>Dock layouts</value>
   </data>
   <data name="SettingsSync_Category_OutputPresets" xml:space="preserve">
-    <value>Output presets</value>
+    <value>Export presets</value>
   </data>
   <data name="SettingsSync_Categories" xml:space="preserve">
     <value>What to sync</value>

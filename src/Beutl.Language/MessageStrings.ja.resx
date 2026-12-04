@@ -135,7 +135,7 @@
     <value>GPU メモリが足りないため、3D のアンチエイリアスを {0}x に下げました。</value>
   </data>
   <data name="OutputException" xml:space="preserve">
-    <value>出力中に例外が発生しました。</value>
+    <value>書き出し中に例外が発生しました。</value>
   </data>
   <data name="PreviousSessionErrorTitle" xml:space="preserve">
     <value>前回エラーが発生して終了したようです。</value>
@@ -293,7 +293,7 @@
 {0}</value>
   </data>
   <data name="ExportMissingSourceFile" xml:space="preserve">
-    <value>参照元ファイルが見つからないためエクスポートを開始できません: {0}（欠落 {1} 件）</value>
+    <value>参照元ファイルが見つからないため書き出しを開始できません: {0}（欠落 {1} 件）</value>
   </data>
   <data name="SaveFrameMissingSourceFile" xml:space="preserve">
     <value>参照元ファイルが見つからないためフレームを描画できません: {0}（欠落 {1} 件）</value>
@@ -516,7 +516,7 @@
     <value>ffmpeg 実行ファイルが見つかりませんでした。ffmpeg をインストールして PATH に追加してください。</value>
   </data>
   <data name="FFmpegErrorInvalidData" xml:space="preserve">
-    <value>入力ファイルが壊れているか、書き込みが完了していない可能性があります。ファイルを再エクスポートまたは復元してからやり直してください。</value>
+    <value>入力ファイルが壊れているか、書き込みが完了していない可能性があります。ファイルを書き出し直すか、復元してからやり直してください。</value>
   </data>
   <data name="FFmpegErrorDecoderNotFound" xml:space="preserve">
     <value>このコーデックに対応するデコーダーが同梱の FFmpeg ビルドに見つかりませんでした。</value>

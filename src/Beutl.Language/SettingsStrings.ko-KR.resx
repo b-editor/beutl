@@ -968,7 +968,7 @@
     <value>도킹 레이아웃</value>
   </data>
   <data name="SettingsSync_Category_OutputPresets" xml:space="preserve">
-    <value>출력 프리셋</value>
+    <value>내보내기 프리셋</value>
   </data>
   <data name="SettingsSync_Categories" xml:space="preserve">
     <value>동기화할 항목</value>
