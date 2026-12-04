@@ -872,6 +872,51 @@
         return policy === 'no-referrer' || policy === 'same-origin' ? policy : policy ? 'origin' : 'document';
     }
 
+    // Where an element is in the viewport of the page, which is not its own when it is in a frame.
+    function viewportRect(el) {
+        var rect = el.getBoundingClientRect();
+        var box = { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom };
+        for (var view = viewOf(el); view !== window; view = view.parent) {
+            var frame = view.frameElement;
+            var outer = frame.getBoundingClientRect();
+            var style = styleOf(frame);
+            var x = outer.left + frame.clientLeft + (parseFloat(style.paddingLeft) || 0);
+            var y = outer.top + frame.clientTop + (parseFloat(style.paddingTop) || 0);
+            // A frame shows no more of its page than its own box.
+            box = {
+                left: Math.max(box.left + x, outer.left), top: Math.max(box.top + y, outer.top),
+                right: Math.min(box.right + x, outer.right), bottom: Math.min(box.bottom + y, outer.bottom)
+            };
+        }
+        return box;
+    }
+
+    // What a screenshot shows: the viewport, or the part of an element that fits into it.
+    function captureTarget(a) {
+        var width = window.innerWidth;
+        var height = window.innerHeight;
+        if (!(width > 0 && height > 0)) throw fail('unsupported_element', 'The page has no size in the tab.');
+        if (!a.ref) return { page: pageInfo(), rect: { x: 0, y: 0, width: width, height: height } };
+        var el = resolve(a.ref);
+        var box = viewportRect(el);
+        var inView = box.left >= 0 && box.top >= 0 && box.right <= width && box.bottom <= height;
+        // Even an element in view can be scrolled out of an area around it.
+        el.scrollIntoView({
+            block: inView ? 'nearest' : el.getBoundingClientRect().height > height ? 'start' : 'center',
+            inline: 'nearest', behavior: 'instant'
+        });
+        box = viewportRect(el);
+        var left = Math.max(0, Math.floor(box.left));
+        var top = Math.max(0, Math.floor(box.top));
+        var right = Math.min(width, Math.ceil(box.right));
+        var bottom = Math.min(height, Math.ceil(box.bottom));
+        if (right <= left || bottom <= top) throw fail('unsupported_element', 'The element is not visible on the page.');
+        return {
+            page: pageInfo(), element: describe(el).line,
+            rect: { x: left, y: top, width: right - left, height: bottom - top }
+        };
+    }
+
     function setNativeValue(el, value) {
         var view = viewOf(el);
         var prototype = el.tagName === 'TEXTAREA' ? view.HTMLTextAreaElement.prototype : view.HTMLInputElement.prototype;
@@ -1306,6 +1351,7 @@
             case 'find': result = find(args); break;
             case 'click': result = click(args); break;
             case 'downloadTarget': result = downloadTarget(args); break;
+            case 'captureTarget': result = captureTarget(args); break;
             case 'hover': result = hover(args); break;
             case 'type': result = takeDialogs(type(args)); break;
             case 'pressKey': result = takeDialogs(pressKey(args)); break;

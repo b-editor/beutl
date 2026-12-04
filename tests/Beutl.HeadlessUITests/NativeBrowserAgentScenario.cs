@@ -11,6 +11,8 @@ using Beutl.Extensibility;
 using Beutl.ProjectSystem;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using ModelContextProtocol.Protocol;
+using SkiaSharp;
 
 namespace Beutl.HeadlessUITests;
 
@@ -416,6 +418,114 @@ internal static partial class NativeBrowserFrameTestHost
         Console.WriteLine("The browser tools saved the files of a page.");
     }
 
+    // Each engine's picture of a tab that was never shown, that is shown, and that went behind another again.
+    private static async Task CheckAgentScreenshotsAsync(Window window, CancellationToken token)
+    {
+        await using var server = WebApplication.CreateSlimBuilder().Build();
+        server.Urls.Add("http://127.0.0.1:0");
+        server.MapGet("/", () => Results.Content("""
+            <!doctype html><title>Colors</title>
+            <style>
+            html{scroll-behavior:smooth} body{margin:0;background:#fff}
+            #top{width:100px;height:80px;background:#f00} #far{margin:2000px 0 0 40px;width:120px;height:60px;background:#00f}
+            iframe{display:block;margin:20px 0 0 30px;border:5px solid #000;padding:7px;width:200px;height:120px}
+            #area{width:200px;height:100px;overflow:auto;margin-bottom:2000px} #inner{margin-top:400px;width:80px;height:40px;background:#0a0}
+            </style>
+            <div id="top"></div><div id="far"></div><iframe src="/frame"></iframe><div id="area"><div id="inner"></div></div>
+            <div id="tall" style="width:50px;height:3000px;background:#f0f"></div><div id="none" hidden></div>
+            """, "text/html"));
+        server.MapGet("/frame", () => Results.Content(
+            "<!doctype html><style>body{margin:0}</style><button style='all:unset;display:block;margin:10px;width:50px;height:30px;background:#0ff'>", "text/html"));
+        await server.StartAsync(token);
+
+        var tab = new ContentControl { Content = new TextBlock { Text = "Agent" } };
+        window.Content = tab;
+        using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(), WebBrowserTabViewModel.BlankPage);
+        using var view = CreateAgentView(vm);
+        BrowserAgentPermissions.Allow(vm.Profile, always: false);
+        using var background = new Beutl.Views.BackgroundToolContent(view, () => window);
+        var tools = new BrowserTools(new TabDriver(vm));
+        Value(await tools.BrowserNavigate(url: server.Urls.Single() + "/", cancellationToken: token));
+
+        await CheckAsync("never shown", "255,0,0");
+        ((ContentControl)view.Parent!).Content = null;
+        tab.Content = view;
+        await Task.Delay(500, token);
+        Assert.That(background.IsParked, Is.False);
+        await CheckAsync("shown", "0,128,0");
+        tab.Content = new TextBlock { Text = "Agent" };
+        await Task.Delay(500, token);
+        Assert.That(background.IsParked, Is.True);
+        await CheckAsync("behind again", "255,128,0");
+
+        // Elements are scrolled into view first, out of the page, a frame and an area of their own.
+        await CheckElementAsync("#far", 120, 60, new SKColor(0, 0, 255));
+        await CheckElementAsync("#inner", 80, 40, new SKColor(0, 170, 0));
+        string framed = Value(await tools.BrowserReadPage(mode: "interactive", cancellationToken: token)).Content;
+        await CheckRefAsync("frame", Regex.Match(framed, @"button \[(e\w+)\]").Groups[1].Value, 50, 30, new SKColor(0, 255, 255));
+        int height = Value(await tools.BrowserReadPage(cancellationToken: token)).Viewport.Height;
+        await CheckElementAsync("#tall", 50, height, new SKColor(255, 0, 255));
+        Assert.That(Json(await tools.BrowserScreenshot(@ref: await RefAsync("#none"), cancellationToken: token))["error"]!["code"]!.GetValue<string>(),
+            Is.EqualTo(ErrorCode.ValidationRejected));
+        Console.WriteLine("The browser tools took screenshots of a page.");
+
+        // The color is set just before, so an older picture does not pass.
+        async Task CheckAsync(string place, string color)
+        {
+            Value(await tools.BrowserEvaluate($"document.getElementById('top').style.background = 'rgb({color})'", cancellationToken: token));
+            (System.Text.Json.Nodes.JsonNode result, SKBitmap image) = Picture(await tools.BrowserScreenshot(cancellationToken: token), place);
+            using (image)
+            {
+                byte[] parts = color.Split(',').Select(byte.Parse).ToArray();
+                double scale = result["cssPixelsPerImagePixel"]!.GetValue<double>();
+                Assert.That(scale, Is.EqualTo(1).Within(0.01), place);
+                AssertNear(image.GetPixel(50, 40), new SKColor(parts[0], parts[1], parts[2]), place);
+                AssertNear(image.GetPixel(96, 76), new SKColor(parts[0], parts[1], parts[2]), place);
+                AssertNear(image.GetPixel(104, 40), SKColors.White, place);
+                AssertNear(image.GetPixel(50, 84), SKColors.White, place);
+            }
+        }
+
+        async Task CheckElementAsync(string selector, int width, int height, SKColor color)
+            => await CheckRefAsync(selector, await RefAsync(selector), width, height, color);
+
+        async Task<string> RefAsync(string selector)
+            => Value(await tools.BrowserFind(selector: selector, cancellationToken: token)).Matches.Single().Ref;
+
+        async Task CheckRefAsync(string name, string element, int width, int height, SKColor color)
+        {
+            (System.Text.Json.Nodes.JsonNode result, SKBitmap image) = Picture(
+                await tools.BrowserScreenshot(@ref: element, cancellationToken: token), name);
+            using (image)
+            {
+                Assert.That(result["region"]!["width"]!.GetValue<int>(), Is.EqualTo(width).Within(1), name);
+                Assert.That(result["region"]!["height"]!.GetValue<int>(), Is.EqualTo(height).Within(1), name);
+                foreach ((int x, int y) in new[] { (4, 4), (image.Width - 5, 4), (4, image.Height - 5), (image.Width - 5, image.Height - 5) })
+                    AssertNear(image.GetPixel(x, y), color, $"{name} at {x}, {y}");
+            }
+        }
+
+        static (System.Text.Json.Nodes.JsonNode, SKBitmap) Picture(CallToolResult result, string name)
+        {
+            System.Text.Json.Nodes.JsonNode json = Json(result);
+            Assert.That(json["error"], Is.Null, $"{name}: {json}");
+            byte[] data = ((ImageContentBlock)result.Content[1]).DecodedData.ToArray();
+            Console.WriteLine($"{name}: {data.Length} bytes, {json["value"]!.ToJsonString()}");
+            if (Environment.GetEnvironmentVariable("BEUTL_SCREENSHOT_DIR") is { Length: > 0 } directory)
+                File.WriteAllBytes(Path.Combine(directory, name.Trim('#').Replace(' ', '-') + ".jpg"), data);
+            return (json["value"]!, SKBitmap.Decode(data));
+        }
+
+        static System.Text.Json.Nodes.JsonNode Json(CallToolResult result)
+            => System.Text.Json.Nodes.JsonNode.Parse(((TextContentBlock)result.Content[0]).Text)!;
+
+        // A display's own color profile shifts a color a little on its way through the engine.
+        static void AssertNear(SKColor actual, SKColor expected, string name)
+            => Assert.That(
+                Math.Max(Math.Abs(actual.Red - expected.Red), Math.Max(Math.Abs(actual.Green - expected.Green), Math.Abs(actual.Blue - expected.Blue))),
+                Is.LessThan(40), $"{name}: {actual} is not {expected}");
+    }
+
     private static WebBrowserTabView CreateAgentView(WebBrowserTabViewModel tab) => new(uri =>
     {
         var browser = new NativeWebView { Source = uri };
@@ -449,6 +559,8 @@ internal static partial class NativeBrowserFrameTestHost
             _lost = true;
             return null;
         }
+
+        public ValueTask<byte[]> CaptureAsync(CancellationToken cancellationToken) => page.CaptureAsync(cancellationToken);
 
         public ValueTask NavigateAsync(BrowserNavigation navigation, Uri? url, CancellationToken cancellationToken)
             => page.NavigateAsync(navigation, url, cancellationToken);

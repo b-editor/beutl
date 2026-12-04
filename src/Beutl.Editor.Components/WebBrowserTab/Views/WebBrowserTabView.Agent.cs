@@ -16,6 +16,11 @@ internal partial class WebBrowserTabView : IBrowserTabAgentPage
 
     Task<string?> IBrowserTabAgentPage.RunScriptAsync(string script) => RunPageScriptAsync(script);
 
+    internal Func<Task<byte[]>>? PageCapturer { get; set; }
+
+    Task<byte[]> IBrowserTabAgentPage.CaptureAsync()
+        => PageCapturer?.Invoke() ?? BrowserPageCapture.CaptureAsync(_webView?.TryGetPlatformHandle());
+
     // The address bar's own path, so a media address becomes a download the user confirms, as it does for them.
     void IBrowserTabAgentPage.Navigate(Uri uri)
     {

@@ -328,6 +328,42 @@ public sealed class BrowserAgentToolsTests
     }
 
     [AvaloniaTest]
+    public async Task A_web_view_that_gives_no_picture_is_reported()
+    {
+        using var root = new TemporaryDirectory();
+        Directory.CreateDirectory(root.Path);
+        using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(), s_page, new BrowserProfile(Path.Combine(root.Path, "profile.json")));
+        using var view = CreateView(vm, _ => "{}");
+        var window = new Window { Content = view, Width = 400, Height = 300 };
+        try
+        {
+            window.Show();
+            vm.CompleteNavigation(s_page, true, false, false);
+            BrowserAgentPermissions.Allow(vm.Profile, always: false);
+            await using var page = new EditorBrowserPage(
+                vm, await vm.Agent.AcquireAsync(BrowserAgentAccess.Read, null, false, () => { }, () => null, default),
+                () => new BrowserTabInfo(vm.Agent.Id, vm.CurrentUri.AbsoluteUri, null, false, true));
+
+            // The headless platform has no engine to ask.
+            ReconcileException none = (await Assert.ThrowsAsync<ReconcileException>(async () => await page.CaptureAsync(default)))!;
+            Assert.That(none.Error.Code, Is.EqualTo(ErrorCode.BrowserUnavailable));
+
+            view.PageCapturer = () => Task.FromResult<byte[]>([1, 2]);
+            Assert.That(await page.CaptureAsync(default), Is.EqualTo(new byte[] { 1, 2 }));
+
+            // One that never answers does not outlast Stop.
+            view.PageCapturer = () => new TaskCompletionSource<byte[]>().Task;
+            Task waiting = page.CaptureAsync(default).AsTask();
+            HeadlessTestHelpers.Settle();
+            Click(view, "AgentStopButton");
+            ReconcileException stopped = (await Assert.ThrowsAsync<ReconcileException>(
+                async () => await waiting.WaitAsync(TimeSpan.FromSeconds(5))))!;
+            Assert.That(stopped.Error.Code, Is.EqualTo(ErrorCode.BrowserPermissionDenied));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTest]
     public async Task The_browser_tools_drive_a_tab_of_the_open_scene_over_mcp()
     {
         await TestReset.ResetShellAsync();
@@ -348,7 +384,7 @@ public sealed class BrowserAgentToolsTests
         [
             "list_browser_tabs", "open_browser_tab", "close_browser_tab", "browser_navigate", "browser_read_page",
             "browser_find", "browser_click", "browser_hover", "browser_type", "browser_press_key", "browser_scroll",
-            "browser_evaluate", "browser_wait_for", "browser_handle_dialog", "browser_download"
+            "browser_evaluate", "browser_wait_for", "browser_handle_dialog", "browser_download", "browser_screenshot"
         ];
         Assert.Multiple(() =>
         {
@@ -357,7 +393,8 @@ public sealed class BrowserAgentToolsTests
             {
                 Assert.That(tool.JsonSchema.GetProperty("properties").TryGetProperty("instanceId", out _), Is.True, tool.Name);
                 Assert.That(tool.ProtocolTool.Annotations?.ReadOnlyHint ?? false,
-                    Is.EqualTo(tool.Name is "list_browser_tabs" or "browser_read_page" or "browser_find" or "browser_wait_for"), tool.Name);
+                    Is.EqualTo(tool.Name is "list_browser_tabs" or "browser_read_page" or "browser_find" or "browser_wait_for"
+                        or "browser_screenshot"), tool.Name);
             }
         });
 

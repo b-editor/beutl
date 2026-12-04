@@ -111,6 +111,9 @@ public interface IBrowserPage : IAsyncDisposable
     /// </summary>
     ValueTask<string?> RunScriptAsync(string script, CancellationToken cancellationToken);
 
+    /// <summary>Takes a picture of what the tab shows of its page, as an encoded image in the engine's own resolution.</summary>
+    ValueTask<byte[]> CaptureAsync(CancellationToken cancellationToken);
+
     ValueTask NavigateAsync(BrowserNavigation navigation, Uri? url, CancellationToken cancellationToken);
 
     /// <summary>Waits for a time, or fails as the other calls do once the user stops the agent in the tab.</summary>

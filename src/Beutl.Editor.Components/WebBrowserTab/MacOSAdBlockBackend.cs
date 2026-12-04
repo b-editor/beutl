@@ -3,18 +3,16 @@ using System.Runtime.InteropServices;
 using Avalonia.Platform;
 
 using static Beutl.Controls.ObjCRuntime;
+using static Beutl.Editor.Components.WebBrowserTab.MacOSBlock;
 
 namespace Beutl.Editor.Components.WebBrowserTab;
 
-internal sealed partial class MacOSAdBlockBackend(nint manager, nint rules) : IBrowserAdBlockBackend
+internal sealed class MacOSAdBlockBackend(nint manager, nint rules) : IBrowserAdBlockBackend
 {
     private static readonly ConditionalWeakTable<BrowserAdBlockRules, Lazy<Task<CompiledRules>>> Compilations = new();
     private nint _manager = manager;
     private nint _rules = rules;
     private bool _enabled;
-    private const string SystemLibrary = "/usr/lib/libSystem.B.dylib";
-    // Not beforefieldinit, so the libSystem lookup below runs only on first use, which is on macOS.
-    static MacOSAdBlockBackend() { }
 
     internal static async Task<IBrowserAdBlockBackend> CreateAsync(IAppleWKWebViewPlatformHandle handle, BrowserAdBlockRules rules)
     {
@@ -92,7 +90,7 @@ internal sealed partial class MacOSAdBlockBackend(nint manager, nint rules) : IB
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static unsafe void OnCompiled(nint block, nint ruleList, nint error)
     {
-        GCHandle state = GCHandle.FromIntPtr(((Block*)block)->State);
+        GCHandle state = GCHandle.FromIntPtr(GetState(block));
         var completion = (TaskCompletionSource<nint>)state.Target!;
         try
         {
@@ -121,39 +119,4 @@ internal sealed partial class MacOSAdBlockBackend(nint manager, nint rules) : IB
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static void OnRemoved(nint block, nint error) { }
-
-    private static nint CreateBlock(nint callback, nint state)
-    {
-        var block = new Block
-        {
-            Isa = StackBlockClass,
-            Invoke = callback,
-            Descriptor = BlockDescriptor,
-            State = state
-        };
-        return BlockCopy(ref block);
-    }
-
-    private static readonly nint StackBlockClass = NativeLibrary.GetExport(NativeLibrary.Load(SystemLibrary), "_NSConcreteStackBlock");
-    private static unsafe readonly nint BlockDescriptor = CreateDescriptor();
-    private static unsafe nint CreateDescriptor()
-    {
-        nint* descriptor = (nint*)NativeMemory.AllocZeroed((nuint)(2 * sizeof(nint)));
-        descriptor[1] = sizeof(Block);
-        return (nint)descriptor;
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct Block
-    {
-        internal nint Isa;
-        internal int Flags;
-        internal int Reserved;
-        internal nint Invoke;
-        internal nint Descriptor;
-        internal nint State;
-    }
-
-    [LibraryImport(SystemLibrary, EntryPoint = "_Block_copy")] private static partial nint BlockCopy(ref Block block);
-    [LibraryImport(SystemLibrary, EntryPoint = "_Block_release")] private static partial void BlockRelease(nint block);
 }

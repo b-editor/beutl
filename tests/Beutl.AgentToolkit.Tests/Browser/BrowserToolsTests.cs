@@ -2,6 +2,8 @@
 using System.Text.Json.Nodes;
 using Beutl.AgentToolkit.Browser;
 using Beutl.AgentToolkit.Common;
+using ModelContextProtocol.Protocol;
+using SkiaSharp;
 
 namespace Beutl.AgentToolkit.Tests.Browser;
 
@@ -158,6 +160,107 @@ public sealed class BrowserToolsTests
         Assert.That(result.Value?.OfferedDownload, Is.EqualTo("rain.mp3"), result.Error?.Message);
         Assert.That(driver.StartedDownloads, Is.Empty);
     }
+
+    [Test]
+    public async Task A_screenshot_has_the_pages_own_pixels_unless_an_element_is_asked_for()
+    {
+        var driver = new FakeDriver { Capture = Picture(1600, 1200, new SKRectI(200, 400, 600, 600)) };
+        driver.Answer = operation => operation == "info" ? Reply("{}") : Reply("""{"rect":{"x":0,"y":0,"width":800,"height":600}}""");
+        var tools = new BrowserTools(driver);
+
+        // The engine draws two pixels for each of the page's; the image has one, so its points are the viewport's.
+        (JsonNode page, SKBitmap whole) = Screenshot(await tools.BrowserScreenshot());
+        using (whole)
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That((whole.Width, whole.Height), Is.EqualTo((800, 600)));
+                Assert.That(page["cssPixelsPerImagePixel"]!.GetValue<double>(), Is.EqualTo(1));
+                Assert.That(page["notice"]!.GetValue<string>(), Is.EqualTo(BrowserTools.UntrustedNotice));
+                AssertColor(whole.GetPixel(110, 210), SKColors.Red);
+                AssertColor(whole.GetPixel(90, 210), SKColors.White);
+                Assert.That(driver.Requests.Single(), Is.EqualTo((null as string, new BrowserPageRequest(BrowserAccess.Read))));
+                // The site is checked again once the picture is taken.
+                Assert.That(driver.Events, Is.EqualTo(new[] { "captureTarget", "capture", "info" }));
+                Assert.That(driver.Released, Is.EqualTo(1));
+            });
+        }
+
+        // A smaller limit makes the points count for more.
+        (page, SKBitmap small) = Screenshot(await tools.BrowserScreenshot(maxSize: 400));
+        using (small)
+        {
+            Assert.That((small.Width, small.Height), Is.EqualTo((400, 300)));
+            Assert.That(page["cssPixelsPerImagePixel"]!.GetValue<double>(), Is.EqualTo(2));
+        }
+
+        // An element keeps what the engine drew, and nothing around it.
+        driver.Answer = operation => operation == "info"
+            ? Reply("{}")
+            : Reply("""{"element":"image \"Rain\" [e4]","rect":{"x":100,"y":200,"width":200,"height":100}}""");
+        (page, SKBitmap element) = Screenshot(await tools.BrowserScreenshot(@ref: " e4 "));
+        using (element)
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(driver.Calls[^2].Arguments["ref"]!.GetValue<string>(), Is.EqualTo("e4"));
+                Assert.That((element.Width, element.Height), Is.EqualTo((400, 200)));
+                Assert.That(page["cssPixelsPerImagePixel"]!.GetValue<double>(), Is.EqualTo(0.5));
+                Assert.That(page["region"]!["x"]!.GetValue<int>(), Is.EqualTo(100));
+                Assert.That(page["element"]!.GetValue<string>(), Does.StartWith("image"));
+                AssertColor(element.GetPixel(3, 3), SKColors.Red);
+                AssertColor(element.GetPixel(396, 196), SKColors.Red);
+            });
+        }
+    }
+
+    [Test]
+    public async Task A_screenshot_is_of_the_site_of_the_call_only()
+    {
+        var driver = new FakeDriver { Capture = Picture(800, 600, default) };
+        driver.Answer = operation => operation == "info"
+            ? """{"error":{"code":"page_changed","message":"The tab now shows other.example."}}"""
+            : Reply("""{"rect":{"x":0,"y":0,"width":800,"height":600}}""");
+        CallToolResult moved = await new BrowserTools(driver).BrowserScreenshot();
+        driver.Host = "";
+        CallToolResult blank = await new BrowserTools(driver).BrowserScreenshot();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(moved.Content, Has.Count.EqualTo(1));
+            Assert.That(Json(moved)["error"]!["code"]!.GetValue<string>(), Is.EqualTo(ErrorCode.BrowserPageChanged));
+            Assert.That(Json(blank)["error"]!["code"]!.GetValue<string>(), Is.EqualTo(ErrorCode.BrowserUnavailable));
+            Assert.That(driver.Events.Count(step => step == "capture"), Is.EqualTo(1));
+        });
+    }
+
+    private static JsonNode Json(CallToolResult result) => JsonNode.Parse(((TextContentBlock)result.Content[0]).Text)!;
+
+    private static (JsonNode Value, SKBitmap Image) Screenshot(CallToolResult result)
+    {
+        JsonNode json = Json(result);
+        Assert.That(json["error"], Is.Null, json.ToJsonString());
+        var image = (ImageContentBlock)result.Content[1];
+        Assert.That(image.MimeType, Is.EqualTo("image/jpeg"));
+        SKBitmap bitmap = SKBitmap.Decode(image.DecodedData.ToArray());
+        Assert.That(json["value"]!["imageWidth"]!.GetValue<int>(), Is.EqualTo(bitmap.Width));
+        Assert.That(json["value"]!["imageHeight"]!.GetValue<int>(), Is.EqualTo(bitmap.Height));
+        return (json["value"]!, bitmap);
+    }
+
+    private static byte[] Picture(int width, int height, SKRectI red)
+    {
+        using var bitmap = new SKBitmap(width, height);
+        bitmap.Erase(SKColors.White);
+        bitmap.Erase(SKColors.Red, red);
+        using SKData data = bitmap.Encode(SKEncodedImageFormat.Png, 100);
+        return data.ToArray();
+    }
+
+    private static void AssertColor(SKColor actual, SKColor expected)
+        => Assert.That(
+            Math.Abs(actual.Red - expected.Red) + Math.Abs(actual.Green - expected.Green) + Math.Abs(actual.Blue - expected.Blue),
+            Is.LessThan(24), $"{actual} is not {expected}");
 
     [Test]
     public async Task Download_saves_an_address_and_the_file_of_an_element_without_a_click()
@@ -529,6 +632,11 @@ public sealed class BrowserToolsTests
 
         public List<string> Events { get; } = [];
 
+        public byte[] Capture { get; set; } = [];
+
+        // Not the tab's address: the call stays bound to the site it was allowed for.
+        public string Host { get; set; } = "allowed.example";
+
         private BrowserDownload _download = new(BrowserDownloadState.None);
 
         public int Settled { get; private set; }
@@ -566,8 +674,7 @@ public sealed class BrowserToolsTests
         {
             public BrowserTabInfo Tab => driver.Tabs[0];
 
-            // Not the tab's address: the call stays bound to the site it was allowed for.
-            public string Host => "allowed.example";
+            public string Host => driver.Host;
 
             public ValueTask<string?> RunScriptAsync(string script, CancellationToken cancellationToken)
             {
@@ -590,6 +697,12 @@ public sealed class BrowserToolsTests
                 return ValueTask.FromResult(driver.AnswerScript is { } answer
                     ? answer(operation, arguments, code == "null" ? null : code)
                     : driver.Answer(operation));
+            }
+
+            public ValueTask<byte[]> CaptureAsync(CancellationToken cancellationToken)
+            {
+                driver.Events.Add("capture");
+                return ValueTask.FromResult(driver.Capture);
             }
 
             public ValueTask NavigateAsync(BrowserNavigation navigation, Uri? url, CancellationToken cancellationToken)

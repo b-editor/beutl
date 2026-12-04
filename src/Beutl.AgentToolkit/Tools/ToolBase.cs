@@ -2,6 +2,7 @@
 using Beutl.AgentToolkit.Reconciliation;
 using Beutl.AgentToolkit.Sessions;
 using Beutl.ProjectSystem;
+using ModelContextProtocol.Protocol;
 
 namespace Beutl.AgentToolkit.Tools;
 
@@ -28,6 +29,21 @@ public abstract class ToolBase
         catch (Exception ex)
         {
             return new ToolResult<T>(default, ToolErrorMapper.Map(ex));
+        }
+    }
+
+    // For a tool whose result carries an image next to its values.
+    protected static async ValueTask<CallToolResult> ExecuteMcpAsync<T>(
+        Func<ValueTask<(T Value, ImageContentBlock? Image)>> action)
+    {
+        try
+        {
+            (T value, ImageContentBlock? image) = await action().ConfigureAwait(false);
+            return ToolResult<T>.Success(value).ToCallToolResult(image is null ? null : [image]);
+        }
+        catch (Exception ex)
+        {
+            return new ToolResult<T>(default, ToolErrorMapper.Map(ex)).ToCallToolResult();
         }
     }
 
