@@ -72,7 +72,7 @@ https://github.com/user-attachments/assets/ba4720a7-014f-4b61-9cfd-6c88c66a425c
 
 _Kayıtlı ajan düzenlemelerini hızlandırılmış olarak oynatan Beutl'un Agent sekmesi. Ajan kendi çıktısında bulduğu bir kusuru düzeltir, ardından aynı proje elle inceltilir._
 
-**Settings → AI Agents** altında istemcinizi seçin, **MCP server** seçeneğini etkinleştirin ve `beutl-agent`'ı kaydetmek için **Install** düğmesine tıklayın. MCP üzerinden Skills destekleyen istemciler paket içi yetenekleri bu bağlantı üzerinden keşfeder. `get_started` aracı kaynak URI'larını sağlar ve **Skills** seçeneği yerel kopyaları kurar. [MCP Skills uzantısı](https://github.com/modelcontextprotocol/ext-skills)
+Agent sekmesi dışındaki bir ajanı kullanmak için **Settings → AI Agents** altında istemcinizi seçin, **MCP server** seçeneğini etkinleştirin ve `beutl-agent`'ı kaydetmek için **Install** düğmesine tıklayın. MCP üzerinden Skills destekleyen istemciler paket içi yetenekleri bu bağlantı üzerinden keşfeder. `get_started` aracı kaynak URI'larını sağlar ve **Skills** seçeneği yerel kopyaları kurar. [MCP Skills uzantısı](https://github.com/modelcontextprotocol/ext-skills)
 
 ### Eklentiler
 

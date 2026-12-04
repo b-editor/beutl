@@ -72,7 +72,7 @@ https://github.com/user-attachments/assets/ba4720a7-014f-4b61-9cfd-6c88c66a425c
 
 _Beutl's Agent tab replaying recorded agent edits, sped up. The agent fixes a defect it found in its own render, then the same project is refined by hand._
 
-In **Settings → AI Agents**, select your client, enable **MCP server**, and choose **Install** to register `beutl-agent`. Clients that support Skills over MCP discover the bundled skills through that connection. The `get_started` tool provides the resource URIs, and the **Skills** option installs local copies. [MCP Skills extension](https://github.com/modelcontextprotocol/ext-skills)
+To use an agent outside the Agent tab, select your client in **Settings → AI Agents**, enable **MCP server**, and choose **Install** to register `beutl-agent`. Clients that support Skills over MCP discover the bundled skills through that connection. The `get_started` tool provides the resource URIs, and the **Skills** option installs local copies. [MCP Skills extension](https://github.com/modelcontextprotocol/ext-skills)
 
 ### Extensions
 
