@@ -310,6 +310,8 @@ internal partial class WebBrowserTabView : UserControl, IDisposable, IWebViewRep
         UpdateHistoryState();
         IPlatformHandle? handle = e.TryGetPlatformHandle();
         NativeWebView webView = _webView;
+        // An agent that opens the tab is active before there is a web view.
+        if (_viewModel?.Agent.IsActive.Value == true) KeepFocusFromPage(handle, true);
         if (_pendingPageDownloadRequest?.Source != null) ClearPageDownloadRequest();
         _nativeBrowserHandler?.Dispose();
         bool IsCurrent() => handlerVersion == _nativeDownloadHandlerVersion && ReferenceEquals(webView, _webView);

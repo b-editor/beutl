@@ -34,7 +34,7 @@ internal static partial class NativeTimelineTestHost
                 or "--native-browser-agent" or "--native-browser-agent-background" or "--native-browser-agent-download"
                 or "--native-browser-agent-screenshot" or "--native-browser-agent-requests"
                 or "--native-browser-agent-frames" or "--native-browser-agent-upload"
-                or "--native-browser-agent-form"]
+                or "--native-browser-agent-form" or "--native-browser-agent-focus"]
             || OperatingSystem.IsLinux() && args is ["--native-browser-cookie-clear" or "--native-browser-linux-focus"]
             || OperatingSystem.IsMacOS() && args is ["--native-browser-frames" or "--native-browser-history" or "--native-browser-superseded-navigation"]
             || OperatingSystem.IsWindows() && args is ["--native-browser-adblock-reference" or "--native-browser-history" or "--native-browser-superseded-navigation"])
