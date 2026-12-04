@@ -85,5 +85,9 @@ internal sealed partial class WindowCommands : IDisposable
     }
 
     // The main window disposes the parts one by one, between the other steps of its shutdown.
-    public void DisposeMenus() => _menuSubscriptions.Dispose();
+    public void DisposeMenus()
+    {
+        _menuSubscriptions.Dispose();
+        MenuBar.Dispose();
+    }
 }

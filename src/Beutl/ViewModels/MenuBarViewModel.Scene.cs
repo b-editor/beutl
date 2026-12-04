@@ -16,9 +16,9 @@ public partial class MenuBarViewModel
     [MemberNotNull(nameof(NewScene), nameof(RenameScene), nameof(ImportMedia), nameof(DeleteLayer), nameof(CutLayer), nameof(PasteLayer), nameof(CopyLayer), nameof(SelectAll), nameof(ShowSceneSettings), nameof(RemoveFromProject), nameof(ShowUndisplayableData))]
     private void InitializeSceneCommands(IObservable<bool> isSceneOpened)
     {
-        IObservable<bool> isProjectOpenedAndTabOpened = _projectService.IsOpened
+        IObservable<bool> isProjectOpenedAndTabOpened = Follow(IsProjectOpened
             .CombineLatest(_shownTab)
-            .Select(i => i is { First: true, Second: not null });
+            .Select(i => i is { First: true, Second: not null }));
 
         // A scene belongs to a project.
         NewScene = new AsyncReactiveCommand(IsProjectOpened);

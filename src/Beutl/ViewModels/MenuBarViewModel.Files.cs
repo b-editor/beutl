@@ -27,7 +27,7 @@ public partial class MenuBarViewModel
         nameof(SaveAsProjectTemplate))]
     private void InitializeFilesCommands()
     {
-        CloseFile = new ReactiveCommandSlim(_shownTab.Select(i => i != null))
+        CloseFile = new ReactiveCommandSlim(Follow(_shownTab.Select(i => i != null)))
             .WithSubscribe(() => OnCloseFileCore(null));
 
         CloseFileCore = new ReactiveCommandSlim<EditorTabItem>()
@@ -44,17 +44,17 @@ public partial class MenuBarViewModel
         SaveAll = new AsyncReactiveCommand(IsProjectOpened)
             .WithSubscribe(OnSaveAll);
 
-        IObservable<bool> canEnableVersionControl = IsProjectOpened.CombineLatest(
+        IObservable<bool> canEnableVersionControl = Follow(IsProjectOpened.CombineLatest(
             _versionControlSession.IsGitAvailable,
             _versionControlSession.IsTracked,
             static (isOpened, isGitAvailable, isTracked) =>
-                isOpened && isGitAvailable && !isTracked);
+                isOpened && isGitAvailable && !isTracked));
         EnableVersionControl = new AsyncReactiveCommand(canEnableVersionControl);
-        IObservable<bool> canCommitVersion = IsProjectOpened.CombineLatest(
+        IObservable<bool> canCommitVersion = Follow(IsProjectOpened.CombineLatest(
             _versionControlSession.IsGitAvailable,
             _versionControlSession.IsTracked,
             static (isOpened, isGitAvailable, isTracked) =>
-                isOpened && isGitAvailable && isTracked);
+                isOpened && isGitAvailable && isTracked));
         CommitVersion = new AsyncReactiveCommand(canCommitVersion);
 
         ExportProject = new AsyncReactiveCommand(IsProjectOpened);
@@ -63,15 +63,15 @@ public partial class MenuBarViewModel
             .WithSubscribe(() => _editorService.ProjectAssets?.OpenInFileTab(_shownTab.Value?.Context.Value as EditViewModel, _show));
 
         ViewConfig viewConfig = _editorService.AppServices.GetRequiredService<GlobalConfiguration>().ViewConfig;
-        viewConfig.RecentFiles.ForEachItem(
+        _subscriptions.Add(viewConfig.RecentFiles.ForEachItem(
             item => RecentFileItems.Insert(0, item),
             item => RecentFileItems.Remove(item),
-            RecentFileItems.Clear);
+            RecentFileItems.Clear));
 
-        viewConfig.RecentProjects.ForEachItem(
+        _subscriptions.Add(viewConfig.RecentProjects.ForEachItem(
             item => RecentProjectItems.Insert(0, item),
             item => RecentProjectItems.Remove(item),
-            RecentProjectItems.Clear);
+            RecentProjectItems.Clear));
 
         OpenRecentFile.Subscribe(OpenFileCore);
 
