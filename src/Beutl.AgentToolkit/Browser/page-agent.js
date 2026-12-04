@@ -155,6 +155,109 @@
         return {};
     }
 
+    var CONSOLE_LEVELS = { error: 0, warn: 1, info: 2, log: 2, debug: 3 };
+    var CONSOLE_LIMIT = 200;
+    var CONSOLE_TEXT_LIMIT = 1000;
+
+    function ownValue(value, key) {
+        var property = Object.getOwnPropertyDescriptor(value, key);
+        return property && 'value' in property ? property.value : undefined;
+    }
+
+    // What a value looks like in the console, in short. The getters of an object stay unread, since to write it to the
+    // console must not change the page.
+    function preview(value, depth) {
+        if (typeof value === 'string') return depth ? JSON.stringify(clip(value, ATTRIBUTE_LIMIT)) : value;
+        if (typeof value === 'function') return 'function ' + String(ownValue(value, 'name') || '');
+        if (value === null || typeof value !== 'object') return String(value);
+        if (value instanceof Error) {
+            // In some engines the stack begins with what the error says, in others without it.
+            var said = String(value);
+            return !value.stack ? said : value.stack.indexOf(said) >= 0 ? value.stack : said + '\n' + value.stack;
+        }
+        if (value instanceof Element) {
+            // A form's fields can stand in for its own properties.
+            var id = Element.prototype.getAttribute.call(value, 'id');
+            return '<' + Object.getOwnPropertyDescriptor(Element.prototype, 'localName').get.call(value) + (id ? ' id=' + JSON.stringify(id) : '') + '>';
+        }
+        var list = Array.isArray(value);
+        if (depth > 1) return list ? '[…]' : '{…}';
+        var keys = Object.keys(value);
+        var parts = keys.slice(0, 10).map(function (key) {
+            var property = Object.getOwnPropertyDescriptor(value, key);
+            return (list ? '' : key + ': ') + (property && 'value' in property ? preview(property.value, depth + 1) : '…');
+        });
+        if (keys.length > 10) parts.push('…');
+        return (list ? '[' : '{') + parts.join(', ') + (list ? ']' : '}');
+    }
+
+    function consoleText(values) {
+        values = Array.prototype.slice.call(values);
+        if (typeof values[0] === 'string' && values[0].indexOf('%') >= 0) {
+            var format = values.shift();
+            values.unshift(format.replace(/%([sdifoOc%])/g, function (match, kind) {
+                if (kind === '%') return '%';
+                if (!values.length) return match;
+                var value = values.shift();
+                return kind === 'c' ? '' : preview(value, 0);
+            }));
+        }
+        return clip(values.map(function (value) { return preview(value, 0); }).join(' '), CONSOLE_TEXT_LIMIT);
+    }
+
+    // Records what the page writes to its console from now on. It is not done to every page the user opens: a site can
+    // take a changed console for a sign of a robot. What goes wrong before is in __beutlErrors, which changes nothing.
+    function hookConsole() {
+        if (state.console) return;
+        state.console = [];
+        Object.keys(CONSOLE_LEVELS).forEach(function (name) {
+            var original = console[name];
+            if (typeof original !== 'function') return;
+            function write() {
+                try {
+                    state.console.push({ level: name === 'warn' ? 'warning' : name === 'log' ? 'info' : name, rank: CONSOLE_LEVELS[name], text: consoleText(arguments), source: null, time: Date.now() });
+                    if (state.console.length > CONSOLE_LIMIT) state.console.shift();
+                } catch (e) { /* what cannot be shown is left out */ }
+                return original.apply(this, arguments);
+            }
+            // A page can have closed its console to changes. What it writes is then not recorded.
+            try { console[name] = write; } catch (e) { /* see above */ }
+        });
+    }
+
+    // A script of the agent's that is no expression fails to parse as one first, which some engines count as an error of the
+    // page. The agent's part of the script comes after this library, so the error is on a line past its end.
+    function forgetParseErrors(libraryLines) {
+        var errors = window.__beutlErrors || [];
+        for (var i = errors.length - 1; i >= 0; i--) {
+            var line = /:(\d+)$/.exec(errors[i].source || '');
+            if (line && Number(line[1]) >= libraryLines && /SyntaxError/.test(errors[i].text) && Date.now() - errors[i].time < 2000) errors.splice(i, 1);
+        }
+    }
+
+    function consoleMessages(a) {
+        var now = Date.now();
+        var query = a.query ? String(a.query).toLowerCase() : '';
+        var errors = (window.__beutlErrors || []).map(function (error) {
+            return { level: 'error', rank: 0, text: String(error.text), source: error.source || null, time: error.time };
+        });
+        var found = errors.concat(state.console).filter(function (item) {
+            return item.rank <= a.rank && (!query || item.text.toLowerCase().indexOf(query) >= 0);
+        });
+        found.reverse().sort(function (x, y) { return y.time - x.time; });
+        var shown = [];
+        var length = 0;
+        for (var i = 0; i < found.length && shown.length < (a.limit | 0); i++) {
+            length += found[i].text.length;
+            if (shown.length && length > (a.maxChars | 0)) break;
+            shown.push({
+                level: found[i].level, text: found[i].text, source: found[i].source,
+                secondsAgo: Math.max(0, Math.round((now - found[i].time) / 100) / 10)
+            });
+        }
+        return { page: pageInfo(), messages: shown, total: found.length };
+    }
+
     function waitProbe(a) {
         var result = { page: pageInfo(), matched: null };
         var shown = collapse(document.body ? document.body.innerText : '').toLowerCase();
@@ -258,7 +361,7 @@
     }
 
     // The operations that go on inside a frame of another site when they are for the frame itself, or a point in it.
-    var FRAME_OPERATIONS = { readPage: 1, find: 1, requests: 1, click: 1, hover: 1, type: 1, pressKey: 1, scroll: 1, downloadTarget: 1 };
+    var FRAME_OPERATIONS = { readPage: 1, find: 1, requests: 1, click: 1, hover: 1, type: 1, pressKey: 1, scroll: 1, downloadTarget: 1, fill: 1 };
 
     // Where an operation goes on, when that is a frame this script does not reach into. The host runs it there.
     function redirect(op, a) {
@@ -276,7 +379,7 @@
             el = focusedIn(document);
         }
         if (!el || !isOtherSiteFrame(el)) return null;
-        if (a.ref && (/^(click|hover|type|pressKey)$/.test(op) || (op === 'downloadTarget' && !a.pageOnly)))
+        if (a.ref && (/^(click|hover|type|pressKey|fill)$/.test(op) || (op === 'downloadTarget' && !a.pageOnly)))
             throw fail('unsupported_element', 'This is a frame of another site. Read it with browser_read_page and its ref, and use a ref from there.');
         return { path: framePath(el.contentWindow), x: point && point.x, y: point && point.y };
     }
@@ -596,16 +699,39 @@
             && rect.top < view.innerHeight && rect.left < view.innerWidth;
     }
 
-    function formatEntry(entry, mode) {
+    // Leaves out what is nested deeper, and counts it on the entry it is in.
+    function limitDepth(entries, depth) {
+        var shown = [];
+        entries.forEach(function (entry) {
+            var last = shown[shown.length - 1];
+            if (entry.depth <= depth || !last) shown.push(entry);
+            else last.inside = (last.inside || 0) + 1;
+        });
+        return shown;
+    }
+
+    // Where an element is in the viewport, for a click at a point or a place in a screenshot. One that an area around it
+    // has scrolled out of sight is nowhere.
+    function boxOf(el) {
+        var box = viewportRect(el);
+        var left = Math.round(box.left);
+        var top = Math.round(box.top);
+        var width = Math.round(box.right) - left;
+        var height = Math.round(box.bottom) - top;
+        return width > 0 && height > 0 ? ' box=' + [left, top, width, height].join(',') : '';
+    }
+
+    function formatEntry(entry, mode, boxes) {
         var indent = new Array(entry.depth + 1).join('  ');
+        var inside = entry.inside ? ' (+' + entry.inside + ' inside)' : '';
         if (entry.line) {
-            if (mode !== 'text') return indent + entry.line;
+            if (mode !== 'text') return indent + entry.line + (boxes ? boxOf(entry.el) : '') + inside;
             return '#' + ' ' + (entry.name || '');
         }
         if (mode === 'text') return entry.text;
         var text = entry.text;
         if (text.length > TEXT_LIMIT) text = text.slice(0, TEXT_LIMIT) + '… (+' + (text.length - TEXT_LIMIT) + ' more characters; read with mode "text")';
-        return indent + 'text ' + JSON.stringify(text);
+        return indent + 'text ' + JSON.stringify(text) + inside;
     }
 
     function pageInfo() {
@@ -646,10 +772,11 @@
                 return entry.line || !entry.el || entry.el.ownerDocument !== document || inViewportRect(entry.el);
             });
         }
+        if (typeof a.depth === 'number' && mode !== 'text') entries = limitDepth(entries, a.depth);
         var start = Math.max(0, a.cursor | 0);
         var limit = a.maxChars | 0;
         var pieces = [];
-        entries.forEach(function (entry) { pieces.push.apply(pieces, piecesOf(formatEntry(entry, mode))); });
+        entries.forEach(function (entry) { pieces.push.apply(pieces, piecesOf(formatEntry(entry, mode, a.boxes))); });
         var content = '';
         var index = start;
         for (; index < pieces.length; index++) {
@@ -820,11 +947,31 @@
         };
     }
 
+    // The keys held during an action, as the events of it tell them.
+    function modifiersOf(names) {
+        var modifiers = { ctrlKey: false, shiftKey: false, altKey: false, metaKey: false };
+        names.forEach(function (modifier) {
+            switch (String(modifier).trim().toLowerCase()) {
+                case 'control': case 'ctrl': modifiers.ctrlKey = true; break;
+                case 'shift': modifiers.shiftKey = true; break;
+                case 'alt': case 'option': modifiers.altKey = true; break;
+                case 'meta': case 'cmd': case 'command': case 'win': modifiers.metaKey = true; break;
+                // The key that adds to a selection.
+                case 'controlormeta': modifiers[/Mac/.test(navigator.platform) ? 'metaKey' : 'ctrlKey'] = true; break;
+                case '': break;
+                default: throw fail('invalid_argument', 'Unknown modifier "' + modifier + '". Use Control, Shift, Alt, Meta or ControlOrMeta.');
+            }
+        });
+        return modifiers;
+    }
+
     function pointerInit(target, button, buttons, detail, bubbles) {
+        var keys = target.keys || {};
         return {
             bubbles: bubbles !== false, cancelable: bubbles !== false, composed: true, view: target.view, detail: detail,
             clientX: target.point.x, clientY: target.point.y, screenX: target.point.x, screenY: target.point.y,
-            button: button, buttons: buttons, pointerId: 1, pointerType: 'mouse', isPrimary: true
+            button: button, buttons: buttons, pointerId: 1, pointerType: 'mouse', isPrimary: true,
+            ctrlKey: !!keys.ctrlKey, shiftKey: !!keys.shiftKey, altKey: !!keys.altKey, metaKey: !!keys.metaKey
         };
     }
 
@@ -877,8 +1024,10 @@
     }
 
     function click(a) {
-        agentActs();
+        var keys = modifiersOf(a.modifiers || []);
+        agentActs(a.sameAction);
         var target = pointerTarget(a);
+        target.keys = keys;
         var el = target.el;
         if (isDisabled(el)) throw fail('element_disabled', 'The element is disabled.');
         if (el.tagName === 'INPUT' && inputType(el) === 'file')
@@ -1244,8 +1393,79 @@
         return root;
     }
 
-    function type(a) {
+    function optionOf(el, name) {
+        var wanted = collapse(name).toLowerCase();
+        for (var i = 0; i < el.options.length; i++) {
+            var option = el.options[i];
+            if (collapse(option.label || option.text).toLowerCase() !== wanted && String(option.value).toLowerCase() !== wanted) continue;
+            if (option.disabled) throw fail('element_disabled', 'The option ' + JSON.stringify(clip(name, NAME_LIMIT)) + ' is disabled.');
+            return option;
+        }
+        throw fail('no_option', 'The list has no option with the label or value ' + JSON.stringify(clip(name, NAME_LIMIT)) + '.');
+    }
+
+    // Chooses these options of a list and no others.
+    function chooseOptions(el, names) {
+        if (!el.multiple && names.length !== 1) throw fail('invalid_argument', 'The list takes one option.');
+        var chosen = names.map(function (name) { return optionOf(el, name); });
+        var view = viewOf(el);
+        el.focus({ preventScroll: true });
+        if (el.multiple) {
+            for (var i = 0; i < el.options.length; i++) el.options[i].selected = chosen.indexOf(el.options[i]) >= 0;
+        } else {
+            el.selectedIndex = chosen[0].index;
+        }
+        el.dispatchEvent(new view.Event('input', { bubbles: true }));
+        el.dispatchEvent(new view.Event('change', { bubbles: true }));
+        return { page: pageInfo(), element: describe(el).line, value: el.multiple ? Array.prototype.map.call(el.selectedOptions, function (option) { return option.value; }).join(', ') : el.value };
+    }
+
+    // Turns a checkbox, a radio button or a switch on or off with a click, as the user does.
+    function setChecked(a) {
+        var el = resolve(a.ref);
+        if (el.tagName === 'LABEL' && el.control) el = el.control;
+        var role = roleOf(el) || '';
+        if (!/^(checkbox|radio|switch|menuitemcheckbox|menuitemradio)$/.test(role))
+            throw fail('unsupported_element', 'The element is no checkbox, radio button or switch.');
+        var native = el.tagName === 'INPUT';
+        function isChecked() { return native ? el.checked : el.getAttribute('aria-checked') === 'true'; }
+        var dialogs;
+        agentActs(a.sameAction);
+        if (isDisabled(el)) throw fail('element_disabled', 'The element is disabled.');
+        if (isChecked() !== a.checked) {
+            if (!a.checked && /radio/.test(role)) throw fail('invalid_argument', 'A radio button is turned off by turning another one on.');
+            dialogs = click({ ref: refOf(el), button: 'left', sameAction: true }).dialogs;
+            if (native && isChecked() !== a.checked) throw fail('unsupported_element', 'The page did not take the change.');
+        }
+        // What is made of other elements can show its new state a moment later.
+        return {
+            page: pageInfo(), element: el.isConnected ? describe(el).line : null,
+            value: isChecked() !== a.checked ? null : a.checked ? 'checked' : 'unchecked', dialogs: dialogs
+        };
+    }
+
+    // A form is filled as one action, whichever of its fields fail or are in another frame. So an answer chosen for a dialog
+    // is good for all of it.
+    function beginAction() {
         agentActs();
+        return {};
+    }
+
+    // One field of a form.
+    function fill(a) {
+        if (typeof a.checked === 'boolean') return setChecked(a);
+        if (!a.options) return type({ ref: a.ref, text: a.text, clear: true, sameAction: a.sameAction });
+        var el = resolve(a.ref);
+        if (el.tagName !== 'SELECT')
+            throw fail('unsupported_element', 'The element is no list (select). For one made of other elements, click it and then the option.');
+        agentActs(a.sameAction);
+        if (isDisabled(el)) throw fail('element_disabled', 'The element is disabled.');
+        refuseSensitive(el);
+        return chooseOptions(el, a.options);
+    }
+
+    function type(a) {
+        agentActs(a.sameAction);
         var el = targetOf(a, true).el;
         var text = String(a.text == null ? '' : a.text);
         var doc = el.ownerDocument;
@@ -1253,31 +1473,14 @@
         var tag = el.tagName;
         if (isDisabled(el) || el.readOnly) throw fail('element_disabled', 'The element is disabled or read-only.');
         refuseSensitive(el);
-        if (tag === 'SELECT') {
-            var wanted = collapse(text).toLowerCase();
-            var chosen = -1;
-            for (var i = 0; i < el.options.length; i++) {
-                var option = el.options[i];
-                if (collapse(option.label || option.text).toLowerCase() === wanted || String(option.value).toLowerCase() === wanted) {
-                    chosen = i;
-                    break;
-                }
-            }
-            if (chosen < 0) throw fail('no_option', 'The list has no option with that label or value.');
-            if (el.options[chosen].disabled) throw fail('element_disabled', 'That option is disabled.');
-            el.focus({ preventScroll: true });
-            el.selectedIndex = chosen;
-            el.dispatchEvent(new view.Event('input', { bubbles: true }));
-            el.dispatchEvent(new view.Event('change', { bubbles: true }));
-            return { page: pageInfo(), element: describe(el).line, value: el.value };
-        }
+        if (tag === 'SELECT') return chooseOptions(el, [text]);
         var editable = editableRoot(el);
         if (tag !== 'INPUT' && tag !== 'TEXTAREA' && !editable)
             throw fail('unsupported_element', 'The element is not a text field. Click a text field first, or pass its ref.');
         if (tag === 'INPUT') {
             var kind = inputType(el);
             if (kind === 'checkbox' || kind === 'radio' || BUTTON_INPUTS[kind])
-                throw fail('unsupported_element', 'Use browser_click on a ' + kind + ' input.');
+                throw fail('unsupported_element', 'Use browser_click' + (BUTTON_INPUTS[kind] ? '' : ', or checked of browser_fill_form,') + ' on a ' + kind + ' input.');
             if (kind === 'file')
                 throw fail('unsupported_element', 'Use browser_upload_file for a file field. A click would open a system dialog.');
             if (!TEXT_INPUTS[kind]) {
@@ -1481,17 +1684,7 @@
         // "+" itself, alone or after modifiers, is written as a trailing plus.
         var name = parts[parts.length - 1] === '' && parts.length > 1 ? '+' : parts[parts.length - 1];
         var modifierNames = (a.modifiers || []).concat(parts.slice(0, name === '+' ? Math.max(parts.length - 2, 0) : parts.length - 1));
-        var modifiers = { ctrlKey: false, shiftKey: false, altKey: false, metaKey: false };
-        modifierNames.forEach(function (modifier) {
-            switch (String(modifier).trim().toLowerCase()) {
-                case 'control': case 'ctrl': modifiers.ctrlKey = true; break;
-                case 'shift': modifiers.shiftKey = true; break;
-                case 'alt': case 'option': modifiers.altKey = true; break;
-                case 'meta': case 'cmd': case 'command': case 'win': modifiers.metaKey = true; break;
-                case '': break;
-                default: throw fail('invalid_argument', 'Unknown modifier "' + modifier + '". Use Control, Shift, Alt or Meta.');
-            }
-        });
+        var modifiers = modifiersOf(modifierNames);
         var info = keyInfo(name);
         agentActs(a.sameAction);
         var el = targetOf(a, true).el;
@@ -1609,6 +1802,7 @@
     function evaluate(a) {
         // The same script again, after its first answer was lost.
         if (state.evaluated && state.evaluated.run === a.run) return { pending: state.evaluated.id };
+        if (a.again) forgetParseErrors(a.lines);
         agentActs();
         var limit = a.maxChars | 0;
         var id = 'p' + state.nextPending++;
@@ -1626,6 +1820,7 @@
 
     // Best effort: a page that forbids eval hides the reason its script did not parse.
     function syntaxError(a) {
+        forgetParseErrors(a.lines);
         try {
             new Function(String(a.code));
             return { message: null };
@@ -1654,6 +1849,8 @@
         if (typeof host === 'string' && location.hostname !== host) {
             throw fail('page_changed', 'The tab now shows ' + (location.hostname || 'a blank page') + ', not ' + (host || 'a blank page') + '.');
         }
+        // Of the frames of other sites, only the page's own console is read.
+        if (!args.frameId) hookConsole();
         var elsewhere = redirect(op, args);
         if (elsewhere) return answerText({ frame: elsewhere });
         var result;
@@ -1671,6 +1868,9 @@
             case 'forgetAnswer': result = forgetAnswer(); break;
             case 'hover': result = hover(args); break;
             case 'type': result = takeDialogs(type(args)); break;
+            case 'beginAction': result = beginAction(); break;
+            case 'fill': result = takeDialogs(fill(args)); break;
+            case 'console': result = consoleMessages(args); break;
             case 'pressKey': result = takeDialogs(pressKey(args)); break;
             case 'handleDialog': result = handleDialog(args); break;
             case 'waitProbe': result = waitProbe(args); break;
@@ -1682,8 +1882,8 @@
         }
         return answerText(result);
     } catch (error) {
-        // An action that failed opens nothing the agent chose an answer for.
-        state.answer = null;
+        // An action that failed opens nothing the agent chose an answer for. A form goes on with its next field.
+        if (op !== 'fill') state.answer = null;
         return answerText({
             error: {
                 code: error && error.beutlCode ? error.beutlCode : 'script_failed',

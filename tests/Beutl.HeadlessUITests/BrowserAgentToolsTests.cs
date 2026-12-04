@@ -496,7 +496,7 @@ public sealed class BrowserAgentToolsTests
             "list_browser_tabs", "open_browser_tab", "close_browser_tab", "browser_navigate", "browser_read_page",
             "browser_find", "browser_click", "browser_hover", "browser_type", "browser_press_key", "browser_scroll",
             "browser_evaluate", "browser_wait_for", "browser_handle_dialog", "browser_download", "browser_screenshot",
-            "browser_network_requests", "browser_upload_file"
+            "browser_network_requests", "browser_upload_file", "browser_fill_form", "browser_console_messages"
         ];
         Assert.Multiple(() =>
         {
@@ -506,9 +506,16 @@ public sealed class BrowserAgentToolsTests
                 Assert.That(tool.JsonSchema.GetProperty("properties").TryGetProperty("instanceId", out _), Is.True, tool.Name);
                 Assert.That(tool.ProtocolTool.Annotations?.ReadOnlyHint ?? false,
                     Is.EqualTo(tool.Name is "list_browser_tabs" or "browser_read_page" or "browser_find" or "browser_wait_for"
-                        or "browser_screenshot" or "browser_network_requests"), tool.Name);
+                        or "browser_screenshot" or "browser_network_requests" or "browser_console_messages"), tool.Name);
             }
         });
+
+        // Each member of a field says what it is for.
+        JsonElement field = tools.Single(tool => tool.Name == "browser_fill_form").JsonSchema
+            .GetProperty("properties").GetProperty("fields").GetProperty("items");
+        Assert.That(field.GetProperty("properties").EnumerateObject().Select(member => member.Name), Is.EquivalentTo(new[] { "ref", "text", "options", "checked" }));
+        Assert.That(field.GetProperty("properties").EnumerateObject().All(member => member.Value.TryGetProperty("description", out _)), Is.True, field.ToString());
+        Assert.That(field.GetProperty("required").EnumerateArray().Select(name => name.GetString()), Is.EqualTo(new[] { "ref" }));
 
         // With no tab, a page tool says how to get one.
         AssertError(await client.CallToolAsync("browser_read_page"), ErrorCode.BrowserUnavailable);

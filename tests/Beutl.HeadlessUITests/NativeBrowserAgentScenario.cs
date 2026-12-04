@@ -536,6 +536,173 @@ internal static partial class NativeBrowserFrameTestHost
                 Is.LessThan(40), $"{name}: {actual} is not {expected}");
     }
 
+    // A form filled in one call, also in a frame of another site, an outline cut at a depth with the places of its lines,
+    // a click with keys held, and what the page wrote to its console.
+    private static async Task CheckAgentFormAsync(Window window, CancellationToken token)
+    {
+        await using var server = WebApplication.CreateSlimBuilder().Build();
+        server.Urls.Add("http://127.0.0.1:0");
+        server.MapGet("/", (HttpRequest request) => Results.Content($$"""
+            <!doctype html><title>Form</title><style>body{margin:0}</style>
+            <script>
+            console.log('before the tools came');
+            // A page can close its console to changes, which no tool may fail for.
+            Object.defineProperty(console, 'info', { value: console.info, writable: false });
+            setTimeout(() => { throw new Error('thrown while loading'); });
+            Promise.reject(new Error('rejected while loading'));
+            </script>
+            <nav aria-label="Main"><div role="menu" aria-label="File"><button>Open</button><button>Save</button></div></nav>
+            <form id="form" onsubmit="return false">
+              <input id="name" aria-label="Name" value="old"><input id="day" type="date" aria-label="Day">
+              <select id="tags" multiple aria-label="Tags"><option value="r">Rain</option><option value="w">Wind</option>
+                <option value="s" selected>Sea</option><option value="f" disabled>Fire</option></select>
+              <select id="size" aria-label="Size"><option>Small</option><option value="l">Large</option></select>
+              <label id="agreeLabel">Agree<input id="agree" type="checkbox"></label>
+              <input id="news" type="checkbox" checked aria-label="News">
+              <input id="low" type="radio" name="quality" checked aria-label="Low"><input id="high" type="radio" name="quality" aria-label="High">
+              <input id="terms" type="checkbox" aria-label="Terms" onclick="window.answer = confirm('Take the terms?')">
+              <div id="dark" role="switch" aria-checked="false" tabindex="0">Dark</div>
+              <input id="password" type="password" aria-label="Password">
+            </form>
+            <div id="items" style="width:300px;height:60px;overflow:hidden"><button id="first">First</button><div style="height:200px"></div><button id="last">Last</button></div>
+            <iframe id="frame" src="http://localhost:{{request.Host.Port}}/frame"></iframe>
+            <script>
+            const changes = [];
+            document.getElementById('form').addEventListener('change', event => changes.push(event.target.id));
+            document.getElementById('dark').addEventListener('click', event =>
+                setTimeout(() => event.target.setAttribute('aria-checked', event.target.getAttribute('aria-checked') !== 'true')));
+            const keys = [];
+            document.getElementById('first').addEventListener('click', event =>
+                keys.push([event.ctrlKey, event.shiftKey, event.altKey, event.metaKey].map(Number).join('')));
+            </script>
+            """, "text/html"));
+        server.MapGet("/frame", () => Results.Content("<!doctype html><input aria-label='Inner'><input type='checkbox' aria-label='Inner box'>", "text/html"));
+        await server.StartAsync(token);
+
+        using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(), WebBrowserTabViewModel.BlankPage);
+        using var view = CreateAgentView(vm);
+        BrowserAgentPermissions.Allow(vm.Profile, always: false);
+        window.Content = view;
+        var tools = new BrowserTools(new TabDriver(vm));
+        Value(await tools.BrowserNavigate(url: server.Urls.Single() + "/", cancellationToken: token));
+
+        async Task<BrowserMatch> FindAsync(string selector, string? frame = null)
+            => Value(await tools.BrowserFind(selector: selector, @ref: frame, cancellationToken: token)).Matches.First();
+        async Task<string> RefAsync(string selector) => (await FindAsync(selector)).Ref;
+        async Task<string> EvaluateAsync(string script)
+            => Value(await tools.BrowserEvaluate(script, cancellationToken: token)).Result!;
+
+        string frame = await RefAsync("#frame");
+        string[] refs = await Task.WhenAll(new[] { "#name", "#day", "#tags", "#size", "#agreeLabel", "#news", "#high", "#dark", "#password" }.Select(RefAsync));
+        BrowserFillFormResponse filled = Value(await tools.BrowserFillForm(
+        [
+            new BrowserFormField { Ref = refs[0], Text = "\u96e8" },
+            new BrowserFormField { Ref = refs[1], Text = "2026-12-04" },
+            new BrowserFormField { Ref = refs[2], Options = ["rain", "w"] },
+            new BrowserFormField { Ref = refs[3], Options = ["Large"] },
+            new BrowserFormField { Ref = refs[4], Checked = true },
+            new BrowserFormField { Ref = refs[5], Checked = false },
+            new BrowserFormField { Ref = refs[6], Checked = true },
+            new BrowserFormField { Ref = refs[7], Checked = true },
+            new BrowserFormField { Ref = refs[8], Text = "secret" },
+            new BrowserFormField { Ref = (await FindAsync("[type=checkbox]", frame)).Ref, Checked = true },
+            new BrowserFormField { Ref = (await FindAsync("input", frame)).Ref, Text = "inside" }
+        ], cancellationToken: token));
+        foreach (BrowserFilledField field in filled.Fields) Console.WriteLine(field);
+        Assert.Multiple(() =>
+        {
+            Assert.That(filled.Failed, Is.EqualTo(1));
+            Assert.That(filled.Fields[8].Error, Does.Contain("password"));
+            Assert.That(filled.Fields.Select(field => field.Value), Is.EqualTo(new[]
+            {
+                "\u96e8", "2026-12-04", "r, w", "l", "checked", "unchecked", "checked", null, null, "checked", "inside"
+            }));
+        });
+        Assert.That(
+            await EvaluateAsync("[...document.querySelectorAll('#form input, #form select')].map(el => el.multiple ? [...el.selectedOptions].map(o => o.value).join('') : el.type === 'checkbox' || el.type === 'radio' ? el.checked : el.value)"),
+            Is.EqualTo("[\"\u96e8\",\"2026-12-04\",\"rw\",\"l\",true,false,false,true,false,\"\"]"));
+        Assert.That(await EvaluateAsync("document.getElementById('dark').getAttribute('aria-checked')"), Is.EqualTo("\"true\""));
+        Assert.That(await EvaluateAsync("['tags', 'size', 'agree', 'news', 'high'].every(id => changes.filter(x => x === id).length === 1)"), Is.EqualTo("true"));
+        // What is on stays on, and what the list does not have changes nothing.
+        BrowserFillFormResponse again = Value(await tools.BrowserFillForm(
+        [
+            new BrowserFormField { Ref = refs[4], Checked = true }, new BrowserFormField { Ref = refs[6], Checked = false },
+            new BrowserFormField { Ref = refs[2], Options = ["Sea", "Fire"] }, new BrowserFormField { Ref = refs[3], Options = ["Small", "Large"] },
+            new BrowserFormField { Ref = refs[0], Checked = true }, new BrowserFormField { Ref = refs[2], Options = [] }
+        ], cancellationToken: token));
+        Assert.That(again.Fields.Select(field => field.Error is null), Is.EqualTo(new[] { true, false, false, false, false, true }));
+        Assert.That(await EvaluateAsync("[agree.checked, high.checked, tags.selectedOptions.length, size.value]"), Is.EqualTo("[true,true,0,\"l\"]"));
+
+        // The form is one action: the OK chosen for its dialog outlives a field that is refused and one in another frame.
+        Value(await tools.BrowserHandleDialog(true, message: "terms", cancellationToken: token));
+        BrowserFillFormResponse confirmed = Value(await tools.BrowserFillForm(
+        [
+            new BrowserFormField { Ref = refs[8], Text = "secret" }, new BrowserFormField { Ref = (await FindAsync("input", frame)).Ref, Text = "more" },
+            new BrowserFormField { Ref = await RefAsync("#terms"), Checked = true }, new BrowserFormField { Ref = refs[2], Options = ["Wind", "rain", "Rain"] }
+        ], cancellationToken: token));
+        Assert.Multiple(() =>
+        {
+            Assert.That(confirmed.Failed, Is.EqualTo(1));
+            Assert.That(confirmed.Dialogs, Is.EqualTo(new[] { new BrowserDialog("confirm", "Take the terms?", true) }));
+            Assert.That(confirmed.Fields[3].Value, Is.EqualTo("r, w"));
+        });
+        Assert.That(await EvaluateAsync("window.answer"), Is.EqualTo("true"));
+
+        // The outermost lines say how much is in them, and a ref leads further in.
+        Console.WriteLine(Value(await tools.BrowserReadPage(depth: 0, boxes: true, cancellationToken: token)).Content);
+        string outline = Value(await tools.BrowserReadPage(depth: 0, cancellationToken: token)).Content;
+        Match navigation = Regex.Match(outline, @"^navigation ""Main"" \[(e\w+)\] \(\+3 inside\)$", RegexOptions.Multiline);
+        Assert.That(navigation.Success, Is.True, outline);
+        Assert.That(outline, Does.Not.Contain("Save").And.Contain("button \"First\""));
+        Assert.That(Value(await tools.BrowserReadPage(@ref: navigation.Groups[1].Value, depth: 1, cancellationToken: token)).Content,
+            Does.Match(@"^navigation ""Main"" \[e\w+\]\n  menu ""File"" \[e\w+\] \(\+2 inside\)$"));
+
+        // A box is where a click lands. What an area has scrolled away has none.
+        string boxed = Value(await tools.BrowserReadPage(boxes: true, cancellationToken: token)).Content;
+        BrowserRect first = (await FindAsync("#first")).Rect;
+        Match box = Regex.Match(boxed, @"button ""First"" \[e\w+\](?: \w+)* box=(\d+),(\d+),(\d+),(\d+)");
+        Assert.That(box.Success, Is.True, boxed);
+        int[] place = box.Groups.Values.Skip(1).Select(group => int.Parse(group.Value)).ToArray();
+        Assert.Multiple(() =>
+        {
+            Assert.That(place[0], Is.EqualTo(first.X).Within(1));
+            Assert.That(place[1], Is.EqualTo(first.Y).Within(1));
+            Assert.That(boxed, Does.Match(@"(?m)button ""Last"" \[e\w+\]$"));
+        });
+
+        string button = await RefAsync("#first");
+        Value(await tools.BrowserClick(x: place[0] + place[2] / 2, y: place[1] + place[3] / 2, modifiers: ["Shift", "Alt"], cancellationToken: token));
+        Value(await tools.BrowserClick(@ref: button, modifiers: ["ControlOrMeta"], cancellationToken: token));
+        Value(await tools.BrowserClick(@ref: button, cancellationToken: token));
+        Assert.That(await EvaluateAsync("keys"), Is.EqualTo(OperatingSystem.IsMacOS() ? "[\"0110\",\"0001\",\"0000\"]" : "[\"0110\",\"1000\",\"0000\"]"));
+        Assert.That((await tools.BrowserClick(@ref: button, modifiers: ["Hyper"], cancellationToken: token)).Error?.Code, Is.EqualTo(ErrorCode.ValidationRejected));
+
+        // Statements are first tried as an expression, which is no error of the page. One of the page's own stays.
+        await EvaluateAsync("void Promise.reject(new SyntaxError('of the page'))");
+        await EvaluateAsync("""
+            console.warn('%cstyled %s', 'color:red', 'text', { a: 1, list: [1, 'two'], get lazy() { window.read = true; }, get nodeType() { window.read = true; } });
+            console.debug('detail'); console.log('100% sure');
+            return String(window.read);
+            """);
+        Assert.That((await tools.BrowserEvaluate("return (", cancellationToken: token)).Error, Is.Not.Null);
+        BrowserConsoleMessagesResponse messages = Value(await tools.BrowserConsoleMessages(level: "debug", cancellationToken: token));
+        foreach (BrowserConsoleMessage message in messages.Messages) Console.WriteLine(message);
+        Assert.Multiple(() =>
+        {
+            Assert.That(messages.Messages.Take(3).Select(message => (message.Level, message.Text)), Is.EqualTo(new[]
+            {
+                ("info", "100% sure"), ("debug", "detail"), ("warning", "styled text {a: 1, list: [1, \"two\"], lazy: \u2026, nodeType: \u2026}")
+            }));
+            Assert.That(messages.Total, Is.EqualTo(6));
+            Assert.That(messages.Messages.Skip(3).Select(message => message.Level), Is.All.EqualTo("error"));
+            Assert.That(messages.Messages.Skip(3).Select(message => message.Text), Has.One.Contains("thrown while loading").And.One.Contains("rejected while loading").And.One.Contains("of the page"));
+        });
+        Assert.That(await EvaluateAsync("String(window.read)"), Is.EqualTo("\"undefined\""));
+        Assert.That(Value(await tools.BrowserConsoleMessages(level: "error", query: "THROWN", cancellationToken: token)).Messages.Single().Source,
+            Does.Contain(server.Urls.Single()));
+        Console.WriteLine("The browser tools filled a form and read the console.");
+    }
+
     // Files put into a hidden field, onto a drop area and into a field of a frame of another site, as a server gets them.
     private static async Task CheckAgentUploadsAsync(Window window, CancellationToken token)
     {

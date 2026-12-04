@@ -13,6 +13,10 @@ internal static class BrowserPageScript
     private const string Resource = "Beutl.AgentToolkit.Browser.page-agent.js";
 
     private static readonly Lazy<string> s_library = new(LoadLibrary);
+    private static readonly Lazy<int> s_libraryLines = new(static () => s_library.Value.Count(c => c == '\n'));
+
+    // How many lines of each script are the library, before what the caller gave.
+    internal static int LibraryLines => s_libraryLines.Value;
 
     // host is the site the call was made for. The script refuses to run on any other.
     internal static string Call(string operation, JsonObject arguments, string? host)
@@ -29,7 +33,7 @@ internal static class BrowserPageScript
     // run names the call: of the scripts that carry the same one, a page runs only the first.
     internal static string Evaluate(string code, bool asExpression, int maxChars, string host, string run)
         => "if(location.hostname!==" + JsonSerializer.Serialize(host) + ")throw \"The tab shows another site.\";\n"
-           + Build("evaluate", new JsonObject { ["maxChars"] = maxChars, ["run"] = run },
+           + Build("evaluate", new JsonObject { ["maxChars"] = maxChars, ["run"] = run, ["again"] = !asExpression, ["lines"] = s_libraryLines.Value },
                asExpression ? "async function(){return (\n" + code + "\n);}" : "async function(){\n" + code + "\n}", host);
 
     internal static string Library => s_library.Value;
