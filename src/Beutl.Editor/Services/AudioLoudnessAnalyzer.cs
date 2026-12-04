@@ -69,7 +69,11 @@ internal sealed class AudioLoudnessAnalyzer(DecoderRegistry decoders)
             throw new UnsupportedMediaException($"'{path}' has no readable audio.", path);
 
         int sampleRate = reader.AudioInfo.SampleRate;
-        var measurement = new AudioLoudnessMeasurement(sampleRate, reader.AudioInfo.ChannelLayout, options);
+        AudioChannelLayout layout = reader.AudioInfo.ChannelLayout;
+        // Without positions the channels are in Beutl's default order, as AudioChannelMatrix takes them in a mix.
+        if (!layout.HasPositions)
+            layout = AudioChannelLayout.GetDefault(layout.ChannelCount);
+        var measurement = new AudioLoudnessMeasurement(sampleRate, layout, options);
         double start = Math.Round(options.StartSeconds * sampleRate);
         double end = Math.Min(
             int.MaxValue,

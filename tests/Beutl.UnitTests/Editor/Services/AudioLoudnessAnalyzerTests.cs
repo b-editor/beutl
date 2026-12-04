@@ -240,6 +240,20 @@ public sealed class AudioLoudnessAnalyzerTests
         });
     }
 
+    // A 5.1 file without speaker positions, such as a WAV with no channel mask, is 5.1 to the mix as well.
+    [TestCase(3, null)]
+    [TestCase(4, -21.52)]
+    public void FileWithoutSpeakerPositionsIsWeightedInTheDefaultOrder(int channel, double? expected)
+    {
+        float[][] samples = [.. Enumerable.Range(0, 6).Select(_ => new float[48000 * 2])];
+        samples[channel] = Sine(48000, (-20, 2))[0];
+        using var file = new FakeAudioFile(48000, samples, layout: AudioChannelLayout.Discrete(6));
+
+        double? loudness = file.Analyze(new AudioLoudnessOptions()).Overall.IntegratedLufs;
+
+        Assert.That(loudness, expected is { } value ? Is.EqualTo(value).Within(0.1) : Is.Null);
+    }
+
     [Test]
     public void FileWindowEndsAtItsDuration()
     {
@@ -346,13 +360,16 @@ public sealed class AudioLoudnessAnalyzerTests
         private readonly float[][] _samples;
         private readonly int _sourceChannels;
         private readonly int _failsFrom;
+        private readonly AudioChannelLayout _layout;
 
-        public FakeAudioFile(int sampleRate, float[][] samples, int sourceChannels = 2, int failsFrom = int.MaxValue)
+        public FakeAudioFile(
+            int sampleRate, float[][] samples, int sourceChannels = 2, int failsFrom = int.MaxValue, AudioChannelLayout? layout = null)
         {
             _sampleRate = sampleRate;
             _samples = samples;
             _sourceChannels = sourceChannels;
             _failsFrom = failsFrom;
+            _layout = layout ?? AudioChannelLayout.Stereo;
             _decoders.Register(this);
         }
 
@@ -374,7 +391,10 @@ public sealed class AudioLoudnessAnalyzerTests
             public override VideoStreamInfo VideoInfo => throw new NotSupportedException();
 
             public override AudioStreamInfo AudioInfo { get; } = new(
-                "fake", new Rational(file._samples[0].Length, file._sampleRate), file._sampleRate, file._sourceChannels);
+                "fake", new Rational(file._samples[0].Length, file._sampleRate), file._sampleRate, file._sourceChannels)
+            {
+                ChannelLayout = file._layout,
+            };
 
             public override bool HasVideo => false;
 
