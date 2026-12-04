@@ -872,6 +872,98 @@
         return policy === 'no-referrer' || policy === 'same-origin' ? policy : policy ? 'origin' : 'document';
     }
 
+    function intersect(a, b) {
+        return {
+            left: Math.max(a.left, b.left), top: Math.max(a.top, b.top),
+            right: Math.min(a.right, b.right), bottom: Math.min(a.bottom, b.bottom)
+        };
+    }
+
+    // What an element shows its content in: the box inside its borders, in the viewport of its own document.
+    function innerBox(el) {
+        var rect = el.getBoundingClientRect();
+        // Drawings have no borders, and no layout sizes to compare with.
+        if (el.offsetWidth === undefined) return rect;
+        // A transform scales the rectangle, but not the sizes of the layout.
+        var scaleX = rect.width / el.offsetWidth || 1;
+        var scaleY = rect.height / el.offsetHeight || 1;
+        var left = rect.left + el.clientLeft * scaleX;
+        var top = rect.top + el.clientTop * scaleY;
+        return {
+            left: left, top: top, right: left + el.clientWidth * scaleX, bottom: top + el.clientHeight * scaleY,
+            scaleX: scaleX, scaleY: scaleY
+        };
+    }
+
+    // The part of an element that the areas around it leave visible, in the viewport of its own document.
+    function unclippedBox(el) {
+        var box = el.getBoundingClientRect();
+        var doc = el.ownerDocument;
+        var position = styleOf(el).position;
+        for (var current = el; position !== 'fixed';) {
+            current = current.assignedSlot || current.parentElement || (current.getRootNode && current.getRootNode().host);
+            // What the document itself cuts off is the viewport's part.
+            if (!current || current === doc.body || current === doc.documentElement) break;
+            var style = styleOf(current);
+            // An element placed by an ancestor further out is not in the areas between.
+            if (position === 'absolute' && style.position === 'static') continue;
+            position = style.position;
+            if (style.display === 'contents' || style.display === 'inline') continue;
+            // overflow: clip can cut one direction and leave the other open.
+            var inner = innerBox(current);
+            var cutsX = style.overflowX !== 'visible';
+            var cutsY = style.overflowY !== 'visible';
+            box = intersect(box, {
+                left: cutsX ? inner.left : -Infinity, right: cutsX ? inner.right : Infinity,
+                top: cutsY ? inner.top : -Infinity, bottom: cutsY ? inner.bottom : Infinity
+            });
+        }
+        return box;
+    }
+
+    // Where an element is visible in the viewport of the page, which is not its own when it is in a frame.
+    function viewportRect(el) {
+        var box = unclippedBox(el);
+        for (var view = viewOf(el); view !== window; view = view.parent) {
+            var frame = view.frameElement;
+            var inner = innerBox(frame);
+            var style = styleOf(frame);
+            var x = inner.left + (parseFloat(style.paddingLeft) || 0) * inner.scaleX;
+            var y = inner.top + (parseFloat(style.paddingTop) || 0) * inner.scaleY;
+            box = intersect({
+                left: x + box.left * inner.scaleX, top: y + box.top * inner.scaleY,
+                right: x + box.right * inner.scaleX, bottom: y + box.bottom * inner.scaleY
+            }, intersect(inner, unclippedBox(frame)));
+        }
+        return box;
+    }
+
+    // What a screenshot shows: the viewport, or the part of an element that fits into it.
+    function captureTarget(a) {
+        var width = window.innerWidth;
+        var height = window.innerHeight;
+        if (!(width > 0 && height > 0)) throw fail('unsupported_element', 'The page has no size in the tab.');
+        if (!a.ref) return { page: pageInfo(), rect: { x: 0, y: 0, width: width, height: height } };
+        var el = resolve(a.ref);
+        var box = viewportRect(el);
+        var inView = box.left >= 0 && box.top >= 0 && box.right <= width && box.bottom <= height;
+        // Even an element in view can be scrolled out of an area around it.
+        el.scrollIntoView({
+            block: inView ? 'nearest' : el.getBoundingClientRect().height > height ? 'start' : 'center',
+            inline: 'nearest', behavior: 'instant'
+        });
+        box = viewportRect(el);
+        var left = Math.max(0, Math.floor(box.left));
+        var top = Math.max(0, Math.floor(box.top));
+        var right = Math.min(width, Math.ceil(box.right));
+        var bottom = Math.min(height, Math.ceil(box.bottom));
+        if (right <= left || bottom <= top) throw fail('unsupported_element', 'The element is not visible on the page.');
+        return {
+            page: pageInfo(), element: describe(el).line,
+            rect: { x: left, y: top, width: right - left, height: bottom - top }
+        };
+    }
+
     function setNativeValue(el, value) {
         var view = viewOf(el);
         var prototype = el.tagName === 'TEXTAREA' ? view.HTMLTextAreaElement.prototype : view.HTMLInputElement.prototype;
@@ -1306,6 +1398,7 @@
             case 'find': result = find(args); break;
             case 'click': result = click(args); break;
             case 'downloadTarget': result = downloadTarget(args); break;
+            case 'captureTarget': result = captureTarget(args); break;
             case 'hover': result = hover(args); break;
             case 'type': result = takeDialogs(type(args)); break;
             case 'pressKey': result = takeDialogs(pressKey(args)); break;

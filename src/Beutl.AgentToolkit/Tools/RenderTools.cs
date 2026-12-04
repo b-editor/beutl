@@ -384,20 +384,6 @@ public sealed partial class RenderTools(
         }
     }
 
-    private static async ValueTask<CallToolResult> ExecuteMcpAsync<T>(
-        Func<ValueTask<(T Value, ImageContentBlock? Image)>> action)
-    {
-        try
-        {
-            (T value, ImageContentBlock? image) = await action().ConfigureAwait(false);
-            return ToolResult<T>.Success(value).ToCallToolResult(image is null ? null : [image]);
-        }
-        catch (Exception ex)
-        {
-            return new ToolResult<T>(default, ToolErrorMapper.Map(ex)).ToCallToolResult();
-        }
-    }
-
     private static IReadOnlyList<MediaTime>? NormalizeFrameSampleTimesOrNull(double[]? timeSeconds)
     {
         if (timeSeconds is not { Length: > 0 })

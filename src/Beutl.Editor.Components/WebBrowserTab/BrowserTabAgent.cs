@@ -93,6 +93,9 @@ internal interface IBrowserTabAgentPage
 
     Task<string?> RunScriptAsync(string script);
 
+    // What the tab shows of its page, as an encoded image.
+    Task<byte[]> CaptureAsync();
+
     void Navigate(Uri uri);
 
     bool GoBack();

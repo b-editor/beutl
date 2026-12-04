@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Reconciliation;
 using Beutl.AgentToolkit.Tools;
+using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
 namespace Beutl.AgentToolkit.Browser;
@@ -34,6 +35,15 @@ public sealed record BrowserRect(int X, int Y, int Width, int Height);
 public sealed record BrowserMatch(string Ref, string Element, BrowserRect Rect, bool InViewport);
 
 public sealed record BrowserFindResponse(BrowserPageState Page, IReadOnlyList<BrowserMatch> Matches, int Total, string Notice);
+
+/// <param name="Region">What the image shows, in CSS pixels of the viewport.</param>
+/// <param name="CssPixelsPerImagePixel">
+/// The image point (x, y) is the viewport point (region.x + x * this, region.y + y * this), which browser_click takes.
+/// </param>
+/// <param name="Element">The outline line of the element, when ref named one.</param>
+public sealed record BrowserScreenshotResponse(
+    BrowserPageState Page, BrowserViewport Viewport, BrowserRect Region, int ImageWidth, int ImageHeight,
+    double CssPixelsPerImagePixel, string? Element, string Notice);
 
 public sealed record BrowserClickResponse(
     BrowserPageState Page, string? Element, string? ObscuredBy, IReadOnlyList<BrowserTabInfo>? OpenedTabs)
@@ -123,6 +133,9 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
     private const int MinPageChars = 1_000;
     private const int MaxPageChars = 40_000;
     private const int MaxEvaluateChars = 20_000;
+    private const int DefaultScreenshotSize = 1024;
+    private const int MinScreenshotSize = 256;
+    private const int MaxScreenshotSize = 2048;
 
     private static readonly TimeSpan s_settleTimeout = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan s_downloadPollInterval = TimeSpan.FromMilliseconds(200);
@@ -232,10 +245,7 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
                 result.GetProperty("cursor").GetInt32(),
                 result.GetProperty("nextCursor") is { ValueKind: JsonValueKind.Number } next ? next.GetInt32() : null,
                 result.GetProperty("totalLines").GetInt32(),
-                new BrowserViewport(
-                    info.GetProperty("scrollX").GetInt32(), info.GetProperty("scrollY").GetInt32(),
-                    info.GetProperty("viewportWidth").GetInt32(), info.GetProperty("viewportHeight").GetInt32(),
-                    info.GetProperty("pageWidth").GetInt32(), info.GetProperty("pageHeight").GetInt32()),
+                Viewport(info),
                 result.GetProperty("truncated").GetBoolean(),
                 UntrustedNotice)
             {
@@ -268,17 +278,53 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
             else arguments["selector"] = selector;
 
             JsonElement result = await CallAsync(page, "find", arguments, cancellationToken).ConfigureAwait(false);
-            BrowserMatch[] matches = result.GetProperty("matches").EnumerateArray().Select(match =>
-            {
-                JsonElement rect = match.GetProperty("rect");
-                return new BrowserMatch(
-                    match.GetProperty("ref").GetString()!, match.GetProperty("element").GetString()!,
-                    new BrowserRect(rect.GetProperty("x").GetInt32(), rect.GetProperty("y").GetInt32(),
-                        rect.GetProperty("width").GetInt32(), rect.GetProperty("height").GetInt32()),
-                    match.GetProperty("inViewport").GetBoolean());
-            }).ToArray();
+            BrowserMatch[] matches = result.GetProperty("matches").EnumerateArray().Select(match => new BrowserMatch(
+                match.GetProperty("ref").GetString()!, match.GetProperty("element").GetString()!,
+                Rect(match.GetProperty("rect")), match.GetProperty("inViewport").GetBoolean())).ToArray();
             return new BrowserFindResponse(
                 State(page.Tab, result.GetProperty("page")), matches, result.GetProperty("total").GetInt32(), UntrustedNotice);
+        });
+
+    [McpServerTool(Name = "browser_screenshot", ReadOnly = true)]
+    [Description("Takes a screenshot of the page a browser tab shows and returns it as an image: what is in view, or with ref that element, scrolled into view and in more detail. Use it to judge pictures, videos, canvases and layout; browser_read_page is smaller and gives the refs to act on. To act on a point of the image, pass browser_click x = region.x + imageX * cssPixelsPerImagePixel, and y likewise. Use browser_scroll for what is out of view." + Untrusted)]
+    public ValueTask<CallToolResult> BrowserScreenshot(
+        [Description("Take only this element: a ref from browser_read_page or browser_find, such as e12abc.")]
+        string? @ref = null,
+        [Description(TabIdDescription)]
+        string? tabId = null,
+        [Description("Longest edge of the image in pixels, 256 to 2048. Default 1024.")]
+        int maxSize = DefaultScreenshotSize,
+        CancellationToken cancellationToken = default)
+        => ExecuteMcpAsync<BrowserScreenshotResponse>(async () =>
+        {
+            await using IBrowserPage page = await driver
+                .AcquirePageAsync(tabId, new BrowserPageRequest(BrowserAccess.Read), cancellationToken).ConfigureAwait(false);
+            if (page.Host.Length == 0)
+            {
+                throw new ReconcileException(new ToolError(
+                    ErrorCode.BrowserUnavailable, "The browser tab shows no web page to take a screenshot of.", null,
+                    "Navigate it to a page first."));
+            }
+
+            bool hasRef = !string.IsNullOrWhiteSpace(@ref);
+            var arguments = new JsonObject();
+            if (hasRef) arguments["ref"] = @ref!.Trim();
+            JsonElement target = await CallAsync(page, "captureTarget", arguments, cancellationToken).ConfigureAwait(false);
+            byte[] picture = await page.CaptureAsync(cancellationToken).ConfigureAwait(false);
+            // The picture is of whatever the tab showed by then, so the page must still be on the site of the call.
+            await CallAsync(page, "info", [], cancellationToken).ConfigureAwait(false);
+
+            JsonElement info = target.GetProperty("page");
+            BrowserViewport viewport = Viewport(info);
+            BrowserRect region = Rect(target.GetProperty("rect"));
+            (byte[] data, int width, int height) = ScreenshotEncoder.Encode(
+                picture, region, viewport.Width, viewport.Height, Math.Clamp(maxSize, MinScreenshotSize, MaxScreenshotSize),
+                cssResolution: !hasRef);
+            return (
+                new BrowserScreenshotResponse(
+                    State(page.Tab, info), viewport, region, width, height, Math.Round(region.Width / (double)width, 4),
+                    Text(target, "element"), UntrustedNotice),
+                ImageContentBlock.FromBytes(data, ScreenshotEncoder.MimeType));
         });
 
     [McpServerTool(Name = "browser_click")]
@@ -763,6 +809,17 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
     // The page's own account of its address and title is newer than the tab's after a same-page navigation.
     private static BrowserPageState State(BrowserTabInfo tab, JsonElement page)
         => new(tab.TabId, Text(page, "url") ?? tab.Url, Text(page, "title") is { Length: > 0 } title ? title : tab.Title, tab.IsLoading);
+
+    private static BrowserViewport Viewport(JsonElement page)
+        => new(
+            page.GetProperty("scrollX").GetInt32(), page.GetProperty("scrollY").GetInt32(),
+            page.GetProperty("viewportWidth").GetInt32(), page.GetProperty("viewportHeight").GetInt32(),
+            page.GetProperty("pageWidth").GetInt32(), page.GetProperty("pageHeight").GetInt32());
+
+    private static BrowserRect Rect(JsonElement rect)
+        => new(
+            rect.GetProperty("x").GetInt32(), rect.GetProperty("y").GetInt32(),
+            rect.GetProperty("width").GetInt32(), rect.GetProperty("height").GetInt32());
 
     private static IReadOnlyList<BrowserDialog>? Dialogs(JsonElement result)
         => result.TryGetProperty("dialogs", out JsonElement dialogs) && dialogs.ValueKind == JsonValueKind.Array

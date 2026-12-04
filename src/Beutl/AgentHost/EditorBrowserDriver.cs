@@ -255,6 +255,9 @@ internal sealed class EditorBrowserPage(
     // The page script answers at once; only an engine that lost the page takes longer.
     private static readonly TimeSpan s_scriptTimeout = TimeSpan.FromSeconds(15);
 
+    // An engine that draws nothing, as in a minimized window, may never answer.
+    private static readonly TimeSpan s_captureTimeout = TimeSpan.FromSeconds(10);
+
     private BrowserTabInfo _tab = describe();
 
     public BrowserTabInfo Tab => _tab;
@@ -281,6 +284,22 @@ internal sealed class EditorBrowserPage(
 
             _tab = describe();
             return result;
+        }, cancellationToken);
+
+    public ValueTask<byte[]> CaptureAsync(CancellationToken cancellationToken)
+        => OnTabAsync(async token =>
+        {
+            RequireSite();
+            try
+            {
+                return await RequirePage().CaptureAsync().WaitAsync(s_captureTimeout, token);
+            }
+            catch (Exception ex) when (ex is not (OperationCanceledException or ReconcileException))
+            {
+                throw EditorBrowserDriver.Unavailable(
+                    "The web view gave no picture of the page. " + ex.Message,
+                    "Beutl's window may be minimized, or the display asleep. browser_read_page works without a picture.");
+            }
         }, cancellationToken);
 
     public async ValueTask NavigateAsync(BrowserNavigation navigation, Uri? url, CancellationToken cancellationToken)
