@@ -5,7 +5,9 @@ namespace Beutl.Editor.Components.AgentTab.ViewModels;
 
 internal sealed partial class AgentTabViewModel
 {
+    // The stored models of each provider, until it answers this tab and joins _refreshedCatalogs.
     private readonly Dictionary<string, IReadOnlyList<AgentModelDescriptor>> _modelCatalogs = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _refreshedCatalogs = new(StringComparer.Ordinal);
     private readonly HashSet<string> _loadingCatalogs = new(StringComparer.Ordinal);
     private int _catalogRevision;
     private AgentModelOption? _draftModel;
@@ -17,7 +19,18 @@ internal sealed partial class AgentTabViewModel
         : _draftModel ?? new AgentModelOption(_host.DefaultModel, _host.DefaultReasoningEffort);
 
     public AgentProviderKind ProviderKind => SelectedProvider?.Descriptor.Kind ?? AgentProviderKind.Acp;
-    public string ShortModelName => CurrentModel()?.ShortName ?? EffectiveModel.Id ?? ProviderName;
+    public string ShortModelName
+    {
+        get
+        {
+            string? id = EffectiveModel.Id;
+            // The provider's default may have changed since its models were stored, so only a new answer names it.
+            if (id is null && SelectedProvider is { } provider && !_refreshedCatalogs.Contains(provider.Descriptor.Id))
+                return ProviderName;
+            return CurrentModel()?.ShortName ?? id ?? ProviderName;
+        }
+    }
+
     public string? ReasoningEffortLabel => EffectiveModel.Effort is { } effort ? EffortLabel(effort) : null;
     public string ModelButtonLabel => string.Join(" ", new[] { ShortModelName, ReasoningEffortLabel }.OfType<string>());
     public bool ShowMoreModels { get; private set => Set(ref field, value); }
@@ -104,11 +117,14 @@ internal sealed partial class AgentTabViewModel
     private Task SaveThreadModelAsync(string? model, string? effort)
         => ConfigureThreadAsync((controller, ct) => controller.SetModelAsync(model, effort, ct));
 
-    private void InvalidateModelCatalogs()
+    private void ResetModelCatalogs(IEnumerable<(AgentProviderDescriptor Provider, IReadOnlyList<AgentModelDescriptor> Models)> known)
     {
         _catalogRevision++;
         _modelCatalogs.Clear();
+        _refreshedCatalogs.Clear();
         _loadingCatalogs.Clear();
+        foreach (var (provider, models) in known)
+            _modelCatalogs[provider.Id] = models;
     }
 
     private async Task LoadCatalogAsync(AgentProviderChoice? provider, bool refresh = false)
@@ -116,7 +132,7 @@ internal sealed partial class AgentTabViewModel
         if (_disposed || provider is not { IsAvailable: true })
             return;
         string id = provider.Descriptor.Id;
-        if ((!refresh && _modelCatalogs.ContainsKey(id)) || !_loadingCatalogs.Add(id))
+        if ((!refresh && _refreshedCatalogs.Contains(id)) || !_loadingCatalogs.Add(id))
             return;
 
         var ct = _lifetime.Token;
@@ -127,8 +143,17 @@ internal sealed partial class AgentTabViewModel
             var catalog = await _host.Runtime.ListModelsAsync(_projectPath, provider.Descriptor, threadId, ct);
             if (!ct.IsCancellationRequested && revision == _catalogRevision)
             {
-                _modelCatalogs[id] = catalog;
-                RefreshModelSelection();
+                _refreshedCatalogs.Add(id);
+                if (AreSameModels(catalog, Catalog(provider)))
+                {
+                    // New rows would move the highlight of an open picker, so the rows stay.
+                    Notify(nameof(ShortModelName), nameof(ModelButtonLabel));
+                }
+                else
+                {
+                    _modelCatalogs[id] = catalog;
+                    RefreshModelSelection();
+                }
             }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -141,8 +166,14 @@ internal sealed partial class AgentTabViewModel
         }
     }
 
+    // The efforts are compared on their own because a record compares a list by reference.
+    private static bool AreSameModels(IReadOnlyList<AgentModelDescriptor> first, IReadOnlyList<AgentModelDescriptor> second)
+        => first.Count == second.Count && first.Zip(second).All(pair =>
+            pair.First.ReasoningEfforts.SequenceEqual(pair.Second.ReasoningEfforts)
+            && pair.First == pair.Second with { ReasoningEfforts = pair.First.ReasoningEfforts });
+
     private IReadOnlyList<AgentModelDescriptor> Catalog(AgentProviderChoice provider)
-        => _modelCatalogs.TryGetValue(provider.Descriptor.Id, out var catalog) ? catalog : AgentModelCatalog.GetFallback(provider.Descriptor);
+        => _modelCatalogs.GetValueOrDefault(provider.Descriptor.Id) ?? [];
 
     private AgentModelDescriptor? CurrentModel()
     {

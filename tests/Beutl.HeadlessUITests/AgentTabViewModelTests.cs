@@ -484,6 +484,62 @@ public sealed class AgentTabViewModelTests
         Assert.That(viewModel.FilteredThreads, Has.Count.EqualTo(2));
     }
 
+    // Each tab here stands for another session, which starts from the models the one before it stored.
+    [AvaloniaTest]
+    public async Task ThePickersRowsChangeOnlyWhenTheProviderReportsOtherModels()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        string[] efforts = ["low", "high"];
+        workspace.Bridge.ModelCatalog = _ => [new("gpt-6-luna", "GPT-6 Luna", "6 Luna", "codex", [.. efforts], IsProviderDefault: true)];
+        await OpenPickerAsync();
+
+        var (stored, answered) = await OpenPickerAsync();
+        Assert.That(stored.First().Model.DisplayName, Is.EqualTo("GPT-6 Luna"));
+        Assert.That(answered, Is.SameAs(stored));
+
+        efforts = ["low", "high", "max"];
+        (stored, answered) = await OpenPickerAsync();
+        Assert.That(stored.First().Model.ReasoningEfforts, Is.EqualTo(new[] { "low", "high" }));
+        Assert.That(answered.First().Model.ReasoningEfforts, Is.EqualTo(efforts));
+
+        async Task<(IReadOnlyList<AgentModelRow> Stored, IReadOnlyList<AgentModelRow> Answered)> OpenPickerAsync()
+        {
+            var answer = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            workspace.Bridge.ModelListing = answer.Task;
+            using var viewModel = workspace.CreateWorkspace(workspace.Editor);
+            await viewModel.InitializeAsync();
+            Task opening = viewModel.OpenModelPickerAsync();
+            var rows = viewModel.ModelRows;
+            answer.SetResult();
+            await opening.WaitAsync(TimeSpan.FromSeconds(10));
+            return (rows, viewModel.ModelRows);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task ADraftWithoutAModelNamesTheProvidersDefaultOnlyAfterTheProviderAnswers()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        workspace.Bridge.ModelCatalog = _ => [new("gpt-6-luna", "GPT-6 Luna", "6 Luna", "codex", [], IsProviderDefault: true)];
+        using (var earlier = workspace.CreateWorkspace(workspace.Editor))
+        {
+            await earlier.InitializeAsync();
+            await earlier.OpenModelPickerAsync();
+        }
+
+        using var viewModel = workspace.CreateWorkspace(workspace.Editor);
+        await viewModel.InitializeAsync();
+        string label = viewModel.ShortModelName;
+        viewModel.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(AgentTabViewModel.ShortModelName))
+                label = viewModel.ShortModelName;
+        };
+        Assert.That(label, Is.EqualTo("Codex"));
+        await viewModel.OpenModelPickerAsync();
+        Assert.That(label, Is.EqualTo("6 Luna"));
+    }
+
     [AvaloniaTest]
     public async Task StarterPromptFillsAnUnsentDraft()
     {
@@ -925,6 +981,8 @@ internal sealed class AgentTabTestBridge : IAgentRuntimeBridge
     public AgentSessionOpenRequest? OpenedSession { get; private set; }
     // What a session waits for to be open. A provider takes a while.
     public Task SessionOpening { get; set; } = Task.CompletedTask;
+    // What a provider waits for before it reports its models. Its CLI takes seconds to start.
+    public Task ModelListing { get; set; } = Task.CompletedTask;
     public Func<AgentModelListRequest, IReadOnlyList<AgentModelDescriptor>>? ModelCatalog { get; set; }
     public Func<AgentComposerSuggestionRequest, IReadOnlyList<AgentComposerSuggestion>>? SuggestionCatalog { get; set; }
 
@@ -969,8 +1027,11 @@ internal sealed class AgentTabTestBridge : IAgentRuntimeBridge
         }
     }
 
-    public Task<IReadOnlyList<AgentModelDescriptor>> ListModelsAsync(AgentModelListRequest request, CancellationToken cancellationToken = default)
-        => Task.FromResult(ModelCatalog?.Invoke(request) ?? []);
+    public async Task<IReadOnlyList<AgentModelDescriptor>> ListModelsAsync(AgentModelListRequest request, CancellationToken cancellationToken = default)
+    {
+        await ModelListing.WaitAsync(cancellationToken);
+        return ModelCatalog?.Invoke(request) ?? [];
+    }
     public Task<IReadOnlyList<AgentComposerSuggestion>> ListComposerSuggestionsAsync(
         AgentComposerSuggestionRequest request, CancellationToken cancellationToken = default)
         => Task.FromResult(SuggestionCatalog?.Invoke(request) ?? []);

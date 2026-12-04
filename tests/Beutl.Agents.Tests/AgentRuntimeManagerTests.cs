@@ -433,6 +433,63 @@ public sealed class AgentRuntimeManagerTests
         }
     }
 
+    [Test]
+    public async Task KnownModelsAreTheOnesLastReportedAndOutliveAnAnswerThatFails()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-models-");
+        try
+        {
+            var provider = AgentProviderDescriptor.Codex with { Command = Environment.ProcessPath! };
+            string project = Path.Combine(directory.FullName, "project.beutl");
+            string[] builtIn = Names(AgentModelCatalog.GetFallback(provider));
+            string[] reported = ["GPT-6 Luna"];
+            IReadOnlyList<AgentModelDescriptor>? answer = [new("gpt-6-luna", "GPT-6 Luna", "6 Luna", provider.Id, ["low", "high"])];
+            var bridge = new PermissionBridge { OnListModels = () => answer ?? throw new IOException("The CLI did not answer.") };
+
+            await using (var earlier = new AgentRuntimeManager(bridge, new AgentThreadStore(directory.FullName)))
+            {
+                Assert.That(Names(await earlier.GetKnownModelsAsync(provider)), Is.EqualTo(builtIn));
+                Assert.That(Names(await earlier.ListModelsAsync(project, provider)), Is.EqualTo(reported));
+            }
+
+            answer = null;
+            await using var runtime = new AgentRuntimeManager(bridge, new AgentThreadStore(directory.FullName));
+            Assert.That(Names(await runtime.GetKnownModelsAsync(provider)), Is.EqualTo(reported));
+            Assert.That(Names(await runtime.ListModelsAsync(project, provider)), Is.EqualTo(reported));
+
+            answer = [];
+            Assert.That(Names(await runtime.ListModelsAsync(project, provider)), Is.EqualTo(builtIn));
+            Assert.That(Names(await runtime.GetKnownModelsAsync(provider)), Is.EqualTo(builtIn));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Test]
+    public async Task ReportedModelsAreReturnedWhenTheyCannotBeStored()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-models-");
+        try
+        {
+            // A file where the folder would be stands for a home that cannot be written.
+            await File.WriteAllTextAsync(Path.Combine(directory.FullName, "agent-models"), "");
+            var provider = AgentProviderDescriptor.Codex with { Command = Environment.ProcessPath! };
+            var bridge = new PermissionBridge { OnListModels = () => [new("gpt-6-luna", "GPT-6 Luna", "6 Luna", provider.Id, [])] };
+            await using var runtime = new AgentRuntimeManager(bridge, new AgentThreadStore(directory.FullName));
+
+            Assert.That(Names(await runtime.ListModelsAsync(Path.Combine(directory.FullName, "project.beutl"), provider)),
+                Is.EqualTo(new[] { "GPT-6 Luna" }));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    private static string[] Names(IReadOnlyList<AgentModelDescriptor> models) => [.. models.Select(model => model.DisplayName)];
+
     private static readonly AgentTurnCallbacks s_callbacks = new(_ => { },
         (_, _) => Task.FromResult(AgentPermissionDecision.RejectOnce),
         (_, _) => Task.FromResult<IReadOnlyDictionary<string, string[]>>(new Dictionary<string, string[]>()));
@@ -456,6 +513,7 @@ public sealed class AgentRuntimeManagerTests
         public Func<AgentTurnRequest, Action<AgentTimelineEvent>, AgentTurnSummary?>? OnRunTurn { get; set; }
         public Func<AgentTurnRequest, Action<AgentTimelineEvent>, CancellationToken, Task<AgentTurnSummary?>>? OnRunTurnAsync { get; set; }
         public Func<AgentTurnRequest, Action<AgentTimelineEvent>, bool>? OnSteer { get; set; }
+        public Func<IReadOnlyList<AgentModelDescriptor>>? OnListModels { get; set; }
 
         public Task<AgentSessionInfo> OpenSessionAsync(AgentSessionOpenRequest request, CancellationToken cancellationToken = default)
         {
@@ -466,7 +524,7 @@ public sealed class AgentRuntimeManagerTests
         }
 
         public Task<IReadOnlyList<AgentModelDescriptor>> ListModelsAsync(AgentModelListRequest request, CancellationToken cancellationToken = default)
-            => Task.FromResult<IReadOnlyList<AgentModelDescriptor>>([]);
+            => Task.FromResult(OnListModels?.Invoke() ?? []);
 
         public Task<IReadOnlyList<AgentComposerSuggestion>> ListComposerSuggestionsAsync(
             AgentComposerSuggestionRequest request, CancellationToken cancellationToken = default)
