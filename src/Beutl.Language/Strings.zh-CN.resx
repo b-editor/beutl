@@ -113,6 +113,12 @@
   <data name="Exit" xml:space="preserve">
     <value>退出</value>
   </data>
+  <data name="ExitWhileExporting" xml:space="preserve">
+    <value>要停止导出并退出吗？</value>
+  </data>
+  <data name="ExitWhileExporting_StopAndExit" xml:space="preserve">
+    <value>停止并退出</value>
+  </data>
   <data name="Edit" xml:space="preserve">
     <value>编辑</value>
   </data>

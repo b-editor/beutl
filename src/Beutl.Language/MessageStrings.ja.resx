@@ -554,6 +554,9 @@
   <data name="ProjectBusyCannotDeleteFromDisk" xml:space="preserve">
     <value>書き出し、保存、またはバージョン管理の操作がプロジェクトのファイルを使用中です。完了してからもう一度お試しください。</value>
   </data>
+  <data name="ExitWhileExporting" xml:space="preserve">
+    <value>次の書き出しを実行中です。停止すると、最初からやり直しになります。</value>
+  </data>
   <data name="ProjectFilesBeingChanged" xml:space="preserve">
     <value>別の操作でプロジェクトのファイルを変更中です。完了してからもう一度お試しください。</value>
   </data>

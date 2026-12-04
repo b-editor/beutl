@@ -559,6 +559,9 @@ Do you want to restart the application?</value>
   <data name="ProjectBusyCannotDeleteFromDisk" xml:space="preserve">
     <value>An export, a save or a version control operation is still using project files. Wait for it to finish, then try again.</value>
   </data>
+  <data name="ExitWhileExporting" xml:space="preserve">
+    <value>These exports are still running. An export that is stopped has to start over.</value>
+  </data>
   <data name="ProjectFilesBeingChanged" xml:space="preserve">
     <value>Project files are being changed by another operation. Wait for it to finish, then try again.</value>
   </data>
