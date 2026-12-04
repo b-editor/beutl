@@ -80,10 +80,17 @@ public class PackageChangesQueue : IBeutlApiResource
         return new _Observable(this, name);
     }
 
-    internal bool HasPendingChange(string name)
+    // Whether an automatic update to version can go ahead with what the user queued for the package. A queued update asks
+    // for the same. An uninstall, a downgrade and an update to a newer version do not.
+    internal bool AllowsUpdate(PackageIdentity installed, NuGetVersion version)
     {
+        bool IsSamePackage(PackageIdentity item) => StringComparer.OrdinalIgnoreCase.Equals(item.Id, installed.Id);
         lock (_gate)
-            return GetState_NoLock(name) != EventType.None;
+        {
+            return !_uninstalls.Any(IsSamePackage)
+                && _installs.Where(IsSamePackage)
+                    .All(item => item.HasVersion && item.Version >= installed.Version && item.Version <= version);
+        }
     }
 
     public void UninstallQueue(PackageIdentity packageIdentity)

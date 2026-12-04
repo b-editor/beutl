@@ -25,7 +25,15 @@ class Build : NukeBuild
     AbsolutePath OutputDirectory => RootDirectory / "output";
     AbsolutePath ArtifactsDirectory => RootDirectory / "artifacts";
 
-    private static readonly string[] s_agentHelperProjects = ["Beutl.AgentToolkit.Mcp", "Beutl.Agents.Worker"];
+    // The programs that ship beside Beutl, most of which it starts itself.
+    private static readonly (string Name, bool HasWindowsTarget, bool HasPrivateFiles)[] s_helpers =
+    [
+        ("Beutl.ExceptionHandler", true, false),
+        ("Beutl.PackageTools.UI", true, false),
+        ("Beutl.FFmpegWorker", true, true),
+        ("Beutl.AgentToolkit.Mcp", false, true),
+        ("Beutl.Agents.Worker", false, true),
+    ];
 
     Target Clean => _ => _
         .Executes(() =>
@@ -95,6 +103,33 @@ class Build : NukeBuild
         ReleaseLegalFiles.CopyTo(RootDirectory.ToString(), destination.ToString());
     }
 
+    // Every target that ships Beutl adds the helpers here, so that none of them goes out without one. A helper with files
+    // the app lacks, such as the agent worker's bridge and native Node library, is merged whole with FileSkip. Of the
+    // others only their own files are taken: the crash dialog would bring the symbols of the SkiaSharp that Beutl replaces.
+    private void AddHelpers(AbsolutePath appDirectory, string tfm, bool selfContained, bool noRestore)
+    {
+        foreach ((string name, bool hasWindowsTarget, bool hasPrivateFiles) in s_helpers)
+        {
+            // Clean the output first so stale artifacts from an earlier RID or configuration stay out.
+            AbsolutePath output = OutputDirectory / name;
+            output.CreateOrCleanDirectory();
+            DotNetPublish(s => s
+                .When(_ => Runtime != null, s => s
+                    .SetRuntime(Runtime)
+                    .SetSelfContained(selfContained))
+                .SetFramework(hasWindowsTarget && Runtime?.IsWindows == true ? $"{tfm}-windows" : tfm)
+                .SetNoRestore(noRestore)
+                .SetConfiguration(Configuration)
+                .SetVersions(Version, AssemblyVersion, InformationalVersion)
+                .SetProject(SourceDirectory / name / $"{name}.csproj")
+                .SetOutput(output));
+
+            output.GlobFiles(hasPrivateFiles ? "**/*" : $"**/{name}*")
+                .Select(p => (Source: p, Target: appDirectory / output.GetRelativePathTo(p)))
+                .ForEach(t => t.Source.Copy(t.Target, ExistsPolicy.FileSkip));
+        }
+    }
+
     Target Publish => _ => _
         .DependsOn(Restore)
         .Executes(() =>
@@ -117,56 +152,7 @@ class Build : NukeBuild
                 .SetOutput(mainOutput)
                 .SetProperty("NukePublish", true));
 
-            void PublishProject(string name, AbsolutePath output, bool useWindowsTfm)
-            {
-                DotNetPublish(s => s
-                    .When(_ => Runtime != null, s => s
-                        .SetRuntime(Runtime)
-                        .SetSelfContained(SelfContained))
-                    .SetFramework(useWindowsTfm && Runtime?.IsWindows == true ? $"{tfm}-windows" : tfm)
-                    .EnableNoRestore()
-                    .SetConfiguration(Configuration)
-                    .SetVersions(Version, AssemblyVersion, InformationalVersion)
-                    .SetProject(SourceDirectory / name / $"{name}.csproj")
-                    .SetOutput(output));
-            }
-
-            string[] subProjects =
-            [
-                "Beutl.ExceptionHandler",
-                "Beutl.PackageTools.UI",
-            ];
-            foreach (string item in subProjects)
-            {
-                AbsolutePath output = OutputDirectory / item;
-                PublishProject(item, output, useWindowsTfm: true);
-
-                output.GlobFiles($"**/{item}*")
-                    .Select(p => (Source: p, Target: mainOutput / output.GetRelativePathTo(p)))
-                    .ForEach(t => t.Source.Copy(t.Target));
-            }
-
-            // Keep the helpers' private dependencies, including the agent worker's bridge and native Node library.
-            foreach (string item in s_agentHelperProjects)
-            {
-                AbsolutePath output = OutputDirectory / item;
-                output.CreateOrCleanDirectory();
-                PublishProject(item, output, useWindowsTfm: false);
-
-                output.GlobFiles("**/*")
-                    .Select(p => (Source: p, Target: mainOutput / output.GetRelativePathTo(p)))
-                    .ForEach(t => t.Source.Copy(t.Target, ExistsPolicy.FileSkip));
-            }
-
-            // The worker has private dependencies the app lacks, so merge its whole output with FileSkip.
-            // Clean the output first so stale artifacts from an earlier RID or configuration stay out.
-            AbsolutePath workerOutput = OutputDirectory / "Beutl.FFmpegWorker";
-            workerOutput.CreateOrCleanDirectory();
-            PublishProject("Beutl.FFmpegWorker", workerOutput, useWindowsTfm: true);
-            workerOutput.GlobFiles("**/*")
-                .Select(p => (Source: p, Target: mainOutput / workerOutput.GetRelativePathTo(p)))
-                .ForEach(t => t.Source.Copy(t.Target, ExistsPolicy.FileSkip));
-
+            AddHelpers(mainOutput, tfm, SelfContained, noRestore: true);
             CopyDistributionLicenses(mainOutput);
         });
 
@@ -226,6 +212,8 @@ class Build : NukeBuild
             AbsolutePath directory = SourceDirectory / "Beutl";
             AbsolutePath output = OutputDirectory / "AppBundle";
             string tfm = GetTFM();
+            // The helpers are merged with FileSkip, which would keep those of an earlier bundle.
+            output.CreateOrCleanDirectory();
             DotNetRestore(s => s.SetProjectFile(directory / "Beutl.csproj"));
             DotNetMSBuild(s => s
                 .SetProcessWorkingDirectory(directory)
@@ -257,44 +245,7 @@ class Build : NukeBuild
             plist.DocumentType?.Remove();
             plist.Save(plistPath);
 
-            // BundleApp leaves a partial worker that cannot start, and the worker has private dependencies, so replace
-            // it with its whole output, merged with FileSkip. Clean the output first so stale artifacts stay out.
-            AbsolutePath workerProj = SourceDirectory / "Beutl.FFmpegWorker" / "Beutl.FFmpegWorker.csproj";
-            AbsolutePath workerOutput = OutputDirectory / "Beutl.FFmpegWorker";
-            workerOutput.CreateOrCleanDirectory();
-            DotNetPublish(s => s
-                .SetRuntime(Runtime)
-                .SetSelfContained(true)
-                .SetFramework(tfm)
-                .SetConfiguration(Configuration)
-                .SetVersions(Version, AssemblyVersion, InformationalVersion)
-                .SetProject(workerProj)
-                .SetOutput(workerOutput));
-
-            AbsolutePath bundleContents = output / "Beutl.app" / "Contents" / "MacOS";
-            bundleContents.GlobFiles("Beutl.FFmpegWorker*").ForEach(p => p.DeleteFile());
-            workerOutput.GlobFiles("**/*")
-                .Select(p => (Source: p, Target: bundleContents / workerOutput.GetRelativePathTo(p)))
-                .ForEach(t => t.Source.Copy(t.Target, ExistsPolicy.FileSkip));
-
-            foreach (string item in s_agentHelperProjects)
-            {
-                AbsolutePath helperOutput = OutputDirectory / item;
-                helperOutput.CreateOrCleanDirectory();
-                DotNetPublish(s => s
-                    .SetRuntime(Runtime)
-                    .SetSelfContained(true)
-                    .SetFramework(tfm)
-                    .SetConfiguration(Configuration)
-                    .SetVersions(Version, AssemblyVersion, InformationalVersion)
-                    .SetProject(SourceDirectory / item / $"{item}.csproj")
-                    .SetOutput(helperOutput));
-
-                helperOutput.GlobFiles("**/*")
-                    .Select(p => (Source: p, Target: bundleContents / helperOutput.GetRelativePathTo(p)))
-                    .ForEach(t => t.Source.Copy(t.Target, ExistsPolicy.FileSkip));
-            }
-
+            AddHelpers(output / "Beutl.app" / "Contents" / "MacOS", tfm, selfContained: true, noRestore: false);
             CopyDistributionLicenses(output / "Beutl.app" / "Contents" / "Resources");
         });
 
