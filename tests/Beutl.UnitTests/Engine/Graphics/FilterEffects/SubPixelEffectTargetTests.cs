@@ -42,6 +42,13 @@ public sealed class SubPixelEffectTargetTests
     public void An_effect_on_content_less_than_a_pixel_wide_draws_nothing([Values] RenderIntent intent)
         => Assert.That(CountDrawnPixels(new ShakeEffect(), 0.4f, intent), Is.Zero);
 
+    // Any other scale rounds the size up, so the 0.6 px that are left are two columns at 2x.
+    [Test]
+    public void What_is_left_shows_where_the_scale_gives_it_a_pixel([Values] RenderIntent intent)
+        => Assert.That(
+            CountDrawnPixels(new Clipping { Right = { Value = 99.4f } }, 100, intent, renderScale: 2),
+            Is.EqualTo(2 * 200));
+
     [Test]
     public void Only_the_target_that_holds_no_pixel_is_left_out([Values] RenderIntent intent)
     {
@@ -56,7 +63,7 @@ public sealed class SubPixelEffectTargetTests
         Assert.That(CountDrawnPixels(effect, 10, intent), Is.EqualTo(10 * 100));
     }
 
-    private static int CountDrawnPixels(FilterEffect effect, float width, RenderIntent intent)
+    private static int CountDrawnPixels(FilterEffect effect, float width, RenderIntent intent, int renderScale = 1)
     {
         var shape = new RectShape
         {
@@ -71,9 +78,9 @@ public sealed class SubPixelEffectTargetTests
                 Size,
                 Size,
                 intent,
-                renderScale: 1,
+                renderScale: renderScale,
                 maxWorkingScale: float.PositiveInfinity,
-                surface: new CpuRenderTarget(Size, Size));
+                surface: new CpuRenderTarget(Size * renderScale, Size * renderScale));
             renderer.Render(RendererTestSupport.CreateFrame(new PixelSize(Size, Size), [shape]));
             using Bitmap frame = renderer.Snapshot();
             int drawn = 0;
