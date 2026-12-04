@@ -856,7 +856,7 @@ Beutl.Utilities
   keys: Animations, CastShadows, Children, Expressions, Id, IsEnabled, Material, Name, Position, ReceiveShadows, Rotation, Scale
 [Beutl.Engine]Beutl.Graphics3D:Extrusion3D
   sealed
-  keys: Animations, BevelDepth, BevelProfile, BevelSize, CastShadows, Children, Depth, Expressions, Id, IsEnabled, Material, Name, Position, ReceiveShadows, Rotation, Scale, ShowPaintOnFaces, SideMaterial
+  keys: Animations, BevelDepth, BevelProfile, BevelSize, CastShadows, Children, Depth, Expressions, Id, IsEnabled, Material, Name, Position, ReceiveShadows, Rotation, Scale, ShowPaintOnFaces, ShowPaintOnSides, SideMaterial
 [Beutl.Engine]Beutl.Graphics3D:Group3D
   unsealed
   keys: Animations, CastShadows, Children, Expressions, Id, IsEnabled, Material, Name, Position, ReceiveShadows, Rotation, Scale

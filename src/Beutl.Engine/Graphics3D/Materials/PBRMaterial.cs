@@ -173,6 +173,7 @@ public sealed partial class PBRMaterial : Material3D
             if (emissiveTex != null) textureFlags |= 8;
             if (aoTex != null) textureFlags |= 16;
             if (albedoFromPart) textureFlags |= 64;
+            if (context.ReadsPartColorMapWhereCovered) textureFlags |= 128;
 
             // Recorded draws must retain immutable bindings until the backend completes them.
             MaterialDrawBindings bindings = _pipelineState.DrawBindings.Acquire();
@@ -222,7 +223,8 @@ public sealed partial class PBRMaterial : Material3D
             public float AmbientOcclusion;
             public float NormalMapStrength;
             // bit flags: 1=albedo, 2=normal, 4=metallicRoughness, 8=emissive, 16=ao, 32=no shadows,
-            // 64=the albedo map is the part's, whose alpha is coverage
+            // 64=the albedo map is the part's, whose alpha is coverage, 128=and is always read where the part covers
+            // the pixel
             public int TextureFlags;
         }
 
@@ -260,6 +262,7 @@ public sealed partial class PBRMaterial : Material3D
             layout(location = 1) out vec3 fragNormal;
             layout(location = 2) out vec2 fragTexCoord;
             layout(location = 3) out mat3 fragTBN;
+            layout(location = 6) centroid out vec2 fragCoveredTexCoord;
 
             void main() {
                 vec4 worldPos = material.model * vec4(inPosition, 1.0);
@@ -278,6 +281,7 @@ public sealed partial class PBRMaterial : Material3D
 
                 fragNormal = N;
                 fragTexCoord = inTexCoord;
+                fragCoveredTexCoord = inTexCoord;
                 fragTBN = mat3(T, B, N);
             }
             """;
@@ -293,6 +297,7 @@ public sealed partial class PBRMaterial : Material3D
             layout(location = 1) in vec3 fragNormal;
             layout(location = 2) in vec2 fragTexCoord;
             layout(location = 3) in mat3 fragTBN;
+            layout(location = 6) centroid in vec2 fragCoveredTexCoord;
 
             {{MaterialUboSource}}
 
@@ -312,7 +317,6 @@ public sealed partial class PBRMaterial : Material3D
 
             void main() {
                 // Sample textures
-                vec4 albedoSample = texture(albedoMap, fragTexCoord);
                 vec4 metallicRoughnessSample = texture(metallicRoughnessMap, fragTexCoord);
                 vec4 emissiveSample = texture(emissiveMap, fragTexCoord);
                 float aoSample = texture(aoMap, fragTexCoord).r;
@@ -320,7 +324,9 @@ public sealed partial class PBRMaterial : Material3D
                 // Calculate final values
                 vec4 finalAlbedo = material.albedo;
                 if ((material.textureFlags & 1) != 0) {
-                    finalAlbedo *= (material.textureFlags & 64) != 0 ? partColorMap(albedoSample) : albedoSample;
+                    finalAlbedo *= (material.textureFlags & 64) != 0
+                        ? partColorMap(albedoMap, fragTexCoord, fragCoveredTexCoord, (material.textureFlags & 128) != 0)
+                        : texture(albedoMap, fragTexCoord);
                 }
 
                 float finalMetallic = material.metallic;

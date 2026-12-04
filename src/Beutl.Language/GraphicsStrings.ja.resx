@@ -1717,6 +1717,9 @@
   <data name="Extrusion3D_ShowPaintOnFaces" xml:space="preserve">
     <value>前面と背面に2Dの描画を表示</value>
   </data>
+  <data name="Extrusion3D_ShowPaintOnSides" xml:space="preserve">
+    <value>側面に2Dの縁の色を表示</value>
+  </data>
   <data name="Extrusion3D_BevelSize" xml:space="preserve">
     <value>ベベルのサイズ</value>
   </data>

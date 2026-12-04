@@ -101,7 +101,8 @@ public sealed partial class TransparentMaterial : Material3D
             var graphicsContext = context.GraphicsContext;
 
             ITexture2D? colorTex = MaterialGpuResources.ResolveColorMap(context, ColorMap, out bool colorFromPart);
-            int hasTexture = (colorTex != null ? 1 : 0) | (colorFromPart ? 2 : 0);
+            int hasTexture = (colorTex != null ? 1 : 0) | (colorFromPart ? 2 : 0)
+                | (context.ReadsPartColorMapWhereCovered ? 4 : 0);
 
             // Recorded draws must retain immutable bindings until the backend completes them.
             MaterialDrawBindings bindings = _pipelineState.DrawBindings.Acquire();
@@ -153,7 +154,9 @@ public sealed partial class TransparentMaterial : Material3D
             public float Opacity;            // 4 bytes
             public float IndexOfRefraction;  // 4 bytes
             public float Roughness;          // 4 bytes
-            public int HasTexture;           // 4 bytes, bit flags: 1=color map, 2=the map is the part's, whose alpha is coverage
+            // 4 bytes, bit flags: 1=color map, 2=the map is the part's, whose alpha is coverage, 4=and is always read
+            // where the part covers the pixel
+            public int HasTexture;
         }
 
         // Both stages bind this block at descriptor binding 0, so they must declare the same fields in
@@ -192,6 +195,7 @@ public sealed partial class TransparentMaterial : Material3D
             layout(location = 1) out vec3 fragNormal;
             layout(location = 2) out vec2 fragTexCoord;
             layout(location = 3) out vec3 fragViewDir;
+            layout(location = 4) centroid out vec2 fragCoveredTexCoord;
 
             void main() {
                 vec4 worldPos = material.model * vec4(inPosition, 1.0);
@@ -200,6 +204,7 @@ public sealed partial class TransparentMaterial : Material3D
                 fragWorldPos = worldPos.xyz;
                 fragNormal = mat3(transpose(inverse(material.model))) * inNormal;
                 fragTexCoord = inTexCoord;
+                fragCoveredTexCoord = inTexCoord;
                 fragViewDir = normalize(material.cameraPosition.xyz - worldPos.xyz);
             }
             """;
@@ -214,6 +219,7 @@ public sealed partial class TransparentMaterial : Material3D
             layout(location = 1) in vec3 fragNormal;
             layout(location = 2) in vec2 fragTexCoord;
             layout(location = 3) in vec3 fragViewDir;
+            layout(location = 4) centroid in vec2 fragCoveredTexCoord;
 
             {{MaterialUboSource}}
 
@@ -243,7 +249,7 @@ public sealed partial class TransparentMaterial : Material3D
                 // Get base color from texture or uniform
                 vec4 texColor = (material.hasTexture & 1) != 0 ? texture(colorMap, fragTexCoord) : vec4(1.0);
                 if ((material.hasTexture & 2) != 0) {
-                    texColor = partColorMap(texColor);
+                    texColor = partColorMap(colorMap, fragTexCoord, fragCoveredTexCoord, (material.hasTexture & 4) != 0);
                 }
                 vec4 baseColor = material.baseColor * texColor;
                 

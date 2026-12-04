@@ -35,6 +35,16 @@ internal static class ExtrusionMeshBuilder
     /// </summary>
     public const float BackZ = 0.5f;
 
+    /// <summary>
+    /// How far inside the outline the walls read the paint, in the outline's units.
+    /// </summary>
+    /// <remarks>
+    /// A chord of the outline can lie outside the curve it replaces by the tolerance, where nothing is painted, so
+    /// the walls read that far inside. Farther in they would miss more of a thin stroke along the outline. It does
+    /// not have to clear the anti-aliased edge, whose color is divided by its coverage.
+    /// </remarks>
+    internal const float PaintInset = ExtrusionOutline.DefaultTolerance;
+
     // A wall normal is shared across a corner whose edges turn by less than 30 degrees.
     private static readonly double s_smoothTurnCosine = Math.Cos(30 * Math.PI / 180);
 
@@ -191,7 +201,18 @@ internal static class ExtrusionMeshBuilder
     /// the solid's depth. The walls span what the two bevels leave between them, which is nothing when each is
     /// half the depth.
     /// </summary>
-    public static ExtrusionMeshPart BuildWalls(ExtrusionOutline outline, float bevelDepth)
+    /// <param name="outline">The outline to build the walls on.</param>
+    /// <param name="bevelDepth">How far each bevel reaches along Z, or zero without a bevel.</param>
+    /// <param name="paintBounds">
+    /// The rectangle, in the outline's coordinates, that a texture of what is painted there covers, for walls that
+    /// show the paint at the outline. Null for walls that show a material's own texture.
+    /// </param>
+    /// <remarks>
+    /// For the paint, both ends of a wall map a ring point to the same place of the texture, as the faces map it
+    /// there, so the color at the outline runs straight along the depth. The place lies <see cref="PaintInset"/>
+    /// inside the area.
+    /// </remarks>
+    public static ExtrusionMeshPart BuildWalls(ExtrusionOutline outline, float bevelDepth, Rect? paintBounds = null)
     {
         ArgumentNullException.ThrowIfNull(outline);
         bevelDepth = ClampBevelDepth(bevelDepth);
@@ -208,7 +229,7 @@ internal static class ExtrusionMeshBuilder
         var vertices = new List<Vertex3D>(capacity * 4);
         var indices = new List<uint>(capacity * 6);
         foreach (ExtrusionRing ring in outline.Rings)
-            AppendRing(outline.Points.AsSpan(ring.Start, ring.Count), frontZ, backZ, vertices, indices);
+            AppendRing(outline.Points.AsSpan(ring.Start, ring.Count), frontZ, backZ, paintBounds, vertices, indices);
 
         return new ExtrusionMeshPart([.. vertices], [.. indices]);
     }
@@ -262,7 +283,8 @@ internal static class ExtrusionMeshBuilder
     }
 
     private static void AppendRing(
-        ReadOnlySpan<Vector2> points, float frontZ, float backZ, List<Vertex3D> vertices, List<uint> indices)
+        ReadOnlySpan<Vector2> points, float frontZ, float backZ, Rect? paintBounds,
+        List<Vertex3D> vertices, List<uint> indices)
     {
         int count = points.Length;
         // Edge i runs from point i to point i + 1; its direction and length are in double.
@@ -280,6 +302,7 @@ internal static class ExtrusionMeshBuilder
         }
 
         double perimeter = distances[count];
+        Vector2[]? paint = paintBounds is { } bounds ? MapToPaint(points, directions, bounds) : null;
         uint startFront = 0;
         for (int i = 0; i < count; i++)
         {
@@ -290,14 +313,15 @@ internal static class ExtrusionMeshBuilder
                 Vector2D start = i == 0 && IsSmooth(directions[count - 1], direction)
                     ? Average(directions[count - 1], direction)
                     : direction;
-                AppendPair(vertices, points[i], frontZ, backZ, start, distances[i] / perimeter);
+                AppendPair(vertices, points[i], frontZ, backZ, start, distances[i] / perimeter, paint?[i]);
             }
 
             int next = (i + 1) % count;
             Vector2D end = IsSmooth(direction, directions[next]) ? Average(direction, directions[next]) : direction;
             uint endFront = (uint)vertices.Count;
             // The last edge ends at U = 1 on its own pair, where the first edge started at U = 0.
-            AppendPair(vertices, points[next], frontZ, backZ, end, i == count - 1 ? 1 : distances[i + 1] / perimeter);
+            AppendPair(
+                vertices, points[next], frontZ, backZ, end, i == count - 1 ? 1 : distances[i + 1] / perimeter, paint?[next]);
 
             // Front-start, front-end, back-end and front-start, back-end, back-start: the winding points away from
             // the edge's outward normal, into the solid.
@@ -312,15 +336,41 @@ internal static class ExtrusionMeshBuilder
         }
     }
 
+    // Where each ring point reads the paint: PaintInset from it into the area, along the line that halves its corner.
+    // Both edges of a point share the place, so the color goes on around a corner.
+    private static Vector2[] MapToPaint(ReadOnlySpan<Vector2> points, Vector2D[] directions, Rect bounds)
+    {
+        var mapped = new Vector2[points.Length];
+        for (int i = 0; i < points.Length; i++)
+        {
+            Vector2D incoming = directions[(i + points.Length - 1) % points.Length];
+            Vector2D outgoing = directions[i];
+            // The filled area is on the left of a direction (x, y) on the canvas: toward (y, -x).
+            double x = incoming.Y + outgoing.Y;
+            double y = -incoming.X - outgoing.X;
+            // The two directions cancel out where the ring turns straight back.
+            double length = Math.Sqrt((x * x) + (y * y));
+            double scale = length > 0 ? PaintInset / length : 0;
+            mapped[i] = new Vector2(
+                (float)((points[i].X + (x * scale) - bounds.Left) / bounds.Width),
+                (float)((points[i].Y + (y * scale) - bounds.Top) / bounds.Height));
+        }
+
+        return mapped;
+    }
+
     // A front and a back vertex at the point. The filled area is on the left of the ring's direction on the canvas,
-    // so the outward normal is the direction turned to its right: (-dy, dx) with +Y down.
+    // so the outward normal is the direction turned to its right: (-dy, dx) with +Y down. Both vertices read the
+    // paint at the same place, where the walls show it.
     private static void AppendPair(
-        List<Vertex3D> vertices, Vector2 point, float frontZ, float backZ, Vector2D direction, double u)
+        List<Vertex3D> vertices, Vector2 point, float frontZ, float backZ, Vector2D direction, double u, Vector2? paint)
     {
         var normal = new Vector3((float)-direction.Y, (float)direction.X, 0);
         var tangent = new Vector4((float)direction.X, (float)direction.Y, 0, 1);
-        vertices.Add(new Vertex3D(new Vector3(point.X, point.Y, frontZ), normal, new Vector2((float)u, 0), tangent));
-        vertices.Add(new Vertex3D(new Vector3(point.X, point.Y, backZ), normal, new Vector2((float)u, 1), tangent));
+        Vector2 front = paint ?? new Vector2((float)u, 0);
+        Vector2 back = paint ?? new Vector2((float)u, 1);
+        vertices.Add(new Vertex3D(new Vector3(point.X, point.Y, frontZ), normal, front, tangent));
+        vertices.Add(new Vertex3D(new Vector3(point.X, point.Y, backZ), normal, back, tangent));
     }
 
     private static bool IsSmooth(Vector2D incoming, Vector2D outgoing)

@@ -1721,6 +1721,9 @@
   <data name="Extrusion3D_ShowPaintOnFaces" xml:space="preserve">
     <value>앞면과 뒷면에 2D 그리기 표시</value>
   </data>
+  <data name="Extrusion3D_ShowPaintOnSides" xml:space="preserve">
+    <value>측면에 2D 가장자리 색 표시</value>
+  </data>
   <data name="Extrusion3D_BevelSize" xml:space="preserve">
     <value>베벨 크기</value>
   </data>

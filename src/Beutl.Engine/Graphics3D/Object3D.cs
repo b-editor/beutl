@@ -130,6 +130,17 @@ public abstract partial class Object3D : EngineObject
         internal virtual TextureSource.Resource? GetPartColorMap(int index) => null;
 
         /// <summary>
+        /// Whether the color map of part <paramref name="index"/> is always read where the part covers the pixel, and
+        /// not at the pixel's center, which can lie beside the part.
+        /// </summary>
+        /// <remarks>
+        /// That suits a part that follows a line of the map, such as a wall: beside the part it would show what the map
+        /// holds off the line. A part that shows an area of the map is read at the center, so each texel stays in its
+        /// place.
+        /// </remarks>
+        internal virtual bool ReadsPartColorMapWhereCovered(int index) => false;
+
+        /// <summary>
         /// What cuts holes in part <paramref name="index"/>. A part that supplies its color map takes none from its
         /// material, whose own map is not shown there.
         /// </summary>
