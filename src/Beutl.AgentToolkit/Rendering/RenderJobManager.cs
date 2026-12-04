@@ -66,6 +66,7 @@ public sealed class RenderJobManager : IDisposable
         public DateTimeOffset? CompletedAt { get; set; }
         public bool AcceptsCancellation { get; set; } = true;
         public bool CancellationRequested { get; set; }
+        public Exception? CancellationReason { get; set; }
     }
 
     internal const int MaximumRetainedCompletedJobs = 128;
@@ -137,7 +138,8 @@ public sealed class RenderJobManager : IDisposable
         }
     }
 
-    public bool Cancel(string jobId)
+    // reason becomes the error of the cancelled job, so whoever polls it learns that somebody else stopped it.
+    public bool Cancel(string jobId, Exception? reason = null)
     {
         if (jobId is null || !_jobs.TryGetValue(jobId, out JobRecord? record))
         {
@@ -154,6 +156,7 @@ public sealed class RenderJobManager : IDisposable
 
             record.AcceptsCancellation = false;
             record.CancellationRequested = true;
+            record.CancellationReason = reason;
         }
 
         try
@@ -269,7 +272,7 @@ public sealed class RenderJobManager : IDisposable
                 lock (record.Sync)
                 {
                     record.Result = terminalState == RenderJobState.Completed ? result : null;
-                    record.Failure = failure;
+                    record.Failure = terminalState == RenderJobState.Cancelled ? record.CancellationReason : failure;
                     record.State = terminalState;
                     record.CompletedAt = completedAt;
                 }

@@ -1,7 +1,9 @@
-﻿using System.Text.Json.Nodes;
+﻿using System.Text.Json;
+using System.Text.Json.Nodes;
 using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Documents;
 using Beutl.Animation;
+using Beutl.Engine;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
 
@@ -108,6 +110,50 @@ public sealed partial class Reconciler
                 $"Set a positive Length on element {element.Id.Value}."));
         }
     }
+
+    // An object in an element takes its range and layer from the element, so an edit that sets others on the object would
+    // do nothing. It is refused instead of reported as applied. Setting the element's own, or leaving them out, is fine.
+    private static void ValidateChangedObjectTimelines(
+        ObjectLookup sandbox,
+        List<ChangeSetEntry> changes,
+        List<ValidationOutcome> validation)
+    {
+        foreach (ChangeSetEntry change in changes)
+        {
+            string member = change.Path[(change.Path.LastIndexOf('/') + 1)..];
+            if (member is not (nameof(EngineObject.Start) or nameof(EngineObject.Duration) or nameof(EngineObject.ZIndex))
+                || change is not { Operation: ChangeOperations.SetProperty, NewValue: { } requested }
+                || !Guid.TryParse(change.TargetId, out Guid id)
+                || sandbox.Find(id) is not EngineObject { HierarchicalParent: Element element } obj
+                // A type can save a property of its own by that name, as ClipTransition does its Duration.
+                || obj.Properties.Any(property => property.Name == member && CoreObject.IsAutoSerialized(property)))
+            {
+                continue;
+            }
+
+            bool applied = member switch
+            {
+                nameof(EngineObject.Start) => IsSameTime(requested, obj.Start),
+                nameof(EngineObject.Duration) => IsSameTime(requested, obj.Duration),
+                _ => JsonEquals(requested, obj.ZIndex.Value),
+            };
+            if (applied)
+            {
+                continue;
+            }
+
+            string elementMember = member == nameof(EngineObject.Duration) ? nameof(Element.Length) : member;
+            validation.Add(ValidationOutcome.Rejected(
+                requested,
+                $"Object '{id}' takes its {member} from element {DescribeElement(element)}, so it cannot be set to '{requested}'.",
+                options: null,
+                $"Set {elementMember} on element {element.Id.Value}, which all its objects follow, and leave {member} out of the object. Put an object that needs its own {member} in a separate element."));
+        }
+    }
+
+    // Document times are whole ticks and snap to frames, so the same time can be some ticks off once it is applied.
+    private static bool IsSameTime(JsonNode requested, MediaTime applied)
+        => Math.Abs(requested.Deserialize<MediaTime>(JsonHelper.SerializerOptions).ToSeconds() - applied.ToSeconds()) < 1e-6;
 
     // A full desired document or merge patch can set Scene Width/Height/Duration to a non-positive
     // value that create_project/add_scene reject on their own inputs but no per-property validator

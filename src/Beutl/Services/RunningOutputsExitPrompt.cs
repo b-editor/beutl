@@ -4,7 +4,6 @@ using Avalonia.Media;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.OutputTab;
 using Beutl.Logging;
-using Beutl.ViewModels;
 using Beutl.Views;
 using FluentAvalonia.UI.Controls;
 using Microsoft.Extensions.Logging;
@@ -68,7 +67,7 @@ internal sealed class RunningOutputsExitPrompt(EditorService editorService)
         if (window is not null)
             MainWindows.BringToFront(window);
 
-        FAContentDialog dialog = CreateDialog(GetRunningOutputs(editors).Select(TitleBarStatusViewModel.DescribeOutput));
+        FAContentDialog dialog = CreateDialog(GetRunningOutputs(editors).Select(static output => output.Title));
         try
         {
             Task<FAContentDialogResult> answer = ConfirmAsync?.Invoke(dialog, skipped) ?? ShowAsync(dialog, window, skipped);
@@ -87,12 +86,12 @@ internal sealed class RunningOutputsExitPrompt(EditorService editorService)
         return await shown;
     }
 
-    private static OutputProfileItem[] GetRunningOutputs(EditorService[] editors)
+    private static IRunningOutput[] GetRunningOutputs(EditorService[] editors)
         => [.. editors.SelectMany(static service => service.RunningOutputs.Value)];
 
     private async Task StopOutputsAsync(EditorService[] editors)
     {
-        foreach (OutputProfileItem output in GetRunningOutputs(editors))
+        foreach (IRunningOutput output in GetRunningOutputs(editors))
         {
             output.StopWithItsRun();
         }

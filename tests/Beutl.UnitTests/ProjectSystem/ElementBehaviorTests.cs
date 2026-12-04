@@ -1,6 +1,8 @@
-﻿using Beutl.Editor.Services;
+﻿using System.Text.Json.Nodes;
+using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.ProjectSystem;
+using Beutl.Serialization;
 
 namespace Beutl.UnitTests.ProjectSystem;
 
@@ -59,6 +61,25 @@ public class ElementBehaviorTests
         element.ZIndex.Value = 4;
 
         Assert.That(obj.ZIndex.Value, Is.EqualTo(4));
+    }
+
+    // As an agent's edit does, whose document was read before the element changed.
+    [Test]
+    public void ReadingOlderJsonIntoAnObject_KeepsTheRangeAndLayerOfItsElement()
+    {
+        var element = new Element { Start = { Value = MediaTime.FromSeconds(1) }, Length = { Value = MediaTime.FromSeconds(2) } };
+        var obj = new TestObject();
+        element.AddObject(obj);
+        JsonObject json = CoreSerializer.SerializeToJsonObject(obj);
+        element.Start.Value = MediaTime.FromSeconds(5);
+        element.Length.Value = MediaTime.FromSeconds(7);
+        element.ZIndex.Value = 4;
+
+        CoreSerializer.PopulateFromJsonObject(obj, json);
+
+        Assert.That(obj.TimeRange.Value, Is.EqualTo(element.Range));
+        Assert.That(obj.ZIndex.Value, Is.EqualTo(4));
+        Assert.That(obj.IsTimeAnchor.Value, Is.True);
     }
 
     [Test]

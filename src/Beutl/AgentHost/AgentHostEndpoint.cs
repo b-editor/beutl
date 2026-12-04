@@ -7,6 +7,7 @@ using Avalonia.Threading;
 using Beutl.AgentToolkit;
 using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Live;
+using Beutl.AgentToolkit.Rendering;
 using Beutl.AgentToolkit.Sessions;
 using Beutl.AgentToolkit.Tools;
 using Beutl.Configuration;
@@ -150,6 +151,9 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
     public string InstanceId => _instanceId;
 
     internal AgentTurnHistoryTracker TurnHistory { get; } = new();
+
+    // Test seam: exports with these encoders instead of the registered ones.
+    internal EncoderRegistration? Encoders { get; init; }
 
     // The open editor that owns the history: a tab of the active project, a background one, or one of another loaded project.
     internal EditViewModel? FindEditor(HistoryManager history)
@@ -446,14 +450,17 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
             .AddSingleton<IProjectSessionGateway>(services => services.GetRequiredService<EditorProjectSessionGateway>())
             .AddSingleton<CompositionPlanStore>()
             .AddScoped<AgentSessionManager>()
-            .AddScoped<IOutputOperationLeaseProvider>(services =>
-                new AgentOutputOperationLeaseProvider(_editorService, services.GetRequiredService<AgentSessionManager>()))
+            .AddScoped(services => new AgentOutputHost(_editorService, services.GetRequiredService<AgentSessionManager>()))
+            .AddScoped<IOutputOperationLeaseProvider>(services => services.GetRequiredService<AgentOutputHost>())
+            .AddScoped<IExportObserver>(services => services.GetRequiredService<AgentOutputHost>())
             .AddAgentToolkitRendering()
             .AddSingleton<ProxyTools.JobHistory>()
             // A job keeps the project it saves its result for busy, even once another project is active.
             .AddSingleton(_ => new AgentAiJobManager(AgentAiJobManager.ActivityOf(_editorService)))
             .AddSingleton(_aiBackend)
             .AddSingleton<Beutl.AgentToolkit.Browser.IBrowserDriver>(new EditorBrowserDriver(_editorService));
+        if (Encoders is { } encoders)
+            builder.Services.AddSingleton(encoders);
 
         JsonSerializerOptions toolSerializerOptions = ToolResultExtensions.CreateToolSerializerOptions();
         builder.Services

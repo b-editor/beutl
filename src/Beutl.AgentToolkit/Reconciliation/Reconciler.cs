@@ -76,6 +76,7 @@ public sealed partial class Reconciler(Media.FontManager fonts)
         ThrowIfLockedChanges(session, sandbox.Root, currentDocument);
         ValidateInsertedSubtrees(sandbox, changes, validation);
         ValidateChangedElementTimelines(sandbox, changes, validation);
+        ValidateChangedObjectTimelines(sandbox, changes, validation);
         ValidateSceneInvariants(sandbox.Root, validation);
         ValidateMarkers(session.Root, sandbox.Root, currentDocument, desiredDocument, validation);
         AddRelativeKeyFrameRangeWarnings(desiredDocument, validation);

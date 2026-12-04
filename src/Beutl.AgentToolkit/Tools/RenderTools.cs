@@ -1,5 +1,6 @@
 ﻿using System.ComponentModel;
 using System.Globalization;
+using System.Reactive.Disposables;
 using System.Text.Json;
 using Beutl;
 using Beutl.AgentToolkit.Common;
@@ -42,7 +43,8 @@ public sealed partial class RenderTools(
     DecoderRegistry decoders,
     VideoExporter videoExporter,
     RenderJobManager renderJobs,
-    IOutputOperationLeaseProvider outputOperations) : ToolBase
+    IOutputOperationLeaseProvider outputOperations,
+    IExportObserver exports) : ToolBase
 {
     private const int MaxStoryboardFrameCount = 48;
     private const int MaxStoryboardSubdivisionLevel = 3;
@@ -288,6 +290,12 @@ public sealed partial class RenderTools(
 
             destructiveGuard.EnsureOverwriteAllowed(resolvedPath, confirmOverwrite);
 
+            // Shown from here on, when nothing about the request can be rejected any more, until its output operation ends.
+            // A job cancelled while it is queued never runs, so the work itself could not end it.
+            IObservedExport shown = exports.Begin(scene, resolvedPath);
+            outputOperation.Attach(shown);
+            bool published = false;
+
             async Task<ExportVideoResponse> RunExportAsync(RenderJobProgressReporter progress, CancellationToken token)
             {
                 // Re-verify at write time: background jobs are serialized, so a preceding job may
@@ -303,7 +311,14 @@ public sealed partial class RenderTools(
                     fonts,
                     crf,
                     bitrate,
-                    (encoded, total) => progress.Report((int)Math.Min(encoded, int.MaxValue), (int)Math.Min(total, int.MaxValue), "encoding")).ConfigureAwait(false);
+                    (done, total) =>
+                    {
+                        Volatile.Write(ref published, done >= total);
+                        progress.Report(
+                            (int)Math.Min(done, int.MaxValue), (int)Math.Min(total, int.MaxValue),
+                            done < total ? "encoding" : "finishing");
+                    }).ConfigureAwait(false);
+                shown.Complete();
                 return exported;
             }
 
@@ -311,20 +326,54 @@ public sealed partial class RenderTools(
             {
                 string jobId = outputOperation.Transfer(lease => renderJobs.Enqueue(
                     "export",
-                    async (progress, token) => JsonSerializer.SerializeToNode(
-                        await RunExportAsync(progress, token).ConfigureAwait(false),
-                        JsonSerializerOptions.Web)!,
+                    async (progress, token) =>
+                    {
+                        try
+                        {
+                            return JsonSerializer.SerializeToNode(
+                                await RunExportAsync(progress, token).ConfigureAwait(false),
+                                JsonSerializerOptions.Web)!;
+                        }
+                        catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested)
+                        {
+                            // The agent may have ended its turn without waiting for the job.
+                            shown.Fail(ex);
+                            throw;
+                        }
+                    },
                     lease));
+                // Once its file is in place the export is done, and only its audio is still measured.
+                shown.StopRequested.Register(() =>
+                {
+                    if (!Volatile.Read(ref published))
+                        renderJobs.Cancel(jobId, StoppedByUser(resolvedPath));
+                });
                 return new ExportVideoResult("running", jobId, null);
             }
 
-            ExportVideoResponse response = await RunExportAsync(RenderJobProgressReporter.Ignored, cancellationToken).ConfigureAwait(false);
-            return new ExportVideoResult("completed", null, response);
+            using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, shown.StopRequested);
+            try
+            {
+                ExportVideoResponse response = await RunExportAsync(RenderJobProgressReporter.Ignored, cancellation.Token).ConfigureAwait(false);
+                return new ExportVideoResult("completed", null, response);
+            }
+            catch (OperationCanceledException) when (shown.StopRequested.IsCancellationRequested)
+            {
+                throw StoppedByUser(resolvedPath);
+            }
         });
     }
 
+    // Says who stopped it: an agent that took the cancellation for a failure would start the export again.
+    private static ReconcileException StoppedByUser(string outputPath)
+        => new(new ToolError(
+            ErrorCode.StoppedByUser,
+            "The user stopped this export in Beutl.",
+            outputPath,
+            "Do not start it again unless the user asks for it."));
+
     [McpServerTool(Name = "read_render_job")]
-    [Description("Reports the status of a background render/export job started with background:true on render_storyboard or export_video. Poll until state is 'completed' (result holds the render_storyboard/export_video payload), 'failed' (error explains why), or 'cancelled'. While it runs, progress carries {completed, total, ratio, stage} — shots rendered for a storyboard, frames encoded for an export — so a slow job can be told apart from a hung one without watching the output file grow. stage is 'queued' while another job holds the single render slot.")]
+    [Description("Reports the status of a background render/export job started with background:true on render_storyboard or export_video. Poll until state is 'completed' (result holds the render_storyboard/export_video payload), 'failed' (error explains why), or 'cancelled' (error is stopped_by_user when the user stopped it in Beutl). While it runs, progress carries {completed, total, ratio, stage} — shots rendered for a storyboard, frames encoded for an export, or milliseconds of audio when its format holds no video — so a slow job can be told apart from a hung one without watching the output file grow. stage is 'queued' while another job holds the single render slot, and 'finishing' once an export's file is in place and its audio is being measured.")]
     public ToolResult<RenderJobSnapshot> ReadRenderJob(
         [Description("Job id returned by a background render_storyboard/export_video call.")]
         string jobId)
@@ -462,6 +511,24 @@ public sealed partial class RenderTools(
     private sealed class OwnedOutputOperation(IDisposable lease) : IDisposable
     {
         private IDisposable? _lease = lease;
+
+        // Whoever owns the lease at the end disposes attached right before it.
+        public void Attach(IDisposable attached)
+        {
+            IDisposable current = _lease
+                                  ?? throw new InvalidOperationException("The output operation lease was already transferred.");
+            _lease = Disposable.Create(() =>
+            {
+                try
+                {
+                    attached.Dispose();
+                }
+                finally
+                {
+                    current.Dispose();
+                }
+            });
+        }
 
         public T Transfer<T>(Func<IDisposable, T> transfer)
         {

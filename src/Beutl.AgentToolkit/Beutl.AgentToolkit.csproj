@@ -10,6 +10,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Beutl" />
     <InternalsVisibleTo Include="Beutl.AgentToolkit.Tests" />
+    <InternalsVisibleTo Include="Beutl.HeadlessUITests" />
   </ItemGroup>
 
   <ItemGroup>

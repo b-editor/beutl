@@ -53,6 +53,7 @@ public static class AgentToolkitMcpServer
             .AddSingleton(_ => TypeRegistration.CreateLibraryService())
             .AddSingleton<SchemaGenerator>()
             .AddSingleton<IOutputOperationLeaseProvider>(StandaloneOutputOperationLeaseProvider.Instance)
+            .AddSingleton<IExportObserver>(UnobservedExports.Instance)
             .AddAgentToolkitRendering()
             .AddSingleton<FileSessionSource>()
             .AddSingleton<IProjectSessionGateway, FileProjectSessionGateway>()
@@ -99,7 +100,7 @@ public static class AgentToolkitMcpServer
 
     internal static string GetSkillUri(string name) => $"skill://beutl/{Uri.EscapeDataString(name)}/SKILL.md";
 
-    // The services and tools both hosts share; each host adds its own lease provider, sessions and tools.
+    // The services and tools both hosts share; each host adds its own lease provider, export observer, sessions and tools.
     public static IServiceCollection AddAgentToolkitRendering(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
