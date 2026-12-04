@@ -396,14 +396,18 @@ public class EditorHostViewModel
         long generation,
         bool activateAddedItems)
     {
+        Project project;
         lock (_operationGate)
         {
+            // The property hands out the events of the list in it.
             if (generation != _subscriptionGeneration
                 || _subscribedProject is null
-                || !ReferenceEquals(sender, _subscribedProject.Items))
+                || !ReferenceEquals(sender, _subscribedProject.Items.Value))
             {
                 return;
             }
+
+            project = _subscribedProject;
         }
 
         try
@@ -422,10 +426,22 @@ public class EditorHostViewModel
             else if (e.Action == NotifyCollectionChangedAction.Remove &&
                      e.OldItems != null)
             {
+                // Whoever removed the item still has to write the project, and puts it back when that fails.
+                await Task.Yield();
                 foreach (ProjectItem item in e.OldItems.OfType<ProjectItem>())
                 {
+                    if (project.Items.Contains(item))
+                        continue;
+
                     try
                     {
+                        // Nothing else selects another tab when the one on screen closes.
+                        if (ReferenceEquals(_editorService.SelectedTabItem.Value?.Context.Value?.Object, item)
+                            && project.Items.FirstOrDefault() is { } next)
+                        {
+                            _editorService.ActivateTabItem(next);
+                        }
+
                         await _editorService.CloseTabItem(item);
                     }
                     catch (OperationCanceledException)
