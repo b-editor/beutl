@@ -676,10 +676,11 @@
         var limit = a.limit | 0;
         var matches = [];
         var total = 0;
+        var root = a.ref ? resolve(a.ref) : document;
         if (a.selector) {
             var found;
             try {
-                found = (a.ref ? resolve(a.ref) : document).querySelectorAll(a.selector);
+                found = root.querySelectorAll(a.selector);
             } catch (e) {
                 throw fail('invalid_selector', 'The selector is not valid CSS: ' + e.message);
             }
@@ -689,7 +690,7 @@
         }
         var query = collapse(a.query).toLowerCase();
         if (!query) throw fail('invalid_argument', 'query must not be empty.');
-        var entries = collect(a.ref ? resolve(a.ref) : document, { mode: 'all' }).entries;
+        var entries = collect(root, { mode: 'all' }).entries;
         var seen = new Set();
         var interactive = [];
         var other = [];

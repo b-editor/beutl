@@ -216,6 +216,7 @@ internal static partial class NativeBrowserFrameTestHost
         });
         Assert.That(Value(await tools.BrowserReadPage(mode: "text", cancellationToken: token)).Content, Is.EqualTo("# Second page"));
         Assert.That((await tools.BrowserClick(@ref: next, cancellationToken: token)).Error?.Code, Is.EqualTo(ErrorCode.StaleHandle));
+        Assert.That((await tools.BrowserFind(selector: "a", @ref: next, cancellationToken: token)).Error?.Code, Is.EqualTo(ErrorCode.StaleHandle));
 
         BrowserNavigateResponse back = Value(await tools.BrowserNavigate(action: "back", cancellationToken: token));
         Assert.That(back.Page.Url, Is.EqualTo(page.AbsoluteUri));
