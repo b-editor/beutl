@@ -192,9 +192,9 @@ public sealed class MultiWindowGuardTests
             windows.First.ProjectService.EnsureSessionAsync(files[0]),
             windows.Second.ProjectService.EnsureSessionAsync(files[1]),
         ];
-        Assert.That(work.Select(task => task.IsCompleted), Is.All.False);
         try
         {
+            Assert.That(work.Select(task => task.IsCompleted), Is.All.False);
             await Task.WhenAll(work).WaitAsync(s_timeout);
         }
         finally
