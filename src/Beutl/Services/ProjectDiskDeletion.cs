@@ -85,7 +85,7 @@ internal sealed class ProjectDiskDeletion(ProjectService projectService, EditorS
         }
 
         // The close is a transition of its own, so it runs before the gate below is taken. The project may be opened
-        // again before the gate is, which the check under the gate refuses.
+        // again before the gate is, in this window or in another one, which the check under the gate refuses.
         if (closeProjectAsync is not null && !await closeProjectAsync())
         {
             return;
@@ -94,7 +94,7 @@ internal sealed class ProjectDiskDeletion(ProjectService projectService, EditorS
         ProjectDiskDeletionTarget? attempted = null;
         try
         {
-            await projectService.RunExclusiveOfTransitionsAsync(async () =>
+            await projectService.RunExclusiveOfOpeningsAsync(async () =>
             {
                 // The confirmation can stay open for a while, so the project may have been opened since, or opened
                 // again after its close.
@@ -104,23 +104,12 @@ internal sealed class ProjectDiskDeletion(ProjectService projectService, EditorS
                 }
 
                 // An export outlives the close of its project and keeps its output lease, so files no
-                // editor holds any more can still be read. Reserving the workspaces refuses while an
-                // export, a save or a version-control operation runs, and holds new ones off meanwhile:
-                // the workspace of the project's own file, which its export keeps even once another
-                // project is active, and the editor's own one while no project is active. Another active
-                // project's work goes on, and only the editor's file opens, which could open a file being
-                // deleted, wait. A workspace that overlaps the project's own shares its reservations already.
-                EditorWorkspace ownWorkspace = editorService.WorkspaceForFile(projectFile);
-                EditorWorkspace activeWorkspace = editorService.ActiveWorkspace.Value;
-                using IDisposable? projectWorkspace = ownWorkspace.TryBeginWorktreeMutation();
-                using IDisposable? workspace = projectWorkspace is null
-                    ? null
-                    : ownWorkspace.SharesReservationsWith(activeWorkspace)
-                        ? projectWorkspace
-                        : ReferenceEquals(activeWorkspace, editorService.ShellWorkspace)
-                            ? activeWorkspace.TryBeginWorktreeMutation()
-                            : activeWorkspace.TryHoldEditorFileOpens();
-                if (workspace is null || projectWorkspace is null)
+                // editor holds any more can still be read. Reserving the workspace of the project's own
+                // file, which its export keeps even once another project is active, refuses while an
+                // export, a save or a version-control operation runs, and holds new ones off meanwhile.
+                using IDisposable? reservation =
+                    editorService.TryReserveForFileChange(editorService.WorkspaceForFile(projectFile));
+                if (reservation is null)
                 {
                     Notifications.ShowError(
                         Strings.DeleteFromDisk,

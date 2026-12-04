@@ -15,15 +15,23 @@ public sealed partial class EditorService
 {
     private readonly object _workspacesSync = new();
 
-    // Guards the reservations of every workspace, so a workspace checks the ones whose files it overlaps atomically.
-    // Never held while taking _workspacesSync.
-    internal object WorkspaceOperationSync { get; } = new();
+    // Guards the reservations of every workspace of the application, so a workspace checks the ones whose files it
+    // overlaps atomically, whichever window they belong to. Never held while taking _workspacesSync.
+    internal object WorkspaceOperationSync => _sessions.Ledger.WorkspaceSync;
     private readonly List<EditorWorkspace> _workspaces = [];
     private readonly object _allRunningOutputsSync = new();
     private readonly ReactivePropertySlim<ImmutableArray<OutputProfileItem>> _allRunningOutputs = new([]);
     private readonly ProjectSessionRegistry _sessions;
     private readonly EditorWorkspace _shellWorkspace;
     private readonly ReactivePropertySlim<EditorWorkspace> _activeWorkspace;
+
+    // The loaded projects whose editors this service holds, which are those of its window.
+    internal ProjectSessionRegistry Sessions => _sessions;
+
+    // This service and those of the other windows, for what must not miss an editor of any of them. Used on the UI
+    // thread.
+    internal IEnumerable<EditorService> EditorsOfEveryWindow
+        => _sessions.Ledger.GetServicesOfOthers(_sessions).Select(services => services.Editors).Prepend(this);
 
     // The service's own workspace, for work that concerns no loaded project, such as creating one; also the workspace
     // of the editor while no project is active.
@@ -96,6 +104,7 @@ public sealed partial class EditorService
             var created = new EditorWorkspace(this, file);
             created.RefreshProject(_sessions);
             _workspaces.Add(created);
+            _sessions.Ledger.AddWorkspace(created);
             return created;
         }
     }
@@ -197,12 +206,51 @@ public sealed partial class EditorService
         lock (_workspacesSync)
         {
             _workspaces.RemoveAll(workspace =>
-                !ReferenceEquals(workspace, _activeWorkspace.Value)
-                && (workspace.ProjectFile is { } file
-                    ? _sessions.Find(file) is null
-                    : workspace.UnfiledProject is { } project && _sessions.Find(project) is null)
-                && workspace.IsIdle);
+            {
+                bool unused = !ReferenceEquals(workspace, _activeWorkspace.Value)
+                              && (workspace.ProjectFile is { } file
+                                  ? _sessions.Find(file) is null
+                                  : workspace.UnfiledProject is { } project && _sessions.Find(project) is null)
+                              && workspace.IsIdle;
+                if (unused)
+                    _sessions.Ledger.RemoveWorkspace(workspace);
+                return unused;
+            });
         }
+    }
+
+    // Reserves the files of own for a change on disk, such as a deletion or a rename, as a worktree mutation does. The
+    // editors go on working meanwhile, in every window, except that they open no file, which could be one that is about
+    // to go. A window that shows no project gives its own workspace up instead: an export of a scene outside any
+    // project keeps its output lease there once no editor holds its files any more. A workspace that overlaps own
+    // shares its reservation already. Null while an export, a save, a file open or a version-control operation that
+    // concerns any of them runs.
+    internal IDisposable? TryReserveForFileChange(EditorWorkspace own)
+    {
+        Dispatcher.UIThread.VerifyAccess();
+        if (own.TryBeginWorktreeMutation() is not { } mutation)
+            return null;
+
+        var reservations = new CompositeDisposable(mutation);
+        foreach (EditorService editors in EditorsOfEveryWindow)
+        {
+            EditorWorkspace active = editors.ActiveWorkspace.Value;
+            if (own.SharesReservationsWith(active))
+                continue;
+
+            IDisposable? reservation = ReferenceEquals(active, editors.ShellWorkspace)
+                ? active.TryBeginWorktreeMutation()
+                : active.TryHoldEditorFileOpens();
+            if (reservation is null)
+            {
+                reservations.Dispose();
+                return null;
+            }
+
+            reservations.Add(reservation);
+        }
+
+        return reservations;
     }
 
     // The tabs of workspace: those put aside for it, and the open tabs while it is the active one.

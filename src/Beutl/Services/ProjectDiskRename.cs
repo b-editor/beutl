@@ -58,6 +58,9 @@ internal sealed class ProjectDiskRename(ProjectService projectService, EditorSer
             return null;
         }
 
+        if (IsInAnotherWindow(projectFile))
+            return null;
+
         string? newName = await AskNewNameAsync(target);
         if (string.IsNullOrWhiteSpace(newName))
             return null;
@@ -82,6 +85,20 @@ internal sealed class ProjectDiskRename(ProjectService projectService, EditorSer
 
         await using ProjectService.ProjectTransitionScope transition =
             await projectService.BeginRenameTransitionAsync(this);
+
+        // Until the project is open again under its new name, no other window opens it under either one, or any project
+        // that uses its files, and none replaces files around it.
+        await transition.HoldOpeningsAsync();
+        // The question can stay open for a while, so another window may have opened the project since.
+        if (IsInAnotherWindow(projectFile))
+            return null;
+
+        (string newProjectFile, _) = ComputeDestination(target, newName);
+        if (!transition.TryKeepFile(projectFile) || !transition.TryKeepFile(newProjectFile))
+        {
+            Notifications.ShowError(Strings.RenameProject, MessageStrings.ProjectBusyCannotRename);
+            return null;
+        }
 
         ProjectSession? session = projectService.Sessions.Find(projectFile);
         bool wasActive = session is not null
@@ -114,31 +131,16 @@ internal sealed class ProjectDiskRename(ProjectService projectService, EditorSer
                 return null;
             }
 
-            EditorWorkspace activeWorkspace = editorService.ActiveWorkspace.Value;
-            using IDisposable? projectWorkspace = ownWorkspace.TryBeginWorktreeMutation();
-            using IDisposable? workspace = projectWorkspace is null
-                ? null
-                : ownWorkspace.SharesReservationsWith(activeWorkspace)
-                    ? projectWorkspace
-                    : ReferenceEquals(activeWorkspace, editorService.ShellWorkspace)
-                        ? activeWorkspace.TryBeginWorktreeMutation()
-                        : activeWorkspace.TryHoldEditorFileOpens();
-            if (workspace is null || projectWorkspace is null)
+            using IDisposable? reservation = editorService.TryReserveForFileChange(ownWorkspace);
+            if (reservation is null)
             {
                 Notifications.ShowError(Strings.RenameProject, MessageStrings.ProjectBusyCannotRename);
                 if (wasActive)
-                {
-                    // Release reservations before reopening.
-                    if (!ReferenceEquals(workspace, projectWorkspace))
-                        workspace?.Dispose();
-                    projectWorkspace?.Dispose();
                     await TryReopenAsync(transition, projectFile);
-                }
 
                 return null;
             }
 
-            (string newProjectFile, _) = ComputeDestination(target, newName);
             ProjectDiskRenameOutcome outcome;
             try
             {
@@ -150,9 +152,7 @@ internal sealed class ProjectDiskRename(ProjectService projectService, EditorSer
                 Notifications.ShowError(Strings.RenameProject, ex.Message);
                 if (wasActive)
                 {
-                    if (!ReferenceEquals(workspace, projectWorkspace))
-                        workspace.Dispose();
-                    projectWorkspace.Dispose();
+                    reservation.Dispose();
                     await TryReopenAsync(transition, projectFile);
                 }
 
@@ -164,9 +164,7 @@ internal sealed class ProjectDiskRename(ProjectService projectService, EditorSer
                 ReportNonSuccessOutcome(outcome);
                 if (wasActive && outcome != ProjectDiskRenameOutcome.Missing)
                 {
-                    if (!ReferenceEquals(workspace, projectWorkspace))
-                        workspace.Dispose();
-                    projectWorkspace.Dispose();
+                    reservation.Dispose();
                     await TryReopenAsync(transition, projectFile);
                 }
 
@@ -177,9 +175,7 @@ internal sealed class ProjectDiskRename(ProjectService projectService, EditorSer
                 ViewConfig, target.ProjectFile, newProjectFile, target.IsFolder);
 
             // Release workspace reservations before reopening the renamed project.
-            if (!ReferenceEquals(workspace, projectWorkspace))
-                workspace.Dispose();
-            projectWorkspace.Dispose();
+            reservation.Dispose();
 
             if (wasActive)
                 await TryReopenAsync(transition, newProjectFile);
@@ -395,6 +391,16 @@ internal sealed class ProjectDiskRename(ProjectService projectService, EditorSer
                 Notifications.ShowError(Strings.RenameProject, MessageStrings.OperationFailed);
                 break;
         }
+    }
+
+    // The project of another window is not this one's to close.
+    private bool IsInAnotherWindow(string projectFile)
+    {
+        if (projectService.Sessions.FindElsewhere(projectFile) is null)
+            return false;
+
+        Notifications.ShowError(Strings.RenameProject, MessageStrings.ProjectInUseCannotRename);
+        return true;
     }
 
     private bool IsInUse(ProjectDiskRenameTarget target)

@@ -22,10 +22,10 @@ using Reactive.Bindings;
 
 namespace Beutl.Services;
 
-// What Beutl runs once per process, however many main windows are open: the account and its API client, the extensions,
-// settings sync, the AI jobs, the agent runtime, the exit that closes the windows (AppRuntime.Exit.cs), and what Beutl does
-// on its way out (AppRuntime.Shutdown.cs). App makes it before the first main window, and MainViewModel, which owns what
-// belongs to one window, is given it.
+// What Beutl runs once per process, however many main windows are open: the ledger of their projects, the account and
+// its API client, the extensions, settings sync, the AI jobs, the agent runtime, the exit that closes the windows
+// (AppRuntime.Exit.cs), and what Beutl does on its way out (AppRuntime.Shutdown.cs). App makes it before the first main
+// window, and MainViewModel, which owns what belongs to one window, is given it.
 internal sealed partial class AppRuntime
 {
     private readonly ILogger _logger = Log.CreateLogger<AppRuntime>();
@@ -135,6 +135,9 @@ internal sealed partial class AppRuntime
     public GlobalConfiguration Configuration { get; }
 
     public string SessionId { get; }
+
+    // The projects of every main window. Each window has those of its own in a registry on it.
+    public LoadedProjects LoadedProjects { get; } = LoadedProjects.Of(BeutlApplication.Current);
 
     public BeutlApiApplication ApiApplication { get; }
 

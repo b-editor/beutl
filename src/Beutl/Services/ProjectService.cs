@@ -45,8 +45,9 @@ public sealed partial class ProjectService
     {
     }
 
+    // editorService holds the editors of the same projects.
     internal ProjectService(ViewConfig configuration, Media.FontManager fonts, INotificationService notifications,
-        EditorService editorService) : this(configuration, fonts, notifications)
+        EditorService editorService) : this(configuration, fonts, notifications, editorService.Sessions)
     {
         _editorService = editorService;
     }
@@ -61,7 +62,7 @@ public sealed partial class ProjectService
         _isOpened = CurrentProject.Select(v => v != null).ToReadOnlyReactivePropertySlim();
     }
 
-    // The loaded projects. Every ProjectService of the application shares them.
+    // The loaded projects of the window. Those of the other windows are only in its ledger.
     internal ProjectSessionRegistry Sessions { get; }
 
     /// <summary>
@@ -80,7 +81,8 @@ public sealed partial class ProjectService
 
     internal event Func<ProjectCloseContext, CancellationToken, Task>? ClosingFinalizing;
 
-    // Raised for every request to open a project file, before the file is read or a loaded session is reused.
+    // Raised for every request to open a project file, before the file is read or a loaded session is reused. A request
+    // for a project that another window has opens nothing here and raises nothing.
     internal event Func<string, Task>? Opening;
 
     // Raised once a session becomes the active one, whether it was just read from its file or was loaded already.
@@ -101,10 +103,20 @@ public sealed partial class ProjectService
     // Shows the project at file: activates its session when it is loaded already, and reads it from the file
     // otherwise. The session that was active stays loaded with its edits. Returns the session, or null when the
     // request was superseded or failed; a newer request for another file takes the activation, and this one
-    // then only loads its project.
+    // then only loads its project. It is null too when another window has the project, or is opening it: that window is
+    // shown then (LoadedProjects.RequestedElsewhere), and nothing changes in this one.
     internal async Task<ProjectSession?> EnsureSessionAsync(string file)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(file);
+        // The file belongs to this window from the request on. The read of it takes a while, and another window that
+        // opened it meanwhile would load it a second time.
+        using ProjectFileReservation? reservation = Sessions.TryReserve(file);
+        if (reservation is null)
+        {
+            Sessions.Ledger.RequestElsewhere(file, Sessions);
+            return null;
+        }
+
         ProjectOpenAttempt attempt = BeginOpenAttempt(file);
         bool failed = false;
         try
@@ -130,10 +142,7 @@ public sealed partial class ProjectService
             ProjectTransitionScope transition;
             try
             {
-                transition = await BeginTransitionAsync(
-                    ProjectTransitionPurpose.Normal,
-                    attempt,
-                    attempt.CancellationToken);
+                transition = await BeginOpeningTransitionAsync(attempt, reservation);
             }
             catch (OperationCanceledException) when (attempt.IsCancellationRequested)
             {
@@ -159,6 +168,9 @@ public sealed partial class ProjectService
         }
         finally
         {
+            // The session of the project has the file by now. Without one the file is free again, before a deferred
+            // project takes the place of this one below.
+            reservation.Dispose();
             CompleteOpenAttempt(attempt);
             if (failed && !attempt.IsCancellationRequested)
             {
@@ -605,6 +617,28 @@ public sealed partial class ProjectService
         }
     }
 
+    // Closes session for a transition that opens it again, or its file under a new name. The file belongs to this
+    // window until the transition ends: another window would otherwise open the project in the middle.
+    private async Task CloseToOpenAgainAsync(
+        ProjectSession? session,
+        ProjectTransitionContext transition,
+        ProjectCloseIntent closeIntent,
+        CancellationToken cancellationToken)
+    {
+        if (session is not null && Sessions.Sessions.Contains(session))
+        {
+            // Another window that changes files looks at the loaded projects, and this one is about to be none of them.
+            transition.HoldUntilEnd(await Sessions.Ledger.BeginOpeningAsync(Sessions, cancellationToken));
+            if (session.FilePath is { } file && Sessions.TryReserve(file) is { } reservation)
+            {
+                reservation.ClosedProject = session.Project;
+                transition.HoldUntilEnd(reservation);
+            }
+        }
+
+        await CloseSessionCoreAsync(session, transition, cancellationToken, closeIntent);
+    }
+
     // Unloads session without running the close chain. Every close path ends here, while the project is still whole.
     internal void CloseProjectImmediately(
         ProjectSession session,
@@ -644,10 +678,11 @@ public sealed partial class ProjectService
             session));
     }
 
-    // The file of the loaded session shown most recently, as the recent projects order them, or null when none is.
+    // The file of the loaded session shown most recently, as the recent projects order them, or null when none is. A
+    // crash ends every window, so it can be one of another window.
     private string? FindMostRecentLoadedFile()
     {
-        string[] loaded = [.. Sessions.Sessions.Select(session => session.FilePath).OfType<string>()];
+        string[] loaded = [.. Sessions.Ledger.Sessions.Select(session => session.FilePath).OfType<string>()];
         if (loaded.Length == 0)
             return null;
 
@@ -749,9 +784,16 @@ public sealed partial class ProjectService
         try
         {
             string projectFile = Path.Combine(location, name, $"{name}.{EditorConstants.ProjectFileExtension}");
-            // Writing the new files would pull them from under a project that is loaded from them.
-            if (Sessions.Find(projectFile) is not null)
+            // Writing the new files would pull them from under a project that is loaded from them, in this window or in
+            // another one.
+            if (Sessions.Find(projectFile) is not null || Sessions.TryReserve(projectFile) is not { } reservation)
                 throw new InvalidOperationException(MessageStrings.AlreadyExists);
+
+            // The new files belong to this window until their project is loaded, and no other window restores or
+            // switches versions over them meanwhile.
+            transition.HoldUntilEnd(reservation);
+            if (!reservation.TryKeepFiles())
+                throw new InvalidOperationException(MessageStrings.ProjectFilesBeingChanged);
 
             previous = Sessions.ActiveSession.Value;
             if (previous is not null)
@@ -771,6 +813,7 @@ public sealed partial class ProjectService
                 }
             }
 
+            transition.HoldUntilEnd(await Sessions.Ledger.BeginOpeningAsync(Sessions, CancellationToken.None));
             created = LoadSession(project);
             transition.TargetSession = created;
             await ActivateSessionCoreAsync(created, freshlyLoaded: true);

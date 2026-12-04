@@ -291,6 +291,16 @@ public partial class MainViewModel
         }
 
         await CloseEditorSessionAsync();
+        try
+        {
+            // From here on the other windows find nothing of this one, and the ledger does not keep it.
+            _ledgerEntries.Dispose();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to leave the loaded projects during shutdown.");
+        }
+
         if (!isLast)
             return;
 

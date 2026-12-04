@@ -16,6 +16,9 @@ public sealed partial class EditorService
     internal IEnumerable<EditorTabItem> InactiveTabItems
         => Workspaces.SelectMany(workspace => workspace.InactiveTabs?.Items ?? []);
 
+    // The tabs of every project of the window: the open ones and those put aside.
+    internal IEnumerable<EditorTabItem> AllTabItems => _tabItems.Concat(InactiveTabItems);
+
     internal bool HasInactiveTabs(Project project) => TryGetInactiveTabs(project, out _);
 
     // Takes the open tabs out of the tab list and keeps them in the workspace of project, which the editor stops
