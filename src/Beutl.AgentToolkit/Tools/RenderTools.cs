@@ -56,6 +56,7 @@ public sealed partial class RenderTools(
         "Required when outputPath already exists.";
 
     private readonly AudioRhythmAnalyzer _audioRhythmAnalyzer = new(decoders);
+    private readonly AudioLoudnessAnalyzer _audioLoudnessAnalyzer = new(decoders);
 
     [McpServerTool(Name = "render_still")]
     [Description("Renders a still PNG from the current scene to an absolute output path and returns image dimensions, active elements, and pixel measurements. Its warnings also name each node graph node that failed while the frame drew, such as a GPU pass the device refused. Pass returnImageContent:true to append a downscaled image/png content block for multimodal review.")]
@@ -238,7 +239,7 @@ public sealed partial class RenderTools(
     }
 
     [McpServerTool(Name = "export_video")]
-    [Description("Exports the current scene through a registered headless encoder to an absolute output path. Omitted frame and audio sample rates use the scene settings (30 fps / 44100 Hz without a scene rate). Control size/quality with crf or bitrate. If AVFoundation is selected, a requested crf is ignored and reported in the successful result warnings. The warnings also name each node graph node that failed while frames drew. Pass background:true to run as a job and poll read_render_job(jobId).")]
+    [Description("Exports the current scene through a registered headless encoder to an absolute output path. Omitted frame and audio sample rates use the scene settings (30 fps / 44100 Hz without a scene rate). Control size/quality with crf or bitrate. If AVFoundation is selected, a requested crf is ignored and reported in the successful result warnings. The warnings also name each node graph node that failed while frames drew. The result reports the integrated loudness (audioIntegratedLufs) and true peak (audioTruePeakDbtp) of the written file's audio, which lossy encoding can raise above the mix's; measure_audio_loudness gives the mix's before the export and more readings of the file. Pass background:true to run as a job and poll read_render_job(jobId).")]
     public ValueTask<ToolResult<ExportVideoResult>> ExportVideo(
         [Description("Absolute output path. Render outputs use outputPath/outputDirectory; project file tools use path. Existing files require confirmOverwrite.")]
         string outputPath,

@@ -1,4 +1,4 @@
-﻿using Beutl.Editor.Components.AudioVisualizerTab.Utilities;
+﻿using Beutl.Editor.Services;
 
 namespace Beutl.UnitTests.Editor;
 
@@ -131,6 +131,51 @@ public class TruePeakDetectorTests
         {
             for (int block = 0; block < 50; block++) AssertSameBitsAsScalar(RandomBlock(random, length, 1f));
         }
+    }
+
+    [TestCase(1)]
+    [TestCase(3)]
+    [TestCase(7)]
+    [TestCase(11)]
+    [TestCase(12)]
+    [TestCase(13)]
+    [TestCase(100)]
+    [TestCase(1024)]
+    public void StreamingAccumulatorMatchesSingleBlockDetectBitForBit(int chunkSize)
+    {
+        var random = new Random(5115);
+        float[] samples = RandomBlock(random, 2500, 1f);
+        float expected = TruePeakDetector.Detect(samples);
+
+        var accumulator = new TruePeakDetector.Accumulator();
+        for (int offset = 0; offset < samples.Length; offset += chunkSize)
+        {
+            int length = Math.Min(chunkSize, samples.Length - offset);
+            accumulator.Append(samples.AsSpan(offset, length));
+        }
+
+        Assert.That(
+            BitConverter.SingleToInt32Bits(accumulator.Peak),
+            Is.EqualTo(BitConverter.SingleToInt32Bits(expected)));
+    }
+
+    [Test]
+    public void StreamingAccumulatorRecoversIntersamplePeakAcrossBlockBoundary()
+    {
+        // A short burst of fs/4 sine at 45° phase sits at ±0.707 per sample while reaching ±1.0 between samples.
+        // Splitting right through the middle of the burst leaves fewer than 12 taps in each half on its own,
+        // so only carrying history across the boundary recovers the intersample peak.
+        float[] burst = Sine(SampleRate / 4.0, 1.0, Math.PI / 4, 16);
+        var accumulator = new TruePeakDetector.Accumulator();
+        accumulator.Append(burst.AsSpan(0, 8));
+        accumulator.Append(burst.AsSpan(8, 8));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(TruePeakDetector.Detect(burst.AsSpan(0, 8)), Is.EqualTo(0.7071f).Within(1e-3f));
+            Assert.That(TruePeakDetector.Detect(burst.AsSpan(8, 8)), Is.EqualTo(0.7071f).Within(1e-3f));
+            Assert.That(20 * Math.Log10(accumulator.Peak), Is.EqualTo(0).Within(0.1));
+        });
     }
 
     private static float ScalarDetect(ReadOnlySpan<float> samples)

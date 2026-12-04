@@ -1,7 +1,7 @@
 ﻿using System.Runtime.Intrinsics;
 using Beutl.Audio.Graph;
 
-namespace Beutl.Editor.Components.AudioVisualizerTab.Utilities;
+namespace Beutl.Editor.Services;
 
 // 4x oversampled true-peak estimator per ITU-R BS.1770-5 Annex 2: the order-48,
 // 4-phase FIR interpolator given there, then the largest absolute value. Only
@@ -60,5 +60,28 @@ internal static class TruePeakDetector
         }
 
         return peak;
+    }
+
+    // Reads a signal that arrives in blocks as Detect reads the whole of it: each block is interpolated together
+    // with the samples before it, so no position at a block boundary is skipped.
+    internal sealed class Accumulator
+    {
+        private float[] _window = [];
+        private int _historyLength;
+
+        public float Peak { get; private set; }
+
+        public void Append(ReadOnlySpan<float> samples)
+        {
+            int length = _historyLength + samples.Length;
+            if (_window.Length < length)
+                Array.Resize(ref _window, length);
+            samples.CopyTo(_window.AsSpan(_historyLength));
+
+            ReadOnlySpan<float> window = _window.AsSpan(0, length);
+            Peak = Math.Max(Peak, Detect(window));
+            _historyLength = Math.Min(length, Taps - 1);
+            window[^_historyLength..].CopyTo(_window);
+        }
     }
 }

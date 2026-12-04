@@ -1,5 +1,6 @@
 ﻿using Beutl.Audio;
 using Beutl.Editor.Components.AudioVisualizerTab.Utilities;
+using Beutl.Editor.Services;
 
 namespace Beutl.UnitTests.Editor;
 
@@ -22,7 +23,7 @@ public class LoudnessMeterTests
         });
 
         static double[] Weights(AudioChannelLayout layout)
-            => Enumerable.Range(0, layout.ChannelCount).Select(ch => LoudnessMeter.GetChannelWeight(layout, ch)).ToArray();
+            => Enumerable.Range(0, layout.ChannelCount).Select(ch => LoudnessChannelWeights.GetWeight(layout, ch)).ToArray();
     }
 
     // A 0 dBFS 997 Hz sine in L, C or R reads -3.01 LKFS (BS.1770-5 Annex 1); a 1.41 weight adds ~1.49 dB.
