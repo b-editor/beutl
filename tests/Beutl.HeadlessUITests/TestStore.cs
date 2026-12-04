@@ -1,16 +1,22 @@
 ﻿using System.Net;
+using System.Net.Http.Json;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Beutl.Api;
 using Beutl.Api.Clients;
 using Beutl.Api.Objects;
 using Beutl.Api.Services;
+using NuGet.Packaging.Core;
 
 namespace Beutl.HeadlessUITests;
 
 // Store API responses and objects for the package tests.
 internal static class TestStore
 {
+    // The name the store has for each package it answers about.
+    public const string PackageDisplayName = "Package";
+
     public static ProfileResponse CreateOwner() => new()
     {
         Id = "owner",
@@ -26,7 +32,7 @@ internal static class TestStore
         Id = "package",
         Owner = CreateOwner(),
         Name = name,
-        DisplayName = "Package",
+        DisplayName = PackageDisplayName,
         Description = description,
         ShortDescription = "",
         WebSite = "",
@@ -90,6 +96,32 @@ internal sealed class StoreHandler(PackageResponse package, params ReleaseRespon
         {
             Content = new StringContent(JsonSerializer.Serialize(response, new JsonSerializerOptions(JsonSerializerDefaults.Web)), Encoding.UTF8, "application/json"),
         });
+    }
+}
+
+// Serves the package with one release, whose file "archive" is the nupkg.
+internal sealed class ServedPackage(PackageIdentity identity, byte[] nupkg) : HttpMessageHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        string path = request.RequestUri!.AbsolutePath;
+        HttpContent content = path switch
+        {
+            _ when path.EndsWith(".nupkg", StringComparison.Ordinal) => new ByteArrayContent(nupkg),
+            _ when path.EndsWith("/files/archive", StringComparison.Ordinal) => JsonContent.Create(new
+            {
+                id = "archive",
+                name = "package.nupkg",
+                contentType = "application/octet-stream",
+                downloadUrl = "https://example.com/archive.nupkg",
+                size = nupkg.Length,
+                sha256 = Convert.ToHexString(SHA256.HashData(nupkg)),
+            }),
+            _ when path.Contains("/releases/", StringComparison.Ordinal)
+                => JsonContent.Create(TestStore.CreateReleaseResponse(identity.Version.ToString(), fileId: "archive")),
+            _ => JsonContent.Create(TestStore.CreatePackageResponse(identity.Id)),
+        };
+        return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content });
     }
 }
 

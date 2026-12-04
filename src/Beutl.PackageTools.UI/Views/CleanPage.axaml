@@ -31,7 +31,7 @@
                                     <CheckBox IsChecked="{Binding Condition.Value}" />
                                     <TextBlock Grid.Column="1"
                                                VerticalAlignment="Center"
-                                               Text="{Binding Package}"
+                                               Text="{Binding DisplayName}"
                                                TextTrimming="CharacterEllipsis" />
                                 </Grid>
                             </DataTemplate>

@@ -9,6 +9,8 @@ namespace Beutl.PackageTools.UI.Models;
 
 public record LicenseItem(PackageIdentity Package, LicenseMetadata License)
 {
+    public string DisplayName { get; } = $"{PackageDisplayNames.Default.GetName(Package.Id)} {Package.Version}";
+
     public string Body
     {
         get

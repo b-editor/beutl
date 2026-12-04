@@ -52,7 +52,7 @@ public class UninstallViewModel(BeutlApiApplication app, ChangesModel changesMod
                     _logger.LogError("Failed to delete the data payload of {PackageId}.", package.Id);
                     ErrorMessage.Value = $"""
                         {Strings.These_packages_were_not_deleted_successfully}
-                        - {package.Id}
+                        - {DisplayName}
                         """;
                     // Falling through would report success and drop the queue, orphaning
                     // a payload that is still installed.
@@ -75,7 +75,7 @@ public class UninstallViewModel(BeutlApiApplication app, ChangesModel changesMod
                         _logger.LogError("Failed to delete some packages: {FailedPackages}.", string.Join(", ", context.FailedPackages));
                         ErrorMessage.Value = $"""
                             {Strings.These_packages_were_not_deleted_successfully}
-                            {string.Join('\n', context.FailedPackages.Select(i => $"- {Path.GetFileName(i)}"))}
+                            {string.Join('\n', context.FailedPackages.Select(i => $"- {(i == installed ? DisplayName : Path.GetFileName(i))}"))}
                             """;
                         // Reporting success here would drop the queue while a payload or
                         // extracted file is still on disk.
@@ -84,7 +84,7 @@ public class UninstallViewModel(BeutlApiApplication app, ChangesModel changesMod
                     }
 
                     _logger.LogInformation("Successfully uninstalled package {PackageId}.", context.Id);
-                    Message.Value = string.Format(Strings.Uninstalled_XXX, context.Id);
+                    Message.Value = string.Format(Strings.Uninstalled_XXX, DisplayName);
                 }
             }
 

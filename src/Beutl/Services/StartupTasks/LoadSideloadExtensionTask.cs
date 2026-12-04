@@ -51,7 +51,7 @@ public sealed class LoadSideloadExtensionTask : StartupTask
                 if (getSideloads() is { Count: > 0 } sideloads)
                 {
                     activity?.AddEvent(new ActivityEvent("Done_GetSideLoadPackages"));
-                    Task<bool> confirmation = _confirm(sideloads.Select(x => x.Name).ToArray());
+                    Task<bool> confirmation = _confirm(sideloads.Select(x => PackageDisplayNames.Default.GetName(x)).ToArray());
                     _confirmationTask = confirmation;
                     _deferredLoadingTask = System.Threading.Tasks.Task.Run(
                         () => LoadAfterConfirmation(sideloads, confirmation));

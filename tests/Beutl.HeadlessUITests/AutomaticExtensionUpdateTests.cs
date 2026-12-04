@@ -137,6 +137,10 @@ public sealed class AutomaticExtensionUpdateTests
 
             string[] expectedMessages = compatible ? [string.Empty] : [];
             Assert.That(updateNotices.Select(n => n.Message), Is.EqualTo(expectedMessages));
+            // The update that could not be applied is named as in the store, and its report is the short one.
+            Notification[] failures = [.. notifications.All.Where(n => n.Title == string.Format(ExtensionsStrings.PackageNotUpdated, TestStore.PackageDisplayName))];
+            Assert.That(failures, Has.Length.EqualTo(compatible ? 0 : 1));
+            Assert.That(failures.Select(n => n.Message), Has.None.Contains(installed.Id));
         }
         finally
         {

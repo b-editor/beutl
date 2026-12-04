@@ -11,13 +11,13 @@ namespace Beutl.Api.Services;
 // extension; an extension from a package is then skipped until restart, while Beutl's own stay enabled.
 internal static class ExtensionGuard
 {
-    private static readonly ConditionalWeakTable<Extension, string> s_packages = [];
+    private static readonly ConditionalWeakTable<Extension, LocalPackage> s_packages = [];
     private static readonly ConditionalWeakTable<Extension, object> s_failed = [];
     private static ILogger? s_logger;
 
     private static ILogger Logger => Log.GetLoggerOnceConfigured(ref s_logger, typeof(ExtensionGuard));
 
-    public static void SetPackage(Extension extension, string package) => s_packages.AddOrUpdate(extension, package);
+    public static void SetPackage(Extension extension, LocalPackage package) => s_packages.AddOrUpdate(extension, package);
 
     // The notifications a context offers. A context can come from an extension, so the lookup is extension code
     // that may throw; a failure yields null so that the caller falls back to the host's notifications.
@@ -113,11 +113,13 @@ internal static class ExtensionGuard
         if (!s_failed.TryAdd(extension, exception))
             return;
 
-        string? package = s_packages.TryGetValue(extension, out string? name) ? name : null;
-        Logger.LogError(exception, "{Extension} from {Package} failed.", extension.GetType().FullName, package ?? "Beutl");
+        s_packages.TryGetValue(extension, out LocalPackage? package);
+        Logger.LogError(exception, "{Extension} from {Package} failed.", extension.GetType().FullName, package?.Name ?? "Beutl");
         notifications?.ShowError(
             string.Format(ExtensionsStrings.ExtensionFailed, DisplayName(extension)),
-            package is null ? MessageStrings.OperationFailed : string.Format(ExtensionsStrings.ExtensionTurnedOff, package));
+            package is null
+                ? MessageStrings.OperationFailed
+                : string.Format(ExtensionsStrings.ExtensionTurnedOff, PackageDisplayNames.Default.GetName(package)));
     }
 
     // DisplayName is extension code too.

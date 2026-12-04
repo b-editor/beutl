@@ -226,7 +226,7 @@ public class PackageToolsRestartTests
     }
 
     // Lays the frame out as the package tools' window does, with the page's buttons below it.
-    private static (Window Window, FAFrame Frame, Border Buttons) Show(PackageToolsMainViewModel viewModel)
+    internal static (Window Window, FAFrame Frame, Border Buttons) Show(PackageToolsMainViewModel viewModel)
     {
         var frame = new FAFrame { NavigationPageFactory = new MainWindow.MyNavigationPageFactory() };
         var buttons = new Border();
@@ -244,12 +244,13 @@ public class PackageToolsRestartTests
 
     // The members that take the parts are internal to Beutl.PackageTools.UI. This assembly cannot see its
     // internals: Beutl compiles some of the same internal types, which would then be visible twice.
-    private static PackageToolsMainViewModel CreateViewModel(
+    internal static PackageToolsMainViewModel CreateViewModel(
         HttpClient http,
         BeutlApiApplication app,
         Func<CancellationToken, Task> initialize,
         bool restarting,
-        Action startBeutl)
+        Action startBeutl,
+        ChangesModel? changes = null)
     {
         ConstructorInfo constructor = typeof(PackageToolsMainViewModel)
             .GetConstructors(BindingFlags.Instance | BindingFlags.NonPublic)
@@ -258,7 +259,7 @@ public class PackageToolsRestartTests
         [
             http,
             app,
-            new ChangesModel(),
+            changes ?? new ChangesModel(),
             Array.Empty<Process>(),
             Array.Empty<Process>(),
             initialize,

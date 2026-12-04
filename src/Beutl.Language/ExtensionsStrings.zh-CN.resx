@@ -35,6 +35,9 @@
   <data name="Package_LatestRelease" xml:space="preserve">
     <value>最新版本</value>
   </data>
+  <data name="Package_Id" xml:space="preserve">
+    <value>包 ID</value>
+  </data>
   <data name="Package_Tags" xml:space="preserve">
     <value>标签</value>
   </data>

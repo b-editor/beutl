@@ -40,8 +40,10 @@ public sealed class ExtensionGuardTests
     public async Task A_failing_package_extension_is_turned_off_until_restart()
     {
         var extension = new NamedExtension();
-        ExtensionGuard.SetPackage(extension, "Broken.Package");
+        ExtensionGuard.SetPackage(extension, new LocalPackage { Name = "Broken.Package", DisplayName = "Broken package" });
         using var notifications = new NotificationCapture();
+        using var logs = new CapturingLoggerProvider(category => category == typeof(ExtensionGuard).FullName);
+        Log.LoggerFactory.AddProvider(logs);
         int calls = 0;
 
         await ExtensionGuard.CallAsync(extension, notifications, () => Task.FromException(new InvalidOperationException("command failed")));
@@ -55,8 +57,10 @@ public sealed class ExtensionGuardTests
             Assert.That(ExtensionGuard.IsTurnedOff(extension), Is.True);
             Assert.That(notifications.All.Select(n => (n.Title, n.Message)), Is.EqualTo(new[]
             {
-                (string.Format(ExtensionsStrings.ExtensionFailed, "Named"), string.Format(ExtensionsStrings.ExtensionTurnedOff, "Broken.Package")),
+                (string.Format(ExtensionsStrings.ExtensionFailed, "Named"), string.Format(ExtensionsStrings.ExtensionTurnedOff, "Broken package")),
             }));
+            // The user reads the name, and whoever looks into the log needs the ID.
+            Assert.That(logs.Messages.Single(), Does.Contain("Broken.Package"));
         }
     }
 
@@ -80,7 +84,7 @@ public sealed class ExtensionGuardTests
     public async Task A_canceled_command_is_not_a_failure()
     {
         var extension = new NamedExtension();
-        ExtensionGuard.SetPackage(extension, "Canceling.Package");
+        ExtensionGuard.SetPackage(extension, new LocalPackage { Name = "Canceling.Package" });
         using var notifications = new NotificationCapture();
 
         await Assert.CatchAsync<OperationCanceledException>(

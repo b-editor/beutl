@@ -18,13 +18,14 @@ public sealed class LocalUserPackageViewModel : IUserPackageViewModel
     private readonly BeutlApiApplication _app;
     private readonly PackageOperationHandler _handler;
     private readonly PackageIdentity _packageIdentity;
+    private readonly ReactivePropertySlim<string> _displayName;
 
     public LocalUserPackageViewModel(LocalPackage package, BeutlApiApplication app, EditorService editorService, ProjectService projectService)
     {
         Package = package;
         _app = app;
         _packageIdentity = new PackageIdentity(package.Name, new NuGetVersion(package.Version));
-        DisplayName = new ReactivePropertySlim<string>(package.DisplayName);
+        _displayName = new ReactivePropertySlim<string>(PackageDisplayNames.Default.GetName(package));
         LogoUrl = new ReactivePropertySlim<string>(string.Empty);
 
         _handler = new PackageOperationHandler(app, editorService, projectService);
@@ -62,7 +63,7 @@ public sealed class LocalUserPackageViewModel : IUserPackageViewModel
                 StatusText.Value = ExtensionsStrings.Installing;
 
                 using var lease = await _app.Lock.LockAsync();
-                await _handler.InstallOrQueueAsync(_packageIdentity, _logger, CancellationToken.None);
+                await _handler.InstallOrQueueAsync(Package, _logger, CancellationToken.None);
             },
             statusText: StatusText);
     }
@@ -114,11 +115,11 @@ public sealed class LocalUserPackageViewModel : IUserPackageViewModel
 
             if (!await _handler.UninstallSinglePackageAsync(Package.InstalledPath, _packageIdentity))
             {
-                PackageNotifications.ScheduledUninstallation(_handler.Notifications, _packageIdentity.Id);
+                PackageNotifications.ScheduledUninstallation(_handler.Notifications, DisplayName.Value);
             }
             else
             {
-                PackageNotifications.Uninstalled(_handler.Notifications, _packageIdentity.Id);
+                PackageNotifications.Uninstalled(_handler.Notifications, DisplayName.Value);
             }
         }
         catch (Exception e)
@@ -126,7 +127,7 @@ public sealed class LocalUserPackageViewModel : IUserPackageViewModel
             activity?.SetStatus(ActivityStatusCode.Error);
             _logger.LogWarning(e, "Immediate uninstall failed, falling back to queue.");
             _handler.Queue.UninstallQueue(_packageIdentity);
-            PackageNotifications.ScheduledUninstallation(_handler.Notifications, _packageIdentity.Id);
+            PackageNotifications.ScheduledUninstallation(_handler.Notifications, DisplayName.Value);
         }
         finally
         {
@@ -146,11 +147,14 @@ public sealed class LocalUserPackageViewModel : IUserPackageViewModel
             });
     }
 
+    // Takes the name the store answered with after this row was listed.
+    internal void UpdateDisplayName() => _displayName.Value = PackageDisplayNames.Default.GetName(Package);
+
     public LocalPackage Package { get; }
 
     public string Name => Package.Name;
 
-    public IReadOnlyReactiveProperty<string> DisplayName { get; }
+    public IReadOnlyReactiveProperty<string> DisplayName => _displayName;
 
     public IReadOnlyReactiveProperty<string> LogoUrl { get; }
 
