@@ -10,7 +10,8 @@ public sealed class RestoreLastProjectTask : StartupTask
 {
     private readonly ILogger<RestoreLastProjectTask> _logger = Log.CreateLogger<RestoreLastProjectTask>();
 
-    public RestoreLastProjectTask(Startup startup, ProjectService projectService)
+    // isWindowOpen says on the UI thread whether the window of projectService is still open.
+    public RestoreLastProjectTask(Startup startup, ProjectService projectService, Func<bool> isWindowOpen)
     {
         Task = Task.Run(async () =>
         {
@@ -44,7 +45,14 @@ public sealed class RestoreLastProjectTask : StartupTask
                 return;
             }
 
-            await Dispatcher.UIThread.InvokeAsync(() => projectService.OpenProject(file));
+            await Dispatcher.UIThread.InvokeAsync(async () =>
+            {
+                // The user closed the window the project was to open in, and goes on in another one.
+                if (isWindowOpen())
+                    await projectService.OpenProject(file);
+                else
+                    _logger.LogInformation("Skipping project restore: the window has closed.");
+            });
         });
     }
 

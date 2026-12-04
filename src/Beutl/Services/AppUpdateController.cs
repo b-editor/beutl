@@ -2,6 +2,7 @@
 using Avalonia.Threading;
 using Beutl.Api.Clients;
 using Beutl.Configuration;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Logging;
 using Beutl.Services;
 using Beutl.ViewModels.Dialogs;
@@ -141,11 +142,12 @@ internal sealed class AppUpdateController
     {
         try
         {
+            // When its window closes while others are open, the update goes on, and the dialog can be opened again.
             await new UpdateDialog
             {
                 DataContext = viewModel,
                 [Beutl.Controls.ControlNotifications.NotificationsProperty] = _notifications
-            }.ShowAsync();
+            }.ShowForLastUsedWindowAsync();
         }
         finally
         {

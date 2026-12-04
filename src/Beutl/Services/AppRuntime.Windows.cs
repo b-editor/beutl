@@ -1,0 +1,151 @@
+﻿using Beutl.Controls.PropertyEditors;
+using Beutl.Services.StartupTasks;
+using Beutl.ViewModels;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+
+namespace Beutl.Services;
+
+// The open main windows, in the order the user was in them. What belongs to no window goes to the one used last: the
+// palettes in the color pickers, the project that the application calls the active one, and whatever opens by itself.
+// MainWindows has the windows on the screen and tells which one the user is in. Used on the UI thread.
+internal sealed partial class AppRuntime
+{
+    // The window used last is at the end. One that was never used is at the front, the newest first. So this is also the
+    // order in which an exit closes them.
+    private readonly List<MainViewModel> _windows = [];
+    // The window used last, once the user has been in one.
+    private MainViewModel? _userWindow;
+    private readonly SerialDisposable _projectPalettes = new();
+
+    // The window the user was in last, or the oldest one before the user has been in any. Null while none is open.
+    public MainViewModel? LastUsedWindow => _windows is [.., MainViewModel last] ? last : null;
+
+    // Raised when another window has become LastUsedWindow: the user has moved to it, or the one used after it has closed.
+    public event Action<MainViewModel>? LastUsedWindowChanged;
+
+    // Raised with the disposal of a window once its close was accepted while others are open.
+    public event Action<MainViewModel, Task>? WindowClosed;
+
+    // Whether the extensions were started in the restricted mode, known once they have loaded. No startup tasks, no
+    // restricted mode.
+    public Task<bool> ExtensionStartupRestrictedMode { get; private set; } = Task.FromResult(false);
+
+    // Whether another window can be opened. One that came while an exit closes the others would be forgotten by it or keep
+    // it from ending, and so would one beside the only window while that one closes, which can have started the installer
+    // of an update by then. After the last one, what the windows share has gone.
+    public bool CanOpenWindow
+        => ExitUnderWay is null
+           && _shutdownRequestTask is null
+           && !_isLastWindowClosed
+           && _windows is not [{ IsClosing: true }];
+
+    // Once per process, with the services of the first window.
+    public Startup RunStartupTasks(MainViewModel firstWindow)
+    {
+        IsRunningStartupTasks.Value = true;
+        var startup = new Startup(
+            ApiApplication, firstWindow.ProjectService, firstWindow.EditorService, () => IsOpen(firstWindow));
+        ExtensionStartupRestrictedMode = GetExtensionStartupModeAsync(startup);
+        startup.WaitAll().ContinueWith(_ => IsRunningStartupTasks.Value = false);
+
+        return startup;
+    }
+
+    private static async Task<bool> GetExtensionStartupModeAsync(Startup startup)
+    {
+        await startup.WaitLoadingExtensions().ConfigureAwait(false);
+        return startup.GetTask<CrashRecoveryPromptTask>().IsRestrictedMode;
+    }
+
+    public bool IsOpen(MainViewModel window) => _windows.Contains(window);
+
+    // A main window adds itself once it is made, so that what belongs to no window can still open something in one, and an
+    // exit finds it. It is open until its disposal begins (BeginWindowDisposal).
+    public void AddWindow(MainViewModel window)
+    {
+        _windows.Insert(0, window);
+        if (_windows.Count == 1)
+            AttachProjectPalettes(window);
+    }
+
+    // The user is in window, or in one that belongs to it. Leaving Beutl changes nothing. Nor does a click on a window that
+    // is still on the screen although its close was accepted.
+    public void MarkUsed(MainViewModel window)
+    {
+        if (ReferenceEquals(_userWindow, window) || !IsOpen(window))
+            return;
+
+        MainViewModel? before = LastUsedWindow;
+        _windows.Remove(window);
+        _windows.Add(window);
+        _userWindow = window;
+        if (!ReferenceEquals(before, window))
+            PublishLastUsedWindow(window);
+
+        PublishCurrentProjects(window);
+    }
+
+    // Called once window is no longer open and others are. The one used before it takes its place now, and not once it has
+    // drained, as whoever looks the window up meanwhile must not find one that is going.
+    private void FollowLastUsedWindow(MainViewModel closed)
+    {
+        if (LastUsedWindow is not { } next)
+            return;
+
+        PublishLastUsedWindow(next);
+        if (!ReferenceEquals(_userWindow, closed))
+            return;
+
+        _userWindow = next;
+        PublishCurrentProjects(next);
+    }
+
+    private void PublishLastUsedWindow(MainViewModel window)
+    {
+        try
+        {
+            LastUsedWindowChanged?.Invoke(window);
+            AttachProjectPalettes(window);
+        }
+        catch (Exception ex)
+        {
+            // Neither the way to this window nor the close of the one before it ends here.
+            _logger.LogError(ex, "Failed to follow the user to another window.");
+        }
+    }
+
+    // The ledger makes the project that window shows the application's ActiveProject. From the first time on, a window in
+    // which a project opens by itself is not where the user is.
+    private void PublishCurrentProjects(MainViewModel window)
+    {
+        try
+        {
+            LoadedProjects.MakeCurrent(window.ProjectService.Sessions);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to make the projects of another window the current ones.");
+        }
+    }
+
+    // The color pickers of every window show the palettes of one project, which is enough, as a picker is open in the window
+    // the user is in. It is the project that window shows, as long as no other one takes its place.
+    private void AttachProjectPalettes(MainViewModel window)
+    {
+        var colorPalettes = AppServices.GetRequiredService<ColorPaletteService>();
+        var attachment = new SerialDisposable();
+        IDisposable subscription = window.EditorService.ActiveWorkspace.Subscribe(workspace =>
+            attachment.Disposable = workspace.ColorPalettes is { } palettes
+                ? colorPalettes.AttachProjectHost(palettes)
+                : null);
+        _projectPalettes.Disposable = new CompositeDisposable(subscription, attachment);
+    }
+
+    // With the last window, which nothing takes the place of.
+    public void DisposeProjectPalettes() => _projectPalettes.Dispose();
+
+    // A finished job belongs to no window, so its notification opens the job center in the one used last. The window is
+    // looked up when the user clicks, because the notifier is made before any window.
+    private void OpenAiJobCenter() => LastUsedWindow?.OpenAiJobCenter();
+}

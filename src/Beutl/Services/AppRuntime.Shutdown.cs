@@ -41,6 +41,7 @@ internal sealed partial class AppRuntime
     public Task BeginWindowDisposal(MainViewModel window, Func<bool, Task> dispose)
     {
         bool isLast = IsLastWindow(window);
+        bool isLastUsed = ReferenceEquals(LastUsedWindow, window);
         _windows.Remove(window);
         if (isLast)
         {
@@ -48,10 +49,14 @@ internal sealed partial class AppRuntime
             return _lastWindowDisposal = dispose(true);
         }
 
+        if (isLastUsed)
+            FollowLastUsedWindow(window);
+
         Task disposal = dispose(false);
         // Those that failed stay for the last window to report, as nobody may have waited for them.
         _windowDisposals.RemoveAll(static finished => finished.IsCompletedSuccessfully);
         _windowDisposals.Add(disposal);
+        WindowClosed?.Invoke(window, disposal);
         return disposal;
     }
 

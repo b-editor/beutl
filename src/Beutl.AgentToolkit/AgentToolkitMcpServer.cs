@@ -1,4 +1,5 @@
 ﻿using System.Globalization;
+using System.Text.Json;
 using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Installation;
 using Beutl.AgentToolkit.Live;
@@ -113,24 +114,27 @@ public static class AgentToolkitMcpServer
             .AddSingleton<RenderJobManager>();
     }
 
-    public static IMcpServerBuilder WithSharedAgentToolkitTools(this IMcpServerBuilder builder)
+    // serializerOptions are those of the host's other tools, when it has its own (CreateToolSerializerOptions).
+    public static IMcpServerBuilder WithSharedAgentToolkitTools(
+        this IMcpServerBuilder builder, JsonSerializerOptions? serializerOptions = null)
     {
         ArgumentNullException.ThrowIfNull(builder);
+        serializerOptions ??= ToolResultExtensions.ToolSerializerOptions;
         return builder
-            .WithTools<SessionTools>(ToolResultExtensions.ToolSerializerOptions)
-            .WithTools<SceneTools>(ToolResultExtensions.ToolSerializerOptions)
-            .WithTools<VersionControlTools>(ToolResultExtensions.ToolSerializerOptions)
-            .WithTools<QueryTools>(ToolResultExtensions.ToolSerializerOptions)
-            .WithTools<EditTools>(ToolResultExtensions.ToolSerializerOptions)
-            .WithTools<MarkerTools>(ToolResultExtensions.ToolSerializerOptions)
-            .WithTools<TimelineEditTools>(ToolResultExtensions.ToolSerializerOptions)
-            .WithTools<ElementTemplateTools>(ToolResultExtensions.ToolSerializerOptions)
-            .WithTools<NodeGraphTools>(ToolResultExtensions.ToolSerializerOptions)
-            .WithTools<Scene3DTools>(ToolResultExtensions.ToolSerializerOptions)
-            .WithTools<HistoryTools>(ToolResultExtensions.ToolSerializerOptions)
-            .WithTools<MissingMediaTools>(ToolResultExtensions.ToolSerializerOptions)
-            .WithTools<ProjectAssetTools>(ToolResultExtensions.ToolSerializerOptions)
-            .WithTools<SubtitleTools>(ToolResultExtensions.ToolSerializerOptions)
-            .WithTools<RenderTools>(ToolResultExtensions.ToolSerializerOptions);
+            .WithTools<SessionTools>(serializerOptions)
+            .WithTools<SceneTools>(serializerOptions)
+            .WithTools<VersionControlTools>(serializerOptions)
+            .WithTools<QueryTools>(serializerOptions)
+            .WithTools<EditTools>(serializerOptions)
+            .WithTools<MarkerTools>(serializerOptions)
+            .WithTools<TimelineEditTools>(serializerOptions)
+            .WithTools<ElementTemplateTools>(serializerOptions)
+            .WithTools<NodeGraphTools>(serializerOptions)
+            .WithTools<Scene3DTools>(serializerOptions)
+            .WithTools<HistoryTools>(serializerOptions)
+            .WithTools<MissingMediaTools>(serializerOptions)
+            .WithTools<ProjectAssetTools>(serializerOptions)
+            .WithTools<SubtitleTools>(serializerOptions)
+            .WithTools<RenderTools>(serializerOptions);
     }
 }

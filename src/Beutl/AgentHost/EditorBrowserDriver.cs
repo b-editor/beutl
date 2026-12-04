@@ -1,4 +1,5 @@
-﻿using Avalonia.Threading;
+﻿using Avalonia.Controls;
+using Avalonia.Threading;
 using Beutl.AgentToolkit.Browser;
 using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Reconciliation;
@@ -165,13 +166,14 @@ internal sealed class EditorBrowserDriver(EditorService editors) : IBrowserDrive
     // The tab stays where it is; only its content is kept at work, for as long as the agent is active in it.
     private void Attach(EditViewModel editor, WebBrowserTabViewModel tab)
     {
-        if (_background.ContainsKey(tab) || AppHelper.GetTopLevel() is null
+        if (_background.ContainsKey(tab) || GetTopLevel() is null
             || FindDockable(editor, tab) is not { } dockable || ToolTabContent.GetOrCreateContent(dockable) is not { } content)
         {
             return;
         }
 
-        _background.Add(tab, new BackgroundToolContent(content));
+        // In the window of the editor: another one would take the page with it when it closes.
+        _background.Add(tab, new BackgroundToolContent(content, GetTopLevel));
         tab.Agent.IsActive.Where(static active => !active).Take(1).Subscribe(_ => End(), End);
 
         void End()
@@ -179,6 +181,8 @@ internal sealed class EditorBrowserDriver(EditorService editors) : IBrowserDrive
             if (_background.Remove(tab, out BackgroundToolContent? background)) background.Dispose();
         }
     }
+
+    private TopLevel? GetTopLevel() => editors.Window ?? AppHelper.GetTopLevel();
 
     // Brings the tab in front of the user, who may be looking at another scene, until they have answered.
     private IDisposable Show(EditViewModel editor, WebBrowserTabViewModel tab)

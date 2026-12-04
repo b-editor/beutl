@@ -2,6 +2,7 @@
 using Avalonia.Layout;
 using Avalonia.Threading;
 using Beutl.Configuration;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Logging;
 using FluentAvalonia.UI.Controls;
 using Microsoft.Extensions.Logging;
@@ -70,7 +71,8 @@ public sealed class CrashRecoveryPromptTask : StartupTask
                     PrimaryButtonText = Strings.OK,
                 };
 
-                await dialog.ShowAsync();
+                // Closing the window that shows it answers with what the boxes say, as Escape does.
+                await dialog.ShowForLastUsedWindowAsync();
 
                 return (
                     restrictedModeCheckBox.IsChecked == true,
