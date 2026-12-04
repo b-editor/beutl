@@ -68,7 +68,7 @@ Vulkan tabanlı GPU işlemeyi kullanın; macOS'ta MoltenVK ve GPU bulunmadığı
 
 Agent sekmesinde isteyin ve kurgunun açık projenizde şekillenmesini izleyin. Generative UI sayesinde ajan, ihtiyaç duyduğunuz denetimleri doğrudan konuşmanın içinde oluşturur: aralarından seçim yapabileceğiniz seçenekler, sürükleyebileceğiniz bir eğri. Her düzenleme zaman çizelgesine sıradan katmanlar, anahtar kareler ve efektler olarak düşer; böylece istediğiniz noktada kontrolü devralıp devam edebilirsiniz. Ajanın düzenlemeleri ve sizinkiler tek bir geri alma geçmişini paylaşır.
 
-https://github.com/user-attachments/assets/30d412f5-4e6e-405b-988d-342a406f595a
+https://github.com/user-attachments/assets/ba4720a7-014f-4b61-9cfd-6c88c66a425c
 
 _Kayıtlı ajan düzenlemelerini hızlandırılmış olarak oynatan Beutl'un Agent sekmesi. Ajan kendi çıktısında bulduğu bir kusuru düzeltir ve dört görünüm önerir. Seçilen görünüm ardından elle ayarlanır ve Grafik Düzenleyicisi'nde açılır._
 
