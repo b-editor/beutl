@@ -678,7 +678,10 @@ internal static partial class NativeBrowserFrameTestHost
             Value(await tools.BrowserNavigate(url: site + "/next", cancellationToken: token));
             Value(await tools.BrowserNavigate(action: "back", cancellationToken: token));
             frame = Value(await tools.BrowserFind(selector: "#player", cancellationToken: token)).Matches.Single().Ref;
-            await ReadAsync(frame, "player");
+            BrowserReadPageResponse returned = await ReadAsync(frame, "player");
+            // A ref read now is good now, also when the engine kept the page as it was.
+            Match again = Regex.Match(returned.Content, @"(?:button|link) ""(?:Play|More)"" \[(f\d+e\w+)\]");
+            if (again.Success) Value(await tools.BrowserHover(@ref: again.Groups[1].Value, cancellationToken: token));
 
             async Task<BrowserReadPageResponse> ReadAsync(string element, string text)
             {
