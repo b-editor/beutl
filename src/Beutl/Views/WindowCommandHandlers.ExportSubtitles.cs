@@ -13,11 +13,11 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Beutl.Views;
 
-public sealed partial class MainView
+internal sealed partial class WindowCommandHandlers
 {
     private async Task OnExportSubtitles()
     {
-        if (TopLevel.GetTopLevel(this) is not Window window
+        if (TopLevel.GetTopLevel(_view) is not Window window
             || DataContext is not MainViewModel { EnabledSceneEditor: { Scene: { } scene } editor } viewModel
             || IsDialogOpen())
         {
@@ -26,7 +26,7 @@ public sealed partial class MainView
 
         HashSet<Element> selection = [.. editor.GetRequiredService<IEditorSelection>().SelectedElements];
         var dialog = new ExportSubtitlesDialog(scene, selection.Count > 0);
-        bool IsActive() => DataContext == viewModel && TopLevel.GetTopLevel(this) == window
+        bool IsActive() => DataContext == viewModel && TopLevel.GetTopLevel(_view) == window
             && viewModel.EnabledSceneEditor == editor && editor.Scene == scene;
 
         try
