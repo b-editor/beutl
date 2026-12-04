@@ -773,10 +773,11 @@ internal sealed class ExtrusionRoof
             // is the piece's end, so reaching the line there is no more than a piece of that edge closing up,
             // which is an event of its own.
             // A corner that starts out where a piece ends came from the event that left that end there: two
-            // corners that met head on part again as two others, and those do not meet a second time.
+            // corners that met head on part again as two others, and those do not meet a second time. No event left
+            // the outline's own corners where they are, so two of them across a neck that is nearly closed do meet.
             Corner moving = _corners[corner];
             Corner b = _corners[end];
-            bool startedHere = time - moving.Time <= _closeEnough;
+            bool startedHere = moving.Origin.Kind == EndKind.Node && time - moving.Time <= _closeEnough;
             if (from >= -_closeEnough
                 && (startedHere || a.Incoming == moving.Incoming || a.Incoming == moving.Outgoing))
             {

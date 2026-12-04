@@ -29,8 +29,7 @@ namespace Beutl.Graphics3D.Meshes;
 /// <para>
 /// On the outline the curve faces along the canvas, so a normal there has no part along Z that would keep it on the
 /// outside of a triangle it fits badly. A corner there takes its triangle's own slope, or none when the triangle is
-/// level, where the normal the chamfer has does not point its way: at a sharp tip the bevel has no height in, and
-/// where an outline touches itself.
+/// level, where the normal the chamfer has does not point its way, as beside a notch that is too sharp for a crease.
 /// </para>
 /// </remarks>
 internal sealed class ExtrusionBandSteps
