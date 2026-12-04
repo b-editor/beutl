@@ -39,10 +39,12 @@ internal sealed class RepositoryCloneWorkflow(
     {
         var locator = new LocalRepositoryLocator(_installation, api);
         // A loaded project of the repository is shown without asking, the active one first: the active one is already
-        // open, and one in the background becomes active as selecting it in the project list does.
+        // open, and one in the background becomes active as selecting it in the project list does. One that another
+        // window has is shown by that window, which comes after those of this one.
         ProjectSession? activeSession = projects.Sessions.ActiveSession.Value;
-        string[] loaded = projects.Sessions.Sessions
-            .OrderBy(session => !ReferenceEquals(session, activeSession))
+        string[] loaded = projects.Sessions.Ledger.Sessions
+            .OrderByDescending(session => ReferenceEquals(session, activeSession))
+            .ThenByDescending(session => projects.Sessions.Sessions.Contains(session))
             .Select(session => session.FilePath)
             .OfType<string>()
             .ToArray();
@@ -50,6 +52,12 @@ internal sealed class RepositoryCloneWorkflow(
             && await locator.FindProjectAsync(loaded, request.RepositoryId, token, request.Revision) is { } loadedPath)
         {
             token.ThrowIfCancellationRequested();
+            if (projects.Sessions.FindElsewhere(loadedPath) is not null)
+            {
+                await projects.OpenProject(loadedPath);
+                return true;
+            }
+
             owner.Activate();
             // Looked up again after the search, which the user can outlast by switching projects.
             if (projects.Sessions.ActiveSession.Value?.IsAt(loadedPath) == true)

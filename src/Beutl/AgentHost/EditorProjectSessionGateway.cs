@@ -26,6 +26,17 @@ public sealed class EditorProjectSessionGateway(
             if (projectService.CurrentProject.Value is { } current && IsAt(current, fullPath))
                 return AttachToOpenProject(current);
 
+            // The client works with this window. One that has the project is not brought to the front for it, as the
+            // user did not ask for that.
+            if (projectService.Sessions.FindElsewhere(fullPath) is not null)
+            {
+                throw new ReconcileException(new ToolError(
+                    ErrorCode.ValidationRejected,
+                    $"'{fullPath}' is open in another window of the Beutl editor.",
+                    fullPath,
+                    "Work on the project in the window that has it, or close it there first."));
+            }
+
             ProjectSession? session = await projectService.EnsureSessionAsync(fullPath);
             if (session is null)
             {
@@ -54,7 +65,12 @@ public sealed class EditorProjectSessionGateway(
     public async ValueTask<ProjectSessionResult> CreateProjectAsync(ProjectCreateOptions options, CancellationToken cancellationToken = default)
     {
         string fullPath = Path.GetFullPath(options.ProjectPath);
-        await Dispatcher.UIThread.InvokeAsync(() => RequireNotLoaded(fullPath));
+        // The file belongs to this window from before it is written until its project is open.
+        using ProjectFileReservation reservation = await Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            RequireNotLoaded(fullPath);
+            return projectService.Sessions.TryReserve(fullPath) ?? throw new SessionUnavailableException();
+        });
 
         using (await BeginNewProjectFileWriteAsync(fullPath, cancellationToken))
         {
@@ -237,6 +253,15 @@ public sealed class EditorProjectSessionGateway(
     // loaded session on the stale in-memory scenes while a new file sits on disk.
     private void RequireNotLoaded(string fullPath)
     {
+        if (projectService.Sessions.FindElsewhere(fullPath) is not null)
+        {
+            throw new ReconcileException(new ToolError(
+                ErrorCode.ValidationRejected,
+                $"'{fullPath}' is already open in another window of the Beutl editor; close it there before recreating that project.",
+                fullPath,
+                "Close the project in the window that has it first, or create the new project at a different path."));
+        }
+
         if (projectService.Sessions.Find(fullPath) is { FilePath: { } loadedPath })
         {
             throw new ReconcileException(new ToolError(

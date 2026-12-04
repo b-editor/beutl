@@ -2,7 +2,7 @@
 
 namespace Beutl.Services;
 
-// A project loaded into the application, with the state that belongs to it rather than to the editor.
+// A project loaded into a main window, with the state that belongs to it rather than to the editor.
 // ProjectSessionRegistry makes and unloads sessions; while one is loaded its project is a child of the application.
 internal sealed class ProjectSession : IDisposable
 {

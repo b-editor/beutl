@@ -4,9 +4,10 @@ namespace Beutl.Services;
 
 public partial class ProjectService
 {
-    // Serializes every change to the loaded sessions and their files: loading, activating, deactivating and closing
-    // a session, version-control mutations and file changes. Waiting for it never cancels or closes another session;
-    // only the open requests below are superseded.
+    // Serializes every change to the loaded sessions of the window and their files: loading, activating, deactivating
+    // and closing a session, version-control mutations and file changes. Waiting for it never cancels or closes another
+    // session; only the open requests below are superseded. Each window has its own, and none waits for that of another
+    // one: what concerns the other windows goes through the ledger (LoadedProjects.Files.cs).
     private readonly SemaphoreSlim _transitionGate = new(1, 1);
     private readonly object _openAttemptSync = new();
     private readonly object _transitionSync = new();
@@ -92,6 +93,49 @@ public partial class ProjectService
             ProjectTransitionPurpose.Normal,
             owner);
         await action();
+    }
+
+    // The same for a change to files that the projects of any window could use. No other window opens a project
+    // meanwhile, or closes one to open it again; one that is at it finishes first.
+    internal Task RunExclusiveOfOpeningsAsync(Func<Task> action, CancellationToken token = default)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        return RunExclusiveOfTransitionsAsync(async () =>
+        {
+            using IDisposable hold = await Sessions.Ledger.HoldOpeningsAsync(Sessions, token);
+            await action();
+        }, token);
+    }
+
+    // Takes the transition that opens the project of reservation, once no other window is changing files the project
+    // could use. It waits for that without the transition, so this window opens, closes and switches its other projects
+    // meanwhile. Another window can start again before the transition is held, and the wait then starts over.
+    private async Task<ProjectTransitionScope> BeginOpeningTransitionAsync(
+        ProjectOpenAttempt attempt,
+        ProjectFileReservation reservation)
+    {
+        while (true)
+        {
+            // A loaded project becomes active as it is, whatever happens to its files.
+            await Sessions.Ledger.WaitForOthersAsync(
+                reservation, readsFiles: Sessions.Find(reservation.File) is null, attempt.CancellationToken);
+            ProjectTransitionScope transition = await BeginTransitionAsync(
+                ProjectTransitionPurpose.Normal,
+                attempt,
+                attempt.CancellationToken);
+            if (Sessions.Find(reservation.File) is not null || reservation.TryKeepFiles())
+            {
+                if (Sessions.Ledger.TryBeginOpening(Sessions) is { } opening)
+                {
+                    transition.Context.HoldUntilEnd(opening);
+                    return transition;
+                }
+
+                reservation.StopKeepingFiles();
+            }
+
+            await transition.DisposeAsync();
+        }
     }
 
     // cancelPendingOpens is false for a transition that concerns only a session the editor does not show, such as
@@ -207,6 +251,7 @@ public partial class ProjectService
             this,
             CancellationToken.None,
             cancelPendingOpens: false);
+        transition.Context.HoldUntilEnd(await Sessions.Ledger.BeginOpeningAsync(Sessions, CancellationToken.None));
         lock (_openAttemptSync)
         {
             // Decided again under the gate: a request may have taken the activation meanwhile.
@@ -355,6 +400,7 @@ public partial class ProjectService
             _currentTransition = null;
         }
 
+        transition.ReleaseHeld();
         _transitionGate.Release();
         try
         {

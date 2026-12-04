@@ -6,10 +6,11 @@ namespace Beutl.Services;
 // another, and a worktree mutation runs only while none of them does. Each workspace has its own, so a save, an
 // export or a version-control operation in one project neither waits for nor blocks an unrelated one. Projects whose
 // files can overlap (one folder inside the other's, or inside the other's Git worktree) share the reservation: a
-// mutation of one waits for the other's work, and the other's work waits for the mutation.
+// mutation of one waits for the other's work, and the other's work waits for the mutation. That holds across the main
+// windows too, and a mutation also keeps clear of the files another window opens a project from.
 internal sealed partial class EditorWorkspace
 {
-    // Shared by every workspace of the editor service, so a workspace can check the ones it overlaps atomically.
+    // Shared by every workspace of the application, so a workspace can check the ones it overlaps atomically.
     private object _workspaceOperationSync => Owner.WorkspaceOperationSync;
     private readonly SemaphoreSlim _projectFileWriteGate = new(1, 1);
     private TaskCompletionSource? _worktreeMutationCompletion;
@@ -89,18 +90,37 @@ internal sealed partial class EditorWorkspace
 
         return Contains(_repositoryRoot ?? _projectDirectory, other._projectDirectory)
                || Contains(other._repositoryRoot ?? other._projectDirectory, _projectDirectory);
-
-        static bool Contains(string scope, string directory)
-            => FilePathComparison.IsSameOrDescendantCanonicalPath(scope, directory);
     }
 
-    // Another loaded project whose files a mutation of this workspace can replace, or null.
+    private static bool Contains(string scope, string directory)
+        => FilePathComparison.IsSameOrDescendantCanonicalPath(scope, directory);
+
+    // Whether a mutation of this workspace can replace files of a project in directory, which is canonical, or the
+    // other way round. The project is not loaded, so nothing is known of its repository. Called holding the lock.
+    internal bool OverlapsDirectory(string directory)
+        => _projectDirectory is not null
+           && (Contains(_repositoryRoot ?? _projectDirectory, directory) || Contains(directory, _projectDirectory));
+
+    // Whether a mutation of this workspace that runs can replace such files. Called holding the lock.
+    internal bool HasMutationAround(string directory) => _worktreeMutationActive && OverlapsDirectory(directory);
+
+    // Completes with the mutation that runs. Called holding the lock.
+    internal Task WorktreeMutationEnded => _worktreeMutationCompletion?.Task ?? Task.CompletedTask;
+
+    // The workspaces this one is checked against: those of its window and of the other windows. A second editor service
+    // on the registry of the same window, as a test makes one, stands beside this one and is no other window. Called
+    // holding the lock.
+    private IEnumerable<EditorWorkspace> Neighbors
+        => Owner.Sessions.Ledger.Workspaces.Where(other =>
+            ReferenceEquals(other.Owner, Owner) || !ReferenceEquals(other.Owner.Sessions, Owner.Sessions));
+
+    // Another loaded project whose files a mutation of this workspace can replace, in this window or another one, or
+    // null.
     internal Project? FindOverlappingLoadedProject()
     {
-        EditorWorkspace[] workspaces = Owner.Workspaces;
         lock (_workspaceOperationSync)
         {
-            foreach (EditorWorkspace other in workspaces)
+            foreach (EditorWorkspace other in Neighbors)
             {
                 if (other.Project.Value is { } project && Overlaps(other))
                     return project;
@@ -112,12 +132,12 @@ internal sealed partial class EditorWorkspace
 
     // The worktree mutation that holds back work here: this workspace's own, or one of an overlapping workspace.
     // Called holding the lock.
-    private EditorWorkspace? FindBlockingMutation(EditorWorkspace[] workspaces)
+    private EditorWorkspace? FindBlockingMutation()
     {
         if (_worktreeMutationActive)
             return this;
 
-        foreach (EditorWorkspace other in workspaces)
+        foreach (EditorWorkspace other in Neighbors)
         {
             if (other._worktreeMutationActive && Overlaps(other))
                 return other;
@@ -131,10 +151,9 @@ internal sealed partial class EditorWorkspace
         // The session is busy from before the reservation until after it ends, so no moment shows it reserved but
         // idle. The activity is taken and ended outside the lock, as ending the last lease runs the idle callback.
         IDisposable activity = Activity.Begin(SessionActivityKind.Output);
-        EditorWorkspace[] workspaces = Owner.Workspaces;
         lock (_workspaceOperationSync)
         {
-            if (FindBlockingMutation(workspaces) is null)
+            if (FindBlockingMutation() is null)
             {
                 _activeOutputOperations++;
                 return new WorkspaceOperationLease(this, WorkspaceOperationKind.Output, activity);
@@ -155,10 +174,9 @@ internal sealed partial class EditorWorkspace
     internal IDisposable? TryBeginEditorFileOpen()
     {
         IDisposable activity = Activity.Begin(SessionActivityKind.EditorFileOpen);
-        EditorWorkspace[] workspaces = Owner.Workspaces;
         lock (_workspaceOperationSync)
         {
-            if (FindBlockingMutation(workspaces) is null && _editorFileOpenHolds == 0)
+            if (FindBlockingMutation() is null && _editorFileOpenHolds == 0)
             {
                 _activeEditorFileOpens++;
                 return new WorkspaceOperationLease(this, WorkspaceOperationKind.EditorFileOpen, activity);
@@ -250,12 +268,9 @@ internal sealed partial class EditorWorkspace
         {
             cancellationToken.ThrowIfCancellationRequested();
             Task waitForWorktreeMutation;
-            EditorWorkspace[] workspaces = Owner.Workspaces;
             lock (_workspaceOperationSync)
             {
-                waitForWorktreeMutation = FindBlockingMutation(workspaces) is { } blocking
-                    ? blocking._worktreeMutationCompletion?.Task ?? Task.CompletedTask
-                    : Task.CompletedTask;
+                waitForWorktreeMutation = FindBlockingMutation()?.WorktreeMutationEnded ?? Task.CompletedTask;
             }
 
             // The gate is taken only once the workspace already looks free. Waiting for a worktree
@@ -288,10 +303,9 @@ internal sealed partial class EditorWorkspace
     // Clipboard edits can wait behind auto-save, but must not enter a replacement worktree.
     internal async ValueTask<IProjectFileWriteLease?> TryBeginProjectFileWriteAsync(CancellationToken cancellationToken)
     {
-        EditorWorkspace[] workspaces = Owner.Workspaces;
         lock (_workspaceOperationSync)
         {
-            if (FindBlockingMutation(workspaces) is not null) return null;
+            if (FindBlockingMutation() is not null) return null;
         }
 
         await _projectFileWriteGate.WaitAsync(cancellationToken);
@@ -303,10 +317,9 @@ internal sealed partial class EditorWorkspace
     private WorkspaceOperationLease? TryAdmitProjectFileWrite(CancellationToken cancellationToken = default)
     {
         IDisposable activity = Activity.Begin(SessionActivityKind.ProjectFileWrite);
-        EditorWorkspace[] workspaces = Owner.Workspaces;
         lock (_workspaceOperationSync)
         {
-            if (FindBlockingMutation(workspaces) is null && !cancellationToken.IsCancellationRequested)
+            if (FindBlockingMutation() is null && !cancellationToken.IsCancellationRequested)
             {
                 _activeProjectFileWrites++;
                 return new WorkspaceOperationLease(
@@ -353,7 +366,6 @@ internal sealed partial class EditorWorkspace
         // Taken before the write is folded in, so the session stays busy across the handoff.
         IDisposable activity = Activity.Begin(SessionActivityKind.WorktreeMutation);
         bool tookOver = false;
-        EditorWorkspace[] workspaces = Owner.Workspaces;
         lock (_workspaceOperationSync)
         {
             if (handoff is not null && handoff.TryTakeOver())
@@ -365,9 +377,10 @@ internal sealed partial class EditorWorkspace
                 _projectFileWriteGate.Release();
             }
 
-            if (FindBlockingMutation(workspaces) is null
+            if (FindBlockingMutation() is null
                 && !HasReservations
-                && !workspaces.Any(other => Overlaps(other) && other.HasReservations))
+                && !Neighbors.Any(other => Overlaps(other) && other.HasReservations)
+                && !Owner.Sessions.Ledger.AreFilesKeptByOthers(this))
             {
                 _worktreeMutationActive = true;
                 _worktreeMutationCompletion = new TaskCompletionSource(

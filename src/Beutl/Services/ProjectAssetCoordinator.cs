@@ -85,8 +85,8 @@ internal sealed class ProjectAssetCoordinator(ProjectService projects, EditorWor
         {
             // For Collect, hold the transition gate only during setup so other projects can be switched to or edited
             // while large files are copied. Cleanup actions (Quarantine/Restore/Delete) stay inside the gate and also
-            // suspend other loaded workspaces so no newly opened project or live session can add a reference after
-            // Capture checks loaded-project references.
+            // suspend other loaded workspaces, those of the other windows too, so no newly opened project or live
+            // session can add a reference after Capture checks loaded-project references.
             await projects.RunExclusiveOfTransitionsAsync(async () =>
             {
                 VerifyCurrentProject(project);
@@ -94,14 +94,17 @@ internal sealed class ProjectAssetCoordinator(ProjectService projects, EditorWor
                 guards.Push(workspace.SuspendEditors());
                 guards.Push(workspace.TryHoldEditorFileOpens() ?? throw new ProjectAssetPlanChangedException());
                 guards.Push(await workspace.BeginProjectFileWriteAsync(token));
+                // The gate keeps this window's projects as they are, and the hold those of the other windows. The
+                // project-file write comes first: it can wait for a worktree mutation of another window, and that
+                // window waits for the hold before it closes its project.
+                if (!runOutsideGate)
+                    guards.Push(await projects.Sessions.Ledger.HoldOpeningsAsync(projects.Sessions, token));
                 VerifyCurrentProject(project);
                 await workspace.WaitForEditSessionsAsync().WaitAsync(token);
 
                 EditorWorkspace[] otherWorkspaces = !runOutsideGate
-                    ? [.. projects.Sessions.Sessions
-                        .Select(session => session.Project)
-                        .Where(other => !ReferenceEquals(other, project))
-                        .Select(editors.WorkspaceFor)]
+                    ? [.. editors.EditorsOfEveryWindow.SelectMany(GetWorkspacesInUse)
+                        .Where(other => !ReferenceEquals(other, workspace))]
                     : [];
                 foreach (EditorWorkspace otherWorkspace in otherWorkspaces)
                 {
@@ -160,6 +163,11 @@ internal sealed class ProjectAssetCoordinator(ProjectService projects, EditorWor
         }
     }
 
+    // The workspaces of a window whose editors can take up another file: those of its loaded projects, and the active one,
+    // which belongs to no project while the window shows none.
+    private static IEnumerable<EditorWorkspace> GetWorkspacesInUse(EditorService service)
+        => service.Sessions.Sessions.Select(service.WorkspaceFor).Append(service.ActiveWorkspace.Value).Distinct();
+
     // The editor still has its tab, open or put aside with its project.
     private bool IsTabOpen(EditViewModel editor)
         => workspace.TabItems.Any(item => ReferenceEquals(item.Context.Value, editor));
@@ -167,10 +175,12 @@ internal sealed class ProjectAssetCoordinator(ProjectService projects, EditorWor
     private ProjectAssetReferences Capture(Project project, CancellationToken token, bool includeElementIds = false)
     {
         Dispatcher.UIThread.VerifyAccess();
-        // Other loaded projects can use this project's files too, such as a pasted clip; the file browser counts them.
+        // Other loaded projects can use this project's files too, such as a pasted clip, in whichever window they are;
+        // the file browser counts them.
         Project[] otherProjects = [.. projects.Sessions.Sessions.Select(session => session.Project)
+            .Concat(projects.Sessions.Ledger.GetProjectsOfOthers(projects.Sessions))
             .Where(other => !ReferenceEquals(other, project))];
-        var contexts = workspace.TabItems.Concat(otherProjects.SelectMany(other => editors.WorkspaceFor(other).TabItems))
+        var contexts = editors.EditorsOfEveryWindow.SelectMany(service => service.AllTabItems)
             .Select(item => item.Context.Value).OfType<IEditorContext>().ToArray();
         var otherObjects = contexts.Select(context => context.Object).OfType<CoreObject>().Concat(otherProjects)
             .Where(obj => !ReferenceEquals(obj, project) && !project.Items.Any(item => ReferenceEquals(item, obj))

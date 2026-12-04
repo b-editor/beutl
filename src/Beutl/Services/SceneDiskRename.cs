@@ -106,6 +106,15 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
         await using ProjectService.ProjectTransitionScope transition =
             await projectService.BeginRenameTransitionAsync(this);
 
+        // Until the project is open again, no other window opens a project that uses the scene, or replaces files
+        // around it.
+        await transition.HoldOpeningsAsync();
+        if (!transition.TryKeepFile(projectFile))
+        {
+            Notifications.ShowError(Strings.RenameScene, MessageStrings.ProjectBusyCannotRename);
+            return null;
+        }
+
         ProjectSession? session = projectService.Sessions.Find(projectFile);
         if (session is null)
         {
@@ -138,25 +147,12 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
                 return null;
             }
 
-            EditorWorkspace activeWorkspace = editorService.ActiveWorkspace.Value;
-            using IDisposable? projectWorkspace = ownWorkspace.TryBeginWorktreeMutation();
-            using IDisposable? workspace = projectWorkspace is null
-                ? null
-                : ownWorkspace.SharesReservationsWith(activeWorkspace)
-                    ? projectWorkspace
-                    : ReferenceEquals(activeWorkspace, editorService.ShellWorkspace)
-                        ? activeWorkspace.TryBeginWorktreeMutation()
-                        : activeWorkspace.TryHoldEditorFileOpens();
-            if (workspace is null || projectWorkspace is null)
+            using IDisposable? reservation = editorService.TryReserveForFileChange(ownWorkspace);
+            if (reservation is null)
             {
                 Notifications.ShowError(Strings.RenameScene, MessageStrings.ProjectBusyCannotRename);
                 if (wasActive)
-                {
-                    if (!ReferenceEquals(workspace, projectWorkspace))
-                        workspace?.Dispose();
-                    projectWorkspace?.Dispose();
                     await TryReopenProjectAsync(transition, projectFile);
-                }
 
                 return null;
             }
@@ -174,9 +170,7 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
                 Notifications.ShowError(Strings.RenameScene, ex.Message);
                 if (wasActive)
                 {
-                    if (!ReferenceEquals(workspace, projectWorkspace))
-                        workspace.Dispose();
-                    projectWorkspace.Dispose();
+                    reservation.Dispose();
                     await TryReopenProjectAsync(transition, projectFile);
                 }
 
@@ -188,9 +182,7 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
                 ReportNonSuccessOutcome(outcome);
                 if (wasActive)
                 {
-                    if (!ReferenceEquals(workspace, projectWorkspace))
-                        workspace.Dispose();
-                    projectWorkspace.Dispose();
+                    reservation.Dispose();
                     await TryReopenProjectAsync(transition, projectFile);
                 }
 
@@ -199,9 +191,7 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
 
             DocumentRenameHelpers.UpdateRecentPathsForSceneRename(ViewConfig, target.SceneFile, newSceneFile);
 
-            if (!ReferenceEquals(workspace, projectWorkspace))
-                workspace.Dispose();
-            projectWorkspace.Dispose();
+            reservation.Dispose();
 
             if (wasActive)
                 await TryReopenProjectAsync(transition, projectFile);
@@ -236,7 +226,7 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
             return null;
 
         string? renamedFile = null;
-        await projectService.RunExclusiveOfTransitionsAsync(async () =>
+        await projectService.RunExclusiveOfOpeningsAsync(async () =>
         {
             if (IsInUse(target))
             {
@@ -244,19 +234,10 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
                 return;
             }
 
-            EditorWorkspace activeWorkspace = editorService.ActiveWorkspace.Value;
-            using IDisposable? mutation = shell.TryBeginWorktreeMutation();
-            using IDisposable? activeHold = mutation is null
-                ? null
-                : ReferenceEquals(activeWorkspace, shell)
-                    ? mutation
-                    : activeWorkspace.TryHoldEditorFileOpens();
-            if (mutation is null || activeHold is null)
+            using IDisposable? reservation = editorService.TryReserveForFileChange(shell);
+            if (reservation is null)
             {
                 Notifications.ShowError(Strings.RenameScene, MessageStrings.ProjectBusyCannotRename);
-                if (!ReferenceEquals(activeHold, mutation))
-                    activeHold?.Dispose();
-                mutation?.Dispose();
                 ReopenStandaloneScene(target.SceneFile, wasSelected);
                 return;
             }
@@ -272,9 +253,7 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
             {
                 s_logger.LogError(ex, "Failed to rename standalone scene {Path} to {NewName}.", target.Path, newName);
                 Notifications.ShowError(Strings.RenameScene, ex.Message);
-                if (!ReferenceEquals(activeHold, mutation))
-                    activeHold.Dispose();
-                mutation.Dispose();
+                reservation.Dispose();
                 ReopenStandaloneScene(target.SceneFile, wasSelected);
                 return;
             }
@@ -282,18 +261,14 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
             if (outcome != SceneDiskRenameOutcome.Renamed)
             {
                 ReportNonSuccessOutcome(outcome);
-                if (!ReferenceEquals(activeHold, mutation))
-                    activeHold.Dispose();
-                mutation.Dispose();
+                reservation.Dispose();
                 if (outcome != SceneDiskRenameOutcome.Missing)
                     ReopenStandaloneScene(target.SceneFile, wasSelected);
                 return;
             }
 
             DocumentRenameHelpers.UpdateRecentPathsForSceneRename(ViewConfig, target.SceneFile, newSceneFile);
-            if (!ReferenceEquals(activeHold, mutation))
-                activeHold.Dispose();
-            mutation.Dispose();
+            reservation.Dispose();
 
             ReopenStandaloneScene(newSceneFile, wasSelected);
             renamedFile = newSceneFile;

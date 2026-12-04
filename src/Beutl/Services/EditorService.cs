@@ -22,8 +22,9 @@ public sealed partial class EditorService
 {
     public bool IsFileInUse(string path, bool isDirectory) => IsAnyFileInUse([(path, isDirectory)]);
 
-    // Looks at every loaded project and every editor of this service, whether its project is active or in the
-    // background. The objects are walked once and each folder is listed once, however many files are asked about.
+    // Looks at every loaded project and every editor, whether its project is active or in the background, in this
+    // window or another one. The objects are walked once and each folder is listed once, however many files are asked
+    // about.
     public bool IsAnyFileInUse(IReadOnlyCollection<(string Path, bool IsDirectory)> files)
     {
         Dispatcher.UIThread.VerifyAccess();
@@ -41,11 +42,14 @@ public sealed partial class EditorService
                 exactFiles.Add(canonicalPath);
         }
 
-        IEnumerable<CoreObject> roots = _tabItems.Concat(InactiveTabItems)
+        IEnumerable<CoreObject> roots = EditorsOfEveryWindow.SelectMany(editors => editors.AllTabItems)
             .Select(item => item.Context.Value?.Object)
             .OfType<CoreObject>();
-        foreach (Project project in _sessions.Sessions.Select(session => session.Project))
+        foreach (Project project in _sessions.Sessions.Select(session => session.Project)
+                     .Concat(_sessions.Ledger.GetProjectsOfOthers(_sessions)))
+        {
             roots = roots.Concat(project.Items).Prepend(project);
+        }
 
         var filesFree = new HashSet<string>(StringComparer.Ordinal);
         // An open scene is also a project item.
@@ -95,16 +99,23 @@ public sealed partial class EditorService
     internal IServiceProvider AppServices { get; }
 
     public EditorService(ExtensionProvider extensionProvider, IServiceProvider appServices)
+        : this(extensionProvider, appServices, ProjectSessionRegistry.Current)
+    {
+    }
+
+    internal EditorService(
+        ExtensionProvider extensionProvider, IServiceProvider appServices, ProjectSessionRegistry sessions)
         : this(
             extensionProvider,
             // The project file alone: the editors that hold edits save their scenes.
             static (project, uri) => CoreSerializer.StoreToUri(project, uri, CoreSerializationMode.Write),
-            appServices)
+            appServices,
+            sessions)
     {
     }
 
-    // sessions are the loaded projects whose editors this service holds, ProjectSessionRegistry.Current unless a
-    // test gives its own.
+    // sessions are the loaded projects whose editors this service holds: those of its window, or the ones that services
+    // made without a registry share.
     internal EditorService(
         ExtensionProvider extensionProvider,
         Action<Project, Uri> serializeProject,
@@ -123,7 +134,7 @@ public sealed partial class EditorService
         _shellWorkspace = new EditorWorkspace(this, projectFile: null);
         _activeWorkspace = new ReactivePropertySlim<EditorWorkspace>(_shellWorkspace);
         // Follows the active session from the moment it changes, so the open tabs and the workspace that owns them
-        // never disagree. The registry lives as long as the process, so it holds this service only weakly.
+        // never disagree. The registry can outlive this service, so it holds it only weakly.
         FollowSessions(_sessions, this);
         LifecycleActivity = _lifecycleActivity.ToReadOnlyReactivePropertySlim();
         ProjectVersionControlService = _projectVersionControlService.ToReadOnlyReactivePropertySlim();
@@ -288,12 +299,24 @@ public sealed partial class EditorService
             ? session
             : null;
 
+    private bool IsOfAnotherWindow(CoreObject obj)
+        => (obj as IHierarchical)?.FindHierarchicalParent<Project>() is { } project
+           && _sessions.Find(project) is null
+           && _sessions.Ledger.GetProjectsOfOthers(_sessions).Contains(project);
+
     private void ActivateTabItem(CoreObject obj, bool inheritDockLayout)
     {
         // Its project keeps its tabs aside; a second editor among another project's tabs would edit it beside them.
         if (FindBackgroundSession(obj) is not null)
         {
             _logger.LogInformation("Did not open a tab for {File}, whose project is in the background.", obj.Uri?.LocalPath);
+            return;
+        }
+
+        // So would one in another window.
+        if (IsOfAnotherWindow(obj))
+        {
+            _logger.LogInformation("Did not open a tab for {File}, whose project another window has.", obj.Uri?.LocalPath);
             return;
         }
 

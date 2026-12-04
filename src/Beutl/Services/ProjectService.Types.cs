@@ -262,18 +262,21 @@ public partial class ProjectService
 
         internal ProjectTransitionContext Context { get; }
 
-        // Closes the active session inside this transition.
+        // Closes the active session inside this transition. Its file stays with the window until the transition ends,
+        // as the transition opens the project again.
         internal Task CloseProjectAsync(CancellationToken cancellationToken = default)
         {
             ProjectService owner = _owner
                                    ?? throw new ObjectDisposedException(nameof(ProjectTransitionScope));
-            return owner.CloseSessionCoreAsync(
+            return owner.CloseToOpenAgainAsync(
                 owner.Sessions.ActiveSession.Value,
                 Context,
+                ProjectCloseIntent.SaveChanges,
                 cancellationToken);
         }
 
-        // Closes the specified loaded session (active or background) inside this transition.
+        // Closes the specified loaded session (active or background) inside this transition, which keeps its file as
+        // above.
         internal Task CloseSessionAsync(
             ProjectSession session,
             ProjectCloseIntent closeIntent = ProjectCloseIntent.SaveChanges,
@@ -281,11 +284,35 @@ public partial class ProjectService
         {
             ProjectService owner = _owner
                                    ?? throw new ObjectDisposedException(nameof(ProjectTransitionScope));
-            return owner.CloseSessionCoreAsync(
+            return owner.CloseToOpenAgainAsync(
                 session,
                 Context,
-                cancellationToken,
-                closeIntent);
+                closeIntent,
+                cancellationToken);
+        }
+
+        // Gives the project file to the window until this transition ends, whether or not it exists yet, and keeps the
+        // other windows from replacing files around it. False when another window has the file or is replacing files
+        // there.
+        internal bool TryKeepFile(string file)
+        {
+            ProjectService owner = _owner
+                                   ?? throw new ObjectDisposedException(nameof(ProjectTransitionScope));
+            if (owner.Sessions.TryReserve(file) is not { } reservation)
+                return false;
+
+            Context.HoldUntilEnd(reservation);
+            return reservation.TryKeepFiles();
+        }
+
+        // Keeps the other windows from opening a project, or closing one to open it again, until this transition ends,
+        // and waits for those that are at it. Taken before this transition closes a project, as it would otherwise wait
+        // for a window that waits for it.
+        internal async Task HoldOpeningsAsync(CancellationToken cancellationToken = default)
+        {
+            ProjectService owner = _owner
+                                   ?? throw new ObjectDisposedException(nameof(ProjectTransitionScope));
+            Context.HoldUntilEnd(await owner.Sessions.Ledger.HoldOpeningsAsync(owner.Sessions, cancellationToken));
         }
 
         internal Task OpenProjectAsync(string file)
@@ -323,8 +350,21 @@ internal sealed record ProjectTransitionContext(
     object Owner,
     Project? ScopedProject = null)
 {
+    private readonly List<IDisposable> _held = [];
+
     // The session the transition loads, activates, deactivates or closes, once it is known.
     internal ProjectSession? TargetSession { get; set; }
+
+    // What the window keeps from the other windows until the transition ends.
+    internal void HoldUntilEnd(IDisposable held) => _held.Add(held);
+
+    internal void ReleaseHeld()
+    {
+        foreach (IDisposable held in _held)
+            held.Dispose();
+
+        _held.Clear();
+    }
 
     // True when this transition can affect project (either global or scoped to that project).
     internal bool Affects(Project? project)

@@ -2,6 +2,7 @@
 using Beutl.Api.Objects;
 using Beutl.Api.Services;
 using Beutl.Configuration;
+using Beutl.Editor;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.VersionControl;
 using Beutl.Logging;
@@ -20,6 +21,16 @@ namespace Beutl.ViewModels.ExtensionsPages;
 internal class PackageOperationHandler
 {
     private static readonly ILogger s_logger = Log.CreateLogger<PackageOperationHandler>();
+
+    // Work that a close of the project ends by itself. Any other means that somebody is at work on the project.
+    private static readonly SessionActivityKind[] s_endsWithTheProject =
+    [
+        SessionActivityKind.ProjectFileWrite,
+        SessionActivityKind.AutoSave,
+        SessionActivityKind.MediaFingerprints,
+        SessionActivityKind.VersionControl,
+        SessionActivityKind.IdleUnload,
+    ];
 
     private readonly BeutlApiApplication _app;
     private readonly InstalledPackageRepository _installedPackageRepository;
@@ -518,13 +529,13 @@ internal class PackageOperationHandler
         }
     }
 
-    // Closes every loaded project before packages change, those in the background too. The dialog asks only about the
-    // active project, the one the editor shows.
+    // Closes every loaded project before packages change, those in the background and those of the other windows too.
+    // The dialog asks only about the active project, the one the editor of this window shows.
     public async Task<bool> EnsureProjectClosed()
     {
         Project? expectedProject = _projectService.CurrentProject.Value;
         if (expectedProject is null)
-            return await CloseBackgroundProjectsAsync(null);
+            return await CloseOtherProjectsAsync(null, savesActiveProject: false);
 
         var dialog = new FAContentDialog
         {
@@ -547,9 +558,12 @@ internal class PackageOperationHandler
         if (result is not (FAContentDialogResult.Primary or FAContentDialogResult.Secondary))
             return false;
 
-        // The projects in the background close first, so one that cannot close leaves the active project open.
-        if (!await CloseBackgroundProjectsAsync(expectedProject))
+        // The other projects close first, so one that cannot close leaves the active project open.
+        if (!await CloseOtherProjectsAsync(
+                expectedProject, savesActiveProject: result == FAContentDialogResult.Secondary))
+        {
             return false;
+        }
 
         if (result == FAContentDialogResult.Secondary)
         {
@@ -588,6 +602,96 @@ internal class PackageOperationHandler
             expectedProject,
             ProjectService.ProjectCloseIntent.DiscardChanges);
     }
+
+    // Closes every loaded project but the active one. The projects of the other windows are on screen there, so none
+    // closes unless all can: they are checked and saved first, and so is the active one when the user wants it saved,
+    // as it would otherwise fail to save once the others have closed. Those in the background, of any window, then
+    // close before them.
+    private async Task<bool> CloseOtherProjectsAsync(Project? activeProject, bool savesActiveProject)
+    {
+        LoadedProjects ledger = _projectService.Sessions.Ledger;
+        ProjectSessionRegistry own = _projectService.Sessions;
+        (ProjectService Projects, EditorService Editors, ProjectSession Session)[] others =
+        [
+            .. from services in ledger.GetServicesOfOthers(own)
+               from session in services.Projects.Sessions.Sessions
+               orderby ReferenceEquals(session, services.Projects.Sessions.ActiveSession.Value)
+               select (services.Projects, services.Editors, session),
+        ];
+        if (others.Length != 0 || ledger.IsOpeningElsewhere(own))
+        {
+            if (!ReferenceEquals(_projectService.CurrentProject.Value, activeProject))
+                return false;
+
+            foreach ((ProjectService projects, EditorService editors, ProjectSession session) in others)
+            {
+                if (IsAtWork(projects, editors, session))
+                {
+                    ReportBusyProject(session);
+                    return false;
+                }
+            }
+
+            if (ledger.IsOpeningElsewhere(own))
+            {
+                ReportBusyProject(null);
+                return false;
+            }
+
+            foreach ((_, EditorService editors, ProjectSession session) in others)
+            {
+                // Tells the user itself which project could not be saved.
+                EditorWorkspace workspace = editors.WorkspaceFor(session);
+                if (!await workspace.SaveSceneEditorsBeforeCloseAsync(workspace.TabItems))
+                    return false;
+            }
+
+            if (savesActiveProject
+                && !await _editorService.SaveSceneEditorsBeforeCloseAsync(_editorService.TabItems.ToArray()))
+            {
+                return false;
+            }
+        }
+
+        if (!await CloseBackgroundProjectsAsync(activeProject))
+            return false;
+
+        foreach ((ProjectService projects, EditorService editors, ProjectSession session) in others)
+        {
+            // The user can have gone back to it since the check above.
+            bool busy = false;
+            bool closed = await projects.TryCloseProjectAsync(
+                session.Project,
+                ProjectService.ProjectCloseIntent.SaveChanges,
+                canClose: target => !(busy = IsAtWork(editors, target)),
+                reportAutomaticFailure: _ => true);
+            if (closed || projects.Sessions.Find(session.Project) is null)
+                continue;
+
+            if (busy)
+                ReportBusyProject(session);
+            return false;
+        }
+
+        return !ledger.IsOpeningElsewhere(own) && !ledger.GetProjectsOfOthers(own).Any();
+    }
+
+    // Whether the user or an agent is at work on a project of another window, who is not asked whether it may close.
+    private static bool IsAtWork(ProjectService projects, EditorService editors, ProjectSession session)
+        => projects.CurrentTransition is not null || IsAtWork(editors, session);
+
+    private static bool IsAtWork(EditorService editors, ProjectSession session)
+    {
+        EditorWorkspace workspace = editors.WorkspaceFor(session);
+        return workspace.Activity.CountExcept(s_endsWithTheProject) != 0
+               || workspace.TabItems.Any(item =>
+                   item.Context.Value?.GetService(typeof(HistoryManager)) is HistoryManager { IsEditing: true });
+    }
+
+    private void ReportBusyProject(ProjectSession? session)
+        => Notifications.ShowWarning(
+            session?.FilePath is { } file ? Path.GetFileNameWithoutExtension(file) : ExtensionsStrings.PackageInstaller,
+            Strings.Output_WorkspaceBusy);
 
     // Closes the projects loaded in the background, saving their edits as an idle unload does: the user is asked only
     // about the active project, activeProject, since the project list never tells which projects are loaded. Nothing

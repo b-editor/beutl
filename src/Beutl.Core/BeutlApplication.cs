@@ -51,10 +51,11 @@ public partial class BeutlApplication : Hierarchical, IHierarchicalRoot
     }
 
     // The loaded projects, which the list makes children of the application. Like any child, a project has one
-    // parent, so it is loaded into one application once.
+    // parent, so it is loaded into one application once. They are those of every main window.
     public IListProperty<Project> Projects { get; } = new ListProperty<Project> { AffectsRender = false };
 
-    // The project the editor shows: one of Projects, or null. It does not own the project; Projects does.
+    // The project that the main window the user was in last shows: one of Projects, or null while that window shows
+    // none. It does not own the project; Projects does.
     public IProperty<Project?> ActiveProject { get; }
 
     public event EventHandler<IHierarchical>? DescendantAttached;

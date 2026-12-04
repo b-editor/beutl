@@ -344,6 +344,15 @@ public sealed class ProjectListViewModel : IDisposable
 
         try
         {
+            // The project of another window is not this one's to close, and a loaded project keeps its entry, which is
+            // what brings it back in the window that has it. That window shows itself instead, as when the entry is
+            // selected.
+            if (_projectService.Sessions.FindElsewhere(file) is not null)
+            {
+                _projectService.Sessions.Ledger.RequestElsewhere(file, _projectService.Sessions);
+                return false;
+            }
+
             // Looked up now, not when the entry was drawn: the project may have been loaded or unloaded since.
             if (_projectService.Sessions.Find(file) is { } session)
             {
@@ -431,8 +440,9 @@ public sealed class ProjectListViewModel : IDisposable
             ProjectViewState.SaveProjectListExpanded(file, true);
     }
 
-    // Shows the project at file. The service serializes the request with every other project change and lets the
-    // newest request win, so clicking several entries quickly activates only the last one.
+    // Shows the project at file. The service serializes the request with every other project change and lets the newest
+    // request win, so clicking several entries quickly activates only the last one. The project of another window is
+    // shown over there, and the selection goes back to the one this window shows.
     private async Task ShowAsync(string file)
     {
         long request = ++_latestRequest;
@@ -440,7 +450,13 @@ public sealed class ProjectListViewModel : IDisposable
         _requestedFile = file;
         try
         {
-            await _projectService.EnsureSessionAsync(file);
+            if (await _projectService.EnsureSessionAsync(file) is null
+                && _projectService.Sessions.FindElsewhere(file) is not null)
+            {
+                // The request was over at once, while the list was still changing its selection. It takes the selection
+                // back only once it has finished that change.
+                await Dispatcher.Yield(DispatcherPriority.Normal);
+            }
         }
         catch (Exception ex)
         {
