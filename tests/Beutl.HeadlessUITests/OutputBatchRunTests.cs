@@ -219,7 +219,7 @@ public sealed class OutputBatchRunTests
         {
             await contexts[0].Started.WaitAsync(s_timeout);
             if (throughTheProfile)
-                current.StopWithItsRun();
+                ((IRunningOutput)current).StopWithItsRun();
             else
                 run.StopNow();
             await run.Completion.WaitAsync(s_timeout);

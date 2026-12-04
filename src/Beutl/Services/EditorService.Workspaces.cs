@@ -20,7 +20,7 @@ public sealed partial class EditorService
     internal object WorkspaceOperationSync { get; } = new();
     private readonly List<EditorWorkspace> _workspaces = [];
     private readonly object _allRunningOutputsSync = new();
-    private readonly ReactivePropertySlim<ImmutableArray<OutputProfileItem>> _allRunningOutputs = new([]);
+    private readonly ReactivePropertySlim<ImmutableArray<IRunningOutput>> _allRunningOutputs = new([]);
     private readonly ProjectSessionRegistry _sessions;
     private readonly EditorWorkspace _shellWorkspace;
     private readonly ReactivePropertySlim<EditorWorkspace> _activeWorkspace;
@@ -212,22 +212,22 @@ public sealed partial class EditorService
         return ReferenceEquals(workspace, ActiveWorkspace.Value) ? [.. _tabItems, .. inactive] : inactive;
     }
 
-    // Every output running in an editor of this service, whichever project it belongs to. Published from whichever
+    // Every output running on a project of this service, of an output profile or of an agent. Published from whichever
     // thread the output runs on, so subscribers must marshal to the UI thread themselves.
-    internal IReadOnlyReactiveProperty<ImmutableArray<OutputProfileItem>> RunningOutputs => _allRunningOutputs;
+    internal IReadOnlyReactiveProperty<ImmutableArray<IRunningOutput>> RunningOutputs => _allRunningOutputs;
 
-    internal IDisposable TrackRunningOutputOfAnyProject(OutputProfileItem item)
+    internal IDisposable TrackRunningOutputOfAnyProject(IRunningOutput output)
     {
         lock (_allRunningOutputsSync)
         {
-            _allRunningOutputs.Value = _allRunningOutputs.Value.Add(item);
+            _allRunningOutputs.Value = _allRunningOutputs.Value.Add(output);
         }
 
         return Disposable.Create(() =>
         {
             lock (_allRunningOutputsSync)
             {
-                _allRunningOutputs.Value = _allRunningOutputs.Value.Remove(item);
+                _allRunningOutputs.Value = _allRunningOutputs.Value.Remove(output);
             }
         });
     }
