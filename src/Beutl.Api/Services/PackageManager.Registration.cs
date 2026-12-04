@@ -39,7 +39,7 @@ public sealed partial class PackageManager
             extensions = LoadPackageExtensions(extensionTypes);
             foreach (Extension extension in extensions)
             {
-                ExtensionGuard.SetPackage(extension, package.Name);
+                ExtensionGuard.SetPackage(extension, package);
             }
 
             activity?.AddEvent(new ActivityEvent("Extensions loaded"));

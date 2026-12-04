@@ -224,7 +224,7 @@
                     <Grid Classes="info"
                           ColumnDefinitions="Auto,24,*"
                           RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto">
-                        <TextBlock Classes="label" Text="{x:Static lang:Strings.Name}" />
+                        <TextBlock Classes="label" Text="{x:Static lang:ExtensionsStrings.Package_Id}" />
                         <SelectableTextBlock Grid.Column="2" Text="{Binding Package.Name}" />
 
                         <TextBlock Grid.Row="1"

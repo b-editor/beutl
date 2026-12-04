@@ -15,7 +15,7 @@ internal static class TestPackages
     // An extracted package under the install path. A data package holds materials and templates whose
     // item.txt holds its version; a loadable one declares the framework so that its assembly folder loads.
     public static LocalPackage CreateExtracted(
-        PackageIdentity identity, bool data, bool loadable = false, ICollection<string>? cleanup = null)
+        PackageIdentity identity, bool data, bool loadable = false, ICollection<string>? cleanup = null, string title = "")
     {
         string version = identity.Version.ToString();
         string directory = Path.Combine(Helper.InstallPath, $"{identity.Id}.{version}");
@@ -23,10 +23,11 @@ internal static class TestPackages
         Directory.CreateDirectory(directory);
         string[] tags = data ? [PackageKinds.MaterialTag, PackageKinds.TemplateTag] : ["effects"];
         File.WriteAllText(Path.Combine(directory, $"{identity.Id}.{version}.nupkg"), "");
+        string titleElement = title.Length > 0 ? $"<title>{title}</title>" : "";
         string dependencies = loadable ? "<dependencies><group targetFramework=\"net11.0\" /></dependencies>" : "";
         if (loadable) Directory.CreateDirectory(Path.Combine(directory, "lib", Helper.GetFrameworkName().ToString()));
         File.WriteAllText(Path.Combine(directory, identity.Id + ".nuspec"),
-            $"<package><metadata><id>{identity.Id}</id><version>{version}</version><authors>test</authors><description>test</description><tags>{string.Join(' ', tags)}</tags>{dependencies}</metadata></package>");
+            $"<package><metadata><id>{identity.Id}</id><version>{version}</version>{titleElement}<authors>test</authors><description>test</description><tags>{string.Join(' ', tags)}</tags>{dependencies}</metadata></package>");
         if (data)
         {
             foreach (string kind in new[] { "materials", "templates" })
@@ -35,7 +36,7 @@ internal static class TestPackages
                 File.WriteAllText(Path.Combine(directory, kind, "item.txt"), version);
             }
         }
-        return new LocalPackage { Name = identity.Id, Version = version, Tags = [.. tags], InstalledPath = directory };
+        return new LocalPackage { Name = identity.Id, DisplayName = title, Version = version, Tags = [.. tags], InstalledPath = directory };
     }
 
     // A .nupkg in the local package source whose content/payload.txt holds "local payload". The cleanup gets

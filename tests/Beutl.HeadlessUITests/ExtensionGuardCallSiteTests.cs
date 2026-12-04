@@ -66,7 +66,7 @@ public sealed class ExtensionGuardCallSiteTests
         var tab = new EditorTabItem(original);
         TestShell.Editor.TabItems.Add(tab);
         var extension = new ThrowingEditor();
-        ExtensionGuard.SetPackage(extension, "Throwing.Package");
+        ExtensionGuard.SetPackage(extension, new LocalPackage { Name = "Throwing.Package" });
         using var notifications = new NotificationCapture(TestShell.Notifications);
         try
         {
@@ -108,7 +108,7 @@ public sealed class ExtensionGuardCallSiteTests
     public void A_value_editor_whose_view_model_throws_in_Accept_leaves_the_page_up_and_turns_its_package_off()
     {
         var extension = new ThrowingAcceptEditor();
-        ExtensionGuard.SetPackage(extension, "Throwing.Package");
+        ExtensionGuard.SetPackage(extension, new LocalPackage { Name = "Throwing.Package" });
         var provider = new ExtensionProvider(TestShell.Configuration.ExtensionConfig, TestShell.Notifications);
         provider.AddExtensions(new LocalPackage().LocalId, [extension]);
         using var notifications = new NotificationCapture(TestShell.Notifications);
@@ -140,7 +140,7 @@ public sealed class ExtensionGuardCallSiteTests
     {
         var manager = new ContextCommandManager(new ContextCommandSettingsStore([], persist: false), TestShell.Notifications);
         var extension = new CommandExtension();
-        ExtensionGuard.SetPackage(extension, "Throwing.Package");
+        ExtensionGuard.SetPackage(extension, new LocalPackage { Name = "Throwing.Package" });
         manager.Register(extension);
         var target = new CommandTarget();
         var element = new Border { DataContext = target };
@@ -164,7 +164,7 @@ public sealed class ExtensionGuardCallSiteTests
         using var model = new OutputTabViewModel(editor);
         int profiles = model.Items.Count;
         var extension = new ThrowingOutput();
-        ExtensionGuard.SetPackage(extension, "Throwing.Package");
+        ExtensionGuard.SetPackage(extension, new LocalPackage { Name = "Throwing.Package" });
         using var notifications = new NotificationCapture(TestShell.Notifications);
 
         model.AddItem(extension);
@@ -184,7 +184,7 @@ public sealed class ExtensionGuardCallSiteTests
         using var model = new OutputTabViewModel(editor);
         OutputProfileItem? first = model.SelectedItem.Value;
         var extension = new ThrowingOutput(throwOnContext: false);
-        ExtensionGuard.SetPackage(extension, "Throwing.Package");
+        ExtensionGuard.SetPackage(extension, new LocalPackage { Name = "Throwing.Package" });
         using var notifications = new NotificationCapture(TestShell.Notifications);
         var view = new OutputTabView { DataContext = model };
         var window = new Window { Content = view, Width = 640, Height = 480 };

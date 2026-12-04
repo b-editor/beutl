@@ -58,6 +58,12 @@ public sealed class LibraryPageViewModel : BasePageViewModel, ISupportRefreshVie
                     }
 
                     await task;
+
+                    // The store has answered about the installed packages since these rows were listed.
+                    foreach (LocalUserPackageViewModel row in LocalPackages)
+                    {
+                        row.UpdateDisplayName();
+                    }
                 }))
             .DisposeWith(_disposables);
 

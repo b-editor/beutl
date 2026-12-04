@@ -10,7 +10,10 @@ using Reactive.Bindings;
 
 namespace Beutl.PackageTools.UI.ViewModels;
 
-public record CleanPackage(PackageIdentity Package, ReactiveProperty<bool> Condition);
+public record CleanPackage(PackageIdentity Package, ReactiveProperty<bool> Condition)
+{
+    public string DisplayName { get; } = $"{PackageDisplayNames.Default.GetName(Package.Id)} {Package.Version}";
+}
 
 public class CleanViewModel
 {
@@ -69,6 +72,13 @@ public class CleanViewModel
         _logger.LogDebug("Updated SizeToBeReleased to {Size}.", size);
     }
 
+    // The files that tell a package's name can be gone by now, so it comes from the list.
+    private string FindDisplayName(string directory)
+    {
+        return Items.FirstOrDefault(v => Helper.ResolveInstalledDirectory(v.Package) == directory)?.DisplayName
+               ?? Path.GetFileName(directory);
+    }
+
     public CleanPackage[] Items { get; }
 
     public bool RegistryUnavailable { get; }
@@ -114,7 +124,7 @@ public class CleanViewModel
             {
                 ErrorMessage.Value = $"""
                     {Strings.These_packages_were_not_deleted_successfully}
-                    {string.Join('\n', context.FailedPackages.Select(i => $"- {Path.GetFileName(i)}"))}
+                    {string.Join('\n', context.FailedPackages.Select(i => $"- {FindDisplayName(i)}"))}
                     """;
                 _logger.LogWarning("Some packages were not deleted successfully: {FailedPackages}", context.FailedPackages);
                 Failed.Value = true;

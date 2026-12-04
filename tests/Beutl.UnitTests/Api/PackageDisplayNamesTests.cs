@@ -24,7 +24,7 @@ public class PackageDisplayNamesTests
         _file = Path.Combine(Path.GetTempPath(), $"beutl-package-names-{Guid.NewGuid():N}.json");
         _paths.Add(_file);
 
-        // Only a package with data installed is saved; this one has templates.
+        // Only an installed package is saved; this one has templates.
         _installed = $"Beutl.Package.NamesTest.{Guid.NewGuid():N}";
         string directory = Path.Combine(BeutlEnvironment.GetTemplatesDirectoryPath(), _installed);
         Directory.CreateDirectory(directory);
@@ -59,8 +59,71 @@ public class PackageDisplayNamesTests
         });
     }
 
+    // An extension has no files under its ID, only a directory per extracted version.
     [Test]
-    public void A_package_without_installed_data_is_known_for_the_session_only()
+    public void The_name_of_an_installed_extension_is_still_known_at_the_next_start()
+    {
+        string extension = Extract("1.0.0-preview.2", "");
+        // The ID of another package can start with the ID of this one.
+        string prefix = extension[..extension.LastIndexOf('.')];
+        var names = new PackageDisplayNames(_file);
+
+        names.Remember(extension, "Voice Pack");
+        names.Remember(prefix, "Not Installed");
+
+        var next = new PackageDisplayNames(_file);
+        Assert.Multiple(() =>
+        {
+            Assert.That(next.Find(extension), Is.EqualTo("Voice Pack"));
+            Assert.That(next.Find(prefix), Is.Null);
+        });
+    }
+
+    // The title in an extension's nuspec is its author's. The one in a data package's nuspec is the name of the release.
+    [TestCase("Voice Pack", "Text to Speech", "audio", "Voice Pack")]
+    [TestCase(null, "Text to Speech", "audio", "Text to Speech")]
+    [TestCase(null, "", "audio", null)]
+    [TestCase("Neon Titles", "New release", PackageKinds.TemplateTag, "Neon Titles")]
+    [TestCase(null, "New release", PackageKinds.TemplateTag, null)]
+    public void A_package_is_shown_by_the_stores_name_then_an_extensions_title_then_its_ID(
+        string? storeName, string title, string tag, string? expected)
+    {
+        string id = Extract("1.0.0", title, tag);
+        var names = new PackageDisplayNames(_file);
+        names.Remember(id, storeName);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(names.GetName(id), Is.EqualTo(expected ?? id));
+            Assert.That(names.GetName(new LocalPackage { Name = id, DisplayName = title, Tags = [tag] }), Is.EqualTo(expected ?? id));
+        });
+    }
+
+    [Test]
+    public void The_title_is_the_one_of_the_newest_extracted_version()
+    {
+        string id = Extract("9.0.0", "Old title");
+        Extract("10.0.0", "New title", id: id);
+
+        Assert.That(new PackageDisplayNames(_file).GetName(id), Is.EqualTo("New title"));
+    }
+
+    [Test]
+    public void A_package_without_a_readable_name_is_shown_by_its_ID()
+    {
+        string id = Extract("1.0.0", "Text to Speech");
+        File.WriteAllText(Directory.GetFiles(Path.Combine(Helper.InstallPath, $"{id}.1.0.0"), "*.nuspec").Single(), "not xml");
+        var names = new PackageDisplayNames(_file);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(names.GetName(id), Is.EqualTo(id));
+            Assert.That(names.GetName("Beutl.Package.NotInstalled"), Is.EqualTo("Beutl.Package.NotInstalled"));
+        });
+    }
+
+    [Test]
+    public void A_package_that_is_not_installed_is_known_for_the_session_only()
     {
         string listed = $"Beutl.Package.NamesTest.{Guid.NewGuid():N}";
         var names = new PackageDisplayNames(_file);
@@ -204,6 +267,19 @@ public class PackageDisplayNamesTests
         displayName = "Zebra Titles";
         await package.RefreshAsync(CancellationToken.None);
         Assert.That(PackageDisplayNames.Default.Find(_installed), Is.EqualTo("Zebra Titles"));
+    }
+
+    // Extracts a version of a package as an install leaves it, and returns the package's ID.
+    private string Extract(string version, string title, string tag = "audio", string? id = null)
+    {
+        id ??= $"Beutl.Package.NamesTest.{Guid.NewGuid():N}";
+        string directory = Path.Combine(Helper.InstallPath, $"{id}.{version}");
+        Directory.CreateDirectory(directory);
+        _paths.Add(directory);
+        File.WriteAllText(
+            Path.Combine(directory, id + ".nuspec"),
+            $"<package><metadata><id>{id}</id><version>{version}</version><title>{title}</title><authors>tests</authors><description>tests</description><tags>{tag}</tags></metadata></package>");
+        return id;
     }
 
     private sealed class StoreHandler(Func<PackageResponse> answer) : HttpMessageHandler

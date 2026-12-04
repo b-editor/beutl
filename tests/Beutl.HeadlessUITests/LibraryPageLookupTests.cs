@@ -13,7 +13,7 @@ using NuGet.Versioning;
 namespace Beutl.HeadlessUITests;
 
 // The library looks up the installed packages missing from it together, and shows a package the store
-// does not know as a local one.
+// does not know as a local one. The local packages take the names the store answers with.
 [TestFixture, NonParallelizable]
 public sealed class LibraryPageLookupTests
 {
@@ -32,7 +32,7 @@ public sealed class LibraryPageLookupTests
         using var registration = new AppRootFileBackup("installedPackages.json");
         foreach (PackageIdentity identity in identities)
         {
-            TestPackages.CreateExtracted(identity, data: false, cleanup: cleanup);
+            TestPackages.CreateExtracted(identity, data: false, cleanup: cleanup, title: "Author's title");
         }
 
         var handler = new LookupHandler(known, lookups: identities.Length);
@@ -56,6 +56,9 @@ public sealed class LibraryPageLookupTests
                 Assert.That(handler.AllStartedTogether, Is.True, "the lookups must run together");
                 Assert.That(library.Packages.OfType<RemoteUserPackageViewModel>().Single().Name, Is.EqualTo(known));
                 Assert.That(library.Packages.OfType<LocalUserPackageViewModel>().Single().Name, Is.EqualTo(unknown));
+                // These were listed before the lookups.
+                Assert.That(library.LocalPackages.Single(row => row.Name == known).DisplayName.Value, Is.EqualTo(TestStore.PackageDisplayName));
+                Assert.That(library.LocalPackages.Single(row => row.Name == unknown).DisplayName.Value, Is.EqualTo("Author's title"));
             });
         }
         finally

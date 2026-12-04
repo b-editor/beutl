@@ -1,6 +1,7 @@
 ﻿using Avalonia.Controls;
 using Beutl.Api;
 using Beutl.Api.Objects;
+using Beutl.Api.Services;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Logging;
 using Beutl.Services;
@@ -76,7 +77,7 @@ public sealed class RemoteUserPackageViewModel : IUserPackageViewModel
                     Release? release = await AcquirePackage();
                     if (release is null)
                     {
-                        _handler.Notifications.ShowWarning(Package.Name, ExtensionsStrings.This_extension_does_not_support_your_Beutl_version);
+                        _handler.Notifications.ShowWarning(PackageDisplayNames.Default.GetName(Package.Name), ExtensionsStrings.This_extension_does_not_support_your_Beutl_version);
                         return;
                     }
 
