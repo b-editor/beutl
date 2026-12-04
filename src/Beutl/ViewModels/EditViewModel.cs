@@ -179,6 +179,9 @@ public sealed partial class EditViewModel
                 Player.QueuePreviewRender();
             })
             .DisposeWith(_disposables);
+        _fonts.Changed += OnFontsChanged;
+        Disposable.Create(() => _fonts.Changed -= OnFontsChanged)
+            .DisposeWith(_disposables);
 
         // Subscribe through the swap-stable facade so a store-root change keeps delivering Changed events
         // (the facade forwards them to the rebuilt store) instead of leaving this bound to the old one.

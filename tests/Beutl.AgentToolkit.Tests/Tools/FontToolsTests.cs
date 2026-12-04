@@ -229,8 +229,28 @@ public sealed class FontToolsTests
         {
             Assert.That(open.ListFonts(nameFilter: family).Value!.Families.Select(item => item.Name), Does.Contain(family));
             Assert.That(open.ListFonts(nameFilter: family).Value!.Families.Single(item => item.Name == family).Typefaces, Is.Not.Empty);
+            Assert.That(open.ListFonts(nameFilter: family).Value!.ProjectFontsDirectory, Is.EqualTo(fontDirectory));
             Assert.That(closed.ListFonts(nameFilter: family).Value!.Families.Select(item => item.Name), Does.Not.Contain(family));
+            Assert.That(closed.ListFonts(nameFilter: family).Value!.ProjectFontsDirectory, Is.Null);
         });
+    }
+
+    [Test]
+    public void List_fonts_reads_the_installed_fonts_as_they_are_by_now()
+    {
+        string root = TestWorkspace.CreateDirectory();
+        var configuration = new Beutl.Configuration.FontConfig();
+        configuration.FontDirectories.Clear();
+        configuration.FontDirectories.Add(root);
+        var tools = new QueryTools(new AgentSessionManager(), new SchemaGenerator(_library), new FontManager(configuration));
+        const string family = "Beutl Test Variable";
+        Assert.That(tools.ListFonts(nameFilter: family).Value!.Families, Is.Empty);
+
+        using (Stream input = typeof(FontToolsTests).Assembly.GetManifestResourceStream("ProjectFontFixture.ttf")!)
+        using (Stream output = File.Create(Path.Combine(root, "installed.ttf")))
+            input.CopyTo(output);
+
+        Assert.That(tools.ListFonts(nameFilter: family).Value!.Families.Single().Name, Is.EqualTo(family));
     }
 
     private sealed class OpenProject(FontManager? fonts) : IOpenProjectFonts

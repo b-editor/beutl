@@ -83,6 +83,21 @@ public partial class EditViewModel
         });
     }
 
+    // Text takes up the new fonts by their revision the next time it is drawn. A font may also have been the one a
+    // scene was missing, or have gone missing.
+    private void OnFontsChanged(object? sender, EventArgs e)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_disposed || FrameCacheManager.Value.IsDisposed)
+                return;
+
+            FrameCacheManager.Value.Clear();
+            Player.QueuePreviewRender();
+            NotifyMissingMedia();
+        });
+    }
+
     private void OnProxyStoreChanged(object? sender, ProxyStoreChangedEventArgs e)
     {
         if (_disposed)

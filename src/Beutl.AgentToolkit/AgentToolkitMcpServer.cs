@@ -71,6 +71,7 @@ public static class AgentToolkitMcpServer
             .WithRequestFilters(filters =>
             {
                 LiveMcpBroker.AddFilters(filters);
+                filters.AddFontRefreshFilter();
                 filters.AddToolkitCallToolErrorFilter();
             })
             .WithTools<LiveInstanceTools>(ToolResultExtensions.ToolSerializerOptions)

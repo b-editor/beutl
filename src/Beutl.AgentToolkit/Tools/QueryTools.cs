@@ -201,7 +201,7 @@ public sealed partial class QueryTools(
     private FontManager? TryGetSessionFonts() => sessions.PeekSession()?.Fonts ?? openProject?.Fonts;
 
     [McpServerTool(Name = "list_fonts")]
-    [Description("Returns the font families this Beutl runtime has actually registered, with each available weight/style typeface pair. Font family resolution is by typographic family name: a subfamily such as \"Inter 28pt\" is not a family and will not match, and a family that is present may still lack the typeface pair you asked for. Call this before setting FontFamily/FontWeight/FontStyle rather than guessing from what is installed on the machine.")]
+    [Description("Returns the font families this Beutl runtime has actually registered, with each available weight/style typeface pair. Font family resolution is by typographic family name: a subfamily such as \"Inter 28pt\" is not a family and will not match, and a family that is present may still lack the typeface pair you asked for. Call this before setting FontFamily/FontWeight/FontStyle rather than guessing from what is installed on the machine. If none suits, download a .ttf, .otf or .ttc file into projectFontsDirectory; Beutl registers it without a restart.")]
     public ToolResult<FontListResponse> ListFonts(
         [Description("Optional case-insensitive substring filter on the family name.")]
         string? nameFilter = null,
@@ -210,8 +210,9 @@ public sealed partial class QueryTools(
     {
         return Execute(() =>
         {
-            // The current project's bundled fonts are listed with the installed ones.
+            // The current project's bundled fonts are listed with the installed ones, as they are on disk by now.
             FontManager sessionFonts = TryGetSessionFonts() ?? fonts;
+            sessionFonts.Refresh();
             FontFamilySummary[] families = sessionFonts.FontFamilies
                 .Where(family => string.IsNullOrWhiteSpace(nameFilter)
                                  || family.Name.Contains(nameFilter, StringComparison.OrdinalIgnoreCase))
@@ -237,6 +238,7 @@ public sealed partial class QueryTools(
 
             return new FontListResponse(
                 SchemaVersion.Current,
+                sessionFonts.ProjectFontsDirectory,
                 families.Length,
                 families,
                 "Use the family Name verbatim as FontFamily, then choose Weight and Style together from one Typefaces entry. Pass the Weight integer as FontWeight and the Style name as FontStyle. An unavailable pair resolves to the nearest face rather than failing, so mixing values from different entries can render quietly with the wrong thickness or slant.");
@@ -411,6 +413,9 @@ public sealed record FontTypefaceSummary(
 
 public sealed record FontListResponse(
     string SchemaVersion,
+    // Null without a project. The folder need not exist.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? ProjectFontsDirectory,
     int FamilyCount,
     IReadOnlyList<FontFamilySummary> Families,
     string UsageHint);
