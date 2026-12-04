@@ -25,8 +25,7 @@ namespace Beutl.AgentHost;
 
 internal sealed partial class BeutlAgentWorkspaceHost(
     AgentRuntimeManager runtime, AgentHostEndpoint endpoint, AiAgentConfig config, string beutlHome,
-    Func<SettingsDialogViewModel>? createDialog = null, IAgentNotificationSoundPlayer? soundPlayer = null,
-    string? sessionId = null) : IAgentWorkspaceHost
+    Func<SettingsDialogViewModel>? createDialog = null, IAgentNotificationSoundPlayer? soundPlayer = null) : IAgentWorkspaceHost
 {
     private static readonly ILogger s_logger = Log.CreateLogger<BeutlAgentWorkspaceHost>();
     private readonly AgentAttachmentStore _attachmentStore = new(beutlHome);
@@ -304,9 +303,9 @@ internal sealed partial class BeutlAgentWorkspaceHost(
             [AgentHostPeerClient.AgentThreadEnvironmentVariable] = threadId.ToString("D")
         };
         // The launch's telemetry session correlates feedback with the logs a maintainer reads.
-        if (!string.IsNullOrWhiteSpace(sessionId))
+        if (endpoint.FeedbackTraceId is { } feedbackTraceId && !string.IsNullOrWhiteSpace(feedbackTraceId))
         {
-            environment[FeedbackClient.SessionIdEnvironmentVariable] = sessionId;
+            environment[FeedbackClient.SessionIdEnvironmentVariable] = feedbackTraceId;
         }
 
         return [new StdioMcpServerSpec("beutl", server.Command, arguments, environment)];

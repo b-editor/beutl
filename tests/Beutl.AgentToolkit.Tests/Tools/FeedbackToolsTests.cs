@@ -81,6 +81,42 @@ public sealed class FeedbackToolsTests
     }
 
     [Test]
+    public async Task A_missing_endpoint_is_unavailable_not_a_validation_error()
+    {
+        (FeedbackTools tools, _) = CreateTools(
+            HttpStatusCode.NotFound,
+            """{"error_code":"unknown","message":"Not found."}""");
+
+        ToolResult<SendFeedbackResponse> result = await tools.SendFeedback(
+            "bug_report", "A title", "A message.");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.False);
+            Assert.That(result.Error!.Code, Is.EqualTo(ErrorCode.FeedbackUnavailable));
+            Assert.That(result.Error.Hint, Does.Contain("Continue the task"));
+        });
+    }
+
+    [Test]
+    public async Task CreateDefault_carries_the_trace_id_supplied_by_the_in_app_host()
+    {
+        var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.Created)
+        {
+            Content = new StringContent("""{"id":"feedback-in-app"}""", System.Text.Encoding.UTF8, "application/json"),
+        });
+        using var client = FeedbackClient.CreateDefault(handler, "trace-in-app");
+        var tools = new FeedbackTools(client);
+
+        ToolResult<SendFeedbackResponse> result = await tools.SendFeedback(
+            "bug_report", "A title", "A message.");
+
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        using JsonDocument document = JsonDocument.Parse(handler.Requests[0].Body!);
+        Assert.That(document.RootElement.GetProperty("traceId").GetString(), Is.EqualTo("trace-in-app"));
+    }
+
+    [Test]
     public async Task A_rejected_report_keeps_the_server_message()
     {
         (FeedbackTools tools, _) = CreateTools(

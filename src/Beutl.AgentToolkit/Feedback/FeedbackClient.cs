@@ -59,7 +59,7 @@ public sealed class FeedbackClient : IDisposable
         _os = Trim(os) ?? Trim(RuntimeInformation.OSDescription) ?? "Unknown";
     }
 
-    public static FeedbackClient CreateDefault(HttpMessageHandler? handler = null)
+    public static FeedbackClient CreateDefault(HttpMessageHandler? handler = null, string? traceId = null)
     {
         var httpClient = handler is null ? new HttpClient() : new HttpClient(handler, disposeHandler: false);
         httpClient.BaseAddress = new Uri(ResolveBaseUrl(Environment.GetEnvironmentVariable(BaseUrlEnvironmentVariable)));
@@ -68,7 +68,9 @@ public sealed class FeedbackClient : IDisposable
         httpClient.Timeout = TimeSpan.FromSeconds(15);
         return new FeedbackClient(
             httpClient,
-            Environment.GetEnvironmentVariable(SessionIdEnvironmentVariable),
+            string.IsNullOrWhiteSpace(traceId)
+                ? Environment.GetEnvironmentVariable(SessionIdEnvironmentVariable)
+                : traceId,
             BeutlApplication.Version,
             RuntimeInformation.OSDescription);
     }
@@ -106,7 +108,12 @@ public sealed class FeedbackClient : IDisposable
                     return FeedbackSendResult.RateLimited(messageFromServer);
                 }
 
-                return (int)response.StatusCode is >= 400 and < 500
+                // Only a body the service could not accept as a report is a
+                // validation failure. A missing endpoint or a service error is
+                // unavailable, so the agent is not told its valid report was wrong.
+                return response.StatusCode is HttpStatusCode.BadRequest
+                    or HttpStatusCode.RequestEntityTooLarge
+                    or HttpStatusCode.UnprocessableEntity
                     ? FeedbackSendResult.Rejected(messageFromServer)
                     : FeedbackSendResult.Unavailable(messageFromServer);
             }
