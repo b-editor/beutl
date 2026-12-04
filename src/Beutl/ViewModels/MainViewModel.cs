@@ -337,6 +337,8 @@ public sealed partial class MainViewModel : BasePageViewModel
 
     public ContextCommandManager ContextCommandManager => _app.ContextCommandManager;
 
+    internal bool TryBeginStartupNotices() => _app.TryBeginStartupNotices();
+
     internal SettingsSyncService? SettingsSync => _app.SettingsSync;
 
     public SettingsDialogViewModel CreateSettingsDialog()

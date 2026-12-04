@@ -17,6 +17,7 @@ internal sealed partial class AppRuntime
     // The window used last, once the user has been in one.
     private MainViewModel? _userWindow;
     private readonly SerialDisposable _projectPalettes = new();
+    private bool _hasBegunStartupNotices;
 
     // The window the user was in last, or the oldest one before the user has been in any. Null while none is open.
     public MainViewModel? LastUsedWindow => _windows is [.., MainViewModel last] ? last : null;
@@ -56,6 +57,16 @@ internal sealed partial class AppRuntime
     {
         await startup.WaitLoadingExtensions().ConfigureAwait(false);
         return startup.GetTask<CrashRecoveryPromptTask>().IsRestrictedMode;
+    }
+
+    // What a start tells the user, such as the notes of a new release, is for the window that opens first. True for that one,
+    // and then never again.
+    public bool TryBeginStartupNotices()
+    {
+        if (_hasBegunStartupNotices)
+            return false;
+
+        return _hasBegunStartupNotices = true;
     }
 
     public bool IsOpen(MainViewModel window) => _windows.Contains(window);
