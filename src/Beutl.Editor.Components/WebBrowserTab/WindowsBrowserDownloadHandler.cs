@@ -21,6 +21,8 @@ internal sealed partial class WindowsBrowserDownloadHandler : IDisposable
     private long _token, _permissionToken;
     private bool _subscribed, _answersPermissions;
 
+    internal WindowsBrowserFrames? Frames { get; }
+
     // The policy that the committed document's response header set, or null when no response was seen for it.
     // history.pushState can change the document's address but not its origin.
     internal BrowserReferrerPolicy? DocumentReferrerPolicy =>
@@ -48,6 +50,7 @@ internal sealed partial class WindowsBrowserDownloadHandler : IDisposable
             _subscribed = true;
             // ICoreWebView2::add_PermissionRequested.
             _answersPermissions = Subscribe<IPermissionRequestedHandler>(_webView, 23, new PermissionRequestedHandler(this), out _permissionToken) >= 0;
+            Frames = new WindowsBrowserFrames(_webView);
             AttachNewWindowHandlers(onWindowOpened);
             AttachNavigationHandlers(onNavigationCompleted, onHistoryChanged);
         }
@@ -193,6 +196,7 @@ internal sealed partial class WindowsBrowserDownloadHandler : IDisposable
     public void Dispose()
     {
         if (_webView == 0) return;
+        Frames?.Dispose();
         DetachNavigationHandlers();
         DetachNewWindowHandlers();
         if (_subscribed)

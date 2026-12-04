@@ -105,6 +105,23 @@ internal static class BrowserPageScript
         return frames.Count == 1 && frames.Peek() == 0 ? null : "A bracket or a template literal is not closed.";
     }
 
+    // Tells which frame of the tab it runs in. It is small, since it runs in every frame there is.
+    internal static string FrameProbe(string? elementRef)
+        => """
+            (function(ref){
+                var path = [];
+                for (var view = window; view !== view.top; view = view.parent) {
+                    var index = 0;
+                    while (index < view.parent.length && view.parent[index] !== view) index++;
+                    path.unshift(index);
+                }
+                var state = window.__beutlAgent;
+                return JSON.stringify({
+                    path: path, host: location.hostname, url: location.href, hasRef: !!(ref && state && state.byId && state.byId.has(ref))
+                });
+            })(
+            """ + JsonSerializer.Serialize(elementRef) + ")";
+
     private static string Build(string operation, JsonObject arguments, string code, string? host)
         => "(" + s_library.Value + ")(" + JsonSerializer.Serialize(operation) + "," + arguments.ToJsonString() + ","
            + code + "," + (host is null ? "null" : JsonSerializer.Serialize(host)) + ")";
