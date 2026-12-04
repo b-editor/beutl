@@ -1,6 +1,7 @@
 ﻿using System.Diagnostics;
 using System.Net.Http;
 using System.Reflection;
+using System.Text.Json.Nodes;
 using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
 using Avalonia.Interactivity;
@@ -25,6 +26,22 @@ namespace Beutl.HeadlessUITests;
 [TestFixture]
 public class PackageToolsRestartTests
 {
+    // The tools run from Beutl's directory, which lacks the assemblies that a shared framework brings to Beutl. Without one
+    // they need, they stop before they show a window, and a restart only quits Beutl.
+    [Test]
+    public void Every_assembly_the_tools_need_is_beside_Beutl()
+    {
+        string directory = AppContext.BaseDirectory;
+        JsonNode dependencies = JsonNode.Parse(File.ReadAllText(Path.Combine(directory, "Beutl.PackageTools.UI.deps.json")))!;
+        string target = dependencies["runtimeTarget"]!["name"]!.GetValue<string>();
+
+        string[] assemblies = [.. dependencies["targets"]![target]!.AsObject()
+            .SelectMany(library => library.Value!["runtime"]?.AsObject().Select(asset => Path.GetFileName(asset.Key)) ?? [])];
+
+        Assert.That(assemblies, Is.Not.Empty);
+        Assert.That(assemblies.Where(assembly => !File.Exists(Path.Combine(directory, assembly))), Is.Empty);
+    }
+
     [AvaloniaTest]
     [TestCase(true)]
     [TestCase(false)]
