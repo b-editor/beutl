@@ -699,11 +699,11 @@ internal static partial class NativeBrowserFrameTestHost
         server.Urls.Add("http://127.0.0.1:0");
         server.MapGet("/", () => Results.Content("""
             <!doctype html><title>Player</title><body>
-            <audio id="sound" src="/sound" preload="auto"></audio><img src="/pixel/1"><iframe src="/frame"></iframe>
+            <audio id="sound" src="/sound" preload="auto"></audio><img src="/pixel/1">
             <div id="player"></div>
             <script>
             const root = document.getElementById('player').attachShadow({ mode: 'open' });
-            root.innerHTML = '<audio src="/inside.wav?signature=abc" preload="auto"></audio>';
+            root.innerHTML = '<audio src="/inside.wav?signature=abc" preload="auto"></audio><iframe src="/frame"></iframe>';
             window.many = Promise.all(Array.from({ length: 300 }, (_, i) => fetch('/data/' + i).then(r => r.text())))
                 .then(() => fetch('/list.m3u8')).then(() => fetch('/missing')).then(() => 'done');
             </script></body>

@@ -1053,6 +1053,8 @@
     function requestType(url, initiator, contentType) {
         if (/^(video|audio)\/|mpegurl|dash\+xml/i.test(contentType)) return 'media';
         if (/^image\//i.test(contentType)) return 'image';
+        if (/^font\/|font-woff/i.test(contentType)) return 'font';
+        if (/^text\/css/i.test(contentType)) return 'style';
         var path = '';
         try { path = new URL(url).pathname; } catch (e) { /* an address the engine wrote in a way of its own */ }
         for (var i = 0; i < REQUEST_TYPES.length; i++) {
@@ -1061,25 +1063,23 @@
         return INITIATOR_TYPES[initiator] || 'other';
     }
 
-    // The documents the tools reach: the page, and its frames of the same site.
-    function documentsOf(doc, found) {
-        found.push(doc);
-        var frames = doc.querySelectorAll('iframe,frame');
-        for (var i = 0; i < frames.length; i++) {
-            try {
-                if (frames[i].contentDocument) documentsOf(frames[i].contentDocument, found);
-            } catch (e) { /* a frame of another site */ }
-        }
-        return found;
-    }
-
+    // The documents the tools reach, which are the page and its frames of the same site, each with its media elements.
     // A player is often a component with a shadow root of its own.
-    function mediaElements(root, found) {
-        var all = root.querySelectorAll('*');
-        for (var i = 0; i < all.length && i < MAX_NODES; i++) {
-            if (all[i].tagName === 'VIDEO' || all[i].tagName === 'AUDIO') found.push(all[i]);
-            if (all[i].shadowRoot) mediaElements(all[i].shadowRoot, found);
-        }
+    function documentsOf(doc, found) {
+        var item = { doc: doc, media: [] };
+        found.push(item);
+        (function walk(root) {
+            var all = root.querySelectorAll('*');
+            for (var i = 0; i < all.length && i < MAX_NODES; i++) {
+                var el = all[i];
+                if (el.tagName === 'VIDEO' || el.tagName === 'AUDIO') item.media.push(el);
+                if (el.shadowRoot) walk(el.shadowRoot);
+                if (el.tagName !== 'IFRAME' && el.tagName !== 'FRAME') continue;
+                try {
+                    if (el.contentDocument) documentsOf(el.contentDocument, found);
+                } catch (e) { /* a frame of another site */ }
+            }
+        })(doc);
         return found;
     }
 
@@ -1099,8 +1099,10 @@
             known.time = Math.max(known.time, time);
             return known;
         }
-        documentsOf(document, []).forEach(function (doc) {
-            var clock = viewOf(doc.documentElement).performance;
+        documentsOf(document, []).forEach(function (found) {
+            var clock = (found.doc.defaultView || window).performance;
+            // Only the page itself has more room from the start. From now on its frames do as well.
+            clock.setResourceTimingBufferSize(2000);
             clock.getEntriesByType('resource').forEach(function (entry) {
                 var item = add(entry.name, entry.initiatorType, entry.contentType || '', clock.timeOrigin + entry.startTime);
                 if (!item) return;
@@ -1110,7 +1112,7 @@
                 var bytes = entry.encodedBodySize || entry.transferSize;
                 if (bytes) item.bytes = Math.max(item.bytes || 0, bytes);
             });
-            mediaElements(doc, []).forEach(function (el) {
+            found.media.forEach(function (el) {
                 var item = add(el.currentSrc || el.src, el.tagName.toLowerCase(), '', clock.timeOrigin);
                 if (!item) return;
                 item.type = 'media';
