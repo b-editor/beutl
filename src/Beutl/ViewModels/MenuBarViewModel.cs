@@ -15,22 +15,38 @@ public sealed partial class MenuBarViewModel
     private readonly ProjectService _projectService;
     private readonly EditorService _editorService;
     private readonly IProjectVersionControlSession _versionControlSession;
+    private readonly IReadOnlyReactiveProperty<EditorTabItem?> _shownTab;
+    private readonly Action<CoreObject> _show;
 
     private INotificationService Notifications => _editorService.AppServices.GetRequiredService<INotificationService>();
 
 #pragma warning disable CS8618
+    // The menu bar of the main window.
     internal MenuBarViewModel(
         ProjectService projectService,
         EditorService editorService,
         IProjectVersionControlSession versionControlSession)
+        : this(projectService, editorService, versionControlSession, editorService.SelectedTabItem, editorService.ActivateTabItem)
+    {
+    }
+
+    // shownTab is the tab of the window that has the menu bar, and show brings another file or scene on screen.
+    internal MenuBarViewModel(
+        ProjectService projectService,
+        EditorService editorService,
+        IProjectVersionControlSession versionControlSession,
+        IReadOnlyReactiveProperty<EditorTabItem?> shownTab,
+        Action<CoreObject> show)
     {
         _projectService = projectService ?? throw new ArgumentNullException(nameof(projectService));
         _editorService = editorService ?? throw new ArgumentNullException(nameof(editorService));
         _versionControlSession = versionControlSession
             ?? throw new ArgumentNullException(nameof(versionControlSession));
+        _shownTab = shownTab;
+        _show = show;
         IsProjectOpened = _projectService.IsOpened;
 
-        IObservable<EditViewModel?> selectedSceneEditor = _editorService.SelectedTabItem
+        IObservable<EditViewModel?> selectedSceneEditor = _shownTab
             .Select(item => item?.Context.Select(context => context as EditViewModel)
                 ?? Observable.Return<EditViewModel?>(null))
             .Switch();
@@ -58,13 +74,13 @@ public sealed partial class MenuBarViewModel
 
     private async Task OnUndo()
     {
-        if (_editorService.SelectedTabItem.Value?.Context.Value is IUndoRedoEditorContext editor)
+        if (_shownTab.Value?.Context.Value is IUndoRedoEditorContext editor)
             await editor.UndoAsync();
     }
 
     private async Task OnRedo()
     {
-        if (_editorService.SelectedTabItem.Value?.Context.Value is IUndoRedoEditorContext editor)
+        if (_shownTab.Value?.Context.Value is IUndoRedoEditorContext editor)
             await editor.RedoAsync();
     }
 }

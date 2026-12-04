@@ -121,7 +121,7 @@ public sealed partial class MainViewModel : BasePageViewModel
             projectFile => _editorService.ActivityOfFile(projectFile).Begin(SessionActivityKind.AgentThread);
 
         RepositoryClone = new RepositoryCloneWorkflow(_beutlClients, _projectService, _versionControl, Configuration);
-        Commands = new WindowCommands(this);
+        Commands = new WindowCommands(this, _editorService.SelectedTabItem, _editorService.ActivateTabItem);
         ProjectDiskDeletion = new ProjectDiskDeletion(_projectService, _editorService);
         ProjectDiskRename = new ProjectDiskRename(_projectService, _editorService);
         SceneDiskRename = new SceneDiskRename(_projectService, _editorService);
@@ -211,8 +211,7 @@ public sealed partial class MainViewModel : BasePageViewModel
 
     internal async Task RenameSceneTabAsync(EditorTabItem? item)
     {
-        EditorTabItem? target = item ?? _editorService.SelectedTabItem.Value;
-        if (target?.Context.Value?.Object is ProjectSystem.Scene scene)
+        if (item?.Context.Value?.Object is ProjectSystem.Scene scene)
             await SceneDiskRename.RenameAsync(_projectService.CurrentProject.Value, scene);
     }
 

@@ -37,6 +37,8 @@ public sealed class TabSwitcherViewModel : IDisposable
     }
 
     private readonly EditorService _editorService;
+    private readonly IReadOnlyReactiveProperty<EditorTabItem?> _shownTab;
+    private readonly Action<CoreObject> _show;
     internal INotificationService Notifications => _editorService.AppServices.GetRequiredService<INotificationService>();
     private readonly ConditionalWeakTable<EditorTabItem, ActivationStamp> _recentDocuments = new();
     private readonly CompositeDisposable _subscriptions = [];
@@ -45,10 +47,14 @@ public sealed class TabSwitcherViewModel : IDisposable
     private EditViewModel? _editor;
     private IToolDock? _targetDock;
 
-    internal TabSwitcherViewModel(EditorService editorService)
+    // shownTab is the tab of the window that has the switcher, and show brings the one picked in it on screen.
+    internal TabSwitcherViewModel(
+        EditorService editorService, IReadOnlyReactiveProperty<EditorTabItem?> shownTab, Action<CoreObject> show)
     {
         _editorService = editorService;
-        _subscriptions.Add(editorService.SelectedTabItem.Subscribe(tab =>
+        _shownTab = shownTab;
+        _show = show;
+        _subscriptions.Add(shownTab.Subscribe(tab =>
         {
             Close();
             if (tab is not null)
@@ -81,7 +87,7 @@ public sealed class TabSwitcherViewModel : IDisposable
     internal TabSwitcherItem? SelectedItem => SelectedDocument.Value ?? SelectedTool.Value ?? SelectedNewTool.Value;
     internal bool CanOpen => _editorService.LifecycleActivity.Value == ProjectLifecycleActivity.None
                              && _editorService.TabItems.Count > 0
-                             && _editorService.SelectedTabItem.Value?.Context.Value is not EditViewModel { IsEnabled.Value: false };
+                             && _shownTab.Value?.Context.Value is not EditViewModel { IsEnabled.Value: false };
 
     internal static bool IsNavigationCommand(string id) => id is
         MainViewExtension.NextTabCommandId or MainViewExtension.PreviousTabCommandId
@@ -138,12 +144,12 @@ public sealed class TabSwitcherViewModel : IDisposable
             return true;
         }
 
-        _editor = _editorService.SelectedTabItem.Value?.Context.Value as EditViewModel;
+        _editor = _shownTab.Value?.Context.Value as EditViewModel;
         Array.Clear(_selectedIndices);
         Documents.Clear();
         foreach (EditorTabItem tab in _editorService.TabItems
                      .Where(tab => tab.Context.Value is not null)
-                     .OrderByDescending(tab => ReferenceEquals(tab, _editorService.SelectedTabItem.Value))
+                     .OrderByDescending(tab => ReferenceEquals(tab, _shownTab.Value))
                      .ThenByDescending(tab => _recentDocuments.TryGetValue(tab, out var stamp) ? stamp.Order : 0))
         {
             Documents.Add(new(tab.FileName.Value ?? tab.Extension.Value.DisplayName, tab.FilePath.Value ?? "",
@@ -250,12 +256,12 @@ public sealed class TabSwitcherViewModel : IDisposable
         if (item.Document is { } document)
         {
             if (!_editorService.TabItems.Contains(document) || document.Context.Value is null) return null;
-            _editorService.ActivateTabItem(document.Context.Value.Object);
+            _show(document.Context.Value.Object);
             return item;
         }
 
         if (editor is null || !_editorService.TabItems.Any(tab => ReferenceEquals(tab.Context.Value, editor))
-                           || !ReferenceEquals(_editorService.SelectedTabItem.Value?.Context.Value, editor)
+                           || !ReferenceEquals(_shownTab.Value?.Context.Value, editor)
                            || !editor.IsEnabled.Value)
             return null;
 

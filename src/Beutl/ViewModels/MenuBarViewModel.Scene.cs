@@ -17,7 +17,7 @@ public partial class MenuBarViewModel
     private void InitializeSceneCommands(IObservable<bool> isSceneOpened)
     {
         IObservable<bool> isProjectOpenedAndTabOpened = _projectService.IsOpened
-            .CombineLatest(_editorService.SelectedTabItem)
+            .CombineLatest(_shownTab)
             .Select(i => i is { First: true, Second: not null });
 
         // A scene belongs to a project.
@@ -81,7 +81,7 @@ public partial class MenuBarViewModel
 
     private bool TryGetSelectedEditViewModel([NotNullWhen(true)] out EditViewModel? viewModel)
     {
-        if (_editorService.SelectedTabItem.Value?.Context.Value is EditViewModel editViewModel)
+        if (_shownTab.Value?.Context.Value is EditViewModel editViewModel)
         {
             viewModel = editViewModel;
             return true;

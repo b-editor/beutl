@@ -6,6 +6,7 @@ using Beutl.Services.PrimitiveImpls;
 using Beutl.Services.StartupTasks;
 using Beutl.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
+using Reactive.Bindings;
 
 namespace Beutl.Services;
 
@@ -18,21 +19,36 @@ public sealed class CommandPaletteService
     private readonly ICommandPaletteHandlerProvider _handlerProvider;
     private readonly Func<MenuBarViewModel?> _menuBarAccessor;
     private readonly EditorService _editorService;
+    private readonly IReadOnlyReactiveProperty<EditorTabItem?> _shownTab;
     private readonly ExtensionProvider _extensionProvider;
     private readonly IEditorContextServices _contextServices;
     private readonly Dictionary<string, string> _categoryNameCache = new(StringComparer.Ordinal);
 
+    // Lists the commands of the main window.
     public CommandPaletteService(
         ContextCommandManager commandManager,
         ICommandPaletteHandlerProvider handlerProvider,
         Func<MenuBarViewModel?> menuBarAccessor,
         EditorService editorService,
         ExtensionProvider extensionProvider)
+        : this(commandManager, handlerProvider, menuBarAccessor, editorService, extensionProvider, editorService.SelectedTabItem)
+    {
+    }
+
+    // shownTab is the tab of the window that has the palette.
+    public CommandPaletteService(
+        ContextCommandManager commandManager,
+        ICommandPaletteHandlerProvider handlerProvider,
+        Func<MenuBarViewModel?> menuBarAccessor,
+        EditorService editorService,
+        ExtensionProvider extensionProvider,
+        IReadOnlyReactiveProperty<EditorTabItem?> shownTab)
     {
         _commandManager = commandManager;
         _handlerProvider = handlerProvider;
         _menuBarAccessor = menuBarAccessor;
         _editorService = editorService;
+        _shownTab = shownTab;
         _extensionProvider = extensionProvider;
         _contextServices = new EditorContextServices(editorService, extensionProvider);
     }
@@ -43,7 +59,7 @@ public sealed class CommandPaletteService
     {
         var result = new List<PaletteCommand>();
 
-        EditorTabItem? activeTab = _editorService.SelectedTabItem.Value;
+        EditorTabItem? activeTab = _shownTab.Value;
         IEditorContext? activeContext = activeTab?.Context.Value;
         Type? activeEditorExtensionType = activeTab?.Extension.Value?.GetType();
         EditViewModel? activeEditor = activeContext as EditViewModel;
@@ -219,7 +235,7 @@ public sealed class CommandPaletteService
     }
 
     private bool IsActiveEditor(EditViewModel editor)
-        => !editor.IsDisposingOrDisposed && ReferenceEquals(_editorService.SelectedTabItem.Value?.Context.Value, editor);
+        => !editor.IsDisposingOrDisposed && ReferenceEquals(_shownTab.Value?.Context.Value, editor);
 
     private async Task ExecuteClosedToolAsync(
         ExtensionId id, ContextCommandDefinition definition, EditViewModel editor, IContextCommandInteraction? interaction)

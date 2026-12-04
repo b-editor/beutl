@@ -27,7 +27,7 @@ public partial class MenuBarViewModel
         nameof(SaveAsProjectTemplate))]
     private void InitializeFilesCommands()
     {
-        CloseFile = new ReactiveCommandSlim(_editorService.SelectedTabItem.Select(i => i != null))
+        CloseFile = new ReactiveCommandSlim(_shownTab.Select(i => i != null))
             .WithSubscribe(() => OnCloseFileCore(null));
 
         CloseFileCore = new ReactiveCommandSlim<EditorTabItem>()
@@ -60,7 +60,7 @@ public partial class MenuBarViewModel
         ExportProject = new AsyncReactiveCommand(IsProjectOpened);
         SaveAsProjectTemplate = new AsyncReactiveCommand(IsProjectOpened);
         OrganizeProjectAssets = new ReactiveCommandSlim(IsProjectOpened)
-            .WithSubscribe(() => _editorService.ProjectAssets?.OpenInFileTab());
+            .WithSubscribe(() => _editorService.ProjectAssets?.OpenInFileTab(_shownTab.Value?.Context.Value as EditViewModel, _show));
 
         ViewConfig viewConfig = _editorService.AppServices.GetRequiredService<GlobalConfiguration>().ViewConfig;
         viewConfig.RecentFiles.ForEachItem(
@@ -236,7 +236,7 @@ public partial class MenuBarViewModel
     private async Task OnSave()
     {
         using Activity? activity = Telemetry.StartActivity("Save");
-        if (_editorService.SelectedTabItem.Value == null)
+        if (_shownTab.Value == null)
         {
             return;
         }
@@ -247,8 +247,8 @@ public partial class MenuBarViewModel
             using IProjectFileWriteLease fileWrite = await _editorService.BeginProjectFileWriteAsync(
                 CancellationToken.None);
             // The tab captured before the wait may have been disposed by a version-control
-            // transition, so the save targets whichever tab is selected once the lease is held.
-            item = _editorService.SelectedTabItem.Value;
+            // transition, so the save targets whichever tab the window shows once the lease is held.
+            item = _shownTab.Value;
             EditorWorkspace? workspace = EditorWorkspace.OwnerOf(fileWrite);
             if (item == null || workspace is not null && !workspace.TabItems.Contains(item))
             {
@@ -324,7 +324,7 @@ public partial class MenuBarViewModel
                 ProjectPersistence.AddItemAndPersist(project, projItem);
             }
 
-            _editorService.ActivateTabItem(projItem);
+            _show(projItem);
         }
         catch (Exception ex)
         {
@@ -342,7 +342,7 @@ public partial class MenuBarViewModel
             }
             else
             {
-                EditorTabItem? tabItem = item ?? _editorService.SelectedTabItem.Value;
+                EditorTabItem? tabItem = item ?? _shownTab.Value;
                 if (tabItem != null)
                 {
                     await _editorService.CloseTabItem(tabItem);

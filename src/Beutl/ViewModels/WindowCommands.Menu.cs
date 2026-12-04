@@ -24,7 +24,7 @@ internal sealed partial class WindowCommands
     public IReadOnlyList<MainMenuItem> MenuItems { get; }
 
     internal EditViewModel? EnabledSceneEditor =>
-        _editorService.SelectedTabItem.Value?.Context.Value is EditViewModel { IsEnabled.Value: true } editor
+        ShownTab.Value?.Context.Value is EditViewModel { IsEnabled.Value: true } editor
             ? editor
             : null;
 
@@ -34,7 +34,7 @@ internal sealed partial class WindowCommands
             .Switch()
             .ObserveOnUIDispatcher();
 
-    private IObservable<IEditorContext?> ObserveSelectedEditor() => _editorService.SelectedTabItem
+    private IObservable<IEditorContext?> ObserveSelectedEditor() => ShownTab
         .Select(tab => tab?.Context.Select(context => (IEditorContext?)context) ?? Observable.Return<IEditorContext?>(null))
         .Switch();
 
@@ -134,7 +134,7 @@ internal sealed partial class WindowCommands
                     EditAction = StandardEditAction.Delete,
                     GestureCommand = "timeline.delete", InWindowGestureExtensionType = typeof(TimelineTabExtension),
                     EditActionAvailability = (
-                        () => _editorService.SelectedTabItem.Value?.Context.Value is not { IsEnabled.Value: false },
+                        () => ShownTab.Value?.Context.Value is not { IsEnabled.Value: false },
                         EditorAvailabilityChanges)
                 },
                 new(Strings.SelectAll)
@@ -368,7 +368,7 @@ internal sealed partial class WindowCommands
         Command = MenuBar.SwitchEditor,
         CommandParameter = extension,
         IconSource = ExtensionGuard.Call(extension, AppServices.GetService<INotificationService>(), extension.GetIcon),
-        IsVisible = _editorService.SelectedTabItem
+        IsVisible = ShownTab
             .Select(tab => tab?.FilePath.Select(path => extension.IsSupported(path)) ?? Observable.Return(false))
             .Switch()
     };
@@ -392,7 +392,7 @@ internal sealed partial class WindowCommands
     // preview cannot. Another editor closes its file, and with no editor open the window is what is left to close.
     internal void CloseTab(Action closeWindow)
     {
-        if (_editorService.SelectedTabItem.Value is not { } selected)
+        if (ShownTab.Value is not { } selected)
         {
             closeWindow();
         }
@@ -414,7 +414,7 @@ internal sealed partial class WindowCommands
 
     private void OpenToolTab(ToolTabExtension extension)
     {
-        if (_editorService.SelectedTabItem.Value?.Context.Value is IEditorContext editorContext
+        if (ShownTab.Value?.Context.Value is IEditorContext editorContext
             && ExtensionGuard.Call(extension, AppServices.GetService<INotificationService>(),
                 () => extension.TryCreateContext(editorContext, out IToolContext? created) ? created : null)
                 is { } toolContext
@@ -426,7 +426,7 @@ internal sealed partial class WindowCommands
 
     private async void SwitchEditor(EditorExtension extension)
     {
-        if (_editorService.SelectedTabItem.Value is { } selectedTab)
+        if (ShownTab.Value is { } selectedTab)
             await SwitchEditorAsync(selectedTab, extension);
     }
 

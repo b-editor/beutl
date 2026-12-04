@@ -1,5 +1,6 @@
 ﻿using Beutl.Services.PrimitiveImpls;
 using Beutl.ViewModels;
+using Reactive.Bindings;
 
 namespace Beutl.Services;
 
@@ -12,12 +13,19 @@ public interface ICommandPaletteHandlerProvider
 internal sealed class CommandPaletteHandlerProvider : ICommandPaletteHandlerProvider
 {
     private readonly Func<MainViewModel?> _mainViewModelAccessor;
-    private readonly EditorService _editorService;
+    private readonly IReadOnlyReactiveProperty<EditorTabItem?> _shownTab;
 
     public CommandPaletteHandlerProvider(Func<MainViewModel?> mainViewModelAccessor, EditorService editorService)
+        : this(mainViewModelAccessor, editorService.SelectedTabItem)
+    {
+    }
+
+    // shownTab is the tab of the window that has the palette.
+    public CommandPaletteHandlerProvider(
+        Func<MainViewModel?> mainViewModelAccessor, IReadOnlyReactiveProperty<EditorTabItem?> shownTab)
     {
         _mainViewModelAccessor = mainViewModelAccessor;
-        _editorService = editorService;
+        _shownTab = shownTab;
     }
 
     public object? Resolve(Type extensionType)
@@ -29,7 +37,7 @@ internal sealed class CommandPaletteHandlerProvider : ICommandPaletteHandlerProv
 
         if (typeof(EditorExtension).IsAssignableFrom(extensionType))
         {
-            EditorTabItem? tab = _editorService.SelectedTabItem.Value;
+            EditorTabItem? tab = _shownTab.Value;
             if (tab?.Extension.Value is { } extension && extension.GetType() == extensionType)
             {
                 return tab.Context.Value;
@@ -40,7 +48,7 @@ internal sealed class CommandPaletteHandlerProvider : ICommandPaletteHandlerProv
 
         if (typeof(ToolTabExtension).IsAssignableFrom(extensionType))
         {
-            EditorTabItem? tab = _editorService.SelectedTabItem.Value;
+            EditorTabItem? tab = _shownTab.Value;
             if (tab?.Context.Value is EditViewModel editor)
             {
                 return editor.DockHost.FindToolContext(extensionType);
