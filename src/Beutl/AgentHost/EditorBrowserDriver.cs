@@ -265,6 +265,13 @@ internal sealed class EditorBrowserPage(
     public string Host => operation.Host;
 
     public ValueTask<string?> RunScriptAsync(string script, CancellationToken cancellationToken)
+        => RunScriptAsync(source => RequirePage().RunScriptAsync(source), script, cancellationToken);
+
+    public ValueTask<IReadOnlyList<IBrowserFrame>> ListFramesAsync(CancellationToken cancellationToken)
+        => OnTabAsync(_ => Task.FromResult<IReadOnlyList<IBrowserFrame>>(
+            RequirePage().Frames.Select(frame => new Frame(this, frame)).ToArray()), cancellationToken);
+
+    private ValueTask<string?> RunScriptAsync(Func<string, Task<string?>> run, string script, CancellationToken cancellationToken)
         => OnTabAsync(async token =>
         {
             // The page script checks the site itself. This is the same check where the tab already knows it has
@@ -273,7 +280,7 @@ internal sealed class EditorBrowserPage(
             string? result;
             try
             {
-                result = await RequirePage().RunScriptAsync(script).WaitAsync(s_scriptTimeout, token);
+                result = await run(script).WaitAsync(s_scriptTimeout, token);
             }
             catch (Exception ex) when (ex is not (OperationCanceledException or ReconcileException))
             {
@@ -356,7 +363,7 @@ internal sealed class EditorBrowserPage(
                 BrowserReferrer.None => BrowserReferrerPolicy.NoReferrer,
                 _ => null
             };
-            if (page.StartDownload(directory, request?.Url, request?.FileName, policy) is null)
+            if (page.StartDownload(directory, request?.Url, request?.FileName, policy, request?.Document) is null)
             {
                 throw new ReconcileException(page.OfferedDownload is { } offered
                     ? new ToolError(ErrorCode.BrowserDownloadFailed, $"The tab is asking the user about {offered}.", null,
@@ -392,6 +399,14 @@ internal sealed class EditorBrowserPage(
             tab.Agent.Page?.EndDownloadWait();
             operation.Dispose();
         });
+
+    private sealed class Frame(EditorBrowserPage page, BrowserFrameScript frame) : IBrowserFrame
+    {
+        public int Id => frame.Id;
+
+        public ValueTask<string?> RunScriptAsync(string script, CancellationToken cancellationToken)
+            => page.RunScriptAsync(frame.RunScriptAsync, script, cancellationToken);
+    }
 
     private void RequireSite()
     {

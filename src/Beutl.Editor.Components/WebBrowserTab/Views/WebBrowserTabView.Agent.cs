@@ -16,6 +16,13 @@ internal partial class WebBrowserTabView : IBrowserTabAgentPage
 
     Task<string?> IBrowserTabAgentPage.RunScriptAsync(string script) => RunPageScriptAsync(script);
 
+    // Set while the native web view exists, on engines that reach into frames.
+    private IBrowserFrameScripts? _frameScripts;
+
+    internal IBrowserFrameScripts? PageFrames { get; set; }
+
+    IReadOnlyList<BrowserFrameScript> IBrowserTabAgentPage.Frames => (PageFrames ?? _frameScripts)?.Frames ?? [];
+
     internal Func<Task<byte[]>>? PageCapturer { get; set; }
 
     Task<byte[]> IBrowserTabAgentPage.CaptureAsync()

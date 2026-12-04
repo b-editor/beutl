@@ -20,6 +20,13 @@
         }
     }
 
+    // The host can know a frame by another number once its page has come back from the history. Refs given out now name
+    // the new one.
+    if (args && args.frameId && state.frameId !== args.frameId) {
+        state.frameId = args.frameId;
+        state.ids = new WeakMap();
+    }
+
     // How long after an agent's action a dialog the page opens counts as an answer to that action.
     var DIALOG_WINDOW = 5000;
     // The longest piece of a line a page of the outline is made of. It is no longer than the smallest maxChars, so
@@ -201,7 +208,8 @@
     function refOf(el) {
         var id = state.ids.get(el);
         if (!id) {
-            id = 'e' + state.next++ + state.token;
+            // A frame of another site runs this script by itself. The host finds it again by the number it gave the frame.
+            id = (args.frameId ? 'f' + args.frameId : '') + 'e' + state.next++ + state.token;
             state.ids.set(el, id);
             state.byId.set(id, typeof WeakRef === 'function' ? new WeakRef(el) : { deref: function () { return el; } });
         }
@@ -220,6 +228,51 @@
 
     function inputType(el) {
         return (el.getAttribute('type') || 'text').toLowerCase();
+    }
+
+    function isOtherSiteFrame(el) {
+        if (el.tagName !== 'IFRAME' && el.tagName !== 'FRAME') return false;
+        try {
+            return !el.contentDocument && !!el.contentWindow;
+        } catch (e) {
+            return true;
+        }
+    }
+
+    // Which frame of the tab a window is: its place in each window around it, from the outside in. A window can be
+    // counted and compared from any site.
+    function framePath(view) {
+        var path = [];
+        for (; view !== view.top; view = view.parent) {
+            var index = 0;
+            while (index < view.parent.length && view.parent[index] !== view) index++;
+            path.unshift(index);
+        }
+        return path;
+    }
+
+    // The operations that go on inside a frame of another site when they are for the frame itself, or a point in it.
+    var FRAME_OPERATIONS = { readPage: 1, find: 1, requests: 1, click: 1, hover: 1, type: 1, pressKey: 1, scroll: 1, downloadTarget: 1 };
+
+    // Where an operation goes on, when that is a frame this script does not reach into. The host runs it there.
+    function redirect(op, a) {
+        if (!FRAME_OPERATIONS[op]) return null;
+        var el = null;
+        var point = null;
+        if (a.ref) {
+            // A ref alone asks to bring the frame into view, which is the page's part.
+            if (op !== 'scroll' || a.direction || a.to) el = resolve(a.ref);
+        } else if (typeof a.x === 'number' && typeof a.y === 'number') {
+            var hit = elementAt(a.x, a.y);
+            el = hit.el;
+            if (el && isOtherSiteFrame(el)) point = pointInFrame(el, hit.point);
+        } else if (op === 'type' || op === 'pressKey') {
+            el = focusedIn(document);
+        }
+        if (!el || !isOtherSiteFrame(el)) return null;
+        if (a.ref && (/^(click|hover|type|pressKey)$/.test(op) || (op === 'downloadTarget' && !a.pageOnly)))
+            throw fail('unsupported_element', 'This is a frame of another site. Read it with browser_read_page and its ref, and use a ref from there.');
+        return { path: framePath(el.contentWindow), x: point && point.x, y: point && point.y };
     }
 
     function roleOf(el) {
@@ -366,6 +419,7 @@
         } else if (tag === 'IMG' || tag === 'VIDEO' || tag === 'AUDIO' || tag === 'IFRAME') {
             var source = el.currentSrc || el.src;
             if (source && source.slice(0, 5) !== 'data:') parts.push('src=' + quote(shortAddress(source), ATTRIBUTE_LIMIT));
+            if (isOtherSiteFrame(el)) parts.push('other-site');
         }
         var ariaChecked = el.getAttribute('aria-checked');
         if (ariaChecked === 'true') parts.push('checked');
@@ -625,7 +679,7 @@
         if (a.selector) {
             var found;
             try {
-                found = document.querySelectorAll(a.selector);
+                found = (a.ref ? resolve(a.ref) : document).querySelectorAll(a.selector);
             } catch (e) {
                 throw fail('invalid_selector', 'The selector is not valid CSS: ' + e.message);
             }
@@ -635,14 +689,14 @@
         }
         var query = collapse(a.query).toLowerCase();
         if (!query) throw fail('invalid_argument', 'query must not be empty.');
-        var entries = collect(document, { mode: 'all' }).entries;
+        var entries = collect(a.ref ? resolve(a.ref) : document, { mode: 'all' }).entries;
         var seen = new Set();
         var interactive = [];
         var other = [];
         // An address or a value that holds the text counts for less than a name that does.
         var byAttribute = [];
         entries.forEach(function (entry) {
-            var haystack = (entry.line ? entry.line.replace(/ \[e\d+[a-z]{3}\]/, '') : entry.text).toLowerCase();
+            var haystack = (entry.line ? entry.line.replace(/ \[(f\d+)?e\d+[a-z]{3}\]/, '') : entry.text).toLowerCase();
             var position = haystack.indexOf(query);
             if (position < 0 || !entry.el || seen.has(entry.el)) return;
             seen.add(entry.el);
@@ -671,6 +725,30 @@
         return el;
     }
 
+    // A point of a frame element as the frame's own viewport counts it.
+    function pointInFrame(frame, point) {
+        var inner = innerBox(frame);
+        var style = styleOf(frame);
+        return {
+            x: (point.x - inner.left) / inner.scaleX - (parseFloat(style.paddingLeft) || 0),
+            y: (point.y - inner.top) / inner.scaleY - (parseFloat(style.paddingTop) || 0)
+        };
+    }
+
+    // The element at a point of the viewport, looked for in the frames of the same site too, and the point in its document.
+    function elementAt(x, y) {
+        var point = { x: x, y: y };
+        var el = deepElementFromPoint(document, x, y);
+        while (el && (el.tagName === 'IFRAME' || el.tagName === 'FRAME') && !isOtherSiteFrame(el) && el.contentDocument) {
+            var inside = pointInFrame(el, point);
+            var next = deepElementFromPoint(el.contentDocument, inside.x, inside.y);
+            if (!next) break;
+            el = next;
+            point = inside;
+        }
+        return { el: el, point: point };
+    }
+
     function focusedIn(doc) {
         var active = doc.activeElement;
         // A shadow root and a frame have a focus of their own; a frame of another site does not show it.
@@ -690,9 +768,9 @@
     function targetOf(a, allowFocused) {
         if (a.ref) return { el: resolve(a.ref), point: null };
         if (typeof a.x === 'number' && typeof a.y === 'number') {
-            var el = deepElementFromPoint(document, a.x, a.y);
-            if (!el) throw fail('no_element', 'There is no element at (' + a.x + ', ' + a.y + ').');
-            return { el: el, point: { x: a.x, y: a.y } };
+            var hit = elementAt(a.x, a.y);
+            if (!hit.el) throw fail('no_element', 'There is no element at (' + a.x + ', ' + a.y + ').');
+            return hit;
         }
         if (allowFocused) return { el: focusedIn(document), point: null };
         throw fail('invalid_argument', 'Pass ref, or x and y.');
@@ -832,8 +910,10 @@
 
     // The address of the file an element stands for, or none for an element that has to be clicked to learn it.
     function downloadTarget(a) {
-        if (!a.ref) return { referrer: referrerOf(document, null) };
+        if (!a.ref) return { page: pageInfo(), referrer: referrerOf(document, null) };
         var el = resolve(a.ref);
+        // The address is the caller's, and the element says only where it was found.
+        if (a.pageOnly) return { page: pageInfo(), referrer: referrerOf(el.ownerDocument, null) };
         var link = el.closest('a[href], area[href]');
         if (link) {
             var url = new URL(link.href, link.baseURI);
@@ -841,12 +921,12 @@
             var here = url.origin === page.origin && url.pathname === page.pathname && url.search === page.search;
             var media = /\.(mp4|webm|mov|mkv|avi|mpeg|mp3|m4a|wav|flac|ogg|opus|aac|jpg|jpeg|png|gif|webp|bmp|svg)$/i.test(url.pathname);
             if (/^https?:$/.test(url.protocol) && !here && (link.hasAttribute('download') || media)) {
-                return { url: url.href, name: link.getAttribute('download') || null, referrer: referrerOf(link.ownerDocument, link) };
+                return { page: pageInfo(), url: url.href, name: link.getAttribute('download') || null, referrer: referrerOf(link.ownerDocument, link) };
             }
         }
         if (/^(IMG|VIDEO|AUDIO)$/.test(el.tagName)) {
             var source = el.currentSrc || el.src;
-            if (/^https?:/i.test(source)) return { url: source, name: null, referrer: referrerOf(el.ownerDocument, el) };
+            if (/^https?:/i.test(source)) return { page: pageInfo(), url: source, name: null, referrer: referrerOf(el.ownerDocument, el) };
             throw fail('unsupported_element', source
                 ? 'The page made this ' + el.tagName.toLowerCase() + ' itself, so it has no address to save. Look for a download button.'
                 : 'This ' + el.tagName.toLowerCase() + ' has no file yet. It may load once it is played or scrolled to.');
@@ -1491,6 +1571,8 @@
         if (typeof host === 'string' && location.hostname !== host) {
             throw fail('page_changed', 'The tab now shows ' + (location.hostname || 'a blank page') + ', not ' + (host || 'a blank page') + '.');
         }
+        var elsewhere = redirect(op, args);
+        if (elsewhere) return answerText({ frame: elsewhere });
         var result;
         switch (op) {
             case 'info': result = { page: pageInfo() }; break;

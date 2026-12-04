@@ -68,7 +68,9 @@ public enum BrowserReferrer
 
 /// <summary>A file a tab saves from its address.</summary>
 /// <param name="FileName">The name the page gives it, which the server's own name outranks.</param>
-public sealed record BrowserDownloadRequest(Uri Url, string? FileName = null, BrowserReferrer Referrer = BrowserReferrer.Document);
+/// <param name="Document">The document it was found in, when that is one in a frame.</param>
+public sealed record BrowserDownloadRequest(
+    Uri Url, string? FileName = null, BrowserReferrer Referrer = BrowserReferrer.Document, Uri? Document = null);
 
 /// <summary>
 /// The browser a host offers to <see cref="BrowserTools"/>: the editor's browser tabs, or a browser
@@ -92,8 +94,27 @@ public interface IBrowserDriver
     ValueTask<IBrowserPage> AcquirePageAsync(string? tabId, BrowserPageRequest request, CancellationToken cancellationToken);
 }
 
+/// <summary>A document scripts can be run in.</summary>
+public interface IBrowserScriptTarget
+{
+    /// <summary>
+    /// Runs a script and returns what it evaluated to, as the engine wrote it, or null when the engine could not run it.
+    /// </summary>
+    ValueTask<string?> RunScriptAsync(string script, CancellationToken cancellationToken);
+}
+
+/// <summary>A frame of a page.</summary>
+public interface IBrowserFrame : IBrowserScriptTarget
+{
+    /// <summary>
+    /// A number the host gives the frame and no other, whatever the frame says of itself. It stays when the frame goes to
+    /// another address, unless the engine makes a new frame of it.
+    /// </summary>
+    int Id { get; }
+}
+
 /// <summary>A tab held for one tool call. Disposing it lets the next call in.</summary>
-public interface IBrowserPage : IAsyncDisposable
+public interface IBrowserPage : IBrowserScriptTarget, IAsyncDisposable
 {
     /// <summary>The tab as it is now.</summary>
     BrowserTabInfo Tab { get; }
@@ -106,10 +127,11 @@ public interface IBrowserPage : IAsyncDisposable
     string Host { get; }
 
     /// <summary>
-    /// Runs a script in the page's main frame and returns what it evaluated to, as the engine wrote it, or null
-    /// when the engine could not run it.
+    /// The frames of the page, whatever site they are from, for what the main frame cannot reach. One that is no longer
+    /// there runs nothing or never answers, and one can be listed under several IDs. An engine that cannot reach into
+    /// frames lists none.
     /// </summary>
-    ValueTask<string?> RunScriptAsync(string script, CancellationToken cancellationToken);
+    ValueTask<IReadOnlyList<IBrowserFrame>> ListFramesAsync(CancellationToken cancellationToken);
 
     /// <summary>Takes a picture of what the tab shows of its page, as an encoded image in the engine's own resolution.</summary>
     ValueTask<byte[]> CaptureAsync(CancellationToken cancellationToken);

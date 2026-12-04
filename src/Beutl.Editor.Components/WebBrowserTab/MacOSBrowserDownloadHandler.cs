@@ -124,6 +124,7 @@ internal sealed partial class MacOSBrowserDownloadHandler : IDisposable
             SendVoid(_uiDelegate, Selector("release"));
             _uiDelegate = 0;
         }
+        ReleaseFrames();
         _cancellations.Dispose();
         foreach ((nint response, NativeDownload download) in _pendingDownloads)
         {
@@ -236,6 +237,7 @@ internal sealed partial class MacOSBrowserDownloadHandler : IDisposable
                 {
                     // Avalonia's NavigationStarted omits frame identity. Keep embedded documents
                     // (including CAPTCHA srcdoc frames) out of the app's top-level URL policy.
+                    handler.RecordFrame(targetFrame);
                     InvokeBlock(decisionHandler, 1); // WKNavigationActionPolicy.Allow
                     return;
                 }

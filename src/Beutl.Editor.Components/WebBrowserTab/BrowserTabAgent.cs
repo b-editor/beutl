@@ -93,6 +93,9 @@ internal interface IBrowserTabAgentPage
 
     Task<string?> RunScriptAsync(string script);
 
+    // The frames of the page, as IBrowserFrameScripts says.
+    IReadOnlyList<BrowserFrameScript> Frames { get; }
+
     // What the tab shows of its page, as an encoded image.
     Task<byte[]> CaptureAsync();
 
@@ -113,8 +116,10 @@ internal interface IBrowserTabAgentPage
     BrowserAgentDownload? Download { get; }
 
     // Saves uri into the project without asking, or, without one, the file the tab asks about or the next one the page
-    // starts. Null is returned when the tab saves something else. Without a policy, the document's own applies.
-    BrowserAgentDownload? StartDownload(string directory, Uri? uri, string? name, BrowserReferrerPolicy? referrerPolicy);
+    // starts. Null is returned when the tab saves something else. Without a policy, the document's own applies. document is
+    // the one in a frame that uri was found in.
+    BrowserAgentDownload? StartDownload(
+        string directory, Uri? uri, string? name, BrowserReferrerPolicy? referrerPolicy, Uri? document = null);
 
     // Lets the files the page starts from now on go to the user again.
     void EndDownloadWait();
