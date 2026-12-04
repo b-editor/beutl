@@ -838,19 +838,17 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
                 .AcquirePageAsync(tabId, new BrowserPageRequest(BrowserAccess.Act), cancellationToken).ConfigureAwait(false);
             var filled = new List<BrowserFilledField>();
             var dialogs = new List<BrowserDialog>();
-            bool acted = false;
+            await CallAsync(page, "beginAction", [], cancellationToken).ConfigureAwait(false);
             foreach (BrowserFormField field in fields)
             {
                 string elementRef = field.Ref.Trim();
-                // All of it is one action: an answer chosen for a dialog is good for each field.
-                var arguments = new JsonObject { ["ref"] = elementRef, ["sameAction"] = acted };
+                var arguments = new JsonObject { ["ref"] = elementRef, ["sameAction"] = true };
                 if (field.Text is not null) arguments["text"] = field.Text;
                 if (field.Options is not null) arguments["options"] = new JsonArray(field.Options.Select(name => (JsonNode?)name).ToArray());
                 if (field.Checked is not null) arguments["checked"] = field.Checked;
                 try
                 {
                     JsonElement result = (await BrowserFrames.CallAsync(page, "fill", arguments, cancellationToken).ConfigureAwait(false)).Result;
-                    acted = true;
                     filled.Add(new BrowserFilledField(elementRef, Text(result, "element"), Text(result, "value"), null));
                     if (Dialogs(result) is { } more) dialogs.AddRange(more);
                 }
@@ -1056,7 +1054,7 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
     {
         string? detail = null;
         string? raw = await page.RunScriptAsync(
-            BrowserPageScript.Call("syntaxError", new JsonObject { ["code"] = "return (async function(){\n" + script + "\n});" }, host),
+            BrowserPageScript.Call("syntaxError", new JsonObject { ["code"] = "return (async function(){\n" + script + "\n});", ["lines"] = BrowserPageScript.LibraryLines }, host),
             cancellationToken).ConfigureAwait(false);
         if (BrowserPageScript.TryParse(raw, out JsonElement result))
             detail = Text(result, "message");

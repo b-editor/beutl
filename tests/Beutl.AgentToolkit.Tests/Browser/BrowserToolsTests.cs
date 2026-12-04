@@ -416,8 +416,9 @@ public sealed class BrowserToolsTests
     public async Task A_form_is_filled_as_one_action_around_a_field_that_fails()
     {
         var driver = new FakeDriver();
-        driver.AnswerScript = (_, arguments, _) => arguments["ref"]!.GetValue<string>() switch
+        driver.AnswerScript = (_, arguments, _) => arguments["ref"]?.GetValue<string>() switch
         {
+            null => "{}",
             "e1" => """{"error":{"code":"sensitive_field","message":"This field takes a password."}}""",
             "e4" => """{"error":{"code":"stale_ref","message":"Element e4 is no longer on the page."}}""",
             var name => Reply($$"""{"element":"field [{{name}}]","value":"v","dialogs":[{"type":"alert","message":"{{name}}","accepted":true}]}""")
@@ -435,11 +436,12 @@ public sealed class BrowserToolsTests
         Assert.Multiple(() =>
         {
             Assert.That(driver.Requests.Single().Request, Is.EqualTo(new BrowserPageRequest(BrowserAccess.Act)));
-            Assert.That(driver.Calls.Select(call => call.Arguments.ToJsonString()), Is.EqualTo(new[]
+            // The action begins before the first field, which can fail.
+            Assert.That(driver.Calls[0].Operation, Is.EqualTo("beginAction"));
+            Assert.That(driver.Calls.Skip(1).Select(call => call.Arguments.ToJsonString()), Is.EqualTo(new[]
             {
-                """{"ref":"e1","sameAction":false,"text":"secret"}""",
-                // The first field did nothing, so the action begins here.
-                """{"ref":"e2","sameAction":false,"options":["Rain","Wind"]}""",
+                """{"ref":"e1","sameAction":true,"text":"secret"}""",
+                """{"ref":"e2","sameAction":true,"options":["Rain","Wind"]}""",
                 """{"ref":"e3","sameAction":true,"checked":false}""",
                 """{"ref":"e4","sameAction":true,"text":""}"""
             }));

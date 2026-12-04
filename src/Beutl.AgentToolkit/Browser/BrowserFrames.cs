@@ -57,7 +57,7 @@ internal static partial class BrowserFrames
             {
                 arguments["frameId"] = frame.Target.Id;
                 // An answer chosen for a dialog is for the next action, which is this one, though it is not given here.
-                if (operation is "click" or "hover" or "type" or "fill" or "pressKey" or "uploadEnd")
+                if (operation is "click" or "hover" or "type" or "pressKey" or "uploadEnd")
                     await page.RunScriptAsync(BrowserPageScript.Call("forgetAnswer", [], page.Host), cancellationToken).ConfigureAwait(false);
             }
 

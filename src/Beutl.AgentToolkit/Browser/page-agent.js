@@ -159,17 +159,27 @@
     var CONSOLE_LIMIT = 200;
     var CONSOLE_TEXT_LIMIT = 1000;
 
-    // What a value looks like in the console, in short. It runs none of the page's code, so a getter stays unread.
+    function ownValue(value, key) {
+        var property = Object.getOwnPropertyDescriptor(value, key);
+        return property && 'value' in property ? property.value : undefined;
+    }
+
+    // What a value looks like in the console, in short. The getters of an object stay unread, since to write it to the
+    // console must not change the page.
     function preview(value, depth) {
         if (typeof value === 'string') return depth ? JSON.stringify(clip(value, ATTRIBUTE_LIMIT)) : value;
-        if (typeof value === 'function') return 'function ' + (value.name || '');
+        if (typeof value === 'function') return 'function ' + String(ownValue(value, 'name') || '');
         if (value === null || typeof value !== 'object') return String(value);
         if (value instanceof Error) {
             // In some engines the stack begins with what the error says, in others without it.
             var said = String(value);
             return !value.stack ? said : value.stack.indexOf(said) >= 0 ? value.stack : said + '\n' + value.stack;
         }
-        if (value.nodeType === 1) return '<' + value.tagName.toLowerCase() + (value.id ? ' id=' + JSON.stringify(value.id) : '') + '>';
+        if (value instanceof Element) {
+            // A form's fields can stand in for its own properties.
+            var id = Element.prototype.getAttribute.call(value, 'id');
+            return '<' + Object.getOwnPropertyDescriptor(Element.prototype, 'localName').get.call(value) + (id ? ' id=' + JSON.stringify(id) : '') + '>';
+        }
         var list = Array.isArray(value);
         if (depth > 1) return list ? '[…]' : '{…}';
         var keys = Object.keys(value);
@@ -203,21 +213,26 @@
         Object.keys(CONSOLE_LEVELS).forEach(function (name) {
             var original = console[name];
             if (typeof original !== 'function') return;
-            console[name] = function () {
+            function write() {
                 try {
                     state.console.push({ level: name === 'warn' ? 'warning' : name === 'log' ? 'info' : name, rank: CONSOLE_LEVELS[name], text: consoleText(arguments), source: null, time: Date.now() });
                     if (state.console.length > CONSOLE_LIMIT) state.console.shift();
                 } catch (e) { /* what cannot be shown is left out */ }
                 return original.apply(this, arguments);
-            };
+            }
+            // A page can have closed its console to changes. What it writes is then not recorded.
+            try { console[name] = write; } catch (e) { /* see above */ }
         });
     }
 
     // A script of the agent's that is no expression fails to parse as one first, which some engines count as an error of the
-    // page. What came right before the next call is that one.
-    function forgetParseErrors() {
+    // page. The agent's part of the script comes after this library, so the error is on a line past its end.
+    function forgetParseErrors(libraryLines) {
         var errors = window.__beutlErrors || [];
-        for (var i = errors.length - 1; i >= 0 && /SyntaxError/.test(errors[i].text) && Date.now() - errors[i].time < 2000; i--) errors.pop();
+        for (var i = errors.length - 1; i >= 0; i--) {
+            var line = /:(\d+)$/.exec(errors[i].source || '');
+            if (line && Number(line[1]) >= libraryLines && /SyntaxError/.test(errors[i].text) && Date.now() - errors[i].time < 2000) errors.splice(i, 1);
+        }
     }
 
     function consoleMessages(a) {
@@ -1402,7 +1417,7 @@
         }
         el.dispatchEvent(new view.Event('input', { bubbles: true }));
         el.dispatchEvent(new view.Event('change', { bubbles: true }));
-        return { page: pageInfo(), element: describe(el).line, value: el.multiple ? chosen.map(function (option) { return option.value; }).join(', ') : el.value };
+        return { page: pageInfo(), element: describe(el).line, value: el.multiple ? Array.prototype.map.call(el.selectedOptions, function (option) { return option.value; }).join(', ') : el.value };
     }
 
     // Turns a checkbox, a radio button or a switch on or off with a click, as the user does.
@@ -1414,18 +1429,26 @@
             throw fail('unsupported_element', 'The element is no checkbox, radio button or switch.');
         var native = el.tagName === 'INPUT';
         function isChecked() { return native ? el.checked : el.getAttribute('aria-checked') === 'true'; }
+        var dialogs;
         agentActs(a.sameAction);
         if (isDisabled(el)) throw fail('element_disabled', 'The element is disabled.');
         if (isChecked() !== a.checked) {
             if (!a.checked && /radio/.test(role)) throw fail('invalid_argument', 'A radio button is turned off by turning another one on.');
-            click({ ref: refOf(el), button: 'left', sameAction: true });
+            dialogs = click({ ref: refOf(el), button: 'left', sameAction: true }).dialogs;
             if (native && isChecked() !== a.checked) throw fail('unsupported_element', 'The page did not take the change.');
         }
         // What is made of other elements can show its new state a moment later.
         return {
             page: pageInfo(), element: el.isConnected ? describe(el).line : null,
-            value: isChecked() !== a.checked ? null : a.checked ? 'checked' : 'unchecked'
+            value: isChecked() !== a.checked ? null : a.checked ? 'checked' : 'unchecked', dialogs: dialogs
         };
+    }
+
+    // A form is filled as one action, whichever of its fields fail or are in another frame. So an answer chosen for a dialog
+    // is good for all of it.
+    function beginAction() {
+        agentActs();
+        return {};
     }
 
     // One field of a form.
@@ -1779,7 +1802,7 @@
     function evaluate(a) {
         // The same script again, after its first answer was lost.
         if (state.evaluated && state.evaluated.run === a.run) return { pending: state.evaluated.id };
-        if (a.again) forgetParseErrors();
+        if (a.again) forgetParseErrors(a.lines);
         agentActs();
         var limit = a.maxChars | 0;
         var id = 'p' + state.nextPending++;
@@ -1797,7 +1820,7 @@
 
     // Best effort: a page that forbids eval hides the reason its script did not parse.
     function syntaxError(a) {
-        forgetParseErrors();
+        forgetParseErrors(a.lines);
         try {
             new Function(String(a.code));
             return { message: null };
@@ -1845,6 +1868,7 @@
             case 'forgetAnswer': result = forgetAnswer(); break;
             case 'hover': result = hover(args); break;
             case 'type': result = takeDialogs(type(args)); break;
+            case 'beginAction': result = beginAction(); break;
             case 'fill': result = takeDialogs(fill(args)); break;
             case 'console': result = consoleMessages(args); break;
             case 'pressKey': result = takeDialogs(pressKey(args)); break;
@@ -1858,8 +1882,8 @@
         }
         return answerText(result);
     } catch (error) {
-        // An action that failed opens nothing the agent chose an answer for.
-        state.answer = null;
+        // An action that failed opens nothing the agent chose an answer for. A form goes on with its next field.
+        if (op !== 'fill') state.answer = null;
         return answerText({
             error: {
                 code: error && error.beutlCode ? error.beutlCode : 'script_failed',

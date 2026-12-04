@@ -546,6 +546,8 @@ internal static partial class NativeBrowserFrameTestHost
             <!doctype html><title>Form</title><style>body{margin:0}</style>
             <script>
             console.log('before the tools came');
+            // A page can close its console to changes, which no tool may fail for.
+            Object.defineProperty(console, 'info', { value: console.info, writable: false });
             setTimeout(() => { throw new Error('thrown while loading'); });
             Promise.reject(new Error('rejected while loading'));
             </script>
@@ -558,6 +560,7 @@ internal static partial class NativeBrowserFrameTestHost
               <label id="agreeLabel">Agree<input id="agree" type="checkbox"></label>
               <input id="news" type="checkbox" checked aria-label="News">
               <input id="low" type="radio" name="quality" checked aria-label="Low"><input id="high" type="radio" name="quality" aria-label="High">
+              <input id="terms" type="checkbox" aria-label="Terms" onclick="window.answer = confirm('Take the terms?')">
               <div id="dark" role="switch" aria-checked="false" tabindex="0">Dark</div>
               <input id="password" type="password" aria-label="Password">
             </form>
@@ -617,7 +620,7 @@ internal static partial class NativeBrowserFrameTestHost
         });
         Assert.That(
             await EvaluateAsync("[...document.querySelectorAll('#form input, #form select')].map(el => el.multiple ? [...el.selectedOptions].map(o => o.value).join('') : el.type === 'checkbox' || el.type === 'radio' ? el.checked : el.value)"),
-            Is.EqualTo("[\"\u96e8\",\"2026-12-04\",\"rw\",\"l\",true,false,false,true,\"\"]"));
+            Is.EqualTo("[\"\u96e8\",\"2026-12-04\",\"rw\",\"l\",true,false,false,true,false,\"\"]"));
         Assert.That(await EvaluateAsync("document.getElementById('dark').getAttribute('aria-checked')"), Is.EqualTo("\"true\""));
         Assert.That(await EvaluateAsync("['tags', 'size', 'agree', 'news', 'high'].every(id => changes.filter(x => x === id).length === 1)"), Is.EqualTo("true"));
         // What is on stays on, and what the list does not have changes nothing.
@@ -629,6 +632,21 @@ internal static partial class NativeBrowserFrameTestHost
         ], cancellationToken: token));
         Assert.That(again.Fields.Select(field => field.Error is null), Is.EqualTo(new[] { true, false, false, false, false, true }));
         Assert.That(await EvaluateAsync("[agree.checked, high.checked, tags.selectedOptions.length, size.value]"), Is.EqualTo("[true,true,0,\"l\"]"));
+
+        // The form is one action: the OK chosen for its dialog outlives a field that is refused and one in another frame.
+        Value(await tools.BrowserHandleDialog(true, message: "terms", cancellationToken: token));
+        BrowserFillFormResponse confirmed = Value(await tools.BrowserFillForm(
+        [
+            new BrowserFormField { Ref = refs[8], Text = "secret" }, new BrowserFormField { Ref = (await FindAsync("input", frame)).Ref, Text = "more" },
+            new BrowserFormField { Ref = await RefAsync("#terms"), Checked = true }, new BrowserFormField { Ref = refs[2], Options = ["Wind", "rain", "Rain"] }
+        ], cancellationToken: token));
+        Assert.Multiple(() =>
+        {
+            Assert.That(confirmed.Failed, Is.EqualTo(1));
+            Assert.That(confirmed.Dialogs, Is.EqualTo(new[] { new BrowserDialog("confirm", "Take the terms?", true) }));
+            Assert.That(confirmed.Fields[3].Value, Is.EqualTo("r, w"));
+        });
+        Assert.That(await EvaluateAsync("window.answer"), Is.EqualTo("true"));
 
         // The outermost lines say how much is in them, and a ref leads further in.
         Console.WriteLine(Value(await tools.BrowserReadPage(depth: 0, boxes: true, cancellationToken: token)).Content);
@@ -659,9 +677,10 @@ internal static partial class NativeBrowserFrameTestHost
         Assert.That(await EvaluateAsync("keys"), Is.EqualTo(OperatingSystem.IsMacOS() ? "[\"0110\",\"0001\",\"0000\"]" : "[\"0110\",\"1000\",\"0000\"]"));
         Assert.That((await tools.BrowserClick(@ref: button, modifiers: ["Hyper"], cancellationToken: token)).Error?.Code, Is.EqualTo(ErrorCode.ValidationRejected));
 
-        // Statements are first tried as an expression, which is no error of the page.
+        // Statements are first tried as an expression, which is no error of the page. One of the page's own stays.
+        await EvaluateAsync("void Promise.reject(new SyntaxError('of the page'))");
         await EvaluateAsync("""
-            console.warn('%cstyled %s', 'color:red', 'text', { a: 1, list: [1, 'two'], get lazy() { window.read = true; } });
+            console.warn('%cstyled %s', 'color:red', 'text', { a: 1, list: [1, 'two'], get lazy() { window.read = true; }, get nodeType() { window.read = true; } });
             console.debug('detail'); console.log('100% sure');
             return String(window.read);
             """);
@@ -672,11 +691,11 @@ internal static partial class NativeBrowserFrameTestHost
         {
             Assert.That(messages.Messages.Take(3).Select(message => (message.Level, message.Text)), Is.EqualTo(new[]
             {
-                ("info", "100% sure"), ("debug", "detail"), ("warning", "styled text {a: 1, list: [1, \"two\"], lazy: \u2026}")
+                ("info", "100% sure"), ("debug", "detail"), ("warning", "styled text {a: 1, list: [1, \"two\"], lazy: \u2026, nodeType: \u2026}")
             }));
-            Assert.That(messages.Total, Is.EqualTo(5));
+            Assert.That(messages.Total, Is.EqualTo(6));
             Assert.That(messages.Messages.Skip(3).Select(message => message.Level), Is.All.EqualTo("error"));
-            Assert.That(messages.Messages.Skip(3).Select(message => message.Text), Has.One.Contains("thrown while loading").And.One.Contains("rejected while loading"));
+            Assert.That(messages.Messages.Skip(3).Select(message => message.Text), Has.One.Contains("thrown while loading").And.One.Contains("rejected while loading").And.One.Contains("of the page"));
         });
         Assert.That(await EvaluateAsync("String(window.read)"), Is.EqualTo("\"undefined\""));
         Assert.That(Value(await tools.BrowserConsoleMessages(level: "error", query: "THROWN", cancellationToken: token)).Messages.Single().Source,
