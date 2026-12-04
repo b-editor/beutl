@@ -113,7 +113,7 @@ internal sealed class MainWindows : IDisposable
     {
         Window window = _createWindow();
         window.DataContext = viewModel;
-        HostServices.SetFrom(window, _runtime.AppServices);
+        HostServices.SetFrom(window, viewModel.Services);
         var entry = new MainWindowEntry(window, viewModel, _keepAwake(viewModel.EditorService));
         _windows.Add(entry);
         viewModel.EditorService.Window = window;
@@ -154,11 +154,26 @@ internal sealed class MainWindows : IDisposable
     public Window? Find(MainViewModel viewModel)
         => _windows.Find(entry => ReferenceEquals(entry.ViewModel, viewModel))?.Window;
 
-    // Restores it when it is minimized.
+    // The view of a main window that shows its notifications and its tutorials. Null for a window without one, as in a test.
+    public static MainView? FindMainView(Window window) => window.Content as MainView;
+
+    // Where what belongs to the application shows its notifications: the window used last. With none open any more that is the
+    // last one, for as long as it drains.
+    public MainView? FindLastUsedView()
+    {
+        Window? window = _runtime.LastUsedWindow is { } viewModel ? Find(viewModel) : _lifetime?.MainWindow;
+        return window is { IsVisible: true } ? FindMainView(window) : null;
+    }
+
+    // Restores it when it is minimized. A window that belongs to a minimized one is hidden with it.
     public static void BringToFront(Window window)
     {
-        if (window.WindowState == WindowState.Minimized)
-            window.WindowState = WindowState.Normal;
+        for (WindowBase? current = window; current is not null; current = current.Owner)
+        {
+            if (current is Window { WindowState: WindowState.Minimized } minimized)
+                minimized.WindowState = WindowState.Normal;
+        }
+
         window.Activate();
     }
 
@@ -214,6 +229,8 @@ internal sealed class MainWindows : IDisposable
     // drained: a window after them can still refuse, and they would stay on the screen with nothing behind them.
     private async void OnWindowClosed(MainViewModel viewModel, Task disposal)
     {
+        // What its editors would show or ask from here on would go with it. Find still has it.
+        viewModel.EditorService.Window = null;
         await disposal.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
         // For a window that is closing itself, this is one more request to do so.
         Find(viewModel)?.Close();
@@ -233,7 +250,7 @@ internal sealed class MainWindows : IDisposable
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to show a project in the window that has it. File: {File}", file);
-            await ex.Handle(_runtime.AppServices.GetRequiredService<INotificationService>());
+            await ex.Handle(entry.ViewModel.Services.GetRequiredService<INotificationService>());
         }
     }
 

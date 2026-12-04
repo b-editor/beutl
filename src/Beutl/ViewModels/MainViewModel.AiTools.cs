@@ -15,7 +15,7 @@ public partial class MainViewModel : IAiWorkspaceHost
 {
     internal AiImageGenerationDialogViewModel CreateAiImageGenerationToolViewModel(EditViewModel editViewModel)
         => HoldSessionWhileRunning(editViewModel, new AiImageGenerationDialogViewModel(
-            AppServices.GetRequiredService<INotificationService>(),
+            editViewModel.GetRequiredService<INotificationService>(),
             _beutlClients.GetResource<IAiEntitlementService>(),
             _beutlClients.GetResource<IAiOperationAvailabilityService>(),
             _beutlClients.GetResource<IAiModelCatalogService>(),
@@ -52,7 +52,7 @@ public partial class MainViewModel : IAiWorkspaceHost
 
     internal AiImageEditDialogViewModel CreateAiImageEditToolViewModel(EditViewModel editViewModel)
         => HoldSessionWhileRunning(editViewModel, new AiImageEditDialogViewModel(
-            AppServices.GetRequiredService<INotificationService>(),
+            editViewModel.GetRequiredService<INotificationService>(),
             _beutlClients.GetResource<IAiEntitlementService>(),
             _beutlClients.GetResource<IAiOperationAvailabilityService>(),
             _beutlClients.GetResource<IAiModelCatalogService>(),
@@ -74,7 +74,7 @@ public partial class MainViewModel : IAiWorkspaceHost
                 AppServices.GetRequiredService<DecoderRegistry>(),
                 Configuration.EditorConfig,
                 Configuration.ProxyStoreConfig);
-        return HoldSessionWhileRunning(editViewModel, new AiSubtitleDialogViewModel(AppServices.GetRequiredService<INotificationService>(),
+        return HoldSessionWhileRunning(editViewModel, new AiSubtitleDialogViewModel((editViewModel ?? Services).GetRequiredService<INotificationService>(),
             renderServices,
             _beutlClients.GetResource<IAiEntitlementService>(),
             _beutlClients.GetResource<IAiOperationAvailabilityService>(),
@@ -100,7 +100,7 @@ public partial class MainViewModel : IAiWorkspaceHost
 
     internal AiVideoGenerationDialogViewModel CreateAiVideoGenerationToolViewModel(EditViewModel editViewModel, AiSourceVideoMode? sourceMode = null)
         => HoldSessionWhileRunning(editViewModel, new AiVideoGenerationDialogViewModel(
-            AppServices.GetRequiredService<INotificationService>(),
+            editViewModel.GetRequiredService<INotificationService>(),
             AppServices.GetRequiredService<DecoderRegistry>(),
             _beutlClients.GetResource<IAiEntitlementService>(),
             _beutlClients.GetResource<IAiOperationAvailabilityService>(),
@@ -123,6 +123,8 @@ public partial class MainViewModel : IAiWorkspaceHost
         editViewModel?.Workspace.Activity.HoldWhile(running(page), SessionActivityKind.AiGeneration);
         return page;
     }
+
+    internal bool ShowsSceneEditor => _editorService.SelectedTabItem.Value?.Context.Value is EditViewModel;
 
     internal async void OpenAiJobCenter()
         => await OpenAiWorkspaceAsync(AiWorkspaceSection.Jobs);

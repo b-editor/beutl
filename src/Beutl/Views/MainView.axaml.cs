@@ -29,12 +29,12 @@ namespace Beutl.Views;
 
 public sealed partial class MainView : UserControl
 {
-    private INotificationService Notifications => (DataContext as MainViewModel)?.AppServices.GetService<INotificationService>()
+    private INotificationService Notifications => (DataContext as MainViewModel)?.Services.GetService<INotificationService>()
         ?? Beutl.Controls.ControlNotifications.GetOrDefault(this);
 
     private readonly ILogger<MainView> _logger = Log.CreateLogger<MainView>();
     private readonly CompositeDisposable _disposables = [];
-    private readonly ToolWindowLauncher _toolWindowLauncher = new();
+    private WindowCommandHandlers? _commandHandlers;
     private WindowCaptureSession? _captureSession;
     private readonly SingleFlightAsyncOperation _captureStop = new();
     private ProjectListViewModel? _projectList;
@@ -98,6 +98,7 @@ public sealed partial class MainView : UserControl
     {
         base.OnDataContextChanged(e);
         _disposables.Clear();
+        _commandHandlers = null;
         // A list this window lets go of is no longer narrowed or limited by it.
         if (_projectList is not null)
         {
@@ -117,7 +118,8 @@ public sealed partial class MainView : UserControl
     private void InitializeCommands(MainViewModel viewModel)
     {
         viewModel.VersionControl.RequestIdentityAsync = RequestGitIdentityAsync;
-        new WindowCommandHandlers(this, viewModel.Commands, Notifications, _toolWindowLauncher).AddTo(_disposables);
+        _commandHandlers = new WindowCommandHandlers(this, viewModel.Commands, Notifications, viewModel.ToolWindows)
+            .AddTo(_disposables);
         viewModel.MenuBar.CollectGarbage.Subscribe(RunGcCollect).AddTo(_disposables);
         viewModel.MenuBar.MonitorKeyModifiers.Subscribe(OpenKeyModifierMonitor).AddTo(_disposables);
         viewModel.MenuBar.ThrowUnhandledException.Subscribe(ThrowDebugException).AddTo(_disposables);
@@ -125,13 +127,14 @@ public sealed partial class MainView : UserControl
         viewModel.MenuBar.StopWindowCapture.Subscribe(StopWindowCapture).AddTo(_disposables);
     }
 
+    // For a commit in a project of this window, which can end while the user is in another one.
     private async Task<GitIdentity?> RequestGitIdentityAsync(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var viewModel = new GitIdentityDialogViewModel();
         var flyout = new VersionControlPickerFlyout();
         VersionControlIdentityInput? input = await flyout.ShowIdentityAsync(
-            WindowCommandHandlers.GetVersionControlFlyoutAnchor(this),
+            _commandHandlers?.GetVersionControlFlyoutAnchor() ?? this,
             Strings.VersionControl_IdentityTitle,
             Strings.VersionControl_IdentityName,
             Strings.VersionControl_IdentityEmail,

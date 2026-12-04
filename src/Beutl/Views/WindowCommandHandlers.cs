@@ -164,14 +164,12 @@ internal sealed partial class WindowCommandHandlers : IDisposable
         await _commands.CommitVersionAsync(expectedProject, expectedService, message);
     }
 
-    // The focused control, or the content of the window when the focus is in another window with commands of its own. Avalonia
-    // keeps one focus for the whole app, and a floating tool window, which has no such commands, hands its keys to this window.
+    // The focused control, or the content of the window when the focus is in another window with commands of its own. A floating
+    // tool window has none, and hands its keys to the window that it belongs to.
     internal Control GetVersionControlFlyoutAnchor()
     {
         Control anchor = GetVersionControlFlyoutAnchor(_view);
-        return TopLevel.GetTopLevel(anchor)?.DataContext is ICommandWindow window && window.Commands != _commands
-            ? _view
-            : anchor;
+        return CommandWindowView.IsInAnotherWindow(anchor, _commands) ? _view : anchor;
     }
 
     internal static Control GetVersionControlFlyoutAnchor(Control view)

@@ -62,7 +62,7 @@ internal sealed class MainWindowCloseGuard(Window window, MainView mainView)
         }
         catch (Exception ex)
         {
-            await ex.Handle((window.DataContext as MainViewModel)?.AppServices.GetService<INotificationService>() ?? Beutl.Controls.ControlNotifications.GetOrDefault(window));
+            await ex.Handle((window.DataContext as MainViewModel)?.Services.GetService<INotificationService>() ?? Beutl.Controls.ControlNotifications.GetOrDefault(window));
         }
         finally
         {
@@ -87,7 +87,7 @@ internal sealed class MainWindowCloseGuard(Window window, MainView mainView)
         }
         catch (Exception ex)
         {
-            await ex.Handle((window.DataContext as MainViewModel)?.AppServices.GetService<INotificationService>() ?? Beutl.Controls.ControlNotifications.GetOrDefault(window));
+            await ex.Handle((window.DataContext as MainViewModel)?.Services.GetService<INotificationService>() ?? Beutl.Controls.ControlNotifications.GetOrDefault(window));
         }
         finally
         {

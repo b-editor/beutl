@@ -17,8 +17,12 @@ public static class TimelineBasicsTutorial
     public const string TutorialId = "timeline-basics";
 
     public static TutorialDefinition Create(EditorService editorService, ProjectService projectService)
+        => Create(
+            editorService.AppServices.GetRequiredService<ITutorialService>(),
+            new TutorialWindow(() => (editorService, projectService)));
+
+    internal static TutorialDefinition Create(ITutorialService tutorials, TutorialWindow window)
     {
-        ITutorialService tutorials = editorService.AppServices.GetRequiredService<ITutorialService>();
         var step1Subscription = new TutorialStepSubscription();
         var step2Subscription = new TutorialStepSubscription();
         var step3Subscription = new TutorialStepSubscription();
@@ -31,8 +35,9 @@ public static class TimelineBasicsTutorial
             Description = TutorialStrings.Tutorial_SceneEdit_Description,
             Priority = 10,
             Category = "basics",
-            CanStart = () => TutorialHelpers.OpenLibraryTabIfNeeded(editorService),
-            FulfillPrerequisites = () => TutorialHelpers.EnsureProjectAsync(projectService, editorService, "Tutorial"),
+            CanStart = window.OpenLibraryTabIfNeeded,
+            FulfillPrerequisites = async () => window.Find() is { } started
+                && await TutorialHelpers.EnsureProjectAsync(started.Projects, started.Editors, "Tutorial"),
             Steps =
             [
                 // Step 1: Add an ellipse to the timeline
@@ -50,7 +55,7 @@ public static class TimelineBasicsTutorial
                     IsActionRequired = true,
                     OnShown = () =>
                     {
-                        EditViewModel? editVm = TutorialHelpers.GetEditViewModel(editorService);
+                        EditViewModel? editVm = window.Editor;
                         if (editVm == null) return;
 
                         step1Subscription.Current = TutorialHelpers.SubscribeToElementAdded<EllipseShape>(
@@ -71,7 +76,7 @@ public static class TimelineBasicsTutorial
                     IsActionRequired = true,
                     OnShown = () =>
                     {
-                        EditViewModel? editVm = TutorialHelpers.GetEditViewModel(editorService);
+                        EditViewModel? editVm = window.Editor;
                         step2Subscription.Current = TutorialHelpers.SubscribeToElementSelection(
                             editVm,
                             () => tutorials.AdvanceStep());
@@ -97,10 +102,10 @@ public static class TimelineBasicsTutorial
                     Content = TutorialStrings.Tutorial_SceneEdit_Step4_Content,
                     PreferredPlacement = TutorialStepPlacement.Bottom,
                     IsActionRequired = true,
-                    TargetElements = [new TargetElementDefinition { ElementResolver = FindWidthPropertyEditor, IsPrimary = true }],
+                    TargetElements = [new TargetElementDefinition { ElementResolver = () => FindWidthPropertyEditor(window), IsPrimary = true }],
                     OnShown = () =>
                     {
-                        EditViewModel? editVm = TutorialHelpers.GetEditViewModel(editorService);
+                        EditViewModel? editVm = window.Editor;
                         if (editVm == null) return;
 
                         Element? element = TutorialHelpers.FindElementWithObject<EllipseShape>(editVm.Scene);
@@ -122,10 +127,10 @@ public static class TimelineBasicsTutorial
                     Content = TutorialStrings.Tutorial_SceneEdit_Step5_Content,
                     PreferredPlacement = TutorialStepPlacement.Bottom,
                     IsActionRequired = true,
-                    TargetElements = [new TargetElementDefinition { ElementResolver = FindWidthPropertyEditor, IsPrimary = true }],
+                    TargetElements = [new TargetElementDefinition { ElementResolver = () => FindWidthPropertyEditor(window), IsPrimary = true }],
                     OnShown = () =>
                     {
-                        EditViewModel? editVm = TutorialHelpers.GetEditViewModel(editorService);
+                        EditViewModel? editVm = window.Editor;
                         if (editVm == null) return;
 
                         var clock = editVm.GetService<IEditorClock>();
@@ -163,10 +168,10 @@ public static class TimelineBasicsTutorial
                     Title = TutorialStrings.Tutorial_SceneEdit_Step6_Title,
                     Content = TutorialStrings.Tutorial_SceneEdit_Step6_Content,
                     PreferredPlacement = TutorialStepPlacement.Bottom,
-                    TargetElements = [new TargetElementDefinition { ElementResolver = FindWidthPropertyEditor, IsPrimary = true }],
+                    TargetElements = [new TargetElementDefinition { ElementResolver = () => FindWidthPropertyEditor(window), IsPrimary = true }],
                     OnDismissed = () =>
                     {
-                        EditViewModel? editVm = TutorialHelpers.GetEditViewModel(editorService);
+                        EditViewModel? editVm = window.Editor;
                         if (editVm == null) return;
 
                         Element? element = TutorialHelpers.FindElementWithObject<EllipseShape>(editVm.Scene);
@@ -194,7 +199,7 @@ public static class TimelineBasicsTutorial
                     PreferredPlacement = TutorialStepPlacement.Bottom,
                     OnShown = () =>
                     {
-                        EditViewModel? editVm = TutorialHelpers.GetEditViewModel(editorService);
+                        EditViewModel? editVm = window.Editor;
                         Element? element = TutorialHelpers.FindElementWithObject<EllipseShape>(editVm?.Scene);
                         TutorialHelpers.PrepareForPlayback(editVm, element);
                     },
@@ -212,6 +217,6 @@ public static class TimelineBasicsTutorial
         };
     }
 
-    private static Control? FindWidthPropertyEditor()
-        => TutorialHelpers.FindFloatEditor<EllipseShape>(nameof(EllipseShape.Width));
+    private static Control? FindWidthPropertyEditor(TutorialWindow window)
+        => TutorialHelpers.FindFloatEditor<EllipseShape>(window, nameof(EllipseShape.Width));
 }

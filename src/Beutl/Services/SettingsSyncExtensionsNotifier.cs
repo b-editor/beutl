@@ -1,5 +1,4 @@
 ﻿using Beutl.Api.Services.SettingsSync;
-using Beutl.Services.StartupTasks;
 
 namespace Beutl.Services;
 
@@ -12,12 +11,7 @@ internal sealed class SettingsSyncExtensionsNotifier : IDisposable
     private readonly INotificationService _notifications;
     private readonly Action _openLibrary;
 
-    public SettingsSyncExtensionsNotifier(SettingsSyncService sync, INotificationService notifications)
-        : this(sync, notifications, () => CheckForPackageUpdatesTask.OpenLibrary(notifications, checkUpdates: false))
-    {
-    }
-
-    internal SettingsSyncExtensionsNotifier(
+    public SettingsSyncExtensionsNotifier(
         SettingsSyncService sync, INotificationService notifications, Action openLibrary)
     {
         _sync = sync;

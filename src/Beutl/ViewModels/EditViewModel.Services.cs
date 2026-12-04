@@ -15,10 +15,11 @@ using Beutl.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Reactive.Bindings;
 using Dispatcher = Avalonia.Threading.Dispatcher;
+using Window = Avalonia.Controls.Window;
 
 namespace Beutl.ViewModels;
 
-public partial class EditViewModel : Beutl.Editor.Components.Helpers.IToolActivityHost
+public partial class EditViewModel : Beutl.Editor.Components.Helpers.IToolActivityHost, IEditorWindowHost
 {
     private readonly EditorServiceRegistry _services;
     private IGenerativeNodeExecutor? _generativeNodeExecutor;
@@ -30,6 +31,12 @@ public partial class EditViewModel : Beutl.Editor.Components.Helpers.IToolActivi
     IDisposable Beutl.Editor.Components.Helpers.IToolActivityHost.BeginToolActivity()
         => Workspace.Activity.Begin(SessionActivityKind.ToolWork);
 
+    // The one place that knows which window shows this editor. That is the main window, which shows every scene of its
+    // projects.
+    Window? IEditorWindowHost.Window => EditorService.Window;
+
+    bool IEditorWindowHost.IsWindowClosed => EditorService.IsWindowClosed;
+
     // For tests: every type the registry answers.
     internal IReadOnlyCollection<Type> ServiceTypes => _services.Types;
 
@@ -37,7 +44,9 @@ public partial class EditViewModel : Beutl.Editor.Components.Helpers.IToolActivi
         .Add<FileThumbnailService>(() => EditorService.AppServices.GetRequiredService<FileThumbnailService>())
         .Add<DecoderRegistry>(() => EditorService.AppServices.GetRequiredService<DecoderRegistry>())
         .Add<Beutl.Media.FontManager>(() => _fonts)
-        .Add<INotificationService>(() => EditorService.AppServices.GetRequiredService<INotificationService>())
+        .Add<IEditorWindowHost>(() => this)
+        .AddOwned<INotificationService>(() => new WindowNotificationService(
+            () => ((IEditorWindowHost)this).Window, EditorService.AppServices.GetRequiredService<INotificationService>()))
         .Add<GlobalConfiguration>(() => EditorService.AppServices.GetRequiredService<GlobalConfiguration>())
         .AddOwned<SceneRenderServices>(CreateRenderServices)
         .Add<LibraryService>(() => EditorService.AppServices.GetRequiredService<LibraryService>())
@@ -71,8 +80,7 @@ public partial class EditViewModel : Beutl.Editor.Components.Helpers.IToolActivi
         .Add<IEditorClock>(() => _editorClock)
         .Add<IEditorSelection>(() => _editorSelection)
         .Add<IEffectComparisonSelection>(() => Player)
-        .AddOwned<IPropertyLinkSelection>(() => new PropertyLinkSelectionService(
-            EditorService.AppServices.GetRequiredService<INotificationService>()))
+        .AddOwned<IPropertyLinkSelection>(() => new PropertyLinkSelectionService(this.GetRequiredService<INotificationService>()))
         .Add<IElementAdder>(() => _elementAdder)
         .Add<IClipboardGateway>(() => _clipboardGateway)
         .Add<IPreviewPlayer>(() => Player)
@@ -121,7 +129,7 @@ public partial class EditViewModel : Beutl.Editor.Components.Helpers.IToolActivi
                 (IElementDuplicateService)GetService(typeof(IElementDuplicateService))!,
                 static () => ElementAccentColorGenerator.GenerateColor(typeof(Beutl.Graphics.SourceImage).FullName!),
                 this.GetRequiredService<SceneFileImporter>(),
-                new CaptionTemplateChooser().ChooseForPasteAsync), _autoSaveCancellation.Token))
+                new CaptionTemplateChooser(this).ChooseForPasteAsync), _autoSaveCancellation.Token))
         .AddOwned<IElementStructureService>(() => new ElementStructureService(HistoryManager, this.GetRequiredService<GlobalConfiguration>().EditorConfig, this.GetRequiredService<DecoderRegistry>()))
         .AddOwned<IElementAttributeService>(() => new ElementAttributeService(HistoryManager))
         .AddOwned<ITransitionEditorService>(() => new Beutl.Editor.Components.TransitionTab.TransitionEditorService(this))

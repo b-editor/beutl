@@ -60,6 +60,7 @@ internal sealed partial class AiVideoGenerationDialogViewModel
 
         (AiSaveFileDestination? destination, IStorageFile? selectedStorageFile) =
             await AiDialogStorage.PickSaveDestinationAsync(
+                _editor,
                 SaveFilePicker,
                 () =>
                 {

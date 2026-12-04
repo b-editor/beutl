@@ -3,6 +3,7 @@ using Avalonia.Threading;
 using Beutl.Api.Services;
 using Beutl.Configuration;
 using Beutl.Editor;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.VersionControl;
 using Beutl.Logging;
 using Beutl.ProjectSystem;
@@ -18,7 +19,8 @@ namespace Beutl.Services;
 
 public sealed partial class EditorService
     : Beutl.Editor.Services.IEditorFileUsage,
-        IProjectFileWriteAdmissionHost
+        IProjectFileWriteAdmissionHost,
+        IEditorWindowHost
 {
     public bool IsFileInUse(string path, bool isDirectory) => IsAnyFileInUse([(path, isDirectory)]);
 
@@ -82,8 +84,24 @@ public sealed partial class EditorService
     internal Beutl.Editor.Components.AgentTab.IAgentWorkspaceHost? AgentWorkspaceHost { get; set; }
     internal Beutl.Api.BeutlApiApplication? ApiApplication { get; set; }
     internal Task<bool> ExtensionStartupRestrictedMode { get; set; } = Task.FromResult(false);
-    // The main window that shows the editors; null before it is made and once it has closed, and for a test without one.
-    internal Avalonia.Controls.Window? Window { get; set; }
+    // The main window that shows the editors. Null before it is made, once it has closed or is about to while other windows
+    // stay, and for a test without one.
+    internal Avalonia.Controls.Window? Window
+    {
+        get;
+        set
+        {
+            IsWindowClosed = value is null && (IsWindowClosed || field is not null);
+            field = value;
+        }
+    }
+
+    internal bool IsWindowClosed { get; private set; }
+
+    Avalonia.Controls.Window? IEditorWindowHost.Window => Window;
+
+    bool IEditorWindowHost.IsWindowClosed => IsWindowClosed;
+
     private readonly CoreList<EditorTabItem> _tabItems;
     private readonly ILogger _logger = Log.CreateLogger<EditorService>();
     private readonly ExtensionProvider _extensionProvider;
@@ -103,6 +121,7 @@ public sealed partial class EditorService
         });
     }
 
+    // The services of the window that shows the editors, or of the application in a test.
     internal IServiceProvider AppServices { get; }
 
     public EditorService(ExtensionProvider extensionProvider, IServiceProvider appServices)

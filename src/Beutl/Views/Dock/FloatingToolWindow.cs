@@ -14,7 +14,8 @@ namespace Beutl.Views.Dock;
 
 // The window a tool floats into. In the main window, a key that a tool leaves reaches the editor's commands and then
 // MainView's, and this window hands such a key to the same commands. On macOS it also shows the main window's menu bar,
-// which AppKit otherwise replaces with the application menu alone while this window has the keyboard.
+// which AppKit otherwise replaces with the application menu alone while this window has the keyboard. The main window is the
+// one that shows the editor, also while the user is in another one.
 internal sealed class FloatingToolWindow : HostWindow
 {
     private readonly EditViewModel _editor;
@@ -31,6 +32,8 @@ internal sealed class FloatingToolWindow : HostWindow
         AddHandler(KeyDownEvent, OnKeyDownLeftByTools);
     }
 
+    private Window? MainWindow => IEditorWindowHost.Find(_editor);
+
     protected override void OnOpened(EventArgs e)
     {
         base.OnOpened(e);
@@ -38,7 +41,7 @@ internal sealed class FloatingToolWindow : HostWindow
             .Subscribe(UpdateSceneVisibility);
         if (OperatingSystem.IsMacOS()
             && NativeMenu.GetMenu(this) is null
-            && AppHelper.GetTopLevel()?.DataContext is ICommandWindow main)
+            && MainWindow?.DataContext is ICommandWindow main)
         {
             // Built for this window, so that the Edit entries act on the control with its focus.
             var menu = new NativeMenu();
@@ -101,7 +104,7 @@ internal sealed class FloatingToolWindow : HostWindow
             commands.HandleKeyDown(_editor.Extension, _editor, e);
 
         if (e.Handled
-            || AppHelper.GetTopLevel() is not { DataContext: ICommandWindow main } mainWindow
+            || MainWindow is not { DataContext: ICommandWindow main } mainWindow
             || IsExitKey(commands, e))
         {
             return;
@@ -111,8 +114,8 @@ internal sealed class FloatingToolWindow : HostWindow
         commands.HandleKeyDown(MainViewExtension.Instance, main, e);
         // The tab switcher and the command palette open in the main window and take its keys, such as the release of
         // the modifier that ends the switcher.
-        if (!wasOpen && IsOverlayOpen(main) && mainWindow is WindowBase window)
-            window.Activate();
+        if (!wasOpen && IsOverlayOpen(main))
+            mainWindow.Activate();
     }
 
     // Exit stands for closing the main window. In this window its key, Alt+F4 on Windows, closes this window instead.

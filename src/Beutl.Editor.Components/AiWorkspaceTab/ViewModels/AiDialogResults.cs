@@ -128,6 +128,7 @@ internal static class AiDialogResults
     // Saves bitmap as a PNG where the person picks, suggesting suggestedName and the time. A
     // failure is handed to reportFailure and shown in error as an unexpected one.
     public static async Task SavePngAsync(INotificationService notifications,
+        IServiceProvider? editor,
         IdentityOperationLifetime.Operation operation,
         Bitmap bitmap,
         Func<CancellationToken, Task<AiSaveFileDestination?>>? picker,
@@ -139,6 +140,7 @@ internal static class AiDialogResults
     {
         (AiSaveFileDestination? destination, IStorageFile? selectedStorageFile) =
             await AiDialogStorage.PickSaveDestinationAsync(
+                editor,
                 picker,
                 () =>
                 {

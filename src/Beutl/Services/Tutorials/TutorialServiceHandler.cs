@@ -3,12 +3,14 @@ using Avalonia.Controls;
 using Avalonia.Threading;
 using Beutl.Configuration;
 using Beutl.Logging;
+using Beutl.ViewModels;
 using Beutl.Views;
 using Beutl.Views.Tutorial;
 using Microsoft.Extensions.Logging;
 
 namespace Beutl.Services.Tutorials;
 
+// Runs one tutorial at a time in the whole process, in the main window in which it was started.
 public sealed class TutorialServiceHandler : ITutorialService
 {
     private readonly ILogger _logger = Log.CreateLogger<TutorialServiceHandler>();
@@ -18,11 +20,25 @@ public sealed class TutorialServiceHandler : ITutorialService
     private readonly object _lock = new();
 
     private readonly TutorialConfig _configuration;
+    private readonly Func<MainViewModel?> _findLastUsedWindow;
+    // The window of the tutorial, from the request to start it until it has ended, and the window on the screen that takes the
+    // tutorial with it when it closes.
+    private MainViewModel? _window;
+    private Window? _shownWindow;
 
-    public TutorialServiceHandler(TutorialConfig configuration)
+    public TutorialServiceHandler(TutorialConfig configuration) : this(configuration, static () => null)
+    {
+    }
+
+    // findLastUsedWindow is called on the UI thread.
+    internal TutorialServiceHandler(TutorialConfig configuration, Func<MainViewModel?> findLastUsedWindow)
     {
         _configuration = configuration;
+        _findLastUsedWindow = findLastUsedWindow;
     }
+
+    // The window that the tutorial runs in, or that one would start in now.
+    internal MainViewModel? Window => _window ?? _findLastUsedWindow();
 
     public IObservable<TutorialState?> CurrentTutorial => _currentTutorial.AsObservable();
 
@@ -52,7 +68,11 @@ public sealed class TutorialServiceHandler : ITutorialService
         }
     }
 
-    public async Task StartTutorial(string tutorialId, bool autoFulfillPrerequisites = false)
+    public Task StartTutorial(string tutorialId, bool autoFulfillPrerequisites = false)
+        => StartTutorial(tutorialId, autoFulfillPrerequisites, window: null);
+
+    // Starts it in window, or in the one used last when nobody says where, as when an extension starts it.
+    internal async Task StartTutorial(string tutorialId, bool autoFulfillPrerequisites, MainViewModel? window)
     {
         TutorialDefinition? tutorial;
         lock (_lock)
@@ -66,38 +86,14 @@ public sealed class TutorialServiceHandler : ITutorialService
             return;
         }
 
-        // 前提条件の確認と自動満足
-        if (tutorial.CanStart != null && !tutorial.CanStart())
+        // An extension can call this on any thread.
+        window = Dispatcher.UIThread.CheckAccess()
+            ? EnterWindow(window)
+            : await Dispatcher.UIThread.InvokeAsync(() => EnterWindow(window));
+        if (!await CanStartAsync(tutorial, autoFulfillPrerequisites))
         {
-            if (!autoFulfillPrerequisites || tutorial.FulfillPrerequisites == null)
-            {
-                _logger.LogInformation("Tutorial cannot start: {TutorialId}", tutorialId);
-                return;
-            }
-
-            try
-            {
-                _logger.LogInformation("Fulfilling prerequisites for: {TutorialId}", tutorialId);
-                bool fulfilled = await tutorial.FulfillPrerequisites();
-
-                if (!fulfilled)
-                {
-                    _logger.LogWarning("Failed to fulfill prerequisites for: {TutorialId}", tutorialId);
-                    return;
-                }
-
-                // 前提条件が満たされたか再確認
-                if (!tutorial.CanStart())
-                {
-                    _logger.LogWarning("Prerequisites still not met after fulfillment for: {TutorialId}", tutorialId);
-                    return;
-                }
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Exception during prerequisite fulfillment for: {TutorialId}", tutorialId);
-                return;
-            }
+            await Dispatcher.UIThread.InvokeAsync(() => LeaveWindowUnlessRunning(window));
+            return;
         }
 
         await Dispatcher.UIThread.InvokeAsync(async () =>
@@ -105,9 +101,17 @@ public sealed class TutorialServiceHandler : ITutorialService
             try
             {
                 await App.WaitWindowOpened();
+                if (!ReferenceEquals(_window, window))
+                {
+                    _logger.LogInformation(
+                        "Did not start the tutorial, as its window has closed or another one was started: {TutorialId}", tutorialId);
+                    return;
+                }
+
+                FollowWindow();
                 var state = new TutorialState(tutorial, 0);
                 _currentTutorial.OnNext(state);
-                UpdateOverlay(state);
+                UpdateOverlay(_window, state);
 
                 state.CurrentStep.OnShown?.Invoke();
             }
@@ -116,6 +120,91 @@ public sealed class TutorialServiceHandler : ITutorialService
                 _logger.LogError(e, "Failed to start tutorial");
             }
         });
+    }
+
+    private async Task<bool> CanStartAsync(TutorialDefinition tutorial, bool autoFulfillPrerequisites)
+    {
+        // 前提条件の確認と自動満足
+        if (tutorial.CanStart == null || tutorial.CanStart())
+            return true;
+
+        if (!autoFulfillPrerequisites || tutorial.FulfillPrerequisites == null)
+        {
+            _logger.LogInformation("Tutorial cannot start: {TutorialId}", tutorial.Id);
+            return false;
+        }
+
+        try
+        {
+            _logger.LogInformation("Fulfilling prerequisites for: {TutorialId}", tutorial.Id);
+            bool fulfilled = await tutorial.FulfillPrerequisites();
+
+            if (!fulfilled)
+            {
+                _logger.LogWarning("Failed to fulfill prerequisites for: {TutorialId}", tutorial.Id);
+                return false;
+            }
+
+            // 前提条件が満たされたか再確認
+            if (!tutorial.CanStart())
+            {
+                _logger.LogWarning("Prerequisites still not met after fulfillment for: {TutorialId}", tutorial.Id);
+                return false;
+            }
+
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Exception during prerequisite fulfillment for: {TutorialId}", tutorial.Id);
+            return false;
+        }
+    }
+
+    // The window is the tutorial's from here on, whichever one the user goes to while the prerequisites are fulfilled. One that
+    // runs in another window, or is about to, ends.
+    private MainViewModel? EnterWindow(MainViewModel? window)
+    {
+        window ??= _findLastUsedWindow();
+        if (!ReferenceEquals(_window, window))
+        {
+            CancelTutorial();
+            LeaveWindow();
+            _window = window;
+            FollowWindow();
+        }
+
+        return window;
+    }
+
+    // The window can still be about to be made when a tutorial is started at startup.
+    private void FollowWindow()
+    {
+        if (_shownWindow is not null || _window?.EditorService.Window is not { } shown)
+            return;
+
+        _shownWindow = shown;
+        shown.Closed += OnWindowClosed;
+    }
+
+    private void OnWindowClosed(object? sender, EventArgs e)
+    {
+        EndTutorial(isCompleted: false);
+        LeaveWindow();
+    }
+
+    private void LeaveWindow()
+    {
+        _shownWindow?.Closed -= OnWindowClosed;
+        _shownWindow = null;
+        _window = null;
+    }
+
+    // The tutorial of a request that came to nothing goes on when it runs in the same window.
+    private void LeaveWindowUnlessRunning(MainViewModel? window)
+    {
+        if (_currentTutorial.Value is null && ReferenceEquals(_window, window))
+            LeaveWindow();
     }
 
     public void AdvanceStep()
@@ -148,12 +237,19 @@ public sealed class TutorialServiceHandler : ITutorialService
         _currentTutorial.OnNext(newState);
         Dispatcher.UIThread.Post(() =>
         {
-            UpdateOverlay(newState);
+            // It can have ended with its window, and the step would act in another one.
+            if (!ReferenceEquals(_currentTutorial.Value, newState))
+                return;
+
+            UpdateOverlay(_window, newState);
             newState.CurrentStep.OnShown?.Invoke();
         });
     }
 
-    public void CancelTutorial()
+    // 最後のステップまで到達した場合は完了として記録
+    public void CancelTutorial() => EndTutorial(isCompleted: _currentTutorial.Value?.IsLastStep == true);
+
+    private void EndTutorial(bool isCompleted)
     {
         TutorialState? current = _currentTutorial.Value;
         if (current == null)
@@ -161,14 +257,15 @@ public sealed class TutorialServiceHandler : ITutorialService
 
         current.CurrentStep.OnDismissed?.Invoke();
 
-        // 最後のステップまで到達した場合は完了として記録
-        if (current.IsLastStep)
+        if (isCompleted)
         {
             MarkTutorialCompleted(current.Definition.Id);
         }
 
         _currentTutorial.OnNext(null);
-        Dispatcher.UIThread.Post(() => UpdateOverlay(null));
+        MainViewModel? window = _window;
+        LeaveWindow();
+        Dispatcher.UIThread.Post(() => UpdateOverlay(window, null));
     }
 
     public bool IsTutorialCompleted(string tutorialId)
@@ -189,15 +286,9 @@ public sealed class TutorialServiceHandler : ITutorialService
         _configuration.MarkCompleted(tutorialId);
     }
 
-    private static void UpdateOverlay(TutorialState? state)
+    private static void UpdateOverlay(MainViewModel? window, TutorialState? state)
     {
-        TutorialOverlay? overlay = GetOverlay();
-        overlay?.UpdateState(state);
-    }
-
-    private static TutorialOverlay? GetOverlay()
-    {
-        MainView? mainView = MainViewLocator.Find();
-        return mainView?.FindControl<TutorialOverlay>("TutorialOverlayPanel");
+        MainView? mainView = window?.EditorService.Window is { } shown ? MainWindows.FindMainView(shown) : null;
+        mainView?.FindControl<TutorialOverlay>("TutorialOverlayPanel")?.UpdateState(state);
     }
 }

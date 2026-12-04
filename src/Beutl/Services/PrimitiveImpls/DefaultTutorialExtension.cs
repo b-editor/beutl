@@ -4,16 +4,18 @@ namespace Beutl.Services.PrimitiveImpls;
 
 public class DefaultTutorialExtension : TutorialExtension
 {
-    private readonly EditorService _editorService;
-    private readonly ProjectService _projectService;
+    private readonly ITutorialService _tutorials;
+    private readonly TutorialWindow _window;
 
-    public DefaultTutorialExtension(EditorService editorService, ProjectService projectService)
+    // The tutorials act in the window that tutorials runs them in.
+    public DefaultTutorialExtension(ITutorialService tutorials)
     {
-        ArgumentNullException.ThrowIfNull(editorService);
-        ArgumentNullException.ThrowIfNull(projectService);
+        ArgumentNullException.ThrowIfNull(tutorials);
 
-        _editorService = editorService;
-        _projectService = projectService;
+        _tutorials = tutorials;
+        _window = new TutorialWindow(() => (tutorials as TutorialServiceHandler)?.Window is { } window
+            ? (window.EditorService, window.ProjectService)
+            : null);
     }
 
     public override IReadOnlyList<TutorialDefinition> GetTutorials()
@@ -21,8 +23,8 @@ public class DefaultTutorialExtension : TutorialExtension
         return
         [
             WelcomeTutorial.Create(),
-            TimelineBasicsTutorial.Create(_editorService, _projectService),
-            AnimationEditTutorial.Create(_editorService, _projectService)
+            TimelineBasicsTutorial.Create(_tutorials, _window),
+            AnimationEditTutorial.Create(_tutorials, _window)
         ];
     }
 }

@@ -27,13 +27,27 @@ public sealed partial class SettingsDialog : FAAppWindow
     private SettingsSyncScopeViewModel? _settingsSync;
     private bool _isOpened;
 
-    // The open dialog. The macOS application menu stays reachable behind it, so its entries must not open another.
+    // The open dialog. The macOS application menu stays reachable behind it, and so do the other main windows, so whoever
+    // opens the settings asks TryShowCurrent first.
     internal static SettingsDialog? Current { get; private set; }
 
     // The size the pages are laid out for. Without it, Windows opens the dialog at its default size, which fills most
     // of the screen.
     private const double DefaultWidth = 1080;
     private const double DefaultHeight = 800;
+
+    // Brings the open dialog to the front, on the page that navigate asks for or on the one it is on. False when none is open.
+    internal static bool TryShowCurrent(Action<SettingsDialogViewModel>? navigate = null)
+    {
+        if (Current is not { } open)
+            return false;
+
+        if (open.DataContext is SettingsDialogViewModel viewModel)
+            navigate?.Invoke(viewModel);
+
+        MainWindows.BringToFront(open);
+        return true;
+    }
 
     public SettingsDialog()
     {
@@ -103,7 +117,7 @@ public sealed partial class SettingsDialog : FAAppWindow
         _settingsSync?.Open();
     }
 
-    // Another Settings dialog can be open, such as the one a browser tab opens. Edits made here follow this one's selector.
+    // Edits made here follow this dialog's selector.
     private void OnActivated(object? sender, EventArgs e) => _settingsSync?.Activate();
 
     private void OnClosed(object? sender, EventArgs e)

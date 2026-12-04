@@ -1,4 +1,5 @@
 ﻿using Avalonia.Controls;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Services;
 using Beutl.Services.WindowCapture;
 using Beutl.Utilities;
@@ -71,7 +72,7 @@ public sealed partial class MainView
 
         var dialogVm = new WindowCaptureDialogViewModel();
         var dialog = new WindowCaptureDialog { DataContext = dialogVm };
-        FAContentDialogResult result = await dialog.ShowAsync();
+        FAContentDialogResult result = await dialog.ShowForViewAsync(this);
         if (result != FAContentDialogResult.Primary || !dialogVm.CanStart.Value)
             return;
 

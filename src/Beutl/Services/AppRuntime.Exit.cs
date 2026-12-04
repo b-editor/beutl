@@ -48,21 +48,37 @@ internal sealed partial class AppRuntime
         if (!accepted)
             return false;
 
+        await LeaveAsync();
+        return true;
+    }
+
+    // Quits as Exit does for an update, and starts the installer before the last window goes. False when the close was
+    // refused, also by startInstaller.
+    public async Task<bool> ExitForUpdateAsync(Func<bool> startInstaller)
+    {
+        if (!await TryExitForUpdateAsync(startInstaller))
+            return false;
+
+        await LeaveAsync();
+        return true;
+    }
+
+    // Lets the process go once every window has drained, whose close was accepted.
+    private async Task LeaveAsync()
+    {
         try
         {
             await WaitForLastWindowAsync();
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Cleanup failed after the restart was accepted.");
+            _logger.LogWarning(ex, "Cleanup failed after the exit was accepted.");
         }
 
         _desktopLifetime?.TryShutdown();
-        return true;
     }
 
-    // Quits as Exit does, and starts the installer before the last window goes. False when the close was refused, also by
-    // startInstaller.
+    // Closes every window for an update, without letting the process go yet.
     public Task<bool> TryExitForUpdateAsync(Func<bool> startInstaller)
     {
         ArgumentNullException.ThrowIfNull(startInstaller);

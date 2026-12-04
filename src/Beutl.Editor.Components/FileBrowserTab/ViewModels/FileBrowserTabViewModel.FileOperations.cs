@@ -1,5 +1,6 @@
 ﻿using System.Diagnostics.CodeAnalysis;
 using Beutl.Editor.Components.FileBrowserTab.Services;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Services;
 using Beutl.Editor.VersionControl;
 using Beutl.Services;
@@ -203,7 +204,7 @@ public sealed partial class FileBrowserTabViewModel
                 Content = string.Format(MessageStrings.RenameConflict, item.Name.Value, newName),
                 CloseButtonText = Strings.Close
             };
-            await dialog.ShowAsync();
+            await dialog.ShowForEditorAsync(_editorContext);
             return;
         }
 

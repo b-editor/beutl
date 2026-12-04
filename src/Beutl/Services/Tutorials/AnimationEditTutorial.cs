@@ -3,7 +3,6 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Beutl.Animation;
 using Beutl.Editor.Components.GraphEditorTab;
-using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.LibraryTab;
 using Beutl.Editor.Components.LibraryTab.Views;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
@@ -23,8 +22,12 @@ public static class AnimationEditTutorial
     public const string TutorialId = "animation-edit";
 
     public static TutorialDefinition Create(EditorService editorService, ProjectService projectService)
+        => Create(
+            editorService.AppServices.GetRequiredService<ITutorialService>(),
+            new TutorialWindow(() => (editorService, projectService)));
+
+    internal static TutorialDefinition Create(ITutorialService tutorials, TutorialWindow window)
     {
-        ITutorialService tutorials = editorService.AppServices.GetRequiredService<ITutorialService>();
         var step1Subscription = new TutorialStepSubscription();
         var step2Subscription = new TutorialStepSubscription();
         var step3Subscription = new TutorialStepSubscription();
@@ -40,14 +43,16 @@ public static class AnimationEditTutorial
             Description = TutorialStrings.Tutorial_AnimationEdit_Description,
             Priority = 20,
             Category = "advanced",
-            CanStart = () => TutorialHelpers.OpenLibraryTabIfNeeded(editorService),
+            CanStart = window.OpenLibraryTabIfNeeded,
             FulfillPrerequisites = async () =>
             {
+                if (window.Find() is not { } started) return false;
+
                 // プロジェクトを準備（シーンを開くまで）
-                bool result = await TutorialHelpers.EnsureProjectAsync(projectService, editorService, "AnimationTutorial");
+                bool result = await TutorialHelpers.EnsureProjectAsync(started.Projects, started.Editors, "AnimationTutorial");
                 if (!result) return false;
 
-                EditViewModel? editVm = TutorialHelpers.GetEditViewModel(editorService);
+                EditViewModel? editVm = TutorialHelpers.GetEditViewModel(started.Editors);
                 var adder = editVm?.GetService<IElementAdder>();
                 if (adder == null) return false;
 
@@ -75,7 +80,7 @@ public static class AnimationEditTutorial
                     IsActionRequired = true,
                     OnShown = () =>
                     {
-                        EditViewModel? editVm = TutorialHelpers.GetEditViewModel(editorService);
+                        EditViewModel? editVm = window.Editor;
                         step1Subscription.Current = TutorialHelpers.SubscribeToElementSelection(
                             editVm,
                             () => tutorials.AdvanceStep());
@@ -90,12 +95,12 @@ public static class AnimationEditTutorial
                     Title = TutorialStrings.Tutorial_AnimationEdit_Step2_Title,
                     Content = TutorialStrings.Tutorial_AnimationEdit_Step2_Content,
                     TargetElements =
-                        [new TargetElementDefinition { ElementResolver = FindTransformEditor, IsPrimary = true }],
+                        [new TargetElementDefinition { ElementResolver = () => FindTransformEditor(window), IsPrimary = true }],
                     PreferredPlacement = TutorialStepPlacement.Left,
                     IsActionRequired = true,
                     OnShown = () =>
                     {
-                        EditViewModel? editVm = TutorialHelpers.GetEditViewModel(editorService);
+                        EditViewModel? editVm = window.Editor;
                         if (editVm == null) return;
 
                         Drawable? drawable = TutorialHelpers.GetDrawable(editVm);
@@ -139,14 +144,14 @@ public static class AnimationEditTutorial
                     [
                         new TargetElementDefinition
                         {
-                            ElementResolver = FindTranslateTransformXPropertyEditor, IsPrimary = true
+                            ElementResolver = () => FindTranslateTransformXPropertyEditor(window), IsPrimary = true
                         }
                     ],
                     PreferredPlacement = TutorialStepPlacement.Bottom,
                     IsActionRequired = true,
                     OnShown = () =>
                     {
-                        EditViewModel? editVm = TutorialHelpers.GetEditViewModel(editorService);
+                        EditViewModel? editVm = window.Editor;
                         if (editVm == null) return;
 
                         TranslateTransform? translateTransform = TutorialHelpers.GetTranslateTransform(
@@ -170,14 +175,14 @@ public static class AnimationEditTutorial
                     [
                         new TargetElementDefinition
                         {
-                            ElementResolver = FindTranslateTransformXPropertyEditor, IsPrimary = true
+                            ElementResolver = () => FindTranslateTransformXPropertyEditor(window), IsPrimary = true
                         }
                     ],
                     PreferredPlacement = TutorialStepPlacement.Bottom,
                     IsActionRequired = true,
                     OnShown = () =>
                     {
-                        EditViewModel? editVm = TutorialHelpers.GetEditViewModel(editorService);
+                        EditViewModel? editVm = window.Editor;
                         if (editVm == null) return;
 
                         var editorClock = editVm.GetService<IEditorClock>();
@@ -225,14 +230,13 @@ public static class AnimationEditTutorial
                     IsActionRequired = true,
                     OnShown = () =>
                     {
-                        EditViewModel? editVm = TutorialHelpers.GetEditViewModel(editorService);
+                        EditViewModel? editVm = window.Editor;
                         if (editVm == null) return;
 
                         // Set LibraryTab to Easings tab via View's TabStrip
                         Dispatcher.UIThread.Post(() =>
                         {
-                            TopLevel? topLevel = AppHelper.GetTopLevel();
-                            var tabStrip = topLevel?.GetVisualDescendants()
+                            var tabStrip = window.TopLevel?.GetVisualDescendants()
                                 .OfType<LibraryTabView>()
                                 .FirstOrDefault()?.tabStrip;
 
@@ -287,7 +291,7 @@ public static class AnimationEditTutorial
                     PreferredPlacement = TutorialStepPlacement.Bottom,
                     OnShown = () =>
                     {
-                        EditViewModel? editVm = TutorialHelpers.GetEditViewModel(editorService);
+                        EditViewModel? editVm = window.Editor;
                         Element? element = TutorialHelpers.FindElementWithObject<EllipseShape>(editVm?.Scene);
                         TutorialHelpers.PrepareForPlayback(editVm, element);
                     },
@@ -316,14 +320,14 @@ public static class AnimationEditTutorial
                     [
                         new TargetElementDefinition
                         {
-                            ElementResolver = FindTranslateTransformYPropertyEditor, IsPrimary = true
+                            ElementResolver = () => FindTranslateTransformYPropertyEditor(window), IsPrimary = true
                         }
                     ],
                     PreferredPlacement = TutorialStepPlacement.Bottom,
                     IsActionRequired = true,
                     OnShown = () =>
                     {
-                        EditViewModel? editVm = TutorialHelpers.GetEditViewModel(editorService);
+                        EditViewModel? editVm = window.Editor;
                         if (editVm == null) return;
 
                         TranslateTransform? translateTransform = TutorialHelpers.GetTranslateTransform(
@@ -351,7 +355,7 @@ public static class AnimationEditTutorial
                     IsActionRequired = true,
                     OnShown = () =>
                     {
-                        EditViewModel? editVm = TutorialHelpers.GetEditViewModel(editorService);
+                        EditViewModel? editVm = window.Editor;
                         if (editVm == null) return;
 
                         TranslateTransform? translateTransform = TutorialHelpers.GetTranslateTransform(
@@ -377,7 +381,7 @@ public static class AnimationEditTutorial
                     PreferredPlacement = TutorialStepPlacement.Bottom,
                     OnShown = () =>
                     {
-                        EditViewModel? editVm = TutorialHelpers.GetEditViewModel(editorService);
+                        EditViewModel? editVm = window.Editor;
                         Element? element = TutorialHelpers.FindElementWithObject<EllipseShape>(editVm?.Scene);
                         var clock = editVm?.GetService<IEditorClock>();
                         if (editVm != null && element != null && clock != null)
@@ -399,10 +403,9 @@ public static class AnimationEditTutorial
         };
     }
 
-    private static Control? FindTransformEditor()
+    private static Control? FindTransformEditor(TutorialWindow window)
     {
-        TopLevel? topLevel = AppHelper.GetTopLevel();
-        return topLevel?.GetVisualDescendants()
+        return window.TopLevel?.GetVisualDescendants()
             .OfType<TransformEditor>()
             .FirstOrDefault(c =>
                 c.DataContext is TransformEditorViewModel vm &&
@@ -410,9 +413,9 @@ public static class AnimationEditTutorial
                 true);
     }
 
-    private static Control? FindTranslateTransformXPropertyEditor()
-        => TutorialHelpers.FindFloatEditor<TranslateTransform>(nameof(TranslateTransform.X));
+    private static Control? FindTranslateTransformXPropertyEditor(TutorialWindow window)
+        => TutorialHelpers.FindFloatEditor<TranslateTransform>(window, nameof(TranslateTransform.X));
 
-    private static Control? FindTranslateTransformYPropertyEditor()
-        => TutorialHelpers.FindFloatEditor<TranslateTransform>(nameof(TranslateTransform.Y));
+    private static Control? FindTranslateTransformYPropertyEditor(TutorialWindow window)
+        => TutorialHelpers.FindFloatEditor<TranslateTransform>(window, nameof(TranslateTransform.Y));
 }

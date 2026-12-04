@@ -63,7 +63,7 @@ internal sealed partial class WindowCommands : IDisposable
 
     public ContextCommandManager ContextCommandManager => Main.ContextCommandManager;
 
-    private IServiceProvider AppServices => Main.AppServices;
+    private IServiceProvider Services => Main.Services;
 
     private GlobalConfiguration Configuration => Main.Configuration;
 

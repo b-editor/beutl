@@ -33,6 +33,7 @@ using Beutl.Editor.Components.VersionControlTab;
 using Beutl.Editor.Components.WebBrowserTab;
 using Beutl.Logging;
 using Beutl.Services.PrimitiveImpls;
+using Beutl.Services.Tutorials;
 using Microsoft.Extensions.Logging;
 
 namespace Beutl.Services.StartupTasks;
@@ -92,14 +93,12 @@ public sealed class LoadPrimitiveExtensionTask : StartupTask
         DarkBorderThemeExtension.Instance
     ];
 
-    internal LoadPrimitiveExtensionTask(PackageManager manager,
-        EditorService editorService, ProjectService projectService)
+    internal LoadPrimitiveExtensionTask(PackageManager manager, ITutorialService tutorials)
     {
         _manager = manager;
-        // DefaultTutorialExtension needs the editor-session services, so unlike the other
+        // DefaultTutorialExtension needs the service that runs its tutorials, so unlike the other
         // primitive extensions it is not a service-free static singleton; build the full set here.
-        Extension[] allExtensions =
-            [.. PrimitiveExtensions, new DefaultTutorialExtension(editorService, projectService)];
+        Extension[] allExtensions = [.. PrimitiveExtensions, new DefaultTutorialExtension(tutorials)];
         Task = Task.Run(async () =>
         {
             using (Activity? activity = Telemetry.StartActivity("LoadPrimitiveExtensionTask"))

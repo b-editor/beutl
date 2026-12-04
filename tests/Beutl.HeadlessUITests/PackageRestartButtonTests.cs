@@ -22,6 +22,7 @@ using Beutl.ViewModels;
 using Beutl.ViewModels.ExtensionsPages;
 using Beutl.ViewModels.ExtensionsPages.DiscoverPages;
 using FluentAvalonia.UI.Controls;
+using Microsoft.Extensions.DependencyInjection;
 using NuGet.Packaging.Core;
 using NuGet.Versioning;
 using Reactive.Bindings;
@@ -178,8 +179,8 @@ public class PackageRestartButtonTests
                 Assert.That(FindButton(page, viewModel.Uninstall).IsEffectivelyVisible, Is.False);
             });
 
-            // With no main window, as here, Restart has nothing to quit and the change stays scheduled.
-            Assume.That(MainViewModel.TryGetCurrent(out _), Is.False, "Restarting would close a real shell.");
+            // Without the runtime of the application, as here, Restart has nothing to quit and the change stays scheduled.
+            Assume.That(TestShell.MainViewModel.AppServices.GetService<AppRuntime>(), Is.Null, "Restarting would close a real shell.");
             await viewModel.Restart.ExecuteAsync().WaitAsync(TimeSpan.FromSeconds(5));
             Assert.That(viewModel.CanCancel.Value, Is.True);
         }

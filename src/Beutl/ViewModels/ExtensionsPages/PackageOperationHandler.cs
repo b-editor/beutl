@@ -39,11 +39,17 @@ internal class PackageOperationHandler
     private readonly PackageInstaller _packageInstaller;
 
     private readonly EditorService _editorService;
-    internal INotificationService Notifications => _editorService.AppServices.GetRequiredService<INotificationService>();
+    private readonly INotificationService? _notifications;
+    internal INotificationService Notifications
+        => _notifications ?? _editorService.AppServices.GetRequiredService<INotificationService>();
     private readonly ProjectService _projectService;
 
-    public PackageOperationHandler(BeutlApiApplication app, EditorService editorService, ProjectService projectService)
+    // For the window of the services, whose projects close before packages change. The startup belongs to no window, and
+    // gives the notifications of the application.
+    public PackageOperationHandler(
+        BeutlApiApplication app, EditorService editorService, ProjectService projectService, INotificationService? notifications = null)
     {
+        _notifications = notifications;
         _app = app;
         _installedPackageRepository = app.GetResource<InstalledPackageRepository>();
         _queue = app.GetResource<PackageChangesQueue>();
@@ -586,8 +592,11 @@ internal class PackageOperationHandler
             DefaultButton = FAContentDialogButton.Secondary
         };
 
-        return await HandleProjectCloseChoice(await dialog.ShowAsync(), expectedProject);
+        return await HandleProjectCloseChoice(await ShowDialogAsync(dialog), expectedProject);
     }
+
+    // In the window of the services, or in the extensions over it.
+    internal Task<FAContentDialogResult> ShowDialogAsync(FAContentDialog dialog) => dialog.ShowForAsync(_editorService);
 
     internal async Task<bool> HandleProjectCloseChoice(
         FAContentDialogResult result,
@@ -836,13 +845,13 @@ internal class PackageOperationHandler
     }
 
     // Quits Beutl so the scheduled changes are applied right away; the package tools then offer to start it.
-    // Without a main window there is nothing to quit.
+    // Without the runtime of the application, as in a test, there is nothing to quit.
     public async Task RestartAsync()
     {
         try
         {
-            if (MainViewModel.TryGetCurrent(out MainViewModel? main))
-                await main.RestartAsync();
+            if (_editorService.AppServices.GetService<AppRuntime>() is { } runtime)
+                await runtime.RestartAsync();
         }
         catch (Exception e)
         {

@@ -1,17 +1,18 @@
-﻿using Avalonia;
-using Avalonia.Controls;
-using Avalonia.Controls.ApplicationLifetimes;
+﻿using Avalonia.Controls;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.VersionControl.Views;
 using Beutl.Editor.VersionControl;
 using Beutl.Services;
+using Beutl.ViewModels;
+using Beutl.Views;
 
 namespace Beutl.Services;
 
-// findWindow gives the window to ask in. Without one, or while there is none, that is the one the user was in last.
+// Asks in the window that shows the editors of host. Once that one has closed, the answer is no.
 internal sealed class VersionControlConfirmationPresenter(
-    Dispatcher dispatcher, INotificationService notifications, Func<Window?>? findWindow = null)
+    Dispatcher dispatcher, INotificationService notifications, IEditorWindowHost host)
 {
     internal Task<bool> ShowRestoreConfirmationAsync(
         CancellationToken cancellationToken)
@@ -101,13 +102,12 @@ internal sealed class VersionControlConfirmationPresenter(
 
     private Control? GetFlyoutAnchor()
     {
-        Window? window = findWindow?.Invoke()
-                         ?? (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
-        if (window is null)
+        if (host.FindWindow() is not { } window)
             return null;
 
-        Control? focused = window.FocusManager?.GetFocusedElement() as Control;
-        return focused?.IsAttachedToVisualTree() == true
+        return window.FocusManager?.GetFocusedElement() is Control focused
+               && focused.IsAttachedToVisualTree()
+               && !CommandWindowView.IsInAnotherWindow(focused, (window.DataContext as ICommandWindow)?.Commands)
             ? focused
             : window;
     }

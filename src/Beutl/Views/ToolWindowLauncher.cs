@@ -6,7 +6,8 @@ using Beutl.Services;
 
 namespace Beutl.Views;
 
-// Opens tool-window extensions for one main window; a single-instance window is activated instead of reopened.
+// Opens tool-window extensions for the main windows. A single-instance window that is open, over any of them, comes to the
+// front instead.
 internal sealed class ToolWindowLauncher
 {
     private readonly Dictionary<ToolWindowExtension, Window> _openToolWindows = new();
@@ -22,7 +23,7 @@ internal sealed class ToolWindowLauncher
                 && !extension.CanMultiple
                 && _openToolWindows.TryGetValue(extension, out Window? existing))
             {
-                existing.Activate();
+                MainWindows.BringToFront(existing);
                 return;
             }
 

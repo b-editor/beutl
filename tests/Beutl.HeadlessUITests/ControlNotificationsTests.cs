@@ -93,7 +93,7 @@ public sealed class ControlNotificationsTests
         using var inherited = new NotificationCapture();
         var window = new Window { Content = view };
         ControlNotifications.SetNotifications(window, inherited);
-        Assert.That(Notifications(view), Is.SameAs(TestShell.Notifications));
+        Assert.That(Notifications(view), Is.SameAs(TestShell.MainViewModel.Services.GetRequiredService<INotificationService>()));
         view.DataContext = null;
         Assert.That(Notifications(view), Is.SameAs(inherited));
         window.Content = null;

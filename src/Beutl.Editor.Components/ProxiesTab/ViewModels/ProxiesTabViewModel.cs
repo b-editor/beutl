@@ -71,6 +71,7 @@ public sealed partial class ProxiesTabViewModel : IDisposable, IToolContext
         _queue = editorContext.GetService<IProxyJobQueue>();
         _storeCapInfo = editorContext.GetService<IProxyStoreCapInfo>();
         _config = editorContext.GetRequiredService<GlobalConfiguration>().ProxyStoreConfig;
+        ConfirmDeleteAllForProjectAsync = entryCount => ShowDeleteAllForProjectConfirmationAsync(editorContext, entryCount);
 
         ClipSummary = new ReactiveProperty<string>()
             .DisposeWith(_disposables);
@@ -182,7 +183,6 @@ public sealed partial class ProxiesTabViewModel : IDisposable, IToolContext
     /// Returns <see langword="true"/> to proceed.
     /// </summary>
     public Func<int, Task<bool>> ConfirmDeleteAllForProjectAsync { get; set; }
-        = ShowDeleteAllForProjectConfirmationAsync;
 
     public ToolTabExtension Extension => ProxiesTabExtension.Instance;
 

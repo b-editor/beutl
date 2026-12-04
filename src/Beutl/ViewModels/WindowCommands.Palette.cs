@@ -83,7 +83,7 @@ internal sealed partial class WindowCommands
         try
         {
             CommitResult result = await _versionControl.CommitManualAsync(message.Trim(), CancellationToken.None);
-            AppServices.GetRequiredService<INotificationService>().ShowInformation(
+            Services.GetRequiredService<INotificationService>().ShowInformation(
                 Strings.VersionControl,
                 result is CommitResult.NoChanges
                     ? Strings.VersionControl_NothingToCommit
@@ -94,7 +94,7 @@ internal sealed partial class WindowCommands
         }
         catch (Exception ex)
         {
-            await ex.Handle(AppServices.GetRequiredService<INotificationService>());
+            await ex.Handle(Services.GetRequiredService<INotificationService>());
         }
     }
 }

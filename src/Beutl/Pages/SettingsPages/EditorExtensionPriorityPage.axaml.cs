@@ -2,6 +2,7 @@
 using Avalonia.Data;
 using Avalonia.Interactivity;
 
+using Beutl.Editor.Components.Helpers;
 using Beutl.ViewModels.SettingsPages;
 
 using FluentAvalonia.UI.Controls;
@@ -32,7 +33,7 @@ public sealed partial class EditorExtensionPriorityPage : UserControl
                     [!TextBox.TextProperty] = new ReflectionBinding("FileExtensionInput.Value") { Mode = BindingMode.TwoWay }
                 }
             };
-            await dialog.ShowAsync();
+            await dialog.ShowForViewAsync(this);
         }
     }
 }

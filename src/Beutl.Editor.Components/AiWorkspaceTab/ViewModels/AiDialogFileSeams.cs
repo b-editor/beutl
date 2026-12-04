@@ -1,7 +1,5 @@
-﻿using Avalonia;
-using Avalonia.Controls;
-using Avalonia.Controls.ApplicationLifetimes;
-using Avalonia.Platform.Storage;
+﻿using Avalonia.Platform.Storage;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Graphics;
 using Beutl.Media;
 
@@ -15,26 +13,21 @@ namespace Beutl.Editor.Components.AiWorkspaceTab.ViewModels;
 internal sealed record AiSaveFileDestination(string Path);
 
 /// <summary>
-/// The main window's storage provider, and the save picker the AI dialogs open on it.
+/// The storage provider of the window that shows the editor, and the save picker the AI dialogs open on it.
 /// </summary>
 internal static class AiDialogStorage
 {
-    public static IStorageProvider? MainWindowStorage()
-    {
-        if (Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime
-            { MainWindow: { } window })
-        {
-            return null;
-        }
-        return TopLevel.GetTopLevel(window)?.StorageProvider;
-    }
+    /// <summary>Null once that window has closed, which ends the operation as a canceled picker does.</summary>
+    public static IStorageProvider? Find(IServiceProvider? editor)
+        => (editor is null ? AppHelper.GetTopLevel() : IEditorWindowHost.Find(editor))?.StorageProvider;
 
     /// <summary>
-    /// Asks <paramref name="seam"/> when a test set one; otherwise opens the main window's save
-    /// picker at <paramref name="startFolder"/>. The picked file is handed back for the caller to
-    /// dispose once it has written the destination.
+    /// Asks <paramref name="seam"/> when a test set one; otherwise opens the save picker of
+    /// <paramref name="editor"/>'s window at <paramref name="startFolder"/>. The picked file is handed back for
+    /// the caller to dispose once it has written the destination.
     /// </summary>
     public static async Task<(AiSaveFileDestination? Destination, IStorageFile? File)> PickSaveDestinationAsync(
+        IServiceProvider? editor,
         Func<CancellationToken, Task<AiSaveFileDestination?>>? seam,
         Func<FilePickerSaveOptions> createOptions,
         WellKnownFolder startFolder,
@@ -43,11 +36,14 @@ internal static class AiDialogStorage
         if (seam is not null)
             return (await seam(cancellationToken), null);
 
-        if (MainWindowStorage() is not { } storage)
+        if (Find(editor) is not { } storage)
             return (null, null);
         FilePickerSaveOptions options = createOptions();
         options.SuggestedStartLocation = await storage.TryGetWellKnownFolderAsync(startFolder);
-        IStorageFile? file = await storage.SaveFilePickerAsync(options);
+        // The window can have closed meanwhile.
+        if (Find(editor) is not { } current)
+            return (null, null);
+        IStorageFile? file = await current.SaveFilePickerAsync(options);
         return (file is null ? null : new AiSaveFileDestination(file.Path.LocalPath), file);
     }
 }

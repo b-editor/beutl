@@ -2,6 +2,7 @@
 using Avalonia.Controls.Templates;
 using Avalonia.Media;
 using Beutl.Configuration;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Logging;
 using Beutl.Services;
 using FluentAvalonia.UI.Controls;
@@ -83,7 +84,7 @@ internal static class StartupNotificationService
 
             try
             {
-                await CreateSideloadDetailsDialog(packageSnapshot).ShowAsync();
+                await CreateSideloadDetailsDialog(packageSnapshot).ShowForLastUsedWindowAsync();
             }
             catch (Exception e)
             {

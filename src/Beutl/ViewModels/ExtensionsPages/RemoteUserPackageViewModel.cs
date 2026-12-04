@@ -166,7 +166,7 @@ public sealed class RemoteUserPackageViewModel : IUserPackageViewModel
                     CloseButtonText = Strings.Cancel
                 };
 
-                if (await dialog.ShowAsync() is not FAContentDialogResult.Primary)
+                if (await _handler.ShowDialogAsync(dialog) is not FAContentDialogResult.Primary)
                     return;
             }
 

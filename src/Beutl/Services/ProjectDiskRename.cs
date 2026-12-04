@@ -1,6 +1,7 @@
 ﻿using Avalonia.Controls;
 using Beutl.Configuration;
 using Beutl.Editor;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Logging;
 using FluentAvalonia.UI.Controls;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,7 +26,7 @@ internal sealed class ProjectDiskRename(ProjectService projectService, EditorSer
 
     // Test seam: shows the rename dialog and returns its result.
     internal Func<FAContentDialog, Task<FAContentDialogResult>> ConfirmAsync { get; set; } =
-        static dialog => dialog.ShowAsync();
+        dialog => dialog.ShowForAsync(editorService);
 
     // Test seam: replaces the dialog prompt directly when set.
     internal Func<ProjectDiskRenameTarget, Task<string?>>? PromptNewNameAsync { get; set; }

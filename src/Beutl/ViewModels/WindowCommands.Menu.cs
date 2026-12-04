@@ -224,7 +224,7 @@ internal sealed partial class WindowCommands
             {
                 Command = MenuBar.OpenToolWindow,
                 CommandParameter = extension,
-                IconSource = ExtensionGuard.Call(extension, AppServices.GetService<INotificationService>(), extension.GetIcon)
+                IconSource = ExtensionGuard.Call(extension, Services.GetService<INotificationService>(), extension.GetIcon)
             })
             .ToCollection()
             .Subscribe(toolWindows =>
@@ -367,7 +367,7 @@ internal sealed partial class WindowCommands
     {
         Command = MenuBar.SwitchEditor,
         CommandParameter = extension,
-        IconSource = ExtensionGuard.Call(extension, AppServices.GetService<INotificationService>(), extension.GetIcon),
+        IconSource = ExtensionGuard.Call(extension, Services.GetService<INotificationService>(), extension.GetIcon),
         IsVisible = ShownTab
             .Select(tab => tab?.FilePath.Select(path => extension.IsSupported(path)) ?? Observable.Return(false))
             .Switch()
@@ -415,7 +415,7 @@ internal sealed partial class WindowCommands
     private void OpenToolTab(ToolTabExtension extension)
     {
         if (ShownTab.Value?.Context.Value is IEditorContext editorContext
-            && ExtensionGuard.Call(extension, AppServices.GetService<INotificationService>(),
+            && ExtensionGuard.Call(extension, Services.GetService<INotificationService>(),
                 () => extension.TryCreateContext(editorContext, out IToolContext? created) ? created : null)
                 is { } toolContext
             && !editorContext.OpenToolTab(toolContext))
@@ -441,13 +441,13 @@ internal sealed partial class WindowCommands
         if (original is ISavableEditorContext editor
             && !await Beutl.Services.EditorService.SaveEditorInReservedWorkspaceAsync(editor))
         {
-            AppServices.GetRequiredService<INotificationService>().ShowError(MessageStrings.UnableToSaveFile, selectedTab.FileName.Value);
+            Services.GetRequiredService<INotificationService>().ShowError(MessageStrings.UnableToSaveFile, selectedTab.FileName.Value);
             return;
         }
 
         if (!ReferenceEquals(selectedTab.Context.Value, original)) return;
 
-        if (ExtensionGuard.Call(editorExtension, AppServices.GetService<INotificationService>(), () => editorExtension.TryCreateContext(
+        if (ExtensionGuard.Call(editorExtension, Services.GetService<INotificationService>(), () => editorExtension.TryCreateContext(
                 selectedTab.Context.Value.Object,
                 new EditorContextServices(_editorService, ExtensionProvider),
                 out IEditorContext? created) ? created : null, out bool declined)
@@ -458,7 +458,7 @@ internal sealed partial class WindowCommands
         }
         else if (declined)
         {
-            AppServices.GetRequiredService<INotificationService>().ShowInformation(
+            Services.GetRequiredService<INotificationService>().ShowInformation(
                 title: MessageStrings.ContextNotCreated,
                 message: string.Format(
                     format: MessageStrings.FailedToOpenFileWithExtension,

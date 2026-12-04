@@ -514,7 +514,7 @@ internal sealed partial class AiImageEditDialogViewModel : IDisposable, IAsyncDi
                 operation.TryPublish(() => SourceFilePath.Value = path);
             return;
         }
-        if (AiDialogStorage.MainWindowStorage() is not { } storage)
+        if (AiDialogStorage.Find(_editor) is not { } storage)
             return;
 
         FilePickerOpenOptions options = SharedFilePickerOptions.OpenAiInputImage();
@@ -767,6 +767,7 @@ internal sealed partial class AiImageEditDialogViewModel : IDisposable, IAsyncDi
             return;
 
         await AiDialogResults.SavePngAsync(_notifications,
+            _editor,
             operation,
             bitmap,
             SaveFilePicker,

@@ -1,4 +1,5 @@
 ﻿using System.Reactive.Subjects;
+using Avalonia.Controls;
 using Avalonia.Threading;
 using Beutl.Api.Clients;
 using Beutl.Configuration;
@@ -6,6 +7,7 @@ using Beutl.Editor.Components.Helpers;
 using Beutl.Logging;
 using Beutl.Services;
 using Beutl.ViewModels.Dialogs;
+using Beutl.Views;
 using Beutl.Views.Dialogs;
 using Microsoft.Extensions.Logging;
 using Reactive.Bindings;
@@ -30,7 +32,7 @@ internal sealed class AppUpdateController
     private readonly Func<AppUpdateResponse, UpdateDialogViewModel> _createViewModel;
     private readonly Func<bool> _downloadsAutomatically;
     private readonly BehaviorSubject<UpdateDialogViewModel?> _current = new(null);
-    private bool _isDialogOpen;
+    private UpdateDialog? _dialog;
     private readonly INotificationService _notifications;
 
     // Test seam: tests that never start an update unasked leave downloadsAutomatically out.
@@ -50,8 +52,10 @@ internal sealed class AppUpdateController
             .Switch();
     }
 
-    internal AppUpdateController(UpdateConfig configuration, INotificationService notifications)
-        : this(update => new UpdateDialogViewModel(update, configuration), notifications,
+    // findRuntime is asked when an update starts, as this is made before the runtime.
+    internal AppUpdateController(
+        UpdateConfig configuration, INotificationService notifications, Func<AppRuntime?>? findRuntime = null)
+        : this(update => new UpdateDialogViewModel(update, configuration, findRuntime?.Invoke()), notifications,
             () => CanDownloadAutomatically && configuration.AutoDownload.Value
                 && UpdateFolders.Claim())
     {
@@ -86,10 +90,17 @@ internal sealed class AppUpdateController
 
     public void ShowDialog()
     {
-        if (_isDialogOpen || _current.Value is not { } viewModel) return;
+        if (_dialog is { } open)
+        {
+            // It can be in another window than the one it is asked for in.
+            if (TopLevel.GetTopLevel(open) is Window window)
+                MainWindows.BringToFront(window);
 
-        _isDialogOpen = true;
-        _ = ShowDialogAsync(viewModel);
+            return;
+        }
+
+        if (_current.Value is { } viewModel)
+            _ = ShowDialogAsync(viewModel);
     }
 
     public static async void ScheduleInstallOnQuit(UpdateDialogViewModel viewModel, INotificationService notifications)
@@ -140,18 +151,19 @@ internal sealed class AppUpdateController
 
     private async Task ShowDialogAsync(UpdateDialogViewModel viewModel)
     {
+        _dialog = new UpdateDialog
+        {
+            DataContext = viewModel,
+            [Beutl.Controls.ControlNotifications.NotificationsProperty] = _notifications
+        };
         try
         {
             // When its window closes while others are open, the update goes on, and the dialog can be opened again.
-            await new UpdateDialog
-            {
-                DataContext = viewModel,
-                [Beutl.Controls.ControlNotifications.NotificationsProperty] = _notifications
-            }.ShowForLastUsedWindowAsync();
+            await _dialog.ShowForLastUsedWindowAsync();
         }
         finally
         {
-            _isDialogOpen = false;
+            _dialog = null;
         }
     }
 
@@ -171,7 +183,7 @@ internal sealed class AppUpdateController
         }
 
         // An open dialog is already showing the outcome.
-        if (_isDialogOpen) return;
+        if (_dialog is not null) return;
 
         switch (phase)
         {

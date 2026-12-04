@@ -458,6 +458,9 @@ internal sealed partial class CloudStorageViewModel : IFileBrowserStorageBrowser
 
     internal async Task OpenAccountSettingsAsync(Window owner)
     {
+        if (SettingsDialog.TryShowCurrent(static settings => settings.GoToAccountSettingsPage()))
+            return;
+
         using var vm = _createSettings();
         var dialog = new SettingsDialog { DataContext = vm };
         HostServices.CopyFrom(dialog, owner);

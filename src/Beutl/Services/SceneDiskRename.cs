@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Avalonia.Controls;
 using Beutl.Configuration;
 using Beutl.Editor;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Logging;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
@@ -29,7 +30,7 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
 
     // Test seam: shows the rename dialog and returns its result.
     internal Func<FAContentDialog, Task<FAContentDialogResult>> ConfirmAsync { get; set; } =
-        static dialog => dialog.ShowAsync();
+        dialog => dialog.ShowForAsync(editorService);
 
     // Test seam: replaces the dialog prompt directly when set.
     internal Func<SceneDiskRenameTarget, Task<string?>>? PromptNewNameAsync { get; set; }
