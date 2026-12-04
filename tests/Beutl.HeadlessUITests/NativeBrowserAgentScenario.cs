@@ -535,6 +535,92 @@ internal static partial class NativeBrowserFrameTestHost
                 Is.LessThan(40), $"{name}: {actual} is not {expected}");
     }
 
+    // Each engine's own account of what a page loaded, with what it leaves out for media filled in.
+    private static async Task CheckAgentRequestsAsync(Window window, CancellationToken token)
+    {
+        byte[] sound = Wave(TimeSpan.FromSeconds(1));
+        byte[] picture = Convert.FromBase64String(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==");
+        await using var server = WebApplication.CreateSlimBuilder().Build();
+        server.Urls.Add("http://127.0.0.1:0");
+        server.MapGet("/", () => Results.Content("""
+            <!doctype html><title>Player</title><body>
+            <audio id="sound" src="/sound" preload="auto"></audio><img src="/pixel/1"><iframe src="/frame"></iframe>
+            <div id="player"></div>
+            <script>
+            const root = document.getElementById('player').attachShadow({ mode: 'open' });
+            root.innerHTML = '<audio src="/inside.wav?signature=abc" preload="auto"></audio>';
+            window.many = Promise.all(Array.from({ length: 300 }, (_, i) => fetch('/data/' + i).then(r => r.text())))
+                .then(() => fetch('/list.m3u8')).then(() => fetch('/missing')).then(() => 'done');
+            </script></body>
+            """, "text/html"));
+        server.MapGet("/frame", () => Results.Content("<!doctype html><script>fetch('/in-frame.json')</script>", "text/html"));
+        server.MapGet("/sound", () => Results.Bytes(sound, "audio/wav", enableRangeProcessing: true));
+        server.MapGet("/inside.wav", () => Results.Bytes(sound, "audio/wav", enableRangeProcessing: true));
+        server.MapGet("/pixel/{n}", (int n) => Results.Bytes(picture, "image/png"));
+        server.MapGet("/data/{n}", (int n) => Results.Text("data " + n));
+        server.MapGet("/in-frame.json", () => Results.Json(new { }));
+        server.MapGet("/list.m3u8", () => Results.Text("#EXTM3U"));
+        await server.StartAsync(token);
+        string site = server.Urls.Single();
+
+        using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(), WebBrowserTabViewModel.BlankPage);
+        using var view = CreateAgentView(vm);
+        BrowserAgentPermissions.Allow(vm.Profile, always: false);
+        window.Content = view;
+        var tools = new BrowserTools(new TabDriver(vm));
+        Value(await tools.BrowserNavigate(url: site + "/", cancellationToken: token));
+        Assert.That(Value(await tools.BrowserEvaluate("window.many", cancellationToken: token)).Result, Is.EqualTo("\"done\""));
+
+        BrowserNetworkRequestsResponse media = Value(await tools.BrowserNetworkRequests(type: "media", cancellationToken: token));
+        BrowserNetworkRequestsResponse all = Value(await tools.BrowserNetworkRequests(limit: 200, cancellationToken: token));
+        foreach (BrowserRequest request in media.Requests.Concat(all.Requests.Where(item => !item.Url.Contains("/data/")))) Console.WriteLine(request);
+        Assert.Multiple(() =>
+        {
+            // The file of an element is listed whether the engine counts it or not, and whatever its name is.
+            Assert.That(media.Requests.Select(request => request.Url), Is.EquivalentTo(new[]
+            {
+                site + "/sound", site + "/inside.wav?signature=abc", site + "/list.m3u8"
+            }));
+            Assert.That(media.Requests.Single(request => request.Url.EndsWith("/sound", StringComparison.Ordinal)).Element, Does.StartWith("audio"));
+            // More than an engine keeps by itself.
+            Assert.That(all.Total, Is.GreaterThanOrEqualTo(307));
+            Assert.That(all.Requests, Has.Count.EqualTo(200));
+            // The newest come first: each of these was requested after the answer to the ones before it.
+            string[] order = all.Requests.Select(request => request.Url[site.Length..]).ToArray();
+            Assert.That(Array.IndexOf(order, "/missing"), Is.GreaterThanOrEqualTo(0).And.LessThan(Array.IndexOf(order, "/list.m3u8")));
+            Assert.That(Array.IndexOf(order, "/list.m3u8"), Is.LessThan(Array.FindIndex(order, path => path.StartsWith("/data/", StringComparison.Ordinal))));
+        });
+        BrowserRequest pixel = Value(await tools.BrowserNetworkRequests(query: "PIXEL", cancellationToken: token)).Requests.Single();
+        Assert.That(pixel.Type, Is.EqualTo("image"));
+        Assert.That(Value(await tools.BrowserNetworkRequests(query: "in-frame", cancellationToken: token)).Requests.Single().Type, Is.EqualTo("data"));
+        Assert.That(Value(await tools.BrowserNetworkRequests(query: "/frame", cancellationToken: token)).Requests.Single().Type, Is.EqualTo("page"));
+        Console.WriteLine("The browser tools listed the requests of a page.");
+    }
+
+    // A silent mono sound.
+    private static byte[] Wave(TimeSpan duration)
+    {
+        const int rate = 8000;
+        int length = (int)(duration.TotalSeconds * rate) * 2;
+        using var stream = new MemoryStream();
+        using var writer = new BinaryWriter(stream);
+        writer.Write("RIFF"u8);
+        writer.Write(36 + length);
+        writer.Write("WAVEfmt "u8);
+        writer.Write(16);
+        writer.Write((short)1);
+        writer.Write((short)1);
+        writer.Write(rate);
+        writer.Write(rate * 2);
+        writer.Write((short)2);
+        writer.Write((short)16);
+        writer.Write("data"u8);
+        writer.Write(length);
+        writer.Write(new byte[length]);
+        return stream.ToArray();
+    }
+
     private static WebBrowserTabView CreateAgentView(WebBrowserTabViewModel tab) => new(uri =>
     {
         var browser = new NativeWebView { Source = uri };

@@ -68,6 +68,7 @@ public sealed class BrowserToolsTests
             (await tools.BrowserReadPage(mode: "html")).Error,
             (await tools.BrowserFind()).Error,
             (await tools.BrowserFind(query: "a", selector: "b")).Error,
+            (await tools.BrowserNetworkRequests(type: "video")).Error,
             (await tools.BrowserClick()).Error,
             (await tools.BrowserClick(@ref: "e1", x: 1, y: 2)).Error,
             (await tools.BrowserClick(x: 1)).Error,
@@ -261,6 +262,38 @@ public sealed class BrowserToolsTests
         => Assert.That(
             Math.Abs(actual.Red - expected.Red) + Math.Abs(actual.Green - expected.Green) + Math.Abs(actual.Blue - expected.Blue),
             Is.LessThan(24), $"{actual} is not {expected}");
+
+    [Test]
+    public async Task Requests_are_listed_with_what_the_engine_tells_of_them()
+    {
+        var driver = new FakeDriver();
+        driver.Answer = _ => Reply("""
+            {"total":9,"requests":[
+              {"url":"https://cdn.example/a.mp4?sig=1","type":"media","status":206,"bytes":5000000000,"count":4,"secondsAgo":1.5,"element":"video [e1]"},
+              {"url":"https://cdn.example/b.mp3","type":"media","status":null,"bytes":null,"count":0,"secondsAgo":8,"element":null}]}
+            """);
+
+        ToolResult<BrowserNetworkRequestsResponse> result = await new BrowserTools(driver)
+            .BrowserNetworkRequests(type: " Media ", query: " cdn ", limit: 1000);
+
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        (string operation, JsonObject arguments, _) = driver.Calls.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(driver.Requests.Single().Request, Is.EqualTo(new BrowserPageRequest(BrowserAccess.Read)));
+            Assert.That(operation, Is.EqualTo("requests"));
+            Assert.That(arguments["type"]!.GetValue<string>(), Is.EqualTo("media"));
+            Assert.That(arguments["query"]!.GetValue<string>(), Is.EqualTo("cdn"));
+            Assert.That(arguments["limit"]!.GetValue<int>(), Is.EqualTo(200));
+            Assert.That(result.Value!.Requests, Is.EqualTo(new[]
+            {
+                new BrowserRequest("https://cdn.example/a.mp4?sig=1", "media", 206, 5_000_000_000, 4, 1.5, "video [e1]"),
+                new BrowserRequest("https://cdn.example/b.mp3", "media", null, null, 0, 8, null)
+            }));
+            Assert.That(result.Value.Total, Is.EqualTo(9));
+            Assert.That(result.Value.Notice, Is.EqualTo(BrowserTools.UntrustedNotice));
+        });
+    }
 
     [Test]
     public async Task Download_saves_an_address_and_the_file_of_an_element_without_a_click()
