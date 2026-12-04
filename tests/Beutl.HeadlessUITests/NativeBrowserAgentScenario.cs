@@ -431,10 +431,11 @@ internal static partial class NativeBrowserFrameTestHost
             iframe{display:block;margin:20px 0 0 30px;border:5px solid #000;padding:7px;width:200px;height:120px}
             #half{transform:scale(.5);transform-origin:0 0}
             #list{box-sizing:border-box;width:140px;height:90px;border:5px solid #000;overflow:hidden auto} #long{height:700px;background:#808}
+            #strip{overflow-x:clip;width:60px;height:20px;margin-bottom:60px} #hanging{width:90px;height:50px;background:#fa0}
             #area{width:200px;height:100px;overflow:auto;margin-bottom:2000px} #inner{margin-top:400px;width:80px;height:40px;background:#0a0}
             </style>
             <div id="top"></div><div id="far"></div><iframe src="/frame"></iframe><iframe id="half" src="/frame"></iframe>
-            <div id="list"><div id="long"></div></div><div id="area"><div id="inner"></div></div>
+            <div id="list"><div id="long"></div></div><div id="strip"><div id="hanging"></div></div><div id="area"><div id="inner"></div></div>
             <div id="tall" style="width:50px;height:3000px;background:#f0f"></div><div id="none" hidden></div>
             """, "text/html"));
         server.MapGet("/frame", () => Results.Content(
@@ -470,6 +471,7 @@ internal static partial class NativeBrowserFrameTestHost
         await CheckRefAsync("scaled frame", buttons[1].Groups[1].Value, 25, 15, new SKColor(0, 255, 255));
         // One longer than the area around it ends where the area does. A scroll bar can take some of the width.
         await CheckElementAsync("#long", 130, 80, new SKColor(136, 0, 136), widthTolerance: 20);
+        await CheckElementAsync("#hanging", 60, 50, new SKColor(255, 170, 0));
         int height = Value(await tools.BrowserReadPage(cancellationToken: token)).Viewport.Height;
         await CheckElementAsync("#tall", 50, height, new SKColor(255, 0, 255));
         Assert.That(Json(await tools.BrowserScreenshot(@ref: await RefAsync("#none"), cancellationToken: token))["error"]!["code"]!.GetValue<string>(),

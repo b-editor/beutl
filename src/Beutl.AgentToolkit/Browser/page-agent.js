@@ -908,8 +908,15 @@
             // An element placed by an ancestor further out is not in the areas between.
             if (position === 'absolute' && style.position === 'static') continue;
             position = style.position;
-            if (style.display !== 'contents' && style.display !== 'inline' && (style.overflowX !== 'visible' || style.overflowY !== 'visible'))
-                box = intersect(box, innerBox(current));
+            if (style.display === 'contents' || style.display === 'inline') continue;
+            // overflow: clip can cut one direction and leave the other open.
+            var inner = innerBox(current);
+            var cutsX = style.overflowX !== 'visible';
+            var cutsY = style.overflowY !== 'visible';
+            box = intersect(box, {
+                left: cutsX ? inner.left : -Infinity, right: cutsX ? inner.right : Infinity,
+                top: cutsY ? inner.top : -Infinity, bottom: cutsY ? inner.bottom : Infinity
+            });
         }
         return box;
     }
