@@ -80,7 +80,8 @@ internal sealed partial class WindowsBrowserFrames : IBrowserFrameScripts, IDisp
 
         internal unsafe Task<string?> RunScriptAsync(string script)
         {
-            if (_scripts == 0) return Task.FromResult<string?>(null);
+            // Out of the list, it is gone, and calling it would end the process.
+            if (_scripts == 0 || !_owner._frames.Contains(this)) return Task.FromResult<string?>(null);
             var completion = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
             void* completed = ComInterfaceMarshaller<IExecuteScriptCompletedHandler>.ConvertToUnmanaged(new ScriptCompletedHandler(completion));
             try
