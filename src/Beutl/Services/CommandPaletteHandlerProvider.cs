@@ -6,13 +6,13 @@ namespace Beutl.Services;
 
 public interface ICommandPaletteHandlerProvider
 {
-    // The open context that runs the extension's commands: the main view model, an editor or a tool context.
+    // The open context that runs the extension's commands: the view model of the window, an editor or a tool context.
     object? Resolve(Type extensionType);
 }
 
 internal sealed class CommandPaletteHandlerProvider : ICommandPaletteHandlerProvider
 {
-    private readonly Func<MainViewModel?> _mainViewModelAccessor;
+    private readonly Func<ICommandWindow?> _windowAccessor;
     private readonly IReadOnlyReactiveProperty<EditorTabItem?> _shownTab;
 
     public CommandPaletteHandlerProvider(Func<MainViewModel?> mainViewModelAccessor, EditorService editorService)
@@ -20,11 +20,11 @@ internal sealed class CommandPaletteHandlerProvider : ICommandPaletteHandlerProv
     {
     }
 
-    // shownTab is the tab of the window that has the palette.
+    // The window that has the palette, and its tab.
     public CommandPaletteHandlerProvider(
-        Func<MainViewModel?> mainViewModelAccessor, IReadOnlyReactiveProperty<EditorTabItem?> shownTab)
+        Func<ICommandWindow?> windowAccessor, IReadOnlyReactiveProperty<EditorTabItem?> shownTab)
     {
-        _mainViewModelAccessor = mainViewModelAccessor;
+        _windowAccessor = windowAccessor;
         _shownTab = shownTab;
     }
 
@@ -32,7 +32,7 @@ internal sealed class CommandPaletteHandlerProvider : ICommandPaletteHandlerProv
     {
         if (extensionType == typeof(MainViewExtension))
         {
-            return _mainViewModelAccessor();
+            return _windowAccessor();
         }
 
         if (typeof(EditorExtension).IsAssignableFrom(extensionType))

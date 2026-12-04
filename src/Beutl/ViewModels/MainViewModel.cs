@@ -121,7 +121,7 @@ public sealed partial class MainViewModel : BasePageViewModel
             projectFile => _editorService.ActivityOfFile(projectFile).Begin(SessionActivityKind.AgentThread);
 
         RepositoryClone = new RepositoryCloneWorkflow(_beutlClients, _projectService, _versionControl, Configuration);
-        Commands = new WindowCommands(this, _editorService.SelectedTabItem, _editorService.ActivateTabItem);
+        Commands = new WindowCommands(window: this, main: this, _editorService.SelectedTabItem, _editorService.ActivateTabItem);
         ProjectDiskDeletion = new ProjectDiskDeletion(_projectService, _editorService);
         ProjectDiskRename = new ProjectDiskRename(_projectService, _editorService);
         SceneDiskRename = new SceneDiskRename(_projectService, _editorService);

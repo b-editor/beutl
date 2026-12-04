@@ -14,9 +14,13 @@ internal sealed partial class WindowCommands : IDisposable
     private readonly EditorService _editorService;
     private readonly VersionControlCoordinators _versionControl;
 
-    // show brings another scene or file on screen, which for a window that keeps to one scene means in another window.
+    // window is the view model of the window, which a key and the palette both run its commands on. show brings another
+    // scene or file on screen, which for a window that keeps to one scene means in another window.
     public WindowCommands(
-        MainViewModel main, IReadOnlyReactiveProperty<EditorTabItem?> shownTab, Action<CoreObject> show)
+        ICommandWindow window,
+        MainViewModel main,
+        IReadOnlyReactiveProperty<EditorTabItem?> shownTab,
+        Action<CoreObject> show)
     {
         Main = main;
         ShownTab = shownTab;
@@ -27,7 +31,7 @@ internal sealed partial class WindowCommands : IDisposable
 
         var paletteService = new CommandPaletteService(
             ContextCommandManager,
-            new CommandPaletteHandlerProvider(() => main, shownTab),
+            new CommandPaletteHandlerProvider(() => window, shownTab),
             () => MenuBar,
             _editorService,
             ExtensionProvider,
