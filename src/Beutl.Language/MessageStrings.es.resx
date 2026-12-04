@@ -140,7 +140,7 @@ porque el nuevo nombre entra en conflicto con una carpeta existente.</value>
     <value>Se ha reducido el suavizado de bordes 3D a {0}x por falta de memoria de la GPU.</value>
   </data>
   <data name="OutputException" xml:space="preserve">
-    <value>Se produjo una excepción durante la salida.</value>
+    <value>Se produjo una excepción durante la exportación.</value>
   </data>
   <data name="PreviousSessionErrorTitle" xml:space="preserve">
     <value>Parece que la última vez terminó con un error.</value>

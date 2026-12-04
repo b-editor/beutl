@@ -97,6 +97,7 @@ Pass `sceneId` for live saves and applications. For a file-backed session, use `
 | Organize project assets | `inspect_project_assets`, `organize_project_assets` | Lists the Project Assets view's external, unused, and quarantined files and the referenced assets inside the project. Collects external assets, moves unused files aside, restores them, and permanently deletes quarantined files. File-backed and live. |
 | Manage proxy media | `generate_proxies`, `read_proxy_status`, `remove_proxies` | Live editor tools. Queue generation for elements or video paths, poll jobs, and remove cached proxies. |
 | Analyze audio rhythm | `analyze_audio_rhythm` | Reports estimated beats and onsets. |
+| Measure audio levels | `measure_audio_loudness` | Reports loudness, peaks, clipping, and silence of the scene's mix or a file. `export_video` reports the integrated loudness and true peak of the file it wrote. |
 | Generate or edit media with AI and follow jobs | `list_ai_models`, `generate_image`, `edit_image`, `generate_video`, `edit_video`, `list_ai_jobs`, `read_ai_job`, `cancel_ai_job` | Live editor tools. |
 | Transcribe speech | `transcribe_audio`, `read_ai_job` | Live tool that produces a timed transcript. |
 | Import, inspect, edit, or export subtitles | `import_subtitles`, `list_subtitles`, `apply_edit`, `export_subtitles` | Imports SRT, ASS, and WebVTT as editable text clips. Lists cues with timing and element IDs. Exports clips or layers to a subtitle file. |
@@ -105,6 +106,8 @@ Pass `sceneId` for live saves and applications. For a file-backed session, use `
 | Export video and manage render jobs | `export_video`, `read_render_job`, `cancel_render_job` | File-backed and live export. |
 
 Proxy tools use the running editor's queue and cache. Pass `sceneId` and, from the installed stdio server, `instanceId`. Pass `elementIds`, `mediaPaths`, or both to generate or remove proxies. Generation uses the configured preset unless you pass `half`, `quarter`, or `eighth`. Poll `read_proxy_status` with the returned `jobIds` for progress and recent outcomes. With no selectors, status lists the scene's video sources. Removing proxies cancels matching jobs and removes all presets for the selected sources unless you specify a preset.
+
+`measure_audio_loudness` measures the mix of the scene, composed as for an export, or the audio or video file at the absolute `path`. It follows BS.1770 and EBU Tech 3341 and 3342, and reports no pass or fail. `startSeconds` and `durationSeconds` limit the window. Pass `sections`, `perMarker: true`, or a `layer` to also measure named time ranges, the stretch from each scene marker to the next, or the mix during each Element on that layer. Files have no markers or layers, and need no `sceneId` in a live editor.
 
 `relink_missing_media` takes `replacements` (objects with `missingPath` and `newPath`) or `searchFolder`. Folder search follows the Missing Media tab's saved-fingerprint and unique-name matching rules. The tool validates replacements, saves the repaired scene, and reports `relinked` and `remainingMissing`. Repairs leave the edit history intact, as in the Missing Media tab. File-backed calls have the same save conflict check as `save_project`.
 

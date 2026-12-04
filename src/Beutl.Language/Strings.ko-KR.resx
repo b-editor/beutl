@@ -147,7 +147,7 @@
     <value>확장</value>
   </data>
   <data name="Output" xml:space="preserve">
-    <value>출력</value>
+    <value>내보내기</value>
   </data>
   <data name="History" xml:space="preserve">
     <value>기록</value>
@@ -546,7 +546,7 @@
     <value>프로필 추가</value>
   </data>
   <data name="Encode" xml:space="preserve">
-    <value>인코딩</value>
+    <value>내보내기</value>
   </data>
   <data name="DestinationToSaveTo_Tip" xml:space="preserve">
     <value>대상 설정</value>
@@ -1707,7 +1707,7 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
     <value>Discord 8MB (약 1분)</value>
   </data>
   <data name="Encoding" xml:space="preserve">
-    <value>인코딩 중...</value>
+    <value>내보내는 중...</value>
   </data>
   <data name="RemainingTime" xml:space="preserve">
     <value>남은 시간</value>
@@ -2259,7 +2259,7 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
     <value>다른 작업 공간 작업이 진행 중입니다. 완료된 후 다시 시도하세요.</value>
   </data>
   <data name="Output_ProfileRunning" xml:space="preserve">
-    <value>이 출력 프로필은 아직 실행 중입니다. 완료될 때까지 기다리거나 취소한 후 삭제하세요.</value>
+    <value>이 프로필을 아직 내보내는 중입니다. 완료될 때까지 기다리거나 취소한 후 삭제하세요.</value>
   </data>
   <data name="Output_ExportCheckedCompleted" xml:space="preserve">
     <value>체크한 프로필 {1}개 중 {0}개를 내보냈습니다.</value>

@@ -140,7 +140,7 @@
     <value>GPU 메모리가 부족하여 3D 안티앨리어싱을 {0}x로 낮췄습니다.</value>
   </data>
   <data name="OutputException" xml:space="preserve">
-    <value>출력 중 예외가 발생했습니다.</value>
+    <value>내보내는 중 예외가 발생했습니다.</value>
   </data>
   <data name="PreviousSessionErrorTitle" xml:space="preserve">
     <value>지난번에 오류로 종료된 것 같습니다.</value>

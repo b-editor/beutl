@@ -7,7 +7,7 @@ namespace Beutl.Editor.Components.OutputTab;
 
 // Exports profiles one after another. One output lease is held from the start of the run to its end, so no worktree
 // mutation can slip in between two profiles and the project stays loaded. Each profile starts through TryStart, as
-// from its Encode button, so a profile that is already exporting is waited for rather than started again.
+// from its Export button, so a profile that is already exporting is waited for rather than started again.
 // Used on the UI thread only.
 internal sealed class OutputBatchRun
 {

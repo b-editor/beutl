@@ -132,7 +132,7 @@ public sealed class OutputViewProgressTests
         }
     }
 
-    // Cancel has to appear under the pointer that has just pressed Encode, whatever the figures do below it.
+    // Cancel has to appear under the pointer that has just pressed Export, whatever the figures do below it.
     [AvaloniaTest]
     public async Task Starting_an_export_leaves_the_button_under_the_pointer()
     {

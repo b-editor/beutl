@@ -147,7 +147,7 @@
     <value>Extensiones</value>
   </data>
   <data name="Output" xml:space="preserve">
-    <value>Salida</value>
+    <value>Exportación</value>
   </data>
   <data name="History" xml:space="preserve">
     <value>Historial</value>
@@ -546,7 +546,7 @@
     <value>Agregar perfil</value>
   </data>
   <data name="Encode" xml:space="preserve">
-    <value>Codificar</value>
+    <value>Exportar</value>
   </data>
   <data name="DestinationToSaveTo_Tip" xml:space="preserve">
     <value>Establecer el destino</value>
@@ -1707,7 +1707,7 @@ Ejemplo: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
     <value>Discord 8MB (~1 min)</value>
   </data>
   <data name="Encoding" xml:space="preserve">
-    <value>Codificando...</value>
+    <value>Exportando...</value>
   </data>
   <data name="RemainingTime" xml:space="preserve">
     <value>Restante</value>
@@ -2259,7 +2259,7 @@ Ejemplo: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
     <value>Hay otra operación del espacio de trabajo en curso. Espera a que termine e inténtalo de nuevo.</value>
   </data>
   <data name="Output_ProfileRunning" xml:space="preserve">
-    <value>Este perfil de salida sigue en ejecución. Espera a que termine o cancélalo antes de eliminarlo.</value>
+    <value>Este perfil todavía se está exportando. Espera a que termine o cancélalo antes de eliminarlo.</value>
   </data>
   <data name="Output_ExportCheckedCompleted" xml:space="preserve">
     <value>Se exportaron {0} de {1} perfiles marcados.</value>

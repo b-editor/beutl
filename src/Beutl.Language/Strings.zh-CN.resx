@@ -147,7 +147,7 @@
     <value>扩展</value>
   </data>
   <data name="Output" xml:space="preserve">
-    <value>输出</value>
+    <value>导出</value>
   </data>
   <data name="History" xml:space="preserve">
     <value>历史记录</value>
@@ -546,7 +546,7 @@
     <value>添加配置文件</value>
   </data>
   <data name="Encode" xml:space="preserve">
-    <value>编码</value>
+    <value>导出</value>
   </data>
   <data name="DestinationToSaveTo_Tip" xml:space="preserve">
     <value>设置目标位置</value>
@@ -1707,7 +1707,7 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
     <value>Discord 8MB（约 1 分钟）</value>
   </data>
   <data name="Encoding" xml:space="preserve">
-    <value>正在编码...</value>
+    <value>正在导出...</value>
   </data>
   <data name="RemainingTime" xml:space="preserve">
     <value>剩余</value>
@@ -2259,7 +2259,7 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
     <value>另一项工作区操作正在进行。请等待完成后重试。</value>
   </data>
   <data name="Output_ProfileRunning" xml:space="preserve">
-    <value>此输出配置仍在运行。请等待完成或取消后再删除配置。</value>
+    <value>此配置仍在导出中。请等待完成或取消后再删除配置。</value>
   </data>
   <data name="Output_ExportCheckedCompleted" xml:space="preserve">
     <value>已导出 {1} 个已勾选配置中的 {0} 个。</value>

@@ -4,6 +4,7 @@ using Beutl.Audio;
 using Beutl.Audio.Graph;
 using Beutl.Editor.Components.AudioVisualizerTab.Utilities;
 using Beutl.Editor.Components.AudioVisualizerTab.ViewModels;
+using Beutl.Editor.Services;
 
 namespace Beutl.Editor.Components.AudioVisualizerTab.Views;
 

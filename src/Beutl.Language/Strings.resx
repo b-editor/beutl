@@ -147,13 +147,13 @@
     <value>Extensions</value>
   </data>
   <data name="Output" xml:space="preserve">
-    <value>Output</value>
+    <value>Export</value>
   </data>
   <data name="Output_WorkspaceBusy" xml:space="preserve">
     <value>Another workspace operation is in progress. Wait for it to finish, then try again.</value>
   </data>
   <data name="Output_ProfileRunning" xml:space="preserve">
-    <value>This output profile is still running. Wait for it to finish or cancel it before removing the profile.</value>
+    <value>This profile is still exporting. Wait for it to finish or cancel it before removing the profile.</value>
   </data>
   <data name="Output_ExportCheckedCompleted" xml:space="preserve">
     <value>Exported {0} of {1} checked profiles.</value>
@@ -582,7 +582,7 @@
     <value>Add Profile</value>
   </data>
   <data name="Encode" xml:space="preserve">
-    <value>Encode</value>
+    <value>Export</value>
   </data>
   <data name="DestinationToSaveTo_Tip" xml:space="preserve">
     <value>Set the destination</value>
@@ -1815,7 +1815,7 @@ Example: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
     <value>Discord 8MB (~1 min)</value>
   </data>
   <data name="Encoding" xml:space="preserve">
-    <value>Encoding...</value>
+    <value>Exporting...</value>
   </data>
   <data name="RemainingTime" xml:space="preserve">
     <value>Remaining</value>
