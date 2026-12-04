@@ -382,6 +382,45 @@ public sealed class MultiWindowGuardTests
         });
     }
 
+    // The save of the active project waits for the operation, which has replaced the files of the project by then, and has
+    // opened it from them again.
+    [AvaloniaTest]
+    public async Task A_package_change_does_not_write_over_what_version_control_has_restored()
+    {
+        await using TwoMainWindows windows = await TwoMainWindows.OpenAsync();
+        string file = TwoMainWindows.WriteProject("restored");
+        await TwoMainWindows.OpenProjectAsync(windows.First, file);
+        ProjectSession other = await TwoMainWindows.OpenProjectAsync(windows.Second, TwoMainWindows.WriteProject("other"));
+        ProjectService projects = windows.First.ProjectService;
+        Project active = projects.CurrentProject.Value!;
+        Task<bool> closing;
+        byte[] restored;
+        await using (ProjectService.ProjectTransitionScope transition =
+                     await projects.BeginVersionControlTransitionAsync(this, CancellationToken.None))
+        using (IDisposable? mutation = windows.First.EditorService.ActiveWorkspace.Value.TryBeginWorktreeMutation())
+        {
+            Assert.That(mutation, Is.Not.Null);
+            closing = CreateHandler(windows.First).HandleProjectCloseChoice(FAContentDialogResult.Secondary, active);
+            HeadlessTestHelpers.Settle();
+            Assert.That(closing.IsCompleted, Is.False);
+
+            await transition.CloseProjectAsync();
+            var replacement = CoreSerializer.RestoreFromUri<Project>(active.Uri!);
+            replacement.Name.Value = "As it was";
+            CoreSerializer.StoreToUri(replacement, replacement.Uri!, CoreSerializationMode.Write);
+            restored = File.ReadAllBytes(file);
+            await transition.OpenProjectAsync(file);
+        }
+
+        Assert.That(await closing.WaitAsync(s_timeout), Is.False);
+        Assert.Multiple(() =>
+        {
+            Assert.That(File.ReadAllBytes(file), Is.EqualTo(restored));
+            Assert.That(projects.CurrentProject.Value?.Name.Value, Is.EqualTo("As it was"));
+            Assert.That(windows.Second.ProjectService.Sessions.ActiveSession.Value, Is.SameAs(other));
+        });
+    }
+
     // The shell of the tests is the window whose project Git tracks, and the other one has a second project of its
     // folder.
     [AvaloniaTest]

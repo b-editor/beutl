@@ -682,7 +682,12 @@ internal class PackageOperationHandler
     {
         try
         {
-            using IProjectFileWriteLease fileWrite = await _editorService.BeginProjectFileWriteAsync(CancellationToken.None);
+            using IProjectFileWriteLease fileWrite =
+                await _editorService.WorkspaceFor(project).BeginProjectFileWriteAsync(CancellationToken.None);
+            // The wait can span a version-control operation, which replaces the files and opens the project from them again.
+            if (!ReferenceEquals(_projectService.CurrentProject.Value, project))
+                return false;
+
             if (await _editorService.SaveProjectFilesAsync(project, CancellationToken.None))
                 return true;
         }
