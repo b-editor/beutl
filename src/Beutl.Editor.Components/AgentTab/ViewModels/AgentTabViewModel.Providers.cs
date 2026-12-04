@@ -44,15 +44,16 @@ internal sealed partial class AgentTabViewModel
         try
         {
             var providers = _host.GetProviders();
-            var probes = await Task.Run(() => Task.WhenAll(providers.Select(provider =>
-                _host.Runtime.ProbeProviderAsync(provider, ct))), ct);
+            var (probes, models) = await Task.Run(async () => (
+                await Task.WhenAll(providers.Select(provider => _host.Runtime.ProbeProviderAsync(provider, ct))),
+                await Task.WhenAll(providers.Select(provider => _host.Runtime.GetKnownModelsAsync(provider, ct)))), ct);
             if (ct.IsCancellationRequested)
                 return;
 
             _detectedProviders = probes.Select(probe =>
                 new AgentProviderChoice(probe.Provider, probe.IsAvailable, probe.CliVersion,
                     AgentDiagnosticClassifier.FromProbe(probe))).ToArray();
-            InvalidateModelCatalogs();
+            ResetModelCatalogs(providers.Zip(models));
             UpdateProviderSelection();
             UpdateThreadRows();
         }

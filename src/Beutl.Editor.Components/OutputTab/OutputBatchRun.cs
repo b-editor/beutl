@@ -138,7 +138,7 @@ internal sealed class OutputBatchRun
         {
             OutputProfileItem profile = Profiles[i];
             _currentNumber.Value = i + 1;
-            _currentProfile.Value = profile;
+            SetCurrentProfile(profile);
 
             Task? execution;
             try
@@ -183,11 +183,26 @@ internal sealed class OutputBatchRun
     private void Finish()
     {
         // Each step runs even if an observer of an earlier one throws.
-        Guard(() => _currentProfile.Value = null);
+        Guard(() => SetCurrentProfile(null));
         Guard(() => _currentNumber.Value = 0);
         Guard(() => _isActive.Value = false);
         Guard(ShowSummary);
         _completion.TrySetResult();
+    }
+
+    private void SetCurrentProfile(OutputProfileItem? profile)
+    {
+        if (_currentProfile.Value is { } previous)
+        {
+            previous.BatchRun = null;
+        }
+
+        if (profile is not null)
+        {
+            profile.BatchRun = this;
+        }
+
+        _currentProfile.Value = profile;
     }
 
     private void ShowSummary()

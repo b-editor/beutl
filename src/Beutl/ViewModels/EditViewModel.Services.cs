@@ -98,7 +98,7 @@ public partial class EditViewModel : Beutl.Editor.Components.Helpers.IToolActivi
         .Add<IProxyJobQueue>(() => EditorService.AppServices.GetService<ProxyMediaServices>()?.QueueFacade)
         .Add<ProxyEvictionService>(() => EditorService.AppServices.GetService<ProxyMediaServices>()?.EvictionService)
         .Add<IProxyStoreCapInfo>(() => EditorService.AppServices.GetService<ProxyMediaServices>()?.CapInfoFacade)
-        // The API clients live on the main window's view model, as for the AI tool tabs.
+        // The API clients are reached through the main window's view model, as for the AI tool tabs.
         .Add<IGenerativePromptLibrary>(() => _generativePromptLibrary
             ??= MainViewModel.TryGetCurrent(out MainViewModel? main) ? main.CreateGenerativePromptLibrary() : null)
         .Add<IGenerativeModelCatalog>(() => _generativeModelCatalog

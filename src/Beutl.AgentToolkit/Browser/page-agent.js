@@ -20,6 +20,13 @@
         }
     }
 
+    // The host can know a frame by another number once its page has come back from the history. Refs given out now name
+    // the new one.
+    if (args && args.frameId && state.frameId !== args.frameId) {
+        state.frameId = args.frameId;
+        state.ids = new WeakMap();
+    }
+
     // How long after an agent's action a dialog the page opens counts as an answer to that action.
     var DIALOG_WINDOW = 5000;
     // The longest piece of a line a page of the outline is made of. It is no longer than the smallest maxChars, so
@@ -142,6 +149,115 @@
         return takeDialogs({ page: pageInfo() });
     }
 
+    function forgetAnswer() {
+        state.answer = null;
+        state.nextAnswer = null;
+        return {};
+    }
+
+    var CONSOLE_LEVELS = { error: 0, warn: 1, info: 2, log: 2, debug: 3 };
+    var CONSOLE_LIMIT = 200;
+    var CONSOLE_TEXT_LIMIT = 1000;
+
+    function ownValue(value, key) {
+        var property = Object.getOwnPropertyDescriptor(value, key);
+        return property && 'value' in property ? property.value : undefined;
+    }
+
+    // What a value looks like in the console, in short. The getters of an object stay unread, since to write it to the
+    // console must not change the page.
+    function preview(value, depth) {
+        if (typeof value === 'string') return depth ? JSON.stringify(clip(value, ATTRIBUTE_LIMIT)) : value;
+        if (typeof value === 'function') return 'function ' + String(ownValue(value, 'name') || '');
+        if (value === null || typeof value !== 'object') return String(value);
+        if (value instanceof Error) {
+            // In some engines the stack begins with what the error says, in others without it.
+            var said = String(value);
+            return !value.stack ? said : value.stack.indexOf(said) >= 0 ? value.stack : said + '\n' + value.stack;
+        }
+        if (value instanceof Element) {
+            // A form's fields can stand in for its own properties.
+            var id = Element.prototype.getAttribute.call(value, 'id');
+            return '<' + Object.getOwnPropertyDescriptor(Element.prototype, 'localName').get.call(value) + (id ? ' id=' + JSON.stringify(id) : '') + '>';
+        }
+        var list = Array.isArray(value);
+        if (depth > 1) return list ? '[…]' : '{…}';
+        var keys = Object.keys(value);
+        var parts = keys.slice(0, 10).map(function (key) {
+            var property = Object.getOwnPropertyDescriptor(value, key);
+            return (list ? '' : key + ': ') + (property && 'value' in property ? preview(property.value, depth + 1) : '…');
+        });
+        if (keys.length > 10) parts.push('…');
+        return (list ? '[' : '{') + parts.join(', ') + (list ? ']' : '}');
+    }
+
+    function consoleText(values) {
+        values = Array.prototype.slice.call(values);
+        if (typeof values[0] === 'string' && values[0].indexOf('%') >= 0) {
+            var format = values.shift();
+            values.unshift(format.replace(/%([sdifoOc%])/g, function (match, kind) {
+                if (kind === '%') return '%';
+                if (!values.length) return match;
+                var value = values.shift();
+                return kind === 'c' ? '' : preview(value, 0);
+            }));
+        }
+        return clip(values.map(function (value) { return preview(value, 0); }).join(' '), CONSOLE_TEXT_LIMIT);
+    }
+
+    // Records what the page writes to its console from now on. It is not done to every page the user opens: a site can
+    // take a changed console for a sign of a robot. What goes wrong before is in __beutlErrors, which changes nothing.
+    function hookConsole() {
+        if (state.console) return;
+        state.console = [];
+        Object.keys(CONSOLE_LEVELS).forEach(function (name) {
+            var original = console[name];
+            if (typeof original !== 'function') return;
+            function write() {
+                try {
+                    state.console.push({ level: name === 'warn' ? 'warning' : name === 'log' ? 'info' : name, rank: CONSOLE_LEVELS[name], text: consoleText(arguments), source: null, time: Date.now() });
+                    if (state.console.length > CONSOLE_LIMIT) state.console.shift();
+                } catch (e) { /* what cannot be shown is left out */ }
+                return original.apply(this, arguments);
+            }
+            // A page can have closed its console to changes. What it writes is then not recorded.
+            try { console[name] = write; } catch (e) { /* see above */ }
+        });
+    }
+
+    // A script of the agent's that is no expression fails to parse as one first, which some engines count as an error of the
+    // page. The agent's part of the script comes after this library, so the error is on a line past its end.
+    function forgetParseErrors(libraryLines) {
+        var errors = window.__beutlErrors || [];
+        for (var i = errors.length - 1; i >= 0; i--) {
+            var line = /:(\d+)$/.exec(errors[i].source || '');
+            if (line && Number(line[1]) >= libraryLines && /SyntaxError/.test(errors[i].text) && Date.now() - errors[i].time < 2000) errors.splice(i, 1);
+        }
+    }
+
+    function consoleMessages(a) {
+        var now = Date.now();
+        var query = a.query ? String(a.query).toLowerCase() : '';
+        var errors = (window.__beutlErrors || []).map(function (error) {
+            return { level: 'error', rank: 0, text: String(error.text), source: error.source || null, time: error.time };
+        });
+        var found = errors.concat(state.console).filter(function (item) {
+            return item.rank <= a.rank && (!query || item.text.toLowerCase().indexOf(query) >= 0);
+        });
+        found.reverse().sort(function (x, y) { return y.time - x.time; });
+        var shown = [];
+        var length = 0;
+        for (var i = 0; i < found.length && shown.length < (a.limit | 0); i++) {
+            length += found[i].text.length;
+            if (shown.length && length > (a.maxChars | 0)) break;
+            shown.push({
+                level: found[i].level, text: found[i].text, source: found[i].source,
+                secondsAgo: Math.max(0, Math.round((now - found[i].time) / 100) / 10)
+            });
+        }
+        return { page: pageInfo(), messages: shown, total: found.length };
+    }
+
     function waitProbe(a) {
         var result = { page: pageInfo(), matched: null };
         var shown = collapse(document.body ? document.body.innerText : '').toLowerCase();
@@ -201,7 +317,8 @@
     function refOf(el) {
         var id = state.ids.get(el);
         if (!id) {
-            id = 'e' + state.next++ + state.token;
+            // A frame of another site runs this script by itself. The host finds it again by the number it gave the frame.
+            id = (args.frameId ? 'f' + args.frameId : '') + 'e' + state.next++ + state.token;
             state.ids.set(el, id);
             state.byId.set(id, typeof WeakRef === 'function' ? new WeakRef(el) : { deref: function () { return el; } });
         }
@@ -220,6 +337,51 @@
 
     function inputType(el) {
         return (el.getAttribute('type') || 'text').toLowerCase();
+    }
+
+    function isOtherSiteFrame(el) {
+        if (el.tagName !== 'IFRAME' && el.tagName !== 'FRAME') return false;
+        try {
+            return !el.contentDocument && !!el.contentWindow;
+        } catch (e) {
+            return true;
+        }
+    }
+
+    // Which frame of the tab a window is: its place in each window around it, from the outside in. A window can be
+    // counted and compared from any site.
+    function framePath(view) {
+        var path = [];
+        for (; view !== view.top; view = view.parent) {
+            var index = 0;
+            while (index < view.parent.length && view.parent[index] !== view) index++;
+            path.unshift(index);
+        }
+        return path;
+    }
+
+    // The operations that go on inside a frame of another site when they are for the frame itself, or a point in it.
+    var FRAME_OPERATIONS = { readPage: 1, find: 1, requests: 1, click: 1, hover: 1, type: 1, pressKey: 1, scroll: 1, downloadTarget: 1, fill: 1 };
+
+    // Where an operation goes on, when that is a frame this script does not reach into. The host runs it there.
+    function redirect(op, a) {
+        if (!FRAME_OPERATIONS[op]) return null;
+        var el = null;
+        var point = null;
+        if (a.ref) {
+            // A ref alone asks to bring the frame into view, which is the page's part.
+            if (op !== 'scroll' || a.direction || a.to) el = resolve(a.ref);
+        } else if (typeof a.x === 'number' && typeof a.y === 'number') {
+            var hit = elementAt(a.x, a.y);
+            el = hit.el;
+            if (el && isOtherSiteFrame(el)) point = pointInFrame(el, hit.point);
+        } else if (op === 'type' || op === 'pressKey') {
+            el = focusedIn(document);
+        }
+        if (!el || !isOtherSiteFrame(el)) return null;
+        if (a.ref && (/^(click|hover|type|pressKey|fill)$/.test(op) || (op === 'downloadTarget' && !a.pageOnly)))
+            throw fail('unsupported_element', 'This is a frame of another site. Read it with browser_read_page and its ref, and use a ref from there.');
+        return { path: framePath(el.contentWindow), x: point && point.x, y: point && point.y };
     }
 
     function roleOf(el) {
@@ -366,6 +528,7 @@
         } else if (tag === 'IMG' || tag === 'VIDEO' || tag === 'AUDIO' || tag === 'IFRAME') {
             var source = el.currentSrc || el.src;
             if (source && source.slice(0, 5) !== 'data:') parts.push('src=' + quote(shortAddress(source), ATTRIBUTE_LIMIT));
+            if (isOtherSiteFrame(el)) parts.push('other-site');
         }
         var ariaChecked = el.getAttribute('aria-checked');
         if (ariaChecked === 'true') parts.push('checked');
@@ -536,16 +699,39 @@
             && rect.top < view.innerHeight && rect.left < view.innerWidth;
     }
 
-    function formatEntry(entry, mode) {
+    // Leaves out what is nested deeper, and counts it on the entry it is in.
+    function limitDepth(entries, depth) {
+        var shown = [];
+        entries.forEach(function (entry) {
+            var last = shown[shown.length - 1];
+            if (entry.depth <= depth || !last) shown.push(entry);
+            else last.inside = (last.inside || 0) + 1;
+        });
+        return shown;
+    }
+
+    // Where an element is in the viewport, for a click at a point or a place in a screenshot. One that an area around it
+    // has scrolled out of sight is nowhere.
+    function boxOf(el) {
+        var box = viewportRect(el);
+        var left = Math.round(box.left);
+        var top = Math.round(box.top);
+        var width = Math.round(box.right) - left;
+        var height = Math.round(box.bottom) - top;
+        return width > 0 && height > 0 ? ' box=' + [left, top, width, height].join(',') : '';
+    }
+
+    function formatEntry(entry, mode, boxes) {
         var indent = new Array(entry.depth + 1).join('  ');
+        var inside = entry.inside ? ' (+' + entry.inside + ' inside)' : '';
         if (entry.line) {
-            if (mode !== 'text') return indent + entry.line;
+            if (mode !== 'text') return indent + entry.line + (boxes ? boxOf(entry.el) : '') + inside;
             return '#' + ' ' + (entry.name || '');
         }
         if (mode === 'text') return entry.text;
         var text = entry.text;
         if (text.length > TEXT_LIMIT) text = text.slice(0, TEXT_LIMIT) + '… (+' + (text.length - TEXT_LIMIT) + ' more characters; read with mode "text")';
-        return indent + 'text ' + JSON.stringify(text);
+        return indent + 'text ' + JSON.stringify(text) + inside;
     }
 
     function pageInfo() {
@@ -586,10 +772,11 @@
                 return entry.line || !entry.el || entry.el.ownerDocument !== document || inViewportRect(entry.el);
             });
         }
+        if (typeof a.depth === 'number' && mode !== 'text') entries = limitDepth(entries, a.depth);
         var start = Math.max(0, a.cursor | 0);
         var limit = a.maxChars | 0;
         var pieces = [];
-        entries.forEach(function (entry) { pieces.push.apply(pieces, piecesOf(formatEntry(entry, mode))); });
+        entries.forEach(function (entry) { pieces.push.apply(pieces, piecesOf(formatEntry(entry, mode, a.boxes))); });
         var content = '';
         var index = start;
         for (; index < pieces.length; index++) {
@@ -622,10 +809,11 @@
         var limit = a.limit | 0;
         var matches = [];
         var total = 0;
+        var root = a.ref ? resolve(a.ref) : document;
         if (a.selector) {
             var found;
             try {
-                found = document.querySelectorAll(a.selector);
+                found = root.querySelectorAll(a.selector);
             } catch (e) {
                 throw fail('invalid_selector', 'The selector is not valid CSS: ' + e.message);
             }
@@ -635,14 +823,14 @@
         }
         var query = collapse(a.query).toLowerCase();
         if (!query) throw fail('invalid_argument', 'query must not be empty.');
-        var entries = collect(document, { mode: 'all' }).entries;
+        var entries = collect(root, { mode: 'all' }).entries;
         var seen = new Set();
         var interactive = [];
         var other = [];
         // An address or a value that holds the text counts for less than a name that does.
         var byAttribute = [];
         entries.forEach(function (entry) {
-            var haystack = (entry.line ? entry.line.replace(/ \[e\d+[a-z]{3}\]/, '') : entry.text).toLowerCase();
+            var haystack = (entry.line ? entry.line.replace(/ \[(f\d+)?e\d+[a-z]{3}\]/, '') : entry.text).toLowerCase();
             var position = haystack.indexOf(query);
             if (position < 0 || !entry.el || seen.has(entry.el)) return;
             seen.add(entry.el);
@@ -671,6 +859,30 @@
         return el;
     }
 
+    // A point of a frame element as the frame's own viewport counts it.
+    function pointInFrame(frame, point) {
+        var inner = innerBox(frame);
+        var style = styleOf(frame);
+        return {
+            x: (point.x - inner.left) / inner.scaleX - (parseFloat(style.paddingLeft) || 0),
+            y: (point.y - inner.top) / inner.scaleY - (parseFloat(style.paddingTop) || 0)
+        };
+    }
+
+    // The element at a point of the viewport, looked for in the frames of the same site too, and the point in its document.
+    function elementAt(x, y) {
+        var point = { x: x, y: y };
+        var el = deepElementFromPoint(document, x, y);
+        while (el && (el.tagName === 'IFRAME' || el.tagName === 'FRAME') && !isOtherSiteFrame(el) && el.contentDocument) {
+            var inside = pointInFrame(el, point);
+            var next = deepElementFromPoint(el.contentDocument, inside.x, inside.y);
+            if (!next) break;
+            el = next;
+            point = inside;
+        }
+        return { el: el, point: point };
+    }
+
     function focusedIn(doc) {
         var active = doc.activeElement;
         // A shadow root and a frame have a focus of their own; a frame of another site does not show it.
@@ -690,9 +902,9 @@
     function targetOf(a, allowFocused) {
         if (a.ref) return { el: resolve(a.ref), point: null };
         if (typeof a.x === 'number' && typeof a.y === 'number') {
-            var el = deepElementFromPoint(document, a.x, a.y);
-            if (!el) throw fail('no_element', 'There is no element at (' + a.x + ', ' + a.y + ').');
-            return { el: el, point: { x: a.x, y: a.y } };
+            var hit = elementAt(a.x, a.y);
+            if (!hit.el) throw fail('no_element', 'There is no element at (' + a.x + ', ' + a.y + ').');
+            return hit;
         }
         if (allowFocused) return { el: focusedIn(document), point: null };
         throw fail('invalid_argument', 'Pass ref, or x and y.');
@@ -735,11 +947,31 @@
         };
     }
 
+    // The keys held during an action, as the events of it tell them.
+    function modifiersOf(names) {
+        var modifiers = { ctrlKey: false, shiftKey: false, altKey: false, metaKey: false };
+        names.forEach(function (modifier) {
+            switch (String(modifier).trim().toLowerCase()) {
+                case 'control': case 'ctrl': modifiers.ctrlKey = true; break;
+                case 'shift': modifiers.shiftKey = true; break;
+                case 'alt': case 'option': modifiers.altKey = true; break;
+                case 'meta': case 'cmd': case 'command': case 'win': modifiers.metaKey = true; break;
+                // The key that adds to a selection.
+                case 'controlormeta': modifiers[/Mac/.test(navigator.platform) ? 'metaKey' : 'ctrlKey'] = true; break;
+                case '': break;
+                default: throw fail('invalid_argument', 'Unknown modifier "' + modifier + '". Use Control, Shift, Alt, Meta or ControlOrMeta.');
+            }
+        });
+        return modifiers;
+    }
+
     function pointerInit(target, button, buttons, detail, bubbles) {
+        var keys = target.keys || {};
         return {
             bubbles: bubbles !== false, cancelable: bubbles !== false, composed: true, view: target.view, detail: detail,
             clientX: target.point.x, clientY: target.point.y, screenX: target.point.x, screenY: target.point.y,
-            button: button, buttons: buttons, pointerId: 1, pointerType: 'mouse', isPrimary: true
+            button: button, buttons: buttons, pointerId: 1, pointerType: 'mouse', isPrimary: true,
+            ctrlKey: !!keys.ctrlKey, shiftKey: !!keys.shiftKey, altKey: !!keys.altKey, metaKey: !!keys.metaKey
         };
     }
 
@@ -792,12 +1024,14 @@
     }
 
     function click(a) {
-        agentActs();
+        var keys = modifiersOf(a.modifiers || []);
+        agentActs(a.sameAction);
         var target = pointerTarget(a);
+        target.keys = keys;
         var el = target.el;
         if (isDisabled(el)) throw fail('element_disabled', 'The element is disabled.');
         if (el.tagName === 'INPUT' && inputType(el) === 'file')
-            throw fail('unsupported_element', 'A file chooser opens a system dialog, which these tools cannot operate.');
+            throw fail('unsupported_element', 'Use browser_upload_file for a file field. A click would open a system dialog.');
         var doc = target.doc;
         var view = target.view;
         var obscuredBy = target.obscuredBy;
@@ -832,8 +1066,10 @@
 
     // The address of the file an element stands for, or none for an element that has to be clicked to learn it.
     function downloadTarget(a) {
-        if (!a.ref) return { referrer: referrerOf(document, null) };
+        if (!a.ref) return { page: pageInfo(), referrer: referrerOf(document, null) };
         var el = resolve(a.ref);
+        // The address is the caller's, and the element says only where it was found.
+        if (a.pageOnly) return { page: pageInfo(), referrer: referrerOf(el.ownerDocument, null) };
         var link = el.closest('a[href], area[href]');
         if (link) {
             var url = new URL(link.href, link.baseURI);
@@ -841,17 +1077,93 @@
             var here = url.origin === page.origin && url.pathname === page.pathname && url.search === page.search;
             var media = /\.(mp4|webm|mov|mkv|avi|mpeg|mp3|m4a|wav|flac|ogg|opus|aac|jpg|jpeg|png|gif|webp|bmp|svg)$/i.test(url.pathname);
             if (/^https?:$/.test(url.protocol) && !here && (link.hasAttribute('download') || media)) {
-                return { url: url.href, name: link.getAttribute('download') || null, referrer: referrerOf(link.ownerDocument, link) };
+                return { page: pageInfo(), url: url.href, name: link.getAttribute('download') || null, referrer: referrerOf(link.ownerDocument, link) };
             }
         }
         if (/^(IMG|VIDEO|AUDIO)$/.test(el.tagName)) {
             var source = el.currentSrc || el.src;
-            if (/^https?:/i.test(source)) return { url: source, name: null, referrer: referrerOf(el.ownerDocument, el) };
+            if (/^https?:/i.test(source)) return { page: pageInfo(), url: source, name: null, referrer: referrerOf(el.ownerDocument, el) };
             throw fail('unsupported_element', source
                 ? 'The page made this ' + el.tagName.toLowerCase() + ' itself, so it has no address to save. Look for a download button.'
                 : 'This ' + el.tagName.toLowerCase() + ' has no file yet. It may load once it is played or scrolled to.');
         }
         return { url: null };
+    }
+
+    // The file field an element stands for: itself, the one its label is for, or one inside it.
+    function fileFieldOf(el) {
+        var field = el.tagName === 'LABEL' && el.control ? el.control : el;
+        if (field.tagName !== 'INPUT' || inputType(field) !== 'file') field = el.querySelector('input[type=file]');
+        return field;
+    }
+
+    function uploadTarget(a) {
+        var el = resolve(a.ref);
+        if (isOtherSiteFrame(el)) throw fail('unsupported_element', 'This is a frame of another site. Read it with browser_read_page and its ref, and use a ref from there.');
+        var field = fileFieldOf(el);
+        if (field && isDisabled(field)) throw fail('element_disabled', 'The file field is disabled.');
+        if (field && !field.multiple && a.count > 1) throw fail('invalid_argument', 'The file field takes one file.');
+        return { page: pageInfo(), element: describe(field || el).line };
+    }
+
+    // The files come in parts, since one script cannot carry a large file.
+    function uploadPart(a) {
+        // Another document has no such element, and is told nothing.
+        resolve(a.ref);
+        if (a.first) state.upload = { run: a.run, files: a.files.map(function (file) { return { name: file.name, type: file.type, parts: [] }; }) };
+        if (!state.upload || state.upload.run !== a.run) throw fail('page_changed', 'The page was replaced while the files were sent.');
+        // Once the user has stopped the agent, nothing more arrives, not even word that it is over.
+        var upload = state.upload;
+        clearTimeout(upload.timer);
+        upload.timer = setTimeout(function () { if (state.upload === upload) state.upload = null; }, 30000);
+        if (a.data) {
+            var text = atob(a.data);
+            var bytes = new Uint8Array(text.length);
+            for (var i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i);
+            state.upload.files[a.index].parts.push(bytes);
+        }
+        return {};
+    }
+
+    // Puts the files into the field as a choice by the user would, or drops them on an element that takes a drop.
+    function uploadEnd(a) {
+        var upload = state.upload;
+        state.upload = null;
+        if (!upload || upload.run !== a.run) throw fail('page_changed', 'The page was replaced while the files were sent.');
+        clearTimeout(upload.timer);
+        var el = resolve(a.ref);
+        agentActs();
+        var view = viewOf(el);
+        var transfer = new view.DataTransfer();
+        upload.files.forEach(function (file) { transfer.items.add(new view.File(file.parts, file.name, { type: file.type })); });
+        var field = fileFieldOf(el);
+        if (field) {
+            // The page can have closed it while the user was asked.
+            if (isDisabled(field)) throw fail('element_disabled', 'The file field is disabled.');
+            field.files = transfer.files;
+            if (field.files.length !== upload.files.length) throw fail('unsupported_element', 'The file field did not take the files.');
+            field.dispatchEvent(new view.Event('input', { bubbles: true, composed: true }));
+            field.dispatchEvent(new view.Event('change', { bubbles: true }));
+        } else {
+            var rect = el.getBoundingClientRect();
+            // An element says that it takes a drop by cancelling dragover, and gets none otherwise.
+            var taken = false;
+            ['dragenter', 'dragover', 'drop'].forEach(function (type) {
+                if (type === 'drop' && !taken) return;
+                var event = new view.DragEvent(type, {
+                    bubbles: true, cancelable: true, composed: true, view: view, dataTransfer: transfer,
+                    clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2
+                });
+                // Some engines leave out what a script gives the event.
+                if (event.dataTransfer !== transfer) Object.defineProperty(event, 'dataTransfer', { value: transfer });
+                if (!el.dispatchEvent(event) && type === 'dragover') taken = true;
+            });
+            if (!taken) {
+                throw fail('unsupported_element', 'The element takes no files. Give the ref of a file field, which browser_find lists'
+                    + ' with the selector input[type=file] even when it is hidden, or of an area to drop files on.');
+            }
+        }
+        return takeDialogs({ page: pageInfo(), element: el.isConnected ? describe(field || el).line : null });
     }
 
     // What the element, or else the document, lets a file's server learn of the page, by the rules of the tab's own
@@ -964,6 +1276,106 @@
         };
     }
 
+    var REQUEST_TYPES = [
+        ['media', /\.(mp4|m4v|webm|mov|mkv|avi|mpe?g|ogv|mp3|m4a|wav|flac|ogg|oga|opus|aac|m3u8|mpd|m4s|weba)$/i],
+        ['image', /\.(jpe?g|png|gif|webp|avif|bmp|svg|ico)$/i],
+        ['font', /\.(woff2?|ttf|otf)$/i],
+        ['style', /\.css$/i],
+        ['script', /\.m?js$/i]
+    ];
+    var INITIATOR_TYPES = {
+        video: 'media', audio: 'media', img: 'image', image: 'image', input: 'image', script: 'script', fetch: 'data',
+        xmlhttprequest: 'data', beacon: 'data', iframe: 'page', frame: 'page', css: 'style'
+    };
+
+    // What a request was for. Its content type says so where the engine and the server let the page know it.
+    function requestType(url, initiator, contentType) {
+        if (/^(video|audio)\/|mpegurl|dash\+xml/i.test(contentType)) return 'media';
+        if (/^image\//i.test(contentType)) return 'image';
+        if (/^font\/|font-woff/i.test(contentType)) return 'font';
+        if (/^text\/css/i.test(contentType)) return 'style';
+        var path = '';
+        try { path = new URL(url).pathname; } catch (e) { /* an address the engine wrote in a way of its own */ }
+        for (var i = 0; i < REQUEST_TYPES.length; i++) {
+            if (REQUEST_TYPES[i][1].test(path)) return REQUEST_TYPES[i][0];
+        }
+        return INITIATOR_TYPES[initiator] || 'other';
+    }
+
+    // The documents the tools reach, which are the page and its frames of the same site, each with its media elements.
+    // A player is often a component with a shadow root of its own.
+    function documentsOf(doc, found) {
+        var item = { doc: doc, media: [] };
+        found.push(item);
+        (function walk(root) {
+            var all = root.querySelectorAll('*');
+            for (var i = 0; i < all.length && i < MAX_NODES; i++) {
+                var el = all[i];
+                if (el.tagName === 'VIDEO' || el.tagName === 'AUDIO') item.media.push(el);
+                if (el.shadowRoot) walk(el.shadowRoot);
+                if (el.tagName !== 'IFRAME' && el.tagName !== 'FRAME') continue;
+                try {
+                    if (el.contentDocument) documentsOf(el.contentDocument, found);
+                } catch (e) { /* a frame of another site */ }
+            }
+        })(doc);
+        return found;
+    }
+
+    // The files the page has requested, newest first, each address once. The timeline a page keeps for itself leaves out
+    // what some engines load for a media element, so the addresses of those are added.
+    function requests(a) {
+        var query = a.query ? String(a.query).toLowerCase() : '';
+        var now = Date.now();
+        var byUrl = new Map();
+        function add(url, initiator, contentType, time) {
+            if (!/^https?:/i.test(url)) return null;
+            var known = byUrl.get(url);
+            if (!known) {
+                known = { url: url, type: requestType(url, initiator, contentType), status: null, bytes: null, count: 0, time: time, element: null };
+                byUrl.set(url, known);
+            }
+            known.time = Math.max(known.time, time);
+            return known;
+        }
+        documentsOf(document, []).forEach(function (found) {
+            var clock = (found.doc.defaultView || window).performance;
+            // Only the page itself has more room from the start. From now on its frames do as well.
+            clock.setResourceTimingBufferSize(2000);
+            clock.getEntriesByType('resource').forEach(function (entry) {
+                var item = add(entry.name, entry.initiatorType, entry.contentType || '', clock.timeOrigin + entry.startTime);
+                if (!item) return;
+                item.count++;
+                if (entry.responseStatus) item.status = entry.responseStatus;
+                // A part of a file tells less than the whole of it, and an answer without a body nothing: what was
+                // transferred is then its headers, as for a file that the cache still had.
+                if (entry.encodedBodySize) item.bytes = Math.max(item.bytes || 0, entry.encodedBodySize);
+            });
+            found.media.forEach(function (el) {
+                var item = add(el.currentSrc || el.src, el.tagName.toLowerCase(), '', clock.timeOrigin);
+                if (!item) return;
+                item.type = 'media';
+                item.element = describe(el).line;
+            });
+        });
+        var found = Array.from(byUrl.values()).filter(function (item) {
+            return (!a.type || item.type === a.type) && (!query || item.url.toLowerCase().indexOf(query) >= 0);
+        });
+        // The sort keeps the order of equals, so of two requests made together the later one comes first as well.
+        found.reverse().sort(function (x, y) { return y.time - x.time; });
+        var shown = [];
+        var length = 0;
+        for (var i = 0; i < found.length && shown.length < (a.limit | 0); i++) {
+            // An address is of no use cut short, and one can be very long.
+            length += found[i].url.length;
+            if (shown.length && length > (a.maxChars | 0)) break;
+            found[i].secondsAgo = Math.max(0, Math.round((now - found[i].time) / 100) / 10);
+            delete found[i].time;
+            shown.push(found[i]);
+        }
+        return { page: pageInfo(), requests: shown, total: found.length };
+    }
+
     function setNativeValue(el, value) {
         var view = viewOf(el);
         var prototype = el.tagName === 'TEXTAREA' ? view.HTMLTextAreaElement.prototype : view.HTMLInputElement.prototype;
@@ -981,8 +1393,79 @@
         return root;
     }
 
-    function type(a) {
+    function optionOf(el, name) {
+        var wanted = collapse(name).toLowerCase();
+        for (var i = 0; i < el.options.length; i++) {
+            var option = el.options[i];
+            if (collapse(option.label || option.text).toLowerCase() !== wanted && String(option.value).toLowerCase() !== wanted) continue;
+            if (option.disabled) throw fail('element_disabled', 'The option ' + JSON.stringify(clip(name, NAME_LIMIT)) + ' is disabled.');
+            return option;
+        }
+        throw fail('no_option', 'The list has no option with the label or value ' + JSON.stringify(clip(name, NAME_LIMIT)) + '.');
+    }
+
+    // Chooses these options of a list and no others.
+    function chooseOptions(el, names) {
+        if (!el.multiple && names.length !== 1) throw fail('invalid_argument', 'The list takes one option.');
+        var chosen = names.map(function (name) { return optionOf(el, name); });
+        var view = viewOf(el);
+        el.focus({ preventScroll: true });
+        if (el.multiple) {
+            for (var i = 0; i < el.options.length; i++) el.options[i].selected = chosen.indexOf(el.options[i]) >= 0;
+        } else {
+            el.selectedIndex = chosen[0].index;
+        }
+        el.dispatchEvent(new view.Event('input', { bubbles: true }));
+        el.dispatchEvent(new view.Event('change', { bubbles: true }));
+        return { page: pageInfo(), element: describe(el).line, value: el.multiple ? Array.prototype.map.call(el.selectedOptions, function (option) { return option.value; }).join(', ') : el.value };
+    }
+
+    // Turns a checkbox, a radio button or a switch on or off with a click, as the user does.
+    function setChecked(a) {
+        var el = resolve(a.ref);
+        if (el.tagName === 'LABEL' && el.control) el = el.control;
+        var role = roleOf(el) || '';
+        if (!/^(checkbox|radio|switch|menuitemcheckbox|menuitemradio)$/.test(role))
+            throw fail('unsupported_element', 'The element is no checkbox, radio button or switch.');
+        var native = el.tagName === 'INPUT';
+        function isChecked() { return native ? el.checked : el.getAttribute('aria-checked') === 'true'; }
+        var dialogs;
+        agentActs(a.sameAction);
+        if (isDisabled(el)) throw fail('element_disabled', 'The element is disabled.');
+        if (isChecked() !== a.checked) {
+            if (!a.checked && /radio/.test(role)) throw fail('invalid_argument', 'A radio button is turned off by turning another one on.');
+            dialogs = click({ ref: refOf(el), button: 'left', sameAction: true }).dialogs;
+            if (native && isChecked() !== a.checked) throw fail('unsupported_element', 'The page did not take the change.');
+        }
+        // What is made of other elements can show its new state a moment later.
+        return {
+            page: pageInfo(), element: el.isConnected ? describe(el).line : null,
+            value: isChecked() !== a.checked ? null : a.checked ? 'checked' : 'unchecked', dialogs: dialogs
+        };
+    }
+
+    // A form is filled as one action, whichever of its fields fail or are in another frame. So an answer chosen for a dialog
+    // is good for all of it.
+    function beginAction() {
         agentActs();
+        return {};
+    }
+
+    // One field of a form.
+    function fill(a) {
+        if (typeof a.checked === 'boolean') return setChecked(a);
+        if (!a.options) return type({ ref: a.ref, text: a.text, clear: true, sameAction: a.sameAction });
+        var el = resolve(a.ref);
+        if (el.tagName !== 'SELECT')
+            throw fail('unsupported_element', 'The element is no list (select). For one made of other elements, click it and then the option.');
+        agentActs(a.sameAction);
+        if (isDisabled(el)) throw fail('element_disabled', 'The element is disabled.');
+        refuseSensitive(el);
+        return chooseOptions(el, a.options);
+    }
+
+    function type(a) {
+        agentActs(a.sameAction);
         var el = targetOf(a, true).el;
         var text = String(a.text == null ? '' : a.text);
         var doc = el.ownerDocument;
@@ -990,33 +1473,16 @@
         var tag = el.tagName;
         if (isDisabled(el) || el.readOnly) throw fail('element_disabled', 'The element is disabled or read-only.');
         refuseSensitive(el);
-        if (tag === 'SELECT') {
-            var wanted = collapse(text).toLowerCase();
-            var chosen = -1;
-            for (var i = 0; i < el.options.length; i++) {
-                var option = el.options[i];
-                if (collapse(option.label || option.text).toLowerCase() === wanted || String(option.value).toLowerCase() === wanted) {
-                    chosen = i;
-                    break;
-                }
-            }
-            if (chosen < 0) throw fail('no_option', 'The list has no option with that label or value.');
-            if (el.options[chosen].disabled) throw fail('element_disabled', 'That option is disabled.');
-            el.focus({ preventScroll: true });
-            el.selectedIndex = chosen;
-            el.dispatchEvent(new view.Event('input', { bubbles: true }));
-            el.dispatchEvent(new view.Event('change', { bubbles: true }));
-            return { page: pageInfo(), element: describe(el).line, value: el.value };
-        }
+        if (tag === 'SELECT') return chooseOptions(el, [text]);
         var editable = editableRoot(el);
         if (tag !== 'INPUT' && tag !== 'TEXTAREA' && !editable)
             throw fail('unsupported_element', 'The element is not a text field. Click a text field first, or pass its ref.');
         if (tag === 'INPUT') {
             var kind = inputType(el);
             if (kind === 'checkbox' || kind === 'radio' || BUTTON_INPUTS[kind])
-                throw fail('unsupported_element', 'Use browser_click on a ' + kind + ' input.');
+                throw fail('unsupported_element', 'Use browser_click' + (BUTTON_INPUTS[kind] ? '' : ', or checked of browser_fill_form,') + ' on a ' + kind + ' input.');
             if (kind === 'file')
-                throw fail('unsupported_element', 'A file chooser opens a system dialog, which these tools cannot operate.');
+                throw fail('unsupported_element', 'Use browser_upload_file for a file field. A click would open a system dialog.');
             if (!TEXT_INPUTS[kind]) {
                 // Dates, colors and ranges take a whole value, not typed characters.
                 el.focus({ preventScroll: true });
@@ -1218,17 +1684,7 @@
         // "+" itself, alone or after modifiers, is written as a trailing plus.
         var name = parts[parts.length - 1] === '' && parts.length > 1 ? '+' : parts[parts.length - 1];
         var modifierNames = (a.modifiers || []).concat(parts.slice(0, name === '+' ? Math.max(parts.length - 2, 0) : parts.length - 1));
-        var modifiers = { ctrlKey: false, shiftKey: false, altKey: false, metaKey: false };
-        modifierNames.forEach(function (modifier) {
-            switch (String(modifier).trim().toLowerCase()) {
-                case 'control': case 'ctrl': modifiers.ctrlKey = true; break;
-                case 'shift': modifiers.shiftKey = true; break;
-                case 'alt': case 'option': modifiers.altKey = true; break;
-                case 'meta': case 'cmd': case 'command': case 'win': modifiers.metaKey = true; break;
-                case '': break;
-                default: throw fail('invalid_argument', 'Unknown modifier "' + modifier + '". Use Control, Shift, Alt or Meta.');
-            }
-        });
+        var modifiers = modifiersOf(modifierNames);
         var info = keyInfo(name);
         agentActs(a.sameAction);
         var el = targetOf(a, true).el;
@@ -1346,6 +1802,7 @@
     function evaluate(a) {
         // The same script again, after its first answer was lost.
         if (state.evaluated && state.evaluated.run === a.run) return { pending: state.evaluated.id };
+        if (a.again) forgetParseErrors(a.lines);
         agentActs();
         var limit = a.maxChars | 0;
         var id = 'p' + state.nextPending++;
@@ -1363,6 +1820,7 @@
 
     // Best effort: a page that forbids eval hides the reason its script did not parse.
     function syntaxError(a) {
+        forgetParseErrors(a.lines);
         try {
             new Function(String(a.code));
             return { message: null };
@@ -1391,6 +1849,10 @@
         if (typeof host === 'string' && location.hostname !== host) {
             throw fail('page_changed', 'The tab now shows ' + (location.hostname || 'a blank page') + ', not ' + (host || 'a blank page') + '.');
         }
+        // Of the frames of other sites, only the page's own console is read.
+        if (!args.frameId) hookConsole();
+        var elsewhere = redirect(op, args);
+        if (elsewhere) return answerText({ frame: elsewhere });
         var result;
         switch (op) {
             case 'info': result = { page: pageInfo() }; break;
@@ -1399,8 +1861,16 @@
             case 'click': result = click(args); break;
             case 'downloadTarget': result = downloadTarget(args); break;
             case 'captureTarget': result = captureTarget(args); break;
+            case 'requests': result = requests(args); break;
+            case 'uploadTarget': result = uploadTarget(args); break;
+            case 'uploadPart': result = uploadPart(args); break;
+            case 'uploadEnd': result = uploadEnd(args); break;
+            case 'forgetAnswer': result = forgetAnswer(); break;
             case 'hover': result = hover(args); break;
             case 'type': result = takeDialogs(type(args)); break;
+            case 'beginAction': result = beginAction(); break;
+            case 'fill': result = takeDialogs(fill(args)); break;
+            case 'console': result = consoleMessages(args); break;
             case 'pressKey': result = takeDialogs(pressKey(args)); break;
             case 'handleDialog': result = handleDialog(args); break;
             case 'waitProbe': result = waitProbe(args); break;
@@ -1412,8 +1882,8 @@
         }
         return answerText(result);
     } catch (error) {
-        // An action that failed opens nothing the agent chose an answer for.
-        state.answer = null;
+        // An action that failed opens nothing the agent chose an answer for. A form goes on with its next field.
+        if (op !== 'fill') state.answer = null;
         return answerText({
             error: {
                 code: error && error.beutlCode ? error.beutlCode : 'script_failed',

@@ -1,10 +1,8 @@
-﻿using Avalonia.Controls.ApplicationLifetimes;
-using Beutl.Api;
+﻿using System.Runtime.CompilerServices;
+using Avalonia.Controls.ApplicationLifetimes;
 using Beutl.Api.Services;
 using Beutl.Editor.Components.Helpers;
-using Beutl.Helpers;
 using Beutl.Services;
-using DynamicData;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Reactive.Bindings;
@@ -13,9 +11,7 @@ namespace Beutl.ViewModels;
 
 public partial class MainViewModel
 {
-    private Action? _updateOnQuit;
-    // 1 while a restart's close is in flight or accepted, so the package hand-off carries the restart on.
-    private int _restartRequested;
+    private bool _isExitRequestedInApp;
 
     public override void Dispose()
     {
@@ -47,6 +43,8 @@ public partial class MainViewModel
             // A window or shutdown request is already closing the project. Join that
             // attempt instead of opening a second transition that would pump the UI
             // thread behind the project gate and run the close and veto handlers again.
+            // Nobody can answer a question meanwhile.
+            ExitPrompt.SkipQuestion();
             WaitOnUiThread(sharedClose);
             if (!sharedClose.GetAwaiter().GetResult())
             {
@@ -111,47 +109,20 @@ public partial class MainViewModel
                 _closeForShutdownTask = null;
             }
 
-            return _closeForShutdownTask ??= CloseProjectAndBeginDisposeAsync(CreateUpdateOnQuitStep());
+            return _closeForShutdownTask ??= CloseProjectAndBeginDisposeAsync(_app.CreateUpdateOnQuitStep());
         }
     }
 
-    // What to start once the session is saved and Beutl is on its way out, or null for nothing.
-    internal void SetUpdateOnQuit(Action? startInstaller)
-    {
-        Volatile.Write(ref _updateOnQuit, startInstaller);
-    }
+    internal void SetUpdateOnQuit(Action? startInstaller) => _app.SetUpdateOnQuit(startInstaller);
 
-    private Func<bool>? CreateUpdateOnQuitStep()
-    {
-        if (Volatile.Read(ref _updateOnQuit) is null)
-            return null;
-
-        return () =>
-        {
-            try
-            {
-                // Once only: a save that fails after this step can leave the close to be tried again.
-                Interlocked.Exchange(ref _updateOnQuit, null)?.Invoke();
-            }
-            catch (Exception ex)
-            {
-                // The user asked to quit, and the update is offered again on the next start.
-                _logger.LogError(ex, "Failed to start the update when quitting.");
-            }
-
-            return true;
-        };
-    }
-
-    // Whether the package hand-off carries a restart on.
-    internal bool IsRestartRequested => Volatile.Read(ref _restartRequested) != 0;
+    internal bool IsRestartRequested => _app.IsRestartRequested;
 
     // Quits as Exit does. The package tools then apply the scheduled changes without waiting for Start
     // and offer to start Beutl when they finish.
     // False when the close was refused: Beutl keeps running, and quitting later does not restart it.
     internal async Task<bool> RestartAsync()
     {
-        Volatile.Write(ref _restartRequested, 1);
+        _app.IsRestartRequested = true;
         bool accepted = false;
         try
         {
@@ -160,7 +131,7 @@ public partial class MainViewModel
         finally
         {
             if (!accepted)
-                Volatile.Write(ref _restartRequested, 0);
+                _app.IsRestartRequested = false;
         }
 
         if (!accepted)
@@ -216,6 +187,10 @@ public partial class MainViewModel
 
     private async Task<bool> CloseProjectAndBeginDisposeAsync(Func<bool>? beforeDispose = null)
     {
+        // Before anything closes, so that a user who keeps Beutl open finds it as it was.
+        if (!await ExitPrompt.TryStopOutputsAsync())
+            return false;
+
         // As in BeginDisposeOrThrow: no idle project unloads while every project is saved and closed, and unloading
         // goes on if the close is refused.
         IDisposable idleUnloads = _idleUnloader.Suspend();
@@ -288,9 +263,7 @@ public partial class MainViewModel
         _idleUnloader.Dispose();
         try
         {
-            PackageInstaller packageInstaller = _beutlClients.GetResource<PackageInstaller>();
-            _packageInstallerForShutdown = packageInstaller;
-            packageInstaller.BeginShutdown();
+            _app.BeginPackageInstallerShutdown();
         }
         catch (Exception ex)
         {
@@ -308,7 +281,7 @@ public partial class MainViewModel
         try
         {
             // In-flight turns may still need the live MCP endpoint while cancellation drains.
-            await _agentRuntimeManager.DisposeAsync();
+            await _app.DisposeAgentRuntimeAsync();
         }
         catch (Exception ex)
         {
@@ -327,14 +300,12 @@ public partial class MainViewModel
         }
         try
         {
-            // Cancels a cycle in flight; the outbox keeps what it had not pushed for the next start.
-            SettingsSync?.Dispose();
+            _app.DisposeSettingsSync();
             _menuSubscriptions.Dispose();
             _projectColorPalettesSubscription.Dispose();
             _projectColorPalettesAttachment.Dispose();
-            _aiJobCompletionNotifier.Dispose();
-            _settingsSyncLanguageNotifier?.Dispose();
-            _settingsSyncExtensionsNotifier?.Dispose();
+            _app.DisposeNotifiers();
+            _app.RemoveWindow(this);
             CommandPalette.Dispose();
             TabSwitcher.Dispose();
             Status.Dispose();
@@ -360,21 +331,18 @@ public partial class MainViewModel
         // Recovery source publication markers belong to the editor operations
         // above. Release their cross-process locks only after every tab has
         // canceled and drained its paid-AI work.
-        _aiRequestRecoveryContext.Dispose();
+        _app.DisposeAiRequestRecovery();
 
         try
         {
-            if (AppServices.GetService<ProxyMediaServices>() is { } proxyMediaServices)
-            {
-                await proxyMediaServices.DisposeAsync();
-            }
+            await _app.DisposeProxyMediaServicesAsync();
         }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Proxy media services failed to dispose during shutdown.");
         }
 
-        await CompleteShutdownAsync();
+        await _app.CompleteShutdownAsync();
     }
 
     private void OnExit(object? sender, ControlledApplicationLifetimeExitEventArgs e)
@@ -408,6 +376,29 @@ public partial class MainViewModel
         }
     }
 
+    // Exit in the File menu. TryShutdown raises ShutdownRequested before it returns.
+    internal void RequestExit(IClassicDesktopStyleApplicationLifetime lifetime)
+    {
+        _isExitRequestedInApp = true;
+        try
+        {
+            lifetime.TryShutdown();
+        }
+        finally
+        {
+            _isExitRequestedInApp = false;
+        }
+    }
+
+    // A shutdown or a logoff of the system. On macOS the Quit command arrives the same way, and Avalonia tells them
+    // apart. Elsewhere only the system's requests come from outside Beutl, and what Avalonia says leaves out a logoff on
+    // Windows.
+    private bool IsRequestOfSystem(ShutdownRequestedEventArgs e)
+        => OperatingSystem.IsMacOS() ? GetIsOSShutdown(e) : !_isExitRequestedInApp;
+
+    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "get_IsOSShutdown")]
+    internal static extern bool GetIsOSShutdown(ShutdownRequestedEventArgs e);
+
     internal void OnShutdownRequested(object? sender, ShutdownRequestedEventArgs e)
     {
         // Another handler already refused this request; leave the session untouched.
@@ -428,6 +419,9 @@ public partial class MainViewModel
         // still running, then ask the lifetime to shut down again. Repeated requests
         // join the in-flight drain instead of starting a second close.
         e.Cancel = true;
+        if (IsRequestOfSystem(e))
+            ExitPrompt.SkipQuestion();
+
         lock (_disposeGate)
         {
             _shutdownRequestTask ??= DrainShutdownRequestAsync(lifetime);
@@ -457,6 +451,7 @@ public partial class MainViewModel
 
         if (!closeAccepted)
         {
+            ExitPrompt.AskAgain();
             lock (_disposeGate)
             {
                 _shutdownRequestTask = null;
@@ -498,41 +493,6 @@ public partial class MainViewModel
         }
     }
 
-    private async Task CompleteShutdownAsync()
-    {
-        try
-        {
-            if (_waitForPackageInstallerIdle is not null)
-                await _waitForPackageInstallerIdle(TimeSpan.FromSeconds(5));
-            else if (_packageInstallerForShutdown is not null)
-                await _packageInstallerForShutdown.WaitUntilIdleAsync(TimeSpan.FromSeconds(5));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to wait for package operations during shutdown.");
-        }
-
-        try
-        {
-            _shutdownHandoff(_beutlClients);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to hand package changes to the shutdown helper.");
-        }
-        finally
-        {
-            try
-            {
-                await _beutlClients.DisposeAsync();
-            }
-            finally
-            {
-                _authHttpClient.Dispose();
-            }
-        }
-    }
-
     // Disposes the tabs of every session, the active one's and those put aside, then unloads every session.
     private async Task CloseEditorSessionAsync()
     {
@@ -570,37 +530,6 @@ public partial class MainViewModel
         }
     }
 
-    private void PerformShutdownHandoff(BeutlApiApplication clients)
-    {
-        PackageChangesQueue queue = clients.GetResource<PackageChangesQueue>();
-        if (CreateHandoffStartInfo(queue, IsRestartRequested, SessionId) is { } startInfo)
-        {
-            using Process? _ = Process.Start(startInfo);
-        }
-    }
-
-    // What Beutl starts on its way out: the package tools when changes wait for them or Beutl is restarting,
-    // or nothing. A restart always goes through them, even with nothing to apply: they wait for this process
-    // to exit, so the next Beutl never starts beside it.
     internal static ProcessStartInfo? CreateHandoffStartInfo(PackageChangesQueue queue, bool restart, string sessionId)
-    {
-        if (!restart && !queue.GetInstalls().Any() && !queue.GetUninstalls().Any())
-        {
-            return null;
-        }
-
-        // PackageTools.UI reads the changes from the queue's file, and from arguments when the last save failed.
-        ProcessStartInfo startInfo = DotNetProcess.CreateBesideApplication("Beutl.PackageTools.UI");
-        startInfo.ArgumentList.AddRange(queue.GetUnsavedArguments());
-        startInfo.ArgumentList.AddRange(["--session-id", sessionId]);
-
-        // PackageTools.UI applies the changes without waiting for Start, then offers to start Beutl.
-        if (restart)
-            startInfo.ArgumentList.Add("--restart");
-
-        if (Debugger.IsAttached)
-            startInfo.ArgumentList.Add("--launch-debugger");
-
-        return startInfo;
-    }
+        => AppRuntime.CreateHandoffStartInfo(queue, restart, sessionId);
 }

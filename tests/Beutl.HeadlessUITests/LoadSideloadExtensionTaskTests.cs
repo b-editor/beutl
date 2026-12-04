@@ -30,6 +30,30 @@ public sealed class LoadSideloadExtensionTaskTests
     }
 
     [Test]
+    public async Task Task_AsksAboutPackagesByTheNameTheStoreHas()
+    {
+        var named = new LocalPackage { Name = $"Sideload.{Guid.NewGuid():N}", DisplayName = "Folder" };
+        PackageDisplayNames.Default.Remember(named.Name, "Voice Pack");
+        IReadOnlyList<string>? asked = null;
+        var task = new LoadSideloadExtensionTask(
+            () => [named, new LocalPackage { Name = "Example.Unnamed", DisplayName = "Example.Unnamed" }],
+            Prepare,
+            () => Task.CompletedTask,
+            _ => { },
+            names =>
+            {
+                asked = names;
+                return Task.FromResult(false);
+            },
+            _ => { },
+            NullLogger.Instance);
+
+        await task.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.That(asked, Is.EqualTo(new[] { "Voice Pack", "Example.Unnamed" }));
+    }
+
+    [Test]
     public async Task DeferredLoadingTask_DoesNotLoadAfterDecline()
     {
         var package = new LocalPackage { Name = "Sideload" };

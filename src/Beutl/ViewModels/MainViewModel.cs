@@ -5,30 +5,21 @@ using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
 using Beutl.AgentHost;
-using Beutl.Agents;
 using Beutl.Api;
-using Beutl.Api.Objects;
 using Beutl.Api.Services;
 using Beutl.Api.Services.SettingsSync;
 using Beutl.Configuration;
 using Beutl.Editor;
 using Beutl.Editor.Components.AgentTab;
-using Beutl.Editor.Components.AiWorkspaceTab.Services;
-using Beutl.Editor.Components.DockLayoutTab;
-using Beutl.Editor.Components.SettingsSync;
 using Beutl.Editor.Components.VersionControl.ViewModels;
-using Beutl.Editor.Services.AI;
 using Beutl.Editor.Services.Captions;
 using Beutl.Editor.VersionControl;
 using Beutl.Logging;
 using Beutl.Media.Decoding;
 using Beutl.Services;
-using Beutl.Services.AI;
 using Beutl.Services.PrimitiveImpls;
 using Beutl.Services.StartupTasks;
 using Beutl.ViewModels.ExtensionsPages;
-using DynamicData;
-using DynamicData.Binding;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Reactive.Bindings;
@@ -37,33 +28,23 @@ namespace Beutl.ViewModels;
 
 public sealed partial class MainViewModel : BasePageViewModel
 {
+    // What Beutl runs once per process, which its main windows share. This view model owns what belongs to one window.
+    private readonly AppRuntime _app;
     internal readonly BeutlApiApplication _beutlClients;
     private readonly ObjectTemplateService _objectTemplateService;
-    internal IServiceProvider AppServices { get; }
-    internal GlobalConfiguration Configuration { get; }
-    internal string SessionId { get; }
-    private readonly HttpClient _authHttpClient;
+    internal IServiceProvider AppServices => _app.AppServices;
+    internal GlobalConfiguration Configuration => _app.Configuration;
+    internal string SessionId => _app.SessionId;
+    internal RunningOutputsExitPrompt ExitPrompt { get; }
     private readonly ProjectService _projectService;
     private readonly EditorService _editorService;
     private readonly VersionControlCoordinators _versionControl;
     // Unloads the projects in the background that have been idle for the time the settings give.
     private readonly ProjectIdleUnloader _idleUnloader;
-    private readonly ExtensionProvider _extensionProvider;
-    private readonly CaptionCatalog _captionCatalog;
-    internal CaptionDocumentSerializer CaptionSerializer => _captionCatalog.Serializer;
-    private readonly AiJobResultRegistry _aiJobResultHandlers;
+    internal CaptionDocumentSerializer CaptionSerializer => _app.CaptionCatalog.Serializer;
     private readonly AgentHostEndpoint _agentHostEndpoint;
-    private readonly AgentRuntimeManager _agentRuntimeManager;
     private readonly BeutlAgentWorkspaceHost _agentWorkspaceHost;
-    private readonly IAiPlanCoordinator _aiPlanCoordinator;
-    private readonly AiRequestRecoveryContext _aiRequestRecoveryContext;
     private readonly ILogger _logger = Log.CreateLogger<MainViewModel>();
-    private readonly AiJobCompletionNotifier _aiJobCompletionNotifier;
-    private readonly Action<BeutlApiApplication> _shutdownHandoff;
-    private readonly SettingsSyncLanguageNotifier? _settingsSyncLanguageNotifier;
-    private readonly SettingsSyncExtensionsNotifier? _settingsSyncExtensionsNotifier;
-    private readonly Func<TimeSpan, Task>? _waitForPackageInstallerIdle;
-    private PackageInstaller? _packageInstallerForShutdown;
     private readonly object _disposeGate = new();
     private int _exitObserved;
     private Task? _disposeTask;
@@ -84,103 +65,60 @@ public sealed partial class MainViewModel : BasePageViewModel
         string sessionId,
         Action<BeutlApiApplication>? shutdownHandoff,
         Func<TimeSpan, Task>? waitForPackageInstallerIdle = null)
+        : this(new AppRuntime(appServices, sessionId, shutdownHandoff, waitForPackageInstallerIdle))
     {
-        AppServices = appServices;
-        Configuration = appServices.GetRequiredService<GlobalConfiguration>();
-        SessionId = sessionId;
-        _objectTemplateService = appServices.GetRequiredService<ObjectTemplateService>();
-        _shutdownHandoff = shutdownHandoff ?? PerformShutdownHandoff;
-        _authHttpClient = new HttpClient();
+    }
+
+    // app can be the runtime of other windows too. The constructors above make one for this window alone.
+    internal MainViewModel(AppRuntime app)
+    {
+        _app = app;
+        _beutlClients = app.ApiApplication;
+        _objectTemplateService = AppServices.GetRequiredService<ObjectTemplateService>();
         // Composition root: own the editor-session services here and thread the instances
         // down to child view models and services.
-        _extensionProvider = new ExtensionProvider(Configuration.ExtensionConfig, appServices.GetRequiredService<INotificationService>());
-        _editorService = new EditorService(_extensionProvider, AppServices);
-        _projectService = new ProjectService(Configuration.ViewConfig, appServices.GetRequiredService<Beutl.Media.FontManager>(),
-            appServices.GetRequiredService<INotificationService>(), _editorService);
+        _editorService = new EditorService(ExtensionProvider, AppServices);
+        _projectService = new ProjectService(Configuration.ViewConfig, AppServices.GetRequiredService<Beutl.Media.FontManager>(),
+            AppServices.GetRequiredService<INotificationService>(), _editorService);
         _editorService.ProjectFonts = _projectService.GetFonts;
         _editorService.ActivateLoadedProject = async project => project.Uri is { IsFile: true } uri
             && await _projectService.EnsureSessionAsync(uri.LocalPath) is { } session
             && ReferenceEquals(session.Project, project);
-        DecoderRegistry decoders = appServices.GetRequiredService<DecoderRegistry>();
+        DecoderRegistry decoders = AppServices.GetRequiredService<DecoderRegistry>();
         // Each loaded project has its own asset host and palettes, in its workspace.
         _editorService.ProjectAssetsFactory = workspace => new ProjectAssetCoordinator(_projectService, workspace, decoders);
         // One coordinator per loaded project, each tracking its own repository.
         _versionControl = new VersionControlCoordinators(_projectService, _editorService);
+        ExitPrompt = new RunningOutputsExitPrompt(_editorService);
         _ = new ProjectThumbnailService(_projectService, _editorService, _versionControl);
-        var colorPalettes = appServices.GetRequiredService<Beutl.Controls.PropertyEditors.ColorPaletteService>();
+        var colorPalettes = AppServices.GetRequiredService<Beutl.Controls.PropertyEditors.ColorPaletteService>();
         _projectColorPalettesSubscription = _editorService.ActiveWorkspace.Subscribe(workspace =>
             _projectColorPalettesAttachment.Disposable = workspace.ColorPalettes is { } palettes
                 ? colorPalettes.AttachProjectHost(palettes)
                 : null);
-        _captionCatalog = CaptionCatalog.ComposeWithDefaultElementFactory(
-            Beutl.Language.Strings.AiSubtitle_DefaultTemplate,
-            _objectTemplateService.FindByBaseType(
-                typeof(Beutl.Graphics.Drawable)),
-            CaptionPresentationDefaults.ElementFactory);
-        _aiJobResultHandlers = BuiltInAiJobResultCapabilities.CreateRegistry();
-        _beutlClients = new BeutlApiApplication(_authHttpClient, _extensionProvider, Configuration.ViewConfig, Configuration.UpdateConfig, AppServices);
         _editorService.ApiApplication = _beutlClients;
-        _waitForPackageInstallerIdle = waitForPackageInstallerIdle;
-        _aiRequestRecoveryContext = new AiRequestRecoveryContext(
-            new FileAiRequestKeyMap(Path.Combine(
-                BeutlEnvironment.GetHomeDirectoryPath(),
-                "ai")),
-            () => _beutlClients.AuthenticatedUser.Value is { } user
-                ? new AiAuthenticatedRequestIdentity(user.Profile.Id, user)
-                : null,
-            _beutlClients.AuthenticatedUser.Select<AuthenticatedUser?, AiAuthenticatedRequestIdentity?>
-                (user => user is { } authenticated
-                    ? new AiAuthenticatedRequestIdentity(authenticated.Profile.Id, authenticated)
-                    : null));
         // Agents generate with the signed-in account and the AI nodes' executor.
         _agentHostEndpoint = new AgentHostEndpoint(_projectService, _editorService, new AgentHostAiBackend(
-            _aiRequestRecoveryContext,
+            app.AiRequestRecoveryContext,
             _beutlClients.GetResource<IAiEntitlementService>(),
             _beutlClients.GetResource<IAiOperationAvailabilityService>(),
             _beutlClients.GetResource<IAiTranscriptionService>(),
             CreateGenerativeModelCatalog,
             CreateGenerativeNodeExecutor,
-            _beutlClients.GetResource<IAiModelCatalogService>(), appServices.GetRequiredService<DecoderRegistry>(),
+            _beutlClients.GetResource<IAiModelCatalogService>(), AppServices.GetRequiredService<DecoderRegistry>(),
             _beutlClients.GetResource<IAiJobClient>()));
-        _aiPlanCoordinator = new AiPlanCoordinator(
-            _beutlClients.GetResource<IAiEntitlementService>(), Configuration.ViewConfig);
         _editorService.BrowserSettingsHost = new BrowserSettingsHost(CreateSettingsDialog);
         _editorService.StorageProviders = new Beutl.Editor.Components.FileBrowserTab.FileBrowserStorageProviderRegistry(
             new BeutlStorageProvider(AppServices.GetRequiredService<INotificationService>(), _beutlClients, CreateSettingsDialog));
         _editorService.AiWorkspaceHost = this;
         string beutlHome = Path.GetFullPath(BeutlEnvironment.GetHomeDirectoryPath());
-        var agentLogger = Log.CreateLogger<AgentRuntimeManager>();
-        _agentRuntimeManager = new AgentRuntimeManager(new WorkerAgentRuntimeBridge(logger: agentLogger),
-            new AgentThreadStore(beutlHome), logger: agentLogger);
         var agentWorkspaceHost = _agentWorkspaceHost = new BeutlAgentWorkspaceHost(
-            _agentRuntimeManager, _agentHostEndpoint, Configuration.AiAgentConfig, beutlHome, CreateSettingsDialog,
-            appServices.GetService<IAgentNotificationSoundPlayer>());
+            app.AgentRuntimeManager, _agentHostEndpoint, Configuration.AiAgentConfig, beutlHome, CreateSettingsDialog,
+            AppServices.GetService<IAgentNotificationSoundPlayer>());
         _editorService.AgentWorkspaceHost = agentWorkspaceHost;
         // An agent thread works on the project file its tab was opened for, which keys that project's session.
         agentWorkspaceHost.ThreadSessions.BeginProjectActivity =
             projectFile => _editorService.ActivityOfFile(projectFile).Begin(SessionActivityKind.AgentThread);
-        ContextCommandManager = _beutlClients.GetResource<ContextCommandManager>();
-        SettingsSync = SettingsSyncService.Create(
-            _beutlClients, Configuration, ContextCommandManager, BeutlEnvironment.GetHomeDirectoryPath(),
-            [
-                // The prompt library is the signed-in account's: one file per account.
-                new SettingsSyncPromptLibraryDocument(
-                    () => PromptLibraryProvider.GetLibrary(_beutlClients.AuthenticatedUser.Value?.Profile.Id)),
-                new SettingsSyncColorPalettesDocument(colorPalettes),
-                new SettingsSyncPickerPinsDocument(Preferences.DefaultStore),
-                new SettingsSyncBrowserDocument(Beutl.Editor.Components.WebBrowserTab.BrowserProfile.Default),
-                new SettingsSyncDockLayoutsDocument(DockLayoutPresetService.Instance),
-                new SettingsSyncOutputPresetsDocument(OutputPresetSyncStore.App),
-                new SettingsSyncTemplatesDocument(
-                    _objectTemplateService.DirectoryPath, Beutl.NodeGraph.Nodes.Group.GroupNodeTemplates.Default.Directory),
-                new SettingsSyncExtensionSettingsDocument(_beutlClients.GetResource<PackageManager>()),
-            ]);
-        _aiJobCompletionNotifier = new AiJobCompletionNotifier(
-            _beutlClients.GetResource<IAiJobMonitor>().Snapshot,
-            _beutlClients.GetResource<IAiJobKindRegistry>(),
-            _aiJobResultHandlers,
-            OpenAiJobCenter,
-            appServices.GetRequiredService<INotificationService>());
 
         RepositoryClone = new RepositoryCloneWorkflow(_beutlClients, _projectService, _versionControl, Configuration);
         MenuBar = new MenuBarViewModel(_projectService, _editorService, _versionControl);
@@ -225,53 +163,21 @@ public sealed partial class MainViewModel : BasePageViewModel
             new CommandPaletteHandlerProvider(() => this, _editorService),
             () => MenuBar,
             _editorService,
-            _extensionProvider);
+            ExtensionProvider);
         CommandPalette = new CommandPaletteViewModel(paletteService, _editorService);
         TabSwitcher = new TabSwitcherViewModel(_editorService);
-        if (SettingsSync is { } settingsSync)
-        {
-            _settingsSyncLanguageNotifier = new SettingsSyncLanguageNotifier(
-                settingsSync, appServices.GetRequiredService<INotificationService>());
-            _settingsSyncExtensionsNotifier = new SettingsSyncExtensionsNotifier(
-                settingsSync, appServices.GetRequiredService<INotificationService>());
-        }
-
-        ICoreReadOnlyList<Extension> allExtension = _extensionProvider.AllExtensions;
-
-        var comparer = SortExpressionComparer<Extension>.Ascending(i => i.Name);
-        IObservable<IChangeSet<Extension>> changeSet = allExtension
-            .ToObservableChangeSet<ICoreReadOnlyList<Extension>, Extension>()
-            .Sort(comparer);
-
-        changeSet.Filter(i => i is ToolTabExtension)
-            .Cast(item => (ToolTabExtension)item)
-            .Bind(out ReadOnlyObservableCollection<ToolTabExtension>? list1)
-            .Subscribe();
-
-        changeSet.Filter(i => i is EditorExtension)
-            .Cast(item => (EditorExtension)item)
-            .Bind(out ReadOnlyObservableCollection<EditorExtension>? list2)
-            .Subscribe();
-
-        changeSet.Filter(i => i is ToolWindowExtension)
-            .Cast(item => (ToolWindowExtension)item)
-            .Bind(out ReadOnlyObservableCollection<ToolWindowExtension>? list4)
-            .Subscribe();
-
-        ToolTabExtensions = list1;
-        EditorExtensions = list2;
-        ToolWindowExtensions = list4;
 
         MenuBar.OpenToolTab.Subscribe(OpenToolTab);
         MenuBar.SwitchEditor.Subscribe(SwitchEditor);
         MenuBar.RenameProject.Subscribe(RenameCurrentProjectAsync);
         MenuBar.RenameScene.Subscribe(RenameSceneTabAsync);
         MenuItems = CreateMenuItems();
+        app.AddWindow(this);
     }
 
     public bool IsDebuggerAttached { get; } = Debugger.IsAttached;
 
-    public ReactivePropertySlim<bool> IsRunningStartupTasks { get; } = new();
+    public ReactivePropertySlim<bool> IsRunningStartupTasks => _app.IsRunningStartupTasks;
 
     public ReadOnlyReactivePropertySlim<string?> NameOfOpenProject { get; }
 
@@ -303,7 +209,7 @@ public sealed partial class MainViewModel : BasePageViewModel
 
     internal RepositoryCloneWorkflow RepositoryClone { get; }
 
-    internal ExtensionProvider ExtensionProvider => _extensionProvider;
+    internal ExtensionProvider ExtensionProvider => _app.ExtensionProvider;
 
     internal AgentHostEndpoint AgentHostEndpoint => _agentHostEndpoint;
 
@@ -437,17 +343,15 @@ public sealed partial class MainViewModel : BasePageViewModel
 
     public IReadOnlyReactiveProperty<bool> IsProjectOpened { get; }
 
-    public ReadOnlyObservableCollection<ToolTabExtension> ToolTabExtensions { get; }
+    public ReadOnlyObservableCollection<ToolTabExtension> ToolTabExtensions => _app.ToolTabExtensions;
 
-    public ReadOnlyObservableCollection<EditorExtension> EditorExtensions { get; }
+    public ReadOnlyObservableCollection<EditorExtension> EditorExtensions => _app.EditorExtensions;
 
-    public ReadOnlyObservableCollection<ToolWindowExtension> ToolWindowExtensions { get; }
+    public ReadOnlyObservableCollection<ToolWindowExtension> ToolWindowExtensions => _app.ToolWindowExtensions;
 
-    public ContextCommandManager ContextCommandManager { get; }
+    public ContextCommandManager ContextCommandManager => _app.ContextCommandManager;
 
-    // Settings sync of the signed-in account, which the app's services also hand out. Null when the home's sync files
-    // cannot be used.
-    internal SettingsSyncService? SettingsSync { get; }
+    internal SettingsSyncService? SettingsSync => _app.SettingsSync;
 
     public CommandPaletteViewModel CommandPalette { get; }
     public TabSwitcherViewModel TabSwitcher { get; }
@@ -456,8 +360,8 @@ public sealed partial class MainViewModel : BasePageViewModel
     {
         return new SettingsDialogViewModel(AppServices,
             _beutlClients,
-            _extensionProvider,
-            _aiPlanCoordinator,
+            ExtensionProvider,
+            _app.AiPlanCoordinator,
             _agentWorkspaceHost.RefreshProviders);
     }
 

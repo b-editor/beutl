@@ -295,6 +295,18 @@ public static class PenHelper
         return builder.Detach();
     }
 
+    /// <summary>
+    /// Creates the stroke before its alignment cuts it: the whole band the pen draws along the edge, of which an
+    /// outside-aligned stroke is the part outside the fill and an inside-aligned one the part within it.
+    /// </summary>
+    internal static SKPath CreateUncutStrokePath(SKPath fillPath, Pen.Resource pen, Rect bounds)
+    {
+        using SKPath? offsetFillPath = CreateOffsetPath(fillPath, pen, bounds);
+        using var paint = new SKPaint();
+        ConfigureStrokePaint(pen, paint, bounds.Size);
+        return CreateStrokePath(offsetFillPath ?? fillPath, paint, bounds);
+    }
+
     internal static SKPath CreateStrokePath(SKPath fillPath, Pen.Resource pen, Rect bounds, float scale = 1f)
     {
         scale = float.IsFinite(scale) && scale > 0f ? scale : 1f;

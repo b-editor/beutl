@@ -90,10 +90,12 @@ internal sealed class WebBrowserTabViewModel : IToolContext
 
     public System.Collections.ObjectModel.ObservableCollection<BrowserBookmark> Bookmarks => Profile.Bookmarks;
 
-    internal string? ProjectDownloadDirectory => _editorContext.Object is Scene scene
+    internal string? ProjectDirectory => _editorContext.Object is Scene scene
         && scene.FindHierarchicalParent<Project>()?.Uri is { IsFile: true } projectUri
-            ? Path.Combine(Path.GetDirectoryName(projectUri.LocalPath)!, "resources", "downloads")
+            ? Path.GetDirectoryName(projectUri.LocalPath)
             : null;
+
+    internal string? ProjectDownloadDirectory => ProjectDirectory is { } directory ? Path.Combine(directory, "resources", "downloads") : null;
 
     internal bool CanAddDownloadedMedia => !_disposed && _editorContext.Object is Scene { Uri.IsFile: true }
         && _editorContext.GetService(typeof(IElementAdder)) is IElementAdder;

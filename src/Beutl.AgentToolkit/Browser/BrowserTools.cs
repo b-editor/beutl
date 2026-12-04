@@ -26,6 +26,9 @@ public sealed record BrowserReadPageResponse(
     BrowserPageState Page, string Content, int Cursor, int? NextCursor, int TotalLines, BrowserViewport Viewport,
     bool Incomplete, string Notice)
 {
+    /// <summary>The address of the frame of another site that was read, with its own viewport, or null for the page.</summary>
+    public string? Frame { get; init; }
+
     /// <summary>The dialogs the page opened since the last result that listed them, already answered.</summary>
     public IReadOnlyList<BrowserDialog>? Dialogs { get; init; }
 }
@@ -34,7 +37,21 @@ public sealed record BrowserRect(int X, int Y, int Width, int Height);
 
 public sealed record BrowserMatch(string Ref, string Element, BrowserRect Rect, bool InViewport);
 
-public sealed record BrowserFindResponse(BrowserPageState Page, IReadOnlyList<BrowserMatch> Matches, int Total, string Notice);
+/// <param name="Frame">The address of the frame of another site that was searched, whose viewport the positions are in.</param>
+public sealed record BrowserFindResponse(
+    BrowserPageState Page, IReadOnlyList<BrowserMatch> Matches, int Total, string Notice, string? Frame = null);
+
+/// <param name="Type">media, image, data, script, style, font, page or other.</param>
+/// <param name="Status">The HTTP status, where the engine tells the page. WebKit, on macOS and Linux, does not.</param>
+/// <param name="Bytes">The size of the largest answer, where the server lets the page know it. None for one without a body.</param>
+/// <param name="Count">How often the page requested it. A player requests a file in parts. 0 for a file only a media element names.</param>
+/// <param name="Element">The outline line of the video or audio element that plays it.</param>
+public sealed record BrowserRequest(
+    string Url, string Type, int? Status, long? Bytes, int Count, double SecondsAgo, string? Element);
+
+/// <param name="Frame">The address of the frame of another site whose requests these are.</param>
+public sealed record BrowserNetworkRequestsResponse(
+    BrowserPageState Page, IReadOnlyList<BrowserRequest> Requests, int Total, string Notice, string? Frame = null);
 
 /// <param name="Region">What the image shows, in CSS pixels of the viewport.</param>
 /// <param name="CssPixelsPerImagePixel">
@@ -96,6 +113,49 @@ public sealed record BrowserEvaluateResponse(
     public IReadOnlyList<BrowserDialog>? Dialogs { get; init; }
 }
 
+/// <summary>One field for browser_fill_form, with one of text, options and checked.</summary>
+public sealed record BrowserFormField
+{
+    [Description("Element ref from browser_read_page or browser_find.")]
+    public required string Ref { get; init; }
+
+    [Description("Text for a text field, in place of what it holds. A date, color or range takes its whole value.")]
+    public string? Text { get; init; }
+
+    [Description("Labels or values of the options to choose in a list (select). In a list that takes several, all others are cleared.")]
+    public string[]? Options { get; init; }
+
+    [Description("Whether a checkbox, radio button or switch is on.")]
+    public bool? Checked { get; init; }
+}
+
+/// <param name="Value">What the field holds now: its text, the values of the chosen options, or checked or unchecked.</param>
+/// <param name="Error">Why the field was not filled.</param>
+public sealed record BrowserFilledField(string Ref, string? Element, string? Value, string? Error);
+
+/// <param name="Failed">How many fields have an error. The others are filled all the same.</param>
+public sealed record BrowserFillFormResponse(BrowserPageState Page, IReadOnlyList<BrowserFilledField> Fields, int Failed)
+{
+    /// <summary>The dialogs the page opened since the last result that listed them, already answered.</summary>
+    public IReadOnlyList<BrowserDialog>? Dialogs { get; init; }
+}
+
+/// <param name="Level">error, warning, info or debug.</param>
+/// <param name="Source">The script and line of an error the page did not catch, where the engine tells them.</param>
+public sealed record BrowserConsoleMessage(string Level, string Text, string? Source, double SecondsAgo);
+
+public sealed record BrowserConsoleMessagesResponse(
+    BrowserPageState Page, IReadOnlyList<BrowserConsoleMessage> Messages, int Total, string Notice);
+
+public sealed record BrowserUploadedFile(string Name, long Bytes);
+
+/// <param name="Element">The outline line of the file field, or of the element the files were dropped on.</param>
+public sealed record BrowserUploadResponse(BrowserPageState Page, string? Element, IReadOnlyList<BrowserUploadedFile> Files)
+{
+    /// <summary>The dialogs the page opened since the last result that listed them, already answered.</summary>
+    public IReadOnlyList<BrowserDialog>? Dialogs { get; init; }
+}
+
 /// <param name="Status">completed, or running when the file takes longer than the call waited.</param>
 /// <param name="FilePath">The saved file, in the project's resources.</param>
 public sealed record BrowserDownloadResponse(
@@ -127,12 +187,15 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
     private const string TabIdDescription =
         "Browser tab ID from list_browser_tabs. Omit to use the tab the agent used last, or the selected one.";
 
-    private const string RefDescription = "Element ref from browser_read_page or browser_find, such as e12abc.";
+    private const string RefDescription = "Element ref from browser_read_page or browser_find, such as e12abc, or f3e12abc in a frame of another site.";
 
     private const int DefaultPageChars = 12_000;
     private const int MinPageChars = 1_000;
     private const int MaxPageChars = 40_000;
     private const int MaxEvaluateChars = 20_000;
+    private const int MaxRequestChars = 20_000;
+    private const int MaxConsoleChars = 20_000;
+    private const int MaxFormFields = 50;
     private const int DefaultScreenshotSize = 1024;
     private const int MinScreenshotSize = 256;
     private const int MaxScreenshotSize = 2048;
@@ -146,6 +209,9 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
 
     private static readonly TimeSpan s_evaluatePollInterval = TimeSpan.FromMilliseconds(50);
     private static readonly TimeSpan s_waitPollInterval = TimeSpan.FromMilliseconds(200);
+
+    // A page lists a file once it has loaded, which for the sound of a button just clicked is a moment later.
+    private static readonly TimeSpan s_requestTimeout = TimeSpan.FromSeconds(3);
 
     private const string DialogNote =
         " An alert, confirm or prompt the page opens in answer never blocks: it is answered at once, a confirm or prompt "
@@ -205,16 +271,20 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
         });
 
     [McpServerTool(Name = "browser_read_page", ReadOnly = true)]
-    [Description("Reads the page a browser tab shows as an outline: one line per element with its role, name, a ref in brackets and attributes, indented by nesting. Pass a ref to the action tools. mode \"all\" (default) includes text, \"interactive\" lists only links, buttons and fields, and \"text\" returns the plain text for reading an article. A long page comes in parts, and a long paragraph can go on in the next one: pass nextCursor as cursor for the next part, or narrow with ref or viewportOnly. Frames from other sites are listed but not read; navigate to their src to read them." + Untrusted)]
+    [Description("Reads the page a browser tab shows as an outline: one line per element with its role, name, a ref in brackets and attributes, indented by nesting. Pass a ref to the action tools. mode \"all\" (default) includes text, \"interactive\" lists only links, buttons and fields, and \"text\" returns the plain text for reading an article. A long page comes in parts, and a long paragraph can go on in the next one: pass nextCursor as cursor for the next part, or narrow with ref or viewportOnly. Frames of other sites, such as embedded players and cookie notices, are listed as other-site: pass the ref of one to read it." + Untrusted)]
     public ValueTask<ToolResult<BrowserReadPageResponse>> BrowserReadPage(
         [Description(TabIdDescription)]
         string? tabId = null,
         [Description("all (default), interactive or text.")]
         string mode = "all",
-        [Description("Read only this element and what it contains.")]
+        [Description("Read only this element and what it contains, or this frame.")]
         string? @ref = null,
         [Description("Leave out what is scrolled out of view.")]
         bool viewportOnly = false,
+        [Description("Deepest nesting to list, 0 for the outermost lines alone. A line then ends in (+12 inside) when 12 more are in it: read them with its ref. Not for mode text.")]
+        int? depth = null,
+        [Description("Add box=x,y,width,height to each line, in CSS pixels of the viewport, as browser_click takes a point.")]
+        bool boxes = false,
         [Description("Line to start from: nextCursor of the previous part. Default 0.")]
         int cursor = 0,
         [Description("Most characters to return, 1000 to 40000. Default 12000.")]
@@ -226,6 +296,8 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
                 throw ReconcileException.Rejected("mode must be all, interactive or text.", nameof(mode));
             if (cursor < 0)
                 throw ReconcileException.Rejected("cursor must not be negative.", nameof(cursor));
+            if (depth is < 0)
+                throw ReconcileException.Rejected("depth must not be negative.", nameof(depth));
 
             await using IBrowserPage page = await driver
                 .AcquirePageAsync(tabId, new BrowserPageRequest(BrowserAccess.Read), cancellationToken).ConfigureAwait(false);
@@ -236,12 +308,14 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
                 ["cursor"] = cursor,
                 ["maxChars"] = Math.Clamp(maxChars, MinPageChars, MaxPageChars)
             };
+            if (depth is not null) arguments["depth"] = depth;
+            if (boxes) arguments["boxes"] = true;
             if (!string.IsNullOrWhiteSpace(@ref)) arguments["ref"] = @ref.Trim();
 
-            JsonElement result = await CallAsync(page, "readPage", arguments, cancellationToken).ConfigureAwait(false);
+            (JsonElement result, string? frame) = await BrowserFrames.CallAsync(page, "readPage", arguments, cancellationToken).ConfigureAwait(false);
             JsonElement info = result.GetProperty("page");
             return new BrowserReadPageResponse(
-                State(page.Tab, info),
+                State(page.Tab, info, frame),
                 result.GetProperty("content").GetString() ?? "",
                 result.GetProperty("cursor").GetInt32(),
                 result.GetProperty("nextCursor") is { ValueKind: JsonValueKind.Number } next ? next.GetInt32() : null,
@@ -250,6 +324,7 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
                 result.GetProperty("truncated").GetBoolean(),
                 UntrustedNotice)
             {
+                Frame = frame,
                 Dialogs = Dialogs(result)
             };
         });
@@ -261,6 +336,8 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
         string? query = null,
         [Description("CSS selector, instead of query.")]
         string? selector = null,
+        [Description("Look only inside this element, or this frame of another site, which is not searched otherwise.")]
+        string? @ref = null,
         [Description(TabIdDescription)]
         string? tabId = null,
         [Description("Most matches to return, 1 to 50. Default 20.")]
@@ -277,13 +354,14 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
             var arguments = new JsonObject { ["limit"] = Math.Clamp(limit, 1, 50) };
             if (hasQuery) arguments["query"] = query;
             else arguments["selector"] = selector;
+            if (!string.IsNullOrWhiteSpace(@ref)) arguments["ref"] = @ref.Trim();
 
-            JsonElement result = await CallAsync(page, "find", arguments, cancellationToken).ConfigureAwait(false);
+            (JsonElement result, string? frame) = await BrowserFrames.CallAsync(page, "find", arguments, cancellationToken).ConfigureAwait(false);
             BrowserMatch[] matches = result.GetProperty("matches").EnumerateArray().Select(match => new BrowserMatch(
                 match.GetProperty("ref").GetString()!, match.GetProperty("element").GetString()!,
                 Rect(match.GetProperty("rect")), match.GetProperty("inViewport").GetBoolean())).ToArray();
             return new BrowserFindResponse(
-                State(page.Tab, result.GetProperty("page")), matches, result.GetProperty("total").GetInt32(), UntrustedNotice);
+                State(page.Tab, result.GetProperty("page"), frame), matches, result.GetProperty("total").GetInt32(), UntrustedNotice, frame);
         });
 
     [McpServerTool(Name = "browser_screenshot", ReadOnly = true)]
@@ -310,6 +388,12 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
             bool hasRef = !string.IsNullOrWhiteSpace(@ref);
             var arguments = new JsonObject();
             if (hasRef) arguments["ref"] = @ref!.Trim();
+            if (hasRef && BrowserFrames.IsInFrame(@ref!.Trim()))
+            {
+                throw ReconcileException.Rejected(
+                    "An element in a frame of another site cannot be taken by itself.", nameof(@ref), "Pass the ref of the frame, or none.");
+            }
+
             JsonElement target, info;
             BrowserViewport viewport;
             byte[] picture;
@@ -350,6 +434,58 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
                 ImageContentBlock.FromBytes(data, ScreenshotEncoder.MimeType));
         });
 
+    [McpServerTool(Name = "browser_network_requests", ReadOnly = true)]
+    [Description("Lists the files the page a browser tab shows has loaded, newest first, each address once. Use it with type media to find the video or sound file behind a player, after playing it: pass its url to browser_download. A file is listed once it has loaded, or with count 0 as soon as a video or audio element on the page names it. So with type or query the call waits up to 3 seconds for a first match; call again for a larger file. On macOS and Linux the engine tells no status, so a file that was not found is listed like any other. A player can also load a playlist (.m3u8, .mpd) and many short pieces; those are no single file to save, so look for a download button or another format. Requests of a frame of another site, such as an embedded player, are listed with the ref of that frame only; pass the same ref with the url to browser_download." + Untrusted)]
+    public ValueTask<ToolResult<BrowserNetworkRequestsResponse>> BrowserNetworkRequests(
+        [Description("media, image, data (fetch and XHR), script, style, font, page or other. Omit for all.")]
+        string? type = null,
+        [Description("Only addresses that contain this text, ignoring case.")]
+        string? query = null,
+        [Description("The frame of another site to list the requests of, from browser_read_page.")]
+        string? @ref = null,
+        [Description(TabIdDescription)]
+        string? tabId = null,
+        [Description("Most requests to return, 1 to 200. Default 50.")]
+        int limit = 50,
+        CancellationToken cancellationToken = default)
+        => ExecuteAsync(async () =>
+        {
+            type = type?.Trim().ToLowerInvariant();
+            if (type is not (null or "" or "media" or "image" or "data" or "script" or "style" or "font" or "page" or "other"))
+                throw ReconcileException.Rejected("type must be media, image, data, script, style, font, page or other.", nameof(type));
+
+            await using IBrowserPage page = await driver
+                .AcquirePageAsync(tabId, new BrowserPageRequest(BrowserAccess.Read), cancellationToken).ConfigureAwait(false);
+            var arguments = new JsonObject { ["limit"] = Math.Clamp(limit, 1, 200), ["maxChars"] = MaxRequestChars };
+            if (!string.IsNullOrEmpty(type)) arguments["type"] = type;
+            if (!string.IsNullOrWhiteSpace(query)) arguments["query"] = query.Trim();
+            if (!string.IsNullOrWhiteSpace(@ref)) arguments["ref"] = @ref.Trim();
+
+            bool filtered = arguments.ContainsKey("type") || arguments.ContainsKey("query");
+            long started = Environment.TickCount64;
+            JsonElement result;
+            string? frame;
+            while (true)
+            {
+                (result, frame) = await BrowserFrames.CallAsync(page, "requests", arguments, cancellationToken).ConfigureAwait(false);
+                if (!filtered || result.GetProperty("total").GetInt32() > 0
+                    || Environment.TickCount64 - started >= s_requestTimeout.TotalMilliseconds)
+                {
+                    break;
+                }
+
+                await page.DelayAsync(s_waitPollInterval, cancellationToken).ConfigureAwait(false);
+            }
+
+            BrowserRequest[] requests = result.GetProperty("requests").EnumerateArray().Select(request => new BrowserRequest(
+                request.GetProperty("url").GetString()!, request.GetProperty("type").GetString()!,
+                request.GetProperty("status") is { ValueKind: JsonValueKind.Number } status ? status.GetInt32() : null,
+                request.GetProperty("bytes") is { ValueKind: JsonValueKind.Number } bytes ? (long)bytes.GetDouble() : null,
+                request.GetProperty("count").GetInt32(), request.GetProperty("secondsAgo").GetDouble(), Text(request, "element"))).ToArray();
+            return new BrowserNetworkRequestsResponse(
+                State(page.Tab, result.GetProperty("page"), frame), requests, result.GetProperty("total").GetInt32(), UntrustedNotice, frame);
+        });
+
     [McpServerTool(Name = "browser_click")]
     [Description("Clicks an element of the page a browser tab shows, by ref or at a viewport point, then waits for a navigation the click starts. The click is made of script events, which a few sites ignore. obscuredBy names an element that covers the target, such as a cookie banner. openedTabs lists tabs that opened during the call. To save a file, use browser_download instead: a click only makes the tab ask the user about it, which offeredDownload then names. The user is asked the first time an agent uses the browser." + DialogNote + Untrusted)]
     public ValueTask<ToolResult<BrowserClickResponse>> BrowserClick(
@@ -364,6 +500,8 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
         [Description("left (default) or right. A right click sends the page a contextmenu event.")]
         string button = "left",
         bool doubleClick = false,
+        [Description("Keys held during the click: Control, Shift, Alt, Meta, or ControlOrMeta for Meta on macOS and Control elsewhere. They reach what the page's scripts do with a click, such as selecting several items. To open a link in a new tab, use open_browser_tab.")]
+        string[]? modifiers = null,
         CancellationToken cancellationToken = default)
         => ExecuteAsync(async () =>
         {
@@ -372,11 +510,12 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
             JsonObject arguments = Target(@ref, x, y, required: true);
             arguments["button"] = button;
             arguments["doubleClick"] = doubleClick;
+            if (modifiers is { Length: > 0 }) arguments["modifiers"] = new JsonArray(modifiers.Select(name => (JsonNode?)name).ToArray());
 
             await using IBrowserPage page = await driver
                 .AcquirePageAsync(tabId, new BrowserPageRequest(BrowserAccess.Act), cancellationToken).ConfigureAwait(false);
             HashSet<string> before = await TabIdsAsync(cancellationToken).ConfigureAwait(false);
-            JsonElement result = await CallAsync(page, "click", arguments, cancellationToken).ConfigureAwait(false);
+            JsonElement result = (await BrowserFrames.CallAsync(page, "click", arguments, cancellationToken).ConfigureAwait(false)).Result;
             BrowserTabInfo tab = await page.SettleAsync(s_settleTimeout, cancellationToken).ConfigureAwait(false);
             string? offered = await page.ReadOfferedDownloadAsync(cancellationToken).ConfigureAwait(false);
             return new BrowserClickResponse(
@@ -393,7 +532,7 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
     public ValueTask<ToolResult<BrowserDownloadResponse>> BrowserDownload(
         [Description(RefDescription + " Give this or url.")]
         string? @ref = null,
-        [Description("http or https address of the file.")]
+        [Description("http or https address of the file. For one found in a frame of another site, give the ref of that frame, or of an element in it, as well.")]
         string? url = null,
         [Description(TabIdDescription)]
         string? tabId = null,
@@ -404,8 +543,6 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
         {
             bool hasRef = !string.IsNullOrWhiteSpace(@ref);
             bool hasUrl = !string.IsNullOrWhiteSpace(url);
-            if (hasRef && hasUrl)
-                throw ReconcileException.Rejected("Give ref or url, not both.", nameof(url));
             Uri? address = hasUrl ? ParseUrl(url!) : null;
 
             await using IBrowserPage page = await driver
@@ -417,19 +554,26 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
             {
                 var arguments = new JsonObject();
                 if (hasRef) arguments["ref"] = @ref!.Trim();
-                JsonElement target = await CallAsync(page, "downloadTarget", arguments, cancellationToken).ConfigureAwait(false);
+                if (hasRef && hasUrl) arguments["pageOnly"] = true;
+                (JsonElement target, string? frame) = await BrowserFrames
+                    .CallAsync(page, "downloadTarget", arguments, cancellationToken).ConfigureAwait(false);
+                // What its response allows is known of the page alone, so from a frame a server learns the site at most.
+                string? referrer = frame is not null && Text(target, "referrer") == "document" ? "origin" : Text(target, "referrer");
+                // A frame without an address of its own has no site to tell, and the page around it did not ask for the file.
+                Uri? document = Uri.TryCreate(frame, UriKind.Absolute, out Uri? parsed) && parsed.Scheme is "http" or "https" ? parsed : null;
+                if (frame is not null && document is null) referrer = null;
                 // Of an address the caller gave, the page only says what its server may learn. It cannot put another in its place.
                 Uri? file = address ?? (Text(target, "url") is { } found ? ParseUrl(found) : null);
                 if (file is not null)
                 {
                     await page.StartDownloadAsync(
-                        new BrowserDownloadRequest(file, address is null ? Text(target, "name") : null, Text(target, "referrer") switch
+                        new BrowserDownloadRequest(file, address is null ? Text(target, "name") : null, referrer switch
                         {
                             "document" => BrowserReferrer.Document,
                             "origin" => BrowserReferrer.Origin,
                             "same-origin" => BrowserReferrer.SameOrigin,
                             _ => BrowserReferrer.None
-                        }),
+                        }, document),
                         cancellationToken).ConfigureAwait(false);
                 }
                 else
@@ -438,7 +582,7 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
                     await page.StartDownloadAsync(null, cancellationToken).ConfigureAwait(false);
                     arguments["button"] = "left";
                     arguments["doubleClick"] = false;
-                    dialogs = Dialogs(await CallAsync(page, "click", arguments, cancellationToken).ConfigureAwait(false));
+                    dialogs = Dialogs((await BrowserFrames.CallAsync(page, "click", arguments, cancellationToken).ConfigureAwait(false)).Result);
                 }
             }
             else
@@ -499,6 +643,52 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
             }
         });
 
+    [McpServerTool(Name = "browser_upload_file")]
+    [Description("Puts files into a file field of the page a browser tab shows, or drops them on an area that takes a drop. Many pages hide the field behind a button: browser_find with the selector input[type=file] lists it all the same. Most pages only take the files then and send them with a button of their own, so read the page afterwards. The user is asked each time, except for images, videos and sounds in the project's resources folder. Upload only what the user asked to send to this site." + DialogNote + Untrusted)]
+    public ValueTask<ToolResult<BrowserUploadResponse>> BrowserUploadFile(
+        [Description("Ref of the file field, its label, or the area to drop files on, from browser_read_page or browser_find.")]
+        string @ref,
+        [Description("Absolute paths of the files, 20 at most and 100 MB together.")]
+        string[] paths,
+        [Description(TabIdDescription)]
+        string? tabId = null,
+        CancellationToken cancellationToken = default)
+        => ExecuteAsync(async () =>
+        {
+            if (string.IsNullOrWhiteSpace(@ref))
+                throw ReconcileException.Rejected("ref must name the file field.", nameof(@ref));
+            if (paths is not { Length: > 0 and <= BrowserUploads.MaxFiles })
+                throw ReconcileException.Rejected($"Give 1 to {BrowserUploads.MaxFiles} paths.", nameof(paths));
+            string elementRef = @ref.Trim();
+            string[] files = paths.Select(path => ToolPaths.RequireAbsolute(path, nameof(paths))).ToArray();
+
+            await using IBrowserPage page = await driver
+                .AcquirePageAsync(tabId, new BrowserPageRequest(BrowserAccess.Act), cancellationToken).ConfigureAwait(false);
+            // Before the user is asked about files the page would not take.
+            BrowserScriptAnswer target = await BrowserFrames.CallAsync(
+                page, "uploadTarget", new JsonObject { ["ref"] = elementRef, ["count"] = files.Length }, cancellationToken).ConfigureAwait(false);
+            string site = target.Host;
+            if (site.Length == 0)
+                throw ReconcileException.Rejected("The frame has no site to send a file to.", nameof(@ref));
+
+            IReadOnlyList<BrowserUpload> uploads = await page
+                .OpenUploadsAsync(files, site, BrowserUploads.MaxBytes, cancellationToken).ConfigureAwait(false);
+            try
+            {
+                JsonElement result = (await BrowserUploads.SendAsync(page, elementRef, site, uploads, cancellationToken).ConfigureAwait(false)).Result;
+                BrowserTabInfo tab = await page.SettleAsync(s_settleTimeout, cancellationToken).ConfigureAwait(false);
+                return new BrowserUploadResponse(
+                    State(tab), Text(result, "element"), uploads.Select(file => new BrowserUploadedFile(file.Name, file.Length)).ToArray())
+                {
+                    Dialogs = Dialogs(result)
+                };
+            }
+            finally
+            {
+                foreach (BrowserUpload upload in uploads) upload.Dispose();
+            }
+        });
+
     [McpServerTool(Name = "browser_hover")]
     [Description("Moves the pointer onto an element of the page a browser tab shows, by ref or at a viewport point, which opens menus and previews that scripts show on hover. The pointer is made of script events: what a page shows on hover with CSS alone does not appear. The pointer stays there until the next hover or click." + DialogNote + Untrusted)]
     public ValueTask<ToolResult<BrowserHoverResponse>> BrowserHover(
@@ -516,8 +706,8 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
             JsonObject arguments = Target(@ref, x, y, required: true);
             await using IBrowserPage page = await driver
                 .AcquirePageAsync(tabId, new BrowserPageRequest(BrowserAccess.Act), cancellationToken).ConfigureAwait(false);
-            JsonElement result = await CallAsync(page, "hover", arguments, cancellationToken).ConfigureAwait(false);
-            return new BrowserHoverResponse(State(page.Tab, result.GetProperty("page")), Text(result, "element"), Text(result, "obscuredBy"))
+            (JsonElement result, string? frame) = await BrowserFrames.CallAsync(page, "hover", arguments, cancellationToken).ConfigureAwait(false);
+            return new BrowserHoverResponse(State(page.Tab, result.GetProperty("page"), frame), Text(result, "element"), Text(result, "obscuredBy"))
             {
                 Dialogs = Dialogs(result)
             };
@@ -617,7 +807,7 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
             await using IBrowserPage page = await driver
                 .AcquirePageAsync(tabId, new BrowserPageRequest(BrowserAccess.Act), cancellationToken).ConfigureAwait(false);
             HashSet<string> before = await TabIdsAsync(cancellationToken).ConfigureAwait(false);
-            JsonElement result = await CallAsync(page, "type", arguments, cancellationToken).ConfigureAwait(false);
+            JsonElement result = (await BrowserFrames.CallAsync(page, "type", arguments, cancellationToken).ConfigureAwait(false)).Result;
             IReadOnlyList<BrowserDialog>? dialogs = Dialogs(result);
             string? enterAction = null;
             if (pressEnter)
@@ -626,7 +816,7 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
                 enter["key"] = "Enter";
                 // The Enter belongs to the typing: an answer chosen for a dialog is still good for it.
                 enter["sameAction"] = true;
-                JsonElement pressed = await CallAsync(page, "pressKey", enter, cancellationToken).ConfigureAwait(false);
+                JsonElement pressed = (await BrowserFrames.CallAsync(page, "pressKey", enter, cancellationToken).ConfigureAwait(false)).Result;
                 enterAction = Text(pressed, "action");
                 if (Dialogs(pressed) is { } more) dialogs = [.. dialogs ?? [], .. more];
             }
@@ -639,6 +829,57 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
                 pressEnter ? await OpenedSinceAsync(before, cancellationToken).ConfigureAwait(false) : null)
             {
                 Dialogs = dialogs
+            };
+        });
+
+    [McpServerTool(Name = "browser_fill_form")]
+    [Description("Fills several fields of the page a browser tab shows in one call: text fields, lists, checkboxes, radio buttons and switches. Each field has its ref and one of text, options and checked. A field that cannot be filled has an error, and the others are filled all the same, so look at failed. Nothing is submitted: click the form's button afterwards. Passwords, sign-in codes and payment card fields are refused: ask the user to fill those in the tab." + DialogNote + Untrusted)]
+    public ValueTask<ToolResult<BrowserFillFormResponse>> BrowserFillForm(
+        [Description("The fields, 50 at most, in the order to fill them.")]
+        BrowserFormField[] fields,
+        [Description(TabIdDescription)]
+        string? tabId = null,
+        CancellationToken cancellationToken = default)
+        => ExecuteAsync(async () =>
+        {
+            if (fields is not { Length: > 0 and <= MaxFormFields })
+                throw ReconcileException.Rejected($"Give 1 to {MaxFormFields} fields.", nameof(fields));
+            foreach (BrowserFormField field in fields)
+            {
+                if (string.IsNullOrWhiteSpace(field?.Ref))
+                    throw ReconcileException.Rejected("Each field needs a ref.", nameof(fields));
+                if ((field.Text is null ? 0 : 1) + (field.Options is null ? 0 : 1) + (field.Checked is null ? 0 : 1) != 1)
+                    throw ReconcileException.Rejected($"Give one of text, options and checked for {field.Ref}.", nameof(fields));
+            }
+
+            await using IBrowserPage page = await driver
+                .AcquirePageAsync(tabId, new BrowserPageRequest(BrowserAccess.Act), cancellationToken).ConfigureAwait(false);
+            var filled = new List<BrowserFilledField>();
+            var dialogs = new List<BrowserDialog>();
+            await CallAsync(page, "beginAction", [], cancellationToken).ConfigureAwait(false);
+            foreach (BrowserFormField field in fields)
+            {
+                string elementRef = field.Ref.Trim();
+                var arguments = new JsonObject { ["ref"] = elementRef, ["sameAction"] = true };
+                if (field.Text is not null) arguments["text"] = field.Text;
+                if (field.Options is not null) arguments["options"] = new JsonArray(field.Options.Select(name => (JsonNode?)name).ToArray());
+                if (field.Checked is not null) arguments["checked"] = field.Checked;
+                try
+                {
+                    JsonElement result = (await BrowserFrames.CallAsync(page, "fill", arguments, cancellationToken).ConfigureAwait(false)).Result;
+                    filled.Add(new BrowserFilledField(elementRef, Text(result, "element"), Text(result, "value"), null));
+                    if (Dialogs(result) is { } more) dialogs.AddRange(more);
+                }
+                catch (ReconcileException ex) when (ex.Error.Code is ErrorCode.ValidationRejected or ErrorCode.StaleHandle)
+                {
+                    filled.Add(new BrowserFilledField(elementRef, null, null, ex.Error.Message));
+                }
+            }
+
+            BrowserTabInfo tab = await page.SettleAsync(s_settleTimeout, cancellationToken).ConfigureAwait(false);
+            return new BrowserFillFormResponse(State(tab), filled, filled.Count(field => field.Error is not null))
+            {
+                Dialogs = dialogs.Count > 0 ? dialogs : null
             };
         });
 
@@ -665,7 +906,7 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
             await using IBrowserPage page = await driver
                 .AcquirePageAsync(tabId, new BrowserPageRequest(BrowserAccess.Act), cancellationToken).ConfigureAwait(false);
             HashSet<string> before = await TabIdsAsync(cancellationToken).ConfigureAwait(false);
-            JsonElement result = await CallAsync(page, "pressKey", arguments, cancellationToken).ConfigureAwait(false);
+            JsonElement result = (await BrowserFrames.CallAsync(page, "pressKey", arguments, cancellationToken).ConfigureAwait(false)).Result;
             BrowserTabInfo tab = await page.SettleAsync(s_settleTimeout, cancellationToken).ConfigureAwait(false);
             return new BrowserPressKeyResponse(
                 State(tab), Text(result, "element"), Text(result, "focused"), Text(result, "action") ?? "none",
@@ -713,13 +954,44 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
             // Scrolling changes nothing a site keeps, but it does make lazy pages load more.
             await using IBrowserPage page = await driver
                 .AcquirePageAsync(tabId, new BrowserPageRequest(BrowserAccess.Read), cancellationToken).ConfigureAwait(false);
-            JsonElement result = await CallAsync(page, "scroll", arguments, cancellationToken).ConfigureAwait(false);
+            (JsonElement result, string? frame) = await BrowserFrames.CallAsync(page, "scroll", arguments, cancellationToken).ConfigureAwait(false);
             return new BrowserScrollResponse(
-                State(page.Tab, result.GetProperty("page")),
+                State(page.Tab, result.GetProperty("page"), frame),
                 result.GetProperty("moved").GetBoolean(),
                 Text(result, "scrolled") ?? "page",
                 result.GetProperty("scrollLeft").GetInt32(), result.GetProperty("scrollTop").GetInt32(),
                 result.GetProperty("maxScrollLeft").GetInt32(), result.GetProperty("maxScrollTop").GetInt32());
+        });
+
+    [McpServerTool(Name = "browser_console_messages", ReadOnly = true)]
+    [Description("Lists the console messages of the page a browser tab shows, newest first, to find out why a page does not work. Errors the page did not catch are kept from when it loaded; what it writes to the console itself, from the first tool call on it. Frames of other sites are not included." + Untrusted)]
+    public ValueTask<ToolResult<BrowserConsoleMessagesResponse>> BrowserConsoleMessages(
+        [Description("error, warning, info (default) or debug: messages of this level and the more serious ones.")]
+        string level = "info",
+        [Description("Only messages that contain this text, ignoring case.")]
+        string? query = null,
+        [Description(TabIdDescription)]
+        string? tabId = null,
+        [Description("Most messages to return, 1 to 200. Default 50.")]
+        int limit = 50,
+        CancellationToken cancellationToken = default)
+        => ExecuteAsync(async () =>
+        {
+            int rank = Array.IndexOf(["error", "warning", "info", "debug"], level?.Trim().ToLowerInvariant());
+            if (rank < 0)
+                throw ReconcileException.Rejected("level must be error, warning, info or debug.", nameof(level));
+
+            await using IBrowserPage page = await driver
+                .AcquirePageAsync(tabId, new BrowserPageRequest(BrowserAccess.Read), cancellationToken).ConfigureAwait(false);
+            var arguments = new JsonObject { ["rank"] = rank, ["limit"] = Math.Clamp(limit, 1, 200), ["maxChars"] = MaxConsoleChars };
+            if (!string.IsNullOrWhiteSpace(query)) arguments["query"] = query.Trim();
+
+            JsonElement result = await CallAsync(page, "console", arguments, cancellationToken).ConfigureAwait(false);
+            BrowserConsoleMessage[] messages = result.GetProperty("messages").EnumerateArray().Select(message => new BrowserConsoleMessage(
+                message.GetProperty("level").GetString()!, message.GetProperty("text").GetString()!, Text(message, "source"),
+                message.GetProperty("secondsAgo").GetDouble())).ToArray();
+            return new BrowserConsoleMessagesResponse(
+                State(page.Tab, result.GetProperty("page")), messages, result.GetProperty("total").GetInt32(), UntrustedNotice);
         });
 
     [McpServerTool(Name = "browser_evaluate")]
@@ -800,7 +1072,7 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
     {
         string? detail = null;
         string? raw = await page.RunScriptAsync(
-            BrowserPageScript.Call("syntaxError", new JsonObject { ["code"] = "return (async function(){\n" + script + "\n});" }, host),
+            BrowserPageScript.Call("syntaxError", new JsonObject { ["code"] = "return (async function(){\n" + script + "\n});", ["lines"] = BrowserPageScript.LibraryLines }, host),
             cancellationToken).ConfigureAwait(false);
         if (BrowserPageScript.TryParse(raw, out JsonElement result))
             detail = Text(result, "message");
@@ -830,8 +1102,9 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
     private static BrowserPageState State(BrowserTabInfo tab) => new(tab.TabId, tab.Url, tab.Title, tab.IsLoading);
 
     // The page's own account of its address and title is newer than the tab's after a same-page navigation.
-    private static BrowserPageState State(BrowserTabInfo tab, JsonElement page)
-        => new(tab.TabId, Text(page, "url") ?? tab.Url, Text(page, "title") is { Length: > 0 } title ? title : tab.Title, tab.IsLoading);
+    // A frame's account is of itself, not of the page around it.
+    private static BrowserPageState State(BrowserTabInfo tab, JsonElement page, string? frame = null)
+        => frame is not null ? State(tab) : new(tab.TabId, Text(page, "url") ?? tab.Url, Text(page, "title") is { Length: > 0 } title ? title : tab.Title, tab.IsLoading);
 
     private static BrowserViewport Viewport(JsonElement page)
         => new(

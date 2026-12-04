@@ -51,6 +51,7 @@ public class LocalPackage
 
     public string Name { get; set; } = string.Empty;
 
+    // The title in the nuspec. PackageDisplayNames.GetName tells the name to show.
     public string DisplayName { get; set; } = string.Empty;
 
     public string Version { get; set; } = string.Empty;

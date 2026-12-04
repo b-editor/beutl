@@ -144,6 +144,12 @@
   <data name="Exit" xml:space="preserve">
     <value>終了</value>
   </data>
+  <data name="ExitWhileExporting" xml:space="preserve">
+    <value>書き出しを停止して終了しますか？</value>
+  </data>
+  <data name="ExitWhileExporting_StopAndExit" xml:space="preserve">
+    <value>停止して終了</value>
+  </data>
   <data name="Extensions" xml:space="preserve">
     <value>拡張機能</value>
   </data>
@@ -386,6 +392,9 @@
   </data>
   <data name="Output_ExportingProfile" xml:space="preserve">
     <value>{1} 個中 {0} 個目を書き出し中: {2}</value>
+  </data>
+  <data name="Output_KeepAwakeReason" xml:space="preserve">
+    <value>書き出しを実行しています</value>
   </data>
   <data name="History" xml:space="preserve">
     <value>履歴</value>
@@ -3521,6 +3530,12 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   </data>
   <data name="BrowserAgentDeny" xml:space="preserve">
     <value>許可しない</value>
+  </data>
+  <data name="BrowserAgentUpload" xml:space="preserve">
+    <value>エージェントが {0} にファイルを送ることを許可しますか？</value>
+  </data>
+  <data name="BrowserAgentUploadSend" xml:space="preserve">
+    <value>送る</value>
   </data>
   <data name="BrowserAgentsAllowed" xml:space="preserve">
     <value>エージェントのブラウザ操作を許可</value>

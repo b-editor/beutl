@@ -13,6 +13,10 @@ internal static class BrowserPageScript
     private const string Resource = "Beutl.AgentToolkit.Browser.page-agent.js";
 
     private static readonly Lazy<string> s_library = new(LoadLibrary);
+    private static readonly Lazy<int> s_libraryLines = new(static () => s_library.Value.Count(c => c == '\n'));
+
+    // How many lines of each script are the library, before what the caller gave.
+    internal static int LibraryLines => s_libraryLines.Value;
 
     // host is the site the call was made for. The script refuses to run on any other.
     internal static string Call(string operation, JsonObject arguments, string? host)
@@ -29,7 +33,7 @@ internal static class BrowserPageScript
     // run names the call: of the scripts that carry the same one, a page runs only the first.
     internal static string Evaluate(string code, bool asExpression, int maxChars, string host, string run)
         => "if(location.hostname!==" + JsonSerializer.Serialize(host) + ")throw \"The tab shows another site.\";\n"
-           + Build("evaluate", new JsonObject { ["maxChars"] = maxChars, ["run"] = run },
+           + Build("evaluate", new JsonObject { ["maxChars"] = maxChars, ["run"] = run, ["again"] = !asExpression, ["lines"] = s_libraryLines.Value },
                asExpression ? "async function(){return (\n" + code + "\n);}" : "async function(){\n" + code + "\n}", host);
 
     internal static string Library => s_library.Value;
@@ -103,6 +107,40 @@ internal static class BrowserPageScript
         }
 
         return frames.Count == 1 && frames.Peek() == 0 ? null : "A bracket or a template literal is not closed.";
+    }
+
+    // Tells which frame of the tab it runs in: its place in each window around it, from the outside in, then its site and
+    // address. It runs in the page's own world, where a frame could pass for another if it had a say in this. So it calls
+    // no function, and reads only what no page can replace: window, top, location, and the frames of a window by number.
+    internal const string FrameProbe = """
+        (function(){
+            function search(view, path, depth) {
+                for (var i = 0; i < view.length && depth < 12; i++) {
+                    var here = path === '' ? '' + i : path + ',' + i;
+                    // A page of the same site as this one can have a length of its own making.
+                    if (view[i] === void 0) return null;
+                    if (view[i] === window) return here;
+                    var inner = search(view[i], here, depth + 1);
+                    if (inner !== null) return inner;
+                }
+                return null;
+            }
+            var place = search(top, '', 0);
+            return place === null ? '' : place + '\n' + location.hostname + '\n' + location.href;
+        })()
+        """;
+
+    internal static (string Path, string Host, string Url)? ReadFrameProbe(string? raw)
+    {
+        if (string.IsNullOrEmpty(raw)) return null;
+        // As in TryParse, an engine hands the string back as it is or as a JSON literal.
+        if (raw[0] == '"')
+        {
+            try { raw = JsonSerializer.Deserialize<string>(raw) ?? ""; }
+            catch (JsonException) { return null; }
+        }
+
+        return raw.Split('\n', 3) is [{ Length: > 0 } path, var host, var url] ? (path, host, url) : null;
     }
 
     private static string Build(string operation, JsonObject arguments, string code, string? host)

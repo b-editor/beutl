@@ -60,19 +60,7 @@ public sealed partial class LibraryPage : UserControl
             }
             else
             {
-                var dialog = new FAContentDialog
-                {
-                    Title = ExtensionsStrings.LocalPackage,
-                    Content = $"{string.Format(ExtensionsStrings.Could_not_find_a_package_from_remote, localPackage.Name)}\n" +
-                    $"Name: {localPackage.Name}\n" +
-                    $"DisplayName: {localPackage.DisplayName}\n" +
-                    $"Publisher: {localPackage.Publisher}\n" +
-                    $"Description: {localPackage.Package.Description}\n" +
-                    $"Version: {localPackage.Package.Version}\n" +
-                    $"WebSite: {localPackage.Package.WebSite}",
-                    CloseButtonText = Strings.Close
-                };
-                await dialog.ShowAsync();
+                await CreateLocalPackageDialog(localPackage).ShowAsync();
             }
         }
         catch (OperationCanceledException)
@@ -80,6 +68,24 @@ public sealed partial class LibraryPage : UserControl
             // The page was disposed while the remote lookup was pending; end navigation
             // normally instead of letting the cancellation escape the async void handler.
         }
+    }
+
+    // The only place that tells the ID of a package the store does not know, so it stays at the end of the details.
+    internal static FAContentDialog CreateLocalPackageDialog(LocalUserPackageViewModel localPackage)
+    {
+        string name = localPackage.DisplayName.Value;
+        return new FAContentDialog
+        {
+            Title = ExtensionsStrings.LocalPackage,
+            Content = $"{string.Format(ExtensionsStrings.Could_not_find_a_package_from_remote, name)}\n" +
+            $"Name: {name}\n" +
+            $"Publisher: {localPackage.Publisher}\n" +
+            $"Description: {localPackage.Package.Description}\n" +
+            $"Version: {localPackage.Package.Version}\n" +
+            $"WebSite: {localPackage.Package.WebSite}\n" +
+            $"Package ID: {localPackage.Name}",
+            CloseButtonText = Strings.Close
+        };
     }
 
     public void ActionButton_Click(object? sender, RoutedEventArgs e)

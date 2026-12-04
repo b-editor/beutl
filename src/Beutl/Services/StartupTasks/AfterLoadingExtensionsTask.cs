@@ -50,7 +50,7 @@ public sealed class AfterLoadingExtensionsTask : StartupTask
         LocalPackage package = mismatch.Package;
         string examples = string.Join(", ", mismatch.Problems.Take(3).Select(problem => problem.Api));
         notifications.ShowError(
-            string.Format(titleFormat, string.IsNullOrEmpty(package.DisplayName) ? package.Name : package.DisplayName),
+            string.Format(titleFormat, PackageDisplayNames.Default.GetName(package)),
             package.TargetVersion is { } target
                 ? string.Format(ExtensionsStrings.PackageUsesMissingApisForVersion, target, mismatch.Problems.Count, BeutlApplication.Version, examples)
                 : string.Format(ExtensionsStrings.PackageUsesMissingApis, mismatch.Problems.Count, BeutlApplication.Version, examples),
