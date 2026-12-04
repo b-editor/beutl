@@ -4,7 +4,7 @@ using Beutl.Services;
 namespace Beutl.Editor.Components.OutputTab;
 
 // An output failure carries whether it has been shown, so that each one is shown once: by the output context that
-// reported it, or else by the first of those awaiting the output (its Encode button, a run of the checked profiles).
+// reported it, or else by the first of those awaiting the output (its Export button, a run of the checked profiles).
 internal static class OutputFailureReporting
 {
     private static readonly object s_reportedFailureKey = new();

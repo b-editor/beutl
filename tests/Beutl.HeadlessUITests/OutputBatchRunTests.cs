@@ -131,7 +131,7 @@ public sealed class OutputBatchRunTests
         });
     }
 
-    // The Encode button that started the profile and the run that joined it both wait for the same failure.
+    // The Export button that started the profile and the run that joined it both wait for the same failure.
     [AvaloniaTest]
     public async Task A_failure_of_a_joined_profile_is_shown_once()
     {
@@ -141,7 +141,7 @@ public sealed class OutputBatchRunTests
         var failing = new FakeOutputContext("a");
         OutputProfileItem item = AddProfile(service, editor, failing, true);
         using var notifications = new NotificationCapture(TestShell.Notifications);
-        Task encodeButton = AwaitLikeTheEncodeButton(StartOutput(item));
+        Task encodeButton = AwaitLikeTheExportButton(StartOutput(item));
 
         OutputBatchRun run = service.StartCheckedRun()!;
         var unreported = new InvalidOperationException("unreported joined failure");
@@ -645,8 +645,8 @@ public sealed class OutputBatchRunTests
         return execution!;
     }
 
-    // What the Encode button does with the export it started.
-    private static async Task AwaitLikeTheEncodeButton(Task execution)
+    // What the Export button does with the export it started.
+    private static async Task AwaitLikeTheExportButton(Task execution)
     {
         try
         {

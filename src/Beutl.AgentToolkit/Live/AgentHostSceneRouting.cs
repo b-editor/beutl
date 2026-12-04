@@ -39,6 +39,7 @@ public static class AgentHostSceneRouting
     public static readonly FrozenSet<string> SceneOptional = FrozenSet.ToFrozenSet(
     [
         "read_operation_status", "list_compositions", "render_composition_patch",
+        "measure_audio_loudness",
         "generate_image", "edit_image", "generate_video", "edit_video"
     ], StringComparer.Ordinal);
 
