@@ -17,6 +17,7 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
     private const int MaxIdleProviderSessions = 3;
     private readonly IAgentRuntimeBridge _bridge;
     private readonly AgentThreadStore _store;
+    private readonly AgentModelStore _models;
     private readonly AgentBinaryLocator _locator;
     private readonly ILogger _logger;
     private readonly ConcurrentDictionary<Guid, Session> _sessions = new();
@@ -31,6 +32,7 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
     {
         _bridge = bridge ?? new WorkerAgentRuntimeBridge(logger: logger);
         _store = store ?? new AgentThreadStore();
+        _models = new AgentModelStore(_store.BeutlHome);
         _locator = locator ?? new AgentBinaryLocator();
         _logger = logger ?? NullLogger.Instance;
         _bridge.TimelineEventReceived += EnqueueEvent;
@@ -52,41 +54,51 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
         return await _locator.CheckAuthenticationAsync(probe, cancellationToken).ConfigureAwait(false);
     }
 
-    public Task<IReadOnlyList<AgentModelDescriptor>> ListModelsAsync(
+    // The provider's models as it last reported them, or the built-in ones before that. Its CLI is not started.
+    public async Task<IReadOnlyList<AgentModelDescriptor>> GetKnownModelsAsync(
+        AgentProviderDescriptor provider, CancellationToken cancellationToken = default)
+        => await _models.LoadAsync(provider, cancellationToken).ConfigureAwait(false) is { Count: > 0 } models
+            ? models : AgentModelCatalog.GetFallback(provider);
+
+    // The models that the provider's CLI lists now, which are stored. Null when the CLI is missing or did not answer.
+    public async Task<IReadOnlyList<AgentModelDescriptor>?> ListModelsAsync(
         string projectPath, AgentProviderDescriptor provider, Guid? threadId = null, CancellationToken cancellationToken = default)
-        => DiscoverAsync(provider, (executable, environment, ct) => _bridge.ListModelsAsync(new AgentModelListRequest(
+    {
+        var models = await DiscoverAsync(provider, (executable, environment, ct) => _bridge.ListModelsAsync(new AgentModelListRequest(
                 provider.Id, provider.Kind, executable, GetWorkingDirectory(projectPath), provider.Arguments, environment, threadId), ct),
-            models => models.Count > 0, () => AgentModelCatalog.GetFallback(provider),
-            "Could not discover models for agent provider {ProviderId}.", cancellationToken);
+            "Could not discover models for agent provider {ProviderId}.", cancellationToken).ConfigureAwait(false);
+        if (models is null)
+            return null;
 
-    public Task<IReadOnlyList<AgentComposerSuggestion>> ListComposerSuggestionsAsync(
+        // An empty answer is kept too: the provider lists no models any more.
+        await _models.SaveAsync(provider, models).ConfigureAwait(false);
+        return models.Count > 0 ? models : AgentModelCatalog.GetFallback(provider);
+    }
+
+    public async Task<IReadOnlyList<AgentComposerSuggestion>> ListComposerSuggestionsAsync(
         string projectPath, AgentProviderDescriptor provider, Guid? threadId = null, CancellationToken cancellationToken = default)
-        => DiscoverAsync(provider, (executable, environment, ct) => _bridge.ListComposerSuggestionsAsync(new AgentComposerSuggestionRequest(
+        => await DiscoverAsync(provider, (executable, environment, ct) => _bridge.ListComposerSuggestionsAsync(new AgentComposerSuggestionRequest(
                 provider.Kind, executable, GetWorkingDirectory(projectPath), provider.Arguments, environment, threadId), ct),
-            _ => true, () => [], "Could not discover commands and skills for agent provider {ProviderId}.", cancellationToken);
+            "Could not discover commands and skills for agent provider {ProviderId}.", cancellationToken).ConfigureAwait(false) ?? [];
 
-    // Asks the provider's CLI without starting a turn; a missing CLI or a failed answer falls back.
-    private async Task<IReadOnlyList<T>> DiscoverAsync<T>(AgentProviderDescriptor provider,
+    // Asks the provider's CLI without starting a turn. Null when the CLI is missing or did not answer.
+    private async Task<IReadOnlyList<T>?> DiscoverAsync<T>(AgentProviderDescriptor provider,
         Func<string, IReadOnlyDictionary<string, string>, CancellationToken, Task<IReadOnlyList<T>>> query,
-        Func<IReadOnlyList<T>, bool> accept, Func<IReadOnlyList<T>> fallback, string failure, CancellationToken cancellationToken)
+        string failure, CancellationToken cancellationToken)
     {
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
         try
         {
             var probe = await ProbeProviderAsync(provider, linked.Token).ConfigureAwait(false);
             if (probe.ExecutablePath is { } executable)
-            {
-                var items = await query(executable, GetEnvironment(probe), linked.Token).ConfigureAwait(false);
-                if (accept(items))
-                    return items;
-            }
+                return await query(executable, GetEnvironment(probe), linked.Token).ConfigureAwait(false);
         }
         catch (Exception ex) when (!linked.IsCancellationRequested)
         {
             _logger.LogDebug(ex, failure, provider.Id);
         }
         linked.Token.ThrowIfCancellationRequested();
-        return fallback();
+        return null;
     }
 
     public static string GetWorkingDirectory(string projectPath)

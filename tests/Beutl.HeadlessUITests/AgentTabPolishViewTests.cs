@@ -480,6 +480,51 @@ public sealed class AgentTabPolishViewTests
         }
     }
 
+    // A tab opened after the first one closed stands for the next start of Beutl: it knows only what was stored.
+    [AvaloniaTest]
+    public async Task ModelsReportedInAnEarlierSessionShowBeforeTheProviderAnswersAgain()
+    {
+        using var culture = new JapaneseCulture();
+        using var theme = AgentTabViewTests.UseDockTheme(ThemeVariant.Dark);
+        await using var workspace = CreateWorkspace(defaultModel: "gpt-5.4-pro", defaultEffort: "high");
+        using (var earlier = workspace.CreateWorkspace(workspace.Editor))
+        {
+            await earlier.InitializeAsync();
+            await earlier.OpenModelPickerAsync();
+        }
+        workspace.Bridge.ModelListing = new TaskCompletionSource().Task;
+        using var viewModel = workspace.CreateWorkspace(workspace.Editor);
+        await viewModel.InitializeAsync();
+        var view = new AgentTabView { DataContext = viewModel };
+        var window = CreateWindow(view, ThemeVariant.Dark);
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(4);
+            var composer = Composer(view);
+            var trigger = composer.FindControl<Button>("ModelButton")!;
+            var picker = (AgentModelPickerView)((Flyout)trigger.Flyout!).Content!;
+            Capture(view, window, "dark-docked-stored-model-label");
+            Click(trigger);
+            await HeadlessTestHelpers.WaitUntilAsync(() => picker.FindControl<TextBox>("ModelSearchBox")!.IsFocused);
+            Capture(view, window, "dark-docked-stored-models");
+            Assert.Multiple(() =>
+            {
+                Assert.That(composer.FindControl<TextBlock>("ShortModelLabel")!.Text, Is.EqualTo("5.4 Pro"));
+                Assert.That(viewModel.ModelRows.Select(row => row.Model.DisplayName),
+                    Is.EqualTo(new[] { "GPT-6.2 Sol", "GPT-6.2 Astra", "GPT-5.4 Pro", "GPT-5.3 Codex" }));
+                Assert.That(viewModel.SelectedModelRow?.Model.Id, Is.EqualTo("gpt-5.4-pro"));
+                Assert.That(viewModel.ModelEfforts.Select(row => row.Label),
+                    Is.EqualTo(new[] { AgentStrings.EffortLow, AgentStrings.EffortMedium, AgentStrings.EffortHigh }));
+            });
+        }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
     [AvaloniaTest]
     public Task ApprovalSupportsArrowAndNumberKeysThenEnter() => ExerciseApprovalAsync(ThemeVariant.Dark);
 
@@ -604,7 +649,8 @@ public sealed class AgentTabPolishViewTests
         }
     }
 
-    private static AgentTabTestWorkspace CreateWorkspace(AgentPermissionMode defaultPermissionMode = AgentPermissionMode.Auto)
+    private static AgentTabTestWorkspace CreateWorkspace(AgentPermissionMode defaultPermissionMode = AgentPermissionMode.Auto,
+        string defaultModel = Sol, string defaultEffort = "max")
     {
         var scene = new Scene { Name = { Value = "オープニング" } };
         string executable = Environment.ProcessPath!;
@@ -613,8 +659,8 @@ public sealed class AgentTabPolishViewTests
             Editor = Mock.Of<IEditorContext>(editor => editor.Object == scene),
             DefaultProviderId = "codex",
             DefaultPermissionMode = defaultPermissionMode,
-            DefaultModel = Sol,
-            DefaultReasoningEffort = "max",
+            DefaultModel = defaultModel,
+            DefaultReasoningEffort = defaultEffort,
             ProviderDescriptors =
             [
                 AgentProviderDescriptor.Codex with { Command = executable },
