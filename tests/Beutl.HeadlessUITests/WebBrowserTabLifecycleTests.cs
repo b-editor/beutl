@@ -43,16 +43,21 @@ public class WebBrowserTabLifecycleTests
     }
 
     // A web view starts on the blank page, which loads before the address a new tab was given.
+    // WebView2 reports that it starts on it as well.
     [AvaloniaTest]
-    public void FirstAddressOfABlankTab_IsStillLoadingWhenTheBlankPageHasLoaded()
+    [TestCase(false)]
+    [TestCase(true)]
+    public void FirstAddressOfABlankTab_IsStillLoadingWhenTheBlankPageHasLoaded(bool reportsStart)
     {
         using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(), WebBrowserTabViewModel.BlankPage);
         var native = new NativeWebView();
-        using var view = new WebBrowserTabView(_ => native, () => (true, null, false)) { DataContext = vm };
+        using var view = new WebBrowserTabView(_ => native, () => (true, null, false), navigationStartedIncludesSubframes: !reportsStart)
+        { DataContext = vm };
         var page = new Uri("https://example.com/");
         vm.Address.Value = page.AbsoluteUri;
         view.NavigateFromAddress();
 
+        view.OnNavigationStarted(native, new WebViewNavigationStartingEventArgs { Request = WebBrowserTabViewModel.BlankPage });
         view.OnNavigationCompleted(native, new WebViewNavigationCompletedEventArgs { Request = WebBrowserTabViewModel.BlankPage, IsSuccess = true });
         using (Assert.EnterMultipleScope())
         {

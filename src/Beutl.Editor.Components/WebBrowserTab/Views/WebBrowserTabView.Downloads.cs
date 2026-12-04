@@ -342,6 +342,9 @@ internal partial class WebBrowserTabView
         return false;
     }
 
+    private BrowserReferrerPolicy DocumentReferrerPolicy
+        => (_nativeBrowserHandler as WindowsBrowserDownloadHandler)?.DocumentReferrerPolicy ?? BrowserReferrerPolicy.Origin;
+
     private BrowserReferrerPolicy ReadReferrerPolicy(JsonElement root)
     {
         BrowserReferrerPolicy policy = BrowserReferrerPolicy.Origin;
@@ -351,7 +354,7 @@ internal partial class WebBrowserTabView
             {
                 "origin" => BrowserReferrerPolicy.Origin,
                 "same-origin" => BrowserReferrerPolicy.SameOrigin,
-                "document" => (_nativeBrowserHandler as WindowsBrowserDownloadHandler)?.DocumentReferrerPolicy ?? BrowserReferrerPolicy.Origin,
+                "document" => DocumentReferrerPolicy,
                 _ => BrowserReferrerPolicy.NoReferrer
             } : BrowserReferrerPolicy.NoReferrer;
         }
@@ -400,7 +403,8 @@ internal partial class WebBrowserTabView
             // The options open in place of the page, never in place of a panel the user has open. A file an extension
             // takes over is saved without the options, so it waits in the notification for the user to confirm what
             // the extension says it will do.
-            if (openOptions && OpensPageDownloadOptionsDirectly && handling == null && !ToolPanel.IsVisible)
+            if (IsAgentWaitingForDownload
+                || (openOptions && OpensPageDownloadOptionsDirectly && handling == null && !ToolPanel.IsVisible))
             {
                 _ = StartPageDownloadAsync(request);
                 return;
@@ -581,6 +585,7 @@ internal partial class WebBrowserTabView
         var completion = new TaskCompletionSource<BrowserDownloadOptions?>(TaskCreationOptions.RunContinuationsAsynchronously);
         content.Confirmed += () => completion.TrySetResult(new BrowserDownloadOptions(content.SelectedDirectory, content.AddToTimeline));
         content.Canceled += () => completion.TrySetResult(null);
+        _openDownloadOptions = (NameDownload(uri, suggestedName), options => completion.TrySetResult(options));
         ShowBrowserPanel(Strings.WebDownloadMedia, content, () => completion.TrySetResult(null));
         try
         {
@@ -589,6 +594,7 @@ internal partial class WebBrowserTabView
         }
         finally
         {
+            _openDownloadOptions = null;
             if (ReferenceEquals(ToolPanelContent.Content, content)) CloseBrowserPanel();
         }
     }
@@ -634,6 +640,7 @@ internal partial class WebBrowserTabView
         using var cancellation = new CancellationTokenSource();
         using IDisposable? activity = vm.BeginDownloadActivity();
         _downloadCancellation = cancellation;
+        BrowserAgentDownload? agent = TakeAgentDownload(uri, suggestedName, cancellation);
         try
         {
             if (fromMenu && await ReadMediaPageAsync(cancellation.Token) is { } mediaPage)
@@ -648,19 +655,22 @@ internal partial class WebBrowserTabView
             }
 
             // A claimed file goes into the project without asking where, as long as the editor can still take it.
-            string? claimedDirectory = handling != null ? vm.ClaimedDownloadDirectory : null;
+            string? claimedDirectory = handling != null && agent == null ? vm.ClaimedDownloadDirectory : null;
             if (claimedDirectory == null) handling = null;
-            BrowserDownloadOptions? options = claimedDirectory != null
-                ? new BrowserDownloadOptions(claimedDirectory, AddToTimeline: true)
+            BrowserDownloadOptions? options = agent != null ? new BrowserDownloadOptions(agent.Directory, AddToTimeline: false)
+                : claimedDirectory != null ? new BrowserDownloadOptions(claimedDirectory, AddToTimeline: true)
                 : DownloadOptionsSelector is { } selector
                     ? await selector(uri, cancellation.Token)
                     : await ChooseDownloadOptionsAsync(uri, cancellation.Token, suggestedName);
+            // An agent can take a file while its options are open.
+            if (options != null) agent ??= TakeAgentDownload(uri, suggestedName, cancellation);
             bool samePage = fromPage && !_disposed && ReferenceEquals(_viewModel, vm) && page == _pageDownloadPage;
             if (options == null && samePage) CountPageDownloadDecline();
             if (options == null || cancellation.IsCancellationRequested) return;
             if (samePage) _pageDownloadDeclines = 0;
             ShowDownloadRunning(uri);
             Progress<(long Received, long? Total)> progress = CreateDownloadProgress(cancellation);
+            if (agent != null) progress.ProgressChanged += (_, value) => agent.Progress = value;
             string file;
             if (source != null)
             {
@@ -675,6 +685,7 @@ internal partial class WebBrowserTabView
                     await DownloadUserAgentProvider(initiatingWebView).WaitAsync(cancellation.Token));
             }
             saved = true;
+            agent?.Complete(file);
             if (_disposed || !ReferenceEquals(_viewModel, vm)) return;
             DownloadStatusText.Text = string.Format(Strings.WebDownloadComplete, Path.GetFileName(file));
             ToolTip.SetTip(DownloadStatusText, file);
@@ -707,9 +718,12 @@ internal partial class WebBrowserTabView
                 DownloadStatusPanel.IsVisible = true;
                 DownloadStatusText.Text = string.Format(Strings.WebDownloadFailed, ex.Message);
             }
+
+            agent?.Fail(ex.Message);
         }
         finally
         {
+            agent?.Fail(Strings.WebDownloadCanceled);
             source?.Dispose();
             _downloadCancellation = null;
             if (!_disposed) SetDownloadRunning(false);

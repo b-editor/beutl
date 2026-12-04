@@ -37,6 +37,39 @@ public readonly record struct BrowserPageRequest(BrowserAccess Access, Uri? Dest
 public sealed record BrowserTabInfo(
     string TabId, string Url, string? Title, bool IsLoading, bool IsSelected, string? SceneId = null, string? SceneName = null);
 
+public enum BrowserDownloadState
+{
+    /// <summary>No file, or none the page has started yet.</summary>
+    None,
+    Running,
+    Completed,
+    Failed
+}
+
+/// <summary>A file a tool saves from a tab.</summary>
+/// <param name="FilePath">Where the file is, once it is saved.</param>
+/// <param name="Error">Why it was not saved.</param>
+/// <param name="IsReported">Whether an earlier read told how it ended.</param>
+public sealed record BrowserDownload(
+    BrowserDownloadState State, string? FileName = null, string? FilePath = null, long ReceivedBytes = 0, long? TotalBytes = null,
+    string? Error = null, bool IsReported = false);
+
+/// <summary>What the server of a file learns of the page it was found on.</summary>
+public enum BrowserReferrer
+{
+    /// <summary>What the page's own response allows.</summary>
+    Document,
+    Origin,
+
+    /// <summary>The page's origin, for a file of the same origin only.</summary>
+    SameOrigin,
+    None
+}
+
+/// <summary>A file a tab saves from its address.</summary>
+/// <param name="FileName">The name the page gives it, which the server's own name outranks.</param>
+public sealed record BrowserDownloadRequest(Uri Url, string? FileName = null, BrowserReferrer Referrer = BrowserReferrer.Document);
+
 /// <summary>
 /// The browser a host offers to <see cref="BrowserTools"/>: the editor's browser tabs, or a browser
 /// worker when no editor is open. The driver owns the tabs and decides what the agent may reach.
@@ -88,4 +121,16 @@ public interface IBrowserPage : IAsyncDisposable
     /// <paramref name="timeout"/> has passed.
     /// </summary>
     ValueTask<BrowserTabInfo> SettleAsync(TimeSpan timeout, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Saves a file into the project without asking the user: the one <paramref name="request"/> names, or, when it is
+    /// null, the one the tab asks about or else the next one the page starts before the tab is released.
+    /// </summary>
+    ValueTask StartDownloadAsync(BrowserDownloadRequest? request, CancellationToken cancellationToken);
+
+    /// <summary>The file a tool saved last. It goes on being saved after the tab is released.</summary>
+    ValueTask<BrowserDownload> ReadDownloadAsync(CancellationToken cancellationToken);
+
+    /// <summary>The name of a file the tab asks the user about. Nothing is saved until they or a tool take it.</summary>
+    ValueTask<string?> ReadOfferedDownloadAsync(CancellationToken cancellationToken);
 }

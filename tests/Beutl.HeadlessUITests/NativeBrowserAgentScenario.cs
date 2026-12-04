@@ -7,6 +7,8 @@ using Beutl.AgentToolkit.Common;
 using Beutl.Editor.Components.WebBrowserTab;
 using Beutl.Editor.Components.WebBrowserTab.ViewModels;
 using Beutl.Editor.Components.WebBrowserTab.Views;
+using Beutl.Extensibility;
+using Beutl.ProjectSystem;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 
@@ -253,17 +255,9 @@ internal static partial class NativeBrowserFrameTestHost
         window.Content = tab;
         // A page counts as hidden while other windows cover its own.
         window.Topmost = true;
-        using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(), WebBrowserTabViewModel.BlankPage);
-        using var view = new WebBrowserTabView(uri =>
-        {
-            var browser = new NativeWebView { Source = uri };
-            browser.EnvironmentRequested += (_, e) =>
-            {
-                if (e is AppleWKWebViewEnvironmentRequestedEventArgs apple) apple.NonPersistentDataStore = true;
-            };
-            return browser;
-        }, () => (true, null, false))
-        { DataContext = vm };
+        var editor = new BrowserEditorContext();
+        using var vm = new WebBrowserTabViewModel(editor, WebBrowserTabViewModel.BlankPage);
+        using var view = CreateAgentView(vm);
         BrowserAgentPermissions.Allow(vm.Profile, always: false);
         using var background = new Beutl.Views.BackgroundToolContent(view, () => window);
         var tools = new BrowserTools(new TabDriver(vm));
@@ -290,6 +284,23 @@ internal static partial class NativeBrowserFrameTestHost
         Value(await tools.BrowserClick(@ref: button, cancellationToken: token));
         Assert.That(Value(await tools.BrowserEvaluate("window.clicks", cancellationToken: token)).Result, Is.EqualTo("2"));
         Assert.That(requests, Is.EqualTo(1));
+
+        // A tab a page opened behind loads when it is first used. Sent elsewhere at once, it can still go back to the
+        // page it was opened for.
+        IToolContext? openedTab = null;
+        editor.OnOpenToolTab = tool =>
+        {
+            openedTab = tool;
+            return true;
+        };
+        Assert.That(vm.TryOpenNewTab(new Uri(page, "/?popup"), page), Is.True);
+        using var popup = (WebBrowserTabViewModel)openedTab!;
+        using var popupView = CreateAgentView(popup);
+        using var popupBackground = new Beutl.Views.BackgroundToolContent(popupView, () => window);
+        var popupTools = new BrowserTools(new TabDriver(popup));
+        Value(await popupTools.BrowserNavigate(url: new Uri(page, "/?next").AbsoluteUri, cancellationToken: token));
+        BrowserNavigateResponse back = Value(await popupTools.BrowserNavigate(action: "back", cancellationToken: token));
+        Assert.That(back.Page.Url, Is.EqualTo(new Uri(page, "/?popup").AbsoluteUri));
         Console.WriteLine("The browser tools operated a tab behind another one.");
 
         async Task CheckAwakeAsync(string place)
@@ -304,6 +315,117 @@ internal static partial class NativeBrowserFrameTestHost
             Assert.That(values.RootElement[2].GetInt32(), Is.GreaterThan(300), place);
         }
     }
+
+    // The files a page offers in each way the engines tell apart, saved without the question.
+    private static async Task CheckAgentDownloadsAsync(Window window, CancellationToken token)
+    {
+        byte[] file = [.. "RIFF"u8, .. new byte[2044]];
+        await using var other = WebApplication.CreateSlimBuilder().Build();
+        other.Urls.Add("http://127.0.0.1:0");
+        var referrers = new Dictionary<string, string>();
+        other.MapGet("/{name}", (string name, HttpRequest request) =>
+        {
+            lock (referrers) referrers[name] = request.Headers.Referer.ToString();
+            return Results.Bytes(file, "audio/wav");
+        });
+        await other.StartAsync(token);
+        string files = other.Urls.Single();
+
+        await using var server = WebApplication.CreateSlimBuilder().Build();
+        server.Urls.Add("http://127.0.0.1:0");
+        server.MapGet("/", () => Results.Content($$"""
+            <!doctype html><title>Files</title><body>
+            <a id="named" href="/file/1" download="named.wav">Named</a>
+            <a id="attachment" href="/attachment">Attachment</a>
+            <button id="generated">Generate</button>
+            <img id="picture" src="/picture.png">
+            <a id="open" href="{{files}}/open.wav">Open</a>
+            <a id="same" href="{{files}}/same.wav" referrerpolicy="same-origin">Same origin</a>
+            <a id="silent" href="{{files}}/silent.wav" rel="noreferrer">Silent</a>
+            <button id="nothing">Nothing</button>
+            <script>
+            document.getElementById('generated').addEventListener('click', () => {
+                const link = document.createElement('a');
+                link.href = URL.createObjectURL(new Blob(['generated'], { type: 'audio/wav' }));
+                link.download = 'generated.wav';
+                link.click();
+            });
+            </script></body>
+            """, "text/html"));
+        server.MapGet("/file/1", () => Results.Bytes(file, "audio/wav"));
+        server.MapGet("/attachment", () => Results.File(file, "application/zip", "attachment.zip"));
+        server.MapGet("/picture.png", () => Results.Bytes(Convert.FromBase64String(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="), "image/png"));
+        await server.StartAsync(token);
+
+        string root = Directory.CreateTempSubdirectory("beutl-agent-download").FullName;
+        try
+        {
+            var project = new Project { Uri = new Uri(Path.Combine(root, "project.bep")) };
+            var scene = new Scene { Uri = new Uri(Path.Combine(root, "scene.scene")) };
+            project.Items.Add(scene);
+            using var vm = new WebBrowserTabViewModel(
+                new BrowserEditorContext(scene), new Uri(server.Urls.Single() + "/"), new BrowserProfile(Path.Combine(root, "profile.json")));
+            using var view = CreateAgentView(vm);
+            BrowserAgentPermissions.Allow(vm.Profile, always: false);
+            window.Content = new ContentControl();
+            using var background = new Beutl.Views.BackgroundToolContent(view, () => window);
+            var tools = new BrowserTools(new TabDriver(vm));
+
+            foreach ((string id, string name, int length) in new[]
+            {
+                ("generated", "generated.wav", 9), ("named", "named.wav", file.Length),
+                ("attachment", "attachment.zip", file.Length), ("picture", "picture.png", 70),
+                ("open", "open.wav", file.Length), ("same", "same.wav", file.Length), ("silent", "silent.wav", file.Length)
+            })
+            {
+                // The tab cancels generated files on Linux before WebKit can download them (#5286).
+                if (id == "generated" && OperatingSystem.IsLinux()) continue;
+                string element = Value(await tools.BrowserFind(selector: "#" + id, cancellationToken: token)).Matches.Single().Ref;
+                BrowserDownloadResponse saved = Value(await tools.BrowserDownload(@ref: element, cancellationToken: token));
+                Console.WriteLine($"{id}: {saved.Status} {saved.FileName} {saved.ReceivedBytes}");
+                Assert.Multiple(() =>
+                {
+                    Assert.That(saved.FilePath, Is.EqualTo(Path.Combine(root, "resources", "downloads", name)));
+                    Assert.That(new FileInfo(saved.FilePath!).Length, Is.EqualTo(length), id);
+                    Assert.That(saved.Page.Url, Is.EqualTo(vm.CurrentUri.AbsoluteUri));
+                    Assert.That(vm.CurrentUri.AbsolutePath, Is.EqualTo("/"));
+                });
+            }
+
+            // Another site learns only what the page lets it.
+            lock (referrers)
+            {
+                Assert.That(referrers, Is.EquivalentTo(new Dictionary<string, string>
+                {
+                    ["open.wav"] = server.Urls.Single() + "/",
+                    ["same.wav"] = "",
+                    ["silent.wav"] = ""
+                }));
+            }
+
+            string nothing = Value(await tools.BrowserFind(selector: "#nothing", cancellationToken: token)).Matches.Single().Ref;
+            Assert.That((await tools.BrowserDownload(@ref: nothing, waitSeconds: 2, cancellationToken: token)).Error?.Code,
+                Is.EqualTo(ErrorCode.BrowserDownloadFailed));
+            // A page in place of the file is no file.
+            Assert.That((await tools.BrowserDownload(url: vm.CurrentUri.AbsoluteUri, cancellationToken: token)).Error?.Code,
+                Is.EqualTo(ErrorCode.BrowserDownloadFailed));
+        }
+        finally { Directory.Delete(root, true); }
+
+        Console.WriteLine("The browser tools saved the files of a page.");
+    }
+
+    private static WebBrowserTabView CreateAgentView(WebBrowserTabViewModel tab) => new(uri =>
+    {
+        var browser = new NativeWebView { Source = uri };
+        browser.EnvironmentRequested += (_, e) =>
+        {
+            if (e is AppleWKWebViewEnvironmentRequestedEventArgs apple) apple.NonPersistentDataStore = true;
+        };
+        return browser;
+    }, () => (true, null, false))
+    { DataContext = tab };
 
     private static T Value<T>(ToolResult<T> result)
     {
@@ -335,6 +457,14 @@ internal static partial class NativeBrowserFrameTestHost
 
         public ValueTask<BrowserTabInfo> SettleAsync(TimeSpan timeout, CancellationToken cancellationToken)
             => page.SettleAsync(timeout, cancellationToken);
+
+        public ValueTask StartDownloadAsync(BrowserDownloadRequest? request, CancellationToken cancellationToken)
+            => page.StartDownloadAsync(request, cancellationToken);
+
+        public ValueTask<BrowserDownload> ReadDownloadAsync(CancellationToken cancellationToken) => page.ReadDownloadAsync(cancellationToken);
+
+        public ValueTask<string?> ReadOfferedDownloadAsync(CancellationToken cancellationToken)
+            => page.ReadOfferedDownloadAsync(cancellationToken);
 
         public ValueTask DisposeAsync() => page.DisposeAsync();
     }

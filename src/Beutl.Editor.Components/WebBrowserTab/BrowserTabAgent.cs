@@ -102,6 +102,19 @@ internal interface IBrowserTabAgentPage
     bool Reload();
 
     void StopLoading();
+
+    // The name of the file the tab asks the user about.
+    string? OfferedDownload { get; }
+
+    // The file an agent saves or saved last.
+    BrowserAgentDownload? Download { get; }
+
+    // Saves uri into the project without asking, or, without one, the file the tab asks about or the next one the page
+    // starts. Null is returned when the tab saves something else. Without a policy, the document's own applies.
+    BrowserAgentDownload? StartDownload(string directory, Uri? uri, string? name, BrowserReferrerPolicy? referrerPolicy);
+
+    // Lets the files the page starts from now on go to the user again.
+    void EndDownloadWait();
 }
 
 /// <summary>
@@ -155,7 +168,7 @@ internal sealed class BrowserTabAgent : IDisposable
     /// user to let agents use the browser.
     /// </summary>
     /// <param name="destination">The address a navigation is about to open, whose site the call is then for.</param>
-    /// <param name="navigating">Whether the call leaves the page, and so waits neither for it to load nor to run scripts.</param>
+    /// <param name="navigating">Whether the call leaves the page, and so waits for it to load only when the tab has yet to open it.</param>
     /// <param name="attach">Makes the page work while the tab is behind another one, until the agent is no longer active.</param>
     /// <param name="show">Brings the tab to the front for the question. Disposing the result puts back what was there.</param>
     internal async Task<BrowserTabAgentOperation> AcquireAsync(
@@ -174,9 +187,14 @@ internal sealed class BrowserTabAgent : IDisposable
             _isActive.Value = true;
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, operation.Token);
 
+            // A tab a page opened behind has not loaded its address yet. Sent elsewhere before it has, it would have no
+            // such page to go back to.
+            bool opening = Page is not { CanRunScripts: true } && IsWebSite(_currentUri());
+
             // A tab that was never in front has no view yet, and one behind another tab has a page that sleeps.
             attach();
-            bool Ready() => Page is { } page && (navigating || page.CanRunScripts);
+            bool waits = !navigating || opening;
+            bool Ready() => Page is { } page && (!waits || page.CanRunScripts);
             if (!await WaitUntilAsync(Ready, PageTimeout, linked.Token))
             {
                 throw new BrowserAgentException(BrowserAgentRefusal.Unavailable,
@@ -184,7 +202,7 @@ internal sealed class BrowserTabAgent : IDisposable
             }
 
             // A page that is still loading is not yet the one the address names.
-            if (!navigating) await WaitUntilAsync(() => !_isLoading(), PageTimeout, linked.Token);
+            if (waits) await WaitUntilAsync(() => !_isLoading(), PageTimeout, linked.Token);
 
             Uri site = destination ?? _currentUri();
             bool web = IsWebSite(site);
@@ -231,6 +249,7 @@ internal sealed class BrowserTabAgent : IDisposable
     public void Stop()
     {
         BrowserAgentPermissions.Suspend();
+        Page?.Download?.Cancel();
         _answer?.TrySetResult(BrowserAgentAnswer.Deny);
         _operation?.Cancel();
         _idleTimer?.Dispose();

@@ -18,8 +18,8 @@ internal sealed partial class WindowsBrowserDownloadHandler : IDisposable
     private readonly HashSet<NativeDownload> _downloads = [];
     private (Uri Uri, string? Method)? _downloadResponse;
     private nint _webView;
-    private long _token;
-    private bool _subscribed;
+    private long _token, _permissionToken;
+    private bool _subscribed, _answersPermissions;
 
     // The policy that the committed document's response header set, or null when no response was seen for it.
     // history.pushState can change the document's address but not its origin.
@@ -46,6 +46,8 @@ internal sealed partial class WindowsBrowserDownloadHandler : IDisposable
             // ICoreWebView2_4::add_DownloadStarting.
             Marshal.ThrowExceptionForHR(Subscribe<IDownloadStartingHandler>(_webView, 75, _handler, out _token));
             _subscribed = true;
+            // ICoreWebView2::add_PermissionRequested.
+            _answersPermissions = Subscribe<IPermissionRequestedHandler>(_webView, 23, new PermissionRequestedHandler(this), out _permissionToken) >= 0;
             AttachNewWindowHandlers(onWindowOpened);
             AttachNavigationHandlers(onNavigationCompleted, onHistoryChanged);
         }
@@ -198,6 +200,11 @@ internal sealed partial class WindowsBrowserDownloadHandler : IDisposable
             Unsubscribe(_webView, 76, _token);
             _subscribed = false;
         }
+        if (_answersPermissions)
+        {
+            Unsubscribe(_webView, 24, _permissionToken);
+            _answersPermissions = false;
+        }
         foreach (NativeDownload download in _downloads.ToArray()) download.Dispose();
         Marshal.Release(_webView);
         _webView = 0;
@@ -207,6 +214,35 @@ internal sealed partial class WindowsBrowserDownloadHandler : IDisposable
     private sealed partial class DownloadStartingHandler(WindowsBrowserDownloadHandler owner) : IDownloadStartingHandler
     {
         public void Invoke(nint sender, nint args) => owner.OnDownloadStarting(args);
+    }
+
+    // Whether an agent takes the next file the page starts.
+    internal Func<bool>? TakesNextFile { get; set; }
+
+    // WebView2 holds back the second file a page starts without the user's input until they answer a question of its
+    // own, and an agent's click is no such input. Only the file the agent asked for may come, and the answer is not
+    // kept: WebView2 saves some files itself, such as HTML, which a page could otherwise start without limit.
+    private unsafe void AnswerPermission(nint args)
+    {
+        const int MultipleAutomaticDownloads = 7; // COREWEBVIEW2_PERMISSION_KIND_MULTIPLE_AUTOMATIC_DOWNLOADS
+        const int Allow = 1; // COREWEBVIEW2_PERMISSION_STATE_ALLOW
+        if (TakesNextFile?.Invoke() != true || GetValue<int>(args, 4) != MultipleAutomaticDownloads) return;
+
+        var iid = new Guid("E61670BC-3DCE-4177-86D2-C629AE3CB6AC"); // ICoreWebView2PermissionRequestedEventArgs3
+        Marshal.ThrowExceptionForHR(Marshal.QueryInterface(args, in iid, out nint request));
+        try
+        {
+            // put_SavesInProfile, then ICoreWebView2PermissionRequestedEventArgs::put_State
+            Marshal.ThrowExceptionForHR(((delegate* unmanaged[Stdcall]<nint, int, int>)Method(request, 12))(request, 0));
+            Marshal.ThrowExceptionForHR(((delegate* unmanaged[Stdcall]<nint, int, int>)Method(request, 7))(request, Allow));
+        }
+        finally { Marshal.Release(request); }
+    }
+
+    [GeneratedComClass]
+    private sealed partial class PermissionRequestedHandler(WindowsBrowserDownloadHandler owner) : IPermissionRequestedHandler
+    {
+        public void Invoke(nint sender, nint args) => owner.AnswerPermission(args);
     }
 
     private sealed class NativeDownload(
@@ -373,6 +409,13 @@ internal sealed partial class WindowsBrowserDownloadHandler : IDisposable
             }
         }
     }
+}
+
+[GeneratedComInterface(Options = ComInterfaceOptions.ManagedObjectWrapper)]
+[Guid("15E1C6A3-C72A-4DF3-91D7-D097FBEC6BFD")]
+internal partial interface IPermissionRequestedHandler
+{
+    void Invoke(nint sender, nint args);
 }
 
 [GeneratedComInterface(Options = ComInterfaceOptions.ManagedObjectWrapper)]

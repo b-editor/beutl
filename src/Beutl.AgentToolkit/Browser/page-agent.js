@@ -830,6 +830,48 @@
         return takeDialogs({ page: pageInfo(), element: el.isConnected ? describe(el).line : null, obscuredBy: obscuredBy });
     }
 
+    // The address of the file an element stands for, or none for an element that has to be clicked to learn it.
+    function downloadTarget(a) {
+        if (!a.ref) return { referrer: referrerOf(document, null) };
+        var el = resolve(a.ref);
+        var link = el.closest('a[href], area[href]');
+        if (link) {
+            var url = new URL(link.href, link.baseURI);
+            var page = new URL(link.ownerDocument.URL);
+            var here = url.origin === page.origin && url.pathname === page.pathname && url.search === page.search;
+            var media = /\.(mp4|webm|mov|mkv|avi|mpeg|mp3|m4a|wav|flac|ogg|opus|aac|jpg|jpeg|png|gif|webp|bmp|svg)$/i.test(url.pathname);
+            if (/^https?:$/.test(url.protocol) && !here && (link.hasAttribute('download') || media)) {
+                return { url: url.href, name: link.getAttribute('download') || null, referrer: referrerOf(link.ownerDocument, link) };
+            }
+        }
+        if (/^(IMG|VIDEO|AUDIO)$/.test(el.tagName)) {
+            var source = el.currentSrc || el.src;
+            if (/^https?:/i.test(source)) return { url: source, name: null, referrer: referrerOf(el.ownerDocument, el) };
+            throw fail('unsupported_element', source
+                ? 'The page made this ' + el.tagName.toLowerCase() + ' itself, so it has no address to save. Look for a download button.'
+                : 'This ' + el.tagName.toLowerCase() + ' has no file yet. It may load once it is played or scrolled to.');
+        }
+        return { url: null };
+    }
+
+    // What the element, or else the document, lets a file's server learn of the page, by the rules of the tab's own
+    // download links.
+    function referrerOf(doc, el) {
+        var view = doc.defaultView || window;
+        if (el && el.relList && el.relList.contains('noreferrer')) return 'no-referrer';
+        var policy = el && el.referrerPolicy;
+        if (!policy && typeof view.__beutlReferrerPolicy === 'function') {
+            policy = view.__beutlReferrerPolicy();
+        } else if (!policy) {
+            Array.prototype.forEach.call(doc.querySelectorAll('meta[name=referrer i]'), function (meta) {
+                var value = meta.content.trim().toLowerCase();
+                if (/^(no-referrer|no-referrer-when-downgrade|origin|origin-when-cross-origin|same-origin|strict-origin|strict-origin-when-cross-origin|unsafe-url)$/.test(value)) policy = value;
+            });
+        }
+        if (!policy && typeof view.__beutlDocumentReferrerPolicy === 'string') policy = view.__beutlDocumentReferrerPolicy;
+        return policy === 'no-referrer' || policy === 'same-origin' ? policy : policy ? 'origin' : 'document';
+    }
+
     function setNativeValue(el, value) {
         var view = viewOf(el);
         var prototype = el.tagName === 'TEXTAREA' ? view.HTMLTextAreaElement.prototype : view.HTMLInputElement.prototype;
@@ -1263,6 +1305,7 @@
             case 'readPage': result = takeDialogs(readPage(args)); break;
             case 'find': result = find(args); break;
             case 'click': result = click(args); break;
+            case 'downloadTarget': result = downloadTarget(args); break;
             case 'hover': result = hover(args); break;
             case 'type': result = takeDialogs(type(args)); break;
             case 'pressKey': result = takeDialogs(pressKey(args)); break;

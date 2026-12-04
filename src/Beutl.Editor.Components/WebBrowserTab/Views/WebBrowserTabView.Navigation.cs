@@ -100,7 +100,7 @@ internal partial class WebBrowserTabView
         _findRequest?.Cancel();
         if (_nativeBrowserHandler is not WindowsBrowserDownloadHandler && TryInterceptMediaNavigation(e, true)) return;
 
-        if (request != null)
+        if (request != null && !IsPageBeforeRequestedAddress(request))
         {
             PreservePendingNativeDownload();
             InvalidatePageDownloadRequests(navigationStarted: true);
@@ -155,6 +155,10 @@ internal partial class WebBrowserTabView
         CompleteNavigation(e.Request, e.IsSuccess);
     }
 
+    // A web view starts on the blank page. While the address asked for is still to come, the tab goes on loading that.
+    private bool IsPageBeforeRequestedAddress(Uri uri) => uri == WebBrowserTabViewModel.BlankPage
+        && _viewModel is { IsLoadingRequestedAddress: true } viewModel && viewModel.CurrentUri != WebBrowserTabViewModel.BlankPage;
+
     private void CompleteNavigation(Uri? request, bool isSuccess)
     {
         if (_adBlockSession?.IsPreparing == true) return;
@@ -166,9 +170,7 @@ internal partial class WebBrowserTabView
         // The canceled media never replaced the document. Its failure may arrive even after
         // the offer is dismissed or downloaded, so track it independently of the confirmation UI.
         Uri uri = request ?? _webView.Source;
-        // A web view starts on the blank page. The address asked for is still to come, so the tab goes on loading it.
-        if (isSuccess && uri == WebBrowserTabViewModel.BlankPage && _viewModel.IsLoadingRequestedAddress
-            && _viewModel.CurrentUri != WebBrowserTabViewModel.BlankPage) return;
+        if (isSuccess && IsPageBeforeRequestedAddress(uri)) return;
         if (isSuccess) SupersedeHeldAdapterAddress(uri);
         if (!isSuccess && ConsumeNativeDownloadFailure(request, uri))
         {

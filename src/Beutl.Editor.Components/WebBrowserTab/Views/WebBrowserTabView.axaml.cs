@@ -153,6 +153,8 @@ internal partial class WebBrowserTabView : UserControl, IDisposable, IWebViewRep
         _nativeNewWindow = null;
         _openerNavigation = null;
         _downloadCancellation?.Cancel();
+        _agentDownload?.Cancel();
+        _agentDownload = null;
         ClearDeferredNativeDownloads();
         ResetPageDownloadRequests();
         CloseBrowserPanel();
@@ -352,6 +354,7 @@ internal partial class WebBrowserTabView : UserControl, IDisposable, IWebViewRep
                     if (IsCurrent()) OnNativeHistoryChanged(document);
                 });
             _nativeBrowserHandler = windows;
+            if (windows != null) windows.TakesNextFile = () => IsAgentWaitingForDownload;
             if (windows is { HandlesNewWindows: true })
             {
                 await windows.InstallNewWindowScriptAsync();

@@ -26,7 +26,10 @@ internal sealed class BrowserEditorContext(
 
     public T? FindToolTab<T>() where T : IToolContext => default;
 
-    public bool OpenToolTab(IToolContext item) => false;
+    // Takes a tab a page opens. Without it, none opens.
+    public Func<IToolContext, bool>? OnOpenToolTab { get; set; }
+
+    public bool OpenToolTab(IToolContext item) => OnOpenToolTab?.Invoke(item) == true;
 
     public void CloseToolTab(IToolContext item)
     {
