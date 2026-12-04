@@ -4,6 +4,7 @@ using System.Reactive.Disposables;
 using System.Reactive.Subjects;
 using Beutl.Editor.Components.OutputTab;
 using Beutl.Services.SleepPrevention;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Beutl.HeadlessUITests;
 
@@ -11,7 +12,7 @@ namespace Beutl.HeadlessUITests;
 public sealed class OutputSleepBlockerTests : IDisposable
 {
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
-    private static readonly TimeSpan s_never = TimeSpan.FromHours(1);
+    private static readonly TimeSpan s_releaseDelay = TimeSpan.FromSeconds(10);
     private static readonly ImmutableArray<OutputProfileItem> s_none = [];
     // The blocker only looks at whether there are any.
     private static readonly ImmutableArray<OutputProfileItem> s_one = [null!];
@@ -19,6 +20,7 @@ public sealed class OutputSleepBlockerTests : IDisposable
 
     private readonly BehaviorSubject<ImmutableArray<OutputProfileItem>> _outputs = new(s_none);
     private readonly BlockingCollection<string> _calls = [];
+    private readonly FakeTimeProvider _time = new();
 
     public void Dispose()
     {
@@ -48,30 +50,37 @@ public sealed class OutputSleepBlockerTests : IDisposable
     [Test]
     public void Sleep_stays_blocked_between_the_profiles_of_a_run()
     {
-        using OutputSleepBlocker blocker = Create(TimeSpan.FromMilliseconds(500));
+        using OutputSleepBlocker blocker = Create(s_releaseDelay);
         _outputs.OnNext(s_one);
         Assert.That(NextCall(), Is.EqualTo("acquire"));
 
         _outputs.OnNext(s_none);
         _outputs.OnNext(s_one);
-        Assert.That(_calls.TryTake(out string? call, TimeSpan.FromSeconds(1)), Is.False, call);
+        _time.Advance(s_releaseDelay * 2);
+        AssertNoCall();
 
         _outputs.OnNext(s_none);
+        AssertNoCall();
+        _time.Advance(s_releaseDelay);
         Assert.That(NextCall(), Is.EqualTo("release"));
     }
 
     [Test]
     public void The_delay_starts_over_with_each_output_that_ends()
     {
-        using OutputSleepBlocker blocker = Create(TimeSpan.FromSeconds(2));
+        using OutputSleepBlocker blocker = Create(s_releaseDelay);
         _outputs.OnNext(s_one);
         Assert.That(NextCall(), Is.EqualTo("acquire"));
         _outputs.OnNext(s_none);
-        Thread.Sleep(1500);
+        AssertNoCall();
+        _time.Advance(s_releaseDelay * 0.8);
 
         _outputs.OnNext(s_one);
         _outputs.OnNext(s_none);
-        Assert.That(_calls.TryTake(out string? call, TimeSpan.FromSeconds(1)), Is.False, call);
+        _time.Advance(s_releaseDelay * 0.8);
+        AssertNoCall();
+
+        _time.Advance(s_releaseDelay * 0.2);
         Assert.That(NextCall(), Is.EqualTo("release"));
     }
 
@@ -96,7 +105,7 @@ public sealed class OutputSleepBlockerTests : IDisposable
     [Test]
     public void Disposing_lets_go_at_once()
     {
-        OutputSleepBlocker blocker = Create(s_never);
+        OutputSleepBlocker blocker = Create(s_releaseDelay);
         _outputs.OnNext(s_one);
         Assert.That(NextCall(), Is.EqualTo("acquire"));
 
@@ -116,7 +125,7 @@ public sealed class OutputSleepBlockerTests : IDisposable
             _calls.Add("acquire");
             var refused = new InvalidOperationException("refused");
             return throwsAtOnce ? throw refused : Task.FromException<IDisposable>(refused);
-        }, s_never);
+        }, s_releaseDelay, _time);
 
         for (int i = 0; i < 2; i++)
         {
@@ -133,7 +142,7 @@ public sealed class OutputSleepBlockerTests : IDisposable
     {
         _calls.Add("acquire");
         return Task.FromResult(Disposable.Create(() => _calls.Add("release")));
-    }, releaseDelay);
+    }, releaseDelay, _time);
 
     private string? NextCall() => _calls.TryTake(out string? call, s_timeout) ? call : null;
 

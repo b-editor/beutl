@@ -1,5 +1,4 @@
 ﻿using System.Collections.Immutable;
-using System.Diagnostics;
 using Beutl.Editor.Components.OutputTab;
 using Beutl.Logging;
 using Microsoft.Extensions.Logging;
@@ -19,6 +18,7 @@ internal sealed class OutputSleepBlocker : IDisposable
     private readonly ILogger _logger = Log.CreateLogger<OutputSleepBlocker>();
     private readonly Func<Task<IDisposable>> _acquire;
     private readonly TimeSpan _releaseDelay;
+    private readonly TimeProvider _time;
     private readonly CancellationTokenSource _disposed = new();
     private readonly IDisposable _subscription;
     private readonly object _sync = new();
@@ -34,10 +34,12 @@ internal sealed class OutputSleepBlocker : IDisposable
     internal OutputSleepBlocker(
         IObservable<ImmutableArray<OutputProfileItem>> runningOutputs,
         Func<Task<IDisposable>> acquire,
-        TimeSpan releaseDelay)
+        TimeSpan releaseDelay,
+        TimeProvider? time = null)
     {
         _acquire = acquire;
         _releaseDelay = releaseDelay;
+        _time = time ?? TimeProvider.System;
         _subscription = runningOutputs.Subscribe(outputs => Request(!outputs.IsEmpty));
     }
 
@@ -62,7 +64,7 @@ internal sealed class OutputSleepBlocker : IDisposable
         lock (_sync)
         {
             if (_wanted && !wanted)
-                _lastEnded = Stopwatch.GetTimestamp();
+                _lastEnded = _time.GetTimestamp();
 
             _wanted = wanted && !_disposed.IsCancellationRequested;
             if (_isFollowing || _wanted == _isApplied)
@@ -82,7 +84,7 @@ internal sealed class OutputSleepBlocker : IDisposable
             lock (_sync)
             {
                 wanted = _wanted;
-                remaining = _releaseDelay - Stopwatch.GetElapsedTime(_lastEnded);
+                remaining = _releaseDelay - _time.GetElapsedTime(_lastEnded);
                 if (wanted == _isApplied)
                 {
                     _isFollowing = false;
@@ -94,7 +96,8 @@ internal sealed class OutputSleepBlocker : IDisposable
             // nothing to keep, so the next output asks again.
             if (!wanted && _block is not null && remaining > TimeSpan.Zero && !_disposed.IsCancellationRequested)
             {
-                await Task.Delay(remaining, _disposed.Token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                await Task.Delay(remaining, _time, _disposed.Token)
+                    .ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
                 continue;
             }
 
