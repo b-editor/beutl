@@ -3501,6 +3501,12 @@ Resuelve los conflictos con una herramienta externa de Git antes de editar. Es p
   <data name="BrowserAgentDeny" xml:space="preserve">
     <value>No permitir</value>
   </data>
+  <data name="BrowserAgentUpload" xml:space="preserve">
+    <value>¿Permitir que el agente envíe archivos a {0}?</value>
+  </data>
+  <data name="BrowserAgentUploadSend" xml:space="preserve">
+    <value>Enviar</value>
+  </data>
   <data name="BrowserAgentsAllowed" xml:space="preserve">
     <value>Permitir que los agentes usen el navegador</value>
   </data>

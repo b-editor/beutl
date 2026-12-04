@@ -347,11 +347,12 @@
                         <TextBlock x:Name="AgentStatusText"
                                    FontSize="13"
                                    TextWrapping="Wrap" />
-                        <TextBlock x:Name="AgentDetailText"
-                                   Classes="browserSecondary"
-                                   IsVisible="False"
-                                   Text="{x:Static lang:Strings.BrowserAgentAllowDetail}"
-                                   TextWrapping="Wrap" />
+                        <ScrollViewer MaxHeight="160">
+                            <TextBlock x:Name="AgentDetailText"
+                                       Classes="browserSecondary"
+                                       IsVisible="False"
+                                       TextWrapping="Wrap" />
+                        </ScrollViewer>
                     </StackPanel>
                     <Button x:Name="AgentStopButton"
                             Grid.Column="2"
@@ -384,6 +385,12 @@
                                 Classes="accent"
                                 Click="OnAgentAllowAlwaysClick"
                                 Content="{x:Static lang:Strings.BrowserAgentAllowAlways}" />
+                        <Button x:Name="AgentSendFilesButton"
+                                usage:UsageTracking.Feature="WebBrowser.SendAgentFiles"
+                                Classes="accent"
+                                Click="OnAgentSendFilesClick"
+                                Content="{x:Static lang:Strings.BrowserAgentUploadSend}"
+                                IsVisible="False" />
                     </WrapPanel>
                 </Grid>
             </Border>

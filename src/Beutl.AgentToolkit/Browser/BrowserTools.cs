@@ -113,6 +113,15 @@ public sealed record BrowserEvaluateResponse(
     public IReadOnlyList<BrowserDialog>? Dialogs { get; init; }
 }
 
+public sealed record BrowserUploadedFile(string Name, long Bytes);
+
+/// <param name="Element">The outline line of the file field, or of the element the files were dropped on.</param>
+public sealed record BrowserUploadResponse(BrowserPageState Page, string? Element, IReadOnlyList<BrowserUploadedFile> Files)
+{
+    /// <summary>The dialogs the page opened since the last result that listed them, already answered.</summary>
+    public IReadOnlyList<BrowserDialog>? Dialogs { get; init; }
+}
+
 /// <param name="Status">completed, or running when the file takes longer than the call waited.</param>
 /// <param name="FilePath">The saved file, in the project's resources.</param>
 public sealed record BrowserDownloadResponse(
@@ -566,6 +575,52 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
                 }
 
                 await page.DelayAsync(s_downloadPollInterval, cancellationToken).ConfigureAwait(false);
+            }
+        });
+
+    [McpServerTool(Name = "browser_upload_file")]
+    [Description("Puts files into a file field of the page a browser tab shows, or drops them on an area that takes a drop. Many pages hide the field behind a button: browser_find with the selector input[type=file] lists it all the same. Most pages only take the files then and send them with a button of their own, so read the page afterwards. The user is asked each time before a file from outside the project's folder is given to the page. Upload only what the user asked to send to this site." + DialogNote + Untrusted)]
+    public ValueTask<ToolResult<BrowserUploadResponse>> BrowserUploadFile(
+        [Description("Ref of the file field, its label, or the area to drop files on, from browser_read_page or browser_find.")]
+        string @ref,
+        [Description("Absolute paths of the files, 20 at most and 100 MB together.")]
+        string[] paths,
+        [Description(TabIdDescription)]
+        string? tabId = null,
+        CancellationToken cancellationToken = default)
+        => ExecuteAsync(async () =>
+        {
+            if (string.IsNullOrWhiteSpace(@ref))
+                throw ReconcileException.Rejected("ref must name the file field.", nameof(@ref));
+            if (paths is not { Length: > 0 and <= BrowserUploads.MaxFiles })
+                throw ReconcileException.Rejected($"Give 1 to {BrowserUploads.MaxFiles} paths.", nameof(paths));
+            string elementRef = @ref.Trim();
+            string[] files = paths.Select(path => ToolPaths.RequireAbsolute(path, nameof(paths))).ToArray();
+
+            await using IBrowserPage page = await driver
+                .AcquirePageAsync(tabId, new BrowserPageRequest(BrowserAccess.Act), cancellationToken).ConfigureAwait(false);
+            // Before the user is asked about files the page would not take.
+            (_, string? frame) = await BrowserFrames.CallAsync(
+                page, "uploadTarget", new JsonObject { ["ref"] = elementRef, ["count"] = files.Length }, cancellationToken).ConfigureAwait(false);
+            string site = frame is null ? page.Host : Uri.TryCreate(frame, UriKind.Absolute, out Uri? address) ? address.IdnHost : "";
+            if (site.Length == 0)
+                throw ReconcileException.Rejected("The frame has no site to send a file to.", nameof(@ref));
+
+            IReadOnlyList<BrowserUpload> uploads = await page
+                .OpenUploadsAsync(files, site, BrowserUploads.MaxBytes, cancellationToken).ConfigureAwait(false);
+            try
+            {
+                JsonElement result = (await BrowserUploads.SendAsync(page, elementRef, uploads, cancellationToken).ConfigureAwait(false)).Result;
+                BrowserTabInfo tab = await page.SettleAsync(s_settleTimeout, cancellationToken).ConfigureAwait(false);
+                return new BrowserUploadResponse(
+                    State(tab), Text(result, "element"), uploads.Select(file => new BrowserUploadedFile(file.Name, file.Content.Length)).ToArray())
+                {
+                    Dialogs = Dialogs(result)
+                };
+            }
+            finally
+            {
+                foreach (BrowserUpload upload in uploads) upload.Dispose();
             }
         });
 

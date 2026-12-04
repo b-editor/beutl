@@ -132,6 +132,7 @@ Both asset tools use the open project in a live editor. Pass `sceneId` to identi
 | Take a screenshot of a page | `browser_screenshot` | Returns an image of what the tab shows, or of one element with `ref`, next to the viewport region it covers and its scale. It does not capture what is scrolled out of view, and on Linux it needs WebKitGTK. |
 | Find the file behind a player | `browser_network_requests` | Lists the addresses the page has requested, newest first, with their type, size, and the video or audio element that plays them. Pass one to `browser_download`. Requests of a frame of another site are listed with `ref` of that frame, and the pieces of a stream (`.m3u8`, `.mpd`) are not put together. |
 | Download a file into the project | `browser_download` | Saves the file of a link, download button, image, video, or audio element, or of an address, into the project's `resources/downloads` without asking, and returns its path. `status` is `running` when the file takes longer than the wait; call again without `ref` and `url` to wait on. |
+| Upload files to a page | `browser_upload_file` | Puts files into a file field, also a hidden one, or drops them on an area that takes a drop. Takes 20 files and 100 MB at most. |
 
 The browser tools work on the browser tabs of a running editor, so pass `instanceId` from the installed stdio server. `tabId` selects a tab; without it a call uses the tab the agent used last, or the selected one.
 
@@ -140,6 +141,8 @@ The tools work on a tab whether or not it is in front, and leave the tab in fron
 A download that `browser_click` starts makes the tab ask the user where to save it, as their own click does, and the result names the file in `offeredDownload`. `browser_download` without `ref` and `url` saves that file. Files saved by the tool are not put on the timeline, and extensions that take over downloads are not asked.
 
 The browser tab shares the user's sign-ins. The first time an agent uses it, the tab asks the user once, for every site and for reading and acting alike. They can allow it until Beutl closes, or always, which the browser profile keeps and a switch in the browser settings turns off. A refusal returns `browser_permission_denied`. Until it is allowed, the tools report only the scheme and host of a tab's page, without the rest of the address or the title. While an agent operates a tab, the tab says so and offers a Stop button, which ends the running call; the next call then asks the user again before it continues.
+
+`browser_upload_file` gives the files of the project's own folder to a page without a question. For any other file the tab asks the user each time, with the site and the full paths, and the answer is for those files alone. Hidden files, links that lead out of the folder, and a project saved right in a shared folder such as the user's documents count as other files. A refusal returns `browser_permission_denied` and leaves the browser allowed.
 
 A call works only on the site it was made for. If the tab has moved to another site by the time the call runs, it returns `browser_page_changed`; call again to work on the page the tab shows now. The action tools refuse a blank tab; navigate it first.
 

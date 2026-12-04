@@ -3522,6 +3522,12 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="BrowserAgentDeny" xml:space="preserve">
     <value>許可しない</value>
   </data>
+  <data name="BrowserAgentUpload" xml:space="preserve">
+    <value>エージェントが {0} にファイルを送ることを許可しますか？</value>
+  </data>
+  <data name="BrowserAgentUploadSend" xml:space="preserve">
+    <value>送る</value>
+  </data>
   <data name="BrowserAgentsAllowed" xml:space="preserve">
     <value>エージェントのブラウザ操作を許可</value>
   </data>

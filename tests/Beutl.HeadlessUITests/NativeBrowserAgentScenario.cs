@@ -535,6 +535,118 @@ internal static partial class NativeBrowserFrameTestHost
                 Is.LessThan(40), $"{name}: {actual} is not {expected}");
     }
 
+    // Files put into a hidden field, onto a drop area and into a field of a frame of another site, as a server gets them.
+    private static async Task CheckAgentUploadsAsync(Window window, CancellationToken token)
+    {
+        await using var server = WebApplication.CreateSlimBuilder().Build();
+        server.Urls.Add("http://127.0.0.1:0");
+        var received = new Dictionary<string, (string Type, byte[] Content)>();
+        const string script = """
+            async function send(files) {
+                const form = new FormData();
+                for (const file of files) form.append(file.name, file, file.name);
+                const response = await fetch('/upload', { method: 'POST', body: form });
+                document.getElementById('state').textContent = await response.text();
+            }
+            """;
+        server.MapGet("/", (HttpRequest request) => Results.Content($$"""
+            <!doctype html><title>Upload</title><style>#drop{width:200px;height:60px;background:#ccc}</style>
+            <label id="label">Choose<input id="field" type="file" multiple style="display:none" onchange="send(this.files)"></label>
+            <input id="one" type="file"><div id="drop">Drop here</div><p id="plain">Text</p><p id="state">waiting</p>
+            <iframe id="frame" src="http://localhost:{{request.Host.Port}}/frame"></iframe>
+            <script>{{script}}
+            const area = document.getElementById('drop');
+            area.addEventListener('dragover', event => event.preventDefault());
+            area.addEventListener('drop', event => { event.preventDefault(); send(event.dataTransfer.files); });
+            </script>
+            """, "text/html"));
+        server.MapGet("/frame", () => Results.Content(
+            "<!doctype html><input type='file' aria-label='Inner' onchange='send(this.files)'><p id='state'>waiting</p><script>" + script + "</script>", "text/html"));
+        server.MapPost("/upload", async (HttpRequest request) =>
+        {
+            IFormCollection form = await request.ReadFormAsync();
+            foreach (IFormFile file in form.Files)
+            {
+                using var content = new MemoryStream();
+                await file.CopyToAsync(content);
+                lock (received) received[file.FileName] = (file.ContentType, content.ToArray());
+            }
+
+            return Results.Text("received " + string.Join(", ", form.Files.Select(file => file.FileName)));
+        });
+        await server.StartAsync(token);
+
+        string root = Directory.CreateTempSubdirectory("beutl-agent-upload").FullName;
+        try
+        {
+            var project = new Project { Uri = new Uri(Path.Combine(root, "project.bep")) };
+            var scene = new Scene { Uri = new Uri(Path.Combine(root, "scene.scene")) };
+            project.Items.Add(scene);
+            byte[] clip = new byte[2_500_000];
+            new Random(1).NextBytes(clip);
+            string[] files = ["clip.mp4", "\u7d20\u6750.png", "drop.wav", "inner.txt"];
+            foreach (string file in files) File.WriteAllBytes(Path.Combine(root, file), file == "clip.mp4" ? clip : System.Text.Encoding.UTF8.GetBytes(file));
+            string FileAt(int index) => Path.Combine(root, files[index]);
+
+            using var vm = new WebBrowserTabViewModel(
+                new BrowserEditorContext(scene), WebBrowserTabViewModel.BlankPage, new BrowserProfile(Path.Combine(root, "profile.json")));
+            using var view = CreateAgentView(vm);
+            BrowserAgentPermissions.Allow(vm.Profile, always: false);
+            window.Content = view;
+            var tools = new BrowserTools(new TabDriver(vm));
+            Value(await tools.BrowserNavigate(url: server.Urls.Single() + "/", cancellationToken: token));
+
+            // The field is hidden, and found all the same. Its label stands for it.
+            BrowserUploadResponse sent = Value(await tools.BrowserUploadFile(await RefAsync("#field"), [FileAt(0), FileAt(1)], cancellationToken: token));
+            Assert.That(sent.Files, Is.EqualTo(new[] { new BrowserUploadedFile(files[0], clip.Length), new BrowserUploadedFile(files[1], 10) }));
+            await WaitAsync(files[0], files[1]);
+            lock (received) received.Clear();
+            Value(await tools.BrowserUploadFile(await RefAsync("#label"), [FileAt(1)], cancellationToken: token));
+            await WaitAsync(files[1]);
+
+            Value(await tools.BrowserUploadFile(await RefAsync("#drop"), [FileAt(2)], cancellationToken: token));
+            await WaitAsync(files[2]);
+            Assert.That((await tools.BrowserUploadFile(await RefAsync("#plain"), [FileAt(2)], cancellationToken: token)).Error?.Code,
+                Is.EqualTo(ErrorCode.ValidationRejected));
+            Assert.That((await tools.BrowserUploadFile(await RefAsync("#one"), [FileAt(1), FileAt(2)], cancellationToken: token)).Error?.Code,
+                Is.EqualTo(ErrorCode.ValidationRejected));
+
+            string frame = await RefAsync("#frame");
+            string inner = Value(await tools.BrowserFind(selector: "input", @ref: frame, cancellationToken: token)).Matches.Single().Ref;
+            Value(await tools.BrowserUploadFile(inner, [FileAt(3)], cancellationToken: token));
+            await WaitAsync(files[3]);
+
+            async Task<string> RefAsync(string selector) => Value(await tools.BrowserFind(selector: selector, cancellationToken: token)).Matches.Single().Ref;
+
+            async Task WaitAsync(params string[] names)
+            {
+                for (int attempt = 0; attempt < 50; attempt++)
+                {
+                    lock (received)
+                    {
+                        if (names.All(received.ContainsKey)) break;
+                    }
+
+                    await Task.Delay(100, token);
+                }
+
+                lock (received)
+                {
+                    foreach (string name in names)
+                    {
+                        Assert.That(received, Does.ContainKey(name));
+                        Assert.That(received[name].Content.AsSpan().SequenceEqual(File.ReadAllBytes(Path.Combine(root, name))), Is.True, name);
+                    }
+
+                    if (names.Contains("clip.mp4")) Assert.That(received["clip.mp4"].Type, Is.EqualTo("video/mp4"));
+                }
+            }
+        }
+        finally { Directory.Delete(root, true); }
+
+        Console.WriteLine("The browser tools gave files to a page.");
+    }
+
     // A page cannot reach into a frame of another site, and neither can the script in it. Each engine runs the script in
     // the frame itself, also in one inside another, under a policy that allows no script from elsewhere.
     private static async Task CheckAgentFramesAsync(Window window, CancellationToken token)
@@ -823,6 +935,10 @@ internal static partial class NativeBrowserFrameTestHost
         public ValueTask<IReadOnlyList<IBrowserFrame>> ListFramesAsync(CancellationToken cancellationToken)
             => page.ListFramesAsync(cancellationToken);
 
+        public ValueTask<IReadOnlyList<BrowserUpload>> OpenUploadsAsync(
+            IReadOnlyList<string> paths, string site, long maxBytes, CancellationToken cancellationToken)
+            => page.OpenUploadsAsync(paths, site, maxBytes, cancellationToken);
+
         public ValueTask<byte[]> CaptureAsync(CancellationToken cancellationToken) => page.CaptureAsync(cancellationToken);
 
         public ValueTask NavigateAsync(BrowserNavigation navigation, Uri? url, CancellationToken cancellationToken)
@@ -865,7 +981,7 @@ internal static partial class NativeBrowserFrameTestHost
                 await tab.Agent.AcquireAsync(
                     request.Access == BrowserAccess.Act ? BrowserAgentAccess.Act : BrowserAgentAccess.Read, request.Destination,
                     navigating: !request.WaitForLoad, () => { }, () => null, cancellationToken),
-                () => new BrowserTabInfo(tab.Agent.Id, tab.CurrentUri.AbsoluteUri, tab.PageTitle, tab.IsLoading.Value, true)),
+                () => new BrowserTabInfo(tab.Agent.Id, tab.CurrentUri.AbsoluteUri, tab.PageTitle, tab.IsLoading.Value, true), () => null),
                 cancellationToken);
     }
 }

@@ -74,6 +74,9 @@ public sealed class BrowserToolsTests
             (await tools.BrowserClick(x: 1)).Error,
             (await tools.BrowserClick(@ref: "e1", button: "middle")).Error,
             (await tools.BrowserHover()).Error,
+            (await tools.BrowserUploadFile(" ", ["/a.png"])).Error,
+            (await tools.BrowserUploadFile("e1", [])).Error,
+            (await tools.BrowserUploadFile("e1", ["a.png"])).Error,
             (await tools.BrowserWaitFor(text: "x", seconds: double.NaN)).Error,
             (await tools.BrowserScroll()).Error,
             (await tools.BrowserScroll(direction: "down", to: "top")).Error,
@@ -378,6 +381,40 @@ public sealed class BrowserToolsTests
         Assert.That((await new BrowserTools(driver).BrowserDownload(url: "https://cdn.example/a.mp4", @ref: "e2")).Error, Is.Null);
         Assert.That(driver.StartedDownloads.Single(), Is.EqualTo(new BrowserDownloadRequest(
             new Uri("https://cdn.example/a.mp4"), null, BrowserReferrer.Origin, new Uri("https://player.example/frame"))));
+    }
+
+    [Test]
+    public async Task Files_go_to_the_page_in_parts_once_the_user_has_let_them()
+    {
+        string path = Path.GetFullPath("/videos/clip.mp4");
+        byte[] content = new byte[2 * 1024 * 1024 + 5];
+        new Random(1).NextBytes(content);
+        var driver = new FakeDriver { Uploads = [new BrowserUpload("clip.mp4", new MemoryStream(content)), new BrowserUpload("empty.bin", new MemoryStream())] };
+        driver.Answer = _ => Reply("""{"element":"filechooser [e3]"}""");
+
+        ToolResult<BrowserUploadResponse> result = await new BrowserTools(driver).BrowserUploadFile(" e3 ", [path, path]);
+
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        Assert.Multiple(() =>
+        {
+            Assert.That(driver.Requests.Single().Request, Is.EqualTo(new BrowserPageRequest(BrowserAccess.Act)));
+            // The page is asked whether it takes them before the user is asked whether they may go.
+            Assert.That(driver.Events, Is.EqualTo(new[]
+            {
+                "uploadTarget", "open allowed.example", "uploadPart", "uploadPart", "uploadPart", "uploadPart", "uploadEnd"
+            }));
+            JsonObject first = driver.Calls[1].Arguments;
+            Assert.That(first["files"]!.ToJsonString(), Is.EqualTo("""[{"name":"clip.mp4","type":"video/mp4"},{"name":"empty.bin","type":""}]"""));
+            Assert.That(
+                driver.Calls.Skip(2).Take(3).SelectMany(call => Convert.FromBase64String(call.Arguments["data"]!.GetValue<string>())),
+                Is.EqualTo(content));
+            Assert.That(driver.Calls.Skip(1).Select(call => call.Arguments["run"]!.GetValue<string>()).Distinct().Count(), Is.EqualTo(1));
+            Assert.That(result.Value!.Files, Is.EqualTo(new[]
+            {
+                new BrowserUploadedFile("clip.mp4", content.Length), new BrowserUploadedFile("empty.bin", 0)
+            }));
+            Assert.That(driver.Uploads[0].Content.CanRead, Is.False);
+        });
     }
 
     [Test]
@@ -774,6 +811,8 @@ public sealed class BrowserToolsTests
 
         public byte[] Capture { get; set; } = [];
 
+        public IReadOnlyList<BrowserUpload> Uploads { get; init; } = [];
+
         public List<IBrowserFrame> Frames { get; } = [];
 
         // Not the tab's address: the call stays bound to the site it was allowed for.
@@ -843,6 +882,13 @@ public sealed class BrowserToolsTests
 
             public ValueTask<IReadOnlyList<IBrowserFrame>> ListFramesAsync(CancellationToken cancellationToken)
                 => ValueTask.FromResult<IReadOnlyList<IBrowserFrame>>(driver.Frames.ToArray());
+
+            public ValueTask<IReadOnlyList<BrowserUpload>> OpenUploadsAsync(
+                IReadOnlyList<string> paths, string site, long maxBytes, CancellationToken cancellationToken)
+            {
+                driver.Events.Add("open " + site);
+                return ValueTask.FromResult(driver.Uploads);
+            }
 
             public ValueTask<byte[]> CaptureAsync(CancellationToken cancellationToken)
             {

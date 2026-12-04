@@ -94,6 +94,12 @@ public interface IBrowserDriver
     ValueTask<IBrowserPage> AcquirePageAsync(string? tabId, BrowserPageRequest request, CancellationToken cancellationToken);
 }
 
+/// <summary>A file to send to a page, open for reading, so that it stays the one the user was asked about.</summary>
+public sealed record BrowserUpload(string Name, Stream Content) : IDisposable
+{
+    public void Dispose() => Content.Dispose();
+}
+
 /// <summary>A document scripts can be run in.</summary>
 public interface IBrowserScriptTarget
 {
@@ -132,6 +138,14 @@ public interface IBrowserPage : IBrowserScriptTarget, IAsyncDisposable
     /// frames lists none.
     /// </summary>
     ValueTask<IReadOnlyList<IBrowserFrame>> ListFramesAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Opens files to send to a page of <paramref name="site"/>. The user is asked first, each time, unless all of them
+    /// are the project's own.
+    /// </summary>
+    /// <param name="maxBytes">The most all of them may hold together.</param>
+    ValueTask<IReadOnlyList<BrowserUpload>> OpenUploadsAsync(
+        IReadOnlyList<string> paths, string site, long maxBytes, CancellationToken cancellationToken);
 
     /// <summary>Takes a picture of what the tab shows of its page, as an encoded image in the engine's own resolution.</summary>
     ValueTask<byte[]> CaptureAsync(CancellationToken cancellationToken);

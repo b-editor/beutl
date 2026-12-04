@@ -313,7 +313,7 @@ public sealed class BrowserAgentToolsTests
             BrowserAgentPermissions.Allow(vm.Profile, always: false);
             await using var page = new EditorBrowserPage(
                 vm, await vm.Agent.AcquireAsync(BrowserAgentAccess.Read, null, false, () => { }, () => null, default),
-                () => new BrowserTabInfo(vm.Agent.Id, vm.CurrentUri.AbsoluteUri, null, false, true));
+                () => new BrowserTabInfo(vm.Agent.Id, vm.CurrentUri.AbsoluteUri, null, false, true), () => null);
 
             Task waiting = page.DelayAsync(TimeSpan.FromMinutes(1), default).AsTask();
             HeadlessTestHelpers.Settle();
@@ -342,7 +342,7 @@ public sealed class BrowserAgentToolsTests
             BrowserAgentPermissions.Allow(vm.Profile, always: false);
             await using var page = new EditorBrowserPage(
                 vm, await vm.Agent.AcquireAsync(BrowserAgentAccess.Read, null, false, () => { }, () => null, default),
-                () => new BrowserTabInfo(vm.Agent.Id, vm.CurrentUri.AbsoluteUri, null, false, true));
+                () => new BrowserTabInfo(vm.Agent.Id, vm.CurrentUri.AbsoluteUri, null, false, true), () => null);
 
             // The headless platform has no engine to ask.
             ReconcileException none = (await Assert.ThrowsAsync<ReconcileException>(async () => await page.CaptureAsync(default)))!;
@@ -361,6 +361,118 @@ public sealed class BrowserAgentToolsTests
             Assert.That(stopped.Error.Code, Is.EqualTo(ErrorCode.BrowserPermissionDenied));
         }
         finally { window.Close(); }
+    }
+
+    [AvaloniaTest]
+    [TestCase(360, false)]
+    [TestCase(640, true)]
+    public async Task Files_from_outside_the_project_are_asked_about_each_time(int width, bool light)
+    {
+        using var root = new TemporaryDirectory();
+        string projectDirectory = Path.Combine(root.Path, "Trailer");
+        Directory.CreateDirectory(Path.Combine(projectDirectory, "resources"));
+        string own = Path.Combine(projectDirectory, "resources", "own.png");
+        string outside = Path.Combine(root.Path, "passwords.txt");
+        File.WriteAllText(own, "own");
+        File.WriteAllText(outside, "secret");
+        var project = new Project { Uri = new Uri(Path.Combine(projectDirectory, "project.bep")) };
+        var scene = new Scene { Uri = new Uri(Path.Combine(projectDirectory, "scene.scene")) };
+        project.Items.Add(scene);
+        using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(scene), s_page, new BrowserProfile(Path.Combine(root.Path, "profile.json")));
+        using var view = CreateView(vm, _ => "{}");
+        var window = new Window { Content = view, Width = width, Height = 420, RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark };
+        int shown = 0;
+        try
+        {
+            window.Show();
+            vm.CompleteNavigation(s_page, true, false, false);
+            BrowserAgentPermissions.Allow(vm.Profile, always: false);
+            await using var page = new EditorBrowserPage(
+                vm, await vm.Agent.AcquireAsync(BrowserAgentAccess.Act, null, false, () => { }, () => null, default),
+                () => new BrowserTabInfo(vm.Agent.Id, vm.CurrentUri.AbsoluteUri, null, false, true), () =>
+                {
+                    shown++;
+                    return null;
+                });
+            Task<IReadOnlyList<BrowserUpload>> OpenAsync(params string[] paths) => page.OpenUploadsAsync(paths, "clips.example", 1000, default).AsTask();
+
+            // The project's own files go without a question.
+            using (BrowserUpload upload = (await OpenAsync(own)).Single())
+            using (var reader = new StreamReader(upload.Content))
+            {
+                Assert.That(upload.Name, Is.EqualTo("own.png"));
+                Assert.That(reader.ReadToEnd(), Is.EqualTo("own"));
+            }
+
+            Assert.That(shown, Is.Zero);
+
+            // All of the others are named, however many there are, and none can pass for two or for another.
+            string[] many = Enumerable.Range(1, 12).Select(i => Path.Combine(root.Path, $"holiday {i}.jpg")).ToArray();
+            foreach (string file in many) File.WriteAllText(file, "x");
+            string odd = Path.Combine(root.Path, "a\u202Egpj.b");
+            File.WriteAllText(odd, "x");
+            Task<IReadOnlyList<BrowserUpload>> asking = OpenAsync([own, .. many, odd, outside]);
+            await HeadlessTestHelpers.WaitUntilAsync(() => vm.Agent.IsAsking.Value);
+            HeadlessTestHelpers.Render();
+            Assert.Multiple(() =>
+            {
+                Assert.That(shown, Is.EqualTo(1));
+                Assert.That(view.FindControl<TextBlock>("AgentStatusText")!.Text, Does.Contain("clips.example"));
+                Assert.That(view.FindControl<TextBlock>("AgentDetailText")!.Text, Does.Contain("passwords.txt").And.Contain("holiday 7.jpg").And.Not.Contain("own.png"));
+                Assert.That(view.FindControl<TextBlock>("AgentDetailText")!.Text!.Contains('\u202E'), Is.False);
+                Assert.That(view.FindControl<Button>("AgentAllowAlwaysButton")!.IsVisible, Is.False);
+                Assert.That(view.FindControl<Button>("AgentAllowOnceButton")!.IsVisible, Is.False);
+                Assert.That(asking.IsCompleted, Is.False);
+            });
+            HeadlessCapture.SaveIfRequested(window, nameof(BrowserAgentToolsTests), $"upload-{width}-{light}");
+            Click(view, "AgentSendFilesButton");
+            foreach (BrowserUpload upload in await asking) upload.Dispose();
+            Assert.That(view.FindControl<Button>("AgentSendFilesButton")!.IsVisible, Is.False);
+
+            // The answer was for those files, that time. A refusal leaves the browser allowed.
+            asking = OpenAsync(outside);
+            await HeadlessTestHelpers.WaitUntilAsync(() => vm.Agent.IsAsking.Value);
+            Click(view, "AgentDenyButton");
+            ReconcileException denied = (await Assert.ThrowsAsync<ReconcileException>(async () => await asking))!;
+            Assert.That(denied.Error.Code, Is.EqualTo(ErrorCode.BrowserPermissionDenied));
+            Assert.That(BrowserAgentPermissions.IsAllowed(vm.Profile), Is.True);
+
+            foreach (string[] refused in new[] { new[] { Path.Combine(root.Path, "missing") }, [root.Path] })
+                Assert.That((await Assert.ThrowsAsync<ReconcileException>(async () => await OpenAsync(refused)))!.Error.Code, Is.EqualTo(ErrorCode.ValidationRejected));
+            File.WriteAllBytes(own, new byte[1001]);
+            Assert.That((await Assert.ThrowsAsync<ReconcileException>(async () => await OpenAsync(own)))!.Error.Code, Is.EqualTo(ErrorCode.ValidationRejected));
+
+            // A link in the project leads outside of it.
+            if (!OperatingSystem.IsWindows())
+            {
+                string link = Path.Combine(projectDirectory, "resources", "link.png");
+                File.CreateSymbolicLink(link, outside);
+                asking = OpenAsync(link);
+                await HeadlessTestHelpers.WaitUntilAsync(() => vm.Agent.IsAsking.Value);
+                Assert.That(view.FindControl<TextBlock>("AgentDetailText")!.Text, Does.Contain("passwords.txt"));
+                vm.Agent.Stop();
+                Assert.That((await Assert.ThrowsAsync<ReconcileException>(async () => await asking))!.Error.Code, Is.EqualTo(ErrorCode.BrowserPermissionDenied));
+            }
+        }
+        finally { window.Close(); }
+    }
+
+    [Test]
+    public void A_project_file_is_in_a_folder_of_the_projects_own()
+    {
+        string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        string project = Path.Combine(home, "beutl-test-project");
+        Assert.Multiple(() =>
+        {
+            Assert.That(BrowserAgentUpload.IsProjectFile(Path.Combine(project, "a", "b.png"), project), Is.True);
+            Assert.That(BrowserAgentUpload.IsProjectFile(Path.Combine(project, ".git", "config"), project), Is.False);
+            Assert.That(BrowserAgentUpload.IsProjectFile(project + "-other" + Path.DirectorySeparatorChar + "b.png", project), Is.False);
+            Assert.That(BrowserAgentUpload.IsProjectFile(Path.Combine(home, "b.png"), project), Is.False);
+            // A project saved among everything else.
+            Assert.That(BrowserAgentUpload.IsProjectFile(Path.Combine(home, "b.png"), home), Is.False);
+            Assert.That(BrowserAgentUpload.IsProjectFile(Path.Combine(home, "b.png"), Path.GetPathRoot(home)), Is.False);
+            Assert.That(BrowserAgentUpload.IsProjectFile(Path.Combine(home, "b.png"), null), Is.False);
+        });
     }
 
     [AvaloniaTest]
@@ -385,7 +497,7 @@ public sealed class BrowserAgentToolsTests
             "list_browser_tabs", "open_browser_tab", "close_browser_tab", "browser_navigate", "browser_read_page",
             "browser_find", "browser_click", "browser_hover", "browser_type", "browser_press_key", "browser_scroll",
             "browser_evaluate", "browser_wait_for", "browser_handle_dialog", "browser_download", "browser_screenshot",
-            "browser_network_requests"
+            "browser_network_requests", "browser_upload_file"
         ];
         Assert.Multiple(() =>
         {
@@ -635,7 +747,7 @@ public sealed class BrowserAgentToolsTests
         {
             if (allow) BrowserAgentPermissions.Allow(vm.Profile, always: false);
             return new(vm, await vm.Agent.AcquireAsync(BrowserAgentAccess.Act, null, false, () => { }, () => null, default),
-                () => new BrowserTabInfo(vm.Agent.Id, vm.CurrentUri.AbsoluteUri, null, false, true));
+                () => new BrowserTabInfo(vm.Agent.Id, vm.CurrentUri.AbsoluteUri, null, false, true), () => null);
         }
 
         static async Task<BrowserDownload> FinishAsync(EditorBrowserPage page)

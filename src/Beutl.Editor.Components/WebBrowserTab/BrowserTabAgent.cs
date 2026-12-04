@@ -15,6 +15,7 @@ internal enum BrowserAgentRefusal
     // The tab has no page an agent could reach.
     Unavailable,
     Denied,
+    UploadDenied,
     Stopped
 }
 
@@ -168,6 +169,9 @@ internal sealed class BrowserTabAgent : IDisposable
     // A tool call holds the tab right now.
     internal bool IsOperating => _operation != null;
 
+    // The files the question is about, when it is not about the browser.
+    internal BrowserAgentUpload? AskedUpload { get; private set; }
+
     // The tab shows the question while an agent waits for the user's answer.
     public IReadOnlyReactiveProperty<bool> IsAsking => _isAsking;
 
@@ -251,6 +255,22 @@ internal sealed class BrowserTabAgent : IDisposable
             if (stopped && ex is OperationCanceledException) throw Stopped();
             throw;
         }
+    }
+
+    /// <summary>Asks the user, during a call, whether the agent may give files to a page. The answer is for these files alone.</summary>
+    internal async Task AskUploadAsync(BrowserAgentUpload upload, Func<IDisposable?> show, CancellationToken cancellationToken)
+    {
+        using IDisposable question = await BrowserAgentPermissions.BeginQuestionAsync(cancellationToken);
+        using IDisposable? shown = show();
+        AskedUpload = upload;
+        try
+        {
+            BrowserAgentAnswer answer = await AskAsync(cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (answer != BrowserAgentAnswer.Once)
+                throw new BrowserAgentException(BrowserAgentRefusal.UploadDenied, "The user did not let the agent send these files.");
+        }
+        finally { AskedUpload = null; }
     }
 
     // Ends what the agent is doing here. Its next call asks again before it goes on.
