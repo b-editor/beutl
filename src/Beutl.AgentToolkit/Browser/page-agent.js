@@ -964,6 +964,106 @@
         };
     }
 
+    var REQUEST_TYPES = [
+        ['media', /\.(mp4|m4v|webm|mov|mkv|avi|mpe?g|ogv|mp3|m4a|wav|flac|ogg|oga|opus|aac|m3u8|mpd|m4s|weba)$/i],
+        ['image', /\.(jpe?g|png|gif|webp|avif|bmp|svg|ico)$/i],
+        ['font', /\.(woff2?|ttf|otf)$/i],
+        ['style', /\.css$/i],
+        ['script', /\.m?js$/i]
+    ];
+    var INITIATOR_TYPES = {
+        video: 'media', audio: 'media', img: 'image', image: 'image', input: 'image', script: 'script', fetch: 'data',
+        xmlhttprequest: 'data', beacon: 'data', iframe: 'page', frame: 'page', css: 'style'
+    };
+
+    // What a request was for. Its content type says so where the engine and the server let the page know it.
+    function requestType(url, initiator, contentType) {
+        if (/^(video|audio)\/|mpegurl|dash\+xml/i.test(contentType)) return 'media';
+        if (/^image\//i.test(contentType)) return 'image';
+        if (/^font\/|font-woff/i.test(contentType)) return 'font';
+        if (/^text\/css/i.test(contentType)) return 'style';
+        var path = '';
+        try { path = new URL(url).pathname; } catch (e) { /* an address the engine wrote in a way of its own */ }
+        for (var i = 0; i < REQUEST_TYPES.length; i++) {
+            if (REQUEST_TYPES[i][1].test(path)) return REQUEST_TYPES[i][0];
+        }
+        return INITIATOR_TYPES[initiator] || 'other';
+    }
+
+    // The documents the tools reach, which are the page and its frames of the same site, each with its media elements.
+    // A player is often a component with a shadow root of its own.
+    function documentsOf(doc, found) {
+        var item = { doc: doc, media: [] };
+        found.push(item);
+        (function walk(root) {
+            var all = root.querySelectorAll('*');
+            for (var i = 0; i < all.length && i < MAX_NODES; i++) {
+                var el = all[i];
+                if (el.tagName === 'VIDEO' || el.tagName === 'AUDIO') item.media.push(el);
+                if (el.shadowRoot) walk(el.shadowRoot);
+                if (el.tagName !== 'IFRAME' && el.tagName !== 'FRAME') continue;
+                try {
+                    if (el.contentDocument) documentsOf(el.contentDocument, found);
+                } catch (e) { /* a frame of another site */ }
+            }
+        })(doc);
+        return found;
+    }
+
+    // The files the page has requested, newest first, each address once. The timeline a page keeps for itself leaves out
+    // what some engines load for a media element, so the addresses of those are added.
+    function requests(a) {
+        var query = a.query ? String(a.query).toLowerCase() : '';
+        var now = Date.now();
+        var byUrl = new Map();
+        function add(url, initiator, contentType, time) {
+            if (!/^https?:/i.test(url)) return null;
+            var known = byUrl.get(url);
+            if (!known) {
+                known = { url: url, type: requestType(url, initiator, contentType), status: null, bytes: null, count: 0, time: time, element: null };
+                byUrl.set(url, known);
+            }
+            known.time = Math.max(known.time, time);
+            return known;
+        }
+        documentsOf(document, []).forEach(function (found) {
+            var clock = (found.doc.defaultView || window).performance;
+            // Only the page itself has more room from the start. From now on its frames do as well.
+            clock.setResourceTimingBufferSize(2000);
+            clock.getEntriesByType('resource').forEach(function (entry) {
+                var item = add(entry.name, entry.initiatorType, entry.contentType || '', clock.timeOrigin + entry.startTime);
+                if (!item) return;
+                item.count++;
+                if (entry.responseStatus) item.status = entry.responseStatus;
+                // A part of a file tells less than the whole of it.
+                var bytes = entry.encodedBodySize || entry.transferSize;
+                if (bytes) item.bytes = Math.max(item.bytes || 0, bytes);
+            });
+            found.media.forEach(function (el) {
+                var item = add(el.currentSrc || el.src, el.tagName.toLowerCase(), '', clock.timeOrigin);
+                if (!item) return;
+                item.type = 'media';
+                item.element = describe(el).line;
+            });
+        });
+        var found = Array.from(byUrl.values()).filter(function (item) {
+            return (!a.type || item.type === a.type) && (!query || item.url.toLowerCase().indexOf(query) >= 0);
+        });
+        // The sort keeps the order of equals, so of two requests made together the later one comes first as well.
+        found.reverse().sort(function (x, y) { return y.time - x.time; });
+        var shown = [];
+        var length = 0;
+        for (var i = 0; i < found.length && shown.length < (a.limit | 0); i++) {
+            // An address is of no use cut short, and one can be very long.
+            length += found[i].url.length;
+            if (shown.length && length > (a.maxChars | 0)) break;
+            found[i].secondsAgo = Math.max(0, Math.round((now - found[i].time) / 100) / 10);
+            delete found[i].time;
+            shown.push(found[i]);
+        }
+        return { page: pageInfo(), requests: shown, total: found.length };
+    }
+
     function setNativeValue(el, value) {
         var view = viewOf(el);
         var prototype = el.tagName === 'TEXTAREA' ? view.HTMLTextAreaElement.prototype : view.HTMLInputElement.prototype;
@@ -1399,6 +1499,7 @@
             case 'click': result = click(args); break;
             case 'downloadTarget': result = downloadTarget(args); break;
             case 'captureTarget': result = captureTarget(args); break;
+            case 'requests': result = requests(args); break;
             case 'hover': result = hover(args); break;
             case 'type': result = takeDialogs(type(args)); break;
             case 'pressKey': result = takeDialogs(pressKey(args)); break;

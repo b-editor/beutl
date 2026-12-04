@@ -36,6 +36,17 @@ public sealed record BrowserMatch(string Ref, string Element, BrowserRect Rect, 
 
 public sealed record BrowserFindResponse(BrowserPageState Page, IReadOnlyList<BrowserMatch> Matches, int Total, string Notice);
 
+/// <param name="Type">media, image, data, script, style, font, page or other.</param>
+/// <param name="Status">The HTTP status, where the engine tells the page.</param>
+/// <param name="Bytes">The size of the largest answer, where the server lets the page know it.</param>
+/// <param name="Count">How often the page requested it. A player requests a file in parts. 0 for a file only a media element names.</param>
+/// <param name="Element">The outline line of the video or audio element that plays it.</param>
+public sealed record BrowserRequest(
+    string Url, string Type, int? Status, long? Bytes, int Count, double SecondsAgo, string? Element);
+
+public sealed record BrowserNetworkRequestsResponse(
+    BrowserPageState Page, IReadOnlyList<BrowserRequest> Requests, int Total, string Notice);
+
 /// <param name="Region">What the image shows, in CSS pixels of the viewport.</param>
 /// <param name="CssPixelsPerImagePixel">
 /// The image point (x, y) is the viewport point (region.x + x * this, region.y + y * this), which browser_click takes.
@@ -133,6 +144,7 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
     private const int MinPageChars = 1_000;
     private const int MaxPageChars = 40_000;
     private const int MaxEvaluateChars = 20_000;
+    private const int MaxRequestChars = 20_000;
     private const int DefaultScreenshotSize = 1024;
     private const int MinScreenshotSize = 256;
     private const int MaxScreenshotSize = 2048;
@@ -348,6 +360,40 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
                     State(page.Tab, info), viewport, region, width, height, Math.Round(region.Width / (double)width, 4),
                     Text(target, "element"), UntrustedNotice),
                 ImageContentBlock.FromBytes(data, ScreenshotEncoder.MimeType));
+        });
+
+    [McpServerTool(Name = "browser_network_requests", ReadOnly = true)]
+    [Description("Lists the files the page a browser tab shows has requested since it loaded, newest first, each address once. Use it with type media to find the video or sound file behind a player, after playing it: pass its url to browser_download. A player can also load a playlist (.m3u8, .mpd) and many short pieces; those are no single file to save, so look for a download button or another format. Requests of frames from other sites are not listed: navigate to the frame's src and look there." + Untrusted)]
+    public ValueTask<ToolResult<BrowserNetworkRequestsResponse>> BrowserNetworkRequests(
+        [Description("media, image, data (fetch and XHR), script, style, font, page or other. Omit for all.")]
+        string? type = null,
+        [Description("Only addresses that contain this text, ignoring case.")]
+        string? query = null,
+        [Description(TabIdDescription)]
+        string? tabId = null,
+        [Description("Most requests to return, 1 to 200. Default 50.")]
+        int limit = 50,
+        CancellationToken cancellationToken = default)
+        => ExecuteAsync(async () =>
+        {
+            type = type?.Trim().ToLowerInvariant();
+            if (type is not (null or "" or "media" or "image" or "data" or "script" or "style" or "font" or "page" or "other"))
+                throw ReconcileException.Rejected("type must be media, image, data, script, style, font, page or other.", nameof(type));
+
+            await using IBrowserPage page = await driver
+                .AcquirePageAsync(tabId, new BrowserPageRequest(BrowserAccess.Read), cancellationToken).ConfigureAwait(false);
+            var arguments = new JsonObject { ["limit"] = Math.Clamp(limit, 1, 200), ["maxChars"] = MaxRequestChars };
+            if (!string.IsNullOrEmpty(type)) arguments["type"] = type;
+            if (!string.IsNullOrWhiteSpace(query)) arguments["query"] = query.Trim();
+
+            JsonElement result = await CallAsync(page, "requests", arguments, cancellationToken).ConfigureAwait(false);
+            BrowserRequest[] requests = result.GetProperty("requests").EnumerateArray().Select(request => new BrowserRequest(
+                request.GetProperty("url").GetString()!, request.GetProperty("type").GetString()!,
+                request.GetProperty("status") is { ValueKind: JsonValueKind.Number } status ? status.GetInt32() : null,
+                request.GetProperty("bytes") is { ValueKind: JsonValueKind.Number } bytes ? (long)bytes.GetDouble() : null,
+                request.GetProperty("count").GetInt32(), request.GetProperty("secondsAgo").GetDouble(), Text(request, "element"))).ToArray();
+            return new BrowserNetworkRequestsResponse(
+                State(page.Tab, result.GetProperty("page")), requests, result.GetProperty("total").GetInt32(), UntrustedNotice);
         });
 
     [McpServerTool(Name = "browser_click")]
