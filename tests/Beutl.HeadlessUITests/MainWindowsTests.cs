@@ -14,7 +14,9 @@ using Beutl.Pages;
 using Beutl.ProjectSystem;
 using Beutl.Services;
 using Beutl.Services.AI;
+using Beutl.Services.PrimitiveImpls;
 using Beutl.Services.SleepPrevention;
+using Beutl.Services.Tutorials;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Beutl.ViewModels.Dock;
@@ -499,7 +501,9 @@ public sealed class MainWindowsTests
     [TestCase(false)]
     public async Task A_window_that_has_closed_can_be_collected(bool closesFirst)
     {
-        await using ShownMainWindows windows = await ShownMainWindows.StartAsync(2, withViews: true);
+        await using ShownMainWindows windows = await ShownMainWindows.StartAsync(2, withViews: true, asInApp: true);
+        foreach (TutorialDefinition tutorial in new DefaultTutorialExtension(windows.Tutorials).GetTutorials())
+            windows.Tutorials.Register(tutorial);
         (int closed, int left) = closesFirst ? (0, 1) : (1, 0);
         await TwoMainWindows.OpenProjectAsync(windows[left], TwoMainWindows.WriteProject("left"));
 
@@ -526,14 +530,41 @@ public sealed class MainWindowsTests
             TwoMainWindows.Edit(viewModel, 41);
             FloatTool(TwoMainWindows.EditorOf(viewModel));
             await viewModel.AgentHostEndpoint.StartAsync().WaitAsync(s_timeout);
+            Task asking = await ShowWhatLastsAsync(windows, viewModel);
             WeakReference[] references =
             [
                 new(viewModel), new(windows.WindowOf(viewModel)), new(viewModel.EditorService), new(TwoMainWindows.EditorOf(viewModel)),
             ];
 
             await windows.CloseAsync(viewModel);
+            await asking.WaitAsync(s_timeout);
             windows.Forget(viewModel);
             return references;
+        }
+
+        // Notifications that stay, a question that nobody answers, and a tutorial.
+        static async Task<Task> ShowWhatLastsAsync(ShownMainWindows windows, MainViewModel viewModel)
+        {
+            EditViewModel editor = TwoMainWindows.EditorOf(viewModel);
+            (string Title, IServiceProvider Services)[] notifications =
+                [("application", windows.Runtime.AppServices), ("window", viewModel.Services), ("editor", editor)];
+            foreach ((string title, IServiceProvider services) in notifications)
+            {
+                services.GetRequiredService<INotificationService>().ShowInformation(
+                    title, "", expiration: Timeout.InfiniteTimeSpan, actions: [new("Open", () => _ = viewModel)]);
+            }
+
+            await windows.Tutorials.StartTutorial(TimelineBasicsTutorial.TutorialId).WaitAsync(s_timeout);
+            Task asking = new SceneDiskRename(viewModel.ProjectService, viewModel.EditorService)
+                .RenameAsync(viewModel.ProjectService.CurrentProject.Value, editor.Scene);
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+            {
+                HeadlessTestHelpers.Render();
+                return notifications.All(notification => windows.NotificationsIn(viewModel).Contains(notification.Title))
+                       && windows.WindowOf(viewModel).GetVisualDescendants().OfType<FAContentDialog>().Any();
+            }, s_timeout, "Not everything shows in the window.");
+            Assert.That(windows.Tutorials.GetCurrentState(), Is.Not.Null);
+            return asking;
         }
     }
 

@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Beutl.Configuration;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.OutputTab;
 using Beutl.Extensibility;
 using Beutl.ProjectSystem;
@@ -10,9 +11,12 @@ using Beutl.Serialization;
 using Beutl.Services;
 using Beutl.Services.PrimitiveImpls;
 using Beutl.Services.StartupTasks;
+using Beutl.Services.Tutorials;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Beutl.Views;
+using FluentAvalonia.UI.Controls;
+using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using Reactive.Bindings;
 
@@ -26,22 +30,27 @@ internal sealed class ShownMainWindows : IAsyncDisposable
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(30);
 
     private readonly bool _withViews;
+    private readonly bool _asInApp;
     private readonly Action _restoreSettings;
     private readonly List<(MainViewModel ViewModel, Window Window)> _opened = [];
     private readonly List<(OutputProfileItem Output, Task Execution)> _exports = [];
     private readonly List<TaskCompletionSource> _drains = [];
 
-    private ShownMainWindows(bool withViews, Func<EditorService, IDisposable>? keepAwake)
+    private ShownMainWindows(bool withViews, bool asInApp, Func<EditorService, IDisposable>? keepAwake)
     {
         _withViews = withViews;
+        _asInApp = asInApp;
         _restoreSettings = KeepSettings();
-        Runtime = new AppRuntime(TestShell.MainViewModel.AppServices, TestShell.MainViewModel.SessionId,
+        Runtime = new AppRuntime(
+            asInApp ? new ApplicationServices(this) : TestShell.MainViewModel.AppServices, TestShell.MainViewModel.SessionId,
             _ => Log.Add(Runtime!.IsRestartRequested ? "hand-off of a restart" : "hand-off"));
         Runtime.ExtensionProvider.AddExtensions(0, LoadPrimitiveExtensionTask.PrimitiveExtensions);
         TrackWindows(Lifetime);
         Runtime.RegisterExitHandler(Lifetime);
         Lifetime.ShutdownRequested += OnShutdownRequested;
         Windows = new MainWindows(Runtime, Lifetime, CreateWindow, keepAwake ?? (static _ => Disposable.Empty));
+        if (asInApp)
+            Runtime.LastUsedWindowChanged += _ => FollowMainWindow();
     }
 
     public AppRuntime Runtime { get; }
@@ -49,6 +58,10 @@ internal sealed class ShownMainWindows : IAsyncDisposable
     public MainWindows Windows { get; }
 
     public ClassicDesktopStyleApplicationLifetime Lifetime { get; } = new();
+
+    // Those of the application, with asInApp.
+    public TutorialServiceHandler Tutorials
+        => (TutorialServiceHandler)Runtime.AppServices.GetRequiredService<ITutorialService>();
 
     // What happens on the way out, in the order it happens. "exit" is the end of the process.
     public List<string> Log { get; } = [];
@@ -60,12 +73,14 @@ internal sealed class ShownMainWindows : IAsyncDisposable
     public MainViewModel this[int index] => _opened[index].ViewModel;
 
     // withViews gives the windows what they show, which takes a while to make and to lay out. Without it they are empty. The
-    // user is in the window opened last, or with usesFirst: false in none yet when there is only one.
+    // user is in the window opened last, or with usesFirst: false in none yet when there is only one. asInApp gives the
+    // application the services that App has for it, whose notifications and tutorials are those of the shell otherwise.
     public static async Task<ShownMainWindows> StartAsync(
-        int count, bool withViews = false, Func<EditorService, IDisposable>? keepAwake = null, bool usesFirst = true)
+        int count, bool withViews = false, Func<EditorService, IDisposable>? keepAwake = null, bool usesFirst = true,
+        bool asInApp = false)
     {
         await TestReset.ResetShellAsync();
-        var windows = new ShownMainWindows(withViews, keepAwake);
+        var windows = new ShownMainWindows(withViews, asInApp, keepAwake);
         windows.OpenFirst(usesFirst);
         while (windows._opened.Count < count)
             windows.Open();
@@ -81,6 +96,8 @@ internal sealed class ShownMainWindows : IAsyncDisposable
         Window window = Windows.CreateWindow(viewModel);
         Assert.That(Lifetime.MainWindow, Is.SameAs(window), "The lifetime shows it.");
         _opened.Add((viewModel, window));
+        if (_asInApp)
+            FollowMainWindow();
         window.ShowActivated = isUsed;
         window.Show();
         HeadlessTestHelpers.Settle();
@@ -104,6 +121,31 @@ internal sealed class ShownMainWindows : IAsyncDisposable
         window.Activate();
         HeadlessTestHelpers.Settle();
     }
+
+    // The same, and no other window stays active, as on the screen. The headless platform leaves every window active that once
+    // was.
+    public void GoTo(MainViewModel viewModel) => GoTo(WindowOf(viewModel));
+
+    public void GoTo(Window window)
+    {
+        foreach (Window left in Lifetime.Windows)
+        {
+            if (left.IsActive)
+                Deactivate(left);
+        }
+
+        Activate(window);
+    }
+
+    // The titles of the notifications that the window shows, also of those in the list behind its bell.
+    public string?[] NotificationsIn(MainViewModel viewModel)
+        => MainWindows.FindMainView(WindowOf(viewModel)) is { } view
+            ?
+            [
+                .. view.NotificationPanel.Children.Concat(view.HiddenNotificationPanel.Children)
+                    .OfType<FAInfoBar>().Select(static bar => bar.Title),
+            ]
+            : [];
 
     // With the close button of the window.
     public async Task CloseAsync(MainViewModel viewModel)
@@ -216,9 +258,15 @@ internal sealed class ShownMainWindows : IAsyncDisposable
         };
     }
 
+    // What looks for the main window by itself finds the one of the lifetime, as in the app.
+    private void FollowMainWindow() => AppHelper.OverrideTopLevel = Lifetime.MainWindow;
+
     // What starting Beutl does, so that the lifetime knows the windows opened from here on.
     [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "BeforeInit")]
     private static extern void TrackWindows(ClassicDesktopStyleApplicationLifetime lifetime);
+
+    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "HandleDeactivated")]
+    private static extern void Deactivate(WindowBase window);
 
     public async ValueTask DisposeAsync()
     {
@@ -254,11 +302,27 @@ internal sealed class ShownMainWindows : IAsyncDisposable
         }
         finally
         {
+            if (_asInApp)
+                AppHelper.OverrideTopLevel = null;
             Windows.Dispose();
             Lifetime.Dispose();
             _restoreSettings();
             HeadlessTestHelpers.Settle();
         }
+    }
+
+    // Those that App makes for the application, which are not for a window. The rest is the shell's.
+    private sealed class ApplicationServices(ShownMainWindows windows) : IServiceProvider
+    {
+        private readonly NotificationService _notifications
+            = new(new NotificationServiceHandler(() => windows.Windows.FindLastUsedView()));
+        private readonly TutorialServiceHandler _tutorials = new(new TutorialConfig(), () => windows.Runtime.LastUsedWindow);
+
+        public object? GetService(Type serviceType)
+            => serviceType == typeof(INotificationService) ? _notifications
+                : serviceType == typeof(ITutorialService) ? _tutorials
+                : serviceType == typeof(AppRuntime) ? windows.Runtime
+                : TestShell.MainViewModel.AppServices.GetService(serviceType);
     }
 
     private sealed class DrainingEditor(Task drained) : IEditorContext
