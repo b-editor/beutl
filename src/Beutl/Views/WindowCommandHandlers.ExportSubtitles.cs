@@ -6,19 +6,18 @@ using Beutl.Editor.Services.Captions;
 using Beutl.Language;
 using Beutl.ProjectSystem;
 using Beutl.Services;
-using Beutl.ViewModels;
 using Beutl.Views.Dialogs;
 using FluentAvalonia.UI.Controls;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Beutl.Views;
 
-public sealed partial class MainView
+internal sealed partial class WindowCommandHandlers
 {
     private async Task OnExportSubtitles()
     {
-        if (TopLevel.GetTopLevel(this) is not Window window
-            || DataContext is not MainViewModel { EnabledSceneEditor: { Scene: { } scene } editor } viewModel
+        if (TopLevel.GetTopLevel(_view) is not Window window
+            || _commands.EnabledSceneEditor is not { Scene: { } scene } editor
             || IsDialogOpen())
         {
             return;
@@ -26,12 +25,12 @@ public sealed partial class MainView
 
         HashSet<Element> selection = [.. editor.GetRequiredService<IEditorSelection>().SelectedElements];
         var dialog = new ExportSubtitlesDialog(scene, selection.Count > 0);
-        bool IsActive() => DataContext == viewModel && TopLevel.GetTopLevel(this) == window
-            && viewModel.EnabledSceneEditor == editor && editor.Scene == scene;
+        bool IsActive() => !_disposables.IsDisposed && TopLevel.GetTopLevel(_view) == window
+            && _commands.EnabledSceneEditor == editor && editor.Scene == scene;
 
         try
         {
-            if (await ShowMainDialogAsync(dialog) != FAContentDialogResult.Primary || !IsActive())
+            if (await ShowDialogAsync(dialog) != FAContentDialogResult.Primary || !IsActive())
                 return;
 
             var format = dialog.Format;
@@ -49,7 +48,7 @@ public sealed partial class MainView
                 return;
             }
 
-            byte[] bytes = viewModel.CaptionSerializer.Export(document, format.Id);
+            byte[] bytes = _main.CaptionSerializer.Export(document, format.Id);
             string name = Path.GetFileNameWithoutExtension(scene.Uri?.LocalPath) ?? "subtitles";
             using IStorageFile? file = await window.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {

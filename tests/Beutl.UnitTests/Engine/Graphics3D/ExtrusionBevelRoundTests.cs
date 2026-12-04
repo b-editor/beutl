@@ -144,14 +144,14 @@ public class ExtrusionBevelRoundTests
         }
     }
 
-    // At the sharp tips of these two letters the bevel has a triangle with all its corners on the outline. It is
-    // level, so it faces the way the face does and not, like the curve around it, the way the wall does.
+    // Beside a notch of this letter that is too sharp for a crease, the bevel has a triangle with all its corners on the
+    // outline. It is level, so it faces the way the face does and not, like the curve around it, the way the wall does.
     [Test]
     public void ALevelTriangleOnTheOutline_FacesTheWayTheFaceDoes()
     {
-        using SKPath path = ExtrusionMeshBuilderTests.TextPath("ら種", FontWeight.Regular);
+        using SKPath path = ExtrusionMeshBuilderTests.TextPath("張", FontWeight.Bold);
         ExtrusionOutline outline = ExtrusionOutline.Create(path)!;
-        ExtrusionBevel bevel = ExtrusionBevel.Create(outline, 3)!;
+        ExtrusionBevel bevel = ExtrusionBevel.Create(outline, 2.2f)!;
         ExtrusionMeshPart round = ExtrusionMeshBuilder.BuildFaces(outline, bevel, 0.2f, profile: ExtrusionBevelProfile.Round);
 
         int level = 0;
@@ -170,7 +170,7 @@ public class ExtrusionBevelRoundTests
             }
         }
 
-        Assert.That(level, Is.GreaterThan(0), "Without a level triangle the letters say nothing.");
+        Assert.That(level, Is.GreaterThan(0), "Without a level triangle the letter says nothing.");
     }
 
     // What holds for a chamfer holds for the curve: the solid is closed against the same walls, keeps its silhouette

@@ -122,7 +122,7 @@ public sealed partial class MainViewModel : BasePageViewModel
             projectFile => _editorService.ActivityOfFile(projectFile).Begin(SessionActivityKind.AgentThread);
 
         RepositoryClone = new RepositoryCloneWorkflow(_beutlClients, _projectService, _versionControl, Configuration);
-        MenuBar = new MenuBarViewModel(_projectService, _editorService, _versionControl);
+        Commands = new WindowCommands(window: this, main: this, _editorService.SelectedTabItem, _editorService.ActivateTabItem);
         ProjectDiskDeletion = new ProjectDiskDeletion(_projectService, _editorService);
         ProjectDiskRename = new ProjectDiskRename(_projectService, _editorService);
         SceneDiskRename = new SceneDiskRename(_projectService, _editorService);
@@ -159,20 +159,6 @@ public sealed partial class MainViewModel : BasePageViewModel
             sweepInterval: ProjectIdleUnloader.DefaultSweepInterval);
         ProjectList = new ProjectListViewModel(_projectService, Configuration.ViewConfig, MenuBar, this);
 
-        var paletteService = new CommandPaletteService(
-            ContextCommandManager,
-            new CommandPaletteHandlerProvider(() => this, _editorService),
-            () => MenuBar,
-            _editorService,
-            ExtensionProvider);
-        CommandPalette = new CommandPaletteViewModel(paletteService, _editorService);
-        TabSwitcher = new TabSwitcherViewModel(_editorService);
-
-        MenuBar.OpenToolTab.Subscribe(OpenToolTab);
-        MenuBar.SwitchEditor.Subscribe(SwitchEditor);
-        MenuBar.RenameProject.Subscribe(RenameCurrentProjectAsync);
-        MenuBar.RenameScene.Subscribe(RenameSceneTabAsync);
-        MenuItems = CreateMenuItems();
         app.AddWindow(this);
     }
 
@@ -183,8 +169,6 @@ public sealed partial class MainViewModel : BasePageViewModel
     public ReadOnlyReactivePropertySlim<string?> NameOfOpenProject { get; }
 
     public ReadOnlyReactivePropertySlim<string> WindowTitle { get; }
-
-    public MenuBarViewModel MenuBar { get; }
 
     public TitleBreadcrumbBarViewModel TitleBreadcrumbBar { get; }
 
@@ -228,8 +212,7 @@ public sealed partial class MainViewModel : BasePageViewModel
 
     internal async Task RenameSceneTabAsync(EditorTabItem? item)
     {
-        EditorTabItem? target = item ?? _editorService.SelectedTabItem.Value;
-        if (target?.Context.Value?.Object is ProjectSystem.Scene scene)
+        if (item?.Context.Value?.Object is ProjectSystem.Scene scene)
             await SceneDiskRename.RenameAsync(_projectService.CurrentProject.Value, scene);
     }
 
@@ -353,9 +336,6 @@ public sealed partial class MainViewModel : BasePageViewModel
     public ContextCommandManager ContextCommandManager => _app.ContextCommandManager;
 
     internal SettingsSyncService? SettingsSync => _app.SettingsSync;
-
-    public CommandPaletteViewModel CommandPalette { get; }
-    public TabSwitcherViewModel TabSwitcher { get; }
 
     public SettingsDialogViewModel CreateSettingsDialog()
     {

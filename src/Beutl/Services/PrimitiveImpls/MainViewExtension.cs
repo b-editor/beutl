@@ -5,7 +5,8 @@ using Beutl.ViewModels;
 
 namespace Beutl.Services.PrimitiveImpls;
 
-// The window's commands, which run on MainViewModel.
+// The commands of a window, which run on its view model: the main window's, and that of any other window with commands of
+// its own.
 public class MainViewExtension : ViewExtension
 {
     public const string ShowCommandPaletteCommandId = "main.showCommandPalette";
@@ -47,11 +48,13 @@ public class MainViewExtension : ViewExtension
         Menu("main.saveAll", Strings.SaveAll, Strings.SaveAll_Description,
             [new("Ctrl+Shift+S"), new("Cmd+Shift+S", OSPlatform.OSX)], menuBar => menuBar.SaveAll),
         Palette("main.openRecentProject", Strings.OpenRecentProject,
-            main => main.MenuBar.RecentProjectItems.Count > 0, (main, interaction) => main.OpenRecentProjectAsync(interaction)),
+            commands => commands.MenuBar.RecentProjectItems.Count > 0,
+            (commands, interaction) => commands.OpenRecentProjectAsync(interaction)),
         Palette("main.openRecentFile", Strings.OpenRecentFile,
-            main => main.MenuBar.RecentFileItems.Count > 0, (main, interaction) => main.OpenRecentFileAsync(interaction)),
+            commands => commands.MenuBar.RecentFileItems.Count > 0,
+            (commands, interaction) => commands.OpenRecentFileAsync(interaction)),
         Palette("main.changeTheme", Strings.ChangeTheme,
-            _ => ThemeRegistry.Enumerate().Count > 1, (main, interaction) => main.ChangeThemeAsync(interaction)),
+            _ => ThemeRegistry.Enumerate().Count > 1, (commands, interaction) => commands.ChangeThemeAsync(interaction)),
         OpenAiPage("main.openAiImageGeneration", Strings.AiImageGeneration, AiWorkspaceSection.ImageGeneration),
         OpenAiPage("main.openAiImageEdit", Strings.AiImageEdit, AiWorkspaceSection.ImageEdit),
         OpenAiPage("main.openAiVideoGeneration", Strings.AiVideoGeneration, AiWorkspaceSection.VideoGeneration),
@@ -60,13 +63,13 @@ public class MainViewExtension : ViewExtension
         OpenAiPage("main.openAiJobCenter", Strings.AiJobCenter, AiWorkspaceSection.Jobs),
         Menu("main.enableVersionControl", Strings.VersionControl_Enable, "", [],
             menuBar => menuBar.EnableVersionControl),
-        new ContextCommandDefinition<MainViewModel>("main.commitVersion", Strings.VersionControl_Commit, "", [])
+        new ContextCommandDefinition<ICommandWindow>("main.commitVersion", Strings.VersionControl_Commit, "", [])
         {
-            CanExecuteOn = (main, _) => ((ICommand)main.MenuBar.CommitVersion).CanExecute(null),
+            CanExecuteOn = (window, _) => ((ICommand)window.Commands.MenuBar.CommitVersion).CanExecute(null),
             // The palette asks for the message; otherwise the menu's flyout does.
-            ExecuteOnAsync = (main, execution) => execution.Interaction is { } interaction
-                ? main.CommitVersionAsync(interaction)
-                : MenuBarViewModel.ExecuteCommandAsync(main.MenuBar.CommitVersion)
+            ExecuteOnAsync = (window, execution) => execution.Interaction is { } interaction
+                ? window.Commands.CommitVersionAsync(interaction)
+                : MenuBarViewModel.ExecuteCommandAsync(window.Commands.MenuBar.CommitVersion)
         },
         Menu(CloseTabCommandId, Strings.CloseTab, "",
             [new("Ctrl+W"), new("Cmd+W", OSPlatform.OSX)], menuBar => menuBar.CloseTab),
@@ -89,61 +92,61 @@ public class MainViewExtension : ViewExtension
             [new("Cmd+Ctrl+F", OSPlatform.OSX)], menuBar => menuBar.ToggleFullScreen),
         Menu(ExitCommandId, Strings.Exit, Strings.Exit_Description,
             [new("Alt+F4"), new("Cmd+Q", OSPlatform.OSX)], menuBar => menuBar.Exit),
-        new ContextCommandDefinition<MainViewModel>(ShowCommandPaletteCommandId, Strings.ShowCommandPalette,
+        new ContextCommandDefinition<ICommandWindow>(ShowCommandPaletteCommandId, Strings.ShowCommandPalette,
             Strings.ShowCommandPalette_Description, [new("Ctrl+Shift+P"), new("Cmd+Shift+P", OSPlatform.OSX)])
         {
-            ExecuteOnAsync = (main, _) =>
+            ExecuteOnAsync = (window, _) =>
             {
-                main.TabSwitcher.Close();
-                main.CommandPalette.Toggle();
+                window.Commands.TabSwitcher.Close();
+                window.Commands.CommandPalette.Toggle();
                 return Task.CompletedTask;
             }
         },
     ];
 
     // A tab switcher gesture is not taken from a text box or while the palette is open.
-    private static ContextCommandDefinition<MainViewModel> Navigation(
+    private static ContextCommandDefinition<ICommandWindow> Navigation(
         string id, string displayName, ContextCommandKeyGesture[] keyGestures)
         => new(id, displayName, "", keyGestures)
         {
-            CanExecuteOn = (main, execution) => main.TabSwitcher.CanOpen
+            CanExecuteOn = (window, execution) => window.Commands.TabSwitcher.CanOpen
                 && !TabSwitcherViewModel.IsTextInputGesture(execution.KeyEventArgs)
-                && (execution.KeyEventArgs is null || !main.CommandPalette.IsOpen.Value),
-            ExecuteOnAsync = (main, execution) =>
+                && (execution.KeyEventArgs is null || !window.Commands.CommandPalette.IsOpen.Value),
+            ExecuteOnAsync = (window, execution) =>
             {
-                bool opened = main.TabSwitcher.ExecuteCommand(execution);
+                bool opened = window.Commands.TabSwitcher.ExecuteCommand(execution);
                 if (execution.KeyEventArgs is { } args)
                     args.Handled = opened;
                 return Task.CompletedTask;
             }
         };
 
-    private static ContextCommandDefinition<MainViewModel> Menu(
+    private static ContextCommandDefinition<ICommandWindow> Menu(
         string id, string displayName, string description, ContextCommandKeyGesture[] keyGestures,
         Func<MenuBarViewModel, ICommand> command)
         => new(id, displayName, description, keyGestures)
         {
-            CanExecuteOn = (main, _) => command(main.MenuBar).CanExecute(null),
-            ExecuteOnAsync = (main, _) => MenuBarViewModel.ExecuteCommandAsync(command(main.MenuBar))
+            CanExecuteOn = (window, _) => command(window.Commands.MenuBar).CanExecute(null),
+            ExecuteOnAsync = (window, _) => MenuBarViewModel.ExecuteCommandAsync(command(window.Commands.MenuBar))
         };
 
-    private static ContextCommandDefinition<MainViewModel> OpenAiPage(string id, string displayName, AiWorkspaceSection section)
+    private static ContextCommandDefinition<ICommandWindow> OpenAiPage(string id, string displayName, AiWorkspaceSection section)
         => new(id, displayName, "", [])
         {
-            CanExecuteOn = (main, _) => main.EnabledSceneEditor is not null,
-            ExecuteOnAsync = (main, _) => main.EnabledSceneEditor is { } editor
-                ? main.OpenAiWorkspaceAsync(section, editor)
+            CanExecuteOn = (window, _) => window.Commands.EnabledSceneEditor is not null,
+            ExecuteOnAsync = (window, _) => window.Commands.EnabledSceneEditor is { } editor
+                ? window.Commands.Main.OpenAiWorkspaceAsync(section, editor)
                 : Task.CompletedTask
         };
 
     // Palette-only: it asks for its argument, so it has no default gesture.
-    private static ContextCommandDefinition<MainViewModel> Palette(
-        string id, string displayName, Func<MainViewModel, bool> canExecute,
-        Func<MainViewModel, IContextCommandInteraction, Task> execute)
+    private static ContextCommandDefinition<ICommandWindow> Palette(
+        string id, string displayName, Func<WindowCommands, bool> canExecute,
+        Func<WindowCommands, IContextCommandInteraction, Task> execute)
         => new(id, displayName, "", [])
         {
-            CanExecuteOn = (main, _) => canExecute(main),
-            ExecuteOnAsync = (main, execution) =>
-                execution.Interaction is { } interaction ? execute(main, interaction) : Task.CompletedTask
+            CanExecuteOn = (window, _) => canExecute(window.Commands),
+            ExecuteOnAsync = (window, execution) =>
+                execution.Interaction is { } interaction ? execute(window.Commands, interaction) : Task.CompletedTask
         };
 }

@@ -7,23 +7,23 @@ using Avalonia.VisualTree;
 using Beutl.AgentToolkit.Installation;
 using Beutl.Configuration;
 using Beutl.Controls;
-using Beutl.Helpers;
+using Beutl.Editor.Components.VersionControl.Views;
+using Beutl.Editor.VersionControl;
 using Beutl.Language;
 using Beutl.Logging;
-using Beutl.Pages;
 using Beutl.Services;
 using Beutl.Services.PrimitiveImpls;
-using Beutl.Services.Tutorials;
 using Beutl.Services.WindowCapture;
 using Beutl.Threading;
 using Beutl.ViewModels;
+using Beutl.ViewModels.Dialogs;
 using Beutl.ViewModels.SettingsPages;
-using Beutl.Views.Tutorial;
 using FluentAvalonia.UI.Controls;
 using FluentAvalonia.UI.Windowing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using NuGet.Versioning;
+using Reactive.Bindings.Extensions;
 
 namespace Beutl.Views;
 
@@ -76,7 +76,7 @@ public sealed partial class MainView : UserControl
                 {
                     if (e.ClickCount == 2)
                     {
-                        ToggleZoom();
+                        WindowCommandHandlers.ToggleZoom(this);
                     }
                     else
                     {
@@ -112,6 +112,41 @@ public sealed partial class MainView : UserControl
             InitializeCommands(viewModel);
             MainMenuBuilder.AddMenus(MenuBar, viewModel.MenuItems, _disposables);
         }
+    }
+
+    private void InitializeCommands(MainViewModel viewModel)
+    {
+        viewModel.VersionControl.RequestIdentityAsync = RequestGitIdentityAsync;
+        new WindowCommandHandlers(this, viewModel.Commands, Notifications, _toolWindowLauncher).AddTo(_disposables);
+        viewModel.MenuBar.CollectGarbage.Subscribe(RunGcCollect).AddTo(_disposables);
+        viewModel.MenuBar.MonitorKeyModifiers.Subscribe(OpenKeyModifierMonitor).AddTo(_disposables);
+        viewModel.MenuBar.ThrowUnhandledException.Subscribe(ThrowDebugException).AddTo(_disposables);
+        viewModel.MenuBar.StartWindowCapture.Subscribe(StartWindowCapture).AddTo(_disposables);
+        viewModel.MenuBar.StopWindowCapture.Subscribe(StopWindowCapture).AddTo(_disposables);
+    }
+
+    private async Task<GitIdentity?> RequestGitIdentityAsync(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var viewModel = new GitIdentityDialogViewModel();
+        var flyout = new VersionControlPickerFlyout();
+        VersionControlIdentityInput? input = await flyout.ShowIdentityAsync(
+            WindowCommandHandlers.GetVersionControlFlyoutAnchor(this),
+            Strings.VersionControl_IdentityTitle,
+            Strings.VersionControl_IdentityName,
+            Strings.VersionControl_IdentityEmail,
+            viewModel.Name.Value,
+            viewModel.Email.Value,
+            cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (input is not { } identity)
+        {
+            return null;
+        }
+
+        viewModel.Name.Value = identity.Name;
+        viewModel.Email.Value = identity.Email;
+        return viewModel.CreateIdentity();
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -284,40 +319,9 @@ public sealed partial class MainView : UserControl
                         Content = MessageStrings.CheckDifferentVersion_Content,
                         PrimaryButtonText = Strings.Close
                     };
-                    await ShowMainDialogAsync(dialog);
+                    await WindowCommandHandlers.ShowDialogAsync(this, dialog);
                 }
             }
-        }
-    }
-
-    private async void OpenToolWindow(ToolWindowExtension extension)
-    {
-        await _toolWindowLauncher.OpenAsync(extension, () => TopLevel.GetTopLevel(this) as Window, Notifications);
-    }
-
-    private async void GoToInformationPage() => await GoToInformationPageAsync();
-
-    internal Task GoToInformationPageAsync()
-    {
-        if (SettingsDialog.Current is { DataContext: SettingsDialogViewModel openViewModel } open)
-        {
-            openViewModel.GoToSettingsPage();
-            open.Activate();
-            return Task.CompletedTask;
-        }
-
-        return ShowSettingsDialogAsync(static dialogViewModel => dialogViewModel.GoToSettingsPage());
-    }
-
-    private async Task ShowSettingsDialogAsync(Action<SettingsDialogViewModel> navigate)
-    {
-        if (DataContext is MainViewModel viewModel && TopLevel.GetTopLevel(this) is Window window)
-        {
-            using var dialogViewModel = viewModel.CreateSettingsDialog();
-            var dialog = new SettingsDialog { DataContext = dialogViewModel };
-            HostServices.CopyFrom(dialog, window);
-            navigate(dialogViewModel);
-            await dialog.ShowDialog(window);
         }
     }
 
@@ -332,82 +336,5 @@ public sealed partial class MainView : UserControl
         if (DataContext is not MainViewModel viewModel) return;
         string url = $"https://beutl.beditor.net/feedback?traceId={viewModel.SessionId}";
         Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
-    }
-
-    // An open dialog keeps its page.
-    private async void OpenSettingsDialog()
-    {
-        if (SettingsDialog.Current is { } open)
-            open.Activate();
-        else
-            await ShowSettingsDialogAsync(static dialogViewModel => dialogViewModel.GoToAccountSettingsPage());
-    }
-
-    private async void OpenTutorialsDialog()
-    {
-        if (!IsDialogOpen())
-            await ShowTutorialsDialogAsync();
-    }
-
-    internal async Task ShowTutorialsDialogAsync()
-    {
-        if (DataContext is not MainViewModel viewModel) return;
-        var dialog = new TutorialListDialog(viewModel.AppServices.GetRequiredService<Beutl.Services.Tutorials.ITutorialService>());
-        await ShowMainDialogAsync(dialog);
-    }
-
-    private Task<FAContentDialogResult> ShowMainDialogAsync(FAContentDialog dialog)
-    {
-        TopLevel? topLevel = TopLevel.GetTopLevel(this);
-        if (topLevel is WindowBase window)
-            window.Activate();
-
-        return dialog.ShowAsync(topLevel!);
-    }
-
-    private bool IsDialogOpen() => TopLevel.GetTopLevel(this) is { } topLevel && FocusedEditCommand.IsDialogOpen(topLevel);
-
-    private void CloseTab(MainViewModel viewModel)
-    {
-        if (IsDialogOpen())
-            return;
-
-        // With nothing left in it to close, a macOS window closes itself. On the other platforms the same key
-        // would quit the app, as the main window's close does.
-        viewModel.CloseTab(() =>
-        {
-            if (OperatingSystem.IsMacOS())
-                (TopLevel.GetTopLevel(this) as Window)?.Close();
-        });
-
-        // The closed tab may have had the focus, and without a focus a key reaches nothing below the window.
-        if (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is null)
-            Focus();
-    }
-
-    private void MinimizeWindow()
-    {
-        if (TopLevel.GetTopLevel(this) is Window window)
-            window.WindowState = WindowState.Minimized;
-    }
-
-    private void ToggleZoom()
-    {
-        if (TopLevel.GetTopLevel(this) is Window window && window.WindowState != WindowState.FullScreen)
-        {
-            window.WindowState = window.WindowState == WindowState.Maximized
-                ? WindowState.Normal
-                : WindowState.Maximized;
-        }
-    }
-
-    private void ToggleFullScreen()
-    {
-        if (TopLevel.GetTopLevel(this) is Window window)
-        {
-            window.WindowState = window.WindowState == WindowState.FullScreen
-                ? WindowState.Normal
-                : WindowState.FullScreen;
-        }
     }
 }

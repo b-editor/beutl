@@ -28,6 +28,13 @@ public sealed class CommandPaletteViewModel : IDisposable
     private bool _disposed;
 
     public CommandPaletteViewModel(CommandPaletteService service, EditorService editorService)
+        : this(service, editorService, editorService.SelectedTabItem)
+    {
+    }
+
+    // shownTab is the tab of the window that has the palette, as the service has it.
+    public CommandPaletteViewModel(
+        CommandPaletteService service, EditorService editorService, IReadOnlyReactiveProperty<EditorTabItem?> shownTab)
     {
         _service = service;
         Notifications = editorService.AppServices.GetRequiredService<INotificationService>();
@@ -47,7 +54,7 @@ public sealed class CommandPaletteViewModel : IDisposable
 
         // パレット表示中にアクティブタブが切り替わったらスナップショットを取り直して
         // コマンド一覧と CanExecute 結果を最新の状態に追従させる。
-        _activeTabSubscription = editorService.SelectedTabItem
+        _activeTabSubscription = shownTab
             .Skip(1)
             .ObserveOnUIDispatcher()
             .Subscribe(_ =>

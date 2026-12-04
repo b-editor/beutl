@@ -26,19 +26,21 @@ internal sealed class ProjectAssetCoordinator(ProjectService projects, EditorWor
     public IReadOnlyReactiveProperty<Project?> CurrentProject => workspace.Project;
     public event Action? AssetsChanged;
 
-    // Opens the assets in a file browser of the editor; the project must be the active one.
-    internal void OpenInFileTab()
+    // Opens the assets in a file browser of editor, the scene of the window that asks for them; the project must be the active
+    // one. Without a scene in that window, they open in the project's first one, which show brings on screen.
+    internal void OpenInFileTab(EditViewModel? editor, Action<CoreObject> show)
     {
         Dispatcher.UIThread.VerifyAccess();
         if (CurrentProject.Value is not { Uri.IsFile: true } project
             || !ReferenceEquals(projects.CurrentProject.Value, project)) return;
         using IDisposable? open = workspace.TryBeginEditorFileOpen();
         if (open == null) return;
-        if (editors.SelectedTabItem.Value?.Context.Value is not EditViewModel editor)
+        if (editor is null)
         {
-            if (project.Items.OfType<Scene>().FirstOrDefault(scene => scene.Uri is { IsFile: true }) is { } scene)
-                editors.ActivateTabItem(scene);
-            if (editors.SelectedTabItem.Value?.Context.Value is not EditViewModel opened)
+            Scene? scene = project.Items.OfType<Scene>().FirstOrDefault(item => item.Uri is { IsFile: true });
+            if (scene is not null)
+                show(scene);
+            if (scene is null || !editors.TryGetTabItem(scene, out EditorTabItem? tab) || tab.Context.Value is not EditViewModel opened)
             {
                 editors.AppServices.GetRequiredService<INotificationService>().ShowWarning(ProjectAssetsStrings.Title, ProjectAssetsStrings.OpenScene);
                 return;

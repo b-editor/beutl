@@ -28,6 +28,8 @@ public static class ExtrusionTestShapes
             Square(0, 0, 10, 10), [(5, 0), (7, 4), (3, 4)])),
         new("HoleTouchingEverySide", 50, true, () => Polygon(SKPathFillType.EvenOdd,
             Square(0, 0, 10, 10), [(5, 0), (10, 5), (5, 10), (0, 5)])),
+        new("HolesTouchingAtCorner", 738, true, () => Polygon(SKPathFillType.EvenOdd,
+            Square(0, 0, 30, 30), Square(6, 6, 15, 15), Square(15, 15, 24, 24))),
         new("SquaresTouchingAtCorner", 200, true, () => Polygon(SKPathFillType.Winding,
             Square(0, 0, 10, 10), Square(10, 10, 20, 20))),
         new("CollinearAndDuplicatePoints", 100, false, () => Polygon(SKPathFillType.Winding,
