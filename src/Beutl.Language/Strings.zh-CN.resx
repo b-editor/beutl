@@ -2297,6 +2297,18 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="Output_KeepAwakeReason" xml:space="preserve">
     <value>正在导出</value>
   </data>
+  <data name="Output_Waiting" xml:space="preserve">
+    <value>等待导出</value>
+  </data>
+  <data name="Output_TimeLeft" xml:space="preserve">
+    <value>剩余 {0}</value>
+  </data>
+  <data name="Output_Finishing" xml:space="preserve">
+    <value>正在完成...</value>
+  </data>
+  <data name="Output_Stopping" xml:space="preserve">
+    <value>正在停止...</value>
+  </data>
   <data name="FileBrowser_WorkspaceBusy" xml:space="preserve">
     <value>项目文件正被另一项操作占用。请等待完成后重试。</value>
   </data>

@@ -375,6 +375,9 @@
   <data name="BackgroundWork" xml:space="preserve">
     <value>バックグラウンド作業</value>
   </data>
+  <data name="ExportingFile" xml:space="preserve">
+    <value>{0} を書き出し中</value>
+  </data>
   <data name="SuggestionCommand" xml:space="preserve">
     <value>コマンド</value>
   </data>

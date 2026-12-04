@@ -56,6 +56,7 @@ public sealed partial class TitleBarActivityIndicator : Control
     private TitleBarActivities _shown;
     private TitleBarActivities? _fading;
     private double _shownSince;
+    private double? _outputProgress;
     private double? _updateProgress;
     private bool _isUpdateInstalling;
     private Pen? _ringPen;
@@ -87,6 +88,10 @@ public sealed partial class TitleBarActivityIndicator : Control
 
     [GeneratedStyledProperty]
     public partial TitleBarActivities Activities { get; set; }
+
+    // From 0 to 1 while the exports tell how far they are, and null otherwise.
+    [GeneratedStyledProperty]
+    public partial double? OutputProgress { get; set; }
 
     // From 0 to 1 while the update downloads something of known size, and null otherwise.
     [GeneratedStyledProperty]
@@ -128,6 +133,10 @@ public sealed partial class TitleBarActivityIndicator : Control
     {
         _time = time;
 
+        // An export that ends keeps its dots while it fades out.
+        if (Activities.HasFlag(TitleBarActivities.Output))
+            _outputProgress = OutputProgress;
+
         // An update that ends keeps the look it had, the gear or the full ring, while it fades out.
         if (Activities.HasFlag(TitleBarActivities.Update))
         {
@@ -168,6 +177,7 @@ public sealed partial class TitleBarActivityIndicator : Control
     {
         base.OnPropertyChanged(change);
         if (change.Property == ActivitiesProperty
+            || change.Property == OutputProgressProperty
             || change.Property == UpdateProgressProperty
             || change.Property == IsUpdateInstallingProperty)
         {
@@ -319,6 +329,9 @@ public sealed partial class TitleBarActivityIndicator : Control
         {
             switch (kind)
             {
+                case TitleBarActivities.Output when _outputProgress is { } progress:
+                    DrawProgressGrid(context, _time, progress, foreground, accent);
+                    break;
                 case TitleBarActivities.Output:
                     DrawFrameGrid(context, _time, foreground, accent);
                     break;
@@ -329,6 +342,28 @@ public sealed partial class TitleBarActivityIndicator : Control
                     DrawUpdate(context, foreground, accent);
                     break;
             }
+        }
+    }
+
+    // The dots that are lit stand for what is exported. The one after them beats, as a long export lights one only now and
+    // then.
+    private static void DrawProgressGrid(DrawingContext context, double time, double progress, IBrush foreground, IBrush accent)
+    {
+        const double period = 1.6;
+
+        int lit = Math.Clamp((int)(progress * DotCount), 0, DotCount - 1);
+        for (int i = 0; i < DotCount; i++)
+        {
+            Point center = DotCenter(i % DotSide, i / DotSide);
+            using (context.PushOpacity(TrackOpacity))
+                context.DrawEllipse(foreground, null, center, DotRadius, DotRadius);
+
+            if (i > lit)
+                continue;
+
+            double beat = 0.5 - (0.5 * Math.Cos(2 * Math.PI * time / period));
+            using (context.PushOpacity(i < lit ? 1 : beat))
+                context.DrawEllipse(accent, null, center, DotRadius, DotRadius);
         }
     }
 

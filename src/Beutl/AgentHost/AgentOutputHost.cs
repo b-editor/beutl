@@ -25,5 +25,6 @@ internal sealed class AgentOutputHost(EditorService editorService, AgentSessionM
 
     public IObservedExport Begin(Scene scene, string outputPath)
         => new AgentExport(
-            Workspace, scene, outputPath, editorService.AppServices.GetRequiredService<INotificationService>());
+            Workspace, scene, outputPath, editorService.AppServices.GetRequiredService<INotificationService>(),
+            AgentTurnHistoryTracker.RequestTurn?.ThreadId);
 }

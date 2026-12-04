@@ -1,4 +1,5 @@
-﻿using System.ComponentModel;
+﻿using System.Collections.Immutable;
+using System.ComponentModel;
 using System.Text.Json;
 using Avalonia.Controls;
 using Avalonia.Threading;
@@ -11,6 +12,7 @@ using Beutl.Editor;
 using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.Components.AgentTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Components.OutputTab;
 using Beutl.Graphics;
 using Beutl.Helpers;
 using Beutl.Logging;
@@ -19,6 +21,7 @@ using Beutl.ProjectSystem;
 using Beutl.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Reactive.Bindings;
 using AvaloniaBitmap = Avalonia.Media.Imaging.Bitmap;
 
 namespace Beutl.AgentHost;
@@ -43,6 +46,7 @@ internal sealed partial class BeutlAgentWorkspaceHost(
     public AgentComposerSendKey ComposerSendKey => config.ComposerSendKey.Value;
     public bool EnableNotifications => config.EnableNotifications.Value;
     public bool EnableNotificationSound => config.EnableNotificationSound.Value;
+    public IReadOnlyReactiveProperty<ImmutableArray<IRunningOutput>> RunningOutputs => endpoint.RunningOutputs;
 
     // The settings an Agent tab reads while it runs; a change to any other setting needs no tab to react.
     private static readonly HashSet<string> s_runtimeSettings =

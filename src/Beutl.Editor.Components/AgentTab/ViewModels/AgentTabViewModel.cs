@@ -69,6 +69,7 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
         IsSelected.Subscribe(OnTabSelectionChanged).DisposeWith(_subscriptions);
         host.TurnHistoryChanged += OnTurnHistoryChanged;
         Disposable.Create(() => host.TurnHistoryChanged -= OnTurnHistoryChanged).DisposeWith(_subscriptions);
+        host.RunningOutputs.Subscribe(_ => Post(UpdateExports)).DisposeWith(_subscriptions);
     }
 
     public ToolTabExtension Extension => AgentTabExtension.Instance;
@@ -446,6 +447,7 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
         _lifetime.Dispose();
         _subscriptions.Dispose();
         AttachController(null);
+        _exports.Dispose();
         ClearAttachments();
         _header.Dispose();
         IsSelected.Dispose();

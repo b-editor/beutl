@@ -157,6 +157,9 @@
   <data name="BackgroundWork" xml:space="preserve">
     <value>后台任务</value>
   </data>
+  <data name="ExportingFile" xml:space="preserve">
+    <value>正在导出 {0}</value>
+  </data>
   <data name="SuggestionCommand" xml:space="preserve">
     <value>命令</value>
   </data>

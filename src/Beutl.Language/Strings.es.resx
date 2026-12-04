@@ -2297,6 +2297,18 @@ Ejemplo: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   <data name="Output_KeepAwakeReason" xml:space="preserve">
     <value>Hay una exportación en curso</value>
   </data>
+  <data name="Output_Waiting" xml:space="preserve">
+    <value>En espera de exportar</value>
+  </data>
+  <data name="Output_TimeLeft" xml:space="preserve">
+    <value>Quedan {0}</value>
+  </data>
+  <data name="Output_Finishing" xml:space="preserve">
+    <value>Finalizando...</value>
+  </data>
+  <data name="Output_Stopping" xml:space="preserve">
+    <value>Deteniendo...</value>
+  </data>
   <data name="FileBrowser_WorkspaceBusy" xml:space="preserve">
     <value>Los archivos del proyecto están ocupados con otra operación. Espera a que termine e inténtalo de nuevo.</value>
   </data>

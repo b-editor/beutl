@@ -1,9 +1,11 @@
-﻿using Avalonia.Controls;
+﻿using System.Collections.ObjectModel;
+using Avalonia.Controls;
 using Avalonia.Threading;
 using Beutl.AgentHost;
 using Beutl.Api.Objects;
 using Beutl.Api.Services;
 using Beutl.Configuration;
+using Beutl.Editor.Components.OutputTab.ViewModels;
 using Beutl.Graphics.Backend;
 using Beutl.Graphics.Rendering;
 using Beutl.Logging;
@@ -22,6 +24,7 @@ public sealed class TitleBarStatusViewModel : IDisposable
     private static readonly TimeSpan s_refreshInterval = TimeSpan.FromSeconds(1);
     private readonly ILogger _logger = Log.CreateLogger<TitleBarStatusViewModel>();
     private readonly CompositeDisposable _disposables = [];
+    private readonly RunningOutputRows _runningOutputs = new();
     private readonly EditorService _editorService;
     private readonly AgentHostEndpoint _agentHostEndpoint;
     private readonly Action _openAiJobCenter;
@@ -64,10 +67,28 @@ public sealed class TitleBarStatusViewModel : IDisposable
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
-        RunningOutputs = editorService.RunningOutputs
-            .Select(outputs => outputs.Select(output => output.Title).ToArray())
+        _runningOutputs.DisposeWith(_disposables);
+        editorService.RunningOutputs
             .ObserveOnUIDispatcher()
-            .ToReadOnlyReactivePropertySlim([])
+            .Subscribe(outputs => _runningOutputs.Show(outputs))
+            .DisposeWith(_disposables);
+
+        RunningOutputCount = editorService.RunningOutputs
+            .Select(outputs => outputs.Length)
+            .ObserveOnUIDispatcher()
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_disposables);
+
+        // The mean of those that tell how far they are. The rows subscribe to the same progress, which takes one
+        // subscription at a time, so this one is made on the UI thread too.
+        OutputProgress = editorService.RunningOutputs
+            .ObserveOnUIDispatcher()
+            .Select(outputs => outputs.IsEmpty
+                ? Observable.Return<double?>(null)
+                : outputs.Select(output => output.Progress).CombineLatest(all => all.Average(progress => progress.Ratio)))
+            .Switch()
+            .ObserveOnUIDispatcher()
+            .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
         AppUpdate = (appUpdateStatus ?? Observable.Return(AppUpdateStatus.Idle))
@@ -76,7 +97,7 @@ public sealed class TitleBarStatusViewModel : IDisposable
             .DisposeWith(_disposables);
 
         Activities = IsRunningStartupTasks
-            .CombineLatest(RunningAiJobCount, RunningAgentCount, RunningOutputs, AppUpdate, ListActivities)
+            .CombineLatest(RunningAiJobCount, RunningAgentCount, RunningOutputCount, AppUpdate, ListActivities)
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
@@ -92,13 +113,18 @@ public sealed class TitleBarStatusViewModel : IDisposable
             .DisposeWith(_disposables);
 
         ToolTip = IsRunningStartupTasks
-            .CombineLatest(RunningAiJobCount, RunningAgentCount, RunningOutputs, AppUpdate, BuildToolTip)
+            .CombineLatest(RunningAiJobCount, RunningAgentCount, RunningOutputCount, AppUpdate, BuildToolTip)
             .ToReadOnlyReactivePropertySlim(StatusStrings.Title)
             .DisposeWith(_disposables);
 
         StartupText = IsRunningStartupTasks
             .Select(running => running ? StatusStrings.Running : StatusStrings.Done)
             .ToReadOnlyReactivePropertySlim(StatusStrings.Done)
+            .DisposeWith(_disposables);
+
+        OutputsText = RunningOutputCount
+            .Select(count => count > 0 ? string.Format(StatusStrings.RunningCount, count) : StatusStrings.None)
+            .ToReadOnlyReactivePropertySlim(StatusStrings.None)
             .DisposeWith(_disposables);
 
         AiJobsText = RunningAiJobCount
@@ -111,8 +137,8 @@ public sealed class TitleBarStatusViewModel : IDisposable
             .ToReadOnlyReactivePropertySlim(StatusStrings.None)
             .DisposeWith(_disposables);
 
-        HasRunningOutputs = RunningOutputs
-            .Select(outputs => outputs.Length > 0)
+        HasRunningOutputs = RunningOutputCount
+            .Select(count => count > 0)
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
@@ -143,11 +169,17 @@ public sealed class TitleBarStatusViewModel : IDisposable
 
     public ReadOnlyReactivePropertySlim<int> RunningAgentCount { get; }
 
-    public ReadOnlyReactivePropertySlim<string[]> RunningOutputs { get; }
+    public ReadOnlyReactivePropertySlim<int> RunningOutputCount { get; }
+
+    internal ReadOnlyObservableCollection<RunningOutputViewModel> RunningOutputs => _runningOutputs.Items;
 
     public ReadOnlyReactivePropertySlim<bool> HasRunningOutputs { get; }
 
+    public ReadOnlyReactivePropertySlim<double?> OutputProgress { get; }
+
     public ReadOnlyReactivePropertySlim<string> StartupText { get; }
+
+    public ReadOnlyReactivePropertySlim<string> OutputsText { get; }
 
     public ReadOnlyReactivePropertySlim<string> AiJobsText { get; }
 
@@ -322,13 +354,13 @@ public sealed class TitleBarStatusViewModel : IDisposable
     }
 
     private static string BuildToolTip(
-        bool runningStartupTasks, int runningAiJobs, int runningAgents, string[] runningOutputs, AppUpdateStatus update)
+        bool runningStartupTasks, int runningAiJobs, int runningAgents, int runningOutputs, AppUpdateStatus update)
     {
         List<string> lines = [StatusStrings.Title];
         if (runningStartupTasks)
             lines.Add(Strings.RunningStartupTasks);
-        if (runningOutputs.Length > 0)
-            lines.Add($"{Strings.Output}: {string.Format(StatusStrings.RunningCount, runningOutputs.Length)}");
+        if (runningOutputs > 0)
+            lines.Add($"{Strings.Output}: {string.Format(StatusStrings.RunningCount, runningOutputs)}");
         if (runningAiJobs > 0)
             lines.Add($"{Strings.AiJobCenter}: {string.Format(StatusStrings.RunningCount, runningAiJobs)}");
         if (runningAgents > 0)
@@ -340,12 +372,12 @@ public sealed class TitleBarStatusViewModel : IDisposable
     }
 
     private static TitleBarActivities ListActivities(
-        bool runningStartupTasks, int runningAiJobs, int runningAgents, string[] runningOutputs, AppUpdateStatus update)
+        bool runningStartupTasks, int runningAiJobs, int runningAgents, int runningOutputs, AppUpdateStatus update)
     {
         var activities = TitleBarActivities.None;
         if (runningStartupTasks)
             activities |= TitleBarActivities.Startup;
-        if (runningOutputs.Length > 0)
+        if (runningOutputs > 0)
             activities |= TitleBarActivities.Output;
         if (runningAiJobs > 0 || runningAgents > 0)
             activities |= TitleBarActivities.AiJob;

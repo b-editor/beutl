@@ -4,10 +4,13 @@ using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using Beutl.Editor.Components.OutputTab;
+using Beutl.Editor.Components.OutputTab.ViewModels;
 using Beutl.Extensibility;
 using Beutl.Language;
 using Beutl.Media.Encoding;
 using Beutl.Media.Source;
+using Beutl.ProjectSystem;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Beutl.ViewModels.Tools;
@@ -320,6 +323,78 @@ public sealed class OutputViewProgressTests
             Assert.That(stopped, Is.Not.Null);
             Assert.That(output.HasProgress.Value, Is.False);
         });
+    }
+
+    // Closing the scene or the Output tab leaves the run going, and then nothing else shows it.
+    [AvaloniaTest]
+    public async Task The_status_shows_how_far_a_run_is_and_can_stop_it([Values] bool tabClosed)
+    {
+        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("output-status", duration: MediaTime.FromSeconds(1));
+        var encoder = new HeldEncoder();
+        using OutputProfileItem profile = CreateHeldProfile(editor, encoder);
+
+        Assert.That(profile.TryStart(out Task? run), Is.True);
+        await encoder.Started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        if (tabClosed)
+            profile.Dispose();
+        HeadlessTestHelpers.Settle();
+        RunningOutputViewModel row = TestShell.MainViewModel.Status.RunningOutputs.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(row.Title, Is.EqualTo($"{Path.GetFileName(scene.Uri!.LocalPath)} - Held"));
+            Assert.That(row.Status.Value, Is.EqualTo($"{0.5:P0}"));
+            Assert.That(TestShell.MainViewModel.Status.OutputProgress.Value, Is.EqualTo(0.5).Within(0.001));
+        });
+
+        row.Stop();
+        await Task.WhenAny(run!).WaitAsync(TimeSpan.FromSeconds(10));
+        HeadlessTestHelpers.Settle();
+
+        Assert.That(run!.IsCanceled, Is.True);
+        Assert.That(TestShell.MainViewModel.Status.RunningOutputs, Is.Empty);
+    }
+
+    // A long image sequence takes a while to publish, so a run can still be stopped then.
+    [AvaloniaTest]
+    public async Task A_run_is_publishing_once_everything_is_encoded([Values] bool stopped)
+    {
+        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("output-publishing", duration: MediaTime.FromSeconds(1));
+        var encoder = new HeldEncoder();
+        encoder.Release.SetResult();
+        using OutputProfileItem profile = CreateHeldProfile(editor, encoder);
+        IRunningOutput output = profile;
+        var progress = new List<OutputProgress>();
+        using IDisposable subscription = output.Progress.Subscribe(current =>
+        {
+            progress.Add(current);
+            if (stopped && current.Stage == OutputStage.Publishing)
+                output.StopWithItsRun();
+        });
+
+        Assert.That(profile.TryStart(out Task? run), Is.True);
+        await Task.WhenAny(run!).WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(progress.Select(current => (current.Stage, $"{current.Ratio:0.00}")), Is.EqualTo(new[]
+            {
+                (OutputStage.Waiting, ""),
+                (OutputStage.Running, ""),
+                (OutputStage.Running, "0.50"),
+                (OutputStage.Publishing, "1.00")
+            }));
+            Assert.That(run!.IsCanceled, Is.EqualTo(stopped));
+            Assert.That(File.Exists(((OutputViewModel)profile.Context).DestinationFile.Value), Is.EqualTo(!stopped));
+        });
+    }
+
+    private static OutputProfileItem CreateHeldProfile(EditViewModel editor, HeldEncoder encoder)
+    {
+        var output = new OutputViewModel(editor);
+        output.Name.Value = "Held";
+        output.DestinationFile.Value = Path.Combine(Path.GetDirectoryName(editor.Scene.Uri!.LocalPath)!, "out.held");
+        output.SelectedEncoder.Value = encoder;
+        return new OutputProfileItem(output, editor, TestShell.Editor.ActiveWorkspace.Value);
     }
 
     private static ProgressBar BarOf(OutputView view)
