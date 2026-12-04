@@ -2288,6 +2288,9 @@ Ejemplo: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   <data name="Output_ExportingProfile" xml:space="preserve">
     <value>Exportando {0} de {1}: {2}</value>
   </data>
+  <data name="Output_KeepAwakeReason" xml:space="preserve">
+    <value>Hay una exportación en curso</value>
+  </data>
   <data name="FileBrowser_WorkspaceBusy" xml:space="preserve">
     <value>Los archivos del proyecto están ocupados con otra operación. Espera a que termine e inténtalo de nuevo.</value>
   </data>

@@ -2288,6 +2288,9 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="Output_ExportingProfile" xml:space="preserve">
     <value>正在导出第 {0} 个，共 {1} 个：{2}</value>
   </data>
+  <data name="Output_KeepAwakeReason" xml:space="preserve">
+    <value>正在导出</value>
+  </data>
   <data name="FileBrowser_WorkspaceBusy" xml:space="preserve">
     <value>项目文件正被另一项操作占用。请等待完成后重试。</value>
   </data>
