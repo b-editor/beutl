@@ -27,6 +27,7 @@ internal static class ContentDialogExtensions
         finally
         {
             host.Closed -= OnClosed;
+            WindowFocusGuard.ReturnFocus(host);
         }
 
         void OnClosed(object? sender, EventArgs e) => closed.TrySetResult(FAContentDialogResult.None);

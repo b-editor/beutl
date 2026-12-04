@@ -114,6 +114,7 @@ internal sealed class MainWindows : IDisposable
         Window window = _createWindow();
         window.DataContext = viewModel;
         HostServices.SetFrom(window, viewModel.Services);
+        WindowFocusGuard.Add(window);
         var entry = new MainWindowEntry(window, viewModel, _keepAwake(viewModel.EditorService));
         _windows.Add(entry);
         viewModel.EditorService.Window = window;
