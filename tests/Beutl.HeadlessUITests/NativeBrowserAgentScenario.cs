@@ -463,7 +463,7 @@ internal static partial class NativeBrowserFrameTestHost
             using var background = new Beutl.Views.BackgroundToolContent(view, () => window);
             var tools = new BrowserTools(new TabDriver(vm));
             // The page that the tab starts with can take longer than a tool waits for it.
-            while (!(await tools.BrowserFind(selector: "#nothing", cancellationToken: token)).IsSuccess)
+            while ((await tools.BrowserFind(selector: "#nothing", cancellationToken: token)).Value?.Matches.Any() != true)
                 await Task.Delay(200, token);
 
             foreach ((string id, string name, int length) in new[]
