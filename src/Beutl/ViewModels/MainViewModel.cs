@@ -96,6 +96,7 @@ public sealed partial class MainViewModel : BasePageViewModel
         // One coordinator per loaded project, each tracking its own repository.
         _versionControl = new VersionControlCoordinators(_projectService, _editorService);
         ExitPrompt = new RunningOutputsExitPrompt(_editorService);
+        _editorService.PlaybackStarted = app.PauseOtherWindows;
         _ = new ProjectThumbnailService(_projectService, _editorService, _versionControl);
         _editorService.ApiApplication = _beutlClients;
         // Agents generate with the signed-in account and the AI nodes' executor.

@@ -68,6 +68,9 @@ public sealed partial class EditorService
 
     internal Beutl.Editor.Components.WebBrowserTab.IBrowserSettingsHost? BrowserSettingsHost { get; set; }
     internal Beutl.Editor.Components.FileBrowserTab.FileBrowserStorageProviderRegistry? StorageProviders { get; set; }
+    // Told of every editor whose player has started, on the UI thread; the shell sets it.
+    internal Action<EditViewModel>? PlaybackStarted { get; set; }
+
     // Makes the asset host of a project's workspace.
     internal Func<EditorWorkspace, ProjectAssetCoordinator>? ProjectAssetsFactory { get; set; }
 

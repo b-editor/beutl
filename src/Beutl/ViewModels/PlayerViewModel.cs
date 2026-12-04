@@ -585,6 +585,7 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
                 }
             } while (restart);
         });
+        AnnounceStart(generation);
     }
 
     // Changes the playback state on the UI thread, where the editor's subscribers run, after whatever the
