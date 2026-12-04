@@ -3,11 +3,14 @@ using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
 using System.Windows.Input;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
+using Avalonia.VisualTree;
 using Beutl.Configuration;
 using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.Components.AiWorkspaceTab.ViewModels;
@@ -22,6 +25,7 @@ using Beutl.Engine;
 using Beutl.Extensibility;
 using Beutl.Graphics.Shapes;
 using Beutl.Language;
+using Beutl.Pages;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
 using Beutl.Services;
@@ -30,8 +34,13 @@ using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Beutl.ViewModels.Dock;
 using Beutl.Views;
+using Beutl.Views.Dialogs;
+using Beutl.Views.Tutorial;
+using FluentAvalonia.UI.Controls;
 using Microsoft.Extensions.DependencyInjection;
+using Moq;
 using Reactive.Bindings;
+using TextBlock = Beutl.Graphics.Shapes.TextBlock;
 
 namespace Beutl.HeadlessUITests;
 
@@ -599,6 +608,157 @@ public sealed class WindowCommandsTests
         }
     }
 
+    // The user can turn to the main window, and show another scene there, while the picker is open.
+    [AvaloniaTest]
+    public async Task Import_Media_asks_on_its_window_and_adds_to_the_scene_there()
+    {
+        await using ShownWindows windows = await ShownWindows.CreateAsync();
+        Scene first = EditorOf(Main).Scene;
+        Scene second = EditorOf(windows.Second).Scene;
+        Scene third = AddScene(windows.Project, "third");
+        IStorageFile picture = PickedFile(CreatePicture(windows.Project));
+        var picked = new TaskCompletionSource<IReadOnlyList<IStorageFile>>();
+        windows.SecondStorage.Setup(storage => storage.OpenFilePickerAsync(It.IsAny<FilePickerOpenOptions>())).Returns(picked.Task);
+
+        Task import = RunAsync(Entry(windows.Second.Commands, Strings.File, Strings.ImportMedia));
+        windows.MainWindow.Activate();
+        TestShell.Editor.ActivateTabItem(third);
+        picked.SetResult([picture]);
+        await import;
+        HeadlessTestHelpers.Settle();
+        Assert.That((first.Children.Count, second.Children.Count, third.Children.Count), Is.EqualTo((0, 1, 0)));
+
+        // The picker of the main window has not been asked for until now, as it was not set up.
+        windows.MainStorage.Setup(storage => storage.OpenFilePickerAsync(It.IsAny<FilePickerOpenOptions>())).ReturnsAsync([picture]);
+        await RunAsync(Entry(Main.Commands, Strings.File, Strings.ImportMedia));
+        HeadlessTestHelpers.Settle();
+        Assert.That((first.Children.Count, second.Children.Count, third.Children.Count), Is.EqualTo((0, 1, 1)));
+        windows.SecondStorage.Verify(storage => storage.OpenFilePickerAsync(It.IsAny<FilePickerOpenOptions>()), Times.Once);
+    }
+
+    // The editor of the scene lives on, but the window no longer shows it.
+    [AvaloniaTest]
+    public async Task Import_Media_gives_up_when_the_scene_of_its_window_has_changed([Values] bool second)
+    {
+        await using ShownWindows windows = await ShownWindows.CreateAsync();
+        Scene third = AddScene(windows.Project, "third");
+        Scene scene = EditorOf(windows.Second).Scene;
+        var picked = new TaskCompletionSource<IReadOnlyList<IStorageFile>>();
+        Mock<IStorageProvider> asked = second ? windows.SecondStorage : windows.MainStorage;
+        asked.Setup(storage => storage.OpenFilePickerAsync(It.IsAny<FilePickerOpenOptions>())).Returns(picked.Task);
+
+        Task import = RunAsync(Entry(second ? windows.Second.Commands : Main.Commands, Strings.File, Strings.ImportMedia));
+        if (second)
+            windows.Second.LetGo();
+        TestShell.Editor.ActivateTabItem(second ? scene : third);
+        picked.SetResult([PickedFile(CreatePicture(windows.Project))]);
+        await import;
+        HeadlessTestHelpers.Settle();
+
+        Assert.That(windows.Project.Items.OfType<Scene>().Select(item => item.Children.Count), Is.EqualTo(new[] { 0, 0, 0 }));
+    }
+
+    [AvaloniaTest]
+    public async Task Export_Subtitles_asks_on_its_window_and_writes_the_scene_there()
+    {
+        await using ShownWindows windows = await ShownWindows.CreateAsync();
+        EditViewModel second = EditorOf(windows.Second);
+        Scene third = AddScene(windows.Project, "third");
+        await AddClipAsync(EditorOf(Main), () => new TextBlock { Text = { Value = "In the main window" } }, select: true);
+        await AddClipAsync(second, () => new TextBlock { Text = { Value = "In the second window" } }, select: true);
+        string file = Path.Combine(TestShell.ProjectRoot(second), "exported.srt");
+        windows.SecondStorage.Setup(storage => storage.SaveFilePickerAsync(It.IsAny<FilePickerSaveOptions>()))
+            .ReturnsAsync(PickedFile(file));
+
+        Task export = RunAsync(Entry(windows.Second.Commands, Strings.File, Strings.ExportSubtitlesMenu));
+        ExportSubtitlesDialog dialog = await DialogOnAsync<ExportSubtitlesDialog>(windows.SecondWindow);
+        Assert.That(DialogsOn(windows.MainWindow), Is.Empty);
+        windows.MainWindow.Activate();
+        TestShell.Editor.ActivateTabItem(third);
+        Confirm(dialog);
+        await export;
+
+        Assert.That(File.ReadAllText(file), Does.Contain("In the second window").And.Not.Contain("In the main window"));
+    }
+
+    [AvaloniaTest]
+    public async Task The_dialogs_of_the_Scene_menu_show_on_their_window_and_act_on_the_scene_there()
+    {
+        await using ShownWindows windows = await ShownWindows.CreateAsync();
+        Scene main = EditorOf(Main).Scene;
+
+        Task creation = RunAsync(Entry(windows.Second.Commands, Strings.Scene, Strings.CreateNewSceneMenu));
+        CreateNewScene newScene = await DialogOnAsync<CreateNewScene>(windows.SecondWindow);
+        Assert.That(DialogsOn(windows.MainWindow), Is.Empty);
+        newScene.Hide();
+        await creation;
+
+        await RunAsync(Entry(windows.Second.Commands, Strings.Scene, Strings.RemoveFromProjectMenu));
+        FAContentDialog confirmation = await DialogOnAsync<FAContentDialog>(windows.SecondWindow);
+        Assert.That(DialogsOn(windows.MainWindow), Is.Empty);
+        Confirm(confirmation);
+        await HeadlessTestHelpers.WaitUntilAsync(() => windows.Project.Items.Count == 1);
+        Assert.That(windows.Project.Items.Single(), Is.SameAs(main));
+    }
+
+    [AvaloniaTest]
+    public async Task What_a_command_does_with_a_window_it_does_with_its_own()
+    {
+        await using ShownWindows windows = await ShownWindows.CreateAsync();
+        MenuBarViewModel menuBar = windows.Second.Commands.MenuBar;
+
+        menuBar.ToggleFullScreen.Execute();
+        Main.MenuBar.ZoomWindow.Execute();
+        Assert.That((windows.MainWindow.WindowState, windows.SecondWindow.WindowState),
+            Is.EqualTo((WindowState.Maximized, WindowState.FullScreen)));
+
+        menuBar.ShowTutorials.Execute();
+        TutorialListDialog tutorials = await DialogOnAsync<TutorialListDialog>(windows.SecondWindow);
+        Assert.That(DialogsOn(windows.MainWindow), Is.Empty);
+        tutorials.Hide();
+        await HeadlessTestHelpers.WaitUntilAsync(() => DialogsOn(windows.SecondWindow).Length == 0);
+
+        SettingsDialog settings = HeadlessAppWindow.Create(() =>
+        {
+            menuBar.ShowSettings.Execute();
+            return SettingsDialog.Current!;
+        });
+        HeadlessTestHelpers.Settle();
+        Assert.That(settings.Owner, Is.SameAs(windows.SecondWindow));
+        settings.Close();
+        HeadlessTestHelpers.Settle();
+    }
+
+    // Avalonia knows one focus for the whole app, whichever window it is asked for.
+    [AvaloniaTest]
+    public async Task A_version_control_flyout_opens_where_the_focus_is_in_its_window_or_at_its_content()
+    {
+        await using ShownWindows windows = await ShownWindows.CreateAsync();
+        var inMainWindow = new Button();
+        ((Grid)windows.MainView.Content!).Children.Add(inMainWindow);
+        // A floating tool window has no commands of its own and hands its keys on.
+        var inToolWindow = new Button();
+        var toolWindow = new Window { Content = inToolWindow };
+        toolWindow.Show();
+        HeadlessTestHelpers.Render();
+        try
+        {
+            Assert.That(AnchorWithFocusOn(windows.SecondButton), Is.SameAs(windows.SecondButton));
+            Assert.That(AnchorWithFocusOn(inToolWindow), Is.SameAs(inToolWindow));
+            Assert.That(AnchorWithFocusOn(inMainWindow), Is.SameAs(windows.SecondButton.Parent));
+        }
+        finally
+        {
+            toolWindow.Close();
+        }
+
+        Control AnchorWithFocusOn(Button button)
+        {
+            Assert.That(button.Focus(), Is.True);
+            return windows.SecondHandlers.GetVersionControlFlyoutAnchor();
+        }
+    }
+
     // The services, the settings and the scene itself outlive a window that closes before its main window does.
     [AvaloniaTest]
     public async Task Nothing_that_outlives_a_window_keeps_its_disposed_commands_alive()
@@ -831,6 +991,39 @@ public sealed class WindowCommandsTests
         await palette.ExecuteSelectedAsync();
     }
 
+    private static FAContentDialog[] DialogsOn(Window window) => [.. window.GetVisualDescendants().OfType<FAContentDialog>()];
+
+    private static async Task<TDialog> DialogOnAsync<TDialog>(Window window)
+        where TDialog : FAContentDialog
+    {
+        TDialog? dialog = null;
+        await HeadlessTestHelpers.WaitUntilAsync(() =>
+        {
+            HeadlessTestHelpers.Render();
+            dialog = DialogsOn(window).OfType<TDialog>().SingleOrDefault();
+            return dialog is not null && !dialog.IsAnimating(Visual.OpacityProperty);
+        }, message: $"{typeof(TDialog).Name} did not open on the window.");
+        return dialog!;
+    }
+
+    private static void Confirm(FAContentDialog dialog)
+        => HeadlessTestHelpers.Click(dialog.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "PrimaryButton"));
+
+    private static string CreatePicture(Project project)
+    {
+        const string Png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+        string path = Path.Combine(Path.GetDirectoryName(project.Uri!.LocalPath)!, "picture.png");
+        File.WriteAllBytes(path, Convert.FromBase64String(Png));
+        return path;
+    }
+
+    private static IStorageFile PickedFile(string path)
+    {
+        var file = new Mock<IStorageFile>();
+        file.SetupGet(item => item.Path).Returns(new Uri(path));
+        return file.Object;
+    }
+
     private static bool IsListedAsEnabled(ICommandWindow window, string id)
         => window.Commands.CommandPalette.FilteredCommands.Single(item => item.Command.Id == id).IsEnabled;
 
@@ -933,6 +1126,13 @@ public sealed class WindowCommandsTests
         // What the commands asked to show, which a window that keeps to its scene leaves to another one.
         public List<CoreObject> ShownElsewhere { get; } = [];
 
+        // As when the main window is to show the scene again.
+        public void LetGo()
+        {
+            _editors.TabItems.CollectionChanged -= OnTabsChanged;
+            _shownTab.Value = null;
+        }
+
         private void OnTabsChanged(object? sender, NotifyCollectionChangedEventArgs e) => FindTab();
 
         private void FindTab() => _shownTab.Value = _editors.TabItems.FirstOrDefault(tab => tab.FilePath.Value == _file);
@@ -941,6 +1141,65 @@ public sealed class WindowCommandsTests
         {
             _editors.TabItems.CollectionChanged -= OnTabsChanged;
             Commands.Dispose();
+        }
+    }
+
+    // The two windows on screen, each with the pickers of its own. The second one has what its commands do with a window, but
+    // no MainView.
+    private sealed class ShownWindows : IAsyncDisposable
+    {
+        private readonly TwoWindows _windows;
+
+        private ShownWindows(TwoWindows windows)
+        {
+            _windows = windows;
+            MainWindow = Show(Main, MainStorage.Object);
+            MainView = new MainView();
+            MainWindow.Content = MainView;
+            SecondWindow = Show(Second, SecondStorage.Object);
+            var content = new Border { Focusable = true, Child = SecondButton };
+            SecondWindow.Content = content;
+            SecondHandlers = new WindowCommandHandlers(content, Second.Commands, TestShell.Notifications, new ToolWindowLauncher());
+            HeadlessTestHelpers.Render();
+        }
+
+        public Project Project => _windows.Project;
+
+        public SceneWindow Second => _windows.Second;
+
+        public Window MainWindow { get; }
+
+        public MainView MainView { get; }
+
+        public Mock<IStorageProvider> MainStorage { get; } = new(MockBehavior.Strict);
+
+        public Window SecondWindow { get; }
+
+        public Button SecondButton { get; } = new();
+
+        public WindowCommandHandlers SecondHandlers { get; }
+
+        public Mock<IStorageProvider> SecondStorage { get; } = new(MockBehavior.Strict);
+
+        public static async Task<ShownWindows> CreateAsync() => new(await TwoWindows.CreateAsync());
+
+        // Shown before it gets its content, which skips what MainView does when the app starts.
+        private static Window Show(ICommandWindow viewModel, IStorageProvider storage)
+        {
+            var window = new Window { DataContext = viewModel, Width = 1000, Height = 700 };
+            TestStorageProviderFactory.SetProvider(window, storage);
+            window.Show();
+            return window;
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            SettingsDialog.Current?.Close();
+            SecondHandlers.Dispose();
+            SecondWindow.Close();
+            MainWindow.DataContext = null;
+            MainWindow.Close();
+            await _windows.DisposeAsync();
         }
     }
 

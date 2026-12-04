@@ -1,5 +1,6 @@
 ﻿using System.Reflection;
 using System.Windows.Input;
+using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
 using Beutl.ViewModels;
 using Beutl.Views;
@@ -35,6 +36,34 @@ public sealed class MenuBarCommandSubscriberTests
         finally
         {
             view.DataContext = null;
+            viewModel.Dispose();
+            await viewModel.WaitForDisposalAsync();
+        }
+    }
+
+    // A window without MainView has the same commands, less those for debugging.
+    [AvaloniaTest]
+    public async Task Every_menu_bar_command_but_those_for_debugging_has_a_subscriber_without_MainView()
+    {
+        var viewModel = new MainViewModel(TestShell.MainViewModel.AppServices, TestShell.MainViewModel.SessionId);
+        using var handlers = new WindowCommandHandlers(
+            new Border(), viewModel.Commands, TestShell.Notifications, new ToolWindowLauncher());
+        try
+        {
+            Assert.That(
+                typeof(MenuBarViewModel).GetProperties(BindingFlags.Public | BindingFlags.Instance)
+                    .Where(property => typeof(ICommand).IsAssignableFrom(property.PropertyType)
+                        && !HasSubscriber((ICommand)property.GetValue(viewModel.MenuBar)!))
+                    .Select(property => property.Name),
+                Is.EquivalentTo(new[]
+                {
+                    nameof(MenuBarViewModel.CollectGarbage), nameof(MenuBarViewModel.MonitorKeyModifiers),
+                    nameof(MenuBarViewModel.ThrowUnhandledException), nameof(MenuBarViewModel.StartWindowCapture),
+                    nameof(MenuBarViewModel.StopWindowCapture),
+                }));
+        }
+        finally
+        {
             viewModel.Dispose();
             await viewModel.WaitForDisposalAsync();
         }

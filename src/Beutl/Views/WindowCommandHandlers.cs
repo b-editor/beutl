@@ -166,7 +166,7 @@ internal sealed partial class WindowCommandHandlers : IDisposable
 
     // The focused control, or the content of the window when the focus is in another window with commands of its own. Avalonia
     // keeps one focus for the whole app, and a floating tool window, which has no such commands, hands its keys to this window.
-    private Control GetVersionControlFlyoutAnchor()
+    internal Control GetVersionControlFlyoutAnchor()
     {
         Control anchor = GetVersionControlFlyoutAnchor(_view);
         return TopLevel.GetTopLevel(anchor)?.DataContext is ICommandWindow window && window.Commands != _commands
