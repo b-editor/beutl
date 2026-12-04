@@ -20,6 +20,13 @@
         }
     }
 
+    // The host can know a frame by another number once its page has come back from the history. Refs given out now name
+    // the new one.
+    if (args && args.frameId && state.frameId !== args.frameId) {
+        state.frameId = args.frameId;
+        state.ids = new WeakMap();
+    }
+
     // How long after an agent's action a dialog the page opens counts as an answer to that action.
     var DIALOG_WINDOW = 5000;
     // The longest piece of a line a page of the outline is made of. It is no longer than the smallest maxChars, so
