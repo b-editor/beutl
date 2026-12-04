@@ -631,8 +631,8 @@ internal static partial class NativeBrowserFrameTestHost
         Assert.That(await EvaluateAsync("[agree.checked, high.checked, tags.selectedOptions.length, size.value]"), Is.EqualTo("[true,true,0,\"l\"]"));
 
         // The outermost lines say how much is in them, and a ref leads further in.
+        Console.WriteLine(Value(await tools.BrowserReadPage(depth: 0, boxes: true, cancellationToken: token)).Content);
         string outline = Value(await tools.BrowserReadPage(depth: 0, cancellationToken: token)).Content;
-        Console.WriteLine(outline);
         Match navigation = Regex.Match(outline, @"^navigation ""Main"" \[(e\w+)\] \(\+3 inside\)$", RegexOptions.Multiline);
         Assert.That(navigation.Success, Is.True, outline);
         Assert.That(outline, Does.Not.Contain("Save").And.Contain("button \"First\""));
