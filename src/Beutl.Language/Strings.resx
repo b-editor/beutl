@@ -191,6 +191,18 @@
   <data name="Output_KeepAwakeReason" xml:space="preserve">
     <value>An export is running</value>
   </data>
+  <data name="Output_Waiting" xml:space="preserve">
+    <value>Waiting to export</value>
+  </data>
+  <data name="Output_TimeLeft" xml:space="preserve">
+    <value>{0} left</value>
+  </data>
+  <data name="Output_Finishing" xml:space="preserve">
+    <value>Finishing...</value>
+  </data>
+  <data name="Output_Stopping" xml:space="preserve">
+    <value>Stopping...</value>
+  </data>
   <data name="History" xml:space="preserve">
     <value>History</value>
   </data>

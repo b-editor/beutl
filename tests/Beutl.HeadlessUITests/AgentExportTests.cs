@@ -3,9 +3,12 @@ using System.Text.Json.Nodes;
 using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
 using Beutl.AgentHost;
+using Beutl.Agents;
 using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Rendering;
 using Beutl.Configuration;
+using Beutl.Editor.Components.AgentTab.ViewModels;
+using Beutl.Editor.Components.OutputTab.ViewModels;
 using Beutl.Extensibility;
 using Beutl.Language;
 using Beutl.Media.Encoding;
@@ -26,6 +29,7 @@ public sealed class AgentExportTests
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
     private HeldEncoder _encoder = null!;
     private NotificationCapture _notifications = null!;
+    private EditViewModel _editor = null!;
     private AgentHostEndpoint _host = null!;
     private McpClient _client = null!;
     private Scene _scene = null!;
@@ -41,10 +45,13 @@ public sealed class AgentExportTests
         {
             TitleBarStatusViewModel status = TestShell.MainViewModel.Status;
             HeadlessTestHelpers.Settle();
+            RunningOutputViewModel row = status.RunningOutputs.Single();
             Assert.Multiple(() =>
             {
-                Assert.That(TestShell.Editor.RunningOutputs.Value.Select(output => output.Title), Is.EqualTo(new[] { Title }));
-                Assert.That(status.RunningOutputs.Value, Is.EqualTo(new[] { Title }));
+                Assert.That(row.Title, Is.EqualTo(Title));
+                Assert.That(row.Status.Value, Is.EqualTo($"{AgentStrings.Title} · {0.5:P0}"));
+                Assert.That(row.Output.AgentThreadId, Is.Null);
+                Assert.That(status.OutputProgress.Value, Is.EqualTo(0.5));
                 Assert.That(status.Activities.Value, Is.EqualTo(TitleBarActivities.Output));
             });
 
@@ -83,8 +90,7 @@ public sealed class AgentExportTests
 
             Assert.That(await prompt.TryStopOutputsAsync(), Is.True);
 
-            JsonObject job = Success(await _client.CallToolAsync("read_render_job",
-                new Dictionary<string, object?> { ["jobId"] = _jobId }));
+            JsonObject job = await ReadJobAsync();
             Assert.Multiple(() =>
             {
                 Assert.That(asked, Is.EqualTo(Title));
@@ -98,6 +104,60 @@ public sealed class AgentExportTests
         finally
         {
             await EndAsync();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task An_export_outlives_the_turn_that_started_it_in_its_thread_and_can_be_stopped_there()
+    {
+        await StartHostAsync();
+        string home = TestShell.NewWorkspace($"agent-export-home-{Guid.NewGuid():N}");
+        var bridge = new AgentTabTestBridge
+        {
+            Script = async (turn, _) =>
+            {
+                _client = await ConnectAsync(_host, turn.ThreadId);
+                await CallExportAsync();
+            }
+        };
+        var config = new AiAgentConfig
+        {
+            StdioCommand = { Value = "test-mcp" },
+            CodexExecutablePath = { Value = Environment.ProcessPath! },
+            DefaultRuntimeProviderId = { Value = "codex" }
+        };
+        await using var runtime = new AgentRuntimeManager(bridge, new AgentThreadStore(home), new AgentBinaryLocator(probeVersions: false));
+        var workspace = new BeutlAgentWorkspaceHost(runtime, _host, config, home);
+        using AgentTabViewModel tab = workspace.CreateWorkspace(_editor)!;
+        try
+        {
+            await tab.InitializeAsync();
+            tab.Prompt = "Export this scene";
+            await tab.SendAsync();
+            await _encoder.Started.Task.WaitAsync(s_timeout);
+            await HeadlessTestHelpers.WaitUntilAsync(() => tab is { IsRunning: false, HasExports: true });
+
+            RunningOutputViewModel export = tab.Exports.Single();
+            Assert.Multiple(() =>
+            {
+                Assert.That(export.FileTitle.Value, Is.EqualTo(string.Format(AgentStrings.ExportingFile, "movie.held")));
+                Assert.That(export.FileStatus.Value, Is.EqualTo($"{0.5:P0}"));
+            });
+
+            export.Stop();
+            await WaitForNoOutputAsync();
+
+            JsonObject job = await ReadJobAsync();
+            Assert.Multiple(() =>
+            {
+                Assert.That(tab.HasExports, Is.False);
+                Assert.That(job["error"]!["code"]!.GetValue<string>(), Is.EqualTo(ErrorCode.StoppedByUser));
+            });
+        }
+        finally
+        {
+            await EndAsync();
+            await workspace.ThreadSessions.DisposeAsync();
         }
     }
 
@@ -150,10 +210,18 @@ public sealed class AgentExportTests
         }
     }
 
-    // Returns while the encoder holds the export.
+    // Returns while the encoder holds the export half way.
     private async Task StartExportAsync()
     {
-        (_, _scene, _) = await TestShell.OpenNewSceneAsync("agent-export");
+        await StartHostAsync();
+        _client = await ConnectAsync(_host);
+        await CallExportAsync();
+        await _encoder.Started.Task.WaitAsync(s_timeout);
+    }
+
+    private async Task StartHostAsync()
+    {
+        (_, _scene, _editor) = await TestShell.OpenNewSceneAsync("agent-export", duration: MediaTime.FromSeconds(1));
         _encoder = new HeldEncoder();
         _notifications = new NotificationCapture(TestShell.Notifications);
         _host = new AgentHostEndpoint(TestShell.Project, TestShell.Editor, UnavailableAgentAiBackend.Instance, new AiAgentConfig())
@@ -161,7 +229,10 @@ public sealed class AgentExportTests
             Encoders = new EncoderRegistration(_encoder)
         };
         await _host.StartAsync();
-        _client = await ConnectAsync(_host);
+    }
+
+    private async Task CallExportAsync()
+    {
         JsonObject export = Success(await _client.CallToolAsync("export_video", new Dictionary<string, object?>
         {
             ["sceneId"] = _scene.Id.Value.ToString(),
@@ -169,8 +240,10 @@ public sealed class AgentExportTests
             ["background"] = true
         }));
         _jobId = export["jobId"]!.GetValue<string>();
-        await _encoder.Started.Task.WaitAsync(s_timeout);
     }
+
+    private async Task<JsonObject> ReadJobAsync()
+        => Success(await _client.CallToolAsync("read_render_job", new Dictionary<string, object?> { ["jobId"] = _jobId }));
 
     private async Task EndAsync()
     {
@@ -187,33 +260,5 @@ public sealed class AgentExportTests
     {
         await HeadlessTestHelpers.WaitUntilAsync(() => TestShell.Editor.RunningOutputs.Value.IsEmpty, s_timeout);
         HeadlessTestHelpers.Settle();
-    }
-
-    // Writes no video, so an export needs no renderer.
-    private sealed class HeldEncoder : ControllableEncodingExtension
-    {
-        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        public override IEnumerable<string> SupportExtensions() => [".held"];
-
-        public override EncodingController CreateController(string file) => new Controller(file, this);
-
-        private sealed class Controller(string file, HeldEncoder owner) : EncodingController(file)
-        {
-            public override bool IsVideoEnabled => false;
-
-            public override VideoEncoderSettings VideoSettings { get; } = new();
-
-            public override AudioEncoderSettings AudioSettings { get; } = new();
-
-            public override async ValueTask Encode(IFrameProvider frames, ISampleProvider samples, CancellationToken token)
-            {
-                owner.Started.TrySetResult();
-                await owner.Release.Task.WaitAsync(token);
-                await File.WriteAllTextAsync(OutputFile, "encoded", token);
-            }
-        }
     }
 }

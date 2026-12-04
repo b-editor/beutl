@@ -375,6 +375,9 @@
   <data name="BackgroundWork" xml:space="preserve">
     <value>Background work</value>
   </data>
+  <data name="ExportingFile" xml:space="preserve">
+    <value>Exporting {0}</value>
+  </data>
   <data name="SuggestionCommand" xml:space="preserve">
     <value>Command</value>
   </data>

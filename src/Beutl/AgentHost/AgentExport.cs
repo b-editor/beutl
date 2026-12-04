@@ -5,6 +5,7 @@ using Beutl.Logging;
 using Beutl.ProjectSystem;
 using Beutl.Services;
 using Microsoft.Extensions.Logging;
+using Reactive.Bindings;
 
 namespace Beutl.AgentHost;
 
@@ -17,21 +18,47 @@ internal sealed class AgentExport : IRunningOutput, IObservedExport
     private readonly CancellationTokenSource _stop = new();
     private readonly string _outputPath;
     private readonly INotificationService _notifications;
+    private readonly OutputProgressTracker _progress = new();
+    private readonly Stopwatch _elapsed = new();
     private readonly IDisposable _tracking;
 
-    internal AgentExport(EditorWorkspace workspace, Scene scene, string outputPath, INotificationService notifications)
+    internal AgentExport(
+        EditorWorkspace workspace, Scene scene, string outputPath, INotificationService notifications, Guid? agentThreadId = null)
     {
         _outputPath = outputPath;
         _notifications = notifications;
-        string fileName = Path.GetFileName(outputPath);
-        Title = scene.Uri is { } uri ? $"{Path.GetFileName(uri.LocalPath)} - {fileName}" : fileName;
+        AgentThreadId = agentThreadId;
+        Name = Path.GetFileName(outputPath);
+        Title = scene.Uri is { } uri ? $"{Path.GetFileName(uri.LocalPath)} - {Name}" : Name;
         // Last, as it is listed from here on.
         _tracking = workspace.TrackRunningOutput(this);
     }
 
+    public string Name { get; }
+
     public string Title { get; }
 
+    public bool IsByAgent => true;
+
+    public Guid? AgentThreadId { get; }
+
+    public IReadOnlyReactiveProperty<OutputProgress> Progress => _progress.Progress;
+
     public CancellationToken StopRequested => _stop.Token;
+
+    public void Start()
+    {
+        _elapsed.Start();
+        _progress.Start();
+    }
+
+    public void Report(long done, long total)
+    {
+        if (done < total)
+            _progress.Report((double)done / total, _elapsed.Elapsed);
+        else
+            _progress.CompletePublishing();
+    }
 
     public async void StopWithItsRun()
     {
@@ -51,7 +78,7 @@ internal sealed class AgentExport : IRunningOutput, IObservedExport
 
     public void Fail(Exception exception)
         => Notify(() => _notifications.ShowError(
-            MessageStrings.OutputException, $"{Path.GetFileName(_outputPath)}: {exception.Message}"));
+            MessageStrings.OutputException, $"{Name}: {exception.Message}"));
 
     public void Dispose() => _tracking.Dispose();
 

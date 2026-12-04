@@ -157,6 +157,9 @@
   <data name="BackgroundWork" xml:space="preserve">
     <value>Trabajo en segundo plano</value>
   </data>
+  <data name="ExportingFile" xml:space="preserve">
+    <value>Exportando {0}</value>
+  </data>
   <data name="SuggestionCommand" xml:space="preserve">
     <value>Comando</value>
   </data>

@@ -142,7 +142,11 @@ public sealed class TitleBarStatusViewModelTests
             {
                 Assert.That(status.Activities.Value, Is.EqualTo(TitleBarActivities.Output));
                 Assert.That(status.StartupText.Value, Is.EqualTo(StatusStrings.Done));
-                Assert.That(status.RunningOutputs.Value, Is.EqualTo(new[] { "intro.scene - Default" }));
+                Assert.That(status.OutputsText.Value, Is.EqualTo(string.Format(StatusStrings.RunningCount, 1)));
+                Assert.That(status.RunningOutputs.Select(row => row.Title), Is.EqualTo(new[] { "intro.scene - Default" }));
+                // An output of an extension need not tell how far it is.
+                Assert.That(status.RunningOutputs.Single().IsIndeterminate.Value, Is.True);
+                Assert.That(status.OutputProgress.Value, Is.Null);
             });
         }
 
@@ -151,6 +155,7 @@ public sealed class TitleBarStatusViewModelTests
         {
             Assert.That(status.Activities.Value, Is.EqualTo(TitleBarActivities.None));
             Assert.That(status.HasRunningOutputs.Value, Is.False);
+            Assert.That(status.RunningOutputs, Is.Empty);
         });
 
         snapshots.Value = new AiJobMonitorSnapshot(
@@ -162,6 +167,47 @@ public sealed class TitleBarStatusViewModelTests
             Assert.That(status.Activities.Value, Is.EqualTo(TitleBarActivities.AiJob));
             Assert.That(status.AiJobsText.Value, Is.EqualTo(string.Format(StatusStrings.RunningCount, 1)));
         });
+    }
+
+    [AvaloniaTest]
+    public async Task The_dots_stand_for_the_mean_of_the_exports_that_tell_how_far_they_are()
+    {
+        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), (_, _) => { }, TestShell.CreateEditorServices().Add<Beutl.Configuration.GlobalConfiguration>(() => TestShell.Configuration));
+        await using var endpoint = new AgentHostEndpoint(
+            new ProjectService(new Beutl.Configuration.ViewConfig(), TestShell.FontManager, TestShell.Notifications), editorService, UnavailableAgentAiBackend.Instance, AgentHostEndpoint.DefaultPort, "test-token");
+        using var status = new TitleBarStatusViewModel(
+            Observable.Return(false),
+            editorService,
+            endpoint,
+            Observable.Return<AuthenticatedUser?>(null),
+            Observable.Return(AiJobMonitorSnapshot.Empty),
+            CreateJobKinds(),
+            () => { });
+        var first = new TestRunningOutput("first.mp4");
+        var second = new TestRunningOutput("second.mp4");
+        EditorWorkspace workspace = editorService.ActiveWorkspace.Value;
+        using (workspace.TrackRunningOutput(first))
+        {
+            Dispatcher.UIThread.RunJobs();
+            Assert.That(status.OutputProgress.Value, Is.Null);
+
+            first.Progress.Value = new OutputProgress(OutputStage.Running, 0.8);
+            Dispatcher.UIThread.RunJobs();
+            Assert.That(status.OutputProgress.Value, Is.EqualTo(0.8));
+
+            using (workspace.TrackRunningOutput(second))
+            {
+                Dispatcher.UIThread.RunJobs();
+                Assert.That(status.OutputProgress.Value, Is.EqualTo(0.8), "the second one still waits for its turn");
+
+                second.Progress.Value = new OutputProgress(OutputStage.Running, 0.2);
+                Dispatcher.UIThread.RunJobs();
+                Assert.That(status.OutputProgress.Value, Is.EqualTo(0.5));
+            }
+        }
+
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(status.OutputProgress.Value, Is.Null);
     }
 
     [AvaloniaTest]

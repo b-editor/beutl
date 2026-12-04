@@ -28,7 +28,7 @@ using Reactive.Bindings.Extensions;
 
 namespace Beutl.ViewModels.Tools;
 
-public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset
+public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOutputProgressSource
 {
     /// <summary>
     /// The key of a preset that sets the output frame size, the frame rate and the sample rate. Platform presets carry
@@ -43,6 +43,7 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset
     // Reading the size takes a file operation for each file written, of which an image sequence writes many.
     private static readonly TimeSpan s_sizeReadInterval = TimeSpan.FromMilliseconds(500);
     private readonly CompositeDisposable _disposable = [];
+    private readonly OutputProgressTracker _progress = new();
     private long _totalFrames;
     private TimeSpan? _sizeReadAt;
     private long _writtenBytes;
@@ -199,6 +200,9 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset
 
     public ReactiveProperty<string> FrameProgressText { get; } = new("0 / 0");
 
+    // The figures above are for the Output tab; this is for the places that list every running export.
+    IReadOnlyReactiveProperty<OutputProgress> IOutputProgressSource.Progress => _progress.Progress;
+
     public FilePickerFileType[] GetFilePickerFileTypes()
     {
         static string[] ToPatterns(ControllableEncodingExtension encoder)
@@ -256,6 +260,7 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset
 
     private async Task RunCoreAsync(CancellationToken cancellationToken)
     {
+        _progress.Start();
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -342,6 +347,7 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset
                 stopwatch,
                 cancellationToken));
 
+            _progress.Publish();
             // On a worker: a long image sequence takes many file operations, and Cancel has to stay clickable.
             (IReadOnlyList<string> published, long publishedBytes) = await Task.Run(() =>
             {
@@ -599,20 +605,10 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset
         if (max > 0 && value > 0)
         {
             double ratio = Math.Clamp(value / max, 0.0, 1.0);
-            if (ratio > 0 && ratio < 1)
-            {
-                double etaSeconds = elapsed.TotalSeconds * (1.0 / ratio - 1.0);
-                if (double.IsFinite(etaSeconds) && etaSeconds >= 0)
-                {
-                    Eta.Value = FormatDuration(TimeSpan.FromSeconds(etaSeconds));
-                }
-            }
-            else if (ratio >= 1)
-            {
-                Eta.Value = "00:00:00";
-            }
+            Eta.Value = FormatDuration(OutputProgress.EstimateRemaining(ratio, elapsed));
+            _progress.Report(ratio, elapsed);
 
-            if (currentBytes > 0 && ratio > 0)
+            if (currentBytes > 0)
             {
                 long estimatedTotal = (long)(currentBytes / ratio);
                 EstimatedSize.Value = FormatBytes(estimatedTotal);

@@ -157,6 +157,9 @@
   <data name="BackgroundWork" xml:space="preserve">
     <value>백그라운드 작업</value>
   </data>
+  <data name="ExportingFile" xml:space="preserve">
+    <value>{0} 내보내는 중</value>
+  </data>
   <data name="SuggestionCommand" xml:space="preserve">
     <value>명령</value>
   </data>

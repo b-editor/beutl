@@ -1,4 +1,5 @@
-﻿using System.ComponentModel;
+﻿using System.Collections.Immutable;
+using System.ComponentModel;
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Avalonia.Controls;
@@ -7,10 +8,12 @@ using Beutl.Agents;
 using Beutl.Configuration;
 using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.Components.AgentTab.ViewModels;
+using Beutl.Editor.Components.OutputTab;
 using Beutl.Extensibility;
 using Beutl.Language;
 using Beutl.Testing.Headless;
 using Moq;
+using Reactive.Bindings;
 
 namespace Beutl.HeadlessUITests;
 
@@ -877,6 +880,9 @@ internal sealed class AgentTabTestWorkspace : IAgentWorkspaceHost, IAsyncDisposa
     public bool IncludedScene { get; private set; }
     public IReadOnlyList<AgentAttachedFile> SentAttachments { get; private set; } = [];
     public List<(string Prompt, IEditorContext Editor, bool IncludeScene, IReadOnlyList<AgentAttachedFile> Attachments)> Submissions { get; } = [];
+
+    public ReactivePropertySlim<ImmutableArray<IRunningOutput>> RunningOutputs { get; } = new([]);
+    IReadOnlyReactiveProperty<ImmutableArray<IRunningOutput>> IAgentWorkspaceHost.RunningOutputs => RunningOutputs;
 
     public IReadOnlyList<AgentProviderDescriptor> ProviderDescriptors { get; init; } =
         [AgentProviderDescriptor.Codex with { Command = Environment.ProcessPath! }];
