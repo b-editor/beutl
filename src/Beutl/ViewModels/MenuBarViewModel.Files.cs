@@ -317,7 +317,21 @@ public partial class MenuBarViewModel
                 projItem = project.Items.FirstOrDefault(i => i.Uri is { IsFile: true } current
                     && FilePathComparison.AreSameCanonicalPath(current.LocalPath, uri.LocalPath));
 
-            projItem ??= CoreSerializer.RestoreFromUri<ProjectItem>(uri);
+            if (projItem == null)
+            {
+                // One that another window has is shown there. Here it would be a second model of the file.
+                LoadedProjects ledger = _projectService.Sessions.Ledger;
+                if (ledger.TryRequestItemElsewhere(uri.LocalPath, _projectService.Sessions))
+                    return;
+
+                if (ledger.IsReplacedByOthers(uri.LocalPath, _projectService.Sessions))
+                {
+                    Notifications.ShowWarning(Strings.File, MessageStrings.ProjectFilesBeingChanged);
+                    return;
+                }
+
+                projItem = CoreSerializer.RestoreFromUri<ProjectItem>(uri);
+            }
 
             if (project != null)
             {

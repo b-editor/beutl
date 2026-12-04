@@ -326,7 +326,7 @@ internal sealed class ProjectFileReservation : IDisposable
 
     public void Dispose() => _ledger.Release(this);
 
-    private static string ResolveDirectory(string file)
+    internal static string ResolveDirectory(string file)
     {
         string directory = Path.GetDirectoryName(Path.GetFullPath(file)) ?? Path.GetFullPath(file);
         try

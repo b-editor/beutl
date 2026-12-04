@@ -45,6 +45,7 @@ internal sealed class MainWindows : IDisposable
         _runtime.LastUsedWindowChanged += OnLastUsedWindowChanged;
         _runtime.WindowClosed += OnWindowClosed;
         _runtime.LoadedProjects.RequestedElsewhere += OnProjectRequestedElsewhere;
+        _runtime.LoadedProjects.ItemRequestedElsewhere += OnItemRequestedElsewhere;
         // Windows of any kind, as the user is in a main window while in one that belongs to it.
         _openings = Window.WindowOpenedEvent.AddClassHandler(typeof(Window), OnAnyWindowOpening);
     }
@@ -213,15 +214,7 @@ internal sealed class MainWindows : IDisposable
     // the project where it is.
     private async void OnProjectRequestedElsewhere(ProjectSessionRegistry holder, string file)
     {
-        if (_windows.Find(entry => ReferenceEquals(entry.ViewModel.ProjectService.Sessions, holder)) is not { } entry
-            || !_runtime.IsOpen(entry.ViewModel))
-        {
-            return;
-        }
-
-        BringToFront(entry.Window);
-        // Its close goes on with the projects it has now. One that it opened meanwhile would only be closed again.
-        if (entry.ViewModel.IsClosing)
+        if (BringHolderToFront(holder) is not { } entry)
             return;
 
         try
@@ -233,6 +226,57 @@ internal sealed class MainWindows : IDisposable
             _logger.LogError(ex, "Failed to show a project in the window that has it. File: {File}", file);
             await ex.Handle(_runtime.AppServices.GetRequiredService<INotificationService>());
         }
+    }
+
+    // The same for a scene, or another file that a window shows. Its project is shown first, and the file is looked up in it
+    // then, as a transition can have opened the project again.
+    private async void OnItemRequestedElsewhere(ProjectSessionRegistry holder, string? project, string file)
+    {
+        if (BringHolderToFront(holder) is not { } entry)
+            return;
+
+        try
+        {
+            EditorService editors = entry.ViewModel.EditorService;
+            IEnumerable<CoreObject?> items = editors.TabItems.Select(static tab => tab.Context.Value?.Object);
+            if (project is not null)
+            {
+                // Without a session it could not be opened, as its window has said, or another request took its place.
+                if (await entry.ViewModel.ProjectService.EnsureSessionAsync(project) is not { } session)
+                    return;
+
+                items = session.Project.Items;
+            }
+
+            if (items.FirstOrDefault(item => item?.Uri is { IsFile: true } uri
+                                             && FilePathComparison.AreSameCanonicalPath(uri.LocalPath, file)) is { } found)
+            {
+                editors.ActivateTabItem(found);
+            }
+            else
+            {
+                _logger.LogInformation("The window no longer has the file that it was asked to show. File: {File}", file);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to show a file in the window that has it. File: {File}", file);
+            await ex.Handle(_runtime.AppServices.GetRequiredService<INotificationService>());
+        }
+    }
+
+    // Null for a window that cannot show anything else any more. Its close goes on with the projects it has now, and one that
+    // it opened meanwhile would only be closed again.
+    private MainWindowEntry? BringHolderToFront(ProjectSessionRegistry holder)
+    {
+        if (_windows.Find(entry => ReferenceEquals(entry.ViewModel.ProjectService.Sessions, holder)) is not { } entry
+            || !_runtime.IsOpen(entry.ViewModel))
+        {
+            return null;
+        }
+
+        BringToFront(entry.Window);
+        return entry.ViewModel.IsClosing ? null : entry;
     }
 
     // Opens what a beutl:// link asks for, in the window used last.
@@ -274,6 +318,7 @@ internal sealed class MainWindows : IDisposable
         _runtime.LastUsedWindowChanged -= OnLastUsedWindowChanged;
         _runtime.WindowClosed -= OnWindowClosed;
         _runtime.LoadedProjects.RequestedElsewhere -= OnProjectRequestedElsewhere;
+        _runtime.LoadedProjects.ItemRequestedElsewhere -= OnItemRequestedElsewhere;
         _openings.Dispose();
         foreach (MainWindowEntry entry in _windows.ToArray())
             Remove(entry);
