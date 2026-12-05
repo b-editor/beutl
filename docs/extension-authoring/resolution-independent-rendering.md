@@ -52,7 +52,7 @@ Reading the scale while authoring:
   different densities, and the `WorkingScale` getter throws in that case. Record scale-independent structure
   then, and do device-pixel math in the execution-time shader, geometry, or custom-effect callback.
 - In a `CustomEffect` callback, `CustomFilterEffectContext.CreateTarget(bounds)` allocates a device buffer of
-  `ceil(bounds × w)` pixels, except that at density `1` fractional sizes are truncated;
+  `ceil(bounds × w)` pixels at every density, including `1`, so fractional edges keep their partly covered pixels;
   `CustomFilterEffectContext.DeviceBufferSize(bounds, density)` returns the same size. `Open` returns a canvas
   that already applies `CreateScale(density)`, so logical content is drawn directly. For device-pixel work,
   wrap the drawing in `canvas.PushDeviceSpace()` and scale literals by the target's actual density,
@@ -237,7 +237,7 @@ vec2 shaderGridLogicalCoord = (fragCoord * deviceSize) / pc.scale;
 ```
 
 These values describe the rounded shader grid, not the exact authored bounds. Buffers are allocated as
-`ceil(bounds × scale)` (truncated at scale `1`), so a 101 px target at scale `0.5` reports 51 device px,
+`ceil(bounds × scale)`, so a 101 px target at scale `0.5` reports 51 device px,
 which converts back to 102 logical px. Keep center and edge math normalized when it must follow the exact bounds; the script values do
 not expose them.
 

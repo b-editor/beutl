@@ -169,7 +169,7 @@ public sealed partial class FilterEffectExecutor
                 alignToDeviceGrid);
             if (geometry.DeviceBounds.Width == 0 || geometry.DeviceBounds.Height == 0)
             {
-                // Bounds under a pixel wide at 1x have nothing to render either.
+                // Bounds with a zero extent have nothing to render either.
                 CurrentTargets.RemoveAt(i);
                 i--;
                 continue;
