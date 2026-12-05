@@ -1121,6 +1121,36 @@ public class ExportTests
         }
     }
 
+    // An export an agent runs is tracked beside the profiles, so a profile must keep off the file it writes.
+    [AvaloniaTest]
+    public async Task A_profile_cannot_start_while_an_agent_export_writes_the_destination()
+    {
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await OpenEditorWithRectangle("export-agent-destination");
+        string destination = Path.Combine(TestShell.NewWorkspace("export-agent-destination"), "out.held");
+        var agent = new TestRunningOutput("out.held") { DestinationFile = destination };
+        using IDisposable tracking = TestShell.Editor.TrackRunningOutputOfAnyProject(agent);
+        var context = new TestOutputContext("export-agent-destination.scene") { Destination = destination };
+        var item = new OutputProfileItem(context, editor, TestShell.Editor.ActiveWorkspace.Value);
+        using var notifications = new NotificationCapture(TestShell.Notifications);
+
+        bool started = item.TryStart(out Task? execution);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(started, Is.False);
+            Assert.That(execution, Is.Null);
+            Assert.That(context.RunCount, Is.Zero);
+            Assert.That(
+                Messages(notifications, NotificationType.Warning),
+                Is.EqualTo(new[]
+                {
+                    string.Format(CultureInfo.CurrentCulture, Strings.Output_DestinationBusy, destination)
+                }));
+        });
+        item.Dispose();
+    }
+
     [AvaloniaTest]
     public async Task OutputProfileItem_dispose_during_execution_waits_for_context_completion()
     {

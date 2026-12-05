@@ -9,16 +9,19 @@ internal sealed partial class EditorWorkspace : IOutputRunHost
     IRunningOutput? IOutputRunHost.FindRunningOutputWriting(string destination)
         => FindRunningOutputWriting(destination);
 
-    // The output among those of every project of this window that writes destination, or null.
+    // The output among those of either kind in every window that writes destination, or null. A profile and an
+    // export an agent runs both name their file, so one keeps the other off it.
     internal IRunningOutput? FindRunningOutputWriting(string destination)
     {
-        foreach (IRunningOutput output in Owner.RunningOutputs.Value)
+        foreach (EditorService editor in Owner.EditorsOfEveryWindow)
         {
-            if (output is OutputProfileItem profile
-                && profile.RunningDestination is { } profileDestination
-                && AreSameDestination(destination, profileDestination))
+            foreach (IRunningOutput output in editor.RunningOutputs.Value)
             {
-                return output;
+                if (output.DestinationFile is { } outputDestination
+                    && AreSameDestination(destination, outputDestination))
+                {
+                    return output;
+                }
             }
         }
 
@@ -33,7 +36,17 @@ internal sealed partial class EditorWorkspace : IOutputRunHost
         }
         catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
         {
-            return string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
+            try
+            {
+                StringComparison comparison = OperatingSystem.IsWindows()
+                    ? StringComparison.OrdinalIgnoreCase
+                    : StringComparison.Ordinal;
+                return string.Equals(Path.GetFullPath(left), Path.GetFullPath(right), comparison);
+            }
+            catch (Exception inner) when (inner is ArgumentException or IOException or UnauthorizedAccessException)
+            {
+                return string.Equals(left, right, StringComparison.Ordinal);
+            }
         }
     }
 

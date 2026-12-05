@@ -14,6 +14,8 @@ internal sealed class TestRunningOutput(string name, Guid? agentThreadId = null)
 
     public string Title => $"Launch.scene - {name}";
 
+    public string? DestinationFile { get; init; }
+
     public bool IsByAgent { get; init; } = true;
 
     public Guid? AgentThreadId => agentThreadId;

@@ -11,6 +11,9 @@ internal interface IRunningOutput
     // The scene's file and the name.
     string Title { get; }
 
+    // The file this export publishes, or null when it names none. Another export keeps off it.
+    string? DestinationFile { get; }
+
     bool IsByAgent { get; }
 
     // The thread of the Agent tab whose turn started the export. Null for a profile's, and for an agent outside Beutl.

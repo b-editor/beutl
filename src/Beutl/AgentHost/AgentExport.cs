@@ -38,6 +38,8 @@ internal sealed class AgentExport : IRunningOutput, IObservedExport
 
     public string Title { get; }
 
+    string? IRunningOutput.DestinationFile => _outputPath;
+
     public bool IsByAgent => true;
 
     public Guid? AgentThreadId { get; }

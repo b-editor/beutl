@@ -55,6 +55,8 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController,
     // The destination the current execution writes, which the context can no longer change.
     internal string? RunningDestination => Volatile.Read(ref _runningDestination);
 
+    string? IRunningOutput.DestinationFile => RunningDestination;
+
     public bool TryStart([NotNullWhen(true)] out Task? execution)
     {
         IDisposable? outputOperation;
