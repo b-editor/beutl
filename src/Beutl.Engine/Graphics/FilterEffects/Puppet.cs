@@ -4,6 +4,7 @@ using Beutl.Animation;
 using Beutl.Animation.Easings;
 using Beutl.Composition;
 using Beutl.Engine;
+using Beutl.JsonConverters;
 using Beutl.Language;
 using Beutl.Media;
 using Beutl.Serialization;
@@ -48,6 +49,7 @@ public sealed partial class Puppet : FilterEffect, IEditingStageProvider
     public Action<Point> BeginEditingHandleDrag(string id, EditingHandleQuery query)
     {
         (Rect bounds, MediaTime evaluationTime) = GetEditingFrame(query);
+        Rational rate = IFrameRateSource.ReadFromHierarchy(this);
         return position =>
         {
             if (!EffectEditingFrames.HasArea(bounds) || !float.IsFinite(position.X) || !float.IsFinite(position.Y)
@@ -59,12 +61,12 @@ public sealed partial class Puppet : FilterEffect, IEditingStageProvider
 
             if (pin.Position.GetPropertyAnimation() is ComponentAnimation<Point, float> components)
             {
-                SetValueAt((IExpressionProperty<float>)components.Components[0], normalized.X, evaluationTime);
-                SetValueAt((IExpressionProperty<float>)components.Components[1], normalized.Y, evaluationTime);
+                SetValueAt((IExpressionProperty<float>)components.Components[0], normalized.X, evaluationTime, rate);
+                SetValueAt((IExpressionProperty<float>)components.Components[1], normalized.Y, evaluationTime, rate);
             }
             else
             {
-                SetValueAt(pin.Position, normalized, evaluationTime);
+                SetValueAt(pin.Position, normalized, evaluationTime, rate);
             }
         };
     }
@@ -75,7 +77,7 @@ public sealed partial class Puppet : FilterEffect, IEditingStageProvider
 
     string IEditingStageProvider.EditingStageHint => GraphicsStrings.Puppet_EditingPreviewHint;
 
-    private static void SetValueAt<T>(IExpressionProperty<T> property, T value, MediaTime evaluationTime)
+    private static void SetValueAt<T>(IExpressionProperty<T> property, T value, MediaTime evaluationTime, Rational rate)
     {
         if (property.HasExpression) return;
 
@@ -86,10 +88,22 @@ public sealed partial class Puppet : FilterEffect, IEditingStageProvider
         }
 
         MediaTime localTime = animation.ToLocal(evaluationTime);
-        var key = animation.KeyFrames.OfType<KeyFrame<T>>()
-            .FirstOrDefault(key => key.KeyTime.Value == localTime);
+        var key = animation.KeyFrames.OfType<KeyFrame<T>>().FindKeyFrameOnFrame(localTime, rate) as KeyFrame<T>;
         if (key is not null)
         {
+            // Drags made before the frame-based lookup could leave several keys on one frame. Keep the matched key
+            // and drop the others, so the timeline no longer shows overlapping keys for this pin.
+            MediaTime frameOfKey = MediaTimeJsonConverter.SnapToFrame(key.KeyTime.Value, rate);
+            for (int i = animation.KeyFrames.Count - 1; i >= 0; i--)
+            {
+                IKeyFrame other = animation.KeyFrames[i];
+                if (!ReferenceEquals(other, key)
+                    && MediaTimeJsonConverter.SnapToFrame(other.KeyTime.Value, rate) == frameOfKey)
+                {
+                    animation.KeyFrames.RemoveAt(i);
+                }
+            }
+
             key.Value.Value = value;
         }
         else if (!EqualityComparer<T>.Default.Equals(property.Evaluate(new EvaluationContext(evaluationTime)), value))
