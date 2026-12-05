@@ -176,6 +176,28 @@ public class CutDetectionTests
     }
 
     [Test]
+    public async Task Analyze_FailureAfterASceneEditKeepsTheStaleStatus()
+    {
+        using var h = new SceneHistoryHarness("cut-detection-stale-failure");
+        Element element = AddShots(h, Seconds(0), Seconds(3), Seconds(0));
+        bool edited = false;
+        _decoder.ReaderFactory = () => new CutTestReader(onFrameRead: frame =>
+        {
+            if (frame != 0 || edited) return;
+            edited = true;
+            element.IsVisibleInOutput.Value = false;
+            // The scene edit cancels the token, but a decoder can still report its own failure afterwards. The
+            // stale message must win over that failure.
+            throw new InvalidOperationException("Decoder failed after the scene changed.");
+        });
+        using var model = new CutDetectionViewModel(h.Scene, element, h.History, new EditorConfig(), decoders: _decoders);
+
+        await model.AnalyzeAsync();
+
+        Assert.That(model.Status.Value, Is.EqualTo(Strings.CutDetection_Stale));
+    }
+
+    [Test]
     public void GetCuts_MinimumIntervalKeepsTheStrongerOfTwoNearbyCuts()
     {
         var result = new CutDetectionResult(
@@ -401,16 +423,18 @@ public class CutDetectionTests
 
         private readonly CancellationTokenSource? _cancelAfterFirstFrame;
         private readonly int? _failAtFrame;
+        private readonly Action<int>? _onFrameRead;
         private readonly int[] _shotStarts;
         private readonly VideoStreamInfo _videoInfo;
         private readonly AudioStreamInfo _audioInfo = new("cut-test", Rational.Zero, 44100, 2);
         private bool _firstFrame = true;
 
         public CutTestReader(CancellationTokenSource? cancelAfterFirstFrame = null, int? failAtFrame = null,
-            int frameCount = 90, int[]? shotStarts = null)
+            int frameCount = 90, int[]? shotStarts = null, Action<int>? onFrameRead = null)
         {
             _cancelAfterFirstFrame = cancelAfterFirstFrame;
             _failAtFrame = failAtFrame;
+            _onFrameRead = onFrameRead;
             _shotStarts = shotStarts ?? [30, 60];
             _videoInfo = new VideoStreamInfo("cut-test", frameCount, new PixelSize(16, 9), new Rational(30, 1));
         }
@@ -428,6 +452,7 @@ public class CutDetectionTests
                 return false;
             }
 
+            _onFrameRead?.Invoke(frame);
             (byte r, byte g, byte b) = s_colors[_shotStarts.Count(start => frame >= start)];
             var bitmap = new Bitmap(_videoInfo.FrameSize.Width, _videoInfo.FrameSize.Height);
             bitmap.GetPixelSpan<Bgra8888>().Fill(new Bgra8888(r, g, b, 255));
