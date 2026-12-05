@@ -1,4 +1,5 @@
-﻿using System.Globalization;
+﻿using System.Collections.Specialized;
+using System.Globalization;
 using System.Text.Json;
 using Avalonia;
 using Avalonia.Automation;
@@ -276,6 +277,137 @@ public sealed class AgentTabPhase3Tests
                     Is.EqualTo(new[] { "Check the cut", "After the tool" }));
                 Assert.That(transcript.Items.OfType<AgentAssistantItem>().Select(item => item.Text),
                     Is.EqualTo(new[] { "Trimmed the intro. Done", "Other message continues" }));
+            });
+        }
+        finally
+        {
+            transcript.Clear();
+        }
+    }
+
+    [AvaloniaTest]
+    public void ReplayAppendsEachAdjacentDeltaRunOnce()
+    {
+        var transcript = new AgentThreadTimeline();
+        var thread = Guid.NewGuid();
+        Guid turn = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        var reasoningAppends = 0;
+        ((INotifyCollectionChanged)transcript.Items).CollectionChanged += (_, args) =>
+        {
+            if (args.NewItems is null)
+                return;
+            foreach (AgentReasoningItem item in args.NewItems.OfType<AgentReasoningItem>())
+                item.PropertyChanged += (_, e) =>
+                {
+                    if (e.PropertyName == nameof(AgentReasoningItem.Text))
+                        reasoningAppends++;
+                };
+        };
+        try
+        {
+            transcript.Restore(
+            [
+                new AgentTurnStarted(thread, turn, now),
+                new AgentReasoningDelta(thread, turn, now.AddSeconds(1), "Check "),
+                new AgentReasoningDelta(thread, turn, now.AddSeconds(2), "the cut"),
+                new AgentAssistantTextDelta(thread, turn, now.AddSeconds(3), "Trimmed ", "first"),
+                new AgentAssistantTextDelta(thread, turn, now.AddSeconds(4), "the intro.", "first"),
+                new AgentToolCallStarted(thread, turn, now.AddSeconds(5), "render", "render_still"),
+                new AgentReasoningDelta(thread, turn, now.AddSeconds(6), "After the tool")
+            ]);
+
+            Assert.That(reasoningAppends, Is.EqualTo(2),
+                "Restore applied each delta instead of one append per adjacent run.");
+        }
+        finally
+        {
+            transcript.Clear();
+        }
+    }
+
+    [AvaloniaTest]
+    public void RestoringAnInterruptedTurnFinishesAtItsLastDelta()
+    {
+        var transcript = new AgentThreadTimeline();
+        var thread = Guid.NewGuid();
+        var running = Guid.NewGuid();
+        var current = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        try
+        {
+            // Both turns end without a terminal event. The first one is followed by another turn; the second is the
+            // transcript's last turn. Their final deltas are adjacent runs, so each run keeps only its first timestamp.
+            transcript.Restore(
+            [
+                new AgentTurnStarted(thread, running, now),
+                new AgentUserMessage(thread, running, now, "First"),
+                new AgentAssistantTextDelta(thread, running, now.AddSeconds(1), "Still ", "first"),
+                new AgentAssistantTextDelta(thread, running, now.AddSeconds(20), "working", "first"),
+                new AgentTurnStarted(thread, current, now.AddMinutes(1)),
+                new AgentUserMessage(thread, current, now.AddMinutes(1), "Second"),
+                new AgentReasoningDelta(thread, current, now.AddMinutes(1).AddSeconds(1), "Think "),
+                new AgentReasoningDelta(thread, current, now.AddMinutes(1).AddSeconds(9), "done")
+            ]);
+
+            AgentTurnStatsItem[] headers = [.. transcript.Items.OfType<AgentTurnStatsItem>()];
+            var reasoning = transcript.Items.OfType<AgentReasoningItem>().Single();
+            Assert.Multiple(() =>
+            {
+                Assert.That(headers.Select(header => header.IsRunning), Is.EqualTo(new[] { false, false }));
+                Assert.That(headers[0].WorkTime, Is.EqualTo(string.Format(CultureInfo.CurrentCulture,
+                    AgentStrings.TurnWorkedFor, AgentTurnTime.Format(20_000, fractionalSeconds: true))));
+                Assert.That(headers[1].WorkTime, Is.EqualTo(string.Format(CultureInfo.CurrentCulture,
+                    AgentStrings.TurnWorkedFor, AgentTurnTime.Format(9_000, fractionalSeconds: true))));
+                Assert.That(reasoning.Summary, Is.EqualTo(string.Format(CultureInfo.CurrentCulture,
+                    AgentStrings.ThoughtForSeconds, 9d)));
+            });
+        }
+        finally
+        {
+            transcript.Clear();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task TruncatedImagePixelDataFallsBackToTheFileChip()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        string path = Path.Combine(workspace.Root, "truncated.webp");
+        using (var bitmap = new SKBitmap(64, 48))
+        {
+            using (var canvas = new SKCanvas(bitmap))
+            {
+                canvas.Clear(SKColors.CornflowerBlue);
+                using var paint = new SKPaint { Color = SKColors.Salmon };
+                canvas.DrawCircle(32, 24, 12, paint);
+            }
+
+            using var encoded = bitmap.Encode(SKEncodedImageFormat.Webp, 80);
+            byte[] data = encoded.ToArray();
+            // Keep the header and dimensions readable, but stop before the pixel data is complete.
+            await File.WriteAllBytesAsync(path, data[..(data.Length / 2)]);
+        }
+
+        var transcript = new AgentThreadTimeline();
+        var thread = Guid.NewGuid();
+        var turn = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        try
+        {
+            transcript.Restore(
+            [
+                new AgentUserMessage(thread, turn, now, "Look at this frame",
+                    [new AgentUserAttachment(path, "Frame", "image/webp", "WEBP", true)])
+            ]);
+
+            var attachment = transcript.Items.OfType<AgentUserItem>().Single().Attachments.Single();
+            Assert.Multiple(() =>
+            {
+                Assert.That(attachment.Preview, Is.Not.Null, "The readable header still identifies the file as an image.");
+                Assert.That(attachment.HasPreview, Is.False,
+                    "A preview whose pixels cannot be decoded falls back to the file chip.");
+                Assert.That(attachment.Preview!.Thumbnail, Is.Null);
             });
         }
         finally

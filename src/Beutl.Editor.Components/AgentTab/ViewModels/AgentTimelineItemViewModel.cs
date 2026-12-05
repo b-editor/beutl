@@ -65,7 +65,10 @@ internal sealed class AgentMessageAttachmentItem(AgentUserAttachment entry) : Ag
     public string? Detail => entry.Detail;
     public AgentImagePreview? Preview { get; private set => Set(ref field, value); } =
         entry.IsImage ? AgentImagePreview.FromFile(entry.Path, entry.Label) : null;
-    public bool HasPreview => Preview is not null;
+
+    // Header validation alone accepts a truncated file whose pixels cannot be decoded. Decode the thumbnail the view
+    // would show before choosing the image tile, so such a file falls back to its file chip instead of a blank tile.
+    public bool HasPreview => Preview?.Thumbnail is not null;
     public Icon Icon => entry.IsImage ? Icon.Image : Icon.Document;
 
     public void RemoveUnavailablePreview()

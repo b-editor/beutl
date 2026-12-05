@@ -74,13 +74,17 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
     }
 
     public void Restore(IReadOnlyList<AgentTimelineEvent> entries)
+        => RestorePrepared(entries, MergeAdjacentDeltas(entries));
+
+    // Applies entries that were already merged. The merge only reads the recorded events, so a caller can run
+    // MergeAdjacentDeltas off the UI thread and then build the timeline items here, on the thread that owns them.
+    // The original entries give an interrupted turn its real last timestamp; the merged run keeps the first one so
+    // that its item starts and replays from where it began.
+    internal void RestorePrepared(IReadOnlyList<AgentTimelineEvent> entries, IReadOnlyList<AgentTimelineEvent> mergedEntries)
     {
-        // A transcript saved while the app ran may hold one line per streamed token. Joining a run before it is applied
-        // keeps the replay linear: each item sees one append per run instead of one per token.
-        entries = MergeAdjacentDeltas(entries);
         Clear();
         var permissions = new Dictionary<string, AgentPermissionRequest>(StringComparer.Ordinal);
-        foreach (var entry in entries)
+        foreach (var entry in mergedEntries)
         {
             switch (entry)
             {
