@@ -442,21 +442,18 @@ public sealed class ProjectListViewModel : IDisposable
 
     // Shows the project at file. The service serializes the request with every other project change and lets the newest
     // request win, so clicking several entries quickly activates only the last one. The project of another window is
-    // shown over there, and the selection goes back to the one this window shows.
+    // shown over there, and a project whose file is gone is reported; either way the selection goes back to the one
+    // this window shows.
     private async Task ShowAsync(string file)
     {
         long request = ++_latestRequest;
         _latestRequestPending = true;
         _requestedFile = file;
+        bool showedProject = false;
         try
         {
-            if (await _projectService.EnsureSessionAsync(file) is null
-                && _projectService.Sessions.FindElsewhere(file) is not null)
-            {
-                // The request was over at once, while the list was still changing its selection. It takes the selection
-                // back only once it has finished that change.
-                await Dispatcher.Yield(DispatcherPriority.Normal);
-            }
+            if (await _projectService.EnsureSessionAsync(file) is not null)
+                showedProject = true;
         }
         catch (Exception ex)
         {
@@ -467,10 +464,19 @@ public sealed class ProjectListViewModel : IDisposable
         {
             if (request == _latestRequest)
             {
-                _latestRequestPending = false;
-                _requestedFile = null;
-                // What is active now, which is not the selected project when opening it failed or was overtaken.
-                SyncSelection();
+                // A request that showed nothing ended at once, while the list may still be applying the click. It
+                // takes the selection back only after the list has finished, including when the open threw. Another
+                // selection can start during that pause, so the request stays pending and is checked again after it.
+                if (!showedProject)
+                    await Dispatcher.Yield(DispatcherPriority.Normal);
+
+                if (request == _latestRequest)
+                {
+                    _latestRequestPending = false;
+                    _requestedFile = null;
+                    // What is active now, which is not the selected project when opening it failed or was overtaken.
+                    SyncSelection();
+                }
             }
         }
     }

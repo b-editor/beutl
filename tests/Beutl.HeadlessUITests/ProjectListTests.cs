@@ -229,6 +229,8 @@ public class ProjectListTests
         }
     }
 
+    // Clicking the row of a project whose file is gone says so, and the list goes back to the active project instead
+    // of keeping the clicked row selected.
     [AvaloniaTest]
     public async Task A_missing_project_file_leaves_the_selection_on_the_active_project()
     {
@@ -236,11 +238,83 @@ public class ProjectListTests
         string missing = await CreateClosedProjectAsync("missing-gone");
         await SelectAsync(first);
         File.Delete(missing);
+        var view = new ProjectListView { DataContext = List };
+        var window = new Window { Content = view, Width = 300, Height = 600 };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render();
+            ListBox list = view.FindControl<ListBox>("projectList")!;
+            ListBoxItem Row(string file) => list.GetRealizedContainers().OfType<ListBoxItem>()
+                .Single(item => ((RecentProjectItem)item.DataContext!).FullName == file);
+            Assert.That(list.SelectedItem, Is.SameAs(Entry(first)));
 
-        List.SelectedItem.Value = Entry(missing);
-        await HeadlessTestHelpers.WaitUntilAsync(() => ReferenceEquals(List.SelectedItem.Value, Entry(first)), TimeSpan.FromSeconds(20));
+            HeadlessTestHelpers.Click(Row(missing));
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => ReferenceEquals(List.SelectedItem.Value, Entry(first)),
+                TimeSpan.FromSeconds(20));
+            HeadlessTestHelpers.Render();
+            HeadlessCapture.SaveIfRequested(window, nameof(ProjectListTests), "missing-project-selection");
 
-        Assert.That(Registry.ActiveSession.Value!.IsAt(first), Is.True);
+            Assert.Multiple(() =>
+            {
+                Assert.That(Registry.ActiveSession.Value!.IsAt(first), Is.True);
+                Assert.That(list.SelectedItem, Is.SameAs(Entry(first)), "The list shows the project the editor shows.");
+                Assert.That(Row(first).IsSelected, Is.True, "The active project's row takes the selection back.");
+                Assert.That(Row(missing).IsSelected, Is.False, "The row of the missing project is no longer selected.");
+            });
+        }
+        finally
+        {
+            window.Close();
+            view.DataContext = null;
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    // A missing file's request yields before it restores the active row. A newer click during that pause owns the
+    // selection, so the older continuation must not put the active project back over it.
+    [AvaloniaTest]
+    public async Task A_missing_project_request_does_not_clear_a_newer_selection()
+    {
+        string active = await CreateClosedProjectAsync("stale-missing-active");
+        string missing = await CreateClosedProjectAsync("stale-missing-gone");
+        string newer = await CreateClosedProjectAsync("stale-missing-newer");
+        await SelectAsync(active);
+        File.Delete(missing);
+
+        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Func<string, Task> hold = file =>
+        {
+            if (file != newer) return Task.CompletedTask;
+            held.TrySetResult();
+            return release.Task;
+        };
+        TestShell.Project.Opening += hold;
+        try
+        {
+            List.SelectedItem.Value = Entry(missing);
+            List.SelectedItem.Value = Entry(newer);
+            await held.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            HeadlessTestHelpers.Settle();
+
+            Assert.That(
+                List.SelectedItem.Value,
+                Is.SameAs(Entry(newer)),
+                "The newer selection stays while its own open is pending.");
+
+            release.TrySetResult();
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => Registry.ActiveSession.Value?.IsAt(newer) == true,
+                TimeSpan.FromSeconds(20));
+            Assert.That(List.SelectedItem.Value, Is.SameAs(Entry(newer)));
+        }
+        finally
+        {
+            release.TrySetResult();
+            TestShell.Project.Opening -= hold;
+        }
     }
 
     [AvaloniaTest]
