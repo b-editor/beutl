@@ -48,6 +48,7 @@ public sealed partial class Puppet : FilterEffect, IEditingStageProvider
     public Action<Point> BeginEditingHandleDrag(string id, EditingHandleQuery query)
     {
         (Rect bounds, MediaTime evaluationTime) = GetEditingFrame(query);
+        Rational rate = IFrameRateSource.ReadFromHierarchy(this);
         return position =>
         {
             if (!EffectEditingFrames.HasArea(bounds) || !float.IsFinite(position.X) || !float.IsFinite(position.Y)
@@ -59,12 +60,12 @@ public sealed partial class Puppet : FilterEffect, IEditingStageProvider
 
             if (pin.Position.GetPropertyAnimation() is ComponentAnimation<Point, float> components)
             {
-                SetValueAt((IExpressionProperty<float>)components.Components[0], normalized.X, evaluationTime);
-                SetValueAt((IExpressionProperty<float>)components.Components[1], normalized.Y, evaluationTime);
+                SetValueAt((IExpressionProperty<float>)components.Components[0], normalized.X, evaluationTime, rate);
+                SetValueAt((IExpressionProperty<float>)components.Components[1], normalized.Y, evaluationTime, rate);
             }
             else
             {
-                SetValueAt(pin.Position, normalized, evaluationTime);
+                SetValueAt(pin.Position, normalized, evaluationTime, rate);
             }
         };
     }
@@ -75,7 +76,7 @@ public sealed partial class Puppet : FilterEffect, IEditingStageProvider
 
     string IEditingStageProvider.EditingStageHint => GraphicsStrings.Puppet_EditingPreviewHint;
 
-    private static void SetValueAt<T>(IExpressionProperty<T> property, T value, MediaTime evaluationTime)
+    private static void SetValueAt<T>(IExpressionProperty<T> property, T value, MediaTime evaluationTime, Rational rate)
     {
         if (property.HasExpression) return;
 
@@ -86,8 +87,7 @@ public sealed partial class Puppet : FilterEffect, IEditingStageProvider
         }
 
         MediaTime localTime = animation.ToLocal(evaluationTime);
-        var key = animation.KeyFrames.OfType<KeyFrame<T>>()
-            .FirstOrDefault(key => key.KeyTime.Value == localTime);
+        var key = animation.KeyFrames.OfType<KeyFrame<T>>().FindKeyFrameOnFrame(localTime, rate) as KeyFrame<T>;
         if (key is not null)
         {
             key.Value.Value = value;
