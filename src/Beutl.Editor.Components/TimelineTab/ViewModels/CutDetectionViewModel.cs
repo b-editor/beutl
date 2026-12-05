@@ -21,6 +21,9 @@ public sealed class CutDetectionViewModel : IDisposable
     // Makes a progress callback's "should I still report" check and its status write atomic with
     // the final status writes, so a callback posted before the analysis ended cannot run after it.
     private readonly object _statusLock = new();
+    // Incremented for each AnalyzeAsync call, so an older call's progress, result and error cannot replace a newer
+    // call's state.
+    private int _analysisGeneration;
     private CutDetectionResult? _result;
     private bool _stale;
     private bool _disposed;
@@ -65,23 +68,34 @@ public sealed class CutDetectionViewModel : IDisposable
 
     public async Task AnalyzeAsync()
     {
-        if (_disposed) return;
-        IsBusy.Value = true;
-        Progress.Value = 0;
-        Status.Value = Strings.CutDetection_Analyzing;
+        int generation;
+        lock (_statusLock)
+        {
+            if (_disposed) return;
+            generation = ++_analysisGeneration;
+            IsBusy.Value = true;
+            Progress.Value = 0;
+            Status.Value = Strings.CutDetection_Analyzing;
+        }
+
         CancellationToken token = _lifetime.Token;
         int completed = 0;
+        bool IsCurrent()
+            => !_disposed && !_stale && !token.IsCancellationRequested
+               && generation == System.Threading.Volatile.Read(ref _analysisGeneration);
+
         try
         {
             if (_player != null) await _player.Pause();
             if (_disposed || _stale || token.IsCancellationRequested) return;
             // Progress posts to the UI context and is ignored once a scene edit has made this
-            // analysis stale or AnalyzeAsync has completed, so a late update cannot replace the final message.
+            // analysis stale, a newer analysis has started, or AnalyzeAsync has completed, so a late
+            // update cannot replace the final message.
             var progress = new Progress<int>(value =>
             {
                 lock (_statusLock)
                 {
-                    if (_disposed || _stale || token.IsCancellationRequested || System.Threading.Volatile.Read(ref completed) != 0) return;
+                    if (!IsCurrent() || System.Threading.Volatile.Read(ref completed) != 0) return;
                     Progress.Value = value;
                     Status.Value = $"{Strings.CutDetection_Analyzing} {value}%";
                 }
@@ -90,7 +104,7 @@ public sealed class CutDetectionViewModel : IDisposable
             lock (_statusLock)
             {
                 System.Threading.Volatile.Write(ref completed, 1);
-                if (_disposed || _stale || token.IsCancellationRequested) return;
+                if (!IsCurrent()) return;
                 SetResult(result);
             }
         }
@@ -100,7 +114,8 @@ public sealed class CutDetectionViewModel : IDisposable
             lock (_statusLock)
             {
                 System.Threading.Volatile.Write(ref completed, 1);
-                if (_disposed) return;
+                // A scene edit already set the stale message; an older analysis must not replace it with a failure.
+                if (!IsCurrent()) return;
                 CanApply.Value = false;
                 Status.Value = string.Format(Strings.CutDetection_Failed, ex.Message);
             }
@@ -110,7 +125,8 @@ public sealed class CutDetectionViewModel : IDisposable
             lock (_statusLock)
             {
                 System.Threading.Volatile.Write(ref completed, 1);
-                if (!_disposed) IsBusy.Value = false;
+                if (!_disposed && generation == System.Threading.Volatile.Read(ref _analysisGeneration))
+                    IsBusy.Value = false;
             }
         }
     }
