@@ -129,6 +129,14 @@ public sealed class EasingEditorTests
 
             comboBox.IsDropDownOpen = true;
             HeadlessTestHelpers.Render(3);
+            string[] rendered = [.. comboBox.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text ?? "")];
+            Assert.Multiple(() =>
+            {
+                Assert.That(rendered, Does.Contain(GraphicsStrings.CircularEaseInOut),
+                    "The ComboBox renders the readable display name.");
+                Assert.That(rendered, Does.Not.Contain(nameof(CircularEaseInOut)),
+                    "The ComboBox does not fall back to the class name.");
+            });
             HeadlessCapture.SaveIfRequested(window, nameof(EasingEditorTests), "localized-preset-names");
         }
         finally
