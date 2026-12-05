@@ -33,15 +33,22 @@ public sealed class AgentGenerationRecoveryTests
         string oldKey = Path.Combine(directory, "old.key");
         string recentFingerprint = Path.Combine(directory, "recent.fingerprint");
         string recentKey = Path.Combine(directory, "recent.key");
+        string oldTemp = Path.Combine(directory, "old.tmp");
+        string recentTemp = Path.Combine(directory, "recent.tmp");
         string unrelated = Path.Combine(directory, "notes.txt");
-        foreach (string path in new[] { oldFingerprint, oldKey, recentFingerprint, recentKey, unrelated })
+        foreach (string path in new[]
+                 {
+                     oldFingerprint, oldKey, recentFingerprint, recentKey, oldTemp, recentTemp, unrelated
+                 })
+        {
             File.WriteAllText(path, "value");
+        }
 
         DateTime old = DateTime.UtcNow - AgentGenerationRecovery.Retention - TimeSpan.FromDays(1);
         DateTime recent = DateTime.UtcNow - AgentGenerationRecovery.Retention + TimeSpan.FromDays(1);
-        foreach (string path in new[] { oldFingerprint, oldKey })
+        foreach (string path in new[] { oldFingerprint, oldKey, oldTemp })
             File.SetLastWriteTimeUtc(path, old);
-        foreach (string path in new[] { recentFingerprint, recentKey })
+        foreach (string path in new[] { recentFingerprint, recentKey, recentTemp })
             File.SetLastWriteTimeUtc(path, recent);
 
         bool matched = AgentGenerationRecovery.MatchesOrSave(
@@ -55,9 +62,29 @@ public sealed class AgentGenerationRecoveryTests
             Assert.That(File.Exists(oldKey), Is.False);
             Assert.That(File.Exists(recentFingerprint), Is.True);
             Assert.That(File.Exists(recentKey), Is.True);
+            Assert.That(File.Exists(oldTemp), Is.False, "expired temporary recovery files are removed");
+            Assert.That(File.Exists(recentTemp), Is.True);
             Assert.That(File.Exists(unrelated), Is.True, "only recovery files are removed");
             Assert.That(Directory.EnumerateFiles(directory, "*.fingerprint"), Has.Exactly(2).Items);
             Assert.That(Directory.EnumerateFiles(directory, "*.key"), Has.Exactly(2).Items);
         });
+    }
+
+    // A key in active use must not expire just because the app session lasted longer than the retention.
+    [Test]
+    public void MatchingAKeyRefreshesItsRetention()
+    {
+        string storePath = Path.Combine(_root, "ai-request-recovery.json");
+        string directory = Path.Combine(_root, "agent-generations");
+        Assert.That(AgentGenerationRecovery.MatchesOrSave(
+            storePath, "active-seed", "image.generate", ["a prompt"]), Is.True);
+
+        string path = Directory.EnumerateFiles(directory, "*.fingerprint").Single();
+        File.SetLastWriteTimeUtc(
+            path, DateTime.UtcNow - AgentGenerationRecovery.Retention + TimeSpan.FromDays(1));
+
+        Assert.That(AgentGenerationRecovery.MatchesOrSave(
+            storePath, "active-seed", "image.generate", ["a prompt"]), Is.True);
+        Assert.That(File.GetLastWriteTimeUtc(path), Is.GreaterThan(DateTime.UtcNow - TimeSpan.FromMinutes(1)));
     }
 }

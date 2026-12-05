@@ -1,4 +1,5 @@
 ﻿using System.Text;
+using System.Threading;
 using Beutl.Editor.Components.AiWorkspaceTab.Services;
 using Beutl.Logging;
 using Beutl.NodeGraph.Generative;
@@ -19,6 +20,7 @@ internal static class AgentGenerationRecovery
     public static bool MatchesOrSave(string recoveryStorePath, string requestSeed, string operation, string?[] parts)
     {
         string path = GetPath(recoveryStorePath, requestSeed, ".fingerprint");
+        using FileStream guard = AcquireLock(Path.GetDirectoryName(path)!);
         PruneExpired(Path.GetDirectoryName(path)!);
         // Use the resolved inputs that name the service request. A changed resolution must never
         // send the same caller action under a different idempotency key.
@@ -28,9 +30,35 @@ internal static class AgentGenerationRecovery
     public static void SaveServiceKey(string recoveryStorePath, string requestSeed, string serviceKey)
     {
         string path = GetPath(recoveryStorePath, requestSeed, ".key");
+        using FileStream guard = AcquireLock(Path.GetDirectoryName(path)!);
         PruneExpired(Path.GetDirectoryName(path)!);
         if (!MatchesOrSaveFile(path, serviceKey))
             throw new InvalidDataException("The service key for this generation changed.");
+    }
+
+    // Serializes pruning with every reader and writer, including another Beutl instance. The lock
+    // is held only for the short file operations below.
+    private static FileStream AcquireLock(string directory)
+    {
+        Directory.CreateDirectory(directory);
+        string path = Path.Combine(directory, ".recovery.lock");
+        DateTime deadline = DateTime.UtcNow.AddSeconds(30);
+        while (true)
+        {
+            try
+            {
+                return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+            }
+            catch (IOException) when (DateTime.UtcNow < deadline)
+            {
+                Thread.Sleep(10);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                s_logger.LogError(ex, "Could not lock the agent generation recovery files.");
+                throw;
+            }
+        }
     }
 
     // Best effort: a file another process still uses or an unreadable directory must not fail the
@@ -44,7 +72,7 @@ internal static class AgentGenerationRecovery
                 return;
             foreach (string path in Directory.EnumerateFiles(directory))
             {
-                if (Path.GetExtension(path) is not (".fingerprint" or ".key"))
+                if (Path.GetExtension(path) is not (".fingerprint" or ".key" or ".tmp"))
                     continue;
                 try
                 {
@@ -66,6 +94,13 @@ internal static class AgentGenerationRecovery
     public static AiPendingAttempt? FindAttempt(AiRequestRecoveryContext context, string accountId, string operation, string requestSeed)
     {
         string path = GetPath(context.Store.StoragePath, requestSeed, ".key");
+        using FileStream guard = AcquireLock(Path.GetDirectoryName(path)!);
+        bool expired = File.Exists(path) && File.GetLastWriteTimeUtc(path) < DateTime.UtcNow - Retention;
+        PruneExpired(Path.GetDirectoryName(path)!);
+        // An expired key must not recover the job it named: its retention ended with the session that wrote it.
+        if (expired)
+            return null;
+
         string? serviceKey = File.Exists(path) ? File.ReadAllText(path) : null;
         AiPendingAttempt? pending = context.Store.PendingFor(accountId, operation).FirstOrDefault(attempt =>
             attempt.Operation == operation && (serviceKey is not null
@@ -104,6 +139,19 @@ internal static class AgentGenerationRecovery
             }
         }
 
-        return File.ReadAllText(path) == value;
+        if (File.ReadAllText(path) != value)
+            return false;
+
+        // A key in active use stays inside the retention window, even when the app session outlives it.
+        try
+        {
+            File.SetLastWriteTimeUtc(path, DateTime.UtcNow);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            s_logger.LogWarning(ex, "Could not refresh an agent generation recovery file.");
+        }
+
+        return true;
     }
 }
