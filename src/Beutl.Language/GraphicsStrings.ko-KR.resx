@@ -2912,4 +2912,103 @@
   <data name="TextOnPathEffect_LibraryDescription" xml:space="preserve">
     <value>텍스트를 경로를 따라 배치합니다. 텍스트에서 문자별 분할을 켜세요.</value>
   </data>
+  <data name="LinearEasing" xml:space="preserve">
+    <value>선형</value>
+  </data>
+  <data name="SplineEasing" xml:space="preserve">
+    <value>스플라인</value>
+  </data>
+  <data name="HoldEasing" xml:space="preserve">
+    <value>유지</value>
+  </data>
+  <data name="SineEaseIn" xml:space="preserve">
+    <value>사인 · 이지 인</value>
+  </data>
+  <data name="SineEaseOut" xml:space="preserve">
+    <value>사인 · 이지 아웃</value>
+  </data>
+  <data name="SineEaseInOut" xml:space="preserve">
+    <value>사인 · 이지 인아웃</value>
+  </data>
+  <data name="QuadraticEaseIn" xml:space="preserve">
+    <value>2차 · 이지 인</value>
+  </data>
+  <data name="QuadraticEaseOut" xml:space="preserve">
+    <value>2차 · 이지 아웃</value>
+  </data>
+  <data name="QuadraticEaseInOut" xml:space="preserve">
+    <value>2차 · 이지 인아웃</value>
+  </data>
+  <data name="CubicEaseIn" xml:space="preserve">
+    <value>3차 · 이지 인</value>
+  </data>
+  <data name="CubicEaseOut" xml:space="preserve">
+    <value>3차 · 이지 아웃</value>
+  </data>
+  <data name="CubicEaseInOut" xml:space="preserve">
+    <value>3차 · 이지 인아웃</value>
+  </data>
+  <data name="QuarticEaseIn" xml:space="preserve">
+    <value>4차 · 이지 인</value>
+  </data>
+  <data name="QuarticEaseOut" xml:space="preserve">
+    <value>4차 · 이지 아웃</value>
+  </data>
+  <data name="QuarticEaseInOut" xml:space="preserve">
+    <value>4차 · 이지 인아웃</value>
+  </data>
+  <data name="QuinticEaseIn" xml:space="preserve">
+    <value>5차 · 이지 인</value>
+  </data>
+  <data name="QuinticEaseOut" xml:space="preserve">
+    <value>5차 · 이지 아웃</value>
+  </data>
+  <data name="QuinticEaseInOut" xml:space="preserve">
+    <value>5차 · 이지 인아웃</value>
+  </data>
+  <data name="ExponentialEaseIn" xml:space="preserve">
+    <value>지수 · 이지 인</value>
+  </data>
+  <data name="ExponentialEaseOut" xml:space="preserve">
+    <value>지수 · 이지 아웃</value>
+  </data>
+  <data name="ExponentialEaseInOut" xml:space="preserve">
+    <value>지수 · 이지 인아웃</value>
+  </data>
+  <data name="CircularEaseIn" xml:space="preserve">
+    <value>원형 · 이지 인</value>
+  </data>
+  <data name="CircularEaseOut" xml:space="preserve">
+    <value>원형 · 이지 아웃</value>
+  </data>
+  <data name="CircularEaseInOut" xml:space="preserve">
+    <value>원형 · 이지 인아웃</value>
+  </data>
+  <data name="BackEaseIn" xml:space="preserve">
+    <value>뒤로 · 이지 인</value>
+  </data>
+  <data name="BackEaseOut" xml:space="preserve">
+    <value>뒤로 · 이지 아웃</value>
+  </data>
+  <data name="BackEaseInOut" xml:space="preserve">
+    <value>뒤로 · 이지 인아웃</value>
+  </data>
+  <data name="ElasticEaseIn" xml:space="preserve">
+    <value>탄성 · 이지 인</value>
+  </data>
+  <data name="ElasticEaseOut" xml:space="preserve">
+    <value>탄성 · 이지 아웃</value>
+  </data>
+  <data name="ElasticEaseInOut" xml:space="preserve">
+    <value>탄성 · 이지 인아웃</value>
+  </data>
+  <data name="BounceEaseIn" xml:space="preserve">
+    <value>바운스 · 이지 인</value>
+  </data>
+  <data name="BounceEaseOut" xml:space="preserve">
+    <value>바운스 · 이지 아웃</value>
+  </data>
+  <data name="BounceEaseInOut" xml:space="preserve">
+    <value>바운스 · 이지 인아웃</value>
+  </data>
 </root>

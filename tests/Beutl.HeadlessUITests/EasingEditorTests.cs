@@ -106,6 +106,46 @@ public sealed class EasingEditorTests
     }
 
     [AvaloniaTest]
+    public void The_preset_list_shows_the_readable_localized_name()
+    {
+        var holder = new EasingHolder();
+        holder.Curve.Value = new CircularEaseInOut();
+        using var scope = new CurveEditorScope(holder, holder.Curve, height: 320);
+        Window window = scope.Window;
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(3);
+            ComboBox comboBox = scope.Editor.GetVisualDescendants().OfType<ComboBox>().Single();
+            EasingItem circular = scope.Editor.Items!.Single(item => item.Type == typeof(CircularEaseInOut));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(circular.DisplayName, Is.EqualTo(GraphicsStrings.CircularEaseInOut));
+                Assert.That(circular.DisplayName, Is.Not.EqualTo(nameof(CircularEaseInOut)));
+                Assert.That(circular.DisplayName, Does.Contain("·"));
+                Assert.That(((EasingItem)comboBox.SelectedItem!).DisplayName, Is.EqualTo(circular.DisplayName));
+            });
+
+            comboBox.IsDropDownOpen = true;
+            HeadlessTestHelpers.Render(3);
+            string[] rendered = [.. comboBox.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text ?? "")];
+            Assert.Multiple(() =>
+            {
+                Assert.That(rendered, Does.Contain(GraphicsStrings.CircularEaseInOut),
+                    "The ComboBox renders the readable display name.");
+                Assert.That(rendered, Does.Not.Contain(nameof(CircularEaseInOut)),
+                    "The ComboBox does not fall back to the class name.");
+            });
+            HeadlessCapture.SaveIfRequested(window, nameof(EasingEditorTests), "localized-preset-names");
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTest]
     public void Choosing_an_easing_writes_a_new_instance_as_one_history_entry()
     {
         var holder = new EasingHolder();

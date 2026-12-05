@@ -2908,4 +2908,103 @@
   <data name="TextOnPathEffect_LibraryDescription" xml:space="preserve">
     <value>文字をパスに沿って配置します。テキストの「文字ごとに分割」をオンにしてください。</value>
   </data>
+  <data name="LinearEasing" xml:space="preserve">
+    <value>リニア</value>
+  </data>
+  <data name="SplineEasing" xml:space="preserve">
+    <value>スプライン</value>
+  </data>
+  <data name="HoldEasing" xml:space="preserve">
+    <value>ホールド</value>
+  </data>
+  <data name="SineEaseIn" xml:space="preserve">
+    <value>サイン · イーズイン</value>
+  </data>
+  <data name="SineEaseOut" xml:space="preserve">
+    <value>サイン · イーズアウト</value>
+  </data>
+  <data name="SineEaseInOut" xml:space="preserve">
+    <value>サイン · イーズインアウト</value>
+  </data>
+  <data name="QuadraticEaseIn" xml:space="preserve">
+    <value>二次 · イーズイン</value>
+  </data>
+  <data name="QuadraticEaseOut" xml:space="preserve">
+    <value>二次 · イーズアウト</value>
+  </data>
+  <data name="QuadraticEaseInOut" xml:space="preserve">
+    <value>二次 · イーズインアウト</value>
+  </data>
+  <data name="CubicEaseIn" xml:space="preserve">
+    <value>三次 · イーズイン</value>
+  </data>
+  <data name="CubicEaseOut" xml:space="preserve">
+    <value>三次 · イーズアウト</value>
+  </data>
+  <data name="CubicEaseInOut" xml:space="preserve">
+    <value>三次 · イーズインアウト</value>
+  </data>
+  <data name="QuarticEaseIn" xml:space="preserve">
+    <value>四次 · イーズイン</value>
+  </data>
+  <data name="QuarticEaseOut" xml:space="preserve">
+    <value>四次 · イーズアウト</value>
+  </data>
+  <data name="QuarticEaseInOut" xml:space="preserve">
+    <value>四次 · イーズインアウト</value>
+  </data>
+  <data name="QuinticEaseIn" xml:space="preserve">
+    <value>五次 · イーズイン</value>
+  </data>
+  <data name="QuinticEaseOut" xml:space="preserve">
+    <value>五次 · イーズアウト</value>
+  </data>
+  <data name="QuinticEaseInOut" xml:space="preserve">
+    <value>五次 · イーズインアウト</value>
+  </data>
+  <data name="ExponentialEaseIn" xml:space="preserve">
+    <value>指数 · イーズイン</value>
+  </data>
+  <data name="ExponentialEaseOut" xml:space="preserve">
+    <value>指数 · イーズアウト</value>
+  </data>
+  <data name="ExponentialEaseInOut" xml:space="preserve">
+    <value>指数 · イーズインアウト</value>
+  </data>
+  <data name="CircularEaseIn" xml:space="preserve">
+    <value>円弧 · イーズイン</value>
+  </data>
+  <data name="CircularEaseOut" xml:space="preserve">
+    <value>円弧 · イーズアウト</value>
+  </data>
+  <data name="CircularEaseInOut" xml:space="preserve">
+    <value>円弧 · イーズインアウト</value>
+  </data>
+  <data name="BackEaseIn" xml:space="preserve">
+    <value>バック · イーズイン</value>
+  </data>
+  <data name="BackEaseOut" xml:space="preserve">
+    <value>バック · イーズアウト</value>
+  </data>
+  <data name="BackEaseInOut" xml:space="preserve">
+    <value>バック · イーズインアウト</value>
+  </data>
+  <data name="ElasticEaseIn" xml:space="preserve">
+    <value>弾性 · イーズイン</value>
+  </data>
+  <data name="ElasticEaseOut" xml:space="preserve">
+    <value>弾性 · イーズアウト</value>
+  </data>
+  <data name="ElasticEaseInOut" xml:space="preserve">
+    <value>弾性 · イーズインアウト</value>
+  </data>
+  <data name="BounceEaseIn" xml:space="preserve">
+    <value>バウンス · イーズイン</value>
+  </data>
+  <data name="BounceEaseOut" xml:space="preserve">
+    <value>バウンス · イーズアウト</value>
+  </data>
+  <data name="BounceEaseInOut" xml:space="preserve">
+    <value>バウンス · イーズインアウト</value>
+  </data>
 </root>

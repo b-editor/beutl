@@ -1,5 +1,9 @@
-﻿namespace Beutl.Animation.Easings;
+﻿using System.ComponentModel.DataAnnotations;
+using Beutl.Language;
 
+namespace Beutl.Animation.Easings;
+
+[Display(Name = nameof(GraphicsStrings.SplineEasing), ResourceType = typeof(GraphicsStrings))]
 public class SplineEasing : Easing
 {
     public SplineEasing(float x1 = 0, float y1 = 0, float x2 = 1, float y2 = 1)

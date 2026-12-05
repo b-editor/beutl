@@ -1,5 +1,9 @@
-﻿namespace Beutl.Animation.Easings;
+﻿using System.ComponentModel.DataAnnotations;
+using Beutl.Language;
 
+namespace Beutl.Animation.Easings;
+
+[Display(Name = nameof(GraphicsStrings.QuinticEaseIn), ResourceType = typeof(GraphicsStrings))]
 public sealed class QuinticEaseIn : UnitRangeEasing
 {
     public override float Ease(float progress)

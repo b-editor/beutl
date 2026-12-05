@@ -1,5 +1,9 @@
-﻿namespace Beutl.Animation.Easings;
+﻿using System.ComponentModel.DataAnnotations;
+using Beutl.Language;
 
+namespace Beutl.Animation.Easings;
+
+[Display(Name = nameof(GraphicsStrings.ElasticEaseOut), ResourceType = typeof(GraphicsStrings))]
 public sealed class ElasticEaseOut : Easing
 {
     private const float HalfPI = MathF.PI / 2;
