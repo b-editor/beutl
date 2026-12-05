@@ -181,11 +181,14 @@ public class CutDetectionTests
         using var h = new SceneHistoryHarness("cut-detection-stale-failure");
         Element element = AddShots(h, Seconds(0), Seconds(3), Seconds(0));
         bool edited = false;
-        _decoder.ReaderFactory = () => new CutTestReader(failAtFrame: 10, onFrameRead: frame =>
+        _decoder.ReaderFactory = () => new CutTestReader(onFrameRead: frame =>
         {
             if (frame != 0 || edited) return;
             edited = true;
             element.IsVisibleInOutput.Value = false;
+            // The scene edit cancels the token, but a decoder can still report its own failure afterwards. The
+            // stale message must win over that failure.
+            throw new InvalidOperationException("Decoder failed after the scene changed.");
         });
         using var model = new CutDetectionViewModel(h.Scene, element, h.History, new EditorConfig(), decoders: _decoders);
 
