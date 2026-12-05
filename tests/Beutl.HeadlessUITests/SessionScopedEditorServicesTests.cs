@@ -8,6 +8,7 @@ using Beutl.Extensibility;
 using Beutl.Graphics;
 using Beutl.Media.Source;
 using Beutl.ProjectSystem;
+using Beutl.Serialization;
 using Beutl.Services;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
@@ -560,6 +561,28 @@ public sealed class SessionScopedEditorServicesTests
         element.Objects.Add(new SourceImage { Source = { Value = source } });
         scene.Children.Add(element);
         return media;
+    }
+
+    [AvaloniaTest]
+    public void A_project_loaded_before_the_editor_service_joins_the_overlap_ledger()
+    {
+        var registry = new ProjectSessionRegistry(new BeutlApplication());
+        string file = Path.Combine(TestShell.NewWorkspace("preloaded-project-ledger"), "background.bep");
+        var project = new Project { Uri = UriHelper.CreateFromPath(file) };
+        registry.Add(project, TestShell.FontManager.Fork());
+
+        var editors = new EditorService(
+            new Beutl.Api.Services.ExtensionProvider(new ExtensionConfig()), (_, _) => { }, TestShell.CreateEditorServices(), registry);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(registry.ActiveSession.Value, Is.Null, "the project stays loaded in the background");
+            Assert.That(
+                registry.Ledger.Workspaces.Any(workspace => workspace.IsAt(file)),
+                Is.True,
+                "a project loaded before the editor service is still in the ledger the overlap checks read");
+            Assert.That(editors.Workspaces.Any(workspace => workspace.IsAt(file)), Is.True);
+        });
     }
 
     [AvaloniaTest]
