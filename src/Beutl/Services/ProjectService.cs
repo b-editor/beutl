@@ -207,12 +207,15 @@ public sealed partial class ProjectService
     // Closes the active session; the other sessions stay loaded.
     internal async Task CloseProjectAsync(CancellationToken cancellationToken = default)
     {
+        // The session the request targets, which can stop being the active one while its export finishes.
+        ProjectSession? target = Sessions.ActiveSession.Value;
+        await WaitForCloseBarriersOutsideTransitionAsync(target is null ? [] : [target], cancellationToken);
         await using ProjectTransitionScope transition = await BeginTransitionAsync(
             ProjectTransitionPurpose.Normal,
             this,
             cancellationToken);
         await CloseSessionCoreAsync(
-            Sessions.ActiveSession.Value,
+            target,
             transition.Context,
             cancellationToken);
     }
@@ -222,6 +225,7 @@ public sealed partial class ProjectService
         Func<Task<bool>>? beforeCommit = null,
         CancellationToken cancellationToken = default)
     {
+        await WaitForCloseBarriersOutsideTransitionAsync(Sessions.Sessions.ToArray(), cancellationToken);
         await using ProjectTransitionScope transition = await BeginTransitionAsync(
             ProjectTransitionPurpose.Normal,
             this,
@@ -266,6 +270,9 @@ public sealed partial class ProjectService
         object owner = backgroundClose is not null ? backgroundClose : this;
         try
         {
+            if (Sessions.Find(expectedProject) is { } target)
+                await WaitForCloseBarriersOutsideTransitionAsync([target], closeToken);
+
             // Unloading a session the editor does not show must not cancel a request to open another project. Which
             // one it is can change while the close waits, as a switch running meanwhile deactivates the active
             // session, so that is decided once the transition is held.
@@ -616,6 +623,38 @@ public sealed partial class ProjectService
         {
             bool projectClosed = !Sessions.Sessions.Contains(session);
             await closeContext.CompleteAsync(projectClosed, _logger);
+        }
+    }
+
+    // A close waits for the package exports and asset applies of the sessions it targets before it takes the
+    // transition, so other projects can be shown meanwhile. No export starts once the transition is held, and
+    // CloseSessionCoreAsync checks again inside it.
+    private async Task WaitForCloseBarriersOutsideTransitionAsync(
+        ProjectSession[] sessions,
+        CancellationToken cancellationToken)
+    {
+        if (_editorService is not { } editors)
+            return;
+
+        var barriers = new List<Task>(sessions.Length);
+        var activities = new List<IDisposable>();
+        try
+        {
+            foreach (ProjectSession session in sessions)
+            {
+                EditorWorkspace workspace = editors.WorkspaceFor(session);
+                Task waiting = workspace.WaitForCloseBarriersAsync(cancellationToken);
+                barriers.Add(waiting);
+                if (!waiting.IsCompleted)
+                    activities.Add(workspace.BeginLifecycleActivity(ProjectLifecycleActivity.ClosingProject));
+            }
+
+            await Task.WhenAll(barriers);
+        }
+        finally
+        {
+            foreach (IDisposable activity in activities)
+                activity.Dispose();
         }
     }
 
