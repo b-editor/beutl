@@ -278,7 +278,7 @@ public sealed class OutputPresetService : IOutputPresetStore
                 return;
             }
 
-            using FileStream stream = File.Open(_filePath, FileMode.Open);
+            using FileStream stream = new FileStream(_filePath, FileMode.Open, FileAccess.Read, FileShare.Read);
             var jsonNode = JsonNode.Parse(stream);
             if (jsonNode is not JsonArray jsonArray)
             {
