@@ -19,6 +19,9 @@ public static class McpToolErrorFilters
     {
         return filters.AddCallToolFilter(next => async (context, cancellationToken) =>
         {
+            // ToolBase catches the tool's exception before this filter sees it, so the request's token has to reach
+            // ToolErrorMapper through the call's async flow.
+            using IDisposable requestScope = ToolCallCancellationContext.Begin(cancellationToken);
             CallToolResult? unknownArgumentsResult = CreateUnknownArgumentsResultOrNull(context);
             if (unknownArgumentsResult is not null)
             {

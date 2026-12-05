@@ -40,6 +40,7 @@ public sealed class ToolCancellationTests
     {
         using var request = new CancellationTokenSource();
         request.Cancel();
+        using IDisposable requestScope = ToolCallCancellationContext.Begin(request.Token);
         var cancellation = new OperationCanceledException(request.Token);
 
         ToolResult<string> result = TestTool.Run<string>(() => throw cancellation);
@@ -57,6 +58,7 @@ public sealed class ToolCancellationTests
     {
         using var request = new CancellationTokenSource();
         request.Cancel();
+        using IDisposable requestScope = ToolCallCancellationContext.Begin(request.Token);
         var cancellation = new OperationCanceledException(request.Token);
 
         ToolResult<string> result = await TestTool.RunAsync(() => ValueTask.FromException<string>(cancellation));
@@ -74,6 +76,7 @@ public sealed class ToolCancellationTests
     {
         using var request = new CancellationTokenSource();
         request.Cancel();
+        using IDisposable requestScope = ToolCallCancellationContext.Begin(request.Token);
         var cancellation = new OperationCanceledException(request.Token);
 
         CallToolResult result = await TestTool.RunMcpAsync(
@@ -85,6 +88,44 @@ public sealed class ToolCancellationTests
             Assert.That(toolResult.IsSuccess, Is.False);
             Assert.That(toolResult.Error!.Code, Is.EqualTo(ErrorCode.Cancelled));
             Assert.That(s_logs.For(cancellation), Is.Empty);
+        });
+    }
+
+    [Test]
+    public void A_cancelled_request_covers_a_linked_cancellation()
+    {
+        using var request = new CancellationTokenSource();
+        request.Cancel();
+        using var linked = new CancellationTokenSource();
+        linked.Cancel();
+        using IDisposable requestScope = ToolCallCancellationContext.Begin(request.Token);
+        var cancellation = new OperationCanceledException(linked.Token);
+
+        ToolResult<string> result = TestTool.Run<string>(() => throw cancellation);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Error!.Code, Is.EqualTo(ErrorCode.Cancelled));
+            Assert.That(s_logs.For(cancellation), Is.Empty);
+        });
+    }
+
+    [Test]
+    public void An_unrelated_cancellation_during_an_active_request_still_maps_to_internal_error_and_is_logged()
+    {
+        using var request = new CancellationTokenSource();
+        using var unrelated = new CancellationTokenSource();
+        unrelated.Cancel();
+        using IDisposable requestScope = ToolCallCancellationContext.Begin(request.Token);
+        var cancellation = new OperationCanceledException(unrelated.Token);
+
+        ToolResult<string> result = TestTool.Run<string>(() => throw cancellation);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Error!.Code, Is.EqualTo("internal_error"));
+            Assert.That(s_logs.For(cancellation), Has.Count.EqualTo(1));
+            Assert.That(s_logs.For(cancellation)[0].Level, Is.EqualTo(LogLevel.Error));
         });
     }
 
