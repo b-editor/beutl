@@ -417,6 +417,39 @@ public sealed class PuppetTests
     }
 
     [Test]
+    public void AnimatedDragDropsOtherKeysOnTheSameFrame()
+    {
+        var rate = new Rational(24);
+        MediaTime frame = MediaTime.FromFrames(7, rate);
+        var pin = Pin(new Point(0.25f, 0.25f), new Point(0.25f, 0.25f));
+        var key = new KeyFrame<Point>
+        {
+            KeyTime = { Value = frame },
+            Value = { Value = new Point(0.25f, 0.25f) },
+        };
+        var duplicate = new KeyFrame<Point>
+        {
+            KeyTime = { Value = frame + MediaTime.FromTimeSpan(TimeSpan.FromTicks(1)) },
+            Value = { Value = new Point(0.5f, 0.5f) },
+        };
+        pin.Position.SetKeyFrameAnimation(new KeyFrameAnimation<Point> { KeyFrames = { key, duplicate } });
+        var effect = new Puppet { Pins = { pin } };
+        var host = new FrameRateRoot(rate);
+        ((IModifiableHierarchical)host).AddChild(effect);
+
+        effect.BeginEditingHandleDrag(pin.Id.Value.ToString(), new(frame) { FallbackBounds = new Rect(0, 0, 100, 100) })
+            (new Point(70, 80));
+
+        var keys = pin.Position.GetKeyFrameAnimation()!.KeyFrames;
+        Assert.Multiple(() =>
+        {
+            Assert.That(keys, Has.Count.EqualTo(1));
+            Assert.That(keys[0], Is.SameAs(key));
+            Assert.That(key.Value.Value, Is.EqualTo(new Point(0.7f, 0.8f)));
+        });
+    }
+
+    [Test]
     public void PinIdsRestPositionsAndIndependentKeysRoundTrip()
     {
         var effect = new Puppet

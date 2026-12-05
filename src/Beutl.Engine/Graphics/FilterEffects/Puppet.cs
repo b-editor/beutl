@@ -4,6 +4,7 @@ using Beutl.Animation;
 using Beutl.Animation.Easings;
 using Beutl.Composition;
 using Beutl.Engine;
+using Beutl.JsonConverters;
 using Beutl.Language;
 using Beutl.Media;
 using Beutl.Serialization;
@@ -90,6 +91,19 @@ public sealed partial class Puppet : FilterEffect, IEditingStageProvider
         var key = animation.KeyFrames.OfType<KeyFrame<T>>().FindKeyFrameOnFrame(localTime, rate) as KeyFrame<T>;
         if (key is not null)
         {
+            // Drags made before the frame-based lookup could leave several keys on one frame. Keep the matched key
+            // and drop the others, so the timeline no longer shows overlapping keys for this pin.
+            MediaTime frameOfKey = MediaTimeJsonConverter.SnapToFrame(key.KeyTime.Value, rate);
+            for (int i = animation.KeyFrames.Count - 1; i >= 0; i--)
+            {
+                IKeyFrame other = animation.KeyFrames[i];
+                if (!ReferenceEquals(other, key)
+                    && MediaTimeJsonConverter.SnapToFrame(other.KeyTime.Value, rate) == frameOfKey)
+                {
+                    animation.KeyFrames.RemoveAt(i);
+                }
+            }
+
             key.Value.Value = value;
         }
         else if (!EqualityComparer<T>.Default.Equals(property.Evaluate(new EvaluationContext(evaluationTime)), value))
