@@ -464,15 +464,19 @@ public sealed class ProjectListViewModel : IDisposable
         {
             if (request == _latestRequest)
             {
-                _latestRequestPending = false;
-                _requestedFile = null;
                 // A request that showed nothing ended at once, while the list may still be applying the click. It
-                // takes the selection back only after the list has finished, including when the open threw.
+                // takes the selection back only after the list has finished, including when the open threw. Another
+                // selection can start during that pause, so the request stays pending and is checked again after it.
                 if (!showedProject)
                     await Dispatcher.Yield(DispatcherPriority.Normal);
 
-                // What is active now, which is not the selected project when opening it failed or was overtaken.
-                SyncSelection();
+                if (request == _latestRequest)
+                {
+                    _latestRequestPending = false;
+                    _requestedFile = null;
+                    // What is active now, which is not the selected project when opening it failed or was overtaken.
+                    SyncSelection();
+                }
             }
         }
     }

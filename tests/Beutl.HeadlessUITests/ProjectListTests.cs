@@ -272,6 +272,51 @@ public class ProjectListTests
         }
     }
 
+    // A missing file's request yields before it restores the active row. A newer click during that pause owns the
+    // selection, so the older continuation must not put the active project back over it.
+    [AvaloniaTest]
+    public async Task A_missing_project_request_does_not_clear_a_newer_selection()
+    {
+        string active = await CreateClosedProjectAsync("stale-missing-active");
+        string missing = await CreateClosedProjectAsync("stale-missing-gone");
+        string newer = await CreateClosedProjectAsync("stale-missing-newer");
+        await SelectAsync(active);
+        File.Delete(missing);
+
+        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Func<string, Task> hold = file =>
+        {
+            if (file != newer) return Task.CompletedTask;
+            held.TrySetResult();
+            return release.Task;
+        };
+        TestShell.Project.Opening += hold;
+        try
+        {
+            List.SelectedItem.Value = Entry(missing);
+            List.SelectedItem.Value = Entry(newer);
+            await held.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            HeadlessTestHelpers.Settle();
+
+            Assert.That(
+                List.SelectedItem.Value,
+                Is.SameAs(Entry(newer)),
+                "The newer selection stays while its own open is pending.");
+
+            release.TrySetResult();
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => Registry.ActiveSession.Value?.IsAt(newer) == true,
+                TimeSpan.FromSeconds(20));
+            Assert.That(List.SelectedItem.Value, Is.SameAs(Entry(newer)));
+        }
+        finally
+        {
+            release.TrySetResult();
+            TestShell.Project.Opening -= hold;
+        }
+    }
+
     [AvaloniaTest]
     public async Task Removing_an_entry_unloads_its_project_and_forgets_it()
     {
