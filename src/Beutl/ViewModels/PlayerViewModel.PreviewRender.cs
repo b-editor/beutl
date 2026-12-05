@@ -250,7 +250,10 @@ public partial class PlayerViewModel
             // the empty-samples fallback below routes through the cheaper cache-aware path.
             int effectivePrevCount = onionPrevOpacity > 0f ? onionPrevCount : 0;
             int effectiveNextCount = onionNextOpacity > 0f ? onionNextCount : 0;
+            // The comparison's before side shows the frame without the compared effect, so an
+            // onion skin drawn there would show the effect over it. Leave onion skin out entirely.
             useOnionSkin = onionEnabled
+                && comparison is null
                 && !IsPlaying.Value
                 && (effectivePrevCount > 0 || effectiveNextCount > 0);
 
@@ -288,8 +291,7 @@ public partial class PlayerViewModel
             if (useOnionSkin)
             {
                 using var canvas = new SKCanvas(bitmap.SKBitmap);
-                using var beforeCanvas = comparisonFrame is null ? null : new SKCanvas(comparisonFrame.Before.Value.SKBitmap);
-                DrawOnionSkin(drawingRenderer, canvas, beforeCanvas, time, frame, onionSamples, disabledEffects, token);
+                DrawOnionSkin(drawingRenderer, canvas, time, frame, onionSamples, disabledEffects, token);
             }
 
             if (token.IsCancellationRequested)
@@ -412,7 +414,6 @@ public partial class PlayerViewModel
     private void DrawOnionSkin(
         SceneRenderer renderer,
         SKCanvas canvas,
-        SKCanvas? comparisonCanvas,
         MediaTime time,
         int frame,
         IReadOnlyList<OnionSkinSample> onionSamples,
@@ -444,7 +445,6 @@ public partial class PlayerViewModel
 
                 // This CPU canvas blends synchronously, so the next sample can reuse the scratch.
                 canvas.DrawBitmap(onionScratch.SKBitmap, 0, 0, SKSamplingOptions.Default, paint);
-                comparisonCanvas?.DrawBitmap(onionScratch.SKBitmap, 0, 0, SKSamplingOptions.Default, paint);
             }
 
             // Selection bounds and subsequent queries must use the current frame's geometry.
