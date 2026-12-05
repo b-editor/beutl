@@ -255,27 +255,35 @@ public class ProjectPackageExportTests
             holding.TrySetResult();
             await release.Task;
         });
-        await holding.Task.WaitAsync(TimeSpan.FromSeconds(10));
-
-        Task<ProjectSession?> open = TestShell.Project.EnsureSessionAsync(otherFile);
-
-        // The close resumes and queues for the transition. It must not cancel the request made after it began.
-        export.Dispose();
-        bool canceledWhileWaiting = PumpUntil(() => open.IsCompleted, TimeSpan.FromMilliseconds(300));
-        release.TrySetResult();
-        await holder.WaitAsync(TimeSpan.FromSeconds(10));
-        bool closed = PumpUntil(() => close.IsCompleted, TimeSpan.FromSeconds(15));
-        await close.WaitAsync(TimeSpan.FromSeconds(15));
-        ProjectSession? opened = await open.WaitAsync(TimeSpan.FromSeconds(15));
-
-        Assert.Multiple(() =>
+        try
         {
-            Assert.That(canceledWhileWaiting, Is.False, "The newer open waits for its transition, not a cancellation.");
-            Assert.That(closed, Is.True);
-            Assert.That(opened, Is.Not.Null);
-            Assert.That(TestShell.Project.Sessions.Find(project), Is.Null);
-            Assert.That(TestShell.Project.CurrentProject.Value, Is.SameAs(opened!.Project));
-        });
+            await holding.Task.WaitAsync(TimeSpan.FromSeconds(10));
+
+            Task<ProjectSession?> open = TestShell.Project.EnsureSessionAsync(otherFile);
+
+            // The close resumes and queues for the transition. It must not cancel the request made after it began.
+            export.Dispose();
+            bool canceledWhileWaiting = PumpUntil(() => open.IsCompleted, TimeSpan.FromMilliseconds(300));
+            release.TrySetResult();
+            await holder.WaitAsync(TimeSpan.FromSeconds(10));
+            bool closed = PumpUntil(() => close.IsCompleted, TimeSpan.FromSeconds(15));
+            await close.WaitAsync(TimeSpan.FromSeconds(15));
+            ProjectSession? opened = await open.WaitAsync(TimeSpan.FromSeconds(15));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(canceledWhileWaiting, Is.False, "The newer open waits for its transition, not a cancellation.");
+                Assert.That(closed, Is.True);
+                Assert.That(opened, Is.Not.Null);
+                Assert.That(TestShell.Project.Sessions.Find(project), Is.Null);
+                Assert.That(TestShell.Project.CurrentProject.Value, Is.SameAs(opened!.Project));
+            });
+        }
+        finally
+        {
+            // A failed wait must not leave the holder owning the transition for the rest of the fixture.
+            release.TrySetResult();
+        }
     }
 
     // CloseAllProjectsAsync targets the sessions loaded when it begins; one opened while it waits for an export stays
@@ -363,6 +371,7 @@ public class ProjectPackageExportTests
         var holding = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var takeExport = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         IDisposable? export = null;
+        bool exportReleased = false;
         // An export sets up inside the transition and keeps its guard while it works outside it.
         Task setup = TestShell.Project.RunExclusiveOfTransitionsAsync(async () =>
         {
@@ -370,31 +379,42 @@ public class ProjectPackageExportTests
             await takeExport.Task;
             export = workspace.BeginPackageExport();
         });
-        await holding.Task.WaitAsync(TimeSpan.FromSeconds(10));
-
-        // The close finds no barrier outside the transition and queues; the export begins before it gets there.
-        Task close = TestShell.Project.CloseProjectAsync();
-        Task<ProjectSession?> open = TestShell.Project.EnsureSessionAsync(otherFile);
-        takeExport.TrySetResult();
-        await setup.WaitAsync(TimeSpan.FromSeconds(10));
-
-        bool switched = PumpUntil(
-            () => open.IsCompleted && TestShell.Project.Sessions.ActiveSession.Value?.IsAt(otherFile) == true,
-            TimeSpan.FromSeconds(10));
-
-        export!.Dispose();
-        bool closed = PumpUntil(() => close.IsCompleted, TimeSpan.FromSeconds(15));
-        await close.WaitAsync(TimeSpan.FromSeconds(15));
-        ProjectSession? opened = await open.WaitAsync(TimeSpan.FromSeconds(15));
-
-        Assert.Multiple(() =>
+        try
         {
-            Assert.That(switched, Is.True, "The close must not wait for the export while holding the transition.");
-            Assert.That(closed, Is.True);
-            Assert.That(opened, Is.Not.Null);
-            Assert.That(TestShell.Project.Sessions.Find(project), Is.Null);
-            Assert.That(TestShell.Project.Sessions.ActiveSession.Value, Is.SameAs(opened));
-        });
+            await holding.Task.WaitAsync(TimeSpan.FromSeconds(10));
+
+            // The close finds no barrier outside the transition and queues; the export begins before it gets there.
+            Task close = TestShell.Project.CloseProjectAsync();
+            Task<ProjectSession?> open = TestShell.Project.EnsureSessionAsync(otherFile);
+            takeExport.TrySetResult();
+            await setup.WaitAsync(TimeSpan.FromSeconds(10));
+
+            bool switched = PumpUntil(
+                () => open.IsCompleted && TestShell.Project.Sessions.ActiveSession.Value?.IsAt(otherFile) == true,
+                TimeSpan.FromSeconds(10));
+
+            export!.Dispose();
+            exportReleased = true;
+            bool closed = PumpUntil(() => close.IsCompleted, TimeSpan.FromSeconds(15));
+            await close.WaitAsync(TimeSpan.FromSeconds(15));
+            ProjectSession? opened = await open.WaitAsync(TimeSpan.FromSeconds(15));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(switched, Is.True, "The close must not wait for the export while holding the transition.");
+                Assert.That(closed, Is.True);
+                Assert.That(opened, Is.Not.Null);
+                Assert.That(TestShell.Project.Sessions.Find(project), Is.Null);
+                Assert.That(TestShell.Project.Sessions.ActiveSession.Value, Is.SameAs(opened));
+            });
+        }
+        finally
+        {
+            // A failed wait must release the setup task and the export guard, or the fixture's next test inherits them.
+            takeExport.TrySetResult();
+            if (!exportReleased)
+                export?.Dispose();
+        }
     }
 
     [AvaloniaTest]

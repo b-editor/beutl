@@ -215,6 +215,9 @@ public sealed partial class ProjectService
         // cancels brings its project up in the transition this waits for.
         bool creationWasRunning = target is null && CurrentTransition?.Owner is ProjectCreation;
         long openAttemptsBefore = CurrentOpenAttemptSequence();
+        // Cancel the opens that predate this close before the barrier wait: one can finish while the close waits,
+        // and the later cancellation cannot remove an open that has already loaded its project.
+        CancelPendingOpenAttemptExcept(this, cancelPendingOpens: true, cancelOpenAttemptsThrough: openAttemptsBefore);
         await using ProjectTransitionScope transition = await BeginCloseTransitionAsync(
             target is null ? [] : [target],
             this,
@@ -255,6 +258,8 @@ public sealed partial class ProjectService
     {
         ProjectSession[] targets = Sessions.Sessions.ToArray();
         long openAttemptsBefore = CurrentOpenAttemptSequence();
+        // Cancel the opens that predate this close before the barrier wait, as in CloseProjectAsync.
+        CancelPendingOpenAttemptExcept(this, cancelPendingOpens: true, cancelOpenAttemptsThrough: openAttemptsBefore);
         await using ProjectTransitionScope transition = await BeginCloseTransitionAsync(
             targets,
             this,
