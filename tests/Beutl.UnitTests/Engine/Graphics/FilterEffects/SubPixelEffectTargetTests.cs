@@ -44,8 +44,17 @@ public sealed class SubPixelEffectTargetTests
 
     [Test]
     public void An_effect_on_content_less_than_a_pixel_wide_draws_the_pixels_it_touches([Values] RenderIntent intent)
-        // The shake's fractional offset can move the two-touched columns onto a second pair of rows.
-        => Assert.That(CountDrawnPixels(new ShakeEffect(), 0.4f, intent), Is.InRange(200, 202));
+    {
+        var effect = new ShakeEffect
+        {
+            StrengthX = { Value = 1f },
+            StrengthY = { Value = 1f },
+        };
+        // Pin the shake offset, which follows Id, so the touched pixel count is deterministic: the 0.4 px strip
+        // touches two columns, and this offset moves it onto 101 rows.
+        effect.Id.Value = Guid.Empty;
+        Assert.That(CountDrawnPixels(effect, 0.4f, intent), Is.EqualTo(202));
+    }
 
     // Any other scale rounds the size up, so the 0.6 px that are left are two columns at 2x.
     [Test]
