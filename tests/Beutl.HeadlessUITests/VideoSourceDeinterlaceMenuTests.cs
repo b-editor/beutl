@@ -29,6 +29,10 @@ namespace Beutl.HeadlessUITests;
 [TestFixture, NonParallelizable]
 public sealed class VideoSourceDeinterlaceMenuTests
 {
+    // The menu probes the decoder off the UI thread whenever it opens. A loaded hosted runner can take much longer
+    // than a desktop to hand the dispatcher back, so the status waits get more than WaitUntilAsync's 10 seconds.
+    private static readonly TimeSpan s_statusTimeout = TimeSpan.FromSeconds(30);
+
     [AvaloniaTest]
     [TestCase("en", "Deinterlace", "Off", "Auto", "On", "Decoder does not support deinterlacing", "Checking each frame")]
     [TestCase("ja", "インターレース解除", "無効", "自動", "有効", "デコーダーがインターレース解除に非対応", "フレームごとに自動判定")]
@@ -82,7 +86,8 @@ public sealed class VideoSourceDeinterlaceMenuTests
 
             OpenMenu(button);
             var status = submenu.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Name == "deinterlaceStatusItem");
-            await HeadlessTestHelpers.WaitUntilAsync(() => status.IsVisible && status.Text == warning);
+            await WaitForStatusAsync(flyout, status, warning,
+                "The unsupported decoder's status did not appear after choosing On and opening the menu.");
             OpenSubmenu(submenu);
             Assert.That(status.IsEffectivelyVisible, Is.True);
             Assert.That(status.IsEnabled, Is.False);
@@ -130,7 +135,8 @@ public sealed class VideoSourceDeinterlaceMenuTests
             decoder.SupportsAuto = true;
             video.DeinterlaceMode.Value = DeinterlaceMode.Auto;
             OpenMenu(button);
-            await HeadlessTestHelpers.WaitUntilAsync(() => status.IsVisible && status.Text == autoStatus);
+            await WaitForStatusAsync(flyout, status, autoStatus,
+                "The automatic status did not appear after setting the mode to Auto and opening the menu again.");
             OpenSubmenu(submenu);
             Capture(TopLevel.GetTopLevel(status)!, $"deinterlace-auto-{culture}.png");
             flyout.Hide();
@@ -198,6 +204,23 @@ public sealed class VideoSourceDeinterlaceMenuTests
         var item = submenu.Items.OfType<FARadioMenuFlyoutItem>().Single(option => Equals(option.Tag, value));
         Assert.That(item.IsEffectivelyVisible, Is.True);
         HeadlessTestHelpers.Click(item, move: true, ticks: 3);
+    }
+
+    private static async Task WaitForStatusAsync(FAMenuFlyout flyout, FAMenuFlyoutItem status, string expected, string step)
+    {
+        try
+        {
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => status.IsVisible && status.Text == expected,
+                s_statusTimeout);
+        }
+        catch (TimeoutException ex)
+        {
+            throw new TimeoutException(
+                $"{step} The menu is open: {flyout.IsOpen}; the status item is visible: {status.IsVisible}; " +
+                $"its text is '{status.Text ?? "<null>"}' instead of '{expected}'.",
+                ex);
+        }
     }
 
     private static void Capture(TopLevel topLevel, string name)
