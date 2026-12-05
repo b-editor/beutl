@@ -699,6 +699,65 @@ public class ProjectSessionActivationTests
         }
     }
 
+    // A project requested after the close began keeps its open request when the close takes the transition; the
+    // close supersedes only the requests made before it.
+    [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task A_newer_open_survives_a_close_transition(bool closeByProject)
+    {
+        await TestReset.ResetShellAsync();
+        try
+        {
+            string current = await CreateClosedProjectAsync("close-current");
+            string newer = await CreateClosedProjectAsync("close-newer");
+            await TestShell.Project.OpenProject(current);
+            HeadlessTestHelpers.Settle();
+            ProjectSession closing = Registry.ActiveSession.Value!;
+            Assert.That(closing.FilePath, Is.EqualTo(current));
+
+            (Task holding, TaskCompletionSource release) = await HoldTransitionAsync();
+            Task<bool>? closingByProject = null;
+            try
+            {
+                Task close;
+                if (closeByProject)
+                {
+                    closingByProject = TestShell.Project.TryCloseProjectAsync(
+                        closing.Project, ProjectService.ProjectCloseIntent.DiscardChanges);
+                    close = closingByProject;
+                }
+                else
+                {
+                    close = TestShell.Project.CloseProjectAsync();
+                }
+
+                Task<ProjectSession?> open = TestShell.Project.EnsureSessionAsync(newer);
+                release.TrySetResult();
+                await holding.WaitAsync(TimeSpan.FromSeconds(10));
+                await close.WaitAsync(TimeSpan.FromSeconds(15));
+                ProjectSession? opened = await open.WaitAsync(TimeSpan.FromSeconds(15));
+                HeadlessTestHelpers.Settle();
+
+                Assert.Multiple(() =>
+                {
+                    Assert.That(closingByProject is null || closingByProject.Result, Is.True);
+                    Assert.That(opened, Is.Not.Null);
+                    Assert.That(Registry.Sessions, Does.Not.Contain(closing));
+                    Assert.That(Registry.ActiveSession.Value, Is.SameAs(opened));
+                });
+            }
+            finally
+            {
+                release.TrySetResult();
+            }
+        }
+        finally
+        {
+            await TestReset.ResetShellAsync();
+        }
+    }
+
     [AvaloniaTest]
     public async Task A_project_loaded_in_the_background_shows_its_notices_when_it_first_becomes_active()
     {
@@ -1162,6 +1221,20 @@ public class ProjectSessionActivationTests
         {
             await TestReset.ResetShellAsync();
         }
+    }
+
+    // Keeps the window's transition busy until the returned source is set, so requests made meanwhile queue behind it.
+    private static async Task<(Task Holding, TaskCompletionSource Release)> HoldTransitionAsync()
+    {
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task holding = TestShell.Project.RunExclusiveOfTransitionsAsync(async () =>
+        {
+            entered.TrySetResult();
+            await release.Task;
+        });
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        return (holding, release);
     }
 
     // Answers the editor's question whether to close a project without saving, and records which project it named.

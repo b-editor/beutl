@@ -231,6 +231,139 @@ public class ProjectPackageExportTests
         });
     }
 
+    // The close resumes from its wait for the export after the project requested meanwhile has begun to open; it must
+    // leave that newer request alone, so the requested project still shows and the exported one closes.
+    [AvaloniaTest]
+    public async Task A_newer_open_survives_the_close_that_resumes_from_an_export()
+    {
+        (Project project, _, _) = await OpenProjectAsync();
+        string projectFile = project.Uri!.LocalPath;
+        string otherFile = await CreateClosedProjectAsync("newer-open");
+        await TestShell.Project.EnsureSessionAsync(projectFile);
+        HeadlessTestHelpers.Settle();
+        Assert.That(TestShell.Project.CurrentProject.Value, Is.SameAs(project));
+
+        EditorWorkspace workspace = TestShell.Editor.WorkspaceFor(project);
+        using IDisposable export = workspace.BeginPackageExport();
+        Task close = TestShell.Project.CloseProjectAsync();
+
+        // Holds the transition, so the close and the newer open queue behind it.
+        var holding = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task holder = TestShell.Project.RunExclusiveOfTransitionsAsync(async () =>
+        {
+            holding.TrySetResult();
+            await release.Task;
+        });
+        await holding.Task.WaitAsync(TimeSpan.FromSeconds(10));
+
+        Task<ProjectSession?> open = TestShell.Project.EnsureSessionAsync(otherFile);
+
+        // The close resumes and queues for the transition. It must not cancel the request made after it began.
+        export.Dispose();
+        bool canceledWhileWaiting = PumpUntil(() => open.IsCompleted, TimeSpan.FromMilliseconds(300));
+        release.TrySetResult();
+        await holder.WaitAsync(TimeSpan.FromSeconds(10));
+        bool closed = PumpUntil(() => close.IsCompleted, TimeSpan.FromSeconds(15));
+        await close.WaitAsync(TimeSpan.FromSeconds(15));
+        ProjectSession? opened = await open.WaitAsync(TimeSpan.FromSeconds(15));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(canceledWhileWaiting, Is.False, "The newer open waits for its transition, not a cancellation.");
+            Assert.That(closed, Is.True);
+            Assert.That(opened, Is.Not.Null);
+            Assert.That(TestShell.Project.Sessions.Find(project), Is.Null);
+            Assert.That(TestShell.Project.CurrentProject.Value, Is.SameAs(opened!.Project));
+        });
+    }
+
+    // CloseAllProjectsAsync targets the sessions loaded when it begins; one opened while it waits for an export stays
+    // loaded instead of being closed with them.
+    [AvaloniaTest]
+    public async Task Closing_every_project_leaves_one_that_opened_while_it_waited()
+    {
+        (Project project, _, _) = await OpenProjectAsync();
+        string projectFile = project.Uri!.LocalPath;
+        ProjectSession closing = TestShell.Project.Sessions.ActiveSession.Value!;
+        string otherFile = await CreateClosedProjectAsync("opened-while-closing");
+        await TestShell.Project.EnsureSessionAsync(projectFile);
+        HeadlessTestHelpers.Settle();
+
+        EditorWorkspace workspace = TestShell.Editor.WorkspaceFor(project);
+        using IDisposable export = workspace.BeginPackageExport();
+        Task close = TestShell.Project.CloseAllProjectsAsync();
+        Task<ProjectSession?> open = TestShell.Project.EnsureSessionAsync(otherFile);
+        bool openedWhileWaiting = PumpUntil(
+            () => open.IsCompleted && TestShell.Project.Sessions.ActiveSession.Value?.IsAt(otherFile) == true,
+            TimeSpan.FromSeconds(10));
+
+        export.Dispose();
+        bool closed = PumpUntil(() => close.IsCompleted, TimeSpan.FromSeconds(15));
+        await close.WaitAsync(TimeSpan.FromSeconds(15));
+        ProjectSession? opened = await open.WaitAsync(TimeSpan.FromSeconds(15));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(openedWhileWaiting, Is.True, "The close must not hold off another project while it waits.");
+            Assert.That(closed, Is.True);
+            Assert.That(TestShell.Project.Sessions.Sessions, Is.EqualTo(new[] { opened }));
+            Assert.That(TestShell.Project.Sessions.Find(project), Is.Null);
+            Assert.That(closing.Project.HierarchicalParent, Is.Null);
+            Assert.That(TestShell.Project.CurrentProject.Value, Is.SameAs(opened!.Project));
+        });
+    }
+
+    // An export that begins after the close's wait outside the transition is found again once the close holds the
+    // transition: the close gives the transition up again instead of waiting for the export under it.
+    [AvaloniaTest]
+    public async Task A_close_target_that_gains_an_export_while_the_close_waits_does_not_hold_the_transition()
+    {
+        (Project project, _, _) = await OpenProjectAsync();
+        string projectFile = project.Uri!.LocalPath;
+        string otherFile = await CreateClosedProjectAsync("gains-export");
+        await TestShell.Project.EnsureSessionAsync(projectFile);
+        HeadlessTestHelpers.Settle();
+        Assert.That(TestShell.Project.CurrentProject.Value, Is.SameAs(project));
+
+        EditorWorkspace workspace = TestShell.Editor.WorkspaceFor(project);
+        var holding = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var takeExport = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        IDisposable? export = null;
+        // An export sets up inside the transition and keeps its guard while it works outside it.
+        Task setup = TestShell.Project.RunExclusiveOfTransitionsAsync(async () =>
+        {
+            holding.TrySetResult();
+            await takeExport.Task;
+            export = workspace.BeginPackageExport();
+        });
+        await holding.Task.WaitAsync(TimeSpan.FromSeconds(10));
+
+        // The close finds no barrier outside the transition and queues; the export begins before it gets there.
+        Task close = TestShell.Project.CloseProjectAsync();
+        Task<ProjectSession?> open = TestShell.Project.EnsureSessionAsync(otherFile);
+        takeExport.TrySetResult();
+        await setup.WaitAsync(TimeSpan.FromSeconds(10));
+
+        bool switched = PumpUntil(
+            () => open.IsCompleted && TestShell.Project.Sessions.ActiveSession.Value?.IsAt(otherFile) == true,
+            TimeSpan.FromSeconds(10));
+
+        export!.Dispose();
+        bool closed = PumpUntil(() => close.IsCompleted, TimeSpan.FromSeconds(15));
+        await close.WaitAsync(TimeSpan.FromSeconds(15));
+        ProjectSession? opened = await open.WaitAsync(TimeSpan.FromSeconds(15));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(switched, Is.True, "The close must not wait for the export while holding the transition.");
+            Assert.That(closed, Is.True);
+            Assert.That(opened, Is.Not.Null);
+            Assert.That(TestShell.Project.Sessions.Find(project), Is.Null);
+            Assert.That(TestShell.Project.Sessions.ActiveSession.Value, Is.SameAs(opened));
+        });
+    }
+
     [AvaloniaTest]
     public async Task A_guard_that_fails_to_release_still_lets_the_export_guard_go_and_the_project_close()
     {
@@ -298,6 +431,21 @@ public class ProjectPackageExportTests
             return (project, editor, Path.Combine(root, "export.beutlpkg"));
         }
         finally { config.EnableForNewProjects.Value = enable; }
+    }
+
+    // Writes a project to disk and leaves no session loaded for it.
+    private static async Task<string> CreateClosedProjectAsync(string name)
+    {
+        Project project = (await TestShell.Project.CreateProject(
+            64, 64, new Rational(30), 44100,
+            name, TestShell.NewWorkspace($"package-export-{name}-" + Guid.NewGuid().ToString("N"))))!;
+        HeadlessTestHelpers.Settle();
+        string file = project.Uri!.LocalPath;
+        Assert.That(
+            await TestShell.Project.TryCloseProjectAsync(project, ProjectService.ProjectCloseIntent.SaveChanges),
+            Is.True);
+        HeadlessTestHelpers.Settle();
+        return file;
     }
 
     private static async Task<Project> ImportAsync(string archive)

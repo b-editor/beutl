@@ -139,18 +139,21 @@ public partial class ProjectService
     }
 
     // cancelPendingOpens is false for a transition that concerns only a session the editor does not show, such as
-    // unloading it, which must not cancel the user's request to open another project.
+    // unloading it, which must not cancel the user's request to open another project. cancelOpenAttemptsThrough, when
+    // given, spares the requests made after it: a close records the sequence it began with, so a project requested
+    // meanwhile still shows its own.
     private async ValueTask<ProjectTransitionScope> BeginTransitionAsync(
         ProjectTransitionPurpose purpose,
         object owner,
         CancellationToken cancellationToken,
         bool cancelPendingOpens = true,
-        Project? scopedProject = null)
+        Project? scopedProject = null,
+        long? cancelOpenAttemptsThrough = null)
     {
-        CancelPendingOpenAttemptExcept(owner, cancelPendingOpens);
+        CancelPendingOpenAttemptExcept(owner, cancelPendingOpens, cancelOpenAttemptsThrough);
         CancelYieldableTransitionExcept(owner);
         await _transitionGate.WaitAsync(cancellationToken);
-        CancelPendingOpenAttemptExcept(owner, cancelPendingOpens);
+        CancelPendingOpenAttemptExcept(owner, cancelPendingOpens, cancelOpenAttemptsThrough);
         if (cancellationToken.IsCancellationRequested)
         {
             _transitionGate.Release();
@@ -293,7 +296,20 @@ public partial class ProjectService
         }
     }
 
-    private void CancelPendingOpenAttemptExcept(object? owner, bool cancelPendingOpens)
+    // The sequence of the newest open request made so far. A close records it when it begins, so it cancels only the
+    // requests that predate it and leaves a project requested meanwhile to open.
+    private long CurrentOpenAttemptSequence()
+    {
+        lock (_openAttemptSync)
+        {
+            return _openAttemptSequence;
+        }
+    }
+
+    private void CancelPendingOpenAttemptExcept(
+        object? owner,
+        bool cancelPendingOpens,
+        long? cancelOpenAttemptsThrough = null)
     {
         if (owner is ProjectOpenAttempt)
         {
@@ -310,13 +326,19 @@ public partial class ProjectService
         lock (_openAttemptSync)
         {
             attempts = _pendingOpenAttempts.ToArray();
-            // A transition that cancels the open requests also ends the claim of one loaded in the background.
-            _deferredActivation = null;
+            // A transition that cancels the open requests also ends the claim of one loaded in the background, as far
+            // as it cancels them: one requested after the cutoff keeps its claim.
+            if (_deferredActivation is { } deferred
+                && (cancelOpenAttemptsThrough is null || deferred.Sequence <= cancelOpenAttemptsThrough))
+            {
+                _deferredActivation = null;
+            }
         }
 
         foreach (ProjectOpenAttempt attempt in attempts)
         {
-            if (!ReferenceEquals(attempt, owner))
+            if (!ReferenceEquals(attempt, owner)
+                && (cancelOpenAttemptsThrough is null || attempt.Sequence <= cancelOpenAttemptsThrough))
             {
                 CancelOpenAttempt(attempt);
             }
