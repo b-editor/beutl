@@ -50,6 +50,13 @@ internal static class ToolErrorMapper
 
         return exception switch
         {
+            // A cancellation the caller asked for is an expected end to the call, not a failure:
+            // reporting it as internal_error makes a normal stop look like a server fault.
+            OperationCanceledException { CancellationToken.IsCancellationRequested: true } => new ToolError(
+                ErrorCode.Cancelled,
+                "The call was cancelled.",
+                null,
+                "Do not retry unless the task still needs the result."),
             ReconcileException ex => ex.Error,
             DestructiveIntentException ex => new ToolError(
                 ex.Code,
