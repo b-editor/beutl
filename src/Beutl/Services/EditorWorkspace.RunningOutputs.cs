@@ -95,8 +95,13 @@ internal sealed partial class EditorWorkspace : IOutputRunHost
         {
             foreach (string entry in Directory.EnumerateFileSystemEntries(directory))
             {
-                if (!string.Equals(ToggleNameCase(entry), entry, StringComparison.Ordinal))
+                // A link can resolve its alternate spelling to a different entry's target, which says nothing
+                // about the directory's own case rule.
+                if (!string.Equals(ToggleNameCase(entry), entry, StringComparison.Ordinal)
+                    && (File.GetAttributes(entry) & FileAttributes.ReparsePoint) == 0)
+                {
                     return entry;
+                }
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
