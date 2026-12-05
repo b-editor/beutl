@@ -288,14 +288,10 @@ public class EditorCloseSaveTests
             Assert.That(await editor.RedoAsync(), Is.True);
             Assert.That(editor.Scene.Duration.Value, Is.EqualTo(MediaTime.FromSeconds(73)));
 
-            // Check the actual auto-saved document before the close path can save it again.
-            DateTime deadline = DateTime.UtcNow.AddSeconds(5);
-            while (CoreSerializer.RestoreFromUri<Scene>(uri).Duration.Value != editor.Scene.Duration.Value
-                   && DateTime.UtcNow < deadline)
-            {
-                await Task.Delay(10);
-                HeadlessTestHelpers.Settle();
-            }
+            // Check the actual auto-saved document before the close path can save it again. The edit, its undo and
+            // its redo each queue an auto-save; the first already writes 73 s, so reading until the file holds it
+            // can observe the undo's 13 s in between. Wait for every queued auto-save, then read once.
+            await TestShell.WaitForAutoSavesAsync(editor);
             Assert.That(CoreSerializer.RestoreFromUri<Scene>(uri).Duration.Value, Is.EqualTo(editor.Scene.Duration.Value));
 
             if (closeProject)
