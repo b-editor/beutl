@@ -449,14 +449,11 @@ public sealed class ProjectListViewModel : IDisposable
         long request = ++_latestRequest;
         _latestRequestPending = true;
         _requestedFile = file;
+        bool showedProject = false;
         try
         {
-            if (await _projectService.EnsureSessionAsync(file) is null)
-            {
-                // The request ended without showing a project, while the list was still changing its selection. It
-                // takes the selection back only once it has finished that change.
-                await Dispatcher.Yield(DispatcherPriority.Normal);
-            }
+            if (await _projectService.EnsureSessionAsync(file) is not null)
+                showedProject = true;
         }
         catch (Exception ex)
         {
@@ -469,6 +466,11 @@ public sealed class ProjectListViewModel : IDisposable
             {
                 _latestRequestPending = false;
                 _requestedFile = null;
+                // A request that showed nothing ended at once, while the list may still be applying the click. It
+                // takes the selection back only after the list has finished, including when the open threw.
+                if (!showedProject)
+                    await Dispatcher.Yield(DispatcherPriority.Normal);
+
                 // What is active now, which is not the selected project when opening it failed or was overtaken.
                 SyncSelection();
             }
