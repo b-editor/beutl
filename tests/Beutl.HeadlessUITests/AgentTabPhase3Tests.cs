@@ -422,6 +422,55 @@ public sealed class AgentTabPhase3Tests
     }
 
     [AvaloniaTest]
+    public void ToolOutputImagesValidateAndDecodeLazily()
+    {
+        using var bitmap = new SKBitmap(400, 300);
+        using (var canvas = new SKCanvas(bitmap))
+            canvas.Clear(SKColors.CornflowerBlue);
+        using var encoded = bitmap.Encode(SKEncodedImageFormat.Png, 100);
+        string data = Convert.ToBase64String(encoded.ToArray());
+
+        var preview = AgentImagePreview.FromToolOutput(
+            new AgentToolOutput("image", MimeType: "image/png", Data: data), "Frame");
+        Assert.That(preview, Is.Not.Null);
+        try
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(preview!.HasThumbnail, Is.True, "A valid base64 image decodes its thumbnail.");
+                using var loaded = preview.Load();
+                Assert.That(loaded, Is.Not.Null, "The full image decodes on demand.");
+            });
+        }
+        finally
+        {
+            preview!.Dispose();
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(preview.Thumbnail, Is.Null, "A disposed preview has no thumbnail.");
+            Assert.That(
+                AgentImagePreview.FromToolOutput(new AgentToolOutput("image", Data: "not base64"), "Bad"),
+                Is.Null, "Invalid base64 is rejected.");
+            Assert.That(
+                AgentImagePreview.FromToolOutput(new AgentToolOutput("image"), "None"),
+                Is.Null, "An output with neither data nor a file is rejected.");
+            Assert.That(
+                AgentImagePreview.FromToolOutput(
+                    new AgentToolOutput("image", Data: new string('A', (16 * 1024 * 1024 + 2) / 3 * 4 + 4)),
+                    "Too large"),
+                Is.Null, "Base64 over the image byte limit is rejected.");
+            Assert.That(
+                AgentImagePreview.FromFile("/does/not/exist.png", "Missing"),
+                Is.Null, "A missing file is rejected.");
+            Assert.That(
+                AgentImagePreview.FromFile("/does/not/exist.png", "Denied", _ => false),
+                Is.Null, "A path the caller refuses to open is rejected.");
+        });
+    }
+
+    [AvaloniaTest]
     public void RestoringATurnThatNeverFinishedStopsItsTools()
     {
         var transcript = new AgentThreadTimeline();
