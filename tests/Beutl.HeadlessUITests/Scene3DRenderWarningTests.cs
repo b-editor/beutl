@@ -132,13 +132,23 @@ public class Scene3DRenderWarningTests
         }
         catch (TimeoutException ex)
         {
+            // The last check can fail a moment before the render finishes. If the state is ready now, the wait
+            // did its job; let the caller assert the values instead of reporting a timeout that is no longer true.
+            if (player.PreviewRenderError.Value is not null
+                || (player.PreviewRenderWarning.Value is not null && !cache.CalculateBlocks(0, 1).IsEmpty))
+            {
+                return;
+            }
+
             string? warning = player.PreviewRenderWarning.Value;
             int cachedBlocks = cache.CalculateBlocks(0, 1).Length;
-            string step = warning is null
-                ? cachedBlocks == 0
-                    ? "neither reported a warning nor cached frame 0"
-                    : "cached frame 0 but did not report the warning"
-                : "reported the warning but did not cache frame 0";
+            string step = warning is not null && cachedBlocks > 0
+                ? "reached the expected warning and cached frame just after the last check"
+                : warning is null
+                    ? cachedBlocks == 0
+                        ? "neither reported a warning nor cached frame 0"
+                        : "cached frame 0 but did not report the warning"
+                    : "reported the warning but did not cache frame 0";
             throw new TimeoutException(
                 $"In {s_previewRenderTimeout.TotalSeconds:0} s the preview {step}. "
                 + $"Render error: {player.PreviewRenderError.Value ?? "<none>"}; "
