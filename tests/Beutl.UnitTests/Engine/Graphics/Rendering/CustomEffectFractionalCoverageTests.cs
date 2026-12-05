@@ -18,13 +18,15 @@ public sealed class CustomEffectFractionalCoverageTests
     [Test]
     public void PassThroughRegularCustomEffect_KeepsFractionalRightAndBottomEdgesAtOneX()
     {
+        bool callbackRan = false;
         using Bitmap expected = Render(effect: null);
         using Bitmap actual = Render(new EffectItemSuffixCallbackFilterEffect(
-            static (context, _) => context.CustomEffect(0, static (_, _) => { })));
+            (context, _) => context.CustomEffect(0, (_, _) => callbackRan = true)));
 
         // The 15.4 x 11.7 shape starts on a whole pixel and leaves a partly covered right column and bottom row at 1x.
         Assert.Multiple(() =>
         {
+            Assert.That(callbackRan, Is.True, "the custom effect must run for the comparison to mean anything");
             Assert.That(AlphaAtRightEdge(expected), Is.GreaterThan(0.25f),
                 "the fixture must leave a partly covered right column");
             Assert.That(AlphaAtBottomEdge(expected), Is.GreaterThan(0.5f),

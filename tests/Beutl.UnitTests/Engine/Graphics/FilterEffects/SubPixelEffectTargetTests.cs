@@ -66,15 +66,22 @@ public sealed class SubPixelEffectTargetTests
     [Test]
     public void Only_the_target_that_holds_no_pixel_is_left_out([Values] RenderIntent intent)
     {
+        bool callbackRan = false;
         var effect = new EffectItemSuffixCallbackFilterEffect((context, _) => context.CustomEffect(0, (_, custom) =>
         {
+            callbackRan = true;
             EffectTarget sliver = custom.CreateTarget(new Rect(20, 0, 0, 20));
             using (ImmediateCanvas canvas = custom.Open(sliver))
                 canvas.Clear(Colors.White);
             custom.Targets.Insert(0, sliver);
         }));
 
-        Assert.That(CountDrawnPixels(effect, 10, intent), Is.EqualTo(10 * 100));
+        int drawn = CountDrawnPixels(effect, 10, intent);
+        Assert.Multiple(() =>
+        {
+            Assert.That(callbackRan, Is.True, "the custom effect must run for the pixel count to mean anything");
+            Assert.That(drawn, Is.EqualTo(10 * 100));
+        });
     }
 
     private static int CountDrawnPixels(FilterEffect effect, float width, RenderIntent intent, int renderScale = 1)
