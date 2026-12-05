@@ -21,6 +21,7 @@ using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.TimelineTab;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.Components.TimelineTab.Views;
+using Beutl.Editor.Components.WebBrowserTab;
 using Beutl.Editor.Services;
 using Beutl.Editor.Services.Captions;
 using Beutl.Engine;
@@ -1155,6 +1156,55 @@ public class ElementAddEntryPointTests
     }
 
     [AvaloniaTest]
+    public async Task TimelineView_BrowserDownloadDrop_WaitsForTheFileAndAddsIt()
+    {
+        await TestReset.ResetShellAsync();
+        (EditViewModel editor, TimelineTabViewModel timeline) =
+            await OpenEditorForNewScene("timeline-browser-download-drop");
+        var view = new TimelineTabView { DataContext = timeline };
+        var window = new Window { Content = view, Width = 900, Height = 600 };
+
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render();
+            Panel timelinePanel = view.FindControl<Panel>("TimelinePanel")!;
+            string path = Path.Combine(Path.GetDirectoryName(editor.Scene.Uri!.LocalPath)!, "downloaded.srt");
+            File.WriteAllText(path, "1\n00:00:01,000 --> 00:00:02,500\nHello\n");
+
+            var file = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var download = new BrowserDownloadDragData("downloaded.srt", "https://files.example/downloaded.srt", file.Task);
+            using var transfer = new DataTransfer();
+            DataTransferItem item = DataTransferItem.CreateText(download.SourceUrl);
+            item.Set(BrowserDownloadDragData.Format, download);
+            transfer.Add(item);
+            var args = new DragEventArgs(
+                DragDrop.DropEvent, transfer, timelinePanel, new AvaPoint(500, 5), KeyModifiers.None);
+            editor.HistoryManager.Commit();
+            int undoCount = editor.HistoryManager.UndoCount;
+
+            timelinePanel.RaiseEvent(args);
+            Assert.That(args.Handled, Is.True, "the drop is taken before the file exists");
+            file.SetResult(path);
+            await HeadlessTestHelpers.WaitUntilAsync(() => editor.HistoryManager.UndoCount > undoCount);
+            HeadlessTestHelpers.Settle();
+
+            Element caption = editor.Scene.Children.Single(child => child.Objects.OfType<Beutl.Graphics.Shapes.TextBlock>().Any());
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(caption.Objects.OfType<Beutl.Graphics.Shapes.TextBlock>().Single().Text.Value, Is.EqualTo("Hello"));
+                Assert.That(caption.Start.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
+                Assert.That(caption.Range.Duration, Is.EqualTo(MediaTime.FromSeconds(1.5)));
+            }
+        }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    [AvaloniaTest]
     public async Task TimelineView_SubtitleFile_KeepsTheTimesOfCuesThatOverlap()
     {
         await TestReset.ResetShellAsync();
@@ -1894,6 +1944,66 @@ public class ElementAddEntryPointTests
                 Assert.That(scrolls[0].Range, Is.EqualTo(created.Range));
                 Assert.That(scrolls[0].ZIndex, Is.EqualTo(created.ZIndex.Value));
                 Assert.That(notifications.All, Is.Empty);
+            }
+        }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task PlayerView_BrowserDownloadDrop_WaitsForTheFileAndAddsIt()
+    {
+        await TestReset.ResetShellAsync();
+        (EditViewModel editor, TimelineTabViewModel timeline) =
+            await OpenEditorForNewScene("player-browser-download-drop");
+        string imagePath = CreatePngFile(editor, "downloaded-image.png");
+        editor.Player.CurrentFrame.Value = MediaTime.FromSeconds(4);
+        editor.Player.PreviewImage.Value = Ref<Bitmap>.Create(new Bitmap(
+            editor.Scene.FrameSize.Value.Width,
+            editor.Scene.FrameSize.Value.Height));
+        var view = new PlayerView { DataContext = editor.Player };
+        view.image.Width = editor.Scene.FrameSize.Value.Width;
+        view.image.Height = editor.Scene.FrameSize.Value.Height;
+        var window = new Window { Content = view, Width = 800, Height = 600 };
+
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render();
+            Panel framePanel = view.FindControl<Panel>("framePanel")!;
+            var previewSize = new Avalonia.Size(editor.Scene.FrameSize.Value.Width, editor.Scene.FrameSize.Value.Height);
+            view.image.Measure(previewSize);
+            view.image.Arrange(new Avalonia.Rect(0, 0, previewSize.Width, previewSize.Height));
+
+            var file = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var download = new BrowserDownloadDragData(
+                "downloaded-image.png", "https://files.example/downloaded-image.png", file.Task);
+            using var transfer = new DataTransfer();
+            DataTransferItem item = DataTransferItem.CreateText(download.SourceUrl);
+            item.Set(BrowserDownloadDragData.Format, download);
+            transfer.Add(item);
+            var args = new DragEventArgs(
+                DragDrop.DropEvent,
+                transfer,
+                view.image,
+                new AvaPoint(view.image.Bounds.Width / 2, view.image.Bounds.Height / 2),
+                KeyModifiers.None);
+
+            framePanel.RaiseEvent(args);
+            Assert.That(args.Handled, Is.True, "the drop is taken before the file exists");
+            file.SetResult(imagePath);
+            await HeadlessTestHelpers.WaitUntilAsync(() => editor.Scene.Children.Count == 1);
+            HeadlessTestHelpers.Settle();
+
+            Element created = editor.Scene.Children.Single();
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(created.Start.Value, Is.EqualTo(MediaTime.FromSeconds(4)));
+                Assert.That(created.Length.Value, Is.EqualTo(MediaTime.FromSeconds(5)));
+                Assert.That(created.Objects.OfType<SourceImage>().Count(), Is.EqualTo(1));
             }
         }
         finally

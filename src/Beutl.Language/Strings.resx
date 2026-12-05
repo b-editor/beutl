@@ -3631,6 +3631,9 @@ when history recording is enabled.</value>
   <data name="BrowserDownloadStart" xml:space="preserve">
     <value>Download</value>
   </data>
+  <data name="BrowserDownloadDragHint" xml:space="preserve">
+    <value>Drag to the timeline or preview to add the file</value>
+  </data>
   <data name="BrowserFindNoResults" xml:space="preserve">
     <value>No matches found.</value>
   </data>

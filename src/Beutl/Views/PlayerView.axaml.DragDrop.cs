@@ -3,6 +3,7 @@ using Beutl.Controls;
 using Beutl.Editor.Components.FileBrowserTab;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
+using Beutl.Editor.Components.WebBrowserTab;
 using Beutl.Editor.Services;
 using Beutl.Graphics;
 using Beutl.Graphics.Effects;
@@ -37,6 +38,24 @@ public partial class PlayerView
         {
             e.Handled = true;
             await DropFilesAsync(editViewModel, scene, [], frame, centeredPosition, storage);
+            return;
+        }
+
+        if (e.DataTransfer.TryGetValue(BrowserDownloadDragData.Format) is { } download)
+        {
+            e.Handled = true;
+            string? file;
+            try
+            {
+                file = await download.File;
+            }
+            catch (Exception)
+            {
+                return;
+            }
+
+            if (!string.IsNullOrEmpty(file) && File.Exists(file))
+                await DropFilesAsync(editViewModel, scene, [file], frame, centeredPosition);
             return;
         }
 
@@ -206,6 +225,7 @@ public partial class PlayerView
         if (e.DataTransfer.Contains(BeutlDataFormats.EngineObject)
             || e.DataTransfer.Contains(BeutlDataFormats.FilterEffect)
             || e.DataTransfer.Contains(BeutlDataFormats.Transform)
+            || e.DataTransfer.Contains(BrowserDownloadDragData.Format)
             || e.DataTransfer.Contains(DataFormat.File))
         {
             e.DragEffects = DragDropEffects.Copy;
