@@ -191,7 +191,7 @@ public sealed partial class ProjectService
     // remaining sessions loaded.
     internal void CloseAllProjectsOrThrow()
     {
-        Task close = CloseAllProjectsAsync();
+        Task close = CloseAllProjectsAsync(closeProjectsOpenedWhileWaiting: true);
         if (Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
         {
             while (!close.IsCompleted)
@@ -245,10 +245,13 @@ public sealed partial class ProjectService
     }
 
     // Closes every session loaded when it begins; beforeCommit runs before the last one, the active session of that
-    // set, is unloaded. A project opened while the close waits for the others is not one of them.
+    // set, is unloaded. A project opened while the close waits for the others is not one of them, unless the caller
+    // asks for it: shutdown has to save and close every project, including one a creation or reopen brought up while
+    // the close waited.
     internal async Task CloseAllProjectsAsync(
         Func<Task<bool>>? beforeCommit = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool closeProjectsOpenedWhileWaiting = false)
     {
         ProjectSession[] targets = Sessions.Sessions.ToArray();
         long openAttemptsBefore = CurrentOpenAttemptSequence();
@@ -257,6 +260,11 @@ public sealed partial class ProjectService
             this,
             cancellationToken,
             cancelOpenAttemptsThrough: openAttemptsBefore);
+
+        // No open can begin while the transition is held, so this is the final set. For shutdown, include what a
+        // creation or reopen loaded while the close waited; the later cleanup cannot save those projects.
+        if (closeProjectsOpenedWhileWaiting)
+            targets = Sessions.Sessions.ToArray();
 
         // The transition keeps the sessions as they are, so the active one is decided once it is held.
         ProjectSession? active = Sessions.ActiveSession.Value;

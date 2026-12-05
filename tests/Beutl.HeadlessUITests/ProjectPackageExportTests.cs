@@ -314,6 +314,39 @@ public class ProjectPackageExportTests
         });
     }
 
+    // Shutdown asks for the projects opened while the close waits too, because its later cleanup cannot save them.
+    [AvaloniaTest]
+    public async Task Closing_every_project_for_shutdown_closes_one_that_opened_while_it_waited()
+    {
+        (Project project, _, _) = await OpenProjectAsync();
+        string projectFile = project.Uri!.LocalPath;
+        string otherFile = await CreateClosedProjectAsync("opened-while-shutdown-closing");
+        await TestShell.Project.EnsureSessionAsync(projectFile);
+        HeadlessTestHelpers.Settle();
+
+        EditorWorkspace workspace = TestShell.Editor.WorkspaceFor(project);
+        using IDisposable export = workspace.BeginPackageExport();
+        Task close = TestShell.Project.CloseAllProjectsAsync(closeProjectsOpenedWhileWaiting: true);
+        Task<ProjectSession?> open = TestShell.Project.EnsureSessionAsync(otherFile);
+        bool openedWhileWaiting = PumpUntil(
+            () => open.IsCompleted && TestShell.Project.Sessions.ActiveSession.Value?.IsAt(otherFile) == true,
+            TimeSpan.FromSeconds(10));
+
+        export.Dispose();
+        bool closed = PumpUntil(() => close.IsCompleted, TimeSpan.FromSeconds(15));
+        await close.WaitAsync(TimeSpan.FromSeconds(15));
+        await open.WaitAsync(TimeSpan.FromSeconds(15));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(openedWhileWaiting, Is.True);
+            Assert.That(closed, Is.True);
+            Assert.That(TestShell.Project.Sessions.Sessions, Is.Empty);
+            Assert.That(TestShell.Project.Sessions.Find(project), Is.Null);
+            Assert.That(TestShell.Project.Sessions.Find(otherFile), Is.Null);
+        });
+    }
+
     // An export that begins after the close's wait outside the transition is found again once the close holds the
     // transition: the close gives the transition up again instead of waiting for the export under it.
     [AvaloniaTest]
