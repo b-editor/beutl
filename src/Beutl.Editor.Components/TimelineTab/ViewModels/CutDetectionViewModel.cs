@@ -18,6 +18,9 @@ public sealed class CutDetectionViewModel : IDisposable
     private readonly CancellationTokenSource _lifetime = new();
     private readonly CompositeDisposable _subscriptions = [];
     private readonly AnalysisPreviewWindow _previewWindow;
+    // Makes a progress callback's "should I still report" check and its status write atomic with
+    // the final status writes, so a callback posted before the analysis ended cannot run after it.
+    private readonly object _statusLock = new();
     private CutDetectionResult? _result;
     private bool _stale;
     private bool _disposed;
@@ -76,27 +79,39 @@ public sealed class CutDetectionViewModel : IDisposable
             // analysis stale or AnalyzeAsync has completed, so a late update cannot replace the final message.
             var progress = new Progress<int>(value =>
             {
-                if (_disposed || _stale || token.IsCancellationRequested || System.Threading.Volatile.Read(ref completed) != 0) return;
-                Progress.Value = value;
-                Status.Value = $"{Strings.CutDetection_Analyzing} {value}%";
+                lock (_statusLock)
+                {
+                    if (_disposed || _stale || token.IsCancellationRequested || System.Threading.Volatile.Read(ref completed) != 0) return;
+                    Progress.Value = value;
+                    Status.Value = $"{Strings.CutDetection_Analyzing} {value}%";
+                }
             });
             CutDetectionResult result = await _service.AnalyzeAsync(_scene, _element, token, progress);
-            System.Threading.Volatile.Write(ref completed, 1);
-            if (_disposed || _stale || token.IsCancellationRequested) return;
-            SetResult(result);
+            lock (_statusLock)
+            {
+                System.Threading.Volatile.Write(ref completed, 1);
+                if (_disposed || _stale || token.IsCancellationRequested) return;
+                SetResult(result);
+            }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception ex)
         {
-            System.Threading.Volatile.Write(ref completed, 1);
-            if (_disposed) return;
-            CanApply.Value = false;
-            Status.Value = string.Format(Strings.CutDetection_Failed, ex.Message);
+            lock (_statusLock)
+            {
+                System.Threading.Volatile.Write(ref completed, 1);
+                if (_disposed) return;
+                CanApply.Value = false;
+                Status.Value = string.Format(Strings.CutDetection_Failed, ex.Message);
+            }
         }
         finally
         {
-            System.Threading.Volatile.Write(ref completed, 1);
-            if (!_disposed) IsBusy.Value = false;
+            lock (_statusLock)
+            {
+                System.Threading.Volatile.Write(ref completed, 1);
+                if (!_disposed) IsBusy.Value = false;
+            }
         }
     }
 
@@ -207,10 +222,14 @@ public sealed class CutDetectionViewModel : IDisposable
 
     private void OnSceneEdited(object? sender, EventArgs e)
     {
-        if (_stale) return;
-        _stale = true;
-        CanApply.Value = false;
-        Status.Value = Strings.CutDetection_Stale;
+        lock (_statusLock)
+        {
+            if (_stale) return;
+            _stale = true;
+            CanApply.Value = false;
+            Status.Value = Strings.CutDetection_Stale;
+        }
+
         if (!_applying) _lifetime.Cancel();
     }
 
