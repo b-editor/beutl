@@ -76,7 +76,10 @@ internal sealed partial class AgentThreadController : AgentBindable
             PromptHistory = history;
             _project.SeedHistory(ThreadId, history);
         }
-        _transcript.Restore(entries);
+        IReadOnlyList<AgentTimelineEvent> merged = await Task.Run(
+            () => AgentThreadTimeline.MergeAdjacentDeltas(entries), _project.Lifetime);
+        _project.Lifetime.ThrowIfCancellationRequested();
+        _transcript.RestorePrepared(entries, merged);
         if (thread.RestorePreviousMessages && thread.ExternalSessionId is null)
             _transcript.ResetContextUsage();
     }
@@ -221,7 +224,12 @@ internal sealed partial class AgentThreadController : AgentBindable
         try
         {
             var (thread, entries) = await _host.Runtime.RewindTurnAsync(_project.ProjectPath, ThreadId, turnId, cancellationToken);
-            _transcript.Restore(entries);
+            // The rewind is already on disk. Use the project's lifetime from here, so closing the tab that asked for
+            // the rewind cannot leave another tab's shared transcript showing the messages that were removed.
+            IReadOnlyList<AgentTimelineEvent> merged = await Task.Run(
+                () => AgentThreadTimeline.MergeAdjacentDeltas(entries), _project.Lifetime);
+            _project.Lifetime.ThrowIfCancellationRequested();
+            _transcript.RestorePrepared(entries, merged);
             _transcript.ResetContextUsage();
             _project.PublishMetadata(thread);
         }

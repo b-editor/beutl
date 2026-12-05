@@ -4,24 +4,67 @@ using Beutl.Editor.Services.AI;
 
 namespace Beutl.Editor.Components.AgentTab.ViewModels;
 
-internal sealed class AgentImagePreview(Bitmap thumbnail, string caption, string? path, Func<Bitmap?> load) : IDisposable
+internal sealed class AgentImagePreview : IDisposable
 {
     private const long MaxToolImageBytes = 16 * 1024 * 1024;
     private const int MaxToolThumbnailWidth = 320;
     private const int MaxToolThumbnailHeight = 240;
+    private readonly Func<Bitmap?> _loadThumbnail;
+    private readonly Func<Bitmap?> _load;
+    private Bitmap? _thumbnail;
+    private bool _thumbnailLoaded;
+    private bool _disposed;
 
-    public Bitmap Thumbnail { get; } = thumbnail;
-    public string Caption { get; } = caption;
-    public string? Path { get; } = path;
+    private AgentImagePreview(Func<Bitmap?> loadThumbnail, string caption, string? path, Func<Bitmap?> load)
+    {
+        _loadThumbnail = loadThumbnail;
+        Caption = caption;
+        Path = path;
+        _load = load;
+    }
 
-    public Bitmap? Load() => load();
+    // Decoded when a view first shows it, not when the timeline item is built or restored.
+    public Bitmap? Thumbnail
+    {
+        get
+        {
+            if (!_thumbnailLoaded)
+            {
+                _thumbnailLoaded = true;
+                if (!_disposed)
+                    _thumbnail = _loadThumbnail();
+            }
+            return _thumbnail;
+        }
+    }
 
-    public void Dispose() => Thumbnail.Dispose();
+    // Whether the first access could decode pixels. A header-valid but truncated image answers false, so a view can
+    // hide the image tile instead of showing an empty button.
+    public bool HasThumbnail => Thumbnail is not null;
+
+    public bool HasNoThumbnail => !HasThumbnail;
+
+    public string Caption { get; }
+    public string? Path { get; }
+
+    public Bitmap? Load() => _load();
+
+    public void Dispose()
+    {
+        _disposed = true;
+        _thumbnail?.Dispose();
+        _thumbnail = null;
+    }
 
     public static AgentImagePreview? FromFile(string path, string caption, Func<string, bool>? canOpen = null)
-        => canOpen?.Invoke(path) != false && AgentAttachment.DecodeThumbnail(path) is { } bitmap
-            ? new(bitmap, caption, path, () => canOpen?.Invoke(path) != false ? LoadFile(path) : null)
-            : null;
+    {
+        if (canOpen?.Invoke(path) == false || !ValidateFile(path, AgentAttachment.MaxImageBytes))
+            return null;
+        return new AgentImagePreview(
+            () => canOpen?.Invoke(path) != false ? AgentAttachment.DecodeThumbnail(path) : null,
+            caption, path,
+            () => canOpen?.Invoke(path) != false ? LoadFile(path) : null);
+    }
 
     public static Bitmap? LoadFile(string path) => DecodeFile(path);
 
@@ -40,9 +83,42 @@ internal sealed class AgentImagePreview(Bitmap thumbnail, string caption, string
                 ? new MemoryStream(Convert.FromBase64String(data), writable: false) : null;
         }
 
-        return Decode(Open, MaxToolImageBytes, MaxToolThumbnailWidth, MaxToolThumbnailHeight) is { } bitmap
-            ? new AgentImagePreview(bitmap, caption, path, () => Decode(Open, MaxToolImageBytes))
-            : null;
+        if (!Validate(Open, MaxToolImageBytes))
+            return null;
+        return new AgentImagePreview(
+            () => Decode(Open, MaxToolImageBytes, MaxToolThumbnailWidth, MaxToolThumbnailHeight),
+            caption, path,
+            () => Decode(Open, MaxToolImageBytes));
+    }
+
+    private static bool ValidateFile(string path, long maxBytes)
+    {
+        try
+        {
+            using Stream stream = File.OpenRead(path);
+            AiImageDecodeValidator.ValidateEncoded(stream, maxBytes);
+            return true;
+        }
+        catch (Exception ex) when (IsImageFailure(ex))
+        {
+            return false;
+        }
+    }
+
+    private static bool Validate(Func<Stream?> open, long maxBytes)
+    {
+        try
+        {
+            using Stream? stream = open();
+            if (stream is null)
+                return false;
+            AiImageDecodeValidator.ValidateEncoded(stream, maxBytes);
+            return true;
+        }
+        catch (Exception ex) when (IsImageFailure(ex))
+        {
+            return false;
+        }
     }
 
     private static Bitmap? Decode(Func<Stream?> open, long maxBytes, int? maxWidth = null, int? maxHeight = null)
@@ -62,10 +138,13 @@ internal sealed class AgentImagePreview(Bitmap thumbnail, string caption, string
             return (double)width / limitWidth >= (double)height / limitHeight
                 ? Bitmap.DecodeToWidth(stream, limitWidth) : Bitmap.DecodeToHeight(stream, limitHeight);
         }
-        catch (Exception ex) when (ex is IOException or InvalidDataException or FormatException or ArgumentException
-            or UnauthorizedAccessException or InvalidOperationException or NotSupportedException)
+        catch (Exception ex) when (IsImageFailure(ex))
         {
             return null;
         }
     }
+
+    private static bool IsImageFailure(Exception ex)
+        => ex is IOException or InvalidDataException or FormatException or ArgumentException
+            or UnauthorizedAccessException or InvalidOperationException or NotSupportedException;
 }

@@ -236,6 +236,60 @@ public sealed class AgentTabPhase5Tests
     }
 
     [AvaloniaTest]
+    public async Task RestoredImagesDecodeTheirThumbnailsOnlyWhenShown()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        string path = Path.Combine(workspace.Root, "frame.png");
+        AgentTabPhase3Tests.CreateFrame(path);
+        var thread = Guid.NewGuid();
+        var turn = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        AgentTimelineEvent[] entries =
+        [
+            new AgentUserMessage(thread, turn, now, "Look at this frame",
+                [new AgentUserAttachment(path, "Frame", "image/png", "PNG", true)]),
+            new AgentAssistantMessageCompleted(thread, turn, now,
+                $"![Frame](<{path.Replace('\\', '/')}>)")
+        ];
+        var transcript = new AgentThreadTimeline();
+        var unshown = new AgentThreadTimeline();
+        try
+        {
+            transcript.Restore(entries);
+            var sent = transcript.Items.OfType<AgentUserItem>().Single().Attachments.Single();
+            var reply = transcript.Items.OfType<AgentAssistantItem>().Single().Images.Single();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(sent.Preview, Is.Not.Null);
+                Assert.That(sent.Preview!.Thumbnail, Is.Not.Null, "The sent image decodes while its file exists.");
+                Assert.That(reply.Thumbnail, Is.Not.Null, "The reply image decodes while its file exists.");
+            });
+
+            // A second restore is created while the file exists but no view has asked it for a thumbnail.
+            unshown.Restore(entries);
+            var unseenSent = unshown.Items.OfType<AgentUserItem>().Single().Attachments.Single();
+            var unseenReply = unshown.Items.OfType<AgentAssistantItem>().Single().Images.Single();
+
+            File.Delete(path);
+            Assert.Multiple(() =>
+            {
+                Assert.That(unseenSent.Preview, Is.Not.Null);
+                Assert.That(unseenSent.Preview!.Thumbnail, Is.Null,
+                    "The sent image was decoded while the transcript was restored.");
+                Assert.That(unseenReply.Thumbnail, Is.Null,
+                    "The reply image was decoded while the transcript was restored.");
+            });
+        }
+        finally
+        {
+            transcript.Clear();
+            unshown.Clear();
+            File.Delete(path);
+        }
+    }
+
+    [AvaloniaTest]
     public async Task SteerRemainsVisibleWhenWorkIsCollapsedAndAcrossJsonlRestore()
     {
         using var ui = new JapaneseDock();

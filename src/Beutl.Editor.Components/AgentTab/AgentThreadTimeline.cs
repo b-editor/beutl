@@ -1,4 +1,5 @@
 ﻿using System.Collections.ObjectModel;
+using System.Text;
 using Beutl.Agents;
 using Beutl.Editor.Components.AgentTab.GenerativeUi;
 using Beutl.Editor.Components.AgentTab.ViewModels;
@@ -73,10 +74,17 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
     }
 
     public void Restore(IReadOnlyList<AgentTimelineEvent> entries)
+        => RestorePrepared(entries, MergeAdjacentDeltas(entries));
+
+    // Applies entries that were already merged. The merge only reads the recorded events, so a caller can run
+    // MergeAdjacentDeltas off the UI thread and then build the timeline items here, on the thread that owns them.
+    // The original entries give an interrupted turn its real last timestamp; the merged run keeps the first one so
+    // that its item starts and replays from where it began.
+    internal void RestorePrepared(IReadOnlyList<AgentTimelineEvent> entries, IReadOnlyList<AgentTimelineEvent> mergedEntries)
     {
         Clear();
         var permissions = new Dictionary<string, AgentPermissionRequest>(StringComparer.Ordinal);
-        foreach (var entry in entries)
+        foreach (var entry in mergedEntries)
         {
             switch (entry)
             {
@@ -119,6 +127,58 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
         if (interrupted.Length > 0)
             TurnLayoutChanged?.Invoke();
     }
+
+    // Joins each run of adjacent deltas that belong to one message, and leaves the rest as it is.
+    internal static IReadOnlyList<AgentTimelineEvent> MergeAdjacentDeltas(IReadOnlyList<AgentTimelineEvent> entries)
+    {
+        List<AgentTimelineEvent>? merged = null;
+        for (int i = 0; i < entries.Count; i++)
+        {
+            AgentTimelineEvent entry = entries[i];
+            if (i + 1 >= entries.Count || !CanMerge(entry, entries[i + 1]))
+            {
+                merged?.Add(entry);
+                continue;
+            }
+
+            if (merged is null)
+            {
+                merged = new List<AgentTimelineEvent>(entries.Count);
+                for (int copy = 0; copy < i; copy++)
+                    merged.Add(entries[copy]);
+            }
+
+            var text = new StringBuilder(DeltaText(entry));
+            while (i + 1 < entries.Count && CanMerge(entry, entries[i + 1]))
+                text.Append(DeltaText(entries[++i]));
+            merged.Add(WithText(entry, text.ToString()));
+        }
+        return merged ?? entries;
+    }
+
+    private static bool CanMerge(AgentTimelineEvent first, AgentTimelineEvent next) => (first, next) switch
+    {
+        (AgentReasoningDelta a, AgentReasoningDelta b) =>
+            a.ThreadId == b.ThreadId && a.TurnId == b.TurnId && a.ParentToolCallId == b.ParentToolCallId,
+        (AgentAssistantTextDelta a, AgentAssistantTextDelta b) =>
+            a.ThreadId == b.ThreadId && a.TurnId == b.TurnId
+            && a.MessageId == b.MessageId && a.ParentToolCallId == b.ParentToolCallId,
+        _ => false
+    };
+
+    private static string DeltaText(AgentTimelineEvent entry) => entry switch
+    {
+        AgentReasoningDelta reasoning => reasoning.Text,
+        AgentAssistantTextDelta delta => delta.Text,
+        _ => ""
+    };
+
+    private static AgentTimelineEvent WithText(AgentTimelineEvent entry, string text) => entry switch
+    {
+        AgentReasoningDelta reasoning => reasoning with { Text = text },
+        AgentAssistantTextDelta delta => delta with { Text = text },
+        _ => entry
+    };
 
     public void Clear()
     {
