@@ -1,4 +1,7 @@
-﻿using Beutl.Services.AI;
+﻿using Beutl.Api.Services;
+using Beutl.Editor.Components.AiWorkspaceTab.Services;
+using Beutl.NodeGraph.Generative;
+using Beutl.Services.AI;
 
 namespace Beutl.HeadlessUITests;
 
@@ -86,5 +89,30 @@ public sealed class AgentGenerationRecoveryTests
         Assert.That(AgentGenerationRecovery.MatchesOrSave(
             storePath, "active-seed", "image.generate", ["a prompt"]), Is.True);
         Assert.That(File.GetLastWriteTimeUtc(path), Is.GreaterThan(DateTime.UtcNow - TimeSpan.FromMinutes(1)));
+    }
+
+    // Looking up a pending job is a use too: the key must not expire while the job still runs.
+    [Test]
+    public void LookingUpAPendingAttemptRefreshesTheKey()
+    {
+        var store = new FileAiRequestKeyMap(Path.Combine(_root, "recovery"));
+        var identity = new AiAuthenticatedRequestIdentity("account", User: null);
+        using var context = new AiRequestRecoveryContext(store, () => identity);
+        Assert.That(
+            store.GetOrAdd("account", "image.generate", "lookup-seed", null, () => "service-key").Attempt.Key,
+            Is.EqualTo("service-key"));
+        Assert.That(AgentGenerationRecovery.MatchesOrSave(
+            store.StoragePath, "lookup-seed", "image.generate", ["a prompt"]), Is.True);
+        AgentGenerationRecovery.SaveServiceKey(store.StoragePath, "lookup-seed", "service-key");
+
+        string keyPath = Path.Combine(_root, "recovery", "agent-generations",
+            GenerativeFingerprint.Combine(["lookup-seed"]) + ".key");
+        File.SetLastWriteTimeUtc(
+            keyPath, DateTime.UtcNow - AgentGenerationRecovery.Retention + TimeSpan.FromDays(1));
+
+        Assert.That(
+            AgentGenerationRecovery.FindAttempt(context, "account", "image.generate", "lookup-seed")?.Key,
+            Is.EqualTo("service-key"));
+        Assert.That(File.GetLastWriteTimeUtc(keyPath), Is.GreaterThan(DateTime.UtcNow - TimeSpan.FromMinutes(1)));
     }
 }

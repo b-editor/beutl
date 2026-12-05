@@ -118,12 +118,42 @@ internal static class AgentGenerationRecovery
         if (expired)
             return null;
 
-        string? serviceKey = File.Exists(path) ? File.ReadAllText(path) : null;
+        string? serviceKey = TryReadServiceKey(path);
+        // A pending job can be looked up again while it still runs: this use keeps the key inside the window.
+        if (serviceKey is not null)
+            RefreshRetention(path);
         AiPendingAttempt? pending = context.Store.PendingFor(accountId, operation).FirstOrDefault(attempt =>
             attempt.Operation == operation && (serviceKey is not null
                 ? attempt.Key == serviceKey
                 : attempt.Fingerprint.StartsWith(requestSeed + "-", StringComparison.Ordinal)));
         return pending ?? (serviceKey is null ? null : new AiPendingAttempt(accountId, operation, requestSeed, serviceKey));
+    }
+
+    private static string? TryReadServiceKey(string path)
+    {
+        try
+        {
+            return File.Exists(path) ? File.ReadAllText(path) : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // A file that vanished or cannot be read is no recovery: the caller starts a new attempt.
+            s_logger.LogWarning(ex, "Could not read an agent generation recovery file.");
+            return null;
+        }
+    }
+
+    // Best effort: the key stays usable even when its timestamp cannot be refreshed.
+    private static void RefreshRetention(string path)
+    {
+        try
+        {
+            File.SetLastWriteTimeUtc(path, DateTime.UtcNow);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            s_logger.LogWarning(ex, "Could not refresh an agent generation recovery file.");
+        }
     }
 
     private static string GetPath(string recoveryStorePath, string requestSeed, string extension)
@@ -160,15 +190,7 @@ internal static class AgentGenerationRecovery
             return false;
 
         // A key in active use stays inside the retention window, even when the app session outlives it.
-        try
-        {
-            File.SetLastWriteTimeUtc(path, DateTime.UtcNow);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            s_logger.LogWarning(ex, "Could not refresh an agent generation recovery file.");
-        }
-
+        RefreshRetention(path);
         return true;
     }
 }
