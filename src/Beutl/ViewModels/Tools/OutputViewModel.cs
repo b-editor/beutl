@@ -28,7 +28,7 @@ using Reactive.Bindings.Extensions;
 
 namespace Beutl.ViewModels.Tools;
 
-public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOutputProgressSource
+public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOutputProgressSource, IOutputDestination
 {
     /// <summary>
     /// The key of a preset that sets the output frame size, the frame rate and the sample rate. Platform presets carry
@@ -160,6 +160,8 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
     public IReactiveProperty<string> Name { get; } = new ReactiveProperty<string>("");
 
     public ReactivePropertySlim<string?> DestinationFile { get; } = new();
+
+    string? IOutputDestination.DestinationFile => DestinationFile.Value;
 
     public ReactivePropertySlim<ControllableEncodingExtension?> SelectedEncoder { get; } = new();
 

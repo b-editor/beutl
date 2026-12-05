@@ -366,6 +366,9 @@
   <data name="Output_ProfileRunning" xml:space="preserve">
     <value>このプロファイルは書き出し中です。完了を待つかキャンセルしてから削除してください。</value>
   </data>
+  <data name="Output_DestinationBusy" xml:space="preserve">
+    <value>&quot;{0}&quot; は別の書き出しで書き込み中です。完了を待つか、タイトルバーから停止してから開始してください。</value>
+  </data>
   <data name="Output_ExportCheckedCompleted" xml:space="preserve">
     <value>チェックした {1} 個のプロファイルのうち {0} 個を書き出しました。</value>
   </data>
