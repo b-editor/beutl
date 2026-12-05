@@ -38,6 +38,10 @@ internal sealed class AgentImagePreview : IDisposable
         }
     }
 
+    // Whether the first access could decode pixels. A header-valid but truncated image answers false, so a view can
+    // hide the image tile instead of showing an empty button.
+    public bool HasThumbnail => Thumbnail is not null;
+
     public string Caption { get; }
     public string? Path { get; }
 

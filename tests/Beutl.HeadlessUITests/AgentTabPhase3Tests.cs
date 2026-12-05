@@ -398,16 +398,21 @@ public sealed class AgentTabPhase3Tests
             transcript.Restore(
             [
                 new AgentUserMessage(thread, turn, now, "Look at this frame",
-                    [new AgentUserAttachment(path, "Frame", "image/webp", "WEBP", true)])
+                    [new AgentUserAttachment(path, "Frame", "image/webp", "WEBP", true)]),
+                new AgentAssistantMessageCompleted(thread, turn, now.AddSeconds(1),
+                    $"![Frame](<{path.Replace('\\', '/')}>)")
             ]);
 
             var attachment = transcript.Items.OfType<AgentUserItem>().Single().Attachments.Single();
+            var assistantImage = transcript.Items.OfType<AgentAssistantItem>().Single().Images.Single();
             Assert.Multiple(() =>
             {
                 Assert.That(attachment.Preview, Is.Not.Null, "The readable header still identifies the file as an image.");
                 Assert.That(attachment.HasPreview, Is.False,
                     "A preview whose pixels cannot be decoded falls back to the file chip.");
                 Assert.That(attachment.Preview!.Thumbnail, Is.Null);
+                Assert.That(assistantImage.HasThumbnail, Is.False,
+                    "An assistant image whose pixels cannot be decoded hides its tile.");
             });
         }
         finally

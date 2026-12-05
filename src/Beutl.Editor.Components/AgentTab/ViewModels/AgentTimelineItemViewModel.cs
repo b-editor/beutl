@@ -68,7 +68,7 @@ internal sealed class AgentMessageAttachmentItem(AgentUserAttachment entry) : Ag
 
     // Header validation alone accepts a truncated file whose pixels cannot be decoded. Decode the thumbnail the view
     // would show before choosing the image tile, so such a file falls back to its file chip instead of a blank tile.
-    public bool HasPreview => Preview?.Thumbnail is not null;
+    public bool HasPreview => Preview?.HasThumbnail == true;
     public Icon Icon => entry.IsImage ? Icon.Image : Icon.Document;
 
     public void RemoveUnavailablePreview()
