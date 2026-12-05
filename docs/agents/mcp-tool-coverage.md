@@ -9,6 +9,7 @@ Extensions can add live tools through `McpToolExtension`. The stdio server lists
 | Tool | Usage |
 | --- | --- |
 | `search_extensions` | Search the Beutl Store with `query`. Use `offset` and `limit` for pagination. |
+| `list_store_extensions` | Lists the Store's featured extensions. Use `offset` and `limit` to browse without a search term. |
 | `install_extension` | Pass a Store `packageId` with an optional exact `version`, an absolute `path` to a local `.nupkg`, or an HTTPS `url` serving the archive. The Store defaults to the latest compatible release. |
 | `list_installed_extensions` | Reports versions installed in the profile, versions loaded by the target editor, and pending extension changes. |
 
