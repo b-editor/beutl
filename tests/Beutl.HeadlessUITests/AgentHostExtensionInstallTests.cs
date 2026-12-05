@@ -84,7 +84,8 @@ public sealed class AgentHostExtensionInstallTests
             Assert.That(store.SearchType, Is.EqualTo("extension"));
             JsonObject featured = Success(await client.CallToolAsync("list_store_extensions",
                 new Dictionary<string, object?> { ["offset"] = 3, ["limit"] = 7 }));
-            Assert.That(featured["extensions"]![0]!["packageId"]!.GetValue<string>(), Is.EqualTo(package.Id));
+            Assert.That(featured["extensions"]![0]!["packageId"]!.GetValue<string>(),
+                Is.EqualTo(store.FeaturedPackageName));
             Assert.That(store.FeaturedType, Is.EqualTo("extension"));
             Assert.That(store.FeaturedStart, Is.EqualTo("3"));
             Assert.That(store.FeaturedCount, Is.EqualTo("7"));
@@ -483,6 +484,7 @@ public sealed class AgentHostExtensionInstallTests
         public int Downloads { get; private set; }
         public int InsecureRequests { get; private set; }
         public string? SearchType { get; private set; }
+        public string FeaturedPackageName => $"{package.Id}.Featured";
         public string? FeaturedType { get; private set; }
         public string? FeaturedStart { get; private set; }
         public string? FeaturedCount { get; private set; }
@@ -527,7 +529,7 @@ public sealed class AgentHostExtensionInstallTests
                 FeaturedType = query["type"];
                 FeaturedStart = query["start"];
                 FeaturedCount = query["count"];
-                content = JsonContent.Create(new[] { TestStore.CreatePackageResponse(package.Id) });
+                content = JsonContent.Create(new[] { TestStore.CreatePackageResponse(FeaturedPackageName) });
             }
             else if (path == "/api/v3/files/archive")
             {
