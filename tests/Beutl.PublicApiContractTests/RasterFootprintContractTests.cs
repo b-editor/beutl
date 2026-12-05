@@ -61,6 +61,22 @@ public sealed class RasterFootprintContractTests
     }
 
     [Test]
+    public void CustomEffectItemBufferSize_RoundsFractionalDimensionsUpAtEveryDensity()
+    {
+        var bounds = new Rect(10.25f, 20.25f, 8.25f, 6.5f);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(CustomFilterEffectContext.DeviceBufferSize(bounds, 1f),
+                Is.EqualTo((9, 7)),
+                "unit density keeps the partly covered right column and bottom row");
+            Assert.That(CustomFilterEffectContext.DeviceBufferSize(bounds, 2f),
+                Is.EqualTo((17, 13)),
+                "other densities round the scaled dimensions up");
+        });
+    }
+
+    [Test]
     public void EffectItemCustomShaderApi_SeparatesAllocationMappingAndRendering()
     {
         Type contextType = typeof(CustomFilterEffectContext);

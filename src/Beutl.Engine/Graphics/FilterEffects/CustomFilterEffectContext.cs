@@ -143,13 +143,13 @@ public class CustomFilterEffectContext
 
     /// <summary>
     /// Device-buffer dimensions for a logical <paramref name="bounds"/> at density <paramref name="w"/>.
-    /// The effect-item custom-effect contract sizes the local buffer from the logical dimensions only;
-    /// a fractional logical origin does not add a rounding pixel.
+    /// The effect-item custom-effect contract rounds the local buffer's dimensions up at every density so it covers
+    /// partly covered edge pixels; a fractional logical origin does not add a rounding pixel.
     /// </summary>
     public static (int Width, int Height) DeviceBufferSize(Rect bounds, float w)
     {
-        int width = w == 1f ? (int)bounds.Width : (int)MathF.Ceiling(bounds.Width * w);
-        int height = w == 1f ? (int)bounds.Height : (int)MathF.Ceiling(bounds.Height * w);
+        int width = (int)MathF.Ceiling(bounds.Width * w);
+        int height = (int)MathF.Ceiling(bounds.Height * w);
         return (width, height);
     }
 
@@ -187,7 +187,8 @@ public class CustomFilterEffectContext
     /// A target made at the grown bounds holds the content at a whole-pixel offset, so a copy of it lands pixel for
     /// pixel, and bounds laid on the device grid stay on it. An edge of <paramref name="bounds"/> inside the content
     /// moves out to the content's. The size is the content's plus the growth, so a whole-pixel size stays whole: the
-    /// distance between the grown edges can round below it, and a buffer at 1x would lose its last column.
+    /// distance between the grown edges can round below it, and rounding the buffer up keeps its last column at every
+    /// density.
     /// </remarks>
     internal static Rect GrowToWholePixels(Rect content, Rect bounds, float w)
     {
@@ -266,8 +267,9 @@ public class CustomFilterEffectContext
             StartPastRounding(covering.X, onDevice.X, w),
             StartPastRounding(covering.Y, onDevice.Y, w));
         (int width, int height) = DeviceBufferSize(bounds, w);
-        // Bounds under a pixel wide are truncated to nothing at 1x, as when an animated size passes through zero. No
-        // backend can attach that, and a refused allocation would fail the delivery or keep the unprocessed source.
+        // Bounds under a pixel wide round up at every density; only a zero extent holds no whole pixel, as when an
+        // animated size passes through zero. No backend can attach that, and a refused allocation would fail the
+        // delivery or keep the unprocessed source.
         bool holdsNoPixel = bounds.Width >= 0 && bounds.Height >= 0 && (width == 0 || height == 0);
         var deviceBounds = new PixelRect(
             deviceOrigin,
