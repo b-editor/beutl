@@ -76,12 +76,35 @@ internal sealed partial class EditorWorkspace : IOutputRunHost
                && NamesIgnoreCase(leftDirectory);
     }
 
-    // Asks the volume whether it resolves an existing name written in another case, without creating anything.
+    // Asks the volume whether it resolves a name in another case, without creating anything. An entry already in
+    // the destination directory answers for that directory; a directory with no entry to ask about falls back to
+    // how its own name resolves in its parent.
     private static bool NamesIgnoreCase(string directory)
     {
+        if (FirstEntryWithALetter(directory) is { } entry)
+            return FilePathComparison.AreSameCanonicalPath(entry, ToggleNameCase(entry));
+
         string alternate = ToggleNameCase(directory);
         return !string.Equals(alternate, directory, StringComparison.Ordinal)
                && FilePathComparison.AreSameCanonicalPath(directory, alternate);
+    }
+
+    private static string? FirstEntryWithALetter(string directory)
+    {
+        try
+        {
+            foreach (string entry in Directory.EnumerateFileSystemEntries(directory))
+            {
+                if (!string.Equals(ToggleNameCase(entry), entry, StringComparison.Ordinal))
+                    return entry;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            // An unreadable directory leaves its own name as the only answer.
+        }
+
+        return null;
     }
 
     private static string ToggleNameCase(string path)
