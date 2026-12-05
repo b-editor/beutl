@@ -162,10 +162,15 @@ public sealed partial class EditorService
         loaded.CollectionChanged += handler;
     }
 
-    // A project was loaded or unloaded, so the workspace of its file has a model again or none. An unloaded
-    // project's workspace can go now, the session having left the registry after the active one changed.
+    // A project was loaded or unloaded, so every loaded project has a workspace, and the workspace of its file has a
+    // model again or none. A project gets its workspace when it is loaded, not when it is first shown: the reservation
+    // checks ask the ledger for the files every loaded project uses, and a project a newer request left in the
+    // background would otherwise be missing. An unloaded project's workspace can go now, the session having left the
+    // registry after the active one changed.
     private void OnSessionsChanged()
     {
+        foreach (ProjectSession session in _sessions.Sessions)
+            WorkspaceFor(session);
         foreach (EditorWorkspace workspace in Workspaces)
             workspace.RefreshProject(_sessions);
         ReleaseUnusedWorkspaces();
