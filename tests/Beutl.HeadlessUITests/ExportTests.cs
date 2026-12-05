@@ -55,7 +55,7 @@ public class ExportTests
 
     private sealed class TestCoreObject : CoreObject;
 
-    private sealed class TestOutputContext(string fileName) : IOutputContext
+    private sealed class TestOutputContext(string fileName) : IOutputContext, IOutputDestination
     {
         private readonly TaskCompletionSource _started = new(
             TaskCreationOptions.RunContinuationsAsynchronously);
@@ -72,6 +72,10 @@ public class ExportTests
         };
 
         public IReactiveProperty<string> Name { get; } = new ReactivePropertySlim<string>(fileName);
+
+        public string? Destination { get; init; }
+
+        string? IOutputDestination.DestinationFile => Destination;
 
         public int DisposeCount => Volatile.Read(ref _disposeCount);
 
@@ -987,6 +991,215 @@ public class ExportTests
             await Task.WhenAll(firstExecution, secondExecution).WaitAsync(TimeSpan.FromSeconds(5));
             firstItem.Dispose();
             secondItem.Dispose();
+        }
+    }
+
+    // Two profiles of one scene can still export at the same time when they write different files.
+    [AvaloniaTest]
+    public async Task OutputProfileItems_writing_different_destinations_start_together()
+    {
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await OpenEditorWithRectangle("export-two-destinations");
+        string workspace = TestShell.NewWorkspace("export-two-destinations");
+        var firstContext = new TestOutputContext("export-two-destinations-first.scene")
+        {
+            Destination = Path.Combine(workspace, "first.held")
+        };
+        var secondContext = new TestOutputContext("export-two-destinations-second.scene")
+        {
+            Destination = Path.Combine(workspace, "second.held")
+        };
+        var firstItem = new OutputProfileItem(firstContext, editor, TestShell.Editor.ActiveWorkspace.Value);
+        var secondItem = new OutputProfileItem(secondContext, editor, TestShell.Editor.ActiveWorkspace.Value);
+        Task firstExecution = StartOutput(firstItem);
+        Task secondExecution = StartOutput(secondItem);
+
+        try
+        {
+            await Task.WhenAll(firstContext.Started, secondContext.Started)
+                .WaitAsync(TimeSpan.FromSeconds(5));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(firstContext.RunCount, Is.EqualTo(1));
+                Assert.That(secondContext.RunCount, Is.EqualTo(1));
+                Assert.That(firstItem.IsRunning.Value, Is.True);
+                Assert.That(secondItem.IsRunning.Value, Is.True);
+            });
+        }
+        finally
+        {
+            firstContext.Finish();
+            secondContext.Finish();
+            await Task.WhenAll(firstExecution, secondExecution).WaitAsync(TimeSpan.FromSeconds(5));
+            firstItem.Dispose();
+            secondItem.Dispose();
+        }
+    }
+
+    // Closing the scene or the Output tab leaves an export running. Opening it again must not let a second export
+    // write the same file; the run that still owns the file can be stopped from the title bar.
+    [AvaloniaTest]
+    public async Task A_restored_profile_cannot_start_while_its_destination_is_still_being_written()
+    {
+        await TestReset.ResetShellAsync();
+        (_, Scene scene, EditViewModel editor) =
+            await TestShell.OpenNewSceneAsync("export-restored-running", duration: MediaTime.FromSeconds(1));
+        string destination = Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, "out.held");
+        const int packageId = 774510;
+        var encoder = new HeldEncoder();
+        TestShell.Extensions.AddExtensions(packageId, [encoder]);
+        OutputProfileItem? first = null;
+        OutputTabViewModel? reopened = null;
+        Task? execution = null;
+        Task? refusedExecution = null;
+        try
+        {
+            using (var tab = new OutputTabViewModel(editor))
+            {
+                var output = (OutputViewModel)tab.Items.Single().Context;
+                output.DestinationFile.Value = destination;
+                output.SelectedEncoder.Value = encoder;
+                tab.Save();
+                first = tab.Items.Single();
+                Assert.That(first.TryStart(out execution), Is.True);
+            }
+
+            await encoder.Started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            using var notifications = new NotificationCapture(TestShell.Notifications);
+            reopened = new OutputTabViewModel(editor);
+            OutputProfileItem restored = reopened.Items.Single();
+            var restoredOutput = (OutputViewModel)restored.Context;
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(restored, Is.Not.SameAs(first));
+                Assert.That(restoredOutput.DestinationFile.Value, Is.EqualTo(destination));
+            });
+
+            bool started = restored.TryStart(out refusedExecution);
+            Assert.Multiple(() =>
+            {
+                Assert.That(started, Is.False);
+                Assert.That(refusedExecution, Is.Null);
+                Assert.That(restored.IsRunning.Value, Is.False);
+                Assert.That(
+                    Messages(notifications, NotificationType.Warning),
+                    Is.EqualTo(new[]
+                    {
+                        string.Format(CultureInfo.CurrentCulture, Strings.Output_DestinationBusy, destination)
+                    }));
+            });
+
+            HeadlessTestHelpers.Settle();
+            TestShell.MainViewModel.Status.RunningOutputs.Single().Stop();
+            await Task.WhenAny(execution!).WaitAsync(TimeSpan.FromSeconds(10));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(execution!.IsCanceled, Is.True);
+                Assert.That(first!.IsRunning.Value, Is.False);
+                Assert.That(TestShell.Editor.RunningOutputs.Value, Is.Empty);
+            });
+        }
+        finally
+        {
+            if (refusedExecution is { IsCompleted: false })
+            {
+                ((IRunningOutput?)reopened?.Items.SingleOrDefault())?.StopWithItsRun();
+                await Task.WhenAny(refusedExecution).WaitAsync(TimeSpan.FromSeconds(10));
+            }
+
+            reopened?.Dispose();
+            if (execution is { IsCompleted: false })
+            {
+                ((IRunningOutput?)first)?.StopWithItsRun();
+                await Task.WhenAny(execution).WaitAsync(TimeSpan.FromSeconds(10));
+            }
+
+            TestShell.Extensions.RemoveExtensions(packageId);
+        }
+    }
+
+    // An export an agent runs is tracked beside the profiles, so a profile must keep off the file it writes.
+    [AvaloniaTest]
+    public async Task A_profile_cannot_start_while_an_agent_export_writes_the_destination()
+    {
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await OpenEditorWithRectangle("export-agent-destination");
+        string destination = Path.Combine(TestShell.NewWorkspace("export-agent-destination"), "out.held");
+        var agent = new TestRunningOutput("out.held") { DestinationFile = destination };
+        using IDisposable tracking = TestShell.Editor.TrackRunningOutputOfAnyProject(agent);
+        var context = new TestOutputContext("export-agent-destination.scene") { Destination = destination };
+        var item = new OutputProfileItem(context, editor, TestShell.Editor.ActiveWorkspace.Value);
+        using var notifications = new NotificationCapture(TestShell.Notifications);
+
+        bool started = item.TryStart(out Task? execution);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(started, Is.False);
+            Assert.That(execution, Is.Null);
+            Assert.That(context.RunCount, Is.Zero);
+            Assert.That(
+                Messages(notifications, NotificationType.Warning),
+                Is.EqualTo(new[]
+                {
+                    string.Format(CultureInfo.CurrentCulture, Strings.Output_DestinationBusy, destination)
+                }));
+        });
+        item.Dispose();
+    }
+
+    // Case-only destination names are one file on a volume that ignores case, and two files on one that does not.
+    [AvaloniaTest]
+    public async Task Destination_comparison_follows_the_volume_case_rules()
+    {
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await OpenEditorWithRectangle("export-case-destination");
+        string directory = TestShell.NewWorkspace("export-case-destination");
+        string lower = Path.Combine(directory, "out.held");
+        string upper = Path.Combine(directory, "OUT.held");
+        bool ignoresCase = VolumeIgnoresCase(directory);
+        var agent = new TestRunningOutput("out.held") { DestinationFile = upper };
+        using IDisposable tracking = TestShell.Editor.TrackRunningOutputOfAnyProject(agent);
+        var context = new TestOutputContext("export-case-destination.scene") { Destination = lower };
+        var item = new OutputProfileItem(context, editor, TestShell.Editor.ActiveWorkspace.Value);
+        using var notifications = new NotificationCapture(TestShell.Notifications);
+
+        bool started = item.TryStart(out Task? execution);
+        try
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(started, Is.EqualTo(!ignoresCase),
+                    ignoresCase
+                        ? "the volume ignores case, so the destinations are one file"
+                        : "the volume distinguishes case, so the destinations are two files");
+                Assert.That(execution is null, Is.EqualTo(ignoresCase));
+            });
+        }
+        finally
+        {
+            context.Finish();
+            if (execution is not null)
+                await execution.WaitAsync(TimeSpan.FromSeconds(5));
+            item.Dispose();
+        }
+    }
+
+    private static bool VolumeIgnoresCase(string directory)
+    {
+        string name = $"case-probe-{Guid.NewGuid():N}";
+        string probe = Path.Combine(directory, name);
+        File.WriteAllText(probe, string.Empty);
+        try
+        {
+            return File.Exists(Path.Combine(directory, name.ToUpperInvariant()));
+        }
+        finally
+        {
+            File.Delete(probe);
         }
     }
 

@@ -2267,6 +2267,9 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="Output_ProfileRunning" xml:space="preserve">
     <value>此配置仍在导出中。请等待完成或取消后再删除配置。</value>
   </data>
+  <data name="Output_DestinationBusy" xml:space="preserve">
+    <value>另一个导出正在写入 &quot;{0}&quot;。请等待其完成，或从标题栏停止后再开始此导出。</value>
+  </data>
   <data name="Output_ExportCheckedCompleted" xml:space="preserve">
     <value>已导出 {1} 个已勾选配置中的 {0} 个。</value>
   </data>

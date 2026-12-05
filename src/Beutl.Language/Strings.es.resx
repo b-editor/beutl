@@ -2267,6 +2267,9 @@ Ejemplo: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   <data name="Output_ProfileRunning" xml:space="preserve">
     <value>Este perfil todavía se está exportando. Espera a que termine o cancélalo antes de eliminarlo.</value>
   </data>
+  <data name="Output_DestinationBusy" xml:space="preserve">
+    <value>Otro proceso de exportación ya está escribiendo &quot;{0}&quot;. Espera a que termine o detenlo desde la barra de título antes de iniciar este.</value>
+  </data>
   <data name="Output_ExportCheckedCompleted" xml:space="preserve">
     <value>Se exportaron {0} de {1} perfiles marcados.</value>
   </data>

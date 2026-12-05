@@ -4,4 +4,7 @@
 internal interface IOutputRunHost : IOutputOperationLeaseProvider
 {
     IDisposable TrackRunningOutput(OutputProfileItem item);
+
+    // The output that writes destination now, or null when none does.
+    IRunningOutput? FindRunningOutputWriting(string destination);
 }

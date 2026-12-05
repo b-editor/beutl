@@ -23,6 +23,7 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController,
     private readonly ReactivePropertySlim<bool> _isRunning = new();
     private CancellationTokenSource? _executionCancellation;
     private Task? _executionTask;
+    private string? _runningDestination;
     private bool _disposeRequested;
     private bool _contextDisposed;
 
@@ -48,11 +49,21 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController,
     // The run of the checked profiles that is exporting this profile now, or null. Set and read on the UI thread.
     internal OutputBatchRun? BatchRun { get; set; }
 
+    // The file this profile writes, when its context names one. The run host keeps another export off it.
+    internal string? DestinationFile => (Context as IOutputDestination)?.DestinationFile;
+
+    // The destination the current execution writes, which the context can no longer change.
+    internal string? RunningDestination => Volatile.Read(ref _runningDestination);
+
+    string? IRunningOutput.DestinationFile => RunningDestination;
+
     public bool TryStart([NotNullWhen(true)] out Task? execution)
     {
         IDisposable? outputOperation;
+        IRunningOutput? destinationConflict = null;
         CancellationTokenSource? executionCancellation = null;
         TaskCompletionSource? completion = null;
+        string? destination;
         lock (_outputOperationSync)
         {
             ObjectDisposedException.ThrowIf(_disposeRequested || _contextDisposed, this);
@@ -62,14 +73,33 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController,
                 return true;
             }
 
-            outputOperation = _runHost.TryBeginOutputOperation();
+            destination = DestinationFile;
+            if (destination is not null)
+            {
+                destinationConflict = _runHost.FindRunningOutputWriting(destination);
+            }
+
+            outputOperation = destinationConflict is null ? _runHost.TryBeginOutputOperation() : null;
             if (outputOperation is not null)
             {
                 executionCancellation = new CancellationTokenSource();
                 completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                 _executionCancellation = executionCancellation;
                 _executionTask = completion.Task;
+                Volatile.Write(ref _runningDestination, destination);
             }
+        }
+
+        if (destinationConflict is not null)
+        {
+            _logger.LogWarning(
+                "Could not start output for {File} because another export is writing {Destination}.",
+                Context.Object.Uri, destination);
+            EditorContext.GetRequiredService<INotificationService>().ShowWarning(
+                Strings.Output,
+                string.Format(CultureInfo.CurrentCulture, Strings.Output_DestinationBusy, destination));
+            execution = null;
+            return false;
         }
 
         if (outputOperation is null)
@@ -231,6 +261,7 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController,
                         if (ReferenceEquals(_executionTask, completion.Task))
                         {
                             _executionTask = null;
+                            Volatile.Write(ref _runningDestination, null);
                         }
 
                         return;

@@ -775,5 +775,7 @@ public sealed class OutputBatchRunTests
         public IDisposable? TryBeginOutputOperation() => null;
 
         public IDisposable TrackRunningOutput(OutputProfileItem item) => System.Reactive.Disposables.Disposable.Empty;
+
+        public IRunningOutput? FindRunningOutputWriting(string destination) => null;
     }
 }

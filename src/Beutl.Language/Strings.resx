@@ -161,6 +161,9 @@
   <data name="Output_ProfileRunning" xml:space="preserve">
     <value>This profile is still exporting. Wait for it to finish or cancel it before removing the profile.</value>
   </data>
+  <data name="Output_DestinationBusy" xml:space="preserve">
+    <value>Another export is already writing &quot;{0}&quot;. Wait for it to finish, or stop it from the title bar before starting this one.</value>
+  </data>
   <data name="Output_ExportCheckedCompleted" xml:space="preserve">
     <value>Exported {0} of {1} checked profiles.</value>
   </data>
