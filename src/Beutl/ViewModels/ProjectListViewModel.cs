@@ -442,7 +442,8 @@ public sealed class ProjectListViewModel : IDisposable
 
     // Shows the project at file. The service serializes the request with every other project change and lets the newest
     // request win, so clicking several entries quickly activates only the last one. The project of another window is
-    // shown over there, and the selection goes back to the one this window shows.
+    // shown over there, and a project whose file is gone is reported; either way the selection goes back to the one
+    // this window shows.
     private async Task ShowAsync(string file)
     {
         long request = ++_latestRequest;
@@ -450,11 +451,10 @@ public sealed class ProjectListViewModel : IDisposable
         _requestedFile = file;
         try
         {
-            if (await _projectService.EnsureSessionAsync(file) is null
-                && _projectService.Sessions.FindElsewhere(file) is not null)
+            if (await _projectService.EnsureSessionAsync(file) is null)
             {
-                // The request was over at once, while the list was still changing its selection. It takes the selection
-                // back only once it has finished that change.
+                // The request ended without showing a project, while the list was still changing its selection. It
+                // takes the selection back only once it has finished that change.
                 await Dispatcher.Yield(DispatcherPriority.Normal);
             }
         }

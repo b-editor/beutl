@@ -229,6 +229,8 @@ public class ProjectListTests
         }
     }
 
+    // Clicking the row of a project whose file is gone says so, and the list goes back to the active project instead
+    // of keeping the clicked row selected.
     [AvaloniaTest]
     public async Task A_missing_project_file_leaves_the_selection_on_the_active_project()
     {
@@ -236,11 +238,38 @@ public class ProjectListTests
         string missing = await CreateClosedProjectAsync("missing-gone");
         await SelectAsync(first);
         File.Delete(missing);
+        var view = new ProjectListView { DataContext = List };
+        var window = new Window { Content = view, Width = 300, Height = 600 };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render();
+            ListBox list = view.FindControl<ListBox>("projectList")!;
+            ListBoxItem Row(string file) => list.GetRealizedContainers().OfType<ListBoxItem>()
+                .Single(item => ((RecentProjectItem)item.DataContext!).FullName == file);
+            Assert.That(list.SelectedItem, Is.SameAs(Entry(first)));
 
-        List.SelectedItem.Value = Entry(missing);
-        await HeadlessTestHelpers.WaitUntilAsync(() => ReferenceEquals(List.SelectedItem.Value, Entry(first)), TimeSpan.FromSeconds(20));
+            HeadlessTestHelpers.Click(Row(missing));
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => ReferenceEquals(List.SelectedItem.Value, Entry(first)),
+                TimeSpan.FromSeconds(20));
+            HeadlessTestHelpers.Render();
+            HeadlessCapture.SaveIfRequested(window, nameof(ProjectListTests), "missing-project-selection");
 
-        Assert.That(Registry.ActiveSession.Value!.IsAt(first), Is.True);
+            Assert.Multiple(() =>
+            {
+                Assert.That(Registry.ActiveSession.Value!.IsAt(first), Is.True);
+                Assert.That(list.SelectedItem, Is.SameAs(Entry(first)), "The list shows the project the editor shows.");
+                Assert.That(Row(first).IsSelected, Is.True, "The active project's row takes the selection back.");
+                Assert.That(Row(missing).IsSelected, Is.False, "The row of the missing project is no longer selected.");
+            });
+        }
+        finally
+        {
+            window.Close();
+            view.DataContext = null;
+            HeadlessTestHelpers.Settle();
+        }
     }
 
     [AvaloniaTest]
