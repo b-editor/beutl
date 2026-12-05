@@ -61,6 +61,19 @@ internal static class AgentGenerationRecovery
         }
     }
 
+    private static FileStream? TryAcquireLookupLock(string directory)
+    {
+        try
+        {
+            return AcquireLock(directory);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            s_logger.LogWarning(ex, "Could not lock the agent generation recovery files; skipping recovery lookup.");
+            return null;
+        }
+    }
+
     // Best effort: a file another process still uses or an unreadable directory must not fail the
     // generation that calls this.
     private static void PruneExpired(string directory)
@@ -94,7 +107,11 @@ internal static class AgentGenerationRecovery
     public static AiPendingAttempt? FindAttempt(AiRequestRecoveryContext context, string accountId, string operation, string requestSeed)
     {
         string path = GetPath(context.Store.StoragePath, requestSeed, ".key");
-        using FileStream guard = AcquireLock(Path.GetDirectoryName(path)!);
+        using FileStream? guard = TryAcquireLookupLock(Path.GetDirectoryName(path)!);
+        // A lookup that cannot lock is a miss: the caller starts a new attempt rather than failing the generation.
+        if (guard is null)
+            return null;
+
         bool expired = File.Exists(path) && File.GetLastWriteTimeUtc(path) < DateTime.UtcNow - Retention;
         PruneExpired(Path.GetDirectoryName(path)!);
         // An expired key must not recover the job it named: its retention ended with the session that wrote it.
