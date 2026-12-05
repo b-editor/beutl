@@ -3601,6 +3601,9 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="BrowserDownloadStart" xml:space="preserve">
     <value>下载</value>
   </data>
+  <data name="BrowserDownloadDragHint" xml:space="preserve">
+    <value>拖到时间轴或预览即可添加文件</value>
+  </data>
   <data name="BrowserFindNoResults" xml:space="preserve">
     <value>未找到匹配项。</value>
   </data>

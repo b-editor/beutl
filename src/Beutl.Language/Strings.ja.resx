@@ -3623,6 +3623,9 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="BrowserDownloadStart" xml:space="preserve">
     <value>ダウンロード</value>
   </data>
+  <data name="BrowserDownloadDragHint" xml:space="preserve">
+    <value>タイムラインやプレビューへドラッグしてファイルを追加できます</value>
+  </data>
   <data name="BrowserFindNoResults" xml:space="preserve">
     <value>一致するテキストはありません。</value>
   </data>

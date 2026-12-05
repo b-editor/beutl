@@ -52,6 +52,9 @@
                     BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
                     BorderThickness="1"
                     CornerRadius="12">
+                <Interaction.Behaviors>
+                    <views:BrowserDownloadDragBehavior />
+                </Interaction.Behaviors>
                 <StackPanel Spacing="8">
                     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                         <Border Width="40"

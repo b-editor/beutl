@@ -70,7 +70,12 @@ internal partial class WebBrowserTabView
         try { return NormalizePageTitle(await webView.InvokeScript("navigator.userAgent")); }
         catch (Exception) { return null; }
     };
-    internal sealed record BrowserDownloadOptions(string Directory, bool AddToTimeline);
+    internal sealed record BrowserDownloadOptions(string Directory, bool AddToTimeline)
+    {
+        // Set when the download button was dragged instead of clicked: the save starts at once, and a drop waits on
+        // this task for the saved file.
+        internal TaskCompletionSource<string?>? DraggedFile { get; init; }
+    }
 
     internal void OnWindowsNativeDownloadRequested(Uri uri, string suggestedName, IBrowserDownloadSource source) =>
         OnNativeDownloadRequested(uri, suggestedName, source, trackNavigationFailure: true, BrowserReferrerPolicy.NoReferrer);
@@ -583,6 +588,13 @@ internal partial class WebBrowserTabView
         var content = new BrowserDownloadOptionsView(uri, vm.ProjectDownloadDirectory,
             BeutlEnvironment.GetMaterialsDirectoryPath(), vm.CanAddDownloadedFile(fileName), suggestedName);
         var completion = new TaskCompletionSource<BrowserDownloadOptions?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        content.DragDataFactory = directory =>
+        {
+            var dragged = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+            if (!completion.TrySetResult(new BrowserDownloadOptions(directory, AddToTimeline: false) { DraggedFile = dragged }))
+                return null;
+            return new BrowserDownloadDragData(content.FileName, content.SourceUrl, dragged.Task);
+        };
         content.Confirmed += () => completion.TrySetResult(new BrowserDownloadOptions(content.SelectedDirectory, content.AddToTimeline));
         content.Canceled += () => completion.TrySetResult(null);
         _openDownloadOptions = (NameDownload(uri, suggestedName), options => completion.TrySetResult(options));
@@ -637,6 +649,8 @@ internal partial class WebBrowserTabView
         // Options canceled after the page that opened them was left say nothing about the page now shown.
         int page = _pageDownloadPage;
         bool saved = false;
+        BrowserDownloadOptions? options = null;
+        TaskCompletionSource<string?>? draggedFile = null;
         using var cancellation = new CancellationTokenSource();
         using IDisposable? activity = vm.BeginDownloadActivity();
         _downloadCancellation = cancellation;
@@ -657,11 +671,12 @@ internal partial class WebBrowserTabView
             // A claimed file goes into the project without asking where, as long as the editor can still take it.
             string? claimedDirectory = handling != null && agent == null ? vm.ClaimedDownloadDirectory : null;
             if (claimedDirectory == null) handling = null;
-            BrowserDownloadOptions? options = agent != null ? new BrowserDownloadOptions(agent.Directory, AddToTimeline: false)
+            options = agent != null ? new BrowserDownloadOptions(agent.Directory, AddToTimeline: false)
                 : claimedDirectory != null ? new BrowserDownloadOptions(claimedDirectory, AddToTimeline: true)
                 : DownloadOptionsSelector is { } selector
                     ? await selector(uri, cancellation.Token)
                     : await ChooseDownloadOptionsAsync(uri, cancellation.Token, suggestedName);
+            draggedFile = options?.DraggedFile;
             // An agent can take a file while its options are open.
             if (options != null) agent ??= TakeAgentDownload(uri, suggestedName, cancellation);
             bool samePage = fromPage && !_disposed && ReferenceEquals(_viewModel, vm) && page == _pageDownloadPage;
@@ -691,6 +706,8 @@ internal partial class WebBrowserTabView
             ToolTip.SetTip(DownloadStatusText, file);
             CheckProfileSave(vm.Profile.AddDownload(uri, file, referrer, referrerPolicy, source?.IsGenerated == true,
                 source?.RequestMethod));
+            // A drop on the timeline adds the saved file where it landed; the browser does not import it as well.
+            draggedFile?.TrySetResult(file);
             if (options.AddToTimeline && (handling != null || vm.CanAddDownloadedFile(file)))
             {
                 try
@@ -723,6 +740,7 @@ internal partial class WebBrowserTabView
         }
         finally
         {
+            draggedFile?.TrySetResult(null);
             agent?.Fail(Strings.WebDownloadCanceled);
             source?.Dispose();
             _downloadCancellation = null;

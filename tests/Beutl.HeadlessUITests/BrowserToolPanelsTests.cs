@@ -9,6 +9,7 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Avalonia.Xaml.Interactivity;
 using Beutl.Controls;
 using Beutl.Editor.Components.WebBrowserTab;
 using Beutl.Editor.Components.WebBrowserTab.ViewModels;
@@ -135,6 +136,7 @@ public class BrowserToolPanelsTests
             AssertFits(view);
             var options = (BrowserDownloadOptionsView)view.FindControl<ContentControl>("ToolPanelContent")!.Content!;
             var confirm = options.FindControl<Button>("ConfirmDownloadButton")!;
+            Assert.That(ToolTip.GetTip(confirm), Is.EqualTo(Strings.BrowserDownloadDragHint));
             Point confirmPosition = confirm.TranslatePoint(default, window)!.Value;
             Assert.That(confirmPosition.Y + confirm.Bounds.Height, Is.LessThanOrEqualTo(window.Bounds.Height));
             Assert.That(options.SelectedDirectory, Is.EqualTo(Path.Combine(root, "resources", "downloads")));
@@ -484,6 +486,36 @@ public class BrowserToolPanelsTests
                 Assert.That(Find(readme, "WebBrowser.RetryHistory").IsVisible, Is.False);
                 Assert.That(Find(readme, "WebBrowser.OpenHistoryFolder").IsVisible, Is.True);
             });
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTest]
+    public void HistoryCardsCanBeDraggedOutAsFiles()
+    {
+        using var temporary = new TemporaryDirectory();
+        Directory.CreateDirectory(temporary.Path);
+        string media = Path.Combine(temporary.Path, "clip.mp4");
+        File.WriteAllText(media, "media");
+        var profile = new BrowserProfile(Path.Combine(temporary.Path, "profile.json"));
+        profile.AddDownload(new Uri("https://files.example/clip.mp4"), media);
+        var uri = new Uri("https://example.com/");
+        using var vm = new WebBrowserTabViewModel(CreateContext(temporary.Path), uri, profile);
+        using var view = new WebBrowserTabView(url => new NativeWebView { Source = url }, () => (true, null, false)) { OpensPageDownloadOptionsDirectly = false };
+        view.DataContext = vm;
+        vm.CompleteNavigation(uri, true, false, false);
+        var window = new Window { Content = view, Width = 640, Height = 640 };
+        try
+        {
+            window.Show();
+            OpenMenu(view, Strings.BrowserDownloads);
+            Dispatcher.UIThread.RunJobs();
+
+            var behaviors = view.GetVisualDescendants().OfType<Border>()
+                .Where(border => border.DataContext is BrowserDownloadHistoryItem item && item.Record.FilePath == media)
+                .SelectMany(Interaction.GetBehaviors)
+                .OfType<BrowserDownloadDragBehavior>();
+            Assert.That(behaviors, Has.Exactly(1).Items);
         }
         finally { window.Close(); }
     }
