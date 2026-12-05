@@ -10,7 +10,6 @@ using Beutl.Media.Source;
 using Beutl.Media.Wave;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
-using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 
 namespace Beutl.HeadlessUITests;
@@ -127,29 +126,16 @@ public sealed class ExternalReviewRegressionTests
             editor, () => new Beutl.Graphics.Shapes.RectShape(), MediaTime.Zero, MediaTime.FromSeconds(1));
         Assert.That(result.IsSuccess, Is.True, result.Failure?.Message);
         Element element = editor.Scene.Children.Single();
-        // Let the save queued by the add land first, so only the rename's own save can write the name.
-        Assert.That(WaitForSavedName(element, n => n != null), Is.Not.Null);
+        // Let the save queued by the add finish, so only the rename's own save can write the name and no auto-save
+        // replaces the file while the test reads it.
+        await TestShell.WaitForAutoSavesAsync(editor);
+        Assert.That(CoreSerializer.RestoreFromUri<Element>(element.Uri!).Name.Value, Is.Not.Null);
 
         element.Name.Value = "auto-saved";
         editor.HistoryManager.Commit();
 
-        string? saved = WaitForSavedName(element, n => n == "auto-saved");
-        Assert.That(saved, Is.EqualTo("auto-saved"));
-    }
-
-    private static string? WaitForSavedName(Element element, Func<string?, bool> done)
-    {
-        DateTime deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
-        string? saved;
-        do
-        {
-            HeadlessTestHelpers.Settle();
-            saved = File.Exists(element.Uri!.LocalPath)
-                ? CoreSerializer.RestoreFromUri<Element>(element.Uri).Name.Value
-                : null;
-        } while (!done(saved) && DateTime.UtcNow < deadline);
-
-        return saved;
+        await TestShell.WaitForAutoSavesAsync(editor);
+        Assert.That(CoreSerializer.RestoreFromUri<Element>(element.Uri!).Name.Value, Is.EqualTo("auto-saved"));
     }
 
     [AvaloniaTest]

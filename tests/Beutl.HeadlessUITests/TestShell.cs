@@ -80,6 +80,13 @@ internal static class TestShell
         using (await Editor.BeginProjectFileWriteAsync(CancellationToken.None)) { }
     }
 
+    // Waits until the auto-saves queued by the editor's changes have finished, so a test can read the files once
+    // without an earlier save landing in between and replacing them.
+    public static Task WaitForAutoSavesAsync(EditViewModel editor)
+        => HeadlessTestHelpers.WaitUntilAsync(
+            () => editor.Workspace.Activity.CountOf(SessionActivityKind.AutoSave) == 0,
+            message: "The editor's auto-saves did not finish.");
+
     // A new folder under BEUTL_HOME.
     public static string NewWorkspace(string name)
     {
