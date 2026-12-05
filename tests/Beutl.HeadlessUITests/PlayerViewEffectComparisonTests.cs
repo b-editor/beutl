@@ -484,6 +484,65 @@ public sealed class PlayerViewEffectComparisonTests
         }
     }
 
+    [AvaloniaTest]
+    public async Task Turning_on_onion_skin_during_a_comparison_keeps_the_before_side_clean()
+    {
+        using var host = await ComparisonHost.OpenAsync();
+        var (_, editor, player, view, blur, _, _) = host;
+        var config = TestShell.Configuration.EditorConfig;
+        var saved = (config.OnionSkinPrevCount.Value, config.OnionSkinNextCount.Value,
+            config.OnionSkinPrevOpacity.Value, config.OnionSkinNextOpacity.Value);
+        try
+        {
+            // A marker on frame 0 only. Onion skin at frame 1 would draw it over both halves of the split.
+            var rate = new Rational(30);
+            var marker = new Element
+            {
+                Start = { Value = MediaTime.Zero },
+                Length = { Value = MediaTime.FromFrames(1, rate) },
+                ZIndex = { Value = 10 },
+            };
+            marker.AddObject(new RectShape
+            {
+                Width = { Value = 60 },
+                Height = { Value = 40 },
+                AlignmentX = { Value = AlignmentX.Left },
+                AlignmentY = { Value = AlignmentY.Top },
+                Transform = { Value = new TranslateTransform(20, 300) },
+                Fill = { Value = new SolidColorBrush(Colors.Red) },
+            });
+            editor.Scene.Children.Add(marker);
+
+            player.ApplyTimecodeSeek(MediaTime.FromFrames(1, rate));
+            ChooseBlur(player, blur);
+            await WaitForComparison(view);
+            await RenderAsync(player);
+
+            using var split = player.EffectComparisonImage.Value!.Clone();
+            byte[] expected = split.Value.GetPixelSpan().ToArray();
+
+            config.IsOnionSkinEnabled.Value = true;
+            config.OnionSkinPrevCount.Value = 1;
+            config.OnionSkinNextCount.Value = 0;
+            config.OnionSkinPrevOpacity.Value = 1f;
+            await RenderAsync(player);
+
+            using var withOnion = player.EffectComparisonImage.Value!.Clone();
+            Assert.Multiple(() =>
+            {
+                Assert.That(withOnion.Value.GetPixelSpan().SequenceEqual(expected), Is.True,
+                    "Enabling onion skin during a comparison changed the split preview.");
+                Assert.That(Sample(withOnion.Value, 0.078, 0.89), Is.Not.EqualTo(Colors.Red),
+                    "The before side shows the previous frame's onion ghost.");
+            });
+        }
+        finally
+        {
+            (config.OnionSkinPrevCount.Value, config.OnionSkinNextCount.Value,
+                config.OnionSkinPrevOpacity.Value, config.OnionSkinNextOpacity.Value) = saved;
+        }
+    }
+
     private static readonly Color[] s_editColors = [Colors.Red, Colors.Lime, Colors.Blue, Colors.Yellow, Colors.Magenta];
 
     private static (SolidColorBrush Fill, ComparisonRenderProbe Probe) AddComparisonProbe(EditViewModel editor)
