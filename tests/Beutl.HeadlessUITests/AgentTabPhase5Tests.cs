@@ -233,6 +233,47 @@ public sealed class AgentTabPhase5Tests
     }
 
     [AvaloniaTest]
+    public async Task RestoredImagesDecodeTheirThumbnailsOnlyWhenShown()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        string path = Path.Combine(workspace.Root, "frame.png");
+        AgentTabPhase3Tests.CreateFrame(path);
+        var transcript = new AgentThreadTimeline();
+        var thread = Guid.NewGuid();
+        var turn = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        try
+        {
+            transcript.Restore(
+            [
+                new AgentUserMessage(thread, turn, now, "Look at this frame",
+                    [new AgentUserAttachment(path, "Frame", "image/png", "PNG", true)]),
+                new AgentAssistantMessageCompleted(thread, turn, now,
+                    $"![Frame](<{path.Replace('\\', '/')}>)")
+            ]);
+
+            var sent = transcript.Items.OfType<AgentUserItem>().Single().Attachments.Single();
+            var reply = transcript.Items.OfType<AgentAssistantItem>().Single().Images.Single();
+
+            // Neither thumbnail is held yet, so a file that is gone by the time a view asks for it decodes to nothing.
+            File.Delete(path);
+            Assert.Multiple(() =>
+            {
+                Assert.That(sent.Preview, Is.Not.Null);
+                Assert.That(sent.Preview!.Thumbnail, Is.Null,
+                    "The sent image was decoded while the transcript was restored.");
+                Assert.That(reply.Thumbnail, Is.Null,
+                    "The reply image was decoded while the transcript was restored.");
+            });
+        }
+        finally
+        {
+            transcript.Clear();
+            File.Delete(path);
+        }
+    }
+
+    [AvaloniaTest]
     public async Task SteerRemainsVisibleWhenWorkIsCollapsedAndAcrossJsonlRestore()
     {
         using var ui = new JapaneseDock();

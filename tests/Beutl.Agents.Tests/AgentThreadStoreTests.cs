@@ -185,6 +185,52 @@ public sealed class AgentThreadStoreTests
     }
 
     [Test]
+    public async Task AppendsStreamedEventsWhileTheIndexIsLockedAndFallsBackToItForTheFirstEvent()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-locked-index-");
+        try
+        {
+            string project = Path.Combine(directory.FullName, "project.beutl");
+            var store = new AgentThreadStore(directory.FullName);
+            var thread = await store.CreateAsync(project, "codex", "Opening", AgentPermissionMode.Auto);
+            var fresh = await store.CreateAsync(project, "codex", "Fresh", AgentPermissionMode.Auto);
+            Guid turn = Guid.NewGuid();
+            var now = DateTimeOffset.UtcNow;
+            await store.AppendAsync(project, new AgentUserMessage(thread.Id, turn, now, "Review the opening"));
+            var delta = new AgentAssistantTextDelta(thread.Id, turn, now, "Looking at the title", "message");
+            var thought = new AgentReasoningDelta(thread.Id, turn, now, "Checking the safe area");
+            string index = Path.Combine(store.ProjectDirectory(project), "index.json");
+
+            using (new FileStream(index, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                // Streamed events do not change the index, so a lock on it must not hold them up.
+                await store.AppendAsync(project, delta);
+                await store.AppendAsync(project, thought);
+
+                // The first event of a thread still takes the full path, which reads the index.
+                await Assert.ThatAsync(
+                    () => store.AppendAsync(project, new AgentAssistantTextDelta(fresh.Id, turn, now, "First", "message")),
+                    Throws.TypeOf<IOException>());
+            }
+
+            await store.AppendAsync(project, new AgentAssistantTextDelta(fresh.Id, turn, now, "First", "message"));
+            var timeline = await store.ReadTimelineAsync(project, thread.Id);
+            var freshTimeline = await store.ReadTimelineAsync(project, fresh.Id);
+            var metadata = await store.GetAsync(project, thread.Id);
+            Assert.Multiple(() =>
+            {
+                Assert.That(timeline.Skip(1), Is.EqualTo(new AgentTimelineEvent[] { delta, thought }));
+                Assert.That(metadata!.Title, Is.EqualTo("Opening"));
+                Assert.That(freshTimeline, Has.Count.EqualTo(1));
+            });
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Test]
     public async Task CompactingAnEndedTurnJoinsItsAdjacentDeltasAndKeepsEverythingElse()
     {
         var directory = Directory.CreateTempSubdirectory("beutl-agent-compact-");

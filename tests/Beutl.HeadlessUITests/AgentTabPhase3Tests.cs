@@ -235,6 +235,56 @@ public sealed class AgentTabPhase3Tests
     }
 
     [AvaloniaTest]
+    public void RestoringJoinsAdjacentDeltasOfTheSameMessage()
+    {
+        var transcript = new AgentThreadTimeline();
+        var thread = Guid.NewGuid();
+        Guid turn = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        AgentTimelineEvent[] entries =
+        [
+            new AgentTurnStarted(thread, turn, now),
+            new AgentReasoningDelta(thread, turn, now.AddSeconds(1), "Check "),
+            new AgentReasoningDelta(thread, turn, now.AddSeconds(2), "the cut"),
+            new AgentAssistantTextDelta(thread, turn, now.AddSeconds(3), "Trimmed ", "first"),
+            new AgentAssistantTextDelta(thread, turn, now.AddSeconds(4), "the intro.", "first"),
+            new AgentToolCallStarted(thread, turn, now.AddSeconds(5), "render", "render_still"),
+            new AgentAssistantTextDelta(thread, turn, now.AddSeconds(6), " Done", "first"),
+            new AgentReasoningDelta(thread, turn, now.AddSeconds(7), "After the tool"),
+            new AgentAssistantTextDelta(thread, turn, now.AddSeconds(8), "Other message", "second"),
+            new AgentAssistantTextDelta(thread, turn, now.AddSeconds(9), " continues", "second"),
+            new AgentAssistantMessageCompleted(thread, turn, now.AddSeconds(10), "Trimmed the intro. Done", "first"),
+            new AgentTurnCompleted(thread, turn, now.AddSeconds(11))
+        ];
+        try
+        {
+            var merged = AgentThreadTimeline.MergeAdjacentDeltas(entries);
+            Assert.Multiple(() =>
+            {
+                Assert.That(merged.OfType<AgentReasoningDelta>().Select(delta => delta.Text),
+                    Is.EqualTo(new[] { "Check the cut", "After the tool" }));
+                Assert.That(merged.OfType<AgentAssistantTextDelta>().Select(delta => delta.Text),
+                    Is.EqualTo(new[] { "Trimmed the intro.", " Done", "Other message continues" }));
+                Assert.That(merged, Has.Count.EqualTo(9));
+                Assert.That(merged.OfType<AgentReasoningDelta>().First().Timestamp, Is.EqualTo(now.AddSeconds(1)));
+            });
+
+            transcript.Restore(entries);
+            Assert.Multiple(() =>
+            {
+                Assert.That(transcript.Items.OfType<AgentReasoningItem>().Select(item => item.Text),
+                    Is.EqualTo(new[] { "Check the cut", "After the tool" }));
+                Assert.That(transcript.Items.OfType<AgentAssistantItem>().Select(item => item.Text),
+                    Is.EqualTo(new[] { "Trimmed the intro. Done", "Other message continues" }));
+            });
+        }
+        finally
+        {
+            transcript.Clear();
+        }
+    }
+
+    [AvaloniaTest]
     public void RestoringATurnThatNeverFinishedStopsItsTools()
     {
         var transcript = new AgentThreadTimeline();
