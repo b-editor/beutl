@@ -43,10 +43,25 @@ internal sealed class AgentHostExtensionTools(EditorService editor, ProjectServi
             if (offset < 0) throw ReconcileException.Rejected("Offset must be nonnegative.", "offset");
             if (limit is < 1 or > 30) throw ReconcileException.Rejected("Limit must be between 1 and 30.", "limit");
 
-            Package[] matches = await RequireApplication().GetResource<DiscoverService>()
-                .Search(query.Trim(), cancellationToken, offset, limit, PackageKindFilter.Extension).ConfigureAwait(false);
-            return new SearchResponse([.. matches.Select(package => new SearchItem(package.Name,
-                package.DisplayName.Value, package.Owner.Name, package.ShortDescription.Value, IsPaid(package), package.Owned.Value))]);
+            return await LoadStoreAsync(
+                (discover, token) => discover.Search(query.Trim(), token, offset, limit, PackageKindFilter.Extension),
+                cancellationToken);
+        });
+
+    [McpServerTool(Name = "list_store_extensions", ReadOnly = true, OpenWorld = true)]
+    [Description("Lists the extensions featured in the Beutl Store. Use offset and limit to page through the list.")]
+    public ValueTask<ToolResult<SearchResponse>> ListStoreExtensions(
+        [Description("Number of results to skip.")] int offset = 0,
+        [Description("Maximum results to return, from 1 to 30.")] int limit = 20,
+        CancellationToken cancellationToken = default)
+        => ExecuteAsync(async () =>
+        {
+            if (offset < 0) throw ReconcileException.Rejected("Offset must be nonnegative.", "offset");
+            if (limit is < 1 or > 30) throw ReconcileException.Rejected("Limit must be between 1 and 30.", "limit");
+
+            return await LoadStoreAsync(
+                (discover, token) => discover.GetFeatured(token, offset, limit, PackageKindFilter.Extension),
+                cancellationToken);
         });
 
     [McpServerTool(Name = "list_installed_extensions", ReadOnly = true, OpenWorld = false)]
@@ -121,7 +136,7 @@ internal sealed class AgentHostExtensionTools(EditorService editor, ProjectServi
     [McpServerTool(Name = "install_extension", Destructive = false, Idempotent = true, OpenWorld = true)]
     [Description("Installs a Beutl extension in the running editor and its profile. Supply one of packageId, path, or url. Returns installed, already_installed, or restart_required. A conflicting installed version is reported as an error.")]
     public async Task<ToolResult<InstallResponse>> InstallExtension(
-        [Description("Beutl Store package ID, as returned by search_extensions.")] string? packageId = null,
+        [Description("Beutl Store package ID, as returned by search_extensions or list_store_extensions.")] string? packageId = null,
         [Description("Exact Store release version. Omit to select the latest compatible release.")] string? version = null,
         [Description("Absolute path to a .nupkg file readable by this editor.")] string? path = null,
         [Description("HTTPS URL serving a .nupkg archive.")] string? url = null,
@@ -310,6 +325,27 @@ internal sealed class AgentHostExtensionTools(EditorService editor, ProjectServi
 
     private static string? LatestVersion(IEnumerable<PackageIdentity> packages)
         => packages.MaxBy(package => package.Version)?.Version?.ToString();
+
+    private async ValueTask<SearchResponse> LoadStoreAsync(
+        Func<DiscoverService, CancellationToken, Task<Package[]>> load,
+        CancellationToken cancellationToken)
+    {
+        var app = RequireApplication();
+        using var lifetime = app.CreateLifetimeLinkedTokenSource(cancellationToken);
+        CancellationToken token = lifetime.Token;
+        var discover = app.GetResource<DiscoverService>();
+        using (await discover.Lock.LockAsync(token).ConfigureAwait(false))
+        {
+            // The Store computes ownership from the bearer token, so refresh an expired one first.
+            if (app.AuthenticatedUser.Value is { } user)
+                await user.RefreshAsync(token).ConfigureAwait(false);
+            return ToResponse(await load(discover, token).ConfigureAwait(false));
+        }
+    }
+
+    private static SearchResponse ToResponse(IEnumerable<Package> packages)
+        => new([.. packages.Select(package => new SearchItem(package.Name,
+            package.DisplayName.Value, package.Owner.Name, package.ShortDescription.Value, IsPaid(package), package.Owned.Value))]);
 
     private static bool IsPaid(Package package) => package.Paid.Value || package.Price.Value is > 0;
 
