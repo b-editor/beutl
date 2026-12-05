@@ -243,6 +243,20 @@ internal sealed partial class EditorWorkspace
 
     internal IDisposable BeginPackageExport() => BeginCloseBarrier(SessionActivityKind.Output);
 
+    // Whether a package export or an asset apply works on this project. Such work begins only inside a project
+    // transition, so a close that finds none while holding one cannot have any start before it commits. The close
+    // checks this to wait outside the transition while one runs.
+    internal bool HasActiveCloseBarriers
+    {
+        get
+        {
+            lock (_workspaceOperationSync)
+            {
+                return _activeCloseBarriers != 0;
+            }
+        }
+    }
+
     // Completes once no close barrier (package export or asset apply) of this project runs, at once if none does.
     internal Task WaitForCloseBarriersAsync(CancellationToken cancellationToken)
     {

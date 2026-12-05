@@ -191,7 +191,7 @@ public sealed partial class ProjectService
     // remaining sessions loaded.
     internal void CloseAllProjectsOrThrow()
     {
-        Task close = CloseAllProjectsAsync();
+        Task close = CloseAllProjectsAsync(closeProjectsOpenedWhileWaiting: true);
         if (Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
         {
             while (!close.IsCompleted)
@@ -207,38 +207,95 @@ public sealed partial class ProjectService
     // Closes the active session; the other sessions stay loaded.
     internal async Task CloseProjectAsync(CancellationToken cancellationToken = default)
     {
-        await using ProjectTransitionScope transition = await BeginTransitionAsync(
-            ProjectTransitionPurpose.Normal,
+        // The session the request targets, which can stop being the active one while its export finishes, and the
+        // open requests made before this close. One requested meanwhile still shows its own project.
+        ProjectSession? target = Sessions.ActiveSession.Value;
+        string? targetFile = target?.FilePath;
+        // A close requested while a project is still being created finds no session to target; the creation it
+        // cancels brings its project up in the transition this waits for.
+        bool creationWasRunning = target is null && CurrentTransition?.Owner is ProjectCreation;
+        long openAttemptsBefore = CurrentOpenAttemptSequence();
+        // Cancel the opens that predate this close before the barrier wait: one can finish while the close waits,
+        // and the later cancellation cannot remove an open that has already loaded its project.
+        CancelPendingOpenAttemptExcept(this, cancelPendingOpens: true, cancelOpenAttemptsThrough: openAttemptsBefore);
+        await using ProjectTransitionScope transition = await BeginCloseTransitionAsync(
+            target is null ? [] : [target],
             this,
-            cancellationToken);
+            cancellationToken,
+            cancelOpenAttemptsThrough: openAttemptsBefore);
+        // A version-control cycle can have closed the project and opened it again from the same file meanwhile.
+        target = ResolveCloseTarget(target, targetFile, creationWasRunning);
         await CloseSessionCoreAsync(
-            Sessions.ActiveSession.Value,
+            target,
             transition.Context,
             cancellationToken);
     }
 
-    // Closes every loaded session; beforeCommit runs before the last one, the active session, is unloaded.
+    // The session a close still targets once it holds the transition: the one it captured, the session the same
+    // project was reopened as, or the project the creation it canceled brought up.
+    private ProjectSession? ResolveCloseTarget(
+        ProjectSession? captured,
+        string? capturedFile,
+        bool creationWasRunning)
+    {
+        if (captured is not null && Sessions.Sessions.Contains(captured))
+            return captured;
+
+        if (capturedFile is not null && Sessions.Find(capturedFile) is { } reopened)
+            return reopened;
+
+        return creationWasRunning ? Sessions.ActiveSession.Value : null;
+    }
+
+    // Closes every session loaded when it begins; beforeCommit runs before the last one, the active session of that
+    // set, is unloaded. A project opened while the close waits for the others is not one of them, unless the caller
+    // asks for it: shutdown has to save and close every project, including one a creation or reopen brought up while
+    // the close waited.
     internal async Task CloseAllProjectsAsync(
         Func<Task<bool>>? beforeCommit = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool closeProjectsOpenedWhileWaiting = false)
     {
-        await using ProjectTransitionScope transition = await BeginTransitionAsync(
-            ProjectTransitionPurpose.Normal,
+        ProjectSession[] targets = Sessions.Sessions.ToArray();
+        long openAttemptsBefore = CurrentOpenAttemptSequence();
+        // Cancel the opens that predate this close before the barrier wait, as in CloseProjectAsync.
+        CancelPendingOpenAttemptExcept(this, cancelPendingOpens: true, cancelOpenAttemptsThrough: openAttemptsBefore);
+        await using ProjectTransitionScope transition = await BeginCloseTransitionAsync(
+            targets,
             this,
-            cancellationToken);
-        foreach (ProjectSession session in Sessions.Sessions.ToArray())
+            cancellationToken,
+            cancelOpenAttemptsThrough: openAttemptsBefore);
+
+        // No open can begin while the transition is held, so this is the final set. For shutdown, include what a
+        // creation or reopen loaded while the close waited; the later cleanup cannot save those projects.
+        if (closeProjectsOpenedWhileWaiting)
+            targets = Sessions.Sessions.ToArray();
+
+        // The transition keeps the sessions as they are, so the active one is decided once it is held.
+        ProjectSession? active = Sessions.ActiveSession.Value;
+        if (active is null || !targets.Contains(active))
+            active = null;
+        ProjectSession? last = active ?? targets.LastOrDefault();
+        foreach (ProjectSession session in targets)
         {
-            if (!ReferenceEquals(session, Sessions.ActiveSession.Value))
+            if (!ReferenceEquals(session, last))
             {
                 await CloseSessionCoreAsync(session, transition.Context, cancellationToken);
             }
         }
 
-        await CloseSessionCoreAsync(
-            Sessions.ActiveSession.Value,
-            transition.Context,
-            cancellationToken,
-            beforeCommit: beforeCommit);
+        if (last is not null)
+        {
+            await CloseSessionCoreAsync(
+                last,
+                transition.Context,
+                cancellationToken,
+                beforeCommit: beforeCommit);
+        }
+        else if (beforeCommit is not null && !await beforeCommit())
+        {
+            throw new ProjectCloseAbortedException(MessageStrings.OperationFailed);
+        }
     }
 
     // Closes the session of expectedProject, active or not, unless the close is vetoed. False when the project is
@@ -266,15 +323,21 @@ public sealed partial class ProjectService
         object owner = backgroundClose is not null ? backgroundClose : this;
         try
         {
+            // The session the request targets, which can go away while its export finishes, and the open requests
+            // made before this close; one requested meanwhile still shows its own project.
+            ProjectSession? target = Sessions.Find(expectedProject);
+            long openAttemptsBefore = CurrentOpenAttemptSequence();
+
             // Unloading a session the editor does not show must not cancel a request to open another project. Which
             // one it is can change while the close waits, as a switch running meanwhile deactivates the active
             // session, so that is decided once the transition is held.
-            await using ProjectTransitionScope transition = await BeginTransitionAsync(
-                ProjectTransitionPurpose.Normal,
+            await using ProjectTransitionScope transition = await BeginCloseTransitionAsync(
+                target is null ? [] : [target],
                 owner,
                 closeToken,
                 cancelPendingOpens: false,
-                scopedProject: expectedProject);
+                scopedProject: expectedProject,
+                cancelOpenAttemptsThrough: openAttemptsBefore);
             if (Sessions.Find(expectedProject) is not { } session
                 || (canClose is not null && !canClose(session)))
             {
@@ -282,7 +345,12 @@ public sealed partial class ProjectService
             }
 
             if (ReferenceEquals(Sessions.ActiveSession.Value, session))
-                CancelPendingOpenAttemptExcept(owner, cancelPendingOpens: true);
+            {
+                CancelPendingOpenAttemptExcept(
+                    owner,
+                    cancelPendingOpens: true,
+                    cancelOpenAttemptsThrough: openAttemptsBefore);
+            }
 
             Func<bool>? combinedBeforeFinalizing = backgroundClose is null
                 ? beforeFinalizing
@@ -616,6 +684,82 @@ public sealed partial class ProjectService
         {
             bool projectClosed = !Sessions.Sessions.Contains(session);
             await closeContext.CompleteAsync(projectClosed, _logger);
+        }
+    }
+
+    // Takes the transition for a close of sessions once none of them runs a package export or an asset apply. One can
+    // begin between the wait outside the transition and the transition itself, so the close releases it and waits
+    // outside again then; it never waits for one while holding the transition, which would hold up other projects.
+    private async Task<ProjectTransitionScope> BeginCloseTransitionAsync(
+        ProjectSession[] sessions,
+        object owner,
+        CancellationToken cancellationToken,
+        bool cancelPendingOpens = true,
+        Project? scopedProject = null,
+        long? cancelOpenAttemptsThrough = null)
+    {
+        while (true)
+        {
+            await WaitForCloseBarriersOutsideTransitionAsync(sessions, cancellationToken);
+            ProjectTransitionScope transition = await BeginTransitionAsync(
+                ProjectTransitionPurpose.Normal,
+                owner,
+                cancellationToken,
+                cancelPendingOpens,
+                scopedProject,
+                cancelOpenAttemptsThrough);
+            if (!HasActiveCloseBarrier(sessions))
+                return transition;
+
+            await transition.DisposeAsync();
+        }
+    }
+
+    // Whether these sessions are still running a package export or an asset apply. No such work begins while the
+    // transition is held, so the close can wait for none once this answers false.
+    private bool HasActiveCloseBarrier(ProjectSession[] sessions)
+    {
+        if (_editorService is not { } editors)
+            return false;
+
+        foreach (ProjectSession session in sessions)
+        {
+            if (editors.WorkspaceFor(session).HasActiveCloseBarriers)
+                return true;
+        }
+
+        return false;
+    }
+
+    // A close waits for the package exports and asset applies of the sessions it targets before it takes the
+    // transition, so other projects can be shown meanwhile. No export starts once the transition is held, and
+    // CloseSessionCoreAsync checks again inside it.
+    private async Task WaitForCloseBarriersOutsideTransitionAsync(
+        ProjectSession[] sessions,
+        CancellationToken cancellationToken)
+    {
+        if (_editorService is not { } editors)
+            return;
+
+        var barriers = new List<Task>(sessions.Length);
+        var activities = new List<IDisposable>();
+        try
+        {
+            foreach (ProjectSession session in sessions)
+            {
+                EditorWorkspace workspace = editors.WorkspaceFor(session);
+                Task waiting = workspace.WaitForCloseBarriersAsync(cancellationToken);
+                barriers.Add(waiting);
+                if (!waiting.IsCompleted)
+                    activities.Add(workspace.BeginLifecycleActivity(ProjectLifecycleActivity.ClosingProject));
+            }
+
+            await Task.WhenAll(barriers);
+        }
+        finally
+        {
+            foreach (IDisposable activity in activities)
+                activity.Dispose();
         }
     }
 

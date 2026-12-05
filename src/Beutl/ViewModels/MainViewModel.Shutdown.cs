@@ -183,15 +183,16 @@ public partial class MainViewModel
         {
             if (!_app.HasInstallerToStart)
             {
-                await _projectService.CloseAllProjectsAsync();
+                await _projectService.CloseAllProjectsAsync(closeProjectsOpenedWhileWaiting: true);
                 if (!await _editorService.SaveSceneEditorsBeforeCloseAsync(_editorService.TabItems.ToArray()))
                     return false;
             }
             else
             {
                 await _projectService.CloseAllProjectsAsync(async () =>
-                    await _editorService.SaveSceneEditorsBeforeCloseAsync(_editorService.TabItems.ToArray())
-                    && _app.TryStartInstaller(this));
+                        await _editorService.SaveSceneEditorsBeforeCloseAsync(_editorService.TabItems.ToArray())
+                        && _app.TryStartInstaller(this),
+                    closeProjectsOpenedWhileWaiting: true);
             }
 
             closed = true;
@@ -390,7 +391,7 @@ public partial class MainViewModel
 
         try
         {
-            await _projectService.CloseAllProjectsAsync();
+            await _projectService.CloseAllProjectsAsync(closeProjectsOpenedWhileWaiting: true);
         }
         catch (Exception ex)
         {
