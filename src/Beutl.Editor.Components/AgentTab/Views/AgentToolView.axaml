@@ -106,13 +106,20 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:AgentImagePreview">
-                            <Button x:Name="ToolImageThumbnail" Theme="{StaticResource TransparentButton}" Padding="0" HorizontalAlignment="Left"
-                                    Click="OnOpenToolImage" ToolTip.Tip="{x:Static lang:AgentStrings.OpenImagePreview}"
-                                    AutomationProperties.Name="{x:Static lang:AgentStrings.OpenImagePreview}">
-                                <Border CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" ClipToBounds="True">
-                                    <Image Source="{Binding Thumbnail}" Stretch="Uniform" StretchDirection="DownOnly" MaxHeight="156" />
-                                </Border>
-                            </Button>
+                            <Grid>
+                                <Button x:Name="ToolImageThumbnail" Theme="{StaticResource TransparentButton}" Padding="0" HorizontalAlignment="Left"
+                                        IsVisible="{Binding HasThumbnail}"
+                                        Click="OnOpenToolImage" ToolTip.Tip="{x:Static lang:AgentStrings.OpenImagePreview}"
+                                        AutomationProperties.Name="{x:Static lang:AgentStrings.OpenImagePreview}">
+                                    <Border CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" ClipToBounds="True">
+                                        <Image Source="{Binding Thumbnail}" Stretch="Uniform" StretchDirection="DownOnly" MaxHeight="156" />
+                                    </Border>
+                                </Button>
+                                <TextBlock Text="{x:Static lang:AgentStrings.ToolImageUnavailable}"
+                                           IsVisible="{Binding HasNoThumbnail}"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                           TextWrapping="Wrap" />
+                            </Grid>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>

@@ -414,6 +414,17 @@ public sealed class AgentTabPhase3Tests
                 Assert.That(assistantImage.HasThumbnail, Is.False,
                     "An assistant image whose pixels cannot be decoded hides its tile.");
             });
+
+            using AgentImagePreview? toolPreview = AgentImagePreview.FromToolOutput(
+                new AgentToolOutput("image", MimeType: "image/webp",
+                    Data: Convert.ToBase64String(await File.ReadAllBytesAsync(path))), "Frame");
+            Assert.Multiple(() =>
+            {
+                Assert.That(toolPreview, Is.Not.Null, "The tool output still recognizes the image header.");
+                Assert.That(toolPreview!.HasThumbnail, Is.False,
+                    "A tool image whose pixels cannot be decoded keeps the unavailable fallback.");
+                Assert.That(toolPreview.HasNoThumbnail, Is.True);
+            });
         }
         finally
         {

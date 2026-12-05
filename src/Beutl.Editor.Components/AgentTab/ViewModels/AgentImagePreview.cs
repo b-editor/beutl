@@ -42,6 +42,8 @@ internal sealed class AgentImagePreview : IDisposable
     // hide the image tile instead of showing an empty button.
     public bool HasThumbnail => Thumbnail is not null;
 
+    public bool HasNoThumbnail => !HasThumbnail;
+
     public string Caption { get; }
     public string? Path { get; }
 
