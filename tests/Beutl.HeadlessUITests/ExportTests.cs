@@ -1151,6 +1151,58 @@ public class ExportTests
         item.Dispose();
     }
 
+    // Case-only destination names are one file on a volume that ignores case, and two files on one that does not.
+    [AvaloniaTest]
+    public async Task Destination_comparison_follows_the_volume_case_rules()
+    {
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await OpenEditorWithRectangle("export-case-destination");
+        string directory = TestShell.NewWorkspace("export-case-destination");
+        string lower = Path.Combine(directory, "out.held");
+        string upper = Path.Combine(directory, "OUT.held");
+        bool ignoresCase = VolumeIgnoresCase(directory);
+        var agent = new TestRunningOutput("out.held") { DestinationFile = upper };
+        using IDisposable tracking = TestShell.Editor.TrackRunningOutputOfAnyProject(agent);
+        var context = new TestOutputContext("export-case-destination.scene") { Destination = lower };
+        var item = new OutputProfileItem(context, editor, TestShell.Editor.ActiveWorkspace.Value);
+        using var notifications = new NotificationCapture(TestShell.Notifications);
+
+        bool started = item.TryStart(out Task? execution);
+        try
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(started, Is.EqualTo(!ignoresCase),
+                    ignoresCase
+                        ? "the volume ignores case, so the destinations are one file"
+                        : "the volume distinguishes case, so the destinations are two files");
+                Assert.That(execution is null, Is.EqualTo(ignoresCase));
+            });
+        }
+        finally
+        {
+            context.Finish();
+            if (execution is not null)
+                await execution.WaitAsync(TimeSpan.FromSeconds(5));
+            item.Dispose();
+        }
+    }
+
+    private static bool VolumeIgnoresCase(string directory)
+    {
+        string name = $"case-probe-{Guid.NewGuid():N}";
+        string probe = Path.Combine(directory, name);
+        File.WriteAllText(probe, string.Empty);
+        try
+        {
+            return File.Exists(Path.Combine(directory, name.ToUpperInvariant()));
+        }
+        finally
+        {
+            File.Delete(probe);
+        }
+    }
+
     [AvaloniaTest]
     public async Task OutputProfileItem_dispose_during_execution_waits_for_context_completion()
     {

@@ -32,7 +32,8 @@ internal sealed partial class EditorWorkspace : IOutputRunHost
     {
         try
         {
-            return FilePathComparison.AreSameCanonicalPath(left, right);
+            return FilePathComparison.AreSameCanonicalPath(left, right)
+                   || AreSameUnpublishedDestination(left, right);
         }
         catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
         {
@@ -48,6 +49,54 @@ internal sealed partial class EditorWorkspace : IOutputRunHost
                 return string.Equals(left, right, StringComparison.Ordinal);
             }
         }
+    }
+
+    // A destination usually does not exist while its run writes it, and canonical resolution keeps the spelling of a
+    // missing name. Two spellings that differ only in case name one file on a volume that ignores case.
+    private static bool AreSameUnpublishedDestination(string left, string right)
+    {
+        string leftPath = Path.GetFullPath(left);
+        string rightPath = Path.GetFullPath(right);
+        if (string.Equals(leftPath, rightPath, StringComparison.Ordinal))
+            return true;
+
+        string leftName = Path.GetFileName(leftPath);
+        string rightName = Path.GetFileName(rightPath);
+        if (string.Equals(leftName, rightName, StringComparison.Ordinal)
+            || !string.Equals(leftName, rightName, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        string? leftDirectory = Path.GetDirectoryName(leftPath);
+        string? rightDirectory = Path.GetDirectoryName(rightPath);
+        return leftDirectory is not null
+               && rightDirectory is not null
+               && FilePathComparison.AreSameCanonicalPath(leftDirectory, rightDirectory)
+               && NamesIgnoreCase(leftDirectory);
+    }
+
+    // Asks the volume whether it resolves an existing name written in another case, without creating anything.
+    private static bool NamesIgnoreCase(string directory)
+    {
+        string alternate = ToggleNameCase(directory);
+        return !string.Equals(alternate, directory, StringComparison.Ordinal)
+               && FilePathComparison.AreSameCanonicalPath(directory, alternate);
+    }
+
+    private static string ToggleNameCase(string path)
+    {
+        string name = Path.GetFileName(path);
+        for (int i = 0; i < name.Length; i++)
+        {
+            if (!char.IsLetter(name[i]))
+                continue;
+
+            char toggled = char.IsUpper(name[i]) ? char.ToLowerInvariant(name[i]) : char.ToUpperInvariant(name[i]);
+            return Path.Combine(Path.GetDirectoryName(path)!, name[..i] + toggled + name[(i + 1)..]);
+        }
+
+        return path;
     }
 
     // The output keeps the project's session busy and counts among the running outputs of the editor service, which
