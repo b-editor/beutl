@@ -105,6 +105,9 @@ public sealed class AgentTabPhase5Tests
             // 4. Markdown body line-height is comfortably spaced and links open with confirmation dialog.
             var renderer = view.GetVisualDescendants().OfType<AgentMarkdownRenderer>()
                 .Single(markdown => markdown.DataContext is AgentAssistantItem);
+            // LiveMarkdown parses a streamed body off the UI thread, so it may still be missing after a few frames.
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                renderer.GetVisualDescendants().OfType<MarkdownTextBlock>().Any());
             var markdownText = renderer.GetVisualDescendants().OfType<MarkdownTextBlock>().First();
             Assert.That(markdownText.LineHeight, Is.GreaterThanOrEqualTo(22));
             renderer.RaiseEvent(new LinkClickedEventArgs(MarkdownTextBlock.LinkClickEvent, renderer, new Uri("https://beutl.beditor.net/docs")));
