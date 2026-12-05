@@ -278,7 +278,10 @@ public sealed class OutputPresetService : IOutputPresetStore
                 return;
             }
 
-            using FileStream stream = File.Open(_filePath, FileMode.Open);
+            // Share delete too: another instance's save replaces the file with File.Move(overwrite: true), which
+            // Windows refuses while a read-only handle without delete sharing is open.
+            using FileStream stream = new FileStream(
+                _filePath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
             var jsonNode = JsonNode.Parse(stream);
             if (jsonNode is not JsonArray jsonArray)
             {

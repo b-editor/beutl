@@ -83,6 +83,24 @@ public sealed class OutputPresetMergeOnSaveTests
         });
     }
 
+    // A load only reads the file, so it shares it for reading and can run while the other instance reads it too
+    // (#5254). Before the fix it opened the file for writing with no sharing, which failed against another read and
+    // left this instance with the default presets.
+    [Test]
+    public void A_load_reads_the_file_while_another_instance_reads_it()
+    {
+        Seed(Entry("Web", "web"));
+
+        OutputPresetService service;
+        using (new FileStream(FilePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            service = Start();
+        }
+
+        Assert.That(service.ReadEntries(), Is.Not.Null, "the file was restored");
+        Assert.That(UserPresets(service), Is.EqualTo(new[] { ("Web", "web") }));
+    }
+
     [Test]
     public void A_preset_added_in_one_instance_survives_every_later_save_of_the_other()
     {
