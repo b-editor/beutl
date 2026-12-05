@@ -1,5 +1,9 @@
-﻿namespace Beutl.Animation.Easings;
+﻿using System.ComponentModel.DataAnnotations;
+using Beutl.Language;
 
+namespace Beutl.Animation.Easings;
+
+[Display(Name = nameof(GraphicsStrings.CircularEaseInOut), ResourceType = typeof(GraphicsStrings))]
 public sealed class CircularEaseInOut : UnitRangeEasing
 {
     public override float Ease(float progress)

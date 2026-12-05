@@ -1,5 +1,9 @@
-﻿namespace Beutl.Animation.Easings;
+﻿using System.ComponentModel.DataAnnotations;
+using Beutl.Language;
 
+namespace Beutl.Animation.Easings;
+
+[Display(Name = nameof(GraphicsStrings.ExponentialEaseInOut), ResourceType = typeof(GraphicsStrings))]
 public sealed class ExponentialEaseInOut : UnitRangeEasing
 {
     public override float Ease(float progress)

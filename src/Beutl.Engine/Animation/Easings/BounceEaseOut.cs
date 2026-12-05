@@ -1,7 +1,11 @@
-﻿using System.Runtime.CompilerServices;
+﻿using System.ComponentModel.DataAnnotations;
+using System.Runtime.CompilerServices;
+
+using Beutl.Language;
 
 namespace Beutl.Animation.Easings;
 
+[Display(Name = nameof(GraphicsStrings.BounceEaseOut), ResourceType = typeof(GraphicsStrings))]
 public sealed class BounceEaseOut : Easing
 {
     public override bool TryGetOutputRange(out float minimum, out float maximum)
