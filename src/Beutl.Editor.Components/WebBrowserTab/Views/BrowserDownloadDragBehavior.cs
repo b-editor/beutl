@@ -1,9 +1,11 @@
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Xaml.Interactivity;
+using Beutl.Logging;
+using Microsoft.Extensions.Logging;
 
 namespace Beutl.Editor.Components.WebBrowserTab.Views;
 
@@ -14,14 +16,23 @@ namespace Beutl.Editor.Components.WebBrowserTab.Views;
 internal sealed class BrowserDownloadDragBehavior : Behavior<Control>
 {
     private const double DragThreshold = 5;
+    // A pending download has no file for a native drop: the text gives the drag the native format macOS needs without
+    // exposing the download address outside this process.
+    internal const string NativeDragText = "Beutl browser download";
+    private static readonly ILogger s_logger = Log.CreateLogger<BrowserDownloadDragBehavior>();
     private Point? _dragStartPoint;
     private PointerPressedEventArgs? _dragStartEvent;
     private string? _fileName;
     private bool _createDragData;
     private bool _isDragStarting;
+    private bool _pressActive;
+    private int _pressSequence;
 
     // Set by a control that has no saved file yet. It returns null when the drag should not start.
     internal Func<BrowserDownloadDragData?>? CreateDragData { get; set; }
+
+    // Replaced by tests to stand in for the platform drag.
+    internal Func<PointerPressedEventArgs, IDataTransfer, Task<DragDropEffects>>? DragStarter { get; set; }
 
     internal bool IsDragging => _isDragStarting;
 
@@ -55,6 +66,7 @@ internal sealed class BrowserDownloadDragBehavior : Behavior<Control>
         _dragStartPoint = null;
         _fileName = null;
         _createDragData = false;
+        _pressActive = false;
     }
 
     private void OnPointerPressed(object? sender, PointerPressedEventArgs e)
@@ -67,12 +79,16 @@ internal sealed class BrowserDownloadDragBehavior : Behavior<Control>
 
         if (CreateDragData != null)
         {
+            _pressActive = true;
+            _pressSequence++;
             _dragStartEvent = e;
             _dragStartPoint = e.GetPosition(AssociatedObject);
             _createDragData = true;
         }
         else if (AssociatedObject.DataContext is BrowserDownloadHistoryItem { FileExists: true } item)
         {
+            _pressActive = true;
+            _pressSequence++;
             _dragStartEvent = e;
             _dragStartPoint = e.GetPosition(AssociatedObject);
             _fileName = item.Record.FilePath;
@@ -81,6 +97,7 @@ internal sealed class BrowserDownloadDragBehavior : Behavior<Control>
 
     private void OnPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
+        _pressActive = false;
         if (!_isDragStarting)
         {
             ResetDragState();
@@ -104,21 +121,33 @@ internal sealed class BrowserDownloadDragBehavior : Behavior<Control>
             return;
 
         PointerPressedEventArgs dragStartEvent = _dragStartEvent;
+        int pressSequence = _pressSequence;
         _isDragStarting = true;
         try
         {
             using DataTransfer? data = _createDragData ? CreatePendingDownloadData() : await CreateFileDataAsync();
             if (data == null) return;
+            // The lookup can outlive the press; a released or replaced gesture must not start a drag.
+            if (!_pressActive || pressSequence != _pressSequence) return;
 
-            await DragDrop.DoDragDropAsync(dragStartEvent, data, DragDropEffects.Copy);
+            Task<DragDropEffects> drag = DragStarter != null
+                ? DragStarter(dragStartEvent, data)
+                : DragDrop.DoDragDropAsync(dragStartEvent, data, DragDropEffects.Copy);
+            await drag;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        catch (Exception ex)
         {
-            // The file cannot be read, or the platform refused the drag.
+            // The storage provider or the platform refused the drag; an async void escape would end the process.
+            s_logger.LogWarning(ex, "Could not start the browser download drag.");
         }
         finally
         {
-            ResetDragState();
+            // A press that replaced this one keeps its own state for the next move.
+            if (pressSequence == _pressSequence)
+            {
+                ResetDragState();
+            }
+
             _isDragStarting = false;
         }
     }
@@ -129,7 +158,7 @@ internal sealed class BrowserDownloadDragBehavior : Behavior<Control>
 
         // The in-process record is kept on the text item: an in-process-only item has no native format,
         // and a drag without one does not start on macOS.
-        DataTransferItem item = DataTransferItem.CreateText(download.SourceUrl);
+        DataTransferItem item = DataTransferItem.CreateText(NativeDragText);
         item.Set(BrowserDownloadDragData.Format, download);
         var data = new DataTransfer();
         data.Add(item);

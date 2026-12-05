@@ -701,13 +701,14 @@ internal partial class WebBrowserTabView
             }
             saved = true;
             agent?.Complete(file);
+            // A drop on the timeline adds the saved file where it landed; the browser does not import it as well.
+            // Complete it before the view checks below, which can return after the file is already saved.
+            draggedFile?.TrySetResult(file);
             if (_disposed || !ReferenceEquals(_viewModel, vm)) return;
             DownloadStatusText.Text = string.Format(Strings.WebDownloadComplete, Path.GetFileName(file));
             ToolTip.SetTip(DownloadStatusText, file);
             CheckProfileSave(vm.Profile.AddDownload(uri, file, referrer, referrerPolicy, source?.IsGenerated == true,
                 source?.RequestMethod));
-            // A drop on the timeline adds the saved file where it landed; the browser does not import it as well.
-            draggedFile?.TrySetResult(file);
             if (options.AddToTimeline && (handling != null || vm.CanAddDownloadedFile(file)))
             {
                 try

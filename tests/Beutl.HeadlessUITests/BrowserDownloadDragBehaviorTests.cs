@@ -1,4 +1,4 @@
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
@@ -28,6 +28,12 @@ public class BrowserDownloadDragBehaviorTests
         File.WriteAllText(path, "media");
         var item = CreateItem(path);
         var (control, behavior) = CreateCard(item);
+        IDataTransfer? transfer = null;
+        behavior.DragStarter = (_, data) =>
+        {
+            transfer = data;
+            return Task.FromResult(DragDropEffects.Copy);
+        };
         var file = new Mock<IStorageFile>();
         var fileSource = new TaskCompletionSource<IStorageFile?>();
         var storage = new Mock<IStorageProvider>(MockBehavior.Strict);
@@ -55,6 +61,10 @@ public class BrowserDownloadDragBehaviorTests
 
             fileSource.SetResult(file.Object);
             HeadlessTestHelpers.Settle();
+            Assert.That(transfer, Is.Not.Null);
+            IDataTransfer captured = transfer!;
+            Assert.That(captured.TryGetFiles()!.Single(), Is.SameAs(file.Object));
+            Assert.That(captured.Contains(DataFormat.File), Is.True);
             window.MouseUp(new Point(40, 40), MouseButton.Left);
             await HeadlessTestHelpers.WaitUntilAsync(
                 () => !behavior.IsDragging,
@@ -146,6 +156,53 @@ public class BrowserDownloadDragBehaviorTests
     }
 
     [AvaloniaTest]
+    public async Task Releasing_before_the_file_resolves_starts_no_drag()
+    {
+        string path = Path.Combine(BeutlHomeIsolation.CurrentHome!, $"download-{Guid.NewGuid():N}.mp4");
+        File.WriteAllText(path, "media");
+        var item = CreateItem(path);
+        var (control, behavior) = CreateCard(item);
+        int drags = 0;
+        behavior.DragStarter = (_, _) =>
+        {
+            drags++;
+            return Task.FromResult(DragDropEffects.Copy);
+        };
+        var file = new Mock<IStorageFile>();
+        var fileSource = new TaskCompletionSource<IStorageFile?>();
+        var storage = new Mock<IStorageProvider>(MockBehavior.Strict);
+        storage.Setup(provider => provider.TryGetFileFromPathAsync(new Uri(Path.GetFullPath(path))))
+            .Returns(fileSource.Task);
+        var window = new Window { Content = control, Width = 300, Height = 200 };
+        TestStorageProviderFactory.SetProvider(window, storage.Object);
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render();
+            window.MouseDown(new Point(20, 20), MouseButton.Left);
+            window.MouseMove(new Point(40, 40), RawInputModifiers.LeftMouseButton);
+            HeadlessTestHelpers.Settle();
+            Assert.That(behavior.IsDragging, Is.True);
+
+            window.MouseUp(new Point(40, 40), MouseButton.Left);
+            fileSource.SetResult(file.Object);
+            HeadlessTestHelpers.Settle();
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => !behavior.IsDragging,
+                message: "The drag state must clear after the released lookup returns.");
+            Assert.That(drags, Is.Zero, "A released press must not start a drag.");
+        }
+        finally
+        {
+            fileSource.TrySetResult(null);
+            window.MouseUp(new Point(40, 40), MouseButton.Left);
+            Interaction.GetBehaviors(control).Remove(behavior);
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    [AvaloniaTest]
     public async Task Dragging_the_download_button_returns_a_pending_download()
     {
         using var temporary = new TemporaryDirectory();
@@ -168,6 +225,13 @@ public class BrowserDownloadDragBehaviorTests
             BrowserDownloadDragData? payload = null;
             options.DragDataFactory = directory => payload = create(directory);
             Button confirm = options.FindControl<Button>("ConfirmDownloadButton")!;
+            var behavior = Interaction.GetBehaviors(confirm).OfType<BrowserDownloadDragBehavior>().Single();
+            IDataTransfer? transfer = null;
+            behavior.DragStarter = (_, data) =>
+            {
+                transfer = data;
+                return Task.FromResult(DragDropEffects.Copy);
+            };
             Point point = confirm.TranslatePoint(
                 new Point(confirm.Bounds.Width / 2, confirm.Bounds.Height / 2), window)!.Value;
 
@@ -183,6 +247,17 @@ public class BrowserDownloadDragBehaviorTests
                 Assert.That(payload, Is.Not.Null);
                 Assert.That(payload!.File, Is.SameAs(result.DraggedFile!.Task));
                 Assert.That(result.Directory, Is.EqualTo(options.SelectedDirectory));
+            }
+
+            Assert.That(transfer, Is.Not.Null);
+            IDataTransfer capturedTransfer = transfer!;
+            BrowserDownloadDragData? pendingItem = capturedTransfer.TryGetValue(BrowserDownloadDragData.Format);
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(pendingItem, Is.SameAs(payload));
+                Assert.That(pendingItem!.SourceUrl, Is.EqualTo(uri.AbsoluteUri));
+                Assert.That(capturedTransfer.Contains(DataFormat.Text), Is.True);
+                Assert.That(capturedTransfer.TryGetText(), Is.EqualTo(BrowserDownloadDragBehavior.NativeDragText));
             }
 
             result!.DraggedFile!.TrySetResult(null);
