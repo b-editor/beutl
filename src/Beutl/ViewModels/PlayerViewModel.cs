@@ -403,7 +403,9 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
     {
         EditorConfig editorConfig = EditViewModel.GetRequiredService<GlobalConfiguration>().EditorConfig;
         Scene? scene = Scene;
-        bool onionSkinEnabled = editorConfig.IsOnionSkinEnabled.Value && !IsPlaying.Value && scene is not null;
+        // A comparison shows no onion skin, so edits confined to its sample frames do not change the preview.
+        bool onionSkinEnabled = editorConfig.IsOnionSkinEnabled.Value && !IsPlaying.Value && scene is not null
+                                && ComparisonTarget is null;
 
         return OnionSkinHelper.IsEditAffectingPreview(
             affectedRange,
