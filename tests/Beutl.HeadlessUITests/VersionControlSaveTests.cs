@@ -992,6 +992,98 @@ public class VersionControlSaveTests
         });
     }
 
+    // Two requests in a row load both projects, and the older one stays loaded without ever being shown. Its
+    // files are in the worktree of the project that is shown, so a branch switch has to see it too.
+    [AvaloniaTest]
+    public async Task Switching_branches_is_refused_for_a_project_loaded_in_the_background_without_being_shown()
+    {
+        await using RealGitScope git = await RealGitScope.StartAsync(
+            autoCommitOnSave: false,
+            autoCommitOnClose: false,
+            useLfsWhenAvailable: false);
+        Project tracked = await git.CreateProjectAsync("worktree-background-loaded", "tracked");
+        string projectRoot = Path.GetDirectoryName(tracked.Uri!.LocalPath)!;
+        string trackedFile = tracked.Uri.LocalPath;
+        await RunGitAsync(git.GitPath, projectRoot, "branch", "other");
+        string backgroundFile = Path.Combine(projectRoot, "background.bep");
+        File.Copy(trackedFile, backgroundFile);
+
+        // The newer request shows this project, which is outside the worktree of tracked.
+        Project foreground = (await TestShell.Project.CreateProject(
+            320,
+            180,
+            new Rational(30),
+            44100,
+            "foreground",
+            TestShell.NewWorkspace("version-control-background-loaded-foreground")))!;
+        string foregroundFile = foreground.Uri!.LocalPath;
+        Assert.That(
+            await TestShell.Project.TryCloseProjectAsync(foreground, ProjectService.ProjectCloseIntent.SaveChanges),
+            Is.True);
+        await TestShell.Project.OpenProject(trackedFile);
+        HeadlessTestHelpers.Settle();
+
+        // Hold the transition so both open requests are pending when it is given up: the older request then loads
+        // its project for the newer one to show.
+        var activated = new List<ProjectSession?>();
+        using IDisposable activationSubscription = TestShell.Project.Sessions.ActiveSession.Subscribe(activated.Add);
+        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task holding = TestShell.Project.RunExclusiveOfTransitionsAsync(async () =>
+        {
+            held.TrySetResult();
+            await release.Task;
+        });
+        await held.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Task<ProjectSession?> backgroundOpen = TestShell.Project.EnsureSessionAsync(backgroundFile);
+        Task<ProjectSession?> foregroundOpen = TestShell.Project.EnsureSessionAsync(foregroundFile);
+        release.TrySetResult();
+        await holding.WaitAsync(TimeSpan.FromSeconds(10));
+        ProjectSession? background = await backgroundOpen.WaitAsync(TimeSpan.FromSeconds(20));
+        ProjectSession? shown = await foregroundOpen.WaitAsync(TimeSpan.FromSeconds(20));
+        HeadlessTestHelpers.Settle();
+        Assert.Multiple(() =>
+        {
+            Assert.That(background, Is.Not.Null);
+            Assert.That(shown, Is.Not.Null);
+            Assert.That(TestShell.Project.Sessions.Find(backgroundFile), Is.SameAs(background));
+            Assert.That(
+                TestShell.Project.CurrentProject.Value,
+                Is.SameAs(shown!.Project),
+                "The newer request shows its project.");
+            Assert.That(
+                activated,
+                Does.Not.Contain(background),
+                "The older request loaded its project without showing it.");
+        });
+
+        // The tracked project is shown again.
+        await TestShell.Project.OpenProject(trackedFile);
+        HeadlessTestHelpers.Settle();
+        VersionControlCoordinator coordinator = TestShell.VersionControl;
+        await WaitUntilAsync(() =>
+            coordinator.TrackedProject == tracked
+            && coordinator.CurrentService?.Repository is not null);
+        coordinator.ConfirmSwitchBranchAsync = (_, _) => Task.FromResult(true);
+        using var notifications = new NotificationCapture(TestShell.Notifications);
+
+        bool switched = await coordinator.SwitchBranchAsync("other").WaitAsync(TimeSpan.FromSeconds(30));
+        string branch = (await RunGitAsync(git.GitPath, projectRoot, "branch", "--show-current")).Trim();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                TestShell.Project.Sessions.ActiveSession.Value?.Project,
+                Is.SameAs(tracked),
+                "Opening the tracked project shows it again, with the background project still loaded.");
+            Assert.That(switched, Is.False);
+            Assert.That(branch, Is.Not.EqualTo("other"));
+            Assert.That(
+                notifications.All.Select(item => item.Message),
+                Does.Contain(Strings.VersionControl_OtherProjectInWorktree));
+        });
+    }
+
     [AvaloniaTest]
     public async Task A_new_project_in_a_loaded_projects_repository_waits_for_that_projects_export()
     {

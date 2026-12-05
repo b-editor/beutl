@@ -138,6 +138,9 @@ public sealed partial class EditorService
         // Follows the active session from the moment it changes, so the open tabs and the workspace that owns them
         // never disagree. The registry can outlive this service, so it holds it only weakly.
         FollowSessions(_sessions, this);
+        // The registry can already hold projects this service did not see being loaded, such as the ones loaded
+        // before a window makes its services. Their workspaces belong in the ledger as much as a later load's.
+        OnSessionsChanged();
         LifecycleActivity = _lifecycleActivity.ToReadOnlyReactivePropertySlim();
         ProjectVersionControlService = _projectVersionControlService.ToReadOnlyReactivePropertySlim();
         HostProjectFileWriteAdmission.RegisterHost(this);
