@@ -92,9 +92,8 @@ public sealed partial class SwapPanel : Panel
             if (!current.IsVisible) current.Opacity = 0;
             current.IsVisible = true;
             Fade(current, 1);
-            double from = last!.Opacity;
             // Another may have started to leave since, which goes on by itself.
-            UiMotion.Run(last, UiMotion.Normal, progress => last.Opacity = from * (1 - progress), () => Hide(last));
+            UiMotion.FadeOut(last!, UiMotion.Normal, () => Hide(last!));
             return;
         }
 

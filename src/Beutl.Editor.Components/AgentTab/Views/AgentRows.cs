@@ -56,8 +56,7 @@ internal sealed class AgentRows : Panel
     public event Action? Replaced;
 
     // Changes show at once while nobody has seen the list, or can see it now, and where motion is reduced.
-    private bool CanMove
-        => _laidOut && IsEffectivelyVisible && TopLevel.GetTopLevel(this) is not null && !UiMotion.IsReduced(this);
+    private bool CanMove => _laidOut && UiMotion.CanMove(this);
 
     protected override void OnAttachedToLogicalTree(LogicalTreeAttachmentEventArgs e)
     {

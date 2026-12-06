@@ -177,17 +177,8 @@ public static class RevealMotion
                     UiMotion.FadeOut(_owner, UiMotion.Fast, () =>
                     {
                         if (!_hiding) return;
-                        _hiding = false;
-                        _suppressVisibilityChange = true;
-                        try
-                        {
-                            _owner.ClearValue(Visual.IsVisibleProperty);
-                            _owner.Opacity = 1;
-                        }
-                        finally
-                        {
-                            _suppressVisibilityChange = false;
-                        }
+                        StopHiding();
+                        _owner.Opacity = 1;
                     });
                     return;
                 }
@@ -195,19 +186,7 @@ public static class RevealMotion
                 return;
             }
 
-            if (_hiding)
-            {
-                _hiding = false;
-                _suppressVisibilityChange = true;
-                try
-                {
-                    _owner.ClearValue(Visual.IsVisibleProperty);
-                }
-                finally
-                {
-                    _suppressVisibilityChange = false;
-                }
-            }
+            StopHiding();
 
             if (!_attached || TopLevel.GetTopLevel(_owner) is null)
                 return;
@@ -230,22 +209,27 @@ public static class RevealMotion
         // Stops a reveal and leaves the visual fully opaque.
         private void Settle()
         {
-            if (_hiding)
-            {
-                _hiding = false;
-                _suppressVisibilityChange = true;
-                try
-                {
-                    _owner.ClearValue(Visual.IsVisibleProperty);
-                }
-                finally
-                {
-                    _suppressVisibilityChange = false;
-                }
-            }
+            StopHiding();
             UiMotion.Cancel(_owner);
             if (_owner.Opacity < 1)
                 _owner.Opacity = 1;
+        }
+
+        // Ends a fade on hide: IsVisible goes back to what sets it, without the tracker taking that for a change.
+        private void StopHiding()
+        {
+            if (!_hiding) return;
+
+            _hiding = false;
+            _suppressVisibilityChange = true;
+            try
+            {
+                _owner.ClearValue(Visual.IsVisibleProperty);
+            }
+            finally
+            {
+                _suppressVisibilityChange = false;
+            }
         }
     }
 }
