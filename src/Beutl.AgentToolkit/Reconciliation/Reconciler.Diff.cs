@@ -197,8 +197,8 @@ public sealed partial class Reconciler
         }
 
         Scene? liveScene = liveRoot as Scene;
-        Dictionary<Guid, JsonObject> currentSceneMarkers = IndexMarkerObjects(currentDocument);
-        Dictionary<Guid, JsonObject> desiredSceneMarkers = IndexMarkerObjects(desiredDocument);
+        Dictionary<Guid, JsonObject> currentSceneMarkers = IndexSerializedItems(currentDocument, nameof(Scene.Markers));
+        Dictionary<Guid, JsonObject> desiredSceneMarkers = IndexSerializedItems(desiredDocument, nameof(Scene.Markers));
         Beutl.Media.PixelSize frameSize = sandboxScene.FrameSize.Value;
         foreach (SceneMarker marker in sandboxScene.Markers)
         {
@@ -226,11 +226,11 @@ public sealed partial class Reconciler
             }
         }
 
-        Dictionary<Guid, Element>? liveElements = liveScene is null
+        Dictionary<Guid, (int Index, Element Element)>? liveElements = liveScene is null
             ? null
-            : IndexElementsById(liveScene.Children).ToDictionary(pair => pair.Key, pair => pair.Value.Element);
-        Dictionary<Guid, JsonObject> currentElements = IndexSerializedElements(currentDocument);
-        Dictionary<Guid, JsonObject> desiredElements = IndexSerializedElements(desiredDocument);
+            : IndexElementsById(liveScene.Children);
+        Dictionary<Guid, JsonObject> currentElements = IndexSerializedItems(currentDocument, "Elements");
+        Dictionary<Guid, JsonObject> desiredElements = IndexSerializedItems(desiredDocument, "Elements");
 
         foreach (Element element in sandboxScene.Children)
         {
@@ -239,12 +239,14 @@ public sealed partial class Reconciler
                 continue;
             }
 
-            Element? liveElement = liveElements?.GetValueOrDefault(element.Id.Value);
+            Element? liveElement = liveElements is not null && liveElements.TryGetValue(element.Id.Value, out var indexed)
+                ? indexed.Element
+                : null;
             Dictionary<Guid, JsonObject> currentMarkers = currentElements.TryGetValue(element.Id.Value, out JsonObject? currentElementJson)
-                ? IndexMarkerObjects(currentElementJson)
+                ? IndexSerializedItems(currentElementJson, nameof(Element.Markers))
                 : [];
             Dictionary<Guid, JsonObject> desiredMarkers = desiredElements.TryGetValue(element.Id.Value, out JsonObject? desiredElementJson)
-                ? IndexMarkerObjects(desiredElementJson)
+                ? IndexSerializedItems(desiredElementJson, nameof(Element.Markers))
                 : [];
 
             foreach (ElementMarker marker in element.Markers)
@@ -290,23 +292,6 @@ public sealed partial class Reconciler
                 }
             }
         }
-    }
-
-    private static Dictionary<Guid, JsonObject> IndexMarkerObjects(JsonObject owner)
-    {
-        var markers = new Dictionary<Guid, JsonObject>();
-        if (owner[nameof(Scene.Markers)] is JsonArray array)
-        {
-            foreach (JsonObject item in array.OfType<JsonObject>())
-            {
-                if (CollectionReconciler.TryGetId(item, out Guid id))
-                {
-                    markers.TryAdd(id, item);
-                }
-            }
-        }
-
-        return markers;
     }
 
     private static bool HasUnchangedDocumentProperty(

@@ -1,6 +1,7 @@
 ﻿using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Reconciliation;
 using Beutl.AgentToolkit.Sessions;
+using Beutl.Editor;
 using Beutl.ProjectSystem;
 using ModelContextProtocol.Protocol;
 
@@ -89,4 +90,111 @@ public abstract class ToolBase
 
     protected static string[] ElementIds(IEnumerable<Element> elements)
         => elements.Select(element => element.Id.Value.ToString()).ToArray();
+
+    protected static ReconcileException LockedEdit(Scene scene, Element element)
+        => new(Reconciler.CreateLockedElementError(scene, element, element.Id.Value.ToString()));
+
+    protected static MediaTime ReadFrameTime(Scene scene, double seconds, string target, bool signed = false)
+    {
+        if (!double.IsFinite(seconds) || (!signed && seconds < 0))
+            throw ReconcileException.Rejected(signed ? "Supply a finite number of seconds." : "Supply finite, non-negative seconds.", target);
+
+        try
+        {
+            return MediaTime.FromSeconds(seconds).RoundToFrame(
+                scene.GetFrameRate(), MidpointRounding.AwayFromZero);
+        }
+        catch (OverflowException)
+        {
+            throw ReconcileException.Rejected("The time in seconds is outside the supported timeline range.", target);
+        }
+    }
+
+    // Runs mutate on the session's scene through its history, and marks a file session dirty when mutate reports a change.
+    protected static async ValueTask<T> MutateSceneAsync<T>(
+        IEditingSession session, Func<Scene, HistoryManager, (bool Changed, T Response)> mutate,
+        CancellationToken cancellationToken)
+    {
+        if (session is LiveEditingSession live)
+        {
+            return await live.ExecuteHistoryMutationAsync(
+                static _ => true,
+                history =>
+                {
+                    // The user can start another gesture while playback drains.
+                    if (history.IsEditing) throw new UserEditingException();
+                    return Run(history);
+                },
+                cancellationToken, waitForEditSession: true).ConfigureAwait(false);
+        }
+
+        return session.EditOnSession(() => Run(session.History), cancellationToken);
+
+        T Run(HistoryManager history)
+        {
+            (bool changed, T response) = mutate(RequireSceneRoot(session), history);
+            if (changed) session.MarkDirtyIfFileSession();
+            return response;
+        }
+    }
+
+    protected static Guid? ParseOptionalGuid(string? value, string parameterName)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        if (Guid.TryParse(value, out Guid id))
+        {
+            return id;
+        }
+
+        throw new ReconcileException(new ToolError(
+            ErrorCode.ValidationRejected,
+            $"{parameterName} must be a GUID.",
+            value));
+    }
+
+    protected static MediaTime ParseMeasurementTime(double? timeSeconds, MediaTime sceneStart)
+    {
+        if (timeSeconds is not { } seconds)
+        {
+            return MediaTime.Zero;
+        }
+
+        if (!double.IsFinite(seconds) || seconds < 0)
+        {
+            throw new ReconcileException(new ToolError(
+                ErrorCode.ValidationRejected,
+                "timeSeconds must be a finite non-negative number.",
+                seconds.ToString("R")));
+        }
+
+        try
+        {
+            MediaTime relative = MediaTime.FromSeconds(seconds);
+            _ = relative + sceneStart;
+            return relative;
+        }
+        catch (OverflowException)
+        {
+            throw new ReconcileException(new ToolError(
+                ErrorCode.ValidationRejected,
+                "timeSeconds is outside the supported timeline range.",
+                "timeSeconds"));
+        }
+    }
+
+    // The requested time while element is active then, otherwise element's start relative to the scene, clamped at zero.
+    protected static MediaTime FallBackToElementStart(Element element, MediaTime requested, MediaTime sceneStart)
+    {
+        if (element.Range.Contains(requested + sceneStart))
+        {
+            return requested;
+        }
+
+        MediaTime relativeStart = element.Start.Value - sceneStart;
+        return relativeStart > MediaTime.Zero ? relativeStart : MediaTime.Zero;
+    }
 }

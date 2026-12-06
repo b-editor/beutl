@@ -167,28 +167,11 @@ public sealed partial class TimelineEditTools(
         string commandName, Func<Scene, HistoryManager, TimelineEditResponse> edit, CancellationToken cancellationToken)
         => ExecuteAsync(() => ApplyTimelineAsync(sessions.RequireSession(), commandName, edit, cancellationToken));
 
-    private static async ValueTask<TimelineEditResponse> ApplyTimelineAsync(
+    private static ValueTask<TimelineEditResponse> ApplyTimelineAsync(
         IEditingSession session, string commandName, Func<Scene, HistoryManager, TimelineEditResponse> edit,
         CancellationToken cancellationToken)
-    {
-        if (session is LiveEditingSession live)
+        => MutateSceneAsync(session, (scene, history) =>
         {
-            return await live.ExecuteHistoryMutationAsync(
-                static _ => true,
-                history =>
-                {
-                    // The user can start another gesture while playback drains.
-                    if (history.IsEditing) throw new UserEditingException();
-                    return ApplyEdit(history);
-                },
-                cancellationToken, waitForEditSession: true).ConfigureAwait(false);
-        }
-
-        return session.EditOnSession(() => ApplyEdit(session.History), cancellationToken);
-
-        TimelineEditResponse ApplyEdit(HistoryManager history)
-        {
-            Scene scene = RequireSceneRoot(session);
             TimelineEditResponse result = new(false);
             history.ExecuteInTransaction(() =>
             {
@@ -199,10 +182,8 @@ public sealed partial class TimelineEditTools(
                 result = edit(scene, serviceHistory);
                 if (result.Changed) validate?.Invoke();
             }, commandName, cancellationToken: cancellationToken);
-            if (result.Changed) session.MarkDirtyIfFileSession();
-            return result;
-        }
-    }
+            return (result.Changed, result);
+        }, cancellationToken);
 
     private static Guid ReadElementId(string value)
         => Guid.TryParse(value, out Guid id) && id != Guid.Empty
@@ -234,23 +215,4 @@ public sealed partial class TimelineEditTools(
 
         return members;
     }
-
-    private static MediaTime ReadFrameTime(Scene scene, double seconds, string target, bool signed = false)
-    {
-        if (!double.IsFinite(seconds) || (!signed && seconds < 0))
-            throw ReconcileException.Rejected(signed ? "Supply a finite number of seconds." : "Supply finite, non-negative seconds.", target);
-
-        try
-        {
-            return MediaTime.FromSeconds(seconds).RoundToFrame(
-                scene.GetFrameRate(), MidpointRounding.AwayFromZero);
-        }
-        catch (OverflowException)
-        {
-            throw ReconcileException.Rejected("The time in seconds is outside the supported timeline range.", target);
-        }
-    }
-
-    private static ReconcileException LockedEdit(Scene scene, Element element)
-        => new(Reconciler.CreateLockedElementError(scene, element, element.Id.Value.ToString()));
 }

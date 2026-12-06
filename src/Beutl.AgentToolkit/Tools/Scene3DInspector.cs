@@ -568,8 +568,9 @@ internal static class Scene3DInspector
                 }
             case ZoomTransition.Resource zoom:
                 {
-                    const float zoomScale = 2f;
-                    float targetScale = zoom.Direction == ZoomTransitionDirection.Out ? 1f / zoomScale : zoomScale;
+                    float targetScale = zoom.Direction == ZoomTransitionDirection.Out
+                        ? 1f / ClipTransitionContext.ZoomScale
+                        : ClipTransitionContext.ZoomScale;
                     float fromScale = 1f + ((targetScale - 1f) * progress);
                     float toScale = targetScale - ((targetScale - 1f) * progress);
                     return (
@@ -678,27 +679,11 @@ internal static class Scene3DInspector
                 measured = MeasureDrawableResourceBounds(controllerResource.Target, canvasSize, boundsCache);
                 break;
             default:
-                using (var node = new DrawableRenderNode(resource))
                 {
-                    using (var graphicsContext = new GraphicsContext2D(node, canvasSize, outputScale: 1f))
-                    {
-                        resource.Render(graphicsContext);
-                    }
-
-                    using var renderer = new RenderNodeRenderer(
-                        node,
-                        new RenderNodeRenderRequest
-                        {
-                            Intent = RenderIntent.Preview,
-                            TargetDomain = new Rect(default, canvasSize),
-                            OutputScale = 1,
-                            MaxWorkingScale = 1,
-                            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-                        });
-                    RenderNodeMeasurement measurement = renderer.Measure();
+                    RenderNodeMeasurement measurement = QueryTools.MeasureRenderNode(resource, canvasSize);
                     measured = measurement.HasFragments ? measurement.QueryBounds : Rect.Empty;
+                    break;
                 }
-                break;
         }
 
         boundsCache[resource] = measured;
@@ -1399,9 +1384,6 @@ internal static class Scene3DInspector
         return new Rect(left, top, MathF.Max(0f, right - left), MathF.Max(0f, bottom - top));
     }
 
-    private static ObjectBoundsRect ToBoundsRect(Rect rect)
-        => new(rect.Left, rect.Top, rect.Right, rect.Bottom, rect.Width, rect.Height);
-
     private sealed class BoundsAccumulator
     {
         private readonly List<(Mesh.Resource Mesh, Matrix4x4 WorldMatrix)> _exactMeshes = [];
@@ -1576,8 +1558,8 @@ internal static class Scene3DInspector
                         _projTop,
                         MathF.Max(0f, _projRight - _projLeft),
                         MathF.Max(0f, _projBottom - _projTop));
-                    projectedViewport = ToBoundsRect(vpRect);
-                    projectedScene = ToBoundsRect(TransformRect(vpRect, sceneTransform));
+                    projectedViewport = QueryTools.ToBoundsRect(vpRect);
+                    projectedScene = QueryTools.ToBoundsRect(TransformRect(vpRect, sceneTransform));
                 }
 
                 if (!_anyIntersectsFrustum)

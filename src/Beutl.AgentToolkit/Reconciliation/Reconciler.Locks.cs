@@ -366,8 +366,8 @@ public sealed partial class Reconciler
             return null;
         }
 
-        Dictionary<Guid, JsonObject> current = IndexSerializedElements(currentDocument);
-        Dictionary<Guid, JsonObject> applied = IndexSerializedElements(session.Documents.Read(sandbox));
+        Dictionary<Guid, JsonObject> current = IndexSerializedItems(currentDocument, "Elements");
+        Dictionary<Guid, JsonObject> applied = IndexSerializedItems(session.Documents.Read(sandbox), "Elements");
         foreach (Element element in protectedElements)
         {
             if (!applied.TryGetValue(element.Id.Value, out JsonObject? after)
@@ -408,8 +408,8 @@ public sealed partial class Reconciler
             return null;
         }
 
-        Dictionary<Guid, JsonObject> current = IndexSerializedElements(currentDocument);
-        Dictionary<Guid, JsonObject> applied = IndexSerializedElements(session.Documents.Read(sandbox));
+        Dictionary<Guid, JsonObject> current = IndexSerializedItems(currentDocument, "Elements");
+        Dictionary<Guid, JsonObject> applied = IndexSerializedItems(session.Documents.Read(sandbox), "Elements");
         foreach (Element locked in lockedElements)
         {
             if (!current.TryGetValue(locked.Id.Value, out JsonObject? before)
@@ -486,21 +486,22 @@ public sealed partial class Reconciler
         return null;
     }
 
-    private static Dictionary<Guid, JsonObject> IndexSerializedElements(JsonObject document)
+    // The members of owner's listName array by Id; a repeated Id keeps its first member.
+    private static Dictionary<Guid, JsonObject> IndexSerializedItems(JsonObject owner, string listName)
     {
-        var elements = new Dictionary<Guid, JsonObject>();
-        if (document["Elements"] is JsonArray array)
+        var items = new Dictionary<Guid, JsonObject>();
+        if (owner[listName] is JsonArray array)
         {
-            foreach (JsonObject element in array.OfType<JsonObject>())
+            foreach (JsonObject item in array.OfType<JsonObject>())
             {
-                if (CollectionReconciler.TryGetId(element, out Guid id))
+                if (CollectionReconciler.TryGetId(item, out Guid id))
                 {
-                    elements.TryAdd(id, element);
+                    items.TryAdd(id, item);
                 }
             }
         }
 
-        return elements;
+        return items;
     }
 
     private static JsonObject WithoutLock(JsonObject element)
