@@ -82,7 +82,7 @@ public sealed class CutDetectionViewModel : IDisposable
         int completed = 0;
         bool IsCurrent()
             => !_disposed && !_stale && !token.IsCancellationRequested
-               && generation == System.Threading.Volatile.Read(ref _analysisGeneration);
+               && generation == _analysisGeneration;
 
         try
         {
@@ -125,7 +125,7 @@ public sealed class CutDetectionViewModel : IDisposable
             lock (_statusLock)
             {
                 System.Threading.Volatile.Write(ref completed, 1);
-                if (!_disposed && generation == System.Threading.Volatile.Read(ref _analysisGeneration))
+                if (!_disposed && generation == _analysisGeneration)
                     IsBusy.Value = false;
             }
         }

@@ -22,10 +22,6 @@ public sealed partial class ElementView
 {
     private sealed class _MoveBehavior : Behavior<ElementView>
     {
-        // A press that moves far enough is a drag. Below that the press stays a click, so a click that was meant
-        // to select does not nudge the clip, and a click on a selected clip can collapse the selection on release.
-        private const double MoveDragThreshold = TimelineHelper.DragThreshold;
-
         private readonly record struct SlipPreviewEntry(ElementViewModel ViewModel, SlippableMedia.Target? ResampleTarget);
 
         private bool _pressed;
@@ -132,8 +128,9 @@ public sealed partial class ElementView
                 Point point = e.GetPosition(view);
                 if (!_dragPassedThreshold)
                 {
-                    if (Math.Abs(point.X - _pressViewPosition.X) < MoveDragThreshold
-                        && Math.Abs(point.Y - _pressViewPosition.Y) < MoveDragThreshold)
+                    // A press that moves far enough is a drag. Below that the press stays a click, so a click that was meant
+                    // to select does not nudge the clip, and a click on a selected clip can collapse the selection on release.
+                    if (!TimelineHelper.IsBeyondDragThreshold(_pressViewPosition, point))
                     {
                         return;
                     }

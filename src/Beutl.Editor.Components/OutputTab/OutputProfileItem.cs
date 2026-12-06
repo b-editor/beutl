@@ -49,13 +49,8 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController,
     // The run of the checked profiles that is exporting this profile now, or null. Set and read on the UI thread.
     internal OutputBatchRun? BatchRun { get; set; }
 
-    // The file this profile writes, when its context names one. The run host keeps another export off it.
-    internal string? DestinationFile => (Context as IOutputDestination)?.DestinationFile;
-
     // The destination the current execution writes, which the context can no longer change.
-    internal string? RunningDestination => Volatile.Read(ref _runningDestination);
-
-    string? IRunningOutput.DestinationFile => RunningDestination;
+    string? IRunningOutput.DestinationFile => Volatile.Read(ref _runningDestination);
 
     public bool TryStart([NotNullWhen(true)] out Task? execution)
     {
@@ -73,7 +68,8 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController,
                 return true;
             }
 
-            destination = DestinationFile;
+            // The file this profile writes, when its context names one. The run host keeps another export off it.
+            destination = (Context as IOutputDestination)?.DestinationFile;
             if (destination is not null)
             {
                 destinationConflict = _runHost.FindRunningOutputWriting(destination);

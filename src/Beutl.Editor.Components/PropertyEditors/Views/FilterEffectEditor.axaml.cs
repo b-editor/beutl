@@ -1,6 +1,4 @@
-﻿using Avalonia;
-using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
+﻿using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -19,17 +17,17 @@ namespace Beutl.Editor.Components.PropertyEditors.Views;
 public partial class FilterEffectEditor : UserControl
 {
     private INotificationService Notifications => ControlNotifications.FromDataContextOrDefault(this);
-    private bool _referenceCreated;
-    private bool _contentCreated;
-    private IDisposable? _presenterSubscription;
+    private readonly LazyPresenterEditorParts _parts;
 
     public FilterEffectEditor()
     {
         InitializeComponent();
-        expandToggle.GetObservable(ToggleButton.IsCheckedProperty)
-            .Where(v => v == true)
-            .Subscribe(_ => EnsureContent());
-        ExpandTransitionHelper.Attach(expandToggle, content, canShow: () => DataContext is not FilterEffectEditorViewModel { IsPresenter.Value: true });
+        _parts = new LazyPresenterEditorParts(
+            expandToggle,
+            content,
+            () => DataContext is not FilterEffectEditorViewModel { IsPresenter.Value: true },
+            BuildContent,
+            BuildReferenceEditor);
 
         DragDrop.SetAllowDrop(this, true);
         AddHandler(DragDrop.DragOverEvent, DragOver);
@@ -46,41 +44,16 @@ public partial class FilterEffectEditor : UserControl
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
-        _presenterSubscription?.Dispose();
-        _presenterSubscription = null;
-        if (DataContext is FilterEffectEditorViewModel vm)
-        {
-            _presenterSubscription = vm.IsPresenter.Subscribe(isPresenter =>
-            {
-                if (isPresenter)
-                {
-                    EnsureReferenceEditor();
-                    UiMotion.Cancel(content);
-                    content.Opacity = 1;
-                    content.IsVisible = false;
-                }
-                else if (expandToggle.IsChecked == true)
-                {
-                    EnsureContent();
-                    UiMotion.Cancel(content);
-                    content.Opacity = 1;
-                    content.IsVisible = true;
-                }
-            });
-        }
+        _parts.Follow((DataContext as FilterEffectEditorViewModel)?.IsPresenter);
     }
 
-    private void EnsureContent()
+    private void BuildContent()
     {
-        if (_contentCreated) return;
-        _contentCreated = true;
         content.Children.Insert(0, new EffectEditorContent());
     }
 
-    private void EnsureReferenceEditor()
+    private void BuildReferenceEditor()
     {
-        if (_referenceCreated) return;
-        _referenceCreated = true;
         if (((IDataTemplate)Resources["ReferenceEditorTemplate"]!).Build(null) is Panel panel)
         {
             if (panel.Children.OfType<ReferenceEditor>().FirstOrDefault()?.MenuContent is Button { Flyout: FAMenuFlyout refFlyout })

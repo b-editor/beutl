@@ -16,9 +16,6 @@ public sealed class LevelMeterControl : AudioVisualizerControlBase
     private const double BarPadding = 4.0;
     private const double LabelFontSize = 12.0;
 
-    // 0 dBFS in float audio = ±1.0. Use slightly below 1.0 as the trigger so that
-    // values that round-trip through resampling/limiting still register.
-    private const float ClipThreshold = 0.999f;
     private static readonly TimeSpan s_clipHold = TimeSpan.FromSeconds(2.0);
     private const double LoudnessWindowSeconds = 0.4;
 
@@ -57,7 +54,7 @@ public sealed class LevelMeterControl : AudioVisualizerControlBase
 
         public void Update(float peak, DateTime now)
         {
-            bool over = peak >= ClipThreshold;
+            bool over = peak >= AudioLoudnessAccumulator.ClipThreshold;
             if (over || _held) _at = now;
             _held = over;
         }
