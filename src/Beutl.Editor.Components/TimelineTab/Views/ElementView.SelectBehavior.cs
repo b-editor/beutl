@@ -109,16 +109,12 @@ public sealed partial class ElementView
                             // is down, so a drag moves the set; released without a drag, it selects that clip alone.
                             _plainClick = true;
                             _pressPosition = e.GetPosition(obj.border);
+                            Thickness margin = obj.ViewModel.Margin.Value;
+                            Thickness borderMargin = obj.ViewModel.BorderMargin.Value;
+                            _snapshot = new Thickness(borderMargin.Left, margin.Top, 0, 0);
                             _collapseOnRelease = e.KeyModifiers == KeyModifiers.None
                                 && timelineVm.SelectedElements.Count > 1
                                 && timelineVm.SelectedElements.Contains(obj.ViewModel);
-                            if (_collapseOnRelease)
-                            {
-                                Thickness margin = obj.ViewModel.Margin.Value;
-                                Thickness borderMargin = obj.ViewModel.BorderMargin.Value;
-                                _snapshot = new Thickness(borderMargin.Left, margin.Top, 0, 0);
-                            }
-
                             Select(obj, timelineVm);
                         }
                         else

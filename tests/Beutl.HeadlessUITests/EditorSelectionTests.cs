@@ -415,6 +415,46 @@ public sealed class EditorSelectionTests
     }
 
     [AvaloniaTest]
+    public async Task Shift_click_on_the_only_selected_clip_makes_it_primary()
+    {
+        using TimelineTestHost host = await TimelineTestHost.CreateAsync(
+            "selection-primary", MediaTime.FromSeconds(10),
+            [.. Enumerable.Range(0, 3).Select(layer => new ElementDescription(
+                MediaTime.Zero, MediaTime.FromSeconds(1), layer, new ElementSource.EngineObject(() => new RectShape())))]);
+        ElementViewModel[] items = [.. host.Model.AllElements().OrderBy(item => item.Model.ZIndex.Value)];
+        IEditorSelection selection = host.Model.EditorContext.GetRequiredService<IEditorSelection>();
+        host.Model.ClearSelected();
+        host.Model.SelectElement(items[0]);
+        Assert.That(selection.SelectedObject.Value, Is.Null);
+
+        ClickClip(host, items[0], RawInputModifiers.Shift);
+
+        Assert.That(selection.SelectedObject.Value, Is.SameAs(items[0].Model),
+            "Shift+clicking the single selected clip makes it the primary object.");
+    }
+
+    [AvaloniaTest]
+    public async Task Alt_click_records_the_anchor_for_a_later_shift_click()
+    {
+        using TimelineTestHost host = await TimelineTestHost.CreateAsync(
+            "selection-alt-anchor", MediaTime.FromSeconds(10),
+            [.. Enumerable.Range(0, 4).Select(layer => new ElementDescription(
+                MediaTime.FromSeconds(2), MediaTime.FromSeconds(1), layer,
+                new ElementSource.EngineObject(() => new RectShape())))]);
+        ElementViewModel[] items = [.. host.Model.AllElements().OrderBy(item => item.Model.ZIndex.Value)];
+        host.Model.ClearSelected();
+
+        ClickClip(host, items[0]);
+        ClickClip(host, items[3], RawInputModifiers.Shift);
+        ClickClip(host, items[2], RawInputModifiers.Alt);
+        ClickClip(host, items[1], RawInputModifiers.Shift);
+
+        Assert.That(host.Model.SelectedElements.Select(item => item.Model),
+            Is.EquivalentTo(new[] { items[1].Model, items[2].Model }),
+            "The Alt-clicked clip becomes the anchor for the next Shift+click.");
+    }
+
+    [AvaloniaTest]
     public async Task A_selection_click_that_moves_a_little_toggles_instead_of_moving_the_clip()
     {
         using TimelineTestHost host = await TimelineTestHost.CreateAsync(

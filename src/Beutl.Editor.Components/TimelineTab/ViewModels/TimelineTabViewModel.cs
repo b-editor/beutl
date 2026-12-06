@@ -882,7 +882,12 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
     {
         ICoreList<Element> selected = _selection.SelectedElements;
         if (selected.Count == 1 && ReferenceEquals(selected[0], element))
+        {
+            // The list can already hold one clip while the primary is null, as after SelectElement.
+            _selection.Select(element);
+            _rangeAnchor = element;
             return;
+        }
 
         // Drop the others one by one so the clicked clip stays attached and does not flash unselected.
         for (int i = selected.Count - 1; i >= 0; i--)
