@@ -11,7 +11,6 @@ public sealed partial class ObjectPropertyTabView : UserControl
 
     public ObjectPropertyTabView()
     {
-        Resources["ViewModelToViewConverter"] = PropertyEditorContextToViewConverter.Instance;
         InitializeComponent();
         _linkSelection = new PropertyLinkSelectionAttachment(this, linkSelectionPrompt);
     }

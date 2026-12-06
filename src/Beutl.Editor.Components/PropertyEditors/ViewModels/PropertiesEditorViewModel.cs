@@ -56,20 +56,15 @@ public sealed class PropertiesEditorViewModel : IDisposable, IJsonSerializable, 
 
     private void InitializeEngineObject(EngineObject obj, Func<IProperty, bool>? predicate = null)
     {
-        Type adapterType = typeof(EnginePropertyAdapter<>);
-        Type simpleAdapterType = typeof(SimplePropertyAdapter<>);
-        Type animatableAdapterType = typeof(AnimatablePropertyAdapter<>);
-
-        List<IProperty> cprops = [.. obj.GetDisplayProperties()];
-        cprops.RemoveAll(x => !(predicate?.Invoke(x) ?? true));
-        List<IPropertyAdapter> props = cprops.ConvertAll(x =>
+        IReadOnlyList<IProperty> displayProps = obj.GetDisplayProperties();
+        var props = new List<IPropertyAdapter>(displayProps.Count);
+        foreach (IProperty x in displayProps)
         {
-            Type determinedType = x is IExpressionProperty expressionProperty
-                ? expressionProperty.IsAnimatable ? animatableAdapterType : simpleAdapterType
-                : adapterType;
-            Type adapterGType = determinedType.MakeGenericType(x.ValueType);
-            return (IPropertyAdapter)Activator.CreateInstance(adapterGType, x, obj)!;
-        });
+            if (predicate is null || predicate(x))
+            {
+                props.Add(PropertyAdapterFactory.CreateAdapter(x, obj));
+            }
+        }
         AddContexts(props);
     }
 

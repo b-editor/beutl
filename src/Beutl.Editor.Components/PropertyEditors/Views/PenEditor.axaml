@@ -45,17 +45,13 @@
 
         <controls:TreeLineDecorator x:Name="content"
                                     Grid.Row="1"
+                                    IsVisible="False"
                                     LineBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
             <StackPanel>
                 <TextBlock IsVisible="{Binding Value.Value, Converter={x:Static ObjectConverters.IsNull}}" Text="{x:Static lang:MessageStrings.PropertyUnset}" />
 
-                <ItemsControl ItemsSource="{Binding MajorProperties}">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <ContentControl Content="{Binding Converter={x:Static editorConverters:PropertyEditorContextToViewConverter.Instance}}" />
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
+                <ItemsControl ItemTemplate="{x:Static editorConverters:PropertyEditorContextToViewConverter.Instance}"
+                              ItemsSource="{Binding MajorProperties}" />
 
                 <ToggleButton x:Name="expandMinorProps"
                               Height="24"
@@ -65,17 +61,14 @@
                               HorizontalContentAlignment="Center"
                               VerticalContentAlignment="Center"
                               Background="{DynamicResource ButtonBackground}"
-                              IsChecked="False"
+                              IsChecked="{Binding IsMinorExpanded.Value}"
                               IsVisible="{Binding Value.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
                               Theme="{StaticResource ExpandCollapseToggleButtonStyle}" />
 
-                <ItemsControl x:Name="minorProps" ItemsSource="{Binding MinorProperties}">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <ContentControl Content="{Binding Converter={x:Static editorConverters:PropertyEditorContextToViewConverter.Instance}}" />
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
+                <ItemsControl x:Name="minorProps"
+                              IsVisible="False"
+                              ItemTemplate="{x:Static editorConverters:PropertyEditorContextToViewConverter.Instance}"
+                              ItemsSource="{Binding MinorProperties}" />
             </StackPanel>
         </controls:TreeLineDecorator>
     </Grid>

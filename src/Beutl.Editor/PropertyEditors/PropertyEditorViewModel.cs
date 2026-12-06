@@ -422,7 +422,9 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
             _animationRepairSubscription?.Dispose();
             _animationRepairSubscription = PropertyAdapter is IAnimatablePropertyAdapter animatable
                 ? animatable.ObserveAnimation
-                    .Select(animation => ElementEditability.ObserveRepair(_element, animation, _scene))
+                    .Select(animation => animation is null
+                        ? Observable.Return(false)
+                        : ElementEditability.ObserveRepair(_element, animation, _scene))
                     .Switch()
                     .Subscribe(canReplace => _canReplaceAnimation.Value = canReplace)
                 : null;

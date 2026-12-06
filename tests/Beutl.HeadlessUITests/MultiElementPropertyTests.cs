@@ -1218,7 +1218,7 @@ public class MultiElementPropertyTests
                 Assert.That(ToolTip.GetTip(Badge(window, opacity).FindAncestorOfType<Button>()!),
                     Is.EqualTo(opacity.ValueDifference.Value));
                 Assert.That(Badge(window, size).IsVisible, Is.False);
-                Assert.That(Menu(window, opacity).FindControl<FAMenuFlyoutItem>("editInlineAnimationItem")!.IsVisible, Is.False,
+                Assert.That(Menu(window, opacity).FindMenuItem("editInlineAnimationItem")!.IsVisible, Is.False,
                     "the copy has no track on the timeline to show it inline");
             });
         }

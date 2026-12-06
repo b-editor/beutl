@@ -1,4 +1,5 @@
-﻿using Avalonia;
+﻿using System.Runtime.CompilerServices;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Metadata;
 using Avalonia.Layout;
@@ -23,12 +24,14 @@ public sealed partial class PropertyEditorGrid : Grid
     // The width the theme gives a GridSplitter.
     private const double SplitterWidth = 6;
     private const double LayoutTolerance = .1;
+    private static readonly ConditionalWeakTable<Control, StrongBox<double>> s_lastScopeRightInset = new();
     private Control? _scope;
     private ColumnDefinition? _alignedHeader;
     private ColumnDefinition? _valueColumn;
     private double _declaredValueMinimum;
     private GridLength _originalHeaderWidth;
     private double _rightInset = double.NaN;
+    private double _measuredRightInset;
     private double _precedingWidth;
     private double _minimumValueSpace;
     private bool _canAlign;
@@ -78,6 +81,7 @@ public sealed partial class PropertyEditorGrid : Grid
         _scope = null;
         _canAlign = false;
         _rightInset = double.NaN;
+        _measuredRightInset = 0;
         RestoreHeaderWidth();
     }
 
@@ -109,17 +113,25 @@ public sealed partial class PropertyEditorGrid : Grid
             for (int column = 1; column < ValueColumn; column++)
             {
                 double width = 0;
-                foreach (Control child in Children.Where(child => GetColumn(child) == column && GetColumnSpan(child) == 1))
+                for (int i = 0; i < Children.Count; i++)
                 {
-                    child.Measure(availableSize);
-                    width = Math.Max(width, child.DesiredSize.Width);
+                    Control child = Children[i];
+                    if (GetColumn(child) == column && GetColumnSpan(child) == 1)
+                    {
+                        child.Measure(availableSize);
+                        width = Math.Max(width, child.DesiredSize.Width);
+                    }
                 }
                 _precedingWidth += width;
             }
             _minimumValueSpace = MeasureMinimumValueSpace(availableSize.Height);
 
+            double effectiveRightInset = double.IsNaN(_rightInset)
+                ? (s_lastScopeRightInset.TryGetValue(_scope, out StrongBox<double>? cached) ? cached.Value : 0)
+                : _rightInset;
+            _measuredRightInset = effectiveRightInset;
             double bandWidth = _scope.Bounds.Width * (1 - GetValueColumnRatio(_scope))
-                - (double.IsNaN(_rightInset) ? 0 : _rightInset);
+                - effectiveRightInset;
             double labelWidth = availableSize.Width - bandWidth - _precedingWidth - InputInset;
             if (labelWidth >= MinimumHeaderWidth - LayoutTolerance && bandWidth >= _minimumValueSpace - LayoutTolerance)
             {
@@ -150,7 +162,7 @@ public sealed partial class PropertyEditorGrid : Grid
     private void SplitOwnWidth(Size availableSize)
     {
         if (ValueColumn == 1 && ColumnDefinitions.Count > 2 && double.IsFinite(availableSize.Width) && HasInlineValue()
-            && Children.Any(child => GetColumn(child) == ValueColumn && child.HorizontalAlignment == HorizontalAlignment.Stretch)
+            && HasStretchedValueChild()
             && (_alignedHeader == null ? ColumnDefinitions[0].Width : _originalHeaderWidth) is { IsStar: true } header
             && ColumnDefinitions[ValueColumn].Width is { IsStar: true } value)
         {
@@ -168,14 +180,28 @@ public sealed partial class PropertyEditorGrid : Grid
         RestoreHeaderWidth();
     }
 
+    private bool HasStretchedValueChild()
+    {
+        for (int i = 0; i < Children.Count; i++)
+        {
+            Control child = Children[i];
+            if (GetColumn(child) == ValueColumn && child.HorizontalAlignment == HorizontalAlignment.Stretch)
+                return true;
+        }
+        return false;
+    }
+
     private double MeasureColumn(int column, double availableHeight)
     {
         double width = 0;
-        foreach (Control child in Children.Where(child => child.IsVisible && GetRow(child) == 0
-                     && GetColumn(child) == column && GetColumnSpan(child) == 1))
+        for (int i = 0; i < Children.Count; i++)
         {
-            child.Measure(new Size(double.PositiveInfinity, availableHeight));
-            width = Math.Max(width, child.DesiredSize.Width);
+            Control child = Children[i];
+            if (child.IsVisible && GetRow(child) == 0 && GetColumn(child) == column && GetColumnSpan(child) == 1)
+            {
+                child.Measure(new Size(double.PositiveInfinity, availableHeight));
+                width = Math.Max(width, child.DesiredSize.Width);
+            }
         }
         return width;
     }
@@ -191,8 +217,17 @@ public sealed partial class PropertyEditorGrid : Grid
     }
 
     private bool HasInlineValue()
-        => ValueColumn > 0 && ValueColumn < ColumnDefinitions.Count
-            && Children.Any(child => child.IsVisible && GetColumn(child) == ValueColumn && GetRow(child) == 0);
+    {
+        if (ValueColumn <= 0 || ValueColumn >= ColumnDefinitions.Count)
+            return false;
+        for (int i = 0; i < Children.Count; i++)
+        {
+            Control child = Children[i];
+            if (child.IsVisible && GetColumn(child) == ValueColumn && GetRow(child) == 0)
+                return true;
+        }
+        return false;
+    }
 
     // The value's least width, with its margin, is its column's. Kept by the value alone, a row too narrow for both
     // halves would put the value out of its column, centred, past the rows around it; kept by the column, the header
@@ -230,11 +265,12 @@ public sealed partial class PropertyEditorGrid : Grid
         {
             ColumnDefinition definition = ColumnDefinitions[column];
             double width = Math.Max(definition.MinWidth, definition.Width.IsAbsolute ? definition.Width.Value : 0);
-            foreach (Control child in Children.Where(child => child.IsVisible && GetRow(child) == 0
-                         && GetColumn(child) == column && GetColumnSpan(child) == 1))
+            for (int i = 0; i < Children.Count; i++)
             {
-                child.Measure(new Size(double.PositiveInfinity, availableHeight));
-                double required = child.DesiredSize.Width;
+                Control child = Children[i];
+                if (!child.IsVisible || GetRow(child) != 0 || GetColumn(child) != column || GetColumnSpan(child) != 1)
+                    continue;
+                double required;
                 // Editable values can scroll/truncate their contents. Respect their
                 // declared minimum instead of reserving the entire current text.
                 if (column == ValueColumn && (child.MinWidth > 0 || double.IsFinite(child.Width) || child is TextBox))
@@ -251,6 +287,11 @@ public sealed partial class PropertyEditorGrid : Grid
                         margin = LayoutHelper.RoundLayoutThickness(margin, scale);
                     }
                     required = minimum + margin.Left + margin.Right;
+                }
+                else
+                {
+                    child.Measure(new Size(double.PositiveInfinity, availableHeight));
+                    required = child.DesiredSize.Width;
                 }
                 width = Math.Max(width, required);
             }
@@ -309,9 +350,11 @@ public sealed partial class PropertyEditorGrid : Grid
             // The row's right edge accounts for every ancestor's padding and border,
             // unlike counting TreeLineDecorator indentation levels.
             double inset = _scope.Bounds.Width - right.X;
-            if (double.IsNaN(_rightInset) || Math.Abs(_rightInset - inset) > LayoutTolerance)
+            double previous = double.IsNaN(_rightInset) ? _measuredRightInset : _rightInset;
+            _rightInset = inset;
+            s_lastScopeRightInset.GetOrCreateValue(_scope).Value = inset;
+            if (Math.Abs(previous - inset) > LayoutTolerance)
             {
-                _rightInset = inset;
                 InvalidateMeasure();
             }
         }

@@ -567,8 +567,8 @@ public class ReferencePropertyEditorTests
         using var fixture = new Fixture(typeof(DrawablePresenter));
         fixture.Reference.SetTarget(fixture.Target);
         var menu = new PropertyEditorMenu { DataContext = fixture.Vm };
-        Assert.That(menu.FindControl<FAMenuFlyoutItem>("editExpressionItem")!.IsVisible, Is.False);
-        Assert.That(menu.FindControl<FAMenuFlyoutItem>("removeExpressionItem")!.IsVisible, Is.False);
+        Assert.That(menu.FindMenuItem("editExpressionItem")!.IsVisible, Is.False);
+        Assert.That(menu.FindMenuItem("removeExpressionItem")!.IsVisible, Is.False);
 
         var shape = new RectShape();
         var (vm, _) = CreateControl(PropertyAdapterFactory.CreateAdapter(shape.Width, shape));
@@ -576,7 +576,7 @@ public class ReferencePropertyEditorTests
         {
             menu.DataContext = vm;
             Assert.That(vm, Is.Not.InstanceOf<IReferencePropertyEditorViewModel>());
-            Assert.That(menu.FindControl<FAMenuFlyoutItem>("editExpressionItem")!.IsVisible, Is.True);
+            Assert.That(menu.FindMenuItem("editExpressionItem")!.IsVisible, Is.True);
         }
     }
 

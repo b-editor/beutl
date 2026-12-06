@@ -10,7 +10,7 @@
              d:DesignWidth="800"
              x:CompileBindings="False"
              mc:Ignorable="d">
-    <Grid RowDefinitions="Auto,Auto">
+    <Grid x:Name="rootGrid" RowDefinitions="Auto,Auto">
         <Border x:Name="separator"
                 Padding="0,4"
                 Background="Transparent"
@@ -19,31 +19,9 @@
             <Separator Height="1" />
         </Border>
 
-        <Panel x:Name="summary"
-               Grid.Row="1"
-               Margin="8,4"
-               IsVisible="False">
-            <TextBlock VerticalAlignment="Center" Text="{Binding GroupName}" />
-
-            <Button Padding="0"
-                    HorizontalAlignment="Right"
-                    HorizontalContentAlignment="Center"
-                    VerticalContentAlignment="Center"
-                    Classes="size-24x24"
-                    Click="ShowClick"
-                    Theme="{DynamicResource TransparentButton}">
-                <icons:FluentIcon Icon="ChevronUpDown" />
-            </Button>
-        </Panel>
-
         <ItemsControl x:Name="properties"
                       Grid.Row="1"
-                      ItemsSource="{Binding Properties}">
-            <ItemsControl.ItemTemplate>
-                <DataTemplate>
-                    <ContentControl Content="{Binding Converter={x:Static editorConverters:PropertyEditorContextToViewConverter.Instance}}" />
-                </DataTemplate>
-            </ItemsControl.ItemTemplate>
-        </ItemsControl>
+                      ItemTemplate="{x:Static editorConverters:PropertyEditorContextToViewConverter.Instance}"
+                      ItemsSource="{Binding Properties}" />
     </Grid>
 </UserControl>

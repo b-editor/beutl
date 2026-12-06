@@ -24,8 +24,7 @@ internal static class CoreObjectPropertyEditorBuilder
     }
 
     public static IPropertyAdapter CreateAdapter(IProperty property, CoreObject obj)
-        => (IPropertyAdapter)Activator.CreateInstance(
-            typeof(EnginePropertyAdapter<>).MakeGenericType(property.ValueType), property, obj)!;
+        => PropertyAdapterFactory.CreateEngineAdapter(property, obj);
 
     // Hands add the editor's context for each group of adapters an editor takes, and removes the adapters taken.
     public static void CreateContexts(

@@ -273,6 +273,10 @@
             <Setter Property="IsVisible" Value="False" />
         </Style>
 
+        <Style Selector="^ /template/ TextBox#PART_InnerTextBox">
+            <Setter Property="Theme" Value="{StaticResource SingleLinePropertyTextBoxTheme}" />
+        </Style>
+
         <!--  A drag darkens the whole box, as well as the fill.  -->
         <Style Selector="^:sliding /template/ local|ValueSliderField#PART_Slider">
             <Setter Property="Opacity" Value="1" />

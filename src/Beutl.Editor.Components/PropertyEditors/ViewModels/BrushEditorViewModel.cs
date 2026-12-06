@@ -22,6 +22,7 @@ public sealed class BrushEditorViewModel : PropertyEditorViewModel, IFallbackObj
     private IDisposable? _displayStopsRevoker;
     private Action? _update;
     private readonly ReactivePropertySlim<FontManager?> _fonts = new();
+    private JsonObject? _pendingChildJson;
 
     public BrushEditorViewModel(IPropertyAdapter<Brush?> property)
         : base(property)
@@ -31,17 +32,27 @@ public sealed class BrushEditorViewModel : PropertyEditorViewModel, IFallbackObj
             .DisposeWith(Disposables);
 
         AvaloniaBrush = new ReactiveProperty<Avalonia.Media.Brush?>();
+        Brush? lastBrush = null;
+        bool hasLastBrush = false;
         Value.CombineLatest(_fonts).Subscribe(pair =>
         {
             var (v, fonts) = pair;
+            // Only DrawableBrush uses fonts/decoders; skip redundant re-evaluation when Accept supplies FontManager.
+            if (hasLastBrush && ReferenceEquals(v, lastBrush) && v is not DrawableBrush)
+                return;
+
+            lastBrush = v;
+            hasLastBrush = true;
             _revoker?.Dispose();
             _revoker = null;
             (AvaloniaBrush.Value, _revoker, _update) = v.ToAvaBrushSync(CurrentTime, fonts, ExtensionGuard.FindService<DecoderRegistry>(this));
             ShowInSwatch(v);
-        });
+        }).DisposeWith(Disposables);
 
-        ChildContext = Value.Select(v => v as ICoreObject)
-            .CombineLatest(ObserveExtensionProvider())
+        ChildContext = IsExpanded
+            .Where(expanded => expanded)
+            .Take(1)
+            .SelectMany(_ => Value.CombineLatest(ObserveExtensionProvider()))
             .Select(t => t.First != null ? new PropertiesEditorViewModel(t.First, t.Second) : null)
             .DisposePreviousValue()
             .Do(AcceptChildren)
@@ -110,6 +121,11 @@ public sealed class BrushEditorViewModel : PropertyEditorViewModel, IFallbackObj
     private void AcceptChildren(PropertiesEditorViewModel? obj)
     {
         NestedEditorContextHelper.AcceptChildren(new ChildVisitor(this), null, obj);
+        if (obj is not null && _pendingChildJson is { } pending)
+        {
+            _pendingChildJson = null;
+            obj.ReadFromJson(pending);
+        }
     }
 
     public ReadOnlyReactiveProperty<Brush?> Value { get; }
@@ -328,13 +344,13 @@ public sealed class BrushEditorViewModel : PropertyEditorViewModel, IFallbackObj
     public override void ReadFromJson(JsonObject json)
     {
         base.ReadFromJson(json);
-        NestedEditorContextHelper.ReadNestedJson(json, IsExpanded, ChildContext.Value);
+        _pendingChildJson = NestedEditorContextHelper.ReadLazyNestedJson(json, IsExpanded, () => ChildContext.Value);
     }
 
     public override void WriteToJson(JsonObject json)
     {
         base.WriteToJson(json);
-        NestedEditorContextHelper.WriteNestedJson(json, IsExpanded.Value, ChildContext.Value);
+        NestedEditorContextHelper.WriteLazyNestedJson(json, IsExpanded.Value, ChildContext.Value, _pendingChildJson);
     }
 
     protected override void Dispose(bool disposing)

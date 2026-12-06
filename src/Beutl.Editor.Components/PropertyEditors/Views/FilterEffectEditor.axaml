@@ -15,7 +15,39 @@
              x:DataType="viewModel:FilterEffectEditorViewModel"
              Background="Transparent"
              mc:Ignorable="d">
-    <Grid RowDefinitions="Auto,Auto">
+    <UserControl.Resources>
+        <DataTemplate x:Key="ReferenceEditorTemplate" x:DataType="viewModel:FilterEffectEditorViewModel">
+            <Panel IsVisible="{Binding IsPresenter.Value}">
+                <pe:ReferenceEditor Header="{Binding Header, FallbackValue=Filter}"
+                                    SelectTargetRequested="SelectTarget_Requested"
+                                    ToolTip.Tip="{Binding HoverInfo.Value}"
+                                    TargetName="{Binding CurrentTargetName.Value}">
+                    <pe:ReferenceEditor.MenuContent>
+                        <Button x:Name="ReferenceMenuButton"
+                                Margin="0,0,4,0"
+                                Padding="0"
+                                Classes="size-24x24"
+                                Theme="{StaticResource TransparentButton}">
+                            <Button.Flyout>
+                                <ui:FAMenuFlyout>
+                                    <ui:FAMenuFlyoutItem Click="ChangeFilterTypeClick"
+                                                         IconSource="New"
+                                                         Text="{x:Static lang:Strings.ReplaceEffectMenu}" />
+                                    <ui:FAMenuFlyoutItem Click="SetNullClick" Text="{x:Static lang:Strings.ClearValue}" />
+                                </ui:FAMenuFlyout>
+                            </Button.Flyout>
+                            <icons:FluentIcon Icon="MoreVertical" />
+                        </Button>
+                    </pe:ReferenceEditor.MenuContent>
+                </pe:ReferenceEditor>
+                <local:FilterEffectComparisonHeader Margin="4,4,32,4"
+                                                    AutomationProperties.Name="{Binding CurrentTargetName.Value}"
+                                                    IsVisible="{Binding CanCompareEffect.Value}"
+                                                    Theme="{StaticResource TransparentButton}" />
+            </Panel>
+        </DataTemplate>
+    </UserControl.Resources>
+    <Grid x:Name="rootGrid" RowDefinitions="Auto,Auto">
         <ToggleButton x:Name="expandToggle"
                       Margin="8,4"
                       IsChecked="{Binding IsExpanded.Value}"
@@ -68,40 +100,9 @@
             </Panel>
         </ToggleButton>
 
-        <Panel IsVisible="{Binding IsPresenter.Value}">
-            <pe:ReferenceEditor Header="{Binding Header, FallbackValue=Filter}"
-                                SelectTargetRequested="SelectTarget_Requested"
-                                ToolTip.Tip="{Binding HoverInfo.Value}"
-                                TargetName="{Binding CurrentTargetName.Value}">
-                <pe:ReferenceEditor.MenuContent>
-                    <Button x:Name="ReferenceMenuButton"
-                            Margin="0,0,4,0"
-                            Padding="0"
-                            Classes="size-24x24"
-                            Theme="{StaticResource TransparentButton}">
-                        <Button.Flyout>
-                            <ui:FAMenuFlyout>
-                                <ui:FAMenuFlyoutItem Click="ChangeFilterTypeClick"
-                                                     IconSource="New"
-                                                     Text="{x:Static lang:Strings.ReplaceEffectMenu}" />
-                                <ui:FAMenuFlyoutItem Click="SetNullClick" Text="{x:Static lang:Strings.ClearValue}" />
-                            </ui:FAMenuFlyout>
-                        </Button.Flyout>
-                        <icons:FluentIcon Icon="MoreVertical" />
-                    </Button>
-                </pe:ReferenceEditor.MenuContent>
-            </pe:ReferenceEditor>
-            <local:FilterEffectComparisonHeader Margin="4,4,32,4"
-                                                AutomationProperties.Name="{Binding CurrentTargetName.Value}"
-                                                IsVisible="{Binding CanCompareEffect.Value}"
-                                                Theme="{StaticResource TransparentButton}" />
-        </Panel>
-
         <Panel x:Name="content"
                Grid.Row="1"
                MinHeight="24"
-               IsVisible="{Binding !IsPresenter.Value}">
-            <local:EffectEditorContent />
-        </Panel>
+               IsVisible="False" />
     </Grid>
 </UserControl>

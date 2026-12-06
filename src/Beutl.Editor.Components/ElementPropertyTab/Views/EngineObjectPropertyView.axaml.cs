@@ -51,7 +51,6 @@ public sealed partial class EngineObjectPropertyView : UserControl
 
     public EngineObjectPropertyView()
     {
-        Resources["ViewModelToViewConverter"] = PropertyEditorContextToViewConverter.Instance;
         InitializeComponent();
         Interaction.SetBehaviors(this,
         [

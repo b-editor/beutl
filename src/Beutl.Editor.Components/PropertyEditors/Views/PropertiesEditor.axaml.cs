@@ -1,5 +1,5 @@
 ﻿using Avalonia.Controls;
-using Avalonia.Controls.Templates;
+using Beutl.Controls.Converters;
 
 namespace Beutl.Editor.Components.PropertyEditors.Views;
 
@@ -16,7 +16,9 @@ public partial class PropertiesEditor : UserControl
     // Leaves out the menu of each property editor, as the output settings do.
     public bool HideMenu
     {
-        get => ReferenceEquals(items.ItemTemplate, Resources["EditorWithoutMenuTemplate"]);
-        set => items.ItemTemplate = (IDataTemplate)Resources[value ? "EditorWithoutMenuTemplate" : "EditorTemplate"]!;
+        get => ReferenceEquals(items.ItemTemplate, PropertyEditorContextToViewConverter.HideMenu);
+        set => items.ItemTemplate = value
+            ? PropertyEditorContextToViewConverter.HideMenu
+            : PropertyEditorContextToViewConverter.Instance;
     }
 }

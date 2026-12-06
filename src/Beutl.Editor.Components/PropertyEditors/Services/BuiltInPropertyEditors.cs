@@ -1,5 +1,9 @@
 ﻿using System.Collections;
+using System.Collections.Concurrent;
+using System.Linq.Expressions;
 using System.Numerics;
+using System.Reflection;
+using System.Runtime.CompilerServices;
 using Avalonia.Controls;
 using Avalonia.Styling;
 using Beutl.Animation.Easings;
@@ -244,11 +248,61 @@ internal static class BuiltInPropertyEditors
     private static void Connect(IPropertyEditorContext context, Control control)
         => (context as PropertyEditorViewModel)?.TryConnect(control);
 
+    private static readonly ConcurrentDictionary<(Type GenericDef, Type Arg1, Type? Arg2), Func<IPropertyAdapter, IPropertyEditorContext?>> s_contextFactories = [];
+
+    static BuiltInPropertyEditors()
+    {
+        TypeUnloadNotifier.TypesUnloading += OnTypesUnloading;
+    }
+
+    private static void OnTypesUnloading(Type[] types)
+    {
+        foreach (var key in s_contextFactories.Keys)
+        {
+            if (Array.Exists(types, t =>
+                    TypeUnloadNotifier.ContainsTypeRecursive(key.GenericDef, t)
+                    || TypeUnloadNotifier.ContainsTypeRecursive(key.Arg1, t)
+                    || (key.Arg2 is not null && TypeUnloadNotifier.ContainsTypeRecursive(key.Arg2, t))))
+            {
+                s_contextFactories.TryRemove(key, out _);
+            }
+        }
+    }
+
     private static IPropertyEditorContext? Create(Type viewModelType, Type typeArgument, IPropertyAdapter property)
-        => Create(viewModelType, [typeArgument], property);
+        => CreateCached(viewModelType, typeArgument, null, property);
 
     private static IPropertyEditorContext? Create(Type viewModelType, Type[] typeArguments, IPropertyAdapter property)
-        => Activator.CreateInstance(viewModelType.MakeGenericType(typeArguments), property) as IPropertyEditorContext;
+    {
+        if (typeArguments.Length == 1)
+            return CreateCached(viewModelType, typeArguments[0], null, property);
+        if (typeArguments.Length == 2)
+            return CreateCached(viewModelType, typeArguments[0], typeArguments[1], property);
+
+        return Activator.CreateInstance(viewModelType.MakeGenericType(typeArguments), property) as IPropertyEditorContext;
+    }
+
+    private static IPropertyEditorContext? CreateCached(Type viewModelType, Type arg1, Type? arg2, IPropertyAdapter property)
+    {
+        var factory = s_contextFactories.GetOrAdd((viewModelType, arg1, arg2), static key =>
+        {
+            Type concrete = key.Arg2 is null
+                ? key.GenericDef.MakeGenericType(key.Arg1)
+                : key.GenericDef.MakeGenericType(key.Arg1, key.Arg2);
+            ConstructorInfo? ctor = concrete.GetConstructors()
+                .FirstOrDefault(c => c.GetParameters().Length == 1);
+            if (ctor is null)
+                return p => Activator.CreateInstance(concrete, p) as IPropertyEditorContext;
+
+            ParameterExpression param = Expression.Parameter(typeof(IPropertyAdapter), "property");
+            NewExpression call = Expression.New(
+                ctor,
+                Expression.Convert(param, ctor.GetParameters()[0].ParameterType));
+            return Expression.Lambda<Func<IPropertyAdapter, IPropertyEditorContext?>>(
+                Expression.Convert(call, typeof(IPropertyEditorContext)), param).Compile();
+        });
+        return factory(property);
+    }
 
     private static bool CanCreateFileSource(Type type)
     {
@@ -268,5 +322,12 @@ internal static class BuiltInPropertyEditors
             : null;
     }
 
-    private static ControlTheme FindTheme(string key) => (ControlTheme)Avalonia.Application.Current!.FindResource(key)!;
+    private static readonly ConditionalWeakTable<Avalonia.Application, ConcurrentDictionary<string, ControlTheme>> s_themeCache = new();
+
+    private static ControlTheme FindTheme(string key)
+    {
+        Avalonia.Application app = Avalonia.Application.Current!;
+        var cache = s_themeCache.GetOrCreateValue(app);
+        return cache.GetOrAdd(key, static (k, a) => (ControlTheme)a.FindResource(k)!, app);
+    }
 }

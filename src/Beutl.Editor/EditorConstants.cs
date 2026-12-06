@@ -34,10 +34,16 @@ public static class EditorConstants
             folder,
             Path.GetFileName(projectFile) + extension);
 
+    // Returns the view-state folder path next to the file at uri without touching the filesystem.
+    internal static string GetViewStateDirectoryPath(Uri uri)
+    {
+        return Path.Combine(Path.GetDirectoryName(uri.LocalPath)!, BeutlFolder, ViewStateFolder);
+    }
+
     // Creates, when missing, the view-state folder next to the file at uri and returns its path.
     internal static string GetViewStateDirectory(Uri uri)
     {
-        string directory = Path.Combine(Path.GetDirectoryName(uri.LocalPath)!, BeutlFolder, ViewStateFolder);
+        string directory = GetViewStateDirectoryPath(uri);
         Directory.CreateDirectory(directory);
         return directory;
     }

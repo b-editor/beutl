@@ -277,6 +277,7 @@ public partial class PropertyExpressionTests
         using var host = new ControlHost(menu, width: 640, height: 480);
         try
         {
+            menu.EnsureMenuInitialized();
             Button button = menu.GetVisualDescendants().OfType<Button>().First();
             var contextMenu = (FAMenuFlyout)button.ContextFlyout!;
             contextMenu.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Name == "editExpressionItem")

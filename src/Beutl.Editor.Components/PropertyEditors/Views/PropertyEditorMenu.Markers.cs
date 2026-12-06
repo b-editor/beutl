@@ -53,18 +53,34 @@ public sealed partial class PropertyEditorMenu
             return;
         }
 
-        var watched = new Dictionary<ElementMarker, IDisposable>(ReferenceEqualityComparer.Instance);
+        Dictionary<ElementMarker, IDisposable>? watched = null;
         var markers = (INotifyCollectionChanged)element.Markers;
 
-        void Refresh() => ShowMarkers([.. element.Markers.Where(marker => properties.Any(marker.IsOn))]);
+        void Refresh()
+        {
+            if (element.Markers.Count == 0)
+            {
+                if (_markers.Length > 0)
+                    ShowMarkers([]);
+                return;
+            }
+
+            ShowMarkers([.. element.Markers.Where(marker => properties.Any(marker.IsOn))]);
+        }
 
         void Watch()
         {
-            foreach (ElementMarker gone in watched.Keys.Where(marker => !element.Markers.Contains(marker)).ToArray())
+            if (watched is not null)
             {
-                if (watched.Remove(gone, out IDisposable? subscription)) subscription.Dispose();
+                foreach (ElementMarker gone in watched.Keys.Where(marker => !element.Markers.Contains(marker)).ToArray())
+                {
+                    if (watched.Remove(gone, out IDisposable? subscription)) subscription.Dispose();
+                }
             }
 
+            if (element.Markers.Count == 0) return;
+
+            watched ??= new Dictionary<ElementMarker, IDisposable>(ReferenceEqualityComparer.Instance);
             foreach (ElementMarker marker in element.Markers)
             {
                 if (watched.ContainsKey(marker)) continue;
@@ -86,13 +102,23 @@ public sealed partial class PropertyEditorMenu
         }
 
         markers.CollectionChanged += OnMarkersChanged;
-        Watch();
-        Refresh();
+        if (element.Markers.Count > 0)
+        {
+            Watch();
+            Refresh();
+        }
+        else if (_markers.Length > 0)
+        {
+            ShowMarkers([]);
+        }
         _markerSubscription = Disposable.Create(() =>
         {
             markers.CollectionChanged -= OnMarkersChanged;
-            foreach (IDisposable subscription in watched.Values) subscription.Dispose();
-            watched.Clear();
+            if (watched is not null)
+            {
+                foreach (IDisposable subscription in watched.Values) subscription.Dispose();
+                watched.Clear();
+            }
         });
         model.Own(_markerSubscription);
     }
@@ -130,6 +156,8 @@ public sealed partial class PropertyEditorMenu
 
     private void RefreshMarkerItems(FAMenuFlyout menu)
     {
+        if (markerSeparator is null || addMarkerItem is null) return;
+
         foreach (object item in _markerItems)
         {
             menu.Items.Remove(item);

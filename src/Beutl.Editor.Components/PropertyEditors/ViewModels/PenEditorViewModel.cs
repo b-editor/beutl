@@ -26,18 +26,26 @@ public sealed class PenEditorViewModel : PropertyEditorViewModel, IObjectEditorC
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(Disposables);
 
-        // CombineLatest with the provider so the eager initial Value emission waits until Accept
-        // has supplied the editor session's ExtensionProvider.
-        Value.CombineLatest(ObserveExtensionProvider())
-            .Subscribe(t => Update(t.First, t.Second))
+        // Build MajorProperties on first expansion and MinorProperties when minor section expands.
+        IsExpanded
+            .Where(expanded => expanded)
+            .Take(1)
+            .SelectMany(_ => Value.CombineLatest(ObserveExtensionProvider()))
+            .Subscribe(t => UpdateMajor(t.First, t.Second))
+            .DisposeWith(Disposables);
+
+        IsMinorExpanded
+            .Where(expanded => expanded)
+            .Take(1)
+            .SelectMany(_ => Value.CombineLatest(ObserveExtensionProvider()))
+            .Subscribe(t => UpdateMinor(t.First, t.Second))
             .DisposeWith(Disposables);
     }
 
-    private void Update(Pen? pen, Beutl.Api.Services.ExtensionProvider extensionProvider)
+    private void UpdateMajor(Pen? pen, Beutl.Api.Services.ExtensionProvider extensionProvider)
     {
-        DisposeContexts();
+        DisposeMajorContexts();
         MajorProperties.Clear();
-        MinorProperties.Clear();
         if (pen != null)
         {
             using var props = new PooledList<IPropertyAdapter>();
@@ -49,9 +57,19 @@ public sealed class PenEditorViewModel : PropertyEditorViewModel, IObjectEditorC
             span[4] = new SimplePropertyAdapter<Brush?>((SimpleProperty<Brush?>)pen.Brush, pen);
 
             CoreObjectPropertyEditorBuilder.CreateContexts(props, extensionProvider, MajorProperties.Add);
+        }
 
-            props.Clear();
-            span = props.AddSpan(8);
+        AcceptMajorChildren();
+    }
+
+    private void UpdateMinor(Pen? pen, Beutl.Api.Services.ExtensionProvider extensionProvider)
+    {
+        DisposeMinorContexts();
+        MinorProperties.Clear();
+        if (pen != null)
+        {
+            using var props = new PooledList<IPropertyAdapter>();
+            Span<IPropertyAdapter> span = props.AddSpan(8);
             span[0] = new AnimatablePropertyAdapter<float>((AnimatableProperty<float>)pen.MiterLimit, pen);
             span[1] = new SimplePropertyAdapter<StrokeCap>((SimpleProperty<StrokeCap>)pen.StrokeCap, pen);
             span[2] = new SimplePropertyAdapter<CoreList<float>?>((SimpleProperty<CoreList<float>?>)pen.DashArray, pen);
@@ -64,16 +82,29 @@ public sealed class PenEditorViewModel : PropertyEditorViewModel, IObjectEditorC
             CoreObjectPropertyEditorBuilder.CreateContexts(props, extensionProvider, MinorProperties.Add);
         }
 
-        AcceptChildren();
+        AcceptMinorChildren();
     }
 
     private void AcceptChildren()
     {
+        AcceptMajorChildren();
+        AcceptMinorChildren();
+    }
+
+    private void AcceptMajorChildren()
+    {
+        if (MajorProperties.Count == 0) return;
         var visitor = new ChildVisitor(this);
         foreach (IPropertyEditorContext item in MajorProperties)
         {
             item.Accept(visitor);
         }
+    }
+
+    private void AcceptMinorChildren()
+    {
+        if (MinorProperties.Count == 0) return;
+        var visitor = new ChildVisitor(this);
         foreach (IPropertyEditorContext item in MinorProperties)
         {
             item.Accept(visitor);
@@ -81,6 +112,8 @@ public sealed class PenEditorViewModel : PropertyEditorViewModel, IObjectEditorC
     }
 
     public ReactivePropertySlim<bool> IsExpanded { get; } = new(false);
+
+    public ReactivePropertySlim<bool> IsMinorExpanded { get; } = new(false);
 
     public ReadOnlyReactiveProperty<Pen?> Value { get; }
 
@@ -167,12 +200,18 @@ public sealed class PenEditorViewModel : PropertyEditorViewModel, IObjectEditorC
         {
             IsExpanded.Value = (bool)isExpanded;
         }
+        if (json.TryGetPropertyValue(nameof(IsMinorExpanded), out JsonNode? isMinorExpandedNode)
+            && isMinorExpandedNode is JsonValue isMinorExpanded)
+        {
+            IsMinorExpanded.Value = (bool)isMinorExpanded;
+        }
     }
 
     public override void WriteToJson(JsonObject json)
     {
         base.WriteToJson(json);
         NestedEditorContextHelper.WriteNestedJson(json, IsExpanded.Value, null);
+        json[nameof(IsMinorExpanded)] = IsMinorExpanded.Value;
     }
 
     protected override void Dispose(bool disposing)
@@ -183,10 +222,20 @@ public sealed class PenEditorViewModel : PropertyEditorViewModel, IObjectEditorC
 
     private void DisposeContexts()
     {
+        DisposeMajorContexts();
+        DisposeMinorContexts();
+    }
+
+    private void DisposeMajorContexts()
+    {
         foreach (IPropertyEditorContext item in MajorProperties)
         {
             item.Dispose();
         }
+    }
+
+    private void DisposeMinorContexts()
+    {
         foreach (IPropertyEditorContext item in MinorProperties)
         {
             item.Dispose();

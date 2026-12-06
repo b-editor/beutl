@@ -10,7 +10,7 @@ public static class ExpandTransitionHelper
     public static readonly TimeSpan ListItemDuration = TimeSpan.FromMilliseconds(167);
 
     // Opening fades the content in as it moves down into place; closing fades it out quickly before it goes.
-    public static IDisposable Attach(ToggleButton toggle, Visual content, TimeSpan? duration = null)
+    public static IDisposable Attach(ToggleButton toggle, Visual content, TimeSpan? duration = null, Func<bool>? canShow = null)
     {
         TimeSpan revealDuration = duration ?? DefaultDuration;
 
@@ -19,7 +19,7 @@ public static class ExpandTransitionHelper
         // mode. Collapsed content is hidden again then, and once it is in a window.
         void HideIfCollapsed()
         {
-            if (toggle.IsChecked != true && content.IsVisible)
+            if ((toggle.IsChecked != true || canShow?.Invoke() == false) && content.IsVisible)
             {
                 UiMotion.Cancel(content);
                 content.IsVisible = false;
@@ -38,7 +38,7 @@ public static class ExpandTransitionHelper
         IDisposable subscription = toggle.GetObservable(ToggleButton.IsCheckedProperty)
             .Subscribe(v =>
             {
-                if (v == true)
+                if (v == true && canShow?.Invoke() != false)
                 {
                     content.IsVisible = true;
                     UiMotion.Reveal(content, revealDuration);
