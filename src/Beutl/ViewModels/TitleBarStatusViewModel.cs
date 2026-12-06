@@ -122,20 +122,9 @@ public sealed class TitleBarStatusViewModel : IDisposable
             .ToReadOnlyReactivePropertySlim(StatusStrings.Done)
             .DisposeWith(_disposables);
 
-        OutputsText = RunningOutputCount
-            .Select(count => count > 0 ? string.Format(StatusStrings.RunningCount, count) : StatusStrings.None)
-            .ToReadOnlyReactivePropertySlim(StatusStrings.None)
-            .DisposeWith(_disposables);
-
-        AiJobsText = RunningAiJobCount
-            .Select(count => count > 0 ? string.Format(StatusStrings.RunningCount, count) : StatusStrings.None)
-            .ToReadOnlyReactivePropertySlim(StatusStrings.None)
-            .DisposeWith(_disposables);
-
-        AgentsText = RunningAgentCount
-            .Select(count => count > 0 ? string.Format(StatusStrings.RunningCount, count) : StatusStrings.None)
-            .ToReadOnlyReactivePropertySlim(StatusStrings.None)
-            .DisposeWith(_disposables);
+        OutputsText = RunningCountText(RunningOutputCount);
+        AiJobsText = RunningCountText(RunningAiJobCount);
+        AgentsText = RunningCountText(RunningAgentCount);
 
         HasRunningOutputs = RunningOutputCount
             .Select(count => count > 0)
@@ -352,6 +341,12 @@ public sealed class TitleBarStatusViewModel : IDisposable
         Rendering3DText.Value = supports3D ? StatusStrings.Available : StatusStrings.Unavailable;
         IsRendering3DUnavailable.Value = !supports3D;
     }
+
+    private ReadOnlyReactivePropertySlim<string> RunningCountText(IObservable<int> counts)
+        => counts
+            .Select(count => count > 0 ? string.Format(StatusStrings.RunningCount, count) : StatusStrings.None)
+            .ToReadOnlyReactivePropertySlim(StatusStrings.None)
+            .DisposeWith(_disposables);
 
     private static string BuildToolTip(
         bool runningStartupTasks, int runningAiJobs, int runningAgents, int runningOutputs, AppUpdateStatus update)

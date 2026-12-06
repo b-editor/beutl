@@ -44,17 +44,7 @@ public partial class PlayerView
         if (e.DataTransfer.TryGetValue(BrowserDownloadDragData.Format) is { } download)
         {
             e.Handled = true;
-            string? file;
-            try
-            {
-                file = await download.File;
-            }
-            catch (Exception)
-            {
-                return;
-            }
-
-            if (!string.IsNullOrEmpty(file) && File.Exists(file))
+            if (await download.GetSavedFileAsync() is { } file)
                 await DropFilesAsync(editViewModel, scene, [file], frame, centeredPosition);
             return;
         }

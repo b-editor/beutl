@@ -93,17 +93,7 @@ public sealed partial class TimelineTabView
     private async Task AddDroppedDownloadAsync(TimelineTabViewModel viewModel, BrowserDownloadDragData download,
         MediaTime start, int layer)
     {
-        string? file;
-        try
-        {
-            file = await download.File;
-        }
-        catch (Exception)
-        {
-            return;
-        }
-
-        if (string.IsNullOrEmpty(file) || !File.Exists(file)) return;
+        if (await download.GetSavedFileAsync() is not { } file) return;
         await SceneFileDrop.AddAsync(
             viewModel.EditorContext, viewModel.Scene, [file], start, layer,
             TimelinePanel, _captionTemplateChooser, viewModel);

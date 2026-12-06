@@ -135,7 +135,7 @@ public sealed partial class SettingsDialog : FAAppWindow
             settingsPage.SyncedPagesReplaced += OnSyncedPagesReplaced;
         }
 
-        SettingsSyncScopeViewModel? settingsSync = (DataContext as SettingsDialogViewModel)?.SettingsSync;
+        SettingsSyncScopeViewModel? settingsSync = _viewModel?.SettingsSync;
         if (!ReferenceEquals(_settingsSync, settingsSync))
         {
             _settingsSync?.Close();
@@ -164,16 +164,14 @@ public sealed partial class SettingsDialog : FAAppWindow
 
     // Each settings page with the type name of its view model and its place in the navigation pane; pages that
     // share an order select the same item. A sub page is opened from another page. The pane's own pages also
-    // have the item to show and the view model to open them with. A page that follows the scope has synced settings: its
-    // view model is built over the configuration of the environment the scope selector names.
+    // have the item to show and the view model to open them with.
     private sealed record SettingsPageEntry(
         Type PageType,
         string ContextTypeName,
         int Order,
         bool IsSubPage = false,
         Func<FANavigationViewItem>? CreateItem = null,
-        Func<SettingsDialogViewModel, object?>? GetContext = null,
-        bool FollowsScope = false);
+        Func<SettingsDialogViewModel, object?>? GetContext = null);
 
     private static readonly SettingsPageEntry[] s_pages =
     [
@@ -186,32 +184,27 @@ public sealed partial class SettingsDialog : FAAppWindow
             CreateItem: () => NavigationItem(
                 Strings.View, typeof(ViewSettingsPage),
                 new FluentIconSource { Icon = FluentIcons.Common.Icon.Eye }),
-            GetContext: settings => settings.View,
-            FollowsScope: true),
+            GetContext: settings => settings.View),
         new(typeof(EditorSettingsPage), nameof(EditorSettingsPageViewModel), 2,
             CreateItem: () => NavigationItem(
                 Strings.Editor, typeof(EditorSettingsPage),
                 new FluentIconSource { Icon = FluentIcons.Common.Icon.Edit }),
-            GetContext: settings => settings.Editor,
-            FollowsScope: true),
+            GetContext: settings => settings.Editor),
         new(typeof(PreviewSettingsPage), nameof(PreviewSettingsPageViewModel), 3,
             CreateItem: () => NavigationItem(
                 Strings.Preview, typeof(PreviewSettingsPage),
                 new FluentIconSource { Icon = FluentIcons.Common.Icon.Video }),
-            GetContext: settings => settings.Preview,
-            FollowsScope: true),
+            GetContext: settings => settings.Preview),
         new(typeof(PerformanceSettingsPage), nameof(PerformanceSettingsPageViewModel), 4,
             CreateItem: () => NavigationItem(
                 SettingsStrings.Performance, typeof(PerformanceSettingsPage),
                 new FluentIconSource { Icon = FluentIcons.Common.Icon.TopSpeed }),
-            GetContext: settings => settings.Performance,
-            FollowsScope: true),
+            GetContext: settings => settings.Performance),
         new(typeof(VersionControlSettingsPage), nameof(VersionControlSettingsPageViewModel), 5,
             CreateItem: () => NavigationItem(
                 Strings.VersionControl, typeof(VersionControlSettingsPage),
                 new FluentIconSource { Icon = FluentIcons.Common.Icon.BranchFork }),
-            GetContext: settings => settings.VersionControl,
-            FollowsScope: true),
+            GetContext: settings => settings.VersionControl),
         new(typeof(KeyMapSettingsPage), "KeyMapSettingsPageViewModel", 6,
             CreateItem: () => NavigationItem(
                 SettingsStrings.Keymap, typeof(KeyMapSettingsPage),
@@ -226,8 +219,7 @@ public sealed partial class SettingsDialog : FAAppWindow
             CreateItem: () => NavigationItem(
                 Strings.Extensions, typeof(ExtensionsSettingsPage),
                 new FluentIconSource { Icon = FluentIcons.Common.Icon.PuzzlePiece }),
-            GetContext: settings => settings.ExtensionsPage,
-            FollowsScope: true),
+            GetContext: settings => settings.ExtensionsPage),
         new(typeof(EditorExtensionPriorityPage), "EditorExtensionPriorityPageViewModel", 8, IsSubPage: true),
         new(typeof(DecoderPriorityPage), "DecoderPriorityPageViewModel", 8, IsSubPage: true),
         new(typeof(AnExtensionSettingsPage), "AnExtensionSettingsPageViewModel", 8, IsSubPage: true),
@@ -235,8 +227,7 @@ public sealed partial class SettingsDialog : FAAppWindow
             CreateItem: () => NavigationItem(
                 SettingsStrings.AiAgents, typeof(AiAgentSettingsPage),
                 new FluentIcons.Avalonia.Fluent.SymbolIconSource { Symbol = FluentIcons.Common.Symbol.Chat }),
-            GetContext: settings => settings.AiAgent,
-            FollowsScope: true),
+            GetContext: settings => settings.AiAgent),
         new(typeof(BrowserSettingsPage), "BrowserSettingsPageViewModel", 10,
             CreateItem: () => NavigationItem(
                 Strings.WebBrowser, typeof(BrowserSettingsPage),
@@ -246,8 +237,7 @@ public sealed partial class SettingsDialog : FAAppWindow
             CreateItem: () => NavigationItem(
                 Strings.Terminal, typeof(TerminalSettingsPage),
                 new FluentIconSource { Icon = FluentIcons.Common.Icon.WindowConsole }),
-            GetContext: settings => settings.Terminal,
-            FollowsScope: true),
+            GetContext: settings => settings.Terminal),
         new(typeof(PrivacySettingsPage), nameof(PrivacySettingsPageViewModel), 12,
             CreateItem: () => NavigationItem(
                 SettingsStrings.Privacy, typeof(PrivacySettingsPage),
@@ -257,8 +247,7 @@ public sealed partial class SettingsDialog : FAAppWindow
             CreateItem: () => NavigationItem(
                 Strings.Info, typeof(InformationPage),
                 new FluentIconSource { Icon = FluentIcons.Common.Icon.Info }),
-            GetContext: settings => settings.Information,
-            FollowsScope: true),
+            GetContext: settings => settings.Information),
     ];
 
     private static FANavigationViewItem NavigationItem(string content, Type pageType, FAIconSource icon)

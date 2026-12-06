@@ -56,6 +56,9 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
             .FirstOrDefault(ctx => ctx.Extension.GetType() == extensionType);
     }
 
+    internal BeutlToolDockable? FindDockable(IToolContext tool)
+        => Factory.EnumerateTools().FirstOrDefault(dockable => dockable.ToolContext == tool);
+
     public bool OpenToolTab(IToolContext item)
     {
         return OpenToolTab(item, target: null);
@@ -80,7 +83,7 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
         {
             EnsureDefaultLayout();
 
-            var existing = Factory.EnumerateTools().FirstOrDefault(t => t.ToolContext == item);
+            var existing = FindDockable(item);
             if (existing is not null)
             {
                 if (activate) Factory.SetActiveDockable(existing);
@@ -125,7 +128,7 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
         _logger.LogInformation("Attempting to close tool tab '{ToolName}' ({SceneId})", item.Extension.Name, _sceneId);
         try
         {
-            var dockable = Factory.EnumerateTools().FirstOrDefault(t => t.ToolContext == item);
+            var dockable = FindDockable(item);
             if (dockable is null)
             {
                 item.Dispose();
@@ -332,14 +335,14 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
     public bool OpenBehind(IToolContext tool)
     {
         if (!OpenToolTab(tool, target: null, activate: false)) return false;
-        if (Factory.EnumerateTools().FirstOrDefault(dockable => dockable.ToolContext == tool) is { Owner: IDock { ActiveDockable: null } } alone)
+        if (FindDockable(tool) is { Owner: IDock { ActiveDockable: null } } alone)
             Factory.SetActiveDockable(alone);
         return true;
     }
 
     IDisposable IToolDockHost.KeepOpen(IToolContext tool)
     {
-        if (Factory.EnumerateTools().FirstOrDefault(dockable => dockable.ToolContext == tool) is not { } kept)
+        if (FindDockable(tool) is not { } kept)
             return Disposable.Empty;
 
         kept.CanClose = false;
