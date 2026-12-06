@@ -30,6 +30,14 @@ public sealed partial class SceneDrawable : Drawable, ITimeMappedSource
 
     MediaTime? ITimeMappedSource.GetSourceDuration(DecoderRegistry decoders) => SceneReference.GetDuration(this, ReferencedScene);
 
+    // The scenes that scene references are drawing on the current flow. A filter effect's graph runs when the frame
+    // renders, after the evaluation that built it has returned, so it takes the path along and resumes it there: a Scene
+    // node in it then ends where a scene reference in the frame would.
+    internal static SceneEvaluationGuard.Node? CaptureScenePath() => Resource.s_evaluatingScenes.Capture();
+
+    internal static SceneEvaluationGuard.Scope ResumeScenePath(SceneEvaluationGuard.Node? path)
+        => Resource.s_evaluatingScenes.Resume(path);
+
     private readonly record struct SceneBitmapParameters(Resource Resource, float OutputScale);
 
     private readonly struct CapturedCompositionFrame(CompositionFrame frame)
@@ -60,7 +68,7 @@ public sealed partial class SceneDrawable : Drawable, ITimeMappedSource
 
     public partial class Resource
     {
-        private static readonly SceneEvaluationGuard s_evaluatingScenes = new();
+        internal static readonly SceneEvaluationGuard s_evaluatingScenes = new();
         private SceneCompositor? _compositor;
         private MediaTime _start;
 
@@ -94,20 +102,24 @@ public sealed partial class SceneDrawable : Drawable, ITimeMappedSource
                 changed = true;
             }
 
-            SceneCompositor.Refresh(ref _compositor, ReferencedScene, obj, context);
-
-            if (ReferencedScene != null && !s_evaluatingScenes.Enter(ReferencedScene))
+            // A scene that shows itself, directly or through other scenes, draws one copy of itself: the reference that
+            // would show a scene a third time on this path, inside that copy, draws nothing.
+            Scene? scene = ReferencedScene;
+            SceneEvaluationGuard.Scope scope = default;
+            if (scene != null
+                && !s_evaluatingScenes.TryEnter(scene, SceneCompositor.FindHolder(context, CompositionTarget.Graphics), out scope))
             {
-                throw new InvalidOperationException("A circular reference was detected.");
+                scene = null;
             }
 
-            try
+            using (scope)
             {
+                SceneCompositor.Refresh(ref _compositor, scene, obj, context);
                 CapturedCompositionFrame? oldFrame = Frame != null ? new CapturedCompositionFrame(Frame.Value) : null;
                 // The embed plays the referenced scene's own window from the offset and element-local time, matching
                 // the standalone renderer's FromWindowTime evaluation (#3603).
-                Frame = ReferencedScene is { } referencedScene
-                    ? _compositor?.EvaluateGraphicsWithContext(referencedScene.FromWindowTime(context.Time - obj.Start + OffsetPosition), context)
+                Frame = scene != null
+                    ? _compositor?.EvaluateGraphicsWithContext(scene.FromWindowTime(context.Time - obj.Start + OffsetPosition), context)
                     : null;
                 context.ContainsScene3D |= Frame?.ContainsScene3D == true;
 
@@ -124,11 +136,6 @@ public sealed partial class SceneDrawable : Drawable, ITimeMappedSource
                 {
                     Version++;
                 }
-            }
-            finally
-            {
-                if (ReferencedScene != null)
-                    s_evaluatingScenes.Exit(ReferencedScene);
             }
         }
 

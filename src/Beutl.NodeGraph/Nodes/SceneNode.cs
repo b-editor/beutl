@@ -2,7 +2,6 @@
 using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Graphics.Rendering;
-using Beutl.Language;
 using Beutl.NodeGraph.Composition;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
@@ -82,28 +81,17 @@ public partial class SceneNode : GraphNode
                 Conditions = context.Conditions,
             };
 
-            try
+            // A scene that contains this graph draws one copy of itself here, as the scene element does.
+            if (_sceneResource is null)
             {
-                if (_sceneResource is null)
-                {
-                    _sceneResource = (SceneDrawable.Resource)node.Object.Value.ToResource(sceneContext);
-                }
-                else
-                {
-                    bool versionBumped = false;
-                    _sceneResource.Reconcile(node.Object.Value, sceneContext, ref versionBumped);
-                }
+                _sceneResource = (SceneDrawable.Resource)node.Object.Value.ToResource(sceneContext);
             }
-            catch (InvalidOperationException)
+            else
             {
-                // A scene that contains this graph would draw itself forever; the scene
-                // element refuses the same way, and here it must not stop the whole render.
-                ReleaseOutput();
-                node.ErrorMonitor.Value = NodeGraphStrings.Scene_CircularReference;
-                return;
+                bool versionBumped = false;
+                _sceneResource.Reconcile(node.Object.Value, sceneContext, ref versionBumped);
             }
 
-            node.ErrorMonitor.Value = null;
             DrawableRenderNode? output = Output;
             if (output == null || output.IsDisposed)
                 output = new DrawableRenderNode(_sceneResource);

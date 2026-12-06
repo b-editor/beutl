@@ -289,8 +289,8 @@ public class NestedScenePreviewTests
         player.ToggleEffectComparison();
     }
 
-    // Two scenes that draw each other cannot be drawn. An edit still returns, and taking one of them out shows the
-    // picture again.
+    // Two scenes that draw each other draw one copy of each. An edit shows in the preview and its renders end, and
+    // edits keep showing once one of them is taken out.
     [AvaloniaTest]
     public async Task Edits_of_two_scenes_that_draw_each_other_end()
     {
@@ -303,21 +303,24 @@ public class NestedScenePreviewTests
 
         Element back = AddElement(inner.Scene, CreateSceneDrawable(outer.Scene), s_nestedRange, zIndex: 2);
         inner.HistoryManager.Commit();
-        await HeadlessTestHelpers.WaitUntilAsync(
-            () => outer.Player.PreviewRenderError.Value is not null && inner.Player.PreviewRenderError.Value is not null,
-            TimeSpan.FromSeconds(30), "Neither scene can be drawn while they draw each other.");
-
         Edit(inner, fill, Colors.Lime);
+
+        await WaitForPreviewAsync(outer, Colors.Lime);
         DrainRenders();
         int evaluations = counter.Count;
         await Task.Delay(300);
         DrainRenders();
-        Assert.That(counter.Count, Is.EqualTo(evaluations), "The scenes keep rendering each other.");
+        Assert.Multiple(() =>
+        {
+            Assert.That(counter.Count, Is.EqualTo(evaluations), "The scenes keep rendering each other.");
+            Assert.That(outer.Player.PreviewRenderError.Value, Is.Null);
+            Assert.That(inner.Player.PreviewRenderError.Value, Is.Null);
+        });
 
         inner.Scene.Children.Remove(back);
         inner.HistoryManager.Commit();
-        await WaitForPreviewAsync(outer, Colors.Lime);
-        await HeadlessTestHelpers.WaitUntilAsync(() => outer.Player.PreviewRenderError.Value is null);
+        Edit(inner, fill, Colors.Blue);
+        await WaitForPreviewAsync(outer, Colors.Blue);
     }
 
     // Opens a project whose scene is the outer one, with nothing in it yet.

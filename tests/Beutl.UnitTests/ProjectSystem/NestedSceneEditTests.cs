@@ -105,9 +105,10 @@ public class NestedSceneEditTests
         Assert.That(edits, Has.Count.EqualTo(1));
     }
 
-    // A node graph leaves out a scene that is being drawn already, so both scenes are drawn, each within the other.
+    // Scenes that show each other draw each scene twice at most: outer shows inner, which shows a copy of outer, which
+    // shows a copy of inner. Each copy that an edit changes reports it.
     [Test]
-    public void ScenesThatShowEachOtherReportAnEditOnce()
+    public void ScenesThatShowEachOtherReportAnEditOfEachCopy()
     {
         (Scene outer, Scene inner, RectShape shape) = CreateScenes();
         AddElement(outer, CreateSceneGraph(outer, inner), start: 0, length: 1);
@@ -119,11 +120,11 @@ public class NestedSceneEditTests
         compositor.EvaluateGraphics(MediaTime.Zero);
 
         shape.Width.Value = 20;
-        Assert.That(edits, Has.Count.EqualTo(1));
-
-        // It is shown in the scene that its own one shows.
-        outerShape.Width.Value = 20;
         Assert.That(edits, Has.Count.EqualTo(2));
+
+        // Its copy is shown in the scene that its own one shows.
+        outerShape.Width.Value = 20;
+        Assert.That(edits, Has.Count.EqualTo(3));
     }
 
     [Test]

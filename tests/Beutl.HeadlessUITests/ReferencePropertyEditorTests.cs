@@ -217,10 +217,11 @@ public class ReferencePropertyEditorTests
         Assert.That(fixture.Property.Expression, Is.Null);
     }
 
+    // A scene that shows itself draws one copy of itself, so its own scene is a target like any other.
     [AvaloniaTest]
     [TestCase(typeof(SceneDrawable))]
     [TestCase(typeof(SceneSound))]
-    public void TheContainingSceneCannotBePickedOrAssigned(Type ownerType)
+    public void TheContainingSceneCanBePickedAndAssigned(Type ownerType)
     {
         using var fixture = new Fixture(ownerType);
         var scene = (Scene)fixture.Element.HierarchicalParent!;
@@ -231,13 +232,14 @@ public class ReferencePropertyEditorTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(fixture.Reference.GetAvailableTargets().Select(t => t.Object), Does.Not.Contain(scene));
-            Assert.That(fixture.Property.Value, Is.SameAs(fixture.Target));
-            Assert.That(fixture.Property.Expression, Is.Null);
-            Assert.That(fixture.History.History.UndoCount, Is.EqualTo(1));
+            Assert.That(fixture.Reference.GetAvailableTargets().Select(t => t.Object), Does.Contain(scene));
+            Assert.That(fixture.Property.Value, Is.Null);
+            Assert.That(((IReferenceExpression)fixture.Property.Expression!).ObjectId, Is.EqualTo(scene.Id.Value));
+            Assert.That(fixture.History.History.UndoCount, Is.EqualTo(2));
         }
     }
 
+    // Scenes that show each other draw one copy of each, as a scene that shows itself does.
     [AvaloniaTest]
     [TestCase(typeof(SceneDrawable), false, false)]
     [TestCase(typeof(SceneSound), false, false)]
@@ -247,12 +249,12 @@ public class ReferencePropertyEditorTests
     [TestCase(typeof(SceneSound), false, true)]
     [TestCase(typeof(SceneDrawable), true, true)]
     [TestCase(typeof(SceneSound), true, true)]
-    public void ScenesReachingTheContainingSceneCannotBePickedOrAssigned(Type ownerType, bool indirect, bool storedValue)
+    public void ScenesReachingTheContainingSceneCanBePickedAndAssigned(Type ownerType, bool indirect, bool storedValue)
     {
         using var fixture = new Fixture(ownerType);
         var scene = (Scene)fixture.Element.HierarchicalParent!;
-        var blocked = new Scene { Name = { Value = "Would close a cycle" } };
-        fixture.Project.Items.Add(blocked);
+        var reaching = new Scene { Name = { Value = "Shows the containing scene" } };
+        fixture.Project.Items.Add(reaching);
         Scene next = scene;
         if (indirect)
         {
@@ -263,19 +265,18 @@ public class ReferencePropertyEditorTests
             next.Children.Add(new Element { Objects = { new Beutl.Audio.SoundGroup { Children = { sound } } } });
         }
 
-        AddSceneReference(blocked, next, ownerType, storedValue);
+        AddSceneReference(reaching, next, ownerType, storedValue);
         fixture.Reference.SetTarget(fixture.Target);
-        IExpression? original = fixture.Property.Expression;
         int undoCount = fixture.History.History.UndoCount;
 
-        fixture.Reference.SetTarget(blocked);
+        fixture.Reference.SetTarget(reaching);
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(fixture.Reference.GetAvailableTargets().Select(t => t.Object),
-                Does.Contain(fixture.Target).And.Not.Contain(blocked).And.Not.Contain(scene));
-            Assert.That(fixture.Property.Expression, Is.SameAs(original));
-            Assert.That(fixture.History.History.UndoCount, Is.EqualTo(undoCount));
+                Does.Contain(fixture.Target).And.Contain(reaching).And.Contain(scene));
+            Assert.That(((IReferenceExpression)fixture.Property.Expression!).ObjectId, Is.EqualTo(reaching.Id.Value));
+            Assert.That(fixture.History.History.UndoCount, Is.EqualTo(undoCount + 1));
         }
     }
 
@@ -306,7 +307,7 @@ public class ReferencePropertyEditorTests
     [AvaloniaTest]
     [TestCase(typeof(SceneDrawable))]
     [TestCase(typeof(SceneSound))]
-    public async Task ASceneBecomingRecursiveWhileThePickerIsOpenCannotBeAssigned(Type ownerType)
+    public async Task ASceneBecomingRecursiveWhileThePickerIsOpenIsStillAssigned(Type ownerType)
     {
         using var fixture = new Fixture(ownerType);
         fixture.Show();
@@ -324,8 +325,27 @@ public class ReferencePropertyEditorTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(fixture.Property.Expression, Is.Null);
-            Assert.That(fixture.History.History.UndoCount, Is.EqualTo(undoCount));
+            Assert.That(((IReferenceExpression?)fixture.Property.Expression)?.ObjectId, Is.EqualTo(fixture.Target.Id.Value));
+            Assert.That(fixture.History.History.UndoCount, Is.EqualTo(undoCount + 1));
+        }
+    }
+
+    // A drawable that shows the presenter's own scene draws one copy of the scene, so the presenter can show it.
+    [AvaloniaTest]
+    public void NonSceneTargetsThatShowTheContainingSceneCanBePickedAndAssigned()
+    {
+        using var fixture = new Fixture(typeof(DrawablePresenter));
+        var scene = (Scene)fixture.Element.HierarchicalParent!;
+        var showsScene = new SceneDrawable { Name = { Value = "Shows the containing scene" } };
+        showsScene.ReferencedScene.Expression = new ReferenceExpression<Scene?>(scene.Id.Value);
+        fixture.Element.Objects.Add(showsScene);
+
+        fixture.Reference.SetTarget(showsScene);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(fixture.Reference.GetAvailableTargets().Select(t => t.Object), Does.Contain(showsScene));
+            Assert.That(((IReferenceExpression?)fixture.Property.Expression)?.ObjectId, Is.EqualTo(showsScene.Id.Value));
         }
     }
 
