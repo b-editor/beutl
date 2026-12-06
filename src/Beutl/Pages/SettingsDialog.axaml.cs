@@ -1,4 +1,6 @@
 ﻿using Avalonia;
+using Avalonia.Controls.Chrome;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Beutl.Controls.Navigation;
@@ -6,6 +8,7 @@ using Beutl.Logging;
 using Beutl.Pages.SettingsPages;
 using Beutl.ViewModels;
 using Beutl.ViewModels.SettingsPages;
+using Beutl.Views;
 using FluentAvalonia.UI.Controls;
 using FluentAvalonia.UI.Media.Animation;
 using FluentAvalonia.UI.Navigation;
@@ -27,17 +30,30 @@ public sealed partial class SettingsDialog : FAAppWindow
     // The open dialog. The macOS application menu stays reachable behind it, so its entries must not open another.
     internal static SettingsDialog? Current { get; private set; }
 
+    // The size the pages are laid out for. Without it, Windows opens the dialog at its default size, which fills most
+    // of the screen.
+    private const double DefaultWidth = 1080;
+    private const double DefaultHeight = 800;
+
     public SettingsDialog()
     {
+        Width = DefaultWidth;
+        Height = DefaultHeight;
         InitializeComponent();
         if (OperatingSystem.IsWindows())
         {
             TitleBar.ExtendsContentIntoTitleBar = true;
             TitleBar.Height = 40;
+            ExtendClientAreaTitleBarHeightHint = TitleBar.Height;
             // The caption buttons are drawn over the content's top right corner and reach into the right end of the
             // pages' title row. The scope selector sits at the row's bottom there, clear of them, and still ends where
             // the rows end.
             SettingsSyncScopeSelector.SetSitsBelowCaptionButtons(this, true);
+            // The navigation and the pages are drawn over the title bar area. These areas leave the empty parts of the
+            // title row draggable; page content and the navigation's buttons are drawn above them.
+            nav.Classes.Add("has-titlebar-drag-area");
+            WindowDecorationProperties.SetElementRole(PaneTitleBarDragArea, WindowDecorationsElementRole.TitleBar);
+            WindowDecorationProperties.SetElementRole(ContentTitleBarDragArea, WindowDecorationsElementRole.TitleBar);
         }
         else if (OperatingSystem.IsMacOS())
         {
@@ -81,6 +97,7 @@ public sealed partial class SettingsDialog : FAAppWindow
     protected override void OnOpened(EventArgs e)
     {
         base.OnOpened(e);
+        WindowPlacement.FitToWorkingArea(this);
         Current = this;
         _isOpened = true;
         _settingsSync?.Open();
