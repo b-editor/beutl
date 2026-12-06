@@ -165,6 +165,7 @@ public class TimelineClosedElementActionsTests
         {
             window.Show();
             HeadlessTestHelpers.Render();
+            menu.EnsureMenuInitialized();
             Button button = menu.GetVisualDescendants().OfType<Button>().First();
             FAMenuFlyoutItem item = ((FAMenuFlyout)button.ContextFlyout!).Items.OfType<FAMenuFlyoutItem>()
                 .Single(i => i.Name == "editInlineAnimationItem");

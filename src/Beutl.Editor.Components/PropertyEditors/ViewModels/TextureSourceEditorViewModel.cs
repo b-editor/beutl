@@ -26,8 +26,10 @@ public sealed class TextureSourceEditorViewModel : PropertyEditorViewModel
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(Disposables);
 
-        ChildContext = Value
-            .CombineLatest(ObserveExtensionProvider())
+        ChildContext = IsExpanded
+            .Where(expanded => expanded)
+            .Take(1)
+            .SelectMany(_ => Value.CombineLatest(ObserveExtensionProvider()))
             .Select(t => t.First != null ? new PropertiesEditorViewModel(t.First, t.Second) : null)
             .DisposePreviousValue()
             .Do(AcceptChildren)
@@ -122,7 +124,7 @@ public sealed class TextureSourceEditorViewModel : PropertyEditorViewModel
     public override void ReadFromJson(JsonObject json)
     {
         base.ReadFromJson(json);
-        NestedEditorContextHelper.ReadNestedJson(json, IsExpanded, ChildContext.Value);
+        NestedEditorContextHelper.ReadNestedJson(json, IsExpanded, () => ChildContext.Value, () => null);
     }
 
     public override void WriteToJson(JsonObject json)

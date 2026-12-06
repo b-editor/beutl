@@ -15,39 +15,48 @@ public static class TemplateMenuHelper
 {
     public static void AddMenus(FAMenuFlyout menuFlyout, Control control)
     {
-        var dataContext = control.GetObservable(StyledElement.DataContextProperty)
-            .Select(obj => obj as IObjectEditorCommands);
+        FAMenuFlyoutSubItem? applySubMenu = null;
+        FAMenuFlyoutSubItem? addSubMenu = null;
 
-        var saveMenu = new FAMenuFlyoutItem { Text = Strings.SaveAsTemplateMenu };
-        saveMenu.Bind(
-            InputElement.IsEnabledProperty,
-            dataContext.Select(d => d?.CanSaveAsTemplate ?? Observable.ReturnThenNever(false)).Switch());
-        saveMenu.Click += (_, _) =>
+        menuFlyout.Opening += (_, _) =>
         {
-            if (control.DataContext is not IObjectEditorCommands { IsDisposed: false } vm || vm.GetTemplateTarget() is not { } target) return;
+            if (applySubMenu is null)
+            {
+                var dataContext = control.GetObservable(StyledElement.DataContextProperty)
+                    .Select(obj => obj as IObjectEditorCommands);
 
-            var templates = ((IServiceProvider)vm).GetRequiredService<ObjectTemplateService>();
-            var notifications = ((IServiceProvider)vm).GetRequiredService<INotificationService>();
-            TemplateSaving.ShowSaveFlyout(notifications,
-                templates, ((IServiceProvider)vm).GetService<Media.FontManager>(), control, target, templates.GetUniqueName(vm.GetTemplateDefaultName()), showAtPointer: true,
-                () => notifications.ShowInformation(Strings.Templates, Strings.TemplateSaved));
+                var saveMenu = new FAMenuFlyoutItem { Text = Strings.SaveAsTemplateMenu };
+                saveMenu.Bind(
+                    InputElement.IsEnabledProperty,
+                    dataContext.Select(d => d?.CanSaveAsTemplate ?? Observable.ReturnThenNever(false)).Switch());
+                saveMenu.Click += (_, _) =>
+                {
+                    if (control.DataContext is not IObjectEditorCommands { IsDisposed: false } vm || vm.GetTemplateTarget() is not { } target) return;
+
+                    var templates = ((IServiceProvider)vm).GetRequiredService<ObjectTemplateService>();
+                    var notifications = ((IServiceProvider)vm).GetRequiredService<INotificationService>();
+                    TemplateSaving.ShowSaveFlyout(notifications,
+                        templates, ((IServiceProvider)vm).GetService<Media.FontManager>(), control, target, templates.GetUniqueName(vm.GetTemplateDefaultName()), showAtPointer: true,
+                        () => notifications.ShowInformation(Strings.Templates, Strings.TemplateSaved));
+                };
+
+                applySubMenu = new FAMenuFlyoutSubItem { Text = Strings.ApplyTemplate };
+                addSubMenu = new FAMenuFlyoutSubItem { Text = Strings.AddFromTemplate };
+
+                var separator = new FAMenuFlyoutSeparator();
+                separator.Bind(
+                    Visual.IsVisibleProperty,
+                    dataContext
+                        .Select(d => d?.CanSaveAsTemplate ?? Observable.ReturnThenNever(false))
+                        .Switch());
+                menuFlyout.Items.Add(separator);
+                menuFlyout.Items.Add(saveMenu);
+                menuFlyout.Items.Add(applySubMenu);
+                menuFlyout.Items.Add(addSubMenu);
+            }
+
+            RebuildTemplateSubMenus(control, applySubMenu, addSubMenu!);
         };
-
-        var applySubMenu = new FAMenuFlyoutSubItem { Text = Strings.ApplyTemplate };
-        var addSubMenu = new FAMenuFlyoutSubItem { Text = Strings.AddFromTemplate };
-
-        menuFlyout.Opening += (_, _) => RebuildTemplateSubMenus(control, applySubMenu, addSubMenu);
-
-        var separator = new FAMenuFlyoutSeparator();
-        separator.Bind(
-            Visual.IsVisibleProperty,
-            dataContext
-                .Select(d => d?.CanSaveAsTemplate ?? Observable.ReturnThenNever(false))
-                .Switch());
-        menuFlyout.Items.Add(separator);
-        menuFlyout.Items.Add(saveMenu);
-        menuFlyout.Items.Add(applySubMenu);
-        menuFlyout.Items.Add(addSubMenu);
     }
 
     private static void RebuildTemplateSubMenus(

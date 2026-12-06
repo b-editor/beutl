@@ -8,15 +8,7 @@
              d:DesignWidth="800"
              x:CompileBindings="False"
              mc:Ignorable="d">
-    <UserControl.Resources>
-        <DataTemplate x:Key="EditorTemplate">
-            <ContentControl Content="{Binding Converter={x:Static editorConverters:PropertyEditorContextToViewConverter.Instance}}" />
-        </DataTemplate>
-        <DataTemplate x:Key="EditorWithoutMenuTemplate">
-            <ContentControl Content="{Binding Converter={x:Static editorConverters:PropertyEditorContextToViewConverter.HideMenu}}" />
-        </DataTemplate>
-    </UserControl.Resources>
     <ItemsControl x:Name="items"
-                  ItemTemplate="{StaticResource EditorTemplate}"
+                  ItemTemplate="{x:Static editorConverters:PropertyEditorContextToViewConverter.Instance}"
                   ItemsSource="{Binding Properties}" />
 </UserControl>

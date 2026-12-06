@@ -11,7 +11,85 @@ internal sealed class PropertyEditorResolver(IReadOnlyList<PropertyEditorExtensi
 {
     internal sealed record ResolvedEditor(PropertyEditorRegistration Registration, INotificationService? Notifications);
 
+    private sealed class ExtensionIndex
+    {
+        public int Count;
+        public PropertyEditorRegistration[] Match = [];
+        public PropertyEditorRegistration[] Choices = [];
+        public Dictionary<Type, List<PropertyEditorRegistration>> ByType = [];
+        public PropertyEditorRegistration[] Interfaces = [];
+        public PropertyEditorRegistration[] CoreObject = [];
+    }
+
     private static readonly ConditionalWeakTable<IPropertyEditorContext, ResolvedEditor> s_registrations = [];
+    private static readonly ConditionalWeakTable<IReadOnlyList<PropertyEditorRegistration>, ExtensionIndex> s_indexCache = [];
+    private readonly ExtensionIndex[] _indices = BuildIndices(extensions, notifications);
+
+    private static ExtensionIndex[] BuildIndices(IReadOnlyList<PropertyEditorExtension> extensions, INotificationService? notifications)
+    {
+        var result = new ExtensionIndex[extensions.Count];
+        for (int i = 0; i < extensions.Count; i++)
+        {
+            result[i] = GetOrBuildIndex(RegistrationsOf(extensions[i], notifications));
+        }
+
+        return result;
+    }
+
+    private static ExtensionIndex GetOrBuildIndex(IReadOnlyList<PropertyEditorRegistration> registrations)
+    {
+        ExtensionIndex index = s_indexCache.GetOrCreateValue(registrations);
+        int count = registrations.Count;
+        if (index.Count == count && (count > 0 || index.Match.Length == 0))
+            return index;
+
+        lock (index)
+        {
+            if (index.Count == count)
+                return index;
+
+            List<PropertyEditorRegistration>? match = null;
+            List<PropertyEditorRegistration>? choices = null;
+            var byType = new Dictionary<Type, List<PropertyEditorRegistration>>();
+            List<PropertyEditorRegistration>? interfaces = null;
+            List<PropertyEditorRegistration>? coreObject = null;
+
+            for (int i = 0; i < count; i++)
+            {
+                PropertyEditorRegistration r = registrations[i];
+                if (r.Tier == PropertyEditorTier.Match)
+                {
+                    (match ??= []).Add(r);
+                }
+                else if (r.Tier == PropertyEditorTier.Choices)
+                {
+                    (choices ??= []).Add(r);
+                }
+                else if (r.Tier == PropertyEditorTier.Type && r.ValueType is { } vt)
+                {
+                    if (!byType.TryGetValue(vt, out List<PropertyEditorRegistration>? bucket))
+                    {
+                        bucket = [];
+                        byType[vt] = bucket;
+                    }
+                    bucket.Add(r);
+
+                    if (vt.IsInterface)
+                        (interfaces ??= []).Add(r);
+                    else if (vt == typeof(CoreObject))
+                        (coreObject ??= []).Add(r);
+                }
+            }
+
+            index.Match = match is null ? [] : [.. match];
+            index.Choices = choices is null ? [] : [.. choices];
+            index.ByType = byType;
+            index.Interfaces = interfaces is null ? [] : [.. interfaces];
+            index.CoreObject = coreObject is null ? [] : [.. coreObject];
+            index.Count = count;
+            return index;
+        }
+    }
 
     // Adds the context of each editor that takes some of adapters, Match editors first, and removes the adapters taken.
     public static void CreateContexts(
@@ -59,41 +137,73 @@ internal sealed class PropertyEditorResolver(IReadOnlyList<PropertyEditorExtensi
         IPropertyAdapter property, Func<PropertyEditorRegistration, bool> filter)
     {
         Type type = property.PropertyType;
-        if (property.GetAttributes().OfType<ChoicesProviderAttribute>().Any())
+        if (HasChoicesProvider(property))
         {
-            foreach (PropertyEditorRegistration r in Ordered(filter))
+            for (int i = _indices.Length - 1; i >= 0; i--)
             {
-                if (r.Tier == PropertyEditorTier.Choices) yield return r;
+                foreach (PropertyEditorRegistration r in _indices[i].Choices)
+                {
+                    if (filter(r)) yield return r;
+                }
             }
         }
 
-        foreach (PropertyEditorRegistration r in Ordered(filter))
+        for (int i = _indices.Length - 1; i >= 0; i--)
         {
-            if (IsType(r) && r.ValueType == type) yield return r;
+            if (_indices[i].ByType.TryGetValue(type, out List<PropertyEditorRegistration>? exact))
+            {
+                foreach (PropertyEditorRegistration r in exact)
+                {
+                    if (filter(r)) yield return r;
+                }
+            }
         }
 
         for (Type? baseType = type.BaseType;
              baseType != null && baseType != typeof(object) && baseType != typeof(CoreObject);
              baseType = baseType.BaseType)
         {
-            foreach (PropertyEditorRegistration r in Ordered(filter))
+            for (int i = _indices.Length - 1; i >= 0; i--)
             {
-                if (IsType(r) && r.ValueType == baseType) yield return r;
+                if (_indices[i].ByType.TryGetValue(baseType, out List<PropertyEditorRegistration>? bucket))
+                {
+                    foreach (PropertyEditorRegistration r in bucket)
+                    {
+                        if (filter(r)) yield return r;
+                    }
+                }
             }
         }
 
-        foreach (PropertyEditorRegistration r in Ordered(filter))
+        for (int i = _indices.Length - 1; i >= 0; i--)
         {
-            if (IsType(r) && r.ValueType is { IsInterface: true } i && type.IsAssignableTo(i)) yield return r;
+            foreach (PropertyEditorRegistration r in _indices[i].Interfaces)
+            {
+                if (type.IsAssignableTo(r.ValueType!) && filter(r)) yield return r;
+            }
         }
 
         if (type != typeof(CoreObject) && type.IsAssignableTo(typeof(CoreObject)))
         {
-            foreach (PropertyEditorRegistration r in Ordered(filter))
+            for (int i = _indices.Length - 1; i >= 0; i--)
             {
-                if (IsType(r) && r.ValueType == typeof(CoreObject)) yield return r;
+                foreach (PropertyEditorRegistration r in _indices[i].CoreObject)
+                {
+                    if (filter(r)) yield return r;
+                }
             }
         }
+    }
+
+    private static bool HasChoicesProvider(IPropertyAdapter property)
+    {
+        Attribute[] attrs = property.GetAttributes();
+        for (int i = 0; i < attrs.Length; i++)
+        {
+            if (attrs[i] is ChoicesProviderAttribute)
+                return true;
+        }
+        return false;
     }
 
     public static IReadOnlyList<PropertyEditorRegistration> RegistrationsOf(PropertyEditorExtension extension, INotificationService? notifications = null)
@@ -105,21 +215,27 @@ internal sealed class PropertyEditorResolver(IReadOnlyList<PropertyEditorExtensi
         Dictionary<PropertyEditorRegistration, HashSet<IPropertyAdapter>> declined,
         Action<IPropertyEditorContext> add)
     {
-        IPropertyAdapter[] remaining = [.. adapters];
+        IPropertyAdapter[]? remaining = null;
         for (int i = extensions.Count - 1; i >= 0; i--)
         {
+            PropertyEditorRegistration[] matchRegs = _indices[i].Match;
+            if (matchRegs.Length == 0) continue;
+
             PropertyEditorExtension extension = extensions[i];
+            remaining ??= [.. adapters];
             // Of one extension's editors, the one that takes the earliest property goes first, as the properties are ordered.
             (PropertyEditorRegistration Registration, IPropertyAdapter[] Taken, int First)? best = null;
-            foreach (PropertyEditorRegistration registration in RegistrationsOf(extension, notifications))
+            foreach (PropertyEditorRegistration registration in matchRegs)
             {
-                if (registration.Tier != PropertyEditorTier.Match || !Applies(registration, surface)) continue;
+                if (!Applies(registration, surface)) continue;
 
                 IPropertyAdapter[] offered = declined.TryGetValue(registration, out HashSet<IPropertyAdapter>? turnedDown)
                     ? [.. remaining.Where(adapter => !turnedDown.Contains(adapter))]
                     : remaining;
                 // Match is extension code; only the properties it was offered count, so CreateContexts always ends.
                 IPropertyAdapter[] matched = ExtensionGuard.Call(extension, notifications, () => registration.Match!(offered).ToArray()) ?? [];
+                if (matched.Length == 0) continue;
+
                 IPropertyAdapter[] taken = [.. matched.Where(adapter => Array.IndexOf(offered, adapter) >= 0)];
                 if (taken.Length == 0) continue;
 
@@ -191,23 +307,9 @@ internal sealed class PropertyEditorResolver(IReadOnlyList<PropertyEditorExtensi
         return context;
     }
 
-    private static bool IsType(PropertyEditorRegistration registration) => registration.Tier == PropertyEditorTier.Type;
-
     private static bool Applies(PropertyEditorRegistration registration, PropertyEditorSurface surface)
         => (surface == PropertyEditorSurface.ListItem || !registration.IsListItemOnly)
            && (registration.ShowsOn?.Invoke(surface) ?? true);
-
-    // Later-loaded extensions first; each one's registrations in the order it made them.
-    private IEnumerable<PropertyEditorRegistration> Ordered(Func<PropertyEditorRegistration, bool> filter)
-    {
-        for (int i = extensions.Count - 1; i >= 0; i--)
-        {
-            foreach (PropertyEditorRegistration r in RegistrationsOf(extensions[i], notifications))
-            {
-                if (filter(r)) yield return r;
-            }
-        }
-    }
 
     private static void Remove(IList<IPropertyAdapter> adapters, IEnumerable<IPropertyAdapter> taken)
     {

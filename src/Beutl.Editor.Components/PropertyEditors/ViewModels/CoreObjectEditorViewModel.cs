@@ -57,8 +57,10 @@ public sealed class CoreObjectEditorViewModel<T> : PropertyEditorViewModel<T>, I
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(Disposables);
 
-        Properties = Value
-            .CombineLatest(ObserveExtensionProvider())
+        Properties = IsExpanded
+            .Where(expanded => expanded)
+            .Take(1)
+            .SelectMany(_ => Value.CombineLatest(ObserveExtensionProvider()))
             .Select(t => t.First != null ? new PropertiesEditorViewModel(t.First, t.Second) : null)
             .DisposePreviousValue()
             .Do(AcceptProperties)
@@ -197,7 +199,7 @@ public sealed class CoreObjectEditorViewModel<T> : PropertyEditorViewModel<T>, I
     public override void ReadFromJson(JsonObject json)
     {
         base.ReadFromJson(json);
-        NestedEditorContextHelper.ReadNestedJson(json, IsExpanded, Properties.Value);
+        NestedEditorContextHelper.ReadNestedJson(json, IsExpanded, () => Properties.Value, () => null);
     }
 
     public override void WriteToJson(JsonObject json)

@@ -115,15 +115,55 @@ internal sealed class PropertyLinkSelectionOverlay : Border
 }
 
 // The row of a property editor with the overlay that picks it as a link target.
+// The overlay itself is created lazily only when link selection becomes active, avoiding extra visuals on every row.
 internal sealed class PropertyLinkSelectionRow : Panel
 {
+    private readonly PropertyEditorViewModel _viewModel;
+    private readonly IPropertyLinkSelection _selection;
+    private PropertyLinkSelectionOverlay? _overlay;
+    private IDisposable? _subscription;
+
     public PropertyLinkSelectionRow(
         PropertyEditor editor, PropertyEditorViewModel viewModel, IPropertyLinkSelection selection)
     {
         Editor = editor;
+        _viewModel = viewModel;
+        _selection = selection;
         Children.Add(editor);
-        Children.Add(new PropertyLinkSelectionOverlay(viewModel, selection));
+        if (selection.IsSelectingLinkTarget.Value)
+            EnsureOverlay();
     }
 
     public PropertyEditor Editor { get; }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        if (_overlay is null)
+        {
+            _subscription ??= _selection.IsSelectingLinkTarget.Subscribe(selecting =>
+            {
+                if (selecting)
+                {
+                    EnsureOverlay();
+                    _subscription?.Dispose();
+                    _subscription = null;
+                }
+            });
+        }
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        _subscription?.Dispose();
+        _subscription = null;
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    private void EnsureOverlay()
+    {
+        if (_overlay is not null) return;
+        _overlay = new PropertyLinkSelectionOverlay(_viewModel, _selection);
+        Children.Add(_overlay);
+    }
 }

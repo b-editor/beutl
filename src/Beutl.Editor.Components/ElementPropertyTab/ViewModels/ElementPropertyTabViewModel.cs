@@ -1,4 +1,5 @@
-﻿using System.Collections.Specialized;
+﻿using System.Collections.Concurrent;
+using System.Collections.Specialized;
 using System.Reactive;
 using System.Text.Json.Nodes;
 
@@ -22,6 +23,10 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
     private const string PinnedElementJsonKey = "pinnedElementId";
     // A range selection changes the selection with each pointer move; the view of several elements waits for it to settle.
     private static readonly TimeSpan s_multipleSelectionDelay = TimeSpan.FromMilliseconds(100);
+    // In-memory cache of element property view-state JSON so switching elements avoids synchronous disk I/O.
+    private static readonly ConcurrentDictionary<string, string?> s_viewStateCache = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly ConcurrentDictionary<string, string> s_pendingWrites = new(StringComparer.OrdinalIgnoreCase);
+    private static int s_writeScheduled;
     private readonly CompositeDisposable _disposables = [];
     private readonly ToolTabPin _pin;
     private readonly IEditorSelection? _selection;
@@ -152,12 +157,13 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
         ClearItems();
         if (element != null)
         {
-            Items.AddRange(CreateItems(element.Objects));
+            EngineObjectPropertyViewModel[] newItems = [.. CreateItems(element.Objects)];
+            if (_stateOwner != null)
+                RestoreState(_stateOwner, newItems);
+
+            Items.AddRange(newItems);
             _disposable1 = element.Objects.CollectionChangedAsObservable()
                 .Subscribe(OnObjectsChanged);
-
-            if (_stateOwner != null)
-                RestoreState(_stateOwner);
         }
     }
 
@@ -316,7 +322,7 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
     {
         if (_stateOwner != null)
         {
-            SaveState(_stateOwner);
+            SaveState(_stateOwner, flush: true);
             _stateOwner = null;
         }
         Element.Value = null;
@@ -340,20 +346,14 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
     private static string? JoinNotes(string? locked, string? nothingInCommon)
         => locked is null || nothingInCommon is null ? locked ?? nothingInCommon : $"{locked}\n{nothingInCommon}";
 
-    private static string ViewStateDirectory(Element element)
-    {
-        return EditorConstants.GetViewStateDirectory(element.Uri!);
-    }
-
-    // Creates the view-state directory when it is missing.
     private static string ViewStateFile(Element element)
     {
-        string viewStateDir = ViewStateDirectory(element);
+        string viewStateDir = EditorConstants.GetViewStateDirectoryPath(element.Uri!);
         string name = Path.GetFileNameWithoutExtension(element.Uri!.LocalPath);
         return Path.Combine(viewStateDir, $"{name}.property.config");
     }
 
-    private void SaveState(Element element)
+    private void SaveState(Element element, bool flush = false)
     {
         string viewStateFile = ViewStateFile(element);
         var json = new JsonArray();
@@ -362,25 +362,107 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
             json.Add(item.SaveState());
         }
 
-        json.JsonSave(viewStateFile);
+        string serialized = json.ToJsonString();
+        s_viewStateCache[viewStateFile] = serialized;
+
+        if (flush)
+        {
+            s_pendingWrites.TryRemove(viewStateFile, out _);
+            WriteViewStateFile(viewStateFile, serialized);
+        }
+        else
+        {
+            s_pendingWrites[viewStateFile] = serialized;
+            if (Interlocked.CompareExchange(ref s_writeScheduled, 1, 0) == 0)
+            {
+                _ = Task.Run(FlushPendingWrites);
+            }
+        }
     }
 
-    private void RestoreState(Element element)
+    private static void FlushPendingWrites()
+    {
+        try
+        {
+            while (true)
+            {
+                bool any = false;
+                foreach (string path in s_pendingWrites.Keys)
+                {
+                    if (s_pendingWrites.TryRemove(path, out string? content))
+                    {
+                        any = true;
+                        WriteViewStateFile(path, content);
+                    }
+                }
+
+                Interlocked.Exchange(ref s_writeScheduled, 0);
+                if (!any || s_pendingWrites.IsEmpty)
+                    break;
+
+                if (Interlocked.CompareExchange(ref s_writeScheduled, 1, 0) != 0)
+                    break;
+            }
+        }
+        catch
+        {
+            Interlocked.Exchange(ref s_writeScheduled, 0);
+        }
+    }
+
+    private static void WriteViewStateFile(string viewStateFile, string serialized)
+    {
+        try
+        {
+            if (Path.GetDirectoryName(viewStateFile) is { Length: > 0 } dir)
+                Directory.CreateDirectory(dir);
+            File.WriteAllText(viewStateFile, serialized);
+        }
+        catch
+        {
+        }
+    }
+
+    private static void RestoreState(Element element, IReadOnlyList<EngineObjectPropertyViewModel> items)
     {
         string viewStateFile = ViewStateFile(element);
 
-        if (File.Exists(viewStateFile))
+        if (!s_viewStateCache.TryGetValue(viewStateFile, out string? cached))
         {
-            using var stream = new FileStream(viewStateFile, FileMode.Open, FileAccess.Read, FileShare.Read);
-            var json = JsonNode.Parse(stream);
-            if (json is JsonArray array)
+            if (File.Exists(viewStateFile))
             {
-                foreach ((JsonNode? item, EngineObjectPropertyViewModel? itemViewModel) in array.Zip(Items))
+                try
                 {
-                    if (item != null && itemViewModel != null)
-                    {
-                        itemViewModel.RestoreState(item);
-                    }
+                    cached = File.ReadAllText(viewStateFile);
+                }
+                catch
+                {
+                    cached = null;
+                }
+            }
+            s_viewStateCache[viewStateFile] = cached;
+        }
+
+        if (cached is null) return;
+
+        JsonNode? json;
+        try
+        {
+            json = JsonNode.Parse(cached);
+        }
+        catch
+        {
+            return;
+        }
+
+        if (json is JsonArray array)
+        {
+            int count = Math.Min(array.Count, items.Count);
+            for (int i = 0; i < count; i++)
+            {
+                if (array[i] is { } item)
+                {
+                    items[i].RestoreState(item);
                 }
             }
         }
@@ -407,7 +489,7 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
         }
         else if (_stateOwner != null)
         {
-            RestoreState(_stateOwner);
+            RestoreState(_stateOwner, Items);
         }
     }
 
@@ -415,7 +497,7 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
     {
         if (_stateOwner != null)
         {
-            SaveState(_stateOwner);
+            SaveState(_stateOwner, flush: true);
         }
 
         _pin.WriteToJson(json);

@@ -1,5 +1,8 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Data;
+using Avalonia.Data.Converters;
+using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -32,6 +35,37 @@ public sealed partial class PropertyEditorMenu : UserControl
     private IDisposable? _linkFailureSubscription;
     private ExpressionEditorFlyout? _expressionFlyout;
     private int _deinterlaceProbeVersion;
+    private bool _menuInitialized;
+
+    // Menu items constructed lazily on first Menu_Opening so creating property rows does not build 35+ flyout items.
+    private FAMenuFlyoutItem? resetItem;
+    private FAMenuFlyoutItem? matchOtherElementsItem;
+    private FAMenuFlyoutItem? separateComponentsItem;
+    private FAMenuFlyoutItem? unseparateComponentsItem;
+    private FAMenuFlyoutItem? editAnimationItem;
+    private FAMenuFlyoutItem? editInlineAnimationItem;
+    private FAMenuFlyoutItem? removeAnimationItem;
+    private FAMenuFlyoutSeparator? lutFoldersSeparator;
+    private FAMenuFlyoutSubItem? lutFoldersMenu;
+    private FAToggleMenuFlyoutItem? toggleLivePreview;
+    private FAToggleMenuFlyoutItem? uniformEditorToggle;
+    private FAMenuFlyoutSubItem? transferInterpretationMenu;
+    private FAMenuFlyoutSubItem? deinterlaceMenu;
+    private FAMenuFlyoutItem? deinterlaceStatusItem;
+    private FAMenuFlyoutSubItem? deinterlaceFieldOrderMenu;
+    private FAMenuFlyoutSubItem? deinterlaceMethodMenu;
+    private FAMenuFlyoutSubItem? deinterlaceFrameRateMenu;
+    private FAMenuFlyoutSeparator? expressionSeparator;
+    private FAMenuFlyoutItem? editExpressionItem;
+    private FAMenuFlyoutItem? removeExpressionItem;
+    private FAMenuFlyoutItem? linkToAnotherPropertyItem;
+    private FAMenuFlyoutSeparator? markerSeparator;
+    private FAMenuFlyoutItem? addMarkerItem;
+    private FAMenuFlyoutSeparator? copyPropertyPathSeparator;
+    private FAMenuFlyoutItem? copyPropertyPathItem;
+    private FAMenuFlyoutItem? copyGetPropertyCodeItem;
+    private FAMenuFlyoutSubItem? copyPropertyPathSubItem;
+    private FAMenuFlyoutSubItem? copyGetPropertyCodeSubItem;
 
     internal bool EditComponentsInFlyout { get; init; }
 
@@ -59,60 +93,414 @@ public sealed partial class PropertyEditorMenu : UserControl
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
-        toggleLivePreview.IsVisible = DataContext is IConfigureLivePreview;
-        transferInterpretationMenu.IsVisible = DataContext is VideoSourceEditorViewModel { HasTransferInterpretation: true };
-        deinterlaceMenu.IsVisible = DataContext is VideoSourceEditorViewModel { HasDeinterlace: true };
-        bool isLutEditor = DataContext is CubeSourceEditorViewModel;
-        lutFoldersMenu.IsVisible = isLutEditor;
-        lutFoldersSeparator.IsVisible = isLutEditor;
         _deinterlaceProbeVersion++;
-        FillCopySubItem(copyPropertyPathSubItem, CopyPropertyPath_Click);
-        FillCopySubItem(copyGetPropertyCodeSubItem, CopyGetPropertyCode_Click);
 
         _componentSubscription?.Dispose();
         _componentSubscription = null;
         _linkFailureSubscription?.Dispose();
         _linkFailureSubscription = null;
-        if (DataContext is PropertyEditorViewModel model)
+
+        if (_menuInitialized)
         {
-            _componentSubscription = model.SeparatedProperties.CombineLatest(model.HasExpression)
-                .Subscribe(state => UpdateActionVisibility(model, state.First != null));
-            model.Own(_componentSubscription);
-            if (model.GetService<IPropertyLinkSelection>() is { } linkSelection)
-            {
-                _linkFailureSubscription = linkSelection.Failure
-                    .Where(failure => failure is not null && failure.Source.Matches(model))
-                    .Subscribe(failure => ShowLinkFailure(model, failure!.Error));
-                model.Own(_linkFailureSubscription);
-            }
+            SyncMenuForDataContext();
         }
-        else
+
+        if (DataContext is PropertyEditorViewModel model
+            && model.GetService<IPropertyLinkSelection>() is { } linkSelection)
         {
-            UpdateActionVisibility(null, false);
+            _linkFailureSubscription = linkSelection.Failure
+                .Where(failure => failure is not null && failure.Source.Matches(model))
+                .Subscribe(failure => ShowLinkFailure(model, failure!.Error));
+            model.Own(_linkFailureSubscription);
         }
 
         SubscribeMarkers(DataContext as PropertyEditorViewModel);
     }
 
+    private FAMenuFlyout MenuFlyout => (FAMenuFlyout)menuButton.ContextFlyout!;
+
+    internal void EnsureMenuInitialized()
+    {
+        if (_menuInitialized) return;
+        _menuInitialized = true;
+
+        resetItem = new FAMenuFlyoutItem
+        {
+            Name = nameof(resetItem),
+            Text = Strings.Reset,
+            [!InputElement.IsEnabledProperty] = new MultiBinding
+            {
+                Converter = BoolConverters.And,
+                Bindings =
+                {
+                    new ReflectionBinding("CanEdit.Value"),
+                    new ReflectionBinding("CanReset")
+                }
+            }
+        };
+        resetItem.Click += Reset_Click;
+
+        matchOtherElementsItem = new FAMenuFlyoutItem
+        {
+            Name = nameof(matchOtherElementsItem),
+            Text = Strings.MultipleElements_ApplyValueToAll,
+            [!InputElement.IsEnabledProperty] = new ReflectionBinding("CanEdit.Value"),
+            [!Visual.IsVisibleProperty] = new MultiBinding
+            {
+                Converter = BoolConverters.And,
+                Bindings =
+                {
+                    new ReflectionBinding("ValueDifference.Value") { Converter = ObjectConverters.IsNotNull },
+                    new ReflectionBinding("CanMatchOtherElements")
+                }
+            }
+        };
+        matchOtherElementsItem.Click += MatchOtherElements_Click;
+
+        separateComponentsItem = new FAMenuFlyoutItem
+        {
+            Name = nameof(separateComponentsItem),
+            IsVisible = false,
+            Text = Strings.SeparateComponents,
+            [!InputElement.IsEnabledProperty] = new ReflectionBinding("CanEditProperty.Value")
+        };
+        separateComponentsItem.Click += SeparateComponents_Click;
+
+        unseparateComponentsItem = new FAMenuFlyoutItem
+        {
+            Name = nameof(unseparateComponentsItem),
+            IsVisible = false,
+            Text = Strings.UnseparateComponents,
+            [!InputElement.IsEnabledProperty] = new ReflectionBinding("CanUnseparateComponents.Value"),
+            [!ToolTip.TipProperty] = new ReflectionBinding("UnseparateComponentsDescription")
+        };
+        ToolTip.SetShowOnDisabled(unseparateComponentsItem, true);
+        unseparateComponentsItem.Click += UnseparateComponents_Click;
+
+        editAnimationItem = new FAMenuFlyoutItem
+        {
+            Name = nameof(editAnimationItem),
+            Text = Strings.EditAnimation,
+            [!InputElement.IsEnabledProperty] = new ReflectionBinding("CanEditProperty.Value")
+        };
+        editAnimationItem.Click += EditAnimation_Click;
+
+        editInlineAnimationItem = new FAMenuFlyoutItem
+        {
+            Name = nameof(editInlineAnimationItem),
+            Text = Strings.EditAnimationInInlineView,
+            [!InputElement.IsEnabledProperty] = new ReflectionBinding("CanEditProperty.Value")
+        };
+        editInlineAnimationItem.Click += EditInlineAnimation_Click;
+
+        removeAnimationItem = new FAMenuFlyoutItem
+        {
+            Name = nameof(removeAnimationItem),
+            Text = CommandNames.DeleteAnimation,
+            [!InputElement.IsEnabledProperty] = new ReflectionBinding("CanRemoveAnimation.Value")
+        };
+        removeAnimationItem.Click += RemoveAnimation_Click;
+
+        lutFoldersSeparator = new FAMenuFlyoutSeparator { Name = nameof(lutFoldersSeparator), IsVisible = false };
+        lutFoldersMenu = new FAMenuFlyoutSubItem
+        {
+            Name = nameof(lutFoldersMenu),
+            IsVisible = false,
+            Text = Strings.LutLibraryFolders
+        };
+
+        toggleLivePreview = new FAToggleMenuFlyoutItem
+        {
+            Name = nameof(toggleLivePreview),
+            IsVisible = false,
+            Text = Strings.EnableLivePreview,
+            [!FAToggleMenuFlyoutItem.IsCheckedProperty] = new ReflectionBinding("IsLivePreviewEnabled.Value") { Mode = BindingMode.TwoWay }
+        };
+
+        uniformEditorToggle = new FAToggleMenuFlyoutItem
+        {
+            Name = nameof(uniformEditorToggle),
+            IsVisible = false,
+            Text = Strings.UniformValue,
+            [!FAToggleMenuFlyoutItem.IsCheckedProperty] = new ReflectionBinding("IsUniformEditorEnabled.Value") { Mode = BindingMode.TwoWay }
+        };
+
+        expressionSeparator = new FAMenuFlyoutSeparator { Name = nameof(expressionSeparator), IsVisible = false };
+        editExpressionItem = new FAMenuFlyoutItem
+        {
+            Name = nameof(editExpressionItem),
+            IsVisible = false,
+            Text = Strings.EditExpression,
+            [!InputElement.IsEnabledProperty] = new ReflectionBinding("CanEditProperty.Value")
+        };
+        editExpressionItem.Click += EditExpression_Click;
+
+        removeExpressionItem = new FAMenuFlyoutItem
+        {
+            Name = nameof(removeExpressionItem),
+            IsVisible = false,
+            Text = Strings.RemoveExpression,
+            [!InputElement.IsEnabledProperty] = new MultiBinding
+            {
+                Converter = BoolConverters.And,
+                Bindings =
+                {
+                    new ReflectionBinding("CanEditProperty.Value"),
+                    new ReflectionBinding("HasExpression.Value")
+                }
+            }
+        };
+        removeExpressionItem.Click += RemoveExpression_Click;
+
+        linkToAnotherPropertyItem = new FAMenuFlyoutItem
+        {
+            Name = nameof(linkToAnotherPropertyItem),
+            IsVisible = false,
+            Text = Strings.LinkToAnotherProperty,
+            [!InputElement.IsEnabledProperty] = new ReflectionBinding("CanEditProperty.Value")
+        };
+        linkToAnotherPropertyItem.Click += LinkToAnotherProperty_Click;
+
+        markerSeparator = new FAMenuFlyoutSeparator { Name = nameof(markerSeparator), IsVisible = false };
+        addMarkerItem = new FAMenuFlyoutItem
+        {
+            Name = nameof(addMarkerItem),
+            IsVisible = false,
+            Text = Strings.AddMarker,
+            IconSource = new FluentIconSource { Icon = Icon.Flag }
+        };
+        addMarkerItem.Click += AddMarker_Click;
+
+        copyPropertyPathSeparator = new FAMenuFlyoutSeparator { Name = nameof(copyPropertyPathSeparator), IsVisible = false };
+        copyPropertyPathItem = new FAMenuFlyoutItem
+        {
+            Name = nameof(copyPropertyPathItem),
+            IsVisible = false,
+            Text = Strings.CopyPropertyPath
+        };
+        copyPropertyPathItem.Click += CopyPropertyPath_Click;
+
+        copyGetPropertyCodeItem = new FAMenuFlyoutItem
+        {
+            Name = nameof(copyGetPropertyCodeItem),
+            IsVisible = false,
+            Text = Strings.CopyGetPropertyCode
+        };
+        copyGetPropertyCodeItem.Click += CopyGetPropertyCode_Click;
+
+        copyPropertyPathSubItem = new FAMenuFlyoutSubItem
+        {
+            Name = nameof(copyPropertyPathSubItem),
+            IsVisible = false,
+            Text = Strings.CopyPropertyPath
+        };
+
+        copyGetPropertyCodeSubItem = new FAMenuFlyoutSubItem
+        {
+            Name = nameof(copyGetPropertyCodeSubItem),
+            IsVisible = false,
+            Text = Strings.CopyGetPropertyCode
+        };
+
+        MenuFlyout.Items.Add(resetItem);
+        MenuFlyout.Items.Add(matchOtherElementsItem);
+        MenuFlyout.Items.Add(separateComponentsItem);
+        MenuFlyout.Items.Add(unseparateComponentsItem);
+        MenuFlyout.Items.Add(editAnimationItem);
+        MenuFlyout.Items.Add(editInlineAnimationItem);
+        MenuFlyout.Items.Add(removeAnimationItem);
+        MenuFlyout.Items.Add(lutFoldersSeparator);
+        MenuFlyout.Items.Add(lutFoldersMenu);
+        MenuFlyout.Items.Add(toggleLivePreview);
+        MenuFlyout.Items.Add(uniformEditorToggle);
+        MenuFlyout.Items.Add(expressionSeparator);
+        MenuFlyout.Items.Add(editExpressionItem);
+        MenuFlyout.Items.Add(removeExpressionItem);
+        MenuFlyout.Items.Add(linkToAnotherPropertyItem);
+        MenuFlyout.Items.Add(markerSeparator);
+        MenuFlyout.Items.Add(addMarkerItem);
+        MenuFlyout.Items.Add(copyPropertyPathSeparator);
+        MenuFlyout.Items.Add(copyPropertyPathItem);
+        MenuFlyout.Items.Add(copyGetPropertyCodeItem);
+        MenuFlyout.Items.Add(copyPropertyPathSubItem);
+        MenuFlyout.Items.Add(copyGetPropertyCodeSubItem);
+
+        SyncMenuForDataContext();
+    }
+
+    internal FAMenuFlyoutItem? FindMenuItem(string name)
+    {
+        EnsureMenuInitialized();
+        return MenuFlyout.Items.OfType<FAMenuFlyoutItem>().FirstOrDefault(i => i.Name == name);
+    }
+
+    private void EnsureVideoMenusInitialized()
+    {
+        if (transferInterpretationMenu is not null) return;
+
+        FARadioMenuFlyoutItem TransferItem(VideoTransferInterpretation tag, string text)
+        {
+            var item = new FARadioMenuFlyoutItem
+            {
+                GroupName = "TransferInterpretation",
+                Tag = tag,
+                Text = text
+            };
+            item.Click += TransferInterpretation_Click;
+            return item;
+        }
+
+        transferInterpretationMenu = new FAMenuFlyoutSubItem
+        {
+            Name = nameof(transferInterpretationMenu),
+            IsVisible = false,
+            Text = GraphicsStrings.SourceVideo_TransferInterpretation,
+            [!InputElement.IsEnabledProperty] = new ReflectionBinding("CanEditProperty.Value")
+        };
+        transferInterpretationMenu.Items.Add(TransferItem(VideoTransferInterpretation.Auto, GraphicsStrings.VideoTransfer_Auto));
+        transferInterpretationMenu.Items.Add(TransferItem(VideoTransferInterpretation.QuickTime, GraphicsStrings.VideoTransfer_QuickTime));
+        transferInterpretationMenu.Items.Add(TransferItem(VideoTransferInterpretation.Bt1886, GraphicsStrings.VideoTransfer_Bt1886));
+        transferInterpretationMenu.Items.Add(TransferItem(VideoTransferInterpretation.Srgb, GraphicsStrings.VideoTransfer_Srgb));
+        transferInterpretationMenu.Items.Add(TransferItem(VideoTransferInterpretation.Bt709Scene, GraphicsStrings.VideoTransfer_Bt709Scene));
+
+        FARadioMenuFlyoutItem DeinterlaceItem(string groupName, object tag, string text)
+        {
+            var item = new FARadioMenuFlyoutItem
+            {
+                GroupName = groupName,
+                Tag = tag,
+                Text = text
+            };
+            item.Click += DeinterlaceOption_Click;
+            return item;
+        }
+
+        deinterlaceStatusItem = new FAMenuFlyoutItem
+        {
+            Name = nameof(deinterlaceStatusItem),
+            IsEnabled = false,
+            IsVisible = false
+        };
+
+        deinterlaceFieldOrderMenu = new FAMenuFlyoutSubItem
+        {
+            Name = nameof(deinterlaceFieldOrderMenu),
+            Text = GraphicsStrings.SourceVideo_DeinterlaceFieldOrder
+        };
+        deinterlaceFieldOrderMenu.Items.Add(DeinterlaceItem("DeinterlaceFieldOrder", DeinterlaceFieldOrder.Auto, GraphicsStrings.VideoDeinterlace_Auto));
+        deinterlaceFieldOrderMenu.Items.Add(DeinterlaceItem("DeinterlaceFieldOrder", DeinterlaceFieldOrder.TopFieldFirst, GraphicsStrings.VideoDeinterlace_TopFieldFirst));
+        deinterlaceFieldOrderMenu.Items.Add(DeinterlaceItem("DeinterlaceFieldOrder", DeinterlaceFieldOrder.BottomFieldFirst, GraphicsStrings.VideoDeinterlace_BottomFieldFirst));
+
+        deinterlaceMethodMenu = new FAMenuFlyoutSubItem
+        {
+            Name = nameof(deinterlaceMethodMenu),
+            Text = GraphicsStrings.SourceVideo_DeinterlaceMethod
+        };
+        deinterlaceMethodMenu.Items.Add(DeinterlaceItem("DeinterlaceMethod", DeinterlaceMethod.Bwdif, GraphicsStrings.VideoDeinterlace_Bwdif));
+        deinterlaceMethodMenu.Items.Add(DeinterlaceItem("DeinterlaceMethod", DeinterlaceMethod.Yadif, GraphicsStrings.VideoDeinterlace_Yadif));
+
+        deinterlaceFrameRateMenu = new FAMenuFlyoutSubItem
+        {
+            Name = nameof(deinterlaceFrameRateMenu),
+            Text = GraphicsStrings.SourceVideo_DeinterlaceFrameRate
+        };
+        deinterlaceFrameRateMenu.Items.Add(DeinterlaceItem("DeinterlaceFrameRateMode", DeinterlaceFrameRateMode.Frame, GraphicsStrings.VideoDeinterlace_Frame));
+        deinterlaceFrameRateMenu.Items.Add(DeinterlaceItem("DeinterlaceFrameRateMode", DeinterlaceFrameRateMode.Field, GraphicsStrings.VideoDeinterlace_Field));
+
+        deinterlaceMenu = new FAMenuFlyoutSubItem
+        {
+            Name = nameof(deinterlaceMenu),
+            IsVisible = false,
+            Text = GraphicsStrings.SourceVideo_Deinterlace,
+            [!InputElement.IsEnabledProperty] = new ReflectionBinding("CanEditProperty.Value")
+        };
+        deinterlaceMenu.Items.Add(deinterlaceStatusItem);
+        deinterlaceMenu.Items.Add(DeinterlaceItem("DeinterlaceMode", DeinterlaceMode.Off, GraphicsStrings.VideoDeinterlace_Off));
+        deinterlaceMenu.Items.Add(DeinterlaceItem("DeinterlaceMode", DeinterlaceMode.Auto, GraphicsStrings.VideoDeinterlace_Auto));
+        deinterlaceMenu.Items.Add(DeinterlaceItem("DeinterlaceMode", DeinterlaceMode.On, GraphicsStrings.VideoDeinterlace_On));
+        deinterlaceMenu.Items.Add(new FAMenuFlyoutSeparator());
+        deinterlaceMenu.Items.Add(deinterlaceFieldOrderMenu);
+        deinterlaceMenu.Items.Add(deinterlaceMethodMenu);
+        deinterlaceMenu.Items.Add(deinterlaceFrameRateMenu);
+
+        int insertIndex = MenuFlyout.Items.IndexOf(expressionSeparator!);
+        MenuFlyout.Items.Insert(insertIndex, transferInterpretationMenu);
+        MenuFlyout.Items.Insert(insertIndex + 1, deinterlaceMenu);
+    }
+
+    private void SyncMenuForDataContext()
+    {
+        toggleLivePreview!.IsVisible = DataContext is IConfigureLivePreview;
+        bool hasTransfer = DataContext is VideoSourceEditorViewModel { HasTransferInterpretation: true };
+        bool hasDeinterlace = DataContext is VideoSourceEditorViewModel { HasDeinterlace: true };
+        if (hasTransfer || hasDeinterlace)
+        {
+            EnsureVideoMenusInitialized();
+        }
+        if (transferInterpretationMenu is not null)
+            transferInterpretationMenu.IsVisible = hasTransfer;
+        if (deinterlaceMenu is not null)
+            deinterlaceMenu.IsVisible = hasDeinterlace;
+
+        bool isLutEditor = DataContext is CubeSourceEditorViewModel;
+        lutFoldersMenu!.IsVisible = isLutEditor;
+        lutFoldersSeparator!.IsVisible = isLutEditor;
+        FillCopySubItem(copyPropertyPathSubItem!, CopyPropertyPath_Click);
+        FillCopySubItem(copyGetPropertyCodeSubItem!, CopyGetPropertyCode_Click);
+
+        _componentSubscription?.Dispose();
+        _componentSubscription = null;
+        if (DataContext is PropertyEditorViewModel model)
+        {
+            _componentSubscription = model.SeparatedProperties.CombineLatest(model.HasExpression)
+                .Subscribe(state => UpdateActionVisibility(model, state.First != null));
+            model.Own(_componentSubscription);
+        }
+        else
+        {
+            UpdateActionVisibility(null, false);
+        }
+    }
+
+    private void Reset_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is PropertyEditorViewModel { IsDisposed: false } model)
+            model.Reset();
+    }
+
+    private void MatchOtherElements_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is PropertyEditorViewModel { IsDisposed: false } model)
+            model.MatchOtherElements();
+    }
+
     private async void Menu_Opening(object? sender, EventArgs e)
     {
+        EnsureMenuInitialized();
         if (sender is FAMenuFlyout menu)
             RefreshMarkerItems(menu);
         RefreshLutFoldersMenu();
         int probeVersion = ++_deinterlaceProbeVersion;
-        deinterlaceStatusItem.IsVisible = false;
-        if (DataContext is not VideoSourceEditorViewModel { HasTransferInterpretation: true } model)
+        if (deinterlaceStatusItem is not null)
+            deinterlaceStatusItem.IsVisible = false;
+        if (DataContext is not VideoSourceEditorViewModel model)
             return;
 
-        SetCheckedItem(transferInterpretationMenu, model.SelectedTransferInterpretation);
-        SetCheckedItem(deinterlaceMenu, model.SelectedDeinterlaceMode);
-        SetCheckedItem(deinterlaceFieldOrderMenu, model.SelectedDeinterlaceFieldOrder);
-        SetCheckedItem(deinterlaceMethodMenu, model.SelectedDeinterlaceMethod);
-        SetCheckedItem(deinterlaceFrameRateMenu, model.SelectedDeinterlaceFrameRate);
+        EnsureVideoMenusInitialized();
+        bool hasTransfer = model.HasTransferInterpretation;
+        transferInterpretationMenu!.IsVisible = hasTransfer;
+        deinterlaceMenu!.IsVisible = hasTransfer;
+        if (!hasTransfer)
+            return;
+        SetCheckedItem(transferInterpretationMenu!, model.SelectedTransferInterpretation);
+        SetCheckedItem(deinterlaceMenu!, model.SelectedDeinterlaceMode);
+        SetCheckedItem(deinterlaceFieldOrderMenu!, model.SelectedDeinterlaceFieldOrder);
+        SetCheckedItem(deinterlaceMethodMenu!, model.SelectedDeinterlaceMethod);
+        SetCheckedItem(deinterlaceFrameRateMenu!, model.SelectedDeinterlaceFrameRate);
         bool canSetOptions = model.SelectedDeinterlaceMode != DeinterlaceMode.Off;
-        deinterlaceFieldOrderMenu.IsEnabled = canSetOptions;
-        deinterlaceMethodMenu.IsEnabled = canSetOptions;
-        deinterlaceFrameRateMenu.IsEnabled = canSetOptions;
+        deinterlaceFieldOrderMenu!.IsEnabled = canSetOptions;
+        deinterlaceMethodMenu!.IsEnabled = canSetOptions;
+        deinterlaceFrameRateMenu!.IsEnabled = canSetOptions;
 
         var decoders = ExtensionGuard.FindService<DecoderRegistry>(model) ?? ControlDecoders.GetDecoders(this);
         if (decoders == null) return;
@@ -127,7 +515,7 @@ public sealed partial class PropertyEditorMenu : UserControl
             return;
 
         string? status = FormatDeinterlaceStatus(info, model.SelectedDeinterlaceMode == DeinterlaceMode.Auto);
-        deinterlaceStatusItem.Text = status;
+        deinterlaceStatusItem!.Text = status;
         deinterlaceStatusItem.IsVisible = status != null;
     }
 
@@ -160,6 +548,7 @@ public sealed partial class PropertyEditorMenu : UserControl
 
     private void RefreshLutFoldersMenu()
     {
+        if (lutFoldersMenu is null) return;
         lutFoldersMenu.Items.Clear();
         if (DataContext is not CubeSourceEditorViewModel { IsDisposed: false } viewModel)
             return;
@@ -237,34 +626,36 @@ public sealed partial class PropertyEditorMenu : UserControl
 
     private void UpdateActionVisibility(PropertyEditorViewModel? model, bool separated)
     {
+        if (!_menuInitialized) return;
+
         bool supportsAnimation = model?.PropertyAdapter is IAnimatablePropertyAdapter && !separated;
-        editAnimationItem.IsVisible = supportsAnimation;
+        editAnimationItem!.IsVisible = supportsAnimation;
         // The inline view lies on the timeline track of one element, which the copy that stands for several has none of.
-        editInlineAnimationItem.IsVisible = supportsAnimation && model?.EditsSeveralElements != true;
-        removeAnimationItem.IsVisible = supportsAnimation;
-        separateComponentsItem.IsVisible = model?.CanSeparateComponents == true && !separated;
+        editInlineAnimationItem!.IsVisible = supportsAnimation && model?.EditsSeveralElements != true;
+        removeAnimationItem!.IsVisible = supportsAnimation;
+        separateComponentsItem!.IsVisible = model?.CanSeparateComponents == true && !separated;
         // The item's state and command are those of the editor it unseparates, which can be the one this one came from.
         PropertyEditorViewModel? unseparated = separated ? model : model?.SeparatedFrom;
-        unseparateComponentsItem.IsVisible = unseparated != null;
+        unseparateComponentsItem!.IsVisible = unseparated != null;
         unseparateComponentsItem.DataContext = unseparated;
-        uniformEditorToggle.IsVisible = model is IConfigureUniformEditor && !separated;
+        uniformEditorToggle!.IsVisible = model is IConfigureUniformEditor && !separated;
 
         bool supportsExpression = model != null && !separated && SupportsTextExpression(model);
-        editExpressionItem.IsVisible = supportsExpression;
+        editExpressionItem!.IsVisible = supportsExpression;
         // Separation keeps an existing aggregate expression; let users remove it without discarding the tracks.
-        removeExpressionItem.IsVisible = supportsExpression || separated && model?.HasExpression.Value == true;
-        expressionSeparator.IsVisible = editExpressionItem.IsVisible || removeExpressionItem.IsVisible;
+        removeExpressionItem!.IsVisible = supportsExpression || separated && model?.HasExpression.Value == true;
+        expressionSeparator!.IsVisible = editExpressionItem.IsVisible || removeExpressionItem.IsVisible;
 
         bool isEngineProperty = model?.PropertyAdapter.GetEngineProperty() != null;
-        linkToAnotherPropertyItem.IsVisible = supportsExpression && isEngineProperty
+        linkToAnotherPropertyItem!.IsVisible = supportsExpression && isEngineProperty
             && model is { EditsSeveralElements: false }
             && model.GetService<IPropertyLinkSelection>() != null;
         bool asksWhichProperty = model?.EditedProperties.Count > 1 && !separated;
-        copyPropertyPathItem.IsVisible = isEngineProperty;
-        copyGetPropertyCodeItem.IsVisible = isEngineProperty;
-        copyPropertyPathSubItem.IsVisible = asksWhichProperty;
-        copyGetPropertyCodeSubItem.IsVisible = asksWhichProperty;
-        copyPropertyPathSeparator.IsVisible = isEngineProperty || asksWhichProperty;
+        copyPropertyPathItem!.IsVisible = isEngineProperty;
+        copyGetPropertyCodeItem!.IsVisible = isEngineProperty;
+        copyPropertyPathSubItem!.IsVisible = asksWhichProperty;
+        copyGetPropertyCodeSubItem!.IsVisible = asksWhichProperty;
+        copyPropertyPathSeparator!.IsVisible = isEngineProperty || asksWhichProperty;
     }
 
     private void SeparateComponents_Click(object? sender, RoutedEventArgs e)
@@ -278,7 +669,7 @@ public sealed partial class PropertyEditorMenu : UserControl
 
     private void UnseparateComponents_Click(object? sender, RoutedEventArgs e)
     {
-        if (unseparateComponentsItem.DataContext is PropertyEditorViewModel model) model.UnseparateComponents();
+        if (unseparateComponentsItem?.DataContext is PropertyEditorViewModel model) model.UnseparateComponents();
     }
 
     private void Button_Click(object? sender, RoutedEventArgs e)

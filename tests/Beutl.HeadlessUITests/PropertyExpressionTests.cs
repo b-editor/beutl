@@ -269,6 +269,7 @@ public partial class PropertyExpressionTests
         {
             window.Show();
             HeadlessTestHelpers.Render();
+            menu.EnsureMenuInitialized();
             Button button = menu.GetVisualDescendants().OfType<Button>().First();
             var contextMenu = (FAMenuFlyout)button.ContextFlyout!;
             contextMenu.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Name == "editExpressionItem")

@@ -1,5 +1,7 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Templates;
 using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -23,23 +25,89 @@ public sealed partial class BrushEditor : UserControl
     private BrushEditorFlyout? _flyout;
     private readonly LiveEditDrag _drag = new();
     private Media.DrawableBrush? _followedBrush;
+    private bool _referenceCreated;
+    private bool _contentCreated;
+    private IDisposable? _presenterSubscription;
 
     public BrushEditor()
     {
         InitializeComponent();
-        ExpandTransitionHelper.Attach(expandToggle, content);
-        FallbackObjectViewHelper.Attach(this, view => (content.Child as Panel)?.Children.Add(view));
+        expandToggle.GetObservable(ToggleButton.IsCheckedProperty)
+            .Where(v => v == true)
+            .Subscribe(_ => EnsureContent());
+        ExpandTransitionHelper.Attach(expandToggle, content, canShow: () => DataContext is not BrushEditorViewModel { IsPresenter.Value: true });
+        FallbackObjectViewHelper.Attach(this, view =>
+        {
+            EnsureContent();
+            (content.Child as Panel)?.Children.Add(view);
+        });
 
-        AddBrushTypeItems((FAMenuFlyout)ExpandMenuButton.ContextFlyout!);
-        AddBrushTypeItems((FAMenuFlyout)ReferenceMenuButton.Flyout!);
-        EditorMenuHelper.AttachCopyPasteAndTemplateMenus(
-            this,
-            (FAMenuFlyout)ExpandMenuButton.ContextFlyout!,
-            (FAMenuFlyout)ReferenceMenuButton.Flyout!);
+        var expandFlyout = (FAMenuFlyout)ExpandMenuButton.ContextFlyout!;
+        AttachLazyBrushTypeItems(expandFlyout);
+        EditorMenuHelper.AttachCopyPasteAndTemplateMenus(this, expandFlyout);
 
         DragDrop.SetAllowDrop(this, true);
         AddHandler(DragDrop.DragOverEvent, DragOver);
         AddHandler(DragDrop.DropEvent, Drop);
+    }
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        _presenterSubscription?.Dispose();
+        _presenterSubscription = null;
+        if (DataContext is BrushEditorViewModel vm)
+        {
+            _presenterSubscription = vm.IsPresenter.Subscribe(isPresenter =>
+            {
+                if (isPresenter)
+                {
+                    EnsureReferenceEditor();
+                    content.IsVisible = false;
+                }
+                else if (expandToggle.IsChecked == true)
+                {
+                    EnsureContent();
+                    content.IsVisible = true;
+                }
+            });
+        }
+    }
+
+    private void EnsureContent()
+    {
+        if (_contentCreated) return;
+        _contentCreated = true;
+        if (((IDataTemplate)Resources["ContentTemplate"]!).Build(null) is Control built)
+        {
+            content.Child = built;
+        }
+    }
+
+    private void EnsureReferenceEditor()
+    {
+        if (_referenceCreated) return;
+        _referenceCreated = true;
+        if (((IDataTemplate)Resources["ReferenceEditorTemplate"]!).Build(null) is ReferenceEditor reference)
+        {
+            if (reference.MenuContent is Button { Flyout: FAMenuFlyout refFlyout })
+            {
+                AttachLazyBrushTypeItems(refFlyout);
+                EditorMenuHelper.AttachCopyPasteAndTemplateMenus(this, refFlyout);
+            }
+            rootGrid.Children.Insert(1, reference);
+        }
+    }
+
+    private void AttachLazyBrushTypeItems(FAMenuFlyout flyout)
+    {
+        bool populated = false;
+        flyout.Opening += (_, _) =>
+        {
+            if (populated) return;
+            populated = true;
+            AddBrushTypeItems(flyout);
+        };
     }
 
     // The type menu and the reference editor's menu offer the same brush types.

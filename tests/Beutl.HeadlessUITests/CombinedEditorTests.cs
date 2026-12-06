@@ -1068,8 +1068,11 @@ public sealed class CombinedEditorTests
         => menu.Items.OfType<FAMenuFlyoutSubItem>().Single(item => item.Name == name);
 
     private static FAMenuFlyoutItem RowMenuItem(PropertyEditor editor, string name)
-        => ((FAMenuFlyout)((Control)editor.MenuContent!).GetVisualDescendants().OfType<Button>().First().ContextFlyout!)
+    {
+        (editor.MenuContent as PropertyEditorMenu)?.EnsureMenuInitialized();
+        return ((FAMenuFlyout)((Control)editor.MenuContent!).GetVisualDescendants().OfType<Button>().First().ContextFlyout!)
             .Items.OfType<FAMenuFlyoutItem>().Single(item => item.Name == name);
+    }
 
     // Apart, a width and a height show as the rows of any two properties, with nothing above them, and clicking the menu
     // of either joins them again. That disposes the row whose menu is open.

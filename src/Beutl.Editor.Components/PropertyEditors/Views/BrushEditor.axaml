@@ -20,7 +20,47 @@
              Brush="{Binding AvaloniaBrush.Value}"
              OriginalBrush="{Binding Value.Value}"
              mc:Ignorable="d">
-    <Grid RowDefinitions="Auto,Auto">
+    <UserControl.Resources>
+        <DataTemplate x:Key="ReferenceEditorTemplate" x:DataType="vm:BrushEditorViewModel">
+            <pe:ReferenceEditor Header="{Binding Header, FallbackValue=Brush}"
+                                IsVisible="{Binding IsPresenter.Value}"
+                                SelectTargetRequested="SelectTarget_Requested"
+                                ToolTip.Tip="{Binding HoverInfo.Value}"
+                                TargetName="{Binding CurrentTargetName.Value}">
+                <pe:ReferenceEditor.MenuContent>
+                    <Button x:Name="ReferenceMenuButton"
+                            Margin="0,0,4,0"
+                            Padding="0"
+                            Classes="size-24x24"
+                            Theme="{StaticResource TransparentButton}">
+                        <Button.Flyout>
+                            <ui:FAMenuFlyout Placement="Pointer" />
+                        </Button.Flyout>
+                        <icons:FluentIcon Icon="MoreVertical" />
+                    </Button>
+                </pe:ReferenceEditor.MenuContent>
+            </pe:ReferenceEditor>
+        </DataTemplate>
+        <DataTemplate x:Key="ContentTemplate" x:DataType="vm:BrushEditorViewModel">
+            <Panel>
+                <TextBlock IsVisible="{Binding Value.Value, Converter={x:Static ObjectConverters.IsNull}}" Text="{x:Static lang:MessageStrings.PropertyUnset}" />
+
+                <Panel IsEnabled="{Binding CanEdit.Value}">
+                    <Panel.IsVisible>
+                        <MultiBinding Converter="{x:Static BoolConverters.And}">
+                            <Binding Converter="{x:Static ObjectConverters.IsNotNull}"
+                                     Path="Value.Value" />
+                            <Binding Converter="{x:Static BoolConverters.Not}"
+                                     Path="IsFallback.Value" />
+                        </MultiBinding>
+                    </Panel.IsVisible>
+                    <local:PropertiesEditor Padding="0"
+                                            DataContext="{Binding ChildContext.Value}" />
+                </Panel>
+            </Panel>
+        </DataTemplate>
+    </UserControl.Resources>
+    <Grid x:Name="rootGrid" RowDefinitions="Auto,Auto">
         <ToggleButton x:Name="expandToggle"
                       Margin="8,4"
                       Classes="center-fill"
@@ -64,47 +104,9 @@
             </ToggleButton.Tag>
         </ToggleButton>
 
-        <pe:ReferenceEditor Header="{Binding Header, FallbackValue=Brush}"
-                            IsVisible="{Binding IsPresenter.Value}"
-                            SelectTargetRequested="SelectTarget_Requested"
-                            ToolTip.Tip="{Binding HoverInfo.Value}"
-                            TargetName="{Binding CurrentTargetName.Value}">
-            <pe:ReferenceEditor.MenuContent>
-                <Button x:Name="ReferenceMenuButton"
-                        Margin="0,0,4,0"
-                        Padding="0"
-                        Classes="size-24x24"
-                        Theme="{StaticResource TransparentButton}">
-                    <Button.Flyout>
-                        <ui:FAMenuFlyout Placement="Pointer" />
-                    </Button.Flyout>
-                    <icons:FluentIcon Icon="MoreVertical" />
-                </Button>
-            </pe:ReferenceEditor.MenuContent>
-        </pe:ReferenceEditor>
-
         <controls:TreeLineDecorator x:Name="content"
                                     Grid.Row="1"
-                                    IsVisible="{Binding !IsPresenter.Value}"
-                                    LineBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
-            <Panel>
-                <TextBlock IsVisible="{Binding Value.Value, Converter={x:Static ObjectConverters.IsNull}}" Text="{x:Static lang:MessageStrings.PropertyUnset}" />
-
-                <local:PropertiesEditor Padding="0"
-                                        DataContext="{Binding ChildContext.Value}"
-                                        IsEnabled="{ReflectionBinding #root.DataContext.CanEdit.Value}">
-                    <local:PropertiesEditor.IsVisible>
-                        <MultiBinding Converter="{x:Static BoolConverters.And}">
-                            <Binding Converter="{x:Static ObjectConverters.IsNotNull}"
-                                     ElementName="root"
-                                     Path="DataContext.Value.Value" />
-                            <Binding Converter="{x:Static BoolConverters.Not}"
-                                     ElementName="root"
-                                     Path="DataContext.IsFallback.Value" />
-                        </MultiBinding>
-                    </local:PropertiesEditor.IsVisible>
-                </local:PropertiesEditor>
-            </Panel>
-        </controls:TreeLineDecorator>
+                                    IsVisible="False"
+                                    LineBrush="{DynamicResource DividerStrokeColorDefaultBrush}" />
     </Grid>
 </UserControl>

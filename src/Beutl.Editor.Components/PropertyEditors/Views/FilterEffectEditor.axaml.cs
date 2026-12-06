@@ -1,8 +1,12 @@
-﻿using Avalonia.Controls;
+﻿using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Beutl.Controls;
+using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Graphics.Effects;
@@ -15,11 +19,17 @@ namespace Beutl.Editor.Components.PropertyEditors.Views;
 public partial class FilterEffectEditor : UserControl
 {
     private INotificationService Notifications => ControlNotifications.FromDataContextOrDefault(this);
+    private bool _referenceCreated;
+    private bool _contentCreated;
+    private IDisposable? _presenterSubscription;
 
     public FilterEffectEditor()
     {
         InitializeComponent();
-        ExpandTransitionHelper.Attach(expandToggle, content);
+        expandToggle.GetObservable(ToggleButton.IsCheckedProperty)
+            .Where(v => v == true)
+            .Subscribe(_ => EnsureContent());
+        ExpandTransitionHelper.Attach(expandToggle, content, canShow: () => DataContext is not FilterEffectEditorViewModel { IsPresenter.Value: true });
 
         DragDrop.SetAllowDrop(this, true);
         AddHandler(DragDrop.DragOverEvent, DragOver);
@@ -31,7 +41,50 @@ public partial class FilterEffectEditor : UserControl
             this,
             (FAMenuFlyout)expandToggle.ContextFlyout!,
             () => DataContext is FilterEffectEditorViewModel { NeedsRepair: true });
-        EditorMenuHelper.AttachCopyPasteAndTemplateMenus(this, (FAMenuFlyout)ReferenceMenuButton.Flyout!);
+    }
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        _presenterSubscription?.Dispose();
+        _presenterSubscription = null;
+        if (DataContext is FilterEffectEditorViewModel vm)
+        {
+            _presenterSubscription = vm.IsPresenter.Subscribe(isPresenter =>
+            {
+                if (isPresenter)
+                {
+                    EnsureReferenceEditor();
+                    content.IsVisible = false;
+                }
+                else if (expandToggle.IsChecked == true)
+                {
+                    EnsureContent();
+                    content.IsVisible = true;
+                }
+            });
+        }
+    }
+
+    private void EnsureContent()
+    {
+        if (_contentCreated) return;
+        _contentCreated = true;
+        content.Children.Insert(0, new EffectEditorContent());
+    }
+
+    private void EnsureReferenceEditor()
+    {
+        if (_referenceCreated) return;
+        _referenceCreated = true;
+        if (((IDataTemplate)Resources["ReferenceEditorTemplate"]!).Build(null) is Panel panel)
+        {
+            if (panel.Children.OfType<ReferenceEditor>().FirstOrDefault()?.MenuContent is Button { Flyout: FAMenuFlyout refFlyout })
+            {
+                EditorMenuHelper.AttachCopyPasteAndTemplateMenus(this, refFlyout);
+            }
+            rootGrid.Children.Insert(1, panel);
+        }
     }
 
     private void Drop(object? sender, DragEventArgs e)

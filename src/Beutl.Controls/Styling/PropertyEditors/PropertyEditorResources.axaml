@@ -103,6 +103,28 @@
         <Setter Property="LineBrush" Value="{DynamicResource DividerStrokeColorDefaultBrush}" />
     </ControlTheme>
 
+    <!--  A lightweight ScrollViewer without ScrollBars for single-line numeric/property TextBoxes.  -->
+    <ControlTheme x:Key="NoScrollBarsScrollViewerTheme" TargetType="ScrollViewer">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <ScrollContentPresenter Name="PART_ContentPresenter"
+                                        Padding="{TemplateBinding Padding}"
+                                        Background="{TemplateBinding Background}"
+                                        Content="{TemplateBinding Content}"
+                                        ContentTemplate="{TemplateBinding ContentTemplate}" />
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+
+    <ControlTheme x:Key="SingleLinePropertyTextBoxTheme"
+                  BasedOn="{StaticResource {x:Type TextBox}}"
+                  TargetType="TextBox">
+        <Style Selector="^ /template/ ScrollViewer">
+            <Setter Property="Theme" Value="{StaticResource NoScrollBarsScrollViewerTheme}" />
+        </Style>
+    </ControlTheme>
+
     <ControlTheme x:Key="PropertyEditorLeftRightButton" TargetType="Button">
         <Setter Property="Margin" Value="0,4" />
         <Setter Property="Background" Value="Transparent" />
