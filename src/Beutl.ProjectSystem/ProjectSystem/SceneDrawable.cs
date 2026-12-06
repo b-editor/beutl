@@ -30,6 +30,14 @@ public sealed partial class SceneDrawable : Drawable, ITimeMappedSource
 
     MediaTime? ITimeMappedSource.GetSourceDuration(DecoderRegistry decoders) => SceneReference.GetDuration(this, ReferencedScene);
 
+    // The scenes that scene references are drawing on the current flow. A filter effect's graph runs when the frame
+    // renders, after the evaluation that built it has returned, so it takes the path along and resumes it there: a Scene
+    // node in it then ends where a scene reference in the frame would.
+    internal static SceneEvaluationGuard.Node? CaptureScenePath() => Resource.s_evaluatingScenes.Capture();
+
+    internal static SceneEvaluationGuard.Scope ResumeScenePath(SceneEvaluationGuard.Node? path)
+        => Resource.s_evaluatingScenes.Resume(path);
+
     private readonly record struct SceneBitmapParameters(Resource Resource, float OutputScale);
 
     private readonly struct CapturedCompositionFrame(CompositionFrame frame)
@@ -60,7 +68,7 @@ public sealed partial class SceneDrawable : Drawable, ITimeMappedSource
 
     public partial class Resource
     {
-        private static readonly SceneEvaluationGuard s_evaluatingScenes = new();
+        internal static readonly SceneEvaluationGuard s_evaluatingScenes = new();
         private SceneCompositor? _compositor;
         private MediaTime _start;
 

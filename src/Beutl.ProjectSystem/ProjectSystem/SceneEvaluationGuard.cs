@@ -28,6 +28,18 @@ internal sealed class SceneEvaluationGuard
         return true;
     }
 
+    // The path on the current flow, for an evaluation that runs later, as a filter effect's graph runs when the frame
+    // renders.
+    public Node? Capture() => _path.Value;
+
+    // Puts back a path that Capture took until scope is disposed.
+    public Scope Resume(Node? path)
+    {
+        var scope = new Scope(this, _path.Value);
+        _path.Value = path;
+        return scope;
+    }
+
     private static Node? Start(Scene? holder) => holder is null ? null : new Node(holder, null);
 
     private static bool CanEnter(Scene scene, Node? path)

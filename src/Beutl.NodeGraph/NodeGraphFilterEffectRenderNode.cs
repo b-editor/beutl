@@ -2,6 +2,7 @@
 using Beutl.Graphics.Effects;
 using Beutl.Graphics.Rendering;
 using Beutl.NodeGraph.Nodes;
+using Beutl.ProjectSystem;
 
 namespace Beutl.NodeGraph;
 
@@ -45,7 +46,12 @@ internal class NodeGraphFilterEffectRenderNode(NodeGraphFilterEffect.Resource re
                 PreferredProxyPreset = graphResource.PreferredProxyPreset,
                 TargetDomain = context.TargetDomain,
             };
-            graphResource.Snapshot.Evaluate(_compositionContext);
+            // The graph runs after the evaluation that built it, on the path of scenes that were being drawn there, so a
+            // Scene node in it shows its own scene once, as a scene reference in the frame does.
+            using (SceneDrawable.ResumeScenePath(graphResource.ScenePath))
+            {
+                graphResource.Snapshot.Evaluate(_compositionContext);
+            }
 
             var outputRenderNodes = new List<RenderNode>();
             graphResource.Snapshot.CollectOutputRenderNodes(model, outputRenderNodes);

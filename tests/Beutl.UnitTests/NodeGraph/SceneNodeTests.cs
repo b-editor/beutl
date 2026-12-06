@@ -164,6 +164,47 @@ public sealed class SceneNodeTests
         Assert.That(node.ErrorMonitor.Value, Is.Null);
     }
 
+    // A filter effect runs its graph as the frame renders, after the evaluation that built it has returned. A Scene node
+    // there that shows its own scene still draws one copy, as the scene element does.
+    [Test]
+    public void AFilterGraphThatShowsItsOwnSceneDrawsOneCopy()
+    {
+        Beutl.UnitTests.Engine.Graphics.Backend.VulkanTestEnvironment.EnsureAvailable();
+        Beutl.UnitTests.Engine.Graphics.Backend.VulkanTestEnvironment.InvokeOnRenderThread(() =>
+        {
+            var effect = new NodeGraphFilterEffect();
+            GraphModel model = effect.Model.Value!;
+            var node = new SceneNode();
+            var output = new OutputNode();
+            model.Nodes.AddRange([new FilterEffectInputNode(), node, output]);
+            model.Connect(output.InputPort, node.Output);
+            RectShape square = CreateRedSquare();
+            square.FilterEffect.Value = effect;
+            Scene scene = CreateScene(square);
+            var compositors = new HashSet<object>(ReferenceEqualityComparer.Instance);
+            var counter = new Beutl.UnitTests.ProjectSystem.EvaluationCaptureDrawable
+            {
+                OnEvaluate = context => compositors.Add(context.EvaluationServices!.SessionIdentity),
+            };
+            var element = new Element
+            {
+                Start = { Value = MediaTime.Zero },
+                Length = { Value = MediaTime.FromSeconds(1) },
+                ZIndex = { Value = 1 },
+                Uri = new Uri(Path.Combine(_directory, $"{Guid.NewGuid():N}.layer")),
+            };
+            element.AddObject(counter);
+            scene.Children.Add(element);
+            node.Object.Value.ReferencedScene.Expression = SceneReferenceTestHelper.Create(scene, scene);
+            node.Time.Property!.SetValue(MediaTime.FromSeconds(0.5));
+
+            using var renderer = new SceneRenderer(scene, TestFonts.RenderServices, RenderIntent.Preview);
+            renderer.Render(renderer.Compositor.EvaluateGraphics(MediaTime.FromSeconds(0.5)));
+
+            Assert.That(compositors, Has.Count.EqualTo(2), "The scene and the one copy that its filter's Scene node draws.");
+        });
+    }
+
     private Scene CreateScene(Beutl.Engine.EngineObject content)
     {
         var scene = new Scene(64, 48, "referenced") { Uri = new Uri(Path.Combine(_directory, $"{Guid.NewGuid():N}.scene")) };

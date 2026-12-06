@@ -8,6 +8,7 @@ using Beutl.Language;
 using Beutl.Media.Proxy;
 using Beutl.NodeGraph.Composition;
 using Beutl.NodeGraph.Nodes;
+using Beutl.ProjectSystem;
 
 namespace Beutl.NodeGraph;
 
@@ -50,6 +51,9 @@ public sealed partial class NodeGraphFilterEffect : FilterEffect, INodeGraphHost
 
         public bool DisableResourceShare { get; private set; }
 
+        // The scenes being drawn when the graph was built; the render node runs the graph on this path.
+        internal SceneEvaluationGuard.Node? ScenePath { get; private set; }
+
         public override FilterEffectRenderNode CreateRenderNode()
         {
             return new NodeGraphFilterEffectRenderNode(this);
@@ -83,6 +87,7 @@ public sealed partial class NodeGraphFilterEffect : FilterEffect, INodeGraphHost
                     PreferProxy = context.PreferProxy;
                     PreferredProxyPreset = context.PreferredProxyPreset;
                     DisableResourceShare = context.DisableResourceShare;
+                    ScenePath = SceneDrawable.CaptureScenePath();
                     Snapshot.Build(Model, context);
                     Version++;
                     versionBumped = true;
