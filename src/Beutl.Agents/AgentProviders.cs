@@ -76,7 +76,9 @@ public static class AgentProviderPresets
         new("github-copilot", "GitHub Copilot CLI", "copilot", ["--acp", "--stdio"], AgentProviderBrand.GitHubCopilot,
             "npm install -g @github/copilot"),
         new("cursor", "Cursor", "cursor-agent", ["acp"], AgentProviderBrand.Cursor,
-            "curl https://cursor.com/install -fsS | bash"),
+            OperatingSystem.IsWindows()
+                ? "irm 'https://cursor.com/install?win32=true' | iex"
+                : "curl https://cursor.com/install -fsS | bash"),
         new("opencode", "OpenCode", "opencode", ["acp"], AgentProviderBrand.OpenCode,
             "npm install -g opencode-ai"),
         new("qwen-code", "Qwen Code", "qwen", ["--acp"], AgentProviderBrand.QwenCode,
