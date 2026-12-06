@@ -23,9 +23,15 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
     private const string PinnedElementJsonKey = "pinnedElementId";
     // A range selection changes the selection with each pointer move; the view of several elements waits for it to settle.
     private static readonly TimeSpan s_multipleSelectionDelay = TimeSpan.FromMilliseconds(100);
+    private static readonly StringComparer s_pathComparer =
+        OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
+            ? StringComparer.OrdinalIgnoreCase
+            : StringComparer.Ordinal;
+    private const string MissingViewStateSentinel = "";
     // In-memory cache of element property view-state JSON so switching elements avoids synchronous disk I/O.
-    private static readonly ConcurrentDictionary<string, string?> s_viewStateCache = new(StringComparer.OrdinalIgnoreCase);
-    private static readonly ConcurrentDictionary<string, string> s_pendingWrites = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly ConcurrentDictionary<string, string> s_viewStateCache = new(s_pathComparer);
+    private static readonly ConcurrentDictionary<string, string> s_pendingWrites = new(s_pathComparer);
+    private static readonly ConcurrentDictionary<string, object> s_pathWriteLocks = new(s_pathComparer);
     private static int s_writeScheduled;
     private readonly CompositeDisposable _disposables = [];
     private readonly ToolTabPin _pin;
@@ -325,6 +331,7 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
             SaveState(_stateOwner, flush: true);
             _stateOwner = null;
         }
+        FlushAllPendingWrites();
         Element.Value = null;
         _isDisposed = true;
         _linkSelection?.CancelLinkSelection();
@@ -364,19 +371,40 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
 
         string serialized = json.ToJsonString();
         s_viewStateCache[viewStateFile] = serialized;
+        s_pendingWrites[viewStateFile] = serialized;
 
         if (flush)
         {
-            s_pendingWrites.TryRemove(viewStateFile, out _);
-            WriteViewStateFile(viewStateFile, serialized);
+            FlushPath(viewStateFile);
         }
-        else
+        else if (Interlocked.CompareExchange(ref s_writeScheduled, 1, 0) == 0)
         {
-            s_pendingWrites[viewStateFile] = serialized;
-            if (Interlocked.CompareExchange(ref s_writeScheduled, 1, 0) == 0)
-            {
-                _ = Task.Run(FlushPendingWrites);
-            }
+            _ = Task.Run(FlushPendingWrites);
+        }
+    }
+
+    private static void FlushAllPendingWrites()
+    {
+        foreach (string path in s_pendingWrites.Keys)
+        {
+            FlushPath(path);
+        }
+    }
+
+    private static bool FlushPath(string viewStateFile)
+    {
+        object pathLock = s_pathWriteLocks.GetOrAdd(viewStateFile, static _ => new object());
+        lock (pathLock)
+        {
+            if (!s_pendingWrites.TryGetValue(viewStateFile, out string? content))
+                return false;
+
+            if (!WriteViewStateFileAtomic(viewStateFile, content))
+                return false;
+
+            // Only clear the queue entry if no newer snapshot arrived while writing.
+            s_pendingWrites.TryRemove(new KeyValuePair<string, string>(viewStateFile, content));
+            return true;
         }
     }
 
@@ -386,18 +414,17 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
         {
             while (true)
             {
-                bool any = false;
+                bool progressed = false;
                 foreach (string path in s_pendingWrites.Keys)
                 {
-                    if (s_pendingWrites.TryRemove(path, out string? content))
+                    if (FlushPath(path))
                     {
-                        any = true;
-                        WriteViewStateFile(path, content);
+                        progressed = true;
                     }
                 }
 
                 Interlocked.Exchange(ref s_writeScheduled, 0);
-                if (!any || s_pendingWrites.IsEmpty)
+                if (!progressed || s_pendingWrites.IsEmpty)
                     break;
 
                 if (Interlocked.CompareExchange(ref s_writeScheduled, 1, 0) != 0)
@@ -410,16 +437,27 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
         }
     }
 
-    private static void WriteViewStateFile(string viewStateFile, string serialized)
+    private static bool WriteViewStateFileAtomic(string viewStateFile, string serialized)
     {
+        string? tempFile = null;
         try
         {
             if (Path.GetDirectoryName(viewStateFile) is { Length: > 0 } dir)
                 Directory.CreateDirectory(dir);
-            File.WriteAllText(viewStateFile, serialized);
+            tempFile = $"{viewStateFile}.{Environment.ProcessId}.{Guid.NewGuid():N}.tmp";
+            File.WriteAllText(tempFile, serialized);
+            File.Move(tempFile, viewStateFile, overwrite: true);
+            tempFile = null;
+            return true;
         }
         catch
         {
+            if (tempFile is not null)
+            {
+                try { File.Delete(tempFile); }
+                catch { }
+            }
+            return false;
         }
     }
 
@@ -429,6 +467,7 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
 
         if (!s_viewStateCache.TryGetValue(viewStateFile, out string? cached))
         {
+            cached = MissingViewStateSentinel;
             if (File.Exists(viewStateFile))
             {
                 try
@@ -437,13 +476,13 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
                 }
                 catch
                 {
-                    cached = null;
+                    cached = MissingViewStateSentinel;
                 }
             }
             s_viewStateCache[viewStateFile] = cached;
         }
 
-        if (cached is null) return;
+        if (cached.Length == 0) return;
 
         JsonNode? json;
         try

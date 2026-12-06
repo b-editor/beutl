@@ -95,6 +95,48 @@ public static class NestedEditorContextHelper
         }
     }
 
+    // Reads nested JSON for editors whose child properties are created lazily on first expansion.
+    // Returns a cloned snapshot when collapsed so saved child state is preserved until expansion or next save.
+    internal static JsonObject? ReadLazyNestedJson(
+        JsonObject json,
+        ReactivePropertySlim<bool> isExpanded,
+        Func<IPropertiesEditorViewModel?> properties)
+    {
+        ReadNestedJson(json, isExpanded, properties, () => null);
+        return properties() is null && (json.Count > 1 || (json.Count == 1 && !json.ContainsKey("IsExpanded")))
+            ? json.DeepClone().AsObject()
+            : null;
+    }
+
+    internal static void WriteLazyNestedJson(
+        JsonObject json,
+        bool isExpanded,
+        IPropertiesEditorViewModel? properties,
+        JsonObject? pendingChildJson)
+    {
+        if (properties is not null)
+        {
+            WriteNestedJson(json, isExpanded, properties);
+            return;
+        }
+
+        try
+        {
+            json["IsExpanded"] = isExpanded;
+            if (pendingChildJson is not null)
+            {
+                foreach (KeyValuePair<string, JsonNode?> kv in pendingChildJson)
+                {
+                    if (kv.Key != "IsExpanded")
+                        json[kv.Key] = kv.Value?.DeepClone();
+                }
+            }
+        }
+        catch
+        {
+        }
+    }
+
     public static void WriteNestedJson(
         JsonObject json,
         bool isExpanded,

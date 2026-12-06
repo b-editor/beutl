@@ -66,9 +66,16 @@ public sealed class TextureSourceEditorViewModel : PropertyEditorViewModel
         return this.GetService<LibraryService>()?.FindItem(type)?.DisplayName ?? type.Name;
     }
 
+    private JsonObject? _pendingChildJson;
+
     private void AcceptChildren(PropertiesEditorViewModel? obj)
     {
         NestedEditorContextHelper.AcceptChildren(new ChildVisitor(this), null, obj);
+        if (obj is not null && _pendingChildJson is { } pending)
+        {
+            _pendingChildJson = null;
+            obj.ReadFromJson(pending);
+        }
     }
 
     public override void Reset()
@@ -124,13 +131,13 @@ public sealed class TextureSourceEditorViewModel : PropertyEditorViewModel
     public override void ReadFromJson(JsonObject json)
     {
         base.ReadFromJson(json);
-        NestedEditorContextHelper.ReadNestedJson(json, IsExpanded, () => ChildContext.Value, () => null);
+        _pendingChildJson = NestedEditorContextHelper.ReadLazyNestedJson(json, IsExpanded, () => ChildContext.Value);
     }
 
     public override void WriteToJson(JsonObject json)
     {
         base.WriteToJson(json);
-        NestedEditorContextHelper.WriteNestedJson(json, IsExpanded.Value, ChildContext.Value);
+        NestedEditorContextHelper.WriteLazyNestedJson(json, IsExpanded.Value, ChildContext.Value, _pendingChildJson);
     }
 
     protected override void Dispose(bool disposing)

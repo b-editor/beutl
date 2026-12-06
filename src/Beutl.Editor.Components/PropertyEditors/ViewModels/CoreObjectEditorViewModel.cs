@@ -45,6 +45,8 @@ public interface ICoreObjectEditorViewModel : IServiceProvider, IPresenterEditor
 public sealed class CoreObjectEditorViewModel<T> : PropertyEditorViewModel<T>, ICoreObjectEditorViewModel, IFallbackObjectViewModel, IObjectEditorCommands
     where T : CoreObject
 {
+    private JsonObject? _pendingChildJson;
+
     public CoreObjectEditorViewModel(IPropertyAdapter<T> property)
         : base(property)
     {
@@ -185,6 +187,11 @@ public sealed class CoreObjectEditorViewModel<T> : PropertyEditorViewModel<T>, I
     private void AcceptProperties(PropertiesEditorViewModel? obj)
     {
         NestedEditorContextHelper.AcceptChildren(new ChildVisitor(this), null, obj);
+        if (obj is not null && _pendingChildJson is { } pending)
+        {
+            _pendingChildJson = null;
+            obj.ReadFromJson(pending);
+        }
     }
 
     public override void Accept(IPropertyEditorContextVisitor visitor)
@@ -199,13 +206,13 @@ public sealed class CoreObjectEditorViewModel<T> : PropertyEditorViewModel<T>, I
     public override void ReadFromJson(JsonObject json)
     {
         base.ReadFromJson(json);
-        NestedEditorContextHelper.ReadNestedJson(json, IsExpanded, () => Properties.Value, () => null);
+        _pendingChildJson = NestedEditorContextHelper.ReadLazyNestedJson(json, IsExpanded, () => Properties.Value);
     }
 
     public override void WriteToJson(JsonObject json)
     {
         base.WriteToJson(json);
-        NestedEditorContextHelper.WriteNestedJson(json, IsExpanded.Value, Properties.Value);
+        NestedEditorContextHelper.WriteLazyNestedJson(json, IsExpanded.Value, Properties.Value, _pendingChildJson);
     }
 
     protected override void Dispose(bool disposing)

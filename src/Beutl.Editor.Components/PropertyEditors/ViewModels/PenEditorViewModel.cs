@@ -200,12 +200,18 @@ public sealed class PenEditorViewModel : PropertyEditorViewModel, IObjectEditorC
         {
             IsExpanded.Value = (bool)isExpanded;
         }
+        if (json.TryGetPropertyValue(nameof(IsMinorExpanded), out JsonNode? isMinorExpandedNode)
+            && isMinorExpandedNode is JsonValue isMinorExpanded)
+        {
+            IsMinorExpanded.Value = (bool)isMinorExpanded;
+        }
     }
 
     public override void WriteToJson(JsonObject json)
     {
         base.WriteToJson(json);
         NestedEditorContextHelper.WriteNestedJson(json, IsExpanded.Value, null);
+        json[nameof(IsMinorExpanded)] = IsMinorExpanded.Value;
     }
 
     protected override void Dispose(bool disposing)

@@ -488,12 +488,15 @@ public sealed partial class PropertyEditorMenu : UserControl
 
         EnsureVideoMenusInitialized();
         bool hasTransfer = model.HasTransferInterpretation;
+        bool hasDeinterlace = model.HasDeinterlace;
         transferInterpretationMenu!.IsVisible = hasTransfer;
-        deinterlaceMenu!.IsVisible = hasTransfer;
-        if (!hasTransfer)
+        deinterlaceMenu!.IsVisible = hasDeinterlace;
+        if (hasTransfer)
+            SetCheckedItem(transferInterpretationMenu, model.SelectedTransferInterpretation);
+        if (!hasDeinterlace)
             return;
-        SetCheckedItem(transferInterpretationMenu!, model.SelectedTransferInterpretation);
-        SetCheckedItem(deinterlaceMenu!, model.SelectedDeinterlaceMode);
+
+        SetCheckedItem(deinterlaceMenu, model.SelectedDeinterlaceMode);
         SetCheckedItem(deinterlaceFieldOrderMenu!, model.SelectedDeinterlaceFieldOrder);
         SetCheckedItem(deinterlaceMethodMenu!, model.SelectedDeinterlaceMethod);
         SetCheckedItem(deinterlaceFrameRateMenu!, model.SelectedDeinterlaceFrameRate);
