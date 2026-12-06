@@ -13,6 +13,28 @@ internal readonly record struct ExtrusionMeshPart(Vertex3D[] Vertices, uint[] In
     public static ExtrusionMeshPart Empty => new([], []);
 }
 
+// A direction or a normal on the canvas, in double.
+internal readonly record struct ExtrusionVector(double X, double Y)
+{
+    // Normals are shared across a turn of less than 30 degrees: on walls, on bevels and around a roof's points.
+    public static readonly double SmoothTurnCosine = Math.Cos(30 * Math.PI / 180);
+
+    public double Dot(ExtrusionVector other) => X * other.X + Y * other.Y;
+
+    public static bool IsSmooth(ExtrusionVector incoming, ExtrusionVector outgoing)
+    {
+        return incoming.X * outgoing.X + incoming.Y * outgoing.Y > SmoothTurnCosine;
+    }
+
+    public static ExtrusionVector Average(ExtrusionVector a, ExtrusionVector b)
+    {
+        double x = a.X + b.X;
+        double y = a.Y + b.Y;
+        double length = Math.Sqrt(x * x + y * y);
+        return new ExtrusionVector(x / length, y / length);
+    }
+}
+
 /// <summary>
 /// Builds the solid that extrudes an <see cref="ExtrusionOutline"/> by one unit along Z, as two meshes that are
 /// drawn with their own materials: the front and back faces, and the side walls.
@@ -45,9 +67,6 @@ internal static class ExtrusionMeshBuilder
     /// </remarks>
     internal const float PaintInset = ExtrusionOutline.DefaultTolerance;
 
-    // A wall normal is shared across a corner whose edges turn by less than 30 degrees.
-    private static readonly double s_smoothTurnCosine = Math.Cos(30 * Math.PI / 180);
-
     /// <summary>
     /// Builds the front and back faces.
     /// </summary>
@@ -71,10 +90,10 @@ internal static class ExtrusionMeshBuilder
     public static ExtrusionMeshPart BuildFaces(ExtrusionOutline outline, Rect? paintBounds = null)
     {
         ArgumentNullException.ThrowIfNull(outline);
-        var vertices = new List<Vertex3D>(outline.Points.Length * 2);
-        var indices = new List<uint>(outline.Triangles.Length * 2);
-        AppendFlatFaces(outline, new FaceMapping(outline, paintBounds), vertices, indices);
-        return new ExtrusionMeshPart([.. vertices], [.. indices]);
+        var vertices = new Vertex3D[outline.Points.Length * 2];
+        var indices = new uint[outline.Triangles.Length * 2];
+        WriteFlatFaces(outline, new FaceMapping(outline, paintBounds), vertices, 0, indices, 0);
+        return new ExtrusionMeshPart(vertices, indices);
     }
 
     /// <summary>
@@ -136,19 +155,23 @@ internal static class ExtrusionMeshBuilder
         if (bevel == null || bevelDepth == 0)
             return BuildFaces(outline, paintBounds);
 
+        // This runs each time a depth changes, so either profile fills its arrays in place.
         if (profile == ExtrusionBevelProfile.Round)
             return BuildRoundedFaces(outline, bevel, bevelDepth, paintBounds);
 
         var mapping = new FaceMapping(outline, paintBounds);
-        var vertices = new List<Vertex3D>(((bevel.Inner?.Points.Length ?? 0) + bevel.BandCorners.Vertices.Length) * 2);
-        var indices = new List<uint>(((bevel.Inner?.Triangles.Length ?? 0) + bevel.Band.Triangles.Length) * 2);
+        ExtrusionBandCorners corners = bevel.BandCorners;
+        int flatPoints = bevel.Inner?.Points.Length ?? 0;
+        int flatCorners = bevel.Inner?.Triangles.Length ?? 0;
+        var vertices = new Vertex3D[(flatPoints + corners.Vertices.Length) * 2];
+        var indices = new uint[(flatCorners + corners.Corners.Length) * 2];
         if (bevel.Inner is { } inner)
-            AppendFlatFaces(inner, mapping, vertices, indices);
+            WriteFlatFaces(inner, mapping, vertices, 0, indices, 0);
 
-        var band = new BandBuilder(bevel, bevelDepth, mapping, vertices, indices);
-        band.Append(front: true);
-        band.Append(front: false);
-        return new ExtrusionMeshPart([.. vertices], [.. indices]);
+        var band = new BandBuilder(bevel, bevelDepth, mapping);
+        band.Write(front: true, vertices, flatPoints * 2, indices, flatCorners * 2);
+        band.Write(front: false, vertices, (flatPoints * 2) + corners.Vertices.Length, indices, (flatCorners * 2) + corners.Corners.Length);
+        return new ExtrusionMeshPart(vertices, indices);
     }
 
     private static ExtrusionMeshPart BuildRoundedFaces(
@@ -156,20 +179,12 @@ internal static class ExtrusionMeshBuilder
     {
         var mapping = new FaceMapping(outline, paintBounds);
         ExtrusionBandSteps steps = bevel.BandSteps;
-        // The steps have several times the chamfer's vertices, and this runs each time a depth changes, so the
-        // arrays are filled in place.
         int flatPoints = bevel.Inner?.Points.Length ?? 0;
         int flatCorners = bevel.Inner?.Triangles.Length ?? 0;
         var vertices = new Vertex3D[(flatPoints + steps.Vertices.Length) * 2];
         var indices = new uint[(flatCorners + steps.Corners.Length) * 2];
         if (bevel.Inner is { } inner)
-        {
-            var flatVertices = new List<Vertex3D>(flatPoints * 2);
-            var flatIndices = new List<uint>(flatCorners * 2);
-            AppendFlatFaces(inner, mapping, flatVertices, flatIndices);
-            flatVertices.CopyTo(vertices);
-            flatIndices.CopyTo(indices);
-        }
+            WriteFlatFaces(inner, mapping, vertices, 0, indices, 0);
 
         var band = new RoundBandBuilder(steps, bevelDepth, mapping);
         band.Write(front: true, vertices, flatPoints * 2, indices, flatCorners * 2);
@@ -245,40 +260,44 @@ internal static class ExtrusionMeshBuilder
 
     private static float BackEdgeZ(float bevelDepth) => BackZ - bevelDepth;
 
-    // Both sides of the outline's area, flat at FrontZ and at BackZ.
-    private static void AppendFlatFaces(
-        ExtrusionOutline outline, FaceMapping mapping, List<Vertex3D> vertices, List<uint> indices)
+    // Both sides of the outline's area, flat at FrontZ and at BackZ, from firstVertex and firstIndex on.
+    private static void WriteFlatFaces(
+        ExtrusionOutline outline, FaceMapping mapping, Vertex3D[] vertices, int firstVertex, uint[] indices, int firstIndex)
     {
         Vector2[] points = outline.Points;
         int[] triangles = outline.Triangles;
-        uint front = (uint)vertices.Count;
-        foreach (Vector2 point in points)
+        for (int i = 0; i < points.Length; i++)
         {
-            vertices.Add(new Vertex3D(
-                new Vector3(point.X, point.Y, FrontZ), -Vector3.UnitZ, mapping.Front(point), FaceMapping.FrontTangent));
+            Vector2 point = points[i];
+            vertices[firstVertex + i] = new Vertex3D(
+                new Vector3(point.X, point.Y, FrontZ), -Vector3.UnitZ, mapping.Front(point), FaceMapping.FrontTangent);
         }
 
-        uint back = (uint)vertices.Count;
-        foreach (Vector2 point in points)
+        int backVertex = firstVertex + points.Length;
+        for (int i = 0; i < points.Length; i++)
         {
-            vertices.Add(new Vertex3D(
-                new Vector3(point.X, point.Y, BackZ), Vector3.UnitZ, mapping.Back(point), mapping.BackTangent));
+            Vector2 point = points[i];
+            vertices[backVertex + i] = new Vertex3D(
+                new Vector3(point.X, point.Y, BackZ), Vector3.UnitZ, mapping.Back(point), mapping.BackTangent);
         }
 
         // The outline's triangles run counter-clockwise on the canvas, so their winding points toward -Z: into the
         // solid from the back face. The front face reverses them.
+        uint front = (uint)firstVertex;
         for (int t = 0; t < triangles.Length; t += 3)
         {
-            indices.Add(front + (uint)triangles[t]);
-            indices.Add(front + (uint)triangles[t + 2]);
-            indices.Add(front + (uint)triangles[t + 1]);
+            indices[firstIndex + t] = front + (uint)triangles[t];
+            indices[firstIndex + t + 1] = front + (uint)triangles[t + 2];
+            indices[firstIndex + t + 2] = front + (uint)triangles[t + 1];
         }
 
+        uint back = (uint)backVertex;
+        int backIndex = firstIndex + triangles.Length;
         for (int t = 0; t < triangles.Length; t += 3)
         {
-            indices.Add(back + (uint)triangles[t]);
-            indices.Add(back + (uint)triangles[t + 1]);
-            indices.Add(back + (uint)triangles[t + 2]);
+            indices[backIndex + t] = back + (uint)triangles[t];
+            indices[backIndex + t + 1] = back + (uint)triangles[t + 1];
+            indices[backIndex + t + 2] = back + (uint)triangles[t + 2];
         }
     }
 
@@ -288,7 +307,7 @@ internal static class ExtrusionMeshBuilder
     {
         int count = points.Length;
         // Edge i runs from point i to point i + 1; its direction and length are in double.
-        var directions = new Vector2D[count];
+        var directions = new ExtrusionVector[count];
         var distances = new double[count + 1];
         for (int i = 0; i < count; i++)
         {
@@ -297,7 +316,7 @@ internal static class ExtrusionMeshBuilder
             double dx = (double)b.X - a.X;
             double dy = (double)b.Y - a.Y;
             double length = Math.Sqrt(dx * dx + dy * dy);
-            directions[i] = new Vector2D(dx / length, dy / length);
+            directions[i] = new ExtrusionVector(dx / length, dy / length);
             distances[i + 1] = distances[i] + length;
         }
 
@@ -306,18 +325,20 @@ internal static class ExtrusionMeshBuilder
         uint startFront = 0;
         for (int i = 0; i < count; i++)
         {
-            Vector2D direction = directions[i];
-            if (i == 0 || !IsSmooth(directions[i - 1], direction))
+            ExtrusionVector direction = directions[i];
+            if (i == 0 || !ExtrusionVector.IsSmooth(directions[i - 1], direction))
             {
                 startFront = (uint)vertices.Count;
-                Vector2D start = i == 0 && IsSmooth(directions[count - 1], direction)
-                    ? Average(directions[count - 1], direction)
+                ExtrusionVector start = i == 0 && ExtrusionVector.IsSmooth(directions[count - 1], direction)
+                    ? ExtrusionVector.Average(directions[count - 1], direction)
                     : direction;
                 AppendPair(vertices, points[i], frontZ, backZ, start, distances[i] / perimeter, paint?[i]);
             }
 
             int next = (i + 1) % count;
-            Vector2D end = IsSmooth(direction, directions[next]) ? Average(direction, directions[next]) : direction;
+            ExtrusionVector end = ExtrusionVector.IsSmooth(direction, directions[next])
+                ? ExtrusionVector.Average(direction, directions[next])
+                : direction;
             uint endFront = (uint)vertices.Count;
             // The last edge ends at U = 1 on its own pair, where the first edge started at U = 0.
             AppendPair(
@@ -338,13 +359,13 @@ internal static class ExtrusionMeshBuilder
 
     // Where each ring point reads the paint: PaintInset from it into the area, along the line that halves its corner.
     // Both edges of a point share the place, so the color goes on around a corner.
-    private static Vector2[] MapToPaint(ReadOnlySpan<Vector2> points, Vector2D[] directions, Rect bounds)
+    private static Vector2[] MapToPaint(ReadOnlySpan<Vector2> points, ExtrusionVector[] directions, Rect bounds)
     {
         var mapped = new Vector2[points.Length];
         for (int i = 0; i < points.Length; i++)
         {
-            Vector2D incoming = directions[(i + points.Length - 1) % points.Length];
-            Vector2D outgoing = directions[i];
+            ExtrusionVector incoming = directions[(i + points.Length - 1) % points.Length];
+            ExtrusionVector outgoing = directions[i];
             // The filled area is on the left of a direction (x, y) on the canvas: toward (y, -x).
             double x = incoming.Y + outgoing.Y;
             double y = -incoming.X - outgoing.X;
@@ -363,7 +384,7 @@ internal static class ExtrusionMeshBuilder
     // so the outward normal is the direction turned to its right: (-dy, dx) with +Y down. Both vertices read the
     // paint at the same place, where the walls show it.
     private static void AppendPair(
-        List<Vertex3D> vertices, Vector2 point, float frontZ, float backZ, Vector2D direction, double u, Vector2? paint)
+        List<Vertex3D> vertices, Vector2 point, float frontZ, float backZ, ExtrusionVector direction, double u, Vector2? paint)
     {
         var normal = new Vector3((float)-direction.Y, (float)direction.X, 0);
         var tangent = new Vector4((float)direction.X, (float)direction.Y, 0, 1);
@@ -371,24 +392,6 @@ internal static class ExtrusionMeshBuilder
         Vector2 back = paint ?? new Vector2((float)u, 1);
         vertices.Add(new Vertex3D(new Vector3(point.X, point.Y, frontZ), normal, front, tangent));
         vertices.Add(new Vertex3D(new Vector3(point.X, point.Y, backZ), normal, back, tangent));
-    }
-
-    private static bool IsSmooth(Vector2D incoming, Vector2D outgoing)
-    {
-        return incoming.X * outgoing.X + incoming.Y * outgoing.Y > s_smoothTurnCosine;
-    }
-
-    private static Vector2D Average(Vector2D a, Vector2D b)
-    {
-        double x = a.X + b.X;
-        double y = a.Y + b.Y;
-        double length = Math.Sqrt(x * x + y * y);
-        return new Vector2D(x / length, y / length);
-    }
-
-    private readonly record struct Vector2D(double X, double Y)
-    {
-        public double Dot(Vector2D other) => X * other.X + Y * other.Y;
     }
 
     // The texture coordinates and the tangents of the faces, which the bevels share.
@@ -419,31 +422,31 @@ internal static class ExtrusionMeshBuilder
         }
     }
 
-    // Appends the bevels: the band of a bevel, sloping from the outline's rings to the inner outline's. Which
+    // Writes the bevels: the band of a bevel, sloping from the outline's rings to the inner outline's. Which
     // vertices the band needs, and their normals on the canvas, come with the bevel's outlines. Only what the
     // depth decides is worked out here, as this runs each time a depth changes.
-    private readonly struct BandBuilder(
-        ExtrusionBevel bevel, float bevelDepth, FaceMapping mapping, List<Vertex3D> vertices, List<uint> indices)
+    private readonly struct BandBuilder(ExtrusionBevel bevel, float bevelDepth, FaceMapping mapping)
     {
         private readonly double _depth = bevelDepth;
         private readonly float _frontEdgeZ = FrontEdgeZ(bevelDepth);
         private readonly float _backEdgeZ = BackEdgeZ(bevelDepth);
 
-        public void Append(bool front)
+        public void Write(bool front, Vertex3D[] vertices, int firstVertex, uint[] indices, int firstIndex)
         {
             ExtrusionBandCorners corners = bevel.BandCorners;
-            uint first = (uint)vertices.Count;
-            foreach (ExtrusionBandCorners.Vertex vertex in corners.Vertices)
-                vertices.Add(Create(vertex, corners, front));
+            ExtrusionBandCorners.Vertex[] source = corners.Vertices;
+            for (int i = 0; i < source.Length; i++)
+                vertices[firstVertex + i] = Create(source[i], corners, front);
 
             int[] triangles = corners.Corners;
+            uint first = (uint)firstVertex;
             for (int t = 0; t < triangles.Length; t += 3)
             {
                 // As on the flat faces: the band's triangles wind into the solid from the back, and the front
                 // reverses them.
-                indices.Add(first + (uint)triangles[t]);
-                indices.Add(first + (uint)triangles[front ? t + 2 : t + 1]);
-                indices.Add(first + (uint)triangles[front ? t + 1 : t + 2]);
+                indices[firstIndex + t] = first + (uint)triangles[t];
+                indices[firstIndex + t + 1] = first + (uint)triangles[front ? t + 2 : t + 1];
+                indices[firstIndex + t + 2] = first + (uint)triangles[front ? t + 1 : t + 2];
             }
         }
 

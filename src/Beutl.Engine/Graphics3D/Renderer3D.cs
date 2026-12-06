@@ -217,6 +217,21 @@ internal sealed class Renderer3D : IRenderer3D
         RenderNode3D.DisposeResources([oldViewport, oldShadows]);
     }
 
+    // Rebuilds the viewport with a depth resolve pass and at most maxSampleCount samples, after a resolve failed.
+    private void StepDownForDepthResolve(int maxSampleCount, Exception failure)
+    {
+        _context.WaitIdle();
+        ReplaceResources(
+            Width,
+            Height,
+            RequestedSampleCount,
+            initializeShadows: false,
+            maxSampleCount: maxSampleCount,
+            allocateDepthResolve: true,
+            priorFailure: failure,
+            releaseExistingFirst: true);
+    }
+
     public void Render(
         CompositionContext compositionContext,
         Camera3D.Resource camera,
@@ -252,16 +267,7 @@ internal sealed class Renderer3D : IRenderer3D
         if (_pendingDepthResolveFallback is { } pending)
         {
             _pendingDepthResolveFallback = null;
-            _context.WaitIdle();
-            ReplaceResources(
-                Width,
-                Height,
-                RequestedSampleCount,
-                initializeShadows: false,
-                maxSampleCount: pending.MaxSampleCount,
-                allocateDepthResolve: true,
-                priorFailure: pending.Failure,
-                releaseExistingFirst: true);
+            StepDownForDepthResolve(pending.MaxSampleCount, pending.Failure);
             viewport = _viewport!;
         }
 
@@ -311,16 +317,7 @@ internal sealed class Renderer3D : IRenderer3D
             }
             catch (Exception failure) when (SampleCount > 1 && viewport.DepthResolve == null)
             {
-                _context.WaitIdle();
-                ReplaceResources(
-                    Width,
-                    Height,
-                    RequestedSampleCount,
-                    initializeShadows: false,
-                    maxSampleCount: SampleCount / 2,
-                    allocateDepthResolve: true,
-                    priorFailure: LastSampleAllocationFailure ?? failure,
-                    releaseExistingFirst: true);
+                StepDownForDepthResolve(SampleCount / 2, LastSampleAllocationFailure ?? failure);
                 Render(
                     compositionContext,
                     camera,

@@ -22,9 +22,6 @@ internal sealed class ExtrusionBandCorners
     // A corner's triangle lies on the line that halves the corner when it is within this sine of it.
     private const double OnTheLine = 1e-4;
 
-    // A wall normal is shared across a corner whose edges turn by less than 30 degrees, and so is a bevel's.
-    private static readonly double s_smoothTurnCosine = Math.Cos(30 * Math.PI / 180);
-
     private ExtrusionBandCorners(Vertex[] vertices, int[] corners, int ringPoints, bool[] pointsAreInner)
     {
         Vertices = vertices;
@@ -68,9 +65,9 @@ internal sealed class ExtrusionBandCorners
             for (int i = 0; i < ring.Count; i++)
             {
                 int index = ring.Start + i;
-                Vector2D incoming = Direction(points[ring.Start + (i + ring.Count - 1) % ring.Count], points[index]);
-                Vector2D outgoing = Direction(points[index], points[ring.Start + (i + 1) % ring.Count]);
-                ringPoints[index] = new RingPoint(incoming, outgoing, inner, IsSmooth(incoming, outgoing));
+                ExtrusionVector incoming = Direction(points[ring.Start + (i + ring.Count - 1) % ring.Count], points[index]);
+                ExtrusionVector outgoing = Direction(points[index], points[ring.Start + (i + 1) % ring.Count]);
+                ringPoints[index] = new RingPoint(incoming, outgoing, inner, ExtrusionVector.IsSmooth(incoming, outgoing));
                 pointsAreInner[index] = inner;
             }
 
@@ -94,30 +91,12 @@ internal sealed class ExtrusionBandCorners
         return new ExtrusionBandCorners([.. builder.Vertices], corners, count, pointsAreInner);
     }
 
-    private static bool IsSmooth(Vector2D incoming, Vector2D outgoing)
-    {
-        return incoming.X * outgoing.X + incoming.Y * outgoing.Y > s_smoothTurnCosine;
-    }
-
-    private static Vector2D Average(Vector2D a, Vector2D b)
-    {
-        double x = a.X + b.X;
-        double y = a.Y + b.Y;
-        double length = Math.Sqrt(x * x + y * y);
-        return new Vector2D(x / length, y / length);
-    }
-
-    private static Vector2D Direction(Vector2 from, Vector2 to)
+    private static ExtrusionVector Direction(Vector2 from, Vector2 to)
     {
         double dx = (double)to.X - from.X;
         double dy = (double)to.Y - from.Y;
         double length = Math.Sqrt(dx * dx + dy * dy);
-        return new Vector2D(dx / length, dy / length);
-    }
-
-    private readonly record struct Vector2D(double X, double Y)
-    {
-        public double Dot(Vector2D other) => X * other.X + Y * other.Y;
+        return new ExtrusionVector(dx / length, dy / length);
     }
 
     /// <summary>
@@ -130,11 +109,11 @@ internal sealed class ExtrusionBandCorners
     /// <param name="Run">The distance on the canvas over which the bevel descends by its depth there.</param>
     public readonly record struct Vertex(int Point, double NormalX, double NormalY, double Run);
 
-    private readonly record struct RingPoint(Vector2D Incoming, Vector2D Outgoing, bool IsInner, bool IsSmooth);
+    private readonly record struct RingPoint(ExtrusionVector Incoming, ExtrusionVector Outgoing, bool IsInner, bool IsSmooth);
 
     // A triangle's own normal on the canvas, and the distance on the canvas over which it descends by the
     // bevel's depth.
-    private readonly record struct Slope(Vector2D Normal, double Run);
+    private readonly record struct Slope(ExtrusionVector Normal, double Run);
 
     private sealed class Builder(
         ExtrusionOutline band, RingPoint[] points, int ringPoints, float size, ExtrusionBandRoof? roof)
@@ -157,7 +136,7 @@ internal sealed class ExtrusionBandCorners
                 int group = roof!.CornerSlopes[corner];
                 // A point that no fan of triangles surrounds keeps each triangle's own slope.
                 if (group < 0)
-                    return slope is { } alone ? Add(point, alone.Normal, alone.Run) : Add(point, new Vector2D(0, 0), 1);
+                    return slope is { } alone ? Add(point, alone.Normal, alone.Run) : Add(point, new ExtrusionVector(0, 0), 1);
 
                 ref int shared = ref _shared[group];
                 if (shared < 0)
@@ -165,15 +144,15 @@ internal sealed class ExtrusionBandCorners
                     Vector2 rise = roof.Slopes[group];
                     double steepness = Math.Sqrt(((double)rise.X * rise.X) + ((double)rise.Y * rise.Y));
                     shared = steepness > 0
-                        ? Add(point, new Vector2D(-rise.X / steepness, -rise.Y / steepness), size / steepness)
-                        : Add(point, new Vector2D(0, 0), 1);
+                        ? Add(point, new ExtrusionVector(-rise.X / steepness, -rise.Y / steepness), size / steepness)
+                        : Add(point, new ExtrusionVector(0, 0), 1);
                 }
 
                 return shared;
             }
 
             int which = ChooseNormal(point, q, r);
-            Vector2D normal = GetNormal(point, which);
+            ExtrusionVector normal = GetNormal(point, which);
             // A triangle can slope away from the edges at its corner where the band is not a plain strip, as
             // between a ring and a part of the inner outline that belongs to other edges. Its own normal is then
             // the one that points out of the solid.
@@ -202,7 +181,7 @@ internal sealed class ExtrusionBandCorners
 
                 double steepness = Math.Sqrt((up.X * up.X) + (up.Y * up.Y));
                 return steepness > 1e-9
-                    ? new Slope(new Vector2D(-up.X / steepness, -up.Y / steepness), size / steepness)
+                    ? new Slope(new ExtrusionVector(-up.X / steepness, -up.Y / steepness), size / steepness)
                     : null;
             }
 
@@ -213,11 +192,11 @@ internal sealed class ExtrusionBandCorners
             // The corner alone on its outline, and the two on the other.
             (int alone, int from, int to) = innerA == innerB ? (c, a, b) : innerA == innerC ? (b, c, a) : (a, b, c);
             Vector2[] positions = band.Points;
-            Vector2D edge = Direction(positions[from], positions[to]);
+            ExtrusionVector edge = Direction(positions[from], positions[to]);
             if (!double.IsFinite(edge.X) || !double.IsFinite(edge.Y))
                 return null;
 
-            var across = new Vector2D(-edge.Y, edge.X);
+            var across = new ExtrusionVector(-edge.Y, edge.X);
             double distance = ((double)positions[alone].X - positions[from].X) * across.X
                 + ((double)positions[alone].Y - positions[from].Y) * across.Y;
             if (distance == 0)
@@ -226,7 +205,7 @@ internal sealed class ExtrusionBandCorners
             // Toward the corner alone when that is the outline's, away from it when it is the inner outline's.
             bool towardAlone = !points[alone].IsInner;
             if (towardAlone != distance > 0)
-                across = new Vector2D(-across.X, -across.Y);
+                across = new ExtrusionVector(-across.X, -across.Y);
 
             return new Slope(across, Math.Abs(distance));
         }
@@ -241,7 +220,7 @@ internal sealed class ExtrusionBandCorners
                 return Between;
 
             // Points on this side of the halving line are nearer the edge that starts here.
-            var toOutgoing = new Vector2D(
+            var toOutgoing = new ExtrusionVector(
                 ringPoint.Incoming.X + ringPoint.Outgoing.X, ringPoint.Incoming.Y + ringPoint.Outgoing.Y);
             double sideOfQ = Direction(band.Points[point], band.Points[q]).Dot(toOutgoing);
             double sideOfR = Direction(band.Points[point], band.Points[r]).Dot(toOutgoing);
@@ -256,25 +235,25 @@ internal sealed class ExtrusionBandCorners
 
         // The normal on the canvas of the bevel at the point: away from the outline's area, which lies on the left
         // of the outline's rings and on the right of the inner outline's as the band runs them.
-        private Vector2D GetNormal(int point, int which)
+        private ExtrusionVector GetNormal(int point, int which)
         {
             RingPoint ringPoint = points[point];
-            Vector2D direction = which switch
+            ExtrusionVector direction = which switch
             {
                 Incoming => ringPoint.Incoming,
                 Outgoing => ringPoint.Outgoing,
-                _ => Average(ringPoint.Incoming, ringPoint.Outgoing),
+                _ => ExtrusionVector.Average(ringPoint.Incoming, ringPoint.Outgoing),
             };
             // An edge that turns straight back has no direction between its two.
             if (!double.IsFinite(direction.X) || !double.IsFinite(direction.Y))
                 direction = ringPoint.Outgoing;
 
             return ringPoint.IsInner
-                ? new Vector2D(direction.Y, -direction.X)
-                : new Vector2D(-direction.Y, direction.X);
+                ? new ExtrusionVector(direction.Y, -direction.X)
+                : new ExtrusionVector(-direction.Y, direction.X);
         }
 
-        private int Add(int point, Vector2D normal, double run)
+        private int Add(int point, ExtrusionVector normal, double run)
         {
             Vertices.Add(new Vertex(point, normal.X, normal.Y, run));
             return Vertices.Count - 1;
