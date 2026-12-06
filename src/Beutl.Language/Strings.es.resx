@@ -3604,6 +3604,9 @@ cuando el registro del historial está activado.</value>
   <data name="BrowserDownloadStart" xml:space="preserve">
     <value>Descargar</value>
   </data>
+  <data name="BrowserDownloadDragHint" xml:space="preserve">
+    <value>Arrastra a la línea de tiempo o a la vista previa para añadir el archivo</value>
+  </data>
   <data name="BrowserFindNoResults" xml:space="preserve">
     <value>No se encontraron coincidencias.</value>
   </data>

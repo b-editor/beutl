@@ -5,6 +5,7 @@ using Beutl.Controls;
 using Beutl.Editor.Components.FileBrowserTab;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
+using Beutl.Editor.Components.WebBrowserTab;
 using Beutl.Editor.Services;
 using Beutl.ProjectSystem;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,6 +26,14 @@ public sealed partial class TimelineTabView
         Point pt = e.GetPosition(TimelinePanel);
 
         SetClickedPosition(viewModel, pt);
+
+        if (e.DataTransfer.TryGetValue(BrowserDownloadDragData.Format) is { } download)
+        {
+            e.Handled = true;
+            await AddDroppedDownloadAsync(viewModel, download,
+                viewModel.ClickedFrame, viewModel.CalculateClickedLayer());
+            return;
+        }
 
         if (storage != null)
         {
@@ -79,8 +88,34 @@ public sealed partial class TimelineTabView
             viewModel.EditorContext, viewModel.Scene, files, viewModel.ClickedFrame, viewModel.CalculateClickedLayer(),
             TimelinePanel, _captionTemplateChooser, viewModel, storage: storage);
 
+    // The file does not exist yet when the button is dropped: wait for the browser to save it, then add it where the
+    // pointer landed.
+    private async Task AddDroppedDownloadAsync(TimelineTabViewModel viewModel, BrowserDownloadDragData download,
+        MediaTime start, int layer)
+    {
+        string? file;
+        try
+        {
+            file = await download.File;
+        }
+        catch (Exception)
+        {
+            return;
+        }
+
+        if (string.IsNullOrEmpty(file) || !File.Exists(file)) return;
+        await SceneFileDrop.AddAsync(
+            viewModel.EditorContext, viewModel.Scene, [file], start, layer,
+            TimelinePanel, _captionTemplateChooser, viewModel);
+    }
+
     private void TimelinePanel_DragOver(object? sender, DragEventArgs e)
     {
+        if (e.DataTransfer.Contains(BrowserDownloadDragData.Format))
+        {
+            e.DragEffects = ViewModel is not null ? DragDropEffects.Copy : DragDropEffects.None;
+            return;
+        }
         if (e.DataTransfer.TryGetValue(StorageDragData.Format) is { } storage)
         {
             e.DragEffects = storage.IsCurrent() ? DragDropEffects.Copy : DragDropEffects.None;
