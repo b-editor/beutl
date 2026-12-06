@@ -11,6 +11,32 @@ public static class PropertyAdapterFactory
     private static readonly ConcurrentDictionary<(Type PropertyType, Type ValueType), Func<IProperty, CoreObject, IPropertyAdapter>> s_factories = [];
     private static readonly ConcurrentDictionary<Type, Func<IProperty, CoreObject, IPropertyAdapter>> s_engineFactories = [];
 
+    static PropertyAdapterFactory()
+    {
+        TypeUnloadNotifier.TypesUnloading += OnTypesUnloading;
+    }
+
+    private static void OnTypesUnloading(Type[] types)
+    {
+        foreach (var key in s_factories.Keys)
+        {
+            if (Array.Exists(types, t =>
+                    TypeUnloadNotifier.ContainsTypeRecursive(key.PropertyType, t)
+                    || TypeUnloadNotifier.ContainsTypeRecursive(key.ValueType, t)))
+            {
+                s_factories.TryRemove(key, out _);
+            }
+        }
+
+        foreach (Type key in s_engineFactories.Keys)
+        {
+            if (Array.Exists(types, t => TypeUnloadNotifier.ContainsTypeRecursive(key, t)))
+            {
+                s_engineFactories.TryRemove(key, out _);
+            }
+        }
+    }
+
     public static List<IPropertyAdapter> CreateAdapters(EngineObject obj)
     {
         IReadOnlyList<IProperty> properties = obj.GetDisplayProperties();

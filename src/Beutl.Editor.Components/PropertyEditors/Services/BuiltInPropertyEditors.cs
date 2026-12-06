@@ -250,6 +250,25 @@ internal static class BuiltInPropertyEditors
 
     private static readonly ConcurrentDictionary<(Type GenericDef, Type Arg1, Type? Arg2), Func<IPropertyAdapter, IPropertyEditorContext?>> s_contextFactories = [];
 
+    static BuiltInPropertyEditors()
+    {
+        TypeUnloadNotifier.TypesUnloading += OnTypesUnloading;
+    }
+
+    private static void OnTypesUnloading(Type[] types)
+    {
+        foreach (var key in s_contextFactories.Keys)
+        {
+            if (Array.Exists(types, t =>
+                    TypeUnloadNotifier.ContainsTypeRecursive(key.GenericDef, t)
+                    || TypeUnloadNotifier.ContainsTypeRecursive(key.Arg1, t)
+                    || (key.Arg2 is not null && TypeUnloadNotifier.ContainsTypeRecursive(key.Arg2, t))))
+            {
+                s_contextFactories.TryRemove(key, out _);
+            }
+        }
+    }
+
     private static IPropertyEditorContext? Create(Type viewModelType, Type typeArgument, IPropertyAdapter property)
         => CreateCached(viewModelType, typeArgument, null, property);
 

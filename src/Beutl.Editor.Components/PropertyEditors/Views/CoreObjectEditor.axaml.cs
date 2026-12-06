@@ -5,6 +5,7 @@ using Avalonia.Controls.Templates;
 using Avalonia.Data.Converters;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Beutl.Controls;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.ObjectPropertyTab.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
@@ -54,11 +55,15 @@ public partial class CoreObjectEditor : UserControl
                 if (isPresenter)
                 {
                     EnsureReferenceEditor();
+                    UiMotion.Cancel(content);
+                    content.Opacity = 1;
                     content.IsVisible = false;
                 }
                 else if (expandToggle.IsChecked == true)
                 {
                     EnsureContent();
+                    UiMotion.Cancel(content);
+                    content.Opacity = 1;
                     content.IsVisible = true;
                 }
             });

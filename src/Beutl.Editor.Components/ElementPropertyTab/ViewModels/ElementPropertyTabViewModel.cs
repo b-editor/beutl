@@ -414,9 +414,11 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
         {
             while (true)
             {
+                bool attempted = false;
                 bool progressed = false;
                 foreach (string path in s_pendingWrites.Keys)
                 {
+                    attempted = true;
                     if (FlushPath(path))
                     {
                         progressed = true;
@@ -424,7 +426,9 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
                 }
 
                 Interlocked.Exchange(ref s_writeScheduled, 0);
-                if (!progressed || s_pendingWrites.IsEmpty)
+                if (s_pendingWrites.IsEmpty)
+                    break;
+                if (attempted && !progressed)
                     break;
 
                 if (Interlocked.CompareExchange(ref s_writeScheduled, 1, 0) != 0)

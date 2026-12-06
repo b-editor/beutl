@@ -63,11 +63,15 @@ public sealed partial class BrushEditor : UserControl
                 if (isPresenter)
                 {
                     EnsureReferenceEditor();
+                    UiMotion.Cancel(content);
+                    content.Opacity = 1;
                     content.IsVisible = false;
                 }
                 else if (expandToggle.IsChecked == true)
                 {
                     EnsureContent();
+                    UiMotion.Cancel(content);
+                    content.Opacity = 1;
                     content.IsVisible = true;
                 }
             });

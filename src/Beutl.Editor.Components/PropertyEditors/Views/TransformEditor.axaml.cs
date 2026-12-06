@@ -5,6 +5,7 @@ using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using Beutl.Controls;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
@@ -59,11 +60,15 @@ public partial class TransformEditor : UserControl
                 if (isPresenter)
                 {
                     EnsureReferenceEditor();
+                    UiMotion.Cancel(content);
+                    content.Opacity = 1;
                     content.IsVisible = false;
                 }
                 else if (expandToggle.IsChecked == true)
                 {
                     EnsureContent();
+                    UiMotion.Cancel(content);
+                    content.Opacity = 1;
                     content.IsVisible = true;
                 }
             });
