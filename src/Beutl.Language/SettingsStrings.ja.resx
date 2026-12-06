@@ -1135,20 +1135,8 @@
   <data name="AiAgents_RuntimeAuto" xml:space="preserve">
     <value>自動</value>
   </data>
-  <data name="AiAgents_RuntimeDetectedProviders" xml:space="preserve">
-    <value>内蔵プロバイダーの検出状況</value>
-  </data>
   <data name="AiAgents_RuntimeRecheck" xml:space="preserve">
     <value>再検出</value>
-  </data>
-  <data name="AiAgents_RuntimeExecutableOverride" xml:space="preserve">
-    <value>実行ファイルのパス</value>
-  </data>
-  <data name="AiAgents_RuntimeClaudePath" xml:space="preserve">
-    <value>Claude Code の実行ファイル</value>
-  </data>
-  <data name="AiAgents_RuntimeCodexPath" xml:space="preserve">
-    <value>Codex の実行ファイル</value>
   </data>
   <data name="AiAgents_RuntimeSelectExecutable" xml:space="preserve">
     <value>エージェントの実行ファイルを選択</value>
@@ -1165,11 +1153,47 @@
   <data name="AiAgents_RuntimeProbeFailed" xml:space="preserve">
     <value>実行ファイルの検出に失敗しました</value>
   </data>
-  <data name="AiAgents_RuntimeCustomProviders" xml:space="preserve">
-    <value>カスタム ACP プロバイダー</value>
+  <data name="AiAgents_RuntimeStateInstalled" xml:space="preserve">
+    <value>インストール済み</value>
+  </data>
+  <data name="AiAgents_RuntimeStateNotInstalled" xml:space="preserve">
+    <value>未インストール</value>
+  </data>
+  <data name="AiAgents_RuntimeStateOutdated" xml:space="preserve">
+    <value>更新が必要</value>
+  </data>
+  <data name="AiAgents_RuntimeStateFailed" xml:space="preserve">
+    <value>確認できません</value>
+  </data>
+  <data name="AiAgents_RuntimeOutdatedDetail" xml:space="preserve">
+    <value>v{0} · v{1} 以降が必要 · {2}</value>
+  </data>
+  <data name="AiAgents_RuntimeChooseExecutable" xml:space="preserve">
+    <value>実行ファイルを選択…</value>
+  </data>
+  <data name="AiAgents_RuntimeUseDetectedExecutable" xml:space="preserve">
+    <value>自動検出に戻す</value>
+  </data>
+  <data name="AiAgents_RuntimeAddByCommand" xml:space="preserve">
+    <value>コマンドを指定して追加</value>
+  </data>
+  <data name="AiAgents_RuntimeProviders" xml:space="preserve">
+    <value>プロバイダー</value>
+  </data>
+  <data name="AiAgents_RuntimeProviders_Description" xml:space="preserve">
+    <value>エージェントタブで使うプロバイダーを追加します。CLI の既存のサインインをそのまま使います。</value>
+  </data>
+  <data name="AiAgents_RuntimeProviderAdd" xml:space="preserve">
+    <value>追加</value>
+  </data>
+  <data name="AiAgents_RuntimeCopyInstall" xml:space="preserve">
+    <value>インストールコマンドをコピー</value>
   </data>
   <data name="AiAgents_RuntimeAddProvider" xml:space="preserve">
     <value>プロバイダーを追加</value>
+  </data>
+  <data name="AiAgents_RuntimeAddProvider_Description" xml:space="preserve">
+    <value>CLI のインストールが必要なプロバイダーや、コマンドを指定したプロバイダーを追加します。</value>
   </data>
   <data name="AiAgents_RuntimeRemove" xml:space="preserve">
     <value>削除</value>

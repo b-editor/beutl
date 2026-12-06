@@ -2,6 +2,7 @@
 using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
 using Avalonia.LogicalTree;
@@ -411,8 +412,10 @@ public sealed partial class SettingsSyncDialogTests
                 Assert.That(Row(page, "AiAgent.FollowLiveMcpEdits").IsEffectivelyVisible, Is.True);
                 Assert.That(UnsyncedRows(page).Where(row => row.IsEffectivelyVisible), Is.Empty);
                 Assert.That(page.FindControl<Button>("RuntimeRecheck")!.IsEffectivelyVisible, Is.False);
-                // The box of a row that was never shown is in no tree at all.
-                Assert.That(IsShown(page.FindControl<TextBox>("RuntimeClaudePath")!), Is.False);
+                // The executable editor of a row that was never shown is in no tree at all.
+                Assert.That(page.GetVisualDescendants().OfType<Button>()
+                    .Where(button => button.DataContext is AgentProviderRow { HasPathEditor: true })
+                    .All(button => !IsShown(button)), Is.True);
                 Assert.That(page.FindControl<OptionsDisplayItem>("RuntimeAddProvider")!.IsEffectivelyVisible, Is.False);
                 Assert.That(
                     page.GetVisualDescendants().OfType<Button>()

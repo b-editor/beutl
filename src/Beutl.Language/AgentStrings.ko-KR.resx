@@ -16,6 +16,7 @@
   <data name="Cancel" xml:space="preserve"><value>취소</value></data>
   <data name="Provider" xml:space="preserve"><value>제공자</value></data>
   <data name="ProviderAvailable" xml:space="preserve"><value>사용 가능</value></data>
+  <data name="SetUpProviders" xml:space="preserve"><value>제공자 설정</value></data>
   <data name="ProviderUnavailable" xml:space="preserve"><value>사용 불가</value></data>
   <data name="PermissionMode" xml:space="preserve"><value>권한</value></data>
   <data name="Supervised" xml:space="preserve"><value>승인 필요</value></data>

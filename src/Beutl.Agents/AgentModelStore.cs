@@ -51,10 +51,13 @@ internal sealed class AgentModelStore(string beutlHome)
     }
 
     // Named after the provider's setup: another command, argument or variable can reach another CLI or account.
+    // Only those fields are hashed, in the shape the descriptor had before it carried a brand, so the files saved by
+    // earlier builds keep their names.
     private string GetPath(AgentProviderDescriptor provider)
     {
         byte[] setup = JsonSerializer.SerializeToUtf8Bytes(
-            provider with { DisplayName = "", PermissionModes = null }, AgentJson.StoredOptions);
+            new { provider.Id, provider.Kind, DisplayName = "", provider.Command, provider.Arguments, provider.Environment },
+            AgentJson.StoredOptions);
         return Path.Combine(_directory, Convert.ToHexStringLower(SHA256.HashData(setup)) + ".json");
     }
 }

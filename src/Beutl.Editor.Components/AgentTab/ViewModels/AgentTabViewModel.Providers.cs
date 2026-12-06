@@ -44,9 +44,18 @@ internal sealed partial class AgentTabViewModel
         try
         {
             var providers = _host.GetProviders();
-            var (probes, models) = await Task.Run(async () => (
+            var configuredPresets = providers
+                .Select(provider => AgentProviderPresets.FindForProvider(provider)?.Id)
+                .OfType<string>()
+                .ToHashSet(StringComparer.Ordinal);
+            var setupCandidates = AgentProviderPresets.All
+                .Where(preset => !configuredPresets.Contains(preset.Id))
+                .ToArray();
+            var (probes, models, setupProbes) = await Task.Run(async () => (
                 await Task.WhenAll(providers.Select(provider => _host.Runtime.ProbeProviderAsync(provider, ct))),
-                await Task.WhenAll(providers.Select(provider => _host.Runtime.GetKnownModelsAsync(provider, ct)))), ct);
+                await Task.WhenAll(providers.Select(provider => _host.Runtime.GetKnownModelsAsync(provider, ct))),
+                await Task.WhenAll(setupCandidates.Select(preset =>
+                    _host.Runtime.ProbeProviderAsync(preset.ToDescriptor(), ct)))), ct);
             if (ct.IsCancellationRequested)
                 return;
 
@@ -54,6 +63,12 @@ internal sealed partial class AgentTabViewModel
                 new AgentProviderChoice(probe.Provider, probe.IsAvailable, probe.CliVersion,
                     AgentDiagnosticClassifier.FromProbe(probe))).ToArray();
             ResetModelCatalogs(providers.Zip(models));
+            // Only a preset whose command was found is worth showing; the rest wait in the settings page.
+            SetupProviders = setupCandidates
+                .Zip(setupProbes)
+                .Where(pair => pair.Second.IsAvailable)
+                .Select(pair => pair.First)
+                .ToArray();
             UpdateProviderSelection();
             UpdateThreadRows();
         }
@@ -73,7 +88,10 @@ internal sealed partial class AgentTabViewModel
         var selected = _detectedProviders.FirstOrDefault(provider => provider.Descriptor.Id == selectedId);
         if (selected is null && _selectedThread is { } thread)
         {
-            var provider = new AgentProviderDescriptor(thread.ProviderId, AgentProviderKind.Acp, thread.ProviderId, "");
+            AgentProviderPreset? preset = AgentProviderPresets.Find(thread.ProviderId);
+            var provider = new AgentProviderDescriptor(thread.ProviderId, AgentProviderKind.Acp,
+                preset?.DisplayName ?? thread.ProviderId, preset?.Command ?? "",
+                Brand: preset?.Brand ?? AgentProviderBrand.Acp);
             selected = new AgentProviderChoice(provider, false, null,
                 AgentDiagnosticClassifier.FromProbe(new AgentProviderProbeResult(provider, null, null, AgentStrings.ProviderUnavailable)));
             Providers = [.. _detectedProviders, selected];

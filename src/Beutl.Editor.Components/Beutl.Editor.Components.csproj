@@ -6,6 +6,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <AvaloniaResource Include="Assets\ProviderIcons\**" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Beutl.Agents\Beutl.Agents.csproj" />
     <ProjectReference Include="..\Beutl.Api\Beutl.Api.csproj" />
     <ProjectReference Include="..\Beutl.Extensibility\Beutl.Extensibility.csproj" />

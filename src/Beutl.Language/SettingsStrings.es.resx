@@ -1108,18 +1108,26 @@
   <data name="AiAgents_RuntimeDefaultModel" xml:space="preserve"><value>Modelo predeterminado</value></data>
   <data name="AiAgents_RuntimeProviderDefault" xml:space="preserve"><value>Predeterminado del proveedor</value></data>
   <data name="AiAgents_RuntimeAuto" xml:space="preserve"><value>Automático</value></data>
-  <data name="AiAgents_RuntimeDetectedProviders" xml:space="preserve"><value>Proveedores integrados detectados</value></data>
   <data name="AiAgents_RuntimeRecheck" xml:space="preserve"><value>Volver a comprobar</value></data>
-  <data name="AiAgents_RuntimeExecutableOverride" xml:space="preserve"><value>Ejecutable personalizado</value></data>
-  <data name="AiAgents_RuntimeClaudePath" xml:space="preserve"><value>Ejecutable de Claude Code</value></data>
-  <data name="AiAgents_RuntimeCodexPath" xml:space="preserve"><value>Ejecutable de Codex</value></data>
   <data name="AiAgents_RuntimeSelectExecutable" xml:space="preserve"><value>Elige un ejecutable del agente</value></data>
   <data name="AiAgents_RuntimeChecking" xml:space="preserve"><value>Comprobando…</value></data>
   <data name="AiAgents_RuntimeAvailable" xml:space="preserve"><value>Disponible · {0}</value></data>
   <data name="AiAgents_RuntimeNotFound" xml:space="preserve"><value>No se encontró</value></data>
   <data name="AiAgents_RuntimeProbeFailed" xml:space="preserve"><value>No se pudo comprobar el ejecutable</value></data>
-  <data name="AiAgents_RuntimeCustomProviders" xml:space="preserve"><value>Proveedores ACP personalizados</value></data>
+  <data name="AiAgents_RuntimeStateInstalled" xml:space="preserve"><value>Instalado</value></data>
+  <data name="AiAgents_RuntimeStateNotInstalled" xml:space="preserve"><value>No instalado</value></data>
+  <data name="AiAgents_RuntimeStateOutdated" xml:space="preserve"><value>Requiere actualización</value></data>
+  <data name="AiAgents_RuntimeStateFailed" xml:space="preserve"><value>No se pudo comprobar</value></data>
+  <data name="AiAgents_RuntimeOutdatedDetail" xml:space="preserve"><value>v{0} · se requiere v{1} o posterior · {2}</value></data>
+  <data name="AiAgents_RuntimeChooseExecutable" xml:space="preserve"><value>Elegir ejecutable…</value></data>
+  <data name="AiAgents_RuntimeUseDetectedExecutable" xml:space="preserve"><value>Usar el ejecutable detectado</value></data>
+  <data name="AiAgents_RuntimeAddByCommand" xml:space="preserve"><value>Agregar por comando</value></data>
+  <data name="AiAgents_RuntimeProviders" xml:space="preserve"><value>Proveedores</value></data>
+  <data name="AiAgents_RuntimeProviders_Description" xml:space="preserve"><value>Añade un proveedor para usarlo en la pestaña Agente. Beutl usa el inicio de sesión que ya tiene la CLI.</value></data>
+  <data name="AiAgents_RuntimeProviderAdd" xml:space="preserve"><value>Añadir</value></data>
+  <data name="AiAgents_RuntimeCopyInstall" xml:space="preserve"><value>Copiar comando de instalación</value></data>
   <data name="AiAgents_RuntimeAddProvider" xml:space="preserve"><value>Añadir proveedor</value></data>
+  <data name="AiAgents_RuntimeAddProvider_Description" xml:space="preserve"><value>Agrega un proveedor cuya CLI aún debe instalarse, o cualquier otro por su comando.</value></data>
   <data name="AiAgents_RuntimeRemove" xml:space="preserve"><value>Quitar</value></data>
   <data name="AiAgents_RuntimeId" xml:space="preserve"><value>ID</value></data>
   <data name="AiAgents_RuntimeDisplayName" xml:space="preserve"><value>Nombre visible</value></data>

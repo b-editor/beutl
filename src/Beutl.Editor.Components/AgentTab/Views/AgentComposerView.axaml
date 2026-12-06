@@ -141,7 +141,7 @@
                         ToolTip.Tip="{Binding ModelPickerTooltip}" ToolTip.ShowOnDisabled="True"
                         AutomationProperties.Name="{Binding ModelButtonLabel}" AutomationProperties.HelpText="{x:Static lang:AgentStrings.ModelPicker}">
                     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="5">
-                        <views:AgentProviderIcon Kind="{Binding ProviderKind}" Width="15" Height="15"
+                        <views:AgentProviderIcon Brand="{Binding ProviderBrand}" Width="15" Height="15"
                                                  VerticalAlignment="Center" />
                         <TextBlock Grid.Column="1" x:Name="ShortModelLabel" Text="{Binding ShortModelName}" VerticalAlignment="Center"
                                    TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />

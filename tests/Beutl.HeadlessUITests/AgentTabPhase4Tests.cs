@@ -168,7 +168,7 @@ public sealed class AgentTabPhase4Tests
             var expected = string.Format(AgentStrings.ProviderChangeNotice, codex.DisplayName, claude.DisplayName);
             Assert.That(first.Timeline.OfType<AgentTimelineDividerItem>().Single().Text, Is.EqualTo(expected));
             Assert.That(other.Timeline.OfType<AgentTimelineDividerItem>().Single().Text, Is.EqualTo(expected));
-            Assert.That(modelButton.GetVisualDescendants().OfType<AgentProviderIcon>().Single().Kind, Is.EqualTo(AgentProviderKind.ClaudeCode));
+            Assert.That(modelButton.GetVisualDescendants().OfType<AgentProviderIcon>().Single().Brand, Is.EqualTo(AgentProviderBrand.ClaudeCode));
             Capture(view, "phase4-provider-switch");
 
             first.Prompt = "そのまま調整を続けて";

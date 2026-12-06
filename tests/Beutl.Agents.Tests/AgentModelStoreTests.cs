@@ -1,4 +1,5 @@
-﻿using System.Text.Json;
+﻿using System.Security.Cryptography;
+using System.Text.Json;
 using Beutl.Agents;
 
 namespace Beutl.Agents.Tests;
@@ -26,6 +27,8 @@ public sealed class AgentModelStoreTests
 
         var store = new AgentModelStore(_home.FullName);
         Assert.That(Json(await store.LoadAsync(codex with { DisplayName = "Renamed" })), Is.EqualTo(Json(s_models)));
+        // The brand only chooses a glyph; another build that learns it must find the same stored models.
+        Assert.That(Json(await store.LoadAsync(codex with { Brand = AgentProviderBrand.Acp })), Is.EqualTo(Json(s_models)));
         AgentProviderDescriptor[] others =
         [
             AgentProviderDescriptor.ClaudeCode,
@@ -35,6 +38,23 @@ public sealed class AgentModelStoreTests
         ];
         foreach (var other in others)
             Assert.That(await store.LoadAsync(other), Is.Null, other.ToString());
+    }
+
+    // A build that knows provider brands must still find the models an earlier build saved, so the file keeps the
+    // name the descriptor gave it before it had a brand.
+    [Test]
+    public async Task TheModelsFileKeepsTheNameEarlierBuildsGaveIt()
+    {
+        AgentProviderDescriptor gemini = new("gemini-cli", AgentProviderKind.Acp, "Gemini CLI", "gemini", ["--acp"],
+            new Dictionary<string, string> { ["GEMINI_HOME"] = "/work/gemini" }, Brand: AgentProviderBrand.Gemini);
+        await new AgentModelStore(_home.FullName).SaveAsync(gemini, s_models);
+
+        byte[] earlierSetup = JsonSerializer.SerializeToUtf8Bytes(
+            new PreBrandDescriptor(gemini.Id, gemini.Kind, "", gemini.Command, gemini.Arguments, gemini.Environment),
+            AgentJson.StoredOptions);
+        string file = Directory.GetFiles(_home.FullName, "*.json", SearchOption.AllDirectories).Single();
+        Assert.That(Path.GetFileNameWithoutExtension(file),
+            Is.EqualTo(Convert.ToHexStringLower(SHA256.HashData(earlierSetup))));
     }
 
     // The first file was cut off. The second has the names that another build might use.
@@ -52,4 +72,14 @@ public sealed class AgentModelStoreTests
     }
 
     private static string Json(IReadOnlyList<AgentModelDescriptor>? models) => JsonSerializer.Serialize(models);
+
+    // AgentProviderDescriptor as it was before it carried a brand.
+    private sealed record PreBrandDescriptor(
+        string Id,
+        AgentProviderKind Kind,
+        string DisplayName,
+        string Command,
+        IReadOnlyList<string>? Arguments = null,
+        IReadOnlyDictionary<string, string>? Environment = null,
+        IReadOnlyDictionary<AgentPermissionMode, string>? PermissionModes = null);
 }
