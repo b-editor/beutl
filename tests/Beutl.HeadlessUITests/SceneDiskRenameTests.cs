@@ -308,12 +308,12 @@ public class SceneDiskRenameTests
 
         IReadOnlyList<string> protectedFolders = ProjectDiskDeletion.GetProtectedFolders();
         SceneDiskRenameTarget target = SceneDiskRename.Resolve(firstFile, projectFile, protectedFolders)!;
-        SceneDiskRenameOutcome outcome = SceneDiskRename.RenameIfUnchanged(
+        DocumentRenameOutcome outcome = SceneDiskRename.RenameIfUnchanged(
             firstFile, projectFile, target, "Taken", protectedFolders);
 
         Assert.Multiple(() =>
         {
-            Assert.That(outcome, Is.EqualTo(SceneDiskRenameOutcome.Conflict));
+            Assert.That(outcome, Is.EqualTo(DocumentRenameOutcome.Conflict));
             Assert.That(File.Exists(firstFile), Is.True);
             Assert.That(File.Exists(secondFile), Is.True);
         });

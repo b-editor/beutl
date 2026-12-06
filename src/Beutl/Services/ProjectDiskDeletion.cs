@@ -42,17 +42,6 @@ internal sealed class ProjectDiskDeletion(ProjectService projectService, EditorS
         AttributesToSkip = FileAttributes.ReparsePoint,
     };
 
-    // The scan for other projects skips links too, since the deletion removes them without following
-    // them. A subfolder it cannot list could hold a project, though, so it throws there instead of
-    // skipping, and the folder counts as shared.
-    private static readonly EnumerationOptions s_projectScan = new()
-    {
-        RecurseSubdirectories = true,
-        AttributesToSkip = FileAttributes.ReparsePoint,
-        MatchCasing = MatchCasing.CaseInsensitive,
-        IgnoreInaccessible = false,
-    };
-
     private INotificationService Notifications => editorService.AppServices.GetRequiredService<INotificationService>();
 
     internal Func<FAContentDialog, Task<FAContentDialogResult>> ConfirmAsync { get; set; } =
@@ -156,6 +145,13 @@ internal sealed class ProjectDiskDeletion(ProjectService projectService, EditorS
     internal static ProjectDiskDeletionTarget? Resolve(
         string projectFile,
         IReadOnlyCollection<string> protectedFolders)
+        => Resolve(projectFile, protectedFolders, s_logger);
+
+    // The same, warning through logger of a folder that cannot be inspected.
+    internal static ProjectDiskDeletionTarget? Resolve(
+        string projectFile,
+        IReadOnlyCollection<string> protectedFolders,
+        ILogger logger)
     {
         if (!File.Exists(projectFile))
         {
@@ -163,7 +159,7 @@ internal sealed class ProjectDiskDeletion(ProjectService projectService, EditorS
         }
 
         string? folder = Path.GetDirectoryName(projectFile);
-        return folder is not null && IsProjectsOwnFolder(projectFile, folder, protectedFolders)
+        return folder is not null && IsProjectsOwnFolder(projectFile, folder, protectedFolders, logger)
             ? new ProjectDiskDeletionTarget(projectFile, folder, IsFolder: true)
             : new ProjectDiskDeletionTarget(projectFile, projectFile, IsFolder: false);
     }
@@ -263,7 +259,8 @@ internal sealed class ProjectDiskDeletion(ProjectService projectService, EditorS
     private static bool IsProjectsOwnFolder(
         string projectFile,
         string folder,
-        IReadOnlyCollection<string> protectedFolders)
+        IReadOnlyCollection<string> protectedFolders,
+        ILogger logger)
     {
         // The new-project dialog always creates <location>/<name>/<name>.bep in a new folder. A root
         // is never a project's own folder, whatever its name.
@@ -281,8 +278,8 @@ internal sealed class ProjectDiskDeletion(ProjectService projectService, EditorS
             // A link is deleted as a link. A linked folder would keep the files the confirmation
             // names, and a linked project file would leave its project behind while the rest of
             // the folder went; the scan below skips links, so it would not see that file either.
-            if (IsLink(folder)
-                || IsLink(projectFile)
+            if (DocumentRenameHelpers.IsLink(folder)
+                || DocumentRenameHelpers.IsLink(projectFile)
                 || protectedFolders.Any(path => FilePathComparison.IsSameOrDescendant(folder, path)))
             {
                 return false;
@@ -290,7 +287,7 @@ internal sealed class ProjectDiskDeletion(ProjectService projectService, EditorS
 
             // Another project inside would be deleted along with this one.
             return Directory
-                .EnumerateFiles(folder, $"*.{EditorConstants.ProjectFileExtension}", s_projectScan)
+                .EnumerateFiles(folder, $"*.{EditorConstants.ProjectFileExtension}", DocumentRenameHelpers.s_folderScan)
                 .All(file => FilePathComparison.AreSameCanonicalPath(file, projectFile));
         }
         catch (Exception ex) when (ex is IOException
@@ -299,7 +296,7 @@ internal sealed class ProjectDiskDeletion(ProjectService projectService, EditorS
                                    or NotSupportedException)
         {
             // A folder that cannot be inspected is treated as shared.
-            s_logger.LogWarning(ex, "Could not inspect the project folder {Folder}.", folder);
+            logger.LogWarning(ex, "Could not inspect the project folder {Folder}.", folder);
             return false;
         }
     }
@@ -340,11 +337,6 @@ internal sealed class ProjectDiskDeletion(ProjectService projectService, EditorS
             viewConfig.RecentFiles.CollectionChanged -= OnListChanged;
             viewConfig.RecentProjects.CollectionChanged -= OnListChanged;
         }
-    }
-
-    private static bool IsLink(string path)
-    {
-        return (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0;
     }
 
     private static void ClearReadOnly(string path)

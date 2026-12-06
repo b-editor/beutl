@@ -7,6 +7,14 @@ using FluentAvalonia.UI.Controls;
 
 namespace Beutl.Services;
 
+internal enum DocumentRenameOutcome
+{
+    Renamed,
+    Missing,
+    Changed,
+    Conflict,
+}
+
 // Shared validation, filesystem moves, dialog creation and recent-list updates for renaming projects and scenes.
 internal static class DocumentRenameHelpers
 {
@@ -15,6 +23,17 @@ internal static class DocumentRenameHelpers
         "CON", "PRN", "AUX", "NUL",
         "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
         "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+    };
+
+    // The scan of a folder for other projects or scenes skips links, since a move or deletion takes them along without
+    // following them. A subfolder it cannot list could hold one, though, so it throws there instead of skipping, and
+    // the folder counts as shared.
+    internal static readonly EnumerationOptions s_folderScan = new()
+    {
+        RecurseSubdirectories = true,
+        AttributesToSkip = FileAttributes.ReparsePoint,
+        MatchCasing = MatchCasing.CaseInsensitive,
+        IgnoreInaccessible = false,
     };
 
     // Whether name is a valid single file/folder name on this platform (and portable against path separators).
@@ -96,6 +115,43 @@ internal static class DocumentRenameHelpers
         {
             return true;
         }
+    }
+
+    // The renamed file, and what moves to make it: path's folder renamed to newName around it, or the file alone.
+    internal static (string NewFile, string NewPath) ComputeDestination(
+        string file,
+        string path,
+        bool isFolder,
+        string newName,
+        string extension)
+    {
+        string newFileName = $"{newName}.{extension}";
+        if (isFolder)
+        {
+            string parent = Path.GetDirectoryName(path)
+                ?? throw new IOException($"Cannot determine parent directory of '{path}'.");
+            string newFolder = Path.Combine(parent, newName);
+            return (Path.Combine(newFolder, newFileName), newFolder);
+        }
+        else
+        {
+            string dir = Path.GetDirectoryName(file)
+                ?? throw new IOException($"Cannot determine directory of '{file}'.");
+            string newFile = Path.Combine(dir, newFileName);
+            return (newFile, newFile);
+        }
+    }
+
+    // Whether the rename would replace another entry: at the new path, or inside a moved folder at the file's new name.
+    internal static bool HasRenameConflict(string file, string path, bool isFolder, string newFile, string newPath)
+    {
+        if (HasPathConflict(path, newPath))
+            return true;
+
+        return isFolder
+            && HasPathConflict(
+                Path.Combine(path, Path.GetFileName(file)),
+                Path.Combine(path, Path.GetFileName(newFile)));
     }
 
     // Moves a file or directory, using a temporary sibling name for case-only renames on case-insensitive file systems.
@@ -199,6 +255,23 @@ internal static class DocumentRenameHelpers
     internal static bool IsLink(string path)
         => (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0;
 
+    // Tells the user why a rename did not happen.
+    internal static void ReportFailure(INotificationService notifications, string title, DocumentRenameOutcome outcome)
+    {
+        switch (outcome)
+        {
+            case DocumentRenameOutcome.Missing:
+                notifications.ShowInformation(title, MessageStrings.FileDoesNotExist);
+                break;
+            case DocumentRenameOutcome.Conflict:
+                notifications.ShowError(title, MessageStrings.AlreadyExists);
+                break;
+            case DocumentRenameOutcome.Changed:
+                notifications.ShowError(title, MessageStrings.OperationFailed);
+                break;
+        }
+    }
+
     internal static FAContentDialog CreateRenameDialog(
         string title,
         string description,
@@ -297,15 +370,31 @@ internal static class DocumentRenameHelpers
         string newProjectFile,
         bool isFolder)
     {
-        string oldFull = Path.GetFullPath(oldProjectFile);
-        string newFull = Path.GetFullPath(newProjectFile);
+        Func<string, string?> mapPath = CreatePathMap(oldProjectFile, newProjectFile, isFolder);
+        RewriteRecentList(viewConfig.RecentProjects, mapPath);
+        RewriteRecentList(viewConfig.RecentFiles, mapPath);
+        if (viewConfig.LastOpenedProjectFile.Value is { } last && mapPath(last) is { } mappedLast)
+            viewConfig.LastOpenedProjectFile.Value = mappedLast;
+    }
+
+    internal static void UpdateRecentPathsForSceneRename(
+        ViewConfig viewConfig,
+        string oldSceneFile,
+        string newSceneFile)
+        => RewriteRecentList(viewConfig.RecentFiles, CreatePathMap(oldSceneFile, newSceneFile, isFolder: false));
+
+    // Maps oldFile to newFile, and with isFolder, what is under oldFile's folder to the same place under newFile's.
+    private static Func<string, string?> CreatePathMap(string oldFile, string newFile, bool isFolder)
+    {
+        string oldFull = Path.GetFullPath(oldFile);
+        string newFull = Path.GetFullPath(newFile);
         string oldFolder = Path.TrimEndingDirectorySeparator(Path.GetDirectoryName(oldFull) ?? string.Empty);
         string newFolder = Path.TrimEndingDirectorySeparator(Path.GetDirectoryName(newFull) ?? string.Empty);
         string oldPrefix = oldFolder.EndsWith(Path.DirectorySeparatorChar)
             ? oldFolder
             : oldFolder + Path.DirectorySeparatorChar;
 
-        string? MapPath(string path)
+        return path =>
         {
             if (string.IsNullOrWhiteSpace(path))
                 return null;
@@ -327,40 +416,7 @@ internal static class DocumentRenameHelpers
                 return Path.Combine(newFolder, full[oldPrefix.Length..]);
 
             return null;
-        }
-
-        RewriteRecentList(viewConfig.RecentProjects, MapPath);
-        RewriteRecentList(viewConfig.RecentFiles, MapPath);
-        if (viewConfig.LastOpenedProjectFile.Value is { } last && MapPath(last) is { } mappedLast)
-            viewConfig.LastOpenedProjectFile.Value = mappedLast;
-    }
-
-    internal static void UpdateRecentPathsForSceneRename(
-        ViewConfig viewConfig,
-        string oldSceneFile,
-        string newSceneFile)
-    {
-        string oldFull = Path.GetFullPath(oldSceneFile);
-        string newFull = Path.GetFullPath(newSceneFile);
-
-        string? MapPath(string path)
-        {
-            if (string.IsNullOrWhiteSpace(path))
-                return null;
-
-            try
-            {
-                return string.Equals(Path.GetFullPath(path), oldFull, PathBoundary.Comparison)
-                    ? newFull
-                    : null;
-            }
-            catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
-            {
-                return null;
-            }
-        }
-
-        RewriteRecentList(viewConfig.RecentFiles, MapPath);
+        };
     }
 
     // Rewrites entries in place while preserving list order and deduplicating if the target path already appeared.

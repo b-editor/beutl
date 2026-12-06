@@ -309,9 +309,9 @@ public class ProjectDiskRenameTests
         box.Text = "gamma";
         Assert.That(dialog.IsPrimaryButtonEnabled, Is.True, "Fresh valid name can confirm.");
 
-        ProjectDiskRenameOutcome conflictOutcome = ProjectDiskRename.RenameIfUnchanged(
+        DocumentRenameOutcome conflictOutcome = ProjectDiskRename.RenameIfUnchanged(
             projectFile, target, "beta", ProjectDiskDeletion.GetProtectedFolders());
-        Assert.That(conflictOutcome, Is.EqualTo(ProjectDiskRenameOutcome.Conflict));
+        Assert.That(conflictOutcome, Is.EqualTo(DocumentRenameOutcome.Conflict));
     }
 
     [AvaloniaTest]
