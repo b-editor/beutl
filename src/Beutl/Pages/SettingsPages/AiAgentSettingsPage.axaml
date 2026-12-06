@@ -3,16 +3,148 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ctrls="using:Beutl.Controls"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:icons="using:FluentIcons.Avalonia.Fluent"
              xmlns:lang="using:Beutl.Language"
              xmlns:local="using:Beutl.Pages.SettingsPages"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:ui="using:FluentAvalonia.UI.Controls"
+             xmlns:views="using:Beutl.Editor.Components.AgentTab.Views"
              xmlns:vm="using:Beutl.ViewModels.SettingsPages"
              d:DesignHeight="700"
              d:DesignWidth="800"
              x:CompileBindings="True"
              x:DataType="vm:AiAgentSettingsPageViewModel"
              mc:Ignorable="d">
+    <UserControl.Styles>
+        <!--  The state stands beside the row's action, as オン stands beside a switch: a dot in the state's color, gray
+              while there is nothing to do.  -->
+        <Style Selector="StackPanel.provider-state">
+            <Setter Property="Orientation" Value="Horizontal" />
+            <Setter Property="Spacing" Value="6" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Style Selector="^ > Ellipse">
+                <Setter Property="Width" Value="8" />
+                <Setter Property="Height" Value="8" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="Fill" Value="{DynamicResource TextFillColorTertiaryBrush}" />
+            </Style>
+        </Style>
+        <Style Selector="StackPanel.provider-state.installed > Ellipse">
+            <Setter Property="Fill" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+        </Style>
+        <Style Selector="StackPanel.provider-state.outdated > Ellipse">
+            <Setter Property="Fill" Value="{DynamicResource SystemFillColorCautionBrush}" />
+        </Style>
+        <Style Selector="StackPanel.provider-state.failed > Ellipse">
+            <Setter Property="Fill" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+        </Style>
+
+        <!--  The install command as a line to paste into a terminal, with its copy button inside it.  -->
+        <Style Selector="Border.provider-install">
+            <Setter Property="Margin" Value="0,4,0,2" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="Padding" Value="0,1,1,1" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="Background" Value="{DynamicResource ControlFillColorTertiaryBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style Selector="Button.provider-copy">
+            <Setter Property="Width" Value="26" />
+            <Setter Property="Height" Value="26" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </UserControl.Styles>
+
+    <UserControl.Resources>
+        <!--  A provider is a settings row like the others: its mark where they have an icon, its name and where the CLI is
+              (or how to install it), and its state and one action at the right end. The state and action columns are as
+              wide in every row of a list, so the states line up.  -->
+        <DataTemplate x:Key="ProviderRowTemplate" x:DataType="vm:AgentProviderRow">
+            <ctrls:OptionsDisplayItem>
+                <ctrls:OptionsDisplayItem.Icon>
+                    <views:AgentProviderIconElement Brand="{Binding Brand}" />
+                </ctrls:OptionsDisplayItem.Icon>
+                <ctrls:OptionsDisplayItem.Header>
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="{Binding DisplayName}" />
+                        <TextBlock Text="{Binding Detail}"
+                                   IsVisible="{Binding HasDetail}"
+                                   ToolTip.Tip="{Binding Detail}"
+                                   FontSize="12"
+                                   TextWrapping="NoWrap"
+                                   TextTrimming="CharacterEllipsis"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        <Border Classes="provider-install" IsVisible="{Binding HasInstallCommand}">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="2">
+                                <SelectableTextBlock Margin="8,0,2,0" VerticalAlignment="Center"
+                                                     FontFamily="Cascadia Code,Consolas,Menlo,Monospace"
+                                                     FontSize="12"
+                                                     Text="{Binding InstallCommand}"
+                                                     TextTrimming="None"
+                                                     TextWrapping="Wrap" />
+                                <Button Grid.Column="1"
+                                        Classes="provider-copy"
+                                        Click="CopyProviderInstallCommand_Click"
+                                        Theme="{StaticResource TransparentButton}"
+                                        ToolTip.Tip="{x:Static lang:SettingsStrings.AiAgents_RuntimeCopyInstall}"
+                                        AutomationProperties.Name="{x:Static lang:SettingsStrings.AiAgents_RuntimeCopyInstall}">
+                                    <icons:FluentIcon Icon="Copy" FontSize="14" />
+                                </Button>
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+                </ctrls:OptionsDisplayItem.Header>
+                <ctrls:OptionsDisplayItem.ActionButton>
+                    <Grid VerticalAlignment="Center" ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="ProviderState" />
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="ProviderAction" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Classes="provider-state"
+                                    Classes.installed="{Binding IsInstalled}"
+                                    Classes.outdated="{Binding IsOutdated}"
+                                    Classes.failed="{Binding IsFailed}"
+                                    IsVisible="{Binding !IsInstallable}">
+                            <Ellipse />
+                            <TextBlock Text="{Binding StateLabel}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <Panel Grid.Column="1">
+                            <!--  A CLI that is already installed is ready once added, so its button is the accent one.  -->
+                            <Button IsVisible="{Binding IsPreset}"
+                                    Classes.accent="{Binding IsAvailable}"
+                                    MinWidth="72"
+                                    HorizontalAlignment="Right" VerticalAlignment="Center"
+                                    Click="AddProviderPreset_Click"
+                                    Content="{x:Static lang:SettingsStrings.AiAgents_RuntimeProviderAdd}" />
+                            <Button IsVisible="{Binding !IsPreset}"
+                                    HorizontalAlignment="Right" VerticalAlignment="Center"
+                                    Theme="{StaticResource TransparentButton}"
+                                    ToolTip.Tip="{x:Static lang:Strings.MoreActions}"
+                                    AutomationProperties.Name="{x:Static lang:Strings.MoreActions}">
+                                <icons:FluentIcon FontSize="20" Icon="MoreHorizontal" />
+                                <Button.Flyout>
+                                    <ui:FAMenuFlyout Placement="BottomEdgeAlignedRight">
+                                        <ui:FAMenuFlyoutItem IsVisible="{Binding HasPathEditor}"
+                                                             Click="ChooseProviderExecutable_Click"
+                                                             Text="{x:Static lang:SettingsStrings.AiAgents_RuntimeChooseExecutable}" />
+                                        <ui:FAMenuFlyoutItem IsVisible="{Binding HasExecutableOverride}"
+                                                             Click="ResetProviderExecutable_Click"
+                                                             Text="{x:Static lang:SettingsStrings.AiAgents_RuntimeUseDetectedExecutable}" />
+                                        <ui:FAMenuFlyoutItem IsVisible="{Binding IsCustom}"
+                                                             Click="RemoveRuntimeProvider_Click"
+                                                             Text="{x:Static lang:SettingsStrings.AiAgents_RuntimeRemove}" />
+                                    </ui:FAMenuFlyout>
+                                </Button.Flyout>
+                            </Button>
+                        </Panel>
+                    </Grid>
+                </ctrls:OptionsDisplayItem.ActionButton>
+            </ctrls:OptionsDisplayItem>
+        </DataTemplate>
+    </UserControl.Resources>
+
     <Grid Margin="18" RowDefinitions="Auto,*">
 
         <!--  The title, and at its row's right end where an edit made on this page goes while settings sync is on.  -->
@@ -41,7 +173,13 @@
                                           SelectedItem="{Binding RuntimeSettings.DefaultProvider.Value}">
                                     <ComboBox.ItemTemplate>
                                         <DataTemplate x:DataType="vm:AgentRuntimeProviderOption">
-                                            <TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" />
+                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                <views:AgentProviderIcon Brand="{Binding Brand}" Width="15" Height="15"
+                                                                         VerticalAlignment="Center"
+                                                                         IsVisible="{Binding ShowBrandIcon}" />
+                                                <TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis"
+                                                           VerticalAlignment="Center" />
+                                            </StackPanel>
                                         </DataTemplate>
                                     </ComboBox.ItemTemplate>
                                 </ComboBox>
@@ -131,109 +269,89 @@
 
                 <!--  From here to the end the page is about this PC: the CLIs found on it and installing for an agent on it. Those parts are not shown for another environment; the one synced setting among them is.  -->
                 <DockPanel Margin="0,12,0,0" local:SettingsSyncRow.ThisEnvironmentOnly="True">
+                    <!--  Off while a probe runs, which is all it needs to show. It stands where the rows' buttons end.  -->
                     <Button x:Name="RuntimeRecheck" DockPanel.Dock="Right"
+                            Margin="0,0,29,0"
+                            VerticalAlignment="Center"
+                            Theme="{StaticResource TransparentButton}"
+                            IsEnabled="{Binding !RuntimeSettings.IsProbing.Value}"
                             Command="{Binding RuntimeSettings.RecheckProviders}"
-                            Content="{x:Static lang:SettingsStrings.AiAgents_RuntimeRecheck}" />
-                    <TextBlock VerticalAlignment="Center"
-                               Text="{x:Static lang:SettingsStrings.AiAgents_RuntimeDetectedProviders}"
-                               Theme="{StaticResource BodyStrongTextBlockStyle}" />
+                            ToolTip.Tip="{x:Static lang:SettingsStrings.AiAgents_RuntimeRecheck}"
+                            AutomationProperties.Name="{x:Static lang:SettingsStrings.AiAgents_RuntimeRecheck}">
+                        <icons:FluentIcon FontSize="20" Icon="ArrowClockwise" />
+                    </Button>
+                    <StackPanel VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Text="{x:Static lang:SettingsStrings.AiAgents_RuntimeProviders}"
+                                   Theme="{StaticResource BodyStrongTextBlockStyle}" />
+                        <TextBlock Text="{x:Static lang:SettingsStrings.AiAgents_RuntimeProviders_Description}"
+                                   TextWrapping="Wrap"
+                                   Theme="{StaticResource CaptionTextBlockStyle}"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    </StackPanel>
                 </DockPanel>
                 <Border Classes="options-group" local:SettingsSyncRow.ThisEnvironmentOnly="True">
                     <ctrls:OptionsGroupPanel>
-                        <ctrls:OptionsDisplayItem Description="{Binding RuntimeSettings.ClaudeCodeStatus.Value}" Header="Claude Code">
-                            <ctrls:OptionsDisplayItem.ActionButton>
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="4">
-                                    <TextBox x:Name="RuntimeClaudePath"
-                                             Width="166"
-                                             AutomationProperties.Name="{x:Static lang:SettingsStrings.AiAgents_RuntimeClaudePath}"
-                                             Text="{Binding RuntimeSettings.ClaudeCodeExecutablePath.Value}"
-                                             PlaceholderText="{x:Static lang:SettingsStrings.AiAgents_RuntimeExecutableOverride}" />
-                                    <Button AutomationProperties.Name="{x:Static lang:SettingsStrings.AiAgents_RuntimeClaudePath}"
-                                            Click="BrowseClaudeExecutable_Click" Content="…" />
-                                </StackPanel>
-                            </ctrls:OptionsDisplayItem.ActionButton>
-                        </ctrls:OptionsDisplayItem>
-                        <ctrls:OptionsDisplayItem Description="{Binding RuntimeSettings.CodexStatus.Value}" Header="Codex">
-                            <ctrls:OptionsDisplayItem.ActionButton>
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="4">
-                                    <TextBox x:Name="RuntimeCodexPath"
-                                             Width="166"
-                                             AutomationProperties.Name="{x:Static lang:SettingsStrings.AiAgents_RuntimeCodexPath}"
-                                             Text="{Binding RuntimeSettings.CodexExecutablePath.Value}"
-                                             PlaceholderText="{x:Static lang:SettingsStrings.AiAgents_RuntimeExecutableOverride}" />
-                                    <Button AutomationProperties.Name="{x:Static lang:SettingsStrings.AiAgents_RuntimeCodexPath}"
-                                            Click="BrowseCodexExecutable_Click" Content="…" />
-                                </StackPanel>
-                            </ctrls:OptionsDisplayItem.ActionButton>
-                        </ctrls:OptionsDisplayItem>
-                    </ctrls:OptionsGroupPanel>
-                </Border>
-
-                <TextBlock Margin="0,12,0,0"
-                           local:SettingsSyncRow.ThisEnvironmentOnly="True"
-                           Text="{x:Static lang:SettingsStrings.AiAgents_RuntimeCustomProviders}"
-                           Theme="{StaticResource BodyStrongTextBlockStyle}" />
-                <Border Classes="options-group" local:SettingsSyncRow.ThisEnvironmentOnly="True">
-                    <ctrls:OptionsGroupPanel>
-                        <ItemsControl ItemsSource="{Binding RuntimeSettings.CustomProviders.Value}">
+                        <ItemsControl x:Name="RuntimeProviderList"
+                                      Grid.IsSharedSizeScope="True"
+                                      ItemsSource="{Binding RuntimeSettings.ProviderRows}"
+                                      ItemTemplate="{StaticResource ProviderRowTemplate}">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
                                     <ctrls:OptionsGroupPanel />
                                 </ItemsPanelTemplate>
                             </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="vm:AgentCustomProviderItem">
-                                    <Grid Margin="12,8" ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                                        <StackPanel Spacing="2">
-                                            <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                                            <SelectableTextBlock Text="{Binding Id}" FontSize="12" TextWrapping="Wrap"
-                                                                 Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                            <SelectableTextBlock Text="{Binding Command}" FontSize="12" TextWrapping="Wrap"
-                                                                 FontFamily="Cascadia Code,Consolas,Menlo,Monospace" />
-                                            <SelectableTextBlock Text="{Binding Arguments}" FontSize="12" TextWrapping="Wrap"
-                                                                 FontFamily="Cascadia Code,Consolas,Menlo,Monospace"
-                                                                 IsVisible="{Binding Arguments, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                                            <TextBlock Text="{Binding Status}" FontSize="12" TextWrapping="Wrap"
-                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                        </StackPanel>
-                                        <Button Grid.Column="1" VerticalAlignment="Top"
-                                                Click="RemoveRuntimeProvider_Click"
-                                                Content="{x:Static lang:SettingsStrings.AiAgents_RuntimeRemove}" />
-                                    </Grid>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
                         </ItemsControl>
+                        <!--  The agents still to install, and adding one by its command, wait here until they are wanted.  -->
                         <ctrls:OptionsDisplayItem x:Name="RuntimeAddProvider"
                                                   Expands="True"
-                                                  Header="{x:Static lang:SettingsStrings.AiAgents_RuntimeAddProvider}">
+                                                  Header="{x:Static lang:SettingsStrings.AiAgents_RuntimeAddProvider}"
+                                                  Description="{x:Static lang:SettingsStrings.AiAgents_RuntimeAddProvider_Description}">
+                            <ctrls:OptionsDisplayItem.Icon>
+                                <icons:FluentIcon Icon="Add" />
+                            </ctrls:OptionsDisplayItem.Icon>
                             <ctrls:OptionsDisplayItem.Content>
-                                <StackPanel Margin="12,8,12,12" Spacing="8">
-                                    <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto"
-                                          ColumnSpacing="12" RowSpacing="6">
-                                        <TextBlock VerticalAlignment="Center" Text="{x:Static lang:SettingsStrings.AiAgents_RuntimeId}" />
-                                        <TextBox Grid.Column="1"
-                                                 AutomationProperties.Name="{x:Static lang:SettingsStrings.AiAgents_RuntimeId}"
-                                                 Text="{Binding RuntimeSettings.NewProviderId.Value}" />
-                                        <TextBlock Grid.Row="1" VerticalAlignment="Center" Text="{x:Static lang:SettingsStrings.AiAgents_RuntimeDisplayName}" />
-                                        <TextBox Grid.Row="1" Grid.Column="1"
-                                                 AutomationProperties.Name="{x:Static lang:SettingsStrings.AiAgents_RuntimeDisplayName}"
-                                                 Text="{Binding RuntimeSettings.NewProviderName.Value}" />
-                                        <TextBlock Grid.Row="2" VerticalAlignment="Center" Text="{x:Static lang:SettingsStrings.AiAgents_RuntimeCommand}" />
-                                        <TextBox Grid.Row="2" Grid.Column="1"
-                                                 AutomationProperties.Name="{x:Static lang:SettingsStrings.AiAgents_RuntimeCommand}"
-                                                 Text="{Binding RuntimeSettings.NewProviderCommand.Value}" />
-                                        <TextBlock Grid.Row="3" Margin="0,6,0,0" Text="{x:Static lang:SettingsStrings.TerminalShellArguments}" />
-                                        <TextBox Grid.Row="3" Grid.Column="1" MinHeight="60" AcceptsReturn="True"
-                                                 AutomationProperties.Name="{x:Static lang:SettingsStrings.TerminalShellArguments}"
-                                                 Text="{Binding RuntimeSettings.NewProviderArguments.Value}"
-                                                 PlaceholderText="{x:Static lang:SettingsStrings.AiAgents_RuntimeArgumentsPlaceholder}" />
-                                    </Grid>
-                                    <TextBlock Foreground="{DynamicResource SystemFillColorCriticalBrush}"
-                                               IsVisible="{Binding RuntimeSettings.NewProviderError.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                                               Text="{Binding RuntimeSettings.NewProviderError.Value}" TextWrapping="Wrap" />
-                                    <Button HorizontalAlignment="Right" Command="{Binding RuntimeSettings.AddProvider}"
-                                            Content="{x:Static lang:SettingsStrings.AiAgents_RuntimeAddProvider}" />
-                                </StackPanel>
+                                <ctrls:OptionsGroupPanel Margin="-12,0,-12,-12">
+                                    <ItemsControl x:Name="RuntimeInstallableProviderList"
+                                                  Grid.IsSharedSizeScope="True"
+                                                  ItemsSource="{Binding RuntimeSettings.InstallableProviderRows}"
+                                                  ItemTemplate="{StaticResource ProviderRowTemplate}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <ctrls:OptionsGroupPanel />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                    </ItemsControl>
+                                    <!--  Lined up with the names of the rows above, and with their buttons on the right.  -->
+                                    <StackPanel x:Name="RuntimeAddByCommand" Margin="56,20,28,16" Spacing="8">
+                                        <TextBlock Margin="0,0,0,4" Text="{x:Static lang:SettingsStrings.AiAgents_RuntimeAddByCommand}" />
+                                        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto"
+                                              ColumnSpacing="12" RowSpacing="6">
+                                            <TextBlock VerticalAlignment="Center" Text="{x:Static lang:SettingsStrings.AiAgents_RuntimeId}" />
+                                            <TextBox Grid.Column="1"
+                                                     AutomationProperties.Name="{x:Static lang:SettingsStrings.AiAgents_RuntimeId}"
+                                                     Text="{Binding RuntimeSettings.NewProviderId.Value}" />
+                                            <TextBlock Grid.Row="1" VerticalAlignment="Center" Text="{x:Static lang:SettingsStrings.AiAgents_RuntimeDisplayName}" />
+                                            <TextBox Grid.Row="1" Grid.Column="1"
+                                                     AutomationProperties.Name="{x:Static lang:SettingsStrings.AiAgents_RuntimeDisplayName}"
+                                                     Text="{Binding RuntimeSettings.NewProviderName.Value}" />
+                                            <TextBlock Grid.Row="2" VerticalAlignment="Center" Text="{x:Static lang:SettingsStrings.AiAgents_RuntimeCommand}" />
+                                            <TextBox Grid.Row="2" Grid.Column="1"
+                                                     AutomationProperties.Name="{x:Static lang:SettingsStrings.AiAgents_RuntimeCommand}"
+                                                     Text="{Binding RuntimeSettings.NewProviderCommand.Value}" />
+                                            <TextBlock Grid.Row="3" Margin="0,6,0,0" Text="{x:Static lang:SettingsStrings.TerminalShellArguments}" />
+                                            <TextBox Grid.Row="3" Grid.Column="1" MinHeight="60" AcceptsReturn="True"
+                                                     AutomationProperties.Name="{x:Static lang:SettingsStrings.TerminalShellArguments}"
+                                                     Text="{Binding RuntimeSettings.NewProviderArguments.Value}"
+                                                     PlaceholderText="{x:Static lang:SettingsStrings.AiAgents_RuntimeArgumentsPlaceholder}" />
+                                        </Grid>
+                                        <TextBlock Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                                                   IsVisible="{Binding RuntimeSettings.NewProviderError.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                                   Text="{Binding RuntimeSettings.NewProviderError.Value}" TextWrapping="Wrap" />
+                                        <Button HorizontalAlignment="Right" MinWidth="72"
+                                                Command="{Binding RuntimeSettings.AddProvider}"
+                                                Content="{x:Static lang:SettingsStrings.AiAgents_RuntimeProviderAdd}" />
+                                    </StackPanel>
+                                </ctrls:OptionsGroupPanel>
                             </ctrls:OptionsDisplayItem.Content>
                         </ctrls:OptionsDisplayItem>
                     </ctrls:OptionsGroupPanel>

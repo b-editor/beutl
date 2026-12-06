@@ -54,7 +54,8 @@ internal sealed class AgentModelStore(string beutlHome)
     private string GetPath(AgentProviderDescriptor provider)
     {
         byte[] setup = JsonSerializer.SerializeToUtf8Bytes(
-            provider with { DisplayName = "", PermissionModes = null }, AgentJson.StoredOptions);
+            provider with { DisplayName = "", PermissionModes = null, Brand = AgentProviderBrand.Acp },
+            AgentJson.StoredOptions);
         return Path.Combine(_directory, Convert.ToHexStringLower(SHA256.HashData(setup)) + ".json");
     }
 }

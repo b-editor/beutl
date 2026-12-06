@@ -2,6 +2,23 @@
 
 public enum AgentProviderKind { ClaudeCode, Codex, Acp }
 
+// The mark the Agent tab draws beside a provider. Acp is the generic glyph for a provider with no known brand.
+public enum AgentProviderBrand
+{
+    Acp,
+    ClaudeCode,
+    Codex,
+    Gemini,
+    Antigravity,
+    GitHubCopilot,
+    Cursor,
+    OpenCode,
+    QwenCode,
+    Cline,
+    Kimi,
+    MistralVibe
+}
+
 public sealed record AgentProviderDescriptor(
     string Id,
     AgentProviderKind Kind,
@@ -9,10 +26,14 @@ public sealed record AgentProviderDescriptor(
     string Command,
     IReadOnlyList<string>? Arguments = null,
     IReadOnlyDictionary<string, string>? Environment = null,
-    IReadOnlyDictionary<AgentPermissionMode, string>? PermissionModes = null)
+    IReadOnlyDictionary<AgentPermissionMode, string>? PermissionModes = null,
+    AgentProviderBrand Brand = AgentProviderBrand.Acp)
 {
-    public static AgentProviderDescriptor ClaudeCode { get; } = new("claude", AgentProviderKind.ClaudeCode, "Claude Code", "claude");
-    public static AgentProviderDescriptor Codex { get; } = new("codex", AgentProviderKind.Codex, "Codex", "codex");
+    public static AgentProviderDescriptor ClaudeCode { get; } =
+        new("claude", AgentProviderKind.ClaudeCode, "Claude Code", "claude", Brand: AgentProviderBrand.ClaudeCode);
+
+    public static AgentProviderDescriptor Codex { get; } =
+        new("codex", AgentProviderKind.Codex, "Codex", "codex", Brand: AgentProviderBrand.Codex);
 }
 
 public sealed record AgentCustomProviderConfig(
@@ -24,7 +45,87 @@ public sealed record AgentCustomProviderConfig(
     IReadOnlyDictionary<AgentPermissionMode, string>? PermissionModes = null)
 {
     public AgentProviderDescriptor ToDescriptor()
-        => new(Id, AgentProviderKind.Acp, DisplayName, Command, Arguments, Environment, PermissionModes);
+        => new(Id, AgentProviderKind.Acp, DisplayName, Command, Arguments, Environment, PermissionModes,
+            AgentProviderPresets.ResolveBrand(Id, Command));
+}
+
+// A coding agent CLI Beutl can start over ACP. The setup page adds one with a click instead of asking for its
+// command line, and the provider keeps using the CLI's own sign-in.
+public sealed record AgentProviderPreset(
+    string Id,
+    string DisplayName,
+    string Command,
+    IReadOnlyList<string> Arguments,
+    AgentProviderBrand Brand,
+    string? InstallCommand = null)
+{
+    public AgentProviderDescriptor ToDescriptor()
+        => new(Id, AgentProviderKind.Acp, DisplayName, Command, Arguments, Brand: Brand);
+}
+
+public static class AgentProviderPresets
+{
+    public static IReadOnlyList<AgentProviderPreset> All { get; } =
+    [
+        new("gemini-cli", "Gemini CLI", "gemini", ["--acp"], AgentProviderBrand.Gemini,
+            "npm install -g @google/gemini-cli"),
+        new("antigravity", "Antigravity", "agy", ["acp"], AgentProviderBrand.Antigravity,
+            OperatingSystem.IsWindows()
+                ? "irm https://antigravity.google/cli/install.ps1 | iex"
+                : "curl -fsSL https://antigravity.google/cli/install.sh | bash"),
+        new("github-copilot", "GitHub Copilot CLI", "copilot", ["--acp", "--stdio"], AgentProviderBrand.GitHubCopilot,
+            "npm install -g @github/copilot"),
+        new("cursor", "Cursor", "cursor-agent", ["acp"], AgentProviderBrand.Cursor,
+            "curl https://cursor.com/install -fsS | bash"),
+        new("opencode", "OpenCode", "opencode", ["acp"], AgentProviderBrand.OpenCode,
+            "npm install -g opencode-ai"),
+        new("qwen-code", "Qwen Code", "qwen", ["--acp"], AgentProviderBrand.QwenCode,
+            "npm install -g @qwen-code/qwen-code"),
+        new("cline", "Cline", "cline", ["--acp"], AgentProviderBrand.Cline,
+            "npm install -g cline"),
+        new("kimi", "Kimi Code CLI", "kimi", ["acp"], AgentProviderBrand.Kimi,
+            "npm install -g @moonshot-ai/kimi-code"),
+        new("mistral-vibe", "Mistral Vibe", "vibe-acp", [], AgentProviderBrand.MistralVibe,
+            "uv tool install mistral-vibe"),
+    ];
+
+    public static AgentProviderPreset? Find(string id)
+        => string.IsNullOrWhiteSpace(id)
+            ? null
+            : All.FirstOrDefault(preset => string.Equals(preset.Id, id.Trim(), StringComparison.Ordinal));
+
+    public static AgentProviderPreset? FindForProvider(AgentProviderDescriptor provider)
+    {
+        string? command = CommandName(provider.Command);
+        if (command is not null
+            && All.FirstOrDefault(preset => string.Equals(preset.Command, command, StringComparison.OrdinalIgnoreCase)) is { } byCommand)
+        {
+            return byCommand;
+        }
+
+        return Find(provider.Id);
+    }
+
+    public static AgentProviderBrand ResolveBrand(string? id, string? command)
+    {
+        if (!string.IsNullOrWhiteSpace(id) && Find(id) is { } byId)
+            return byId.Brand;
+
+        string? name = CommandName(command);
+        return name is null
+            ? AgentProviderBrand.Acp
+            : All.FirstOrDefault(preset => string.Equals(preset.Command, name, StringComparison.OrdinalIgnoreCase))?.Brand
+              ?? AgentProviderBrand.Acp;
+    }
+
+    private static string? CommandName(string? command)
+    {
+        if (string.IsNullOrWhiteSpace(command))
+            return null;
+
+        string trimmed = command.Trim().Trim('"');
+        return Path.GetFileNameWithoutExtension(trimmed);
+    }
 }
 
 public sealed record AgentProviderProbeResult(

@@ -79,18 +79,27 @@ public static partial class AgentDiagnosticClassifier
         return AgentDiagnosticKind.Generic;
     }
 
+    public static string? GetInstallCommand(AgentProviderDescriptor provider)
+        => provider.Kind switch
+        {
+            AgentProviderKind.ClaudeCode => "npm install -g @anthropic-ai/claude-code",
+            AgentProviderKind.Codex => "npm install -g @openai/codex",
+            _ => AgentProviderPresets.FindForProvider(provider)?.InstallCommand
+        };
+
     private static AgentDiagnostic Create(AgentDiagnosticKind kind, AgentProviderDescriptor? provider, string? message)
     {
         string? command = (kind, provider?.Kind) switch
         {
-            (AgentDiagnosticKind.CliMissing, AgentProviderKind.ClaudeCode) => "npm install -g @anthropic-ai/claude-code",
-            (AgentDiagnosticKind.CliMissing, AgentProviderKind.Codex) => "npm install -g @openai/codex",
             (AgentDiagnosticKind.AuthRequired, AgentProviderKind.ClaudeCode) => "claude auth login",
             (AgentDiagnosticKind.AuthRequired, AgentProviderKind.Codex) => "codex login",
             (AgentDiagnosticKind.OutdatedCli, AgentProviderKind.ClaudeCode) => "claude update",
             (AgentDiagnosticKind.OutdatedCli, AgentProviderKind.Codex) => "npm install -g @openai/codex@latest",
             _ => null
         };
+        if (command is null && kind == AgentDiagnosticKind.CliMissing && provider is not null)
+            command = GetInstallCommand(provider);
+
         return new(kind, provider, message, command);
     }
 

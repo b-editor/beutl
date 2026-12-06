@@ -23,4 +23,6 @@ Inside the embedded runtime, `process.execPath` points to the .NET process. The 
 
 The app supplies the project path and MCP server configuration when starting a turn. The thread index and JSONL timeline are stored in `<BEUTL_HOME>/agent-threads/<project-hash>`. The index retains the external session ID for resuming. ACP mode mappings can be supplied with a custom provider definition when an agent advertises compatible mode IDs.
 
+The AI agent settings page offers one-click presets for the ACP agents whose launch command is known: Gemini CLI, Antigravity, GitHub Copilot CLI, Cursor, OpenCode, Qwen Code, Cline, Kimi Code CLI and Mistral Vibe. Adding one writes a custom provider with the preset's command line, so the only prerequisite is that the CLI is installed and signed in. The preset list and the install command each diagnostic can copy live in `AgentProviderPresets`.
+
 The models that each provider last reported are stored in `<BEUTL_HOME>/agent-models`, one file per provider setup: its command, arguments and environment. The Agent tab shows the stored models at once and asks the CLI again when its model picker opens. Before a provider first answers, the tab shows the list built into `AgentModelCatalog`.

@@ -42,6 +42,9 @@
   <data name="ProviderAvailable" xml:space="preserve">
     <value>Available</value>
   </data>
+  <data name="SetUpProviders" xml:space="preserve">
+    <value>Set up providers</value>
+  </data>
   <data name="ProviderUnavailable" xml:space="preserve">
     <value>Unavailable</value>
   </data>

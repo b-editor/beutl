@@ -17,6 +17,7 @@ using Avalonia.VisualTree;
 using Beutl.Agents;
 using Beutl.Editor.Components.AgentTab.ViewModels;
 using Beutl.Editor.Components.AgentTab.Views;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Language;
 using Beutl.Testing.Headless;
 using LiveMarkdown.Avalonia;
@@ -174,6 +175,84 @@ public sealed class AgentTabViewTests
     }
 
     [AvaloniaTest]
+    public async Task TheModelPickerOpensProviderSetupFromItsPlusButton()
+    {
+        using var theme = UseDockTheme(ThemeVariant.Dark);
+        await using var workspace = new AgentTabTestWorkspace();
+        using var viewModel = workspace.CreateWorkspace(workspace.Editor);
+        await viewModel.InitializeAsync();
+        var view = new AgentTabView { DataContext = viewModel };
+        var window = CreateDockWindow(view, ThemeVariant.Dark, DockWidth, DockHeight);
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(4);
+            var composer = view.GetVisualDescendants().OfType<AgentComposerView>().Single();
+            var modelButton = composer.FindControl<Button>("ModelButton")!;
+            var flyout = (Flyout)modelButton.Flyout!;
+            Click(window, modelButton);
+            var picker = (AgentModelPickerView)flyout.Content!;
+            Button setUp = picker.FindControl<Button>("SetUpProvidersButton")!;
+            Assert.That(AutomationProperties.GetName(setUp), Is.EqualTo(AgentStrings.SetUpProviders));
+            HeadlessCapture.SaveIfRequested(view, "agent-tab", "provider-setup");
+
+            // The button lives in the flyout's popup, whose top level is not the window a dialog needs.
+            AppHelper.OverrideTopLevel = window;
+            HeadlessTestHelpers.Click(setUp);
+            Assert.That(workspace.SettingsOwner, Is.SameAs(window));
+        }
+        finally
+        {
+            AppHelper.OverrideTopLevel = null;
+            window.Close();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task TheModelPickerShowsEachConfiguredProvidersBrandIcon()
+    {
+        using var theme = UseDockTheme(ThemeVariant.Dark);
+        await using var workspace = new AgentTabTestWorkspace
+        {
+            ProviderDescriptors =
+            [
+                AgentProviderDescriptor.Codex with { Command = Environment.ProcessPath! },
+                AgentProviderPresets.Find("gemini-cli")!.ToDescriptor() with { Command = Environment.ProcessPath! },
+                AgentProviderPresets.Find("antigravity")!.ToDescriptor() with { Command = Environment.ProcessPath! }
+            ]
+        };
+        using var viewModel = workspace.CreateWorkspace(workspace.Editor);
+        await viewModel.InitializeAsync();
+        var view = new AgentTabView { DataContext = viewModel };
+        var window = CreateDockWindow(view, ThemeVariant.Dark, DockWidth, DockHeight);
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(4);
+            var composer = view.GetVisualDescendants().OfType<AgentComposerView>().Single();
+            var modelButton = composer.FindControl<Button>("ModelButton")!;
+            var flyout = (Flyout)modelButton.Flyout!;
+            Click(window, modelButton);
+            var picker = (AgentModelPickerView)flyout.Content!;
+            var icons = picker.GetVisualDescendants().OfType<AgentProviderIcon>()
+                .Where(icon => icon.Brand is AgentProviderBrand.Gemini or AgentProviderBrand.Antigravity)
+                .ToArray();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(icons.Select(icon => icon.Brand), Does.Contain(AgentProviderBrand.Gemini)
+                    .And.Contain(AgentProviderBrand.Antigravity));
+                Assert.That(icons.Select(icon => icon.HasBrandImage), Is.All.True);
+            });
+            HeadlessCapture.SaveIfRequested(view, "agent-tab", "picker-brand-icons");
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTest]
     public Task DarkThemeRendersStreamingAndCompletedTurns() => ExerciseTurnAsync(ThemeVariant.Dark);
 
     [AvaloniaTest]
@@ -275,7 +354,8 @@ public sealed class AgentTabViewTests
             await HeadlessTestHelpers.WaitUntilAsync(() => viewModel.HasActivePermission);
             FrameClock.SkipMotion(window);
             var markdown = await WaitForMarkdownAsync(view);
-            var thumbnail = view.GetVisualDescendants().OfType<Image>().Single(control => control.Source is not null);
+            var thumbnail = view.GetVisualDescendants().OfType<Image>()
+                .Single(control => control.Source is not null && control.FindAncestorOfType<AgentProviderIcon>() is null);
             Assert.That(thumbnail.IsEffectivelyVisible, Is.True);
             var tool = view.GetVisualDescendants().OfType<ToggleButton>()
                 .Single(toggle => toggle.DataContext is AgentToolItem { ToolName: "render_still" });

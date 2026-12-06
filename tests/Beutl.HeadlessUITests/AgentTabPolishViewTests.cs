@@ -366,9 +366,9 @@ public sealed class AgentTabPolishViewTests
             Click(Action(picker, "Claude Code"));
             await HeadlessTestHelpers.WaitUntilAsync(() => viewModel.ModelRows.Any(row => row.Model.Id == Opus));
             var claudeIcons = picker.GetVisualDescendants().OfType<AgentProviderIcon>()
-                .Where(icon => icon.Kind == AgentProviderKind.ClaudeCode).ToArray();
+                .Where(icon => icon.Brand == AgentProviderBrand.ClaudeCode).ToArray();
             Assert.That(claudeIcons, Is.Not.Empty);
-            Assert.That(claudeIcons.Select(icon => ((ISolidColorBrush)icon.Foreground!).Color), Is.All.EqualTo(Color.Parse("#D97757")));
+            Assert.That(claudeIcons.Select(icon => icon.HasBrandImage), Is.All.True);
             search.Text = "sonnet";
             HeadlessTestHelpers.Render(3);
             Assert.That(viewModel.ModelRows.Single().Model.DisplayName, Is.EqualTo("Claude Sonnet 5.5"));
@@ -378,7 +378,8 @@ public sealed class AgentTabPolishViewTests
             await HeadlessTestHelpers.WaitUntilAsync(() => viewModel.SelectedProvider?.Descriptor.Id == "claude");
             Click(Option(effortList, AgentStrings.EffortHigh));
             var composerIcon = composer.GetVisualDescendants().OfType<AgentProviderIcon>().Single();
-            Assert.That(((ISolidColorBrush)composerIcon.Foreground!).Color, Is.EqualTo(Color.Parse("#D97757")));
+            Assert.That(composerIcon.Brand, Is.EqualTo(AgentProviderBrand.ClaudeCode));
+            Assert.That(composerIcon.HasBrandImage, Is.True);
             Capture(view, window, "dark-docked-claude-picker");
             Assert.That(viewModel.ShortModelName, Is.EqualTo("Opus 5.5"));
             Assert.That(viewModel.ReasoningEffortLabel, Is.EqualTo(AgentStrings.EffortHigh));

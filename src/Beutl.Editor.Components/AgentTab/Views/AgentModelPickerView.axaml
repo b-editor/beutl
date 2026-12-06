@@ -1,6 +1,7 @@
 <UserControl x:Class="Beutl.Editor.Components.AgentTab.Views.AgentModelPickerView"
              xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:agents="using:Beutl.Agents"
              xmlns:controls="using:Beutl.Controls"
              xmlns:icons="using:FluentIcons.Avalonia.Fluent"
              xmlns:lang="using:Beutl.Language"
@@ -10,26 +11,64 @@
     <Grid RowDefinitions="Auto,Auto">
         <Grid x:Name="PickerBody" ColumnDefinitions="44,*,156" RowDefinitions="*,0" Height="306">
             <Border x:Name="ProviderRail" BorderThickness="0,0,1,0" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
-                <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-                    <ItemsControl x:Name="ModelProviderRows" ItemsSource="{Binding ModelProviders}" Margin="6,8">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate><StackPanel Spacing="4" /></ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:AgentModelProviderRow">
-                                <ToggleButton Theme="{StaticResource ColorPickerTypeTransparentToggleButtonStyle}"
-                                              IsChecked="{Binding IsSelected, Mode=OneWay}"
-                                              Click="OnBrowseProvider"
-                                              Width="32" Height="32" Padding="0" HorizontalAlignment="Center"
-                                              ToolTip.Tip="{Binding Provider.Name}"
-                                              AutomationProperties.Name="{Binding Provider.Name}"
-                                              AutomationProperties.HelpText="{Binding Provider.Availability}">
-                                    <views:AgentProviderIcon Kind="{Binding Kind}" Width="18" Height="18" />
-                                </ToggleButton>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </ScrollViewer>
+                <Grid RowDefinitions="*,Auto">
+                    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                        <StackPanel Margin="6,8" Spacing="4">
+                            <ItemsControl x:Name="ModelProviderRows" ItemsSource="{Binding ModelProviders}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><StackPanel Spacing="4" /></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:AgentModelProviderRow">
+                                        <ToggleButton Theme="{StaticResource ColorPickerTypeTransparentToggleButtonStyle}"
+                                                      IsChecked="{Binding IsSelected, Mode=OneWay}"
+                                                      Click="OnBrowseProvider"
+                                                      Width="32" Height="32" Padding="0" HorizontalAlignment="Center"
+                                                      ToolTip.Tip="{Binding Provider.Name}"
+                                                      AutomationProperties.Name="{Binding Provider.Name}"
+                                                      AutomationProperties.HelpText="{Binding Provider.Availability}">
+                                            <views:AgentProviderIcon Brand="{Binding Brand}" Width="18" Height="18" />
+                                        </ToggleButton>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Border Height="1" Margin="6,2"
+                                    Background="{DynamicResource DividerStrokeColorDefaultBrush}"
+                                    IsVisible="{Binding HasSetupProviders}" />
+                            <ItemsControl x:Name="SetupProviderRows" ItemsSource="{Binding SetupProviders}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><StackPanel Spacing="4" /></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="agents:AgentProviderPreset">
+                                        <Button Theme="{StaticResource TransparentButton}"
+                                                Width="32" Height="32" Padding="0" HorizontalAlignment="Center"
+                                                Click="OnSetUpProvider"
+                                                ToolTip.Tip="{Binding DisplayName}"
+                                                AutomationProperties.Name="{Binding DisplayName}"
+                                                AutomationProperties.HelpText="{x:Static lang:AgentStrings.SetUpProviders}">
+                                            <Panel>
+                                                <views:AgentProviderIcon Brand="{Binding Brand}" Width="18" Height="18"
+                                                                         Opacity="0.55" />
+                                                <icons:FluentIcon Icon="Add" FontSize="9"
+                                                                  HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                                                  Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                            </Panel>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </ScrollViewer>
+                    <Button Grid.Row="1" x:Name="SetUpProvidersButton" Theme="{StaticResource ToolTabBarIconButtonTheme}"
+                            Width="32" Height="32" Margin="0,2,0,8" Padding="0" HorizontalAlignment="Center"
+                            Click="OnSetUpProviders"
+                            ToolTip.Tip="{x:Static lang:AgentStrings.SetUpProviders}"
+                            AutomationProperties.Name="{x:Static lang:AgentStrings.SetUpProviders}">
+                        <icons:FluentIcon Icon="Add" FontSize="15"
+                                         Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    </Button>
+                </Grid>
             </Border>
 
             <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto" Margin="8,8,8,6" RowSpacing="6">
@@ -60,7 +99,7 @@
                     <ListBox.ItemTemplate>
                         <DataTemplate x:DataType="vm:AgentModelRow">
                             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6" VerticalAlignment="Center">
-                                <views:AgentProviderIcon Kind="{Binding Kind}" Width="15" Height="15" VerticalAlignment="Center" />
+                                <views:AgentProviderIcon Brand="{Binding Brand}" Width="15" Height="15" VerticalAlignment="Center" />
                                 <TextBlock Grid.Column="1" Text="{Binding Model.DisplayName}" FontSize="12.5" TextTrimming="CharacterEllipsis"
                                            Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
                             </Grid>

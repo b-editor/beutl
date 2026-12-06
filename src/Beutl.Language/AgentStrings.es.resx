@@ -16,6 +16,7 @@
   <data name="Cancel" xml:space="preserve"><value>Cancelar</value></data>
   <data name="Provider" xml:space="preserve"><value>Proveedor</value></data>
   <data name="ProviderAvailable" xml:space="preserve"><value>Disponible</value></data>
+  <data name="SetUpProviders" xml:space="preserve"><value>Configurar proveedores</value></data>
   <data name="ProviderUnavailable" xml:space="preserve"><value>No disponible</value></data>
   <data name="PermissionMode" xml:space="preserve"><value>Permisos</value></data>
   <data name="Supervised" xml:space="preserve"><value>Supervisado</value></data>

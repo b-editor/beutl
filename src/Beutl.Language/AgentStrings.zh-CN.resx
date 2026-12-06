@@ -16,6 +16,7 @@
   <data name="Cancel" xml:space="preserve"><value>取消</value></data>
   <data name="Provider" xml:space="preserve"><value>提供方</value></data>
   <data name="ProviderAvailable" xml:space="preserve"><value>可用</value></data>
+  <data name="SetUpProviders" xml:space="preserve"><value>设置提供方</value></data>
   <data name="ProviderUnavailable" xml:space="preserve"><value>不可用</value></data>
   <data name="PermissionMode" xml:space="preserve"><value>权限</value></data>
   <data name="Supervised" xml:space="preserve"><value>需要批准</value></data>

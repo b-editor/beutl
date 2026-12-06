@@ -123,6 +123,19 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
         }
     }
 
+    // The presets the model picker still offers to set up, with their brand marks.
+    public IReadOnlyList<AgentProviderPreset> SetupProviders
+    {
+        get;
+        private set
+        {
+            if (Set(ref field, value))
+                Notify(nameof(HasSetupProviders));
+        }
+    } = [];
+
+    public bool HasSetupProviders => SetupProviders.Count > 0;
+
     public string ProviderName => SelectedProvider?.Name ?? AgentStrings.Provider;
     public string ProviderStatusLabel => SelectedProvider is { } provider
         ? $"{provider.Name} · {provider.Availability}" : AgentStrings.NoProvider;

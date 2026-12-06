@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.AgentTab.ViewModels;
+using Beutl.Editor.Components.Helpers;
 
 namespace Beutl.Editor.Components.AgentTab.Views;
 
@@ -98,6 +99,19 @@ internal sealed partial class AgentModelPickerView : UserControl
             FocusSearch();
             viewModel.ExpandModelList();
         }
+    }
+
+    // The picker lists the providers that are set up; the dimmed marks and the plus open the page that adds another
+    // one. The picker is in a flyout's popup, whose top level is not the window the settings dialog should be owned by.
+    private async void OnSetUpProvider(object? sender, RoutedEventArgs e) => await OpenProviderSettingsAsync();
+
+    private async void OnSetUpProviders(object? sender, RoutedEventArgs e) => await OpenProviderSettingsAsync();
+
+    private async Task OpenProviderSettingsAsync()
+    {
+        Window? owner = TopLevel.GetTopLevel(this) as Window ?? AppHelper.GetTopLevel() as Window;
+        if (DataContext is AgentTabViewModel viewModel && owner is not null)
+            await viewModel.OpenAiAgentSettingsAsync(owner);
     }
 
     private void OnSearchBoxKeyDown(object? sender, KeyEventArgs e)

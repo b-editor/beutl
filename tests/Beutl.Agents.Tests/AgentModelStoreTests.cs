@@ -26,6 +26,8 @@ public sealed class AgentModelStoreTests
 
         var store = new AgentModelStore(_home.FullName);
         Assert.That(Json(await store.LoadAsync(codex with { DisplayName = "Renamed" })), Is.EqualTo(Json(s_models)));
+        // The brand only chooses a glyph; another build that learns it must find the same stored models.
+        Assert.That(Json(await store.LoadAsync(codex with { Brand = AgentProviderBrand.Acp })), Is.EqualTo(Json(s_models)));
         AgentProviderDescriptor[] others =
         [
             AgentProviderDescriptor.ClaudeCode,

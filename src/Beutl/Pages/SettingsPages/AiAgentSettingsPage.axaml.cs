@@ -1,9 +1,13 @@
 ﻿using Avalonia.Controls;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using Beutl.Editor.Components;
 using Beutl.Language;
 using Beutl.ViewModels.SettingsPages;
+using FluentIcons.Avalonia.Fluent;
+using FluentIcons.Common;
 
 namespace Beutl.Pages.SettingsPages;
 
@@ -14,16 +18,23 @@ public sealed partial class AiAgentSettingsPage : UserControl
         InitializeComponent();
     }
 
-    private async void BrowseClaudeExecutable_Click(object? sender, RoutedEventArgs e)
+    private static readonly TimeSpan s_copiedFeedback = TimeSpan.FromSeconds(1.5);
+
+    private async void ChooseProviderExecutable_Click(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is AiAgentSettingsPageViewModel vm && await PickExecutableAsync() is { } path && DataContext == vm)
-            vm.RuntimeSettings.ClaudeCodeExecutablePath.Value = path;
+        if (sender is Control { DataContext: AgentProviderRow { ExecutablePath: { } executablePath } }
+            && DataContext is AiAgentSettingsPageViewModel vm
+            && await PickExecutableAsync() is { } path
+            && DataContext == vm)
+        {
+            executablePath.Value = path;
+        }
     }
 
-    private async void BrowseCodexExecutable_Click(object? sender, RoutedEventArgs e)
+    private void ResetProviderExecutable_Click(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is AiAgentSettingsPageViewModel vm && await PickExecutableAsync() is { } path && DataContext == vm)
-            vm.RuntimeSettings.CodexExecutablePath.Value = path;
+        if (sender is Control { DataContext: AgentProviderRow { ExecutablePath: { } executablePath } })
+            executablePath.Value = "";
     }
 
     private async Task<string?> PickExecutableAsync()
@@ -42,8 +53,29 @@ public sealed partial class AiAgentSettingsPage : UserControl
 
     private void RemoveRuntimeProvider_Click(object? sender, RoutedEventArgs e)
     {
-        if (sender is Button { DataContext: AgentCustomProviderItem item } && DataContext is AiAgentSettingsPageViewModel vm)
-            vm.RuntimeSettings.RemoveProvider(item.Id);
+        if (sender is Control { DataContext: AgentProviderRow row } && DataContext is AiAgentSettingsPageViewModel vm)
+            vm.RuntimeSettings.RemoveProvider(row.Id);
+    }
+
+    private void AddProviderPreset_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: AgentProviderRow row } && DataContext is AiAgentSettingsPageViewModel vm)
+            vm.RuntimeSettings.AddProviderPreset(row.Id);
+    }
+
+    private async void CopyProviderInstallCommand_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: AgentProviderRow { InstallCommand: { Length: > 0 } command } } button
+            && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
+        {
+            await clipboard.SetTextAsync(command);
+            // The button answers in place, so a copy that worked needs no other message.
+            if (button.Content is FluentIcon icon)
+            {
+                icon.Icon = Icon.Checkmark;
+                DispatcherTimer.RunOnce(() => icon.Icon = Icon.Copy, s_copiedFeedback);
+            }
+        }
     }
 
     private async void BrowseProjectRoot_Click(object? sender, RoutedEventArgs e)

@@ -10,6 +10,7 @@ using Beutl.Language;
 using Beutl.Pages.SettingsPages;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels.SettingsPages;
+using FluentAvalonia.UI.Controls;
 
 namespace Beutl.HeadlessUITests;
 
@@ -66,18 +67,30 @@ public sealed class AiAgentSettingsRuntimeTests
                 Assert.That(page.GetVisualDescendants().OfType<OptionsDisplayItem>()
                     .Select(row => row.Header), Does.Contain(SettingsStrings.AiAgents_Scope));
             });
+            AgentProviderRow codex = settings.ProviderRows.Single(row => row.Id == "codex");
+            AgentProviderRow custom = settings.ProviderRows.Single(row => row.Id == "editing-agent");
+            Assert.Multiple(() =>
+            {
+                // The badge says the state; the line under it says where the CLI is, or what would be run.
+                Assert.That(codex.StateLabel, Is.EqualTo(SettingsStrings.AiAgents_RuntimeStateInstalled));
+                Assert.That(codex.Detail, Does.EndWith(Environment.ProcessPath));
+                Assert.That(custom.StateLabel, Is.EqualTo(SettingsStrings.AiAgents_RuntimeStateNotInstalled));
+                Assert.That(custom.Detail, Is.EqualTo("acp-edit serve --stdio"));
+                Assert.That(custom.HasInstallCommand, Is.False);
+            });
             HeadlessCapture.SaveIfRequested(page, "ai-agent-settings", "runtime");
+            page.FindControl<ItemsControl>("RuntimeProviderList")!.BringIntoView();
+            HeadlessTestHelpers.Render(3);
+            HeadlessCapture.SaveIfRequested(page, "ai-agent-settings", "providers");
             var addProvider = page.FindControl<OptionsDisplayItem>("RuntimeAddProvider")!;
             addProvider.ContentTransition = null;
             addProvider.IsExpanded = true;
             HeadlessTestHelpers.Render(3);
-            ((Control)addProvider.Content!).BringIntoView();
+            page.FindControl<StackPanel>("RuntimeAddByCommand")!.BringIntoView();
             HeadlessTestHelpers.Render(3);
             HeadlessCapture.SaveIfRequested(page, "ai-agent-settings", "custom-provider-form");
 
-            var remove = page.GetVisualDescendants().OfType<Button>()
-                .Single(button => Equals(button.Content, SettingsStrings.AiAgents_RuntimeRemove));
-            HeadlessTestHelpers.Click(remove);
+            ClickRowMenuItem(page, "editing-agent", SettingsStrings.AiAgents_RuntimeRemove);
             Assert.That(settings.CustomProviders.Value, Is.Empty);
             Assert.That(((AgentRuntimeProviderOption)provider.SelectedItem!).Id, Is.Empty);
         }
@@ -154,6 +167,182 @@ public sealed class AiAgentSettingsRuntimeTests
                 Is.EqualTo(string.Format(SettingsStrings.AiAgents_RuntimeAvailableVersion, "2.1.332", path)));
         });
     }
+
+    [AvaloniaTest]
+    public async Task A_provider_preset_adds_an_acp_provider_in_one_click()
+    {
+        var config = new AiAgentConfig();
+        using var viewModel = new AiAgentSettingsPageViewModel(config);
+        var settings = viewModel.RuntimeSettings;
+        AgentProviderPresetItem gemini = settings.ProviderPresets.Value.Single(item => item.Id == "gemini-cli");
+        Assert.Multiple(() =>
+        {
+            Assert.That(gemini.DisplayName, Is.EqualTo("Gemini CLI"));
+            Assert.That(gemini.CommandLine, Is.EqualTo("gemini --acp"));
+            Assert.That(gemini.InstallCommand, Is.EqualTo("npm install -g @google/gemini-cli"));
+            Assert.That(gemini.Brand, Is.EqualTo(AgentProviderBrand.Gemini));
+        });
+
+        settings.AddProviderPreset(gemini.Id);
+        await settings.PendingProbe;
+        var saved = AgentRuntimeConfiguration.ReadCustomProviders(config.CustomRuntimeProvidersJson.Value);
+        Assert.Multiple(() =>
+        {
+            Assert.That(saved, Has.Length.EqualTo(1));
+            Assert.That(saved[0]!.Id, Is.EqualTo("gemini-cli"));
+            Assert.That(saved[0]!.Command, Is.EqualTo("gemini"));
+            Assert.That(saved[0]!.Arguments, Is.EqualTo(new[] { "--acp" }));
+            Assert.That(settings.ProviderPresets.Value.Any(item => item.Id == "gemini-cli"), Is.False);
+            Assert.That(settings.CustomProviders.Value.Single().Brand, Is.EqualTo(AgentProviderBrand.Gemini));
+            Assert.That(settings.ProviderRows.Any(row => row.Kind == AgentProviderRowKind.Custom && row.Id == "gemini-cli"),
+                Is.True);
+            Assert.That(settings.ProviderRows.Take(2).Select(row => row.Id), Is.EqualTo(new[] { "claude", "codex" }));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task A_preset_is_added_from_its_button_on_the_settings_page()
+    {
+        var config = new AiAgentConfig();
+        using var viewModel = new AiAgentSettingsPageViewModel(config);
+        var settings = viewModel.RuntimeSettings;
+        await settings.PendingProbe;
+        Assert.Multiple(() =>
+        {
+            // The list has what this PC can use; a preset whose CLI is not found waits under adding a provider.
+            Assert.That(settings.ProviderRows.Where(row => row.IsPreset).All(row => row.IsAvailable), Is.True);
+            Assert.That(settings.InstallableProviderRows.All(row => row.IsPreset && !row.IsAvailable), Is.True);
+            Assert.That(settings.ProviderRows.Concat(settings.InstallableProviderRows).Count(row => row.IsPreset),
+                Is.EqualTo(AgentProviderPresets.All.Count));
+        });
+
+        var page = new AiAgentSettingsPage { DataContext = viewModel };
+        var window = new Window { Content = page, Width = 780, Height = 860, RequestedThemeVariant = ThemeVariant.Dark };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(3);
+            var addProvider = page.FindControl<OptionsDisplayItem>("RuntimeAddProvider")!;
+            addProvider.ContentTransition = null;
+            addProvider.IsExpanded = true;
+            HeadlessTestHelpers.Render(3);
+            page.FindControl<ItemsControl>("RuntimeProviderList")!.BringIntoView();
+            HeadlessTestHelpers.Render(3);
+            HeadlessCapture.SaveIfRequested(page, "ai-agent-settings", "provider-presets");
+
+            // Gemini CLI is in either list, by whether this PC has it.
+            Button add = page.GetVisualDescendants().OfType<Button>()
+                .First(button => Equals(button.Content, SettingsStrings.AiAgents_RuntimeProviderAdd)
+                                 && button.DataContext is AgentProviderRow { Kind: AgentProviderRowKind.Preset, Id: "gemini-cli" });
+            add.BringIntoView();
+            HeadlessTestHelpers.Render(3);
+
+            HeadlessTestHelpers.Click(add);
+            await viewModel.RuntimeSettings.PendingProbe;
+            var saved = AgentRuntimeConfiguration.ReadCustomProviders(config.CustomRuntimeProvidersJson.Value);
+            Assert.Multiple(() =>
+            {
+                Assert.That(saved.Single()!.Id, Is.EqualTo("gemini-cli"));
+                Assert.That(saved.Single()!.Command, Is.EqualTo("gemini"));
+                Assert.That(saved.Single()!.Arguments, Is.EqualTo(new[] { "--acp" }));
+                Assert.That(viewModel.RuntimeSettings.ProviderPresets.Value.Any(item => item.Id == "gemini-cli"), Is.False);
+            });
+
+            HeadlessTestHelpers.Render(3);
+            page.GetVisualDescendants().OfType<Button>()
+                .First(button => button.DataContext is AgentProviderRow { Kind: AgentProviderRowKind.Preset, Id: "mistral-vibe" })
+                .BringIntoView();
+            HeadlessTestHelpers.Render(3);
+            HeadlessCapture.SaveIfRequested(page, "ai-agent-settings", "provider-presets-all");
+            page.FindControl<StackPanel>("RuntimeAddByCommand")!.BringIntoView();
+            HeadlessTestHelpers.Render(3);
+            HeadlessCapture.SaveIfRequested(page, "ai-agent-settings", "add-by-command");
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task A_builtin_executable_override_shows_in_its_row_and_resets_from_the_menu()
+    {
+        string missing = Path.Combine(BeutlHomeIsolation.CurrentHome!, "claude-custom");
+        var config = new AiAgentConfig { ClaudeCodeExecutablePath = { Value = missing } };
+        using var viewModel = new AiAgentSettingsPageViewModel(config);
+        var settings = viewModel.RuntimeSettings;
+        await settings.PendingProbe;
+        var page = new AiAgentSettingsPage { DataContext = viewModel };
+        var window = new Window { Content = page, Width = 780, Height = 860, RequestedThemeVariant = ThemeVariant.Dark };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(3);
+            AgentProviderRow claude = settings.ProviderRows.Single(row => row.Id == "claude");
+            Assert.Multiple(() =>
+            {
+                // A path the user chose that is not there is reported as missing, not as something to install.
+                Assert.That(claude.StateLabel, Is.EqualTo(SettingsStrings.AiAgents_RuntimeNotFound));
+                Assert.That(claude.Detail, Is.EqualTo(missing));
+                Assert.That(claude.HasInstallCommand, Is.False);
+            });
+
+            FAMenuFlyout menu = OpenRowMenu(page, "claude");
+            HeadlessCapture.SaveIfRequested(window, "ai-agent-settings", "provider-menu");
+            Assert.That(VisibleItems(menu), Is.EqualTo(new[]
+            {
+                SettingsStrings.AiAgents_RuntimeChooseExecutable, SettingsStrings.AiAgents_RuntimeUseDetectedExecutable
+            }));
+            ClickMenuItem(menu, SettingsStrings.AiAgents_RuntimeUseDetectedExecutable);
+            await settings.PendingProbe;
+            HeadlessTestHelpers.Render(3);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(config.ClaudeCodeExecutablePath.Value, Is.Empty);
+                Assert.That(claude.HasExecutableOverride, Is.False);
+                Assert.That(claude.StateLabel, Is.Not.EqualTo(SettingsStrings.AiAgents_RuntimeNotFound));
+            });
+            menu = OpenRowMenu(page, "claude");
+            Assert.That(VisibleItems(menu), Is.EqualTo(new[] { SettingsStrings.AiAgents_RuntimeChooseExecutable }));
+            menu.Hide();
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    private static Button RowMenuButton(Control page, string id) => page.GetVisualDescendants().OfType<Button>()
+        .Single(button => button.IsEffectivelyVisible && button.Flyout is FAMenuFlyout
+                          && button.DataContext is AgentProviderRow row && row.Id == id);
+
+    private static FAMenuFlyout OpenRowMenu(Control page, string id)
+    {
+        Button more = RowMenuButton(page, id);
+        more.BringIntoView();
+        HeadlessTestHelpers.Render(3);
+        HeadlessTestHelpers.Click(more);
+        HeadlessTestHelpers.Render(3);
+        var menu = (FAMenuFlyout)more.Flyout!;
+        Assert.That(menu.IsOpen, Is.True, $"The menu of {id} did not open.");
+        return menu;
+    }
+
+    private static string[] VisibleItems(FAMenuFlyout menu) => menu.Items.OfType<FAMenuFlyoutItem>()
+        .Where(item => item.IsVisible)
+        .Select(item => item.Text ?? "")
+        .ToArray();
+
+    private static void ClickMenuItem(FAMenuFlyout menu, string text)
+    {
+        FAMenuFlyoutItem item = menu.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Text == text);
+        Assert.That(item.IsVisible && item.IsEnabled, Is.True);
+        HeadlessTestHelpers.Click(item, move: true, ticks: 3);
+        Assert.That(menu.IsOpen, Is.False);
+    }
+
+    private static void ClickRowMenuItem(Control page, string id, string text) => ClickMenuItem(OpenRowMenu(page, id), text);
 
     [AvaloniaTest]
     public async Task Custom_providers_validate_and_round_trip_arguments_and_existing_options()

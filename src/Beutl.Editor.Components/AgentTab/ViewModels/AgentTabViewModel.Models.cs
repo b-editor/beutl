@@ -19,6 +19,7 @@ internal sealed partial class AgentTabViewModel
         : _draftModel ?? new AgentModelOption(_host.DefaultModel, _host.DefaultReasoningEffort);
 
     public AgentProviderKind ProviderKind => SelectedProvider?.Descriptor.Kind ?? AgentProviderKind.Acp;
+    public AgentProviderBrand ProviderBrand => SelectedProvider?.Descriptor.Brand ?? AgentProviderBrand.Acp;
     public string ShortModelName
     {
         get
@@ -212,7 +213,8 @@ internal sealed partial class AgentTabViewModel
 
     private void RefreshModelSelection()
     {
-        Notify(nameof(ProviderKind), nameof(ShortModelName), nameof(ReasoningEffortLabel), nameof(ModelButtonLabel));
+        Notify(nameof(ProviderKind), nameof(ProviderBrand), nameof(ShortModelName), nameof(ReasoningEffortLabel),
+            nameof(ModelButtonLabel));
         NotifyContextMeter();
 
         string? activeProviderId = _pickerProviderId ?? SelectedProvider?.Descriptor.Id;
@@ -296,13 +298,13 @@ internal sealed partial class AgentTabViewModel
 
 internal sealed record AgentModelProviderRow(AgentProviderChoice Provider, bool IsSelected)
 {
-    public AgentProviderKind Kind => Provider.Descriptor.Kind;
+    public AgentProviderBrand Brand => Provider.Descriptor.Brand;
 }
 
 internal sealed record AgentModelRow(AgentProviderChoice Provider, AgentModelDescriptor Model,
     bool IsSelected, bool CanSelect)
 {
-    public AgentProviderKind Kind => Provider.Descriptor.Kind;
+    public AgentProviderBrand Brand => Provider.Descriptor.Brand;
 }
 
 internal sealed record AgentEffortRow(string? Value, string Label, bool IsDefault, bool IsSelected)

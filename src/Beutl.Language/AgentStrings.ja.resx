@@ -42,6 +42,9 @@
   <data name="ProviderAvailable" xml:space="preserve">
     <value>利用可能</value>
   </data>
+  <data name="SetUpProviders" xml:space="preserve">
+    <value>プロバイダーをセットアップ</value>
+  </data>
   <data name="ProviderUnavailable" xml:space="preserve">
     <value>利用不可</value>
   </data>
