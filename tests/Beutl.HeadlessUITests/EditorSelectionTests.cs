@@ -231,7 +231,7 @@ public sealed class EditorSelectionTests
     }
 
     [AvaloniaTest]
-    public async Task Clicking_a_selected_clip_keeps_the_selection_and_an_unselected_clip_replaces_it()
+    public async Task Clicking_a_clip_selects_only_it_and_an_unselected_clip_replaces_the_selection()
     {
         using TimelineTestHost host = await TimelineTestHost.CreateAsync(
             "selection-click", MediaTime.FromSeconds(10),
@@ -244,26 +244,270 @@ public sealed class EditorSelectionTests
         ClickClip(host, items[0]);
         Assert.That(host.Model.SelectedElements.Select(item => item.Model.ZIndex.Value), Is.EqualTo(new[] { 0 }));
         ClickClip(host, items[1], TimelineTestHost.CommandModifier);
-        Assert.That(host.Model.SelectedElements.Select(item => item.Model.ZIndex.Value), Is.EquivalentTo(new[] { 0, 1 }));
-        ClickClip(host, items[0]);
+        ClickClip(host, items[2], TimelineTestHost.CommandModifier);
+        Assert.That(host.Model.SelectedElements.Select(item => item.Model.ZIndex.Value), Is.EquivalentTo(new[] { 0, 1, 2 }));
+        HeadlessCapture.SaveIfRequested(host.Window, nameof(EditorSelectionTests), "click-before");
+        ClickClip(host, items[1]);
         Assert.Multiple(() =>
         {
-            Assert.That(host.Model.SelectedElements, Is.EquivalentTo(new[] { items[0], items[1] }));
-            Assert.That(selection.SelectedObject.Value, Is.SameAs(items[0].Model));
+            Assert.That(host.Model.SelectedElements, Is.EqualTo(new[] { items[1] }),
+                "A click on one of several selected clips leaves only that clip selected.");
+            Assert.That(selection.SelectedObject.Value, Is.SameAs(items[1].Model));
         });
+        HeadlessCapture.SaveIfRequested(host.Window, nameof(EditorSelectionTests), "click-after");
 
         ClickClip(host, items[2]);
         Assert.That(host.Model.SelectedElements, Is.EqualTo(new[] { items[2] }));
         ClickClip(host, items[0], TimelineTestHost.CommandModifier);
+        Assert.That(selection.SelectedObject.Value, Is.SameAs(items[0].Model),
+            "A Ctrl+clicked clip becomes the one the inspector follows.");
         ClickClip(host, items[2], TimelineTestHost.CommandModifier);
         Assert.That(host.Model.SelectedElements, Is.EqualTo(new[] { items[0] }));
-        Assert.That(selection.SelectedObject.Value, Is.SameAs(items[2].Model));
+        Assert.That(selection.SelectedObject.Value, Is.SameAs(items[0].Model),
+            "Deselecting the primary clip moves the primary to one that is still selected.");
 
-        // The primary object can still be the clip that Ctrl+click just deselected.
         ClickClip(host, items[0], TimelineTestHost.CommandModifier);
-        Assert.That(host.Model.SelectedElements, Is.Empty);
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.Model.SelectedElements, Is.Empty);
+            Assert.That(selection.SelectedObject.Value, Is.Null, "Nothing is left for the inspector to follow.");
+        });
         ClickClip(host, items[2]);
         Assert.That(host.Model.SelectedElements, Is.EqualTo(new[] { items[2] }));
+    }
+
+    [AvaloniaTest]
+    public async Task Dragging_a_clip_in_a_multi_selection_moves_the_whole_selection()
+    {
+        using TimelineTestHost host = await TimelineTestHost.CreateAsync(
+            "selection-drag", MediaTime.FromSeconds(10),
+            [.. Enumerable.Range(0, 3).Select(layer => new ElementDescription(
+                MediaTime.Zero, MediaTime.FromSeconds(1), layer, new ElementSource.EngineObject(() => new RectShape())))]);
+        ElementViewModel[] items = [.. host.Model.AllElements().OrderBy(item => item.Model.ZIndex.Value)];
+        var editor = (EditViewModel)host.Model.EditorContext;
+        host.Model.ClearSelected();
+        ClickClip(host, items[1]);
+        ClickClip(host, items[2], TimelineTestHost.CommandModifier);
+        Point press = ClipCenter(host, items[1]);
+        Point release = press + new Vector(MediaTime.FromSeconds(1).TimeToPixel(1), 0);
+
+        host.Window.MouseMove(press);
+        host.Window.MouseDown(press, MouseButton.Left);
+        host.Window.MouseMove(release, RawInputModifiers.LeftMouseButton);
+        host.Window.MouseUp(release, MouseButton.Left);
+        await HeadlessTestHelpers.WaitUntilAsync(() => !editor.HistoryManager.IsEditing);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.Model.SelectedElements, Has.Count.EqualTo(2),
+                "Dragging keeps the multi-selection.");
+            Assert.That(items[1].Model.Start.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
+            Assert.That(items[2].Model.Start.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
+            Assert.That(items[0].Model.Start.Value, Is.EqualTo(MediaTime.Zero));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task Shift_click_selects_a_range_and_Ctrl_Shift_click_adds_one()
+    {
+        using TimelineTestHost host = await TimelineTestHost.CreateAsync(
+            "selection-shift-range", MediaTime.FromSeconds(10),
+            [.. Enumerable.Range(0, 5).Select(layer => new ElementDescription(
+                MediaTime.Zero, MediaTime.FromSeconds(1), layer, new ElementSource.EngineObject(() => new RectShape())))]);
+        ElementViewModel[] items = [.. host.Model.AllElements().OrderBy(item => item.Model.ZIndex.Value)];
+        IEditorSelection selection = host.Model.EditorContext.GetRequiredService<IEditorSelection>();
+        host.Model.ClearSelected();
+
+        ClickClip(host, items[0]);
+        ClickClip(host, items[2], RawInputModifiers.Shift);
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.Model.SelectedElements.Select(item => item.Model),
+                Is.EquivalentTo(new[] { items[0].Model, items[1].Model, items[2].Model }));
+            Assert.That(selection.SelectedObject.Value, Is.SameAs(items[2].Model),
+                "The clip Shift+clicked becomes the one the inspector follows.");
+        });
+        HeadlessCapture.SaveIfRequested(host.Window, nameof(EditorSelectionTests), "shift-click-range");
+
+        ClickClip(host, items[0], RawInputModifiers.Shift);
+        Assert.That(host.Model.SelectedElements, Is.EqualTo(new[] { items[0] }),
+            "Shift+clicking the anchor shrinks the range to that clip.");
+
+        // A different clip, so the click is not taken as a double-click on the one just clicked.
+        host.Model.ClearSelected();
+        ClickClip(host, items[3]);
+        ClickClip(host, items[0], RawInputModifiers.Shift);
+        Assert.That(host.Model.SelectedElements.Select(item => item.Model),
+            Is.EquivalentTo(new[] { items[0].Model, items[1].Model, items[2].Model, items[3].Model }),
+            "A range measures both ways from the anchor.");
+
+        host.Model.ClearSelected();
+        ClickClip(host, items[1]);
+        ClickClip(host, items[4], TimelineTestHost.CommandModifier);
+        ClickClip(host, items[2], TimelineTestHost.CommandModifier | RawInputModifiers.Shift);
+        Assert.That(host.Model.SelectedElements.Select(item => item.Model),
+            Is.EquivalentTo(new[] { items[1].Model, items[2].Model, items[3].Model, items[4].Model }),
+            "Ctrl+Shift+click adds the range from the last Ctrl+clicked clip.");
+
+        ClickClip(host, items[4], TimelineTestHost.CommandModifier | RawInputModifiers.Shift);
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.Model.SelectedElements, Has.Count.EqualTo(4),
+                "An additive click on the anchor keeps the selection.");
+            Assert.That(selection.SelectedObject.Value, Is.SameAs(items[4].Model),
+                "An additive click on an already selected clip makes it primary.");
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task Dragging_a_clip_keeps_the_shift_anchor_at_the_last_plain_click()
+    {
+        using TimelineTestHost host = await TimelineTestHost.CreateAsync(
+            "selection-drag-anchor", MediaTime.FromSeconds(10),
+            [.. Enumerable.Range(0, 4).Select(layer => new ElementDescription(
+                MediaTime.Zero, MediaTime.FromSeconds(1), layer, new ElementSource.EngineObject(() => new RectShape())))]);
+        ElementViewModel[] items = [.. host.Model.AllElements().OrderBy(item => item.Model.ZIndex.Value)];
+        var editor = (EditViewModel)host.Model.EditorContext;
+        host.Model.ClearSelected();
+
+        ClickClip(host, items[0]);
+        ClickClip(host, items[1], RawInputModifiers.Shift);
+        Point press = ClipCenter(host, items[1]);
+        Point release = press + new Vector(MediaTime.FromSeconds(1).TimeToPixel(1), 0);
+        host.Window.MouseMove(press);
+        host.Window.MouseDown(press, MouseButton.Left);
+        host.Window.MouseMove(release, RawInputModifiers.LeftMouseButton);
+        host.Window.MouseUp(release, MouseButton.Left);
+        await HeadlessTestHelpers.WaitUntilAsync(() => !editor.HistoryManager.IsEditing);
+
+        ClickClip(host, items[3], RawInputModifiers.Shift);
+        Assert.That(host.Model.SelectedElements.Select(item => item.Model),
+            Is.EquivalentTo(new[] { items[0].Model, items[1].Model, items[2].Model, items[3].Model }),
+            "The drag does not move the anchor of the next Shift+click.");
+    }
+
+    [AvaloniaTest]
+    public async Task Dragging_a_clip_away_and_back_does_not_move_the_shift_anchor()
+    {
+        using TimelineTestHost host = await TimelineTestHost.CreateAsync(
+            "selection-drag-anchor-back", MediaTime.FromSeconds(10),
+            [.. Enumerable.Range(0, 4).Select(layer => new ElementDescription(
+                MediaTime.Zero, MediaTime.FromSeconds(1), layer, new ElementSource.EngineObject(() => new RectShape())))]);
+        ElementViewModel[] items = [.. host.Model.AllElements().OrderBy(item => item.Model.ZIndex.Value)];
+        var editor = (EditViewModel)host.Model.EditorContext;
+        host.Model.ClearSelected();
+
+        ClickClip(host, items[0]);
+        ClickClip(host, items[1], RawInputModifiers.Shift);
+        Point press = ClipCenter(host, items[1]);
+        Point away = press + new Vector(60, 0);
+        host.Window.MouseMove(press);
+        host.Window.MouseDown(press, MouseButton.Left);
+        host.Window.MouseMove(away, RawInputModifiers.LeftMouseButton);
+        host.Window.MouseMove(press, RawInputModifiers.LeftMouseButton);
+        host.Window.MouseUp(press, MouseButton.Left);
+        await HeadlessTestHelpers.WaitUntilAsync(() => !editor.HistoryManager.IsEditing);
+
+        ClickClip(host, items[3], RawInputModifiers.Shift);
+        Assert.That(host.Model.SelectedElements.Select(item => item.Model),
+            Is.EquivalentTo(new[] { items[0].Model, items[1].Model, items[2].Model, items[3].Model }),
+            "A drag that returns to its start is still a drag and does not move the anchor.");
+    }
+
+    [AvaloniaTest]
+    public async Task Shift_click_on_the_only_selected_clip_makes_it_primary()
+    {
+        using TimelineTestHost host = await TimelineTestHost.CreateAsync(
+            "selection-primary", MediaTime.FromSeconds(10),
+            [.. Enumerable.Range(0, 3).Select(layer => new ElementDescription(
+                MediaTime.Zero, MediaTime.FromSeconds(1), layer, new ElementSource.EngineObject(() => new RectShape())))]);
+        ElementViewModel[] items = [.. host.Model.AllElements().OrderBy(item => item.Model.ZIndex.Value)];
+        IEditorSelection selection = host.Model.EditorContext.GetRequiredService<IEditorSelection>();
+        host.Model.ClearSelected();
+        host.Model.SelectElement(items[0]);
+        Assert.That(selection.SelectedObject.Value, Is.Null);
+
+        ClickClip(host, items[0], RawInputModifiers.Shift);
+
+        Assert.That(selection.SelectedObject.Value, Is.SameAs(items[0].Model),
+            "Shift+clicking the single selected clip makes it the primary object.");
+    }
+
+    [AvaloniaTest]
+    public async Task Alt_click_records_the_anchor_for_a_later_shift_click()
+    {
+        using TimelineTestHost host = await TimelineTestHost.CreateAsync(
+            "selection-alt-anchor", MediaTime.FromSeconds(10),
+            [.. Enumerable.Range(0, 4).Select(layer => new ElementDescription(
+                MediaTime.FromSeconds(2), MediaTime.FromSeconds(1), layer,
+                new ElementSource.EngineObject(() => new RectShape())))]);
+        ElementViewModel[] items = [.. host.Model.AllElements().OrderBy(item => item.Model.ZIndex.Value)];
+        host.Model.ClearSelected();
+
+        ClickClip(host, items[0]);
+        ClickClip(host, items[3], RawInputModifiers.Shift);
+        ClickClip(host, items[2], RawInputModifiers.Alt);
+        ClickClip(host, items[1], RawInputModifiers.Shift);
+
+        Assert.That(host.Model.SelectedElements.Select(item => item.Model),
+            Is.EquivalentTo(new[] { items[1].Model, items[2].Model }),
+            "The Alt-clicked clip becomes the anchor for the next Shift+click.");
+    }
+
+    [AvaloniaTest]
+    public async Task A_selection_click_that_moves_a_little_toggles_instead_of_moving_the_clip()
+    {
+        using TimelineTestHost host = await TimelineTestHost.CreateAsync(
+            "selection-modifier-click", MediaTime.FromSeconds(10),
+            [.. Enumerable.Range(0, 3).Select(layer => new ElementDescription(
+                MediaTime.Zero, MediaTime.FromSeconds(1), layer, new ElementSource.EngineObject(() => new RectShape())))]);
+        ElementViewModel[] items = [.. host.Model.AllElements().OrderBy(item => item.Model.ZIndex.Value)];
+        var editor = (EditViewModel)host.Model.EditorContext;
+        host.Model.ClearSelected();
+        ClickClip(host, items[0]);
+        RawInputModifiers modifier = TimelineTestHost.CommandModifier;
+        Point press = ClipCenter(host, items[1]);
+        Point release = press + new Vector(2, 0);
+        Thickness borderBefore = items[1].BorderMargin.Value;
+
+        host.Window.MouseMove(press, modifier);
+        host.Window.MouseDown(press, MouseButton.Left, modifier);
+        host.Window.MouseMove(release, modifier | RawInputModifiers.LeftMouseButton);
+        Assert.That(editor.HistoryManager.IsEditing, Is.False, "A sub-threshold move does not start an edit.");
+        host.Window.MouseUp(release, MouseButton.Left, modifier);
+        HeadlessTestHelpers.Render(3);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.Model.SelectedElements.Select(item => item.Model),
+                Is.EquivalentTo(new[] { items[0].Model, items[1].Model }));
+            Assert.That(items[1].Model.Start.Value, Is.EqualTo(MediaTime.Zero));
+            Assert.That(items[1].BorderMargin.Value, Is.EqualTo(borderBefore));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task Ctrl_click_on_a_locked_clip_adds_it_without_moving_the_playhead()
+    {
+        using TimelineTestHost host = await TimelineTestHost.CreateAsync(
+            "selection-locked-click", MediaTime.FromSeconds(10),
+            [.. Enumerable.Range(0, 3).Select(layer => new ElementDescription(
+                MediaTime.Zero, MediaTime.FromSeconds(1), layer, new ElementSource.EngineObject(() => new RectShape())))]);
+        ElementViewModel[] items = [.. host.Model.AllElements().OrderBy(item => item.Model.ZIndex.Value)];
+        items[1].Model.IsLocked.Value = true;
+        host.Model.ClearSelected();
+        ClickClip(host, items[0]);
+        MediaTime before = host.Model.CurrentTime.Value;
+        HeadlessTestHelpers.Render();
+
+        ClickClip(host, items[1], TimelineTestHost.CommandModifier);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.Model.SelectedElements.Select(item => item.Model),
+                Is.EquivalentTo(new[] { items[0].Model, items[1].Model }));
+            Assert.That(host.Model.CurrentTime.Value, Is.EqualTo(before));
+        });
     }
 
     [AvaloniaTest]

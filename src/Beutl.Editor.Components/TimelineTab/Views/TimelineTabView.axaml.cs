@@ -76,6 +76,8 @@ public sealed partial class TimelineTabView : UserControl
         ContentScroll.ScrollChanged += ContentScroll_ScrollChanged;
         TimelinePanel.AddHandler(PointerReleasedEvent, (_, _) => InvalidateElementViewport(), RoutingStrategies.Tunnel, true);
         TimelinePanel.AddHandler(PointerCaptureLostEvent, (_, _) => InvalidateElementViewport(), RoutingStrategies.Bubble, true);
+        // The range gesture captures the pointer to the panel, and capture loss routes directly.
+        TimelinePanel.AddHandler(PointerCaptureLostEvent, RangeSelectionCaptureLost, RoutingStrategies.Direct, true);
         TimelinePanel.AddHandler(PointerMovedEvent, OnElementPointerMoved, RoutingStrategies.Tunnel, true);
         TimelinePanel.PointerExited += OnElementPointerExited;
 
@@ -126,6 +128,16 @@ public sealed partial class TimelineTabView : UserControl
     private void OnDataContextDetached(TimelineTabViewModel obj)
     {
         ClearDragReadout();
+        if (_mouseFlag == MouseFlags.RangeSelectionPressed)
+        {
+            // End the gesture on the view model that is leaving, as a release would.
+            EndRangeSelection();
+        }
+        else
+        {
+            _rangeSelectionBase = null;
+            overlay.SelectionRange = default;
+        }
         Scale.SetFrameSelection(null);
         ViewModel = null;
         ClearElementViewport();

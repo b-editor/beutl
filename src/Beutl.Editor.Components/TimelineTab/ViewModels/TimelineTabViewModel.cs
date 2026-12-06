@@ -29,6 +29,8 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
     private readonly Dictionary<PropertyPair, IDisposable> _inlinePairs = [];
     private readonly IEditorSelection _selection;
     private readonly IEditorClock _editorClock;
+    // Where Shift+click measures a range from: the clip the selection last moved to with a plain click.
+    private Element? _rangeAnchor;
     private MediaTime? _clickedFrame;
     private bool _isDisposed;
     private bool _updatingToolMode;
@@ -726,9 +728,21 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
         FrameSelection.Value = null;
     }
 
-    internal void ClearSelectedElements() => _selection.SelectedElements.Clear();
+    internal void ClearSelectedElements()
+    {
+        _selection.SelectedElements.Clear();
+        _rangeAnchor = null;
+        // The selected object outlived the list before; a cleared selection left commands and the
+        // inspector pointing at a clip that is no longer selected.
+        if (_selection.SelectedObject.Value is not null)
+            _selection.Select(null);
+    }
 
-    internal void SelectAll() => _selection.SelectAll(Scene);
+    internal void SelectAll()
+    {
+        _selection.SelectAll(Scene);
+        SettleSelection();
+    }
 
     internal const float ZoomStep = 1.2f;
 
@@ -786,8 +800,9 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
     }
 
     // Selects the elements in range on the layers and no others. A pointer move changes few of them, so only those
-    // that enter or leave the selection notify.
-    internal void SelectRange(TimeRange range, int firstLayer, int lastLayer)
+    // that enter or leave the selection notify. An additive range keeps the elements it started with, so Shift
+    // extends the selection as it does in the graph editor.
+    internal void SelectRange(TimeRange range, int firstLayer, int lastLayer, IReadOnlyCollection<Element>? keep = null)
     {
         using var candidates = new PooledList<Element>();
         SceneElementIndex index = Scene.ElementIndex;
@@ -802,8 +817,20 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
             if (range.Intersects(element.Range)) entering.Add(element);
         }
 
+        if (keep is not null)
+        {
+            foreach (Element element in keep)
+            {
+                if (Scene.Children.Contains(element)) entering.Add(element);
+            }
+        }
+
         ApplySelection(entering);
     }
+
+    // The selection an additive range starts with, while its rectangle holds no clip.
+    internal void SelectOnly(IEnumerable<Element> elements)
+        => ApplySelection(elements.Where(Scene.Children.Contains).ToHashSet());
 
     private void ApplySelection(HashSet<Element> entering)
     {
@@ -829,8 +856,120 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
 
     public void SwitchSelectedElement(ElementViewModel item)
     {
-        if (!_selection.SelectedElements.Remove(item.Model))
-            _selection.SelectedElements.Add(item.Model);
+        ICoreList<Element> selected = _selection.SelectedElements;
+        if (!selected.Remove(item.Model))
+        {
+            selected.Add(item.Model);
+            // The clip just added becomes the one commands and the inspector follow, as a plain click would.
+            _selection.Select(item.Model);
+            _rangeAnchor = item.Model;
+        }
+        else
+        {
+            if (ReferenceEquals(_rangeAnchor, item.Model))
+                _rangeAnchor = selected.Count > 0 ? selected[^1] : null;
+
+            if (ReferenceEquals(_selection.SelectedObject.Value, item.Model))
+            {
+                // The object the selection pointed at left it; move it to a clip that is still selected.
+                _selection.Select(selected.Count > 0 ? selected[^1] : null);
+            }
+        }
+    }
+
+    // A plain click on one of several selected clips, released without a drag, leaves only that clip selected.
+    internal void SelectSingleElement(Element element)
+    {
+        ICoreList<Element> selected = _selection.SelectedElements;
+        if (selected.Count == 1 && ReferenceEquals(selected[0], element))
+        {
+            // The list can already hold one clip while the primary is null, as after SelectElement.
+            _selection.Select(element);
+            _rangeAnchor = element;
+            return;
+        }
+
+        // Drop the others one by one so the clicked clip stays attached and does not flash unselected.
+        for (int i = selected.Count - 1; i >= 0; i--)
+        {
+            if (!ReferenceEquals(selected[i], element))
+                selected.RemoveAt(i);
+        }
+
+        if (!selected.Contains(element))
+            selected.Add(element);
+        _selection.Select(element);
+        _rangeAnchor = element;
+    }
+
+    // A plain click starts the range a later Shift+click measures from.
+    internal void SetSelectionAnchor(Element element)
+    {
+        if (Scene.Children.Contains(element))
+            _rangeAnchor = element;
+    }
+
+    // Selects what a marquee spanning the anchor and the clicked clip would, with the clicked clip as the primary.
+    // With additive (Ctrl/Cmd+Shift) the clips already selected stay in the range.
+    internal void ExtendSelectionTo(Element target, bool additive)
+    {
+        Element? anchor = _rangeAnchor is { } candidate
+            && Scene.Children.Contains(candidate)
+            && _selection.SelectedElements.Contains(candidate)
+                ? candidate
+                : GetPrimarySelectedElement();
+        if (anchor is not null)
+            _rangeAnchor = anchor;
+
+        if (anchor is null || ReferenceEquals(anchor, target))
+        {
+            if (!additive)
+            {
+                // A Shift+click on the anchor collapses the previous range to that one clip.
+                SelectSingleElement(target);
+            }
+            else
+            {
+                if (!_selection.SelectedElements.Contains(target))
+                    _selection.SelectedElements.Add(target);
+                // Keep the existing selection, but the clip just clicked leads it.
+                _selection.Select(target);
+                _rangeAnchor = target;
+            }
+
+            return;
+        }
+
+        MediaTime start = anchor.Start.Value < target.Start.Value ? anchor.Start.Value : target.Start.Value;
+        MediaTime end = anchor.Range.End > target.Range.End ? anchor.Range.End : target.Range.End;
+        int firstLayer = Math.Min(anchor.ZIndex.Value, target.ZIndex.Value);
+        int lastLayer = Math.Max(anchor.ZIndex.Value, target.ZIndex.Value);
+        SelectRange(TimeRange.FromRange(start, end), firstLayer, lastLayer,
+            additive ? _selection.SelectedElements.ToArray() : null);
+        if (_selection.SelectedElements.Contains(target))
+            _selection.Select(target);
+    }
+
+    // Keeps the primary object on a clip the selection still holds. Marquee and menu selections change the list
+    // without a click that would move it, so they settle it once the gesture ends.
+    internal void SettleSelection()
+    {
+        Element? primary = GetPrimarySelectedElement();
+        _selection.Select(primary);
+        _rangeAnchor = primary;
+    }
+
+    // The selected clip the inspector and commands follow: the primary one while it is selected, else the first
+    // clip in timeline order.
+    private Element? GetPrimarySelectedElement()
+    {
+        if (_selection.SelectedObject.Value is Element primary && _selection.SelectedElements.Contains(primary))
+            return primary;
+
+        return _selection.SelectedElements
+            .OrderBy(element => element.Start.Value)
+            .ThenBy(element => element.ZIndex.Value)
+            .FirstOrDefault();
     }
 
     private void SetSelected(Element element, bool selected)

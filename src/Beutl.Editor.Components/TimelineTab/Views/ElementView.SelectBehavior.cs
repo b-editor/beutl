@@ -13,7 +13,21 @@ public sealed partial class ElementView
 {
     private sealed class _SelectBehavior : Behavior<ElementView>
     {
+        // A pointer that moves this far is dragging, not clicking a clip to change the selection.
+        private const double ClickDragThreshold = TimelineHelper.DragThreshold;
+
+        private enum ModifierSelection
+        {
+            Toggle,
+            Extend,
+            ExtendAdditive
+        }
+
         private bool _pressedWithModifier;
+        private bool _collapseOnRelease;
+        private bool _plainClick;
+        private ModifierSelection _modifierSelection;
+        private Point _pressPosition;
         private Thickness _snapshot;
 
         protected override void OnAttached()
@@ -23,6 +37,7 @@ public sealed partial class ElementView
 
             AssociatedObject.AddHandler(PointerPressedEvent, OnPointerPressed, RoutingStrategies.Tunnel);
             AssociatedObject.border.AddHandler(PointerPressedEvent, OnBorderPointerPressed);
+            AssociatedObject.border.AddHandler(PointerMovedEvent, OnBorderPointerMoved);
             AssociatedObject.border.AddHandler(PointerReleasedEvent, OnBorderPointerReleased);
         }
 
@@ -33,6 +48,7 @@ public sealed partial class ElementView
 
             AssociatedObject.RemoveHandler(PointerPressedEvent, OnPointerPressed);
             AssociatedObject.border.RemoveHandler(PointerPressedEvent, OnBorderPointerPressed);
+            AssociatedObject.border.RemoveHandler(PointerMovedEvent, OnBorderPointerMoved);
             AssociatedObject.border.RemoveHandler(PointerReleasedEvent, OnBorderPointerReleased);
         }
 
@@ -74,6 +90,10 @@ public sealed partial class ElementView
                 PointerPoint point = e.GetCurrentPoint(obj.border);
                 if (point.Properties.IsLeftButtonPressed)
                 {
+                    // A release that was lost outside leaves nothing to toggle on the next press.
+                    _pressedWithModifier = false;
+                    _collapseOnRelease = false;
+                    _plainClick = false;
                     if (e.ClickCount == 2)
                     {
                         if (!obj.HandleTransitionDoubleClick(e) && obj.ViewModel is { IsEditable.Value: true })
@@ -85,6 +105,16 @@ public sealed partial class ElementView
                     {
                         if (e.KeyModifiers is KeyModifiers.None or KeyModifiers.Alt)
                         {
+                            // A plain click on one of several selected clips keeps them selected while the pointer
+                            // is down, so a drag moves the set; released without a drag, it selects that clip alone.
+                            _plainClick = true;
+                            _pressPosition = e.GetPosition(obj.border);
+                            Thickness margin = obj.ViewModel.Margin.Value;
+                            Thickness borderMargin = obj.ViewModel.BorderMargin.Value;
+                            _snapshot = new Thickness(borderMargin.Left, margin.Top, 0, 0);
+                            _collapseOnRelease = e.KeyModifiers == KeyModifiers.None
+                                && timelineVm.SelectedElements.Count > 1
+                                && timelineVm.SelectedElements.Contains(obj.ViewModel);
                             Select(obj, timelineVm);
                         }
                         else
@@ -92,6 +122,13 @@ public sealed partial class ElementView
                             Thickness margin = obj.ViewModel.Margin.Value;
                             Thickness borderMargin = obj.ViewModel.BorderMargin.Value;
                             _snapshot = new Thickness(borderMargin.Left, margin.Top, 0, 0);
+                            _pressPosition = e.GetPosition(obj.border);
+                            // Shift measures a range from the last plain click; Ctrl/Cmd adds or removes one clip.
+                            KeyModifiers commandModifier = KeyGestureHelper.GetCommandModifier();
+                            bool command = (e.KeyModifiers & commandModifier) == commandModifier;
+                            _modifierSelection = e.KeyModifiers.HasFlag(KeyModifiers.Shift)
+                                ? (command ? ModifierSelection.ExtendAdditive : ModifierSelection.Extend)
+                                : ModifierSelection.Toggle;
                             _pressedWithModifier = true;
                         }
                     }
@@ -102,6 +139,8 @@ public sealed partial class ElementView
                     {
                         Select(obj, obj._timeline.ViewModel);
                     }
+
+                    timelineVm.SetSelectionAnchor(obj.ViewModel.Model);
                 }
             }
         }
@@ -117,24 +156,67 @@ public sealed partial class ElementView
             }
         }
 
+        private void OnBorderPointerMoved(object? sender, PointerEventArgs e)
+        {
+            // A press that moves is a drag; keep the clip's selection as the drag began with it. A locked clip
+            // takes no drag, but the same distance keeps its press from changing the selection on release.
+            if ((!_pressedWithModifier && !_collapseOnRelease && !_plainClick) || AssociatedObject is null)
+                return;
+
+            Point point = e.GetPosition(AssociatedObject.border);
+            if (Math.Abs(point.X - _pressPosition.X) >= ClickDragThreshold
+                || Math.Abs(point.Y - _pressPosition.Y) >= ClickDragThreshold)
+            {
+                _pressedWithModifier = false;
+                _collapseOnRelease = false;
+                // Even when the drag comes back to where it started, it is not a click.
+                _plainClick = false;
+            }
+        }
+
         private void OnBorderPointerReleased(object? sender, PointerReleasedEventArgs e)
         {
             if (AssociatedObject is { _timeline.ViewModel: not null } obj)
             {
+                Thickness margin = obj.ViewModel.Margin.Value;
+                Thickness borderMargin = obj.ViewModel.BorderMargin.Value;
+                // ReSharper disable CompareOfFloatsByEqualityOperator
+                bool selectionUnchanged = borderMargin.Left == _snapshot.Left
+                    && margin.Top == _snapshot.Top;
+
                 if (_pressedWithModifier)
                 {
-                    Thickness margin = obj.ViewModel.Margin.Value;
-                    Thickness borderMargin = obj.ViewModel.BorderMargin.Value;
-                    // ReSharper disable CompareOfFloatsByEqualityOperator
-                    if (borderMargin.Left == _snapshot.Left
-                        && margin.Top == _snapshot.Top)
+                    if (selectionUnchanged)
                     {
-                        obj.ViewModel.Timeline.SwitchSelectedElement(obj.ViewModel);
+                        TimelineTabViewModel timeline = obj.ViewModel.Timeline;
+                        switch (_modifierSelection)
+                        {
+                            case ModifierSelection.Toggle:
+                                timeline.SwitchSelectedElement(obj.ViewModel);
+                                break;
+                            case ModifierSelection.Extend:
+                                timeline.ExtendSelectionTo(obj.ViewModel.Model, additive: false);
+                                break;
+                            case ModifierSelection.ExtendAdditive:
+                                timeline.ExtendSelectionTo(obj.ViewModel.Model, additive: true);
+                                break;
+                        }
                     }
-                    // ReSharper restore CompareOfFloatsByEqualityOperator
 
                     _pressedWithModifier = false;
                 }
+                else if (_collapseOnRelease && selectionUnchanged)
+                {
+                    obj.ViewModel.Timeline.SelectSingleElement(obj.ViewModel.Model);
+                }
+                else if (_plainClick && selectionUnchanged)
+                {
+                    obj.ViewModel.Timeline.SetSelectionAnchor(obj.ViewModel.Model);
+                }
+                // ReSharper restore CompareOfFloatsByEqualityOperator
+
+                _collapseOnRelease = false;
+                _plainClick = false;
             }
         }
     }

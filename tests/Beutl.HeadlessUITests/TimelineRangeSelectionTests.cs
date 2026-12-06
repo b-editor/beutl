@@ -9,6 +9,7 @@ using Avalonia.VisualTree;
 using Beutl.Collections;
 using Beutl.Configuration;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Components.TimelineTab.Models;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.Components.Views;
 using Beutl.Editor.Services;
@@ -42,6 +43,31 @@ public class TimelineRangeSelectionTests
             session.Window)!.Value;
 
         session.Drag(reverse ? contentPoint : rulerPoint, reverse ? rulerPoint : contentPoint, [0, 2]);
+    }
+
+    // A locked clip takes no drag, so its press reaches the timeline. It still selects rather than seeks.
+    [AvaloniaTest]
+    public async Task By_default_a_click_on_a_locked_clip_selects_it_and_leaves_the_playhead()
+    {
+        using TimelineSession session = await TimelineSession.CreateAsync();
+        TimelineTabViewModel model = session.Model;
+        Element clip = model.Scene.Children.Single(child => child.ZIndex.Value == 3);
+        clip.IsLocked.Value = true;
+        model.Seek(MediaTime.FromSeconds(4));
+        HeadlessTestHelpers.Render();
+        MediaTime before = model.CurrentTime.Value;
+        Point point = session.ToWindow(new Point(100, model.CalculateLayerTop(3) + 5));
+
+        session.Window.MouseMove(point);
+        session.Window.MouseDown(point, MouseButton.Left);
+        session.Window.MouseUp(point, MouseButton.Left);
+        HeadlessTestHelpers.Render();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(model.SelectedElements.Select(element => element.Model), Is.EqualTo(new[] { clip }));
+            Assert.That(model.CurrentTime.Value, Is.EqualTo(before));
+        });
     }
 
     [AvaloniaTest]
@@ -402,6 +428,96 @@ public class TimelineRangeSelectionTests
         }
     }
 
+    [AvaloniaTest]
+    public async Task Shift_drag_adds_to_the_selection_and_keeps_the_loop_range()
+    {
+        using TimelineSession session = await TimelineSession.CreateAsync();
+        TimelineTabViewModel model = session.Model;
+        Element outside = model.Scene.Children.Single(element => element.ZIndex.Value == 6);
+        model.SelectElement(model.GetViewModelFor(outside)!);
+        var loopRange = new FrameSelectionRange(MediaTime.Zero, MediaTime.FromSeconds(1));
+        model.FrameSelection.Value = loopRange;
+        Point rulerPoint = session.Ruler.TranslatePoint(new Point(15, 10), session.Window)!.Value;
+        Point contentPoint = session.ToWindow(
+            new Point(225, model.CalculateLayerTop(3) - 10));
+
+        session.Drag(rulerPoint, contentPoint, [0, 2, 6],
+            TimelineTestHost.CommandModifier | RawInputModifiers.Shift);
+
+        HeadlessCapture.SaveIfRequested(session.Window, nameof(TimelineRangeSelectionTests), "shift-drag-add");
+        Assert.That(model.FrameSelection.Value, Is.EqualTo(loopRange), "An additive range is not the loop range.");
+    }
+
+    [AvaloniaTest]
+    public async Task Shift_drag_extends_the_selection_when_seeking_on_click_is_off()
+    {
+        IProperty<bool> setting = TestShell.Configuration.EditorConfig.SeekOnTimelineClick;
+        setting.Value = false;
+        try
+        {
+            using TimelineSession session = await TimelineSession.CreateAsync();
+            TimelineTabViewModel model = session.Model;
+            Element outside = model.Scene.Children.Single(element => element.ZIndex.Value == 6);
+            model.SelectElement(model.GetViewModelFor(outside)!);
+            Point press = session.ToWindow(new Point(15, 5));
+            Point to = session.ToWindow(new Point(225, model.CalculateLayerTop(3) - 10));
+
+            session.Drag(press, to, [0, 2, 6], RawInputModifiers.Shift);
+        }
+        finally
+        {
+            setting.Value = true;
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task A_range_drag_released_outside_the_timeline_ends_the_gesture()
+    {
+        using TimelineSession session = await TimelineSession.CreateAsync();
+        Point from = session.Ruler.TranslatePoint(new Point(15, 10), session.Window)!.Value;
+        Point over = session.ToWindow(new Point(225, session.Model.CalculateLayerTop(3) - 10));
+        Point outside = session.ToWindow(new Point(-100, 5));
+        RawInputModifiers modifier = TimelineTestHost.CommandModifier;
+
+        session.Window.MouseMove(from, modifier);
+        session.Window.MouseDown(from, MouseButton.Left, modifier);
+        Assert.That(session.MouseFlag, Is.EqualTo(TimelineHelper.MouseFlags.RangeSelectionPressed),
+            "The press starts a range gesture.");
+        session.Window.MouseMove(over, modifier | RawInputModifiers.LeftMouseButton);
+        Assert.That(session.Model.SelectedElements.Select(element => element.Model.ZIndex.Value),
+            Is.EquivalentTo(new[] { 0, 2 }), "The range selects the clips it covers.");
+        session.Window.MouseMove(outside, modifier | RawInputModifiers.LeftMouseButton);
+        session.Window.MouseUp(outside, MouseButton.Left, modifier);
+        HeadlessTestHelpers.Render();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(session.MouseFlag, Is.EqualTo(TimelineHelper.MouseFlags.Free));
+            Assert.That(session.SelectionRange, Is.EqualTo(default(Rect)));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task A_range_drag_settles_the_primary_object_on_a_selected_clip()
+    {
+        using TimelineSession session = await TimelineSession.CreateAsync();
+        TimelineTabViewModel model = session.Model;
+        model.ClearSelectedElements();
+        Point rulerPoint = session.Ruler.TranslatePoint(new Point(15, 10), session.Window)!.Value;
+        Point contentPoint = session.ToWindow(new Point(225, model.CalculateLayerTop(3) - 10));
+
+        session.Drag(rulerPoint, contentPoint, [0, 2]);
+
+        IEditorSelection selection = model.EditorContext.GetRequiredService<IEditorSelection>();
+        Element first = model.SelectedElements.OrderBy(item => item.Model.Start.Value)
+            .ThenBy(item => item.Model.ZIndex.Value).First().Model;
+        Assert.Multiple(() =>
+        {
+            Assert.That(selection.SelectedObject.Value, Is.SameAs(first));
+            Assert.That(first.ZIndex.Value, Is.Zero);
+        });
+    }
+
     private sealed class TimelineSession : IDisposable
     {
         private readonly TimelineTestHost _host;
@@ -418,6 +534,8 @@ public class TimelineRangeSelectionTests
         public ScrollViewer Content => _host.Content;
         public Panel Timeline => _host.Timeline;
         public TimelineScale Ruler => _host.Ruler;
+        public TimelineHelper.MouseFlags MouseFlag => _host.View._mouseFlag;
+        public Rect SelectionRange => _overlay.SelectionRange;
 
         public static async Task<TimelineSession> CreateAsync()
         {

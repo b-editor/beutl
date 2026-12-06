@@ -18,6 +18,10 @@ public sealed partial class TimelineTabView
     // How near the playhead's line a press on the timeline still takes the bar.
     private const double SeekBarGrabDistance = 4;
 
+    // The selection an additive range started with. Null while a range replaces the selection.
+    private HashSet<Element>? _rangeSelectionBase;
+    private IPointer? _rangeSelectionPointer;
+
     private void TimelinePanel_PointerMoved(object? sender, PointerEventArgs e)
     {
         if (ViewModel == null) return;
@@ -114,8 +118,16 @@ public sealed partial class TimelineTabView
         {
             if (_mouseFlag == MouseFlags.RangeSelectionPressed)
             {
-                CommitFrameSelection(ViewModel, overlay.SelectionRange.X, pointerPt.Position.X);
-                overlay.SelectionRange = default;
+                Rect range = overlay.SelectionRange;
+                overlay.SelectionRange = new(range.Position, pointerPt.Position);
+                UpdateRangeSelection();
+                // An additive range only grows the clip selection; it leaves the loop range as it was.
+                if (_rangeSelectionBase is null)
+                {
+                    CommitFrameSelection(ViewModel, overlay.SelectionRange.X, pointerPt.Position.X);
+                }
+
+                EndRangeSelection();
             }
             else if (_mouseFlag == MouseFlags.MarkerPressed && _pressedMarker is { } releasedMarker)
             {
@@ -184,7 +196,11 @@ public sealed partial class TimelineTabView
         Rect rect = overlay.SelectionRange.Normalize().Intersect(bounds).Intersect(viewport);
         if (rect == default)
         {
-            viewModel.ClearSelectedElements();
+            // An additive range that holds nothing still keeps the clips it started with.
+            if (_rangeSelectionBase is { } keep)
+                viewModel.SelectOnly(keep);
+            else
+                viewModel.ClearSelectedElements();
             return;
         }
 
@@ -196,7 +212,25 @@ public sealed partial class TimelineTabView
         int startLayer = viewModel.ToLayerNumber(Math.BitIncrement(rect.Top));
         int endLayer = viewModel.ToLayerNumber(rect.Bottom);
 
-        viewModel.SelectRange(timeRange, startLayer, endLayer);
+        viewModel.SelectRange(timeRange, startLayer, endLayer, _rangeSelectionBase);
+    }
+
+    // Ends a range drag wherever its pointer was released, including over another control.
+    private void EndRangeSelection()
+    {
+        IPointer? pointer = _rangeSelectionPointer;
+        _rangeSelectionPointer = null;
+        _rangeSelectionBase = null;
+        overlay.SelectionRange = default;
+        _mouseFlag = MouseFlags.Free;
+        pointer?.Capture(null);
+        ViewModel?.SettleSelection();
+    }
+
+    private void RangeSelectionCaptureLost(object? sender, PointerCaptureLostEventArgs e)
+    {
+        if (_mouseFlag == MouseFlags.RangeSelectionPressed)
+            EndRangeSelection();
     }
 
     private static void CommitFrameSelection(TimelineTabViewModel viewModel, double anchor, double end)
@@ -234,21 +268,37 @@ public sealed partial class TimelineTabView
 
             // With seeking on a click turned off, only the ruler and a drag of the bar itself move the playhead,
             // which leaves the rest free to select.
-            bool seeks = viewModel.EditorContext.GetRequiredService<GlobalConfiguration>().EditorConfig.SeekOnTimelineClick.Value || IsOnRuler(e);
-            bool command = e.KeyModifiers == KeyGestureHelper.GetCommandModifier();
+            bool onRuler = IsOnRuler(e);
+            bool seeks = viewModel.EditorContext.GetRequiredService<GlobalConfiguration>().EditorConfig.SeekOnTimelineClick.Value || onRuler;
+            KeyModifiers commandModifier = KeyGestureHelper.GetCommandModifier();
+            bool command = (e.KeyModifiers & commandModifier) == commandModifier;
+            bool additive = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+            bool onClip = IsOnClip(e);
+            // The ruler keeps seeking unless the range modifier asks for a selection; empty content adds a
+            // range with Shift too, which is the selection modifier a click uses.
+            bool rangeGesture = onRuler ? command : command || additive || !seeks;
             if (!command && IsOnSeekBar(viewModel, e, pointerPt))
             {
                 // Nothing moves until the pointer does, so a click here leaves the playhead where it is.
                 _mouseFlag = MouseFlags.SeekBarPressed;
             }
-            else if (command || (!seeks && !IsOnClip(e)))
+            else if (!onClip && rangeGesture)
             {
+                // Shift keeps what was selected, as it does for a marquee in the graph editor; without it the
+                // rectangle replaces the selection once its gesture starts.
                 _mouseFlag = MouseFlags.RangeSelectionPressed;
-                viewModel.ClearSelectedElements();
+                _rangeSelectionBase = additive
+                    ? viewModel.SelectedElements.Select(item => item.Model).ToHashSet()
+                    : null;
+                if (!additive)
+                    viewModel.ClearSelectedElements();
 
                 overlay.SelectionRange = new(pointerPt.Position, default(Size));
+                // Keep the gesture's moves and release even when the pointer leaves the timeline.
+                _rangeSelectionPointer = e.Pointer;
+                e.Pointer.Capture(TimelinePanel);
             }
-            else if (seeks && BeginScalePress(viewModel, e, pointerPt))
+            else if (!onClip && seeks && BeginScalePress(viewModel, e, pointerPt))
             {
                 return;
             }
