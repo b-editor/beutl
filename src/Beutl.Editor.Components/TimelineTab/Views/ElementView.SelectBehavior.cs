@@ -25,6 +25,7 @@ public sealed partial class ElementView
 
         private bool _pressedWithModifier;
         private bool _collapseOnRelease;
+        private bool _plainClick;
         private ModifierSelection _modifierSelection;
         private Point _pressPosition;
         private Thickness _snapshot;
@@ -66,7 +67,6 @@ public sealed partial class ElementView
             var selection = timeline.EditorContext.GetRequiredService<IEditorSelection>();
             // Clicking the selected clip again still tells the editor, which reopens a closed property tab on it.
             selection.Select(obj.ViewModel.Model, notifyIfSelected: true);
-            timeline.SetSelectionAnchor(obj.ViewModel.Model);
         }
 
         private bool IsSelected(ElementView obj, TimelineTabViewModel timeline)
@@ -93,6 +93,7 @@ public sealed partial class ElementView
                     // A release that was lost outside leaves nothing to toggle on the next press.
                     _pressedWithModifier = false;
                     _collapseOnRelease = false;
+                    _plainClick = false;
                     if (e.ClickCount == 2)
                     {
                         if (!obj.HandleTransitionDoubleClick(e) && obj.ViewModel is { IsEditable.Value: true })
@@ -106,6 +107,7 @@ public sealed partial class ElementView
                         {
                             // A plain click on one of several selected clips keeps them selected while the pointer
                             // is down, so a drag moves the set; released without a drag, it selects that clip alone.
+                            _plainClick = true;
                             _collapseOnRelease = e.KeyModifiers == KeyModifiers.None
                                 && timelineVm.SelectedElements.Count > 1
                                 && timelineVm.SelectedElements.Contains(obj.ViewModel);
@@ -141,6 +143,8 @@ public sealed partial class ElementView
                     {
                         Select(obj, obj._timeline.ViewModel);
                     }
+
+                    timelineVm.SetSelectionAnchor(obj.ViewModel.Model);
                 }
             }
         }
@@ -206,9 +210,14 @@ public sealed partial class ElementView
                 {
                     obj.ViewModel.Timeline.SelectSingleElement(obj.ViewModel.Model);
                 }
+                else if (_plainClick && selectionUnchanged)
+                {
+                    obj.ViewModel.Timeline.SetSelectionAnchor(obj.ViewModel.Model);
+                }
                 // ReSharper restore CompareOfFloatsByEqualityOperator
 
                 _collapseOnRelease = false;
+                _plainClick = false;
             }
         }
     }

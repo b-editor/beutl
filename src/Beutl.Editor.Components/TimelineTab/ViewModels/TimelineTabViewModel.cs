@@ -920,12 +920,14 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
         {
             if (!additive)
             {
-                _selection.Select(target);
-                _rangeAnchor = target;
+                // A Shift+click on the anchor collapses the previous range to that one clip.
+                SelectSingleElement(target);
             }
-            else if (!_selection.SelectedElements.Contains(target))
+            else
             {
-                _selection.SelectedElements.Add(target);
+                if (!_selection.SelectedElements.Contains(target))
+                    _selection.SelectedElements.Add(target);
+                // Keep the existing selection, but the clip just clicked leads it.
                 _selection.Select(target);
                 _rangeAnchor = target;
             }

@@ -481,7 +481,11 @@ public class TimelineRangeSelectionTests
 
         session.Window.MouseMove(from, modifier);
         session.Window.MouseDown(from, MouseButton.Left, modifier);
+        Assert.That(session.MouseFlag, Is.EqualTo(TimelineHelper.MouseFlags.RangeSelectionPressed),
+            "The press starts a range gesture.");
         session.Window.MouseMove(over, modifier | RawInputModifiers.LeftMouseButton);
+        Assert.That(session.Model.SelectedElements.Select(element => element.Model.ZIndex.Value),
+            Is.EquivalentTo(new[] { 0, 2 }), "The range selects the clips it covers.");
         session.Window.MouseMove(outside, modifier | RawInputModifiers.LeftMouseButton);
         session.Window.MouseUp(outside, MouseButton.Left, modifier);
         HeadlessTestHelpers.Render();

@@ -39,6 +39,7 @@ public sealed partial class ElementView
         private readonly List<Control> _ghosts = [];
         private IReadOnlyList<ElementViewModel> _relatedElements = [];
         private Point _start;
+        private Point _pressViewPosition;
         private Point _lastPosition;
         private bool _lastAlt;
         private DragSession? _drag;
@@ -131,8 +132,8 @@ public sealed partial class ElementView
                 Point point = e.GetPosition(view);
                 if (!_dragPassedThreshold)
                 {
-                    if (Math.Abs(point.X - _start.X) < MoveDragThreshold
-                        && Math.Abs(point.Y - _start.Y) < MoveDragThreshold)
+                    if (Math.Abs(point.X - _pressViewPosition.X) < MoveDragThreshold
+                        && Math.Abs(point.Y - _pressViewPosition.Y) < MoveDragThreshold)
                     {
                         return;
                     }
@@ -287,6 +288,7 @@ public sealed partial class ElementView
                     _isSlipDrag = true;
                     _slipTargets = CollectTrimMembers(viewModel);
                     _start = _lastPosition = e.GetPosition(view);
+                    _pressViewPosition = _start;
                     _lastAlt = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
                     // PointerCaptureLost routes Direct, so move the capture to the border.
                     e.Pointer.Capture(view.border);
@@ -304,6 +306,8 @@ public sealed partial class ElementView
 
                     _pressed = true;
                     _dragPassedThreshold = false;
+                    _isSlipDrag = false;
+                    _slipTargets = [];
                     _duplicateMode = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
                     _relatedElements = viewModel.GetGroupOrSelectedElements()
                         .Where(el => el.IsEditable.Value)
@@ -311,6 +315,7 @@ public sealed partial class ElementView
                     // Defensive: clear any ghosts orphaned by a prior Released early-return.
                     RemoveGhosts(timeline);
                     _start = point.Position;
+                    _pressViewPosition = e.GetPosition(view);
                     e.Handled = true;
                 }
             }
@@ -389,11 +394,11 @@ public sealed partial class ElementView
                 _lastAlt = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
             }
 
-            // The selection behavior handles a click on this release; it is not an edit.
+            // The selection behavior handles a click on this release; it is not an edit. CancelDrag also
+            // clears a slip press that never moved, so the next drag does not slip by mistake.
             if (!_dragPassedThreshold)
             {
-                _pressed = false;
-                AssociatedObject?.ClearDragFeedback();
+                CancelDrag();
                 return;
             }
 

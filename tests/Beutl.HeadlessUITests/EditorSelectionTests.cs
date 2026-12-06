@@ -329,6 +329,10 @@ public sealed class EditorSelectionTests
         });
         HeadlessCapture.SaveIfRequested(host.Window, nameof(EditorSelectionTests), "shift-click-range");
 
+        ClickClip(host, items[0], RawInputModifiers.Shift);
+        Assert.That(host.Model.SelectedElements, Is.EqualTo(new[] { items[0] }),
+            "Shift+clicking the anchor shrinks the range to that clip.");
+
         // A different clip, so the click is not taken as a double-click on the one just clicked.
         host.Model.ClearSelected();
         ClickClip(host, items[3]);
@@ -344,6 +348,42 @@ public sealed class EditorSelectionTests
         Assert.That(host.Model.SelectedElements.Select(item => item.Model),
             Is.EquivalentTo(new[] { items[1].Model, items[2].Model, items[3].Model, items[4].Model }),
             "Ctrl+Shift+click adds the range from the last Ctrl+clicked clip.");
+
+        ClickClip(host, items[4], TimelineTestHost.CommandModifier | RawInputModifiers.Shift);
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.Model.SelectedElements, Has.Count.EqualTo(4),
+                "An additive click on the anchor keeps the selection.");
+            Assert.That(selection.SelectedObject.Value, Is.SameAs(items[4].Model),
+                "An additive click on an already selected clip makes it primary.");
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task Dragging_a_clip_keeps_the_shift_anchor_at_the_last_plain_click()
+    {
+        using TimelineTestHost host = await TimelineTestHost.CreateAsync(
+            "selection-drag-anchor", MediaTime.FromSeconds(10),
+            [.. Enumerable.Range(0, 4).Select(layer => new ElementDescription(
+                MediaTime.Zero, MediaTime.FromSeconds(1), layer, new ElementSource.EngineObject(() => new RectShape())))]);
+        ElementViewModel[] items = [.. host.Model.AllElements().OrderBy(item => item.Model.ZIndex.Value)];
+        var editor = (EditViewModel)host.Model.EditorContext;
+        host.Model.ClearSelected();
+
+        ClickClip(host, items[0]);
+        ClickClip(host, items[1], RawInputModifiers.Shift);
+        Point press = ClipCenter(host, items[1]);
+        Point release = press + new Vector(MediaTime.FromSeconds(1).TimeToPixel(1), 0);
+        host.Window.MouseMove(press);
+        host.Window.MouseDown(press, MouseButton.Left);
+        host.Window.MouseMove(release, RawInputModifiers.LeftMouseButton);
+        host.Window.MouseUp(release, MouseButton.Left);
+        await HeadlessTestHelpers.WaitUntilAsync(() => !editor.HistoryManager.IsEditing);
+
+        ClickClip(host, items[3], RawInputModifiers.Shift);
+        Assert.That(host.Model.SelectedElements.Select(item => item.Model),
+            Is.EquivalentTo(new[] { items[0].Model, items[1].Model, items[2].Model, items[3].Model }),
+            "The drag does not move the anchor of the next Shift+click.");
     }
 
     [AvaloniaTest]
@@ -354,15 +394,18 @@ public sealed class EditorSelectionTests
             [.. Enumerable.Range(0, 3).Select(layer => new ElementDescription(
                 MediaTime.Zero, MediaTime.FromSeconds(1), layer, new ElementSource.EngineObject(() => new RectShape())))]);
         ElementViewModel[] items = [.. host.Model.AllElements().OrderBy(item => item.Model.ZIndex.Value)];
+        var editor = (EditViewModel)host.Model.EditorContext;
         host.Model.ClearSelected();
         ClickClip(host, items[0]);
         RawInputModifiers modifier = TimelineTestHost.CommandModifier;
         Point press = ClipCenter(host, items[1]);
         Point release = press + new Vector(2, 0);
+        Thickness borderBefore = items[1].BorderMargin.Value;
 
         host.Window.MouseMove(press, modifier);
         host.Window.MouseDown(press, MouseButton.Left, modifier);
         host.Window.MouseMove(release, modifier | RawInputModifiers.LeftMouseButton);
+        Assert.That(editor.HistoryManager.IsEditing, Is.False, "A sub-threshold move does not start an edit.");
         host.Window.MouseUp(release, MouseButton.Left, modifier);
         HeadlessTestHelpers.Render(3);
 
@@ -371,6 +414,7 @@ public sealed class EditorSelectionTests
             Assert.That(host.Model.SelectedElements.Select(item => item.Model),
                 Is.EquivalentTo(new[] { items[0].Model, items[1].Model }));
             Assert.That(items[1].Model.Start.Value, Is.EqualTo(MediaTime.Zero));
+            Assert.That(items[1].BorderMargin.Value, Is.EqualTo(borderBefore));
         });
     }
 

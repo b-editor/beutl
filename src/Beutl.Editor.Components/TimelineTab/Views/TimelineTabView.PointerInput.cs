@@ -20,6 +20,7 @@ public sealed partial class TimelineTabView
 
     // The selection an additive range started with. Null while a range replaces the selection.
     private HashSet<Element>? _rangeSelectionBase;
+    private IPointer? _rangeSelectionPointer;
 
     private void TimelinePanel_PointerMoved(object? sender, PointerEventArgs e)
     {
@@ -217,9 +218,12 @@ public sealed partial class TimelineTabView
     // Ends a range drag wherever its pointer was released, including over another control.
     private void EndRangeSelection()
     {
+        IPointer? pointer = _rangeSelectionPointer;
+        _rangeSelectionPointer = null;
         _rangeSelectionBase = null;
         overlay.SelectionRange = default;
         _mouseFlag = MouseFlags.Free;
+        pointer?.Capture(null);
         ViewModel?.SettleSelection();
     }
 
@@ -290,6 +294,9 @@ public sealed partial class TimelineTabView
                     viewModel.ClearSelectedElements();
 
                 overlay.SelectionRange = new(pointerPt.Position, default(Size));
+                // Keep the gesture's moves and release even when the pointer leaves the timeline.
+                _rangeSelectionPointer = e.Pointer;
+                e.Pointer.Capture(TimelinePanel);
             }
             else if (!onClip && seeks && BeginScalePress(viewModel, e, pointerPt))
             {
