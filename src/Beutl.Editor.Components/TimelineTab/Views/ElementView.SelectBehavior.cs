@@ -108,12 +108,12 @@ public sealed partial class ElementView
                             // A plain click on one of several selected clips keeps them selected while the pointer
                             // is down, so a drag moves the set; released without a drag, it selects that clip alone.
                             _plainClick = true;
+                            _pressPosition = e.GetPosition(obj.border);
                             _collapseOnRelease = e.KeyModifiers == KeyModifiers.None
                                 && timelineVm.SelectedElements.Count > 1
                                 && timelineVm.SelectedElements.Contains(obj.ViewModel);
                             if (_collapseOnRelease)
                             {
-                                _pressPosition = e.GetPosition(obj.border);
                                 Thickness margin = obj.ViewModel.Margin.Value;
                                 Thickness borderMargin = obj.ViewModel.BorderMargin.Value;
                                 _snapshot = new Thickness(borderMargin.Left, margin.Top, 0, 0);
@@ -164,7 +164,8 @@ public sealed partial class ElementView
         {
             // A press that moves is a drag; keep the clip's selection as the drag began with it. A locked clip
             // takes no drag, but the same distance keeps its press from changing the selection on release.
-            if ((!_pressedWithModifier && !_collapseOnRelease) || AssociatedObject is null) return;
+            if ((!_pressedWithModifier && !_collapseOnRelease && !_plainClick) || AssociatedObject is null)
+                return;
 
             Point point = e.GetPosition(AssociatedObject.border);
             if (Math.Abs(point.X - _pressPosition.X) >= ClickDragThreshold
@@ -172,6 +173,8 @@ public sealed partial class ElementView
             {
                 _pressedWithModifier = false;
                 _collapseOnRelease = false;
+                // Even when the drag comes back to where it started, it is not a click.
+                _plainClick = false;
             }
         }
 

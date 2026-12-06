@@ -387,6 +387,34 @@ public sealed class EditorSelectionTests
     }
 
     [AvaloniaTest]
+    public async Task Dragging_a_clip_away_and_back_does_not_move_the_shift_anchor()
+    {
+        using TimelineTestHost host = await TimelineTestHost.CreateAsync(
+            "selection-drag-anchor-back", MediaTime.FromSeconds(10),
+            [.. Enumerable.Range(0, 4).Select(layer => new ElementDescription(
+                MediaTime.Zero, MediaTime.FromSeconds(1), layer, new ElementSource.EngineObject(() => new RectShape())))]);
+        ElementViewModel[] items = [.. host.Model.AllElements().OrderBy(item => item.Model.ZIndex.Value)];
+        var editor = (EditViewModel)host.Model.EditorContext;
+        host.Model.ClearSelected();
+
+        ClickClip(host, items[0]);
+        ClickClip(host, items[1], RawInputModifiers.Shift);
+        Point press = ClipCenter(host, items[1]);
+        Point away = press + new Vector(60, 0);
+        host.Window.MouseMove(press);
+        host.Window.MouseDown(press, MouseButton.Left);
+        host.Window.MouseMove(away, RawInputModifiers.LeftMouseButton);
+        host.Window.MouseMove(press, RawInputModifiers.LeftMouseButton);
+        host.Window.MouseUp(press, MouseButton.Left);
+        await HeadlessTestHelpers.WaitUntilAsync(() => !editor.HistoryManager.IsEditing);
+
+        ClickClip(host, items[3], RawInputModifiers.Shift);
+        Assert.That(host.Model.SelectedElements.Select(item => item.Model),
+            Is.EquivalentTo(new[] { items[0].Model, items[1].Model, items[2].Model, items[3].Model }),
+            "A drag that returns to its start is still a drag and does not move the anchor.");
+    }
+
+    [AvaloniaTest]
     public async Task A_selection_click_that_moves_a_little_toggles_instead_of_moving_the_clip()
     {
         using TimelineTestHost host = await TimelineTestHost.CreateAsync(
