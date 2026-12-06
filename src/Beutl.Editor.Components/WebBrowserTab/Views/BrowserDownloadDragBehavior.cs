@@ -23,7 +23,6 @@ internal sealed class BrowserDownloadDragBehavior : Behavior<Control>
     private Point? _dragStartPoint;
     private PointerPressedEventArgs? _dragStartEvent;
     private string? _fileName;
-    private bool _createDragData;
     private bool _isDragStarting;
     private bool _pressActive;
     private int _pressSequence;
@@ -65,7 +64,6 @@ internal sealed class BrowserDownloadDragBehavior : Behavior<Control>
         _dragStartEvent = null;
         _dragStartPoint = null;
         _fileName = null;
-        _createDragData = false;
         _pressActive = false;
     }
 
@@ -77,22 +75,20 @@ internal sealed class BrowserDownloadDragBehavior : Behavior<Control>
         if (!e.GetCurrentPoint(AssociatedObject).Properties.IsLeftButtonPressed)
             return;
 
-        if (CreateDragData != null)
+        string? fileName = null;
+        if (CreateDragData == null)
         {
-            _pressActive = true;
-            _pressSequence++;
-            _dragStartEvent = e;
-            _dragStartPoint = e.GetPosition(AssociatedObject);
-            _createDragData = true;
+            if (AssociatedObject.DataContext is not BrowserDownloadHistoryItem { FileExists: true } item)
+                return;
+
+            fileName = item.Record.FilePath;
         }
-        else if (AssociatedObject.DataContext is BrowserDownloadHistoryItem { FileExists: true } item)
-        {
-            _pressActive = true;
-            _pressSequence++;
-            _dragStartEvent = e;
-            _dragStartPoint = e.GetPosition(AssociatedObject);
-            _fileName = item.Record.FilePath;
-        }
+
+        _pressActive = true;
+        _pressSequence++;
+        _dragStartEvent = e;
+        _dragStartPoint = e.GetPosition(AssociatedObject);
+        _fileName = fileName;
     }
 
     private void OnPointerReleased(object? sender, PointerReleasedEventArgs e)
@@ -125,7 +121,8 @@ internal sealed class BrowserDownloadDragBehavior : Behavior<Control>
         _isDragStarting = true;
         try
         {
-            using DataTransfer? data = _createDragData ? CreatePendingDownloadData() : await CreateFileDataAsync();
+            // Only a press on a history item records a file; a download button's file is not saved yet.
+            using DataTransfer? data = _fileName == null ? CreatePendingDownloadData() : await CreateFileDataAsync();
             if (data == null) return;
             // The lookup can outlive the press; a released or replaced gesture must not start a drag.
             if (!_pressActive || pressSequence != _pressSequence) return;
