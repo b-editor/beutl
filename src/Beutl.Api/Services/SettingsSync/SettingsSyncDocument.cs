@@ -79,6 +79,17 @@ internal abstract class SettingsSyncDocument : IDisposable
         }
     }
 
+    // Adds local's entries to target, and over the ones both have when the choice replaces the cloud.
+    protected static void AddLocalEntries(JsonObject target, JsonObject local, SettingsSyncEnableChoice? choice)
+    {
+        bool replace = choice == SettingsSyncEnableChoice.ReplaceCloud;
+        foreach ((string key, JsonNode? value) in local)
+        {
+            if (replace || !target.ContainsKey(key))
+                target[key] = value?.DeepClone();
+        }
+    }
+
     // The object under the name, added when it is missing or not an object.
     internal static JsonObject GetOrAddObject(JsonObject parent, string name)
     {

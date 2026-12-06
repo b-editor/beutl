@@ -1,4 +1,5 @@
-﻿using System.Text.Json.Nodes;
+﻿using System.Diagnostics.CodeAnalysis;
+using System.Text.Json.Nodes;
 using Beutl.Api.Services.SettingsSync;
 using Beutl.Editor.Components.DockLayoutTab;
 using Beutl.Logging;
@@ -44,14 +45,7 @@ internal sealed class SettingsSyncDockLayoutsDocument : SettingsSyncDocument, IS
 
     public override JsonObject CaptureLocal()
     {
-        var presets = new JsonObject();
-        foreach (DockLayoutPresetItem item in _service.Items)
-        {
-            // Of two presets under one key, as a file edited by hand can have, the first is the synced one.
-            string key = KeyOf(item.Name.Value);
-            if (!presets.ContainsKey(key))
-                presets[key] = DockLayoutPresetItem.ToJson(item);
-        }
+        JsonObject presets = ReadPresets();
 
         // A store that could not be read has presets this process does not know.
         _captured = _service.IsRestored;
@@ -74,24 +68,10 @@ internal sealed class SettingsSyncDockLayoutsDocument : SettingsSyncDocument, IS
                 throw new SettingsSyncException(SettingsSyncErrorKind.Unknown, Name);
 
             // Both choices keep both sides' presets. The choice only settles a name both have.
-            bool replace = context.EnableChoice == SettingsSyncEnableChoice.ReplaceCloud;
-            foreach ((string key, JsonNode? value) in local)
-            {
-                if (replace || !presets.ContainsKey(key))
-                    presets[key] = value?.DeepClone();
-            }
+            AddLocalEntries(presets, local, context.EnableChoice);
         }
 
-        foreach (SettingsSyncOutboxEntry entry in pending.OrderBy(entry => entry.Sequence))
-        {
-            if (entry.Slot != SettingsSyncSlot.Default || !IsKey(entry.Key))
-                continue;
-
-            if (entry.Removed)
-                presets.Remove(entry.Key);
-            else
-                presets[entry.Key] = entry.Value?.DeepClone();
-        }
+        OverlayDefaults(presets, pending, IsKey);
 
         return content;
     }
@@ -113,17 +93,10 @@ internal sealed class SettingsSyncDockLayoutsDocument : SettingsSyncDocument, IS
                 if (!IsKey(key))
                     continue;
 
-                // A preset under another key than its name's would be applied under one key and recorded under the other.
-                if (value is not null
-                    && DockLayoutPresetItem.FromJson(value, NullLogger.Instance) is { } preset
-                    && KeyOf(preset.Name.Value) == key)
-                {
+                if (TryReadPreset(key, value, out DockLayoutPresetItem? preset))
                     cloud[key] = preset;
-                }
                 else
-                {
                     unreadable.Add(key);
-                }
             }
 
             var target = new List<DockLayoutPresetItem>();
@@ -142,7 +115,7 @@ internal sealed class SettingsSyncDockLayoutsDocument : SettingsSyncDocument, IS
                     // Removed on another environment.
                     changed.Add(key);
                 }
-                else if (item.Name.Value == synced.Name.Value && SettingsSyncJson.DeepEquals(item.Layout, synced.Layout))
+                else if (IsSame(item, synced))
                 {
                     target.Add(item);
                 }
@@ -190,16 +163,7 @@ internal sealed class SettingsSyncDockLayoutsDocument : SettingsSyncDocument, IS
         if (!_service.IsRestored)
             return null;
 
-        var presets = new JsonObject();
-        foreach (DockLayoutPresetItem item in _service.Items)
-        {
-            // Of two presets under one key the first, as in CaptureLocal.
-            string key = KeyOf(item.Name.Value);
-            if (!presets.ContainsKey(key))
-                presets[key] = DockLayoutPresetItem.ToJson(item);
-        }
-
-        return new JsonObject { [PresetsProperty] = presets };
+        return new JsonObject { [PresetsProperty] = ReadPresets() };
     }
 
     public bool IsFilePart(JsonObject part) => part[PresetsProperty] is JsonObject;
@@ -216,12 +180,8 @@ internal sealed class SettingsSyncDockLayoutsDocument : SettingsSyncDocument, IS
         foreach ((string key, JsonNode? value) in part[PresetsProperty] as JsonObject ?? [])
         {
             // Under its name's key only, as an apply reads them.
-            if (IsKey(key) && value is not null
-                && DockLayoutPresetItem.FromJson(value, NullLogger.Instance) is { } preset
-                && KeyOf(preset.Name.Value) == key)
-            {
+            if (IsKey(key) && TryReadPreset(key, value, out DockLayoutPresetItem? preset))
                 imported[key] = preset;
-            }
         }
 
         var target = new List<DockLayoutPresetItem>();
@@ -231,8 +191,7 @@ internal sealed class SettingsSyncDockLayoutsDocument : SettingsSyncDocument, IS
         {
             string key = KeyOf(item.Name.Value);
             // A second preset under one key, as a file edited by hand can have, is not synced, and stays.
-            if (!here.Add(key) || !imported.TryGetValue(key, out DockLayoutPresetItem? preset)
-                || (item.Name.Value == preset.Name.Value && SettingsSyncJson.DeepEquals(item.Layout, preset.Layout)))
+            if (!here.Add(key) || !imported.TryGetValue(key, out DockLayoutPresetItem? preset) || IsSame(item, preset))
             {
                 target.Add(item);
                 continue;
@@ -280,6 +239,31 @@ internal sealed class SettingsSyncDockLayoutsDocument : SettingsSyncDocument, IS
             _logger.LogError(ex, "Could not record a dock layout change for settings sync.");
         }
     }
+
+    // The presets here, each under its key.
+    private JsonObject ReadPresets()
+    {
+        var presets = new JsonObject();
+        foreach (DockLayoutPresetItem item in _service.Items)
+        {
+            // Of two presets under one key, as a file edited by hand can have, the first is the synced one.
+            string key = KeyOf(item.Name.Value);
+            if (!presets.ContainsKey(key))
+                presets[key] = DockLayoutPresetItem.ToJson(item);
+        }
+
+        return presets;
+    }
+
+    // A preset under another key than its name's would be applied under one key and recorded under the other.
+    private static bool TryReadPreset(string key, JsonNode? value, [NotNullWhen(true)] out DockLayoutPresetItem? preset)
+    {
+        preset = value is null ? null : DockLayoutPresetItem.FromJson(value, NullLogger.Instance);
+        return preset is not null && KeyOf(preset.Name.Value) == key;
+    }
+
+    private static bool IsSame(DockLayoutPresetItem item, DockLayoutPresetItem other)
+        => item.Name.Value == other.Name.Value && SettingsSyncJson.DeepEquals(item.Layout, other.Layout);
 
     // A key as this build writes it. Any other, such as a kind a newer build added, stays in the document as it is.
     private static bool IsKey(string key)

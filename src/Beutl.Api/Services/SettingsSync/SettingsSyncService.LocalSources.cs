@@ -93,13 +93,11 @@ internal sealed partial class SettingsSyncService
             }
 
             SettingsSyncOutboxFile outbox = _store.ReadOutbox();
-            HashSet<string> keep = outbox.AccountId == state.AccountId
-                ?
-                [
-                    .. outbox.Entries.Where(entry => entry.Document == document && entry.EnvironmentId is null)
-                        .Select(entry => entry.Key)
-                ]
-                : [];
+            HashSet<string> keep =
+            [
+                .. PendingOf(outbox, state.AccountId, document).Where(entry => entry.EnvironmentId is null)
+                    .Select(entry => entry.Key)
+            ];
             return (cached.Content, keep);
         });
     }

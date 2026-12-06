@@ -36,9 +36,8 @@ internal sealed partial class SettingsSyncService
                 return null;
 
             SettingsSyncOutboxFile outbox = _store.ReadOutbox();
-            IEnumerable<SettingsSyncOutboxEntry> pending = outbox.AccountId == state.AccountId
-                ? outbox.Entries.Where(entry => entry.Document == SettingsSyncSettingsDocument.DocumentName)
-                : [];
+            IEnumerable<SettingsSyncOutboxEntry> pending =
+                PendingOf(outbox, state.AccountId, SettingsSyncSettingsDocument.DocumentName);
             return SettingsSyncSettingsDocument.ReadEnvironment(
                 _store.ReadDocument(SettingsSyncSettingsDocument.DocumentName)?.Content, pending, _environment.Id,
                 environmentId);

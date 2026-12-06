@@ -77,24 +77,10 @@ internal sealed class SettingsSyncOutputPresetsDocument : SettingsSyncDocument, 
                 throw new SettingsSyncException(SettingsSyncErrorKind.Unknown, Name);
 
             // Both choices keep both sides' presets. The choice only settles a name both have.
-            bool replace = context.EnableChoice == SettingsSyncEnableChoice.ReplaceCloud;
-            foreach ((string key, JsonNode? value) in local)
-            {
-                if (replace || !presets.ContainsKey(key))
-                    presets[key] = value?.DeepClone();
-            }
+            AddLocalEntries(presets, local, context.EnableChoice);
         }
 
-        foreach (SettingsSyncOutboxEntry entry in pending.OrderBy(entry => entry.Sequence))
-        {
-            if (entry.Slot != SettingsSyncSlot.Default || !OutputPresetSyncStore.TryGetName(entry.Key, out _))
-                continue;
-
-            if (entry.Removed)
-                presets.Remove(entry.Key);
-            else
-                presets[entry.Key] = entry.Value?.DeepClone();
-        }
+        OverlayDefaults(presets, pending, key => OutputPresetSyncStore.TryGetName(key, out _));
 
         return content;
     }

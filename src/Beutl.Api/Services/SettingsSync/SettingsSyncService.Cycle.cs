@@ -345,13 +345,12 @@ internal sealed partial class SettingsSyncService
         => state is { Enabled: true, StopReason: null } && account is not null && account.Id == state.AccountId;
 
     private IReadOnlyList<SettingsSyncOutboxEntry> ReadPending(string document, string accountId)
-        => _store.Locked(() =>
-        {
-            SettingsSyncOutboxFile outbox = _store.ReadOutbox();
-            return outbox.AccountId == accountId
-                ? outbox.Entries.Where(entry => entry.Document == document).ToArray()
-                : [];
-        });
+        => _store.Locked(() => PendingOf(_store.ReadOutbox(), accountId, document).ToArray());
+
+    // The outbox entries of a document, or none when the outbox is another account's.
+    private static IEnumerable<SettingsSyncOutboxEntry> PendingOf(
+        SettingsSyncOutboxFile outbox, string? accountId, string document)
+        => outbox.AccountId == accountId ? outbox.Entries.Where(entry => entry.Document == document) : [];
 
     // The keys the outbox has entries for, which an apply leaves as they are here until they go up. An entry for
     // another environment changes nothing here, so its key is not one of them. None while a document is turned on: it

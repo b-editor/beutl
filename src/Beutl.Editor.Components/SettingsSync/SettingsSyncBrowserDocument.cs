@@ -82,24 +82,10 @@ internal sealed class SettingsSyncBrowserDocument : SettingsSyncDocument, ISetti
         if (context.IsEnabling)
         {
             // Both choices keep both sides' bookmarks. The choice settles the name of one both have, and the settings.
-            bool replace = context.EnableChoice == SettingsSyncEnableChoice.ReplaceCloud;
-            foreach ((string key, JsonNode? value) in local)
-            {
-                if (replace || !entries.ContainsKey(key))
-                    entries[key] = value?.DeepClone();
-            }
+            AddLocalEntries(entries, local, context.EnableChoice);
         }
 
-        foreach (SettingsSyncOutboxEntry entry in pending.OrderBy(entry => entry.Sequence))
-        {
-            if (entry.Slot != SettingsSyncSlot.Default || !IsKnownKey(entry.Key))
-                continue;
-
-            if (entry.Removed)
-                entries.Remove(entry.Key);
-            else
-                entries[entry.Key] = entry.Value?.DeepClone();
-        }
+        OverlayDefaults(entries, pending, IsKnownKey);
 
         return content;
     }
