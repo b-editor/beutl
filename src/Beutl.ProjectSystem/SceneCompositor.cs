@@ -93,8 +93,7 @@ public sealed partial class SceneCompositor : ICompositor
     // that throws leaves no disposed compositor behind.
     internal static void Refresh(ref SceneCompositor? field, Scene? scene, EngineObject obj, CompositionContext context)
     {
-        SceneCompositor? parent = (context as CompositorContext)?.Compositor
-            ?? context.EvaluationServices?.SessionIdentity as SceneCompositor;
+        SceneCompositor? parent = FindCompositor(context);
         SceneRenderServices services = (parent?.Services ?? SceneRenderServices.Empty) with
         {
             Fonts = context.Fonts,
@@ -119,6 +118,17 @@ public sealed partial class SceneCompositor : ICompositor
             };
         }
     }
+
+    // The compositor whose frame context is part of: its own context, or the services a graph's context takes from it.
+    private static SceneCompositor? FindCompositor(CompositionContext context)
+        => (context as CompositorContext)?.Compositor ?? context.EvaluationServices?.SessionIdentity as SceneCompositor;
+
+    // The scene that context draws, or for Audio mixes, so a scene reference evaluated in it knows the scene that holds
+    // it. A sound evaluated with a frame's pictures, such as an audio visualizer's source, is in no mix.
+    internal static Scene? FindHolder(CompositionContext context, CompositionTarget target)
+        => context is CompositorContext own
+            ? own.Target == target ? own.Compositor.Scene : null
+            : target == CompositionTarget.Graphics ? FindCompositor(context)?.Scene : null;
 
     private sealed class CompositorContext : CompositionContext, ISceneCompositionContext
     {

@@ -104,9 +104,7 @@ public sealed class ReferencePropertyEditorViewModel<T> : PropertyEditorViewMode
         if (typeof(T) == typeof(Scene))
         {
             return this.GetService<Scene>()?.FindHierarchicalParent<Project>() is { } project
-                ? [.. project.Items.OfType<Scene>()
-                    .Where(scene => !CreatesReferenceCycle(scene))
-                    .Select(scene => new TargetObjectInfo(GetDisplayName(scene), scene))]
+                ? [.. project.Items.OfType<Scene>().Select(scene => new TargetObjectInfo(GetDisplayName(scene), scene))]
                 : [];
         }
 
@@ -115,20 +113,21 @@ public sealed class ReferencePropertyEditorViewModel<T> : PropertyEditorViewMode
             .Select(target => new TargetObjectInfo(GetDisplayName(target.Object), target.Object))];
     }
 
+    // Whether target holds the owner, so showing it would draw the owner inside itself without end. A scene reference ends
+    // such a loop on its own, as a scene draws at most one copy of itself, so a scene never closes one and the walk does
+    // not follow scene references.
     private bool CreatesReferenceCycle(CoreObject target)
     {
-        CoreObject? owner = _reference.GetOwnerObject();
-        var currentScene = target is Scene
-            ? (owner as IHierarchical)?.FindHierarchicalParent<Scene>() ?? this.GetService<Scene>()
-            : null;
+        if (target is Scene) return false;
 
+        CoreObject? owner = _reference.GetOwnerObject();
         var visited = new HashSet<object>(ReferenceEqualityComparer.Instance);
         var pending = new Stack<object>();
         var context = new CompositionContext(this.GetService<IEditorClock>()?.CurrentTime.Value ?? MediaTime.Zero);
         pending.Push(target);
         while (pending.TryPop(out object? current))
         {
-            if (ReferenceEquals(current, owner) || ReferenceEquals(current, currentScene)) return true;
+            if (ReferenceEquals(current, owner)) return true;
             if (!visited.Add(current)) continue;
 
             foreach (object child in ChildObjects.Of(current))
@@ -139,7 +138,6 @@ public sealed class ReferencePropertyEditorViewModel<T> : PropertyEditorViewMode
                 CoreObject? referenced = property switch
                 {
                     IExpressionProperty<T?> typed => typed.Evaluate(context),
-                    IExpressionProperty<Scene?> scene => scene.Evaluate(context),
                     IExpressionProperty<Drawable?> drawable => drawable.Evaluate(context),
                     IExpressionProperty<FilterEffect?> effect => effect.Evaluate(context),
                     IExpressionProperty<Transform?> transform => transform.Evaluate(context),

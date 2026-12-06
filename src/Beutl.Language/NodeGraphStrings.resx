@@ -927,9 +927,6 @@
   <data name="Port_Quality" xml:space="preserve">
     <value>Quality</value>
   </data>
-  <data name="Scene_CircularReference" xml:space="preserve">
-    <value>The scene refers to itself, so it cannot be drawn here.</value>
-  </data>
   <data name="Generative_ConfirmCancel" xml:space="preserve">
     <value>Cancel</value>
   </data>

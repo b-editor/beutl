@@ -146,8 +146,9 @@ public sealed class SceneNodeTests
         Assert.That(node.Object.Value.Start, Is.EqualTo(MediaTime.Zero));
     }
 
+    // The scene element draws one copy of a scene that contains it, and so does the node.
     [Test]
-    public void ASceneThatContainsTheGraphDoesNotStopTheRender()
+    public void ASceneThatContainsTheGraphDrawsACopyOfItself()
     {
         var graph = new GraphModel();
         var node = new SceneNode();
@@ -159,7 +160,8 @@ public sealed class SceneNodeTests
 
         using var compositor = new SceneCompositor(scene, TestFonts.RenderServices);
         Assert.DoesNotThrow(() => compositor.EvaluateGraphics(MediaTime.FromSeconds(0.5)));
-        Assert.DoesNotThrow(() => Evaluate(graph, node, MediaTime.FromSeconds(0.5)));
+        Assert.That(Evaluate(graph, node, MediaTime.FromSeconds(0.5)), Is.EqualTo(1), "The copy holds the graph's element.");
+        Assert.That(node.ErrorMonitor.Value, Is.Null);
     }
 
     private Scene CreateScene(Beutl.Engine.EngineObject content)

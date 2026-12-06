@@ -927,9 +927,6 @@
   <data name="Port_Quality" xml:space="preserve">
     <value>质量</value>
   </data>
-  <data name="Scene_CircularReference" xml:space="preserve">
-    <value>场景引用了自身，因此无法在此处绘制。</value>
-  </data>
   <data name="Generative_ConfirmCancel" xml:space="preserve">
     <value>取消</value>
   </data>

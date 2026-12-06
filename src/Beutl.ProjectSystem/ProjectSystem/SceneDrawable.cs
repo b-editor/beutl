@@ -94,20 +94,24 @@ public sealed partial class SceneDrawable : Drawable, ITimeMappedSource
                 changed = true;
             }
 
-            SceneCompositor.Refresh(ref _compositor, ReferencedScene, obj, context);
-
-            if (ReferencedScene != null && !s_evaluatingScenes.Enter(ReferencedScene))
+            // A scene that shows itself, directly or through other scenes, draws one copy of itself: the reference that
+            // would show a scene a third time on this path, inside that copy, draws nothing.
+            Scene? scene = ReferencedScene;
+            SceneEvaluationGuard.Scope scope = default;
+            if (scene != null
+                && !s_evaluatingScenes.TryEnter(scene, SceneCompositor.FindHolder(context, CompositionTarget.Graphics), out scope))
             {
-                throw new InvalidOperationException("A circular reference was detected.");
+                scene = null;
             }
 
-            try
+            using (scope)
             {
+                SceneCompositor.Refresh(ref _compositor, scene, obj, context);
                 CapturedCompositionFrame? oldFrame = Frame != null ? new CapturedCompositionFrame(Frame.Value) : null;
                 // The embed plays the referenced scene's own window from the offset and element-local time, matching
                 // the standalone renderer's FromWindowTime evaluation (#3603).
-                Frame = ReferencedScene is { } referencedScene
-                    ? _compositor?.EvaluateGraphicsWithContext(referencedScene.FromWindowTime(context.Time - obj.Start + OffsetPosition), context)
+                Frame = scene != null
+                    ? _compositor?.EvaluateGraphicsWithContext(scene.FromWindowTime(context.Time - obj.Start + OffsetPosition), context)
                     : null;
                 context.ContainsScene3D |= Frame?.ContainsScene3D == true;
 
@@ -124,11 +128,6 @@ public sealed partial class SceneDrawable : Drawable, ITimeMappedSource
                 {
                     Version++;
                 }
-            }
-            finally
-            {
-                if (ReferencedScene != null)
-                    s_evaluatingScenes.Exit(ReferencedScene);
             }
         }
 

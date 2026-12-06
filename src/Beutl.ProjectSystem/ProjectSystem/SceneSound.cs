@@ -65,12 +65,18 @@ public sealed partial class SceneSound : Sound, ITimeMappedSource
     {
         internal static readonly SceneEvaluationGuard s_evaluatingScenes = new();
         internal SceneCompositor? _compositor;
+        // The scene whose mix plays this sound, or null when it plays in none, as an audio visualizer's source does.
+        internal Scene? _holder;
 
         public override SoundSource.Resource? GetSoundSource() => null;
 
         partial void PostReconcile(SceneSound obj, CompositionContext context)
         {
-            SceneCompositor.Refresh(ref _compositor, ReferencedScene, obj, context);
+            _holder = SceneCompositor.FindHolder(context, CompositionTarget.Audio);
+            // A mix evaluates its sounds on the path it then plays them on, so a reference that will stay silent there
+            // needs no compositor.
+            Scene? scene = ReferencedScene;
+            SceneCompositor.Refresh(ref _compositor, scene != null && s_evaluatingScenes.CanEnter(scene, _holder) ? scene : null, obj, context);
         }
 
         partial void PostDispose(bool disposing)
@@ -93,19 +99,20 @@ public sealed partial class SceneSound : Sound, ITimeMappedSource
         {
             var scene = _resource?.ReferencedScene;
             var compositor = _resource?._compositor;
-            if (scene == null || compositor == null)
-            {
-                AudioReadScope.ReportFailure();
+            // A scene that plays itself, directly or through other scenes, plays one copy of itself: the reference that
+            // would play a scene a third time on this path, inside that copy, is silent.
+            SceneEvaluationGuard.Scope scope = default;
+            if (scene != null && !Resource.s_evaluatingScenes.TryEnter(scene, _resource!._holder, out scope))
                 return CreateSilentFlush(context);
-            }
 
-            if (!Resource.s_evaluatingScenes.Enter(scene))
+            using (scope)
             {
-                throw new InvalidOperationException("A circular reference was detected.");
-            }
+                if (scene == null || compositor == null)
+                {
+                    AudioReadScope.ReportFailure();
+                    return CreateSilentFlush(context);
+                }
 
-            try
-            {
                 if (_composer is not { } composer || composer.Compositor != compositor
                     || composer.SampleRate != context.SampleRate || composer.ChannelLayout != Layout)
                 {
@@ -126,10 +133,6 @@ public sealed partial class SceneSound : Sound, ITimeMappedSource
                 TimeRange window = context.TimeRange.AddStart(start);
                 return composer.ComposePlayback(window, start + duration) ?? CreateSilentFlush(context);
             }
-            finally
-            {
-                Resource.s_evaluatingScenes.Exit(scene);
-            }
         }
 
         public override AudioBuffer Flush(AudioProcessContext context)
@@ -139,23 +142,17 @@ public sealed partial class SceneSound : Sound, ITimeMappedSource
             var compositor = _resource?._compositor;
             if (_composer is not { HasCompensatedPlayback: false } composer || composer.Compositor != compositor
                 || composer.ChannelLayout != Layout || composer.SampleRate != context.SampleRate
-                || scene is null || compositor is null)
+                || scene is null || compositor is null
+                || !Resource.s_evaluatingScenes.TryEnter(scene, _resource!._holder, out SceneEvaluationGuard.Scope scope))
                 return CreateSilentFlush(context);
 
-            if (!Resource.s_evaluatingScenes.Enter(scene))
-                throw new InvalidOperationException("A circular reference was detected.");
-
-            try
+            using (scope)
             {
                 TimeRange window = context.TimeRange.AddStart(scene.Start.Value);
                 CompositionFrame frame = compositor.EvaluateAudio(window);
                 composer.MasterGain = scene.MasterGain;
                 return composer.Flush(window, frame.Eligibility)
                     ?? CreateSilentFlush(context);
-            }
-            finally
-            {
-                Resource.s_evaluatingScenes.Exit(scene);
             }
         }
 
